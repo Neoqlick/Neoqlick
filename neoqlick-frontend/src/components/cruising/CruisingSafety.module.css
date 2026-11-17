@@ -1,0 +1,165 @@
+/* Cruising's safety and health (phase 5): the timer, trusted contacts, health and testing centres. */
+
+.countdown {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--color-brand-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.timerBox {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 2px solid var(--color-brand);
+  border-radius: var(--radius-md);
+  background: var(--color-blush);
+}
+
+.timerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.inlineForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.contactList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.contactItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: 40rem;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+.contactName {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.status {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--color-blush);
+  color: var(--color-ink);
+}
+
+.statusACCEPTED {
+  background: var(--color-success);
+  color: var(--color-white);
+}
+
+.statusREFUSED {
+  background: var(--color-line);
+  color: var(--color-slate);
+}
+
+.healthFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Testing centres */
+
+.centerMap {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  width: 100%;
+  height: min(60dvh, 32rem);
+  min-height: 20rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-blush);
+}
+
+.centerMarker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2px solid var(--color-white);
+  box-shadow: var(--shadow-md);
+  background: var(--color-brand);
+  color: var(--color-white);
+  font-family: var(--font-family-mono);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.centerList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+}
+
+.centerCard {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+.centerCard h4 {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: 1.05rem;
+}
+
+.centerCard p {
+  margin: 0;
+}
+
+.cityTitle {
+  margin: var(--space-6) 0 var(--space-3);
+  font-family: var(--font-family-display);
+  font-size: 1.15rem;
+}
+
+.countryTitle {
+  margin: var(--space-10) 0 0;
+  font-family: var(--font-family-display);
+  font-size: 1.4rem;
+}
+
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}

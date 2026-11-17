@@ -1,0 +1,101 @@
+import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
+import { Link } from '@/i18n/navigation';
+import { resolveCruisingLocale } from '@/i18n/locale';
+import { CruisingMap } from '@/components/cruising/CruisingMap';
+import { OnboardingTour } from '@/components/cruising/OnboardingTour';
+import { getCruisingStatus, type CruisingStatus } from '@/lib/api/cruising';
+import { getCurrentUser } from '@/lib/auth/session';
+import { alertsEndpoint } from '@/lib/cruising-community';
+import { suggestionsBbox } from '@/lib/cruising-stats';
+import {
+  activeEndpoint,
+  cruisingPath,
+  parseMapView,
+  searchEndpoint,
+  spotsEndpoint,
+} from '@/lib/cruising';
+import { firstParam } from '@/lib/format';
+import { requestWebapp } from '@/lib/webapp-request';
+import { webappAlternates, webappPath } from '@/lib/webapp-seo';
+import styles from '@/components/cruising/Cruising.module.css';
+import adult from '@/components/adult/adult.module.css';
+
+type PageProps = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{
+    lat?: string | string[];
+    lng?: string | string[];
+    zoom?: string | string[];
+  }>;
+};
+
+export async function generateMetadata({ params }: Pick<PageProps, 'params'>): Promise<Metadata> {
+  const locale = resolveCruisingLocale((await params).locale);
+  const t = await getTranslations({ locale, namespace: 'Cruising.map' });
+  const title = t('metaTitle');
+  const description = t('metaDescription');
+  return {
+    title,
+    description,
+    // The view in the address (?lat=&lng=) is the same page.
+    alternates: webappAlternates('cruising', locale, '/map'),
+    openGraph: { title, description, url: webappPath('cruising', locale, '/map') },
+  };
+}
+
+/** The world map of spots (Leaflet, loaded in the browser): spots in view, popups, proposals. */
+export default async function CruisingMapPage({ params, searchParams }: PageProps) {
+  const locale = resolveCruisingLocale((await params).locale);
+  const query = await searchParams;
+  const t = await getTranslations({ locale, namespace: 'Cruising.map' });
+  const onHost = (await requestWebapp()) === 'cruising';
+  const initial = parseMapView({
+    lat: firstParam(query.lat),
+    lng: firstParam(query.lng),
+    zoom: firstParam(query.zoom),
+  });
+  // "Active now" is only for members who have entered; signed out, nothing about
+  // presence is asked for.
+  let entered = false;
+  let status: CruisingStatus | null = null;
+  if (await getCurrentUser()) {
+    try {
+      status = await getCruisingStatus();
+      entered = status.onboarded;
+    } catch {
+      // The map is public: it still works without Cruising's state.
+    }
+  }
+
+  return (
+    <>
+      {/* The map is the page: a one-line header, the how-to folded away under "How it works". */}
+      <div className={styles.mapHead}>
+        <h1 className={styles.mapTitle}>{t('title')}</h1>
+        <details className={styles.mapHelp}>
+          <summary>{t('help')}</summary>
+          <p>
+            {t('lead')}{' '}
+            <Link href="/cruising/rules" className={adult.inlineLink}>
+              {t('rulesLink')}
+            </Link>
+          </p>
+        </details>
+      </div>
+      {/* Phase 6: the tour, floating over the map, until finished or skipped. */}
+      {status?.onboarded && status.onboardingDone === false ? (
+        <OnboardingTour locale={locale} status={status} near={suggestionsBbox(initial)} />
+      ) : null}
+      <CruisingMap
+        endpoint={spotsEndpoint(locale, onHost)}
+        searchEndpoint={searchEndpoint(locale, onHost)}
+        activeEndpoint={entered ? activeEndpoint(locale, onHost) : null}
+        alertsEndpoint={entered ? alertsEndpoint(locale, onHost) : null}
+        spotBase={cruisingPath(locale, '/spots/', onHost)}
+        proposeBase={cruisingPath(locale, '/new', onHost)}
+        initial={initial}
+      />
+    </>
+  );
+}

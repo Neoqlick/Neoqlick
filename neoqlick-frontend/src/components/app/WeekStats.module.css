@@ -1,0 +1,15 @@
+.stats {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.title {
+  font-family: var(--font-family-display);
+  font-size: 1.25rem;
+  margin: 0;
+}
+
+.lead {
+  margin: 0;
+  color: var(--color-slate);
+}

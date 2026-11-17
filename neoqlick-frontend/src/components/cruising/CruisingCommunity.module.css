@@ -1,0 +1,152 @@
+/* Cruising phase 5: meetups, trips and safety alerts. Brand tokens only. */
+
+.section {
+  margin-top: var(--space-12);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subTitle {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-family-display);
+  font-size: 1rem;
+}
+
+.meta {
+  color: var(--color-slate);
+  font-size: 0.92rem;
+}
+
+.prewrap {
+  white-space: pre-wrap;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.going {
+  font-weight: 600;
+  color: var(--color-brand-dark);
+}
+
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hint {
+  margin: var(--space-1) 0 0;
+  color: var(--color-slate);
+  font-size: 0.88rem;
+}
+
+.inlineForm {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 28rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.disclosure {
+  margin-top: var(--space-4);
+  max-width: 36rem;
+}
+
+.disclosure summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--color-brand-dark);
+}
+
+.disclosure summary:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.disclosure > form {
+  margin-top: var(--space-3);
+}
+
+.visitor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+/* Safety alerts: the warning colours, with an icon and words so colour isn't the only signal. */
+
+.alert {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-warning);
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-warning-bg);
+  color: var(--color-ink);
+}
+
+.alert p {
+  margin: 0;
+}
+
+.alertKind {
+  font-weight: 700;
+  color: var(--color-warning);
+}
+
+/* The map's warning marker: a small badge on the spot's marker. */
+
+.markerAlert {
+  position: relative;
+  overflow: visible;
+}
+
+.alertBadge {
+  position: absolute;
+  bottom: -9px;
+  left: -10px;
+  min-width: 1.1rem;
+  padding: 0 0.2rem;
+  border: 2px solid var(--color-white);
+  border-radius: var(--radius-pill);
+  background: var(--color-warning);
+  color: var(--color-white);
+  font-size: 0.68rem;
+  line-height: 1rem;
+  text-align: center;
+}
+
+.legendAlert {
+  display: inline-block;
+  min-width: 1.1rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-warning);
+  color: var(--color-white);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.popupAlert {
+  color: var(--color-warning);
+  font-weight: 600;
+}

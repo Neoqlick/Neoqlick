@@ -1,0 +1,67 @@
+name: Frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'neoqlick-frontend/**'
+      - '.github/workflows/frontend.yml'
+  pull_request:
+    paths:
+      - 'neoqlick-frontend/**'
+      - '.github/workflows/frontend.yml'
+
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: neoqlick-frontend
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      # No API in CI: pages that read it at request time tolerate an unreachable API.
+      API_URL: http://localhost:4000/v1
+      SITE_URL: https://neoqlick.com
+      NEXT_PUBLIC_SITE_URL: https://neoqlick.com
+      NEXT_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: neoqlick-frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # The word "codeqlick" must be nowhere in what was built (the test skips itself without a build).
+      - name: No Codeqlick in the built output
+        run: npx vitest run src/no-codeqlick.test.ts
