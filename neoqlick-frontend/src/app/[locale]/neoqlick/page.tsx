@@ -5,6 +5,7 @@ import { NeoqlickIcon } from '@/components/brand/NeoqlickIcon';
 import type { NeoqlickIconName } from '@/components/brand/neoqlick-icons';
 import styles from '@/components/neoqlick/neoqlick.module.css';
 import { Button } from '@/components/ui/Button';
+import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { siteLocale } from '@/i18n/routing';
 import { BRAND, CONTACT_EMAIL } from '@/lib/brand';
@@ -149,26 +150,12 @@ export default async function PortalHomePage({ params }: PageProps) {
         <div className={`${styles.wrap} ${styles.company}`}>
           <div>
             <h2 id="portal-company">{t('companyTitle')}</h2>
+            <p>{t('operator', { name: TRADE_NAME })}</p>
             {legalOwner ? (
-              <dl>
-                <dt>{t('legalLabel')}</dt>
-                <dd>{t('operator', { name: legalOwner.name })}</dd>
-                {legalOwner.taxId ? (
-                  <>
-                    <dt>{t('taxId')}</dt>
-                    <dd>{legalOwner.taxId}</dd>
-                  </>
-                ) : null}
-                {legalOwner.address ? (
-                  <>
-                    <dt>{t('address')}</dt>
-                    <dd>{legalOwner.address}</dd>
-                  </>
-                ) : null}
-              </dl>
-            ) : (
-              <p>{TRADE_NAME}</p>
-            )}
+              <p>
+                <Link href="/legal">{t('legalLink')}</Link>
+              </p>
+            ) : null}
           </div>
           <div>
             <h2>{t('contactTitle')}</h2>
