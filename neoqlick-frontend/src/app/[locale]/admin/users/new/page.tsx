@@ -41,9 +41,10 @@ export default async function NewUserPage({ params }: { params: Promise<{ locale
           <FormInput
             name="password"
             type="password"
-            label={t('passwordOptional')}
-            hint={t('passwordOptionalHint')}
+            label={t('password')}
+            hint={t('passwordHint')}
             autoComplete="new-password"
+            required
           />
           <div className={styles.actions}>
             <SubmitButton pendingLabel={tc('creating')}>{tc('create')}</SubmitButton>

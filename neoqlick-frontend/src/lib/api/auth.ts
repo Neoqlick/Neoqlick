@@ -14,7 +14,6 @@ import type {
   Passkey,
   PasskeyLoginOptions,
   TwoFactorSetup,
-  Preferences,
   TwoFactorStatus,
   WebAuthnJson,
 } from './types';
@@ -140,10 +139,6 @@ export function verifyTwoFactor(input: { challengeToken: string; code: string })
   });
 }
 
-export function getPreferences() {
-  return apiFetch<Preferences>('/auth/preferences', { auth: 'required' });
-}
-
 export function getTwoFactorStatus() {
   return apiFetch<TwoFactorStatus>('/auth/2fa', { auth: 'required' });
 }
@@ -211,29 +206,6 @@ export function confirmSignup(token: string) {
   return apiFetch<AuthTokens>('/auth/register/confirm', {
     method: 'POST',
     body: { token },
-    forwardClientIp: true,
-  });
-}
-
-/** Who the team's invitation is for. */
-export function signupInvitation(token: string) {
-  return apiFetch<{ email: string; name: string }>(
-    `/auth/register/invitation?token=${encodeURIComponent(token)}`,
-    { forwardClientIp: true },
-  );
-}
-
-/** Accepts the team's invitation: the account is theirs and signed in. */
-export function acceptInvitation(input: {
-  token: string;
-  name: string;
-  password: string;
-  locale: AccountLocale;
-  acceptPrivacy: true;
-}) {
-  return apiFetch<AuthTokens>('/auth/register/invitation', {
-    method: 'POST',
-    body: input,
     forwardClientIp: true,
   });
 }

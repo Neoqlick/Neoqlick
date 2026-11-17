@@ -4,10 +4,10 @@ import { passwordResetSchema, userCreateSchema, userUpdateSchema } from './admin
 describe('userCreateSchema', () => {
   const base = { name: ' Ada ', email: 'ada@example.com', role: 'ADMIN', locale: 'en' };
 
-  it('trims the name and treats an empty password as none', () => {
-    const parsed = userCreateSchema.parse({ ...base, password: '' });
+  it('trims the name and needs a password', () => {
+    const parsed = userCreateSchema.parse({ ...base, password: 'a-long-password-1' });
     expect(parsed.name).toBe('Ada');
-    expect(parsed.password).toBeUndefined();
+    expect(userCreateSchema.safeParse({ ...base, password: '' }).success).toBe(false);
   });
 
   it('refuses a short password, a bad email and an unknown role', () => {

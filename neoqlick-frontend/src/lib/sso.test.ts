@@ -171,10 +171,6 @@ describe('single sign-on helpers', () => {
       action: 'redirect',
       to: 'https://account.neoqlick.com/en/register/confirm?token=abc&app=cruising',
     });
-    expect(route('/es/register?invitation=xyz', 'neoqlick.com')).toEqual({
-      action: 'redirect',
-      to: 'https://account.neoqlick.com/es/register?invitation=xyz',
-    });
     expect(route('/es/confirm-email?token=t', 'neoqlick.com')).toMatchObject({
       to: 'https://account.neoqlick.com/es/confirm-email?token=t',
     });

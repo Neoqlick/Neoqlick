@@ -227,7 +227,7 @@ export type SignInRoute =
 /**
  * The sign-in addresses on a client host (an app, the portal or the admin) while single sign-on is on: `/login` and `/register`
  * start it; the pages reached from emails (`forgot-password`, `reset-password`, `confirm-email`,
- * `register/confirm`, an invitation's `register?invitation=`) and `login/verify` move to the
+ * `register/confirm`) and `login/verify` move to the
  * account host with their query (`register/confirm` from an app's host adds `app=`); the account
  * pages too, without the folder's name.
  */
@@ -264,7 +264,6 @@ export function routeSignIn(
       const app = webappForHost(host);
       return account('/register/confirm', app && !query.get('app') ? { app } : undefined);
     }
-    if (rest === '' && query.has('invitation')) return account('/register');
     if (rest === '' && portal) return account('/register');
     if (rest === '') return { action: 'start', locale, next: query.get('next'), register: true };
     return { action: 'pass' };

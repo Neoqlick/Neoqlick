@@ -5,7 +5,6 @@ import { PageHeader } from '@/components/app/PageHeader';
 import styles from '@/components/app/app.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import { getPreferences } from '@/lib/api/auth';
 import { requireUser } from '@/lib/auth/session';
 import { emailLanguageAction } from '../actions';
 
@@ -19,7 +18,6 @@ export default async function AccountProfilePage({
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: 'AccountSite' });
   const tc = await getTranslations({ locale, namespace: 'Common' });
-  const preferences = await getPreferences();
 
   return (
     <div className={styles.stack}>
@@ -35,7 +33,7 @@ export default async function AccountProfilePage({
           <FormSelect
             name="emailLocale"
             label={t('profile.languageLabel')}
-            defaultValue={preferences.locale ?? 'en'}
+            defaultValue={locale === 'es' ? 'es' : 'en'}
             options={[
               { value: 'en', label: 'English' },
               { value: 'es', label: 'Español' },

@@ -42,15 +42,6 @@ export function adminCreateUser(input: UserInput) {
   return apiFetch<CreatedUser>('/admin/users', { method: 'POST', body: input, auth: 'required' });
 }
 
-/** Sends (again) the welcome email with a link to choose a password, in the user's language. */
-export function adminSendInvitation(id: string) {
-  return apiFetch<void>(`/admin/users/${encodeURIComponent(id)}/invitation`, {
-    method: 'POST',
-    body: {},
-    auth: 'required',
-  });
-}
-
 /** Deletes the account and what hangs from it. */
 export function adminDeleteUser(id: string) {
   return apiFetch<void>(`/admin/users/${encodeURIComponent(id)}`, {

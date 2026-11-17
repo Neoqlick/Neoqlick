@@ -10,12 +10,7 @@ import { resolveLocale } from '@/i18n/locale';
 import { adminGetUser } from '@/lib/api/users';
 import { getCurrentUser } from '@/lib/auth/session';
 import { EMAIL_LOCALES, ROLES } from '@/lib/schemas/admin';
-import {
-  deleteUserAction,
-  resetPasswordAction,
-  sendInvitationAction,
-  updateUserAction,
-} from '../actions';
+import { deleteUserAction, resetPasswordAction, updateUserAction } from '../actions';
 
 export default async function EditUserPage({
   params,
@@ -82,29 +77,6 @@ export default async function EditUserPage({
           </div>
         </ActionForm>
       </section>
-
-      {user.isActive && (
-        <section className={styles.panel}>
-          <h2 className={styles.panelTitle}>
-            {user.registered ? t('invitation') : t('signupInvitation')}
-          </h2>
-          <ActionForm
-            action={sendInvitationAction.bind(null, locale, user.id)}
-            className={styles.form}
-          >
-            <p className={styles.muted}>
-              {user.registered
-                ? t('invitationBody', { language: tl(user.locale) })
-                : t('signupInvitationBody', { language: tl(user.locale) })}
-            </p>
-            <div className={styles.actions}>
-              <SubmitButton variant="outline" pendingLabel={t('invitationSending')}>
-                {t('invitationSend')}
-              </SubmitButton>
-            </div>
-          </ActionForm>
-        </section>
-      )}
 
       <section className={styles.panel}>
         <h2 className={styles.panelTitle}>{t('resetPassword')}</h2>

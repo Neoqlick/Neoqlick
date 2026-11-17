@@ -5,12 +5,10 @@ import { ActionForm, FormCheckbox, FormInput } from '@/components/app/ActionForm
 import { Turnstile } from '@/components/app/Turnstile';
 import styles from '@/components/app/app.module.css';
 import { Logo } from '@/components/brand/Logo';
-import { Alert } from '@/components/ui/Alert';
 import { Card } from '@/components/ui/Card';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import { signupInvitation } from '@/lib/api/auth';
 import { getCurrentUser, safeNextPath } from '@/lib/auth/session';
 import { WEBAPPS } from '@/lib/webapps';
 import { homeAfterSignIn } from '@/lib/webapp-request';
@@ -24,7 +22,6 @@ type PageProps = {
   params: Promise<{ locale: string }>;
   searchParams: Promise<{
     email?: string | string[];
-    invitation?: string | string[];
     sent?: string | string[];
     /** Single sign-on the authorize address to go back to, and the app. */
     next?: string | string[];
@@ -45,8 +42,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 /**
- * People create their own account here. `?email=` fills the email in, `?invitation=`
- * is the team's invitation (its email fixed, signed in at once), `?sent=` says the confirmation
+ * People create their own account here. `?email=` fills the email in, `?sent=` says the confirmation
  * email is on its way.
  */
 export default async function RegisterPage({ params, searchParams }: PageProps) {
@@ -61,8 +57,6 @@ export default async function RegisterPage({ params, searchParams }: PageProps) 
   const app = WEBAPPS.find((name) => name === firstParam(query.app));
   const siteKey = env.TURNSTILE_SITE_KEY;
   const sent = firstParam(query.sent);
-  const token = firstParam(query.invitation);
-  const invited = token ? await signupInvitation(token).catch(() => null) : null;
 
   return (
     <main className={styles.login}>
@@ -77,42 +71,20 @@ export default async function RegisterPage({ params, searchParams }: PageProps) 
           ) : (
             <>
               <h1 className={styles.title}>{t('title')}</h1>
-              <p className={styles.muted}>{invited ? t('invitedSubtitle') : t('subtitle')}</p>
-              {token && !invited ? <Alert tone="error">{t('invitationExpired')}</Alert> : null}
+              <p className={styles.muted}>{t('subtitle')}</p>
               <ActionForm action={registerAction} className={styles.form}>
                 <input type="hidden" name="locale" value={locale} />
                 {next ? <input type="hidden" name="next" value={next} /> : null}
                 {app ? <input type="hidden" name="app" value={app} /> : null}
-                {invited ? <input type="hidden" name="invitation" value={token} /> : null}
+                <FormInput name="name" label={t('name')} autoComplete="name" required />
                 <FormInput
-                  name="name"
-                  label={t('name')}
-                  autoComplete="name"
-                  defaultValue={invited?.name}
+                  name="email"
+                  type="email"
+                  label={t('email')}
+                  autoComplete="username"
+                  defaultValue={firstParam(query.email)}
                   required
                 />
-                {invited ? (
-                  <>
-                    <input type="hidden" name="email" value={invited.email} />
-                    <FormInput
-                      name="emailShown"
-                      type="email"
-                      label={t('email')}
-                      hint={t('invitedEmailHint')}
-                      defaultValue={invited.email}
-                      readOnly
-                    />
-                  </>
-                ) : (
-                  <FormInput
-                    name="email"
-                    type="email"
-                    label={t('email')}
-                    autoComplete="username"
-                    defaultValue={firstParam(query.email)}
-                    required
-                  />
-                )}
                 <FormInput
                   name="password"
                   type="password"
@@ -162,7 +134,7 @@ export default async function RegisterPage({ params, searchParams }: PageProps) 
                     autoComplete="off"
                   />
                 </div>
-                {siteKey && !invited ? <Turnstile siteKey={siteKey} locale={locale} /> : null}
+                {siteKey ? <Turnstile siteKey={siteKey} locale={locale} /> : null}
                 <SubmitButton block pendingLabel={t('submitting')}>
                   {t('submit')}
                 </SubmitButton>
