@@ -6,7 +6,7 @@ Context for anyone working in this repository. Read `docs/architecture.md` befor
 
 Neoqlick is a set of 18+ web apps on `neoqlick.com`: **Cruising** (a map and community of cruising spots), **Swipe** (photo swiping and chat) and **Videochat** (random video chat), with one account system and one moderation panel. Tagline: *Closer than you think* (always in English, sentence case, never translated, never placed next to the logo; the constant is `neoqlick-frontend/src/lib/neoqlick-tagline.ts`).
 
-Neoqlick is its own product. It has no runtime link to Codeqlick (another studio of the same owner): no shared database, API, accounts, secrets or deploys, and **the word "Codeqlick" never appears in this repository's pages, emails, messages or assets** (tests enforce it). The code began as a copy of Codeqlick's Neoqlick parts; Codeqlick's `docs/architecture.md` is background only, and `docs/architecture.md` here lists the mapping of its section and decision numbers (section 15), because some code comments still cite them.
+Neoqlick is its own product, split off in November 2026 from another product of the same owner. It shares nothing with it: no database, API, accounts, secrets, DNS credentials, coturn, Umami or deploys, no script reads another project's files, and **the word "Codeqlick" never appears in this repository's pages, emails, messages or assets** (tests enforce it). Some code comments still cite the numbers of the original product's architecture; ignore them.
 
 | Folder | What | Status |
 |---|---|---|
@@ -71,14 +71,14 @@ Run checks with `npm run lint`, `npm run format:check`, `npm run typecheck`, `np
 
 ## Next steps (in order)
 
-1. **Deploy to the VPS.** `deploy/` (compose project `neoqlick-prod`, Nginx sites per host, certificates, coturn, env template, runbook) and a deploy workflow. Architecture 13 is the spec; write any missing detail there first.
-2. **Cut-over.** Copy the NEOQLICK realm's data and files from Codeqlick's database to Neoqlick's (decision 6), then switch Nginx.
+1. **Switch the hosts** (owner steps in `deploy/README.md`, section A): new secrets, firewall, merge, `deploy/switch-to-neoqlick.sh`, Umami, the administrator.
+2. **Start from scratch:** Neoqlick has no data to move (decision 28); the owner registers again.
 3. **Owner tasks outside the code:** the OVH mailbox `hello@neoqlick.com` with SPF, DKIM and DMARC; DNS `A` records for every host; Neoqlick's ExoClick zones (Swipe's IDs are empty); Turnstile hostnames; VAPID keys; the operator's legal variables.
 4. **Planned apps work** (not built, architecture 7): one inbox and notification centre, calls from a conversation, linked profiles.
 5. **A Neoqlick roadmap in Notion** for `/next-feature`.
 
 ## Production
 
-Planned. It will live on the shared OVH VPS under `/srv/neoqlick` (own user, compose project, database, volumes and `.env`), at https://neoqlick.com, https://account.neoqlick.com, the three app hosts, https://admin.neoqlick.com and https://api.neoqlick.com. The setup, the deploy script and the runbook will be in `deploy/README.md` once the deploy PR lands. Other projects on that server (Codeqlick under `/srv/codeqlick`, `/srv/domfeliu`, `/srv/circlesfera*`) are not ours: don't touch them.
+On the shared OVH VPS under `/srv/neoqlick` (user `nqadmin`, compose project `neoqlick-prod`; web `127.0.0.1:3030`, API `127.0.0.1:4030`, Umami `127.0.0.1:3040`; coturn on 3479 and 49500-49740/udp), at https://neoqlick.com, https://account.neoqlick.com, the three app hosts, https://admin.neoqlick.com, https://api.neoqlick.com and https://stats.neoqlick.com. Everything is Neoqlick's own: database, volumes, `.env` and its secrets, coturn, Umami; nothing is shared with other projects on that server (`/srv/codeqlick`, `/srv/domfeliu`, `/srv/circlesfera*`: not ours, don't touch them, and no script here reads them). To release: merge to `main`; the Deploy workflow (`.github/workflows/deploy.yml`) runs `./deploy/deploy.sh` on the server once CI passes. A change with no CI (only `deploy/` or docs) needs the workflow run by hand. Agents never deploy, never SSH in to change anything and never run the deploy scripts: they write the owner's steps in the pull request. Setup, secrets rotation, firewall, switching the hosts, Umami and rollback are in `deploy/README.md`. Neoqlick has no OVH API keys: DNS records are added by hand in the OVH manager.
 
-Outgoing email goes through OVH's SMTP (`ssl0.ovh.net:465`) as `hello@neoqlick.com`; the settings will live in `/srv/neoqlick/.env`. Every email is plain text plus branded HTML (`neoqlick-backend/src/modules/mail/email-layout.ts`).
+Outgoing email goes through OVH's SMTP (`ssl0.ovh.net:465`) as `hello@neoqlick.com`; the settings live in `/srv/neoqlick/.env`. Every email is plain text plus branded HTML (`neoqlick-backend/src/modules/mail/email-layout.ts`).

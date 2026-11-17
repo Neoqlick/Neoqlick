@@ -11,9 +11,9 @@ export class SecretBox {
 
   /** `purpose` separates the keys of different uses of the same master secret. */
   constructor(masterSecret: string, purpose = 'two-factor-secret-v1') {
-    // The salt is the label the key has always used: changing it would make every stored
-    // authenticator secret unreadable (and break copying accounts from the former API).
-    this.key = Buffer.from(hkdfSync('sha256', masterSecret, 'codeqlick', purpose, 32));
+    // The salt is Neoqlick's own label: changing it would make every stored authenticator secret
+    // unreadable.
+    this.key = Buffer.from(hkdfSync('sha256', masterSecret, 'neoqlick', purpose, 32));
   }
 
   seal(plaintext: string): string {

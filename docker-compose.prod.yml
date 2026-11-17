@@ -67,11 +67,12 @@ services:
       SITE_URL: ${SITE_URL}
       ACCOUNT_URL: ${ACCOUNT_URL:-}
       PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api.neoqlick.com/v1}
-      # Signs access tokens. It is the same value Codeqlick's API used for the NEOQLICK accounts: the
-      # two-step verification secrets migrated from it are encrypted with it.
+      # Signs access tokens and keys the encryption of two-step verification secrets. Generated for
+      # this stack only (deploy/setup-server.sh); changing it signs everybody out and locks accounts
+      # with two-step verification out of their authenticator codes.
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
       # Keys the email hashes kept after serious 18+ suspensions (architecture 4.16, decision 120).
-      # setup-server.sh sets it to what Codeqlick's API used, so migrated hashes keep matching.
+      # Generated for this stack only; never change it afterwards (the stored hashes would match nothing).
       ADULT_BAN_HASH_KEY: ${ADULT_BAN_HASH_KEY:-}
       SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST in .env}
       SMTP_PORT: ${SMTP_PORT:-587}
@@ -91,12 +92,11 @@ services:
       # New passwords are refused when they appear in a known data breach (Have I Been Pwned,
       # k-anonymity; fails open).
       PASSWORD_BREACH_CHECK: ${PASSWORD_BREACH_CHECK:-true}
-      # Passkeys: the relying party is the apex, so one passkey works on every host. It must stay
-      # neoqlick.com for the passkeys migrated from Codeqlick to keep working.
+      # Passkeys: the relying party is the apex, so one passkey works on every host.
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-neoqlick.com}
       WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-}
-      # Video chat (architecture 4.7): the page allowed to open its WebSocket, coturn's shared
-      # secret and the STUN/TURN URLs browsers get. coturn itself still runs in Codeqlick's stack.
+      # Video chat (architecture 6.1): the page allowed to open its WebSocket, coturn's shared
+      # secret and the STUN/TURN URLs browsers get (the `coturn` service below).
       VIDEOCHAT_ORIGINS: ${VIDEOCHAT_ORIGINS:-https://videochat.neoqlick.com}
       VIDEOCHAT_AGE_VERIFICATION_REQUIRED: ${VIDEOCHAT_AGE_VERIFICATION_REQUIRED:-false}
       TURN_SECRET: ${TURN_SECRET:-}
@@ -146,8 +146,8 @@ services:
       NEXT_PUBLIC_SITE_URL: ${SITE_URL}
       ACCOUNT_URL: ${ACCOUNT_URL:-}
       PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api.neoqlick.com/v1}
-      # Analytics: the site proxies the tracker to Umami; off while UMAMI_URL is empty (deploy/README.md,
-      # "Analytics").
+      # Analytics: the site proxies the tracker to this stack's own Umami (the `umami` service);
+      # off while UMAMI_URL or UMAMI_WEBSITE_ID is empty (deploy/README.md, "Analytics").
       UMAMI_URL: ${UMAMI_URL:-}
       UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
       # Legal pages and the footer's operator: hidden until LEGAL_OWNER_NAME is set.
@@ -162,6 +162,79 @@ services:
     ports:
       - "127.0.0.1:${WEB_PORT:-3030}:3000"
 
+  # Video chat's TURN server (architecture 6.1): host network, so the relay range is real UDP
+  # ports of the VPS. Its ports are its own: 3479 (not 3478) and 49500-49740 (not 49160-49400).
+  # Credentials are short-lived HMACs of TURN_SECRET made by the API. Firewall: 3479/udp+tcp and
+  # 49500:49740/udp (deploy/README.md; deploy/setup-server.sh opens them when ufw is active).
+  coturn:
+    image: coturn/coturn:4.18.0-alpine
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - --listening-port=3479
+      # Unused alternate port (RFC 5780), moved off the default 3480 on purpose.
+      - --alt-listening-port=3481
+      - --external-ip=${SITES_SERVER_IP:?set SITES_SERVER_IP in .env}
+      - --realm=videochat.neoqlick.com
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:?set TURN_SECRET in .env}
+      - --min-port=49500
+      - --max-port=49740
+      - --fingerprint
+      - --no-cli
+      - --no-tls
+      # DTLS listeners are off by default since coturn 4.18 (the old --no-dtls flag is gone).
+      - --no-multicast-peers
+      # Never relay to the server itself or private networks (no SSRF through TURN).
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=${SITES_SERVER_IP}
+      - --user-quota=12
+      - --total-quota=1200
+      - --log-file=stdout
+
+  # Cookieless analytics (Umami) with its own database, apart from the platform's. The site reaches
+  # it inside this stack's Docker network (UMAMI_URL=http://umami:3000); the dashboard listens on
+  # 127.0.0.1 only and Nginx serves it at stats.neoqlick.com.
+  umami-db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD:?set UMAMI_DB_PASSWORD in .env}
+      POSTGRES_DB: umami
+    volumes:
+      - umami-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U umami -d umami"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  umami:
+    image: ghcr.io/umami-software/umami:3.4.0
+    restart: unless-stopped
+    init: true
+    depends_on:
+      umami-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD}@umami-db:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:?set UMAMI_APP_SECRET in .env}
+      DISABLE_TELEMETRY: "1"
+    ports:
+      - "127.0.0.1:${UMAMI_PORT:-3040}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/api/heartbeat > /dev/null"]
+      interval: 30s
+      timeout: 5s
+      start_period: 1m
+
 volumes:
   db-data:
   # Profile photos.
@@ -170,3 +243,5 @@ volumes:
   swipe-data:
   # Cruising's photos and videos (not in the backups, on purpose).
   cruising-data:
+  # Umami's database: page-view statistics.
+  umami-db-data:
