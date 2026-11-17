@@ -1,0 +1,223 @@
+import { createHmac } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from './env.schema.js';
+import { WEBAPPS, type Webapp } from '../common/webapps.js';
+
+/** Typed, read-only accessors over the validated environment. */
+@Injectable()
+export class AppConfigService {
+  constructor(private readonly config: ConfigService) {}
+
+  /** Values were validated (and defaulted) by validateEnv at boot. */
+  private get<K extends keyof Env>(key: K): Env[K] {
+    return this.config.get<Env[K]>(key) as Env[K];
+  }
+
+  get nodeEnv(): Env['NODE_ENV'] {
+    return this.get('NODE_ENV');
+  }
+
+  get isProduction(): boolean {
+    return this.nodeEnv === 'production';
+  }
+
+  get isDevelopment(): boolean {
+    return this.nodeEnv === 'development';
+  }
+
+  get isTest(): boolean {
+    return this.nodeEnv === 'test';
+  }
+
+  /** Where emails are also written in tests (browser tests read them); never outside tests. */
+  get mailOutboxDir(): string | undefined {
+    return this.isTest ? this.get('MAIL_OUTBOX_DIR') : undefined;
+  }
+
+  get port(): number {
+    return this.get('PORT');
+  }
+
+  get databaseUrl(): string {
+    return this.get('DATABASE_URL');
+  }
+
+  /** Allowed origins (CORS_ORIGINS). */
+  get corsOrigins(): string[] {
+    return this.get('CORS_ORIGINS');
+  }
+
+  /** Public URL of the portal, without a trailing slash (links in emails). */
+  get siteUrl(): string {
+    return this.get('SITE_URL');
+  }
+
+  /** The account host (decision 108), without a trailing slash: account.<SITE_URL's host>. */
+  get accountUrl(): string {
+    return this.get('ACCOUNT_URL') ?? this.siteUrl.replace('://', '://account.');
+  }
+
+  /** The API as browsers and email clients reach it, without a trailing slash. */
+  get publicApiUrl(): string {
+    return this.get('PUBLIC_API_URL').replace(/\/+$/, '');
+  }
+
+  /** Account terms version a sign-up accepts. */
+  get termsVersion(): string {
+    return this.get('TERMS_VERSION');
+  }
+
+  /** The operator of the apps: the trade name and the owner's data (emails' footer). */
+  get legal(): { tradeName: string; ownerName?: string; taxId?: string; address?: string } {
+    return {
+      tradeName: this.get('LEGAL_TRADE_NAME') ?? 'Neoqlick',
+      ownerName: this.get('LEGAL_OWNER_NAME'),
+      taxId: this.get('LEGAL_OWNER_TAX_ID'),
+      address: this.get('LEGAL_OWNER_ADDRESS'),
+    };
+  }
+
+  get jwtAccessSecret(): string {
+    return this.get('JWT_ACCESS_SECRET');
+  }
+
+  /** Key of the 18+ apps' banned-email hashes (decision 120): its own, or derived from the JWT secret. */
+  get adultBanHashKey(): string {
+    return (
+      this.get('ADULT_BAN_HASH_KEY') ??
+      createHmac('sha256', this.jwtAccessSecret).update('adult-ban-hash-v1').digest('hex')
+    );
+  }
+
+  /** Access token lifetime in seconds. */
+  get jwtAccessTtl(): number {
+    return this.get('JWT_ACCESS_TTL');
+  }
+
+  get refreshTokenTtlDays(): number {
+    return this.get('REFRESH_TOKEN_TTL_DAYS');
+  }
+
+  get smtp(): {
+    host: string;
+    port: number;
+    secure: boolean;
+    user: string | undefined;
+    password: string | undefined;
+  } {
+    return {
+      host: this.get('SMTP_HOST'),
+      port: this.get('SMTP_PORT'),
+      secure: this.get('SMTP_SECURE'),
+      user: this.get('SMTP_USER'),
+      password: this.get('SMTP_PASSWORD'),
+    };
+  }
+
+  get mailFrom(): string {
+    return this.get('MAIL_FROM');
+  }
+
+  /** The team's inbox (digests, new reports). */
+  get teamNotifyTo(): string {
+    return this.get('TEAM_NOTIFY_TO');
+  }
+
+  /** Passkeys' relying party ID (decision 104): `neoqlick.com` in production. */
+  get webauthnRpId(): string {
+    return this.get('WEBAUTHN_RP_ID') ?? (this.isProduction ? 'neoqlick.com' : 'localhost');
+  }
+
+  /** Origins a passkey ceremony may come from: the portal, the account host, every app and the admin. */
+  get webauthnOrigins(): string[] {
+    const configured = (this.get('WEBAUTHN_ORIGINS') ?? '')
+      .split(',')
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
+      .filter((origin) => origin.length > 0);
+    if (configured.length > 0) return configured;
+    return [
+      ...new Set([
+        this.siteUrl,
+        this.accountUrl,
+        this.siteUrl.replace('://', '://admin.'),
+        ...WEBAPPS.map((app) => this.webappUrl(app)),
+      ]),
+    ];
+  }
+
+  get adminTwoFactorRequired(): boolean {
+    return this.get('ADMIN_TWO_FACTOR_REQUIRED');
+  }
+
+  get passwordBreachCheck(): boolean {
+    return this.get('PASSWORD_BREACH_CHECK');
+  }
+
+  get uploadsDir(): string {
+    return this.get('UPLOADS_DIR');
+  }
+
+  get swipeUploadsDir(): string {
+    return this.get('SWIPE_UPLOADS_DIR');
+  }
+
+  /** Cruising's photos and videos (architecture 4.15, phase 4). */
+  get cruisingUploadsDir(): string {
+    return this.get('CRUISING_UPLOADS_DIR');
+  }
+
+  /** Version of Cruising's rules and terms (architecture 4.15). */
+  get cruisingTermsVersion(): string {
+    return this.get('CRUISING_TERMS_VERSION');
+  }
+
+  /** Free space floors of the disk guard, in bytes (decision 49). */
+  get disk(): { lowBytes: number; minBytes: number } {
+    const gb = 1024 ** 3;
+    return { lowBytes: this.get('DISK_LOW_GB') * gb, minBytes: this.get('DISK_MIN_GB') * gb };
+  }
+
+  /** Origins allowed to open the video chat's WebSocket: VIDEOCHAT_ORIGINS plus its own host. */
+  get videochatOrigins(): string[] {
+    const configured = this.get('VIDEOCHAT_ORIGINS');
+    const own = this.webappUrl('videochat');
+    return configured.includes(own) ? configured : [...configured, own];
+  }
+
+  /** The video chat needs a verified age (not only a declared one). */
+  get videochatAgeVerificationRequired(): boolean {
+    return this.get('VIDEOCHAT_AGE_VERIFICATION_REQUIRED');
+  }
+
+  /** An app's public URL (architecture 6.3): the site's address with the app's subdomain. */
+  webappUrl(app: Webapp): string {
+    return this.siteUrl.replace('://', `://${app}.`);
+  }
+
+  /** STUN/TURN for calls: the URLs and coturn's shared secret (TURN needs both). */
+  get turn(): { urls: string[]; secret: string | undefined } {
+    const urls = (this.get('TURN_URLS') ?? '')
+      .split(',')
+      .map((url) => url.trim())
+      .filter((url) => url.length > 0);
+    return { urls, secret: this.get('TURN_SECRET') };
+  }
+
+  /** Web Push for the apps' notifications, when both VAPID keys are set. */
+  get vapid(): { publicKey: string; privateKey: string; subject: string } | undefined {
+    const publicKey = this.get('VAPID_PUBLIC_KEY');
+    const privateKey = this.get('VAPID_PRIVATE_KEY');
+    if (!publicKey || !privateKey) return undefined;
+    return { publicKey, privateKey, subject: this.get('VAPID_SUBJECT') };
+  }
+
+  /** Cloudflare Turnstile's secret key (architecture 4.3); undefined: no check. */
+  get turnstileSecret(): string | undefined {
+    return this.get('TURNSTILE_SECRET_KEY');
+  }
+
+  get logLevel(): Env['LOG_LEVEL'] {
+    return this.get('LOG_LEVEL');
+  }
+}
