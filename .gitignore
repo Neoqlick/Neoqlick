@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Generated
+codeqlick-backend/src/generated/
+next-env.d.ts
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.staging.example
+
+# Images uploaded from the admin panel in development
+codeqlick-backend/uploads/
+codeqlick-backend/swipe-uploads/
+codeqlick-backend/cruising-uploads/
+
+# Database dumps written by the production `backup` service
+/backups/
+
+# Codeqlick Cloud's deployments on the server (architecture 8.3)
+/cloud/
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Playwright (codeqlick-frontend)
+test-results/
+playwright-report/
+
+# Client sites published on the server (deploy/sites)
+/sites/
+
+# Managed client sites built locally by site-builder
+/.sites/
