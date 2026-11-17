@@ -4,7 +4,7 @@
 
 This document is the source of truth for how Neoqlick is built. The API and the website follow it; change it in the same pull request as any change that breaks it. A feature's spec goes here before its code.
 
-Neoqlick is a set of three 18+ web apps (Cruising, Swipe, Videochat) with one account system, one moderation panel and one brand, on `neoqlick.com`. The code started as a copy of the Neoqlick parts of the Codeqlick repository (decisions 1 and 3). This document replaces the Neoqlick sections of Codeqlick's architecture; the mapping to Codeqlick's numbers is in section 15.
+Neoqlick is a set of three 18+ web apps (Cruising, Swipe, Videochat) with one account system, one moderation panel and one brand, on `neoqlick.com`. It was split off in November 2026 from another product of the same owner and shares nothing with it (decisions 1 to 6 and 28 to 30).
 
 Conventions: "built" means the code exists in this repository. "Planned" means it is specified and not built. Nothing planned is described as if it worked.
 
@@ -29,10 +29,10 @@ Two deployables in one repository:
 |---|---|---|
 | `neoqlick-frontend/` | One Next.js app that serves every host of `neoqlick.com` by the host a request arrives on: portal, account, admin and the three apps | Node 24, port 3000 |
 | `neoqlick-backend/` | REST API and the video chat's WebSocket: accounts, the three apps, adult verification and suspensions, moderation | Node 24, port 4000 |
-| `deploy/` | Production stack on the OVH VPS under `/srv/neoqlick` | Planned (section 13) |
+| `deploy/` | Production stack on the OVH VPS under `/srv/neoqlick` | Deployed (section 13) |
 | `docs/` | This document | |
 
-Neoqlick has no relationship to Codeqlick at runtime: no shared database, API, accounts, tokens, secrets, deploys or admin panel (decisions 1 to 5). Nothing on a Neoqlick host links to a Codeqlick host and no page, email or asset says "Codeqlick" (decision 7).
+Neoqlick shares nothing with any other project: no database, API, accounts, tokens, secrets, DNS credentials, containers, coturn, analytics or admin panel (decisions 1 to 5 and 28 to 30). No page, email or asset mentions another brand (decision 7).
 
 ## 2. Principles
 
@@ -88,7 +88,7 @@ Neoqlick has no relationship to Codeqlick at runtime: no shared database, API, a
 
 Any other subdomain of the main host answers 404. A request by IP address or `localhost` is the portal and is never redirected. In development the hosts are `*.neoqlick.localhost:3000` (browsers resolve `*.localhost`), with `SITE_URL=http://neoqlick.localhost:3000`.
 
-Redirects from the old `*.codeqlick.com` app hosts (`cruising.`, `swipe.`, `videochat.`) are Codeqlick's Nginx's job and stay there for at least 12 months from 2026-11-17 (decision 10). Nothing in this repository serves them.
+Old hosts of the product Neoqlick was split from are not served or redirected by anything in this repository.
 
 ### 4.2 Host table and routing
 
@@ -366,7 +366,7 @@ The three apps share their safety rules, built (decisions 20 and 21). `AdultApp`
 - **No coming back with a new account.** Deleting an account with an active serious shared suspension keeps only `AdultBannedEmail` (`emailHash` = HMAC-SHA256 of the normalised email (trimmed, lower-cased, Gmail dots and `+tags` removed) keyed by `ADULT_BAN_HASH_KEY`, `category`, `expiresAt` = the suspension's end or 2 years for a permanent one). Entering any app with a matching email is refused with a neutral message. The hourly cleanup deletes expired rows; the team can delete one on an accepted appeal (`DELETE /admin/adult/banned-emails`, logged). Legal basis: legitimate interest in members' safety (GDPR art. 6.1.f).
 - **Cross-app history for the team:** `GET /admin/adult/users/:userId`: for each app whether and when the person entered, reports received and made, suspensions, how many people blocked them, the verification and its history. Report lists show "also reported in …". Only admins see it. Shared actions go to the activity log with target `adult`.
 - **Legal:** each app's terms and privacy policy has a section "Safety across Neoqlick's 18+ apps": a block applies in all three, a serious suspension applies in all three, one verification gives the badge in all three and its photo is kept privately while it stands, a keyed email hash is kept after a serious suspension, the team sees a person's history across the apps. The basis is legitimate interest (art. 6.1.f) plus the explicit consent given at entry (art. 9.2.a), which names it. **A lawyer should confirm** that tying cross-app safety to entry is acceptable for art. 9 data and review the texts.
-- **Planned, not built (decision 21):** one inbox across the apps; one notification centre across the apps (today `CruisingNotification` is Cruising's only); one push subscription table and routing across hosts; video calls started from a Cruising conversation or a Swipe match (`AdultCall`, running in Videochat's host); optional linked profiles (`AdultLink`: one name, one photo, reciprocal "Also on" links, on their own consent); Swipe and Videochat at Cruising's level (offline page, six languages). The full specification lives in Codeqlick's architecture sections 4.16 phases 2 to 5 and decisions 115 to 118; before building any of them, copy and adapt it here first.
+- **Planned, not built (decision 21):** one inbox across the apps; one notification centre across the apps (today `CruisingNotification` is Cruising's only); one push subscription table and routing across hosts; video calls started from a Cruising conversation or a Swipe match (`AdultCall`, running in Videochat's host); optional linked profiles (`AdultLink`: one name, one photo, reciprocal "Also on" links, on their own consent); Swipe and Videochat at Cruising's level (offline page, six languages). Before building any of them, specify it here first.
 
 ## 8. Admin and moderation
 
@@ -545,9 +545,9 @@ Neoqlick has its own ExoClick account, separate from any other of the owner's.
 ## 13. Environments and deployment
 
 - **Development:** `docker compose up --build -d` from the repository root starts `db` (PostgreSQL 18), `mailpit` (SMTP :1025, inbox :8025) and `api` (:4000, Swagger at `/docs`, hot reload from the bind-mounted `neoqlick-backend/`). The `web` service in `docker-compose.yml` is still commented out ("joins here once the website lands"): until it is enabled, run the website on the host (`npm run dev` in `neoqlick-frontend`, with `SITE_URL=http://neoqlick.localhost:3000`). Host ports can be overridden in a git-ignored root `.env` (`API_PORT`, `DB_PORT`, `SMTP_PORT`, `MAILPIT_PORT`, `WEB_PORT`).
-- **Production (planned, `deploy/` PR):** the same OVH VPS that hosts other projects, isolated by user, compose project and volumes. Neoqlick lives under `/srv/neoqlick` with its own deploy user, compose project `neoqlick-prod`, PostgreSQL container and volume, uploads volumes (Swipe's and Cruising's are out of the backups, being private media), `.env` and backups; the web container on `127.0.0.1:3010`-style loopback ports of its own and the API likewise (the exact ports are fixed in `deploy/README.md`, which must not clash with Codeqlick's). Nginx has a site per host (`neoqlick.com` and `www`, `account.`, `cruising.`, `swipe.`, `videochat.` with its `/ws` block to the API, `admin.`, `api.`), Let's Encrypt certificates for each name, 1 MB request bodies except 100 MB on Cruising's media upload route. The API image has `ffmpeg`. coturn serves the video chat's TURN. Merging to `main` is meant to deploy through a workflow, like Codeqlick's, once that PR exists; until then there is no deploy and agents never deploy.
-- **DNS and third parties (owner tasks):** `A` records for `@`, `www`, `account`, `api`, `cruising`, `swipe`, `videochat`, `admin` to the VPS; the OVH mailbox `hello@neoqlick.com` and its SPF, DKIM and DMARC; Neoqlick's ExoClick sites; Cloudflare Turnstile hostnames (`neoqlick.com` and its subdomains); VAPID keys; the operator's legal variables.
-- **Cut-over (planned, decision 6):** the NEOQLICK accounts, sessions, passkeys, app data and uploaded files that live in Codeqlick's database are copied into Neoqlick's database and volume by a one-off script (dry run by default, row counts compared), then removed from Codeqlick's; Codeqlick's Nginx keeps the 301 redirects of the old app hosts. The script lives in whichever repository runs it and is removed when the cut-over is done. Order: the Neoqlick stack deployed beside Codeqlick but not routed; the copy; the Nginx switch and checks; Codeqlick's clean-up pull request.
+- **Production:** the OVH VPS, isolated from every other project on it by user, compose project, volumes, ports and secrets. Neoqlick lives under `/srv/neoqlick` with its own deploy user (`nqadmin`), compose project `neoqlick-prod`, PostgreSQL container and volume, uploads volumes (Swipe's and Cruising's are out of the backups, being private media), `.env` and backups. Loopback ports: web `127.0.0.1:3030`, API `127.0.0.1:4030`, Umami `127.0.0.1:3040`. Services: `db`, `backup`, `api` (with `ffmpeg`), `web`, `coturn` (host network, `3479/tcp+udp`, relay `49500-49740/udp`, realm `videochat.neoqlick.com`, its own `TURN_SECRET`) and `umami` + `umami-db` (its own database, served at `stats.neoqlick.com`; the site proxies the tracker to it inside the Compose network). Nginx has a site per host (`neoqlick.com` and `www`, `account.`, `cruising.`, `swipe.`, `videochat.` with its `/ws` block to the API, `admin.`, `stats.`, and `api.`, which proxies only to the API), Let's Encrypt certificates for each name, 1 MB request bodies except 100 MB on Cruising's media upload route. The sites come from `deploy/nginx/*.template`. Merging to `main` deploys through `.github/workflows/deploy.yml`; agents never deploy. The firewall must allow `3479/tcp`, `3479/udp` and `49500:49740/udp` (`deploy/setup-server.sh` opens them when ufw is active).
+- **DNS and third parties (owner tasks):** `A` records for `@`, `www`, `account`, `api`, `cruising`, `swipe`, `videochat`, `stats`, `admin` to the VPS, added by hand in the OVH manager (Neoqlick holds no DNS API keys); the OVH mailbox `hello@neoqlick.com` and its SPF, DKIM and DMARC; Neoqlick's ExoClick sites; Cloudflare Turnstile hostnames (`neoqlick.com` and its subdomains); VAPID keys; the operator's legal variables.
+- **Start (decision 28):** Neoqlick starts from an empty database, with new secrets generated for it alone (`deploy/setup-server.sh`; `deploy/rotate-secrets.sh` replaced the ones of a server set up earlier). The hosts are routed to this stack by `deploy/switch-to-neoqlick.sh` (own Nginx sites from the templates, existing certificates kept, a backup of the sites it replaces, `--rollback`); there is no data to move and so no maintenance window. The first administrator is created with the seed script.
 - **Single server:** everything runs on the one VPS; no extra servers and no off-server backups for now (decision 26).
 
 ## 14. Quality gates (CI)
@@ -564,56 +564,37 @@ Browser tests (`npm run test:e2e` in `neoqlick-frontend`, Playwright) run agains
 
 ## 15. Decisions log
 
-The log restarts at 1. "CQ n" is the number in Codeqlick's `docs/architecture.md`, so comments in this code that still say "decision 114" or "architecture 4.15" can be resolved with the tables below.
+The log restarts at 1. Some comments in the code still cite the numbers of the product Neoqlick was split from; they have no meaning here.
 
 | # | Decision | Why |
 |---|---|---|
-| 1 | Neoqlick lives in its own repository, `Neoqlick/Neoqlick` (GitHub organisation Neoqlick), with `neoqlick-backend/` and `neoqlick-frontend/` (CQ 132) | Owner's decision (2026-11-17). Two products' code, access and history stay apart |
-| 2 | Its own API process and PostgreSQL database; no realms: one user base, one brand (CQ 133; CQ 124 not carried over) | A full separation: no shared tables, keys or deploys |
-| 3 | The code started as a copy of Codeqlick's Neoqlick parts, not a shared package (CQ 135) | Two products that will diverge; a shared package would couple their releases |
-| 4 | Same OVH VPS under `/srv/neoqlick`: own user, compose project, database, volumes, `.env`, Nginx sites (CQ 136) | The single-server rule stands; isolation by user, project and volume |
-| 5 | Own moderation panel at `admin.neoqlick.com` with its own administrators (CQ 134; supersedes CQ 126) | The owner's two products must not see each other's people |
-| 6 | At cut-over the NEOQLICK realm's data and files are copied to Neoqlick's database and volume, then removed from Codeqlick's (CQ 137) | Real accounts exist since 2026-11-17 |
-| 7 | Brand: logo "Connection", violet `#7C3AED` and coral `#FF5A7A`, Montserrat for headings, tagline "Closer than you think" (English only, never beside the logo); no Codeqlick anywhere, enforced by tests (CQ 125) | A person using Neoqlick never sees another brand; the tagline is identical in every language |
-| 8 | Email as `Neoqlick <hello@neoqlick.com>` through OVH's SMTP, own mailbox, SPF/DKIM/DMARC and layout; push with its own VAPID subject (CQ 128) | Deliverability and brand |
-| 9 | Legal operator is "Neoqlick", trade name of the owner (sole trader), from `LEGAL_*` variables; the legal pages render only with a holder name; terms accepted at sign-up and at each app's entry (CQ 129) | If a company is created later only the variables change |
-| 10 | The old `*.codeqlick.com` app hosts answer 301 to the new hosts from Codeqlick's Nginx for at least 12 months (CQ 130) | Keeps rankings and old links working |
-| 11 | TypeScript 7.0.2 with `tsc` only (no Nest CLI), Prisma 7.10.1, Node 24 LTS (CQ 19) | The Go compiler type-checks fast; 7.0 has no programmatic API |
-| 12 | Strict CSP with a nonce and `'strict-dynamic'`, report-only first behind `CSP_ENFORCE`; HSTS with `includeSubDomains`, no `preload`; the Permissions-Policy denies every capability except where an app needs it (CQ 109) | Third-party ad scripts make CSP the main XSS defence |
-| 13 | One account site; every other host gets its own session by an authorization-code flow with PKCE (one-time hashed codes, 60 s, fixed callbacks), never a shared parent-domain cookie (CQ 108) | One place for sign-in, two-step verification and passkeys; hosts stay isolated |
-| 14 | Passkeys (WebAuthn) with `neoqlick.com` as relying party; a passkey counts as both factors; admins still need an authenticator app (CQ 104) | Phishing-proof and faster |
-| 15 | New passwords are checked against Have I Been Pwned with k-anonymity, failing open (CQ 56) | NIST 800-63B; credential stuffing |
-| 16 | Videochat: signaling in the API over a WebSocket with a single-use ticket; media browser to browser with our own coturn; explicit content allowed between consenting adults (CQ 21, 22) | Reuses accounts, bans and moderation; tokens stay out of the browser |
-| 17 | Swipe: 18+ photo swiping, declared age, every photo reviewed before it goes live, verification before uploading (CQ 27) | Zero budget for a paid age-verification provider; the review compensates |
-| 18 | No payments, no Stripe, no paid tiers in the apps; the CSP has no payment origin | Stripe does not allow adult businesses; nothing here charges (CQ 88's note) |
-| 19 | Cruising: directory plus social network; every spot reviewed before going live; nicknames changeable with a 14-day hold; favourites and alerts that never say who; photos and videos published at once and reviewed afterwards; meetups, busiest hours, traveller mode, safety alerts, sexual health opt-in, "check on me" timer, winks, notification centre, private albums, city rooms, six languages (CQ 78, 83–103) | Owner's requests, 2026-11-15 to 17; each reuses Swipe's patterns and the members-only rule |
-| 20 | Shared adult safety: blocks written into the three apps, one verification per account, serious suspensions (MINOR, NON_CONSENSUAL, ILLEGAL) applied in the three, a keyed email hash after a serious suspension, cross-app history for the team, legal basis art. 6.1.f plus explicit consent (CQ 112, 113, 114, 119, 120) | A person removed for sexual content involving minors must not stay in a sister app on the same account |
-| 21 | Inbox, notification centre, cross-app push, video calls from a conversation, linked profiles and Swipe/Videochat at Cruising's level are specified in Codeqlick's architecture and **not built** (CQ 115–118) | Each needs its spec copied here and adapted before code |
-| 22 | ExoClick banners only, never with a call, zones per app; Neoqlick's own ExoClick account; the verification tag on the portal and the three app hosts; only ad hosts widen the CSP (CQ 4.7 and 4.10 ads) | Ads are the only revenue, and the least intrusive format |
-| 23 | Declared age: the date of birth is checked ≥ 18 and not stored; no identity document; safeguards rest on the team's review and the optional verification badge (CQ 22, 27, 78) | Zero budget; minimises special category data |
-| 24 | Six languages on the portal, the account host and Cruising; English and Spanish on Swipe, Videochat and the admin; machine-made translations to be reviewed (CQ 103) | Cruising is worldwide and each language multiplies what search engines index |
-| 25 | **No AI attribution:** no `Co-Authored-By: Claude…` or `Claude-Session:` trailers, no "Generated with" footers or session links in commits, PRs or comments, no `claude/…` branch names; commits are made as the owner; `.claude/settings.json` turns the footers off and the Attribution CI check blocks the merge (CQ 82) | Owner's rule |
+| 1 | Neoqlick lives in its own repository, `Neoqlick/Neoqlick` (GitHub organisation Neoqlick), with `neoqlick-backend/` and `neoqlick-frontend/` | Owner's decision (2026-11-17). Two products' code, access and history stay apart |
+| 2 | Its own API process and PostgreSQL database; no realms: one user base, one brand | A full separation: no shared tables, keys or deploys |
+| 3 | The code started as a copy of the parts of the original product that became Neoqlick, not a shared package | Two products that will diverge; a shared package would couple their releases |
+| 4 | Same OVH VPS under `/srv/neoqlick`: own user, compose project, database, volumes, `.env`, Nginx sites | The single-server rule stands; isolation by user, project and volume |
+| 5 | Own moderation panel at `admin.neoqlick.com` with its own administrators | The owner's two products must not see each other's people |
+| 6 | **Superseded by 28:** no data is copied from anywhere | Owner's decision (2026-11-17): two projects that share nothing |
+| 7 | Brand: logo "Connection", violet `#7C3AED` and coral `#FF5A7A`, Montserrat for headings, tagline "Closer than you think" (English only, never beside the logo); no other brand anywhere, enforced by tests | A person using Neoqlick never sees another brand; the tagline is identical in every language |
+| 8 | Email as `Neoqlick <hello@neoqlick.com>` through OVH's SMTP, own mailbox, SPF/DKIM/DMARC and layout; push with its own VAPID subject | Deliverability and brand |
+| 9 | Legal operator is "Neoqlick", trade name of the owner (sole trader), from `LEGAL_*` variables; the legal pages render only with a holder name; terms accepted at sign-up and at each app's entry | If a company is created later only the variables change |
+| 10 | Superseded by 28: Neoqlick does nothing about the old hosts of the product it was split from | They are not ours |
+| 11 | TypeScript 7.0.2 with `tsc` only (no Nest CLI), Prisma 7.10.1, Node 24 LTS | The Go compiler type-checks fast; 7.0 has no programmatic API |
+| 12 | Strict CSP with a nonce and `'strict-dynamic'`, report-only first behind `CSP_ENFORCE`; HSTS with `includeSubDomains`, no `preload`; the Permissions-Policy denies every capability except where an app needs it | Third-party ad scripts make CSP the main XSS defence |
+| 13 | One account site; every other host gets its own session by an authorization-code flow with PKCE (one-time hashed codes, 60 s, fixed callbacks), never a shared parent-domain cookie | One place for sign-in, two-step verification and passkeys; hosts stay isolated |
+| 14 | Passkeys (WebAuthn) with `neoqlick.com` as relying party; a passkey counts as both factors; admins still need an authenticator app | Phishing-proof and faster |
+| 15 | New passwords are checked against Have I Been Pwned with k-anonymity, failing open | NIST 800-63B; credential stuffing |
+| 16 | Videochat: signaling in the API over a WebSocket with a single-use ticket; media browser to browser with our own coturn; explicit content allowed between consenting adults | Reuses accounts, bans and moderation; tokens stay out of the browser |
+| 17 | Swipe: 18+ photo swiping, declared age, every photo reviewed before it goes live, verification before uploading | Zero budget for a paid age-verification provider; the review compensates |
+| 18 | No payments, no Stripe, no paid tiers in the apps; the CSP has no payment origin | Stripe does not allow adult businesses; nothing here charges |
+| 19 | Cruising: directory plus social network; every spot reviewed before going live; nicknames changeable with a 14-day hold; favourites and alerts that never say who; photos and videos published at once and reviewed afterwards; meetups, busiest hours, traveller mode, safety alerts, sexual health opt-in, "check on me" timer, winks, notification centre, private albums, city rooms, six languages | Owner's requests, 2026-11-15 to 17; each reuses Swipe's patterns and the members-only rule |
+| 20 | Shared adult safety: blocks written into the three apps, one verification per account, serious suspensions (MINOR, NON_CONSENSUAL, ILLEGAL) applied in the three, a keyed email hash after a serious suspension, cross-app history for the team, legal basis art. 6.1.f plus explicit consent | A person removed for sexual content involving minors must not stay in a sister app on the same account |
+| 21 | Inbox, notification centre, cross-app push, video calls from a conversation, linked profiles and Swipe/Videochat at Cruising's level are **not built** | Each needs its spec copied here and adapted before code |
+| 22 | ExoClick banners only, never with a call, zones per app; Neoqlick's own ExoClick account; the verification tag on the portal and the three app hosts; only ad hosts widen the CSP | Ads are the only revenue, and the least intrusive format |
+| 23 | Declared age: the date of birth is checked ≥ 18 and not stored; no identity document; safeguards rest on the team's review and the optional verification badge | Zero budget; minimises special category data |
+| 24 | Six languages on the portal, the account host and Cruising; English and Spanish on Swipe, Videochat and the admin; machine-made translations to be reviewed | Cruising is worldwide and each language multiplies what search engines index |
+| 25 | **No AI attribution:** no `Co-Authored-By: Claude…` or `Claude-Session:` trailers, no "Generated with" footers or session links in commits, PRs or comments, no `claude/…` branch names; commits are made as the owner; `.claude/settings.json` turns the footers off and the Attribution CI check blocks the merge | Owner's rule |
 | 26 | Everything on one VPS for now; no extra servers or off-server backups | Owner's rule |
-| 27 | One design system: tokens, three button sizes, mobile rules, one header and one drawer per app (CQ 107, 123) | Consistency without changing the brand |
-
-### Mapping from Codeqlick's numbers
-
-| Codeqlick | Here |
-|---|---|
-| Architecture 4.3 (auth) | 5.3 |
-| 4.4 / 4.5 / 4.6 | 5.4 / 5.5 / 5.6 |
-| 4.7 (Videochat) / 4.10 (Swipe) / 4.15 (Cruising) | 6.1 / 6.2 / 6.3 |
-| 4.11 (errors log) | 5.8 |
-| 4.16 (adult apps) | 7 (phase 1) and the planned list in 7 (phases 2 to 5) |
-| 4.18 (Neoqlick) / 4.19 (the split) | 4, 8, 13 / decisions 1 to 6 |
-| 5 (API contract) | 9 |
-| 6.2 / 6.3 / 6.4 / 6.5 / 6.6 | 10.2 / 10.3 / 11 / 10.4 / 10.5 |
-| 7 (brand tokens) | 4.4 |
-| Decisions 19, 21, 22, 27, 49, 56 | 11, 16, 16, 17, (disk guard: `DISK_LOW_GB`, 6.3), 15 |
-| Decisions 78, 83–103 | 19 (and 24 for 103) |
-| Decisions 104, 108, 109 | 14, 13, 12 |
-| Decisions 112, 113, 114, 119, 120 | 20 |
-| Decisions 115–118 | 21 |
-| Decisions 124–131 | 2, 5, 6, 7, 8, 9, 10 (CQ 124 not carried over; CQ 126 superseded by 5; CQ 127 is the old cleanup, not carried over; CQ 131 the old rollout) |
-| Decisions 132–137 | 1, 2, 5, 3, 4, 6 |
-| Decisions 107 / 123 / 82 | 27 / 27 / 25 |
+| 27 | One design system: tokens, three button sizes, mobile rules, one header and one drawer per app | Consistency without changing the brand |
+| 28 | **Fresh start, nothing shared:** Neoqlick starts from an empty database and volumes; no account, row or file is copied from any other project; every secret (`JWT_ACCESS_SECRET`, `ADULT_BAN_HASH_KEY`, `POSTGRES_PASSWORD`, `TURN_SECRET`, Umami's) is generated for Neoqlick alone, and the key-derivation salt of the two-step verification secrets is `neoqlick`. The only values moved once from another project's `.env` are Neoqlick's own (mailbox, push, Turnstile) | The owner re-registers; a shared secret would tie two products together |
+| 29 | **Own coturn and own Umami:** coturn is a `neoqlick-prod` service on its own ports (`3479`, relay `49500-49740`, realm `videochat.neoqlick.com`, own secret); Umami runs with its own database and is served at `stats.neoqlick.com` | No process, port or dashboard shared with another project |
+| 30 | **No other project's credentials, DNS keys or files:** no script reads `/srv/<other project>` or its containers; Neoqlick has no OVH API keys, so DNS records are added by hand in the OVH manager; the Nginx sites are Neoqlick's own templates (`deploy/switch-to-neoqlick.sh`) | Isolation must hold in both directions |
