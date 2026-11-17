@@ -1,0 +1,90 @@
+import { z } from 'zod';
+import { paginationSchema } from '../../common/schemas/common.schemas.js';
+
+/** What a log entry can be about. */
+export const ACTIVITY_TARGETS = [
+  'user',
+  'account',
+  'videochat',
+  'swipe',
+  'cruising',
+  /** The 18+ apps' shared safety (architecture 4.16). */
+  'adult',
+] as const;
+export type ActivityTarget = (typeof ACTIVITY_TARGETS)[number];
+
+/** Every action that is recorded, as `<target>.<verb>`. */
+export const ACTIVITY_ACTIONS = [
+  'user.created',
+  'user.updated',
+  'user.deleted',
+  'account.password_changed',
+  'account.two_factor_enabled',
+  'account.two_factor_disabled',
+  'account.passkey_added',
+  'account.passkey_renamed',
+  'account.passkey_deleted',
+  'account.sessions_revoked',
+  'account.registered',
+  'account.email_changed',
+  'account.username_changed',
+  'account.deleted',
+  'videochat.suspended',
+  'videochat.unsuspended',
+  'videochat.report_dismissed',
+  'videochat.appeal_accepted',
+  'videochat.appeal_rejected',
+  'videochat.age_verified',
+  'videochat.age_unverified',
+  'videochat.verification_approved',
+  'videochat.verification_rejected',
+  'videochat.verification_revoked',
+  'swipe.verification_approved',
+  'swipe.verification_rejected',
+  'swipe.photo_approved',
+  'swipe.photo_rejected',
+  'swipe.photo_hidden',
+  'swipe.report_dismissed',
+  'swipe.report_actioned',
+  'swipe.takedown_removed',
+  'swipe.takedown_closed',
+  'swipe.suspended',
+  'swipe.unsuspended',
+  'cruising.spot_approved',
+  'cruising.spot_rejected',
+  'cruising.spot_removed',
+  'cruising.spot_hidden',
+  'cruising.spot_edited',
+  'cruising.spot_created',
+  'cruising.spots_imported',
+  'cruising.health_center_created',
+  'cruising.health_center_updated',
+  'cruising.health_center_deleted',
+  'cruising.health_centers_imported',
+  'cruising.report_dismissed',
+  'cruising.report_actioned',
+  'cruising.takedown_removed',
+  'cruising.takedown_closed',
+  'cruising.suspended',
+  'cruising.unsuspended',
+  'cruising.verification_approved',
+  'cruising.verification_rejected',
+  'cruising.verification_revoked',
+  'cruising.media_reviewed',
+  'cruising.media_removed',
+  'cruising.room_message_deleted',
+  'cruising.room_muted',
+  'cruising.room_unmuted',
+  'adult.suspension',
+  'adult.suspension_lifted',
+  'adult.verification_decided',
+  'adult.verification_withdrawn',
+  'adult.banned_email_deleted',
+  'adult.suspension_kept',
+] as const;
+export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
+
+export const listActivityQuerySchema = paginationSchema.extend({
+  targetType: z.enum(ACTIVITY_TARGETS).optional(),
+});
+export type ListActivityQuery = z.infer<typeof listActivityQuerySchema>;
