@@ -1,0 +1,13 @@
+# Optional overlay: lets the website reach Codeqlick's Umami (the container `umami` of the
+# codeqlick-prod project) to proxy the tracker and show Neoqlick's website id. deploy/deploy.sh adds
+# it by itself when .env has UMAMI_WEBSITE_ID. It needs Codeqlick's stack to be running; remove
+# UMAMI_WEBSITE_ID and UMAMI_URL from .env to go without it.
+services:
+  web:
+    networks:
+      - default
+      - codeqlick
+networks:
+  codeqlick:
+    name: codeqlick-prod_default
+    external: true
