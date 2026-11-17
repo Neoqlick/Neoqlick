@@ -232,6 +232,18 @@ describe('distances and duplicates', () => {
     expect(findDuplicate({ ...madrid, type: 'PARK' }, [otherType, far])).toBeNull();
     expect(findDuplicate({ ...madrid, type: 'BEACH' }, [otherType])).toBe(otherType);
   });
+
+  it('takes two venues this close as the same place only when their names match', () => {
+    const bar = { id: 'bar', type: 'BAR_CLUB', name: 'Eagle Bar', lat: 40.4175, lng: -3.7038 };
+    const sauna = { id: 'sauna', type: 'SAUNA', name: 'Sauna Paraíso', lat: 40.4175, lng: -3.7038 };
+    expect(findDuplicate({ ...madrid, type: 'BAR_CLUB', name: 'Strong' }, [bar])).toBeNull();
+    expect(findDuplicate({ ...madrid, type: 'BAR_CLUB', name: 'EAGLE' }, [bar])).toBe(bar);
+    expect(findDuplicate({ ...madrid, type: 'SAUNA', name: 'sauna paraiso' }, [sauna])).toBe(sauna);
+    expect(findDuplicate({ ...madrid, type: 'BAR_CLUB' }, [bar])).toBe(bar);
+    // Outdoor spots stay one place per 100 m whatever their names.
+    const park = { id: 'park', type: 'PARK', name: 'Retiro', lat: 40.4175, lng: -3.7038 };
+    expect(findDuplicate({ ...madrid, type: 'PARK', name: 'Casa de Campo' }, [park])).toBe(park);
+  });
 });
 
 const NOW = new Date('2026-11-16T12:00:00Z');
