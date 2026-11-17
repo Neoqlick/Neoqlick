@@ -771,14 +771,45 @@ export function boxAround(point: GeoPoint, meters: number): Bbox {
 /** Two spots of the same type this close are the same place (decision 84). */
 export const DUPLICATE_METERS = 100;
 
-/** The first of `others` of the same type within `meters` of `spot`, or null. */
-export function findDuplicate<T extends GeoPoint & { type: string }>(
-  spot: GeoPoint & { type: string },
+/**
+ * Venues: on a gay street several bars or saunas stand within 100 m of each other, so for these
+ * types two spots are the same place only when their names match too (decision 31).
+ */
+const VENUE_TYPES: ReadonlySet<string> = new Set(['SAUNA', 'BAR_CLUB', 'CINEMA']);
+
+/** A name for comparing: lower case, no accents, letters and digits only. */
+function nameKey(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+/** The same venue's name: equal, or one contains the other ("Eagle" and "Eagle Bar"). */
+function sameName(a: string | undefined, b: string | undefined): boolean {
+  if (!a || !b) return true;
+  const x = nameKey(a);
+  const y = nameKey(b);
+  if (!x || !y) return true;
+  return x === y || x.includes(y) || y.includes(x);
+}
+
+/**
+ * The first of `others` of the same type within `meters` of `spot` (and, for a venue, with the
+ * same name), or null.
+ */
+export function findDuplicate<T extends GeoPoint & { type: string; name?: string }>(
+  spot: GeoPoint & { type: string; name?: string },
   others: readonly T[],
   meters = DUPLICATE_METERS,
 ): T | null {
   return (
-    others.find((other) => other.type === spot.type && distanceMeters(spot, other) <= meters) ??
-    null
+    others.find(
+      (other) =>
+        other.type === spot.type &&
+        distanceMeters(spot, other) <= meters &&
+        (!VENUE_TYPES.has(spot.type) || sameName(spot.name, other.name)),
+    ) ?? null
   );
 }
