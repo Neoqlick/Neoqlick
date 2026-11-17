@@ -1245,7 +1245,65 @@
       "safety2": "Any photo can be reported. A report for a minor or missing consent hides it at once.",
       "safety3": "Photos can't be downloaded and carry a watermark. Camera data and location are removed on upload.",
       "safety4": "An image we removed can't be uploaded again.",
-      "takedownLink": "Is there a photo of you here without your consent? Ask us to remove it"
+      "takedownLink": "Is there a photo of you here without your consent? Ask us to remove it",
+      "featuresTitle": "Why Swipe",
+      "features": [
+        {
+          "title": "Free",
+          "body": "Swiping, matching and chatting are free: no coins and no subscriptions. Swipe is paid for by discreet ads."
+        },
+        {
+          "title": "Real, verified people",
+          "body": "Before anyone can upload photos they send a verification photo holding a paper with their username, and the team approves it."
+        },
+        {
+          "title": "Every photo reviewed",
+          "body": "No photo goes live until a person on the team has checked it. Only the person who uploads it may appear in it."
+        },
+        {
+          "title": "Filters",
+          "body": "Choose whose photos you see by gender, age range and country."
+        },
+        {
+          "title": "Matches and chat",
+          "body": "When two people like each other's photos it's a match, and only then can you send each other messages."
+        },
+        {
+          "title": "Privacy first",
+          "body": "Nobody sees your email. Photos carry a watermark, can't be downloaded and lose their camera data and location on upload."
+        }
+      ],
+      "faqTitle": "Frequently asked questions",
+      "faq": [
+        {
+          "q": "Is Swipe free?",
+          "a": "Yes. Swiping, matching and chatting are free. It is paid for by discreet ads; there is nothing to buy."
+        },
+        {
+          "q": "Who can use Swipe?",
+          "a": "Only adults aged 18 or over, with a Neoqlick account and a confirmed email, who accept the rules. We check the date of birth when you enter and don't keep it, only the year for the age filter."
+        },
+        {
+          "q": "Do I have to upload photos?",
+          "a": "No. You can just swipe. If you want to share yours, you first send a verification photo; once approved you can upload up to 10 photos, and each one is reviewed before it goes live."
+        },
+        {
+          "q": "What photos are allowed?",
+          "a": "Photos of yourself, as an adult, that you choose to share. Photos of other people, of anyone who may be under 18, or taken without consent are not allowed and are removed. The rules list everything."
+        },
+        {
+          "q": "Can anyone see or download my photos?",
+          "a": "Only signed-in adults who accepted the rules see them. They can't be downloaded and carry a watermark, and your email is never shown."
+        },
+        {
+          "q": "What if I see something that breaks the rules?",
+          "a": "Report it from the photo. A report about a minor or missing consent hides the photo at once while the team reviews it. You can also block anyone."
+        },
+        {
+          "q": "There is a photo of me I didn't agree to. What can I do?",
+          "a": "Ask us to remove it with the removal form, even without an account. We hide it while we check, and a removed image can't be uploaded again."
+        }
+      ]
     },
     "onboarding": {
       "title": "Before you enter",

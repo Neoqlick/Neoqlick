@@ -6,6 +6,10 @@ import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { getCurrentUser } from '@/lib/auth/session';
 import adult from '@/components/adult/adult.module.css';
+import styles from '../videochat/videochat.module.css';
+
+type Feature = { title: string; body: string };
+type Question = { q: string; a: string };
 
 type PageProps = { params: Promise<{ locale: string }> };
 
@@ -15,6 +19,8 @@ export default async function SwipeLandingPage({ params }: PageProps) {
   const t = await getTranslations({ locale, namespace: 'Swipe.landing' });
   const user = await getCurrentUser();
   const deck = `/${locale}/swipe/deck`;
+  const features = t.raw('features') as Feature[];
+  const faq = t.raw('faq') as Question[];
 
   return (
     <div className={adult.landing}>
@@ -72,6 +78,30 @@ export default async function SwipeLandingPage({ params }: PageProps) {
               {t('takedownLink')}
             </Link>
           </p>
+        </div>
+      </section>
+
+      <section>
+        <h2 className={adult.sectionTitle}>{t('featuresTitle')}</h2>
+        <ul className={styles.features}>
+          {features.map((feature) => (
+            <li key={feature.title}>
+              <h3 className={styles.featureTitle}>{feature.title}</h3>
+              <p>{feature.body}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section>
+        <h2 className={adult.sectionTitle}>{t('faqTitle')}</h2>
+        <div className={styles.faq}>
+          {faq.map(({ q, a }) => (
+            <details key={q} className={styles.faqItem}>
+              <summary>{q}</summary>
+              <p>{a}</p>
+            </details>
+          ))}
         </div>
       </section>
       <AdZone app="swipe" zone="pages" />
