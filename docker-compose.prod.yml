@@ -1,0 +1,172 @@
+# Production stack for the VPS (see deploy/README.md):
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Settings come from a `.env` file next to this one (template: deploy/.env.example; the first one is
+# written by deploy/setup-server.sh). Nothing is exposed publicly: api and web listen on 127.0.0.1
+# and the host's Nginx proxies to them. It shares the VPS with other projects, so everything here is
+# named neoqlick-prod and uses its own loopback ports, volumes and database.
+name: neoqlick-prod
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: neoqlick
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: neoqlick
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neoqlick -d neoqlick"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  # Dumps the database to ./backups once a day and mirrors the profile photos (deploy/README.md,
+  # "Backups"). Swipe's and Cruising's private media are NOT backed up on purpose.
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # The owner of the dump files on the host: the deploy user's `uid:gid`.
+    user: ${BACKUP_USER:-1000:1000}
+    environment:
+      PGHOST: db
+      PGUSER: neoqlick
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: neoqlick
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./deploy/backup/backup.sh:/usr/local/bin/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+      - uploads-data:/uploads:ro
+    entrypoint: ["/usr/local/bin/backup.sh"]
+    # Unhealthy when the newest dump is older than two days.
+    healthcheck:
+      test: ["CMD-SHELL", "find /backups -name 'neoqlick-*.dump' -mmin -2880 | grep -q ."]
+      interval: 1h
+      timeout: 10s
+      start_period: 2m
+      start_interval: 10s
+
+  api:
+    build: ./neoqlick-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgresql://neoqlick:${POSTGRES_PASSWORD}@db:5432/neoqlick
+      CORS_ORIGINS: ${SITE_URL:?set SITE_URL in .env}
+      SITE_URL: ${SITE_URL}
+      ACCOUNT_URL: ${ACCOUNT_URL:-}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api.neoqlick.com/v1}
+      # Signs access tokens. It is the same value Codeqlick's API used for the NEOQLICK accounts: the
+      # two-step verification secrets migrated from it are encrypted with it.
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
+      # Keys the email hashes kept after serious 18+ suspensions (architecture 4.16, decision 120).
+      # setup-server.sh sets it to what Codeqlick's API used, so migrated hashes keep matching.
+      ADULT_BAN_HASH_KEY: ${ADULT_BAN_HASH_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST in .env}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-Neoqlick <hello@neoqlick.com>}
+      TEAM_NOTIFY_TO: ${TEAM_NOTIFY_TO:-hello@neoqlick.com}
+      TERMS_VERSION: ${TERMS_VERSION:-2026-11-17.1}
+      CRUISING_TERMS_VERSION: ${CRUISING_TERMS_VERSION:-2026-11-17.1}
+      LEGAL_TRADE_NAME: ${LEGAL_TRADE_NAME:-}
+      LEGAL_OWNER_NAME: ${LEGAL_OWNER_NAME:-}
+      LEGAL_OWNER_TAX_ID: ${LEGAL_OWNER_TAX_ID:-}
+      LEGAL_OWNER_ADDRESS: ${LEGAL_OWNER_ADDRESS:-}
+      # Admins must turn on two-step verification before they can use the admin panel.
+      ADMIN_TWO_FACTOR_REQUIRED: ${ADMIN_TWO_FACTOR_REQUIRED:-true}
+      # New passwords are refused when they appear in a known data breach (Have I Been Pwned,
+      # k-anonymity; fails open).
+      PASSWORD_BREACH_CHECK: ${PASSWORD_BREACH_CHECK:-true}
+      # Passkeys: the relying party is the apex, so one passkey works on every host. It must stay
+      # neoqlick.com for the passkeys migrated from Codeqlick to keep working.
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-neoqlick.com}
+      WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-}
+      # Video chat (architecture 4.7): the page allowed to open its WebSocket, coturn's shared
+      # secret and the STUN/TURN URLs browsers get. coturn itself still runs in Codeqlick's stack.
+      VIDEOCHAT_ORIGINS: ${VIDEOCHAT_ORIGINS:-https://videochat.neoqlick.com}
+      VIDEOCHAT_AGE_VERIFICATION_REQUIRED: ${VIDEOCHAT_AGE_VERIFICATION_REQUIRED:-false}
+      TURN_SECRET: ${TURN_SECRET:-}
+      TURN_URLS: ${TURN_URLS:-}
+      # "Someone is waiting" notifications (Web Push); off while the keys are empty. The pair
+      # must stay the one the browsers subscribed with.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:hello@neoqlick.com}
+      # Cloudflare Turnstile on sign-up and sign-in; off while empty.
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      # Cruising's disk guard: uploads are warned about, then refused, under these free GB.
+      DISK_LOW_GB: ${DISK_LOW_GB:-30}
+      DISK_MIN_GB: ${DISK_MIN_GB:-15}
+      # Private media: served only through the API, on their own volumes.
+      UPLOADS_DIR: /app/uploads
+      SWIPE_UPLOADS_DIR: /app/swipe-uploads
+      CRUISING_UPLOADS_DIR: /app/cruising-uploads
+    volumes:
+      # Profile photos.
+      - uploads-data:/app/uploads
+      # Swipe's photos: private (architecture 4.10).
+      - swipe-data:/app/swipe-uploads
+      # Cruising's photos and videos: private (architecture 4.15).
+      - cruising-data:/app/cruising-uploads
+    ports:
+      - "127.0.0.1:${API_PORT:-4030}:4000"
+
+  web:
+    build:
+      context: ./neoqlick-frontend
+      # Statically rendered pages are built with the tracker tag and the legal owner.
+      args:
+        UMAMI_URL: ${UMAMI_URL:-}
+        UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
+        LEGAL_OWNER_NAME: ${LEGAL_OWNER_NAME:-}
+        LEGAL_OWNER_TAX_ID: ${LEGAL_OWNER_TAX_ID:-}
+        LEGAL_OWNER_ADDRESS: ${LEGAL_OWNER_ADDRESS:-}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      # Server-side calls stay inside the Docker network.
+      API_URL: http://api:4000/v1
+      SITE_URL: ${SITE_URL}
+      NEXT_PUBLIC_SITE_URL: ${SITE_URL}
+      ACCOUNT_URL: ${ACCOUNT_URL:-}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-https://api.neoqlick.com/v1}
+      # Analytics: the site proxies the tracker to Umami; off while UMAMI_URL is empty (deploy/README.md,
+      # "Analytics").
+      UMAMI_URL: ${UMAMI_URL:-}
+      UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
+      # Legal pages and the footer's operator: hidden until LEGAL_OWNER_NAME is set.
+      TRADE_NAME: ${LEGAL_TRADE_NAME:-Neoqlick}
+      LEGAL_OWNER_NAME: ${LEGAL_OWNER_NAME:-}
+      LEGAL_OWNER_TAX_ID: ${LEGAL_OWNER_TAX_ID:-}
+      LEGAL_OWNER_ADDRESS: ${LEGAL_OWNER_ADDRESS:-}
+      # Cloudflare Turnstile's public site key: the sign-in and sign-up widget; off while empty.
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      # The strict Content Security Policy: report-only while false, enforced when true.
+      CSP_ENFORCE: ${CSP_ENFORCE:-false}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3030}:3000"
+
+volumes:
+  db-data:
+  # Profile photos.
+  uploads-data:
+  # Swipe's photos (not in the backups, on purpose).
+  swipe-data:
+  # Cruising's photos and videos (not in the backups, on purpose).
+  cruising-data:
