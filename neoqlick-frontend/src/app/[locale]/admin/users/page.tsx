@@ -1,7 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import styles from '@/components/app/app.module.css';
 import { PageHeader } from '@/components/app/PageHeader';
-import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -45,7 +44,6 @@ export default async function AdminUsersPage({ params, searchParams }: PageProps
     app,
     q,
   });
-  const invitation = firstParam(query.invitation);
   const newButton = <Button href="/admin/users/new">{t('new')}</Button>;
   const filtered = tab !== 'all' || app !== undefined || q !== undefined;
   const tabHref = (value: Tab) => ({
@@ -60,8 +58,6 @@ export default async function AdminUsersPage({ params, searchParams }: PageProps
   return (
     <>
       <PageHeader title={t('title')} actions={newButton} />
-      {invitation === 'sent' && <Alert tone="success">{t('createdInvited')}</Alert>}
-      {invitation === 'failed' && <Alert tone="error">{t('createdInvitationFailed')}</Alert>}
       <Tabs
         variant="pills"
         label={t('kindsLabel')}
@@ -131,7 +127,6 @@ export default async function AdminUsersPage({ params, searchParams }: PageProps
                       <Badge tone={user.isActive ? 'success' : 'neutral'}>
                         {user.isActive ? t('active') : t('inactive')}
                       </Badge>{' '}
-                      {user.registered ? null : <Badge tone="warning">{t('unregistered')}</Badge>}
                     </td>
                     <td data-label={t('created')}>{formatDate(user.createdAt, locale)}</td>
                   </tr>

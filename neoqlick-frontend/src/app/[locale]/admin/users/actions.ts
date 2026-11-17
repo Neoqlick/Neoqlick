@@ -5,14 +5,7 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import { failedState, invalidState, savedState, unconfirmedDelete } from '@/lib/actions';
-import { isApiError } from '@/lib/api/errors';
-import {
-  adminCreateUser,
-  adminDeleteUser,
-  adminGetUser,
-  adminSendInvitation,
-  adminUpdateUser,
-} from '@/lib/api/users';
+import { adminCreateUser, adminDeleteUser, adminGetUser, adminUpdateUser } from '@/lib/api/users';
 import { formBoolean, formString, type FormState } from '@/lib/forms';
 import { passwordResetSchema, userCreateSchema, userUpdateSchema } from '@/lib/schemas/admin';
 
@@ -37,36 +30,14 @@ export async function createUserAction(
   });
   if (!parsed.success) return withoutPassword(await invalidState(parsed.error, locale, formData));
 
-  let invitationSent: boolean | undefined;
   try {
-    ({ invitationSent } = await adminCreateUser(parsed.data));
+    await adminCreateUser(parsed.data);
   } catch (error) {
     return withoutPassword(await failedState(error, locale, formData));
   }
 
   revalidatePath(`/${locale}/admin`, 'layout');
-  const invitation =
-    invitationSent === undefined ? '' : `?invitation=${invitationSent ? 'sent' : 'failed'}`;
-  redirect(`/${locale}/admin/users${invitation}`);
-}
-
-export async function sendInvitationAction(
-  locale: AppLocale,
-  id: string,
-  _previous: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  const t = await getTranslations({ locale, namespace: 'Admin.users' });
-  try {
-    // In the user's own language.
-    await adminSendInvitation(id);
-  } catch (error) {
-    if (isApiError(error) && error.status === 503) {
-      return { status: 'error', message: t('invitationFailed') };
-    }
-    return failedState(error, locale, formData);
-  }
-  return { status: 'success', message: t('invitationSent') };
+  redirect(`/${locale}/admin/users`);
 }
 
 export async function updateUserAction(

@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
-import { acceptInvitation, confirmSignup, register } from '@/lib/api/auth';
+import { confirmSignup, register } from '@/lib/api/auth';
 import {
   isApiError,
   isBreachedPasswordError,
@@ -12,7 +12,7 @@ import {
   isDisposableEmailError,
 } from '@/lib/api/errors';
 import type { AuthTokens } from '@/lib/api/types';
-import { safeNextPath, setAuthCookies } from '@/lib/auth/session';
+import { setAuthCookies } from '@/lib/auth/session';
 import { siteLocale } from '@/i18n/routing';
 import { webappUrl } from '@/lib/webapp-seo';
 import { WEBAPPS, type Webapp } from '@/lib/webapps';
@@ -51,12 +51,10 @@ async function failure(locale: AppLocale, error: unknown, formData: FormData): P
 }
 
 /**
- * The sign-up form. With an invitation (its token proves the email) the account is theirs and
- * they are signed in at once; otherwise the API emails the link that confirms it.
+ * The sign-up form: the API emails the link that confirms the account.
  */
 export async function registerAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const locale = cruisingLocaleOrDefault(formData.get('locale'));
-  const invitation = formString(formData, 'invitation');
   const parsed = registerSchema.safeParse({
     name: formString(formData, 'name'),
     email: formString(formData, 'email'),
@@ -75,7 +73,7 @@ export async function registerAction(_previous: FormState, formData: FormData): 
   const { name, email, password } = parsed.data;
 
   // Sign-up also needs the terms and the confirmation of being 18 or older.
-  if (!invitation) {
+  {
     const adult = formData.get('confirmAdult') === 'on';
     const terms = formData.get('acceptTerms') === 'on';
     if (!adult || !terms) {
@@ -89,26 +87,6 @@ export async function registerAction(_previous: FormState, formData: FormData): 
         values: kept(formData),
       };
     }
-  }
-
-  if (invitation) {
-    let tokens: AuthTokens;
-    try {
-      tokens = await acceptInvitation({
-        token: invitation,
-        name,
-        password,
-        locale,
-        acceptPrivacy: true,
-      });
-    } catch (error) {
-      return failure(locale, error, formData);
-    }
-    await setAuthCookies(tokens);
-    redirect(
-      safeNextPath(formData.get('next'), locale) ??
-        (await homeAfterSignIn(locale, tokens.user.role)),
-    );
   }
 
   try {

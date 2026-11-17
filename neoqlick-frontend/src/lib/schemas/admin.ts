@@ -12,8 +12,7 @@ export const userCreateSchema = z.object({
   name: requiredString(120),
   email: z.string().trim().min(1, 'required').pipe(z.email('email')),
   role: z.enum(ROLES, 'choice'),
-  // Left empty, the user is emailed a link to choose it.
-  password: z.preprocess((value) => (value === '' ? undefined : value), passwordSchema.optional()),
+  password: passwordSchema,
   locale: z.enum(EMAIL_LOCALES, 'choice'),
 });
 

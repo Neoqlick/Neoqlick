@@ -40,22 +40,12 @@ export type Paginated<T> = {
 /** `locale`: language of the emails the platform sends the user. */
 export type AdminUser = AuthUser & {
   isActive: boolean;
-  /** A person of a client company: the company's main client account. */
-  memberOfId: string | null;
   locale: 'en' | 'es';
-  /** Clients: the Monday summary of their projects. */
-  weeklyDigest: boolean;
-  /** Clients: the monthly report of their managed website. */
-  monthlyReport: boolean;
-  /** False for a client account the team prepared that its owner hasn't made theirs yet. */
-  registered: boolean;
   /** The web apps it signed up from or uses. */
   apps: Webapp[];
   /** The web app it signed up from; null on neoqlick.com or created by the team. */
   signupApp: Webapp | null;
   createdAt: string;
-  /** What hangs from the account (`GET /admin/users/:id` only). */
-  owns?: { projects: number; members: number; proposals: number; tickets: number };
 };
 
 /** `GET /auth/preferences`: the caller's email preferences. */
@@ -70,11 +60,9 @@ export type Preferences = {
 export type UserInput = {
   email: string;
   name: string;
-  password?: string;
+  password: string;
   role: Role;
   locale: 'en' | 'es';
-  /** A person of a client company: the company's main client account. */
-  memberOfId?: string;
 };
 
 /** `invitationSent` is only there when a welcome email was due (no password given). */
