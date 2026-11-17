@@ -178,12 +178,13 @@ while IFS='|' read -r name names; do
   - $site doesn't exist"; continue; }
   [ -d "$LE_DIR/live/$cert" ] || problems="$problems
   - no certificate for $cert"
-  if grep -q "127.0.0.1:$NEW_WEB[;/]" "$site"; then
+  # api.neoqlick.com proxies only to the API port; the other sites to the web port (and the API's).
+  if grep -q "127.0.0.1:\($NEW_WEB\|$NEW_API\)[;/]" "$site"; then
     problems="$problems
-  - $name already points at this stack ($NEW_WEB): was the cut-over done?"
-  elif ! grep -q "127.0.0.1:$OLD_WEB[;/]" "$site"; then
+  - $name already points at this stack ($NEW_WEB/$NEW_API): was the cut-over done?"
+  elif ! grep -q "127.0.0.1:\($OLD_WEB\|$OLD_API\)[;/]" "$site"; then
     problems="$problems
-  - $name doesn't proxy to Codeqlick's web port $OLD_WEB: not the site the cut-over expects"
+  - $name doesn't proxy to Codeqlick's ports $OLD_WEB/$OLD_API: not the site the cut-over expects"
   fi
   [ ! -L "$ENABLED_DIR/$name.conf" ] && [ ! -e "$ENABLED_DIR/$name.conf" ] && problems="$problems
   - $name isn't enabled"
