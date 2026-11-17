@@ -1,0 +1,1906 @@
+// Neoqlick data model. See docs/architecture.md.
+// The connection URL lives in prisma.config.ts (Prisma 7), not here.
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  CLIENT
+}
+
+enum Locale {
+  EN
+  ES
+  // Cruising only (decision 103): everything else writes to them in English.
+  FR
+  DE
+  IT
+  PT
+}
+
+model User {
+  id                 String    @id @default(uuid()) @db.Uuid
+  email              String    @unique
+  passwordHash       String    @map("password_hash")
+  name               String
+  /// Optional unique username (lower-cased, shown as @name); freed when changed or deleted.
+  username           String?   @unique
+  /// Profile photo (file name under UPLOADS_DIR/avatars); never shown in the 18+ apps.
+  avatarKey          String?   @map("avatar_key")
+  role               Role      @default(CLIENT)
+  isActive           Boolean   @default(true) @map("is_active")
+  /// Language of the emails the platform sends this user (welcome, project updates).
+  locale             Locale    @default(EN)
+  /// Two-step verification: the authenticator secret, encrypted (see secret-box.ts). Set while
+  /// setting it up; it only counts once `totpEnabledAt` is set.
+  totpSecret         String?   @map("totp_secret")
+  totpEnabledAt      DateTime? @map("totp_enabled_at") @db.Timestamptz(3)
+  /// Last accepted time step, so a code can't be used twice.
+  totpLastStep       Int?      @map("totp_last_step")
+  /// SHA-256 of each unused recovery code.
+  totpRecoveryHashes String[]  @default([]) @map("totp_recovery_hashes")
+  /// The Neoqlick app the person signed up from (`videochat`, `swipe`, `cruising`; see webapps.ts).
+  /// Null: signed up on the account host.
+  signupApp          String?   @map("signup_app")
+  /// The version of the account terms accepted at sign-up, and when.
+  termsVersion       String?   @map("terms_version")
+  termsAcceptedAt    DateTime? @map("terms_accepted_at") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions                   Session[]
+  passkeys                   Passkey[]
+  webauthnChallenges         WebAuthnChallenge[]
+  ssoCodes                   SsoCode[]
+  passwordResets             PasswordResetToken[]
+  emailChanges               EmailChangeToken[]
+  activity                   ActivityLog[]
+  videochatProfile           VideochatProfile?
+  videochatReportsMade       VideochatReport[]           @relation("VideochatReporter")
+  videochatReportsGot        VideochatReport[]           @relation("VideochatReported")
+  videochatReviewed          VideochatReport[]           @relation("VideochatReviewer")
+  videochatBlocksMade        VideochatBlock[]            @relation("VideochatBlocker")
+  videochatBlocksGot         VideochatBlock[]            @relation("VideochatBlocked")
+  videochatLikesGiven        VideochatLike[]             @relation("VideochatLiker")
+  videochatLikesGot          VideochatLike[]             @relation("VideochatLiked")
+  videochatActiveDays        VideochatActiveDay[]
+  videochatSanctions         VideochatSanction[]         @relation("VideochatSanctioned")
+  videochatSanctioned        VideochatSanction[]         @relation("VideochatSanctionedBy")
+  videochatAppeals           VideochatAppeal[]           @relation("VideochatAppellant")
+  videochatAppealsDone       VideochatAppeal[]           @relation("VideochatAppealReviewer")
+  videochatPushSubscriptions VideochatPushSubscription[]
+  swipePushSubscriptions     SwipePushSubscription[]
+  swipeProfile               SwipeProfile?
+  swipePhotos                SwipePhoto[]                @relation("SwipePhotoOwner")
+  swipePhotosReviewed        SwipePhoto[]                @relation("SwipePhotoReviewer")
+  swipeVotes                 SwipeVote[]
+  swipeMatchesA              SwipeMatch[]                @relation("SwipeMatchA")
+  swipeMatchesB              SwipeMatch[]                @relation("SwipeMatchB")
+  swipeMessages              SwipeMessage[]
+  swipeReportsMade           SwipeReport[]               @relation("SwipeReporter")
+  swipeReportsGot            SwipeReport[]               @relation("SwipeReported")
+  swipeReportsReviewed       SwipeReport[]               @relation("SwipeReportReviewer")
+  swipeBlocksMade            SwipeBlock[]                @relation("SwipeBlocker")
+  swipeBlocksGot             SwipeBlock[]                @relation("SwipeBlocked")
+  swipeTakedownsReviewed     SwipeTakedown[]
+  cruisingProfile            CruisingProfile?
+  cruisingSpots              CruisingSpot[]
+  cruisingReviews            CruisingReview[]
+  cruisingReportsMade        CruisingReport[]            @relation("CruisingReporter")
+  cruisingReportsGot         CruisingReport[]            @relation("CruisingReported")
+  cruisingReportsReviewed    CruisingReport[]            @relation("CruisingReportReviewer")
+  cruisingTakedownsReviewed  CruisingTakedown[]
+  cruisingCheckIns           CruisingCheckIn[]
+  cruisingConversationStarts CruisingConversationStart[]
+  cruisingNicknameChanges    CruisingNicknameChange[]
+  cruisingConversationsA     CruisingConversation[]      @relation("CruisingConversationA")
+  cruisingConversationsB     CruisingConversation[]      @relation("CruisingConversationB")
+  cruisingMessages           CruisingMessage[]
+  cruisingBlocksMade         CruisingBlock[]             @relation("CruisingBlocker")
+  cruisingBlocksGot          CruisingBlock[]             @relation("CruisingBlocked")
+  cruisingMedia              CruisingMedia[]             @relation("CruisingMediaOwner")
+  cruisingMediaReviewed      CruisingMedia[]             @relation("CruisingMediaReviewer")
+  cruisingFavorites          CruisingFavorite[]
+  cruisingAlerts             CruisingAlert[]
+  cruisingPushSubscriptions  CruisingPushSubscription[]
+  cruisingTrustedContacts    CruisingTrustedContact[]
+  cruisingTimers             CruisingTimer[]
+  cruisingReviewVotes        CruisingReviewVote[]
+  cruisingMeetupsHosted      CruisingMeetup[]
+  cruisingMeetupsAttended    CruisingMeetupAttendee[]
+  cruisingTrips              CruisingTrip[]
+  cruisingSafetyAlerts       CruisingSafetyAlert[]
+  cruisingSafetyVotes        CruisingSafetyVote[]
+  cruisingAlbumGrantsGiven   CruisingAlbumGrant[]        @relation("CruisingAlbumOwner")
+  cruisingAlbumGrantsGot     CruisingAlbumGrant[]        @relation("CruisingAlbumGrantee")
+  cruisingRoomMessages       CruisingRoomMessage[]
+  cruisingWinksSent          CruisingWink[]              @relation("CruisingWinkSender")
+  cruisingWinksGot           CruisingWink[]              @relation("CruisingWinkRecipient")
+  cruisingViewsMade          CruisingProfileView[]       @relation("CruisingProfileViewer")
+  cruisingViewsGot           CruisingProfileView[]       @relation("CruisingProfileViewed")
+  cruisingNotifications      CruisingNotification[]
+  adultVerification          AdultVerification?          @relation("AdultVerified")
+  adultVerificationsDecided  AdultVerification[]         @relation("AdultVerificationDecider")
+  adultSuspensions           AdultSuspension[]           @relation("AdultSuspended")
+  adultSuspensionsMade       AdultSuspension[]           @relation("AdultSuspensionBy")
+  adultSuspensionsLifted     AdultSuspension[]           @relation("AdultSuspensionLiftedBy")
+  adultSuspensionReviews     AdultSuspensionReview[]     @relation("AdultSuspensionReviewed")
+  adultSuspensionReviewsMade AdultSuspensionReview[]     @relation("AdultSuspensionReviewer")
+
+  @@map("users")
+}
+
+model Session {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  tokenHash      String    @unique @map("token_hash")
+  familyId       String    @map("family_id") @db.Uuid
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedById   String?   @map("replaced_by_id") @db.Uuid
+  userAgent      String?   @map("user_agent")
+  ip             String?
+  /// Single sign-on (decision 108): the host this session belongs to (`site` or a web app); null
+  /// for a sign-in on the account host itself.
+  client         String?
+  /// The account host's session (its family) whose code made this one; revoked with it.
+  parentFamilyId String?   @map("parent_family_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([parentFamilyId])
+  @@map("sessions")
+}
+
+/// A one-time single sign-on code (architecture 4.3, decision 108): only its SHA-256 is kept, for
+/// 60 seconds, bound to the user, the client host, the PKCE challenge and the account session.
+model SsoCode {
+  id             String    @id @default(uuid()) @db.Uuid
+  codeHash       String    @unique @map("code_hash")
+  userId         String    @map("user_id") @db.Uuid
+  client         String
+  /// base64url(SHA-256(code_verifier)): PKCE S256.
+  codeChallenge  String    @map("code_challenge")
+  /// The account host's session family that asked for the code.
+  parentFamilyId String    @map("parent_family_id") @db.Uuid
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt         DateTime? @map("used_at") @db.Timestamptz(3)
+  /// The session family the code was exchanged for: revoked if the code comes back.
+  familyId       String?   @map("family_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sso_codes")
+}
+
+/// A passkey (WebAuthn credential) of an account (architecture 4.3, decision 104). Only the public
+/// key is stored: nothing here can sign in on its own.
+model Passkey {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  /// The credential's ID as the browser gives it (base64url).
+  credentialId String    @unique @map("credential_id")
+  /// COSE public key.
+  publicKey    Bytes     @map("public_key")
+  /// Signature counter: it only grows, unless the authenticator always reports 0.
+  counter      BigInt    @default(0)
+  transports   String[]  @default([])
+  /// `singleDevice` or `multiDevice` (synced, e.g. iCloud Keychain or Google Password Manager).
+  deviceType   String    @map("device_type")
+  backedUp     Boolean   @map("backed_up")
+  /// The person's name for it (≤ 40 characters).
+  name         String
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("passkeys")
+}
+
+enum WebAuthnChallengePurpose {
+  REGISTER
+  LOGIN
+}
+
+/// A passkey ceremony's challenge: single use, 5 minutes, deleted on use and by the cleanup.
+model WebAuthnChallenge {
+  id        String                   @id @default(uuid()) @db.Uuid
+  purpose   WebAuthnChallengePurpose
+  /// base64url, as sent in the options.
+  challenge String
+  /// Who is adding a passkey (REGISTER); null for a sign-in, which doesn't know yet.
+  userId    String?                  @map("user_id") @db.Uuid
+  expiresAt DateTime                 @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("webauthn_challenges")
+}
+
+/// One row per "forgot my password" email. Only the SHA-256 of the emailed token is stored.
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// A change of the account's email waiting for the new address to confirm it (24 hours). Asking
+/// again replaces the user's pending one.
+model EmailChangeToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  newEmail  String    @map("new_email")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_change_tokens")
+}
+
+/// A self-registration waiting for its email to be confirmed (24 hours).
+model SignupToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String
+  name         String
+  passwordHash String    @map("password_hash")
+  locale       Locale
+  tokenHash    String    @unique @map("token_hash")
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt       DateTime? @map("used_at") @db.Timestamptz(3)
+  /// The web app the sign-up came from; becomes the account's `signupApp`.
+  app          String?
+  termsVersion String?   @map("terms_version")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([email])
+
+  @@map("signup_tokens")
+}
+
+/// Who changed what: one row per change made from the admin panel or to one's own account.
+/// Actor name and target label are copied at the time, so entries survive renames and deletes.
+model ActivityLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorId     String?  @map("actor_id") @db.Uuid
+  actorName   String   @map("actor_name")
+  /// `<target>.<verb>`, e.g. `post.published` (see ACTIVITY_ACTIONS in the activity module).
+  action      String
+  targetType  String   @map("target_type")
+  targetId    String?  @map("target_id")
+  targetLabel String?  @map("target_label")
+  /// Extra facts about the change, e.g. `{ "status": "WON" }` or the fields that changed.
+  details     Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([targetType, createdAt])
+  @@map("activity_log")
+}
+
+/// Explicit content between consenting adults is allowed (owner's decision, 2026-11-07), so
+/// nudity is not a reason. A MINOR report suspends the account at once until reviewed.
+enum VideochatReportReason {
+  MINOR
+  /// Pressure, no consent, or recording/sharing someone without their consent.
+  NON_CONSENSUAL
+  /// Illegal content (violence, animals, anything unlawful).
+  ILLEGAL
+  HARASSMENT
+  HATE
+  SPAM
+  OTHER
+}
+
+enum VideochatReportStatus {
+  OPEN
+  DISMISSED
+  ACTIONED
+}
+
+/// Whether a user may use the video chat: 18+ confirmed, rules accepted, not suspended. The date
+/// of birth is checked when given and not stored.
+enum VideochatVerificationStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model VideochatProfile {
+  userId             String                      @id @map("user_id") @db.Uuid
+  adultConfirmedAt   DateTime                    @map("adult_confirmed_at") @db.Timestamptz(3)
+  termsVersion       String                      @map("terms_version")
+  termsAcceptedAt    DateTime                    @map("terms_accepted_at") @db.Timestamptz(3)
+  /// Age checked for real (an age verification provider, or the team by hand); required when
+  /// VIDEOCHAT_AGE_VERIFICATION_REQUIRED is on. Null: only declared.
+  ageVerifiedAt      DateTime?                   @map("age_verified_at") @db.Timestamptz(3)
+  /// Set by the team, or automatically after several reports; null: allowed.
+  suspendedAt        DateTime?                   @map("suspended_at") @db.Timestamptz(3)
+  /// End of a timed suspension; null with suspendedAt: until the team lifts it.
+  suspendedUntil     DateTime?                   @map("suspended_until") @db.Timestamptz(3)
+  suspensionReason   String?                     @map("suspension_reason")
+  /// Architecture 4.16 (decision 114): the category the team chose (a report reason); null when
+  /// automatic or older.
+  suspensionCategory String?                     @map("suspension_category") @db.VarChar(20)
+  /// Public profile shown to partners (never the account name) and the matching filters.
+  nickname           String?
+  gender             VideochatGender?
+  /// Who they want to meet; empty: anyone.
+  seeking            VideochatGender[]           @default([])
+  /// ISO 3166-1 alpha-2.
+  country            String?
+  /// ISO 639-1.
+  language           String?
+  sameCountryOnly    Boolean                     @default(false) @map("same_country_only")
+  sameLanguageOnly   Boolean                     @default(false) @map("same_language_only")
+  /// Up to 5 interests from the fixed list in videochat.schemas.ts (INTERESTS).
+  interests          String[]                    @default([])
+  /// Last "someone is waiting" notification sent to this account (at most one every 6 hours).
+  pushNotifiedAt     DateTime?                   @map("push_notified_at") @db.Timestamptz(3)
+  /// Wants a notification when the video chat is at its busiest (peak time alerts).
+  peakAlerts         Boolean                     @default(false) @map("peak_alerts")
+  /// Last peak time alert sent to this account (at most one a day).
+  peakNotifiedAt     DateTime?                   @map("peak_notified_at") @db.Timestamptz(3)
+  /// The team marked the account "not suspicious": hidden from that list for 30 days.
+  suspicionClearedAt DateTime?                   @map("suspicion_cleared_at") @db.Timestamptz(3)
+  /// Optional photo verification (the person holding a paper with their nickname and the date),
+  /// reviewed by the team: approved shows the "verified" badge to partners and contacts.
+  verificationStatus VideochatVerificationStatus @default(NONE) @map("verification_status")
+  /// File of the photo (private storage) while it waits for review; deleted once decided.
+  verificationKey    String?                     @map("verification_key")
+  verificationNote   String?                     @map("verification_note")
+  verificationSentAt DateTime?                   @map("verification_sent_at") @db.Timestamptz(3)
+  verifiedAt         DateTime?                   @map("verified_at") @db.Timestamptz(3)
+  createdAt          DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([suspendedAt])
+  @@index([verificationStatus, verificationSentAt])
+  @@map("videochat_profiles")
+}
+
+/// A browser that asked to be told when someone is in the video chat (Web Push; architecture 4.7).
+model VideochatPushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  /// Language of the notification text (en or es).
+  locale    String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("videochat_push_subscriptions")
+}
+
+model VideochatReport {
+  id           String                @id @default(uuid()) @db.Uuid
+  reporterId   String                @map("reporter_id") @db.Uuid
+  reportedId   String                @map("reported_id") @db.Uuid
+  reason       VideochatReportReason
+  details      String?
+  /// The call's last text messages: [{ from: 'reporter' | 'reported', text, at }].
+  transcript   Json                  @default("[]")
+  status       VideochatReportStatus @default(OPEN)
+  reviewedById String?               @map("reviewed_by_id") @db.Uuid
+  reviewedAt   DateTime?             @map("reviewed_at") @db.Timestamptz(3)
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  reporter   User  @relation("VideochatReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reported   User  @relation("VideochatReported", fields: [reportedId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("VideochatReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([reportedId, createdAt])
+  @@map("videochat_reports")
+}
+
+/// Two people who blocked each other are never matched again (either direction).
+model VideochatBlock {
+  blockerId String    @map("blocker_id") @db.Uuid
+  blockedId String    @map("blocked_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Architecture 4.16 (decision 112): the app where the block was made; null on older rows.
+  sourceApp AdultApp? @map("source_app")
+
+  blocker User @relation("VideochatBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("VideochatBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("videochat_blocks")
+}
+
+/// "I like them" after a call; two people who liked each other are contacts (architecture 4.7).
+model VideochatLike {
+  fromId    String   @map("from_id") @db.Uuid
+  toId      String   @map("to_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  from User @relation("VideochatLiker", fields: [fromId], references: [id], onDelete: Cascade)
+  to   User @relation("VideochatLiked", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@id([fromId, toId])
+  @@index([toId])
+  @@map("videochat_likes")
+}
+
+/// One finished video chat call, anonymous: no user, only times (statistics; architecture 4.7).
+model VideochatCallLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  startedAt   DateTime @map("started_at") @db.Timestamptz(3)
+  endedAt     DateTime @map("ended_at") @db.Timestamptz(3)
+  durationSec Int      @map("duration_sec")
+  /// Average time the two people waited before this match; null when unknown.
+  waitSec     Int?     @map("wait_sec")
+
+  @@index([startedAt])
+  @@map("videochat_call_logs")
+}
+
+/// An account used the video chat on that day (Europe/Madrid), for daily counts. Kept 180 days.
+model VideochatActiveDay {
+  day         DateTime @db.Date
+  userId      String   @map("user_id") @db.Uuid
+  /// Calls that day, those under 10 s, and those the other person ended under 10 s.
+  calls       Int      @default(0)
+  shortCalls  Int      @default(0) @map("short_calls")
+  skippedFast Int      @default(0) @map("skipped_fast")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([day, userId])
+  @@index([userId])
+  @@map("videochat_active_days")
+}
+
+enum VideochatGender {
+  WOMAN
+  MAN
+  NONBINARY
+}
+
+enum VideochatSanctionKind {
+  SUSPENDED
+  LIFTED
+}
+
+enum VideochatAppealStatus {
+  OPEN
+  ACCEPTED
+  REJECTED
+}
+
+/// History of suspensions and lifts of a person's video chat access.
+model VideochatSanction {
+  id        String                @id @default(uuid()) @db.Uuid
+  userId    String                @map("user_id") @db.Uuid
+  kind      VideochatSanctionKind
+  reason    String?
+  /// End of a timed suspension; null: until lifted.
+  until     DateTime?             @db.Timestamptz(3)
+  /// Who did it; null: automatic.
+  byId      String?               @map("by_id") @db.Uuid
+  reportId  String?               @map("report_id") @db.Uuid
+  createdAt DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user   User             @relation("VideochatSanctioned", fields: [userId], references: [id], onDelete: Cascade)
+  by     User?            @relation("VideochatSanctionedBy", fields: [byId], references: [id], onDelete: SetNull)
+  appeal VideochatAppeal?
+
+  @@index([userId, createdAt])
+  @@map("videochat_sanctions")
+}
+
+/// A suspended person's request to lift their suspension (one per suspension).
+model VideochatAppeal {
+  id           String                @id @default(uuid()) @db.Uuid
+  userId       String                @map("user_id") @db.Uuid
+  sanctionId   String                @unique @map("sanction_id") @db.Uuid
+  message      String
+  status       VideochatAppealStatus @default(OPEN)
+  response     String?
+  reviewedById String?               @map("reviewed_by_id") @db.Uuid
+  reviewedAt   DateTime?             @map("reviewed_at") @db.Timestamptz(3)
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user       User              @relation("VideochatAppellant", fields: [userId], references: [id], onDelete: Cascade)
+  sanction   VideochatSanction @relation(fields: [sanctionId], references: [id], onDelete: Cascade)
+  reviewedBy User?             @relation("VideochatAppealReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("videochat_appeals")
+}
+
+enum SwipeGender {
+  WOMAN
+  MAN
+  NONBINARY
+}
+
+/// The verification photo of someone who wants to upload: themselves holding a paper with their
+/// nickname and the date. The team approves it before any of their photos can be sent.
+enum SwipeVerificationStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SwipePhotoStatus {
+  /// Waiting for the team: nobody else sees it.
+  PENDING
+  LIVE
+  REJECTED
+  /// Taken down after a report or a removal request, or by the team.
+  HIDDEN
+}
+
+enum SwipeReportReason {
+  MINOR
+  /// Shared without the consent of the person in it.
+  NON_CONSENSUAL
+  /// Someone else's photo.
+  STOLEN
+  ILLEGAL
+  HARASSMENT
+  SPAM
+  OTHER
+}
+
+enum SwipeReportStatus {
+  OPEN
+  DISMISSED
+  ACTIONED
+}
+
+enum SwipeTakedownStatus {
+  OPEN
+  /// The photo was removed.
+  REMOVED
+  /// Nothing to remove (not found, or not the person's image).
+  CLOSED
+}
+
+/// A person in Swipe: 18+ declared (the date of birth is checked, not stored), rules accepted,
+/// public profile, and their verification as an uploader.
+model SwipeProfile {
+  userId             String                  @id @map("user_id") @db.Uuid
+  adultConfirmedAt   DateTime                @map("adult_confirmed_at") @db.Timestamptz(3)
+  termsVersion       String                  @map("terms_version")
+  termsAcceptedAt    DateTime                @map("terms_accepted_at") @db.Timestamptz(3)
+  nickname           String?
+  gender             SwipeGender?
+  /// Whose photos they want to see; empty: everyone.
+  seeking            SwipeGender[]           @default([])
+  /// Up to 5 from the fixed list in swipe.schemas.ts.
+  interests          String[]                @default([])
+  /// A sentence about them, shown on cards and chats.
+  bio                String?                 @db.VarChar(160)
+  /// Only the year of birth (for the age filter); the full date is never stored.
+  birthYear          Int?                    @map("birth_year")
+  /// ISO 3166-1 alpha-2, optional.
+  country            String?                 @db.VarChar(2)
+  /// Age range of the photos they want to see.
+  ageMin             Int                     @default(18) @map("age_min")
+  ageMax             Int                     @default(99) @map("age_max")
+  /// Only people from their own country.
+  sameCountry        Boolean                 @default(false) @map("same_country")
+  /// Emails about matches, messages, "love" and the team's decisions.
+  emailAlerts        Boolean                 @default(true) @map("email_alerts")
+  /// Photos shown blurred until tapped.
+  blurPhotos         Boolean                 @default(false) @map("blur_photos")
+  verificationStatus SwipeVerificationStatus @default(NONE) @map("verification_status")
+  /// File of the verification photo (private storage), while there is one.
+  verificationKey    String?                 @map("verification_key")
+  verificationNote   String?                 @map("verification_note")
+  verificationSentAt DateTime?               @map("verification_sent_at") @db.Timestamptz(3)
+  verifiedAt         DateTime?               @map("verified_at") @db.Timestamptz(3)
+  suspendedAt        DateTime?               @map("suspended_at") @db.Timestamptz(3)
+  /// End of a timed suspension; null with suspendedAt: until the team lifts it.
+  suspendedUntil     DateTime?               @map("suspended_until") @db.Timestamptz(3)
+  suspensionReason   String?                 @map("suspension_reason")
+  /// Architecture 4.16 (decision 114): the category the team chose; null when older.
+  suspensionCategory String?                 @map("suspension_category") @db.VarChar(20)
+  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([verificationStatus, verificationSentAt])
+  @@map("swipe_profiles")
+}
+
+/// A photo someone uploaded. Re-encoded on upload (no metadata) and kept in private storage.
+model SwipePhoto {
+  id           String           @id @default(uuid()) @db.Uuid
+  /// Short public reference shown on the card, for reports and removal requests.
+  ref          String           @unique @db.VarChar(12)
+  ownerId      String           @map("owner_id") @db.Uuid
+  storageKey   String           @unique @map("storage_key")
+  width        Int
+  height       Int
+  /// Perceptual hash (dHash, 16 hex digits): re-uploads of a removed image are refused.
+  hash         String           @db.VarChar(16)
+  status       SwipePhotoStatus @default(PENDING)
+  rejectReason String?          @map("reject_reason")
+  likes        Int              @default(0)
+  /// The stored file carries the burnt-in watermark (nickname · ref · swipe.neoqlick.com).
+  watermarked  Boolean          @default(false)
+  /// In the owner's private album: never in the deck, only their matches see it.
+  inAlbum      Boolean          @default(false) @map("in_album")
+  reviewedById String?          @map("reviewed_by_id") @db.Uuid
+  reviewedAt   DateTime?        @map("reviewed_at") @db.Timestamptz(3)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner      User            @relation("SwipePhotoOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  reviewedBy User?           @relation("SwipePhotoReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  votes      SwipeVote[]
+  reports    SwipeReport[]
+  takedowns  SwipeTakedown[]
+
+  @@index([status, createdAt])
+  @@index([ownerId, createdAt])
+  @@map("swipe_photos")
+}
+
+/// A like or a skip. `ownerId` is the photo's owner, kept here to find matches quickly.
+model SwipeVote {
+  voterId   String   @map("voter_id") @db.Uuid
+  photoId   String   @map("photo_id") @db.Uuid
+  ownerId   String   @map("owner_id") @db.Uuid
+  like      Boolean
+  /// A "love": the owner is told and the voter's photos come first in their deck.
+  superLike Boolean  @default(false) @map("super_like")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  voter User       @relation(fields: [voterId], references: [id], onDelete: Cascade)
+  photo SwipePhoto @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@id([voterId, photoId])
+  @@index([voterId, ownerId, like])
+  @@index([ownerId, createdAt])
+  @@map("swipe_votes")
+}
+
+/// Two people who liked a photo of each other. `userAId` < `userBId`.
+model SwipeMatch {
+  id            String    @id @default(uuid()) @db.Uuid
+  userAId       String    @map("user_a_id") @db.Uuid
+  userBId       String    @map("user_b_id") @db.Uuid
+  lastMessageAt DateTime? @map("last_message_at") @db.Timestamptz(3)
+  readAAt       DateTime? @map("read_a_at") @db.Timestamptz(3)
+  readBAt       DateTime? @map("read_b_at") @db.Timestamptz(3)
+  /// When each was last emailed about unread messages (again only after reading).
+  notifiedAAt   DateTime? @map("notified_a_at") @db.Timestamptz(3)
+  notifiedBAt   DateTime? @map("notified_b_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  userA    User           @relation("SwipeMatchA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB    User           @relation("SwipeMatchB", fields: [userBId], references: [id], onDelete: Cascade)
+  messages SwipeMessage[]
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+  @@map("swipe_matches")
+}
+
+/// A text message between two matches (text only: no images, nothing to moderate before).
+model SwipeMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  matchId   String   @map("match_id") @db.Uuid
+  senderId  String   @map("sender_id") @db.Uuid
+  text      String   @db.VarChar(1000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  match  SwipeMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender User       @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([matchId, createdAt])
+  @@map("swipe_messages")
+}
+
+model SwipeReport {
+  id           String            @id @default(uuid()) @db.Uuid
+  reporterId   String            @map("reporter_id") @db.Uuid
+  reportedId   String            @map("reported_id") @db.Uuid
+  photoId      String?           @map("photo_id") @db.Uuid
+  reason       SwipeReportReason
+  details      String?           @db.VarChar(1000)
+  /// From a match's chat: its last messages, [{ from: 'reporter' | 'reported', text, at }].
+  transcript   Json              @default("[]")
+  status       SwipeReportStatus @default(OPEN)
+  reviewedById String?           @map("reviewed_by_id") @db.Uuid
+  reviewedAt   DateTime?         @map("reviewed_at") @db.Timestamptz(3)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  reporter   User        @relation("SwipeReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reported   User        @relation("SwipeReported", fields: [reportedId], references: [id], onDelete: Cascade)
+  reviewedBy User?       @relation("SwipeReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  photo      SwipePhoto? @relation(fields: [photoId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([reportedId])
+  @@map("swipe_reports")
+}
+
+/// Either direction: they never see each other's photos again.
+model SwipeBlock {
+  blockerId String    @map("blocker_id") @db.Uuid
+  blockedId String    @map("blocked_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Architecture 4.16 (decision 112): the app where the block was made; null on older rows.
+  sourceApp AdultApp? @map("source_app")
+
+  blocker User @relation("SwipeBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("SwipeBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("swipe_blocks")
+}
+
+/// A removal request from anyone, with or without an account (EU Digital Services Act).
+model SwipeTakedown {
+  id           String              @id @default(uuid()) @db.Uuid
+  email        String              @db.VarChar(254)
+  /// What they gave: the photo's reference, or a description.
+  photoRef     String?             @map("photo_ref") @db.VarChar(40)
+  photoId      String?             @map("photo_id") @db.Uuid
+  reason       SwipeReportReason
+  details      String              @db.VarChar(2000)
+  /// Language of the emails sent to them.
+  locale       Locale              @default(ES)
+  status       SwipeTakedownStatus @default(OPEN)
+  response     String?             @db.VarChar(2000)
+  reviewedById String?             @map("reviewed_by_id") @db.Uuid
+  reviewedAt   DateTime?           @map("reviewed_at") @db.Timestamptz(3)
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  photo      SwipePhoto? @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  reviewedBy User?       @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("swipe_takedowns")
+}
+
+/// A browser that gets Swipe's Web Push notifications (matches, messages, "love").
+model SwipePushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  /// Language of the notification text (en or es).
+  locale    String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("swipe_push_subscriptions")
+}
+
+/// Perceptual hashes of removed images: an upload that looks the same is refused.
+model SwipeBlockedHash {
+  hash      String            @id @db.VarChar(16)
+  reason    SwipeReportReason
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("swipe_blocked_hashes")
+}
+
+/// Where a recorded error happened: the API, or the website (its server or a visitor's browser).
+enum ErrorSource {
+  API
+  WEB_SERVER
+  WEB_BROWSER
+  /// What browsers report about the website's Content Security Policy (decision 109).
+  CSP
+}
+
+/// The same unexpected error, grouped by its fingerprint (Admin → Errors, architecture 4.11).
+model ErrorGroup {
+  id          String      @id @default(uuid()) @db.Uuid
+  /// SHA-256 of the source, the message without numbers or ids, and the first stack frame.
+  fingerprint String      @unique @db.VarChar(64)
+  source      ErrorSource
+  message     String      @db.VarChar(1000)
+  /// The last occurrence's stack trace.
+  stack       String?     @db.VarChar(8000)
+  /// The last occurrence's method and path (no query string).
+  method      String?     @db.VarChar(10)
+  path        String?     @db.VarChar(500)
+  /// The last occurrence's API request id or Next.js digest, to find it in the logs.
+  reference   String?     @db.VarChar(100)
+  userAgent   String?     @map("user_agent") @db.VarChar(300)
+  count       Int         @default(1)
+  firstSeenAt DateTime    @default(now()) @map("first_seen_at") @db.Timestamptz(3)
+  lastSeenAt  DateTime    @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  /// Set when the team marks it fixed; it opens again (and alerts) if it happens again.
+  resolvedAt  DateTime?   @map("resolved_at") @db.Timestamptz(3)
+
+  @@index([resolvedAt, lastSeenAt])
+  @@map("error_groups")
+}
+
+enum CruisingSpotType {
+  BEACH
+  PARK
+  FOREST
+  REST_AREA
+  SAUNA
+  BAR_CLUB
+  CINEMA
+  OTHER
+}
+
+/// Phase 5 (decision 92): what a spot offers or is like, any of them.
+enum CruisingSpotTag {
+  NUDIST
+  DAY
+  NIGHT
+  PARKING
+  PUBLIC_TRANSPORT
+  HARD_ACCESS
+  LIT
+  SECLUDED
+  INDOOR
+  ACCESSIBLE
+  GLORY_HOLES
+  DARKROOM
+}
+
+enum CruisingSpotStatus {
+  PENDING
+  LIVE
+  REJECTED
+  HIDDEN
+  /// Removed by moderation (a report or a removal request): final, the proposer can't resend it.
+  REMOVED
+}
+
+enum CruisingReviewStatus {
+  LIVE
+  HIDDEN
+}
+
+enum CruisingReportTarget {
+  SPOT
+  REVIEW
+  PROFILE
+  CONVERSATION
+  /// Phase 4: a photo or video of a profile.
+  MEDIA
+  /// Phase 5 (decision 88): a meetup.
+  MEETUP
+  /// Phase 5 (decision 91): a safety alert.
+  ALERT
+  /// Phase 6 (decision 100): a message in a city's chat room.
+  ROOM_MESSAGE
+}
+
+/// What a member says they are looking for (phase 2).
+enum CruisingLookingFor {
+  CHAT
+  FRIENDS
+  DATES
+  FUN
+  GROUP
+}
+
+enum CruisingReportReason {
+  MINOR
+  ILLEGAL
+  DANGER
+  WRONG_INFO
+  HARASSMENT
+  SPAM
+  OTHER
+  /// Phase 4: someone who appears didn't agree to it (media and profiles).
+  NON_CONSENSUAL
+  /// Phase 4: the photo or video isn't the member's own (media and profiles).
+  STOLEN
+}
+
+/// Phase 4: the one-time check of the person (a photo holding the nickname), reviewed by the team.
+enum CruisingVerificationStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CruisingMediaKind {
+  PHOTO
+  VIDEO
+}
+
+/// Phase 6 (decision 99): the profile's photos and videos, or the private album shared per person.
+enum CruisingMediaAlbum {
+  PUBLIC
+  PRIVATE
+}
+
+enum CruisingMediaStatus {
+  /// A video waiting for or in the transcoding queue.
+  PROCESSING
+  LIVE
+  /// Hidden at once by a serious report or removal request, until the team reviews it.
+  HIDDEN
+  /// The video couldn't be read or transcoded (`failure` says why); its file is deleted.
+  FAILED
+}
+
+enum CruisingReportStatus {
+  OPEN
+  DISMISSED
+  ACTIONED
+}
+
+enum CruisingTakedownStatus {
+  OPEN
+  /// The spot was removed (it became REJECTED).
+  REMOVED
+  /// Nothing to remove; the spot is restored.
+  CLOSED
+}
+
+/// A person in Cruising: 18+ declared (the date of birth is checked, not stored), the rules and the
+/// special category data consent accepted. Phase 2 adds the nickname, bio, country, lookingFor, showAge.
+model CruisingProfile {
+  userId                 String                     @id @map("user_id") @db.Uuid
+  /// Only the year of birth; the full date is never stored.
+  birthYear              Int                        @map("birth_year")
+  termsVersion           String                     @map("terms_version")
+  acceptedAt             DateTime                   @map("accepted_at") @db.Timestamptz(3)
+  /// Emails about published spots and unread messages; the team's decisions are always mailed.
+  emailAlerts            Boolean                    @default(true) @map("email_alerts")
+  suspendedAt            DateTime?                  @map("suspended_at") @db.Timestamptz(3)
+  /// Null with suspendedAt set: until lifted.
+  suspendedUntil         DateTime?                  @map("suspended_until") @db.Timestamptz(3)
+  suspensionReason       String?                    @map("suspension_reason") @db.VarChar(500)
+  /// Architecture 4.16 (decision 114): the category the team chose; null when older.
+  suspensionCategory     String?                    @map("suspension_category") @db.VarChar(20)
+  /// Phase 2: unique, 3-20 of a-z, 0-9 and _, lower case; needed for check-ins and messages.
+  nickname               String?                    @unique @db.VarChar(20)
+  bio                    String                     @default("") @db.VarChar(160)
+  /// ISO 3166-1 alpha-2, optional.
+  country                String?                    @db.VarChar(2)
+  lookingFor             CruisingLookingFor[]       @default([]) @map("looking_for")
+  /// The age shown is the current year minus birthYear.
+  showAge                Boolean                    @default(true) @map("show_age")
+  /// Phase 4 (decision 87): APPROVED carries the "Verified" badge and allows uploading media. A
+  /// nickname change sets it back to NONE.
+  verificationStatus     CruisingVerificationStatus @default(NONE) @map("verification_status")
+  /// File of the verification photo (private storage) while it waits; deleted once reviewed.
+  verificationKey        String?                    @map("verification_key")
+  verificationNote       String?                    @map("verification_note") @db.VarChar(500)
+  verificationSentAt     DateTime?                  @map("verification_sent_at") @db.Timestamptz(3)
+  verifiedAt             DateTime?                  @map("verified_at") @db.Timestamptz(3)
+  /// Verification photos sent in the day that began at verificationTriesSince (5 a day).
+  verificationTries      Int                        @default(0) @map("verification_tries")
+  verificationTriesSince DateTime?                  @map("verification_tries_since") @db.Timestamptz(3)
+  /// Media uploads in the day that began at uploadsSince (20 a day; deleting one doesn't refund it).
+  uploads                Int                        @default(0)
+  uploadsSince           DateTime?                  @map("uploads_since") @db.Timestamptz(3)
+  /// Phase 3 (decision 85): push alerts when someone checks in at a favourite spot.
+  favoriteAlerts         Boolean                    @default(true) @map("favorite_alerts")
+  /// Phase 3: the daily email about favourites, for members with no push subscription.
+  favoriteEmails         Boolean                    @default(false) @map("favorite_emails")
+  /// Phase 5 (decision 94): sexual health, opt-in with its own explicit consent (GDPR art. 9.2.a).
+  /// Null: off. Turning it off clears every health field below.
+  healthConsentAt        DateTime?                  @map("health_consent_at") @db.Timestamptz(3)
+  prepStatus             CruisingPrepStatus?        @map("prep_status")
+  /// `YYYY-MM`, never in the future.
+  lastTestedMonth        String?                    @map("last_tested_month") @db.VarChar(7)
+  /// Off: only the member sees them; on: entered members see them on the profile.
+  healthVisible          Boolean                    @default(false) @map("health_visible")
+  /// 3 or 6: "Time for your check-up" that many months after lastTestedMonth; null: no reminder.
+  reminderMonths         Int?                       @map("reminder_months")
+  /// When the last reminder went out: one per due date.
+  healthRemindedAt       DateTime?                  @map("health_reminded_at") @db.Timestamptz(3)
+  /// Phase 5 (decision 93): the badges' counters, kept up to date in the transactions that change
+  /// them. The member's proposed spots that are LIVE…
+  spotsLive              Int                        @default(0) @map("spots_live")
+  /// …the helpful votes their LIVE reviews received, and their LIVE reviews.
+  helpfulReceived        Int                        @default(0) @map("helpful_received")
+  reviewsWritten         Int                        @default(0) @map("reviews_written")
+  /// Phase 6 (decision 100): muted from the city chat rooms until then (year 9999: permanently).
+  roomMutedUntil         DateTime?                  @map("room_muted_until") @db.Timestamptz(3)
+  /// Phase 6 (decision 97): profile visits, off by default (GDPR art. 25). Only members who turned
+  /// it on are recorded when they open a profile and see who opened theirs; turning it off deletes
+  /// their visits both ways.
+  showVisits             Boolean                    @default(false) @map("show_visits")
+  /// Phase 6 (decision 102): when the member finished or skipped the onboarding tour; null shows it
+  /// on the map after entering. Reopening it from /me sets it back to null.
+  onboardingDoneAt       DateTime?                  @map("onboarding_done_at") @db.Timestamptz(3)
+  createdAt              DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([verificationStatus, verificationSentAt])
+  @@index([reminderMonths])
+  @@map("cruising_profiles")
+}
+
+/// A place on the map. Every spot starts PENDING and only the team publishes it. It stays when the
+/// account that proposed it is deleted (createdById becomes null).
+model CruisingSpot {
+  id             String             @id @default(uuid()) @db.Uuid
+  /// From the name, lower-case ASCII, -2, -3 on a clash; never changes.
+  slug           String             @unique @db.VarChar(100)
+  name           String             @db.VarChar(80)
+  type           CruisingSpotType
+  /// Rounded to 5 decimals.
+  lat            Decimal            @db.Decimal(8, 5)
+  lng            Decimal            @db.Decimal(8, 5)
+  /// ISO 3166-1 alpha-2.
+  countryCode    String             @map("country_code") @db.VarChar(2)
+  city           String             @db.VarChar(80)
+  citySlug       String             @map("city_slug") @db.VarChar(100)
+  description    String             @db.VarChar(1000)
+  bestTimes      String?            @map("best_times") @db.VarChar(200)
+  /// Phase 5 (decision 92): structured information.
+  tags           CruisingSpotTag[]  @default([])
+  openingHours   String?            @map("opening_hours") @db.VarChar(200)
+  tips           String?            @db.VarChar(500)
+  /// Phase 5 (decision 89): the IANA time zone of the coordinates, set on create and move.
+  timeZone       String?            @map("time_zone") @db.VarChar(64)
+  /// Check-ins ever counted into the busiest hours (the chart shows from 10).
+  hourCheckIns   Int                @default(0) @map("hour_check_ins")
+  /// When the hours' weights were last multiplied by 0.98 (the nightly decay).
+  hoursDecayedAt DateTime?          @map("hours_decayed_at") @db.Timestamptz(3)
+  status         CruisingSpotStatus @default(PENDING)
+  rejectReason   String?            @map("reject_reason") @db.VarChar(500)
+  createdById    String?            @map("created_by_id") @db.Uuid
+  reviewedAt     DateTime?          @map("reviewed_at") @db.Timestamptz(3)
+  /// Of the LIVE reviews, 2 decimals; recomputed with every review change.
+  ratingAvg      Decimal            @default(0) @map("rating_avg") @db.Decimal(3, 2)
+  ratingCount    Int                @default(0) @map("rating_count")
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  createdBy    User?                 @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  reviews      CruisingReview[]
+  reports      CruisingReport[]
+  takedowns    CruisingTakedown[]
+  checkIns     CruisingCheckIn[]
+  favorites    CruisingFavorite[]
+  alerts       CruisingAlert[]
+  meetups      CruisingMeetup[]
+  safetyAlerts CruisingSafetyAlert[]
+  timers       CruisingTimer[]
+  hours        CruisingSpotHour[]
+
+  @@index([status, lat])
+  @@index([tags], type: Gin)
+  @@index([countryCode, citySlug, status])
+  @@index([createdById, createdAt])
+  @@map("cruising_spots")
+}
+
+model CruisingReview {
+  id        String               @id @default(uuid()) @db.Uuid
+  spotId    String               @map("spot_id") @db.Uuid
+  userId    String               @map("user_id") @db.Uuid
+  /// 1 to 5.
+  rating    Int
+  text      String?              @db.VarChar(1000)
+  status    CruisingReviewStatus @default(LIVE)
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  spot    CruisingSpot         @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  user    User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports CruisingReport[]
+  votes   CruisingReviewVote[]
+
+  @@unique([spotId, userId])
+  @@index([spotId, status, createdAt])
+  @@index([userId, updatedAt])
+  @@map("cruising_reviews")
+}
+
+model CruisingReport {
+  id            String               @id @default(uuid()) @db.Uuid
+  reporterId    String               @map("reporter_id") @db.Uuid
+  targetType    CruisingReportTarget @map("target_type")
+  spotId        String?              @map("spot_id") @db.Uuid
+  reviewId      String?              @map("review_id") @db.Uuid
+  /// Phase 4: a photo or video.
+  mediaId       String?              @map("media_id") @db.Uuid
+  /// Phase 5: a meetup (decision 88) or a safety alert (decision 91).
+  meetupId      String?              @map("meetup_id") @db.Uuid
+  safetyAlertId String?              @map("safety_alert_id") @db.Uuid
+  /// Phase 6: a room message (its text is kept in the transcript once it is purged).
+  roomMessageId String?              @map("room_message_id") @db.Uuid
+  /// The person behind the target (the spot's proposer, the review's author); null when unknown.
+  reportedId    String?              @map("reported_id") @db.Uuid
+  reason        CruisingReportReason
+  details       String?              @db.VarChar(1000)
+  /// Phase 2, a conversation's last messages: [{ from: 'reporter' | 'reported', text, at }].
+  transcript    Json                 @default("[]")
+  status        CruisingReportStatus @default(OPEN)
+  reviewedById  String?              @map("reviewed_by_id") @db.Uuid
+  reviewedAt    DateTime?            @map("reviewed_at") @db.Timestamptz(3)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  reporter    User                 @relation("CruisingReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reported    User?                @relation("CruisingReported", fields: [reportedId], references: [id], onDelete: SetNull)
+  reviewedBy  User?                @relation("CruisingReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  spot        CruisingSpot?        @relation(fields: [spotId], references: [id], onDelete: SetNull)
+  review      CruisingReview?      @relation(fields: [reviewId], references: [id], onDelete: SetNull)
+  media       CruisingMedia?       @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+  meetup      CruisingMeetup?      @relation(fields: [meetupId], references: [id], onDelete: SetNull)
+  safetyAlert CruisingSafetyAlert? @relation(fields: [safetyAlertId], references: [id], onDelete: SetNull)
+  roomMessage CruisingRoomMessage? @relation(fields: [roomMessageId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([reporterId, createdAt])
+  @@index([reportedId])
+  @@index([spotId])
+  @@index([reviewId])
+  @@index([mediaId])
+  @@index([meetupId])
+  @@index([safetyAlertId])
+  @@index([roomMessageId])
+  /// Phase 6 (decision 101): reports decided per week.
+  @@index([reviewedAt])
+  @@map("cruising_reports")
+}
+
+/// A removal request from anyone, with or without an account (EU Digital Services Act).
+model CruisingTakedown {
+  id           String                 @id @default(uuid()) @db.Uuid
+  email        String                 @db.VarChar(254)
+  /// What they gave: the link to the spot, or its slug.
+  spotLink     String?                @map("spot_link") @db.VarChar(300)
+  spotId       String?                @map("spot_id") @db.Uuid
+  /// Phase 4: the media reference they gave, and the item it matched.
+  mediaRef     String?                @map("media_ref") @db.VarChar(12)
+  mediaId      String?                @map("media_id") @db.Uuid
+  reason       CruisingReportReason
+  details      String                 @db.VarChar(2000)
+  /// Language of the emails sent to them.
+  locale       Locale                 @default(EN)
+  status       CruisingTakedownStatus @default(OPEN)
+  response     String?                @db.VarChar(2000)
+  reviewedById String?                @map("reviewed_by_id") @db.Uuid
+  reviewedAt   DateTime?              @map("reviewed_at") @db.Timestamptz(3)
+  createdAt    DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  spot       CruisingSpot?  @relation(fields: [spotId], references: [id], onDelete: SetNull)
+  media      CruisingMedia? @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+  reviewedBy User?          @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([spotId])
+  @@index([mediaId])
+  @@map("cruising_takedowns")
+}
+
+/// Phase 4 (decision 87): a photo or video on a verified member's profile. LIVE as soon as it is
+/// processed (post-moderation); `reviewedAt` null keeps it in the team's "New media" queue. Files
+/// live in CRUISING_UPLOADS_DIR (`<uuid>.webp` / `<uuid>.mp4`), never served by name.
+model CruisingMedia {
+  id              String              @id @default(uuid()) @db.Uuid
+  /// Short reference shown on the item, for reports and the removal form.
+  ref             String              @unique @db.VarChar(12)
+  ownerId         String              @map("owner_id") @db.Uuid
+  kind            CruisingMediaKind
+  /// Phase 6 (decision 99): PRIVATE items are seen only by the members the owner shared them with.
+  album           CruisingMediaAlbum  @default(PUBLIC)
+  status          CruisingMediaStatus @default(PROCESSING)
+  /// The photo (WebP, watermarked) or the transcoded video (MP4); null until processed or when FAILED.
+  storageKey      String?             @unique @map("storage_key")
+  /// A video's poster frame (WebP, watermarked).
+  posterKey       String?             @unique @map("poster_key")
+  width           Int?
+  height          Int?
+  durationSeconds Int?                @map("duration_seconds")
+  /// dHash of the photo or of the video's poster (16 hex digits): checked against the blocked hashes.
+  hash            String?             @db.VarChar(16)
+  /// Why a video FAILED.
+  failure         String?             @db.VarChar(300)
+  /// The cover photo the member chose (none: the first LIVE photo).
+  cover           Boolean             @default(false)
+  position        Int                 @default(0)
+  reviewedById    String?             @map("reviewed_by_id") @db.Uuid
+  reviewedAt      DateTime?           @map("reviewed_at") @db.Timestamptz(3)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner      User               @relation("CruisingMediaOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  reviewedBy User?              @relation("CruisingMediaReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reports    CruisingReport[]
+  takedowns  CruisingTakedown[]
+
+  @@index([ownerId, position])
+  @@index([ownerId, createdAt])
+  @@index([reviewedAt, createdAt])
+  @@index([status])
+  @@map("cruising_media")
+}
+
+/// Phase 4: perceptual hashes of removed Cruising images; an upload that looks the same is refused.
+model CruisingBlockedHash {
+  hash      String   @id @db.VarChar(16)
+  reason    String   @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("cruising_blocked_hashes")
+}
+
+/// "I'm here" at a LIVE spot for 1 to 3 hours. The spot and nothing else: the person's position is
+/// never stored. Active while expiresAt is in the future; ending one sets expiresAt to now, and a
+/// background task deletes the ones that expired more than 24 hours ago.
+model CruisingCheckIn {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  spotId    String   @map("spot_id") @db.Uuid
+  /// Counted in "N here now" but without the nickname.
+  anonymous Boolean  @default(false)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  spot CruisingSpot @relation(fields: [spotId], references: [id], onDelete: Cascade)
+
+  @@index([spotId, expiresAt])
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@map("cruising_check_ins")
+}
+
+/// Two members talking. `userAId` < `userBId`. It starts from a profile, a check-in or a review.
+/// A nickname a member left (decision 83): for 14 days it stays theirs (nobody else can take it,
+/// they can go back to it). Changes have no limit. Older rows: deleted hourly.
+model CruisingNicknameChange {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  oldNickname String   @map("old_nickname") @db.VarChar(20)
+  changedAt   DateTime @default(now()) @map("changed_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, changedAt])
+  @@index([oldNickname, changedAt])
+  @@map("cruising_nickname_changes")
+}
+
+/// Each conversation a member opened, kept apart from the conversation (which leaving or blocking
+/// deletes) so the 10 new conversations a day can't be got round. Older than a day: deleted hourly.
+model CruisingConversationStart {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("cruising_conversation_starts")
+}
+
+model CruisingConversation {
+  id            String    @id @default(uuid()) @db.Uuid
+  userAId       String    @map("user_a_id") @db.Uuid
+  userBId       String    @map("user_b_id") @db.Uuid
+  /// Who opened it (counts toward their 10 new conversations a day). Not a relation: the
+  /// conversation is deleted with either person, so it never outlives them.
+  starterId     String    @map("starter_id") @db.Uuid
+  lastMessageAt DateTime? @map("last_message_at") @db.Timestamptz(3)
+  readAAt       DateTime? @map("read_a_at") @db.Timestamptz(3)
+  readBAt       DateTime? @map("read_b_at") @db.Timestamptz(3)
+  /// When each was last emailed about unread messages (again only after reading).
+  notifiedAAt   DateTime? @map("notified_a_at") @db.Timestamptz(3)
+  notifiedBAt   DateTime? @map("notified_b_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  userA    User              @relation("CruisingConversationA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB    User              @relation("CruisingConversationB", fields: [userBId], references: [id], onDelete: Cascade)
+  messages CruisingMessage[]
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+  @@index([lastMessageAt])
+  @@index([starterId, createdAt])
+  @@map("cruising_conversations")
+}
+
+/// A text message (no images, nothing to moderate before).
+model CruisingMessage {
+  id             String   @id @default(uuid()) @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  senderId       String   @map("sender_id") @db.Uuid
+  text           String   @db.VarChar(1000)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversation CruisingConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User                 @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([senderId, createdAt])
+  /// Phase 6 (decision 101): the admin statistics count messages by week.
+  @@index([createdAt])
+  @@map("cruising_messages")
+}
+
+/// Either direction: they never see each other again (check-ins, reviews, profiles, conversations).
+model CruisingBlock {
+  blockerId String    @map("blocker_id") @db.Uuid
+  blockedId String    @map("blocked_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Architecture 4.16 (decision 112): the app where the block was made; null on older rows.
+  sourceApp AdultApp? @map("source_app")
+
+  blocker User @relation("CruisingBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("CruisingBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("cruising_blocks")
+}
+
+enum CruisingAlertChannel {
+  PUSH
+  EMAIL
+}
+
+/// A spot a member saved (up to 100). Only LIVE spots are listed; the row stays while a spot is not
+/// LIVE, so it comes back with it.
+model CruisingFavorite {
+  userId    String   @map("user_id") @db.Uuid
+  spotId    String   @map("spot_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  spot CruisingSpot @relation(fields: [spotId], references: [id], onDelete: Cascade)
+
+  @@id([userId, spotId])
+  @@index([spotId])
+  @@index([userId, createdAt])
+  @@map("cruising_favorites")
+}
+
+/// An alert a member got because someone checked in at one of their favourites: at most one per
+/// member and spot every 3 hours and 10 a day (the email, one a day). Never says who. Older than 2
+/// days: deleted hourly.
+model CruisingAlert {
+  id        String               @id @default(uuid()) @db.Uuid
+  userId    String               @map("user_id") @db.Uuid
+  spotId    String               @map("spot_id") @db.Uuid
+  channel   CruisingAlertChannel
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  spot CruisingSpot @relation(fields: [spotId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([spotId])
+  @@index([createdAt])
+  @@map("cruising_alerts")
+}
+
+/// A device's Web Push subscription (up to 5 per member; the oldest goes). Deleted when the push
+/// service answers 404 or 410. Notifications use the account's language.
+model CruisingPushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("cruising_push_subscriptions")
+}
+
+/// Phase 5 (decision 94).
+enum CruisingPrepStatus {
+  ON_PREP
+  NOT_ON_PREP
+}
+
+/// Phase 5 (decision 95): a trusted contact's answer. REFUSED also means stopped later.
+enum CruisingContactStatus {
+  PENDING
+  ACCEPTED
+  REFUSED
+}
+
+/// Someone a member asked to be told when their "Check on me" timer runs out (up to 2 per member,
+/// decision 95). They accept by email (double opt-in) and can refuse or stop at any time; a REFUSED
+/// one never gets anything again. Deleted with the member's account.
+model CruisingTrustedContact {
+  id              String                @id @default(uuid()) @db.Uuid
+  userId          String                @map("user_id") @db.Uuid
+  email           String                @db.VarChar(254)
+  /// How the member is named to this contact (never the nickname).
+  displayName     String                @map("display_name") @db.VarChar(40)
+  /// The member's language when inviting: the contact's emails use it.
+  locale          Locale                @default(EN)
+  status          CruisingContactStatus @default(PENDING)
+  /// SHA-256 of the invitation link's token; cleared once used (single use).
+  inviteTokenHash String?               @unique @map("invite_token_hash") @db.VarChar(64)
+  respondedAt     DateTime?             @map("responded_at") @db.Timestamptz(3)
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("cruising_trusted_contacts")
+}
+
+/// A "Check on me" timer (decision 95), 30 minutes to 6 hours. 10 minutes before endsAt the member
+/// is reminded (warnedAt); if it runs out unended, the ACCEPTED contacts are emailed once (firedAt).
+/// One active per member (endedAt and firedAt null). Deleted 7 days after it ends.
+model CruisingTimer {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  endsAt    DateTime  @map("ends_at") @db.Timestamptz(3)
+  message   String?   @db.VarChar(200)
+  /// Only when the member chose to share it: its name and an OpenStreetMap link go in the email.
+  spotId    String?   @map("spot_id") @db.Uuid
+  warnedAt  DateTime? @map("warned_at") @db.Timestamptz(3)
+  firedAt   DateTime? @map("fired_at") @db.Timestamptz(3)
+  endedAt   DateTime? @map("ended_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  spot CruisingSpot? @relation(fields: [spotId], references: [id], onDelete: SetNull)
+
+  @@index([userId, endedAt, firedAt])
+  @@index([endsAt])
+  @@index([spotId])
+  @@map("cruising_timers")
+}
+
+/// A sexual health testing centre (decision 94), curated by the team: public, no personal data.
+model CruisingHealthCenter {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(120)
+  address     String   @db.VarChar(200)
+  /// Rounded to 5 decimals.
+  lat         Decimal  @db.Decimal(8, 5)
+  lng         Decimal  @db.Decimal(8, 5)
+  /// ISO 3166-1 alpha-2.
+  countryCode String   @map("country_code") @db.VarChar(2)
+  city        String   @db.VarChar(80)
+  citySlug    String   @map("city_slug") @db.VarChar(100)
+  url         String?  @db.VarChar(300)
+  phone       String?  @db.VarChar(40)
+  free        Boolean  @default(false)
+  anonymous   Boolean  @default(false)
+  rapid       Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([countryCode, citySlug])
+  @@index([lat, lng])
+  @@map("cruising_health_centers")
+}
+
+/// Phase 5 (decision 89): a spot's busiest hours, in its local time. Each check-in adds one to every
+/// hour of the week it covers; a nightly job multiplies every weight by 0.98. Only counters: no
+/// person, check-in or time is kept.
+model CruisingSpotHour {
+  spotId String @map("spot_id") @db.Uuid
+  /// 0 = Monday … 6 = Sunday.
+  day    Int    @db.SmallInt
+  /// 0-23.
+  hour   Int    @db.SmallInt
+  weight Float  @default(0)
+
+  spot CruisingSpot @relation(fields: [spotId], references: [id], onDelete: Cascade)
+
+  @@id([spotId, day, hour])
+  @@map("cruising_spot_hours")
+}
+
+/// Phase 5 (decision 93): a member found a review helpful (one per member and review, not their own).
+model CruisingReviewVote {
+  reviewId  String   @map("review_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  review CruisingReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([reviewId, userId])
+  @@index([userId])
+  @@map("cruising_review_votes")
+}
+
+enum CruisingMeetupStatus {
+  LIVE
+  /// Hidden at once by a serious report, until the team reviews it.
+  HIDDEN
+  /// The host cancelled it; the attendees were told.
+  CANCELLED
+}
+
+/// A time at a LIVE spot a member plans (decision 88): 30 minutes to 30 days ahead, 1 to 4 hours.
+/// Deleted 7 days after it ends.
+model CruisingMeetup {
+  id          String               @id @default(uuid()) @db.Uuid
+  spotId      String               @map("spot_id") @db.Uuid
+  hostId      String               @map("host_id") @db.Uuid
+  title       String               @db.VarChar(80)
+  description String               @default("") @db.VarChar(500)
+  startsAt    DateTime             @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime             @map("ends_at") @db.Timestamptz(3)
+  /// 2 to 50 attendees (the host not counted); null: no limit.
+  capacity    Int?
+  status      CruisingMeetupStatus @default(LIVE)
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  spot      CruisingSpot             @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  host      User                     @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  attendees CruisingMeetupAttendee[]
+  reports   CruisingReport[]
+
+  @@index([spotId, status, startsAt])
+  @@index([hostId, createdAt])
+  @@index([endsAt])
+  @@map("cruising_meetups")
+}
+
+/// "I'm going": counted, and named unless anonymous (like a check-in).
+model CruisingMeetupAttendee {
+  meetupId  String   @map("meetup_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  anonymous Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  meetup CruisingMeetup @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([meetupId, userId])
+  @@index([userId])
+  @@map("cruising_meetup_attendees")
+}
+
+/// A member's trip to a city with LIVE spots (decision 90): up to 60 days ahead, at most 14 days,
+/// 3 upcoming. `listed` shows it to the city's members. Deleted the day after it ends.
+model CruisingTrip {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  countryCode String   @map("country_code") @db.VarChar(2)
+  citySlug    String   @map("city_slug") @db.VarChar(100)
+  city        String   @db.VarChar(80)
+  startsOn    DateTime @map("starts_on") @db.Date
+  endsOn      DateTime @map("ends_on") @db.Date
+  listed      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([countryCode, citySlug, endsOn])
+  @@index([userId, endsOn])
+  @@index([endsOn])
+  @@map("cruising_trips")
+}
+
+enum CruisingSafetyKind {
+  POLICE
+  THEFT
+  AGGRESSION
+  SURVEILLANCE
+  CLOSED
+  OTHER
+}
+
+/// A safety alert on a LIVE spot (decision 91): 6 hours (CLOSED: 7 days), each confirmation adds 3
+/// hours up to 24 hours from its creation, three "gone" end it. The poster is never shown; the
+/// alert stays when their account goes. Deleted a day after it expires.
+model CruisingSafetyAlert {
+  id        String             @id @default(uuid()) @db.Uuid
+  spotId    String             @map("spot_id") @db.Uuid
+  posterId  String?            @map("poster_id") @db.Uuid
+  kind      CruisingSafetyKind
+  note      String?            @db.VarChar(200)
+  expiresAt DateTime           @map("expires_at") @db.Timestamptz(3)
+  /// Hidden at once by a serious report, until the team reviews it.
+  hidden    Boolean            @default(false)
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  spot    CruisingSpot         @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  poster  User?                @relation(fields: [posterId], references: [id], onDelete: SetNull)
+  votes   CruisingSafetyVote[]
+  reports CruisingReport[]
+
+  @@index([spotId, expiresAt])
+  @@index([posterId, createdAt])
+  @@index([expiresAt])
+  @@map("cruising_safety_alerts")
+}
+
+enum CruisingSafetyVoteKind {
+  CONFIRM
+  GONE
+}
+
+/// A member's one say on an alert: still there (confirm) or gone.
+model CruisingSafetyVote {
+  alertId   String                 @map("alert_id") @db.Uuid
+  userId    String                 @map("user_id") @db.Uuid
+  kind      CruisingSafetyVoteKind
+  createdAt DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  alert CruisingSafetyAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  user  User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([alertId, userId])
+  @@index([userId])
+  @@map("cruising_safety_votes")
+}
+
+/// The owner shared their private album with the grantee (decision 99). Revoked by the owner, by a
+/// block either way or by leaving the conversation.
+model CruisingAlbumGrant {
+  ownerId   String   @map("owner_id") @db.Uuid
+  granteeId String   @map("grantee_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner   User @relation("CruisingAlbumOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  grantee User @relation("CruisingAlbumGrantee", fields: [granteeId], references: [id], onDelete: Cascade)
+
+  @@id([ownerId, granteeId])
+  @@index([granteeId])
+  @@map("cruising_album_grants")
+}
+
+/// A message in a city's chat room (decision 100): the room is the city (`countryCode` +
+/// `citySlug`), no row of its own. Kept 7 days; `hidden` by a serious report.
+model CruisingRoomMessage {
+  id          String   @id @default(uuid()) @db.Uuid
+  countryCode String   @map("country_code") @db.VarChar(2)
+  citySlug    String   @map("city_slug") @db.VarChar(100)
+  userId      String   @map("user_id") @db.Uuid
+  text        String   @db.VarChar(500)
+  hidden      Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports CruisingReport[]
+
+  @@index([countryCode, citySlug, createdAt])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("cruising_room_messages")
+}
+
+/// A wink: interest with no effort. One per pair a day and 30 a day per sender; kept 30 days.
+model CruisingWink {
+  id          String   @id @default(uuid()) @db.Uuid
+  senderId    String   @map("sender_id") @db.Uuid
+  recipientId String   @map("recipient_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  sender    User @relation("CruisingWinkSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User @relation("CruisingWinkRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([senderId, createdAt])
+  @@index([recipientId, createdAt])
+  @@index([createdAt])
+  @@map("cruising_winks")
+}
+
+/// One member opened another's profile on a day (UTC), both with visits on; kept 30 days. Seen
+/// again that day: `seenAt` moves.
+model CruisingProfileView {
+  viewerId String   @map("viewer_id") @db.Uuid
+  viewedId String   @map("viewed_id") @db.Uuid
+  day      DateTime @db.Date
+  seenAt   DateTime @default(now()) @map("seen_at") @db.Timestamptz(3)
+
+  viewer User @relation("CruisingProfileViewer", fields: [viewerId], references: [id], onDelete: Cascade)
+  viewed User @relation("CruisingProfileViewed", fields: [viewedId], references: [id], onDelete: Cascade)
+
+  @@id([viewerId, viewedId, day])
+  @@index([viewedId, seenAt])
+  @@index([day])
+  @@map("cruising_profile_views")
+}
+
+/// What a notification in the centre is about (decision 98). Other phase 6 parts add their own.
+enum CruisingNotificationKind {
+  MESSAGE
+  WINK
+  VISITS
+  FAVORITE_ACTIVITY
+  MEETUP_PLANNED
+  MEETUP_CANCELLED
+  SAFETY_ALERT
+  ALBUM_SHARED
+  SPOT_PUBLISHED
+  SPOT_REJECTED
+  SPOT_REMOVED
+  MEDIA_REMOVED
+  VERIFICATION_DECIDED
+}
+
+/// The notification centre: ids and counts only in `data`, never a text or a person. Kept 30 days,
+/// at most 200 a member. An unread one with the same `groupKey` (a conversation, a spot, the day's
+/// visits, the winks) is updated instead of adding another.
+model CruisingNotification {
+  id        String                   @id @default(uuid()) @db.Uuid
+  userId    String                   @map("user_id") @db.Uuid
+  kind      CruisingNotificationKind
+  data      Json                     @default("{}")
+  groupKey  String?                  @map("group_key") @db.VarChar(80)
+  readAt    DateTime?                @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, groupKey])
+  @@index([createdAt])
+  @@map("cruising_notifications")
+}
+
+/// The three 18+ apps (`ADULT_WEBAPPS`).
+enum AdultApp {
+  CRUISING
+  SWIPE
+  VIDEOCHAT
+}
+
+enum AdultVerificationStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// The suspension categories shared in the three apps (decision 114).
+enum AdultSuspensionCategory {
+  MINOR
+  NON_CONSENSUAL
+  ILLEGAL
+}
+
+/// A per-app suspension from a serious report, listed once for the team when phase 1 shipped.
+enum AdultSuspensionReviewStatus {
+  PENDING
+  SHARED
+  KEPT
+}
+
+/// One verification per account (decision 113): a photo of the person holding a paper with their
+/// name in the app they send it from, "Neoqlick" and the date. APPROVED gives the badge in the
+/// three apps; the approved photo is kept privately while the verification stands.
+model AdultVerification {
+  userId          String                  @id @map("user_id") @db.Uuid
+  status          AdultVerificationStatus @default(NONE)
+  sourceApp       AdultApp?               @map("source_app")
+  /// The name on the paper: the account's username or its Cruising nickname.
+  verifiedName    String?                 @map("verified_name") @db.VarChar(40)
+  /// File of the photo in `SWIPE_UPLOADS_DIR/verification/` (private), while pending or approved.
+  photoKey        String?                 @map("photo_key")
+  note            String?                 @db.VarChar(500)
+  sentAt          DateTime?               @map("sent_at") @db.Timestamptz(3)
+  decidedAt       DateTime?               @map("decided_at") @db.Timestamptz(3)
+  decidedById     String?                 @map("decided_by_id") @db.Uuid
+  /// Photos sent in the day that began at triesSince (5 a day).
+  tries           Int                     @default(0)
+  triesSince      DateTime?               @map("tries_since") @db.Timestamptz(3)
+  withdrawnAt     DateTime?               @map("withdrawn_at") @db.Timestamptz(3)
+  withdrawnReason String?                 @map("withdrawn_reason") @db.VarChar(500)
+  createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user      User  @relation("AdultVerified", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy User? @relation("AdultVerificationDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([status, sentAt])
+  @@map("adult_verifications")
+}
+
+/// A MINOR, NON_CONSENSUAL or ILLEGAL suspension decided by the team: it applies in the three apps
+/// with the same end (decision 114). Active while not lifted and `until` is null or in the future.
+/// It is also written into the person's profile in each app (and into a profile created later), so
+/// every existing "is suspended" check of the apps sees it.
+model AdultSuspension {
+  id         String                  @id @default(uuid()) @db.Uuid
+  userId     String                  @map("user_id") @db.Uuid
+  category   AdultSuspensionCategory
+  sourceApp  AdultApp                @map("source_app")
+  /// The report it acted on, in the source app's table (not a relation: three tables).
+  reportId   String?                 @map("report_id") @db.Uuid
+  reason     String                  @db.VarChar(500)
+  /// Null: permanent.
+  until      DateTime?               @db.Timestamptz(3)
+  byId       String?                 @map("by_id") @db.Uuid
+  createdAt  DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  liftedAt   DateTime?               @map("lifted_at") @db.Timestamptz(3)
+  liftedById String?                 @map("lifted_by_id") @db.Uuid
+  liftReason String?                 @map("lift_reason") @db.VarChar(500)
+
+  user     User  @relation("AdultSuspended", fields: [userId], references: [id], onDelete: Cascade)
+  by       User? @relation("AdultSuspensionBy", fields: [byId], references: [id], onDelete: SetNull)
+  liftedBy User? @relation("AdultSuspensionLiftedBy", fields: [liftedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("adult_suspensions")
+}
+
+/// Kept when an account with an active shared suspension is deleted (decision 120): only a keyed
+/// hash of its normalised email, the category and the dates. Deleted hourly once expired.
+model AdultBannedEmail {
+  id        String                  @id @default(uuid()) @db.Uuid
+  /// HMAC-SHA256 (hex) of the normalised email, keyed with ADULT_BAN_HASH_KEY.
+  emailHash String                  @map("email_hash") @db.VarChar(64)
+  category  AdultSuspensionCategory
+  createdAt DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime                @map("expires_at") @db.Timestamptz(3)
+
+  @@index([emailHash])
+  @@index([expiresAt])
+  @@map("adult_banned_emails")
+}
+
+/// Phase 1's migration: an active per-app suspension whose report was MINOR, NON_CONSENSUAL or
+/// ILLEGAL, listed once so the team shares it in the three apps or leaves it per app.
+model AdultSuspensionReview {
+  app         AdultApp
+  userId      String                      @map("user_id") @db.Uuid
+  suspendedAt DateTime                    @map("suspended_at") @db.Timestamptz(3)
+  category    AdultSuspensionCategory
+  reportId    String?                     @map("report_id") @db.Uuid
+  status      AdultSuspensionReviewStatus @default(PENDING)
+  decidedById String?                     @map("decided_by_id") @db.Uuid
+  decidedAt   DateTime?                   @map("decided_at") @db.Timestamptz(3)
+  createdAt   DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User  @relation("AdultSuspensionReviewed", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy User? @relation("AdultSuspensionReviewer", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@id([app, userId, suspendedAt])
+  @@index([status])
+  @@map("adult_suspension_reviews")
+}

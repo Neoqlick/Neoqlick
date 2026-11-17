@@ -1,0 +1,580 @@
+import { Injectable } from '@nestjs/common';
+import type { Locale, User } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { deleteUserRecomputingRatings } from '../cruising/cruising.repository.js';
+import { maskEmail } from '../../common/mask-email.js';
+
+export type EmailChangeResult =
+  { status: 'done'; user: User; oldEmail: string } | { status: 'invalid' } | { status: 'taken' };
+
+/** Persistence for what people do with their own account: profile, email, export, deletion. */
+@Injectable()
+export class AccountRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  findById(id: string): Promise<User | null> {
+    return this.prisma.user.findUnique({ where: { id } });
+  }
+
+  /** Whether `email` has an account. */
+  emailTaken(email: string): Promise<boolean> {
+    return this.prisma.user.count({ where: { email } }).then((count) => count > 0);
+  }
+
+  updateProfile(
+    id: string,
+    data: { name?: string; locale?: Locale; username?: string | null; avatarKey?: string | null },
+  ): Promise<User> {
+    return this.prisma.user.update({ where: { id }, data });
+  }
+
+  /** Every profile photo still in use. */
+  async avatarKeys(): Promise<Set<string>> {
+    const rows = await this.prisma.user.findMany({
+      where: { avatarKey: { not: null } },
+      select: { avatarKey: true },
+    });
+    return new Set(rows.map((row) => row.avatarKey as string));
+  }
+
+  /** Who holds a username now, if anyone. */
+  usernameOwner(username: string): Promise<{ id: string } | null> {
+    return this.prisma.user.findUnique({
+      where: { username },
+      select: { id: true },
+    });
+  }
+
+  /** Replaces the user's pending email change with this one. */
+  async replaceEmailChange(
+    userId: string,
+    newEmail: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.emailChangeToken.deleteMany({ where: { userId, usedAt: null } }),
+      this.prisma.emailChangeToken.create({ data: { userId, newEmail, tokenHash, expiresAt } }),
+    ]);
+  }
+
+  /**
+   * Spends the token and moves the account to its new email, ending every session (the person
+   * signs in again with the new address). Refused when the token is unknown, used or expired, or
+   * when the address got an account meanwhile.
+   */
+  confirmEmailChange(tokenHash: string): Promise<EmailChangeResult> {
+    return this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const token = await tx.emailChangeToken.findUnique({
+        where: { tokenHash },
+        include: { user: true },
+      });
+      if (!token || token.usedAt || token.expiresAt <= now || !token.user.isActive) {
+        return { status: 'invalid' as const };
+      }
+      if ((await tx.user.count({ where: { email: token.newEmail } })) > 0) {
+        return { status: 'taken' as const };
+      }
+      await tx.emailChangeToken.update({ where: { id: token.id }, data: { usedAt: now } });
+      const user = await tx.user.update({
+        where: { id: token.userId },
+        data: { email: token.newEmail },
+      });
+      await tx.session.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      return { status: 'done' as const, user, oldEmail: token.user.email };
+    });
+  }
+
+  /** Sessions, tokens and the apps' data go with it (cascade). */
+  async delete(id: string): Promise<void> {
+    await deleteUserRecomputingRatings(this.prisma, id);
+  }
+
+  /**
+   * What the platform keeps about the person (GDPR access and portability): their own records in
+   * the three apps.
+   */
+  async export(userId: string) {
+    const p = this.prisma;
+    const [
+      user,
+      sessions,
+      passkeys,
+      videochat,
+      likesGiven,
+      blocksMade,
+      reportsMade,
+      sanctions,
+      appeals,
+      swipe,
+      swipePhotos,
+      swipeLikesGiven,
+      swipeMessages,
+      swipeReportsMade,
+      cruising,
+      cruisingSpots,
+      cruisingReviews,
+      cruisingReportsMade,
+      cruisingCheckIns,
+      cruisingMessages,
+      cruisingMedia,
+      cruisingFavorites,
+      cruisingAlerts,
+      cruisingContacts,
+      cruisingTimers,
+      cruisingMeetups,
+      cruisingMeetupsJoined,
+      cruisingTrips,
+      cruisingSafetyAlerts,
+      cruisingAlbumGrants,
+      cruisingRoomMessages,
+      cruisingWinks,
+      cruisingVisits,
+      cruisingNotifications,
+    ] = await Promise.all([
+      p.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          username: true,
+          avatarKey: true,
+          role: true,
+          locale: true,
+          createdAt: true,
+          updatedAt: true,
+          totpEnabledAt: true,
+        },
+      }),
+      p.session.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true, expiresAt: true, revokedAt: true, userAgent: true, ip: true },
+      }),
+      // Never the key or the credential's ID (decision 104).
+      p.passkey.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          name: true,
+          deviceType: true,
+          backedUp: true,
+          createdAt: true,
+          lastUsedAt: true,
+        },
+      }),
+      p.videochatProfile.findUnique({
+        where: { userId },
+        select: {
+          nickname: true,
+          gender: true,
+          seeking: true,
+          country: true,
+          language: true,
+          interests: true,
+          sameCountryOnly: true,
+          sameLanguageOnly: true,
+          adultConfirmedAt: true,
+          termsVersion: true,
+          termsAcceptedAt: true,
+          suspendedUntil: true,
+          suspensionReason: true,
+          createdAt: true,
+        },
+      }),
+      p.videochatLike.count({ where: { fromId: userId } }),
+      p.videochatBlock.count({ where: { blockerId: userId } }),
+      p.videochatReport.findMany({
+        where: { reporterId: userId },
+        orderBy: { createdAt: 'asc' },
+        select: { reason: true, details: true, status: true, createdAt: true },
+      }),
+      p.videochatSanction.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: { kind: true, reason: true, until: true, createdAt: true },
+      }),
+      p.videochatAppeal.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: { message: true, status: true, response: true, createdAt: true },
+      }),
+      p.swipeProfile.findUnique({
+        where: { userId },
+        select: {
+          nickname: true,
+          gender: true,
+          seeking: true,
+          interests: true,
+          bio: true,
+          birthYear: true,
+          country: true,
+          ageMin: true,
+          ageMax: true,
+          sameCountry: true,
+          emailAlerts: true,
+          blurPhotos: true,
+          adultConfirmedAt: true,
+          termsVersion: true,
+          termsAcceptedAt: true,
+          verificationStatus: true,
+          verificationSentAt: true,
+          verifiedAt: true,
+          suspendedUntil: true,
+          suspensionReason: true,
+          createdAt: true,
+        },
+      }),
+      p.swipePhoto.findMany({
+        where: { ownerId: userId },
+        orderBy: { createdAt: 'asc' },
+        select: { ref: true, status: true, rejectReason: true, likes: true, createdAt: true },
+      }),
+      p.swipeVote.count({ where: { voterId: userId, like: true } }),
+      p.swipeMessage.findMany({
+        where: { senderId: userId },
+        orderBy: { createdAt: 'asc' },
+        select: { text: true, createdAt: true },
+      }),
+      p.swipeReport.findMany({
+        where: { reporterId: userId },
+        orderBy: { createdAt: 'asc' },
+        select: { reason: true, details: true, status: true, createdAt: true },
+      }),
+      p.cruisingProfile.findUnique({
+        where: { userId },
+        select: {
+          birthYear: true,
+          termsVersion: true,
+          acceptedAt: true,
+          emailAlerts: true,
+          nickname: true,
+          bio: true,
+          country: true,
+          lookingFor: true,
+          showAge: true,
+          verificationStatus: true,
+          verifiedAt: true,
+          favoriteAlerts: true,
+          favoriteEmails: true,
+          healthConsentAt: true,
+          prepStatus: true,
+          lastTestedMonth: true,
+          healthVisible: true,
+          reminderMonths: true,
+          showVisits: true,
+          suspendedUntil: true,
+          suspensionReason: true,
+          createdAt: true,
+        },
+      }),
+      // The spots stay in the directory when the account is deleted; here they are the person's.
+      p.cruisingSpot.findMany({
+        where: { createdById: userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          slug: true,
+          name: true,
+          type: true,
+          lat: true,
+          lng: true,
+          countryCode: true,
+          city: true,
+          description: true,
+          bestTimes: true,
+          status: true,
+          rejectReason: true,
+          createdAt: true,
+        },
+      }),
+      p.cruisingReview.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          rating: true,
+          text: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+          spot: { select: { slug: true } },
+        },
+      }),
+      p.cruisingReport.findMany({
+        where: { reporterId: userId },
+        orderBy: { createdAt: 'asc' },
+        select: { targetType: true, reason: true, details: true, status: true, createdAt: true },
+      }),
+      // The spot and nothing else: a check-in never holds a position.
+      p.cruisingCheckIn.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          anonymous: true,
+          expiresAt: true,
+          createdAt: true,
+          spot: { select: { slug: true } },
+        },
+      }),
+      p.cruisingMessage.findMany({
+        where: { senderId: userId },
+        orderBy: { createdAt: 'asc' },
+        select: { text: true, createdAt: true },
+      }),
+      // The list of photos and videos (refs, kinds, statuses, dates); the files stay private.
+      p.cruisingMedia.findMany({
+        where: { ownerId: userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          ref: true,
+          kind: true,
+          album: true,
+          status: true,
+          durationSeconds: true,
+          createdAt: true,
+        },
+      }),
+      p.cruisingFavorite.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: { createdAt: true, spot: { select: { slug: true } } },
+      }),
+      // The alerts of the last two days: the spot and the channel, never who checked in.
+      p.cruisingAlert.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: { channel: true, createdAt: true, spot: { select: { slug: true } } },
+      }),
+      // Phase 5: the trusted contacts (their addresses masked: they are someone else's) and timers.
+      p.cruisingTrustedContact.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: { email: true, displayName: true, status: true, createdAt: true },
+      }),
+      p.cruisingTimer.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          endsAt: true,
+          message: true,
+          warnedAt: true,
+          firedAt: true,
+          endedAt: true,
+          createdAt: true,
+          spot: { select: { slug: true } },
+        },
+      }),
+      // Phase 5: meetups planned and joined, trips, and the safety alerts posted.
+      p.cruisingMeetup.findMany({
+        where: { hostId: userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          title: true,
+          description: true,
+          startsAt: true,
+          endsAt: true,
+          capacity: true,
+          status: true,
+          createdAt: true,
+          spot: { select: { slug: true } },
+        },
+      }),
+      p.cruisingMeetupAttendee.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          anonymous: true,
+          createdAt: true,
+          meetup: { select: { title: true, startsAt: true, spot: { select: { slug: true } } } },
+        },
+      }),
+      p.cruisingTrip.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          countryCode: true,
+          city: true,
+          startsOn: true,
+          endsOn: true,
+          listed: true,
+          createdAt: true,
+        },
+      }),
+      p.cruisingSafetyAlert.findMany({
+        where: { posterId: userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          kind: true,
+          note: true,
+          expiresAt: true,
+          createdAt: true,
+          spot: { select: { slug: true } },
+        },
+      }),
+      // Phase 6: who I shared my private album with, and what I wrote in city rooms (7 days).
+      p.cruisingAlbumGrant.findMany({
+        where: { ownerId: userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          createdAt: true,
+          grantee: { select: { cruisingProfile: { select: { nickname: true } } } },
+        },
+      }),
+      p.cruisingRoomMessage.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: { countryCode: true, citySlug: true, text: true, createdAt: true },
+      }),
+      // Phase 6: the winks sent and the profiles visited (when, never whose: they are other
+      // people), and the notification centre (ids only).
+      p.cruisingWink.findMany({
+        where: { senderId: userId },
+        orderBy: { createdAt: 'asc' },
+        select: { createdAt: true },
+      }),
+      p.cruisingProfileView.findMany({
+        where: { viewerId: userId },
+        orderBy: { seenAt: 'asc' },
+        select: { day: true, seenAt: true },
+      }),
+      p.cruisingNotification.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: { kind: true, data: true, readAt: true, createdAt: true },
+      }),
+    ]);
+    // Architecture 4.16: what the three 18+ apps share (never the verification photo).
+    const blockSelect = {
+      where: { blockerId: userId },
+      orderBy: { createdAt: 'asc' as const },
+      select: { blockedId: true, sourceApp: true, createdAt: true },
+    };
+    const [adultVerification, adultSuspensions, adultBlocks] = await Promise.all([
+      p.adultVerification.findUnique({
+        where: { userId },
+        select: {
+          status: true,
+          sourceApp: true,
+          sentAt: true,
+          decidedAt: true,
+          withdrawnAt: true,
+          createdAt: true,
+        },
+      }),
+      p.adultSuspension.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          category: true,
+          sourceApp: true,
+          reason: true,
+          until: true,
+          createdAt: true,
+          liftedAt: true,
+        },
+      }),
+      Promise.all([
+        p.cruisingBlock.findMany(blockSelect),
+        p.swipeBlock.findMany(blockSelect),
+        p.videochatBlock.findMany(blockSelect),
+      ]),
+    ]);
+    // A block is in the three tables: one row per person blocked, with the app it was made in.
+    const blocks = new Map<string, { sourceApp: string | null; createdAt: Date }>();
+    for (const row of adultBlocks.flat()) {
+      const seen = blocks.get(row.blockedId);
+      if (!seen || (!seen.sourceApp && row.sourceApp)) {
+        blocks.set(row.blockedId, { sourceApp: row.sourceApp, createdAt: row.createdAt });
+      }
+    }
+    return {
+      user,
+      sessions,
+      passkeys,
+      videochat: videochat
+        ? {
+            profile: videochat,
+            likesGiven,
+            blocksMade,
+            reportsMade,
+            sanctions,
+            appeals,
+          }
+        : null,
+      swipe: swipe
+        ? {
+            profile: swipe,
+            photos: swipePhotos,
+            likesGiven: swipeLikesGiven,
+            messagesSent: swipeMessages,
+            reportsMade: swipeReportsMade,
+          }
+        : null,
+      cruising: cruising
+        ? {
+            profile: cruising,
+            spotsProposed: cruisingSpots,
+            reviews: cruisingReviews,
+            reportsMade: cruisingReportsMade,
+            checkIns: cruisingCheckIns,
+            messagesSent: cruisingMessages,
+            media: cruisingMedia,
+            favorites: cruisingFavorites,
+            alerts: cruisingAlerts,
+            trustedContacts: cruisingContacts.map((contact) => ({
+              ...contact,
+              email: maskEmail(contact.email),
+            })),
+            timers: cruisingTimers,
+            meetupsPlanned: cruisingMeetups,
+            meetupsJoined: cruisingMeetupsJoined,
+            trips: cruisingTrips,
+            safetyAlerts: cruisingSafetyAlerts,
+            albumSharedWith: cruisingAlbumGrants.map((grant) => ({
+              nickname: grant.grantee.cruisingProfile?.nickname ?? null,
+              createdAt: grant.createdAt,
+            })),
+            roomMessages: cruisingRoomMessages,
+            winksSent: cruisingWinks,
+            profilesVisited: cruisingVisits,
+            notifications: cruisingNotifications,
+          }
+        : null,
+      adult:
+        adultVerification || adultSuspensions.length > 0 || blocks.size > 0
+          ? {
+              verification: adultVerification,
+              suspensions: adultSuspensions,
+              blocks: [...blocks.values()],
+            }
+          : null,
+    };
+  }
+
+  /** The caller's own account activity (`account.*`), newest first. */
+  ownActivity(userId: string, take: number) {
+    return this.prisma.activityLog.findMany({
+      where: { actorId: userId, action: { startsWith: 'account.' } },
+      orderBy: { createdAt: 'desc' },
+      take,
+      select: { action: true, createdAt: true, details: true },
+    });
+  }
+
+  /**
+   * How much of each app the person uses (decision 108, the account site's "Your apps"): whether
+   * they have a profile in each, read only.
+   */
+  async appsUsage(userId: string) {
+    const [videochat, swipe, cruising] = await Promise.all([
+      this.prisma.videochatProfile.count({ where: { userId } }),
+      this.prisma.swipeProfile.count({ where: { userId } }),
+      this.prisma.cruisingProfile.count({ where: { userId } }),
+    ]);
+    return { videochat, swipe, cruising };
+  }
+}

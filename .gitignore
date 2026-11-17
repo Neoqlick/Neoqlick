@@ -9,7 +9,7 @@ coverage/
 *.tsbuildinfo
 
 # Generated
-codeqlick-backend/src/generated/
+neoqlick-backend/src/generated/
 next-env.d.ts
 
 # Env
@@ -19,9 +19,9 @@ next-env.d.ts
 !.env.staging.example
 
 # Images uploaded from the admin panel in development
-codeqlick-backend/uploads/
-codeqlick-backend/swipe-uploads/
-codeqlick-backend/cruising-uploads/
+neoqlick-backend/uploads/
+neoqlick-backend/swipe-uploads/
+neoqlick-backend/cruising-uploads/
 
 # Database dumps written by the production `backup` service
 /backups/
@@ -40,7 +40,7 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 
-# Playwright (codeqlick-frontend)
+# Playwright (neoqlick-frontend)
 test-results/
 playwright-report/
 
