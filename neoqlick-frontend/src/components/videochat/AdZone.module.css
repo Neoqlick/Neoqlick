@@ -1,0 +1,25 @@
+.ad {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  margin-inline: auto;
+  width: 100%;
+  max-width: 300px;
+}
+
+/* No reserved room (nor the "Ad" label) until the network fills the zone. */
+.ad:has(> ins:empty) {
+  gap: 0;
+}
+
+.ad:has(> ins:empty) > .label {
+  display: none;
+}
+
+.label {
+  color: var(--color-slate);
+  font-family: var(--font-family-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}

@@ -1,0 +1,1133 @@
+/* Cruising: the map, spot pages, reviews and lists. Brand tokens only (architecture 7). */
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.muted {
+  color: var(--color-slate);
+  font-size: 0.95rem;
+}
+
+.prewrap {
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.section {
+  margin-top: var(--space-12);
+}
+
+.subTitle {
+  font-family: var(--font-family-display);
+  font-size: 1.15rem;
+  margin: 0 0 var(--space-2);
+}
+
+/* The map: the page's hero. A one-line header, one toolbar row, then the map down to the fold. */
+
+.mapHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+}
+
+.mapTitle {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.mapHelp {
+  font-size: 0.9rem;
+}
+
+.mapHelp > summary {
+  /* 44 px to the touch. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-brand-dark);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mapHelp > summary::before {
+  content: '▸';
+  margin-right: 0.4em;
+  transition: transform var(--transition-fast);
+}
+
+.mapHelp[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+/* A page's lead keeps room before the content (24 px on phones, 32 on wider screens). */
+.pageLead {
+  margin-bottom: var(--space-6);
+}
+
+@media (min-width: 48rem) {
+  .pageLead {
+    margin-bottom: var(--space-8);
+  }
+}
+
+.mapHelp > summary:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.mapHelp > p {
+  max-width: 48rem;
+  margin: var(--space-2) 0 0;
+  color: var(--color-slate);
+}
+
+.mapWrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+/* The tag filter's and the search's lists open over the map, placed against the toolbar. */
+.mapToolbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.mapToolbar > .search {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+}
+
+.mapControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.mapControls .mapButton {
+  font-size: 0.9rem;
+}
+
+/* Phones: the filters scroll sideways in one row instead of stacking above the map. */
+@media (max-width: 40rem) {
+  .mapToolbar > .search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .mapControls {
+    flex-wrap: nowrap;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .mapControls > * {
+    flex: none;
+  }
+}
+
+.mapControls .activeToggle,
+.mapControls .mapButton,
+.mapControls .mapStatus {
+  white-space: nowrap;
+}
+
+.mapFilter {
+  display: grid;
+  font-size: 0.9rem;
+}
+
+.select {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+  /* 16 px: iPhones zoom into a smaller field. */
+  font-size: 1rem;
+}
+
+.select:focus-visible,
+.mapButton:focus-visible,
+.marker:focus-visible,
+.disclosure summary:focus-visible,
+.inView summary:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.mapButton {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1.5px solid var(--color-brand);
+  border-radius: var(--radius-pill);
+  background: var(--color-white);
+  color: var(--color-brand-dark);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mapButton:hover:not(:disabled) {
+  background: var(--color-blush);
+}
+
+.mapButton:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.mapStatus {
+  display: block;
+  margin: 0;
+  color: var(--color-slate);
+  font-size: 0.9rem;
+}
+
+.mapNotice {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.mapHint {
+  margin: 0;
+  color: var(--color-slate);
+  font-size: 0.875rem;
+}
+
+.map,
+.miniMap {
+  /* Leaflet's panes use z-index up to 1000: keep them under the header's menus. */
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  width: 100%;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-blush);
+}
+
+/* Down to the fold under the header, the title row and the toolbar. */
+.map {
+  height: calc(100dvh - 14rem);
+  min-height: 20rem;
+  max-height: 56rem;
+}
+
+@media (max-width: 40rem) {
+  .map {
+    height: calc(100dvh - 14.5rem);
+  }
+}
+
+/* Leaflet's zoom buttons are 30 px: 44 px on touch screens. */
+@media (pointer: coarse) {
+  .map :global(.leaflet-bar a),
+  .miniMap :global(.leaflet-bar a) {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+    font-size: 1.5rem;
+  }
+}
+
+.miniMap {
+  height: 16rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  color: var(--color-slate);
+}
+
+.inView summary,
+.disclosure summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.inView ul {
+  margin: var(--space-2) 0 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* Markers: a round badge in the type's colour with a letter, so colour isn't the only cue. */
+
+.marker,
+.legendMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2px solid var(--color-white);
+  box-shadow: var(--shadow-md);
+  color: var(--color-white);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--color-slate);
+}
+
+.legendMark {
+  width: 1.5rem;
+  height: 1.5rem;
+  vertical-align: middle;
+}
+
+.markerBEACH {
+  background: var(--color-info);
+}
+
+.markerPARK {
+  background: var(--color-success);
+}
+
+.markerFOREST {
+  background: var(--color-ink);
+}
+
+.markerREST_AREA {
+  background: var(--color-warning);
+}
+
+.markerSAUNA {
+  background: var(--color-brand);
+}
+
+.markerBAR_CLUB {
+  background: var(--color-brand-dark);
+}
+
+.markerCINEMA {
+  background: var(--color-danger);
+}
+
+.markerOTHER {
+  background: var(--color-slate);
+}
+
+.popup {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 10rem;
+  color: var(--color-ink);
+  font-family: var(--font-family-body);
+}
+
+.popup p {
+  margin: 0;
+}
+
+.popupLink {
+  color: var(--color-brand-dark);
+  font-weight: 600;
+}
+
+/* A spot's page and the lists */
+
+.spotMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-4);
+  color: var(--color-slate);
+}
+
+.typeTag {
+  padding: 0.1rem 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-blush);
+  color: var(--color-brand-dark);
+  font-family: var(--font-family-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.spotLayout {
+  display: grid;
+  gap: var(--space-8);
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  align-items: start;
+}
+
+/* The places' cards and lists are CruisingCard.module.css's. */
+.cities {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Reviews */
+
+.reviewForm {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 36rem;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+.reviews {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review {
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+.reviewHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-2);
+  font-weight: 600;
+}
+
+.stars {
+  color: var(--color-brand-dark);
+  letter-spacing: 0.1em;
+}
+
+.reviewText {
+  margin: 0 0 var(--space-3);
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.disclosure {
+  margin-top: var(--space-2);
+}
+
+.disclosure > form {
+  margin-top: var(--space-3);
+}
+
+/* Phase 2: profiles, presence and messages */
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.tag {
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-blush);
+  color: var(--color-brand-dark);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.profileFacts {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-4);
+}
+
+.profileActions {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 36rem;
+}
+
+.presence {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 36rem;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+.presence p {
+  margin: 0;
+}
+
+.presenceCount {
+  font-weight: 600;
+}
+
+.hereList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.convList {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.convHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.convName {
+  font-family: var(--font-family-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.convName:hover {
+  color: var(--color-brand-dark);
+}
+
+.convName:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.convLast {
+  margin: 0;
+  color: var(--color-slate);
+  overflow-wrap: anywhere;
+}
+
+.chat {
+  max-width: 40rem;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.chatMessages {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-4);
+  list-style: none;
+  min-height: 16rem;
+  max-height: 60dvh;
+  overflow-y: auto;
+  background: var(--color-white);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+}
+
+.mine,
+.theirs {
+  display: grid;
+  gap: 0.1rem;
+  max-width: 80%;
+}
+
+.mine {
+  justify-self: end;
+  justify-items: end;
+}
+
+.theirs {
+  justify-self: start;
+}
+
+.bubble {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mine .bubble {
+  background: var(--color-brand-dark);
+  color: var(--color-white);
+}
+
+.theirs .bubble {
+  background: var(--color-surface-app);
+}
+
+.time {
+  font-size: 0.75rem;
+  color: var(--color-slate);
+}
+
+.compose {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.compose input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  font: inherit;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+}
+
+.compose input:focus-visible,
+.sendButton:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.sendButton {
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-dark);
+  color: var(--color-white);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sendButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.notice {
+  margin: 0;
+  text-align: center;
+  color: var(--color-slate);
+}
+
+.chatTools {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 40rem;
+  margin-top: var(--space-6);
+}
+
+.blockList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blockItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: 36rem;
+}
+
+@media (max-width: 40rem) {
+  .map {
+    height: 60dvh;
+  }
+}
+
+/* Search, the rating filter and "active now" (phase 3) */
+
+.search {
+  position: relative;
+  display: grid;
+  max-width: 36rem;
+}
+
+.searchPopover {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  z-index: 2;
+}
+
+.searchPopover > * {
+  box-shadow: var(--shadow-md);
+}
+
+.searchPopover > .mapStatus,
+.searchPopover > .searchEmpty {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+.searchInput {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.searchInput:focus-visible,
+.searchItem:focus-visible,
+.activeToggle input:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.searchResults {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+.searchHeading {
+  margin: 0 0 var(--space-1);
+  color: var(--color-slate);
+  font-family: var(--font-family-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.searchList {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.searchItem {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-brand-dark);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.searchItem:hover {
+  background: var(--color-blush);
+}
+
+.searchMeta {
+  color: var(--color-slate);
+  font-weight: 400;
+}
+
+.searchEmpty {
+  margin: 0;
+  color: var(--color-slate);
+  font-size: 0.9rem;
+}
+
+.activeToggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.activeToggle input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--color-brand);
+}
+
+/* An active spot's marker: a ring around it and the count of people there now. */
+.markerActive {
+  position: relative;
+  overflow: visible;
+}
+
+.markerActive::after,
+.legendActive {
+  border: 3px solid var(--color-brand);
+  border-radius: 50%;
+}
+
+.markerActive::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  pointer-events: none;
+  animation: activePulse 1.8s ease-out infinite;
+}
+
+.legendActive {
+  background: var(--color-white);
+}
+
+.activeCount {
+  position: absolute;
+  top: -10px;
+  right: -12px;
+  min-width: 1.15rem;
+  padding: 0 0.25rem;
+  border: 2px solid var(--color-white);
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-dark);
+  color: var(--color-white);
+  font-size: 0.7rem;
+  line-height: 1.05rem;
+  text-align: center;
+}
+
+@keyframes activePulse {
+  0% {
+    opacity: 1;
+    transform: scale(0.85);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .markerActive::after {
+    animation: none;
+  }
+}
+
+.popupActive {
+  color: var(--color-brand-dark);
+  font-weight: 600;
+}
+
+.activeSection {
+  margin: var(--space-6) 0;
+}
+
+.activeList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hereBadge {
+  padding: 0.1rem 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand);
+  color: var(--color-white);
+  font-family: var(--font-family-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Favourites */
+
+.star {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+.favoriteHere {
+  margin: var(--space-2) 0 0;
+  font-weight: 600;
+}
+
+.favoriteHereActive {
+  color: var(--color-brand-dark);
+}
+
+/* Phase 5: tags, busiest hours, helpful reviews and contributor badges */
+
+.tagFilter {
+  font-size: 0.9rem;
+}
+
+.tagFilter > summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* On the map's toolbar the tags open as a panel over the map (placed against the toolbar, so the
+   phones' sideways-scrolling row doesn't clip it). */
+.mapControls .tagFilterList {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  z-index: 2;
+  max-width: 40rem;
+  max-height: 50dvh;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  box-shadow: var(--shadow-md);
+}
+
+.tagFilter > summary:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.tagFilterList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0 var(--space-3);
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  border: 0;
+}
+
+.tagChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0 var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tagChoices > legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: 600;
+}
+
+.helpfulRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.badges,
+.badgesSmall {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  vertical-align: middle;
+}
+
+.contributorBadge {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--color-brand);
+  border-radius: var(--radius-pill);
+  color: var(--color-brand-dark);
+  font-family: var(--font-family-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.badgesSmall .contributorBadge {
+  padding: 0 0.4rem;
+  font-size: 0.7rem;
+}
+
+.contributions {
+  margin: var(--space-4) 0;
+}
+
+.contributionList {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  padding-left: 1.2rem;
+}
+
+.hoursChart {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 40rem;
+  margin: var(--space-3) 0;
+}
+
+.hoursRow {
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.hoursDay {
+  color: var(--color-slate);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+}
+
+.hoursBars {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  align-items: end;
+  gap: 2px;
+  height: 2rem;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.hoursBar {
+  display: block;
+  border-radius: 2px 2px 0 0;
+  background: var(--color-brand-light);
+}
+
+.hoursBarEmpty {
+  background: var(--color-blush);
+}
+
+.hoursBarTop {
+  background: var(--color-brand-dark);
+}
+
+.hoursScale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-slate);
+  font-family: var(--font-family-mono);
+  font-size: 0.7rem;
+}
+
+/* ---- Phase 6: the notification bell, winks and visits ---- */
+
+.bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--color-slate);
+  border-radius: var(--radius-pill);
+}
+
+.bell:hover {
+  color: var(--color-brand-dark);
+}
+
+.bell:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.bellCount {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-dark);
+  color: var(--color-white);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.notificationTabs {
+  margin: var(--space-4) 0;
+}
+
+.notificationList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A shared card (CruisingCard.module.css) laid out in one row: the text, then the date. */
+.notificationList > .notificationItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-block: var(--space-3);
+}
