@@ -1,0 +1,107 @@
+#!/bin/sh
+# Releases what is on `main`: run on the server from /srv/neoqlick as the deploy user (nqadmin).
+#
+#   ./deploy/deploy.sh             pull, build, restart, verify
+#   ./deploy/deploy.sh --no-pull   rebuild and restart the current checkout
+#
+# Images are built while the old containers keep serving, so downtime is limited to the restart. The
+# API applies pending database migrations (`prisma migrate deploy`) every time it starts. Afterwards
+# every service must report healthy and the site and API must answer; if not, the stack is started
+# once more (a failed container replacement is the usual cause) and checked again. Exits non-zero
+# when the release is not serving.
+set -eu
+
+cd "$(dirname "$0")/.."
+COMPOSE="docker compose -f docker-compose.prod.yml"
+SERVICES="db api web backup"
+
+# Values as configured in .env, with the same defaults as docker-compose.prod.yml.
+setting() { sed -n "s/^$1=//p" .env 2>/dev/null | tail -n 1; }
+WEB_PORT="$(setting WEB_PORT)"
+API_PORT="$(setting API_PORT)"
+WEB_PORT="${WEB_PORT:-3030}"
+API_PORT="${API_PORT:-4030}"
+
+log() { printf '\n==> %s\n' "$*"; }
+
+[ -f .env ] || {
+  echo "There is no .env here: run deploy/setup-server.sh first." >&2
+  exit 1
+}
+
+# Analytics through Codeqlick's Umami needs its Docker network (docker-compose.umami.yml).
+if [ -n "$(setting UMAMI_WEBSITE_ID)" ] && [ -f docker-compose.umami.yml ]; then
+  if docker network inspect codeqlick-prod_default >/dev/null 2>&1; then
+    COMPOSE="$COMPOSE -f docker-compose.umami.yml"
+  else
+    echo "Warning: UMAMI_WEBSITE_ID is set but Codeqlick's network isn't there: no analytics this release."
+  fi
+fi
+
+all_healthy() {
+  for service in $SERVICES; do
+    $COMPOSE ps --format '{{.Service}} {{.Health}}' "$service" 2>/dev/null | grep -q "^$service healthy$" ||
+      return 1
+  done
+}
+
+serving() {
+  curl -fsS -o /dev/null --max-time 10 -H 'Host: neoqlick.com' "http://127.0.0.1:$WEB_PORT/en" &&
+    curl -fsS -o /dev/null --max-time 10 "http://127.0.0.1:$API_PORT/v1/health"
+}
+
+# Waits up to three minutes for every service to be healthy and both endpoints to answer.
+verify() {
+  attempts=0
+  until all_healthy && serving; do
+    attempts=$((attempts + 1))
+    [ "$attempts" -ge 36 ] && return 1
+    sleep 5
+  done
+}
+
+if [ "${1:-}" != "--no-pull" ]; then
+  log "Pulling main"
+  git fetch origin main
+  if ! git merge --ff-only FETCH_HEAD; then
+    # main's history was rewritten (only commit messages changed): find the new main's commit with
+    # exactly the files checked out, move onto it and fast-forward from there. Refuse anything else.
+    tree="$(git rev-parse 'HEAD^{tree}')"
+    same="$(git log --format='%H %T' FETCH_HEAD | awk -v t="$tree" '$2 == t { print $1; exit }')"
+    if [ -n "$same" ]; then
+      log "main's history was rewritten: following it from $(git log --oneline -1 "$same")"
+      git reset --hard "$same"
+      git merge --ff-only FETCH_HEAD
+    else
+      log "main can't be fast-forwarded and no commit of it has these files: not releasing"
+      exit 1
+    fi
+  fi
+fi
+log "Releasing $(git log --oneline -1)"
+
+if [ -z "$(setting VAPID_PUBLIC_KEY)" ] || [ -z "$(setting VAPID_PRIVATE_KEY)" ]; then
+  echo "Note: no VAPID keys in .env, so push notifications stay off (deploy/README.md, \"Push keys\")."
+fi
+
+log "Building images (the running containers keep serving)"
+$COMPOSE build
+
+log "Starting the new containers (the API migrates the database when it starts)"
+$COMPOSE up -d || true
+
+log "Waiting for every service to be healthy and the site and API to answer"
+if ! verify; then
+  log "Not serving yet: starting the stack again"
+  $COMPOSE up -d || true
+  if ! verify; then
+    log "RELEASE FAILED: the site is not serving"
+    $COMPOSE ps -a
+    $COMPOSE logs --tail 40 api web
+    exit 1
+  fi
+fi
+
+log "Serving"
+$COMPOSE ps --format 'table {{.Service}}\t{{.Status}}'
+docker image prune -f >/dev/null
