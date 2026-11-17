@@ -1245,7 +1245,65 @@
       "safety2": "Cualquier foto se puede denunciar. Si se denuncia por menor de edad o falta de consentimiento, se oculta al momento.",
       "safety3": "Las fotos no se pueden descargar y llevan una marca de agua. Quitamos los datos de la cámara y la ubicación al subirlas.",
       "safety4": "Una imagen que hayamos retirado no se puede volver a subir.",
-      "takedownLink": "¿Hay una foto tuya sin tu permiso? Pide que la retiremos"
+      "takedownLink": "¿Hay una foto tuya sin tu permiso? Pide que la retiremos",
+      "featuresTitle": "Por qué Swipe",
+      "features": [
+        {
+          "title": "Gratis",
+          "body": "Deslizar, hacer match y chatear es gratis: sin monedas ni suscripciones. Swipe se paga con anuncios discretos."
+        },
+        {
+          "title": "Personas reales y verificadas",
+          "body": "Antes de subir fotos, cada persona envía una foto de verificación sujetando un papel con su nombre de usuario, y el equipo la aprueba."
+        },
+        {
+          "title": "Cada foto, revisada",
+          "body": "Ninguna foto se publica hasta que una persona del equipo la ha revisado. Solo puede aparecer quien la sube."
+        },
+        {
+          "title": "Filtros",
+          "body": "Elige qué fotos ves por género, rango de edad y país."
+        },
+        {
+          "title": "Matches y chat",
+          "body": "Cuando dos personas se gustan es un match, y solo entonces podéis escribiros."
+        },
+        {
+          "title": "Privacidad ante todo",
+          "body": "Nadie ve tu correo. Las fotos llevan marca de agua, no se pueden descargar y al subirlas se les quitan los datos de la cámara y la ubicación."
+        }
+      ],
+      "faqTitle": "Preguntas frecuentes",
+      "faq": [
+        {
+          "q": "¿Swipe es gratis?",
+          "a": "Sí. Deslizar, hacer match y chatear es gratis. Se paga con anuncios discretos; no hay nada que comprar."
+        },
+        {
+          "q": "¿Quién puede usar Swipe?",
+          "a": "Solo personas adultas, de 18 años o más, con una cuenta de Neoqlick y el correo confirmado, que aceptan las normas. Comprobamos la fecha de nacimiento al entrar y no la guardamos; solo el año, para el filtro de edad."
+        },
+        {
+          "q": "¿Tengo que subir fotos?",
+          "a": "No. Puedes solo deslizar. Si quieres compartir las tuyas, primero envías una foto de verificación; cuando la aprobamos puedes subir hasta 10 fotos, y revisamos cada una antes de publicarla."
+        },
+        {
+          "q": "¿Qué fotos se permiten?",
+          "a": "Fotos tuyas, como persona adulta, que decides compartir. No se permiten fotos de otras personas, de nadie que pueda ser menor de 18 años ni sin consentimiento: se eliminan. Las normas lo detallan todo."
+        },
+        {
+          "q": "¿Alguien puede ver o descargar mis fotos?",
+          "a": "Solo las ven personas adultas con sesión iniciada que han aceptado las normas. No se pueden descargar, llevan marca de agua y tu correo nunca se muestra."
+        },
+        {
+          "q": "¿Qué hago si veo algo que incumple las normas?",
+          "a": "Repórtalo desde la foto. Un reporte por menores o falta de consentimiento la oculta al momento mientras el equipo lo revisa. También puedes bloquear a cualquiera."
+        },
+        {
+          "q": "Hay una foto mía que no he autorizado. ¿Qué hago?",
+          "a": "Pídenos que la retiremos con el formulario de retirada, aunque no tengas cuenta. La ocultamos mientras lo comprobamos, y una imagen retirada no se puede volver a subir."
+        }
+      ]
     },
     "onboarding": {
       "title": "Antes de entrar",
