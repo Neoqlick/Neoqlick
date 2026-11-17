@@ -1,0 +1,200 @@
+/*
+ * What the 18+ apps' pages share (Videochat, Swipe, Cruising; architecture 6.6): the warning,
+ * panels, forms, rules, steps and notices. Brand tokens only.
+ */
+
+.inlineLink:hover {
+  color: var(--color-brand-dark);
+}
+
+/* Landing */
+.landing {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.warning {
+  border: 1.5px solid var(--color-brand);
+  background: var(--color-blush);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  margin: 0 0 var(--space-6);
+  line-height: 1.5;
+}
+
+/* "Leave": quiet, but 44 px to the touch like every control. */
+.leaveLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  color: var(--color-slate);
+  font-size: var(--text-sm);
+}
+
+.note,
+.muted {
+  color: var(--color-slate);
+  font-size: 0.95rem;
+}
+
+.columns {
+  display: grid;
+  gap: var(--space-8);
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+}
+
+.sectionTitle {
+  font-family: var(--font-family-display);
+  font-size: var(--text-h2);
+  margin: var(--space-6) 0 var(--space-3);
+}
+
+.steps,
+.safety {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: var(--space-3);
+  color: var(--color-slate);
+}
+
+.steps li {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.steps strong {
+  color: var(--color-ink);
+}
+
+/* Rules, onboarding and notices */
+.rules {
+  max-width: 44rem;
+  line-height: 1.6;
+}
+
+.pageTitle {
+  font-family: var(--font-family-display);
+  font-size: var(--text-h1);
+  margin: 0 0 var(--space-3);
+}
+
+/* Shared with Swipe and Cruising: a compact panel (20 px of padding, 16 px on phones). */
+.panel {
+  /* As wide as the column (a grid would shrink it to its content). */
+  width: 100%;
+  max-width: 32rem;
+  margin: var(--space-6) auto;
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-md);
+}
+
+@media (max-width: 40rem) {
+  .panel {
+    margin: var(--space-4) auto;
+    padding: var(--space-4);
+  }
+}
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Save buttons at their own width (architecture 6.6); full width only on phones. */
+.form > button {
+  justify-self: start;
+}
+
+@media (max-width: 30rem) {
+  .form > button {
+    justify-self: stretch;
+  }
+}
+
+.inlineLink {
+  color: var(--color-brand-dark);
+}
+
+.fieldset {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fieldset legend {
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+.hint {
+  margin: calc(var(--space-2) * -1) 0 0;
+  font-size: 0.875rem;
+  color: var(--color-slate);
+}
+
+.backLink {
+  margin: var(--space-4) 0 0;
+}
+
+.suspension {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.suspension dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+
+.suspension dt {
+  font-weight: 600;
+}
+
+.suspension dd {
+  margin: 0;
+}
+
+.answer {
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-brand);
+  background: var(--color-blush);
+  white-space: pre-wrap;
+}
+
+/* Interests: a list of 20, in columns where there is room. */
+.interests {
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  column-gap: var(--space-4);
+}
+
+/* A page made of panels: its title above them, outside cards, in their column (architecture 6.6). */
+header.panelHeader {
+  width: 100%;
+  max-width: 32rem;
+  margin: 0 auto;
+}
+
+header.panelHeader + .panel {
+  margin-top: var(--space-4);
+}
+
+/* In a landing's grid: the gap and the next panel's margin come to 16 px. */
+.landing > header.panelHeader {
+  margin-bottom: calc(var(--space-4) - var(--space-12) - var(--space-6));
+}
+
+@media (max-width: 40rem) {
+  .landing > header.panelHeader {
+    margin-bottom: calc(-1 * var(--space-12));
+  }
+}

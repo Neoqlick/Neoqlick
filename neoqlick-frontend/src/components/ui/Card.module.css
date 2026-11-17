@@ -1,0 +1,84 @@
+.card {
+  background: var(--color-white);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+/* A heading after other content in the card starts a new group: give it room. */
+.card > :not(:first-child):is(h2, h3) {
+  margin-top: var(--space-4);
+}
+
+.bordered {
+  border: 1px solid var(--color-line);
+}
+
+.compact {
+  padding: 1.25rem;
+  border-radius: var(--radius-md);
+}
+
+.blush {
+  background: var(--color-blush);
+}
+
+/* Fuchsia on blush is 4.2:1, under the 4.5:1 that text needs: links use the darker fuchsia. */
+.blush a:not([class]) {
+  color: var(--color-brand-dark);
+}
+
+/* Interactive (architecture 6.6): the whole card opens its one link (`CardLink`, stretched over
+   the card); other links and buttons in it stay clickable above it. */
+.interactive {
+  position: relative;
+  border: 1px solid var(--color-line);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.interactive:hover {
+  border-color: var(--color-brand-light);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.interactive:has(.cardLink:focus-visible) {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.interactive :is(a, button, summary, input, select, textarea, label):not(.cardLink) {
+  position: relative;
+  z-index: 1;
+}
+
+.cardLink {
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.cardLink:hover {
+  color: var(--color-ink);
+}
+
+.cardLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.cardLink:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interactive:hover {
+    transform: none;
+  }
+}

@@ -1,0 +1,45 @@
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-8);
+  border: 1.5px dashed var(--color-line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+}
+
+@media (max-width: 30rem) {
+  .empty {
+    padding: var(--space-6) var(--space-5);
+  }
+}
+
+.icon {
+  display: inline-flex;
+  line-height: 0;
+}
+
+/* The brand's symbol (`--brand-symbol`, set by the theme), 40 px. */
+.symbol {
+  display: block;
+  width: 40px;
+  height: 40px;
+  background: var(--brand-symbol) center / contain no-repeat;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+
+.body {
+  margin: 0;
+  color: var(--color-slate);
+  max-width: var(--measure);
+}
+
+.action {
+  margin-top: var(--space-2);
+}

@@ -1,0 +1,91 @@
+/* Neoqlick brand tokens: violet and coral on lilac and night, Montserrat for headings. */
+:root {
+  /* Brand colors */
+  --color-brand: #7c3aed; /* primary; white text on it passes WCAG AA (5.7:1) */
+  --color-brand-dark: #5b21b6; /* hover, eyebrows on light backgrounds */
+  --color-brand-light: #a78bfa; /* accents on dark backgrounds */
+  --color-ink: #160f2b; /* text, dark sections */
+  --color-blush: #f1ecfd; /* soft backgrounds */
+  --color-slate: #4a4560; /* secondary text */
+  --color-accent: #ff5a7a; /* coral: the mark's second colour; text on it is ink, never white */
+  --color-accent-text: #e23c63; /* coral for text and icons on white or lilac */
+  --color-accent-soft: #ffd1db; /* highlight on violet backgrounds */
+  --color-grape: #2b0f4d; /* the lens of the mark */
+  --color-night: #1a1033; /* dark surfaces */
+  --color-night-card: #251a45; /* cards on dark */
+  --color-night-line: #34285a; /* their border */
+
+  /* Supporting colors (from the approved landing design) */
+  --color-white: #ffffff;
+  --color-ink-hover: #2d2147;
+  --color-muted-on-ink: #cfc7e3;
+  --color-line: #eee8ef;
+  --color-line-strong: #e4dee6;
+  --color-code-text: #e9e4ec;
+  --color-code-comment: #8f879c;
+  --color-code-dot: #3a3346;
+  --color-surface-app: #f8f6f9;
+  --color-success: #13795b;
+  --color-success-bg: #e6f5ef;
+  --color-danger: #b42318;
+  --color-danger-bg: #fdecea;
+  --color-warning: #8a5300;
+  --color-warning-bg: #fff4e0;
+  --color-info: #2f5fb4; /* calm states: planned maintenance (also the status badge's colour) */
+  --color-info-bg: #e9eff9;
+
+  /* The brand's symbol as an image (empty states). */
+  --brand-symbol: url('/neoqlick/svg/neoqlick-symbol.svg');
+
+  /* Typography — the next/font variables are set on <html> in app/[locale]/layout.tsx */
+  --font-family-display:
+    var(--font-display), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-family-body:
+    var(--font-body), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-family-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Type scale (architecture 6.6) */
+  --text-display: clamp(2.5rem, 1.5rem + 3.5vw, 4rem); /* the home hero only */
+  --text-h1: clamp(1.75rem, 1.25rem + 2vw, 2.5rem); /* every page title */
+  --text-h2: clamp(1.375rem, 1.1rem + 1vw, 1.75rem); /* section titles */
+  --text-h3: 1.125rem;
+  --text-lead: clamp(1rem, 0.9rem + 0.4vw, 1.125rem);
+  --text-body: 1rem;
+  --text-sm: 0.875rem;
+  --text-xs: 0.75rem;
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-section: clamp(3rem, 2rem + 4vw, 5rem);
+
+  /* Radius: sm chips and inline code, md fields and rows, lg cards and panels, pill buttons */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  /* Layout */
+  --wrap: 76rem;
+  --gutter: clamp(1rem, 4vw, 1.5rem);
+  --measure: 44rem; /* running text */
+  --form: 32rem;
+  --narrow: 48rem;
+  --header-height: 4.5rem;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(22, 15, 43, 0.06);
+  --shadow-md: 0 6px 24px rgba(22, 15, 43, 0.08);
+
+  /* Motion */
+  --transition-fast: 0.15s;
+  --transition-base: 0.22s ease;
+}

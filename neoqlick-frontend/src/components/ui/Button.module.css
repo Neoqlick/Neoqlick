@@ -1,0 +1,159 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  /* md, the default size (architecture 6.6): 44 px high. */
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-family-body);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.button:disabled,
+.button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Small: 36 px to the eye; on touch screens an invisible 44 px area around it takes the tap. */
+.sm {
+  min-height: 36px;
+  padding: 0.375rem 0.875rem;
+  font-size: 0.875rem;
+}
+
+/* Large: only the home hero and the final call-to-action band. */
+.lg {
+  min-height: 52px;
+  padding: 0.75rem 1.75rem;
+  font-size: 1rem;
+}
+
+/* :where() keeps these at zero specificity, so a caller's own positioning still wins. */
+@media (pointer: coarse) {
+  :where(.sm, .link) {
+    position: relative;
+  }
+
+  :where(.sm, .link)::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
+
+.block {
+  width: 100%;
+}
+
+.primary,
+.primary:hover {
+  color: var(--color-white);
+}
+
+.primary {
+  background: var(--color-brand);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--color-brand-dark);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--color-brand) 28%, transparent);
+}
+
+.outline {
+  background: transparent;
+  color: var(--color-ink);
+  border-color: var(--color-ink);
+}
+
+.outline:hover:not(:disabled) {
+  background: var(--color-ink);
+  color: var(--color-white);
+}
+
+.ink,
+.ink:hover {
+  color: var(--color-white);
+}
+
+.ink {
+  background: var(--color-ink);
+}
+
+.ink:hover:not(:disabled) {
+  background: var(--color-ink-hover);
+}
+
+.ghost {
+  background: transparent;
+  color: var(--color-ink);
+}
+
+.ghost:hover:not(:disabled) {
+  background: var(--color-blush);
+  color: var(--color-brand-dark);
+}
+
+.danger,
+.danger:hover {
+  color: var(--color-white);
+}
+
+.danger {
+  background: var(--color-danger);
+}
+
+.danger:hover:not(:disabled) {
+  background: #8f1c13;
+}
+
+/*
+ * A filled button that can't be used looks neutral, never like a faded primary (architecture 6.6);
+ * one that is sending its form keeps its colour, faded.
+ */
+.primary:is(:disabled, [aria-disabled='true']):not([aria-busy='true']),
+.ink:is(:disabled, [aria-disabled='true']):not([aria-busy='true']),
+.danger:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
+  opacity: 1;
+  background: var(--color-line);
+  border-color: var(--color-line);
+  color: var(--color-slate);
+  box-shadow: none;
+}
+
+/* Text only, for a quiet action next to a button; still 44 px high to the touch. */
+.link {
+  min-height: 44px;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-brand-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link:hover:not(:disabled) {
+  color: var(--color-ink);
+}

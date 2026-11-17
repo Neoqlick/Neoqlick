@@ -1,0 +1,220 @@
+/* videochat.neoqlick.com: what only the video chat's pages use; brand tokens only. */
+
+.features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+}
+
+.features li {
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+.features p {
+  margin: 0;
+  color: var(--color-slate);
+  line-height: 1.5;
+}
+
+.featureTitle {
+  font-family: var(--font-family-display);
+  font-size: 1.05rem;
+  margin: 0 0 var(--space-2);
+}
+
+.faq {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 48rem;
+}
+
+.faqItem {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  padding: var(--space-3) var(--space-4);
+}
+
+.faqItem summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.faqItem p {
+  margin: var(--space-2) 0 0;
+  color: var(--color-slate);
+  line-height: 1.5;
+}
+
+.online {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  font-family: var(--font-family-mono);
+  font-size: 0.875rem;
+}
+
+.online::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-success);
+  box-shadow: 0 0 0 3px var(--color-success-bg);
+}
+
+/* Notifications and "install the app" (architecture 4.7). */
+.subsection {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--color-line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* The first block of the settings panel needs no rule above it (the title is outside, 6.6). */
+.subsection:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.subsection h2 {
+  margin: 0;
+}
+
+.install {
+  margin-top: 1.5rem;
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.install h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.install p {
+  margin: 0;
+}
+
+/* Contacts (architecture 4.7) */
+.empty {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-blush);
+  color: var(--color-ink);
+}
+
+.contacts {
+  list-style: none;
+  margin: var(--space-6) 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+
+.contactMain {
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
+.contactName {
+  margin: 0;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.contactMeta {
+  margin: var(--space-1) 0 0;
+  color: var(--color-slate);
+  font-size: 0.875rem;
+}
+
+.contactInterests {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.contactInterests li {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-blush);
+  font-size: 0.8125rem;
+}
+
+.presence {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  flex: none;
+  background: var(--color-line);
+}
+
+.presence_online {
+  background: #1f9d55;
+}
+
+.presence_busy {
+  background: var(--color-brand-light);
+}
+
+.presence_offline {
+  background: var(--color-line);
+}
+
+.contactActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.callButton {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 var(--space-4);
+  border-radius: 999px;
+  background: var(--color-brand);
+  color: var(--color-white);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.callButton:hover {
+  background: var(--color-brand-dark);
+}
+
+.callDisabled,
+.callDisabled:hover {
+  background: var(--color-line);
+  color: var(--color-slate);
+  cursor: not-allowed;
+}

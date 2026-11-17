@@ -1,0 +1,36 @@
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--color-brand);
+  color: var(--color-white);
+  font-family: var(--font-family-display);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.sm {
+  width: 2rem;
+  height: 2rem;
+  font-size: 0.8rem;
+}
+
+.md {
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.1rem;
+}
+
+.header {
+  width: 3.5rem;
+  height: 3.5rem;
+  font-size: 1.35rem;
+}
+
+.lg {
+  width: 6rem;
+  height: 6rem;
+  font-size: 2rem;
+}
