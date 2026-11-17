@@ -1,0 +1,25 @@
+# Neoqlick's own Umami dashboard (analytics): the `umami` container of this stack, on its loopback
+# port. Rendered by deploy/setup-nginx.sh and deploy/switch-to-neoqlick.sh (@UMAMI_PORT@ comes from
+# .env). HTTP only on purpose: `certbot --nginx` adds the TLS listener and the redirect. Installed as
+# /etc/nginx/sites-available/stats.neoqlick.com.conf. The website's own tracker doesn't come through
+# here: it goes through neoqlick.com/api/stats.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name stats.neoqlick.com;
+    # HTTP/2 on the TLS listener certbot adds (nginx >= 1.25).
+    http2 on;
+
+    # Not for search engines.
+    add_header X-Robots-Tag "noindex, nofollow" always;
+
+    location / {
+        proxy_pass http://127.0.0.1:@UMAMI_PORT@;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}

@@ -13,7 +13,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 COMPOSE="docker compose -f docker-compose.prod.yml"
-SERVICES="db api web backup"
+SERVICES="db api web backup umami-db umami"
 
 # Values as configured in .env, with the same defaults as docker-compose.prod.yml.
 setting() { sed -n "s/^$1=//p" .env 2>/dev/null | tail -n 1; }
@@ -29,20 +29,26 @@ log() { printf '\n==> %s\n' "$*"; }
   exit 1
 }
 
-# Analytics through Codeqlick's Umami needs its Docker network (docker-compose.umami.yml).
-if [ -n "$(setting UMAMI_WEBSITE_ID)" ] && [ -f docker-compose.umami.yml ]; then
-  if docker network inspect codeqlick-prod_default >/dev/null 2>&1; then
-    COMPOSE="$COMPOSE -f docker-compose.umami.yml"
-  else
-    echo "Warning: UMAMI_WEBSITE_ID is set but Codeqlick's network isn't there: no analytics this release."
-  fi
-fi
+# Settings added with this stack's own coturn and Umami: say what is missing instead of letting
+# `docker compose` fail with a long message. A server that had an older .env runs
+# deploy/rotate-secrets.sh once (deploy/README.md).
+for name in TURN_SECRET SITES_SERVER_IP UMAMI_DB_PASSWORD UMAMI_APP_SECRET; do
+  [ -n "$(setting "$name")" ] || {
+    echo "$name isn't in .env: on a server set up earlier, run deploy/rotate-secrets.sh first (deploy/README.md)." >&2
+    exit 1
+  }
+done
 
 all_healthy() {
   for service in $SERVICES; do
     $COMPOSE ps --format '{{.Service}} {{.Health}}' "$service" 2>/dev/null | grep -q "^$service healthy$" ||
       return 1
   done
+}
+
+# coturn has no health check of its own: it must be running.
+turn_running() {
+  $COMPOSE ps --format '{{.Service}} {{.State}}' coturn 2>/dev/null | grep -q '^coturn running$'
 }
 
 serving() {
@@ -53,7 +59,7 @@ serving() {
 # Waits up to three minutes for every service to be healthy and both endpoints to answer.
 verify() {
   attempts=0
-  until all_healthy && serving; do
+  until all_healthy && turn_running && serving; do
     attempts=$((attempts + 1))
     [ "$attempts" -ge 36 ] && return 1
     sleep 5
@@ -80,6 +86,9 @@ if [ "${1:-}" != "--no-pull" ]; then
 fi
 log "Releasing $(git log --oneline -1)"
 
+if [ -z "$(setting UMAMI_WEBSITE_ID)" ]; then
+  echo "Note: no UMAMI_WEBSITE_ID in .env, so the site has no analytics tracker (deploy/README.md, \"Analytics\")."
+fi
 if [ -z "$(setting VAPID_PUBLIC_KEY)" ] || [ -z "$(setting VAPID_PRIVATE_KEY)" ]; then
   echo "Note: no VAPID keys in .env, so push notifications stay off (deploy/README.md, \"Push keys\")."
 fi
