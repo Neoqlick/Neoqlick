@@ -1,0 +1,265 @@
+.shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  background: var(--color-surface-app);
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.5rem 1rem;
+  background: var(--color-white);
+  border-right: 1px solid var(--color-line);
+}
+
+.brandRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0 0.5rem;
+}
+
+.area {
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-brand-dark);
+}
+
+.nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.navLink:hover {
+  background: var(--color-blush);
+  color: var(--color-brand-dark);
+}
+
+.active,
+.active:hover {
+  background: var(--color-blush);
+  color: var(--color-brand-dark);
+  box-shadow: inset 3px 0 0 var(--color-brand);
+}
+
+.userBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 0.5rem 0;
+  border-top: 1px solid var(--color-line);
+  font-size: 0.875rem;
+  color: var(--color-slate);
+}
+
+.userName {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.userActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.main {
+  min-width: 0;
+  padding: 2rem clamp(1rem, 3vw, 2.5rem) 4rem;
+}
+
+.content {
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+@media (max-width: 900px) {
+  /* Bar, then the page; on short pages the extra height goes to the page, not the bar. */
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    padding: 0.75rem 1rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .brandRow {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0;
+  }
+
+  .nav {
+    order: 3;
+    flex: 1 0 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .list {
+    flex-direction: row;
+    gap: 0.25rem;
+  }
+
+  .navLink {
+    white-space: nowrap;
+  }
+
+  .active,
+  .active:hover {
+    box-shadow: inset 0 -3px 0 var(--color-brand);
+  }
+
+  .userBox {
+    margin-left: auto;
+    flex-direction: row;
+    align-items: center;
+    padding: 0;
+    border-top: 0;
+  }
+
+  .userName {
+    display: none;
+  }
+
+  .main {
+    padding-top: 1.5rem;
+  }
+}
+
+/* Phones: logo (area label under it) and account controls on one row, the tabs below. */
+@media (max-width: 520px) {
+  .sidebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'brand user'
+      'nav nav';
+    gap: 0.5rem;
+    padding-bottom: 0;
+  }
+
+  .brandRow {
+    grid-area: brand;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+  }
+
+  .area {
+    font-size: 0.65rem;
+  }
+
+  /*
+   * With the search button (admin): the top row keeps the logo and the account controls, and the
+   * button (44 px) starts the tabs' row, so nothing overlaps the language switcher.
+   */
+  .sidebar:has(.search) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'logo logo user'
+      'area area user'
+      'search nav nav';
+    row-gap: 0.15rem;
+  }
+
+  .brandRow:has(.search) {
+    display: contents;
+  }
+
+  .brandRow:has(.search) > :first-child {
+    grid-area: logo;
+  }
+
+  .brandRow:has(.search) > .area {
+    grid-area: area;
+  }
+
+  .search {
+    grid-area: search;
+    align-self: start;
+    margin-top: 0.35rem;
+  }
+
+  .sidebar:has(.search) .nav {
+    margin: 0.35rem -1rem 0 0;
+    padding-left: 0;
+  }
+
+  .userBox {
+    grid-area: user;
+    margin-left: 0;
+  }
+
+  .userActions {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+  }
+
+  .nav {
+    grid-area: nav;
+    /* A grid item is as wide as its content by default: the tabs would widen the bar. */
+    min-width: 0;
+    margin: 0 -1rem;
+    padding: 0 1rem 0.5rem;
+  }
+}
+
+/* Printing (proposals, the review poster): only the page's content, from the page's corner. */
+@media print {
+  .shell {
+    display: block;
+    min-height: 0;
+    background: none;
+  }
+
+  .main {
+    padding: 0;
+  }
+}

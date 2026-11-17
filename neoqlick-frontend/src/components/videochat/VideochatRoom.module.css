@@ -1,0 +1,842 @@
+.room {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 64rem) {
+  .room {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-areas:
+      'stage chat'
+      'notice chat'
+      'invite chat'
+      'controls chat'
+      'ad chat';
+    align-items: start;
+  }
+
+  .ad {
+    grid-area: ad;
+  }
+
+  .stage {
+    grid-area: stage;
+  }
+
+  .notice,
+  .noticeError {
+    grid-area: notice;
+  }
+
+  .controls {
+    grid-area: controls;
+  }
+
+  .groupInvite {
+    grid-area: invite;
+  }
+
+  .chat {
+    grid-area: chat;
+    height: 100%;
+    min-height: 28rem;
+  }
+}
+
+.stage {
+  position: relative;
+}
+
+/* Hidden in full screen: the room fills the screen with the call alone. */
+.immersive .ad {
+  display: none;
+}
+
+.remote {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: #000;
+}
+
+.local {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  width: clamp(7rem, 24%, 14rem);
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-line-strong);
+  border: 2px solid var(--color-white);
+  box-shadow: var(--shadow-md);
+}
+
+.video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mirror {
+  transform: scaleX(-1);
+}
+
+.tag {
+  position: absolute;
+  left: var(--space-2);
+  top: var(--space-2);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: rgb(20 16 31 / 70%);
+  color: var(--color-white);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  padding: var(--space-6);
+  text-align: center;
+  background: radial-gradient(circle at center, var(--color-white), var(--color-blush));
+}
+
+.startBox {
+  max-width: 26rem;
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+  color: var(--color-slate);
+}
+
+.startTitle {
+  font-family: var(--font-family-display);
+  font-size: 1.8rem;
+  margin: 0;
+  color: var(--color-ink);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: 1.1rem;
+  color: var(--color-slate);
+}
+
+.spinner {
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  border: 3px solid var(--color-line-strong);
+  border-top-color: var(--color-brand);
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+.notice,
+.noticeError {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-blush);
+  color: var(--color-ink);
+}
+
+.noticeError {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.primary,
+.secondary,
+.danger {
+  min-height: 2.75rem;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+}
+
+.primary {
+  background: var(--color-brand);
+  color: var(--color-white);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--color-brand-dark);
+}
+
+.secondary {
+  background: var(--color-white);
+  color: var(--color-ink);
+  border-color: var(--color-line-strong);
+}
+
+.secondary:hover:not(:disabled) {
+  border-color: var(--color-ink);
+}
+
+.danger {
+  background: var(--color-white);
+  color: var(--color-brand-dark);
+  border-color: var(--color-brand-dark);
+}
+
+.danger:hover:not(:disabled) {
+  background: var(--color-blush);
+}
+
+.primary:disabled,
+.secondary:disabled,
+.danger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.primary:focus-visible,
+.secondary:focus-visible,
+.danger:focus-visible,
+.chatInput:focus-visible,
+.select:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  min-height: 16rem;
+  max-height: 32rem;
+  overflow: hidden;
+}
+
+.chatLog {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-4);
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.chatEmpty {
+  color: var(--color-slate);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.lineMe,
+.lineThem {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  max-width: 90%;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 0.1rem;
+}
+
+.lineMe {
+  justify-self: end;
+  background: var(--color-brand);
+  color: var(--color-white);
+}
+
+.lineThem {
+  justify-self: start;
+  background: var(--color-blush);
+  color: var(--color-ink);
+}
+
+.lineWho {
+  font-family: var(--font-family-mono);
+  font-size: 0.7rem;
+  opacity: 0.8;
+}
+
+.chatForm {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+.chatInput,
+.select {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-line-strong);
+  font: inherit;
+  background: var(--color-white);
+  color: var(--color-ink);
+}
+
+.dialog {
+  max-width: 28rem;
+  width: calc(100% - 2 * var(--gutter));
+  border: 0;
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  color: var(--color-ink);
+}
+
+.dialog::backdrop {
+  background: rgb(20 16 31 / 70%);
+}
+
+.dialogForm {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.dialogForm textarea {
+  padding: var(--space-2) var(--space-3);
+}
+
+.dialogTitle {
+  font-family: var(--font-family-display);
+  font-size: 1.3rem;
+  margin: 0;
+}
+
+.label {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.dialog .secondary {
+  color: var(--color-ink);
+  border-color: var(--color-line-strong);
+}
+
+.dialog .danger {
+  color: var(--color-white);
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+}
+
+.kbd {
+  margin-left: var(--space-1);
+  padding: 0 0.3rem;
+  border-radius: 0.25rem;
+  border: 1px solid currentColor;
+  font-family: var(--font-family-mono);
+  font-size: 0.7rem;
+  opacity: 0.8;
+}
+
+@media (pointer: coarse), (max-width: 40rem) {
+  .kbd {
+    display: none;
+  }
+}
+
+/* Phones: the partner fills the screen's width in portrait, own video in a corner, the buttons
+   in an even grid under it and the chat below. */
+@media (max-width: 40rem) {
+  .room {
+    gap: var(--space-3);
+  }
+
+  .remote {
+    aspect-ratio: 3 / 4;
+    max-height: 68svh;
+    width: 100%;
+  }
+
+  .local {
+    width: 32%;
+    right: var(--space-2);
+    bottom: var(--space-2);
+    aspect-ratio: 3 / 4;
+  }
+
+  /* Buttons within thumb reach: a bar held at the bottom of the screen, "Next" the widest. */
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin-inline: calc(-1 * var(--space-3));
+    padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
+    background: rgb(255 255 255 / 94%);
+    border-top: 1px solid var(--color-line);
+    backdrop-filter: blur(8px);
+  }
+
+  .controls > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .spacer {
+    display: none;
+  }
+
+  .primary,
+  .secondary,
+  .danger,
+  .like {
+    min-height: 3rem;
+    padding-inline: var(--space-2);
+    font-size: 0.875rem;
+    line-height: 1.15;
+  }
+
+  /* The base .like rule (later in this file) keeps it on one line with wide padding and the
+   * page's font size: in the phone bar's narrow cells it matches the other buttons and wraps. */
+  .controls .like {
+    white-space: normal;
+    padding-inline: var(--space-2);
+    font-size: 0.875rem;
+    line-height: 1.15;
+  }
+
+  .chat {
+    min-height: 12rem;
+    max-height: 18rem;
+  }
+}
+
+/* Someone else waits but can't be paired now: why, and where to change the filters. */
+.statusHint {
+  max-width: 26rem;
+  margin: var(--space-3) auto 0;
+  padding: 0 var(--space-4);
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--color-slate);
+}
+
+.statusHint a {
+  color: var(--color-brand-dark);
+}
+
+/* The partner's interests, under their tag; the shared ones stand out. */
+.interests {
+  position: absolute;
+  left: var(--space-2);
+  top: calc(var(--space-2) + 1.6rem);
+  right: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+}
+
+.interests li {
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: rgb(20 16 31 / 55%);
+  color: var(--color-white);
+}
+
+.interests .sharedInterest {
+  background: var(--color-brand);
+  font-weight: 600;
+}
+
+/* "Search without my filters this time", after 30 s with nobody. */
+.widen {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* Like and calls between contacts (architecture 4.7) */
+.like {
+  white-space: nowrap;
+  min-height: 2.75rem;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--color-blush);
+  color: var(--color-brand-dark);
+  border: 1.5px solid var(--color-brand);
+}
+
+.like:hover:not(:disabled) {
+  background: var(--color-brand);
+  color: var(--color-white);
+}
+
+.like:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.like[aria-pressed='true'] {
+  background: var(--color-brand);
+  color: var(--color-white);
+  opacity: 1;
+}
+
+.like:focus-visible {
+  outline: 3px solid var(--color-brand-light);
+  outline-offset: 2px;
+}
+
+.incoming {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  max-width: 22rem;
+  padding: var(--space-6);
+  border: 1.5px solid var(--color-brand);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+  box-shadow: var(--shadow-md);
+  text-align: center;
+}
+
+.incomingTitle {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.incomingActions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Weak connection badge on the partner's video */
+.weak {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: rgb(20 16 31 / 78%);
+  color: var(--color-white);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.weak::before {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: #f5a524;
+}
+
+/* Full screen: the call fills the screen, the buttons over the video */
+.immersive {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: block;
+  background: #000;
+}
+
+.immersive .stage,
+.immersive .remote {
+  width: 100%;
+  height: 100%;
+}
+
+.immersive .remote {
+  aspect-ratio: auto;
+  max-height: none;
+  border-radius: 0;
+}
+
+.immersive .local {
+  top: calc(var(--space-3) + env(safe-area-inset-top));
+  bottom: auto;
+  width: clamp(6rem, 26%, 12rem);
+}
+
+.immersive .chat {
+  display: none;
+}
+
+.immersive .notice,
+.immersive .noticeError {
+  position: absolute;
+  top: calc(var(--space-3) + env(safe-area-inset-top));
+  left: var(--space-3);
+  right: var(--space-3);
+  z-index: 2;
+}
+
+.immersive .controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  margin: 0;
+  padding: var(--space-6) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgb(0 0 0 / 65%));
+  border: 0;
+  backdrop-filter: none;
+  /* One row over the video; it scrolls sideways when it doesn't fit. */
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.immersive .controls > * {
+  flex: none;
+  white-space: nowrap;
+  order: 2;
+}
+
+/* "Next", then the way out of full screen, always in view. */
+.immersive .controls > :first-child {
+  order: 0;
+}
+
+.immersive .fullToggle {
+  order: 1;
+}
+
+.immersive .controls > :first-child {
+  min-width: 8rem;
+}
+
+.immersive .spacer {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .immersive .local {
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Chat extras: typing, quick reactions, sounds (architecture 4.7) */
+.typing {
+  margin: 0;
+  color: var(--color-slate);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+.lineReaction {
+  font-size: 1.6rem;
+  line-height: 1.1;
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
+}
+
+.lineReaction .lineWho {
+  font-size: 0.65rem;
+  color: var(--color-slate);
+}
+
+.reactions {
+  margin: 0;
+  min-width: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3) 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.reaction {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  border: 1px solid var(--color-line);
+  background: var(--color-white);
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.reaction:hover:not(:disabled) {
+  background: var(--color-blush);
+  border-color: var(--color-brand);
+}
+
+.reaction:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.reaction:focus-visible {
+  outline: 3px solid var(--color-brand-light);
+  outline-offset: 2px;
+}
+
+.sounds {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 0.8rem;
+  color: var(--color-slate);
+}
+
+.floats {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.float,
+.floatMine {
+  position: absolute;
+  bottom: 12%;
+  font-size: 2.6rem;
+  animation: floatUp 2.4s ease-out forwards;
+}
+
+.float {
+  left: 14%;
+}
+
+.floatMine {
+  right: 30%;
+}
+
+@keyframes floatUp {
+  0% {
+    transform: translateY(0) scale(0.6);
+    opacity: 0;
+  }
+
+  15% {
+    transform: translateY(-10%) scale(1.1);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(-260%) scale(1);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float,
+  .floatMine {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+.lineReaction.lineMe {
+  background: transparent;
+  color: var(--color-ink);
+}
+
+.sounds input {
+  accent-color: var(--color-brand);
+}
+
+/* Chat translation: the switch back to the original text. */
+.original {
+  margin-left: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-slate);
+  font: inherit;
+  font-size: 0.75rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* People online, shown in the room while not in a call. */
+.online {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-slate);
+}
+
+.online::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+/* An invitation to a group call, above the buttons. */
+.groupInvite {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border: 1.5px solid var(--color-brand);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+.groupInvite p {
+  margin: 0;
+}
+
+.immersive .groupInvite {
+  position: absolute;
+  top: calc(var(--space-3) + env(safe-area-inset-top));
+  left: var(--space-3);
+  right: var(--space-3);
+  z-index: 3;
+}

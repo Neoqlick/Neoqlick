@@ -1,0 +1,178 @@
+/**
+ * Security headers of every host the website serves (architecture 6.4): the strict
+ * Content Security Policy with a nonce that `src/proxy.ts` sends, the previous policy kept while
+ * the strict one is report-only, and the headers `next.config.ts` sends on every path. Pure
+ * functions with relative imports only: `next.config.ts` imports this file too.
+ *
+ * An app is named by its subdomain's first label (`webappForHost`); the portal, account and admin
+ * hosts get the defaults.
+ */
+import { EXOCLICK_HOSTS } from './videochat-ads';
+
+/** Cloudflare Turnstile on sign-in and sign-up (architecture 4.3): its script, frame and checks. */
+export const TURNSTILE = 'https://challenges.cloudflare.com';
+/** OpenStreetMap's tile server: Cruising's map pictures (architecture 4.15). */
+export const OSM_TILES = 'https://tile.openstreetmap.org';
+/** Where Server Actions may send people off the site: nowhere (there are no payments). */
+export const FORM_TARGETS: readonly string[] = [];
+/** The route handler that forwards CSP reports to the API . */
+export const CSP_REPORT_PATH = '/api/csp-report';
+/** The group name of `report-to` and `Reporting-Endpoints`. */
+export const CSP_REPORT_GROUP = 'csp';
+
+/** Apps whose pages show ExoClick's ad zones (architecture 4.7, 4.10). */
+export const ADS_APPS: readonly string[] = ['videochat', 'swipe'];
+/** Apps that make calls: camera, microphone and screen sharing (architecture 4.7). */
+export const CALL_APPS: readonly string[] = ['videochat'];
+/** The app whose map may locate the device (architecture 4.15). */
+export const LOCATING_APPS: readonly string[] = ['cruising'];
+
+export interface CspContext {
+  /** The app whose host was asked (`videochat`), `account`, `portal` or `admin`. */
+  app: string | null;
+  /** The request's origin as the visitor sees it: `https://videochat.neoqlick.com`. */
+  origin: string;
+  /** Origins forms may post or redirect to besides this one: the main host and every app host. */
+  siteOrigins: readonly string[];
+  /** WebSockets on another origin (VIDEOCHAT_WS_URL). */
+  sockets?: readonly string[];
+}
+
+const unique = (values: readonly string[]) =>
+  values.filter((value, index) => value && values.indexOf(value) === index);
+
+const directives = (entries: Array<[string, readonly string[]]>) =>
+  entries.map(([name, values]) => [name, ...unique(values)].join(' ')).join('; ');
+
+/** Third-party hosts of scripts, frames and connections on an app's host. */
+function thirdParties(app: string | null): string[] {
+  return app && ADS_APPS.includes(app) ? EXOCLICK_HOSTS : [];
+}
+
+/** Images: remote ones where ads show them, the map's tiles on Cruising. */
+function imageSources(app: string | null): string[] {
+  const base = ["'self'", 'data:', 'blob:'];
+  if (app === null) return base;
+  if (ADS_APPS.includes(app)) return [...base, 'https:'];
+  if (LOCATING_APPS.includes(app)) return [...base, OSM_TILES];
+  return base;
+}
+
+/** Every directive but `script-src` and the reports, shared by both policies. */
+function common(context: CspContext): Array<[string, readonly string[]]> {
+  const extra = thirdParties(context.app);
+  return [
+    ['default-src', ["'self'"]],
+    ['style-src', ["'self'", "'unsafe-inline'"]],
+    ['img-src', imageSources(context.app)],
+    ['font-src', ["'self'"]],
+    ['media-src', ["'self'", 'blob:']],
+    ['connect-src', ["'self'", ...(context.sockets ?? []), TURNSTILE, ...extra]],
+    ['frame-src', ["'self'", TURNSTILE, ...extra]],
+    ['worker-src', ["'self'"]],
+    ['manifest-src', ["'self'"]],
+    ['object-src', ["'none'"]],
+    ['base-uri', ["'self'"]],
+    ['form-action', ["'self'", ...context.siteOrigins, ...FORM_TARGETS]],
+    ['frame-ancestors', ["'none'"]],
+  ];
+}
+
+/**
+ * The strict policy: scripts only with this response's nonce, and what they load
+ * (`'strict-dynamic'`). `'self'` and the hosts are for browsers without CSP 3.
+ */
+export function strictCsp(context: CspContext, nonce: string): string {
+  const https = context.origin.startsWith('https:');
+  const [first, ...rest] = common(context);
+  return directives([
+    first!,
+    [
+      'script-src',
+      ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", TURNSTILE, ...thirdParties(context.app)],
+    ],
+    // ExoClick's tag puts its click handlers in attributes (`onclick`): only the hosts with ads
+    // allow inline handlers; `<script>` elements still need the nonce there.
+    ...(context.app && ADS_APPS.includes(context.app)
+      ? ([['script-src-attr', ["'unsafe-inline'"]]] as Array<[string, string[]]>)
+      : []),
+    ...rest,
+    ...(https ? ([['upgrade-insecure-requests', []]] as Array<[string, string[]]>) : []),
+    ['report-uri', [CSP_REPORT_PATH]],
+    ['report-to', [CSP_REPORT_GROUP]],
+  ]);
+}
+
+/** The previous policy (inline scripts allowed), enforced while the strict one is report-only. */
+export function previousCsp(context: CspContext): string {
+  const [first, ...rest] = common(context);
+  return directives([
+    first!,
+    ['script-src', ["'self'", "'unsafe-inline'", TURNSTILE, ...thirdParties(context.app)]],
+    ...rest,
+  ]);
+}
+
+/**
+ * The response headers of a page: with `enforce`, the strict policy alone; without it, the
+ * previous one enforced and the strict one report-only.
+ */
+export function cspHeaders(
+  context: CspContext,
+  nonce: string,
+  enforce: boolean,
+): Record<string, string> {
+  const strict = strictCsp(context, nonce);
+  return {
+    ...(enforce
+      ? { 'Content-Security-Policy': strict }
+      : {
+          'Content-Security-Policy': previousCsp(context),
+          'Content-Security-Policy-Report-Only': strict,
+        }),
+    'Reporting-Endpoints': `${CSP_REPORT_GROUP}="${context.origin}${CSP_REPORT_PATH}"`,
+  };
+}
+
+/** A fresh nonce: 16 random bytes in base64. */
+export function makeNonce(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return btoa(String.fromCharCode(...bytes));
+}
+
+/** Everything a page doesn't use is off; passkeys work everywhere. */
+export function permissionsPolicy(app: string | null): string {
+  const calls = app !== null && CALL_APPS.includes(app);
+  const locates = app !== null && LOCATING_APPS.includes(app);
+  return [
+    'accelerometer=()',
+    `camera=${calls ? '(self)' : '()'}`,
+    `display-capture=${calls ? '(self)' : '()'}`,
+    `geolocation=${locates ? '(self)' : '()'}`,
+    'gyroscope=()',
+    'magnetometer=()',
+    `microphone=${calls ? '(self)' : '()'}`,
+    'payment=()',
+    'usb=()',
+    'publickey-credentials-create=(self)',
+    'publickey-credentials-get=(self)',
+  ].join(', ');
+}
+
+export const HSTS = 'max-age=31536000; includeSubDomains';
+
+/** The headers of every path of a host (not `/site-draft/*`), CSP aside. */
+export function securityHeaders(
+  app: string | null,
+  production: boolean,
+): Array<{ key: string; value: string }> {
+  return [
+    { key: 'X-Content-Type-Options', value: 'nosniff' },
+    { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+    { key: 'X-Frame-Options', value: 'DENY' },
+    { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+    { key: 'Permissions-Policy', value: permissionsPolicy(app) },
+    // Browsers ignore it over plain HTTP, so local production builds are unaffected.
+    ...(production ? [{ key: 'Strict-Transport-Security', value: HSTS }] : []),
+  ];
+}

@@ -1,0 +1,752 @@
+/* Shared building blocks for the client portal and the admin panel. */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: var(--space-3);
+  font-size: 0.9rem;
+  font-weight: 600;
+  /* The darker fuchsia: the brand one is under 4.5:1 on white at this size. */
+  color: var(--color-brand-dark);
+  text-decoration: none;
+}
+
+.title {
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+}
+
+.lead {
+  color: var(--color-slate);
+  margin-top: var(--space-2);
+  max-width: 44rem;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.panel {
+  background: var(--color-white);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+}
+
+/* Text in a panel, then what follows it (buttons, a form, a list): give the group some air. */
+.panel > p + p {
+  margin-top: var(--space-2);
+}
+
+.panel > p + :not(p) {
+  margin-top: var(--space-4);
+}
+
+/* Forms one after another (name, username, email): each one's message ("Listo: …") opens the
+   form, so without a gap it would sit on the previous form's button. */
+.form + .form {
+  margin-top: var(--space-8);
+}
+
+/* Short forms (passwords, codes) read better at a comfortable width than across the panel. */
+.formNarrow {
+  max-width: 34rem;
+}
+
+.panelTitle {
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  margin-bottom: var(--space-4);
+}
+
+.dangerPanel {
+  border-color: var(--color-danger-bg);
+}
+
+.muted {
+  color: var(--color-slate);
+}
+
+/* Tables */
+.tableWrap {
+  background: var(--color-white);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.table th,
+.table td {
+  padding: 0.85rem 1rem;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.table tbody tr:last-child td,
+.table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.table thead th {
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-slate);
+  white-space: nowrap;
+}
+
+.table tbody th {
+  font-weight: 600;
+}
+
+/* Lists the client opens items from: the whole row is the link (its title's ::after covers the
+   row) and lights up under the pointer. */
+.listTable tbody tr {
+  position: relative;
+  transition: background-color var(--transition-fast);
+}
+
+.listTable tbody tr:hover {
+  background: var(--color-surface-app);
+}
+
+/* The row's own link is the title's first link; other links in the row stay clickable above it. */
+.listTable tbody a {
+  position: relative;
+  z-index: 1;
+}
+
+.listTable tbody th > a:first-child {
+  position: static;
+}
+
+.listTable tbody th > a:first-child::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.listTable tbody th > a:first-child:focus-visible {
+  outline: none;
+}
+
+.listTable tbody tr:has(a:focus-visible) {
+  outline: 3px solid var(--color-brand);
+  outline-offset: -3px;
+}
+
+/* Admin tables (architecture 6.6): 14 px text and 7 × 14 px cells, rows about 52 px. */
+.tableCompact {
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.tableCompact th,
+.tableCompact td {
+  padding: 0.4375rem 0.875rem;
+}
+
+.tableCompact .sub {
+  font-size: 0.8125rem;
+}
+
+/* On phones a row is two lines: the title with its status badges (`data-badge`) on the right,
+   then the other values in one line separated by "·"; long cells (`data-wide`) on their own. */
+@media (max-width: 600px) {
+  .listTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .listTable,
+  .listTable tbody {
+    display: block;
+  }
+
+  .listTable tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .listTable tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .listTable tbody th,
+  .listTable tbody td {
+    padding: 0;
+    border: 0;
+  }
+
+  .listTable tbody th {
+    order: 0;
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 1rem;
+  }
+
+  .listTable tbody td[data-badge] {
+    order: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-1);
+    align-self: flex-start;
+  }
+
+  /* The line break between the two lines. */
+  .listTable tbody tr::before {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+    height: 0;
+  }
+
+  .listTable tbody td {
+    order: 2;
+    display: block;
+    font-size: var(--text-sm);
+    color: var(--color-slate);
+  }
+
+  .listTable
+    tbody
+    td:not([data-badge], [data-wide]):has(~ td:not([data-badge], [data-wide]))::after {
+    content: ' ·';
+  }
+
+  .listTable tbody td[data-wide] {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  /* The column's name stays for screen readers only. */
+  .listTable tbody td[data-label]::before {
+    content: attr(data-label) ': ';
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+.table a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sub {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--color-slate);
+}
+
+/* Forms */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+
+.fieldset legend {
+  padding: 0 var(--space-2);
+  font-family: var(--font-family-display);
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Details */
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--space-5);
+}
+
+.facts dt {
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-slate);
+  margin-bottom: var(--space-1);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* An address in a fact list (staging, production): mono 13 px, wrapping anywhere. */
+.url {
+  font-family: var(--font-family-mono);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.prewrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  gap: var(--space-5);
+}
+
+.cardTitle {
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
+}
+
+.updates {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.update {
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.update:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fileRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.fileRow:last-child {
+  border-bottom: 0;
+}
+
+.fileInfo {
+  flex: 1 1 16rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.fileName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.fileDelete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.updateTitle {
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+
+.updateMeta {
+  font-family: var(--font-family-mono);
+  font-size: 0.8rem;
+  color: var(--color-slate);
+  margin: var(--space-1) 0 var(--space-3);
+}
+
+/* Approval and comments under a project update */
+.approval {
+  margin: 0 0 var(--space-3);
+}
+
+/* The badge carries a name and a date: let it wrap on narrow screens. */
+.approval > span {
+  white-space: normal;
+}
+
+.approveBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-bg);
+}
+
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--color-line);
+}
+
+.comments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.comment {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-app);
+}
+
+.commentTeam {
+  background: var(--color-blush);
+}
+
+.commentMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0 0 var(--space-1);
+  font-size: 0.85rem;
+  color: var(--color-slate);
+}
+
+.commentMeta strong {
+  color: var(--color-ink);
+}
+
+.commentBody {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* "Write a comment", "Share an access", "Decline": a link-like toggle with a turning chevron. */
+.commentForm > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 36px;
+  cursor: pointer;
+  width: fit-content;
+  list-style: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-brand-dark);
+}
+
+.commentForm > summary::-webkit-details-marker {
+  display: none;
+}
+
+.commentForm > summary::before {
+  content: '';
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--transition-base);
+}
+
+.commentForm[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.commentForm > summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.commentForm[open] > summary {
+  margin-bottom: var(--space-3);
+}
+
+/* "Insert a saved reply" menu above a reply box. */
+.replyPicker {
+  display: block;
+  max-width: 22rem;
+}
+
+/* Milestones (admin controls under each step of the timeline) */
+.milestoneControls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.milestoneButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.milestoneEdit > summary {
+  cursor: pointer;
+  width: fit-content;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-brand-dark);
+}
+
+.milestoneEdit[open] > summary {
+  margin-bottom: var(--space-4);
+}
+
+/* Login */
+.login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-8) var(--gutter);
+  background: var(--color-surface-app);
+}
+
+.loginCard {
+  width: 100%;
+  max-width: 26rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+@media (max-width: 640px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.activityTarget {
+  font-weight: 600;
+}
+
+.panelHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-4);
+}
+
+/* Tag checkboxes: several per line on wide screens. */
+.tagChoices {
+  flex-flow: row wrap;
+  gap: var(--space-3) var(--space-6);
+}
+
+.tagChoices > * {
+  margin: 0;
+}
+
+.tagFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-4);
+}
+
+.tagRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.tagRow:first-child {
+  padding-top: 0;
+}
+
+.tagRow:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+/* A secret shown once (release keys) and a code sample. */
+.secret {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-blush);
+  font-family: var(--font-family-mono);
+  font-size: 0.85rem;
+  word-break: break-all;
+}
+
+.code {
+  margin: 0;
+  padding: var(--space-4);
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  background: var(--color-ink);
+  color: var(--color-white);
+  font-family: var(--font-family-mono);
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+/* Version, environment and link of a release, above its title. */
+.release {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-2);
+  font-size: 0.9rem;
+}
+
+/* Name + small action rows (proposal templates in the proposals list). */
+.simpleList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.simpleList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+/* JSON editors (a managed site's content). */
+.codeInput {
+  font-family: var(--font-family-mono);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  tab-size: 2;
+}
+
+.divider {
+  margin: var(--space-4) 0;
+  border: 0;
+  border-top: 1px solid var(--color-line);
+}
+
+/* Cloudflare Turnstile's widget: its height kept while it loads, so the form doesn't jump. */
+.turnstile {
+  min-height: 65px;
+}
+
+/* An error's message in a list: the link, mono, at most two lines (the page shows it whole). */
+.errorMessage {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-family: var(--font-family-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* A destructive row action (Admin → Cloud's "Suspend"): a danger button that opens its
+   confirmation form. */
+.confirmAction > summary {
+  list-style: none;
+  width: fit-content;
+}
+
+.confirmAction > summary::-webkit-details-marker {
+  display: none;
+}
+
+.confirmAction[open] > summary {
+  margin-bottom: var(--space-3);
+}
+
+/* A grid of cards: each card fills its cell, so a row lines up. */
+.cards > li > * {
+  height: 100%;
+}

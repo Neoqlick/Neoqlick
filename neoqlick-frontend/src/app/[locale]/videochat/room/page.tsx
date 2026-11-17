@@ -1,0 +1,150 @@
+import type { Metadata } from 'next';
+import { headers } from 'next/headers';
+import { getTranslations } from 'next-intl/server';
+import { ActionForm, FormCheckbox, FormInput, FormTextarea } from '@/components/app/ActionForm';
+import { VideochatRoom } from '@/components/videochat/VideochatRoom';
+import { SubmitButton } from '@/components/ui/SubmitButton';
+import { Link } from '@/i18n/navigation';
+import { resolveLocale } from '@/i18n/locale';
+import { getVideochatStatus } from '@/lib/api/videochat';
+import { requireUser } from '@/lib/auth/session';
+import { env } from '@/lib/env';
+import adult from '@/components/adult/adult.module.css';
+import { appealAction, onboardAction, ticketAction } from './actions';
+
+/** Behind the account: nothing here for search engines. */
+export const metadata: Metadata = { robots: { index: false, follow: false } };
+
+type PageProps = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ call?: string | string[]; group?: string | string[] }>;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The signaling WebSocket as this browser opens it: VIDEOCHAT_WS_URL when set, else
+ * wss://<this host>/ws in production (Nginx → API), else the local API.
+ */
+async function websocketUrl(): Promise<string> {
+  if (env.VIDEOCHAT_WS_URL) return env.VIDEOCHAT_WS_URL;
+  if (!env.isProduction) return 'ws://localhost:4000/v1/videochat/ws';
+  const host = (await headers()).get('host');
+  return `wss://${host}/ws`;
+}
+
+export default async function VideochatRoomPage({ params, searchParams }: PageProps) {
+  const locale = resolveLocale((await params).locale);
+  await requireUser(locale, `/${locale}/videochat/room`);
+  const { call, group } = await searchParams;
+  const callContactId = typeof call === 'string' && UUID.test(call) ? call : undefined;
+  const groupContactId = typeof group === 'string' && UUID.test(group) ? group : undefined;
+  const t = await getTranslations({ locale, namespace: 'Videochat' });
+  const status = await getVideochatStatus();
+
+  if (status.suspended) {
+    const suspension = status.suspension;
+    const appeal = suspension?.appeal;
+    const date = (iso: string) =>
+      new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(
+        new Date(iso),
+      );
+    return (
+      <section className={`${adult.panel} ${adult.suspension}`}>
+        <h1 className={adult.pageTitle}>{t('suspended.title')}</h1>
+        <p>{t('suspended.body')}</p>
+        <dl>
+          <dt>{t('suspended.reason')}</dt>
+          <dd>{suspension?.reason ?? t('suspended.noReason')}</dd>
+          <dt>{t('suspended.until')}</dt>
+          <dd>{suspension?.until ? date(suspension.until) : t('suspended.untilReviewed')}</dd>
+        </dl>
+        {appeal ? (
+          <>
+            <h2 className={adult.sectionTitle}>{t('suspended.appealTitle')}</h2>
+            <p>{t(`suspended.appealStatus.${appeal.status}`)}</p>
+            {appeal.response ? <p className={adult.answer}>{appeal.response}</p> : null}
+          </>
+        ) : (
+          <>
+            <h2 className={adult.sectionTitle}>{t('suspended.appealTitle')}</h2>
+            <p className={adult.muted}>{t('suspended.appealLead')}</p>
+            <ActionForm action={appealAction} className={adult.form}>
+              <input type="hidden" name="locale" value={locale} />
+              <FormTextarea
+                name="message"
+                label={t('suspended.appealLabel')}
+                rows={5}
+                minLength={10}
+                maxLength={2000}
+                required
+              />
+              <SubmitButton block pendingLabel={t('suspended.appealSending')}>
+                {t('suspended.appealSubmit')}
+              </SubmitButton>
+            </ActionForm>
+          </>
+        )}
+      </section>
+    );
+  }
+
+  if (!status.onboarded) {
+    return (
+      <section className={adult.panel}>
+        <h1 className={adult.pageTitle}>{t('onboarding.title')}</h1>
+        <p className={adult.muted}>{t('onboarding.lead')}</p>
+        <div className={adult.warning} role="note">
+          <strong>{t('landing.warningTitle')}.</strong> {t('landing.warning')}
+        </div>
+        <ActionForm action={onboardAction} className={adult.form}>
+          <input type="hidden" name="locale" value={locale} />
+          <input type="hidden" name="termsVersion" value={status.termsVersion} />
+          <FormInput
+            name="birthDate"
+            type="date"
+            label={t('onboarding.birthDate')}
+            hint={t('onboarding.birthDateHint')}
+            autoComplete="bday"
+            required
+          />
+          <FormCheckbox name="acceptTerms" label={t('onboarding.accept')} required />
+          <FormCheckbox
+            name="consentSpecialData"
+            label={t('onboarding.consent')}
+            hint={t('onboarding.consentHint')}
+            required
+          />
+          <p>
+            <Link href="/videochat/rules" target="_blank" className={adult.inlineLink}>
+              {t('onboarding.readRules')}
+            </Link>
+          </p>
+          <SubmitButton block pendingLabel={t('onboarding.submitting')}>
+            {t('onboarding.submit')}
+          </SubmitButton>
+        </ActionForm>
+      </section>
+    );
+  }
+
+  if (!status.allowed) {
+    return (
+      <section className={adult.panel}>
+        <h1 className={adult.pageTitle}>{t('ageVerification.title')}</h1>
+        <p>{t('ageVerification.body')}</p>
+      </section>
+    );
+  }
+
+  return (
+    <VideochatRoom
+      wsUrl={await websocketUrl()}
+      getTicket={ticketAction}
+      locale={locale}
+      myInterests={status.profile?.interests ?? []}
+      callContactId={callContactId}
+      groupContactId={groupContactId}
+    />
+  );
+}
