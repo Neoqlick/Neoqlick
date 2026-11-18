@@ -4,5 +4,16 @@
     "pr": "",
     "sessionUrl": false
   },
-  "includeCoAuthoredBy": false
+  "includeCoAuthoredBy": false,
+  "permissions": {
+    "allow": [
+      "Bash(npx oxlint)",
+      "Bash(npm run lint)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run format:check)",
+      "Bash(npm test)",
+      "PowerShell(Get-ChildItem *)",
+      "PowerShell(Get-Command *)"
+    ]
+  }
 }
