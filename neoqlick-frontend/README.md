@@ -61,7 +61,7 @@ The VAPID public key for push notifications comes from the API, not from the env
 | --------------------------------- | --------------------------------------------------------------------------------------------- |
 | `npm run dev`                     | Next.js dev server                                                                            |
 | `npm run build` / `npm start`     | Production build / serve it                                                                   |
-| `npm run lint`                    | oxlint                                                                                        |
+| `npm run lint`                    | oxlint; warnings fail it too                                                                  |
 | `npm run format` / `format:check` | Prettier write / check                                                                        |
 | `npm run typecheck`               | `tsc --noEmit`                                                                                |
 | `npm test` / `test:watch`         | Vitest unit tests (`src/**/*.test.ts(x)`)                                                     |

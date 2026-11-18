@@ -556,9 +556,11 @@ GitHub Actions in `.github/workflows/`:
 
 | Workflow | Runs | Steps |
 |---|---|---|
-| `backend.yml` | on `neoqlick-backend/**` | Postgres 18 service; install, lint, format check, typecheck, unit tests, e2e tests, build |
-| `frontend.yml` | on `neoqlick-frontend/**` | install, lint, format check, typecheck, unit tests, build, and "No Codeqlick in the built output" |
+| `backend.yml` | on `neoqlick-backend/**` | Ubuntu: Postgres 18 service; install, lint, format check, typecheck, unit tests, e2e tests, build. Windows: install, lint, format check, typecheck, unit tests |
+| `frontend.yml` | on `neoqlick-frontend/**` | Ubuntu: install, lint, format check, typecheck, unit tests, build, and "No Codeqlick in the built output". Windows: install, lint, format check, typecheck, unit tests |
 | `attribution.yml` | every pull request | blocks the merge when a commit or PR text carries AI attribution (decision 25) |
+
+Lint warnings fail the job like errors (`oxlint --deny-warnings` in both apps' `npm run lint`). The Windows jobs check out with `core.autocrlf=true`, as a Windows machine does, so they catch line endings, path separators and other platform differences that the Ubuntu jobs can't see (decision 32).
 
 Browser tests (`npm run test:e2e` in `neoqlick-frontend`, Playwright) run against the dev stack (`E2E_BASE_URL`) and are not yet a CI job. `.nvmrc` pins Node 24.
 
@@ -599,3 +601,4 @@ The log restarts at 1. Some comments in the code still cite the numbers of the p
 | 29 | **Own coturn and own Umami:** coturn is a `neoqlick-prod` service on its own ports (`3479`, relay `49500-49740`, realm `videochat.neoqlick.com`, own secret); Umami runs with its own database and is served at `stats.neoqlick.com` | No process, port or dashboard shared with another project |
 | 30 | **No other project's credentials, DNS keys or files:** no script reads `/srv/<other project>` or its containers; Neoqlick has no OVH API keys, so DNS records are added by hand in the OVH manager; the Nginx sites are Neoqlick's own templates (`deploy/switch-to-neoqlick.sh`) | Isolation must hold in both directions |
 | 31 | **Venues are duplicates only by name too:** an imported or team spot of type sauna, bar/club or cinema is skipped as a duplicate only when one within 100 m of the same type also has a matching name (case, accents and punctuation ignored; one name containing the other counts); outdoor spots keep one place per 100 m | On a gay street several bars and saunas stand within 100 m; the old rule dropped 45 of 126 real venues in the first seeding |
+| 32 | **CI is as strict as the editor:** lint warnings fail CI (`oxlint --deny-warnings`); a Windows job per app runs lint, format check, typecheck and unit tests; `.gitattributes` checks every text file out with LF | Warnings that never failed CI had piled up to 110, and a Windows checkout showed ~760 Prettier problems (CRLF) and a test that only failed with `\` paths, all invisible to the Ubuntu jobs |
