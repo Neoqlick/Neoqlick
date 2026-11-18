@@ -25,6 +25,18 @@ const NAME = new RegExp(`(old pier|wood|reported|dangerous|takedown)[ -]${tag}`,
 const BOX = '-150,10,-149,11';
 const at = (n: number) => ({ lat: 10.5 + n / 1000, lng: -149.5 + n / 1000 });
 
+const csvRow = (cells: (string | number)[]) => cells.join(';');
+
+const spotBody = (name: string, n: number, over: Record<string, unknown> = {}) => ({
+  name: `${name} ${tag}`,
+  type: 'BEACH',
+  ...at(n),
+  countryCode: 'ES',
+  city: `Playa ${tag}`,
+  description: 'A quiet place at the end of the beach.',
+  ...over,
+});
+
 describe('Cruising (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
@@ -63,16 +75,6 @@ describe('Cruising (e2e)', () => {
       .put('/v1/cruising/me')
       .set(who.auth)
       .send({ birthDate, acceptTerms: true, consentSpecialData: true, termsVersion: version });
-
-  const spotBody = (name: string, n: number, over: Record<string, unknown> = {}) => ({
-    name: `${name} ${tag}`,
-    type: 'BEACH',
-    ...at(n),
-    countryCode: 'ES',
-    city: `Playa ${tag}`,
-    description: 'A quiet place at the end of the beach.',
-    ...over,
-  });
 
   const propose = async (who: Person, name: string, n: number, over = {}) => {
     const res = await request(server())
@@ -907,6 +909,18 @@ describe('Cruising (e2e)', () => {
     expect(await rating()).toMatchObject({ ratingAvg: 5, ratingCount: 1 });
   });
 
+  const lastActivity = (action: string) =>
+    prisma.activityLog.findFirst({
+      where: { action, actorId: admin.id },
+      orderBy: { createdAt: 'desc' },
+    });
+
+  const seededCount = () =>
+    prisma.cruisingSpot.count({ where: { city: `Seed ${tag}`, createdById: null } });
+
+  const importSpots = (body: Record<string, unknown>, who: Person = admin) =>
+    request(server()).post('/v1/admin/cruising/spots/import').set(who.auth).send(body);
+
   describe('seeding the directory (decision 84)', () => {
     // Somewhere in the Southern Ocean, a different place each run: nothing else lives there, so
     // the duplicate check only ever sees this run's spots.
@@ -925,15 +939,6 @@ describe('Cruising (e2e)', () => {
       description: 'Paths under the pines.',
       ...over,
     });
-    const importSpots = (body: Record<string, unknown>, who: Person = admin) =>
-      request(server()).post('/v1/admin/cruising/spots/import').set(who.auth).send(body);
-    const seededCount = () =>
-      prisma.cruisingSpot.count({ where: { city: `Seed ${tag}`, createdById: null } });
-    const lastActivity = (action: string) =>
-      prisma.activityLog.findFirst({
-        where: { action, actorId: admin.id },
-        orderBy: { createdAt: 'desc' },
-      });
 
     it('creates a team spot, LIVE at once, with no proposer and in the activity log', async () => {
       const res = await request(server())
@@ -993,7 +998,6 @@ describe('Cruising (e2e)', () => {
       ).toBe(0);
     });
 
-    const csvRow = (cells: (string | number)[]) => cells.join(';');
     /** Columns in another order, semicolons, a BOM, a quoted field and Spanish labels. */
     const csv = () =>
       [
@@ -1308,6 +1312,13 @@ describe('Cruising (e2e)', () => {
     await request(server()).get('/v1/cruising/search').expect(400);
   });
 
+  const slugsWithMinRating = async (minRating: number) => {
+    const res = await request(server())
+      .get(`/v1/cruising/spots?bbox=${BOX}&minRating=${minRating}`)
+      .expect(200);
+    return (res.body.items as { slug: string }[]).map((item) => item.slug);
+  };
+
   it('filters the map by a minimum rating, leaving out spots with no rating', async () => {
     const good = await liveSpot('Rated good', 401);
     const poor = await liveSpot('Rated poor', 402);
@@ -1320,17 +1331,11 @@ describe('Cruising (e2e)', () => {
       where: { id: poor.id },
       data: { ratingAvg: 2, ratingCount: 1 },
     });
-    const slugsWith = async (minRating: number) => {
-      const res = await request(server())
-        .get(`/v1/cruising/spots?bbox=${BOX}&minRating=${minRating}`)
-        .expect(200);
-      return (res.body.items as { slug: string }[]).map((item) => item.slug);
-    };
-    const four = await slugsWith(4);
+    const four = await slugsWithMinRating(4);
     expect(four).toContain(good.slug);
     expect(four).not.toContain(poor.slug);
     expect(four).not.toContain(unrated.slug);
-    const one = await slugsWith(1);
+    const one = await slugsWithMinRating(1);
     expect(one).toEqual(expect.arrayContaining([good.slug, poor.slug]));
     expect(one).not.toContain(unrated.slug);
     const all = (await inBox()).items.map((item) => item.slug);

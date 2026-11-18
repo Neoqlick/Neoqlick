@@ -17,16 +17,24 @@ import {
 const NOW = new Date('2026-11-16T12:00:00Z');
 const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 60 * 60 * 1000);
 
+const room = (citySlug: string, lastAt: Date | null, city = citySlug) => ({
+  countryCode: 'ES',
+  citySlug,
+  city,
+  lastAt,
+  count24h: 0,
+});
+
+const poster = (overrides: Partial<RoomPoster> = {}): RoomPoster => ({
+  hasNickname: true,
+  suspended: false,
+  accountCreatedAt: hoursAgo(48),
+  roomMutedUntil: null,
+  ...overrides,
+});
+
 describe('Cruising city rooms rules (decision 100)', () => {
   describe('roomPostingBlock', () => {
-    const poster = (overrides: Partial<RoomPoster> = {}): RoomPoster => ({
-      hasNickname: true,
-      suspended: false,
-      accountCreatedAt: hoursAgo(48),
-      roomMutedUntil: null,
-      ...overrides,
-    });
-
     it('lets an entered member with a nickname and an account over a day old post', () => {
       expect(roomPostingBlock(poster(), NOW)).toBeNull();
     });
@@ -93,13 +101,6 @@ describe('Cruising city rooms rules (decision 100)', () => {
   });
 
   it('lists each room once, latest message first, rooms without one by name', () => {
-    const room = (citySlug: string, lastAt: Date | null, city = citySlug) => ({
-      countryCode: 'ES',
-      citySlug,
-      city,
-      lastAt,
-      count24h: 0,
-    });
     const merged = mergeRooms(
       [room('valencia', null, 'Valencia'), room('madrid', hoursAgo(2), 'Madrid')],
       [room('madrid', null, 'Madrid (again)'), room('bilbao', null, 'Bilbao')],

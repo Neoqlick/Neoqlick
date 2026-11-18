@@ -21,6 +21,11 @@ const people = {
   admin: `e2e-acc-admin-${tag}@neoqlick.test`,
 };
 
+const photo = (color: string) =>
+  sharp({ create: { width: 640, height: 480, channels: 3, background: color } })
+    .jpeg()
+    .toBuffer();
+
 describe('Own account: name, email, export, deletion (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
@@ -196,10 +201,6 @@ describe('Own account: name, email, export, deletion (e2e)', () => {
 
   it('keeps one profile photo, public, replaced and removed with its file', async () => {
     const server = app.getHttpServer();
-    const photo = (color: string) =>
-      sharp({ create: { width: 640, height: 480, channels: 3, background: color } })
-        .jpeg()
-        .toBuffer();
     const first = await request(server)
       .post('/v1/auth/me/avatar')
       .set(auth('ana'))

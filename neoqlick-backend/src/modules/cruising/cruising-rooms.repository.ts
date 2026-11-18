@@ -82,7 +82,7 @@ export class CruisingRoomsRepository {
       take: ROOM_PAGE,
       include,
     });
-    return last.reverse();
+    return last.toReversed();
   }
 
   /** Messages a member posted since `since` (any room, hidden ones too). */

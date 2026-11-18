@@ -165,7 +165,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     const names = await this.stores[app].namesOf([...byPerson.keys()]);
     return {
       items: [...byPerson.entries()]
-        .sort(([, a], [, b]) => b.createdAt.getTime() - a.createdAt.getTime())
+        .toSorted(([, a], [, b]) => b.createdAt.getTime() - a.createdAt.getTime())
         .map(([blockedId, row]) => ({
           ref: blockRef(userId, blockedId),
           name: names.get(blockedId) ?? null,

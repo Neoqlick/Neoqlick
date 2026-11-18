@@ -1067,12 +1067,12 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       if (hide) await this.repository.setReviewStatus(review.id, 'HIDDEN');
     } else if (input.nickname) {
       // A person I blocked can still be reported, so blocks and suspensions don't hide them here.
-      const target = await this.repository.findProfileByNickname(input.nickname);
-      if (!target || target.userId === userId) throw new NotFoundException('Member not found');
+      const reported = await this.repository.findProfileByNickname(input.nickname);
+      if (!reported || reported.userId === userId) throw new NotFoundException('Member not found');
       const report = await this.repository.createReport({
         ...common,
         targetType: 'PROFILE',
-        reportedId: target.userId,
+        reportedId: reported.userId,
         createdAt: now,
       });
       reportId = report.id;

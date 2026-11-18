@@ -22,6 +22,28 @@ import {
 const bytes = (text: string, prefix: number[] = []) =>
   new Uint8Array([...prefix, ...Array.from(text, (char) => char.charCodeAt(0))]);
 
+const item = (id: string, kind: 'PHOTO' | 'VIDEO', status = 'LIVE', cover = false) => ({
+  id,
+  kind,
+  status: status as 'LIVE' | 'HIDDEN',
+  cover,
+});
+
+const access = (overrides: Partial<MediaAccess> = {}): MediaAccess => ({
+  viewerId: 'viewer',
+  viewerIsAdmin: false,
+  viewerEntered: true,
+  viewerHasNickname: true,
+  ownerId: 'owner',
+  status: 'LIVE',
+  ownerSuspended: false,
+  blocked: false,
+  ...overrides,
+});
+
+const probe = (streams: unknown[], duration = '12.4') =>
+  JSON.stringify({ streams, format: { duration } });
+
 describe('Cruising media rules', () => {
   describe('detectVideoType', () => {
     it('tells MP4, QuickTime and WebM from their first bytes', () => {
@@ -41,9 +63,6 @@ describe('Cruising media rules', () => {
   });
 
   describe('parseProbe', () => {
-    const probe = (streams: unknown[], duration = '12.4') =>
-      JSON.stringify({ streams, format: { duration } });
-
     it('reads the duration, the size and the audio', () => {
       expect(
         parseProbe(
@@ -114,18 +133,6 @@ describe('Cruising media rules', () => {
   });
 
   describe('canSeeMedia', () => {
-    const access = (overrides: Partial<MediaAccess> = {}): MediaAccess => ({
-      viewerId: 'viewer',
-      viewerIsAdmin: false,
-      viewerEntered: true,
-      viewerHasNickname: true,
-      ownerId: 'owner',
-      status: 'LIVE',
-      ownerSuspended: false,
-      blocked: false,
-      ...overrides,
-    });
-
     it('lets an entered member with a nickname see a LIVE item', () => {
       expect(canSeeMedia(access())).toBe(true);
     });
@@ -193,13 +200,6 @@ describe('Cruising media rules', () => {
   });
 
   describe('cover, order and limits', () => {
-    const item = (id: string, kind: 'PHOTO' | 'VIDEO', status = 'LIVE', cover = false) => ({
-      id,
-      kind,
-      status: status as 'LIVE' | 'HIDDEN',
-      cover,
-    });
-
     it('takes the chosen LIVE photo, else the first LIVE photo, never a video', () => {
       expect(
         coverOf([item('v', 'VIDEO'), item('a', 'PHOTO'), item('b', 'PHOTO', 'LIVE', true)]),

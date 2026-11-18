@@ -86,6 +86,8 @@ function build() {
   return { service, rooms, repo, activity };
 }
 
+const city = (citySlug: string) => ({ countryCode: 'ES', citySlug, city: citySlug });
+
 describe('CruisingRoomsService (decision 100)', () => {
   describe('reading a room', () => {
     it('lists the messages with the badge, marks mine and says I may post', async () => {
@@ -204,7 +206,6 @@ describe('CruisingRoomsService (decision 100)', () => {
 
   it('lists my favourites’ cities, my live trips’ cities and my country’s busiest, once each', async () => {
     const { service, rooms } = build();
-    const city = (citySlug: string) => ({ countryCode: 'ES', citySlug, city: citySlug });
     rooms.favoriteCities.mockResolvedValueOnce([city('madrid')]);
     rooms.tripCities.mockResolvedValueOnce([city('bilbao'), city('nowhere')]);
     rooms.liveCities.mockResolvedValueOnce(new Set(['ES/bilbao']));
