@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NEOQLICK_TAGLINE } from './neoqlick-tagline';
 
@@ -20,8 +20,8 @@ describe('Neoqlick’s tagline', () => {
     const users = walk(src)
       .filter((file) => /\.(tsx?|json|css)$/.test(file) && !/\.test\.tsx?$/.test(file))
       .filter((file) => /NEOQLICK_TAGLINE|Closer than you think/.test(readFileSync(file, 'utf8')))
-      .map((file) => file.slice(src.length + 1))
-      .sort();
+      .map((file) => file.slice(src.length + 1).replaceAll(sep, '/'))
+      .toSorted();
     expect(users).toEqual([
       'app/[locale]/neoqlick/page.tsx',
       'app/manifest.ts',
