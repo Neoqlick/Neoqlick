@@ -46,7 +46,7 @@ services:
     entrypoint: ["/usr/local/bin/backup.sh"]
     # Unhealthy when the newest dump is older than two days.
     healthcheck:
-      test: ["CMD-SHELL", "find /backups -name 'neoqlick-*.dump' -mmin -2880 | grep -q ."]
+      test: ["CMD-SHELL", "find /backups/neoqlick-*.dump -maxdepth 0 -mmin -2880 2>/dev/null | grep -q ."]
       interval: 1h
       timeout: 10s
       start_period: 2m
