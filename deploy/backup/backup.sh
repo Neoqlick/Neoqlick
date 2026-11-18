@@ -16,8 +16,15 @@ while true; do
     mv "$file.tmp" "$file"
     echo "backup written: $file ($(du -h "$file" | cut -f1))"
     # Old dumps are only removed after a new one succeeded, so a failing database never leaves the
-    # folder empty.
-    find /backups -name 'neoqlick-*.dump' -mtime +"$keep_days" -delete
+    # folder empty. Each dump is checked by name, never by walking /backups: other folders there can
+    # belong to root (the sites deploy/switch-to-neoqlick.sh saved in backups/switch-*), BusyBox's
+    # find reads them even with -maxdepth 1, and under `set -e` its error used to end this loop
+    # (the container restarted and dumped again every minute). A failed prune is only reported.
+    for dump in /backups/neoqlick-*.dump; do
+      [ -e "$dump" ] || continue
+      find "$dump" -maxdepth 0 -mtime +"$keep_days" -exec rm -f {} + ||
+        echo "pruning $dump FAILED" >&2
+    done
   else
     rm -f "$file.tmp"
     echo "backup FAILED" >&2
