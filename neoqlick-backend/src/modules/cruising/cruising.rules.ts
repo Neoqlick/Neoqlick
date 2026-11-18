@@ -123,13 +123,13 @@ export function groupPlaces(
       count: country.count,
       cities: [...country.cities.entries()]
         .map(([citySlug, city]) => ({
-          city: [...city.names.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? citySlug,
+          city: [...city.names.entries()].toSorted((a, b) => b[1] - a[1])[0]?.[0] ?? citySlug,
           citySlug,
           count: city.count,
         }))
-        .sort((a, b) => b.count - a.count || a.city.localeCompare(b.city)),
+        .toSorted((a, b) => b.count - a.count || a.city.localeCompare(b.city)),
     }))
-    .sort((a, b) => b.count - a.count || a.countryCode.localeCompare(b.countryCode));
+    .toSorted((a, b) => b.count - a.count || a.countryCode.localeCompare(b.countryCode));
 }
 
 /** The average rating with 2 decimals. */

@@ -16,6 +16,19 @@ describe('blockedSource', () => {
   });
 });
 
+const report = (fields: Record<string, string>) => cspViolations(parse({ 'csp-report': fields }));
+
+const one = (page: string, blocked: string) =>
+  cspViolations(
+    parse({
+      'csp-report': {
+        'document-uri': page,
+        'effective-directive': 'img-src',
+        'blocked-uri': blocked,
+      },
+    }),
+  )[0]!.fingerprint;
+
 describe('cspViolations', () => {
   it('reads a report-uri report without keeping queries or IPs', () => {
     const [violation, ...rest] = cspViolations(
@@ -77,16 +90,6 @@ describe('cspViolations', () => {
   });
 
   it('groups by directive and origin, whatever the page or the path', () => {
-    const one = (page: string, blocked: string) =>
-      cspViolations(
-        parse({
-          'csp-report': {
-            'document-uri': page,
-            'effective-directive': 'img-src',
-            'blocked-uri': blocked,
-          },
-        }),
-      )[0]!.fingerprint;
     expect(one('https://neoqlick.com/a', 'https://cdn.example/1.png')).toBe(
       one('https://neoqlick.com/b', 'https://cdn.example/2.png'),
     );
@@ -96,8 +99,6 @@ describe('cspViolations', () => {
   });
 
   it("drops browser extensions' reports and reports without a directive", () => {
-    const report = (fields: Record<string, string>) =>
-      cspViolations(parse({ 'csp-report': fields }));
     expect(
       report({ 'effective-directive': 'script-src', 'blocked-uri': 'chrome-extension://abc/x.js' }),
     ).toEqual([]);

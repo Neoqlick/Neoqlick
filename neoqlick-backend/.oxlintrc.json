@@ -11,6 +11,10 @@
   },
   "rules": {
     "no-console": "warn",
+    "no-underscore-dangle": [
+      "warn",
+      { "allow": ["_count", "_all", "_avg", "_sum", "_min", "_max"] }
+    ],
     "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
     "typescript/no-explicit-any": "warn",
     "unicorn/no-null": "off",

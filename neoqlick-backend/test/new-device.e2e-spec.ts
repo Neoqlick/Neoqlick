@@ -50,6 +50,8 @@ describe('New-device sign-in email (e2e)', () => {
     await app?.close();
   });
 
+  const mine = () => sent.filter((message) => message.to === email);
+
   it('emails once per new browser and system, never for a known one', async () => {
     const server = app.getHttpServer();
     const signIn = (userAgent: string) =>
@@ -58,7 +60,6 @@ describe('New-device sign-in email (e2e)', () => {
         .set('User-Agent', userAgent)
         .send({ email, password })
         .expect(200);
-    const mine = () => sent.filter((message) => message.to === email);
 
     await signIn(FIREFOX_LINUX);
     expect(mine()).toHaveLength(1);

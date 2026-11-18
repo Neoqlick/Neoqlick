@@ -118,7 +118,7 @@ export function mergeRooms(...groups: readonly (readonly RoomListEntry[])[]): Ro
     }
   }
   return [...seen.values()]
-    .sort((a, b) => {
+    .toSorted((a, b) => {
       const at = (b.lastAt?.getTime() ?? 0) - (a.lastAt?.getTime() ?? 0);
       return at !== 0 ? at : a.city.localeCompare(b.city);
     })

@@ -937,7 +937,7 @@ describe('Cruising social (e2e)', () => {
     expect(counted.length).toBeGreaterThanOrEqual(2);
     expect(counted.length).toBeLessThanOrEqual(3);
     expect(counted.every((hour) => hour.weight === 1)).toBe(true);
-    expect(Object.keys(counted[0]!).sort()).toEqual(['day', 'hour', 'spotId', 'weight']);
+    expect(Object.keys(counted[0]!).toSorted()).toEqual(['day', 'hour', 'spotId', 'weight']);
     expect((await hours(first).expect(200)).body.ready).toBe(false);
 
     // The tenth check-in makes the chart show.
@@ -958,9 +958,8 @@ describe('Cruising social (e2e)', () => {
     });
     const dayAgo = new Date(Date.now() - 25 * 3600_000);
     await prisma.cruisingSpot.update({ where: { id: spot.id }, data: { hoursDecayedAt: dayAgo } });
-    const social = app.get(CruisingSocialService);
-    await social.cleanupCheckIns();
-    await social.cleanupCheckIns();
+    await social().cleanupCheckIns();
+    await social().cleanupCheckIns();
     const after = await prisma.cruisingSpotHour.findUniqueOrThrow({
       where: { spotId_day_hour: { spotId: spot.id, day: busiest.day, hour: busiest.hour } },
     });

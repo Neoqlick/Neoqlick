@@ -301,8 +301,8 @@ describe('18+ apps: shared safety (e2e, architecture 4.16 phase 1)', () => {
         .expect(404);
 
       const [cruising, swipe, videochat] = await Promise.all(
-        ['cruising', 'swipe', 'videochat'].map((app) =>
-          request(server()).get(`/v1/${app}/me`).set(eva.auth).expect(200),
+        ['cruising', 'swipe', 'videochat'].map((slug) =>
+          request(server()).get(`/v1/${slug}/me`).set(eva.auth).expect(200),
         ),
       );
       expect(cruising.body.verified).toBe(true);

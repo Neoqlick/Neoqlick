@@ -98,14 +98,15 @@ export function videoLengthAllowed(duration: number): boolean {
   return duration <= MAX_VIDEO_SECONDS + DURATION_TOLERANCE;
 }
 
+const fit = (landscape: number, portrait: number, side: 'iw' | 'ih') =>
+  `if(gte(iw\\,ih)\\,min(${landscape}\\,${side})\\,min(${portrait}\\,${side}))`;
+
 /**
  * The transcoder's arguments (no shell: an array for spawn): H.264/AAC MP4 inside 1280×720
  * (720×1280 upright), at most 60 s, no metadata or chapters (no camera data or location), the index
  * first so it plays while it loads, at most 2 threads.
  */
 export function transcodeArgs(input: string, output: string): string[] {
-  const fit = (landscape: number, portrait: number, side: 'iw' | 'ih') =>
-    `if(gte(iw\\,ih)\\,min(${landscape}\\,${side})\\,min(${portrait}\\,${side}))`;
   return [
     '-hide_banner',
     '-loglevel',

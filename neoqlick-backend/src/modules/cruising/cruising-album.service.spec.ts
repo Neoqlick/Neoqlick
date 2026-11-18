@@ -57,6 +57,10 @@ function build() {
   return { service, media, repo, push, notifications };
 }
 
+const person = (nickname: string, suspendedAt: Date | null = null) => ({
+  cruisingProfile: { nickname, suspendedAt, suspendedUntil: null },
+});
+
 describe('CruisingAlbumService (decision 99)', () => {
   it('shares my private album with someone I talk to and tells them once', async () => {
     const { service, media, push, notifications } = build();
@@ -129,9 +133,6 @@ describe('CruisingAlbumService (decision 99)', () => {
   it('lists the grants given and received, leaving out suspended owners', async () => {
     const { service, media } = build();
     const at = new Date('2026-11-16T10:00:00Z');
-    const person = (nickname: string, suspendedAt: Date | null = null) => ({
-      cruisingProfile: { nickname, suspendedAt, suspendedUntil: null },
-    });
     media.grantsOf.mockResolvedValueOnce([
       [{ granteeId: THEM, createdAt: at, grantee: person('beach_guy') }],
       [

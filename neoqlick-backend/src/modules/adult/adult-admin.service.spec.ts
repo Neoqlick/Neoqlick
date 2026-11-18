@@ -8,12 +8,13 @@ import type { AdultRepository } from './adult.repository.js';
 const NOW = new Date('2026-11-17T12:00:00Z');
 const MINUTE = 60_000;
 
+const appStore = (rows: Array<[string, number]>, newest: Date | null = null) => ({
+  newestPendingAt: vi.fn().mockResolvedValue(newest),
+  digestCounts: vi.fn().mockResolvedValue(rows),
+  reportCountsOf: vi.fn().mockResolvedValue(new Map()),
+});
+
 function build() {
-  const appStore = (rows: Array<[string, number]>, newest: Date | null = null) => ({
-    newestPendingAt: vi.fn().mockResolvedValue(newest),
-    digestCounts: vi.fn().mockResolvedValue(rows),
-    reportCountsOf: vi.fn().mockResolvedValue(new Map()),
-  });
   const stores = {
     CRUISING: appStore([['Spots to review', 2]]),
     SWIPE: appStore([['Photos', 1]]),
