@@ -414,8 +414,8 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
                   locale={siteLocale(locale)}
                   serviceWorker="/cruising-sw.js"
                   namespace="Cruising.push"
-                  subscribe={cruisingPushSubscribeAction}
-                  unsubscribe={cruisingPushUnsubscribeAction}
+                  subscribeAction={cruisingPushSubscribeAction}
+                  unsubscribeAction={cruisingPushUnsubscribeAction}
                 />
               ) : (
                 <p>{tp('unavailable')}</p>

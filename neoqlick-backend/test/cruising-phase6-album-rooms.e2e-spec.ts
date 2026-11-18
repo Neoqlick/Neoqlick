@@ -240,7 +240,7 @@ describe('Cruising phase 6: private album and city rooms (e2e)', () => {
       const after = await request(server())
         .get(`/v1/cruising/members/${owner.nick}/media`)
         .set(friend.auth);
-      expect(after.body.items.map((item: { album: string }) => item.album).sort()).toEqual([
+      expect(after.body.items.map((item: { album: string }) => item.album).toSorted()).toEqual([
         'PRIVATE',
         'PUBLIC',
       ]);

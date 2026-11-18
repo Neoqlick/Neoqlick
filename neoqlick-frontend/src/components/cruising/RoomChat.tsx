@@ -29,14 +29,21 @@ type RoomChatProps = {
   initialPosting: RoomPosting;
   /** The route handler the room asks for new messages (never the API). */
   pollUrl: string;
-  send: (text: string) => Promise<RoomSendResult>;
+  sendAction: (text: string) => Promise<RoomSendResult>;
 };
 
 /**
  * A city's room: messages from members who entered, new ones by asking every 5 seconds while the
  * tab is visible, a composer with a live character counter and, when I can't post, why not.
  */
-export function RoomChat({ locale, city, initial, initialPosting, pollUrl, send }: RoomChatProps) {
+export function RoomChat({
+  locale,
+  city,
+  initial,
+  initialPosting,
+  pollUrl,
+  sendAction,
+}: RoomChatProps) {
   const t = useTranslations('Cruising.rooms');
   const tv = useTranslations('Cruising.verified');
   const [messages, setMessages] = useState(initial);
@@ -87,7 +94,7 @@ export function RoomChat({ locale, city, initial, initialPosting, pollUrl, send 
     const clean = text.trim();
     if (!clean || counter.over || !canPost) return;
     startTransition(async () => {
-      const result = await send(clean);
+      const result = await sendAction(clean);
       if (result.ok) {
         setText('');
         setError(null);

@@ -19,7 +19,7 @@ type CruisingChatProps = {
   initial: CruisingMessage[];
   /** The route handler the chat asks for new messages (never the API). */
   pollUrl: string;
-  send: (conversationId: string, text: string) => Promise<SendMessageResult>;
+  sendAction: (conversationId: string, text: string) => Promise<SendMessageResult>;
 };
 
 /** A text chat between two members. New messages arrive by asking every few seconds. */
@@ -29,7 +29,7 @@ export function CruisingChat({
   partner,
   initial,
   pollUrl,
-  send,
+  sendAction,
 }: CruisingChatProps) {
   const t = useTranslations('Cruising.chat');
   const [messages, setMessages] = useState(initial);
@@ -72,7 +72,7 @@ export function CruisingChat({
     const clean = text.trim();
     if (!clean) return;
     startTransition(async () => {
-      const result = await send(conversationId, clean);
+      const result = await sendAction(conversationId, clean);
       if (result.ok) {
         setText('');
         setError(null);

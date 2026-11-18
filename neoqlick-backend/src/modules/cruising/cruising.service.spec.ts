@@ -260,6 +260,63 @@ function build() {
 /** Lets the emails sent without waiting (fire and forget) settle. */
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 
+const person = (id: string, nickname: string | null) => ({
+  id,
+  name: id,
+  email: `${id}@example.com`,
+  cruisingProfile: { nickname, suspendedAt: null, suspendedUntil: null },
+});
+
+const message = (over: Record<string, unknown> = {}) => ({
+  id: 'room-msg',
+  userId: OTHER,
+  countryCode: 'ES',
+  citySlug: 'madrid',
+  text: 'Something nasty',
+  hidden: false,
+  createdAt: NOW,
+  ...over,
+});
+
+const request = (over: Record<string, unknown> = {}) => ({
+  id: 'takedown-1',
+  status: 'OPEN',
+  email: 'person@example.com',
+  locale: 'EN',
+  spot: spotRow({ status: 'HIDDEN' }),
+  ...over,
+});
+
+const reportRecord = (over: Record<string, unknown> = {}) => ({
+  id: 'report-1',
+  status: 'OPEN',
+  targetType: 'SPOT',
+  reason: 'MINOR',
+  reportedId: OTHER,
+  spot: spotRow({ status: 'HIDDEN' }),
+  review: null,
+  ...over,
+});
+
+const liveReview = (over: Record<string, unknown> = {}) => ({
+  id: REVIEW,
+  userId: OTHER,
+  status: 'LIVE',
+  spot: { id: SPOT, slug: 's', name: SECRET_NAME, status: 'LIVE' },
+  ...over,
+});
+
+const mapRow = (n: number) => ({
+  id: String(n),
+  slug: `s-${n}`,
+  name: `S ${n}`,
+  type: 'PARK',
+  lat: '40.1',
+  lng: '-3.5',
+  ratingAvg: '4.5',
+  ratingCount: 2,
+});
+
 describe('CruisingService', () => {
   let t: ReturnType<typeof build>;
   beforeEach(() => {
@@ -280,9 +337,9 @@ describe('CruisingService', () => {
       expect(status).toMatchObject({ onboarded: true, allowed: true, suspended: false });
     });
 
-    describe("the account's username as the Cruising name (owner's feedback 2026-11-17)", () => {
-      const enter = () => t.service.onboard(ME, { ...body, birthDate: '1990-06-15' }, NOW);
+    const enter = () => t.service.onboard(ME, { ...body, birthDate: '1990-06-15' }, NOW);
 
+    describe("the account's username as the Cruising name (owner's feedback 2026-11-17)", () => {
       it('takes the username on entry when it is free', async () => {
         t.repo.accountName.mockResolvedValue({ username: 'pier_fan', role: 'CLIENT' });
         const status = await enter();
@@ -454,19 +511,9 @@ describe('CruisingService', () => {
 
   describe('the map', () => {
     const box = { minLng: -4, minLat: 40, maxLng: -3, maxLat: 41 };
-    const row = (n: number) => ({
-      id: String(n),
-      slug: `s-${n}`,
-      name: `S ${n}`,
-      type: 'PARK',
-      lat: '40.1',
-      lng: '-3.5',
-      ratingAvg: '4.5',
-      ratingCount: 2,
-    });
 
     it('returns at most 500 spots and flags truncation', async () => {
-      t.repo.spotsInBox.mockResolvedValue(Array.from({ length: 501 }, (_, n) => row(n)));
+      t.repo.spotsInBox.mockResolvedValue(Array.from({ length: 501 }, (_, n) => mapRow(n)));
       const result = await t.service.spotsInBox(box, 'PARK');
       expect(t.repo.spotsInBox).toHaveBeenCalledWith(
         box,
@@ -488,7 +535,7 @@ describe('CruisingService', () => {
     });
 
     it('is not truncated at exactly 500', async () => {
-      t.repo.spotsInBox.mockResolvedValue(Array.from({ length: 500 }, (_, n) => row(n)));
+      t.repo.spotsInBox.mockResolvedValue(Array.from({ length: 500 }, (_, n) => mapRow(n)));
       const result = await t.service.spotsInBox(box);
       expect(result.items).toHaveLength(500);
       expect(result.truncated).toBe(false);
@@ -943,14 +990,6 @@ describe('CruisingService', () => {
   });
 
   describe('reports', () => {
-    const liveReview = (over: Record<string, unknown> = {}) => ({
-      id: REVIEW,
-      userId: OTHER,
-      status: 'LIVE',
-      spot: { id: SPOT, slug: 's', name: SECRET_NAME, status: 'LIVE' },
-      ...over,
-    });
-
     it('hides a spot at once for MINOR and emails the team', async () => {
       await t.service.report(ME, { spotId: SPOT, reason: 'MINOR' }, NOW);
       expect(t.repo.createReport).toHaveBeenCalledWith(
@@ -1232,19 +1271,8 @@ describe('CruisingService', () => {
   });
 
   describe('the team decides on reports', () => {
-    const report = (over: Record<string, unknown> = {}) => ({
-      id: 'report-1',
-      status: 'OPEN',
-      targetType: 'SPOT',
-      reason: 'MINOR',
-      reportedId: OTHER,
-      spot: spotRow({ status: 'HIDDEN' }),
-      review: null,
-      ...over,
-    });
-
-    it('answers 404 unless the report is open', async () => {
-      t.repo.findReport.mockResolvedValue(report({ status: 'DISMISSED' }));
+    it('answers 404 unless the reportRecord is open', async () => {
+      t.repo.findReport.mockResolvedValue(reportRecord({ status: 'DISMISSED' }));
       await expect(t.service.dismissReport(admin, 'report-1', NOW)).rejects.toBeInstanceOf(
         NotFoundException,
       );
@@ -1255,14 +1283,14 @@ describe('CruisingService', () => {
     });
 
     it('dismissing puts a hidden spot back when nothing else is open', async () => {
-      t.repo.findReport.mockResolvedValue(report());
+      t.repo.findReport.mockResolvedValue(reportRecord());
       await t.service.dismissReport(admin, 'report-1', NOW);
       expect(t.repo.closeReport).toHaveBeenCalledWith('report-1', 'DISMISSED', admin.id, NOW);
       expect(t.repo.updateSpot).toHaveBeenCalledWith(SPOT, { status: 'LIVE' });
     });
 
-    it('dismissing keeps it hidden while another report or a removal request is open', async () => {
-      t.repo.findReport.mockResolvedValue(report());
+    it('dismissing keeps it hidden while another reportRecord or a removal request is open', async () => {
+      t.repo.findReport.mockResolvedValue(reportRecord());
       t.repo.countOpenReportsOnSpot.mockResolvedValue(1);
       await t.service.dismissReport(admin, 'report-1', NOW);
       expect(t.repo.updateSpot).not.toHaveBeenCalled();
@@ -1274,20 +1302,24 @@ describe('CruisingService', () => {
 
     it('dismissing restores a hidden review when nothing else is open', async () => {
       t.repo.findReport.mockResolvedValue(
-        report({ targetType: 'REVIEW', spot: null, review: { id: REVIEW, status: 'HIDDEN' } }),
+        reportRecord({
+          targetType: 'REVIEW',
+          spot: null,
+          review: { id: REVIEW, status: 'HIDDEN' },
+        }),
       );
       await t.service.dismissReport(admin, 'report-1', NOW);
       expect(t.repo.setReviewStatus).toHaveBeenCalledWith(REVIEW, 'LIVE');
     });
 
-    it('dismissing a report that hid nothing restores nothing', async () => {
-      t.repo.findReport.mockResolvedValue(report({ reason: 'DANGER', spot: spotRow() }));
+    it('dismissing a reportRecord that hid nothing restores nothing', async () => {
+      t.repo.findReport.mockResolvedValue(reportRecord({ reason: 'DANGER', spot: spotRow() }));
       await t.service.dismissReport(admin, 'report-1', NOW);
       expect(t.repo.updateSpot).not.toHaveBeenCalled();
     });
 
     it('acting with remove removes the spot for good with the reason, and suspends', async () => {
-      t.repo.findReport.mockResolvedValue(report());
+      t.repo.findReport.mockResolvedValue(reportRecord());
       await t.service.actOnReport(
         admin,
         'report-1',
@@ -1316,7 +1348,7 @@ describe('CruisingService', () => {
 
     it('acting with remove deletes the reported review (the rating is recomputed there)', async () => {
       t.repo.findReport.mockResolvedValue(
-        report({ targetType: 'REVIEW', spot: null, review: { id: REVIEW, status: 'LIVE' } }),
+        reportRecord({ targetType: 'REVIEW', spot: null, review: { id: REVIEW, status: 'LIVE' } }),
       );
       await t.service.actOnReport(admin, 'report-1', { remove: true, suspend: null }, NOW);
       expect(t.repo.deleteReview).toHaveBeenCalledWith(REVIEW);
@@ -1324,7 +1356,7 @@ describe('CruisingService', () => {
     });
 
     it('cannot suspend nobody', async () => {
-      t.repo.findReport.mockResolvedValue(report({ reportedId: null }));
+      t.repo.findReport.mockResolvedValue(reportRecord({ reportedId: null }));
       await expect(
         t.service.actOnReport(admin, 'report-1', { remove: false, suspend: '24h' }, NOW),
       ).rejects.toBeInstanceOf(BadRequestException);
@@ -1333,15 +1365,6 @@ describe('CruisingService', () => {
   });
 
   describe('the team decides on removal requests', () => {
-    const request = (over: Record<string, unknown> = {}) => ({
-      id: 'takedown-1',
-      status: 'OPEN',
-      email: 'person@example.com',
-      locale: 'EN',
-      spot: spotRow({ status: 'HIDDEN' }),
-      ...over,
-    });
-
     it('removing removes the spot for good and emails the person', async () => {
       t.repo.findTakedown.mockResolvedValue(request());
       await t.service.decideTakedown(admin, 'takedown-1', { remove: true, response: 'Done.' }, NOW);
@@ -1630,17 +1653,6 @@ describe('CruisingService', () => {
   });
 
   describe('reports on room messages (phase 6, decision 100)', () => {
-    const message = (over: Record<string, unknown> = {}) => ({
-      id: 'room-msg',
-      userId: OTHER,
-      countryCode: 'ES',
-      citySlug: 'madrid',
-      text: 'Something nasty',
-      hidden: false,
-      createdAt: NOW,
-      ...over,
-    });
-
     it('saves the text with the report and hides it at once for HARASSMENT', async () => {
       t.rooms.findMessage.mockResolvedValue(message());
       await t.service.report(ME, { roomMessageId: 'room-msg', reason: 'HARASSMENT' }, NOW);
@@ -1767,12 +1779,6 @@ describe('CruisingService', () => {
     });
 
     it('lists a profile report for the team with the nicknames and the saved transcript', async () => {
-      const person = (id: string, nickname: string | null) => ({
-        id,
-        name: id,
-        email: `${id}@example.com`,
-        cruisingProfile: { nickname, suspendedAt: null, suspendedUntil: null },
-      });
       (t.repo as Record<string, unknown>).reports = vi.fn().mockResolvedValue([
         {
           id: 'report-1',

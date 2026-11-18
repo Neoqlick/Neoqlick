@@ -142,13 +142,13 @@ describe('parseSpotsCsv', () => {
   });
 });
 
-describe('parseSpotsGeojson', () => {
-  const feature = (geometry: unknown, properties: Record<string, unknown> = {}) => ({
-    type: 'Feature',
-    geometry,
-    properties,
-  });
+const feature = (geometry: unknown, properties: Record<string, unknown> = {}) => ({
+  type: 'Feature',
+  geometry,
+  properties,
+});
 
+describe('parseSpotsGeojson', () => {
   it('takes Point features, coordinates from the geometry, numbered from 0', () => {
     const text = JSON.stringify({
       type: 'FeatureCollection',
@@ -330,14 +330,15 @@ describe('team spots', () => {
   });
 });
 
+const csv = (...rows: string[]) =>
+  ['name,type,lat,lng,countryCode,city,description', ...rows].join('\n');
+
 describe('importing spots', () => {
   let t: ReturnType<typeof build>;
   beforeEach(() => {
     t = build();
   });
 
-  const csv = (...rows: string[]) =>
-    ['name,type,lat,lng,countryCode,city,description', ...rows].join('\n');
   const run = (content: string, over: { dryRun?: boolean; publish?: boolean } = {}) =>
     t.service.importSpots(
       admin,

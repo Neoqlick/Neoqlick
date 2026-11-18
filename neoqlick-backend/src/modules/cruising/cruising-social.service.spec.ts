@@ -178,6 +178,21 @@ function build() {
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 const status = (error: unknown) => (error as HttpException).getStatus();
 
+const saver = (over: Record<string, unknown> = {}, pushDevices = 1) => ({
+  userId: OTHER,
+  user: {
+    email: 'saver@example.com',
+    locale: 'ES',
+    cruisingProfile: {
+      favoriteAlerts: true,
+      favoriteEmails: false,
+      emailAlerts: true,
+      ...over,
+    },
+    _count: { cruisingPushSubscriptions: pushDevices },
+  },
+});
+
 describe('CruisingSocialService', () => {
   let t: ReturnType<typeof build>;
   beforeEach(() => {
@@ -1005,21 +1020,6 @@ describe('CruisingSocialService', () => {
   });
 
   describe('favourite alerts', () => {
-    const saver = (over: Record<string, unknown> = {}, pushDevices = 1) => ({
-      userId: OTHER,
-      user: {
-        email: 'saver@example.com',
-        locale: 'ES',
-        cruisingProfile: {
-          favoriteAlerts: true,
-          favoriteEmails: false,
-          emailAlerts: true,
-          ...over,
-        },
-        _count: { cruisingPushSubscriptions: pushDevices },
-      },
-    });
-
     it('leaves out the person checking in and anyone blocked either way', async () => {
       t.repo.hiddenIds.mockResolvedValue(['blocked-id']);
       await t.service.alertFavorites(SPOT, ME, NOW);

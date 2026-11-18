@@ -19,6 +19,16 @@ const password = 'cruising-safety-password-1';
 
 type Person = { id: string; email: string; nick: string; auth: { Authorization: string } };
 
+/** The token of the last link to the contact page in an email. */
+function linkToken(message: MailMessage, which: 'invite' | 'stop'): string {
+  const tokens = [...message.text.matchAll(/safety-contact\?token=([^\s]+)/g)].map((match) =>
+    decodeURIComponent(match[1]!),
+  );
+  const token = tokens.find((each) => each.startsWith('stop.') === (which === 'stop'));
+  if (!token) throw new Error(`No ${which} link in the email`);
+  return token;
+}
+
 /** Cruising phase 5 (architecture 4.15): "Check on me" (decision 95) and sexual health (94). */
 describe('Cruising safety and health (e2e)', () => {
   let app: NestExpressApplication;
@@ -55,16 +65,6 @@ describe('Cruising safety and health (e2e)', () => {
       },
     });
     return who;
-  }
-
-  /** The token of the last link to the contact page in an email. */
-  function linkToken(message: MailMessage, which: 'invite' | 'stop'): string {
-    const tokens = [...message.text.matchAll(/safety-contact\?token=([^\s]+)/g)].map((match) =>
-      decodeURIComponent(match[1]!),
-    );
-    const token = tokens.find((each) => each.startsWith('stop.') === (which === 'stop'));
-    if (!token) throw new Error(`No ${which} link in the email`);
-    return token;
   }
 
   const invite = (who: Person, email: string, displayName = 'Luis') =>
@@ -422,20 +422,20 @@ describe('Cruising safety and health (e2e)', () => {
     });
   });
 
-  describe('testing centres', () => {
-    const center = (name: string, over: object = {}) => ({
-      name: `${name} ${tag}`,
-      address: 'Calle Mayor 1',
-      lat: 52.1 + made / 1000,
-      lng: 13.4,
-      countryCode: 'DE',
-      city: `Berlin ${tag}`,
-      url: 'https://example.com/checkpoint',
-      free: true,
-      anonymous: true,
-      ...over,
-    });
+  const center = (name: string, over: object = {}) => ({
+    name: `${name} ${tag}`,
+    address: 'Calle Mayor 1',
+    lat: 52.1 + made / 1000,
+    lng: 13.4,
+    countryCode: 'DE',
+    city: `Berlin ${tag}`,
+    url: 'https://example.com/checkpoint',
+    free: true,
+    anonymous: true,
+    ...over,
+  });
 
+  describe('testing centres', () => {
     it('lets only the team manage them, and anyone list them', async () => {
       const kim = await member('Kim');
       await request(server())

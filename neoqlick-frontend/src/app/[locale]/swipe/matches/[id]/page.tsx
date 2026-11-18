@@ -76,10 +76,10 @@ export default async function SwipeChatPage({ params }: PageProps) {
         bio={match.partner.bio}
         verified={match.partner.verified}
         initial={messages}
-        load={messagesAction}
-        send={sendMessageAction}
-        end={unmatchAction}
-        report={reportAction}
+        loadAction={messagesAction}
+        sendAction={sendMessageAction}
+        endAction={unmatchAction}
+        reportAction={reportAction}
       />
     </>
   );

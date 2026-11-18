@@ -91,7 +91,7 @@ export class Matchmaker {
         met: met(other),
         shared: sharedInterests(participant, other).length,
       }))
-      .sort((x, y) => x.met - y.met || y.shared - x.shared || x.index - y.index);
+      .toSorted((x, y) => x.met - y.met || y.shared - x.shared || x.index - y.index);
     const top = ranked[0];
     if (!top) return [];
     return ranked

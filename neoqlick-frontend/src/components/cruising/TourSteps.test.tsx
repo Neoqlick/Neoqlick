@@ -23,7 +23,7 @@ function render(stepCount: number, formId?: string, start?: number) {
   }));
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={{ Cruising: en.Cruising }}>
-      <TourSteps steps={steps} finish={finish} start={start} />
+      <TourSteps steps={steps} finishAction={finish} start={start} />
     </NextIntlClientProvider>,
   );
 }

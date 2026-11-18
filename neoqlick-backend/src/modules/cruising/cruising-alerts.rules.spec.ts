@@ -20,6 +20,13 @@ const push: AlertCandidate = {
 };
 const emailOnly: AlertCandidate = { ...push, hasPush: false, favoriteEmails: true };
 
+const many = (at: number): RecentAlert[] =>
+  Array.from({ length: ALERTS_PER_DAY }, (_, i) => ({
+    spotId: `s${i}`,
+    channel: 'PUSH',
+    createdAt: ago(at + i * 60_000),
+  }));
+
 describe('alertChannel (decision 85)', () => {
   it('pushes to a member with a device and favourite alerts on', () => {
     expect(alertChannel(push, 'a', [], NOW)).toBe('PUSH');
@@ -35,12 +42,6 @@ describe('alertChannel (decision 85)', () => {
   });
 
   it('stops at 10 a day, counting only the last 24 hours', () => {
-    const many = (at: number): RecentAlert[] =>
-      Array.from({ length: ALERTS_PER_DAY }, (_, i) => ({
-        spotId: `s${i}`,
-        channel: 'PUSH',
-        createdAt: ago(at + i * 60_000),
-      }));
     expect(alertChannel(push, 'a', many(4 * HOUR), NOW)).toBeNull();
     expect(alertChannel(push, 'a', many(25 * HOUR), NOW)).toBe('PUSH');
   });

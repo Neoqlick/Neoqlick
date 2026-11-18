@@ -248,6 +248,8 @@ export interface UserDetailView {
   }>;
 }
 
+const person = (p: Person): Person => ({ id: p.id, name: p.name, email: p.email });
+
 @Injectable()
 export class VideochatService {
   private readonly logger = new Logger(VideochatService.name);
@@ -830,7 +832,6 @@ export class VideochatService {
     const profile = user?.videochatProfile;
     if (!user || !profile)
       throw new NotFoundException('That account has not joined the video chat');
-    const person = (p: Person): Person => ({ id: p.id, name: p.name, email: p.email });
     const verification = await this.verification.view(userId);
     return {
       user: { ...person(user), createdAt: user.createdAt.toISOString() },

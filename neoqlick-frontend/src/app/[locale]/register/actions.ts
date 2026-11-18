@@ -131,7 +131,7 @@ export async function confirmSignupAction(
     return failure(locale, error, formData);
   }
   await setAuthCookies(tokens);
-  const app = await formApp(formData);
+  const app = formApp(formData);
   if (app) redirect(webappUrl(app, app === 'cruising' ? locale : siteLocale(locale), '/login'));
   redirect(await homeAfterSignIn(locale, tokens.user.role));
 }

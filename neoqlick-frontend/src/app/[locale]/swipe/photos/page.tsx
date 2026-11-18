@@ -261,8 +261,8 @@ export default async function SwipePhotosPage({ params }: PageProps) {
             locale={locale}
             serviceWorker="/swipe-sw.js"
             namespace="Swipe.push"
-            subscribe={swipePushSubscribeAction}
-            unsubscribe={swipePushUnsubscribeAction}
+            subscribeAction={swipePushSubscribeAction}
+            unsubscribeAction={swipePushUnsubscribeAction}
           />
         </section>
       ) : null}

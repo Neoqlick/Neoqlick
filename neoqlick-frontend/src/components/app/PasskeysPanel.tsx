@@ -100,8 +100,8 @@ export async function PasskeysPanel({ locale }: { locale: AppLocale }) {
       <p className={styles.muted}>{t('count', { count: items.length, max: MAX_PASSKEYS })}</p>
       {items.length < MAX_PASSKEYS ? (
         <PasskeyAdd
-          getOptions={passkeyRegistrationOptionsAction.bind(null, locale)}
-          register={registerPasskeyAction.bind(null, locale)}
+          getOptionsAction={passkeyRegistrationOptionsAction.bind(null, locale)}
+          registerAction={registerPasskeyAction.bind(null, locale)}
           suggestedName={suggestedName}
           labels={{
             title: t('addTitle'),

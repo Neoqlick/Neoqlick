@@ -262,14 +262,14 @@ function tick(): void {
 
 export function VideochatRoom({
   wsUrl,
-  getTicket,
+  getTicketAction,
   locale,
   myInterests = [],
   callContactId,
   groupContactId,
 }: {
   wsUrl: string;
-  getTicket: () => Promise<TicketResult>;
+  getTicketAction: () => Promise<TicketResult>;
   locale: string;
   /** This person's interests, to highlight the ones a partner shares. */
   myInterests?: string[];
@@ -782,7 +782,7 @@ export function VideochatRoom({
       reconnectTimer.current = setTimeout(() => void connectRef.current(), delay);
     };
 
-    const result = await getTicket();
+    const result = await getTicketAction();
     if (!result.ok) {
       if (result.reason === 'error' && reconnectAttempt.current > 0) {
         retryLater();
@@ -844,7 +844,7 @@ export function VideochatRoom({
       }
     };
     ws.onclose = lost;
-  }, [closePeer, enterGroup, getTicket, onMessage, showInvite, wsUrl]);
+  }, [closePeer, enterGroup, getTicketAction, onMessage, showInvite, wsUrl]);
 
   useEffect(() => {
     connectRef.current = connect;
