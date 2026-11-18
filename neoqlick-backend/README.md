@@ -35,7 +35,7 @@ pinned to an exact version on purpose.
 | `npm run dev`                      | `tsc --watch` plus `node --watch` on `dist/`                          |
 | `npm run build`                    | Compiles `src/` (including the generated Prisma client) to `dist/`    |
 | `npm start`                        | Runs `dist/main.js`                                                   |
-| `npm run lint`                     | oxlint                                                                |
+| `npm run lint`                     | oxlint; warnings fail it too                                          |
 | `npm run format` / `format:check`  | Prettier write / check                                                |
 | `npm run typecheck`                | `tsc --noEmit`                                                        |
 | `npm test`                         | Vitest unit tests (`src/**/*.spec.ts`)                                |

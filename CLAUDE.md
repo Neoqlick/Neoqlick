@@ -27,7 +27,7 @@ Neoqlick is its own product, split off in November 2026 from another product of 
 - Frontend: **BFF pattern**: the browser never calls the API; Server Components, Server Actions and `src/proxy.ts` call it server-side. Tokens live in httpOnly cookies `cq_at` / `cq_rt` (the `cq_` prefix is historical). The video chat's WebSocket is the one direct connection, authorised by a single-use ticket.
 - Next.js 16: middleware is **`src/proxy.ts`**, `params`/`searchParams` are Promises, `cookies()` is async, use `revalidatePath` (not `revalidateTag`), no `next lint` (we use oxlint). Read `neoqlick-frontend/AGENTS.md` before using a Next.js API.
 - Styling: CSS Modules + brand tokens. No Tailwind or UI kits.
-- Lint with oxlint, format with Prettier (`singleQuote`, `trailingComma: all`, `printWidth: 100`).
+- Lint with oxlint, format with Prettier (`singleQuote`, `trailingComma: all`, `printWidth: 100`). Lint warnings fail CI like errors (`--deny-warnings`), and CI also runs on Windows: fix warnings, don't leave them.
 - **No payments.** No Stripe, no paid tiers, no payment origins in the CSP (decision 18).
 - **Adults only, minimal data.** The date of birth is checked and never stored; no photo leaves the server without an access check; positions are never stored (architecture 2 and 6).
 - **Document before implementing:** a feature's spec goes into `docs/architecture.md` (and its row into the Neoqlick roadmap, when it exists) before its code.
