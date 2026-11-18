@@ -29,12 +29,12 @@ type Step =
 
 /** Setting up an authenticator app: start, scan, confirm with a first code, save recovery codes. */
 export function TwoFactorSetup({
-  start,
-  enable,
+  startAction,
+  enableAction,
   labels,
 }: {
-  start: () => Promise<TwoFactorSetupResult>;
-  enable: (code: string) => Promise<EnableTwoFactorResult>;
+  startAction: () => Promise<TwoFactorSetupResult>;
+  enableAction: (code: string) => Promise<EnableTwoFactorResult>;
   labels: TwoFactorSetupLabels;
 }) {
   const router = useRouter();
@@ -46,7 +46,7 @@ export function TwoFactorSetup({
   function onStart() {
     setError(undefined);
     startTransition(async () => {
-      const result = await start();
+      const result = await startAction();
       if ('error' in result) setError(result.error);
       else setStep({ name: 'scan', ...result });
     });
@@ -56,7 +56,7 @@ export function TwoFactorSetup({
     event.preventDefault();
     setError(undefined);
     startTransition(async () => {
-      const result = await enable(code);
+      const result = await enableAction(code);
       if ('error' in result) setError(result.error);
       else setStep({ name: 'codes', recoveryCodes: result.recoveryCodes });
     });

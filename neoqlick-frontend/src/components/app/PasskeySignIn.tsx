@@ -27,15 +27,15 @@ const subscribeNever = () => () => {};
 /**
  * "Sign in with a passkey" on the login page: a button, and the passkeys the browser
  * suggests in the email field (conditional UI, where supported). Hidden without WebAuthn. Both
- * ceremonies end in `signIn`, a Server Action that sets the same cookies as a password sign-in.
+ * ceremonies end in `signInAction`, a Server Action that sets the same cookies as a password sign-in.
  */
 export function PasskeySignIn({
-  getOptions,
-  signIn,
+  getOptionsAction,
+  signInAction,
   labels,
 }: {
-  getOptions: () => Promise<PasskeyLoginOptions | null>;
-  signIn: SignIn;
+  getOptionsAction: () => Promise<PasskeyLoginOptions | null>;
+  signInAction: SignIn;
   labels: PasskeySignInLabels;
 }) {
   const supported = useSyncExternalStore(subscribeNever, browserSupportsWebAuthn, () => false);
@@ -57,7 +57,7 @@ export function PasskeySignIn({
       let challengeId: string;
       try {
         if (!(await browserSupportsWebAuthnAutofill()) || !active) return;
-        const challenge = await getOptions();
+        const challenge = await getOptionsAction();
         if (!challenge || !active) return;
         challengeId = challenge.challengeId;
         response = await startAuthentication({
@@ -71,7 +71,7 @@ export function PasskeySignIn({
       if (!active) return;
       startTransition(async () => {
         // On success the action redirects and nothing comes back.
-        const result = await signIn(challengeId, response);
+        const result = await signInAction(challengeId, response);
         if (result?.error) setError(result.error);
       });
     })();
@@ -79,12 +79,12 @@ export function PasskeySignIn({
       active = false;
       WebAuthnAbortService.cancelCeremony();
     };
-  }, [supported, getOptions, signIn, failed]);
+  }, [supported, getOptionsAction, signInAction, failed]);
 
   function onClick() {
     setError(undefined);
     startTransition(async () => {
-      const challenge = await getOptions();
+      const challenge = await getOptionsAction();
       if (!challenge) {
         setError(labels.failed);
         return;
@@ -98,7 +98,7 @@ export function PasskeySignIn({
         if (showsPasskeySignInError(caught, 'button')) setError(labels.failed);
         return;
       }
-      const result = await signIn(challenge.challengeId, response);
+      const result = await signInAction(challenge.challengeId, response);
       if (result?.error) setError(result.error);
     });
   }

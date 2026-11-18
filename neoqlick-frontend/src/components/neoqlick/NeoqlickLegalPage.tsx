@@ -17,12 +17,12 @@ export function neoqlickLegalMetadata(page: NeoqlickLegalPage) {
     if (!legalOwner) notFound();
     const document = neoqlickLegalDocument(page, legalOwner, locale, TRADE_NAME);
     return {
-      ...(await pageMetadata({
+      ...pageMetadata({
         locale,
         path: `/${page}`,
         title: document.title,
         description: document.description,
-      })),
+      }),
       title: document.title,
     };
   };

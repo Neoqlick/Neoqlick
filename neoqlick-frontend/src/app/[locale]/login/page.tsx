@@ -98,8 +98,8 @@ export default async function LoginPage({ params, searchParams }: PageProps) {
           </ActionForm>
           {adminHost ? null : (
             <PasskeySignIn
-              getOptions={passkeyLoginOptionsAction}
-              signIn={passkeyLoginAction.bind(null, locale, firstParam(query.next) ?? '')}
+              getOptionsAction={passkeyLoginOptionsAction}
+              signInAction={passkeyLoginAction.bind(null, locale, firstParam(query.next) ?? '')}
               labels={{
                 or: t('passkeyOr'),
                 button: t('passkey'),

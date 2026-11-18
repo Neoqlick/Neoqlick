@@ -68,7 +68,7 @@ export async function ProfileSection({ locale, user }: SectionProps) {
         </div>
       </ActionForm>
       <ActionForm action={updateUsernameAction.bind(null, locale)} className={styles.form}>
-        <UsernameField current={user.username ?? null} check={checkUsernameAction} />
+        <UsernameField current={user.username ?? null} checkAction={checkUsernameAction} />
         <div className={styles.actions}>
           <SubmitButton variant="outline" pendingLabel={tc('saving')}>
             {t('username.save')}
@@ -195,8 +195,8 @@ export async function TwoFactorSection({ locale }: { locale: AppLocale }) {
           {twoFactor.required ? <p>{tf('requiredNotice')}</p> : null}
           <p className={styles.muted}>{tf('offBody')}</p>
           <TwoFactorSetup
-            start={startTwoFactorAction.bind(null, locale)}
-            enable={enableTwoFactorAction.bind(null, locale)}
+            startAction={startTwoFactorAction.bind(null, locale)}
+            enableAction={enableTwoFactorAction.bind(null, locale)}
             labels={{
               start: tf('start'),
               starting: tf('starting'),

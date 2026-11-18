@@ -7,13 +7,13 @@ import type { UsernameCheck } from '@/lib/api/auth';
 
 type UsernameFieldProps = {
   current: string | null;
-  check: (username: string) => Promise<UsernameCheck | null>;
+  checkAction: (username: string) => Promise<UsernameCheck | null>;
 };
 
 const normalize = (value: string) => value.trim().toLowerCase().replace(/^@/, '');
 
 /** The username input, telling as you type whether the name is free (architecture 6). */
-export function UsernameField({ current, check }: UsernameFieldProps) {
+export function UsernameField({ current, checkAction }: UsernameFieldProps) {
   const t = useTranslations('Account.username');
   const [typed, setTyped] = useState(current ?? '');
   const [result, setResult] = useState<UsernameCheck | null>(null);
@@ -30,7 +30,7 @@ export function UsernameField({ current, check }: UsernameFieldProps) {
     clearTimeout(timer.current);
     if (!name || name === current) return;
     timer.current = setTimeout(() => {
-      void check(name).then((answer) => {
+      void checkAction(name).then((answer) => {
         if (latest.current === name) setResult(answer);
       });
     }, 400);

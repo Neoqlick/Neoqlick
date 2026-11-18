@@ -18,16 +18,16 @@ type SwipeChatProps = {
   /** The partner's verification photo was approved. */
   verified: boolean;
   initial: SwipeMessage[];
-  load: (
+  loadAction: (
     matchId: string,
     after?: string,
   ) => Promise<{ ok: true; items: SwipeMessage[] } | { ok: false; gone: boolean }>;
-  send: (
+  sendAction: (
     matchId: string,
     text: string,
   ) => Promise<{ ok: true; message: SwipeMessage } | { ok: false; contactBlocked?: boolean }>;
-  end: (matchId: string, block: boolean) => Promise<{ ok: boolean }>;
-  report: (input: {
+  endAction: (matchId: string, block: boolean) => Promise<{ ok: boolean }>;
+  reportAction: (input: {
     matchId: string;
     reason: string;
     details?: string;
@@ -42,10 +42,10 @@ export function SwipeChat({
   bio,
   verified,
   initial,
-  load,
-  send,
-  end,
-  report,
+  loadAction,
+  sendAction,
+  endAction,
+  reportAction,
 }: SwipeChatProps) {
   const t = useTranslations('Swipe.chat');
   const tv = useTranslations('Swipe');
@@ -63,7 +63,7 @@ export function SwipeChat({
     if (gone) return undefined;
     const timer = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      void load(matchId, last).then((result) => {
+      void loadAction(matchId, last).then((result) => {
         if (result.ok) {
           if (result.items.length > 0)
             setMessages((current) => mergeMessages(current, result.items));
@@ -73,7 +73,7 @@ export function SwipeChat({
       });
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [load, matchId, last, gone]);
+  }, [loadAction, matchId, last, gone]);
 
   useEffect(() => {
     list.current?.lastElementChild?.scrollIntoView({ block: 'end' });
@@ -84,7 +84,7 @@ export function SwipeChat({
     const clean = text.trim();
     if (!clean) return;
     startTransition(async () => {
-      const result = await send(matchId, clean);
+      const result = await sendAction(matchId, clean);
       if (result.ok) {
         setText('');
         setError(null);
@@ -101,14 +101,14 @@ export function SwipeChat({
 
   function finish(block: boolean) {
     startTransition(async () => {
-      const result = await end(matchId, block);
+      const result = await endAction(matchId, block);
       if (result.ok) router.push('/swipe/matches');
       else setError(t('error'));
     });
   }
 
   async function sendReport(reason: string, details: string) {
-    const result = await report({ matchId, reason, details });
+    const result = await reportAction({ matchId, reason, details });
     if (result.ok) router.push('/swipe/matches');
     else setError(t('error'));
   }
