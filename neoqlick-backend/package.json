@@ -12,7 +12,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "dev": "rm -rf dist && tsc -p tsconfig.build.json && (tsc -p tsconfig.build.json --watch --preserveWatchOutput & node --watch-path=dist --enable-source-maps dist/main.js)",
     "start": "node dist/main.js",
-    "lint": "oxlint",
+    "lint": "oxlint --deny-warnings",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
