@@ -37,7 +37,7 @@ function Circles({ className }: { className: string }) {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Metadata' });
-  const base = await pageMetadata({
+  const base = pageMetadata({
     locale,
     title: t('defaultTitle'),
     description: `${t('description')} ${NEOQLICK_TAGLINE}`,

@@ -30,10 +30,10 @@ export default async function SwipeDeckPage({ params }: PageProps) {
       <SwipeDeck
         locale={locale}
         initial={cards}
-        vote={voteAction}
-        undo={undoAction}
-        more={deckAction}
-        report={reportAction}
+        voteAction={voteAction}
+        undoAction={undoAction}
+        moreAction={deckAction}
+        reportAction={reportAction}
         canUpload={status.canUpload}
         superLikesLeft={status.superLikesLeft}
         blur={status.profile?.blurPhotos ?? false}

@@ -140,7 +140,7 @@ export default async function VideochatRoomPage({ params, searchParams }: PagePr
   return (
     <VideochatRoom
       wsUrl={await websocketUrl()}
-      getTicket={ticketAction}
+      getTicketAction={ticketAction}
       locale={locale}
       myInterests={status.profile?.interests ?? []}
       callContactId={callContactId}

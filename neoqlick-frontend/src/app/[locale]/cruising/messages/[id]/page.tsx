@@ -86,7 +86,7 @@ export default async function CruisingChatPage({ params }: PageProps) {
         partner={partner}
         initial={messages}
         pollUrl={messagesEndpoint(locale, onHost, id)}
-        send={sendMessageAction}
+        sendAction={sendMessageAction}
       />
       {theirPrivate.length > 0 ? (
         <details className={styles.disclosure}>

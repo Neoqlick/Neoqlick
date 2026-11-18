@@ -32,13 +32,16 @@ const subscribeNever = () => () => {};
  * browser's own steps (`navigator.credentials.create`). Both API calls go through Server Actions.
  */
 export function PasskeyAdd({
-  getOptions,
-  register,
+  getOptionsAction,
+  registerAction,
   suggestedName,
   labels,
 }: {
-  getOptions: (password: string) => Promise<PasskeyOptionsResult>;
-  register: (response: RegistrationResponseJSON, name: string) => Promise<PasskeyRegisterResult>;
+  getOptionsAction: (password: string) => Promise<PasskeyOptionsResult>;
+  registerAction: (
+    response: RegistrationResponseJSON,
+    name: string,
+  ) => Promise<PasskeyRegisterResult>;
   suggestedName: string;
   labels: PasskeyAddLabels;
 }) {
@@ -55,7 +58,7 @@ export function PasskeyAdd({
     setError(undefined);
     setDone(undefined);
     startTransition(async () => {
-      const options = await getOptions(password);
+      const options = await getOptionsAction(password);
       if ('error' in options) {
         setError({ message: options.error, field: options.field });
         return;
@@ -69,7 +72,7 @@ export function PasskeyAdd({
         setError({ message: labels[passkeyErrorKind(caught)] });
         return;
       }
-      const result = await register(response, name);
+      const result = await registerAction(response, name);
       if ('error' in result) {
         setError({ message: result.error });
         return;

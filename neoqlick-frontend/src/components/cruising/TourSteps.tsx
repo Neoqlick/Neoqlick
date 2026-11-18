@@ -65,11 +65,11 @@ export function TourFormStep() {
  */
 export function TourSteps({
   steps,
-  finish,
+  finishAction,
   start = 0,
 }: {
   steps: TourStepContent[];
-  finish: FormAction;
+  finishAction: FormAction;
   /** The step it opens on (a member who already has a name starts after the name step). */
   start?: number;
 }) {
@@ -113,7 +113,7 @@ export function TourSteps({
           </span>
         </p>
         {last ? null : (
-          <ActionForm action={finish} className={styles.skip}>
+          <ActionForm action={finishAction} className={styles.skip}>
             <SubmitButton variant="ghost" size="sm" pendingLabel={t('saving')}>
               {t('skip')}
             </SubmitButton>
@@ -160,7 +160,7 @@ export function TourSteps({
               {pending ? t('saving') : t('saveAndContinue')}
             </Button>
           ) : last ? (
-            <ActionForm action={finish}>
+            <ActionForm action={finishAction}>
               <SubmitButton size="sm" pendingLabel={t('saving')}>
                 {t('done')}
               </SubmitButton>

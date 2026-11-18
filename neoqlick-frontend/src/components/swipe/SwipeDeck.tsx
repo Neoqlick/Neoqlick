@@ -15,10 +15,10 @@ import styles from './Swipe.module.css';
 type SwipeDeckProps = {
   locale: string;
   initial: SwipeCard[];
-  vote: (photoId: string, like: boolean, superLike?: boolean) => Promise<VoteResult>;
-  undo: () => Promise<{ ok: true; card: SwipeCard } | { ok: false }>;
-  more: () => Promise<SwipeCard[]>;
-  report: (input: {
+  voteAction: (photoId: string, like: boolean, superLike?: boolean) => Promise<VoteResult>;
+  undoAction: () => Promise<{ ok: true; card: SwipeCard } | { ok: false }>;
+  moreAction: () => Promise<SwipeCard[]>;
+  reportAction: (input: {
     photoId: string;
     reason: string;
     details?: string;
@@ -37,10 +37,10 @@ type SwipeDeckProps = {
 export function SwipeDeck({
   locale,
   initial,
-  vote,
-  undo,
-  more,
-  report,
+  voteAction,
+  undoAction,
+  moreAction,
+  reportAction,
   canUpload,
   superLikesLeft,
   blur,
@@ -67,7 +67,7 @@ export function SwipeDeck({
   const refill = useCallback(() => {
     if (loading.current || exhausted) return;
     loading.current = true;
-    void more().then((items) => {
+    void moreAction().then((items) => {
       loading.current = false;
       setCards((current) => {
         const next = mergeCards(current, items, seen.current);
@@ -75,7 +75,7 @@ export function SwipeDeck({
         return next;
       });
     });
-  }, [more, exhausted]);
+  }, [moreAction, exhausted]);
 
   useEffect(() => {
     if (cards.length < 3) refill();
@@ -102,7 +102,7 @@ export function SwipeDeck({
       setNotice(null);
       if (superLike) setLoves((left) => left - 1);
       startTransition(async () => {
-        const result = await vote(id, like, superLike);
+        const result = await voteAction(id, like, superLike);
         if (!result.ok) {
           setCanUndo(false);
           if (superLike) setLoves(result.noLovesLeft ? 0 : (left) => left + 1);
@@ -113,13 +113,13 @@ export function SwipeDeck({
         if (result.match) setMatch(result.match);
       });
     },
-    [card, loves, next, vote, t],
+    [card, loves, next, voteAction, t],
   );
 
   const takeBack = useCallback(() => {
     setCanUndo(false);
     startTransition(async () => {
-      const result = await undo();
+      const result = await undoAction();
       if (!result.ok) {
         setNotice(t('undoError'));
         return;
@@ -129,7 +129,7 @@ export function SwipeDeck({
       setExhausted(false);
       setCards((current) => [result.card, ...current.filter((c) => c.id !== result.card.id)]);
     });
-  }, [undo, t]);
+  }, [undoAction, t]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -164,7 +164,7 @@ export function SwipeDeck({
 
   async function sendReport(reason: string, details: string) {
     if (!card) return;
-    const result = await report({ photoId: card.id, reason, details });
+    const result = await reportAction({ photoId: card.id, reason, details });
     if (result.ok) {
       setNotice(t('reported'));
       next();
