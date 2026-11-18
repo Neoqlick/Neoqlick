@@ -70,7 +70,7 @@ export default async function CruisingRoomPage({ params }: PageProps) {
         initial={room.items}
         initialPosting={room.posting}
         pollUrl={roomMessagesEndpoint(locale, onHost, code, citySlug)}
-        send={sendRoomMessageAction.bind(null, code, citySlug)}
+        sendAction={sendRoomMessageAction.bind(null, code, citySlug)}
       />
     </>
   );

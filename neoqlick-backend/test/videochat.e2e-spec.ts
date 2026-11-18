@@ -66,6 +66,37 @@ class Tab {
   }
 }
 
+const nickProfile = (nickname: string) => ({
+  nickname,
+  gender: null,
+  seeking: [],
+  country: null,
+  language: null,
+  sameCountryOnly: false,
+  sameLanguageOnly: false,
+});
+
+const settingsWithInterests = (gender: string | null, seeking: string[]) => ({
+  nickname: null,
+  gender,
+  seeking,
+  country: null,
+  language: null,
+  sameCountryOnly: false,
+  sameLanguageOnly: false,
+  interests: [],
+});
+
+const basicSettings = (gender: string | null, seeking: string[]) => ({
+  nickname: null,
+  gender,
+  seeking,
+  country: null,
+  language: null,
+  sameCountryOnly: false,
+  sameLanguageOnly: false,
+});
+
 describe('Video chat (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
@@ -596,19 +627,10 @@ describe('Video chat (e2e)', () => {
   });
 
   it('matches only people whose filters fit both ways', async () => {
-    const settings = (gender: string | null, seeking: string[]) => ({
-      nickname: null,
-      gender,
-      seeking,
-      country: null,
-      language: null,
-      sameCountryOnly: false,
-      sameLanguageOnly: false,
-    });
     await request(server())
       .put('/v1/videochat/profile')
       .set(users.ben!.auth)
-      .send(settings('MAN', ['WOMAN']))
+      .send(basicSettings('MAN', ['WOMAN']))
       .expect(200);
     const ben = await connect('ben');
     ben.send({ type: 'join' });
@@ -621,7 +643,7 @@ describe('Video chat (e2e)', () => {
     await request(server())
       .put('/v1/videochat/profile')
       .set(users.cai!.auth)
-      .send(settings('WOMAN', []))
+      .send(basicSettings('WOMAN', []))
       .expect(200);
     cai = await connect('cai');
     cai.send({ type: 'join' });
@@ -631,25 +653,15 @@ describe('Video chat (e2e)', () => {
   });
 
   it("widens one wait: own filters off, the other person's still on", async () => {
-    const settings = (gender: string | null, seeking: string[]) => ({
-      nickname: null,
-      gender,
-      seeking,
-      country: null,
-      language: null,
-      sameCountryOnly: false,
-      sameLanguageOnly: false,
-      interests: [],
-    });
     await request(server())
       .put('/v1/videochat/profile')
       .set(users.ben!.auth)
-      .send(settings('MAN', ['WOMAN']))
+      .send(settingsWithInterests('MAN', ['WOMAN']))
       .expect(200);
     await request(server())
       .put('/v1/videochat/profile')
       .set(users.cai!.auth)
-      .send(settings(null, []))
+      .send(settingsWithInterests(null, []))
       .expect(200);
     const ben = await connect('ben');
     ben.send({ type: 'join' });
@@ -1054,15 +1066,6 @@ describe('Video chat (e2e)', () => {
     })
       .jpeg()
       .toBuffer();
-    const profile = (nickname: string) => ({
-      nickname,
-      gender: null,
-      seeking: [],
-      country: null,
-      language: null,
-      sameCountryOnly: false,
-      sameLanguageOnly: false,
-    });
     const upload = (key: string) =>
       request(server())
         .post('/v1/videochat/verification')
@@ -1074,12 +1077,12 @@ describe('Video chat (e2e)', () => {
     await request(server())
       .put('/v1/videochat/profile')
       .set(users.kim!.auth)
-      .send(profile(nick('Kim')))
+      .send(nickProfile(nick('Kim')))
       .expect(200);
     await request(server())
       .put('/v1/videochat/profile')
       .set(users.lia!.auth)
-      .send(profile(nick('Lia')))
+      .send(nickProfile(nick('Lia')))
       .expect(200);
 
     const sentPhoto = await upload('kim').expect(201);

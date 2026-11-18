@@ -80,16 +80,16 @@ export function PushToggle({
   locale,
   serviceWorker = '/videochat-sw.js',
   namespace = 'Videochat.push',
-  subscribe = pushSubscribeAction,
-  unsubscribe = pushUnsubscribeAction,
+  subscribeAction = pushSubscribeAction,
+  unsubscribeAction = pushUnsubscribeAction,
   peakAlerts,
 }: {
   publicKey: string;
   locale: 'en' | 'es';
   serviceWorker?: string;
   namespace?: 'Videochat.push' | 'Swipe.push' | 'Cruising.push';
-  subscribe?: (input: Subscription) => Promise<{ ok: boolean }>;
-  unsubscribe?: (endpoint: string) => Promise<{ ok: boolean }>;
+  subscribeAction?: (input: Subscription) => Promise<{ ok: boolean }>;
+  unsubscribeAction?: (endpoint: string) => Promise<{ ok: boolean }>;
   /** Video chat only: the account asked for peak time alerts (the switch shows when given). */
   peakAlerts?: boolean;
 }) {
@@ -136,7 +136,7 @@ export function PushToggle({
           applicationServerKey: keyBytes(publicKey),
         }));
       const json = subscription.toJSON();
-      const result = await subscribe({
+      const result = await subscribeAction({
         endpoint: json.endpoint ?? subscription.endpoint,
         keys: { p256dh: json.keys?.p256dh ?? '', auth: json.keys?.auth ?? '' },
         locale,
@@ -161,7 +161,7 @@ export function PushToggle({
       const registration = await navigator.serviceWorker.getRegistration('/');
       const subscription = await registration?.pushManager.getSubscription();
       if (subscription) {
-        await unsubscribe(subscription.endpoint);
+        await unsubscribeAction(subscription.endpoint);
         await subscription.unsubscribe();
       }
       setState('off');

@@ -527,7 +527,7 @@ describe('Cruising media (e2e)', () => {
       const dir = await mkdtemp(join(tmpdir(), 'cq-e2e-video-'));
       try {
         const source = join(dir, 'clip.mov');
-        const made = spawnSync('ffmpeg', [
+        const encoded = spawnSync('ffmpeg', [
           '-hide_banner',
           '-loglevel',
           'error',
@@ -545,7 +545,7 @@ describe('Cruising media (e2e)', () => {
           '-y',
           source,
         ]);
-        expect(made.status).toBe(0);
+        expect(encoded.status).toBe(0);
         const vic = await member('Vid', { verified: true });
         const viewer = await member('Val');
         const res = await upload(vic, await readFile(source), 'clip.mov').expect(202);

@@ -145,8 +145,8 @@ export async function OnboardingTour({
               locale={siteLocale(locale)}
               serviceWorker="/cruising-sw.js"
               namespace="Cruising.push"
-              subscribe={cruisingPushSubscribeAction}
-              unsubscribe={cruisingPushUnsubscribeAction}
+              subscribeAction={cruisingPushSubscribeAction}
+              unsubscribeAction={cruisingPushUnsubscribeAction}
             />
           ) : (
             <p>{tp('unavailable')}</p>
@@ -178,6 +178,10 @@ export async function OnboardingTour({
   // A member who already has a name (their account's username, owner's feedback 2026-11-17) opens
   // the tour after the name step; Back still reaches it, and /me changes it.
   return (
-    <TourSteps steps={steps} finish={finishTourAction.bind(null, locale)} start={profile ? 1 : 0} />
+    <TourSteps
+      steps={steps}
+      finishAction={finishTourAction.bind(null, locale)}
+      start={profile ? 1 : 0}
+    />
   );
 }
