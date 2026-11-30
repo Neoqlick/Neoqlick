@@ -10,6 +10,8 @@ export interface ProfileChanges {
   ageMin?: number;
   ageMax?: number;
   sameCountry?: boolean;
+  /** The team's correction of an age: it passes, and ends what the change would make stale. */
+  byTeam?: boolean;
 }
 
 /**
