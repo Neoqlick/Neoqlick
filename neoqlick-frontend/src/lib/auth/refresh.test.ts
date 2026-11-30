@@ -34,6 +34,7 @@ describe('session refresh helpers', () => {
 
   it('only guards the admin panel, the apps’ member pages and the account site', () => {
     expect(protectedPathLocale('/es/admin/users')).toBe('es');
+    expect(protectedPathLocale('/fr/account/complete')).toBe('fr');
     expect(protectedPathLocale('/en/videochat/room')).toBe('en');
     expect(protectedPathLocale('/en/account/security')).toBe('en');
     expect(protectedPathLocale('/en/portal')).toBeNull();

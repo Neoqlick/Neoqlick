@@ -12,6 +12,7 @@ import type {
   Prisma,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import type { EntryData } from '../auth/account-profile.service.js';
 import type {
   AdultAppStore,
   AppEntry,
@@ -197,35 +198,20 @@ export class CruisingRepository implements AdultAppStore {
   saveOnboarding(
     userId: string,
     termsVersion: string,
-    birthYear: number,
+    account: EntryData,
     now: Date,
   ): Promise<CruisingProfile> {
+    const { birthYear } = account;
     return this.prisma.cruisingProfile.upsert({
       where: { userId },
-      create: { userId, birthYear, termsVersion, acceptedAt: now },
+      // A new profile starts from the account's country.
+      create: { userId, birthYear, termsVersion, acceptedAt: now, country: account.country },
       update: { birthYear, termsVersion, acceptedAt: now },
     });
   }
 
   updateProfile(userId: string, data: Prisma.CruisingProfileUpdateInput): Promise<CruisingProfile> {
     return this.prisma.cruisingProfile.update({ where: { userId }, data });
-  }
-
-  /**
-   * Saves the profile with a new nickname and records the old one, together (decision 83): the old
-   * one stays reserved for this member for 14 days.
-   */
-  async updateProfileChangingNickname(
-    userId: string,
-    data: Prisma.CruisingProfileUpdateInput,
-    oldNickname: string,
-    now: Date,
-  ): Promise<CruisingProfile> {
-    const [profile] = await this.prisma.$transaction([
-      this.prisma.cruisingProfile.update({ where: { userId }, data }),
-      this.prisma.cruisingNicknameChange.create({ data: { userId, oldNickname, changedAt: now } }),
-    ]);
-    return profile;
   }
 
   /** Who left `nickname` since `since` (it is still theirs), or null. */

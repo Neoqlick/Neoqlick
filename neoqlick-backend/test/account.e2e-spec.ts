@@ -122,7 +122,7 @@ describe('Own account: name, email, export, deletion (e2e)', () => {
     people.ana = newEmail;
   });
 
-  it('lets each person hold a unique username, free again once they change it', async () => {
+  it('lets each person hold a unique username, held for 14 days once they change it', async () => {
     const server = app.getHttpServer();
     const name = `ana_${tag}`;
     const mine = await request(server)
@@ -153,8 +153,8 @@ describe('Own account: name, email, export, deletion (e2e)', () => {
       .send({ username: name })
       .expect(409);
 
-    // Rules: reserved, too short, odd characters, two dots.
-    for (const bad of ['admin', 'ab', 'ana-maria', 'ana..m']) {
+    // Rules: reserved, too short, odd characters, dots (Cruising's pattern, so every app takes it).
+    for (const bad of ['admin', 'ab', 'ana-maria', 'ana.m']) {
       await request(server)
         .put('/v1/auth/me/username')
         .set(auth('owner'))
@@ -176,25 +176,32 @@ describe('Own account: name, email, export, deletion (e2e)', () => {
       .expect(200);
     expect(forClient.body.reason).toBe('reserved');
 
-    // Ana changes hers: the old one is free at once.
+    // Ana changes hers (she has no Cruising profile): the old one stays hers for 14 days.
     await request(server)
       .put('/v1/auth/me/username')
       .set(auth('ana'))
-      .send({ username: `ana.m_${tag}` })
+      .send({ username: `anam_${tag}` })
       .expect(200);
-    const taken = await request(server)
+    const held = await request(server)
       .put('/v1/auth/me/username')
       .set(auth('owner'))
       .send({ username: name })
-      .expect(200);
-    expect(taken.body.username).toBe(name);
+      .expect(409);
+    expect(held.body).toMatchObject({ code: 'USERNAME_TAKEN', errors: [{ path: 'username' }] });
+    // She can go back to it.
     await request(server)
       .put('/v1/auth/me/username')
-      .set(auth('owner'))
-      .send({ username: null })
+      .set(auth('ana'))
+      .send({ username: name })
       .expect(200);
+    // It can be changed but not removed.
+    await request(server)
+      .put('/v1/auth/me/username')
+      .set(auth('ana'))
+      .send({ username: null })
+      .expect(400);
     const log = await prisma.activityLog.findFirst({
-      where: { action: 'account.username_changed', targetLabel: `@ana.m_${tag}` },
+      where: { action: 'account.username_changed', targetLabel: `@anam_${tag}` },
     });
     expect(log).not.toBeNull();
   });

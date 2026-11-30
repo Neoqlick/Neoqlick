@@ -101,7 +101,6 @@ describe('spotPatchSchema', () => {
 
 describe('onboardingSchema', () => {
   const body = {
-    birthDate: '1990-01-01',
     acceptTerms: true,
     consentSpecialData: true,
     termsVersion: '2026-11-15.1',
@@ -113,12 +112,14 @@ describe('onboardingSchema', () => {
     expect(onboardingSchema.safeParse({ ...body, consentSpecialData: false }).success).toBe(false);
     expect(
       onboardingSchema.safeParse({
-        birthDate: body.birthDate,
         acceptTerms: true,
         termsVersion: body.termsVersion,
       }).success,
     ).toBe(false);
-    expect(onboardingSchema.safeParse({ ...body, birthDate: '01/01/1990' }).success).toBe(false);
+    // No app asks for an age any more: it comes from the account.
+    expect(onboardingSchema.parse({ ...body, birthDate: '1990-01-01' })).not.toHaveProperty(
+      'birthDate',
+    );
   });
 });
 

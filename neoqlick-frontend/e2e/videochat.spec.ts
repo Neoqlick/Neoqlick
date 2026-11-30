@@ -12,7 +12,7 @@ import { testPng } from './images';
 
 /*
  * The video chat on its own host (videochat.neoqlick.localhost: browsers send *.localhost to this machine)
- * with two real browsers and a fake camera: sign in there, confirm 18+, set a nickname, get
+ * with two real browsers and a fake camera: sign in there, accept the rules, show the username, get
  * paired, see each other's video, chat, and move on with Esc.
  */
 test.use({
@@ -47,12 +47,22 @@ async function person(browser: Browser, base: string, user: { email: string; pas
   const page = await context.newPage();
   await signIn(page, user, '/es/videochat/room');
   await expect(page).toHaveURL(`${base}/es/room`);
-  await page.getByLabel('Fecha de nacimiento').fill('1994-03-15');
+  // The entry has no date of birth: the account has it from sign-up.
+  await expect(page.getByLabel('Fecha de nacimiento')).toHaveCount(0);
   await page.getByLabel(/Tengo 18 años o más/).check();
   await page.getByLabel(/Consiento que Neoqlick trate datos/).check();
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByRole('button', { name: 'Activar cámara y empezar' })).toBeVisible();
   return page;
+}
+
+/** Partners see no name until the person shows theirs in the settings. */
+async function showName(page: Page) {
+  await page.goto('/es/settings');
+  await page.getByLabel('Mostrar mi nombre de usuario en las videollamadas').check();
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Guardado.', { exact: false })).toBeVisible();
+  await page.goto('/es/room');
 }
 
 /** In a call: the partner's video plays and the chat is open. */
@@ -77,6 +87,7 @@ test('two people meet in the video chat, talk and move on', async ({
   const base = videochatUrl(baseURL);
   const users = ['ana', 'ben'].map((name) => ({
     name,
+    username: `${name}_${tag}`,
     email: `e2e-vc-${name}-${tag}@neoqlick.test`,
     password: `videochat-pass-${tag}-0`,
   }));
@@ -88,10 +99,11 @@ test('two people meet in the video chat, talk and move on', async ({
       await person(browser, base, users[1]!),
     ];
 
-    // Ana picks a nickname: that, not her name, is what Ben sees.
+    // The account's username (set at sign-up), not a real name, is what Ben sees.
     await ana.goto('/es/settings');
     await expect(ana.getByRole('heading', { level: 1, name: 'Tu perfil y filtros' })).toBeVisible();
-    await ana.getByLabel('Nombre de usuario').fill(`ana_${tag}`);
+    await expect(ana.getByLabel('Nombre de usuario', { exact: true })).toHaveCount(0);
+    await ana.getByLabel('Mostrar mi nombre de usuario en las videollamadas').check();
     await ana.getByRole('combobox', { name: 'Género' }).selectOption('WOMAN');
     await ana.getByRole('combobox', { name: 'País' }).selectOption('ES');
     await ana.getByRole('combobox', { name: 'Idioma' }).selectOption('es');
@@ -155,6 +167,7 @@ test('two people who like each other become contacts and call each other', async
   const base = videochatUrl(baseURL);
   const users = ['cai', 'dan'].map((name) => ({
     name,
+    username: `${name}_${tag}`,
     email: `e2e-vc-${name}-${tag}@neoqlick.test`,
     password: `videochat-pass-${tag}-0`,
   }));
@@ -165,12 +178,7 @@ test('two people who like each other become contacts and call each other', async
       await person(browser, base, users[0]!),
       await person(browser, base, users[1]!),
     ];
-    await dan.goto('/es/settings');
-    await dan.getByLabel('Nombre de usuario').fill(`dan_${tag}`);
-    await dan.getByRole('button', { name: 'Guardar' }).click();
-    await expect(dan.getByText('Guardado.', { exact: false })).toBeVisible();
-    await dan.goto('/es/room');
-
+    await showName(dan);
     await cai.getByRole('button', { name: 'Activar cámara y empezar' }).click();
     await dan.getByRole('button', { name: 'Activar cámara y empezar' }).click();
     await inCall(cai);
@@ -215,6 +223,7 @@ test('three contacts meet in a group call', async ({ browser, request, baseURL }
   const base = videochatUrl(baseURL);
   const users = ['eva', 'fay', 'gus'].map((name) => ({
     name,
+    username: `${name}_${tag}`,
     email: `e2e-vc-${name}-${tag}@neoqlick.test`,
     password: `videochat-pass-${tag}-0`,
   }));
@@ -235,17 +244,7 @@ test('three contacts meet in a group call', async ({ browser, request, baseURL }
       await person(browser, base, users[1]!),
       await person(browser, base, users[2]!),
     ];
-    for (const [page, name] of [
-      [fay, 'Fay'],
-      [gus, 'Gus'],
-    ] as const) {
-      await page.goto('/es/settings');
-      await page.getByLabel('Nombre de usuario').fill(`${name.toLowerCase()}_${tag}`);
-      await page.getByRole('button', { name: 'Guardar' }).click();
-      await expect(page.getByText('Guardado.', { exact: false })).toBeVisible();
-      await page.goto('/es/room');
-    }
-
+    for (const page of [fay, gus]) await showName(page);
     // Eva becomes a contact of Fay, then of Gus.
     await eva.getByRole('button', { name: 'Activar cámara y empezar' }).click();
     for (const other of [fay, gus]) {
@@ -345,6 +344,7 @@ test('a person gets the verified badge from a photo the team approves', async ({
   const base = videochatUrl(baseURL);
   const user = {
     name: 'Kim',
+    username: `kim_${tag}`,
     email: `e2e-vc-kim-${tag}@neoqlick.test`,
     password: `videochat-pass-${tag}-9`,
   };
@@ -355,13 +355,7 @@ test('a person gets the verified badge from a photo the team approves', async ({
     await kim.goto('/es/settings');
     // Her week is there from the start (nothing yet).
     await expect(kim.getByRole('heading', { name: 'Tu semana' })).toBeVisible();
-    await expect(
-      kim.getByText('Primero elige tu nombre de usuario arriba y guárdalo.'),
-    ).toBeVisible();
-    await kim.getByLabel('Nombre de usuario').fill(`kim_${tag}`);
-    await kim.getByRole('button', { name: 'Guardar' }).click();
-    await expect(kim.getByText('Guardado.', { exact: false })).toBeVisible();
-    await kim.reload();
+    // The username comes from the account: the photo can be sent at once.
     await kim.getByLabel('Elige la foto').setInputFiles({
       name: 'me.png',
       mimeType: 'image/png',

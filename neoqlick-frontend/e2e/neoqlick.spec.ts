@@ -31,7 +31,10 @@ test('sign-in on an app goes to the account host and its sign-up asks for the te
     new RegExp(`account\\.neoqlick\\.localhost:${port}/en/authorize|login`),
   );
   await page.goto(`${host('account')}/en/register`);
-  await expect(page.getByLabel('I am 18 years old or older')).toBeVisible();
+  // Username and date of birth are asked at sign-up; there is no separate "I am 18" tick.
+  await expect(page.getByLabel('Username')).toBeVisible();
+  await expect(page.getByLabel('Date of birth')).toBeVisible();
+  await expect(page.getByLabel('I am 18 years old or older')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'terms of use' })).toHaveAttribute(
     'href',
     new RegExp(`neoqlick\\.localhost:${port}/en/terms`),

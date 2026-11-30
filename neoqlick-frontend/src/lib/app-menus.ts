@@ -65,7 +65,7 @@ const REGISTER = '/register';
 
 /**
  * The card's profile button of an 18+ app: its profile page once entered, else its entry screen
- * (the 18+ and rules step) under "Complete your profile".
+ * (the rules and consent step) under "Complete your profile".
  */
 function adultProfile(
   { signedIn, entered = false }: MenuState,

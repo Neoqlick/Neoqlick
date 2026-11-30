@@ -13,6 +13,7 @@ export class ApiError extends Error {
   readonly detail: string | undefined;
   readonly errors: ProblemFieldError[];
   readonly requestId: string | undefined;
+  readonly code: string | undefined;
 
   constructor(status: number, problem: ProblemDetails = {}) {
     const title = problem.title ?? `HTTP ${status}`;
@@ -23,6 +24,7 @@ export class ApiError extends Error {
     this.detail = problem.detail;
     this.errors = Array.isArray(problem.errors) ? problem.errors : [];
     this.requestId = problem.requestId;
+    this.code = typeof problem.code === 'string' ? problem.code : undefined;
   }
 
   /** Field errors keyed by their top-level path (`translations.0.title` → `translations.0.title`). */
@@ -61,4 +63,9 @@ export function isBreachedPasswordError(error: unknown, field = 'password'): boo
 /** The API refused an address of a disposable email service (architecture 4.3). */
 export function isDisposableEmailError(error: unknown): boolean {
   return isApiError(error) && error.status === 400 && error.fieldErrors.email === 'disposable';
+}
+
+/** An app's entry refused because the account has no age or no username valid in every app (5.5). */
+export function isAccountIncomplete(error: unknown): boolean {
+  return isApiError(error) && error.status === 409 && error.code === 'ACCOUNT_INCOMPLETE';
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { getTranslations } from 'next-intl/server';
-import { ActionForm, FormCheckbox, FormInput, FormTextarea } from '@/components/app/ActionForm';
+import { ActionForm, FormCheckbox, FormTextarea } from '@/components/app/ActionForm';
 import { VideochatRoom } from '@/components/videochat/VideochatRoom';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
@@ -100,14 +100,6 @@ export default async function VideochatRoomPage({ params, searchParams }: PagePr
         <ActionForm action={onboardAction} className={adult.form}>
           <input type="hidden" name="locale" value={locale} />
           <input type="hidden" name="termsVersion" value={status.termsVersion} />
-          <FormInput
-            name="birthDate"
-            type="date"
-            label={t('onboarding.birthDate')}
-            hint={t('onboarding.birthDateHint')}
-            autoComplete="bday"
-            required
-          />
           <FormCheckbox name="acceptTerms" label={t('onboarding.accept')} required />
           <FormCheckbox
             name="consentSpecialData"

@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import { localeOrDefault } from '@/i18n/locale';
 import { unblockAdult, uploadAdultVerification } from '@/lib/api/adult';
 import { isApiError } from '@/lib/api/errors';
+import { getCurrentUser } from '@/lib/auth/session';
 import {
   GENDERS,
   INTERESTS,
@@ -19,10 +20,8 @@ import {
 } from '@/lib/api/videochat';
 import type { AppLocale } from '@/i18n/routing';
 import type { FormState } from '@/lib/forms';
+import { sharedChange } from '@/lib/shared-profile';
 import { isCountry, isLanguage } from '@/lib/videochat-options';
-
-/** The nickname is the account's username: 3–20 of a-z, 0-9, `.` and `_`, letter or digit at both ends. */
-const NICKNAME = /^(?!.*\.\.)[a-z0-9][a-z0-9._]{1,18}[a-z0-9]$/;
 
 function gender(value: FormDataEntryValue | null): Gender | null {
   return GENDERS.find((g) => g === value) ?? null;
@@ -32,12 +31,13 @@ function gender(value: FormDataEntryValue | null): Gender | null {
 export async function settingsAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const locale = localeOrDefault(formData.get('locale'));
   const t = await getTranslations({ locale, namespace: 'Videochat.settings' });
-  const nickname = String(formData.get('nickname') ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/^@/, '');
+  // The name is the account's username (architecture 5.5); the form only hides or shows it.
+  const nickname =
+    formData.get('showName') === 'on' ? ((await getCurrentUser())?.username ?? '') : '';
   const country = String(formData.get('country') ?? '');
   const language = String(formData.get('language') ?? '');
+  const genderChange = sharedChange<Gender>(formData, 'gender', (value) => gender(value) !== null);
+  const countryChange = sharedChange(formData, 'country', isCountry);
   const seeking = formData
     .getAll('seeking')
     .map(gender)
@@ -50,7 +50,6 @@ export async function settingsAction(_previous: FormState, formData: FormData): 
     ),
   ];
   const values: Record<string, string> = {
-    nickname,
     interests: interests.join('\n'),
     adultInterests: interests.join('\n'),
     gender: String(formData.get('gender') ?? ''),
@@ -58,6 +57,7 @@ export async function settingsAction(_previous: FormState, formData: FormData): 
     country,
     language,
   };
+  if (formData.get('showName') === 'on') values.showName = 'on';
   if (formData.get('sameCountryOnly') === 'on') values.sameCountryOnly = 'on';
   if (formData.get('sameLanguageOnly') === 'on') values.sameLanguageOnly = 'on';
 
@@ -67,9 +67,6 @@ export async function settingsAction(_previous: FormState, formData: FormData): 
       fieldErrors: { interests: t('interestsTooMany', { max: MAX_INTERESTS }) },
       values,
     };
-  }
-  if (nickname && !NICKNAME.test(nickname)) {
-    return { status: 'error', fieldErrors: { nickname: t('nicknameInvalid') }, values };
   }
   if (values.sameCountryOnly && !country) {
     return { status: 'error', fieldErrors: { country: t('countryNeeded') }, values };
@@ -81,22 +78,16 @@ export async function settingsAction(_previous: FormState, formData: FormData): 
   try {
     await saveVideochatSettings({
       nickname: nickname || null,
-      gender: gender(formData.get('gender')),
+      // Gender and country are the account's: sent only when changed here.
+      ...(genderChange !== undefined ? { gender: genderChange } : {}),
       seeking,
-      country: isCountry(country) ? country : null,
+      ...(countryChange !== undefined ? { country: countryChange } : {}),
       language: isLanguage(language) ? language : null,
       sameCountryOnly: Boolean(values.sameCountryOnly),
       sameLanguageOnly: Boolean(values.sameLanguageOnly),
       interests,
     });
-  } catch (error) {
-    const status = isApiError(error) ? error.status : 0;
-    if (status === 409) {
-      return { status: 'error', fieldErrors: { nickname: t('nicknameTaken') }, values };
-    }
-    if (status === 400) {
-      return { status: 'error', fieldErrors: { nickname: t('nicknameReserved') }, values };
-    }
+  } catch {
     return { status: 'error', message: t('error'), values };
   }
   revalidatePath(`/${locale}/videochat/settings`);

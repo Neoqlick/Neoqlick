@@ -246,6 +246,17 @@ export class CruisingSafetyService implements OnApplicationBootstrap, OnApplicat
     return profile;
   }
 
+  /**
+   * A member with a profile, whatever the rules version and even suspended: what keeps a running
+   * safety timer from ending falsely (view, end, extend it, remove a contact) never waits for
+   * the rules to be accepted again.
+   */
+  private async member(userId: string): Promise<CruisingProfile> {
+    const profile = await this.cruising.findProfile(userId);
+    if (!profile) throw new ForbiddenException('Confirm your age and accept the rules first');
+    return profile;
+  }
+
   /** …and isn't suspended (inviting someone sends an email). */
   private async allowed(userId: string, now: Date): Promise<CruisingProfile> {
     const profile = await this.entered(userId);
@@ -321,7 +332,7 @@ export class CruisingSafetyService implements OnApplicationBootstrap, OnApplicat
    * toward the 2) so that they are never asked again.
    */
   async deleteContact(userId: string, contactId: string): Promise<void> {
-    await this.entered(userId);
+    await this.member(userId);
     const contact = await this.repository.findContact(contactId);
     if (!contact || contact.userId !== userId) throw new NotFoundException('Contact not found');
     if (contact.status === 'REFUSED') {
@@ -382,7 +393,7 @@ export class CruisingSafetyService implements OnApplicationBootstrap, OnApplicat
 
   /** My running timer, or null. */
   async timer(userId: string): Promise<TimerView | null> {
-    await this.entered(userId);
+    await this.member(userId);
     const timer = await this.repository.activeTimer(userId);
     return timer ? this.timerView(timer) : null;
   }
@@ -416,7 +427,7 @@ export class CruisingSafetyService implements OnApplicationBootstrap, OnApplicat
 
   /** Adds time to my running timer, up to 6 hours from now. */
   async extendTimer(userId: string, input: ExtendTimerInput, now = new Date()): Promise<TimerView> {
-    await this.entered(userId);
+    await this.member(userId);
     const timer = await this.repository.activeTimer(userId);
     if (!timer) throw new NotFoundException('No timer running');
     const end = extendedEnd(timer.endsAt, input.minutes, now);
@@ -428,7 +439,7 @@ export class CruisingSafetyService implements OnApplicationBootstrap, OnApplicat
 
   /** Ends my timer: I'm fine (nothing running is fine too). */
   async endTimer(userId: string, now = new Date()): Promise<void> {
-    await this.entered(userId);
+    await this.member(userId);
     await this.repository.endTimers(userId, now);
   }
 

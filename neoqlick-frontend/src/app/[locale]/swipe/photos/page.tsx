@@ -26,10 +26,11 @@ import {
   type MyPhoto,
   MAX_AGE_FILTER,
   MIN_AGE_FILTER,
-  SWIPE_COUNTRIES,
   SWIPE_GENDERS,
 } from '@/lib/api/swipe';
 import { listAdultBlocks } from '@/lib/api/adult';
+import { accountUrl } from '@/lib/account-links';
+import { countryOptions } from '@/lib/videochat-options';
 import { requireUser } from '@/lib/auth/session';
 import { formatDate } from '@/lib/format';
 import { INTERESTS, MAX_INTERESTS } from '@/lib/videochat-interests';
@@ -111,11 +112,10 @@ export default async function SwipePhotosPage({ params }: PageProps) {
       ))}
     </ul>
   );
-  const regionNames = new Intl.DisplayNames([locale], { type: 'region' });
-  const countries = SWIPE_COUNTRIES.map((value) => ({
-    value,
-    label: regionNames.of(value) ?? value,
-  })).sort((a, b) => a.label.localeCompare(b.label, locale));
+  const countries = countryOptions(locale);
+  // As the people in Swipe see them (they are the account's too): sent only when changed here.
+  const gender = profile.gender;
+  const country = profile.country;
   // Figures only matter once there are photos for others to see.
   const stats = status.canUpload ? await getSwipeStats().catch(() => null) : null;
   const pushKey = await getSwipePushKey()
@@ -144,23 +144,21 @@ export default async function SwipePhotosPage({ params }: PageProps) {
         <p className={adult.muted}>{t('profile.lead')}</p>
         <ActionForm action={profileAction} className={adult.form}>
           <input type="hidden" name="locale" value={locale} />
-          <FormInput
-            name="nickname"
-            label={t('profile.nickname')}
-            hint={t('profile.nicknameHint')}
-            defaultValue={profile.nickname ?? user.username ?? ''}
-            maxLength={21}
-            autoCapitalize="none"
-            spellCheck={false}
-            autoComplete="off"
-            required
-          />
+          <p>
+            {t.rich('profile.account', {
+              username: profile.nickname ?? user.username ?? '',
+              link: (chunks) => <a href={accountUrl(locale, '/profile')}>{chunks}</a>,
+            })}
+          </p>
+          <p className={styles.hint}>{t('profile.sharedNote')}</p>
+          <input type="hidden" name="genderWas" value={gender ?? ''} />
+          <input type="hidden" name="countryWas" value={country ?? ''} />
           <FormSelect
             name="gender"
             label={t('profile.gender')}
             placeholder={t('profile.genderNone')}
             options={genders}
-            defaultValue={profile.gender ?? ''}
+            defaultValue={gender ?? ''}
           />
           <FormCheckboxGroup
             name="seeking"
@@ -186,23 +184,12 @@ export default async function SwipePhotosPage({ params }: PageProps) {
             maxLength={160}
             rows={2}
           />
-          {profile.birthYear === null ? (
-            <FormInput
-              name="birthYear"
-              type="number"
-              inputMode="numeric"
-              label={t('profile.birthYear')}
-              hint={t('profile.birthYearHint')}
-              min={1900}
-              max={new Date().getUTCFullYear() - 18}
-            />
-          ) : null}
           <FormSelect
             name="country"
             label={t('profile.country')}
             placeholder={t('profile.countryNone')}
             options={countries}
-            defaultValue={profile.country ?? ''}
+            defaultValue={country ?? ''}
           />
           <fieldset className={adult.fieldset}>
             <legend>{t('profile.ages')}</legend>
@@ -296,7 +283,11 @@ export default async function SwipePhotosPage({ params }: PageProps) {
               />
             </>
           ) : (
-            <p className={adult.muted}>{t('verification.nicknameFirst')}</p>
+            <p className={adult.muted}>
+              {t.rich('verification.nicknameFirst', {
+                link: (chunks) => <a href={accountUrl(locale, '/profile')}>{chunks}</a>,
+              })}
+            </p>
           )
         ) : null}
       </section>

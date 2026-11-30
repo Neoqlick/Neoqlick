@@ -64,6 +64,8 @@ describe('18+ apps: shared safety (e2e, architecture 4.16 phase 1)', () => {
         role,
         passwordHash: await passwordHash(),
         username: name,
+        birthYear: 1990,
+        adultConfirmedAt: new Date(),
       },
     });
     const token = await app
@@ -354,8 +356,6 @@ describe('18+ apps: shared safety (e2e, architecture 4.16 phase 1)', () => {
 
     it('goes when the name on the paper is no longer one of the account', async () => {
       const fay = await member('Fay', ['CRUISING']);
-      // Her username is another name: the paper shows her Cruising nickname.
-      await prisma.user.update({ where: { id: fay.id }, data: { username: `fay_user_${tag}` } });
       await request(server())
         .post('/v1/adult/verification?app=CRUISING')
         .set(fay.auth)
@@ -366,17 +366,18 @@ describe('18+ apps: shared safety (e2e, architecture 4.16 phase 1)', () => {
         .set(admin.auth)
         .send({ approve: true })
         .expect(204);
+      // One name for the three apps: changing the username changes it for all.
       await request(server())
-        .patch('/v1/cruising/profile')
+        .put('/v1/auth/me/username')
         .set(fay.auth)
-        .send({ nickname: `fay_new_${tag}` })
+        .send({ username: `fay_new_${tag}` })
         .expect(200);
       expect(
         (await prisma.adultVerification.findUniqueOrThrow({ where: { userId: fay.id } })).status,
       ).toBe('NONE');
     });
 
-    it('stays while the name on the paper is still the username', async () => {
+    it('stays while the name on the paper is still the username (saving it again changes nothing)', async () => {
       const gia = await member('Gia', ['CRUISING', 'SWIPE']);
       await request(server())
         .post('/v1/adult/verification?app=SWIPE')
@@ -389,9 +390,9 @@ describe('18+ apps: shared safety (e2e, architecture 4.16 phase 1)', () => {
         .send({ approve: true })
         .expect(204);
       await request(server())
-        .patch('/v1/cruising/profile')
+        .put('/v1/auth/me/username')
         .set(gia.auth)
-        .send({ nickname: `gia_new_${tag}` })
+        .send({ username: gia.name })
         .expect(200);
       expect(
         (await prisma.adultVerification.findUniqueOrThrow({ where: { userId: gia.id } })).status,
@@ -422,7 +423,6 @@ describe('18+ apps: shared safety (e2e, architecture 4.16 phase 1)', () => {
         .put('/v1/cruising/me')
         .set(gus.auth)
         .send({
-          birthDate: '1990-01-01',
           acceptTerms: true,
           consentSpecialData: true,
           termsVersion: cruisingVersion,
@@ -578,7 +578,6 @@ describe('18+ apps: shared safety (e2e, architecture 4.16 phase 1)', () => {
         `J.O.E2E.${tag}+again@gmail.com`.toLowerCase(),
       );
       const entry = {
-        birthDate: '1990-01-01',
         acceptTerms: true,
         consentSpecialData: true,
       };

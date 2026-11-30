@@ -84,9 +84,9 @@ export const envSchema = z.object({
   /** Cruising's photos and videos (architecture 4.15, phase 4): private, never served by name. */
   CRUISING_UPLOADS_DIR: z.string().min(1).default('./cruising-uploads'),
   /** Version of Cruising's rules, terms and privacy policy (architecture 4.15); a new value asks every member to accept again. */
-  CRUISING_TERMS_VERSION: z.string().min(1).max(40).default('2026-11-17.1'),
+  CRUISING_TERMS_VERSION: z.string().min(1).max(40).default('2026-11-30.1'),
   /** Version of the account terms a sign-up accepts (architecture 4.18, Legal). */
-  TERMS_VERSION: z.string().min(1).max(40).default('2026-11-17.1'),
+  TERMS_VERSION: z.string().min(1).max(40).default('2026-11-30.1'),
   SEED_ADMIN_EMAIL: optionalString,
   SEED_ADMIN_PASSWORD: optionalString,
   SEED_ADMIN_NAME: optionalString,

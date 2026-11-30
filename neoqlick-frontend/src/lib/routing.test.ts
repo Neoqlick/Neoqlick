@@ -77,6 +77,23 @@ describe('the hosts of neoqlick.com', () => {
       to: '/es/account/security',
     });
   });
+
+  it('serves the completion page as an account route, in every language of the host', () => {
+    expect(routeAccount('/pt/complete', 'account.neoqlick.com', P)).toEqual({
+      action: 'rewrite',
+      to: '/pt/account/complete',
+    });
+    expect(routeAccount('/en/account/complete', 'account.neoqlick.com', P)).toEqual({
+      action: 'redirect',
+      to: '/en/complete',
+    });
+    // On an app's host (single sign-on) the account's pages are the account host's.
+    const query = new URLSearchParams('app=swipe');
+    expect(routeSignIn('/en/account/complete', query, 'swipe.neoqlick.com', P)).toEqual({
+      action: 'redirect',
+      to: 'https://account.neoqlick.com/en/complete?app=swipe',
+    });
+  });
 });
 
 describe('the admin host', () => {

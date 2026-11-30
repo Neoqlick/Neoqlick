@@ -317,6 +317,37 @@ describe('Cruising safety and health (e2e)', () => {
       expect(sent.filter((each) => each.to.startsWith('eva-'))).toHaveLength(0);
     });
 
+    it('can always be ended after a new rules version or a suspension, but not started or added to', async () => {
+      const gus = await withContact('Gus', `gus-friend-${tag}@example.com`);
+      await request(server())
+        .post('/v1/cruising/timer')
+        .set(gus.auth)
+        .send({ minutes: 60, message: null })
+        .expect(201);
+      await prisma.cruisingProfile.update({
+        where: { userId: gus.id },
+        data: { termsVersion: 'older', suspendedAt: new Date(), suspendedUntil: null },
+      });
+      const contacts = await request(server()).get('/v1/cruising/trusted-contacts').set(gus.auth);
+      expect(contacts.status).toBe(403);
+      await request(server()).get('/v1/cruising/timer').set(gus.auth).expect(200);
+      await request(server())
+        .post('/v1/cruising/timer/extend')
+        .set(gus.auth)
+        .send({ minutes: 15 })
+        .expect(200);
+      await request(server())
+        .post('/v1/cruising/timer')
+        .set(gus.auth)
+        .send({ minutes: 30, message: null })
+        .expect(403);
+      await invite(gus, `gus-second-${tag}@example.com`).expect(403);
+      await request(server()).delete('/v1/cruising/timer').set(gus.auth).expect(204);
+      expect(await prisma.cruisingTimer.count({ where: { userId: gus.id, endedAt: null } })).toBe(
+        0,
+      );
+    });
+
     it('deletes timers 7 days after they end', async () => {
       const fay = await member('Fay');
       const old = new Date(Date.now() - 8 * 24 * 60 * 60_000);

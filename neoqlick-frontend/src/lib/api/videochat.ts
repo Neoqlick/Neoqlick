@@ -178,7 +178,6 @@ export function getVideochatStatus() {
 }
 
 export function onboardVideochat(input: {
-  birthDate: string;
   acceptTerms: true;
   /** The art. 9 consent, including that safety measures apply across the 18+ apps. */
   consentSpecialData: true;
@@ -191,7 +190,11 @@ export function onboardVideochat(input: {
   });
 }
 
-export function saveVideochatSettings(input: VideochatSettings) {
+/** Gender and country are the account's: left out, they stay as they are (architecture 5.5). */
+export function saveVideochatSettings(
+  input: Omit<VideochatSettings, 'gender' | 'country'> &
+    Partial<Pick<VideochatSettings, 'gender' | 'country'>>,
+) {
   return apiFetch<VideochatSettings>('/videochat/profile', {
     method: 'PUT',
     body: input,

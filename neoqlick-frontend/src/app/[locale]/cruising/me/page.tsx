@@ -4,7 +4,6 @@ import {
   ActionForm,
   FormCheckbox,
   FormCheckboxGroup,
-  FormInput,
   FormSelect,
   FormTextarea,
 } from '@/components/app/ActionForm';
@@ -32,15 +31,9 @@ import { getCruisingStatus, getMyCruisingCheckIn, getMyCruisingMedia } from '@/l
 import { listAdultBlocks } from '@/lib/api/adult';
 import { getCruisingAlbumGrants } from '@/lib/api/cruising-rooms';
 import { getCruisingVisits } from '@/lib/api/cruising-notifications';
+import { countryOptions } from '@/lib/videochat-options';
 import { requireUser } from '@/lib/auth/session';
-import {
-  CRUISING_COUNTRIES,
-  countryName,
-  LIMITS,
-  LOOKING_FOR,
-  memberHref,
-  spotHref,
-} from '@/lib/cruising';
+import { LIMITS, LOOKING_FOR, memberHref, spotHref } from '@/lib/cruising';
 import { meSections, PROFILE_GAPS, profileCompleteness } from '@/lib/cruising-profile';
 import { NO_GRANTS } from '@/lib/cruising-rooms';
 import { firstParam, formatDate, formatDateTime } from '@/lib/format';
@@ -103,10 +96,9 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
   const ta = await getTranslations({ locale, namespace: 'Cruising.album' });
   const verification = status.verification;
 
-  const countries = CRUISING_COUNTRIES.map((code) => ({
-    value: code,
-    label: countryName(code, locale),
-  })).toSorted((a, b) => a.label.localeCompare(b.label, locale));
+  const countries = countryOptions(locale);
+  // As the people in Cruising see it: sent only when changed here.
+  const country = profile?.country ?? null;
 
   // What others see: the public album's live items, the cover first.
   const publicItems = (media?.items ?? []).filter(
@@ -127,38 +119,24 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
   // The account itself (email, password, sign-in, the data download) lives on the account site.
   const accountSettings = accountUrl(locale);
   const accountExport = accountUrl(locale, '/export');
-
-  const nicknameField = (
-    <FormInput
-      id="me-nickname"
-      name="nickname"
-      label={t('nickname')}
-      hint={
-        profile
-          ? status.verified
-            ? `${t('nicknameChange')} ${t('nicknameVerifiedNote')}`
-            : t('nicknameChange')
-          : t('nicknameHint')
-      }
-      defaultValue={profile?.nickname ?? ''}
-      minLength={3}
-      maxLength={20}
-      autoCapitalize="none"
-      autoComplete="off"
-      spellCheck={false}
-      required={profile === null}
-    />
-  );
+  const accountProfile = accountUrl(locale, '/profile');
 
   return (
     <div className={styles.page}>
       <div>
         <h1 className={adult.pageTitle}>{t('title')}</h1>
-        <p className={styles.muted}>{profile ? t('lead') : t('leadNew')}</p>
+        <p className={styles.muted}>{t('lead')}</p>
       </div>
       {firstParam(query.blocked) ? <Alert tone="success">{t('blockedDone')}</Alert> : null}
+      {profile?.nickname ? null : (
+        <Alert tone="warning">
+          {t.rich('needUsername', {
+            link: (chunks) => <a href={accountProfile}>{chunks}</a>,
+          })}
+        </Alert>
+      )}
 
-      {profile ? (
+      {profile?.nickname ? (
         <div className={styles.overview}>
           <section className={panel} aria-labelledby="me-preview">
             <h2 id="me-preview" className={card.title}>
@@ -235,21 +213,15 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
             </h2>
             <div className={panel}>
               <ActionForm action={profileAction.bind(null, locale)} className={adult.form}>
-                {profile ? (
-                  // The name is the account's username by default (owner's feedback 2026-11-17);
-                  // another one just for Cruising stays possible.
-                  <>
-                    <p className={styles.yourName}>
-                      {t('yourName', { nickname: profile.nickname })}
-                    </p>
-                    <details className={styles.otherName}>
-                      <summary>{t('useOther')}</summary>
-                      {nicknameField}
-                    </details>
-                  </>
-                ) : (
-                  nicknameField
-                )}
+                {profile?.nickname ? (
+                  // The name is the account's username (architecture 5.5): changed there.
+                  <p className={styles.yourName}>
+                    {t.rich('yourName', {
+                      nickname: profile.nickname,
+                      link: (chunks) => <a href={accountProfile}>{chunks}</a>,
+                    })}
+                  </p>
+                ) : null}
                 <FormTextarea
                   id="me-bio"
                   name="bio"
@@ -260,14 +232,16 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
                   maxLength={LIMITS.bio}
                   defaultValue={profile?.bio ?? ''}
                 />
+                <input type="hidden" name="countryWas" value={country ?? ''} />
                 <FormSelect
                   id="me-country"
                   name="country"
                   label={t('country')}
                   optionalLabel={t('optional')}
+                  hint={t('countryShared')}
                   placeholder={t('countryNone')}
                   options={countries}
-                  defaultValue={profile?.country ?? ''}
+                  defaultValue={country ?? ''}
                 />
                 <FormCheckboxGroup
                   name="lookingFor"

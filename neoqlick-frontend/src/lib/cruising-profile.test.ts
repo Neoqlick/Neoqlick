@@ -28,6 +28,17 @@ describe("Cruising's profile pages", () => {
     for (const section of Object.values(PROFILE_GAPS)) expect(ME_SECTIONS).toContain(section);
   });
 
+  it('counts a member without a Cruising name yet as missing the username', () => {
+    const base = { hasPhoto: true, verification: 'APPROVED', verified: true };
+    const profile = { bio: 'x', country: 'ES', lookingFor: ['CHAT'] };
+    expect(
+      profileCompleteness({ ...base, profile: { ...profile, nickname: null } }).missing,
+    ).toEqual(['nickname']);
+    expect(
+      profileCompleteness({ ...base, profile: { ...profile, nickname: 'neo_q' } }).missing,
+    ).toEqual([]);
+  });
+
   it('counts a complete profile', () => {
     expect(
       profileCompleteness({

@@ -30,6 +30,77 @@ type TimerPanelProps = {
   idPrefix: string;
 };
 
+/** "30 minutes", "2 hours", "1 h 30 min". */
+function durationLabeller(t: Awaited<ReturnType<typeof getTranslations<'CruisingSafety.timer'>>>) {
+  return (value: number) => {
+    const hours = Math.floor(value / 60);
+    const minutes = value % 60;
+    if (hours === 0) return t('durationMinutes', { count: minutes });
+    if (minutes === 0) return t('durationHours', { count: hours });
+    return t('durationMixed', { hours, minutes });
+  };
+}
+
+/** A running timer: its countdown, "I'm fine" and "Extend". Also above Cruising's gate. */
+export async function RunningTimer({
+  locale,
+  timer,
+  idPrefix,
+}: {
+  locale: AppLocale;
+  timer: CruisingTimer;
+  idPrefix: string;
+}) {
+  const t = await getTranslations({ locale, namespace: 'CruisingSafety.timer' });
+  const durationLabel = durationLabeller(t);
+  return (
+    <div className={styles.timerBox}>
+      <p>{t('running', { time: formatDateTime(timer.endsAt, locale) })}</p>
+      <TimerCountdown
+        key={timer.endsAt}
+        endsAt={timer.endsAt}
+        leftLabel={t('left', { time: '{time}' })}
+        ranOutLabel={t('ranOut')}
+      />
+      {timer.message ? (
+        <p className={adult.muted}>{t('yourMessage', { message: timer.message })}</p>
+      ) : null}
+      <p className={adult.muted}>
+        {timer.spot ? (
+          <>
+            {t('sharing')}{' '}
+            <Link href={spotHref(timer.spot.slug)} className={adult.inlineLink}>
+              {timer.spot.name}
+            </Link>
+          </>
+        ) : (
+          t('notSharing')
+        )}
+      </p>
+      <div className={styles.timerActions}>
+        <ActionForm action={endTimerAction.bind(null, locale)}>
+          <SubmitButton pendingLabel={t('ending')}>{t('end')}</SubmitButton>
+        </ActionForm>
+        <ActionForm action={extendTimerAction.bind(null, locale)} className={styles.inlineForm}>
+          <FormSelect
+            id={`${idPrefix}-extend`}
+            name="minutes"
+            label={t('extendBy')}
+            options={EXTEND_MINUTES.map((value) => ({
+              value: String(value),
+              label: durationLabel(value),
+            }))}
+            defaultValue="30"
+          />
+          <SubmitButton variant="outline" pendingLabel={t('extending')}>
+            {t('extend')}
+          </SubmitButton>
+        </ActionForm>
+      </div>
+    </div>
+  );
+}
+
 /**
  * The "Check on me" timer: the running one with its countdown, "Extend" and "I'm
  * fine", or the form that starts one. It only starts once a trusted contact accepted.
@@ -44,67 +115,13 @@ export async function TimerPanel({ locale, spot, idPrefix }: TimerPanelProps) {
     return <p className={adult.muted}>{t('loadError')}</p>;
   }
   const accepted = contacts.filter((contact) => contact.status === 'ACCEPTED').length;
-  /** "30 minutes", "2 hours", "1 h 30 min". */
-  const durationLabel = (value: number) => {
-    const hours = Math.floor(value / 60);
-    const minutes = value % 60;
-    if (hours === 0) return t('durationMinutes', { count: minutes });
-    if (minutes === 0) return t('durationHours', { count: hours });
-    return t('durationMixed', { hours, minutes });
-  };
+  const durationLabel = durationLabeller(t);
   const durations = TIMER_MINUTES.map((value) => ({
     value: String(value),
     label: durationLabel(value),
   }));
 
-  if (timer) {
-    return (
-      <div className={styles.timerBox}>
-        <p>{t('running', { time: formatDateTime(timer.endsAt, locale) })}</p>
-        <TimerCountdown
-          key={timer.endsAt}
-          endsAt={timer.endsAt}
-          leftLabel={t('left', { time: '{time}' })}
-          ranOutLabel={t('ranOut')}
-        />
-        {timer.message ? (
-          <p className={adult.muted}>{t('yourMessage', { message: timer.message })}</p>
-        ) : null}
-        <p className={adult.muted}>
-          {timer.spot ? (
-            <>
-              {t('sharing')}{' '}
-              <Link href={spotHref(timer.spot.slug)} className={adult.inlineLink}>
-                {timer.spot.name}
-              </Link>
-            </>
-          ) : (
-            t('notSharing')
-          )}
-        </p>
-        <div className={styles.timerActions}>
-          <ActionForm action={endTimerAction.bind(null, locale)}>
-            <SubmitButton pendingLabel={t('ending')}>{t('end')}</SubmitButton>
-          </ActionForm>
-          <ActionForm action={extendTimerAction.bind(null, locale)} className={styles.inlineForm}>
-            <FormSelect
-              id={`${idPrefix}-extend`}
-              name="minutes"
-              label={t('extendBy')}
-              options={EXTEND_MINUTES.map((value) => ({
-                value: String(value),
-                label: durationLabel(value),
-              }))}
-              defaultValue="30"
-            />
-            <SubmitButton variant="outline" pendingLabel={t('extending')}>
-              {t('extend')}
-            </SubmitButton>
-          </ActionForm>
-        </div>
-      </div>
-    );
-  }
+  if (timer) return <RunningTimer locale={locale} timer={timer} idPrefix={idPrefix} />;
 
   if (accepted === 0) {
     return (

@@ -1,6 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
-  BadRequestException,
   ConflictException,
   ForbiddenException,
   HttpException,
@@ -15,7 +14,7 @@ import { AppConfigService } from '../../config/app-config.service.js';
 import { iceServersFor, type IceServer } from '../../common/websocket/turn.js';
 import { toApiLocale } from '../../common/schemas/common.schemas.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
-import { UsernameService } from '../auth/username.service.js';
+import { AccountProfileService } from '../auth/account-profile.service.js';
 import { ActivityService, type ActivityActor } from '../activity/activity.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { AdultAdminService, type AlsoReported } from '../adult/adult-admin.service.js';
@@ -27,9 +26,7 @@ import { addDays, madridDay } from './videochat-stats.service.js';
 import { appealResolvedEmail, minorReportEmail } from './videochat-emails.js';
 import { VideochatRepository, type ReportHistory } from './videochat.repository.js';
 import {
-  ageOn,
   suspensionEnd,
-  VIDEOCHAT_MIN_AGE,
   VIDEOCHAT_TERMS_VERSION,
   type OnboardingInput,
   type PublicProfile,
@@ -38,6 +35,7 @@ import {
   type ReportReason,
   type SuspensionDuration,
   type VideochatSettings,
+  type VideochatSettingsView,
 } from './videochat.schemas.js';
 
 /** A ticket opens one WebSocket, once, within this time. */
@@ -57,7 +55,7 @@ export function isSuspended(
   return !profile.suspendedUntil || profile.suspendedUntil > now;
 }
 
-function settingsOf(profile: VideochatProfile): VideochatSettings {
+function settingsOf(profile: VideochatProfile): VideochatSettingsView {
   return {
     nickname: profile.nickname,
     gender: profile.gender,
@@ -100,7 +98,7 @@ export interface VideochatStatus {
   /** May use the video chat now: onboarded, not suspended, age verified when required. */
   allowed: boolean;
   /** Public profile and filters; null before onboarding. */
-  profile: VideochatSettings | null;
+  profile: VideochatSettingsView | null;
   /** VAPID key for Web Push subscriptions; null while notifications are off. */
   pushPublicKey: string | null;
   /** Asked for peak time alerts. */
@@ -208,7 +206,7 @@ type Person = { id: string; name: string; email: string };
 
 export interface UserDetailView {
   user: Person & { createdAt: string };
-  profile: VideochatSettings;
+  profile: VideochatSettingsView;
   suspension: { since: string; until: string | null; reason: string | null } | null;
   ageVerified: boolean;
   /** The photo verification behind the "verified" badge. */
@@ -265,7 +263,7 @@ export class VideochatService {
     private readonly config: AppConfigService,
     private readonly mail: MailService,
     private readonly activity: ActivityService,
-    private readonly usernames: UsernameService,
+    private readonly accounts: AccountProfileService,
     private readonly safety: AdultSafetyService,
     private readonly verification: AdultVerificationService,
     private readonly adultAdmin: AdultAdminService,
@@ -333,17 +331,30 @@ export class VideochatService {
   }
 
   /** Saves the public profile and filters (from the next socket on). */
-  async saveSettings(userId: string, input: VideochatSettings): Promise<VideochatSettings> {
+  async saveSettings(userId: string, input: VideochatSettings): Promise<VideochatSettingsView> {
     const profile = await this.repository.findProfile(userId);
     if (!profile) throw new ConflictException('Confirm your age and accept the rules first');
-    // The name partners see is the account's username (owner's decision 2026-11-09).
+    // Gender and country belong to the account: they go to it and to every app profile.
+    await this.accounts.saveShared(userId, { gender: input.gender, country: input.country });
+    const country = input.country === undefined ? profile.country : input.country;
+    // The name partners see is the account's username; null hides it.
     const nickname =
-      input.nickname === null
-        ? null
-        : ((await this.usernames.claim(userId, input.nickname, 'nickname')).username ?? null);
-    const saved = settingsOf(await this.repository.saveSettings(userId, { ...input, nickname }));
-    // A new name may no longer be the one on the verification paper (decision 113).
-    await this.verification.nameChanged(userId);
+      input.nickname === undefined
+        ? undefined
+        : input.nickname === null
+          ? null
+          : (await this.accounts.profile(userId)).username;
+    const saved = settingsOf(
+      await this.repository.saveSettings(userId, {
+        nickname,
+        seeking: input.seeking,
+        language: input.language,
+        // Without a country it would never match.
+        sameCountryOnly: input.sameCountryOnly && country !== null,
+        sameLanguageOnly: input.sameLanguageOnly,
+        interests: input.interests,
+      }),
+    );
     return saved;
   }
 
@@ -366,15 +377,12 @@ export class VideochatService {
     if (input.termsVersion !== VIDEOCHAT_TERMS_VERSION) {
       throw new ConflictException('The rules changed: read and accept the current version');
     }
-    const age = ageOn(input.birthDate, now);
-    if (age > 120) throw new BadRequestException('Invalid date of birth');
-    if (age < VIDEOCHAT_MIN_AGE) {
-      throw new ForbiddenException(`The video chat is only for people aged ${VIDEOCHAT_MIN_AGE}+`);
-    }
+    // The age and the name come from the account (architecture 5.5).
+    const entry = await this.accounts.forEntry(userId);
     const user = await this.repository.findUser(userId);
     // An email kept after a serious suspension can't enter (decision 120).
     if (user) await this.safety.checkEntry(user.email, now);
-    await this.repository.saveOnboarding(userId, input.termsVersion, now);
+    await this.repository.saveOnboarding(userId, input.termsVersion, now, entry);
     // A shared suspension in force applies here too, from the first visit (decision 114).
     await this.safety.reapply(userId, now, ['VIDEOCHAT']);
     return this.status(userId);

@@ -2,7 +2,7 @@ import type { CruisingLegalTexts } from '../cruising';
 
 /** Cruising's terms of use and privacy policy in Spanish. */
 export const es: CruisingLegalTexts = {
-  updated: '17 de noviembre de 2026',
+  updated: '30 de noviembre de 2026',
   owner: {
     owner: 'Titular',
     taxId: 'NIF',
@@ -30,7 +30,7 @@ Para proponer un lugar, opinar o denunciar declaras que tienes al menos 18 años
 
 ## Tu cuenta
 
-Necesitas una cuenta verificada por correo y entrar en Cruising con tu fecha de nacimiento, las normas y tu consentimiento. Eres responsable de lo que hagas con ella.
+Necesitas una cuenta verificada por correo y entrar en Cruising con las normas y tu consentimiento. Eres responsable de lo que hagas con ella.
 
 ## Lo que aportas
 
@@ -82,8 +82,8 @@ Usar Cruising puede revelar aspectos de tu **vida sexual u orientación sexual**
 
 ## Qué datos tratamos y para qué
 
-- **Cuenta:** nombre, correo, contraseña (cifrada) e idioma, para darte acceso (artículo 6.1.b).
-- **Edad:** compruebas tu fecha de nacimiento al entrar, pero **solo guardamos el año**.
+- **Cuenta:** nombre, correo, contraseña (cifrada) e idioma, para darte acceso (artículo 6.1.b), y tu nombre de usuario, género y país, que pertenecen a tu cuenta de Neoqlick y son los mismos en Cruising, Swipe y Videochat. Una cuenta anterior puede conservar un nombre de Cruising más antiguo hasta que cambie su nombre de usuario.
+- **Edad:** das tu fecha de nacimiento una sola vez, al crear tu cuenta de Neoqlick (y puedes corregirla en el perfil de tu cuenta), pero **solo guardamos el año**. Las cuentas anteriores a este cambio la dan una vez, en la página para completar la cuenta.
 - **Entrada:** la versión de las normas que aceptaste y cuándo, y si has activado los avisos por correo.
 - **Lugares:** los que propones (nombre, tipo, ubicación, descripción, horas) con tu cuenta, para que puedas verlos y editarlos y para moderarlos.
 - **Opiniones y denuncias:** las que escribes y las que haces.

@@ -52,7 +52,7 @@ import {
 import { CaptchaService } from './captcha.service.js';
 
 const STRICT_LIMIT = { default: { limit: 5, ttl: 60_000 } };
-const SIGNUP_LIMIT = { default: { limit: 3, ttl: 60_000 } };
+const SIGNUP_LIMIT = { default: { limit: 5, ttl: 60_000 } };
 
 function clientInfo(request: AppRequest): ClientInfo {
   const userAgent = request.headers['user-agent'];

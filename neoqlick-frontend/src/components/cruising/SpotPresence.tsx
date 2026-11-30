@@ -29,7 +29,7 @@ type SpotPresenceProps = { locale: AppLocale; spot: CruisingSpotPublic; status: 
 export async function SpotPresence({ locale, spot, status }: SpotPresenceProps) {
   const t = await getTranslations({ locale, namespace: 'Cruising.presence' });
   const tt = await getTranslations({ locale, namespace: 'CruisingSafety.timer' });
-  const hasNickname = status.profile !== null;
+  const hasNickname = Boolean(status.profile?.nickname);
 
   let presence: CruisingPresence | null = null;
   let mine: CruisingCheckIn | null = null;

@@ -2,7 +2,7 @@ import type { CruisingLegalTexts } from '../cruising';
 
 /** Cruising's terms of use and privacy policy in English (the source of the other languages). */
 export const en: CruisingLegalTexts = {
-  updated: '17 November 2026',
+  updated: '30 November 2026',
   owner: {
     owner: 'Owner',
     taxId: 'Tax ID',
@@ -29,7 +29,7 @@ To propose a place, review one or report, you declare that you are at least 18 (
 
 ## Your account
 
-You need an account with a verified email, and to enter Cruising with your date of birth, the rules and your consent. You are responsible for what you do with it.
+You need an account with a verified email, and to enter Cruising with the rules and your consent. You are responsible for what you do with it.
 
 ## What you contribute
 
@@ -81,8 +81,8 @@ Using Cruising can reveal aspects of your **sex life or sexual orientation**, sp
 
 ## What data we handle and why
 
-- **Account:** name, email, password (encrypted) and language, to give you access (article 6.1.b).
-- **Age:** you give your date of birth when you enter, but **we only keep the year**.
+- **Account:** name, email, password (encrypted) and language, to give you access (article 6.1.b), and your username, gender and country, which belong to your Neoqlick account and are the same in Cruising, Swipe and Videochat. An account from before may keep an older Cruising name until it changes its username.
+- **Age:** you give your date of birth once, when you create your Neoqlick account (and can correct it in your account’s profile), but **we only keep the year**. Accounts created before this change give it once, on the account’s completion page.
 - **Entry:** the version of the rules you accepted and when, and whether you turned on email alerts.
 - **Places:** the ones you propose (name, type, location, description, times) with your account, so you can see and edit them and so we can moderate them.
 - **Reviews and reports:** the ones you write and make.

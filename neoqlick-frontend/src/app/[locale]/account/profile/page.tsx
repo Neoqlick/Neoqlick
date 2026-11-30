@@ -1,14 +1,15 @@
 import { getTranslations } from 'next-intl/server';
-import { ProfileSection } from '@/components/account/AccountSections';
+import { ProfileSection, SharedProfileSection } from '@/components/account/AccountSections';
 import { ActionForm, FormSelect } from '@/components/app/ActionForm';
 import { PageHeader } from '@/components/app/PageHeader';
 import styles from '@/components/app/app.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveCruisingLocale } from '@/i18n/locale';
+import { getAccountProfile } from '@/lib/api/auth';
 import { requireUser } from '@/lib/auth/session';
 import { emailLanguageAction } from '../actions';
 
-/** Photo, name, username and the language of the emails. */
+/** Photo, name, username, what the apps share (gender, country, age) and the language of the emails. */
 export default async function AccountProfilePage({
   params,
 }: {
@@ -18,11 +19,13 @@ export default async function AccountProfilePage({
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: 'AccountSite' });
   const tc = await getTranslations({ locale, namespace: 'Common' });
+  const profile = await getAccountProfile();
 
   return (
     <div className={styles.stack}>
       <PageHeader title={t('nav.profile')} lead={t('profile.lead')} />
       <ProfileSection locale={locale} user={user} />
+      <SharedProfileSection locale={locale} profile={profile} />
       <section className={styles.panel}>
         <h2 className={styles.panelTitle}>{t('profile.languageTitle')}</h2>
         <ActionForm

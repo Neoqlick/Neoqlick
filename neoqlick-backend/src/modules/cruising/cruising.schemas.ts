@@ -4,19 +4,18 @@ import {
   paginationSchema,
   slugSchema,
 } from '../../common/schemas/common.schemas.js';
+import { PLACE_COUNTRIES } from '../../common/countries.js';
 import { COUNTRIES, SAFE_CHAT_MESSAGES, TRANSCRIPT_LINES } from '../swipe/swipe.schemas.js';
 import { SUSPENSION_CATEGORIES } from '../adult/adult.rules.js';
-import { SUSPENSION_DURATIONS, ageOn } from '../videochat/videochat.schemas.js';
+import { SUSPENSION_DURATIONS } from '../videochat/videochat.schemas.js';
 import { SPOT_TAGS } from './cruising-insights.rules.js';
 import { MEDIA_ALBUMS } from './cruising-media.rules.js';
 import { ROOM_MESSAGE_MAX } from './cruising-rooms.rules.js';
 import { parseBbox } from './cruising.rules.js';
 
-export { ageOn, COUNTRIES, SAFE_CHAT_MESSAGES, SUSPENSION_DURATIONS, TRANSCRIPT_LINES };
+export { COUNTRIES, SAFE_CHAT_MESSAGES, SUSPENSION_DURATIONS, TRANSCRIPT_LINES };
 export { suspensionEnd, type SuspensionDuration } from '../videochat/videochat.schemas.js';
 
-/** Cruising is for adults. Declared age, checked on entry and not stored (decision 27). */
-export const CRUISING_MIN_AGE = 18;
 /** Spots a member can propose per day. */
 export const SPOTS_PER_DAY = 5;
 /** Reviews a member can write or edit per day. */
@@ -89,8 +88,6 @@ export const TAKEDOWN_REASONS = [
 ] as const;
 
 export const onboardingSchema = z.object({
-  /** YYYY-MM-DD. Checked (18+) and not stored. */
-  birthDate: z.iso.date(),
   acceptTerms: z.literal(true),
   /** Explicit consent to special category data (sexual orientation and sex life, GDPR art. 9.2.a). */
   consentSpecialData: z.literal(true),
@@ -105,26 +102,15 @@ export type LookingFor = z.infer<typeof lookingForSchema>;
 /** 3-20 characters of a-z, 0-9 and `_`, lower-cased on save. */
 export const NICKNAME_PATTERN = /^[a-z0-9_]{3,20}$/;
 
-/**
- * A nickname someone chooses: its format. The reserved words (they pose as the team) are checked by
- * the service, which knows who is asking: the team's admins may take them, like usernames.
- */
-export const nicknameSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .regex(NICKNAME_PATTERN, 'Nicknames have 3 to 20 characters: a-z, 0-9 and _');
-
 /** A nickname someone looks up: anything unknown is a 404, not a 400. */
 export const nicknameLookupSchema = z.string().trim().toLowerCase().min(1).max(40);
 
 export const nicknameParamSchema = z.object({ nickname: nicknameLookupSchema });
 export type NicknameParam = z.infer<typeof nicknameParamSchema>;
 
-/** The email switch and, from phase 2, the nickname, bio, country, what I look for and the age switch. */
+/** The email switch, bio, country, what I look for and the age switch. The name is the account's. */
 export const profileSchema = z.object({
   emailAlerts: z.boolean().optional(),
-  nickname: nicknameSchema.optional(),
   bio: z.string().trim().max(160).optional(),
   country: z.enum(COUNTRIES).nullable().optional(),
   lookingFor: z
@@ -148,7 +134,7 @@ const spotShape = {
   type: spotTypeSchema,
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
-  countryCode: z.enum(COUNTRIES),
+  countryCode: z.enum(PLACE_COUNTRIES),
   city: z.string().trim().min(1).max(80),
   description: z.string().trim().min(1).max(1000),
 };
