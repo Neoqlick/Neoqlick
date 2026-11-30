@@ -97,7 +97,6 @@
     "email": "Correo electrónico",
     "password": "Contraseña",
     "passwordHint": "Al menos 12 caracteres.",
-    "confirmPassword": "Repite la contraseña",
     "acceptPrivacy": "He leído y acepto la <link>política de privacidad</link>",
     "submit": "Crear mi cuenta",
     "submitting": "Creando…",

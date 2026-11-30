@@ -1,0 +1,50 @@
+/* The landings' illustrations: decorative SVGs that keep their ratio (no layout shift). */
+
+.art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 480 / 420;
+}
+
+/* Motion only for people who haven't asked for less. */
+@media (prefers-reduced-motion: no-preference) {
+  .float {
+    animation: float 7s ease-in-out infinite;
+  }
+
+  .pulse,
+  .ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pulse 3.4s ease-out infinite;
+  }
+
+  .live {
+    animation: blink 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes pulse {
+  from {
+    opacity: 1;
+    transform: scale(0.85);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.45;
+  }
+}

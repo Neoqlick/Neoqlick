@@ -110,13 +110,6 @@ export default async function RegisterPage({ params, searchParams }: PageProps) 
                   autoComplete="new-password"
                   required
                 />
-                <FormInput
-                  name="confirmPassword"
-                  type="password"
-                  label={t('confirmPassword')}
-                  autoComplete="new-password"
-                  required
-                />
                 <FormCheckbox
                   name="acceptTerms"
                   label={t.rich('acceptTerms', {

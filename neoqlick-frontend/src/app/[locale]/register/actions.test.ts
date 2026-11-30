@@ -30,7 +30,6 @@ function form(overrides: Record<string, string> = {}): FormData {
     birthDate: '1990-05-17',
     email: 'neo@example.com',
     password: 'a long enough password',
-    confirmPassword: 'a long enough password',
     acceptTerms: 'on',
     acceptPrivacy: 'on',
     website: '',
@@ -63,6 +62,15 @@ describe('the sign-up form', () => {
     });
     expect(sent).not.toHaveProperty('name');
     expect(sent).not.toHaveProperty('confirmAdult');
+  });
+
+  it('asks for the password once: no repeated field is read or needed', async () => {
+    api.register.mockResolvedValue(undefined);
+    const data = form();
+    expect(data.has('confirmPassword')).toBe(false);
+    await expect(registerAction(idle, data)).rejects.toThrow('REDIRECT');
+    expect(api.register.mock.calls[0]![0]).toMatchObject({ password: 'a long enough password' });
+    expect(api.register.mock.calls[0]![0]).not.toHaveProperty('confirmPassword');
   });
 
   it('refuses an under-age date, an invalid username and missing terms before the API', async () => {
