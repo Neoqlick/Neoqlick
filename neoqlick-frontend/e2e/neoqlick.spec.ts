@@ -23,6 +23,24 @@ test('the portal’s card opens the app on its own host', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`cruising\\.neoqlick\\.localhost:${port}/en`));
 });
 
+test('an app’s footer links to the portal and the other apps, and the portal answers 200', async ({
+  page,
+}) => {
+  const response = await page.goto(`${host()}/en`);
+  expect(response?.status()).toBe(200);
+  await page.goto(`${host('swipe')}/en/rules`);
+  const footer = page.getByRole('navigation', { name: 'Neoqlick apps' });
+  await expect(footer.getByRole('link', { name: 'Neoqlick' })).toHaveAttribute(
+    'href',
+    new RegExp(`neoqlick\\.localhost:${port}/en$`),
+  );
+  await expect(footer.getByRole('link', { name: 'Cruising' })).toHaveAttribute(
+    'href',
+    new RegExp(`cruising\\.neoqlick\\.localhost:${port}/en$`),
+  );
+  await expect(footer.getByRole('link', { name: 'Videochat' })).toBeVisible();
+});
+
 test('sign-in on an app goes to the account host and its sign-up asks for the terms', async ({
   page,
 }) => {

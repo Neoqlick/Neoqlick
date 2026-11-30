@@ -258,6 +258,21 @@ export async function getCruisingSpot(slug: string): Promise<CruisingSpotPublic 
   }
 }
 
+/**
+ * The places list for the portal's home: public, cached like the other callers, no visitor
+ * headers, 2 seconds. Null when the API doesn't answer in time or fails: the block is then left out.
+ */
+export async function getPortalPlaces(): Promise<CruisingPlaces | null> {
+  try {
+    return await apiFetch<CruisingPlaces>('/cruising/places', {
+      revalidate: 300,
+      signal: AbortSignal.timeout(2000),
+    });
+  } catch {
+    return null;
+  }
+}
+
 export function getCruisingPlaces() {
   return apiFetch<CruisingPlaces>('/cruising/places', { revalidate: 300 });
 }
