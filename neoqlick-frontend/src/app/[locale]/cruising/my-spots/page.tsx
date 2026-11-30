@@ -59,50 +59,55 @@ export default async function CruisingMySpotsPage({ params, searchParams }: Page
           action={<Button href="/cruising/new">{t('propose')}</Button>}
         />
       ) : (
-        <ul className={card.grid}>
-          {spots.map((spot) => {
-            const editable = spot.status === 'PENDING' || spot.status === 'REJECTED';
-            return (
-              <li key={spot.id} className={card.card}>
-                <h2 className={card.title}>
-                  {spot.status === 'LIVE' ? (
-                    <Link href={spotHref(spot.slug)} className={adult.inlineLink}>
-                      {spot.name}
-                    </Link>
-                  ) : (
-                    spot.name
-                  )}{' '}
-                  <Badge tone={TONES[spot.status]}>{t(`status.${spot.status}`)}</Badge>
-                </h2>
-                <p className={card.meta}>
-                  <span className={styles.typeTag}>{tt(spot.type)}</span>
-                  <span>
-                    {spot.city}, {countryName(spot.countryCode, locale)}
-                  </span>
-                  <span>{t('proposedOn', { date: formatDate(spot.createdAt, locale) })}</span>
-                </p>
-                <p className={adult.muted}>{t(`explain.${spot.status}`)}</p>
-                {spot.status === 'REJECTED' || spot.status === 'REMOVED' ? (
-                  <p className={adult.answer}>
-                    <strong>{t('rejectReason')}:</strong> {spot.rejectReason ?? t('noReason')}
+        <>
+          <p>
+            <Button href="/cruising/new">{t('propose')}</Button>
+          </p>
+          <ul className={card.grid}>
+            {spots.map((spot) => {
+              const editable = spot.status === 'PENDING' || spot.status === 'REJECTED';
+              return (
+                <li key={spot.id} className={card.card}>
+                  <h2 className={card.title}>
+                    {spot.status === 'LIVE' ? (
+                      <Link href={spotHref(spot.slug)} className={adult.inlineLink}>
+                        {spot.name}
+                      </Link>
+                    ) : (
+                      spot.name
+                    )}{' '}
+                    <Badge tone={TONES[spot.status]}>{t(`status.${spot.status}`)}</Badge>
+                  </h2>
+                  <p className={card.meta}>
+                    <span className={styles.typeTag}>{tt(spot.type)}</span>
+                    <span>
+                      {spot.city}, {countryName(spot.countryCode, locale)}
+                    </span>
+                    <span>{t('proposedOn', { date: formatDate(spot.createdAt, locale) })}</span>
                   </p>
-                ) : null}
-                {editable ? (
-                  <div className={styles.rowActions}>
-                    <Button href={`/cruising/my-spots/${spot.id}`} variant="outline" size="sm">
-                      {spot.status === 'REJECTED' ? t('editAndResend') : t('edit')}
-                    </Button>
-                    <ActionForm action={deleteSpotAction.bind(null, locale, spot.id)}>
-                      <SubmitButton variant="outline" size="sm" pendingLabel={t('deleting')}>
-                        {t('delete')}
-                      </SubmitButton>
-                    </ActionForm>
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+                  <p className={adult.muted}>{t(`explain.${spot.status}`)}</p>
+                  {spot.status === 'REJECTED' || spot.status === 'REMOVED' ? (
+                    <p className={adult.answer}>
+                      <strong>{t('rejectReason')}:</strong> {spot.rejectReason ?? t('noReason')}
+                    </p>
+                  ) : null}
+                  {editable ? (
+                    <div className={styles.rowActions}>
+                      <Button href={`/cruising/my-spots/${spot.id}`} variant="outline" size="sm">
+                        {spot.status === 'REJECTED' ? t('editAndResend') : t('edit')}
+                      </Button>
+                      <ActionForm action={deleteSpotAction.bind(null, locale, spot.id)}>
+                        <SubmitButton variant="outline" size="sm" pendingLabel={t('deleting')}>
+                          {t('delete')}
+                        </SubmitButton>
+                      </ActionForm>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
       <section className={adult.panel} aria-labelledby="cruising-alerts">
         <h2 id="cruising-alerts" className={adult.sectionTitle}>

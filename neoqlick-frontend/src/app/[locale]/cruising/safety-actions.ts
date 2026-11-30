@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { routing, type AppLocale } from '@/i18n/routing';
 import {
@@ -19,6 +20,7 @@ import {
   parseTimerForm,
 } from '@/lib/cruising-safety';
 import type { FormState } from '@/lib/forms';
+import { appPath } from '@/lib/webapp-request';
 
 /**
  * Cruising's safety and health actions (architecture 4.15, phase 5): trusted contacts, the "Check
@@ -153,6 +155,22 @@ export async function endTimerAction(
   }
   refresh();
   return { status: 'success', message: t('ended') };
+}
+
+/**
+ * "I'm fine" on the overview: the timer's panel goes away when it ends, so the person lands on the
+ * overview with the confirmation (a status message that takes focus), not on a page that lost it.
+ */
+export async function endTimerFromOverviewAction(
+  locale: AppLocale,
+  previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const result = await endTimerAction(locale, previous, formData);
+  if (result.status === 'success') {
+    redirect(await appPath(`/${locale}/cruising/me?timerEnded=1`, locale));
+  }
+  return result;
 }
 
 /** Turns sexual health on (with its own consent) and saves it, or off (deleting it). */

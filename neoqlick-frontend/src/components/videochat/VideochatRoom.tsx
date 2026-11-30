@@ -342,6 +342,7 @@ export function VideochatRoom({
   const [weak, setWeak] = useState(false);
   const roomRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
   const [partnerTyping, setPartnerTyping] = useState(false);
   const [floats, setFloats] = useState<Array<{ id: number; emoji: string; mine: boolean }>>([]);
   const sounds = useSyncExternalStore(subscribeSounds, soundsOn, () => true);
@@ -431,6 +432,30 @@ export function VideochatRoom({
     if (remoteVideo.current) remoteVideo.current.srcObject = null;
   }, []);
 
+  /** Turns the camera and microphone off and forgets them: the room goes back to its start panel. */
+  const releaseMedia = useCallback(() => {
+    for (const track of stream.current?.getTracks() ?? []) track.stop();
+    stream.current = null;
+    if (localVideo.current) localVideo.current.srcObject = null;
+    setHasCamera(false);
+    setCanSwitch(false);
+    setSwitching(false);
+    setMicOn(true);
+    setCamOn(true);
+    setFacing('user');
+    setImmersive(false);
+    setLiked(false);
+    setHadPartner(false);
+    setChat([]);
+    setCanWiden(false);
+    setWeak(false);
+    // Nobody can answer a call or an invitation any more, and nobody is calling.
+    setRing(null);
+    showInvite(null);
+    enterGroup(null);
+  }, [enterGroup, setRing, showInvite]);
+
+  /** The connection is over for good (replaced, suspended, a ticket refused, retries used up). */
   const shutdown = useCallback(
     (finalPhase: Phase) => {
       closingOnPurpose.current = true;
@@ -438,9 +463,10 @@ export function VideochatRoom({
       closePeer();
       socket.current?.close();
       socket.current = null;
+      if (finalPhase === 'closed') releaseMedia();
       setPhase(finalPhase);
     },
-    [closePeer],
+    [closePeer, releaseMedia],
   );
 
   const flushCandidates = useCallback(async (connection: RTCPeerConnection) => {
@@ -764,7 +790,7 @@ export function VideochatRoom({
     const retryLater = () => {
       if (reconnectAttempt.current >= RECONNECT_ATTEMPTS) {
         setNotice({ key: 'connectionLost', tone: 'error' });
-        setPhase('closed');
+        shutdown('closed');
         return;
       }
       const delay =
@@ -785,7 +811,7 @@ export function VideochatRoom({
         key: result.reason === 'suspended' ? 'suspended' : 'ticketError',
         tone: 'error',
       });
-      setPhase('closed');
+      shutdown('closed');
       if (result.reason === 'signed-out' || result.reason === 'suspended') {
         // The page shows the sign-in, or the suspension and the appeal form.
         window.location.reload();
@@ -837,7 +863,7 @@ export function VideochatRoom({
       }
     };
     ws.onclose = lost;
-  }, [closePeer, enterGroup, getTicketAction, onMessage, showInvite, wsUrl]);
+  }, [closePeer, enterGroup, getTicketAction, onMessage, shutdown, showInvite, wsUrl]);
 
   useEffect(() => {
     connectRef.current = connect;
@@ -848,6 +874,7 @@ export function VideochatRoom({
       setNotice({ key: 'unsupported', tone: 'error' });
       return;
     }
+    reconnectAttempt.current = 0;
     try {
       stream.current ??= await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
     } catch (error) {
@@ -1156,6 +1183,8 @@ export function VideochatRoom({
   const wasLive = useRef(false);
   useEffect(() => {
     if (live && !wasLive.current) stageRef.current?.focus({ preventScroll: true });
+    // The controls went (the connection is over): the way back is the start panel's button.
+    if (!live && wasLive.current) startButton.current?.focus({ preventScroll: true });
     wasLive.current = live;
   }, [live]);
   // Full screen has no way out without the controls: back to the start panel leaves it.
@@ -1280,11 +1309,12 @@ export function VideochatRoom({
                   <h1 className={styles.startTitle}>{t('startTitle')}</h1>
                   <p>{t('startLead')}</p>
                   <button
+                    ref={startButton}
                     type="button"
                     className={styles.primary}
-                    onClick={() => void (hasCamera && phase === 'closed' ? connect() : start())}
+                    onClick={() => void start()}
                   >
-                    {phase === 'closed' && hasCamera ? t('retry') : t('start')}
+                    {phase === 'closed' ? t('retry') : t('start')}
                   </button>
                   <Link href="/videochat/settings" className={styles.startLink}>
                     {t('checkFilters')}

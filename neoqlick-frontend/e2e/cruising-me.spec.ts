@@ -1,5 +1,14 @@
 import { expect, test, type BrowserContext } from '@playwright/test';
-import { accountId, API_URL, createNeoqlickUser, mailTo, neoqlickUrl, runTag } from './helpers';
+import {
+  ADMIN,
+  accountId,
+  anonymousIp,
+  API_URL,
+  createNeoqlickUser,
+  mailTo,
+  neoqlickUrl,
+  runTag,
+} from './helpers';
 
 /*
  * Cruising's /me (architecture 10.5.1, point 5): an overview and one page per section, each behind
@@ -138,9 +147,14 @@ test('the overview, a page per section, the old anchors and the forms', async ({
     await expect(page).toHaveURL(destination);
     await expect(page.locator(target)).toBeVisible();
   }
+  // "I'm fine" on the overview: the panel goes, a status message stays and takes focus.
+  await page.goto('/es/me');
+  await page.getByRole('button', { name: /Estoy bien/ }).click();
+  await expect(page).toHaveURL(/\/es\/me\?timerEnded=1$/);
+  const confirmation = page.getByRole('status').filter({ hasText: 'Temporizador terminado' });
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation.locator('xpath=..')).toBeFocused();
   // Once the timer is over, its anchor leads to the safety page that has the timer's panel.
-  const ended = await request.delete(`${API_URL}/cruising/timer`, { headers: auth });
-  expect(ended.ok()).toBeTruthy();
   await page.goto('/es/me#timer');
   await expect(page).toHaveURL(/\/es\/me\/safety#timer$/);
   await expect(page.locator('section#timer')).toBeVisible();
@@ -180,5 +194,22 @@ test('the overview, a page per section, the old anchors and the forms', async ({
     await signedOut.goto(`/es/me/${section}`);
     await expect(signedOut).toHaveURL(/\/login\?next=/);
     await expect(signedOut).not.toHaveURL(/\/es\/me\/[a-z]+$/);
+  }
+
+  // An account that cannot enter Cruising yet (the seeded administrator has no username) gets the
+  // gate on every page: an old fragment must not bounce it between two pages.
+  const login = await request.post(`${API_URL}/auth/login`, {
+    headers: anonymousIp(),
+    data: ADMIN,
+  });
+  const adminToken = ((await login.json()) as { accessToken: string }).accessToken;
+  const guest = await browser.newContext({ baseURL: base });
+  open.push(guest);
+  await guest.addCookies([{ name: 'cq_at', value: adminToken, url: base, httpOnly: true }]);
+  const bare = await guest.newPage();
+  for (const fragment of ['#me-media', '#me-verification', '#me-album', '#timer']) {
+    await bare.goto(`/es/me${fragment}`);
+    await bare.waitForTimeout(800);
+    await expect(bare).toHaveURL(new RegExp(`/es/me${fragment}$`));
   }
 });

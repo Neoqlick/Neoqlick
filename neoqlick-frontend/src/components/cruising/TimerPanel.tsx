@@ -4,6 +4,7 @@ import {
   extendTimerAction,
   startTimerAction,
 } from '@/app/[locale]/cruising/safety-actions';
+import type { FormAction } from '@/components/app/ActionForm';
 import adult from '@/components/adult/adult.module.css';
 import { ActionForm, FormCheckbox, FormSelect, FormTextarea } from '@/components/app/ActionForm';
 import { SubmitButton } from '@/components/ui/SubmitButton';
@@ -47,10 +48,13 @@ export async function RunningTimer({
   locale,
   timer,
   idPrefix,
+  endAction,
 }: {
   locale: AppLocale;
   timer: CruisingTimer;
   idPrefix: string;
+  /** "I'm fine", when the page needs its own follow-up (default: a message in place). */
+  endAction?: FormAction;
 }) {
   const t = await getTranslations({ locale, namespace: 'CruisingSafety.timer' });
   const durationLabel = durationLabeller(t);
@@ -79,7 +83,7 @@ export async function RunningTimer({
         )}
       </p>
       <div className={styles.timerActions}>
-        <ActionForm action={endTimerAction.bind(null, locale)}>
+        <ActionForm action={endAction ?? endTimerAction.bind(null, locale)}>
           <SubmitButton pendingLabel={t('ending')}>{t('end')}</SubmitButton>
         </ActionForm>
         <ActionForm action={extendTimerAction.bind(null, locale)} className={styles.inlineForm}>

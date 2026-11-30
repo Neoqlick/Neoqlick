@@ -1,7 +1,10 @@
 import { getTranslations } from 'next-intl/server';
 import { MeFragmentRedirect } from '@/components/cruising/MeFragmentRedirect';
 import { ProfileHeader } from '@/components/cruising/ProfileHeader';
+import { FocusOnMount } from '@/components/cruising/FocusOnMount';
 import { RunningTimer } from '@/components/cruising/TimerPanel';
+import { endTimerFromOverviewAction } from '../safety-actions';
+import { firstParam } from '@/lib/format';
 import card from '@/components/cruising/CruisingCard.module.css';
 import styles from '@/components/cruising/CruisingProfile.module.css';
 import { Alert } from '@/components/ui/Alert';
@@ -17,24 +20,34 @@ import { loadMe, MeFrame, meMetadata } from './shell';
 export const generateMetadata = ({ params }: { params: Promise<{ locale: string }> }) =>
   meMetadata(params);
 
-type PageProps = { params: Promise<{ locale: string }> };
+type PageProps = {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ timerEnded?: string | string[] }>;
+};
 
 /**
  * My Cruising profile, the overview (architecture 10.5.1, point 5): a running safety timer, how
  * others see me, what my profile misses and the pages of its sections. The timer keeps its old
  * `#timer` anchor, which the safety emails and pushes link to.
  */
-export default async function CruisingMePage({ params }: PageProps) {
+export default async function CruisingMePage({ params, searchParams }: PageProps) {
   const context = await loadMe(params);
   if (!context.ok) return context.gate;
   const { locale, status } = context;
   const t = await getTranslations({ locale, namespace: 'Cruising.me' });
   const tt = await getTranslations({ locale, namespace: 'CruisingSafety.timer' });
   const profile = status.profile;
-  const [timer, media] = await Promise.all([
-    profile ? getMyTimer().catch(() => null) : Promise.resolve(null),
+  // Any member can run a timer, a username or not; when it cannot be read, say so and point to it.
+  const [timerResult, media] = await Promise.all([
+    getMyTimer().then(
+      (value) => ({ ok: true as const, value }),
+      () => ({ ok: false as const, value: null }),
+    ),
     profile?.nickname ? getMyCruisingMedia().catch(() => null) : Promise.resolve(null),
   ]);
+
+  const timer = timerResult.value;
+  const timerEnded = Boolean(firstParam((await searchParams).timerEnded));
 
   // What others see: the public album's live items, the cover first.
   const publicItems = (media?.items ?? []).filter(
@@ -54,7 +67,12 @@ export default async function CruisingMePage({ params }: PageProps) {
 
   return (
     <MeFrame locale={locale} status={status} title={t('title')} lead={t('lead')}>
-      <MeFragmentRedirect />
+      <MeFragmentRedirect sections={sections} />
+      {timerEnded ? (
+        <FocusOnMount>
+          <Alert tone="success">{tt('ended')}</Alert>
+        </FocusOnMount>
+      ) : null}
       {profile?.nickname ? null : (
         <Alert tone="warning">
           {t.rich('needUsername', {
@@ -63,12 +81,29 @@ export default async function CruisingMePage({ params }: PageProps) {
         </Alert>
       )}
 
-      {timer ? (
+      {!timerResult.ok ? (
         <section id="timer" className={panel} aria-labelledby="me-timer">
           <h2 id="me-timer" className={card.title}>
             {tt('title')}
           </h2>
-          <RunningTimer locale={locale} timer={timer} idPrefix="me-timer" />
+          <p className={styles.muted}>{tt('loadError')}</p>
+          <p>
+            <Link href={meHref('safety', 'timer')} className={styles.link}>
+              {t('sections.safety')}
+            </Link>
+          </p>
+        </section>
+      ) : timer ? (
+        <section id="timer" className={panel} aria-labelledby="me-timer">
+          <h2 id="me-timer" className={card.title}>
+            {tt('title')}
+          </h2>
+          <RunningTimer
+            locale={locale}
+            timer={timer}
+            idPrefix="me-timer"
+            endAction={endTimerFromOverviewAction.bind(null, locale)}
+          />
         </section>
       ) : null}
 
