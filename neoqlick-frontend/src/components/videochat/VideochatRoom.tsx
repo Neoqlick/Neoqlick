@@ -107,6 +107,9 @@ type NoticeKey =
   | 'reported'
   | 'blocked'
   | 'noPartner'
+  | 'blockFailed'
+  | 'reportFailed'
+  | 'reportBlockFailed'
   | 'rateLimited'
   | 'replaced'
   | 'suspended'
@@ -666,7 +669,8 @@ export function VideochatRoom({
             return;
           }
           setNotice({ key: message.type, tone: 'info' });
-          searchAgain();
+          // Someone who pressed Stop (or whose call is over) stays stopped.
+          if (!paused.current) searchAgain();
           return;
         case 'online':
           setOnlineCount(message.count);
@@ -762,6 +766,29 @@ export function VideochatRoom({
             shutdown('closed');
           } else if (message.code === 'rate-limited') {
             setNotice({ key: 'rateLimited', tone: 'error' });
+          } else if (
+            message.code === 'block-failed' ||
+            message.code === 'report-failed' ||
+            message.code === 'report-block-failed'
+          ) {
+            // Nothing was promised: out of the call or group, stopped, no search. Block and
+            // Report stay on for the same person (the server keeps them apart meanwhile).
+            enterGroup(null);
+            setRing(null);
+            closePeer();
+            setChat([]);
+            setHadPartner(true);
+            paused.current = true;
+            setPhase('stopped');
+            setNotice({
+              key:
+                message.code === 'block-failed'
+                  ? 'blockFailed'
+                  : message.code === 'report-failed'
+                    ? 'reportFailed'
+                    : 'reportBlockFailed',
+              tone: 'error',
+            });
           } else if (message.code === 'no-partner') {
             setNotice({ key: 'noPartner', tone: 'info' });
           } else if (message.code === 'not-contact') {

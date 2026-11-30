@@ -338,3 +338,67 @@ describe('the room when the connection is over', () => {
     expect(document.activeElement).toBe(start);
   });
 });
+
+const says = (message: object) => act(async () => FakeSocket.instances[0]!.serverSays(message));
+const joins = () =>
+  FakeSocket.instances[0]!.sent.filter(
+    (line) => (JSON.parse(line) as { type: string }).type === 'join',
+  ).length;
+
+describe('a block or a report that could not be saved', () => {
+  it.each([
+    ['block-failed', 'blockFailed'],
+    ['report-failed', 'reportFailed'],
+    ['report-block-failed', 'reportBlockFailed'],
+  ])(
+    '%s: stopped, no search, the text says to try again, Block and Report stay on',
+    async (code, key) => {
+      await startRoom();
+      await says({ type: 'ready' });
+      const before = joins();
+      await says({ type: 'error', code });
+      expect(text()).toContain(key);
+      expect(joins()).toBe(before);
+      expect(button('block')?.hasAttribute('disabled')).toBe(false);
+      expect(button('report')?.hasAttribute('disabled')).toBe(false);
+      // Pressing Block again asks the server for the same person (it keeps the last one).
+      await click('block');
+      expect(FakeSocket.instances[0]!.sent.map((line) => JSON.parse(line).type)).toContain('block');
+    },
+  );
+
+  it('inside a group: out of the group, stopped, no search', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says({ type: 'group', groupId: 'g', self: 's', members: [] });
+    expect(text()).toContain('group');
+    const before = joins();
+    await says({ type: 'error', code: 'block-failed' });
+    expect(text()).not.toContain('group');
+    expect(text()).toContain('blockFailed');
+    expect(joins()).toBe(before);
+    // Out of the group for real: a later answer is not read as one from inside a group.
+    await says({ type: 'reported' });
+    expect(text()).toContain('reported');
+    expect(text()).not.toContain('groupReported');
+  });
+
+  it('blocked or reported while stopped shows only the notice: no search starts', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await click('stop');
+    const before = joins();
+    await says({ type: 'blocked' });
+    await says({ type: 'reported' });
+    expect(joins()).toBe(before);
+    expect(text()).toContain('reported');
+  });
+
+  it('blocked while searching still searches again', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    const before = joins();
+    await says({ type: 'blocked' });
+    expect(joins()).toBe(before + 1);
+  });
+});
