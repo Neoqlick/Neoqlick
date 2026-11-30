@@ -549,6 +549,10 @@ From the audit of 2026-11-30, in five pull requests. All of it meets WCAG 2.2 AA
 
 Public pages carry metadata, canonical, hreflang, JSON-LD where useful, `rating: adult`, and per-host `robots.txt`/`sitemap.xml`. Account pages, rooms, matches, contacts, settings and images are `noindex` and disallowed. Each app's manifest (`name`, `start_url` the app's home, `display: standalone`, `theme_color` `#7C3AED`, white background, the Neoqlick icons) installs it; the browser's install prompt is offered in the settings. Service workers only show notifications and, for Cruising, cache an offline page and the app shell, never personal data.
 
+### 10.7 The portal links to Cruising's cities and the apps' footers to each other
+
+The portal's home has a "Cities" block with the twelve cities that have the most places (ties by name) and how many each has, each a link to its page on Cruising's host in the page's language ("Cruising in Barcelona"), and a link to all places. The data is the public `GET /cruising/places`, read on the server, cached five minutes, with no visitor headers and a hard 2 s limit for the whole call (after a failure the API is not asked again for 20 s); when the API fails or answers no city, the block is left out and the page still answers 200. Every app's footer also links to the portal and to the other two apps (plain links, not prefetched, as they are other hosts), in the languages of the target host.
+
 ## 11. Security headers and Content Security Policy
 
 `src/lib/security-headers.ts` builds every host's headers; `src/proxy.ts` sends the per-response CSP with a nonce; `next.config.ts` sends the static headers.

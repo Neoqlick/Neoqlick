@@ -1237,7 +1237,9 @@
       "copyright": "© {year} Neoqlick",
       "terms": "Condiciones",
       "privacy": "Privacidad",
-      "contact": "Contacto"
+      "contact": "Contacto",
+      "portal": "Neoqlick",
+      "appsLabel": "Apps de Neoqlick"
     }
   },
   "Swipe": {
@@ -3477,6 +3479,14 @@
     "terms": "Condiciones de uso",
     "safetyContact": "Contacto de seguridad",
     "adultNote": "Solo para adultos (+18).",
-    "copyright": "© {year} Neoqlick"
+    "copyright": "© {year} Neoqlick",
+    "cities": {
+      "eyebrow": "Ciudades",
+      "title": "Ciudades en el mapa",
+      "lead": "Encuentra lugares ciudad por ciudad, con valoraciones de otras personas adultas.",
+      "link": "Cruising en {city}",
+      "count": "{count, plural, one {# lugar} other {# lugares}}",
+      "all": "Ver todos los lugares"
+    }
   }
 }

@@ -258,6 +258,41 @@ export async function getCruisingSpot(slug: string): Promise<CruisingSpotPublic 
   }
 }
 
+/** The whole call may take this long: the fetch cache's lock can outlast the abort signal. */
+const PORTAL_PLACES_LIMIT_MS = 2000;
+
+/** After a failure the API isn't asked again for this long, so a hanging API can't slow every request. */
+const PORTAL_PLACES_PAUSE_MS = 20_000;
+
+let portalPlacesPausedUntil = 0;
+
+/**
+ * The places list for the portal's home: public, cached like the other callers, no visitor
+ * headers, a hard 2 seconds for the whole call. Null when the API fails or is slow, and then it
+ * isn't asked again for 20 seconds: the block is left out meanwhile.
+ */
+export async function getPortalPlaces(): Promise<CruisingPlaces | null> {
+  if (Date.now() < portalPlacesPausedUntil) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const request = apiFetch<CruisingPlaces>('/cruising/places', {
+      revalidate: 300,
+      signal: AbortSignal.timeout(PORTAL_PLACES_LIMIT_MS),
+    });
+    // If the timer wins, the request's later rejection must not go unhandled.
+    request.catch(() => undefined);
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('timeout')), PORTAL_PLACES_LIMIT_MS);
+    });
+    return await Promise.race([request, timeout]);
+  } catch {
+    portalPlacesPausedUntil = Date.now() + PORTAL_PLACES_PAUSE_MS;
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function getCruisingPlaces() {
   return apiFetch<CruisingPlaces>('/cruising/places', { revalidate: 300 });
 }
