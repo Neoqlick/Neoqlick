@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Env } from './env.schema.js';
+import type { Env, SocialFeatureKey } from './env.schema.js';
 import { WEBAPPS, type Webapp } from '../common/webapps.js';
 
 /** Typed, read-only accessors over the validated environment. */
@@ -33,6 +33,16 @@ export class AppConfigService {
   /** Where emails are also written in tests (browser tests read them); never outside tests. */
   get mailOutboxDir(): string | undefined {
     return this.isTest ? this.get('MAIL_OUTBOX_DIR') : undefined;
+  }
+
+  /** Social features forced off by `SWIPE_SOCIAL_KILL`. */
+  get socialKill(): readonly SocialFeatureKey[] {
+    return this.get('SWIPE_SOCIAL_KILL') ?? [];
+  }
+
+  /** Social features the owner confirmed for INVITED and EVERYONE (`SWIPE_SOCIAL_LAUNCH_OK`). */
+  get socialLaunchOk(): readonly SocialFeatureKey[] {
+    return this.get('SWIPE_SOCIAL_LAUNCH_OK') ?? [];
   }
 
   get port(): number {

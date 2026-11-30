@@ -49,6 +49,7 @@ import {
   type VoteInput,
 } from './swipe.schemas.js';
 import { SwipePushService } from './swipe-push.service.js';
+import { SwipeSocialService, type SocialStatus } from './swipe-social.service.js';
 import {
   SwipeService,
   type AlbumPhotoView,
@@ -82,6 +83,7 @@ export class SwipeController {
   constructor(
     private readonly swipe: SwipeService,
     private readonly push: SwipePushService,
+    private readonly social: SwipeSocialService,
   ) {}
 
   /** The VAPID key this browser subscribes with; null while notifications are off. */
@@ -111,8 +113,12 @@ export class SwipeController {
   }
 
   @Get('me')
-  status(@CurrentUser() user: AuthUser): Promise<SwipeStatus> {
-    return this.swipe.status(user.id);
+  async status(@CurrentUser() user: AuthUser): Promise<SwipeStatus & { social: SocialStatus }> {
+    const [status, social] = await Promise.all([
+      this.swipe.status(user.id),
+      this.social.social(user),
+    ]);
+    return { ...status, social };
   }
 
   /** Confirms 18+ (the date of birth is checked, not stored) and accepts the rules. */
