@@ -192,6 +192,58 @@ describe('a block and a match at the same instant (e2e)', () => {
     return { held, restore: () => spy.mockRestore() };
   }
 
+  /**
+   * Like `slowBlock`, but the blocks keep their transactions (and the pair locks) open until
+   * `release()` is called, not for a fixed time: what the test does while they are held then never
+   * depends on how fast the machine is. `held` resolves once all `blocks` hold their lock.
+   */
+  function gatedBlock(blocks: number) {
+    const store = safety.stores.VIDEOCHAT;
+    const original = store.applyBlock.bind(store);
+    let open = 0;
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let hold!: () => void;
+    const held = new Promise<void>((resolve) => (hold = resolve));
+    const spy = vi
+      .spyOn(store, 'applyBlock')
+      .mockImplementation(async (...args: Parameters<typeof original>) => {
+        await original(...args);
+        open += 1;
+        if (open >= blocks) hold();
+        await released;
+      });
+    return { held, release, restore: () => spy.mockRestore() };
+  }
+
+  /** Sessions of this database waiting for an advisory lock (the pair locks) right now. */
+  async function lockWaiters(): Promise<number> {
+    const rows = await prisma.$queryRaw<Array<{ n: bigint }>>`
+      SELECT count(*) AS n FROM pg_locks
+      WHERE locktype = 'advisory' AND NOT granted
+        AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`;
+    return Number(rows[0]?.n ?? 0);
+  }
+
+  /**
+   * Waits until every attempt is either blocked on a pair lock or already over, so that what the
+   * block commits next is what they meet (and never the other way round).
+   */
+  async function untilWaitingOrSettled(attempts: Array<Promise<unknown>>) {
+    let settled = 0;
+    for (const attempt of attempts)
+      void attempt.then(
+        () => (settled += 1),
+        () => (settled += 1),
+      );
+    const deadline = Date.now() + 15_000;
+    while (settled < attempts.length && (await lockWaiters()) < attempts.length - settled) {
+      if (Date.now() > deadline)
+        throw new Error('the attempts neither waited for the lock nor ended');
+      await sleep(10);
+    }
+  }
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
@@ -300,20 +352,30 @@ describe('a block and a match at the same instant (e2e)', () => {
         created: true,
       });
 
-      const slow = slowBlock(500, 2);
-      const blocking = Promise.all([
-        safety.block(a.id, b.id, 'CRUISING'),
-        safety.block(c.id, d.id, 'CRUISING'),
-      ]);
-      await slow.held;
-      const attempts = await Promise.allSettled([
-        album.share(b.id, a.name),
-        album.share(a.id, b.name),
-        cruising.openConversation(d.id, c.name),
-        cruising.openConversation(c.id, d.name),
-      ]);
-      await blocking;
-      slow.restore();
+      const gate = gatedBlock(2);
+      let attempts: PromiseSettledResult<unknown>[];
+      try {
+        const blocking = Promise.all([
+          safety.block(a.id, b.id, 'CRUISING'),
+          safety.block(c.id, d.id, 'CRUISING'),
+        ]);
+        await Promise.race([gate.held, blocking]);
+        const running = [
+          album.share(b.id, a.name),
+          album.share(a.id, b.name),
+          cruising.openConversation(d.id, c.name),
+          cruising.openConversation(c.id, d.name),
+        ];
+        const settled = Promise.allSettled(running);
+        // Only now do the blocks commit: every attempt is waiting for the lock they hold.
+        await untilWaitingOrSettled(running);
+        gate.release();
+        attempts = await settled;
+        await blocking;
+      } finally {
+        gate.release();
+        gate.restore();
+      }
       for (const attempt of attempts) {
         expect(attempt.status).toBe('rejected');
         expect((attempt as PromiseRejectedResult).reason).toBeInstanceOf(NotFoundException);
