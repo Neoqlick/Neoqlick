@@ -117,7 +117,7 @@ export function SwipeChat({
     new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
   return (
-    <div className={styles.chat}>
+    <div className={styles.chat} data-tabbar-hidden>
       <div className={styles.chatHeader}>
         <div>
           <h1 className={styles.chatTitle}>

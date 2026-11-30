@@ -8,17 +8,21 @@ import styles from './AppFrame.module.css';
 export function AppFrame({
   header,
   footer,
+  tabbar,
   children,
 }: {
   header: ReactNode;
   footer: ReactNode;
+  /** A bottom bar under 64rem (Swipe's tabs); the frame leaves room for it. */
+  tabbar?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className={styles.frame}>
+    <div className={tabbar ? `${styles.frame} ${styles.withTabbar}` : styles.frame}>
       {header}
       <main className={styles.main}>{children}</main>
       {footer}
+      {tabbar}
     </div>
   );
 }

@@ -8,6 +8,24 @@
   flex-direction: column;
 }
 
+/* Room for Swipe's bottom bar (3.5rem, its hairline and the device's safe area) so it never covers content. */
+/* (In a very short window, under 20rem high, the bar is in the flow and reserves nothing.) */
+@media (max-width: 63.999rem) and (min-height: 20.001rem) {
+  .withTabbar {
+    padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* A page that hides the bar (the chat, with its composer) needs no room for it. */
+  .withTabbar:has([data-tabbar-hidden]) {
+    padding-bottom: 0;
+  }
+
+  /* A focused control scrolled into view stays clear of the bar (WCAG 2.4.11). */
+  :global(html):has(.withTabbar):not(:has([data-tabbar-hidden])) {
+    scroll-padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px) + var(--space-4));
+  }
+}
+
 .main {
   flex: 1;
   width: 100%;

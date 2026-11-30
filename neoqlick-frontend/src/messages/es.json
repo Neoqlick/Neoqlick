@@ -1242,6 +1242,11 @@
       "appsLabel": "Apps de Neoqlick"
     }
   },
+  "SwipeTabs": {
+    "now": "Ahora",
+    "create": "Crear",
+    "label": "Secciones de Swipe"
+  },
   "Swipe": {
     "metaTitle": "Swipe +18",
     "metaDescription": "Fotos íntimas de adultos que las comparten por voluntad propia. Desliza, da like y haz match. Solo para mayores de 18.",

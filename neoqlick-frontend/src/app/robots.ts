@@ -11,7 +11,19 @@ const ACCOUNT_PAGES = ['/*/admin', '/*/login', '/*/forgot-password', '/*/reset-p
 /** Account-only pages of each web app. */
 const APP_PRIVATE_PAGES = {
   videochat: ['/*/room', '/*/contacts', '/*/settings', '/*/videochat/'],
-  swipe: ['/*/deck', '/*/photos', '/*/matches', '/*/img/', '/*/swipe/'],
+  swipe: [
+    '/*/deck',
+    '/*/photos',
+    '/*/matches',
+    '/*/img/',
+    '/*/swipe/',
+    // Flash and Now (architecture 10.8): the viewer, its image route and the account-only pages.
+    '/*/flash/',
+    '/*/flash-file/',
+    '/*/create',
+    '/*/now',
+    '/*/notices',
+  ],
   // The map's data route is for the page, not for crawlers.
   cruising: [
     '/*/new',

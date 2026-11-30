@@ -6,7 +6,8 @@ import { APP_NAMESPACES, ClientMessages } from '@/i18n/ClientMessages';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { AppFrame } from '@/components/layout/AppFrame';
 import { AppFooter } from '@/components/layout/AppFooter';
-import { swipeMenu } from '@/lib/app-menus';
+import { socialFlags, swipeMenu } from '@/lib/app-menus';
+import { SwipeTabBar } from '@/components/swipe/SwipeTabBar';
 import { WebappProvider } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { getSwipeStatus } from '@/lib/api/swipe';
@@ -59,16 +60,20 @@ export default async function SwipeLayout({ children, params }: LayoutProps) {
   // The menu's user card: the profile once entered (with a profile), and the verified badge.
   let entered = false;
   let verified = false;
+  // Which social features are on (a missing field or a failed call is off).
+  let social: { flash?: boolean; now?: boolean } = {};
   if (user) {
     try {
       const status = await getSwipeStatus();
       entered = status.allowed && status.profile !== null;
       verified = status.verification.status === 'APPROVED';
+      social = socialFlags(status.social);
     } catch {
       // The frame still works when Swipe's state can't be read.
     }
   }
 
+  const config = swipeMenu(locale, { signedIn: Boolean(user), entered, social });
   const webapp = (await requestWebapp()) === 'swipe' ? 'swipe' : null;
 
   return (
@@ -79,13 +84,14 @@ export default async function SwipeLayout({ children, params }: LayoutProps) {
             <AppHeader
               app="swipe"
               locale={locale}
-              config={swipeMenu(locale, { signedIn: Boolean(user), entered })}
+              config={config}
               user={user}
               verified={verified}
               adult
             />
           }
           footer={<AppFooter app="swipe" locale={locale} />}
+          tabbar={config.tabs?.length ? <SwipeTabBar items={config.tabs} /> : undefined}
         >
           {children}
         </AppFrame>
