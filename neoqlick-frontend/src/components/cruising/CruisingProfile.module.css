@@ -109,7 +109,7 @@
   width: 5.5rem;
   height: 5.5rem;
   border-radius: 50%;
-  border: 4px solid var(--surface);
+  border: 4px solid var(--surface-raised);
   background: var(--surface-soft);
   color: var(--link-strong);
   font-family: var(--font-family-display);

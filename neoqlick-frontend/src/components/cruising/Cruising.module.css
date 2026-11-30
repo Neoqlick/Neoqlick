@@ -922,18 +922,10 @@ button.marker {
   overflow: visible;
 }
 
-.markerActive::after,
-.legendActive {
-  border: 3px solid var(--link);
-  border-radius: 50%;
-}
-
 /* On the map's light tiles the ring is the brand violet in both themes. */
 .markerActive::after {
-  border-color: var(--color-brand);
-}
-
-.markerActive::after {
+  border: 3px solid var(--color-brand);
+  border-radius: 50%;
   content: '';
   position: absolute;
   inset: -7px;
@@ -942,6 +934,8 @@ button.marker {
 }
 
 .legendActive {
+  border: 3px solid var(--link);
+  border-radius: 50%;
   background: var(--surface-raised);
 }
 
@@ -1270,6 +1264,13 @@ button.marker {
   color: var(--text-muted);
 }
 
+/* Inside the button: around it the ring would fall on the light tiles. */
+.map :global(.leaflet-bar a:focus-visible),
+.miniMap :global(.leaflet-bar a:focus-visible),
+.cityMap :global(.leaflet-bar a:focus-visible) {
+  outline-offset: -3px;
+}
+
 .map :global(.leaflet-popup-content-wrapper),
 .map :global(.leaflet-popup-tip),
 .miniMap :global(.leaflet-popup-content-wrapper),
@@ -1284,6 +1285,15 @@ button.marker {
 .miniMap:global(.leaflet-container) :global(a.leaflet-popup-close-button),
 .cityMap:global(.leaflet-container) :global(a.leaflet-popup-close-button) {
   color: var(--text-muted);
+}
+
+.map:global(.leaflet-container) :global(a.leaflet-popup-close-button:hover),
+.map:global(.leaflet-container) :global(a.leaflet-popup-close-button:focus),
+.miniMap:global(.leaflet-container) :global(a.leaflet-popup-close-button:hover),
+.miniMap:global(.leaflet-container) :global(a.leaflet-popup-close-button:focus),
+.cityMap:global(.leaflet-container) :global(a.leaflet-popup-close-button:hover),
+.cityMap:global(.leaflet-container) :global(a.leaflet-popup-close-button:focus) {
+  color: var(--text);
 }
 
 .map:global(.leaflet-container) :global(.leaflet-control-attribution),
