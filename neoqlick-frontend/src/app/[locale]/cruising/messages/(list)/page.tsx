@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import styles from '@/components/cruising/Cruising.module.css';
 import { MemberName } from '@/components/cruising/MemberName';
 import { Alert } from '@/components/ui/Alert';
@@ -38,13 +40,17 @@ export default async function CruisingMessagesPage({ params, searchParams }: Pag
   const conversations = await listCruisingConversations();
 
   return (
-    <>
+    <div className={adult.flow}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       {firstParam(query.left) ? <Alert tone="success">{t('left')}</Alert> : null}
       {firstParam(query.blocked) ? <Alert tone="success">{t('blockedDone')}</Alert> : null}
       {conversations.length === 0 ? (
-        <p>{t('empty')}</p>
+        <EmptyState
+          title={t('emptyTitle')}
+          body={t('emptyBody')}
+          action={<Button href="/cruising/map">{t('emptyAction')}</Button>}
+        />
       ) : (
         <ul className={styles.convList}>
           {conversations.map((conversation) => {
@@ -79,6 +85,6 @@ export default async function CruisingMessagesPage({ params, searchParams }: Pag
           })}
         </ul>
       )}
-    </>
+    </div>
   );
 }

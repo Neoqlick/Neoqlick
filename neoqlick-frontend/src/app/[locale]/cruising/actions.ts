@@ -523,7 +523,7 @@ export async function blockMemberAction(
     return { status: 'error', message: t('error') };
   }
   refreshAll(locale);
-  redirect(await appPath(`/${locale}/cruising/me?blocked=1`, locale));
+  redirect(await appPath(`/${locale}/cruising/me/privacy?blocked=1`, locale));
 }
 
 /** Lifts one of my blocks. */

@@ -253,10 +253,11 @@
   }
 }
 
-/* Leaflet's zoom buttons are 30 px: 44 px on touch screens. */
-@media (pointer: coarse) {
-  .map :global(.leaflet-bar a),
-  .miniMap :global(.leaflet-bar a) {
+/* Leaflet's zoom buttons are 30 px: 44 px on touch screens and phones. */
+@media (pointer: coarse), (max-width: 48rem) {
+  /* Leaflet's own touch rule (.leaflet-touch .leaflet-bar a) has the same weight: one class more. */
+  .map :global(.leaflet-bar.leaflet-control a),
+  .miniMap :global(.leaflet-bar.leaflet-control a) {
     width: 44px;
     height: 44px;
     line-height: 44px;
@@ -286,8 +287,8 @@
   }
 }
 
-@media (pointer: coarse) {
-  .cityMap :global(.leaflet-bar a) {
+@media (pointer: coarse), (max-width: 48rem) {
+  .cityMap :global(.leaflet-bar.leaflet-control a) {
     width: 44px;
     height: 44px;
     line-height: 44px;

@@ -18,6 +18,11 @@
   border-top: 0;
 }
 
+/* The week's figures keep clear of the text that follows them. */
+.subsection:first-child:has(+ p) {
+  margin-bottom: var(--space-4);
+}
+
 .subsection h2 {
   margin: 0;
 }

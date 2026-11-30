@@ -597,7 +597,6 @@
       "sent": "Merci. Ton lieu attend sa vérification.",
       "saved": "Enregistré. S’il avait été refusé, il repart en vérification.",
       "propose": "Proposer un lieu",
-      "empty": "Tu n’as encore proposé aucun lieu.",
       "status": {
         "PENDING": "En vérification",
         "LIVE": "Publié",
@@ -632,7 +631,9 @@
       "alertsSave": "Enregistrer",
       "alertsSaving": "Enregistrement…",
       "alertsSaved": "Enregistré.",
-      "alertsError": "Impossible d’enregistrer. Réessaie."
+      "alertsError": "Impossible d’enregistrer. Réessaie.",
+      "emptyTitle": "Tu n’as encore proposé aucun lieu",
+      "emptyBody": "Tu connais un lieu qui manque ? Propose-le et l’équipe le vérifie avant de le publier."
     },
     "rules": {
       "title": "Règles",
@@ -695,7 +696,7 @@
     },
     "me": {
       "title": "Mon profil",
-      "lead": "Ce que voient les autres membres, ta présence, tes e-mails et les personnes que tu as bloquées.",
+      "lead": "Comment les autres te voient, ce qui manque à ton profil et où modifier chaque réglage.",
       "profileTitle": "Profil",
       "bio": "À propos de toi",
       "bioHint": "Jusqu’à 160 caractères. Texte uniquement : pas de photos, de numéros de téléphone, d’e-mails ni de liens.",
@@ -704,7 +705,7 @@
       "countryNone": "Non affiché",
       "lookingFor": "Je cherche",
       "showAge": "Afficher mon âge",
-      "showAgeHint": "Les membres qui ouvrent ton profil voient ton âge. Ta date de naissance n’est jamais enregistrée ni affichée.",
+      "showAgeHint": "Les membres qui ouvrent ton profil voient ton âge. Seule ton année de naissance est conservée, pour le filtre d’âge. Ta date de naissance complète n’est jamais enregistrée ni affichée.",
       "save": "Enregistrer",
       "saving": "Enregistrement…",
       "saved": "Enregistré.",
@@ -744,11 +745,11 @@
       "sectionsLabel": "Sections du profil",
       "sections": {
         "profile": "Profil",
-        "photos": "Photos et vidéos",
         "verification": "Vérification",
         "notifications": "Notifications",
         "safety": "Sécurité",
-        "privacy": "Confidentialité"
+        "privacy": "Confidentialité",
+        "media": "Photos et vidéos"
       },
       "previewTitle": "Comment les autres te voient",
       "completeTitle": "Profil complété",
@@ -769,7 +770,18 @@
       "accountSettings": "Paramètres du compte",
       "yourName": "Ton nom d’utilisateur : @{nickname}. C’est le même dans les trois applis ; change-le dans <link>le profil de ton compte</link>.",
       "countryShared": "Partagé avec Swipe et Videochat : il est enregistré sur ton compte.",
-      "needUsername": "Il te faut un nom d’utilisateur pour signaler ta présence, donner ton avis sur des lieux et écrire à d’autres membres : choisis-le dans <link>le profil de ton compte</link>."
+      "needUsername": "Il te faut un nom d’utilisateur pour signaler ta présence, donner ton avis sur des lieux et écrire à d’autres membres : choisis-le dans <link>le profil de ton compte</link>.",
+      "overview": "Aperçu",
+      "sectionsTitle": "Tes sections",
+      "detailsTitle": "Tes informations",
+      "sectionLeads": {
+        "profile": "Ta bio, ton pays, ce que tu cherches et la langue de tes e-mails.",
+        "media": "Tes photos et vidéos, et qui peut voir ton album privé.",
+        "verification": "Le badge qui montre que tu es bien la personne de tes photos.",
+        "notifications": "Alertes sur cet appareil, e-mails, lieux favoris et visites.",
+        "safety": "Ta présence, « Veille sur moi » et tes contacts de confiance.",
+        "privacy": "Santé sexuelle, membres bloqués, tes données et ton compte."
+      }
     },
     "presence": {
       "title": "Sur place",
@@ -834,13 +846,15 @@
     "messages": {
       "title": "Messages",
       "lead": "Tes conversations avec les autres membres, les plus récentes en premier.",
-      "empty": "Pas encore de conversations. Ouvre le profil d’un membre pour lui dire bonjour.",
       "unread": "Non lu",
       "you": "Toi",
       "noMessages": "Pas encore de messages.",
       "left": "Tu as quitté la conversation. Elle a été supprimée pour vous deux.",
       "blockedDone": "Bloqué. La conversation a été supprimée.",
-      "error": "Une erreur s’est produite. Réessaie."
+      "error": "Une erreur s’est produite. Réessaie.",
+      "emptyTitle": "Pas encore de conversations",
+      "emptyBody": "Ouvre le profil d’un membre pour lui dire bonjour.",
+      "emptyAction": "Explorer la carte"
     },
     "chat": {
       "back": "Tous les messages",

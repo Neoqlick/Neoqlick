@@ -1,104 +1,55 @@
-import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import {
-  ActionForm,
-  FormCheckbox,
-  FormCheckboxGroup,
-  FormSelect,
-  FormTextarea,
-} from '@/components/app/ActionForm';
+import { MeFragmentRedirect } from '@/components/cruising/MeFragmentRedirect';
+import { ProfileHeader } from '@/components/cruising/ProfileHeader';
+import { FocusOnMount } from '@/components/cruising/FocusOnMount';
+import { RunningTimer } from '@/components/cruising/TimerPanel';
+import { endTimerFromOverviewAction } from '../safety-actions';
+import { firstParam } from '@/lib/format';
 import card from '@/components/cruising/CruisingCard.module.css';
 import styles from '@/components/cruising/CruisingProfile.module.css';
-import { InstallApp } from '@/components/videochat/InstallApp';
-import { AlbumGrantsPanel } from '@/components/cruising/AlbumShare';
-import { MediaManager } from '@/components/cruising/MediaManager';
-import { ProfileHeader } from '@/components/cruising/ProfileHeader';
-import { SafetyPanels } from '@/components/cruising/SafetyPanels';
-import { SectionNav } from '@/components/cruising/SectionNav';
-import { MemberContributions } from '@/components/cruising/MemberContributions';
-import { AdultBlocksList } from '@/components/adult/AdultBlocksList';
-import { VerificationUpload } from '@/components/cruising/VerificationUpload';
-import { VerifiedBadge } from '@/components/cruising/VerifiedBadge';
-import { PushToggle } from '@/components/videochat/PushToggle';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
-import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
-import { resolveCruisingLocale } from '@/i18n/locale';
-import { CRUISING_LOCALES, siteLocale } from '@/i18n/routing';
-import { LOCALE_NAMES } from '@/lib/locales';
-import { getCruisingStatus, getMyCruisingCheckIn, getMyCruisingMedia } from '@/lib/api/cruising';
-import { listAdultBlocks } from '@/lib/api/adult';
-import { getCruisingAlbumGrants } from '@/lib/api/cruising-rooms';
-import { getCruisingVisits } from '@/lib/api/cruising-notifications';
-import { countryOptions } from '@/lib/videochat-options';
-import { requireUser } from '@/lib/auth/session';
-import { LIMITS, LOOKING_FOR, memberHref, spotHref } from '@/lib/cruising';
-import { meSections, PROFILE_GAPS, profileCompleteness } from '@/lib/cruising-profile';
-import { NO_GRANTS } from '@/lib/cruising-rooms';
-import { firstParam, formatDate, formatDateTime } from '@/lib/format';
-import { requestWebapp } from '@/lib/webapp-request';
-import adult from '@/components/adult/adult.module.css';
-import {
-  cruisingPushSubscribeAction,
-  cruisingPushUnsubscribeAction,
-  emailAlertsAction,
-  endCheckInAction,
-  favoriteSettingsAction,
-  profileAction,
-  unblockAction,
-  uploadVerificationAction,
-} from '../actions';
-import { CruisingGate } from '../Gate';
-import { visitsSettingsAction } from '../notifications-actions';
-import { accountLanguageAction, reopenTourAction } from '../onboarding-actions';
+import { getMyCruisingMedia } from '@/lib/api/cruising';
+import { getMyTimer } from '@/lib/api/cruising-safety';
 import { accountUrl } from '@/lib/account-links';
+import { memberHref } from '@/lib/cruising';
+import { meHref, meSections, PROFILE_GAPS, profileCompleteness } from '@/lib/cruising-profile';
+import { loadMe, MeFrame, meMetadata } from './shell';
 
-/** Behind the account: kept out of search results. */
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export const generateMetadata = ({ params }: { params: Promise<{ locale: string }> }) =>
+  meMetadata(params);
 
 type PageProps = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ blocked?: string | string[] }>;
+  searchParams: Promise<{ timerEnded?: string | string[] }>;
 };
 
 /**
- * My Cruising profile (architecture 4.15, "Profile pages"): how others see me and what my profile
- * misses, then its sections under a sticky sub-nav: profile, photos and videos, verification,
- * notifications, safety and privacy. Every older anchor (`#timer`, `#health`, `#me-media`…) stays.
+ * My Cruising profile, the overview (architecture 10.5.1, point 5): a running safety timer, how
+ * others see me, what my profile misses and the pages of its sections. The timer keeps its old
+ * `#timer` anchor, which the safety emails and pushes link to.
  */
 export default async function CruisingMePage({ params, searchParams }: PageProps) {
-  const locale = resolveCruisingLocale((await params).locale);
-  const query = await searchParams;
-  await requireUser(locale, `/${locale}/cruising/me`);
-  const status = await getCruisingStatus();
-  const gate = await CruisingGate({ locale, status });
-  if (gate) return gate;
+  const context = await loadMe(params);
+  if (!context.ok) return context.gate;
+  const { locale, status } = context;
   const t = await getTranslations({ locale, namespace: 'Cruising.me' });
-  const tl = await getTranslations({ locale, namespace: 'Cruising.lookingFor' });
-  const tf = await getTranslations({ locale, namespace: 'Cruising.meFavorites' });
-  const tp = await getTranslations({ locale, namespace: 'Cruising.push' });
+  const tt = await getTranslations({ locale, namespace: 'CruisingSafety.timer' });
   const profile = status.profile;
-  const tv = await getTranslations({ locale, namespace: 'Cruising.verification' });
-  const tm = await getTranslations({ locale, namespace: 'Cruising.media' });
-  const tb = await getTranslations({ locale, namespace: 'Cruising.verified' });
-  const onHost = (await requestWebapp()) === 'cruising';
-  const tvs = await getTranslations({ locale, namespace: 'Cruising.visits' });
-  const [checkIn, blocks, media, grants, visits] = await Promise.all([
-    profile ? getMyCruisingCheckIn().catch(() => null) : Promise.resolve(null),
-    listAdultBlocks('CRUISING').catch(() => []),
+  // Any member can run a timer, a username or not; when it cannot be read, say so and point to it.
+  const [timerResult, media] = await Promise.all([
+    getMyTimer().then(
+      (value) => ({ ok: true as const, value }),
+      () => ({ ok: false as const, value: null }),
+    ),
     profile?.nickname ? getMyCruisingMedia().catch(() => null) : Promise.resolve(null),
-    profile?.nickname
-      ? getCruisingAlbumGrants().catch(() => NO_GRANTS)
-      : Promise.resolve(NO_GRANTS),
-    getCruisingVisits().catch(() => null),
   ]);
-  const ta = await getTranslations({ locale, namespace: 'Cruising.album' });
-  const verification = status.verification;
 
-  const countries = countryOptions(locale);
-  // As the people in Cruising see it: sent only when changed here.
-  const country = profile?.country ?? null;
+  const timer = timerResult.value;
+  // The confirmation is true only while no timer runs (an old link must not tell a running one is over).
+  const timerEnded =
+    Boolean(firstParam((await searchParams).timerEnded)) && timerResult.ok && !timer;
 
   // What others see: the public album's live items, the cover first.
   const publicItems = (media?.items ?? []).filter(
@@ -110,31 +61,53 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
   const completeness = profileCompleteness({
     profile,
     hasPhoto: publicItems.some((item) => item.kind === 'PHOTO'),
-    verification: verification.status,
+    verification: status.verification.status,
     verified: status.verified,
   });
-  // Every block of the page is the shared Cruising card, as a settings panel.
   const panel = `${card.card} ${card.panel}`;
   const sections = meSections(Boolean(profile?.nickname));
-  // The account itself (email, password, sign-in, the data download) lives on the account site.
-  const accountSettings = accountUrl(locale);
-  const accountExport = accountUrl(locale, '/export');
-  const accountProfile = accountUrl(locale, '/profile');
 
   return (
-    <div className={styles.page}>
-      <div>
-        <h1 className={adult.pageTitle}>{t('title')}</h1>
-        <p className={styles.muted}>{t('lead')}</p>
-      </div>
-      {firstParam(query.blocked) ? <Alert tone="success">{t('blockedDone')}</Alert> : null}
+    <MeFrame locale={locale} status={status} title={t('title')} lead={t('lead')}>
+      <MeFragmentRedirect sections={sections} />
+      {timerEnded ? (
+        <FocusOnMount>
+          <Alert tone="success">{tt('ended')}</Alert>
+        </FocusOnMount>
+      ) : null}
       {profile?.nickname ? null : (
         <Alert tone="warning">
           {t.rich('needUsername', {
-            link: (chunks) => <a href={accountProfile}>{chunks}</a>,
+            link: (chunks) => <a href={accountUrl(locale, '/profile')}>{chunks}</a>,
           })}
         </Alert>
       )}
+
+      {!timerResult.ok ? (
+        <section id="timer" className={panel} aria-labelledby="me-timer">
+          <h2 id="me-timer" className={card.title}>
+            {tt('title')}
+          </h2>
+          <p className={styles.muted}>{tt('loadError')}</p>
+          <p>
+            <Link href={meHref('safety', 'timer')} className={styles.link}>
+              {t('sections.safety')}
+            </Link>
+          </p>
+        </section>
+      ) : timer ? (
+        <section id="timer" className={panel} aria-labelledby="me-timer">
+          <h2 id="me-timer" className={card.title}>
+            {tt('title')}
+          </h2>
+          <RunningTimer
+            locale={locale}
+            timer={timer}
+            idPrefix="me-timer"
+            endAction={endTimerFromOverviewAction.bind(null, locale)}
+          />
+        </section>
+      ) : null}
 
       {profile?.nickname ? (
         <div className={styles.overview}>
@@ -188,9 +161,9 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
                 <ul className={styles.gaps} aria-labelledby="me-missing">
                   {completeness.missing.map((gap) => (
                     <li key={gap}>
-                      <a href={`#${PROFILE_GAPS[gap]}`} className={styles.gap}>
+                      <Link href={meHref(PROFILE_GAPS[gap])} className={styles.gap}>
                         {t(`gaps.${gap}`)}
-                      </a>
+                      </Link>
                     </li>
                   ))}
                 </ul>
@@ -200,375 +173,21 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
         </div>
       ) : null}
 
-      <div className={styles.layout}>
-        <SectionNav
-          label={t('sectionsLabel')}
-          items={sections.map((section) => ({ id: section, label: t(`sections.${section}`) }))}
-        />
-
-        <div className={styles.sections}>
-          <section id="profile" className={styles.group} aria-labelledby="me-profile">
-            <h2 id="me-profile" className={styles.groupTitle}>
-              {t('sections.profile')}
-            </h2>
-            <div className={panel}>
-              <ActionForm action={profileAction.bind(null, locale)} className={adult.form}>
-                {profile?.nickname ? (
-                  // The name is the account's username (architecture 5.5): changed there.
-                  <p className={styles.yourName}>
-                    {t.rich('yourName', {
-                      nickname: profile.nickname,
-                      link: (chunks) => <a href={accountProfile}>{chunks}</a>,
-                    })}
-                  </p>
-                ) : null}
-                <FormTextarea
-                  id="me-bio"
-                  name="bio"
-                  label={t('bio')}
-                  hint={t('bioHint')}
-                  optionalLabel={t('optional')}
-                  rows={3}
-                  maxLength={LIMITS.bio}
-                  defaultValue={profile?.bio ?? ''}
-                />
-                <input type="hidden" name="countryWas" value={country ?? ''} />
-                <FormSelect
-                  id="me-country"
-                  name="country"
-                  label={t('country')}
-                  optionalLabel={t('optional')}
-                  hint={t('countryShared')}
-                  placeholder={t('countryNone')}
-                  options={countries}
-                  defaultValue={country ?? ''}
-                />
-                <FormCheckboxGroup
-                  name="lookingFor"
-                  idPrefix="me-looking"
-                  legend={t('lookingFor')}
-                  options={LOOKING_FOR.map((value) => ({ value, label: tl(value) }))}
-                  defaultValues={profile?.lookingFor ?? []}
-                />
-                <FormCheckbox
-                  id="me-show-age"
-                  name="showAge"
-                  label={t('showAge')}
-                  hint={t('showAgeHint')}
-                  defaultChecked={profile?.showAge ?? true}
-                />
-                <SubmitButton pendingLabel={t('saving')}>{t('save')}</SubmitButton>
-              </ActionForm>
-            </div>
-            {profile ? (
-              <div className={panel}>
-                <MemberContributions
-                  locale={locale}
-                  badges={profile.badges}
-                  contributions={profile.contributions}
-                  title={t('contributions')}
-                  headingLevel="h3"
-                  own
-                />
-              </div>
-            ) : null}
-            <section className={panel} aria-labelledby="me-language">
-              <h3 id="me-language" className={card.title}>
-                {t('languageTitle')}
-              </h3>
-              <p className={styles.muted}>{t('languageLead')}</p>
-              <ActionForm action={accountLanguageAction.bind(null, locale)} className={adult.form}>
-                <FormSelect
-                  id="me-language-select"
-                  name="language"
-                  label={t('languageLabel')}
-                  options={CRUISING_LOCALES.map((value) => ({
-                    value,
-                    label: LOCALE_NAMES[value],
-                  }))}
-                  defaultValue={status.locale ?? locale}
-                />
-                <SubmitButton variant="outline" pendingLabel={t('saving')}>
-                  {t('save')}
-                </SubmitButton>
-              </ActionForm>
-            </section>
-          </section>
-
-          {profile?.nickname ? (
-            <section id="photos" className={styles.group} aria-labelledby="me-photos">
-              <h2 id="me-photos" className={styles.groupTitle}>
-                {t('sections.photos')}
-              </h2>
-              <section className={panel} aria-labelledby="me-media">
-                <h3 id="me-media" className={card.title}>
-                  {tm('title')}
-                </h3>
-                <p className={styles.muted}>{tm('lead')}</p>
-                {media ? (
-                  <MediaManager
-                    locale={locale}
-                    onHost={onHost}
-                    items={media.items}
-                    limits={media.limits}
-                  />
-                ) : (
-                  <Alert tone="error">{tm('loadError')}</Alert>
-                )}
-              </section>
-              <section className={panel} aria-labelledby="me-album">
-                <h3 id="me-album" className={card.title}>
-                  {ta('title')}
-                </h3>
-                <p className={styles.muted}>{ta('lead')}</p>
-                <AlbumGrantsPanel locale={locale} grants={grants} />
-              </section>
-            </section>
-          ) : null}
-
-          {profile?.nickname ? (
-            <section id="verification" className={styles.group} aria-labelledby="me-verify">
-              <h2 id="me-verify" className={styles.groupTitle}>
-                {t('sections.verification')}
-              </h2>
-              <section className={panel} aria-labelledby="me-verification">
-                <h3 id="me-verification" className={card.title}>
-                  {tv('title')}
-                </h3>
-                {status.verified ? (
-                  <>
-                    <p>
-                      <VerifiedBadge label={tb('label')} help={tb('help')} />
-                    </p>
-                    <p className={styles.muted}>{tv('approved')}</p>
-                  </>
-                ) : verification.status === 'PENDING' ? (
-                  <Alert tone="info">{tv('pending')}</Alert>
-                ) : (
-                  <>
-                    {verification.status === 'REJECTED' ? (
-                      <Alert tone="warning">
-                        {tv('rejected')}
-                        {verification.note
-                          ? ` ${tv('rejectedNote', { note: verification.note })}`
-                          : ''}
-                      </Alert>
-                    ) : null}
-                    <p className={styles.muted}>{tv('lead')}</p>
-                    <ul className={styles.chips}>
-                      <li className={styles.chip}>{tv('step1')}</li>
-                      <li className={styles.chip}>{tv('step2')}</li>
-                      <li className={styles.chip}>{tv('step3')}</li>
-                    </ul>
-                    <p className={styles.muted}>{tv('privacy')}</p>
-                    <VerificationUpload
-                      action={uploadVerificationAction.bind(null, locale)}
-                      submitLabel={
-                        verification.status === 'REJECTED' ? tv('sendAgain') : tv('send')
-                      }
-                    />
-                  </>
-                )}
-              </section>
-            </section>
-          ) : null}
-
-          <section id="notifications" className={styles.group} aria-labelledby="me-notifications">
-            <h2 id="me-notifications" className={styles.groupTitle}>
-              {t('sections.notifications')}
-            </h2>
-            <section className={panel} aria-labelledby="me-push">
-              <h3 id="me-push" className={card.title}>
-                {tp('title')}
-              </h3>
-              <p className={styles.muted}>{tp('lead')}</p>
-              {status.pushPublicKey ? (
-                <PushToggle
-                  publicKey={status.pushPublicKey}
-                  locale={siteLocale(locale)}
-                  serviceWorker="/cruising-sw.js"
-                  namespace="Cruising.push"
-                  subscribeAction={cruisingPushSubscribeAction}
-                  unsubscribeAction={cruisingPushUnsubscribeAction}
-                />
-              ) : (
-                <p>{tp('unavailable')}</p>
-              )}
-            </section>
-
-            <section id="me-favorites" className={panel} aria-labelledby="me-favorites-title">
-              <h3 id="me-favorites-title" className={card.title}>
-                {tf('title')}
-              </h3>
-              <ActionForm action={favoriteSettingsAction.bind(null, locale)} className={adult.form}>
-                <FormCheckbox
-                  id="me-favorite-alerts"
-                  name="favoriteAlerts"
-                  label={tf('alertsLabel')}
-                  hint={tf('alertsHint')}
-                  defaultChecked={status.favoriteAlerts}
-                />
-                <FormCheckbox
-                  id="me-favorite-emails"
-                  name="favoriteEmails"
-                  label={tf('emailsLabel')}
-                  hint={tf('emailsHint')}
-                  defaultChecked={status.favoriteEmails}
-                />
-                <SubmitButton variant="outline" pendingLabel={t('saving')}>
-                  {t('save')}
-                </SubmitButton>
-              </ActionForm>
-            </section>
-
-            <section className={panel} aria-labelledby="me-alerts">
-              <h3 id="me-alerts" className={card.title}>
-                {t('alertsTitle')}
-              </h3>
-              <ActionForm action={emailAlertsAction.bind(null, locale)} className={adult.form}>
-                <FormCheckbox
-                  id="me-email-alerts"
-                  name="emailAlerts"
-                  label={t('alertsLabel')}
-                  hint={t('alertsHint')}
-                  defaultChecked={status.emailAlerts}
-                />
-                <SubmitButton variant="outline" pendingLabel={t('saving')}>
-                  {t('save')}
-                </SubmitButton>
-              </ActionForm>
-            </section>
-
-            {visits ? (
-              <section id="me-visits" className={panel} aria-labelledby="me-visits-title">
-                <h3 id="me-visits-title" className={card.title}>
-                  {tvs('settingsTitle')}
-                </h3>
-                <ActionForm action={visitsSettingsAction.bind(null, locale)} className={adult.form}>
-                  <FormCheckbox
-                    id="me-show-visits"
-                    name="showVisits"
-                    label={tvs('settingsLabel')}
-                    hint={tvs('settingsHint')}
-                    defaultChecked={visits.showVisits}
-                  />
-                  <SubmitButton variant="outline" pendingLabel={t('saving')}>
-                    {t('save')}
-                  </SubmitButton>
-                </ActionForm>
-              </section>
-            ) : null}
-          </section>
-
-          <section id="safety" className={styles.group} aria-labelledby="me-safety">
-            <h2 id="me-safety" className={styles.groupTitle}>
-              {t('sections.safety')}
-            </h2>
-            {profile ? (
-              <section className={panel} aria-labelledby="me-checkin">
-                <h3 id="me-checkin" className={card.title}>
-                  {t('checkInTitle')}
-                </h3>
-                {checkIn ? (
-                  <>
-                    <p>
-                      {t('checkInActive', {
-                        time: formatDateTime(checkIn.expiresAt, locale),
-                      })}{' '}
-                      <Link href={spotHref(checkIn.spot.slug)} className={adult.inlineLink}>
-                        {checkIn.spot.name}
-                      </Link>
-                      {checkIn.anonymous ? ` · ${t('checkInAnonymous')}` : ''}
-                    </p>
-                    <ActionForm action={endCheckInAction.bind(null, locale)}>
-                      <SubmitButton variant="outline" size="sm" pendingLabel={t('ending')}>
-                        {t('endCheckIn')}
-                      </SubmitButton>
-                    </ActionForm>
-                  </>
-                ) : (
-                  <p className={styles.muted}>{t('checkInNone')}</p>
-                )}
-              </section>
-            ) : null}
-            <SafetyPanels
-              locale={locale}
-              part="safety"
-              className={panel}
-              checkInSpot={checkIn ? { id: checkIn.spot.id, name: checkIn.spot.name } : null}
-            />
-          </section>
-
-          <section id="privacy" className={styles.group} aria-labelledby="me-privacy">
-            <h2 id="me-privacy" className={styles.groupTitle}>
-              {t('sections.privacy')}
-            </h2>
-            <SafetyPanels locale={locale} part="health" className={panel} checkInSpot={null} />
-
-            {profile ? (
-              <section className={panel} aria-labelledby="me-blocks">
-                <h3 id="me-blocks" className={card.title}>
-                  {t('blocksTitle')}
-                </h3>
-                {blocks.length === 0 ? (
-                  <p className={styles.muted}>{t('blocksEmpty')}</p>
-                ) : (
-                  <>
-                    <p className={styles.muted}>{t('blocksLead')}</p>
-                    <AdultBlocksList
-                      blocks={blocks}
-                      otherApp={t('blockOtherApp')}
-                      blockedOn={(date) => t('blockedOn', { date })}
-                      blockedIn={(app, date) => t('blockedOnIn', { app, date })}
-                      date={(iso) => formatDate(iso, locale)}
-                      action={(block) => (
-                        <ActionForm action={unblockAction.bind(null, locale, block.ref)}>
-                          <SubmitButton variant="outline" size="sm" pendingLabel={t('unblocking')}>
-                            {t('unblock')}
-                          </SubmitButton>
-                        </ActionForm>
-                      )}
-                    />
-                  </>
-                )}
-              </section>
-            ) : null}
-
-            <section className={panel} aria-labelledby="me-data">
-              <h3 id="me-data" className={card.title}>
-                {t('dataTitle')}
-              </h3>
-              <p className={styles.muted}>{t('dataLead')}</p>
-              <ul className={styles.linkList}>
-                <li>
-                  <a href={accountExport} className={styles.link}>
-                    {t('dataExport')}
-                  </a>
-                </li>
-                <li>
-                  <a href={accountSettings} className={styles.link}>
-                    {t('accountSettings')}
-                  </a>
-                </li>
-              </ul>
-            </section>
-          </section>
-
-          <InstallApp className={panel} namespace="Cruising.install" />
-
-          <section className={panel} aria-labelledby="me-tour">
-            <h2 id="me-tour" className={card.title}>
-              {t('tourTitle')}
-            </h2>
-            <p className={styles.muted}>{t('tourLead')}</p>
-            <ActionForm action={reopenTourAction.bind(null, locale)}>
-              <SubmitButton variant="outline" size="sm" pendingLabel={t('saving')}>
-                {t('tourReopen')}
-              </SubmitButton>
-            </ActionForm>
-          </section>
-        </div>
-      </div>
-    </div>
+      <section className={styles.group} aria-labelledby="me-sections">
+        <h2 id="me-sections" className={styles.groupTitle}>
+          {t('sectionsTitle')}
+        </h2>
+        <ul className={styles.sectionCards}>
+          {sections.map((section) => (
+            <li key={section} className={styles.sectionCard}>
+              <Link href={meHref(section)} className={styles.sectionCardLink}>
+                {t(`sections.${section}`)}
+              </Link>
+              <p className={styles.muted}>{t(`sectionLeads.${section}`)}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </MeFrame>
   );
 }

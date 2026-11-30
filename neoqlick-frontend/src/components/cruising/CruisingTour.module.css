@@ -105,6 +105,14 @@
   cursor: pointer;
 }
 
+/* 44 px to the touch. */
+@media (pointer: coarse), (max-width: 48rem) {
+  .fold {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
 .fold:hover {
   background: var(--surface-soft);
   color: var(--text);

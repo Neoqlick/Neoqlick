@@ -20,13 +20,14 @@ import {
   type CruisingHealth,
   type TrustedContact,
 } from '@/lib/cruising-safety';
+import card from './CruisingCard.module.css';
 import styles from './CruisingSafety.module.css';
 import { TimerPanel } from './TimerPanel';
 
 /**
  * The safety and health sections of `/me` (phase 5): the "Check on me" timer and
  * trusted contacts (`part="safety"`), or sexual health (decision 94, off unless turned on with its
- * own consent; `part="health"`). Their headings are h3: `/me` groups them under its sections.
+ * own consent; `part="health"`). Their headings are h2 of the safety and privacy pages of `/me`.
  */
 export async function SafetyPanels({
   locale,
@@ -57,9 +58,9 @@ export async function SafetyPanels({
   if (part === 'health') {
     return (
       <section id="health" className={className} aria-labelledby="me-health">
-        <h3 id="me-health" className={adult.sectionTitle}>
+        <h2 id="me-health" className={card.title}>
           {th('title')}
-        </h3>
+        </h2>
         <p className={adult.muted}>{th('lead')}</p>
         {health === null ? (
           <Alert tone="error">{th('loadError')}</Alert>
@@ -140,17 +141,17 @@ export async function SafetyPanels({
   return (
     <>
       <section id="timer" className={className} aria-labelledby="me-timer">
-        <h3 id="me-timer" className={adult.sectionTitle}>
+        <h2 id="me-timer" className={card.title}>
           {tt('title')}
-        </h3>
+        </h2>
         <p className={adult.muted}>{tt('intro')}</p>
         <TimerPanel locale={locale} spot={checkInSpot} idPrefix="me-timer" />
       </section>
 
       <section id="safety-contacts" className={className} aria-labelledby="me-contacts">
-        <h3 id="me-contacts" className={adult.sectionTitle}>
+        <h2 id="me-contacts" className={card.title}>
           {tc('title')}
-        </h3>
+        </h2>
         <p className={adult.muted}>{tc('lead')}</p>
         {contacts === null ? (
           <Alert tone="error">{tc('loadError')}</Alert>

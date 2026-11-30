@@ -4,6 +4,7 @@ import { ActionForm, FormCheckbox } from '@/components/app/ActionForm';
 import { Alert } from '@/components/ui/Alert';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import styles from '@/components/cruising/Cruising.module.css';
 import card from '@/components/cruising/CruisingCard.module.css';
@@ -46,61 +47,67 @@ export default async function CruisingMySpotsPage({ params, searchParams }: Page
   const spots = await listMyCruisingSpots();
 
   return (
-    <>
+    <div className={adult.flow}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       {firstParam(query.sent) ? <Alert tone="success">{t('sent')}</Alert> : null}
       {firstParam(query.saved) ? <Alert tone="success">{t('saved')}</Alert> : null}
-      <p>
-        <Button href="/cruising/new">{t('propose')}</Button>
-      </p>
       {spots.length === 0 ? (
-        <p>{t('empty')}</p>
+        <EmptyState
+          title={t('emptyTitle')}
+          body={t('emptyBody')}
+          action={<Button href="/cruising/new">{t('propose')}</Button>}
+        />
       ) : (
-        <ul className={card.grid}>
-          {spots.map((spot) => {
-            const editable = spot.status === 'PENDING' || spot.status === 'REJECTED';
-            return (
-              <li key={spot.id} className={card.card}>
-                <h2 className={card.title}>
-                  {spot.status === 'LIVE' ? (
-                    <Link href={spotHref(spot.slug)} className={adult.inlineLink}>
-                      {spot.name}
-                    </Link>
-                  ) : (
-                    spot.name
-                  )}{' '}
-                  <Badge tone={TONES[spot.status]}>{t(`status.${spot.status}`)}</Badge>
-                </h2>
-                <p className={card.meta}>
-                  <span className={styles.typeTag}>{tt(spot.type)}</span>
-                  <span>
-                    {spot.city}, {countryName(spot.countryCode, locale)}
-                  </span>
-                  <span>{t('proposedOn', { date: formatDate(spot.createdAt, locale) })}</span>
-                </p>
-                <p className={adult.muted}>{t(`explain.${spot.status}`)}</p>
-                {spot.status === 'REJECTED' || spot.status === 'REMOVED' ? (
-                  <p className={adult.answer}>
-                    <strong>{t('rejectReason')}:</strong> {spot.rejectReason ?? t('noReason')}
+        <>
+          <p>
+            <Button href="/cruising/new">{t('propose')}</Button>
+          </p>
+          <ul className={card.grid}>
+            {spots.map((spot) => {
+              const editable = spot.status === 'PENDING' || spot.status === 'REJECTED';
+              return (
+                <li key={spot.id} className={card.card}>
+                  <h2 className={card.title}>
+                    {spot.status === 'LIVE' ? (
+                      <Link href={spotHref(spot.slug)} className={adult.inlineLink}>
+                        {spot.name}
+                      </Link>
+                    ) : (
+                      spot.name
+                    )}{' '}
+                    <Badge tone={TONES[spot.status]}>{t(`status.${spot.status}`)}</Badge>
+                  </h2>
+                  <p className={card.meta}>
+                    <span className={styles.typeTag}>{tt(spot.type)}</span>
+                    <span>
+                      {spot.city}, {countryName(spot.countryCode, locale)}
+                    </span>
+                    <span>{t('proposedOn', { date: formatDate(spot.createdAt, locale) })}</span>
                   </p>
-                ) : null}
-                {editable ? (
-                  <div className={styles.rowActions}>
-                    <Button href={`/cruising/my-spots/${spot.id}`} variant="outline" size="sm">
-                      {spot.status === 'REJECTED' ? t('editAndResend') : t('edit')}
-                    </Button>
-                    <ActionForm action={deleteSpotAction.bind(null, locale, spot.id)}>
-                      <SubmitButton variant="outline" size="sm" pendingLabel={t('deleting')}>
-                        {t('delete')}
-                      </SubmitButton>
-                    </ActionForm>
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+                  <p className={adult.muted}>{t(`explain.${spot.status}`)}</p>
+                  {spot.status === 'REJECTED' || spot.status === 'REMOVED' ? (
+                    <p className={adult.answer}>
+                      <strong>{t('rejectReason')}:</strong> {spot.rejectReason ?? t('noReason')}
+                    </p>
+                  ) : null}
+                  {editable ? (
+                    <div className={styles.rowActions}>
+                      <Button href={`/cruising/my-spots/${spot.id}`} variant="outline" size="sm">
+                        {spot.status === 'REJECTED' ? t('editAndResend') : t('edit')}
+                      </Button>
+                      <ActionForm action={deleteSpotAction.bind(null, locale, spot.id)}>
+                        <SubmitButton variant="outline" size="sm" pendingLabel={t('deleting')}>
+                          {t('delete')}
+                        </SubmitButton>
+                      </ActionForm>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
       <section className={adult.panel} aria-labelledby="cruising-alerts">
         <h2 id="cruising-alerts" className={adult.sectionTitle}>
@@ -118,6 +125,6 @@ export default async function CruisingMySpotsPage({ params, searchParams }: Page
           </SubmitButton>
         </ActionForm>
       </section>
-    </>
+    </div>
   );
 }

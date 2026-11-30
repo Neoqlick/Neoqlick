@@ -302,11 +302,19 @@
   gap: var(--space-3);
 }
 
+/* Arrow-key shortcuts: only on devices with a mouse or trackpad (not on touch screens). */
 .keysHint {
+  display: none;
   text-align: center;
   font-size: var(--text-meta);
   color: var(--text-muted);
   margin: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .keysHint {
+    display: block;
+  }
 }
 
 .match {
