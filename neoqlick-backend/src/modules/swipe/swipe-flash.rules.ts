@@ -45,3 +45,156 @@ export type FlashLimitReached = 'LIVE' | 'DAY' | 'SERVER';
 export function queuePauses(stage: string): boolean {
   return stage === 'INVITED' || stage === 'EVERYONE';
 }
+
+// ---- Life of a Flash after it is published (6.2.1.2, 6.2.1.5 and 6.2.1.6) -------------------------
+
+const DAY_MS = 24 * HOUR_MS;
+
+/** A `HELD` Flash with no open case is released this long after it became `HELD`. */
+export const FLASH_HELD_TERM_MS = 30 * DAY_MS;
+/** A Flash's row is deleted this long after it ended, once its file is gone and no case is open. */
+export const FLASH_ROW_KEEP_MS = 30 * DAY_MS;
+/** A file in `flash/` that no row points to is deleted only when it is older than this. */
+export const FLASH_ORPHAN_MIN_AGE_MS = HOUR_MS;
+/** The count of opens (and the reactions) is shown only from this many opens on. */
+export const FLASH_RESULTS_MIN_VIEWS = 3;
+/** Circles returned, no paging. */
+export const CIRCLES_MAX = 30;
+/** Rows of the author's own list: 5 a day for 30 days is 150, a screenful is enough. */
+export const MINE_MAX = 100;
+/** One batch of a job, and how many batches one run takes at most. */
+export const JOB_BATCH = 200;
+export const JOB_MAX_BATCHES = 5;
+/** Stray files one run of the orphan sweep deletes at most. */
+export const ORPHAN_MAX_PER_RUN = 1000;
+
+export type FlashStatus = 'LIVE' | 'EXPIRED' | 'HIDDEN' | 'REMOVED' | 'HELD';
+export type FlashHiddenCause = 'REPORT' | 'TAKEDOWN' | 'TEAM' | 'SUSPENSION';
+export type FlashEndReason = 'TIME' | 'AUTHOR' | 'TEAM' | 'STANDING';
+
+/** What the transitions look at: read again under the Flash's lock. */
+export interface FlashFacts {
+  status: FlashStatus;
+  hiddenCause: FlashHiddenCause | null;
+  expiresAt: Date;
+  endedAt: Date | null;
+  endReason: FlashEndReason | null;
+  storageKey: string | null;
+  fileKeepUntil: Date | null;
+  preserve: boolean;
+}
+
+/** What a transition writes. The key is cleared separately, by `fileMayGo`. */
+export interface FlashChange {
+  status: FlashStatus;
+  endedAt: Date;
+  endReason: FlashEndReason | null;
+  fileKeepUntil: Date | null;
+}
+
+/** What ends a Flash: its time, its author, or the author's lost standing. */
+export type EndTrigger = 'TIME' | 'AUTHOR' | 'STANDING';
+
+/**
+ * Whether the Flash has ended: it was ended, or its time has passed (the job may be late, and a
+ * `HIDDEN` or `HELD` Flash that is still within its time has not ended). One rule for the list of
+ * the author's own Flashes and for the export.
+ */
+export function flashEnded(flash: Pick<FlashFacts, 'endedAt' | 'expiresAt'>, now: Date): boolean {
+  return flash.endedAt !== null || flash.expiresAt <= now;
+}
+
+/** The number of opens the author may see: only after the end and only from 3 opens on. */
+export function flashViews(
+  flash: Pick<FlashFacts, 'endedAt' | 'expiresAt'> & { viewCount: number },
+  now: Date,
+): number | null {
+  return flashEnded(flash, now) && flash.viewCount >= FLASH_RESULTS_MIN_VIEWS
+    ? flash.viewCount
+    : null;
+}
+
+/** The status the author is told: a `LIVE` Flash past its time is `EXPIRED`, job or no job. */
+export function flashStatusNow(flash: Pick<FlashFacts, 'status' | 'expiresAt'>, now: Date) {
+  return flash.status === 'LIVE' && flash.expiresAt <= now ? 'EXPIRED' : flash.status;
+}
+
+/**
+ * The end of a `LIVE` or `HIDDEN` Flash (the transition table of 6.2.1.2), or null when nothing
+ * ends: it is in another status, its time has not come (`TIME`), or a standing end meets a `HIDDEN`
+ * one. `openCase` is whether a report or a takedown about it is open. With an open case the file
+ * is kept (`HELD`, no term while the case is undecided); a `HIDDEN` one whose cause is a report, a
+ * takedown or the team always is, because the hide needs a decision, so the author cannot make the
+ * file disappear by deleting. `HELD` without a case has the 30-day term.
+ */
+export function planEnd(
+  facts: FlashFacts,
+  trigger: EndTrigger,
+  openCase: boolean,
+  now: Date,
+): FlashChange | null {
+  if (facts.status !== 'LIVE' && facts.status !== 'HIDDEN') return null;
+  const timeUp = facts.expiresAt <= now;
+  if (trigger === 'TIME' && !timeUp) return null;
+  if (trigger === 'STANDING' && facts.status !== 'LIVE') return null;
+  const needsDecision = facts.status === 'HIDDEN' && facts.hiddenCause !== 'SUSPENSION';
+  const held = openCase || needsDecision;
+  return {
+    status: held ? 'HELD' : 'EXPIRED',
+    // It ended when its time was up, whoever noticed first.
+    endedAt: timeUp ? facts.expiresAt : now,
+    endReason: timeUp ? 'TIME' : trigger,
+    fileKeepUntil: held && !openCase ? new Date(now.getTime() + FLASH_HELD_TERM_MS) : null,
+  };
+}
+
+/** `HELD` to `EXPIRED` at the end of its term: not preserved, no open case, the term over. */
+export function planRelease(facts: FlashFacts, openCase: boolean, now: Date): FlashChange | null {
+  if (facts.status !== 'HELD' || facts.preserve || openCase) return null;
+  if (facts.fileKeepUntil === null || facts.fileKeepUntil > now) return null;
+  return {
+    status: 'EXPIRED',
+    endedAt: facts.endedAt ?? now,
+    endReason: facts.endReason,
+    fileKeepUntil: now,
+  };
+}
+
+/**
+ * An `EXPIRED` Flash whose file is still there when a report or a takedown is open becomes
+ * `HELD` (the table: "file still present and a case opens"): the file is kept, with no term while
+ * the case is undecided. B4's report does it at once under the lock; this is what a job or a delete
+ * finds if it got there first.
+ */
+export function planHold(facts: FlashFacts, openCase: boolean): FlashChange | null {
+  if (!openCase || facts.status !== 'EXPIRED' || facts.storageKey === null) return null;
+  return {
+    status: 'HELD',
+    endedAt: facts.endedAt ?? facts.expiresAt,
+    endReason: facts.endReason,
+    fileKeepUntil: null,
+  };
+}
+
+/**
+ * Whether the file may be deleted now (6.2.1.2 and 6.2.1.5): the Flash is `EXPIRED` or
+ * `REMOVED`, nothing preserves it, no report or takedown about it is open and its keep date is
+ * over. Nothing else ever deletes a Flash file.
+ */
+export function fileMayGo(facts: FlashFacts, openCase: boolean, now: Date): boolean {
+  return (
+    facts.storageKey !== null &&
+    (facts.status === 'EXPIRED' || facts.status === 'REMOVED') &&
+    !facts.preserve &&
+    !openCase &&
+    (facts.fileKeepUntil === null || facts.fileKeepUntil <= now)
+  );
+}
+
+/** A row goes 30 days after the Flash ended, once the file is gone and nothing is open or kept. */
+export function rowMayGo(facts: FlashFacts, openCase: boolean, now: Date): boolean {
+  if (facts.status !== 'EXPIRED' && facts.status !== 'REMOVED') return false;
+  if (facts.storageKey !== null || facts.preserve || openCase) return false;
+  const ended = facts.endedAt ?? facts.expiresAt;
+  return ended.getTime() + FLASH_ROW_KEEP_MS <= now.getTime();
+}

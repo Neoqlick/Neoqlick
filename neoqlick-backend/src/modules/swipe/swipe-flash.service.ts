@@ -116,9 +116,11 @@ export class SwipeFlashService {
     fields: PublishFlashInput,
     now = new Date(),
   ): Promise<MyFlashView> {
-    const problem = publishingProblem(await this.repository.authorState(userId, now), now);
+    const state = await this.repository.authorState(userId, now);
+    const problem = publishingProblem(state, now);
     if (problem) throw problem;
-    const profile = await this.swipe.findProfile(userId);
+    // The nickname is the one just read: the judgement above was made on this very profile.
+    const nickname = state.profile?.nickname;
     if (!data || data.length === 0) {
       throw new BadRequestException('Send the image in a multipart field called "file"');
     }
@@ -152,7 +154,7 @@ export class SwipeFlashService {
     const ref = newFlashRef();
     // The hash is the clean image's; the stored file carries the watermark.
     const storageKey = await this.storage.write(
-      await watermark(image.data, watermarkText(profile?.nickname, ref)),
+      await watermark(image.data, watermarkText(nickname, ref)),
     );
     try {
       const result = await this.repository.createWithinLimits(
