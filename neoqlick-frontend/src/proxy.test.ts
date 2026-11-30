@@ -227,7 +227,7 @@ describe("proxy: a member's profile is at <app host>/<username> (architecture 4.
   /** A visit by someone signed in (or not), with a language, as a browser sends it. */
   function visitAs(
     path: string,
-    { language = 'en', cookie = '', signedIn = true } = {},
+    { language = 'en', cookie = '', signedIn = true, dest = 'document' } = {},
     host = cruising,
   ) {
     const cookies = [signedIn ? `cq_at=${token}` : '', cookie].filter(Boolean).join('; ');
@@ -236,7 +236,7 @@ describe("proxy: a member's profile is at <app host>/<username> (architecture 4.
         headers: {
           host,
           'accept-language': language,
-          'sec-fetch-dest': 'document',
+          ...(dest ? { 'sec-fetch-dest': dest } : {}),
           cookie: cookies,
         },
       }),
@@ -322,6 +322,32 @@ describe("proxy: a member's profile is at <app host>/<username> (architecture 4.
     const page = await visitAs('/fr/map');
     expect(page.headers.get('location')).toBeNull();
     expect(rewrite(page)).toContain('/fr/cruising/map');
+  });
+
+  it('keeps the language of an address only for a person opening it, never for a prefetch', async () => {
+    for (const path of ['/fr/pepe_88', '/es/members/pepe_88']) {
+      const document = await visitAs(path);
+      expect(document.headers.get('set-cookie'), path).toMatch(/^NEXT_LOCALE=(fr|es);/);
+      expect(document.headers.get('set-cookie'), path).not.toMatch(/Max-Age|Expires/i);
+      const direct = await visitAs(path, { dest: '' });
+      expect(direct.headers.get('set-cookie'), path).toMatch(/^NEXT_LOCALE=/);
+      const fetched = await visitAs(path, { dest: 'empty' });
+      expect(fetched.status, path).toBeGreaterThanOrEqual(300);
+      expect(fetched.headers.get('set-cookie'), path).toBeNull();
+    }
+  });
+
+  it('never lets a redirect of the feature be cached, and keeps profiles out of search', async () => {
+    for (const path of ['/fr/pepe_88', '/es/members/pepe_88', '/Pepe_88']) {
+      const response = await visitAs(path);
+      expect(response.headers.get('cache-control'), path).toBe('no-store');
+      expect(response.headers.get('x-robots-tag'), path).toBe('noindex, nofollow');
+    }
+    expect((await visitAs('/pepe_88')).headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    expect((await visitAs('/pepe_88', { signedIn: false })).headers.get('x-robots-tag')).toBe(
+      'noindex, nofollow',
+    );
+    expect((await visitAs('/en/map')).headers.get('x-robots-tag')).toBeNull();
   });
 
   it('leaves what is not a name alone: other characters, lengths and deeper paths', async () => {
