@@ -385,7 +385,9 @@ export default function LeafletMap({
         // erased) until a search gives a view of its own or the page is opened again.
         memoryRef.current?.suspend();
         mapRef.current?.setView([position.coords.latitude, position.coords.longitude], 13, {
-          animate: !prefersReducedMotion(),
+          // A zoom still running when a search resumes the memory would end on the position and
+          // be written down.
+          animate: false,
         });
         setLocate('idle');
       },
