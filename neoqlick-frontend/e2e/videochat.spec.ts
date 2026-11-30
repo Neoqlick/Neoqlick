@@ -409,52 +409,57 @@ for (const [width, height] of SIZES) {
 }
 
 /** Without the camera the notice sits right under the start card, not a screen away from it. */
-test('the notice of a refused camera follows the start card at 390x844', async ({
-  browser,
-  request,
-  baseURL,
-}) => {
-  const tag = runTag();
-  const user = {
-    name: 'noa',
-    username: `noa_${tag}`,
-    email: `e2e-vc-noa-${tag}@neoqlick.test`,
-    password: `videochat-pass-${tag}-0`,
-  };
-  await createNeoqlickUser(request, user);
-  try {
-    const context = await browser.newContext({
-      baseURL: videochatUrl(baseURL),
-      viewport: { width: 390, height: 844 },
-    });
-    open.push(context);
-    await context.addInitScript(() => {
-      navigator.mediaDevices.getUserMedia = () =>
-        Promise.reject(new DOMException('no', 'NotAllowedError'));
-    });
-    const page = await context.newPage();
-    await signIn(page, user, '/es/videochat/room');
-    await page.getByLabel(/Tengo 18 años o más/).check();
-    await page.getByLabel(/Consiento que Neoqlick trate datos/).check();
-    await page.getByRole('button', { name: 'Entrar' }).click();
-    const start = page.getByRole('button', { name: 'Activar cámara y empezar' });
-    await start.click();
-    const notice = page.getByRole('alert').filter({ hasText: 'No tenemos permiso' });
-    await expect(notice).toBeVisible();
-    // Still only the start panel (no controls, no chat), the notice just under its card.
-    await expect(page.getByRole('button', { name: 'Parar' })).toHaveCount(0);
-    const card = await start
-      .locator('xpath=ancestor::div[contains(@class,"overlay")]')
-      .boundingBox();
-    const message = await notice.boundingBox();
-    expect(card && message).toBeTruthy();
-    expect(message!.y).toBeGreaterThanOrEqual(card!.y + card!.height - 1);
-    expect(message!.y - (card!.y + card!.height)).toBeLessThanOrEqual(32);
-  } finally {
-    await leave();
-    await deleteNeoqlickUser(request, user);
-  }
-});
+for (const [width, height] of [
+  [390, 844],
+  [640, 360],
+] as const) {
+  test(`the notice of a refused camera follows the start card at ${width}x${height}`, async ({
+    browser,
+    request,
+    baseURL,
+  }) => {
+    const tag = runTag();
+    const user = {
+      name: 'noa',
+      username: `noa_${tag}`,
+      email: `e2e-vc-noa-${tag}-${width}@neoqlick.test`,
+      password: `videochat-pass-${tag}-0`,
+    };
+    await createNeoqlickUser(request, user);
+    try {
+      const context = await browser.newContext({
+        baseURL: videochatUrl(baseURL),
+        viewport: { width, height },
+      });
+      open.push(context);
+      await context.addInitScript(() => {
+        navigator.mediaDevices.getUserMedia = () =>
+          Promise.reject(new DOMException('no', 'NotAllowedError'));
+      });
+      const page = await context.newPage();
+      await signIn(page, user, '/es/videochat/room');
+      await page.getByLabel(/Tengo 18 años o más/).check();
+      await page.getByLabel(/Consiento que Neoqlick trate datos/).check();
+      await page.getByRole('button', { name: 'Entrar' }).click();
+      const start = page.getByRole('button', { name: 'Activar cámara y empezar' });
+      await start.click();
+      const notice = page.getByRole('alert').filter({ hasText: 'No tenemos permiso' });
+      await expect(notice).toBeVisible();
+      // Still only the start panel (no controls, no chat), the notice just under its card.
+      await expect(page.getByRole('button', { name: 'Parar' })).toHaveCount(0);
+      const card = await start
+        .locator('xpath=ancestor::div[contains(@class,"overlay")]')
+        .boundingBox();
+      const message = await notice.boundingBox();
+      expect(card && message).toBeTruthy();
+      expect(message!.y).toBeGreaterThanOrEqual(card!.y + card!.height - 1);
+      expect(message!.y - (card!.y + card!.height)).toBeLessThanOrEqual(32);
+    } finally {
+      await leave();
+      await deleteNeoqlickUser(request, user);
+    }
+  });
+}
 
 test('the video chat installs as its own app', async ({ page, baseURL }) => {
   // Through the browser: it, unlike Node, sends *.localhost to this machine.

@@ -343,6 +343,11 @@ export function VideochatRoom({
   const roomRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
+  /** False once the room is gone: whatever finishes after that must not keep a camera or a socket. */
+  const mounted = useRef(true);
+  /** A start is in flight: a second click must not open a second camera and socket. */
+  const starting = useRef(false);
+  const [booting, setBooting] = useState(false);
   const [partnerTyping, setPartnerTyping] = useState(false);
   const [floats, setFloats] = useState<Array<{ id: number; emoji: string; mine: boolean }>>([]);
   const sounds = useSyncExternalStore(subscribeSounds, soundsOn, () => true);
@@ -802,6 +807,8 @@ export function VideochatRoom({
     };
 
     const result = await getTicketAction();
+    // Left the room, or the camera was released meanwhile (closed): no socket for nobody.
+    if (!mounted.current || !stream.current) return;
     if (!result.ok) {
       if (result.reason === 'error' && reconnectAttempt.current > 0) {
         retryLater();
@@ -852,6 +859,8 @@ export function VideochatRoom({
     ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', ticket: result.ticket.ticket }));
     ws.onmessage = (event) => {
       try {
+        // A socket that was replaced or dropped can still talk: only the current one counts.
+        if (socket.current !== ws) return;
         const message = JSON.parse(String(event.data)) as ServerMessage;
         if (message.type === 'ready') {
           handshake.ready = true;
@@ -869,14 +878,19 @@ export function VideochatRoom({
     connectRef.current = connect;
   }, [connect]);
 
-  const start = useCallback(async () => {
-    if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') {
-      setNotice({ key: 'unsupported', tone: 'error' });
-      return;
-    }
+  const begin = useCallback(async () => {
     reconnectAttempt.current = 0;
     try {
-      stream.current ??= await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      let media = stream.current;
+      if (!media) {
+        media = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        // The room was left while the browser asked: nothing may keep the camera.
+        if (!mounted.current) {
+          for (const track of media.getTracks()) track.stop();
+          return;
+        }
+        stream.current = media;
+      }
     } catch (error) {
       const name = error instanceof DOMException ? error.name : '';
       setNotice({
@@ -898,21 +912,39 @@ export function VideochatRoom({
     } catch {
       setCanSwitch(false);
     }
+    if (!mounted.current || !stream.current) return;
     await connect();
   }, [connect]);
 
+  const start = useCallback(async () => {
+    if (starting.current) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') {
+      setNotice({ key: 'unsupported', tone: 'error' });
+      return;
+    }
+    starting.current = true;
+    setBooting(true);
+    try {
+      await begin();
+    } finally {
+      starting.current = false;
+      if (mounted.current) setBooting(false);
+    }
+  }, [begin]);
+
   // Leaving the page hangs up and turns the camera off.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       closingOnPurpose.current = true;
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
       if (callTimer.current) clearTimeout(callTimer.current);
       peer.current?.close();
       socket.current?.close();
       for (const track of stream.current?.getTracks() ?? []) track.stop();
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ block: 'nearest' });
@@ -1050,6 +1082,11 @@ export function VideochatRoom({
     } catch {
       mode = facing;
       track = await open(facing).catch(() => undefined);
+    }
+    // Released or left while the browser opened the camera: the new track has no owner.
+    if (!mounted.current || stream.current !== current) {
+      track?.stop();
+      return;
     }
     if (old) current.removeTrack(old);
     if (track) {
@@ -1313,6 +1350,8 @@ export function VideochatRoom({
                     type="button"
                     className={styles.primary}
                     onClick={() => void start()}
+                    disabled={booting}
+                    aria-busy={booting}
                   >
                     {phase === 'closed' ? t('retry') : t('start')}
                   </button>

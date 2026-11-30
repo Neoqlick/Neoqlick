@@ -47,7 +47,9 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
   ]);
 
   const timer = timerResult.value;
-  const timerEnded = Boolean(firstParam((await searchParams).timerEnded));
+  // The confirmation is true only while no timer runs (an old link must not tell a running one is over).
+  const timerEnded =
+    Boolean(firstParam((await searchParams).timerEnded)) && timerResult.ok && !timer;
 
   // What others see: the public album's live items, the cover first.
   const publicItems = (media?.items ?? []).filter(

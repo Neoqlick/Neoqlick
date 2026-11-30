@@ -202,4 +202,74 @@ describe('the room when the connection is over', () => {
     await act(async () => socket.serverSays({ type: 'suspended' }));
     expect(host.querySelector('[role="alertdialog"]')).toBeNull();
   });
+
+  it('a double click starts once: one camera, one socket', async () => {
+    await act(async () => {
+      root.render(<VideochatRoom wsUrl="ws://x" getTicketAction={ticket} locale="en" />);
+    });
+    const gum = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+    await act(async () => {
+      button('start')?.click();
+      button('start')?.click();
+    });
+    expect(gum).toHaveBeenCalledTimes(1);
+    expect(FakeSocket.instances).toHaveLength(1);
+  });
+
+  it('a switch still pending when the connection ends leaves its new track stopped', async () => {
+    const gum = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+    (navigator.mediaDevices.enumerateDevices as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { kind: 'videoinput' },
+      { kind: 'videoinput' },
+    ]);
+    await startRoom();
+    let release!: () => void;
+    const fresh = makeStream();
+    gum.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(fresh.stream);
+        }),
+    );
+    await click('switchCamera');
+    await act(async () => FakeSocket.instances[0]!.serverSays({ type: 'suspended' }));
+    await act(async () => release());
+    expect(fresh.tracks[0]!.stop).toHaveBeenCalled();
+    expect(allStopped(streams[0]!)).toBe(true);
+  });
+
+  it('leaving the room while the camera is being asked for stops it and opens no socket', async () => {
+    const gum = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+    let release!: () => void;
+    const late = makeStream();
+    gum.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(late.stream);
+        }),
+    );
+    await act(async () => {
+      root.render(<VideochatRoom wsUrl="ws://x" getTicketAction={ticket} locale="en" />);
+    });
+    await click('start');
+    await act(async () => root.render(<div />));
+    await act(async () => release());
+    expect(allStopped(late)).toBe(true);
+    expect(FakeSocket.instances).toHaveLength(0);
+    expect(ticket).not.toHaveBeenCalled();
+  });
+
+  it('a replaced socket that still talks does not close the new one', async () => {
+    await startRoom();
+    const first = FakeSocket.instances[0]!;
+    // The first one drops and the room connects again.
+    await act(async () => first.onclose?.());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_500);
+    });
+    expect(FakeSocket.instances).toHaveLength(2);
+    await act(async () => first.serverSays({ type: 'error', code: 'replaced' }));
+    expect(controlsShown()).toBe(true);
+    expect(allStopped(streams[0]!)).toBe(false);
+  });
 });
