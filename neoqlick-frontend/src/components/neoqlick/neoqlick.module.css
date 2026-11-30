@@ -365,3 +365,59 @@
 .notFound p {
   color: var(--text-muted);
 }
+
+/* The cities of Cruising: quiet links in a grid, 44 px to the touch. */
+.citiesLead {
+  margin: calc(-1 * var(--space-3)) 0 var(--space-6);
+  max-width: 34rem;
+  color: var(--text-muted);
+}
+
+.cities {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+
+.cityLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--link-strong);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cityLink:hover {
+  background: var(--surface-soft);
+  text-decoration: underline;
+}
+
+.cityCount {
+  flex: none;
+  font-family: var(--font-family-mono);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.citiesAll {
+  margin: var(--space-4) 0 0;
+}
+
+.allLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--link-strong);
+}
