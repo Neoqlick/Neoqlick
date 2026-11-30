@@ -188,7 +188,6 @@
     "email": "E-mail",
     "password": "Mot de passe",
     "passwordHint": "Au moins 12 caractères.",
-    "confirmPassword": "Répète le mot de passe",
     "acceptPrivacy": "J’ai lu et j’accepte la <link>politique de confidentialité</link>",
     "submit": "Créer mon compte",
     "submitting": "Création…",

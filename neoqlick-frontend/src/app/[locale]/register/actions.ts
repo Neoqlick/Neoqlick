@@ -92,7 +92,6 @@ export async function registerAction(_previous: FormState, formData: FormData): 
     birthDate: formString(formData, 'birthDate'),
     email: formString(formData, 'email'),
     password: formData.get('password') ?? '',
-    confirmPassword: formData.get('confirmPassword') ?? '',
     acceptPrivacy: formData.get('acceptPrivacy') === 'on',
     acceptTerms: formData.get('acceptTerms') === 'on',
   });

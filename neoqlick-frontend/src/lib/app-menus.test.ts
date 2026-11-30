@@ -115,6 +115,42 @@ describe('the other apps', () => {
   });
 });
 
+describe('the header links (from 64rem)', () => {
+  const ids = (config: AppMenuConfig) => config.main.map((item) => item.id);
+
+  it('Cruising: the public pages for a visitor, the community once entered', () => {
+    expect(ids(cruisingMenu('en', { signedIn: false }))).toEqual(['map', 'places']);
+    expect(ids(cruisingMenu('en', { signedIn: true, entered: false }))).toEqual(['map', 'places']);
+    expect(ids(cruisingMenu('en', { signedIn: true, entered: true }))).toEqual([
+      'map',
+      'places',
+      'meetups',
+      'messages',
+    ]);
+  });
+
+  it('Swipe and Videochat: what the person can open', () => {
+    expect(ids(swipeMenu('en', { signedIn: false }))).toEqual([]);
+    expect(ids(swipeMenu('en', { signedIn: true }))).toEqual(['deck', 'matches', 'photos']);
+    expect(ids(videochatMenu('en', { signedIn: false }))).toEqual(['home']);
+    expect(ids(videochatMenu('en', { signedIn: true }))).toEqual(['home', 'contacts', 'settings']);
+  });
+
+  it('are always links of the drawer too, with messages that exist', () => {
+    for (const config of [
+      cruisingMenu('en', { signedIn: true, entered: true }),
+      swipeMenu('en', { signedIn: true }),
+      videochatMenu('en', { signedIn: true }),
+    ]) {
+      const drawer = config.sections.flatMap((section) => section.items);
+      for (const item of config.main) {
+        expect(drawer).toContainEqual(item);
+        expect(typeof message(item.label), item.label).toBe('string');
+      }
+    }
+  });
+});
+
 describe('the user card', () => {
   const profile = (config: AppMenuConfig) =>
     config.profile ? [config.profile.href, config.profile.label] : null;

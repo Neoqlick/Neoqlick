@@ -188,7 +188,6 @@
     "email": "E-Mail",
     "password": "Passwort",
     "passwordHint": "Mindestens 12 Zeichen.",
-    "confirmPassword": "Passwort wiederholen",
     "acceptPrivacy": "Ich habe die <link>Datenschutzerklärung</link> gelesen und akzeptiere sie",
     "submit": "Mein Konto erstellen",
     "submitting": "Wird erstellt…",

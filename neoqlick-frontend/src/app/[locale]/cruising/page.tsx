@@ -4,18 +4,31 @@ import { Button } from '@/components/ui/Button';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import adult from '@/components/adult/adult.module.css';
-import appUi from '@/components/layout/AppPage.module.css';
+import { CruisingArt } from '@/components/landing/CruisingArt';
+import {
+  AdultNotice,
+  LandingHero,
+  LandingPage,
+  LandingPoints,
+  LandingSteps,
+  landingStyles,
+} from '@/components/landing/LandingParts';
 
 type PageProps = { params: Promise<{ locale: string }> };
 
-/** cruising.neoqlick.com: what it is, the adults-only warning, how it stays safe, the way in. */
+/** cruising.neoqlick.com: what it is, the adults-only notice, how it stays safe, the way in. */
 export default async function CruisingLandingPage({ params }: PageProps) {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Cruising.landing' });
+  const steps = (['1', '2', '3'] as const).map((n) => ({
+    title: t(`how${n}Title`),
+    body: t(`how${n}`),
+  }));
+  const safety = (['1', '2', '3', '4'] as const).map((n) => t(`safety${n}`));
 
   return (
-    <div className={adult.landing}>
-      <section>
+    <LandingPage>
+      <LandingHero art={<CruisingArt />}>
         <PageHeader
           variant="hero"
           eyebrow={t('eyebrow')}
@@ -33,46 +46,22 @@ export default async function CruisingLandingPage({ params }: PageProps) {
             </>
           }
         >
-          <div className={adult.warning} role="note">
-            <strong>{t('warningTitle')}.</strong> {t('warning')}{' '}
-            <Link href="/cruising/rules" className={adult.inlineLink}>
-              {t('rulesLink')}
-            </Link>
-          </div>
+          <AdultNotice title={t('warningTitle')}>
+            {t('warning')} <Link href="/cruising/rules">{t('rulesLink')}</Link>
+          </AdultNotice>
         </PageHeader>
-      </section>
+      </LandingHero>
 
-      <section className={adult.columns}>
-        <div>
-          <h2 className={adult.sectionTitle}>{t('howTitle')}</h2>
-          <ol className={adult.steps}>
-            {(['1', '2', '3'] as const).map((n) => (
-              <li key={n}>
-                <strong>{t(`how${n}Title`)}</strong>
-                <span>{t(`how${n}`)}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <div>
-          <h2 className={adult.sectionTitle}>{t('safetyTitle')}</h2>
-          <ul className={adult.safety}>
-            {(['1', '2', '3', '4'] as const).map((n) => (
-              <li key={n}>{t(`safety${n}`)}</li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      <LandingSteps title={t('howTitle')} steps={steps} />
+      <LandingPoints title={t('safetyTitle')} points={safety} />
 
-      <section>
-        <h2 className={adult.sectionTitle}>{t('joinTitle')}</h2>
-        <p className={adult.muted}>{t('join')}</p>
-        <div className={`${appUi.actions} ${adult.afterList}`}>
-          <Button href="/cruising/new" variant="outline">
-            {t('propose')}
-          </Button>
-        </div>
+      <section className={landingStyles.join}>
+        <h2 className={landingStyles.title}>{t('joinTitle')}</h2>
+        <p>{t('join')}</p>
+        <Button href="/cruising/new" variant="outline">
+          {t('propose')}
+        </Button>
       </section>
-    </div>
+    </LandingPage>
   );
 }

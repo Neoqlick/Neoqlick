@@ -97,7 +97,6 @@
     "email": "Email",
     "password": "Password",
     "passwordHint": "At least 12 characters.",
-    "confirmPassword": "Repeat the password",
     "acceptPrivacy": "I have read and accept the <link>privacy policy</link>",
     "submit": "Create my account",
     "submitting": "Creating…",
