@@ -59,8 +59,9 @@ export type SpotLayer = {
 const VIEW_PAD = 0.25;
 /** The round badge of a single marker. */
 const SINGLE_SIZE = 26;
-/** Half of the smallest marker's touch target (a single reaches 48 px across). */
-const TARGET_REACH = 24;
+/** What a fitted view leaves clear: the zoom buttons at the top left, the attribution below. */
+const FIT_PAD_TOP_LEFT = L.point(72, 112);
+const FIT_PAD_BOTTOM_RIGHT = L.point(48, 56);
 /**
  * Room kept clear around a marker focused from the keyboard: more than the zoom buttons take at
  * the top left (they would hide it), and the attribution at the bottom right.
@@ -96,8 +97,6 @@ export function createSpotLayer(
   let spotsById = new Map<string, CruisingSpotSummary>();
   /** Where to put the keyboard focus after the next draw (a keyboard user opened a group). */
   let refocus: { lat: number; lng: number } | null = null;
-  /** The item a keyboard user opened a popup from, to give the focus back to. */
-  let openerId: string | null = null;
   /** The popup open now and the item it belongs to: it closes when that item leaves the map. */
   let open: { id: string; popup: L.Popup } | null = null;
   /** The markers on the map now. */
@@ -231,7 +230,6 @@ export function createSpotLayer(
       if (open?.popup === popup) open = null;
     });
     if (!keyboard) return;
-    openerId = id;
     // The popup's own content takes the focus, not whichever popup the map holds.
     requestAnimationFrame(() => content.querySelector<HTMLElement>('a')?.focus());
   }
@@ -266,7 +264,7 @@ export function createSpotLayer(
       [group.bounds.south, group.bounds.west + turn],
       [group.bounds.north, group.bounds.east + turn],
     );
-    const fit = map.getBoundsZoom(bounds, false, L.point(48, 48));
+    const fit = map.getBoundsZoom(bounds, false, FIT_PAD_TOP_LEFT.add(FIT_PAD_BOTTOM_RIGHT));
     if (group.stack) {
       openStack(group, at, keyboard);
       return;
@@ -278,7 +276,12 @@ export function createSpotLayer(
       map.setView(at, Math.min(map.getZoom() + 1, MAP_MAX_ZOOM), { animate });
       return;
     }
-    map.fitBounds(bounds, { padding: [48, 48], maxZoom: MAP_MAX_ZOOM, animate });
+    map.fitBounds(bounds, {
+      paddingTopLeft: FIT_PAD_TOP_LEFT,
+      paddingBottomRight: FIT_PAD_BOTTOM_RIGHT,
+      maxZoom: MAP_MAX_ZOOM,
+      animate,
+    });
   }
 
   /**
@@ -334,30 +337,13 @@ export function createSpotLayer(
     const centerLng = map.getCenter().lng;
     // Only what is on screen (and a little around it) gets a marker: nothing off screen to Tab to.
     const view = map.getBounds().pad(VIEW_PAD);
-    // The map's own controls (zoom, attribution) sit over it: a marker under one can't be
-    // touched, so it isn't drawn there (a pan brings it out; the list under the map has it too).
-    const origin = container.getBoundingClientRect();
-    const covered = [...container.querySelectorAll('.leaflet-control')]
-      .map((control) => control.getBoundingClientRect())
-      .filter((rect) => rect.width > 0 && rect.height > 0);
-    const underControl = (latlng: L.LatLng) => {
-      const point = map.latLngToContainerPoint(latlng);
-      return covered.some(
-        (rect) =>
-          point.x + TARGET_REACH > rect.left - origin.left &&
-          point.x - TARGET_REACH < rect.right - origin.left &&
-          point.y + TARGET_REACH > rect.top - origin.top &&
-          point.y - TARGET_REACH < rect.bottom - origin.top,
-      );
-    };
     const next = new Map<string, { item: Item; latlng: L.LatLng; turn: number }>();
     for (const item of clusterSpots(spots, map.getZoom())) {
       // The copy of the world nearest the view's centre, so a place at 179.9° shows by a view
       // centred on −178° (and there only, so it is one marker, not one per copy).
       const turn = worldTurn(item.lng, centerLng);
       const latlng = L.latLng(item.lat, item.lng + turn);
-      if (view.contains(latlng) && !underControl(latlng))
-        next.set(itemKey(item, turn), { item, latlng, turn });
+      if (view.contains(latlng)) next.set(itemKey(item, turn), { item, latlng, turn });
     }
     const focused = document.activeElement;
     let changed = false;
@@ -406,14 +392,22 @@ export function createSpotLayer(
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !open) return;
     if (!document.activeElement?.closest('.leaflet-popup')) return;
-    const id = openerId ?? open.id;
+    const id = open.id;
     map.closePopup(open.popup);
-    openerId = null;
     focusItem(id);
   };
+  // Whether the last thing the visitor did was point (mouse, touch, pen) rather than press a key.
+  let pointing = false;
+  const onPointer = () => {
+    pointing = true;
+  };
+  const onKey = () => {
+    pointing = false;
+  };
   // A marker focused from the keyboard is brought fully into view, never left under an edge or
-  // outside it.
+  // outside it. A click focuses too, and must not move the map from under the pointer.
   const onFocusIn = (event: FocusEvent) => {
+    if (pointing) return;
     for (const { marker, latlng } of shown.values()) {
       if (marker.getElement()?.contains(event.target as Node)) {
         map.panInside(latlng, {
@@ -427,6 +421,8 @@ export function createSpotLayer(
   };
   container.addEventListener('keydown', onKeyDown);
   container.addEventListener('focusin', onFocusIn);
+  document.addEventListener('pointerdown', onPointer, true);
+  document.addEventListener('keydown', onKey, true);
 
   return {
     update(next) {
@@ -438,6 +434,8 @@ export function createSpotLayer(
       map.off('moveend', draw);
       container.removeEventListener('keydown', onKeyDown);
       container.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('pointerdown', onPointer, true);
+      document.removeEventListener('keydown', onKey, true);
       shown.clear();
       layer.clearLayers();
       layer.remove();

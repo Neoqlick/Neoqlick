@@ -72,13 +72,20 @@ export function createMap(
   });
   if (bounds) {
     const box = L.latLngBounds([bounds.south, bounds.west], [bounds.north, bounds.east]);
-    const padding = L.point(24, 24);
+    // Clear of the zoom buttons (top left) and the attribution (bottom).
+    const paddingTopLeft = L.point(72, 112);
+    const paddingBottomRight = L.point(24, 48);
     // Spots so far apart that the box needs less than zoom 3 on this screen (one far outlier, or
     // a phone): the world view says as much, and the groups say where they are.
-    if (map.getBoundsZoom(box, false, padding) < FIT_MIN_ZOOM) {
+    if (map.getBoundsZoom(box, false, paddingTopLeft.add(paddingBottomRight)) < FIT_MIN_ZOOM) {
       map.setView(WORLD_VIEW.center, WORLD_VIEW.zoom, { animate: false });
     } else {
-      map.fitBounds(box, { animate: false, maxZoom: FIT_MAX_ZOOM, padding: [24, 24] });
+      map.fitBounds(box, {
+        animate: false,
+        maxZoom: FIT_MAX_ZOOM,
+        paddingTopLeft,
+        paddingBottomRight,
+      });
     }
   }
   L.tileLayer(TILE_URL, { maxZoom: MAP_MAX_ZOOM, attribution: TILE_ATTRIBUTION }).addTo(map);

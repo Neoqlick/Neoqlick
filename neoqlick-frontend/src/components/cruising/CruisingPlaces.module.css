@@ -236,3 +236,10 @@ li.tile {
 .empty {
   margin: var(--space-4) 0 0;
 }
+
+/* A spot with active safety alerts (members who have entered only). */
+.alertNote {
+  color: var(--color-warning);
+  font-size: var(--text-ui);
+  font-weight: 600;
+}
