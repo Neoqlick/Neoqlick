@@ -42,18 +42,18 @@ type SignalData =
   { sdp: { type: 'offer' | 'answer'; sdp: string } } | { candidate: RTCIceCandidateInit };
 
 type ServerMessage =
-  | { type: 'ready' }
+  | { type: 'ready'; refs?: boolean }
   | { type: 'waiting'; others: number; filtered: boolean; widened: boolean }
-  | { type: 'matched'; initiator: boolean; partner: PartnerProfile }
+  | { type: 'matched'; initiator: boolean; partner: PartnerProfile; ref?: string }
   | { type: 'signal'; data: SignalData }
   | { type: 'chat'; text: string }
   | { type: 'typing'; on: boolean }
   | { type: 'react'; emoji: string }
   | { type: 'partner-left' }
-  | { type: 'reported' }
-  | { type: 'blocked' }
+  | { type: 'reported'; ref?: string }
+  | { type: 'blocked'; ref?: string }
   | { type: 'suspended' }
-  | { type: 'liked' }
+  | { type: 'liked'; ref?: string }
   | { type: 'mutual'; nickname: string | null }
   | { type: 'calling'; callId: string; partner: PartnerProfile }
   | { type: 'incoming'; callId: string; partner: PartnerProfile }
@@ -76,7 +76,7 @@ type ServerMessage =
       nickname: string | null;
       reason: GroupInviteEndReason;
     }
-  | { type: 'error'; code: string };
+  | { type: 'error'; code: string; ref?: string };
 
 type GroupInviteEndReason =
   'declined' | 'timeout' | 'busy' | 'offline' | 'full' | 'gone' | 'blocked' | 'not-contact';
@@ -102,12 +102,36 @@ const WIDEN_AFTER_MS = 30_000;
 
 type Phase = RoomPhase;
 
+/** No answer to a block or report after this long: it could not be confirmed. A write has two
+ * attempts, each up to 15 s of transaction and 10 s to get a connection; that is under this. */
+const SAVING_TIMEOUT_MS = 60_000;
+/** A failed block or report can be tried again for this long (the server keeps it as long). */
+const RETRY_MS = 5 * 60_000;
+
+/** A block or report that was pressed: waiting for its answer, or kept for a retry. */
+interface Press {
+  kind: 'block' | 'report';
+  ref: string;
+  group: boolean;
+  reason?: string;
+  details?: string;
+  at: number;
+}
+
 type NoticeKey =
   | 'partnerLeft'
   | 'reported'
   | 'blocked'
   | 'noPartner'
   | 'blockFailed'
+  | 'blockNotSent'
+  | 'saveUnconfirmed'
+  | 'reportTimeout'
+  | 'callUnavailable'
+  | 'targetGone'
+  | 'reportNotSent'
+  | 'reportConnection'
+  | 'reportCannotSend'
   | 'reportFailed'
   | 'reportBlockFailed'
   | 'rateLimited'
@@ -134,6 +158,12 @@ type NoticeKey =
   | 'groupBlocked'
   | 'groupInviteMissed'
   | `groupInvite_${GroupInviteEndReason}`;
+
+/** A message about a call carries the server's reference to it, when there is one. */
+const withRef = (message: object, ref: string | undefined) => ({
+  ...message,
+  ...(ref ? { ref } : {}),
+});
 
 const CALL_END_NOTICE = {
   declined: 'callDeclined',
@@ -368,6 +398,41 @@ export function VideochatRoom({
   const localVideo = useRef<HTMLVideoElement>(null);
   const remoteVideo = useRef<HTMLVideoElement>(null);
   const reportDialog = useRef<HTMLDialogElement>(null);
+  /** The call a Block, Like or Next is about (the server's opaque reference; none from an old one). */
+  const callRef = useRef<string | undefined>(undefined);
+  /** The references this connection was given (an answer naming one of them is about that call). */
+  const seenRefs = useRef(new Set<string>());
+  const isEarlier = useCallback(
+    (ref: string | undefined) => !!ref && ref !== callRef.current && seenRefs.current.has(ref),
+    [],
+  );
+  /** The call the open report dialog is about: kept from the moment it was opened. */
+  const reportRef = useRef<string | undefined>(undefined);
+  /** The person has changed since the dialog was opened: it says so. */
+  const [reportElsewhere, setReportElsewhere] = useState(false);
+  /** The report is sent and the dialog stays until the server answers: nothing is lost silently. */
+  const reportPending = useRef(false);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportError, setReportError] = useState<NoticeKey | null>(null);
+  const reportForm = useRef<HTMLFormElement>(null);
+  const closeReport = useCallback(() => {
+    reportPending.current = false;
+    setReportBusy(false);
+    setReportError(null);
+    reportDialog.current?.close();
+    reportForm.current?.reset();
+  }, []);
+  /** The answer is for the report waiting in the dialog (by reference; no one means no one). */
+  const answersReport = useCallback(
+    (ref: string | undefined) => reportPending.current && ref === reportRef.current,
+    [],
+  );
+  const failReport = useCallback((key: NoticeKey) => {
+    if (!reportPending.current) return;
+    reportPending.current = false;
+    setReportBusy(false);
+    setReportError(key);
+  }, []);
   const chatEnd = useRef<HTMLDivElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const socket = useRef<WebSocket | null>(null);
@@ -393,10 +458,10 @@ export function VideochatRoom({
     setRinging(ring);
   }, []);
 
-  const send = useCallback((message: object) => {
-    if (socket.current?.readyState === WebSocket.OPEN) {
-      socket.current.send(JSON.stringify(message));
-    }
+  const send = useCallback((message: object): boolean => {
+    if (socket.current?.readyState !== WebSocket.OPEN) return false;
+    socket.current.send(JSON.stringify(message));
+    return true;
   }, []);
 
   /** An emoji floats up over the partner's video for a moment. */
@@ -466,10 +531,142 @@ export function VideochatRoom({
     enterGroup(null);
   }, [enterGroup, setRing, showInvite]);
 
+  // --- Block and report: the room mirrors what the server did at the press --------------------
+  /** Presses waiting for their answer, by kind and reference. */
+  const presses = useRef(new Map<string, Press>());
+  /** Taken out of the call or group at the press, waiting for the answer about that reference. */
+  const saving = useRef<{
+    ref: string;
+    wasPaused: boolean;
+    group: boolean;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
+  /** Failed presses that can be sent again, each with its own reference. */
+  /** The server names calls by reference: an answer without one is not about a press. */
+  const serverRefs = useRef(false);
+  /** A block or report is being written: the screen says so instead of "you stopped". */
+  const [isSaving, setIsSaving] = useState(false);
+  const [retries, setRetries] = useState<Press[]>([]);
+  const retriesRef = useRef<Press[]>([]);
+  const setRetryList = useCallback((list: Press[]) => {
+    retriesRef.current = list;
+    setRetries(list);
+  }, []);
+  /** What could not be confirmed (the connection or the room went): said, never silent. */
+  const [unconfirmed, setUnconfirmed] = useState<Press[] | null>(null);
+  const leaveSaving = useCallback(() => {
+    if (saving.current) clearTimeout(saving.current.timer);
+    saving.current = null;
+    setIsSaving(false);
+  }, []);
+  const addRetry = useCallback(
+    (item: Press) => {
+      setRetryList([
+        ...retriesRef.current.filter(
+          (other) => !(other.kind === item.kind && other.ref === item.ref),
+        ),
+        item,
+      ]);
+      // The server keeps the reference for this long: after it, there is nothing to send again.
+      setTimeout(
+        () =>
+          setRetryList(
+            retriesRef.current.filter((other) => !(other.ref === item.ref && other.at === item.at)),
+          ),
+        RETRY_MS,
+      );
+    },
+    [setRetryList],
+  );
+  /** The retries of a reference that is gone. */
+  const dropRetries = useCallback(
+    (ref: string) => setRetryList(retriesRef.current.filter((r) => r.ref !== ref)),
+    [setRetryList],
+  );
+  /** The kinds of press that were answered for good. */
+  const done = useCallback(
+    (kinds: Array<'block' | 'report'>, ref: string) => {
+      for (const kind of kinds) presses.current.delete(`${kind}:${ref}`);
+      setRetryList(retriesRef.current.filter((r) => !(r.ref === ref && kinds.includes(r.kind))));
+    },
+    [setRetryList],
+  );
+  /** A press that failed: kept, with its reference, to be sent again. */
+  const retryFor = useCallback(
+    (kind: 'block' | 'report', ref: string) => {
+      const key = `${kind}:${ref}`;
+      const known = presses.current.get(key);
+      presses.current.delete(key);
+      // A report cannot be sent again without its reason: the notice says it was not saved.
+      if (kind === 'report' && !known?.reason) return;
+      addRetry(known ?? { kind, ref, group: false, at: Date.now() });
+    },
+    [addRetry],
+  );
+  const enterSaving = useCallback(
+    (ref: string, group: boolean) => {
+      leaveSaving();
+      closePeer();
+      setChat([]);
+      if (group) enterGroup(null);
+      setPhase('stopped');
+      const timer = setTimeout(() => {
+        if (saving.current?.ref !== ref) return;
+        // No answer: what is not confirmed can be sent again (the server still knows the call).
+        leaveSaving();
+        paused.current = true;
+        failReport('reportTimeout');
+        for (const [key, press] of presses.current) {
+          if (press.ref !== ref) continue;
+          presses.current.delete(key);
+          addRetry(press);
+        }
+        setPhase('stopped');
+        setNotice({ key: 'saveUnconfirmed', tone: 'error' });
+      }, SAVING_TIMEOUT_MS);
+      saving.current = { ref, wasPaused: paused.current, group, timer };
+      setIsSaving(true);
+    },
+    [addRetry, closePeer, enterGroup, failReport, leaveSaving],
+  );
+  /**
+   * Sends a block or report. When it is about the call or group on screen, the person goes out of
+   * it here at once (as the server does at the press) and waits for the answer apart. False when
+   * the socket is closed: then nothing was sent and nothing changed.
+   */
+  const press = useCallback(
+    (
+      message: object,
+      kind: 'block' | 'report',
+      ref: string,
+      current: boolean,
+      group: boolean,
+      payload?: { reason: string; details?: string },
+    ) => {
+      if (!send(message)) return false;
+      presses.current.set(`${kind}:${ref}`, { kind, ref, group, at: Date.now(), ...payload });
+      if (current) enterSaving(ref, group);
+      return true;
+    },
+    [enterSaving, send],
+  );
+
   /** The connection is over for good (replaced, suspended, a ticket refused, retries used up). */
   const shutdown = useCallback(
     (finalPhase: Phase) => {
       closingOnPurpose.current = true;
+      // A report waiting for its answer is lost with the room: say so.
+      const reportWasWaiting = reportPending.current && finalPhase === 'closed';
+      if (reportWasWaiting) {
+        reportPending.current = false;
+        setReportBusy(false);
+      }
+      if (finalPhase === 'closed') {
+        const open = [...presses.current.values()];
+        presses.current.clear();
+        leaveSaving();
+        if (open.length || reportWasWaiting) setUnconfirmed(open);
+      }
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
       closePeer();
       socket.current?.close();
@@ -477,7 +674,7 @@ export function VideochatRoom({
       if (finalPhase === 'closed') releaseMedia();
       setPhase(finalPhase);
     },
-    [closePeer, releaseMedia],
+    [closePeer, leaveSaving, releaseMedia],
   );
 
   const flushCandidates = useCallback(async (connection: RTCPeerConnection) => {
@@ -491,11 +688,12 @@ export function VideochatRoom({
   /** Leaves the current call (or the wait) and looks for someone else. */
   const next = useCallback(() => {
     paused.current = false;
+    leaveSaving();
     closePeer();
     setChat([]);
     setPhase('searching');
-    send({ type: 'next' });
-  }, [closePeer, send]);
+    send(withRef({ type: 'next' }, callRef.current));
+  }, [closePeer, leaveSaving, send]);
 
   const startPeer = useCallback(
     async (initiator: boolean) => {
@@ -567,12 +765,60 @@ export function VideochatRoom({
     send({ type: 'join' });
   }, [closePeer, send]);
 
+  /**
+   * The one place where the room starts a search by itself (after an answer, a partner leaving, a
+   * reconnection). It does so only when nothing else is going on: no ring, no invitation shown,
+   * no call, no group, and the person has not stopped. Otherwise it stays as it is, and what is
+   * ringing stays alive on both sides. `callOver`: the call in the peer is the one that ended.
+   */
+  const searchWhenIdle = useCallback(
+    (callOver = false) => {
+      const busy =
+        ringingRef.current !== null ||
+        groupInviteRef.current !== null ||
+        groupRef.current !== null ||
+        paused.current ||
+        (!callOver && peer.current !== null);
+      if (busy) {
+        if (callOver) {
+          closePeer();
+          setChat([]);
+          if (!ringingRef.current) setPhase('stopped');
+        }
+        return false;
+      }
+      searchAgain();
+      return true;
+    },
+    [closePeer, searchAgain],
+  );
+
   const onMessage = useCallback(
     (message: ServerMessage) => {
       switch (message.type) {
         case 'ready':
+          serverRefs.current = message.refs === true;
+          // A new connection knows no earlier call.
+          callRef.current = undefined;
+          // The open report keeps its reference: the new connection answers it "gone", it never
+          // falls to whoever is met next. One without a reference cannot be sent after this.
+          setReportElsewhere(true);
+          failReport('reportConnection');
           reconnectAttempt.current = 0;
           setNotice(null);
+          {
+            // What was waiting for an answer when the connection went cannot be confirmed, and
+            // the new connection knows none of its references: stopped, said, nothing to retry.
+            const lost = [...presses.current.values(), ...retriesRef.current];
+            const waiting = saving.current !== null;
+            presses.current.clear();
+            setRetryList([]);
+            leaveSaving();
+            if (lost.length || waiting) {
+              paused.current = true;
+              setUnconfirmed(lost);
+            }
+          }
           if (pendingGroup.current) {
             send({ type: 'group-invite', contactId: pendingGroup.current });
             pendingGroup.current = undefined;
@@ -588,12 +834,7 @@ export function VideochatRoom({
             setPhase('calling');
             return;
           }
-          if (paused.current) {
-            setPhase('stopped');
-            return;
-          }
-          setPhase('searching');
-          send({ type: 'join' });
+          if (!searchWhenIdle()) setPhase('stopped');
           return;
         case 'waiting':
           setPhase('searching');
@@ -601,6 +842,14 @@ export function VideochatRoom({
           setFilters({ filtered: message.filtered, widened: message.widened });
           return;
         case 'matched':
+          leaveSaving();
+          callRef.current = message.ref;
+          if (message.ref) {
+            seenRefs.current.add(message.ref);
+            if (seenRefs.current.size > 20)
+              seenRefs.current.delete(seenRefs.current.values().next().value as string);
+          }
+          setReportElsewhere(true);
           buzz(120);
           setWeak(false);
           setRing(null);
@@ -652,11 +901,45 @@ export function VideochatRoom({
           notify(t('messageTitle'));
           return;
         case 'partner-left':
+          // Taken out at the press already: the answer decides whether to search, not this.
+          if (saving.current) return;
           setNotice({ key: 'partnerLeft', tone: 'info' });
-          searchAgain();
+          searchWhenIdle(true);
           return;
         case 'reported':
-        case 'blocked':
+        case 'blocked': {
+          if (message.type === 'reported' && answersReport(message.ref)) closeReport();
+          // A server that names presses names the one it answers; one that does not is read as before.
+          const ref = message.ref ?? (serverRefs.current ? undefined : saving.current?.ref);
+          if (ref) {
+            done(message.type === 'reported' ? ['report', 'block'] : ['block'], ref);
+            const waiting = saving.current;
+            // Not the press the room is waiting on (it moved on, or it is another one): said only.
+            if (waiting?.ref !== ref) {
+              setNotice({ key: message.type, tone: 'info' });
+              return;
+            }
+            leaveSaving();
+            if (waiting.group) {
+              paused.current = true;
+              setPhase('stopped');
+              setNotice({
+                key: message.type === 'reported' ? 'groupReported' : 'groupBlocked',
+                tone: 'info',
+              });
+              return;
+            }
+            setNotice({ key: message.type, tone: 'info' });
+            if (!waiting.wasPaused) searchWhenIdle();
+            return;
+          }
+          if (serverRefs.current && saving.current) {
+            // Not the answer to the press in wait (that one names it): said, nothing else.
+            setNotice({ key: message.type, tone: 'info' });
+            return;
+          }
+          // No reference: an older server, or the server itself took the person out (a block made
+          // in another app, or an earlier press that ended the group they are in).
           if (groupRef.current) {
             // Reported or blocked from a group: out of it, and stopped.
             enterGroup(null);
@@ -670,12 +953,14 @@ export function VideochatRoom({
           }
           setNotice({ key: message.type, tone: 'info' });
           // Someone who pressed Stop (or whose call is over) stays stopped.
-          if (!paused.current) searchAgain();
+          searchWhenIdle(true);
           return;
+        }
         case 'online':
           setOnlineCount(message.count);
           return;
         case 'group':
+          leaveSaving();
           closePeer();
           setChat([]);
           setRing(null);
@@ -721,6 +1006,7 @@ export function VideochatRoom({
           return;
         }
         case 'liked':
+          if (isEarlier(message.ref)) return;
           setLiked(true);
           setNotice({ key: 'liked', tone: 'info' });
           return;
@@ -733,6 +1019,7 @@ export function VideochatRoom({
           chime();
           return;
         case 'calling':
+          leaveSaving();
           setRing({ callId: message.callId, partner: message.partner, direction: 'out' });
           setPhase('calling');
           return;
@@ -750,8 +1037,14 @@ export function VideochatRoom({
             if (message.reason !== 'declined') setNotice({ key: 'callMissed', tone: 'info' });
             return;
           }
-          if (message.reason === 'cancelled') return;
-          setNotice({ key: CALL_END_NOTICE[message.reason], tone: 'info' });
+          // Nothing was ringing here: an ending that is not about a ring is not ours to show.
+          if (message.reason === 'cancelled' && !ring) return;
+          // The contact moved on (searching, calling someone): this call is over for the caller too.
+          setNotice({
+            key:
+              message.reason === 'cancelled' ? 'callUnavailable' : CALL_END_NOTICE[message.reason],
+            tone: 'info',
+          });
           paused.current = true;
           setPhase('stopped');
           return;
@@ -760,19 +1053,92 @@ export function VideochatRoom({
           setNotice({ key: 'suspended', tone: 'error' });
           shutdown('closed');
           return;
-        case 'error':
-          if (message.code === 'replaced') {
+        case 'error': {
+          const code = message.code;
+          const failed =
+            code === 'block-failed' || code === 'report-failed' || code === 'report-block-failed';
+          const ref = message.ref ?? (failed ? saving.current?.ref : undefined);
+          // An answer that names no press (a chat, a like) is nobody's here when the server
+          // names the presses; an older server names none, and then it is read as before.
+          const forPress = message.ref ? message.ref === saving.current?.ref : !serverRefs.current;
+          const forDialog = message.ref ? message.ref === reportRef.current : !serverRefs.current;
+          const dialogWaiting = reportPending.current && forDialog;
+          if (dialogWaiting) {
+            // Answers that name a call are for the report of that call; the others, for the wait.
+            if (code === 'report-block-failed' || code === 'report-failed') {
+              if (answersReport(message.ref)) closeReport();
+            } else if (code === 'rate-limited') failReport('rateLimited');
+            else if (code === 'target-gone') failReport('targetGone');
+            else if (code === 'no-partner' || code === 'not-in-group') failReport('noPartner');
+          }
+          if (failed && ref) {
+            // It could not be saved: kept with its own reference to be sent again.
+            if (code === 'block-failed') retryFor('block', ref);
+            else if (code === 'report-failed') retryFor('report', ref);
+            else {
+              done(['report'], ref);
+              retryFor('block', ref);
+            }
+            if (saving.current?.ref === ref) {
+              leaveSaving();
+              paused.current = true;
+              setPhase('stopped');
+            }
+            setNotice({
+              key:
+                code === 'block-failed'
+                  ? 'blockFailed'
+                  : code === 'report-failed'
+                    ? 'reportFailed'
+                    : 'reportBlockFailed',
+              tone: 'error',
+            });
+            return;
+          }
+          const notProcessed =
+            code === 'rate-limited' ||
+            code === 'target-gone' ||
+            code === 'no-partner' ||
+            code === 'not-in-group';
+          if (notProcessed && message.ref) {
+            // The answer names a press: it is over whatever the room was doing meanwhile. A limit
+            // can be tried again; a call that is gone cannot, and it is said.
+            for (const [key, other] of presses.current) {
+              if (other.ref !== message.ref) continue;
+              presses.current.delete(key);
+              if (code === 'rate-limited' && !(other.kind === 'report' && dialogWaiting)) {
+                addRetry(other);
+              }
+            }
+            if (code === 'target-gone') dropRetries(message.ref);
+          }
+          if (saving.current && forPress && notProcessed) {
+            // The press was not processed, so the server still holds the person where they were:
+            // say it plainly and keep the room and the server agreeing.
+            const waiting = saving.current;
+            leaveSaving();
+            paused.current = true;
+            setPhase('stopped');
+            send({ type: waiting.group ? 'group-leave' : 'leave' });
+            // An older server names no press: what was pressed is kept for a retry if it was a limit.
+            if (!message.ref) {
+              for (const [key, other] of presses.current) {
+                if (other.ref !== waiting.ref) continue;
+                presses.current.delete(key);
+                if (code === 'rate-limited' && !(other.kind === 'report' && dialogWaiting)) {
+                  addRetry(other);
+                }
+              }
+            }
+          }
+          if (code === 'replaced') {
             setNotice({ key: 'replaced', tone: 'error' });
             shutdown('closed');
-          } else if (message.code === 'rate-limited') {
+          } else if (code === 'rate-limited') {
             setNotice({ key: 'rateLimited', tone: 'error' });
-          } else if (
-            message.code === 'block-failed' ||
-            message.code === 'report-failed' ||
-            message.code === 'report-block-failed'
-          ) {
-            // Nothing was promised: out of the call or group, stopped, no search. Block and
-            // Report stay on for the same person (the server keeps them apart meanwhile).
+          } else if (failed) {
+            // No reference (an older server): the call and the group end here, as they always did.
+            send({ type: groupRef.current ? 'group-leave' : 'leave' });
             enterGroup(null);
             setRing(null);
             closePeer();
@@ -782,13 +1148,15 @@ export function VideochatRoom({
             setPhase('stopped');
             setNotice({
               key:
-                message.code === 'block-failed'
+                code === 'block-failed'
                   ? 'blockFailed'
-                  : message.code === 'report-failed'
+                  : code === 'report-failed'
                     ? 'reportFailed'
                     : 'reportBlockFailed',
               tone: 'error',
             });
+          } else if (message.code === 'target-gone') {
+            setNotice({ key: 'targetGone', tone: 'info' });
           } else if (message.code === 'no-partner') {
             setNotice({ key: 'noPartner', tone: 'info' });
           } else if (message.code === 'not-contact') {
@@ -801,15 +1169,26 @@ export function VideochatRoom({
             shutdown('closed');
           }
           return;
+        }
       }
     },
     [
+      addRetry,
+      dropRetries,
+      searchWhenIdle,
+      setRetryList,
+      answersReport,
       closePeer,
+      closeReport,
+      done,
+      isEarlier,
       enterGroup,
+      failReport,
+      leaveSaving,
+      retryFor,
       float,
       notify,
       onSignal,
-      searchAgain,
       send,
       setRing,
       showInvite,
@@ -875,6 +1254,7 @@ export function VideochatRoom({
       if (socket.current !== ws) return;
       socket.current = null;
       clearTimeout(readyTimer);
+      failReport('reportConnection');
       closePeer();
       // A group call ends with the socket: back stopped after reconnecting.
       if (groupRef.current) {
@@ -882,6 +1262,10 @@ export function VideochatRoom({
         paused.current = true;
       }
       showInvite(null);
+      // A ring cannot be answered after the connection that had it: the new one knows nothing of it.
+      // Who was calling stays stopped, as when the call ends: the reconnection searches for nobody.
+      if (ringingRef.current?.direction === 'out') paused.current = true;
+      setRing(null);
       if (!closingOnPurpose.current) retryLater();
     };
     // A socket the browser blocks (a policy, a proxy) may never open nor close: give it 10 s.
@@ -906,7 +1290,17 @@ export function VideochatRoom({
       }
     };
     ws.onclose = lost;
-  }, [closePeer, enterGroup, getTicketAction, onMessage, shutdown, showInvite, wsUrl]);
+  }, [
+    closePeer,
+    enterGroup,
+    failReport,
+    getTicketAction,
+    onMessage,
+    setRing,
+    shutdown,
+    showInvite,
+    wsUrl,
+  ]);
 
   useEffect(() => {
     connectRef.current = connect;
@@ -1145,8 +1539,76 @@ export function VideochatRoom({
     void roomRef.current?.requestFullscreen?.().catch(() => undefined);
   };
 
+  /** Block: about the call on screen when there is one, else about the last one (nobody moves). */
+  const blockPressed = () => {
+    const ref = callRef.current;
+    if (!ref) {
+      // A server that names calls cannot be asked to block "somebody".
+      if (serverRefs.current) setNotice({ key: 'noPartner', tone: 'info' });
+      else send({ type: 'block' });
+      return;
+    }
+    const current = phase === 'connecting' || phase === 'connected';
+    if (!press({ type: 'block', ref }, 'block', ref, current, false)) {
+      setNotice({ key: 'blockNotSent', tone: 'error' });
+    }
+  };
+
+  const likePressed = () => {
+    if (!callRef.current && serverRefs.current) {
+      setNotice({ key: 'noPartner', tone: 'info' });
+      return;
+    }
+    send(withRef({ type: 'like' }, callRef.current));
+  };
+
+  /** Sends a failed block or report again, with the reference it had. */
+  const retryPress = (item: Press) => {
+    const message =
+      item.kind === 'block'
+        ? { type: 'block', ref: item.ref }
+        : {
+            type: 'report',
+            ref: item.ref,
+            reason: item.reason,
+            ...(item.details ? { details: item.details } : {}),
+          };
+    if (!send(message)) {
+      setNotice({ key: 'blockNotSent', tone: 'error' });
+      return;
+    }
+    // It stays on screen until its answer comes: only a success or a gone call removes it.
+    presses.current.set(`${item.kind}:${item.ref}`, { ...item, at: Date.now() });
+  };
+
+  /** A block or report from the group screen: out of the group at once, answered apart. */
+  const groupPressed = (pressed: {
+    kind: 'block' | 'report';
+    memberId: string;
+    reason?: string;
+    details?: string;
+  }) => {
+    const report = pressed.kind === 'report';
+    const sent = press(
+      {
+        type: report ? 'group-report' : 'group-block',
+        memberId: pressed.memberId,
+        ref: pressed.memberId,
+        ...(report ? { reason: pressed.reason, details: pressed.details } : {}),
+      },
+      pressed.kind,
+      pressed.memberId,
+      true,
+      true,
+      report ? { reason: pressed.reason ?? 'OTHER', details: pressed.details } : undefined,
+    );
+    if (!sent && !report) setNotice({ key: 'blockNotSent', tone: 'error' });
+    return sent;
+  };
+
   const answer = (accept: boolean) => {
     if (!ringing) return;
+    if (accept) leaveSaving();
     send({ type: 'answer', callId: ringing.callId, accept });
     setRing(null);
     if (accept) {
@@ -1159,11 +1621,13 @@ export function VideochatRoom({
 
   const answerGroup = (accept: boolean) => {
     if (!groupInvite) return;
+    if (accept) leaveSaving();
     send({ type: 'group-answer', groupId: groupInvite.groupId, accept });
     showInvite(null);
   };
 
   const leaveGroup = () => {
+    leaveSaving();
     send({ type: 'group-leave' });
     enterGroup(null);
     paused.current = true;
@@ -1172,6 +1636,7 @@ export function VideochatRoom({
   };
 
   const stop = () => {
+    leaveSaving();
     paused.current = true;
     setRing(null);
     closePeer();
@@ -1181,6 +1646,7 @@ export function VideochatRoom({
   };
 
   const resume = () => {
+    leaveSaving();
     paused.current = false;
     setNotice(null);
     setPhase('searching');
@@ -1237,15 +1703,37 @@ export function VideochatRoom({
 
   const sendReport = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!reportRef.current && serverRefs.current) {
+      setReportError('noPartner');
+      return;
+    }
+    // Without a reference nobody can say who it was about once the person has changed: not sent.
+    if (!reportRef.current && reportElsewhere) {
+      setReportError('reportCannotSend');
+      return;
+    }
     const form = new FormData(event.currentTarget);
     const details = String(form.get('details') ?? '').trim();
-    send({
-      type: 'report',
-      reason: String(form.get('reason')),
-      ...(details ? { details: details.slice(0, 1000) } : {}),
-    });
-    reportDialog.current?.close();
-    event.currentTarget.reset();
+    const reason = String(form.get('reason'));
+    const text = details ? details.slice(0, 1000) : undefined;
+    const message = withRef(
+      { type: 'report', reason, ...(text ? { details: text } : {}) },
+      reportRef.current,
+    );
+    const ref = reportRef.current;
+    const current =
+      !!ref && ref === callRef.current && (phase === 'connecting' || phase === 'connected');
+    const sent = ref
+      ? press(message, 'report', ref, current, false, { reason, details: text })
+      : send(message);
+    if (!sent) {
+      setReportError('reportNotSent');
+      return;
+    }
+    // The dialog stays, with the reason, until the server says it was stored or why not.
+    reportPending.current = true;
+    setReportBusy(true);
+    setReportError(null);
   };
 
   const inRoom = online || phase === 'stopped';
@@ -1285,14 +1773,55 @@ export function VideochatRoom({
   };
   const status = statusText[phase] ?? null;
 
-  const noticeBox = notice ? (
-    <p
-      className={notice.tone === 'error' ? styles.noticeError : styles.notice}
-      role={notice.tone === 'error' ? 'alert' : 'status'}
-    >
-      {t(notice.key, notice.values)}
-    </p>
-  ) : null;
+  const liveRetries = retries;
+  const noticeBox =
+    notice || liveRetries.length || unconfirmed ? (
+      <>
+        {notice ? (
+          <p
+            className={notice.tone === 'error' ? styles.noticeError : styles.notice}
+            role={notice.tone === 'error' ? 'alert' : 'status'}
+          >
+            {t(notice.key, notice.values)}
+          </p>
+        ) : null}
+        {liveRetries.length ? (
+          <div className={styles.dialogActions}>
+            {liveRetries.map((item) =>
+              item.kind === 'block' || item.reason ? (
+                <button
+                  key={`${item.kind}:${item.ref}`}
+                  type="button"
+                  className={styles.danger}
+                  onClick={() => retryPress(item)}
+                >
+                  {t(item.kind === 'block' ? 'retryBlock' : 'retryReport')}
+                </button>
+              ) : null,
+            )}
+            <button type="button" className={styles.secondary} onClick={() => setRetryList([])}>
+              {t('retryDismiss')}
+            </button>
+          </div>
+        ) : null}
+        {unconfirmed ? (
+          <div className={styles.noticeError} role="alert">
+            <p>{t('saveUnconfirmed')}</p>
+            {unconfirmed
+              .filter((item) => item.kind === 'report' && item.reason)
+              .map((item) => (
+                <p key={item.ref}>
+                  {t(`reasons.${item.reason as 'MINOR'}`)}
+                  {item.details ? `: ${item.details}` : ''}
+                </p>
+              ))}
+            <button type="button" className={styles.secondary} onClick={() => setUnconfirmed(null)}>
+              {t('retryDismiss')}
+            </button>
+          </div>
+        ) : null}
+      </>
+    ) : null;
 
   if (phase === 'group' && group) {
     return (
@@ -1310,6 +1839,7 @@ export function VideochatRoom({
           onToggleMic={toggleMic}
           onToggleCam={toggleCam}
           onLeave={leaveGroup}
+          onPress={groupPressed}
           mirror={facing === 'user'}
         />
         {noticeBox}
@@ -1328,6 +1858,8 @@ export function VideochatRoom({
         .filter(Boolean)
         .join(' ')}
     >
+      {noticeBox}
+
       <div
         ref={stageRef}
         className={styles.stage}
@@ -1403,7 +1935,7 @@ export function VideochatRoom({
                   phase === 'calling' ? (
                     <span className={styles.spinner} aria-hidden="true" />
                   ) : null}
-                  {status}
+                  {isSaving && phase === 'stopped' ? t('saving') : status}
                 </p>
               )}
               {phase === 'calling' ? (
@@ -1472,8 +2004,6 @@ export function VideochatRoom({
           <span className={styles.tag}>{t('you')}</span>
         </div>
       </div>
-
-      {noticeBox}
 
       {groupInvite ? (
         <div
@@ -1569,7 +2099,7 @@ export function VideochatRoom({
             <button
               type="button"
               className={styles.like}
-              onClick={() => send({ type: 'like' })}
+              onClick={likePressed}
               disabled={!hadPartner || !inRoom || liked}
               aria-pressed={liked}
             >
@@ -1578,7 +2108,7 @@ export function VideochatRoom({
             <button
               type="button"
               className={styles.danger}
-              onClick={() => send({ type: 'block' })}
+              onClick={blockPressed}
               disabled={!hadPartner || !inRoom}
             >
               {t('block')}
@@ -1586,7 +2116,14 @@ export function VideochatRoom({
             <button
               type="button"
               className={styles.danger}
-              onClick={() => reportDialog.current?.showModal()}
+              onClick={() => {
+                reportRef.current = callRef.current;
+                setReportElsewhere(false);
+                setReportError(null);
+                setReportBusy(false);
+                reportPending.current = false;
+                reportDialog.current?.showModal();
+              }}
               disabled={!hadPartner || !inRoom}
             >
               {t('report')}
@@ -1684,11 +2221,23 @@ export function VideochatRoom({
             className={styles.dialog}
             aria-labelledby="videochat-report-title"
           >
-            <form onSubmit={sendReport} className={styles.dialogForm}>
+            <form ref={reportForm} onSubmit={sendReport} className={styles.dialogForm}>
               <h2 id="videochat-report-title" className={styles.dialogTitle}>
                 {t('reportTitle')}
               </h2>
               <p>{t('reportLead')}</p>
+              {reportElsewhere ? (
+                <p className={styles.notice} role="note">
+                  {t('reportAboutPrevious')}
+                </p>
+              ) : null}
+              {reportError ? (
+                <p className={styles.noticeError} role="alert">
+                  {reportError === 'rateLimited'
+                    ? `${t('reportNotSent')} ${t(reportError)}`
+                    : t(reportError)}
+                </p>
+              ) : null}
               <label className={styles.label} htmlFor="videochat-report-reason">
                 {t('reportReason')}
               </label>
@@ -1710,14 +2259,10 @@ export function VideochatRoom({
                 className={styles.select}
               />
               <div className={styles.dialogActions}>
-                <button
-                  type="button"
-                  className={styles.secondary}
-                  onClick={() => reportDialog.current?.close()}
-                >
+                <button type="button" className={styles.secondary} onClick={closeReport}>
                   {t('reportCancel')}
                 </button>
-                <button type="submit" className={styles.danger}>
+                <button type="submit" className={styles.danger} disabled={reportBusy}>
                   {t('reportSend')}
                 </button>
               </div>

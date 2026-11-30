@@ -201,10 +201,10 @@ describe('what the author is told', () => {
     const gone = { status: 'EXPIRED' as const, endedAt: edge, expiresAt: edge };
     expect(authorSees(facts(gone), NOW)).toBe(false);
     expect(authorSees(facts({ ...gone, endedAt: new Date(edge.getTime() + 1) }), NOW)).toBe(true);
-    // A masked HELD one follows the same term; a told one, and REMOVED, are listed as they live.
+    // A masked HELD one and a REMOVED one follow the same term; a told HELD one is listed as it lives.
     expect(authorSees(facts({ ...gone, status: 'HELD', hiddenCause: null }), NOW)).toBe(false);
     expect(authorSees(facts({ ...gone, status: 'HELD', hiddenCause: 'TEAM' }), NOW)).toBe(true);
-    expect(authorSees(facts({ ...gone, status: 'REMOVED' }), NOW)).toBe(true);
+    expect(authorSees(facts({ ...gone, status: 'REMOVED' }), NOW)).toBe(false);
     // With no end date the time counts.
     expect(authorSees(facts({ ...gone, endedAt: null }), NOW)).toBe(false);
     expect(authorSees(facts(), NOW)).toBe(true);

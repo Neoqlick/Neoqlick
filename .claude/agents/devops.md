@@ -14,6 +14,10 @@ You maintain the infrastructure as code in this repository: `docker-compose*.yml
 - Pin images and actions to exact versions. Keep the CI gates of architecture section 14 at least as strict as they are, including the Attribution check.
 - Scripts are POSIX `sh` with `set -eu`, idempotent, and safe to re-run.
 
+## Before coding
+
+Start from the table of cases or the cause in the brief. If the spec is contradictory or unsafe, above all for the other projects on the server, stop and say so.
+
 ## Before handing back
 
-Validate what you can locally (`docker compose config`, shellcheck if available, workflow syntax) and list the steps that can only be verified on the server.
+Prove the effect itself in a throwaway container of your own, not only a dry run. Judge every command by its exit code and claim only what you ran. Validate what you can locally (`docker compose config`, shellcheck if available, workflow syntax) and list the steps that can only be verified on the server.

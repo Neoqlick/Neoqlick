@@ -25,6 +25,12 @@ export type GroupProfile = {
   language: string | null;
   interests?: string[];
 };
+export type GroupPress = {
+  kind: 'block' | 'report';
+  memberId: string;
+  reason?: string;
+  details?: string;
+};
 export type GroupMember = { memberId: string; profile: GroupProfile };
 export type GroupState = { groupId: string; self: string; members: GroupMember[] };
 export type GroupContact = {
@@ -62,6 +68,7 @@ const CHAT_MAX = 500;
 export function GroupCall({
   group,
   send,
+  onPress,
   subscribe,
   stream,
   iceServers,
@@ -74,7 +81,9 @@ export function GroupCall({
   mirror,
 }: {
   group: GroupState;
-  send: (message: object) => void;
+  send: (message: object) => boolean;
+  /** A block or report of a member: the room sends it and takes this screen away at once. */
+  onPress: (press: GroupPress) => boolean;
   /** Group messages from the socket; returns the unsubscribe. */
   subscribe: (handler: (event: GroupEvent) => void) => () => void;
   stream: MediaStream | null;
@@ -95,6 +104,7 @@ export function GroupCall({
   const [draft, setDraft] = useState('');
   const [contacts, setContacts] = useState<GroupContact[] | null>(null);
   const [reporting, setReporting] = useState<GroupMember | null>(null);
+  const [reportError, setReportError] = useState(false);
   const links = useRef(new Map<string, Link>());
   const lineId = useRef(0);
   const localVideo = useRef<HTMLVideoElement>(null);
@@ -306,6 +316,7 @@ export function GroupCall({
 
   const openReport = (member: GroupMember) => {
     setReporting(member);
+    setReportError(false);
     reportDialog.current?.showModal();
   };
 
@@ -314,14 +325,14 @@ export function GroupCall({
     if (!reporting) return;
     const form = new FormData(event.currentTarget);
     const details = String(form.get('details') ?? '').trim();
-    send({
-      type: 'group-report',
+    const sent = onPress({
+      kind: 'report',
       memberId: reporting.memberId,
       reason: String(form.get('reason')),
-      ...(details ? { details: details.slice(0, 1000) } : {}),
+      details: details ? details.slice(0, 1000) : undefined,
     });
-    reportDialog.current?.close();
-    event.currentTarget.reset();
+    // Sent: the room takes this screen away and answers apart. Not sent: it stays, with its reason.
+    if (!sent) setReportError(true);
   };
 
   const nameOf = (memberId: string) =>
@@ -360,7 +371,7 @@ export function GroupCall({
                 <button
                   type="button"
                   className={styles.tileButton}
-                  onClick={() => send({ type: 'group-block', memberId: member.memberId })}
+                  onClick={() => onPress({ kind: 'block', memberId: member.memberId })}
                 >
                   {tr('block')}
                 </button>
@@ -491,6 +502,11 @@ export function GroupCall({
             {t('reportTitle', { name: reporting?.profile.nickname ?? tr('stranger') })}
           </h2>
           <p>{t('reportLead')}</p>
+          {reportError ? (
+            <p className={room.noticeError} role="alert">
+              {tr('reportNotSent')}
+            </p>
+          ) : null}
           <label className={room.label} htmlFor="videochat-group-report-reason">
             {tr('reportReason')}
           </label>

@@ -141,6 +141,7 @@ fi
 
 # --- 2. Nginx sites ----------------------------------------------------------------------------------
 log "Nginx sites"
+if [ "$DRY_RUN" -eq 0 ]; then ensure_log_dir; fi
 added=""
 while IFS='|' read -r name template app _; do
   available="$AVAILABLE_DIR/$name.conf"
@@ -172,6 +173,21 @@ fi
 
 # --- 3. Certificates ---------------------------------------------------------------------------------
 log "Certificates"
+# certbot's port 80 block of Swipe has no log lines: Flash paths must not reach the common log. Right
+# after its certificate, so that a later host whose certbot fails does not leave it without them.
+quiet_swipe() {
+  swipe_site="$AVAILABLE_DIR/swipe.neoqlick.com.conf"
+  cp -p "$swipe_site" "$swipe_site.pre-quiet"
+  quiet_redirect_block "$swipe_site"
+  if nginx -t 2>/dev/null; then
+    rm -f "$swipe_site.pre-quiet"
+    systemctl reload nginx
+  else
+    mv "$swipe_site.pre-quiet" "$swipe_site"
+    echo "warning: couldn't add the log lines to swipe's port 80 block; left as certbot wrote it" >&2
+  fi
+}
+
 while IFS='|' read -r name _ _ names; do
   first="${names%% *}"
   if [ -d "$LE_DIR/live/$first" ]; then
@@ -186,6 +202,9 @@ while IFS='|' read -r name _ _ names; do
   for host in $names; do set -- "$@" -d "$host"; done
   certbot --nginx "$@" --non-interactive --redirect </dev/null
   echo "$name: certificate obtained."
+  case " $added " in
+    *" swipe.neoqlick.com "*) if [ "$name" = swipe.neoqlick.com ]; then quiet_swipe; fi ;;
+  esac
 done <"$SITES_FILE"
 
 if [ "$DRY_RUN" -eq 1 ]; then
