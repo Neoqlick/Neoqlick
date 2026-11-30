@@ -1254,6 +1254,9 @@
     "signOut": "Sign out",
     "footerTakedown": "Is there a photo of you here without your consent? Ask us to remove it",
     "nav": {
+      "now": "Now",
+      "create": "Create",
+      "tabsLabel": "Swipe sections",
       "deck": "Swipe",
       "matches": "Matches",
       "photos": "My photos",

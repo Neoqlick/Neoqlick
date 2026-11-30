@@ -31,6 +31,11 @@ export type AppMenuConfig = {
    * landing's. The drawer keeps every link.
    */
   main: AppMenuItem[];
+  /**
+   * Swipe's bottom bar under 64rem (architecture 10.8): the app's tabs, drawn only when a social
+   * feature is on for the person. Empty (or absent) means no bar at all.
+   */
+  tabs?: AppMenuItem[];
   /** Links in the footer, before the language switcher (the rules). */
   footer: AppMenuItem[];
   /** Where "Sign in" goes when signed out (`/login?next=…`). */
@@ -49,7 +54,12 @@ export type AppMenuConfig = {
  * Who is looking: signed in at all, and (Cruising, Swipe, Videochat) entered as a member who isn't
  * suspended and has a profile.
  */
-export type MenuState = { signedIn: boolean; entered?: boolean };
+export type MenuState = {
+  signedIn: boolean;
+  entered?: boolean;
+  /** Swipe: the social features that are on for the person; a missing field is off. */
+  social?: { flash?: boolean; now?: boolean };
+};
 
 type Entry = AppMenuItem & { when?: boolean };
 
@@ -179,20 +189,37 @@ export function cruisingMenu(
 }
 
 export function swipeMenu(locale: string, state: MenuState): AppMenuConfig {
-  const { signedIn } = state;
+  const { signedIn, entered = false } = state;
+  // Only a literal `true` turns a feature on: a missing field, an error or anything else is off.
+  const flash = state.social?.flash === true;
+  const now = state.social?.now === true;
   const list = sections({
     id: 'swipe',
     heading: 'Swipe.brand',
     items: items(
       { id: 'deck', href: '/swipe/deck', label: 'Swipe.nav.deck', when: signedIn },
+      { id: 'now', href: '/swipe/now', label: 'Swipe.nav.now', when: signedIn && entered && now },
+      {
+        id: 'create',
+        href: '/swipe/create',
+        label: 'Swipe.nav.create',
+        when: signedIn && entered && flash,
+      },
       { id: 'matches', href: '/swipe/matches', label: 'Swipe.nav.matches', when: signedIn },
       { id: 'photos', href: '/swipe/photos', label: 'Swipe.nav.photos', when: signedIn },
     ),
   });
   return {
     sections: list,
-    // Matches and photos need a profile: before entering, only the deck (its entry step).
-    main: mainLinks(list, state.entered ? ['deck', 'matches', 'photos'] : ['deck']),
+    // Matches and photos need a profile: before entering, only the deck (its entry step). "My
+    // photos" leaves the header for the drawer once Create takes its place; with both features
+    // off the list is today's.
+    main: mainLinks(
+      list,
+      entered ? ['deck', 'now', 'create', 'matches', ...(flash ? [] : ['photos'])] : ['deck'],
+    ),
+    // The bottom bar exists only while a feature is on.
+    tabs: entered && (flash || now) ? mainLinks(list, ['deck', 'now', 'create', 'matches']) : [],
     footer: [{ id: 'rules', href: '/swipe/rules', label: 'Swipe.nav.rules' }],
     signInHref: signIn(locale, '/swipe/deck'),
     registerHref: register(locale, '/swipe/deck'),

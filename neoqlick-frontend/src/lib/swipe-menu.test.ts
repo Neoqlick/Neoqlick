@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import en from '@/messages/en.json';
+import es from '@/messages/es.json';
+import { swipeMenu, type MenuState } from './app-menus';
+
+const entered = { signedIn: true, entered: true } satisfies MenuState;
+const ids = (items: { id: string }[]) => items.map((item) => item.id);
+const drawer = (config: ReturnType<typeof swipeMenu>) =>
+  config.sections.flatMap((section) => ids(section.items));
+
+/** The menu as it was before Flash and Now existed (architecture 6.2.1.13: off equals today). */
+function today(state: MenuState) {
+  const items = [
+    { id: 'deck', href: '/swipe/deck', label: 'Swipe.nav.deck' },
+    { id: 'matches', href: '/swipe/matches', label: 'Swipe.nav.matches' },
+    { id: 'photos', href: '/swipe/photos', label: 'Swipe.nav.photos' },
+  ];
+  return {
+    sections: state.signedIn ? [{ id: 'swipe', heading: 'Swipe.brand', items }] : [],
+    main: state.signedIn ? (state.entered ? items : items.slice(0, 1)) : [],
+  };
+}
+
+describe('swipeMenu with the social features', () => {
+  const off: (MenuState['social'] | 'absent')[] = [
+    'absent',
+    {},
+    { flash: false, now: false },
+    { flash: undefined, now: undefined },
+    { flash: 'true' as never, now: 1 as never },
+  ];
+
+  it.each(off)('off (%j) is exactly the menu of today, with no bottom bar', (social) => {
+    for (const state of [
+      { signedIn: false },
+      { signedIn: true },
+      { signedIn: true, entered: true },
+    ] satisfies MenuState[]) {
+      const config = swipeMenu('en', social === 'absent' ? state : { ...state, social });
+      const baseline = swipeMenu('en', state);
+      expect(config).toEqual(baseline);
+      expect({ sections: config.sections, main: config.main }).toEqual(today(state));
+      expect(config.tabs ?? []).toEqual([]);
+    }
+  });
+
+  it('draws a tab only for the feature that is on, in the order of 10.8', () => {
+    const both = swipeMenu('en', { ...entered, social: { flash: true, now: true } });
+    expect(ids(both.tabs ?? [])).toEqual(['deck', 'now', 'create', 'matches']);
+    expect(ids(both.main)).toEqual(['deck', 'now', 'create', 'matches']);
+    // "My photos" stays in the drawer, which keeps every link.
+    expect(drawer(both)).toEqual(['deck', 'now', 'create', 'matches', 'photos']);
+
+    const flash = swipeMenu('en', { ...entered, social: { flash: true } });
+    expect(ids(flash.tabs ?? [])).toEqual(['deck', 'create', 'matches']);
+    expect(ids(flash.main)).toEqual(['deck', 'create', 'matches']);
+
+    const now = swipeMenu('en', { ...entered, social: { now: true } });
+    expect(ids(now.tabs ?? [])).toEqual(['deck', 'now', 'matches']);
+    // Create is hidden, so "My photos" stays in the header.
+    expect(ids(now.main)).toEqual(['deck', 'now', 'matches', 'photos']);
+  });
+
+  it('has no Live tab', () => {
+    const config = swipeMenu('en', { ...entered, social: { flash: true, now: true } });
+    expect(config.tabs?.map((tab) => tab.href)).toEqual([
+      '/swipe/deck',
+      '/swipe/now',
+      '/swipe/create',
+      '/swipe/matches',
+    ]);
+    expect(JSON.stringify(config)).not.toMatch(/live|notices/i);
+  });
+
+  it('shows nothing extra to a visitor or before the person has entered', () => {
+    const social = { flash: true, now: true };
+    expect(swipeMenu('en', { signedIn: false, social }).tabs).toEqual([]);
+    const before = swipeMenu('en', { signedIn: true, social });
+    expect(ids(before.main)).toEqual(['deck']);
+    expect(before.tabs).toEqual([]);
+    expect(drawer(before)).toEqual(['deck', 'matches', 'photos']);
+  });
+
+  it('has every label in English and Spanish', () => {
+    const config = swipeMenu('en', { ...entered, social: { flash: true, now: true } });
+    for (const catalogue of [en, es] as Record<string, unknown>[]) {
+      for (const item of config.sections.flatMap((section) => section.items)) {
+        const value = item.label
+          .split('.')
+          .reduce<unknown>(
+            (node, key) => (node as Record<string, unknown> | undefined)?.[key],
+            catalogue,
+          );
+        expect(typeof value, item.label).toBe('string');
+      }
+    }
+    expect(es.Swipe.nav.tabsLabel).toBeTruthy();
+    expect(Object.keys(en.Swipe.nav).toSorted()).toEqual(Object.keys(es.Swipe.nav).toSorted());
+  });
+});
