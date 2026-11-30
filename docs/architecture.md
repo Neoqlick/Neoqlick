@@ -163,7 +163,7 @@ Prisma schema, snake_case table names, UUID primary keys, `timestamptz(3)` dates
 - **Accounts:** `User` (`email` unique, `passwordHash`, `name`, `username?` unique, `birthYear?`, `adultConfirmedAt?`, `gender?` (WOMAN · MAN · NONBINARY), `country?`, `avatarKey?`, `role` ADMIN · CLIENT (`CLIENT` means a member: no staff rights), `isActive`, `locale` EN · ES · FR · DE · IT · PT, TOTP fields, `signupApp?`, `termsVersion?`, `termsAcceptedAt?`), `Session` (refresh-token families, with `client` and `parentFamilyId` for single sign-on), `SsoCode`, `Passkey`, `WebAuthnChallenge`, `PasswordResetToken`, `EmailChangeToken`, `SignupToken`.
 - **Operations:** `ActivityLog` (admin audit), `ErrorGroup` (grouped website errors and CSP reports).
 - **Videochat:** `VideochatProfile`, `VideochatReport`, `VideochatBlock`, `VideochatLike`, `VideochatSanction`, `VideochatAppeal`, `VideochatCallLog`, `VideochatActiveDay`, `VideochatPushSubscription`.
-- **Swipe:** `SwipeProfile`, `SwipePhoto`, `SwipeVote`, `SwipeMatch`, `SwipeMessage`, `SwipeReport`, `SwipeBlock`, `SwipeTakedown`, `SwipePushSubscription`, `SwipeBlockedHash`.
+- **Swipe:** `SwipeProfile`, `SwipePhoto`, `SwipeVote`, `SwipeMatch`, `SwipeMessage`, `SwipeReport`, `SwipeBlock`, `SwipeTakedown`, `SwipePushSubscription`, `SwipeBlockedHash`. **Planned (6.2.1.3):** `SwipeFlash`, `SwipeFlashView`, `SwipeFlashReaction`, `SwipeAvailability`, `SwipeNowChoice`, `SwipeNowCity`, `SwipeSocialSwitch`, `SwipeSocialInvite`, `SwipeSocialDay`, `SwipeModerationNotice`, `SwipeAppeal`, and new fields on `SwipeProfile`, `SwipeMessage`, `SwipeMatch` and `SwipeReport`.
 - **Cruising:** `CruisingProfile`, `CruisingSpot`, `CruisingSpotHour`, `CruisingReview`, `CruisingReviewVote`, `CruisingReport`, `CruisingTakedown`, `CruisingMedia`, `CruisingBlockedHash`, `CruisingCheckIn`, `CruisingNicknameChange`, `CruisingConversationStart`, `CruisingConversation`, `CruisingMessage`, `CruisingBlock`, `CruisingFavorite`, `CruisingAlert`, `CruisingPushSubscription`, `CruisingTrustedContact`, `CruisingTimer`, `CruisingHealthCenter`, `CruisingMeetup`, `CruisingMeetupAttendee`, `CruisingTrip`, `CruisingSafetyAlert`, `CruisingSafetyVote`, `CruisingAlbumGrant`, `CruisingRoomMessage`, `CruisingWink`, `CruisingProfileView`, `CruisingNotification`.
 - **Adult (shared):** `AdultVerification`, `AdultSuspension`, `AdultSuspensionReview`, `AdultBannedEmail`; enums `AdultApp` (CRUISING · SWIPE · VIDEOCHAT), `AdultVerificationStatus`, `AdultSuspensionCategory`.
 
@@ -242,7 +242,8 @@ Validated at boot by `src/config/env.schema.ts` (the schema is the list of truth
 | `VIDEOCHAT_AGE_VERIFICATION_REQUIRED` | Only people with `ageVerifiedAt` may use the video chat (default off) |
 | `TURN_SECRET`, `TURN_URLS` | coturn's `static-auth-secret` and the STUN/TURN URLs handed to browsers |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:hello@neoqlick.com`) | Web Push for the three apps; unset: push is off |
-| `DISK_LOW_GB` (30), `DISK_MIN_GB` (15) | Free disk under which Cruising warns, then refuses uploads (507) |
+| `DISK_LOW_GB` (30), `DISK_MIN_GB` (15) | Free disk under which Cruising warns, then refuses uploads (507); planned: Flash uploads too (6.2.1.7) |
+| `SWIPE_SOCIAL_KILL`, `SWIPE_SOCIAL_LAUNCH_OK` | Planned (6.2.1.9): comma lists of `flash` and `now`. The first forces a feature off at once; the second is the owner's confirmation that allows the `INVITED` and `EVERYONE` stages. Both default to empty |
 | `LEGAL_TRADE_NAME`, `LEGAL_OWNER_NAME`, `LEGAL_OWNER_TAX_ID`, `LEGAL_OWNER_ADDRESS` | The operator in the emails' footer; the legal pages render only with a holder name |
 | `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile; unset: off |
 
@@ -264,6 +265,7 @@ In-process timers (`setInterval`, unref'd), one API instance. They are idempoten
 | Cruising: timers ("Check on me"), check-in cleanup, meetup/trip/alert/room-message/alert-row cleanup, hourly decay of busiest-hours counters, ffmpeg transcode queue | minutes to hourly |
 | Adult: delete expired banned-email hashes and orphan verification photos | hourly |
 | Error log cleanup | daily |
+| Planned (6.2.1.6): Flash expiry and file deletion; Now availability expiry; Flash catch-up (stray files, held terms); social cleanup | 5 minutes; 1 minute; hourly; twice a day |
 
 ### 5.7 Email
 
@@ -329,7 +331,302 @@ Adults share intimate photos of themselves; others swipe them (right likes, left
 - **Removal requests (DSA):** a public form (`POST /swipe/takedown`, no account, 5 a minute per IP, honeypot): a matching photo ref hides it at once; answered from the admin within 24 hours (remove and block the image, or close and restore); the person is emailed the answer.
 - **Push and installable app:** `/swipe-sw.js` shows notifications for a new match, message and «me encanta» (`SwipePushSubscription`; `PUT/DELETE /swipe/push`). Texts reveal nothing.
 - **Privacy:** the date of birth is not stored; files reach browsers only through the access checks; the export includes the profile, photos (refs and statuses), likes given, messages sent and reports made; deleting the account deletes everything (files within 6 hours). Own legal texts (`/terms-of-use`, `/privacy-policy`, `/rules`, `/takedown`) name the operator and the special category data (sex life, GDPR art. 9.2.a, explicit consent at upload), OVHcloud as the only processor and the rights.
+- **Planned:** Flash (photos that end after 24 hours) and Now (a 1 or 2 hour availability in a city), both off behind a switch: 6.2.1.
 - **Data:** `SwipeProfile` (`nickname`, `gender`, `seeking`, `interests`, `bio`, `birthYear`, `country`, filters, `blurPhotos`, `emailAlerts`, suspension fields), `SwipePhoto` (`status` PENDING · LIVE · REJECTED · HIDDEN, `inAlbum`, `watermarked`, hash), `SwipeVote`, `SwipeMatch`, `SwipeMessage`, `SwipeReport`, `SwipeBlock`, `SwipeTakedown`, `SwipePushSubscription`, `SwipeBlockedHash`.
+
+#### 6.2.1 Swipe social: Flash and Now (decision 35)
+
+**Status: planned, not built.** Owner's rules of 2026-11-30. Both features live inside Swipe (`modules/swipe`, `swipe.neoqlick.com`): no new app, no new host, no payments, no ads on them. Both ship **off** behind a switch (6.2.1.9). Items marked *(choice)* were open in the owner's rules and are fixed here by the safest simple option. Live, a third feature of the same family, is out of scope: its tab is hidden and it has no route.
+
+**What exists and is reused (named, not copied):** the image pipeline `processImage`, `watermark` and `dHash` (`swipe-image.ts`), `SwipeBlockedHash` and `isBlockedImage`, `PrivateFileStorage` (`common/storage/private-storage.ts`), the disk guard (`common/disk-space.ts`, `DISK_LOW_GB`/`DISK_MIN_GB`), `AdultVerificationService.isVerified` (7), `AdultSafetyService.block` and the `AdultAppStore` hooks on `SwipeRepository` (7), the shared suspensions (`isSuspended`, `suspend`), `SwipeReport`/`SwipeTakedown` and their admin routes (6.2), `SwipePushService`, `swipeNoticeEmail`, `sharesContact` (`swipe-chat-guard.ts`), `SwipeMatch` and `createMatch`, the 30-minute team digest (`AdultAdminService.sendDigest`), `ActivityService`, the account export and deletion (`modules/auth/account.repository.ts`), `PLACE_COUNTRIES` and Cruising's `slugify` for city ids, and the throttle and admin coverage specs. Cruising's cities are **not** reused as a list: they are derived from spots, so they include small places and change with the data. Now uses its own team-curated list (6.2.1.3).
+
+##### 6.2.1.1 Rules
+
+**Flash**
+1. A Flash is one photo of the author. It ends 24 hours after publishing. The author chooses the **view mode**: `WINDOW` (anyone allowed can open it as often as they like until it ends) or `ONCE` (each person can open it one time; it still ends at 24 hours at the latest) *(choice: `ONCE` keeps the 24-hour cap)*.
+2. The author chooses the **audience**: `DECK` (whoever could see the author in the deck) or `MATCHES` (only the author's matches). `DECK` means: the viewer has entered Swipe with the current terms, is not suspended, is not blocked either way, the viewer's own filters (`seeking`, age range, "only my country") fit the author, and the author has at least one LIVE public photo *(choice)*. The viewer's votes on the author are **not** looked at, so the circles say nothing about who passed whom. The author's own filters are not applied, so nothing reveals the author's preferences.
+3. Only people with an approved account verification (7), a nickname and a profile in good standing publish. Every upload carries two ticks: the photo consent of 6.2 ("only I appear, I am 18+, I took it or let it be taken, I want it here") and "I know that anyone who sees it can take a screenshot" *(choice)*. The page and the rules say plainly, before publishing, that **whoever sees a Flash can capture it and a screenshot cannot be stopped**.
+4. It is **published at once and reviewed afterwards**: status `LIVE` on upload and a place in the team's queue of new Flashes. Only a review inside the 24 hours sees the file, so the queue is oldest first and the digest warns when it grows (6.2.1.8).
+5. MINOR, NON_CONSENSUAL and STOLEN reports hide a Flash at once (`HIDDEN`), as they do for photos. It is an automatic precaution that a person reviews; the notice to the author and the rules say so (6.2.1.8).
+6. **Reactions:** anyone who has opened the Flash can send one fixed reaction (`HEART`, `FIRE`, `EYES`, `WOW`, `LAUGH`, `CLAP`; stored as the enum, drawn as emoji by the website), change it or remove it. The author sees who reacted. Nothing else about viewers is shown.
+7. **Replies** are text and only between matches, inside their conversation: a chat message with a `flashId`. Anyone else can only react.
+8. When it ends, the **file is deleted within 24 hours** (in practice within 5 minutes; the rules promise no exact moment), unless it was reported: then it is held privately (6.2.1.8). The author sees **how many** people opened it, never who.
+9. The pipeline is Swipe's: re-encode to WebP without metadata, at most 1600 px, dHash checked against `SwipeBlockedHash`, the burnt-in watermark `@nickname · ref · swipe.neoqlick.com`.
+
+**Now**
+1. Now is an availability for **1 or 2 hours** with an **intention** (`CHAT`, `DRINK`, `WALK`, `DATE`, `FUN`) and an optional **short line** (at most 80 characters, no contact details). Starting it needs the same standing as publishing a Flash (verified, nickname, in good standing) and one LIVE public photo.
+2. **A city from a fixed, team-curated list.** The person's position is **never asked, received or stored**: no geolocation prompt (Swipe's Permissions-Policy keeps `geolocation` off), no city inferred from the IP.
+3. **Off by default, expires by itself, removable in one tap, no history.** A person has at most one availability. Stopping or expiring **deletes the row**; nothing records that it happened, except anonymous counters (6.2.1.12) and the start counter that enforces the daily limit (6.2.1.7).
+4. It is shown **only to people who fit the filters both ways**: each one's gender is in the other's `seeking` (empty: everyone), each one's age is in the other's range, "only my country" holds both ways, and they are in the same city. Blocks and suspensions apply as everywhere.
+5. **To see the list, a person needs their own availability on in the same city** *(choice)*: nobody can watch without being visible. The list also stays empty until **5 people are on in that city**, the viewer counted *(choice)*, so a quiet small city does not point at the one person who is on.
+6. **Contact needs interest from both sides.** "Interested" is private: nobody is told, and a "not interested" is shown to nobody. When both are interested, a normal `SwipeMatch` is created (marked `origin = NOW`) and both get the usual match notice.
+7. The match screen and the chat's first card offer **safety advice** (static, translated texts: tell someone, meet in a public place, keep your phone, leave when it feels wrong) and a link to Cruising's "Check on me" timer (`cruising.<main>/{locale}/me#timer`). The link carries no data; Cruising asks for its own entry if the person has not entered it.
+
+##### 6.2.1.2 State machines
+
+**Flash (`SwipeFlashStatus`)**
+
+```mermaid
+stateDiagram-v2
+  [*] --> LIVE: publish
+  LIVE --> EXPIRED: 24 h pass or author deletes, no open report
+  LIVE --> HIDDEN: MINOR / NON_CONSENSUAL / STOLEN report, takedown by ref, owner suspended
+  HIDDEN --> LIVE: team dismisses, if not yet expired
+  HIDDEN --> REMOVED: team removes
+  HIDDEN --> HELD: 24 h pass while reported
+  LIVE --> HELD: 24 h pass or author deletes with an open report
+  HELD --> EXPIRED: decision "no action"
+  HELD --> REMOVED: decision "remove"
+  REMOVED --> [*]: file deleted at once, hash blocked if chosen
+  EXPIRED --> [*]: row deleted 30 days later
+```
+
+| State | Who can open the file | File | Notes |
+|---|---|---|---|
+| `LIVE` | The author; allowed viewers (6.2.1.4) while `expiresAt > now`; admins | On disk | `expiresAt = publishedAt + 24 h` |
+| `HIDDEN` | Admins only | On disk | Waiting for a person's review; the author is told (statement of reasons) |
+| `HELD` | Admins only, every opening logged | On disk, private | Ended while reported; kept until the report is decided and at most 30 days after the decision *(choice)*, and never more than 90 days after it ended *(choice)* |
+| `EXPIRED` | Nobody | Deleted (`storageKey` null) | Row kept 30 days for reports by reference |
+| `REMOVED` | Nobody | Deleted at once; its dHash goes to `SwipeBlockedHash` when the team chooses "block the image" | Row kept 30 days |
+
+**Per person and Flash (`SwipeFlashView`), not a Flash state:** `none` -> `opening` (`POST view` made the row and a token) -> `seen` (the file was served). For `ONCE`, `seen` and every later try answer 404. For `WINDOW`, `seen` goes back to `opening` with a new token until the Flash ends.
+
+**Availability (`SwipeAvailability`):** `on` -> `expired`. `expired` is the row not existing: it ends by time (`expiresAt`), by the person (one tap), by suspension or by the team. The one in-between mark is `hiddenAt` (set by a MINOR report or by the team: invisible to others, the person is told, the row is deleted at `expiresAt`).
+
+##### 6.2.1.3 Data model
+
+Planned Prisma models (snake_case tables, UUID keys, `timestamptz(3)`), all cascading with the `User`.
+
+| Model | Fields | Indexes |
+|---|---|---|
+| `SwipeFlash` (`swipe_flashes`) | `id`, `ref` unique (`F` + 9 characters of the existing alphabet: 10 long, so it never equals a photo ref of 8), `ownerId`, `storageKey?` unique (null once deleted), `width`, `height`, `hash?` (dHash; cleared with the file unless the image was blocked), `viewMode` (`WINDOW` · `ONCE`), `audience` (`DECK` · `MATCHES`), `status` (`LIVE` · `EXPIRED` · `HIDDEN` · `REMOVED` · `HELD`), `createdAt`, `expiresAt`, `endedAt?`, `endReason?` (`TIME` · `AUTHOR` · `TEAM`), `reviewedAt?`, `reviewedById?`, `heldUntil?`, `viewCount` (people who were served the file), `watermarked` | `(status, expiresAt)` for the job; `(ownerId, createdAt)`; `(status, reviewedAt, createdAt)` for the queue; `(heldUntil)` |
+| `SwipeFlashView` | `flashId`, `viewerId`, `createdAt`, `tokenHash?`, `tokenExpiresAt?`, `serves` (0 to 3), `servedAt?`, `reportedAt?` | unique `(flashId, viewerId)`; `(viewerId, createdAt)` |
+| `SwipeFlashReaction` | `flashId`, `userId`, `kind` (`HEART` · `FIRE` · `EYES` · `WOW` · `LAUGH` · `CLAP`), `createdAt` | primary key `(flashId, userId)` |
+| `SwipeAvailability` (`swipe_availabilities`) | `userId` primary key (one at a time), `id` unique (a fresh random handle per activation: cards, reports and interests use it, never the user id), `cityId`, `intention`, `line?` (≤ 80), `startedAt`, `expiresAt`, `hiddenAt?` | `(cityId, expiresAt)`; `(expiresAt)` |
+| `SwipeNowChoice` | `viewerId` (foreign key to `SwipeAvailability.userId`, cascade: it goes when the viewer's availability ends), `targetId`, `interested`, `createdAt` | primary key `(viewerId, targetId)`; `(targetId)` |
+| `SwipeNowCity` | `id` (`<countryCode>-<slug>`, the slug made by Cruising's `slugify`, so a link to Cruising's city page is possible), `countryCode` (one of `PLACE_COUNTRIES`), `name` (as written locally), `stage` (`SwipeSocialStage`, default `OFF`), `createdAt` | `(countryCode)` |
+| `SwipeSocialSwitch` | `feature` (`FLASH` · `NOW`) primary key, `stage` (`OFF` · `TEAM` · `INVITED` · `EVERYONE`), `updatedAt`, `updatedById`. Flash uses its row; Now's row is a ceiling over the cities' stages. No row means `OFF` | |
+| `SwipeSocialInvite` | `userId`, `feature`, `createdAt`, `byId` | primary key `(userId, feature)` |
+| `SwipeSocialDay` | `day`, `key`, `count` (anonymous counters, 6.2.1.12) | primary key `(day, key)` |
+| `SwipeModerationNotice` | `id`, `userId`, `kind` (`FLASH_HIDDEN` · `FLASH_REMOVED` · `FLASH_RESTORED` · `NOW_HIDDEN` · `SUSPENDED` · `RESTRICTED` · `PHOTO_REMOVED`), `flashRef?`, `reason` (the report reason or rule), `ruleText`, `automatic` (true when hidden by the precaution), `facts` (what was found, ≤ 1000), `createdAt`, `appealUntil` (6 months later) | `(userId, createdAt)` |
+| `SwipeAppeal` | `id`, `noticeId` unique, `userId`, `message` (≤ 2000), `status` (`OPEN` · `ACCEPTED` · `REJECTED`), `answer?`, `reviewedById?`, `reviewedAt?`, `createdAt` | `(status, createdAt)` |
+
+**Additions to existing models (additive migrations):**
+- `SwipeProfile`: `flashAlerts` (reaction pushes, default true), `matchFlashAlerts` (a match published a Flash, default false), `nowStartedToday` and `nowCountSince` (a counter, not a history, as `AdultVerification.tries` is).
+- `SwipeMessage`: `flashId?` (foreign key, `SetNull`) and `flashReply` (stays true after the Flash row is gone, so the chat still says "Reply to a Flash").
+- `SwipeMatch`: `origin` (`DECK` default · `NOW`).
+- `SwipeReport`: `flashId?` (`SetNull`), `nowSnapshot` JSON? (`{ line, intention, cityId }` at the moment of the report, because the availability disappears), `authorityNotifiedAt?`, `authorityNotifiedById?`; `SwipeReportStatus` gains `EXPIRED` (closed by the 90-day cap, 6.2.1.8).
+- `SwipeTakedown`: no change; `photoRef` also matches a Flash ref (looked up by length: 8 is a photo, 10 is a Flash).
+
+**Files:** `SWIPE_UPLOADS_DIR/flash/<uuid>.webp`, mode 0600, a sub-folder with its own `FlashStorage` (as `VideochatPhotoStorage` does). Swipe's photo orphan cleanup lists only the top folder, so it never deletes Flash files, and the Flash cleanup never touches photos.
+
+**Never stored:** any position, coordinates or IP-derived city; who passed on a Flash or a Now card; who looked at a Now card; the time a person opened a Flash (only `servedAt`, which no route returns); a viewer's identity in any author-facing response; a history of availabilities, intentions or lines (only the snapshot of a reported one); the Flash file after it ends unless held; the date of birth (as before).
+
+**Retention of each field**
+
+| Data | Kept |
+|---|---|
+| Flash file | Deleted by the job within 5 minutes of the end and in any case within 24 hours; `HELD`: 6.2.1.8; `REMOVED`: deleted at once |
+| `SwipeFlash` row | 30 days after it ends, then deleted (reports by reference still find it); its `hash` is cleared with the file |
+| `SwipeFlashView`, `SwipeFlashReaction` | 7 days after the Flash ends (the author's results and the team's leak tracing), or until the decision when held; then deleted |
+| `SwipeAvailability`, `SwipeNowChoice` | Until `expiresAt` or stop, then deleted at once |
+| Chat messages with `flashId` | As any chat message: until the match ends or the account is deleted |
+| `SwipeModerationNotice`, `SwipeAppeal` | 2 years after the decision *(choice)* |
+| `SwipeSocialDay` | 180 days |
+| Openings of held files | In the admin `ActivityLog`, which is kept as it is |
+
+##### 6.2.1.4 Permissions
+
+An "allowed viewer" is defined in 6.2.1.1 (`DECK` rule 2, or "matched with the author and not blocked either way" for `MATCHES`). The author always sees their own Flash.
+
+**Status codes.** A feature that is off for the caller (their stage, the kill list) answers **404** on every route of it, as if it did not exist. A person who has not entered Swipe with the current terms, or is suspended, gets **403**, as on the other Swipe routes. Anything the caller may not see (not theirs to see, ended, hidden, already opened in `ONCE` mode, blocked, or not existing) is the same **404** with the same body, so a status never confirms that something exists. **403** is used only when the caller is told something about themselves: unverified, no nickname, no LIVE photo, a missing tick. **409** is a state conflict (limit of live Flashes, availability already on, an ended Flash). **429** is a limit. **507** is the disk guard.
+
+| Action | Not entered / suspended | Entered, unverified | Verified | Allowed viewer | Not allowed or blocked | Matched | Admin |
+|---|---|---|---|---|---|---|---|
+| See the circles | 403 | yes | yes | yes, only what they may see | not listed | yes, matches first | n/a |
+| Publish a Flash | 403 | 403 | yes | n/a | n/a | n/a | n/a |
+| Open a Flash (`POST view`, then the file) | 403 | yes | yes (own: not counted) | yes | 404 | yes | the file only, no token, logged |
+| React | 403 | yes, after opening | yes, after opening | yes, after opening | 404 | yes | no |
+| Reply in the chat | 403 | yes | yes | no: not matched, 404 | 404 | yes, while LIVE | no |
+| See my results (count, who reacted) | 403 | own | own | no | no | no | no |
+| Delete a Flash | 403 | own | own | no | 404 | no | remove (6.2.1.8) |
+| Report a Flash | 403 | yes, after opening | yes, after opening | yes, after opening | 404 | yes | no |
+| Start or stop Now | 403 | 403 on start; stop always | yes | n/a | n/a | n/a | end any |
+| See the Now list | 403 | 403 | needs own availability on in that city | the other side must fit both ways | not listed | yes | live lines in the admin |
+| Say interested | 403 | 403 | yes | the card must be listed for them | 404 | creates the match | no |
+
+A suspended person's Flashes stop being visible at the next read (the owner's suspension is checked on every read). When a suspension starts, their LIVE Flashes are set `HIDDEN` and their availability is deleted. Lifting a suspension restores nothing.
+
+##### 6.2.1.5 Concurrency and races
+
+- **A single view is atomic.** `POST /swipe/flashes/:id/view` does `INSERT INTO swipe_flash_views ... ON CONFLICT (flash_id, viewer_id) DO NOTHING RETURNING`. For `ONCE`, only the call that inserted gets a token; every other call (another tab or device, a retry) finds the row and answers 404. Two simultaneous opens give one token. For `WINDOW`, a conflict updates the row with a fresh token (`serves = 0`), so a second tab replaces the first's token.
+- **The file is spent atomically.** `GET .../file?token=` runs `UPDATE swipe_flash_views SET serves = serves + 1, served_at = COALESCE(served_at, now()) WHERE flash_id = $1 AND viewer_id = $2 AND token_hash = $3 AND token_expires_at > now() AND serves < 3 RETURNING (served_at was null)`. The first success adds 1 to `SwipeFlash.viewCount` in the same transaction. The token lives 60 seconds and serves at most 3 times (a dropped connection or a range request does not cost the one view); then the URL answers 404. The token is bound to the caller: the route also needs the caller's own session, so a leaked URL is useless to anyone else.
+- **Every serve re-checks everything** (status `LIVE` and `expiresAt > now`, audience, blocks, both suspensions, the switch) before reading the file. A block, suspension, report or expiry between the token and the file means 404 and no count. Bytes already delivered cannot be recalled.
+- **Simultaneous interest makes one match.** Each side commits its `SwipeNowChoice` first, then reads the other's. At least one of the two reads sees the other row; if both do, both call `createMatch`, whose unique `(userAId, userBId)` keeps one match and returns the existing one to the loser. The interest route answers `{ match }` with the existing or the new match in both cases (idempotent), and only the creator sends the notice.
+- **A block while someone is viewing or choosing:** `AdultSafetyService.block` runs the Swipe store's `applyBlock`, which also deletes `SwipeNowChoice` rows between the two. Reads re-check blocks, so the next list, token or file refuses at once. A match made in the same instant is ended by the block's existing side effect.
+- **Limits are counted in the transaction that inserts:** the insert first takes a row lock on the author's `SwipeProfile` (`SELECT ... FOR UPDATE`), so two parallel uploads cannot both pass the limit of 3.
+- **Reactions and replies:** a reaction is an upsert; a reply to a Flash that ended meanwhile answers 409 "that Flash has ended", and the message can be sent without it.
+
+##### 6.2.1.6 Scheduled jobs and failure behaviour
+
+The rule: **expiry is enforced on every read, never only by a job.** A Flash is visible only when `status = LIVE AND expiresAt > now`; an availability only when `expiresAt > now AND hiddenAt IS NULL`. The jobs only tidy, so if a job stops, nothing shows after its time and only the disk is late. The clock is the API's (one instance, 5.6).
+
+| Job (in `SwipeSocialService`, in-process, unref'd, not in tests) | Every | Does |
+|---|---|---|
+| `expireFlashes` | 5 minutes | For up to 200 `LIVE`/`HIDDEN` Flashes with `expiresAt <= now`: with an open report or takedown set `HELD`, else set `EXPIRED`, in one transaction; then delete the file and set `storageKey = null`. A failed delete leaves the key set and is retried |
+| `expireAvailabilities` | 1 minute | Deletes availabilities with `expiresAt <= now` (their choices cascade) |
+| `flashCatchUp` | hourly | Deletes the files of `EXPIRED`/`REMOVED` Flashes whose `storageKey` is still set; deletes files in `flash/` that no row points to (older than 1 hour; this covers deleted accounts); closes `HELD` rows past their term (6.2.1.8) |
+| `socialCleanup` | twice a day | Deletes views and reactions 7 days after the Flash ended, Flash rows after 30 days, `SwipeSocialDay` after 180, notices after 2 years |
+
+Failure behaviour: each job catches and logs its error, never throws and runs again at its next tick (5.6). `GET /admin/swipe/social/health` returns how many Flash files are past their end by more than 1 hour and the age of the oldest; the digest shows "Flash files overdue: N" when it is above zero, so a stuck job is seen within 30 minutes. A restart loses nothing: all state is in the database and the next run catches up. The promise "within 24 hours of expiry" has a wide margin over a 5-minute job.
+
+##### 6.2.1.7 Limits and why
+
+| Limit | Value | Why |
+|---|---|---|
+| Flash lifetime | 24 hours, fixed | The owner's rule; one number to explain |
+| Live Flashes per author | 3 | A story, not a gallery; bounds storage and review |
+| Flashes published per author a day | 5 | Abuse and review load |
+| Live Flashes on the server | 10,000 (a constant) | About 4 GB at 400 KB each; beyond it `POST /swipe/flashes` answers 429 "busy" |
+| Disk | Cruising's guard: under `DISK_MIN_GB` free, uploads answer 507 | The single server's disk must not fill (decision 26) |
+| Upload size | Swipe's: 10 MB accepted, the website shrinks to about 1 MB first | One pipeline |
+| Circles returned | 30, no paging | Bounds scraping; matches first, then newest |
+| Opens per person | 60 an hour and 300 a day (counted from `SwipeFlashView.createdAt`) | Scraping of `ONCE` Flashes by many accounts is bounded per account |
+| View token | 60 s, 3 serves | Survives a dropped connection, useless later |
+| Reactions | 1 per person per Flash, 6 kinds | Nothing to moderate |
+| Chat reply | Swipe's: 1000 characters, 20 a minute, contact filter until 5 messages each | Same chat |
+| Now duration | 60 or 120 minutes, no extension (start again) | The owner's rule |
+| Now starts a day | 3 (counter on the profile) | No permanent "on"; no tracking of presence |
+| Now line | 80 characters, the contact filter always on | A line is shown to strangers |
+| Now cards returned | 30 | Bounds scraping |
+| Now minimum | 5 people on in the city, the viewer counted | Small-city identification |
+| Interested a day per availability | 30 | Mass-liking |
+| City list | Cities of at least 100,000 people, team-curated *(choice)* | Small-city identification |
+| Reports | Swipe's 20 a day | One counter |
+
+Route throttles are in section 9.
+
+##### 6.2.1.8 Moderation, appeals and held content
+
+**Queues (admin, 8):** *New Flashes* (`LIVE`, unreviewed, oldest first; actions: reviewed, hide, remove), *Held* (reported and ended; shows days left), *Reports* (the existing queue, now with Flash and Now items; each shows the reported person's history and "also reported in"), *Now (live)* (current lines with city and intention, to end one), *Appeals*, *Removal requests* (the existing form).
+
+**Actions:** mark reviewed; hide; restore (only a not-yet-expired `HIDDEN` Flash); remove (file deleted at once; option "block the image": its dHash goes to `SwipeBlockedHash`, as for photos); end a Now availability; suspend the person with the existing categories (MINOR, NON_CONSENSUAL and ILLEGAL are shared in the three apps, 7); mark "authorities notified" on a report (`authorityNotifiedAt`: the team notifies the authorities of a suspicion of a crime that threatens life or safety, and this field records that it was done). Every action goes to the `ActivityLog` with target `swipe`.
+
+**Hiding at once** by MINOR, NON_CONSENSUAL or STOLEN reports, and by a takedown by reference, is a precaution that a person reviews. MINOR also emails the team at once (`TEAM_NOTIFY_TO`), as in 6.2.
+
+**Takedown form:** `POST /swipe/takedown` (public, 5 a minute, honeypot) accepts a Flash ref. A `LIVE` or `HIDDEN` Flash is hidden at once and becomes `HELD` when it ends. A Flash that has ended with no file is answered "already gone" (`CLOSED`). The requester gets the existing receipt email and the answer within 24 hours.
+
+**Held content (a proposal; a lawyer's review is recommended, not a blocker):**
+- A reported Flash that ends is kept **privately** (`HELD`), only for the moderation team. **Every opening is logged** in the `ActivityLog` (`swipe.flash_opened`: admin, ref, time), including the opening of a `LIVE` or `HIDDEN` one.
+- It is kept until the report is decided and **at most 30 days after the decision** (`heldUntil = decision + 30 days`; the team may set a later date, up to the cap, when an authority asks, with a note) *(choice)*.
+- A report undecided 90 days after the Flash ended closes as `EXPIRED` and the file is deleted *(choice)*; the digest warns when 7 days are left.
+- On deletion only this stays: the image's dHash **when the image was blocked**, and the report, notice and appeal rows.
+- Deleting the account deletes its Flashes with their held files, as photos today, except what the shared suspension keeps (7). Keeping evidence beyond this when an authority asks is the team's decision, recorded in the report.
+
+**Statement of reasons, notices and appeals (DSA articles 14, 16, 17, 18 and 20).**
+- The terms and the rules describe moderation: what is not allowed, that reports are reviewed by people, that hiding after a report is automatic and reviewed by a person, and how to appeal.
+- **The reporter** gets a receipt at once (in the app, and by email for a removal request) and the **decision** (an email: removed or no action, with the reason in one line) when the report is decided. These are decision emails: always sent.
+- **The author** gets a `SwipeModerationNotice` and an email when a Flash is hidden, restored or removed, when a Now availability is hidden, and when they are suspended or restricted. It states **what** (the Flash's ref and time; never the file), **why** (the reason and the rule it breaks), **whether automatic hiding was used**, **how to appeal** and until when. It never names the reporter and carries no image and no text from other people.
+- **What exists today:** Videochat has appeals (`VideochatAppeal`); Swipe has none. Swipe gets `SwipeAppeal`: one per notice, within 6 months, by a signed-in person (the route works while suspended). A team member other than the one who decided answers when there is more than one admin *(choice)*: accept (restores a Flash if it has not ended, lifts a suspension) or reject with an answer, within 7 days *(choice)*; the person is emailed. Notices and appeals also cover photo removals and Swipe suspensions from this release on.
+- **Notifying the authorities** is a manual step of the team (above); the spec adds no automatic reporting.
+
+**Measures for the data protection impact assessment.** An assessment is needed (special category data, records combined across apps, a new use); its draft lives outside this repository. The measures in the design: minimal data (no position, no history, no viewer list shown); deletion by default; explicit consent at Swipe's entry (a new `SWIPE_TERMS_VERSION`, set in the launch pull request, 6.2.1.9) and a tick at each upload; withdrawal by deleting each Flash, turning Now off or deleting the account, with profile fields that can be emptied at any time; access checks on every file; a log of every moderator opening; launch stage by stage.
+
+##### 6.2.1.9 The switch
+
+- **Flash:** one stage in `SwipeSocialSwitch`: `OFF`, `TEAM` (accounts with role `ADMIN`), `INVITED` (accounts in `SwipeSocialInvite` for `FLASH`, plus the team), `EVERYONE`. No row: `OFF`.
+- **Now:** a stage per city (`SwipeNowCity.stage`), same four values, default `OFF`, under the `NOW` row as a ceiling (the lower of the two applies, in the order `OFF < TEAM < INVITED < EVERYONE`). Invitations for Now are by feature, not by city.
+- **Environment:** `SWIPE_SOCIAL_KILL` (comma list of `flash`, `now`; default empty) forces a feature off at once, ahead of the database. `SWIPE_SOCIAL_LAUNCH_OK` (comma list; default empty) is the owner's confirmation that the texts are published and the impact assessment is done: the admin route that sets `INVITED` or `EVERYONE` answers 409 for a feature not listed. `TEAM` always works. A lawyer's review of the texts is recommended before listing a feature.
+- **What "off" means:** its routes answer 404 (6.2.1.4); the website shows no tab, no circles, no Create entry and no paragraph about it. The jobs keep running, so a feature turned off still deletes what exists.
+- `GET /swipe/me` gains `social: { flash: boolean, now: boolean }` for the caller; the website draws the tabs from it (10.8).
+- **Terms:** the launch pull request (L1) raises `SWIPE_TERMS_VERSION` and publishes the rules, terms and privacy paragraphs for Flash and Now: screenshots, retention (deleted within 24 hours of expiry, except what was reported or an authority asks to keep), held content, moderation, appeals, the special category data and the explicit consent, withdrawal. Until then the version stays, so nobody is asked about something that does not exist. The texts are written by the team in the languages of the host (English and Spanish).
+
+##### 6.2.1.10 Notifications
+
+Discreet, as everything in Swipe: no nickname, photo, line or message text on a lock screen or in an email.
+
+| Event | Push (`SwipePushService`) | Email | Default |
+|---|---|---|---|
+| Someone reacted to my Flash | "Someone reacted to your Flash", tag `swipe-flash` (replaces the previous one), at most one an hour per person | none | on (`flashAlerts`) |
+| A match published a Flash | "A match shared a Flash", grouped | none | off (`matchFlashAlerts`) |
+| A reply in the chat | the existing "new message" (2-minute gap) | the existing unread email | as today |
+| A Now match | the existing "new match" | the existing match email (`emailAlerts`) | as today |
+| One-sided interest, a view, a pass | **nothing**, ever | none | n/a |
+| Moderation notice, appeal answer, report receipt and decision | none | always sent (decisions) | n/a |
+
+New push kinds: `flash-reaction` and `flash-new`, both with the path `/deck`. `swipe-sw.js` is unchanged (it shows what the payload says).
+
+##### 6.2.1.11 Export, deletion, consent
+
+- **Export (`GET /auth/me/export`, the `swipe` block):** my Flashes (ref, mode, audience, status, dates, `viewCount`, reactions received as counts per kind), the reactions I gave (Flash ref and kind), my current availability if any, my chat messages with `flashReply`, my notices and appeals, the new profile fields. Never a file, never another person's identity, never a viewer list.
+- **Deletion (`DELETE /auth/me`):** every row cascades. Flash files go with the hourly catch-up job (within 24 hours), held files too (6.2.1.8). The keyed email hash of a serious shared suspension stays as today (7). Chat messages with `flashId` go with the account; for the other person `flashId` becomes null and `flashReply` keeps the label.
+- **Consent:** explicit, specific consent to special category data at Swipe's entry with the new terms version (L1), and the two ticks at every Flash upload (the route answers 400 without them; sending the form with the ticks is the record, as for photos).
+
+##### 6.2.1.12 Admin and anonymous metrics
+
+- **Pages (8):** *Social switch* (stage of Flash; cities with stage, import and invitations), *New Flashes*, *Held*, *Now (live)*, *Appeals*, *Trace* (a leak: a Flash ref and the 6-character viewer code seen on a screenshot; the API answers the matching viewer or none, logged), and a health line in the overview (overdue files, oldest unreviewed Flash).
+- **Metrics:** `SwipeSocialDay` counters by `day` and `key`, no person: `flash.published`, `flash.once`, `flash.window`, `flash.audience.matches`, `flash.opened`, `flash.reaction`, `flash.reply`, `flash.reported.<reason>`, `flash.removed`, `flash.held`, `flash.expired_by_read` (a read found an expired one the job had not yet changed), `now.started`, `now.minutes_60`, `now.minutes_120`, `now.interest`, `now.match`, `now.reported`. Now counters per city are written under the city only when it had at least 10 starts that day, otherwise under `now.started.other` *(choice)*. Retention 180 days. The website's Umami gets no event from these features.
+
+##### 6.2.1.13 Screens, states and accessibility
+
+All screens: semantic HTML, labels, keyboard use, visible focus, 44 px touch targets, WCAG AA contrast in both themes, reduced motion respected (nothing advances by itself), every string through next-intl (English and Spanish). Images carry an `alt` ("Flash by <nickname>") and are never the only way to learn something. Nothing here is prefetched.
+
+| Screen | Route | States | Notes |
+|---|---|---|---|
+| Tab bar and header | all Swipe pages | a tab is absent when its feature is off for the person; the current page has `aria-current="page"` | `<nav aria-label>` of plain links; bottom bar under 64rem, header links from 64rem; Live has no tab |
+| Home | `/swipe/deck` | loading (skeleton, announced once), no circles (the row is not drawn), deck as today, error (the row hides, the deck stays), not entered (entry step as today) | Circles are buttons in a `<ul>` with the nickname as text; "new" and "seen" as text, not colour alone |
+| Flash viewer | `/swipe/flash/[id]` and an overlay from Home | closed, ready ("Open"; for `ONCE` the warning "You can open this once"), showing, gone ("This Flash is not available", for any reason), error with a retry that does not spend the view | Opens only after an explicit press (a POST); focus moves in and returns to the circle; Escape and a close button; reaction buttons with names; a reply box only for matches; a visible viewer code; `pageshow` with `persisted` removes the image |
+| Create | `/swipe/create` | ticks unchecked, file chosen (preview), uploading (progress, announced), done, limit reached (3 live, 5 a day), unverified (link to verification), disk full (507: "try later") | Mode and audience are radio groups with plain explanations; the screenshot sentence sits next to the publish button, not behind a link |
+| My Flashes | `/swipe/create`, list below the form | none, live (views, who reacted), ended, hidden or held (the notice and "Appeal") | Counts as text |
+| Now | `/swipe/now` | tab absent when off, not entered, needs verification or a photo, off (form: city, intention, line, 1 or 2 hours), on (time left, "Stop", the list), waiting (fewer than 5 on), list empty, list, error | Intention is a radio group; "Stop" is one button with no confirmation; time left is text updated without moving focus |
+| Now card | in the list | interested, not interested, match | Nickname, verified mark, age band in 5-year steps *(choice)*, gender, intention, line, the person's first LIVE public photo through the access-checked route; no distance of any kind |
+| Match from Now | `/swipe/matches/[id]` | safety card shown once at the top of the chat | The link to Cruising's timer opens in the same tab |
+| Notices and appeals | `/swipe/notices` | list, notice, appeal form (≤ 2000), answered | Reachable while suspended |
+
+##### 6.2.1.14 Threats considered
+
+| Threat | Answer |
+|---|---|
+| **Scraping** (many accounts harvesting circles, cards or Flashes) | Limits per account (60 opens an hour, 300 a day), 30 circles and 30 cards with no paging, throttles per IP; Now needs one's own availability on and 5 people in the city; a `ONCE` Flash cannot be fetched again; the watermark carries the author's nickname and ref and each viewer sees a personal code; every file goes through a signed-in route, no public URL |
+| **Screenshot or camera copy** | Cannot be stopped; said plainly before publishing and in the rules. `ONCE` and `MATCHES` shrink the audience. A visible per-viewer code (6 characters of an HMAC of viewer and Flash, over the image) lets the team trace a leak with *Trace*. No false protections beyond what Swipe does today (no drag, no long-press menu) |
+| **Enumeration of views** (the author working out who looked) | No route returns who opened or when; the count is the only number; the only identities are those who chose to react. Residual risk: a tiny audience (one match) makes a count of 1 revealing; the rules say so |
+| **Deducing who passed** | Votes are not used for visibility; circles ignore the author's filters and the viewer's votes; interest and its refusal are never told and are deleted when the availability ends |
+| **Small-city identification** (who in a small place is on; outing) | Only cities of 100,000 or more, curated by the team; the list stays empty under 5 people on; one must be on to look; sessions last 1 to 2 hours; no distance; a fresh random id per activation; the team opens a city only when it can moderate it |
+| **Storage exhaustion** | 3 live and 5 a day per author, a cap of 10,000 live, 507 under `DISK_MIN_GB`, deletion within 24 hours, the held cap of 90 days, a separate folder, the overdue-files digest line |
+| **Replay of a view token** | 32 random bytes, stored hashed, bound to the caller, valid 60 s and 3 serves, spent by one atomic `UPDATE`; a `ONCE` Flash never issues a second token |
+| **Caches, prefetch, back-forward cache** | Opening is a POST, never a link, so a prefetch or a crawler opens nothing; the file route needs the token, so a prefetch without it gets 404; every Flash response (API and website) carries `Cache-Control: no-store, private`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`; `no-store` pages are not kept by the back-forward cache and the viewer drops the image on `pageshow` with `persisted`; Nginx has no proxy cache on these routes; `Link`s to Flash routes set `prefetch={false}` |
+| **Service worker** | `swipe-sw.js` has no `fetch` handler and caches nothing; a test fails if one is added. Notification payloads carry no content |
+| **A hidden or expired Flash still readable** | Status and expiry are checked on every serve (6.2.1.6), not by a job |
+| **Minors or grooming through Now** | Verification before starting, MINOR reports hide the availability at once, the team's live list, shared serious suspensions (7), declared age as everywhere (decision 23) |
+| **Unsafe meetings** | The safety card on a Now match and the link to Cruising's timer; the contact filter on the line and in the chat |
+| **Losing the moderation trail** | Notices, appeals, the report with its snapshot and the log of openings outlive the file |
+
+##### 6.2.1.15 Build plan
+
+Every pull request is size M or smaller, keeps CI green (lint with `--deny-warnings`, format, typecheck, unit tests; backend e2e) and is **releasable with the switch off**: with every stage `OFF` the app behaves exactly as today. Backend and frontend are separate pull requests, and a frontend one starts after the backend one it needs. The docs-writer updates this section's status after each.
+
+*Backend*
+
+| # | Title | Acceptance criteria |
+|---|---|---|
+| B1 | Social switch, kill list and status | Migration for the enums, `SwipeSocialSwitch`, `SwipeSocialInvite`, `SwipeNowCity`; `SWIPE_SOCIAL_KILL` and `SWIPE_SOCIAL_LAUNCH_OK` in the env schema and `.env.example`; `GET /swipe/me` returns `social` (false by default); admin routes for the switch, invites and cities (with import) under `@Roles('ADMIN')` and logged; `INVITED` and `EVERYONE` answer 409 without `LAUNCH_OK`; stage logic unit-tested for every combination; admin and throttle coverage specs pass |
+| B2 | Flash: publish, list, delete, expiry | Migration `SwipeFlash` and `FlashStorage`; `POST /swipe/flashes` with both ticks, verification, nickname and LIVE-photo checks, limits (3 live, 5 a day, global cap, 507), the pipeline and the block-hash check; `GET /swipe/flashes` (audience rules, 30 max), `GET /swipe/flashes/mine`, `DELETE`; jobs `expireFlashes`, `flashCatchUp`, `socialCleanup`; a test that stops the job and still gets 404 after expiry; routes answer 404 when the feature is off; counters |
+| B3 | Flash: opening, reactions, replies | `SwipeFlashView`, `SwipeFlashReaction`; `POST view` and `GET file` with the token; atomic single view proven by a concurrent test (two parallel opens, one token); token expiry, 3 serves and replay refused; block, suspension and expiry re-checked at every serve; reactions; chat reply with `flashId` and `flashReply`; the author's results (count, who reacted); `no-store` headers; the viewer code; limits of 60 an hour and 300 a day |
+| B4 | Flash: moderation, notices, appeals | Reports and takedown by Flash ref; hide at once; `HELD` with its term, cap and the opening log; admin routes (queue, held, reviewed, hide, restore, remove with block-image, trace, appeals); `SwipeModerationNotice` and `SwipeAppeal` with the emails to author and reporter (also for photos and suspensions); a suspension hides Flashes; a block removes visibility; digest lines; `authorityNotifiedAt`; export and deletion; health route and `SwipeSocialDay` metrics |
+| B5 | Now: availability and list | `SwipeAvailability`, `SwipeNowChoice`; start (limits, contact filter, standing), stop, list with both-way filters, same city, own availability on and the 5-person minimum; `expireAvailabilities`; no coordinates accepted by any route (a test posts `lat` and `lng` and gets 400); routes answer 404 when the city is off |
+| B6 | Now: interest, match, reports, admin | Interest route with the simultaneous-interest test (one match, both told); `SwipeMatch.origin`; block fan-out removes choices; Now reports with the snapshot and `hiddenAt`; admin live list and "end"; notices for Now; export and deletion; per-city counters with the 10-start rule |
+
+*Frontend*
+
+| # | Title | Acceptance criteria |
+|---|---|---|
+| F1 | Navigation: tabs and bottom bar | `swipeMenu` builds Home, Now, Create, Messages from `social` (a tab only when its feature is on; with both off the header equals today's); bottom bar under 64rem with plain links, safe-area padding and no overlap with the footer; no Live tab; unit tests of the menu; a Playwright check at 360 px |
+| F2 | Create and My Flashes | `/swipe/create`: the form with both ticks, mode and audience, preview, limits and error states; My Flashes list with results; the actions; English and Spanish messages; the screenshot sentence |
+| F3 | Home circles and the Flash viewer | Circles row on the deck page; the viewer with the explicit open (server action), the `ONCE` warning, the file through `/swipe/flash/[id]/img`, `no-store`, `pageshow` handling, the viewer code, reactions, reply for matches, report; `prefetch={false}`; accessibility and e2e tests including the back button |
+| F4 | Admin: switch, Flash queues, appeals | Admin pages for the switch, cities and invites, New Flashes, Held (days left), Trace, Appeals, the health line; keyboard use as the other queues |
+| F5 | Now screens | `/swipe/now` with every state of 6.2.1.13, cards, interested or not, the match result, the safety card and the link to Cruising's timer; no geolocation call anywhere (a test greps the source for `geolocation`) |
+| F6 | Admin: Now | Live lines with "end", the cities page (import, stage), Now reports in the report queue |
+| L1 | Launch: texts and terms | Rules, terms and privacy paragraphs in English and Spanish (moderation, human review, automatic hiding, appeals, screenshots, retention, held content, withdrawal); `SWIPE_TERMS_VERSION` raised; the paragraphs are in the pull request for the owner (a lawyer's review is recommended); merged only on the owner's go, before the first stage above `TEAM` |
 
 ### 6.3 Cruising (`modules/cruising`, `cruising.neoqlick.com`)
 
@@ -382,6 +679,7 @@ The three apps share their safety rules, built (decisions 20 and 21). `AdultApp`
 - **No coming back with a new account.** Deleting an account with an active serious shared suspension keeps only `AdultBannedEmail` (`emailHash` = HMAC-SHA256 of the normalised email (trimmed, lower-cased, Gmail dots and `+tags` removed) keyed by `ADULT_BAN_HASH_KEY`, `category`, `expiresAt` = the suspension's end or 2 years for a permanent one). Entering any app with a matching email is refused with a neutral message. The hourly cleanup deletes expired rows; the team can delete one on an accepted appeal (`DELETE /admin/adult/banned-emails`, logged). Legal basis: legitimate interest in members' safety (GDPR art. 6.1.f).
 - **Cross-app history for the team:** `GET /admin/adult/users/:userId`: for each app whether and when the person entered, reports received and made, suspensions, how many people blocked them, the verification and its history. Report lists show "also reported in …". Only admins see it. Shared actions go to the activity log with target `adult`.
 - **Legal:** each app's terms and privacy policy has a section "Safety across Neoqlick's 18+ apps": a block applies in all three, a serious suspension applies in all three, one verification gives the badge in all three and its photo is kept privately while it stands, a keyed email hash is kept after a serious suspension, the team sees a person's history across the apps. The basis is legitimate interest (art. 6.1.f) plus the explicit consent given at entry (art. 9.2.a), which names it. **A lawyer should confirm** that tying cross-app safety to entry is acceptable for art. 9 data and review the texts.
+- **Planned (6.2.1.5):** a block also deletes the people's `SwipeNowChoice` rows, and Flash and Now reads re-check blocks and suspensions every time.
 - **Planned, not built (decision 21):** one inbox across the apps; one notification centre across the apps (today `CruisingNotification` is Cruising's only); one push subscription table and routing across hosts; video calls started from a Cruising conversation or a Swipe match (`AdultCall`, running in Videochat's host); optional linked profiles (`AdultLink`: one name, one photo, reciprocal "Also on" links, on their own consent); Swipe and Videochat at Cruising's level (offline page, six languages). Before building any of them, specify it here first.
 
 ## 8. Admin and moderation
@@ -393,6 +691,7 @@ The three apps share their safety rules, built (decisions 20 and 21). `AdultApp`
 - **Accounts:** `POST /admin/users` creates an account (`CLIENT` or `ADMIN`) with a password the person changes; the first admin comes from `npm run db:seed` (`SEED_ADMIN_*`). An admin cannot delete their own account through `/auth/me`.
 - **Activity log:** every admin action goes to `ActivityLog` (targets `adult`, `cruising`, `swipe`, `videochat`, users, errors). Members' blocks are not logged.
 - **Digest and alerts:** one team email "18+ apps: N things waiting" every 30 minutes when something is new, at most hourly; MINOR reports and removal requests email at once.
+- **Planned (6.2.1.12):** Swipe's pages for the social switch, new and held Flashes, live Now lines, appeals and leak tracing.
 - **Data protection:** the admin sees members by nickname and `@username`; an account's email appears only where moderation needs it (a person's page, sanctions, appeals).
 
 ## 9. API contract (v1)
@@ -415,7 +714,7 @@ Base URL: `https://api.neoqlick.com/v1`. JSON in and out. Dates are ISO 8601. Er
 | POST | `/auth/email/confirm` | `{ token }` → `{ email }` (the link may open on another device) |
 | GET | `/avatars/:file` | A profile photo (256×256 WebP) |
 | POST | `/errors` · `/csp-reports` | Error and CSP reports from the website (5.8) |
-| POST | `/swipe/takedown` · `/cruising/takedown` | Removal requests (DSA), 5/min, honeypot |
+| POST | `/swipe/takedown` · `/cruising/takedown` | Removal requests (DSA), 5/min, honeypot. **Planned, additive:** Swipe's `photoRef` also takes a Flash ref (6.2.1.8) |
 | GET | `/cruising/spots` · `/spots/:slug` · `/search` · `/places` · `/places/:countryCode/:citySlug` · `/sitemap` | The public directory (LIVE spots only) |
 | GET | `/cruising/health-centers` · `/health-centers/places` | Testing centres |
 | POST | `/cruising/trusted-contacts/respond` | `{ token, accept }` from the invitation email |
@@ -450,6 +749,22 @@ Base URL: `https://api.neoqlick.com/v1`. JSON in and out. Dates are ISO 8601. Er
 | GET · PUT · PUT | `/swipe/me` · `/swipe/profile` · `/swipe/push` (+ GET, DELETE) | Status and entry; profile; push |
 | GET · POST · PATCH · DELETE | `/swipe/photos`, `/swipe/photos/:id`, `/swipe/photos/:id/file` | My photos; upload (multipart, `consent=true`, `album=true`); move to album; delete; the file |
 | GET · POST | `/swipe/deck` · `/swipe/votes` · `/swipe/votes/undo` | Deck and votes (`{ photoId, like, superLike? }`, 300/h) |
+| GET | `/swipe/me` | **Planned, additive:** also `social: { flash: boolean, now: boolean }` (6.2.1.9) |
+| PUT | `/swipe/profile` | **Planned, additive:** `flashAlerts?`, `matchFlashAlerts?` |
+| POST | `/swipe/flashes` | **Planned (6.2.1).** Multipart `file` + `consent=true`, `ackScreenshots=true`, `viewMode` (`WINDOW` \| `ONCE`), `audience` (`DECK` \| `MATCHES`) → `201 MyFlash`. 400 without the ticks or on a bad image or blocked hash; 403 unverified, no nickname or no LIVE photo; 409 over 3 live; 429 over 5 a day or the server cap; 507 disk. 5/min |
+| GET | `/swipe/flashes` | **Planned.** `{ items: [{ id, nickname, verified, fromMatch, once, seen }] }`, at most 30, no paging, never the file. 60/min |
+| GET | `/swipe/flashes/mine` | **Planned.** `[{ id, ref, status, viewMode, audience, expiresAt, views, reactions: [{ kind, nickname }] }]` (own only; no times of views) |
+| DELETE | `/swipe/flashes/:id` | **Planned.** The author ends it (204); 404 otherwise. 20/min |
+| POST | `/swipe/flashes/:id/view` | **Planned.** → `{ token, expiresIn: 60, width, height, once, code, myReaction }`; the one place a view starts. 404 for anything not allowed, ended, hidden or (for `ONCE`) already opened; 403 gate. 30/min and 60/h, 300/day per account (429) |
+| GET | `/swipe/flashes/:id/file?token=` | **Planned.** The WebP, `Cache-Control: no-store, private`; 404 without a valid token, after 3 serves or 60 s, or if anything changed. 120/min. Admins read it without a token (logged) |
+| PUT · DELETE | `/swipe/flashes/:id/reaction` | **Planned.** `{ kind }` (6 values); only after opening. 60/min |
+| POST | `/swipe/matches/:id/messages` | **Planned, additive:** `flashId?` (the other person's Flash, LIVE; 409 if it ended) |
+| POST | `/swipe/reports` | **Planned, additive:** `flashId` or `nowId` instead of `photoId \| matchId` (the reporter must have opened the Flash) |
+| GET | `/swipe/now/cities` | **Planned.** Cities open to the caller: `[{ id, name, countryCode }]` |
+| GET | `/swipe/now` | **Planned.** `{ mine: { id, cityId, intention, line, expiresAt } \| null, waiting: boolean, items: [{ id, nickname, verified, gender, ageBand, intention, line, photoId }] }`, at most 30; empty `items` unless the caller is on and 5 are on in the city. 30/min |
+| PUT · DELETE | `/swipe/now` | **Planned.** Start `{ cityId, intention, line?, minutes: 60 \| 120 }` → 200 `mine`; any position field → 400; 403 not verified or no LIVE photo; 409 already on; 429 over 3 a day; 400 on contact details in `line`. Stop: 204, always allowed. 10/min |
+| POST | `/swipe/now/:id/interest` | **Planned.** `{ interested: boolean }` → `{ match: { id, nickname } \| null }` (idempotent); 404 if the card is not listed for the caller; 429 over 30 an availability. 20/min |
+| GET · POST | `/swipe/notices` · `/swipe/appeals` | **Planned.** My moderation notices; `{ noticeId, message }` → 201 (one per notice, within 6 months, allowed while suspended). 5/min |
 | GET | `/swipe/stats` · `/swipe/matches` · `/matches/:id/album` | My week; matches |
 | GET · POST · DELETE | `/swipe/matches/:id/messages`, `/matches/:id`, `/matches/:id/block` | Chat (≤ 1000, 20/min), end match, block |
 | POST | `/swipe/reports` | `{ photoId \| matchId, reason, details? }`, 20 a day |
@@ -483,6 +798,7 @@ Base URL: `https://api.neoqlick.com/v1`. JSON in and out. Dates are ISO 8601. Er
 | Adult | `GET /admin/adult/users/:userId` (cross-app history); `GET /admin/adult/verifications`, `GET …/verifications/:userId/file`, `POST …/verifications/:userId` (decide); `DELETE …/users/:userId/verification` (withdraw); `POST/DELETE …/users/:userId/suspension` (shared); `GET …/review-suspensions`, `POST …/review-suspensions/:app/:userId/share`, `…/keep`; `DELETE …/banned-emails` |
 | Videochat | `/admin/videochat/`: `reports`, `reports/:id/dismiss`, `reports/bulk`, `reports/:id/suspend`, `suspensions`, `suspensions/:userId` (DELETE), `users/:userId`, `users/:userId/suspend`, `users/:userId/age-verification` (PUT/DELETE), `appeals`, `appeals/:id/accept`, `…/reject`, `suspicious`, `users/:userId/not-suspicious`, `stats`, `stats/history`, `verifications` (+ file, decide), `users/:userId/verification` (DELETE) |
 | Swipe | `/admin/swipe/`: `overview`, `verifications` (+ file, decide), `photos`, `photos/:id/approve`, `…/reject`, `…/hide`, `reports`, `reports/:id/dismiss`, `…/action`, `takedowns`, `takedowns/:id`, `suspensions`, `users/:userId/suspend`, `users/:userId/suspension` (DELETE) |
+| Swipe social (**planned**, 6.2.1) | `/admin/swipe/social/`: `switch` (GET; PUT `{ feature, stage }`, 409 for `INVITED`/`EVERYONE` without `SWIPE_SOCIAL_LAUNCH_OK`), `invites` (GET, POST, DELETE), `cities` (GET, POST, PATCH `{ stage }`, `import`), `stats`, `health`; `/admin/swipe/flashes` (GET `?status=live\|held\|hidden`), `flashes/:id/file`, `flashes/:id/reviewed`, `…/hide`, `…/restore`, `…/remove` (`{ blockImage }`), `…/hold` (`{ until, note }`), `flashes/trace` (`{ ref, code }`); `/admin/swipe/now` (GET live), `now/:id/end`; `/admin/swipe/appeals` (GET), `appeals/:id/accept`, `…/reject`; `reports/:id/authorities` (POST, records the notification). Reports, takedowns and suspensions reuse the Swipe routes above |
 | Cruising | `/admin/cruising/`: `overview`, `stats`, `spots` (GET, POST), `spots/import`, `spots/:id` (PATCH), `spots/:id/approve`, `…/hide`, `…/reject`, `reports`, `reports/:id/dismiss`, `…/action`, `takedowns`, `takedowns/:id`, `suspensions`, `users/:userId/suspend`, `users/:userId/suspension` (DELETE), `media`, `media/:id/reviewed`, `…/remove`, `verifications` (+ file, decide), `users/:userId/verification` (DELETE), `room-messages/:id` (DELETE), `users/:userId/room-mute` (POST/DELETE), `health-centers` (GET, POST, import, PATCH, DELETE) |
 
 ### Rules that apply to the contract
@@ -553,6 +869,23 @@ Public pages carry metadata, canonical, hreflang, JSON-LD where useful (`FAQPage
 ### 10.7 The portal links to Cruising's cities and the apps' footers to each other
 
 The portal's home has a "Cities" block with the twelve cities that have the most places (ties by name) and how many each has, each a link to its page on Cruising's host in the page's language ("Cruising in Barcelona"), and a link to all places. The data is the public `GET /cruising/places`, read on the server, cached five minutes, with no visitor headers and a hard 2 s limit for the whole call (after a failure the API is not asked again for 20 s); when the API fails or answers no city, the block is left out and the page still answers 200. Every app's footer also links to the portal and to the other two apps (plain links, not prefetched, as they are other hosts), in the languages of the target host.
+
+### 10.8 Swipe social screens (planned, 6.2.1)
+
+Under `swipe.neoqlick.com`; the route folder is `app/[locale]/swipe/…`. The website draws a tab only when `GET /swipe/me` says its feature is on (`social`); nothing here is built yet.
+
+| Route | Rendering | Notes |
+|---|---|---|
+| `/swipe/deck` (Home) | Server Component, `no-store` | The deck as today, with the Flash circles above it. Circles are buttons that start a view through a Server Action |
+| `/swipe/flash/[id]` | Server Component, `no-store`, `noindex` | The viewer. Opens only after a press (POST). The image comes from `/swipe/flash/[id]/img?t=<token>`, a route handler that calls `GET /swipe/flashes/:id/file` with the session and sends `Cache-Control: no-store, private`, `Referrer-Policy: no-referrer`; it answers 404 without a valid token |
+| `/swipe/create` | Server Component with a client upload form | The Flash form (shrinks the photo like Swipe's `compress.ts`), the two ticks, mode and audience, and My Flashes |
+| `/swipe/now` | Server Component, `no-store`, refreshed every 60 s while open | Start form, my availability, the list, the empty and waiting states. No geolocation call |
+| `/swipe/notices` | Server Component, `noindex` | Notices and the appeal form; works while suspended |
+| `/swipe/matches/[id]` | existing | Adds the Now safety card and the "Reply to a Flash" label |
+| Tab bar | `components/swipe` | Plain links in a `<nav>`; bottom bar under 64rem, header links from 64rem (`swipeMenu` in `lib/app-menus.ts`); Home `/swipe/deck`, Now `/swipe/now`, Create `/swipe/create`, Messages `/swipe/matches`; "My photos" stays in the drawer, and in the header while Create is hidden |
+| Admin | `admin.neoqlick.com/{locale}/swipe` | New tabs for the switch, Flashes, held, Now, appeals and trace (6.2.1.12) |
+
+Rules: no `prefetch` on any Flash route; the service worker `swipe-sw.js` stays free of a `fetch` handler; the CSP and Permissions-Policy of Swipe do not change (images are same-origin, geolocation stays off); the three new API client modules are in `src/lib/api/swipe-social.ts`.
 
 ## 11. Security headers and Content Security Policy
 
@@ -636,3 +969,4 @@ The log restarts at 1. Some comments in the code still cite the numbers of the p
 | 32 | **CI is as strict as the editor:** lint warnings fail CI (`oxlint --deny-warnings`); a Windows job per app runs lint, format check, typecheck and unit tests; `.gitattributes` checks every text file out with LF | Warnings that never failed CI had piled up to 110, and a Windows checkout showed ~760 Prettier problems (CRLF) and a test that only failed with `\` paths, all invisible to the Ubuntu jobs |
 | 33 | **One profile for the three apps:** username, age, gender and country belong to the account; the date of birth is asked once, at sign-up, and only its year is kept; an app's entry is its rules and consent, without data; Cruising's nickname becomes the username; the migration renames nobody (5.5) | Owner's decision (2026-11-30): people typed the same details in every app and met an age form in each. Consent stays per app because GDPR art. 9 consent is specific |
 | 34 | **Design improvements in five steps** (10.5.1): fixes, Cruising's map and places, landings and sign-up, loading and a dark theme, signed-in screens; own clustering and illustrations, no new dependency and no photos of people | Owner's decision (2026-11-30) after a UI/UX audit: solid technically, but the first impression and the map lost people |
+| 35 | **Swipe social: Flash and Now** (6.2.1): photos that end after 24 hours (once per person or for the window; the whole deck or only matches; verified authors; reactions; replies only between matches; files deleted within 24 hours unless reported) and a 1 or 2 hour availability in a city from a team-curated list (no position, no history, interest from both sides makes a match, safety advice and a link to Cruising's timer). Both are off behind a switch (Flash: off, team, invited, everyone; Now: per city), shipped in six backend and six frontend pull requests, with the texts in the launch pull request. Live is out of scope | Owner's decision (2026-11-30). Both live in Swipe because they reuse its pipeline, moderation, matches and push; the design keeps data minimal (a Flash is deleted, Now keeps no history) and the DSA duties (notices, appeals, receipts) are built in from the start |
