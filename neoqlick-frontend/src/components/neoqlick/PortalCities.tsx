@@ -35,7 +35,11 @@ export async function PortalCities({ locale }: { locale: AppLocale }) {
                 href={webappUrl('cruising', locale, path(c.countryCode, c.citySlug))}
               >
                 <span>{t('link', { city: c.city })}</span>
-                <span className={styles.cityCount}>{t('count', { count: c.count })}</span>
+                <span className={styles.cityCount}>
+                  <span className="visually-hidden"> (</span>
+                  {t('count', { count: c.count })}
+                  <span className="visually-hidden">)</span>
+                </span>
               </a>
             </li>
           ))}
