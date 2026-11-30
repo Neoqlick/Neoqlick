@@ -56,6 +56,15 @@ async function person(browser: Browser, base: string, user: { email: string; pas
   return page;
 }
 
+/** Partners see no name until the person shows theirs in the settings. */
+async function showName(page: Page) {
+  await page.goto('/es/settings');
+  await page.getByLabel('Mostrar mi nombre de usuario en las videollamadas').check();
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Guardado.', { exact: false })).toBeVisible();
+  await page.goto('/es/room');
+}
+
 /** In a call: the partner's video plays and the chat is open. */
 async function inCall(page: Page) {
   await expect(page.getByPlaceholder('Escribe un mensaje…')).toBeEnabled({ timeout: 20_000 });
@@ -93,7 +102,7 @@ test('two people meet in the video chat, talk and move on', async ({
     // The account's username (set at sign-up), not a real name, is what Ben sees.
     await ana.goto('/es/settings');
     await expect(ana.getByRole('heading', { level: 1, name: 'Tu perfil y filtros' })).toBeVisible();
-    await expect(ana.getByLabel('Nombre de usuario')).toHaveCount(0);
+    await expect(ana.getByLabel('Nombre de usuario', { exact: true })).toHaveCount(0);
     await ana.getByLabel('Mostrar mi nombre de usuario en las videollamadas').check();
     await ana.getByRole('combobox', { name: 'Género' }).selectOption('WOMAN');
     await ana.getByRole('combobox', { name: 'País' }).selectOption('ES');
@@ -169,6 +178,7 @@ test('two people who like each other become contacts and call each other', async
       await person(browser, base, users[0]!),
       await person(browser, base, users[1]!),
     ];
+    await showName(dan);
     await cai.getByRole('button', { name: 'Activar cámara y empezar' }).click();
     await dan.getByRole('button', { name: 'Activar cámara y empezar' }).click();
     await inCall(cai);
@@ -234,6 +244,7 @@ test('three contacts meet in a group call', async ({ browser, request, baseURL }
       await person(browser, base, users[1]!),
       await person(browser, base, users[2]!),
     ];
+    for (const page of [fay, gus]) await showName(page);
     // Eva becomes a contact of Fay, then of Gus.
     await eva.getByRole('button', { name: 'Activar cámara y empezar' }).click();
     for (const other of [fay, gus]) {
