@@ -108,6 +108,9 @@ interface CallLog {
   waitedMs?: number | null;
 }
 
+/** Who a Block or Report reaches after a failed write. */
+type Retry = { userId: string; call: CallLog };
+
 interface Connection {
   id: string;
   socket: WebSocket;
@@ -132,6 +135,8 @@ interface Connection {
   call?: CallLog;
   /** The call that ended last, for a report or block right after it. */
   last?: { userId: string; call: CallLog; endedAt: number };
+  /** Blocks and reports being written by this person ("block:<id>", "report:<id>"). */
+  writing: Set<string>;
   /** The group call this person is in. */
   group?: Group;
   /** Groups that invited this person and wait for an answer. */
@@ -271,6 +276,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       ip,
       alive: true,
       groupInvites: new Set(),
+      writing: new Set(),
       limits: {
         all: new WindowLimiter(400, 60_000),
         next: new WindowLimiter(20, 60_000),
@@ -753,19 +759,39 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       text: line.text,
       at: line.at,
     }));
-    // Someone you report is also someone you don't want to see again.
-    const blocked = await this.applyBlock(connection, target.userId);
-    const stored = await this.storeReport({
-      reporterId: me.userId,
-      reportedId: target.userId,
-      reason,
-      details,
-      transcript,
+    await this.once(connection, `report:${target.userId}`, async () => {
+      // Someone you report is also someone you don't want to see again.
+      const blocked = await this.applyBlock(connection, target.userId);
+      const stored = await this.storeReport({
+        reporterId: me.userId,
+        reportedId: target.userId,
+        reason,
+        details,
+        transcript,
+      });
+      this.finishReport(connection, blocked, stored, target);
     });
-    this.finishReport(connection, blocked.written, stored);
   }
 
-  /** The report is made even when the block's write failed; a failure here is never silent. */
+  /** Runs one write at a time per kind and person: a second press meanwhile does nothing. */
+  private async once(
+    connection: Connection,
+    key: string,
+    work: () => Promise<void>,
+  ): Promise<void> {
+    if (connection.writing.has(key)) return;
+    connection.writing.add(key);
+    try {
+      await work();
+    } finally {
+      connection.writing.delete(key);
+    }
+  }
+
+  /**
+   * The report is made even when the block's write failed; a failure here is never silent. The
+   * service stores the report and then suspends, so a failure may come after it was stored.
+   */
   private async storeReport(report: Parameters<VideochatService['report']>[0]): Promise<boolean> {
     try {
       await this.videochat.report(report);
@@ -777,52 +803,56 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /** The one ending of a report: what the person is told depends on what was stored. */
-  private finishReport(connection: Connection, blocked: boolean, stored: boolean): void {
+  private finishReport(
+    connection: Connection,
+    blocked: boolean,
+    stored: boolean,
+    retry: Retry,
+  ): void {
     if (blocked && stored) return this.finishBlock(connection, { type: 'reported' });
     const code = stored ? 'report-block-failed' : 'report-failed';
-    this.finishBlock(connection, { type: 'error', code });
+    this.finishBlock(connection, { type: 'error', code }, retry);
   }
 
   private async block(connection: Connection): Promise<void> {
     const target = this.target(connection);
     if (!target) return this.error(connection, 'no-partner');
-    const blocked = await this.applyBlock(connection, target.userId);
-    this.finishBlock(
-      connection,
-      blocked.written ? { type: 'blocked' } : { type: 'error', code: 'block-failed' },
-    );
+    await this.once(connection, `block:${target.userId}`, async () => {
+      const blocked = await this.applyBlock(connection, target.userId);
+      if (blocked) this.finishBlock(connection, { type: 'blocked' });
+      else this.finishBlock(connection, { type: 'error', code: 'block-failed' }, target);
+    });
   }
 
   /**
    * Blocks in memory first: from here on nothing pairs, calls or invites the two, whatever the
    * write takes. The caller tells the blocker; the other side hears what a call ending says.
-   * The write is tried twice; if it still fails the two stay separated until the blocker
-   * reconnects, and the caller says so.
+   * The write is tried twice; if it still fails the two stay separated until both have
+   * reconnected, and the caller says so. Returns whether it was written.
    */
-  private async applyBlock(
-    connection: Connection,
-    blockedUserId: string,
-  ): Promise<{ written: boolean; ended: boolean }> {
+  private async applyBlock(connection: Connection, blockedUserId: string): Promise<boolean> {
     const me = connection.participant as Participant;
     this.addBlock(me.userId, blockedUserId);
-    const ended = this.separate(connection, this.byUser.get(blockedUserId), false);
+    this.separate(connection, this.byUser.get(blockedUserId), false);
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         await this.videochat.block(me.userId, blockedUserId);
-        return { written: true, ended };
+        return true;
       } catch (error) {
         this.logger.error(`Videochat block failed (attempt ${attempt}): ${String(error)}`);
       }
     }
-    return { written: false, ended };
+    return false;
   }
 
   /**
    * The one ending of a block or a report, whether it was saved or not. The client leaves a group
    * or searches again on `blocked` and `reported` and stops on the errors, so what the person
    * started meanwhile (Next, a ring, a group) ends first, and a ring is closed for them too.
+   * After a failure `retry` is who a new Block or Report reaches (for 5 minutes): set last, once
+   * what was started meanwhile has ended, so that a call begun during the write cannot replace it.
    */
-  private finishBlock(connection: Connection, message: ServerMessage): void {
+  private finishBlock(connection: Connection, message: ServerMessage, retry?: Retry): void {
     const ring = connection.ring;
     if (ring) {
       this.finishRing(ring, 'offline', connection);
@@ -830,6 +860,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
     this.endCall(connection);
     this.leaveGroup(connection);
+    if (retry) connection.last = { userId: retry.userId, call: retry.call, endedAt: Date.now() };
     this.send(connection, message);
   }
 
@@ -854,12 +885,12 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
    * invitations either way and a group they share (the blocker leaves it). `first` is the
    * blocker; they hear `blocked` when `tellFirst` and a call or a group ended (a ring ending sends
    * `call-ended` to both, which starts no search). The other side hears the usual messages and
-   * never who blocked. Returns whether a call or a group ended.
+   * never who blocked.
    */
-  private separate(first: Connection, second: Connection | undefined, tellFirst: boolean): boolean {
+  private separate(first: Connection, second: Connection | undefined, tellFirst: boolean): void {
     const a = first.participant;
     const b = second?.participant;
-    if (!second || !a || !b) return false;
+    if (!second || !a || !b) return;
     let ended = false;
     if (this.matchmaker.partnerOf(first.id)?.userId === b.userId) {
       this.endCall(first);
@@ -883,7 +914,6 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       ended = true;
     }
     if (ended && tellFirst) this.send(first, { type: 'blocked' });
-    return ended;
   }
 
   // --- Mutual contacts ---------------------------------------------------------------------
@@ -1194,42 +1224,42 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         text: line.text,
         at: line.at,
       }));
+    // Out of the group, Block and Report still reach this person for 5 minutes after a failure.
+    const retry = { userId: targetId, call: this.groupCall(group, me.userId, targetId) };
     this.leaveGroup(connection);
-    const blocked = await this.applyBlock(connection, targetId);
-    const stored = await this.storeReport({
-      reporterId: me.userId,
-      reportedId: targetId,
-      reason,
-      details,
-      transcript,
+    await this.once(connection, `report:${targetId}`, async () => {
+      const blocked = await this.applyBlock(connection, targetId);
+      const stored = await this.storeReport({
+        reporterId: me.userId,
+        reportedId: targetId,
+        reason,
+        details,
+        transcript,
+      });
+      this.finishReport(connection, blocked, stored, retry);
     });
-    // Out of the group, Block and Report still reach this person for 5 minutes.
-    if (!blocked.written || !stored) this.rememberGroupTarget(connection, targetId, group);
-    this.finishReport(connection, blocked.written, stored);
   }
 
-  /** Makes the person left behind the target of a retry (as after a call that just ended). */
-  private rememberGroupTarget(connection: Connection, userId: string, group: Group): void {
-    const me = connection.participant as Participant;
-    const lines = group.lines.filter((line) => line.userId === me.userId || line.userId === userId);
-    connection.last = {
-      userId,
-      call: { lines: lines.slice(-TRANSCRIPT_LINES) },
-      endedAt: Date.now(),
-    };
+  /** What a group kept of two people's messages, as a call's log for a later report. */
+  private groupCall(group: Group, userId: string, otherId: string): CallLog {
+    const lines = group.lines.filter((line) => line.userId === userId || line.userId === otherId);
+    return { lines: lines.slice(-TRANSCRIPT_LINES) };
   }
 
   private async groupBlock(connection: Connection, memberId: string): Promise<void> {
     const targetId = this.groupTarget(connection, memberId);
     if (!targetId) return this.error(connection, 'not-in-group');
-    const group = connection.group as Group;
+    const me = connection.participant as Participant;
+    const retry = {
+      userId: targetId,
+      call: this.groupCall(connection.group as Group, me.userId, targetId),
+    };
     this.leaveGroup(connection);
-    const blocked = await this.applyBlock(connection, targetId);
-    if (!blocked.written) this.rememberGroupTarget(connection, targetId, group);
-    this.finishBlock(
-      connection,
-      blocked.written ? { type: 'blocked' } : { type: 'error', code: 'block-failed' },
-    );
+    await this.once(connection, `block:${targetId}`, async () => {
+      const blocked = await this.applyBlock(connection, targetId);
+      if (blocked) this.finishBlock(connection, { type: 'blocked' });
+      else this.finishBlock(connection, { type: 'error', code: 'block-failed' }, retry);
+    });
   }
 
   /** My contacts and whether each one can be invited to my group now. */
