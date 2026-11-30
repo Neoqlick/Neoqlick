@@ -62,7 +62,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   };
 }
 
-/** Cruising's own frame (cruising.neoqlick.com): light colours and the Neoqlick logo. */
+/** Cruising's own frame (cruising.neoqlick.com): its colours and the Neoqlick logo. */
 export default async function CruisingLayout({ children, params }: LayoutProps) {
   const locale = resolveCruisingLocale((await params).locale);
   setRequestLocale(locale);

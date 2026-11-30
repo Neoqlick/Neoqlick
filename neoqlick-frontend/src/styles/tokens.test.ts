@@ -86,7 +86,7 @@ const SEMANTIC: [string, string, number][] = [
     ['link-strong', surface, 4.5],
     ['focus', surface, 3],
   ]),
-  ['text-placeholder', 'field', 3], // hints in a field
+  ['text-placeholder', 'field', 4.5], // hints in a field
   ['accent-text', 'surface', 3],
   ['accent-text', 'surface-raised', 3],
   ['accent-text', 'surface-soft', 3],
@@ -135,7 +135,7 @@ describe('Themes', () => {
       // Layout, type and motion tokens do not change with the theme.
       .filter(
         (name) =>
-          !/^(font-|text-(display|h|lead|body|ui|sm|meta|xs)|space|radius|wrap|gutter|measure|form|narrow|header|transition|shadow-marker|brand-symbol)/.test(
+          !/^(font-|text-(display|h|lead|body|ui|sm|meta|xs)|space|radius|wrap|gutter|measure|form|narrow|header|transition|shadow-marker)/.test(
             name,
           ),
       );

@@ -51,7 +51,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   };
 }
 
-/** Swipe's own frame (swipe.neoqlick.com): light colours and the Neoqlick logo, no site header. */
+/** Swipe's own frame (swipe.neoqlick.com): its colours and the Neoqlick logo, no site header. */
 export default async function SwipeLayout({ children, params }: LayoutProps) {
   const locale = resolveLocale((await params).locale);
   setRequestLocale(locale);
