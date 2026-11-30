@@ -20,11 +20,25 @@ import type {
   Db,
   ProfileSuspension,
 } from '../adult/adult-app-store.js';
+import { lockPair } from '../adult/pair-lock.js';
 import { conversationPair, roundRating, type Bbox } from './cruising.rules.js';
 import type { SpotTag } from './cruising-insights.rules.js';
 import { ADMIN_LIST_LIMIT, MAX_LIST_ROWS, MESSAGES_PAGE } from './cruising.schemas.js';
 
 const personSelect = { id: true, name: true, email: true } as const;
+
+/** Whether either of two people blocked the other in Cruising's table (inside a transaction). */
+export async function blockedBetween(db: Db, a: string, b: string): Promise<boolean> {
+  const count = await db.cruisingBlock.count({
+    where: {
+      OR: [
+        { blockerId: a, blockedId: b },
+        { blockerId: b, blockedId: a },
+      ],
+    },
+  });
+  return count > 0;
+}
 
 /** A person to tell about something: their account's language and their Cruising switches. */
 const recipientSelect = {
@@ -1272,14 +1286,24 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  /** Opens a conversation and records the start (which outlives the conversation), together. */
-  async createConversation(starterId: string, partnerId: string): Promise<CruisingConversation> {
+  /**
+   * Opens a conversation and records the start (which outlives the conversation), together; null
+   * when one blocked the other. Under the pair's lock, so it never outlives a block (architecture 7).
+   */
+  async createConversation(
+    starterId: string,
+    partnerId: string,
+  ): Promise<CruisingConversation | null> {
     const [userAId, userBId] = conversationPair(starterId, partnerId);
-    const [conversation] = await this.prisma.$transaction([
-      this.prisma.cruisingConversation.create({ data: { userAId, userBId, starterId } }),
-      this.prisma.cruisingConversationStart.create({ data: { userId: starterId } }),
-    ]);
-    return conversation;
+    return this.prisma.$transaction(async (tx) => {
+      await lockPair(tx, starterId, partnerId);
+      if (await blockedBetween(tx, starterId, partnerId)) return null;
+      const conversation = await tx.cruisingConversation.create({
+        data: { userAId, userBId, starterId },
+      });
+      await tx.cruisingConversationStart.create({ data: { userId: starterId } });
+      return conversation;
+    });
   }
 
   /** Conversations I opened since `since`, even those deleted since (leaving doesn't refund). */
@@ -1364,16 +1388,22 @@ export class CruisingRepository implements AdultAppStore {
   /** Adds a message; the sender has read the conversation up to it. */
   async addMessage(conversation: CruisingConversation, senderId: string, text: string, now: Date) {
     const readField = conversation.userAId === senderId ? { readAAt: now } : { readBAt: now };
-    const [message] = await this.prisma.$transaction([
-      this.prisma.cruisingMessage.create({
+    // Null when the conversation is gone or blocked, checked under the pair's lock.
+    return this.prisma.$transaction(async (tx) => {
+      await lockPair(tx, conversation.userAId, conversation.userBId);
+      if (await blockedBetween(tx, conversation.userAId, conversation.userBId)) return null;
+      if ((await tx.cruisingConversation.count({ where: { id: conversation.id } })) === 0) {
+        return null;
+      }
+      const message = await tx.cruisingMessage.create({
         data: { conversationId: conversation.id, senderId, text, createdAt: now },
-      }),
-      this.prisma.cruisingConversation.update({
+      });
+      await tx.cruisingConversation.update({
         where: { id: conversation.id },
         data: { lastMessageAt: now, ...readField },
-      }),
-    ]);
-    return message;
+      });
+      return message;
+    });
   }
 
   /** Messages each person has sent in a conversation. */

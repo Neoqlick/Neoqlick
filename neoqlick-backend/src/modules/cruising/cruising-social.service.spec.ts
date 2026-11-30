@@ -718,6 +718,24 @@ describe('CruisingSocialService', () => {
       );
     });
 
+    it('a conversation that survived a block is gone for both: read and send answer 404', async () => {
+      t.repo.hiddenIds.mockResolvedValue([OTHER]);
+      await expect(t.service.messages(ME, CONVERSATION, undefined, NOW)).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(t.service.sendMessage(ME, CONVERSATION, 'Hello', NOW)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(t.repo.addMessage).not.toHaveBeenCalled();
+    });
+
+    it('a message the store refuses (blocked or gone since it was opened) is a 404', async () => {
+      t.repo.addMessage.mockResolvedValueOnce(null);
+      await expect(t.service.sendMessage(ME, CONVERSATION, 'Hello', NOW)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
     it('are sent as mine', async () => {
       expect(await t.service.sendMessage(ME, CONVERSATION, 'Hello there', NOW)).toEqual({
         id: 'message-1',
@@ -1182,7 +1200,8 @@ describe('CruisingSocialService', () => {
         locale: 'EN',
         cruisingProfile: { emailAlerts: true, suspendedAt: null, suspendedUntil: null },
       });
-      t.repo.hiddenIds.mockResolvedValue([OTHER]);
+      // Blocked right after the message was accepted: nobody is told.
+      t.repo.hiddenIds.mockResolvedValueOnce([]).mockResolvedValue([OTHER]);
       await t.service.sendMessage(ME, CONVERSATION, 'Hello', NOW);
       await t.service.idle();
       expect(t.push.notify).not.toHaveBeenCalled();
