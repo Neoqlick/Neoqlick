@@ -80,7 +80,9 @@ export class CruisingAlbumService implements OnApplicationShutdown {
     if (!conversation) {
       throw new NotFoundException('Start a conversation with this member first');
     }
-    if (await this.media.grant(userId, target.userId, now)) {
+    const granted = await this.media.grant(userId, target.userId, now);
+    if (granted === null) throw new NotFoundException('Member not found');
+    if (granted) {
       this.later(() => this.notifyGrantee(target.userId, conversation.id, now));
     }
   }

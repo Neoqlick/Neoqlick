@@ -35,6 +35,7 @@ import {
   isSeriousCategory,
 } from './adult.rules.js';
 import { AdultVerificationService } from './adult-verification.service.js';
+import { lockPair } from './pair-lock.js';
 
 /** What a refused entry says (decision 120): neutral, nothing about why. */
 export const BANNED_ENTRY_MESSAGE =
@@ -122,6 +123,8 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
   async block(blockerId: string, blockedId: string, sourceApp: AdultApp): Promise<void> {
     if (blockerId === blockedId) throw new BadRequestException('You cannot block yourself');
     await this.repository.transaction(async (db) => {
+      // Excludes whatever creates a tie between the two at this instant (architecture 7).
+      await lockPair(db, blockerId, blockedId);
       for (const app of ADULT_APPS) {
         await this.stores[app].applyBlock(db, blockerId, blockedId, sourceApp);
       }

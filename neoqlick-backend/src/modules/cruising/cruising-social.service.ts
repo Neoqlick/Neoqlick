@@ -573,6 +573,10 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
       throw new NotFoundException('Conversation not found');
     }
     const partnerId = conversation.userAId === userId ? conversation.userBId : conversation.userAId;
+    // A block either way ends the conversation: if one survived, it is as if it did not exist.
+    if ((await this.repository.hiddenIds(userId)).includes(partnerId)) {
+      throw new NotFoundException('Conversation not found');
+    }
     return { conversation, partnerId };
   }
 
@@ -633,6 +637,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     }
     try {
       const created = await this.repository.createConversation(userId, target.userId);
+      if (!created) throw new NotFoundException('Member not found');
       return { id: created.id, created: true };
     } catch (error) {
       // Both opened it at the same moment: the other request created it.
@@ -690,6 +695,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
       }
     }
     const message = await this.repository.addMessage(conversation, userId, text, now);
+    if (!message) throw new NotFoundException('Conversation not found');
     // The other person's devices hear about it at once; the unread email still follows later.
     this.later(() => this.tellMessage(partnerId, userId, conversation.id, now), 'message push');
     return {

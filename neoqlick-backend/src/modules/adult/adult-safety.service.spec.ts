@@ -41,7 +41,7 @@ function store(
 }
 
 function build() {
-  const db = { tx: true };
+  const db = { tx: true, $executeRaw: vi.fn().mockResolvedValue(1) };
   const repository = {
     transaction: vi.fn().mockImplementation((work: (db: unknown) => unknown) => work(db)),
     findUser: vi
@@ -116,6 +116,11 @@ describe('AdultSafetyService', () => {
       t.events.blocked.subscribe((event) => seen.push(event));
       await t.service.block('a', 'b', 'SWIPE');
       expect(t.repository.transaction).toHaveBeenCalledTimes(1);
+      // The pair's lock is taken once, before any app writes (so a match in flight is excluded).
+      expect(t.db.$executeRaw).toHaveBeenCalledTimes(1);
+      expect(t.db.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        t.swipe.applyBlock.mock.invocationCallOrder[0]!,
+      );
       for (const app of [t.cruising, t.swipe, t.videochat]) {
         expect(app.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'SWIPE');
       }

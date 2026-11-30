@@ -9,6 +9,7 @@ import type {
   VideochatSanction,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { lockPair } from '../adult/pair-lock.js';
 import type { EntryData } from '../auth/account-profile.service.js';
 import type {
   AdultAppStore,
@@ -74,16 +75,37 @@ export class VideochatRepository implements AdultAppStore {
 
   /** Likes `toId`; returns whether `toId` already liked `fromId` (they are contacts now). */
   async like(fromId: string, toId: string): Promise<boolean> {
-    await this.prisma.videochatLike.upsert({
-      where: { fromId_toId: { fromId, toId } },
-      create: { fromId, toId },
-      update: {},
+    // Under the pair's lock a like never lands after a block (architecture 7): false, no like.
+    return this.prisma.$transaction(async (tx) => {
+      await lockPair(tx, fromId, toId);
+      if (await this.blockedBetween(tx, fromId, toId)) return false;
+      await tx.videochatLike.upsert({
+        where: { fromId_toId: { fromId, toId } },
+        create: { fromId, toId },
+        update: {},
+      });
+      const back = await tx.videochatLike.findUnique({
+        where: { fromId_toId: { fromId: toId, toId: fromId } },
+        select: { fromId: true },
+      });
+      return back !== null;
     });
-    const back = await this.prisma.videochatLike.findUnique({
-      where: { fromId_toId: { fromId: toId, toId: fromId } },
-      select: { fromId: true },
+  }
+
+  private async blockedBetween(
+    db: Db | Pick<PrismaService, 'videochatBlock'>,
+    a: string,
+    b: string,
+  ): Promise<boolean> {
+    const count = await db.videochatBlock.count({
+      where: {
+        OR: [
+          { blockerId: a, blockedId: b },
+          { blockerId: b, blockedId: a },
+        ],
+      },
     });
-    return back !== null;
+    return count > 0;
   }
 
   async unlike(fromId: string, toId: string): Promise<void> {
@@ -103,6 +125,8 @@ export class VideochatRepository implements AdultAppStore {
   }
 
   async isMutual(a: string, b: string): Promise<boolean> {
+    // A block ends a contact, even if a like survived it.
+    if (await this.blockedBetween(this.prisma, a, b)) return false;
     const count = await this.prisma.videochatLike.count({
       where: {
         OR: [
@@ -117,7 +141,15 @@ export class VideochatRepository implements AdultAppStore {
   /** The people `userId` liked who liked them back, with their public profile; newest first. */
   async contacts(userId: string) {
     const liked = await this.prisma.videochatLike.findMany({
-      where: { fromId: userId, to: { videochatLikesGiven: { some: { toId: userId } } } },
+      where: {
+        fromId: userId,
+        to: {
+          videochatLikesGiven: { some: { toId: userId } },
+          // A block either way ends a contact, even if a like survived it.
+          videochatBlocksMade: { none: { blockedId: userId } },
+          videochatBlocksGot: { none: { blockerId: userId } },
+        },
+      },
       orderBy: { createdAt: 'desc' },
       take: 200,
       select: {
