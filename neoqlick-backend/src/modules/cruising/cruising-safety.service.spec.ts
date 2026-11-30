@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
@@ -268,6 +273,32 @@ describe('the timer', () => {
     t.repo.extendTimer.mockResolvedValue({ ...runningTimer(), endsAt: minutes(360) });
     await t.service.extendTimer(ME, { minutes: 30 }, NOW);
     expect(t.repo.extendTimer).toHaveBeenCalledWith(TIMER, minutes(360));
+  });
+
+  it('can always be ended, viewed, extended or its contact removed, after a new rules version or a suspension', async () => {
+    for (const over of [{ termsVersion: 'older' }, { suspendedAt: NOW, suspendedUntil: null }]) {
+      t.cruising.findProfile.mockResolvedValue(profile(over));
+      t.repo.activeTimer.mockResolvedValue(runningTimer());
+      t.repo.extendTimer.mockResolvedValue(runningTimer());
+      await t.service.endTimer(ME, NOW);
+      await t.service.timer(ME);
+      await t.service.extendTimer(ME, { minutes: 5 }, NOW);
+      await t.service.deleteContact(ME, CONTACT);
+    }
+    expect(t.repo.endTimers).toHaveBeenCalledTimes(2);
+    expect(t.repo.deleteContact).toHaveBeenCalledTimes(2);
+  });
+
+  it('needs the current rules to start a timer or add a contact, and a profile for everything', async () => {
+    t.cruising.findProfile.mockResolvedValue(profile({ termsVersion: 'older' }));
+    await expect(
+      t.service.startTimer(ME, { minutes: 60, message: null, shareSpot: false }, NOW),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      t.service.addContact(user, { email: 'new@example.com', displayName: 'Ana' }, NOW),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    t.cruising.findProfile.mockResolvedValue(null);
+    await expect(t.service.endTimer(ME, NOW)).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('warns the member by push when they have a device, else by email', async () => {

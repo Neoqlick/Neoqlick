@@ -255,3 +255,52 @@ export const COUNTRIES = [
 export type Country = (typeof COUNTRIES)[number];
 
 export const countrySchema = z.enum(COUNTRIES);
+
+/**
+ * The countries Cruising's places (spots, imports, trips, meetups, rooms, health centres) can be
+ * in: Spain, Latin America, Europe and the US, as before. Only a person's own country takes any
+ * ISO code.
+ */
+export const PLACE_COUNTRIES = [
+  'ES',
+  'MX',
+  'AR',
+  'CO',
+  'CL',
+  'PE',
+  'VE',
+  'EC',
+  'GT',
+  'CU',
+  'BO',
+  'DO',
+  'HN',
+  'PY',
+  'SV',
+  'NI',
+  'CR',
+  'PA',
+  'UY',
+  'PR',
+  'US',
+  'CA',
+  'GB',
+  'IE',
+  'FR',
+  'PT',
+  'IT',
+  'DE',
+  'NL',
+  'BE',
+  'CH',
+  'AT',
+  'SE',
+  'NO',
+  'DK',
+  'FI',
+  'PL',
+  'RO',
+  'GR',
+  'AD',
+  'AU',
+] as const;

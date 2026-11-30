@@ -4,6 +4,7 @@ import {
   paginationSchema,
   slugSchema,
 } from '../../common/schemas/common.schemas.js';
+import { PLACE_COUNTRIES } from '../../common/countries.js';
 import { COUNTRIES, SAFE_CHAT_MESSAGES, TRANSCRIPT_LINES } from '../swipe/swipe.schemas.js';
 import { SUSPENSION_CATEGORIES } from '../adult/adult.rules.js';
 import { SUSPENSION_DURATIONS } from '../videochat/videochat.schemas.js';
@@ -133,7 +134,7 @@ const spotShape = {
   type: spotTypeSchema,
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
-  countryCode: z.enum(COUNTRIES),
+  countryCode: z.enum(PLACE_COUNTRIES),
   city: z.string().trim().min(1).max(80),
   description: z.string().trim().min(1).max(1000),
 };

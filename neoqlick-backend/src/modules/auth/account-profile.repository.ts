@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import type { AccountGender, Prisma, User } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
+/** Names an account holds at once after changing its username. */
+const MAX_NAME_HOLDS = 5;
+
 type Db = PrismaService | Prisma.TransactionClient;
 
 /**
@@ -69,6 +72,18 @@ async function applyUsername(
   for (const oldNickname of left) {
     await tx.cruisingNicknameChange.create({
       data: { userId, oldNickname: oldNickname as string, changedAt: now },
+    });
+  }
+  // Only the latest few holds stay, so renaming again and again can't squat names.
+  const older = await tx.cruisingNicknameChange.findMany({
+    where: { userId },
+    orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
+    skip: MAX_NAME_HOLDS,
+    select: { id: true },
+  });
+  if (older.length > 0) {
+    await tx.cruisingNicknameChange.deleteMany({
+      where: { id: { in: older.map((row) => row.id) } },
     });
   }
   return user;
