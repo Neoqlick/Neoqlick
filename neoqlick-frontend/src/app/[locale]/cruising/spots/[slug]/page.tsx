@@ -27,6 +27,7 @@ import {
   spotAmenities,
 } from '@/lib/cruising';
 import { parsePage } from '@/lib/format';
+import { splitSpotTips } from '@/lib/spot-tips';
 import { webappAlternates, webappPath, webappUrl } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
 
@@ -65,6 +66,7 @@ export default async function CruisingSpotPage({ params, searchParams }: PagePro
   const tt = await getTranslations({ locale, namespace: 'Cruising.types' });
   const tg = await getTranslations({ locale, namespace: 'Cruising.tags' });
   const tags = cleanTags(spot.tags ?? []);
+  const { tips, source } = splitSpotTips(spot.tips);
   const user = await getCurrentUser();
   let status: CruisingStatus | null = null;
   if (user) {
@@ -151,12 +153,13 @@ export default async function CruisingSpotPage({ params, searchParams }: PagePro
               <p>{spot.openingHours}</p>
             </>
           ) : null}
-          {spot.tips ? (
+          {tips ? (
             <>
               <h2 className={adult.sectionTitle}>{t('tips')}</h2>
-              <p className={cruising.prewrap}>{spot.tips}</p>
+              <p className={cruising.prewrap}>{tips}</p>
             </>
           ) : null}
+          {source ? <p className={cruising.sourceLine}>{source}</p> : null}
           <div className={adult.warning} role="note">
             <strong>{t('safetyTitle')}.</strong> {t('safety')}{' '}
             <Link href="/cruising/rules" className={adult.inlineLink}>

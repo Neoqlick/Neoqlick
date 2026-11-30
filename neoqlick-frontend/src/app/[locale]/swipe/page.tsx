@@ -1,6 +1,7 @@
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getTranslations } from 'next-intl/server';
 import { Button } from '@/components/ui/Button';
+import { LandingAccountButtons } from '@/components/adult/LandingAccountButtons';
 import { AdZone } from '@/components/videochat/AdZone';
 import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
@@ -35,12 +36,11 @@ export default async function SwipeLandingPage({ params }: PageProps) {
               {user ? (
                 <Button href="/swipe/deck">{t('enter')}</Button>
               ) : (
-                <>
-                  <Button href={`/login?next=${encodeURIComponent(deck)}`}>{t('signIn')}</Button>
-                  <Button href="/register" variant="outline">
-                    {t('createAccount')}
-                  </Button>
-                </>
+                <LandingAccountButtons
+                  registerLabel={t('createAccount')}
+                  signInLabel={t('signIn')}
+                  signInHref={`/login?next=${encodeURIComponent(deck)}`}
+                />
               )}
               <a className={adult.leaveLink} href="https://www.google.com" rel="noreferrer">
                 {t('leave')}
@@ -73,7 +73,7 @@ export default async function SwipeLandingPage({ params }: PageProps) {
               <li key={n}>{t(`safety${n}`)}</li>
             ))}
           </ul>
-          <p>
+          <p className={adult.afterList}>
             <Link href="/swipe/takedown" className={adult.inlineLink}>
               {t('takedownLink')}
             </Link>

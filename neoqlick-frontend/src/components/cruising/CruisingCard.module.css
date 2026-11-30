@@ -51,7 +51,7 @@
   align-items: center;
   gap: var(--space-1) var(--space-3);
   color: var(--color-slate);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
 }
 
 /* A grid of cards (as many 16 rem columns as fit) and a single column of them. */

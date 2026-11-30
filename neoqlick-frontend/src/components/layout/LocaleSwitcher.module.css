@@ -16,7 +16,7 @@
   padding: 0 0.6rem;
   border-radius: var(--radius-pill);
   font-family: var(--font-family-mono);
-  font-size: 0.8rem;
+  font-size: var(--text-meta);
   font-weight: 500;
   text-transform: uppercase;
   color: var(--color-ink);
@@ -45,11 +45,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  min-height: 2rem;
+  min-height: 2.75rem;
   padding: 0 0.75rem;
   border-radius: var(--radius-pill);
   font-family: var(--font-family-mono);
-  font-size: 0.8rem;
+  font-size: var(--text-meta);
   font-weight: 500;
   text-transform: uppercase;
   color: var(--color-ink);
@@ -119,7 +119,7 @@
   border: 1.5px solid var(--color-line-strong);
   border-radius: var(--radius-pill);
   color: var(--color-ink);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   text-decoration: none;
 }
 
@@ -128,9 +128,12 @@
   border-color: var(--color-brand-light);
 }
 
+/* Same weight as .chip:hover, or the later .chip colour wins and the active pill is dark on dark. */
 .chip.active,
 .chip.active:hover {
   border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-white);
 }
 
 /* EN | ES inside an app's menu drawer: touch-sized options. */

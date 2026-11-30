@@ -2,6 +2,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { getTranslations } from 'next-intl/server';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { Button } from '@/components/ui/Button';
+import { LandingAccountButtons } from '@/components/adult/LandingAccountButtons';
+import { OnlineNow } from '@/components/videochat/OnlineNow';
 import { AdZone } from '@/components/videochat/AdZone';
 import { InstallApp } from '@/components/videochat/InstallApp';
 import { resolveLocale } from '@/i18n/locale';
@@ -74,13 +76,7 @@ export default async function VideochatLandingPage({ params }: PageProps) {
         <PageHeader
           variant="hero"
           eyebrow={t('eyebrow')}
-          status={
-            online !== null ? (
-              <p className={styles.online} aria-live="polite">
-                {t('online', { count: online })}
-              </p>
-            ) : null
-          }
+          status={<OnlineNow count={online} label={t('online', { count: online ?? 0 })} />}
           title={t('title')}
           lead={t('lead')}
           actions={
@@ -88,12 +84,11 @@ export default async function VideochatLandingPage({ params }: PageProps) {
               {user ? (
                 <Button href="/videochat/room">{t('enter')}</Button>
               ) : (
-                <>
-                  <Button href={`/login?next=${encodeURIComponent(room)}`}>{t('signIn')}</Button>
-                  <Button href="/register" variant="outline">
-                    {t('createAccount')}
-                  </Button>
-                </>
+                <LandingAccountButtons
+                  registerLabel={t('createAccount')}
+                  signInLabel={t('signIn')}
+                  signInHref={`/login?next=${encodeURIComponent(room)}`}
+                />
               )}
               <a className={adult.leaveLink} href="https://www.google.com" rel="noreferrer">
                 {t('leave')}
