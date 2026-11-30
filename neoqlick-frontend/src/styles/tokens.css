@@ -8,7 +8,6 @@
   --color-blush: #f1ecfd; /* soft backgrounds */
   --color-slate: #4a4560; /* secondary text */
   --color-accent: #ff5a7a; /* coral: the mark's second colour; text on it is ink, never white */
-  --color-accent-text: #e23c63; /* coral for text and icons on white or lilac */
   --color-accent-soft: #ffd1db; /* highlight on violet backgrounds */
   --color-grape: #2b0f4d; /* the lens of the mark */
   --color-night: #1a1033; /* dark surfaces */
@@ -19,23 +18,56 @@
   --color-white: #ffffff;
   --color-ink-hover: #2d2147;
   --color-muted-on-ink: #cfc7e3;
-  --color-line: #eee8ef;
-  --color-line-strong: #e4dee6;
   --color-code-text: #e9e4ec;
   --color-code-comment: #8f879c;
   --color-code-dot: #3a3346;
-  --color-surface-app: #f8f6f9;
+  /* Fixed state colours: fills that carry white text and dots. The themed text colours are below. */
   --color-success: #13795b;
-  --color-success-bg: #e6f5ef;
   --color-danger: #b42318;
-  --color-danger-bg: #fdecea;
+  --color-danger-hover: #8f1c13;
   --color-warning: #8a5300;
-  --color-warning-bg: #fff4e0;
+  --color-success-soft: #e6f5ef; /* a live dot on a dark chip, in both themes */
   --color-info: #2f5fb4; /* calm states: planned maintenance (also the status badge's colour) */
-  --color-info-bg: #e9eff9;
 
   /* The brand's symbol as an image (empty states). */
   --brand-symbol: url('/neoqlick/svg/neoqlick-symbol.svg');
+
+  /* Semantic colours (what a thing means, not which brand colour it is). The light values are the
+     original look; the dark ones are set below over the night colours. */
+  color-scheme: light;
+  --surface: #ffffff; /* the page */
+  --surface-raised: #ffffff; /* cards, panels, menus */
+  --surface-soft: #f1ecfd; /* chips, hovers, soft bands */
+  --surface-app: #f8f6f9; /* the pages of the apps behind their cards */
+  --field: #ffffff; /* inputs */
+  --text: #160f2b;
+  --text-muted: #4a4560;
+  --text-placeholder: #8f879c;
+  --line: #eee8ef;
+  --line-strong: #e4dee6;
+  --line-hover: #cfc6d3;
+  --overlay: rgb(20 16 31 / 45%);
+  --link: #7c3aed;
+  --link-strong: #5b21b6;
+  --focus: #7c3aed;
+  --accent-text: #e23c63; /* coral for text and icons; text on a coral fill is ink */
+  --inverse: #160f2b; /* a filled control that stands out (selected pill, ink button) */
+  --inverse-hover: #2d2147;
+  --on-inverse: #ffffff;
+  --success: #13795b;
+  --success-bg: #e6f5ef;
+  --success-line: #b7e3d2;
+  --danger: #b42318;
+  --danger-bg: #fdecea;
+  --danger-line: #f5c2bd;
+  --danger-field: #fffafa;
+  --warning: #8a5300;
+  --warning-bg: #fff4e0;
+  --info: #2f5fb4;
+  --info-bg: #e9eff9;
+  --logo-violet: #7c3aed;
+  --logo-word: #160f2b;
+  --art-road: #ffffff; /* the roads of the landings' map */
 
   /* Typography — the next/font variables are set on <html> in app/[locale]/layout.tsx */
   --font-family-display:
@@ -86,9 +118,99 @@
   /* Elevation */
   --shadow-sm: 0 1px 2px rgba(22, 15, 43, 0.06);
   --shadow-md: 0 6px 24px rgba(22, 15, 43, 0.08);
+  --shadow-popover: 0 8px 24px rgb(20 16 31 / 12%);
   --shadow-marker: 0 1px 3px rgba(22, 15, 43, 0.3); /* map markers: small, so many overlapping stay legible */
 
   /* Motion */
   --transition-fast: 0.15s;
   --transition-base: 0.22s ease;
+}
+
+/*
+ * Dark theme (decision 34): over the night colours. It applies when the person chose it
+ * (data-theme="dark", from the theme cookie) or, with no choice, when the system asks for it. The
+ * two blocks below hold the same values; src/styles/tokens.test.ts keeps them identical.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --surface: #1a1033;
+  --surface-raised: #251a45;
+  --surface-soft: #2d2152;
+  --surface-app: #140c29;
+  --field: #120a25;
+  --text: #f1ecfd;
+  --text-muted: #cfc7e3;
+  --text-placeholder: #9d94b8;
+  --line: #34285a;
+  --line-strong: #4a3d78;
+  --line-hover: #6a5a9e;
+  --overlay: rgb(8 4 20 / 70%);
+  --link: #a78bfa;
+  --link-strong: #c4b5fd;
+  --focus: #c4b5fd;
+  --accent-text: #ff5a7a;
+  --inverse: #f1ecfd;
+  --inverse-hover: #ddd4f5;
+  --on-inverse: #1a1033;
+  --success: #5fd3a4;
+  --success-bg: #12362c;
+  --success-line: #1f5c4a;
+  --danger: #ff8f84;
+  --danger-bg: #3b1722;
+  --danger-line: #6b2a38;
+  --danger-field: #2a1424;
+  --warning: #f2b560;
+  --warning-bg: #382a12;
+  --info: #93b6ff;
+  --info-bg: #1a2a4f;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-md: 0 6px 24px rgb(0 0 0 / 45%);
+  --shadow-popover: 0 8px 24px rgb(0 0 0 / 55%);
+  --logo-violet: #a78bfa;
+  --logo-word: #ffffff;
+  --art-road: #4a3d78;
+  --brand-symbol: url('/neoqlick/svg/neoqlick-symbol-dark.svg');
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not([data-theme='dark']) {
+    color-scheme: dark;
+    --surface: #1a1033;
+    --surface-raised: #251a45;
+    --surface-soft: #2d2152;
+    --surface-app: #140c29;
+    --field: #120a25;
+    --text: #f1ecfd;
+    --text-muted: #cfc7e3;
+    --text-placeholder: #9d94b8;
+    --line: #34285a;
+    --line-strong: #4a3d78;
+    --line-hover: #6a5a9e;
+    --overlay: rgb(8 4 20 / 70%);
+    --link: #a78bfa;
+    --link-strong: #c4b5fd;
+    --focus: #c4b5fd;
+    --accent-text: #ff5a7a;
+    --inverse: #f1ecfd;
+    --inverse-hover: #ddd4f5;
+    --on-inverse: #1a1033;
+    --success: #5fd3a4;
+    --success-bg: #12362c;
+    --success-line: #1f5c4a;
+    --danger: #ff8f84;
+    --danger-bg: #3b1722;
+    --danger-line: #6b2a38;
+    --danger-field: #2a1424;
+    --warning: #f2b560;
+    --warning-bg: #382a12;
+    --info: #93b6ff;
+    --info-bg: #1a2a4f;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+    --shadow-md: 0 6px 24px rgb(0 0 0 / 45%);
+    --shadow-popover: 0 8px 24px rgb(0 0 0 / 55%);
+    --logo-violet: #a78bfa;
+    --logo-word: #ffffff;
+    --art-road: #4a3d78;
+    --brand-symbol: url('/neoqlick/svg/neoqlick-symbol-dark.svg');
+  }
 }

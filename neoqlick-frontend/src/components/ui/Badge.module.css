@@ -14,37 +14,37 @@
 }
 
 .neutral {
-  background: var(--color-surface-app);
-  color: var(--color-slate);
-  border-color: var(--color-line-strong);
+  background: var(--surface-app);
+  color: var(--text-muted);
+  border-color: var(--line-strong);
 }
 
 .brand {
-  background: var(--color-blush);
-  color: var(--color-brand-dark);
+  background: var(--surface-soft);
+  color: var(--link-strong);
 }
 
 .ink {
-  background: var(--color-ink);
-  color: var(--color-white);
+  background: var(--inverse);
+  color: var(--on-inverse);
 }
 
 .success {
-  background: var(--color-success-bg);
-  color: var(--color-success);
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .warning {
-  background: var(--color-warning-bg);
-  color: var(--color-warning);
+  background: var(--warning-bg);
+  color: var(--warning);
 }
 
 .danger {
-  background: var(--color-danger-bg);
-  color: var(--color-danger);
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .info {
-  background: var(--color-info-bg);
-  color: var(--color-info);
+  background: var(--info-bg);
+  color: var(--info);
 }

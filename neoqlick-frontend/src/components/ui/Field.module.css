@@ -8,19 +8,19 @@
 .label {
   font-weight: 600;
   font-size: var(--text-ui);
-  color: var(--color-ink);
+  color: var(--text);
 }
 
 .optional {
   font-weight: 400;
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
   margin-left: 0.35rem;
 }
 
 .hint {
   font-size: var(--text-sm);
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .error {
@@ -28,7 +28,7 @@
   align-items: flex-start;
   gap: 0.4rem;
   font-size: var(--text-sm);
-  color: var(--color-danger);
+  color: var(--danger);
   font-weight: 600;
 }
 
@@ -49,44 +49,44 @@
 }
 
 .control[aria-invalid='true'] {
-  background: #fffafa;
+  background: var(--danger-field);
 }
 
 .control {
   width: 100%;
   min-height: 44px;
   padding: 0.7rem 0.9rem;
-  border: 1.5px solid var(--color-line-strong);
+  border: 1.5px solid var(--line-strong);
   border-radius: var(--radius-md);
-  background: var(--color-white);
-  color: var(--color-ink);
+  background: var(--field);
+  color: var(--text);
   font-size: var(--text-body);
   line-height: 1.4;
   transition: border-color var(--transition-fast);
 }
 
 .control:hover {
-  border-color: #cfc6d3;
+  border-color: var(--line-hover);
 }
 
 .control::placeholder {
-  color: #8f879c;
+  color: var(--text-placeholder);
 }
 
 .control:focus-visible {
-  outline: 3px solid var(--color-brand);
+  outline: 3px solid var(--focus);
   outline-offset: 1px;
-  border-color: var(--color-brand);
+  border-color: var(--link);
 }
 
 .control:disabled {
-  background: var(--color-surface-app);
-  color: var(--color-slate);
+  background: var(--surface-app);
+  color: var(--text-muted);
   cursor: not-allowed;
 }
 
 .control[aria-invalid='true'] {
-  border-color: var(--color-danger);
+  border-color: var(--danger);
 }
 
 .textarea {
@@ -104,8 +104,8 @@
   appearance: none;
   padding-right: 2.5rem;
   background-image:
-    linear-gradient(45deg, transparent 50%, var(--color-ink) 50%),
-    linear-gradient(135deg, var(--color-ink) 50%, transparent 50%);
+    linear-gradient(45deg, transparent 50%, var(--text) 50%),
+    linear-gradient(135deg, var(--text) 50%, transparent 50%);
   background-position:
     calc(100% - 1.15rem) 50%,
     calc(100% - 0.8rem) 50%;
@@ -150,15 +150,15 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-slate);
+  color: var(--text-muted);
   transition:
     color var(--transition-fast),
     background-color var(--transition-fast);
 }
 
 .addon:hover {
-  background: var(--color-blush);
-  color: var(--color-brand-dark);
+  background: var(--surface-soft);
+  color: var(--link-strong);
 }
 
 .addon svg {

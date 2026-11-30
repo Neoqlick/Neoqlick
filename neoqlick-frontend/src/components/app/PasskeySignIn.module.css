@@ -8,7 +8,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
 }
 
@@ -16,5 +16,5 @@
 .or::after {
   content: '';
   flex: 1;
-  border-top: 1px solid var(--color-line-strong);
+  border-top: 1px solid var(--line-strong);
 }

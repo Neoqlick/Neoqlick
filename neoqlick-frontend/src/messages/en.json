@@ -29,7 +29,8 @@
     "changeFile": "Change file",
     "dropFile": "or drop it here",
     "confirmType": "Type “{text}” to confirm",
-    "showPassword": "Show password"
+    "showPassword": "Show password",
+    "loading": "Loading"
   },
   "Pagination": {
     "label": "Pagination",
@@ -41,6 +42,14 @@
     "label": "Language",
     "en": "English",
     "es": "Español"
+  },
+  "Theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "title": "Appearance",
+    "body": "Choose how Neoqlick looks. “System” follows your device. The choice is kept in this browser, for this site."
   },
   "Validation": {
     "required": "This field is required.",

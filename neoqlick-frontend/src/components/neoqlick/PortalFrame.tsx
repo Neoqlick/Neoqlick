@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { Logo } from '@/components/brand/Logo';
 import { LocaleSwitcher } from '@/components/layout/LocaleSwitcher';
+import { ThemeChoice } from '@/components/layout/ThemeChoice';
 import footer from '@/components/layout/AppFrame.module.css';
 import { Link } from '@/i18n/navigation';
 import { CRUISING_LOCALES, type AppLocale } from '@/i18n/routing';
@@ -92,6 +93,7 @@ export async function PortalFrame({
               </li>
             </ul>
           </nav>
+          <ThemeChoice locale={locale} />
         </div>
       </footer>
     </div>

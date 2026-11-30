@@ -1,5 +1,5 @@
 .card {
-  background: var(--color-white);
+  background: var(--surface-raised);
   border-radius: var(--radius-lg);
   padding: 1.75rem;
   display: flex;
@@ -14,7 +14,7 @@
 }
 
 .bordered {
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
 }
 
 .compact {
@@ -23,19 +23,19 @@
 }
 
 .blush {
-  background: var(--color-blush);
+  background: var(--surface-soft);
 }
 
 /* Fuchsia on blush is 4.2:1, under the 4.5:1 that text needs: links use the darker fuchsia. */
 .blush a:not([class]) {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 /* Interactive (architecture 6.6): the whole card opens its one link (`CardLink`, stretched over
    the card); other links and buttons in it stay clickable above it. */
 .interactive {
   position: relative;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   transition:
     border-color var(--transition-fast),
     box-shadow var(--transition-fast),
@@ -49,7 +49,7 @@
 }
 
 .interactive:has(.cardLink:focus-visible) {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -59,12 +59,12 @@
 }
 
 .cardLink {
-  color: var(--color-ink);
+  color: var(--text);
   text-decoration: none;
 }
 
 .cardLink:hover {
-  color: var(--color-ink);
+  color: var(--text);
 }
 
 .cardLink::after {

@@ -111,7 +111,7 @@ export default async function AdminVideochatStatsPage({ params, searchParams }: 
             series={[
               {
                 label: t('activeSeries'),
-                color: 'var(--color-brand)',
+                color: 'var(--link)',
                 values: history.days.map((day) => day.activeUsers),
               },
             ]}
@@ -127,7 +127,7 @@ export default async function AdminVideochatStatsPage({ params, searchParams }: 
             series={[
               {
                 label: t('longSeries'),
-                color: 'var(--color-brand)',
+                color: 'var(--link)',
                 values: history.days.map((day) => day.longCalls),
               },
               {
@@ -145,7 +145,7 @@ export default async function AdminVideochatStatsPage({ params, searchParams }: 
             labels={hourLabels}
             longLabels={hourLong}
             rowHeading={t('hour')}
-            series={[{ label: t('calls'), color: 'var(--color-ink)', values: history.hours }]}
+            series={[{ label: t('calls'), color: 'var(--text)', values: history.hours }]}
           />
         </section>
         <section className={styles.panel}>
@@ -158,12 +158,12 @@ export default async function AdminVideochatStatsPage({ params, searchParams }: 
             series={[
               {
                 label: t('newMembers'),
-                color: 'var(--color-slate)',
+                color: 'var(--text-muted)',
                 values: history.days.map((day) => day.newMembers),
               },
               {
                 label: t('reports'),
-                color: 'var(--color-brand-dark)',
+                color: 'var(--link-strong)',
                 values: history.days.map((day) => day.reports),
               },
             ]}

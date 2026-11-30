@@ -11,6 +11,7 @@ vi.mock('@/i18n/navigation', () => ({
 }));
 vi.mock('@/components/brand/Logo', () => ({ Logo: () => <span>logo</span> }));
 vi.mock('@/components/layout/LocaleSwitcher', () => ({ LocaleSwitcher: () => null }));
+vi.mock('@/components/layout/ThemeChoice', () => ({ ThemeChoice: () => null }));
 vi.mock('@/lib/env', () => ({ legalOwner: undefined }));
 vi.mock('@/lib/portal-links', () => ({
   neoqlickAccountUrl: () => 'https://account.neoqlick.com',

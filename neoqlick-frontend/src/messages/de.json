@@ -22,7 +22,8 @@
     "changeFile": "Datei ändern",
     "dropFile": "oder hier ablegen",
     "confirmType": "Gib „{text}“ ein, um zu bestätigen",
-    "showPassword": "Passwort anzeigen"
+    "showPassword": "Passwort anzeigen",
+    "loading": "Wird geladen"
   },
   "Error": {
     "eyebrow": "Fehler",
@@ -141,6 +142,14 @@
     "label": "Sprache",
     "en": "English",
     "es": "Español"
+  },
+  "Theme": {
+    "label": "Design",
+    "system": "System",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "title": "Darstellung",
+    "body": "Wähle, wie Neoqlick aussieht. „System“ folgt deinem Gerät. Die Wahl wird in diesem Browser für diese Seite gespeichert."
   },
   "Login": {
     "metaTitle": "Anmelden",

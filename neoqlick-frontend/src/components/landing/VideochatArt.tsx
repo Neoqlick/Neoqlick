@@ -64,7 +64,7 @@ export function VideochatArt() {
         fill="var(--color-night)"
         fillOpacity="0.6"
       />
-      <circle className={styles.live} cx="62" cy="82" r="5" fill="var(--color-success-bg)" />
+      <circle className={styles.live} cx="62" cy="82" r="5" fill="var(--color-success-soft)" />
       <rect
         x="74"
         y="78"
@@ -101,7 +101,7 @@ export function VideochatArt() {
         height="188"
         rx="24"
         fill="none"
-        stroke="var(--color-white)"
+        stroke="var(--surface-raised)"
         strokeWidth="5"
       />
 
@@ -120,18 +120,18 @@ export function VideochatArt() {
         width="272"
         height="64"
         rx="32"
-        fill="var(--color-white)"
-        stroke="var(--color-line-strong)"
+        fill="var(--surface-raised)"
+        stroke="var(--line-strong)"
         strokeWidth="2"
       />
-      <g fill="var(--color-blush)">
+      <g fill="var(--surface-soft)">
         <circle cx="152" cy="370" r="22" />
         <circle cx="212" cy="370" r="22" />
         <circle cx="272" cy="370" r="22" />
       </g>
       <g
         fill="none"
-        stroke="var(--color-ink)"
+        stroke="var(--text)"
         strokeWidth="3"
         strokeLinecap="round"
         strokeLinejoin="round"

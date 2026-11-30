@@ -13,7 +13,7 @@
 }
 
 .muted {
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-ui);
 }
 
@@ -25,7 +25,7 @@
 /* Where a spot's data comes from (OpenStreetMap's licence asks for it to stay visible). */
 .sourceLine {
   margin-top: var(--space-4);
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
   line-height: 1.5;
 }
@@ -66,7 +66,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   font-weight: 600;
   cursor: pointer;
 }
@@ -93,14 +93,14 @@
 }
 
 .mapHelp > summary:focus-visible {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--text);
   outline-offset: 2px;
 }
 
 .mapHelp > p {
   max-width: 48rem;
   margin: var(--space-2) 0 0;
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .mapWrap {
@@ -169,10 +169,10 @@
 .select {
   min-height: 44px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-line-strong);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
-  background: var(--color-white);
-  color: var(--color-ink);
+  background: var(--surface-raised);
+  color: var(--text);
   font: inherit;
   /* 16 px: iPhones zoom into a smaller field. */
   font-size: var(--text-body);
@@ -183,24 +183,24 @@
 .marker:focus-visible,
 .disclosure summary:focus-visible,
 .inView summary:focus-visible {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--text);
   outline-offset: 2px;
 }
 
 .mapButton {
   min-height: 44px;
   padding: 0 var(--space-4);
-  border: 1.5px solid var(--color-brand);
+  border: 1.5px solid var(--link);
   border-radius: var(--radius-pill);
-  background: var(--color-white);
-  color: var(--color-brand-dark);
+  background: var(--surface-raised);
+  color: var(--link-strong);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
 .mapButton:hover:not(:disabled) {
-  background: var(--color-blush);
+  background: var(--surface-soft);
 }
 
 .mapButton:disabled {
@@ -211,7 +211,7 @@
 .mapStatus {
   display: block;
   margin: 0;
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
 }
 
@@ -219,13 +219,13 @@
   margin: 0;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  background: var(--color-warning-bg);
-  color: var(--color-warning);
+  background: var(--warning-bg);
+  color: var(--warning);
 }
 
 .mapHint {
   margin: 0;
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
 }
 
@@ -236,9 +236,9 @@
   z-index: 0;
   isolation: isolate;
   width: 100%;
-  border: 1px solid var(--color-line-strong);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
-  background: var(--color-blush);
+  background: var(--surface-soft);
 }
 
 /* Down to the fold under the header, the title row and the toolbar. */
@@ -276,9 +276,9 @@
   isolation: isolate;
   width: 100%;
   height: 18rem;
-  border: 1px solid var(--color-line-strong);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
-  background: var(--color-blush);
+  background: var(--surface-soft);
 }
 
 @media (min-width: 48rem) {
@@ -304,7 +304,7 @@
   padding: 0;
   list-style: none;
   font-size: var(--text-sm);
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .inView summary,
@@ -394,7 +394,7 @@ button.marker {
 }
 
 .groupMarker:focus-visible {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--text);
   outline-offset: 2px;
 }
 
@@ -450,7 +450,7 @@ button.marker {
   display: grid;
   gap: var(--space-1);
   min-width: 10rem;
-  color: var(--color-ink);
+  color: var(--text);
   font-family: var(--font-family-body);
 }
 
@@ -459,7 +459,7 @@ button.marker {
 }
 
 .popupLink {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   font-weight: 600;
 }
 
@@ -471,14 +471,14 @@ button.marker {
   align-items: center;
   gap: var(--space-2) var(--space-4);
   margin: 0 0 var(--space-4);
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .typeTag {
   padding: 0.1rem 0.55rem;
   border-radius: var(--radius-pill);
-  background: var(--color-blush);
-  color: var(--color-brand-dark);
+  background: var(--surface-soft);
+  color: var(--link-strong);
   font-family: var(--font-family-mono);
   font-size: var(--text-meta);
   font-weight: 600;
@@ -505,9 +505,9 @@ button.marker {
   gap: var(--space-4);
   max-width: 36rem;
   padding: var(--space-4);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 .reviews {
@@ -520,9 +520,9 @@ button.marker {
 
 .review {
   padding: var(--space-4);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 .reviewHead {
@@ -535,7 +535,7 @@ button.marker {
 }
 
 .stars {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   letter-spacing: 0.1em;
 }
 
@@ -567,8 +567,8 @@ button.marker {
 .tag {
   padding: 0.15rem 0.6rem;
   border-radius: var(--radius-pill);
-  background: var(--color-blush);
-  color: var(--color-brand-dark);
+  background: var(--surface-soft);
+  color: var(--link-strong);
   font-size: var(--text-sm);
   font-weight: 600;
 }
@@ -590,9 +590,9 @@ button.marker {
   gap: var(--space-3);
   max-width: 36rem;
   padding: var(--space-4);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 .presence p {
@@ -632,22 +632,22 @@ button.marker {
   font-family: var(--font-family-display);
   font-size: var(--text-h3);
   font-weight: 600;
-  color: var(--color-ink);
+  color: var(--text);
   text-decoration: none;
 }
 
 .convName:hover {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 .convName:focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
 .convLast {
   margin: 0;
-  color: var(--color-slate);
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 
@@ -666,8 +666,8 @@ button.marker {
   min-height: 16rem;
   max-height: 60dvh;
   overflow-y: auto;
-  background: var(--color-white);
-  border: 1px solid var(--color-line);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
 }
 
@@ -700,12 +700,12 @@ button.marker {
 }
 
 .theirs .bubble {
-  background: var(--color-surface-app);
+  background: var(--surface-app);
 }
 
 .time {
   font-size: var(--text-xs);
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .compose {
@@ -719,13 +719,13 @@ button.marker {
   min-height: 44px;
   font: inherit;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-line-strong);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
 }
 
 .compose input:focus-visible,
 .sendButton:focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -748,14 +748,14 @@ button.marker {
 
 .error {
   margin: 0;
-  color: var(--color-danger);
+  color: var(--danger);
   font-weight: 600;
 }
 
 .notice {
   margin: 0;
   text-align: center;
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .chatTools {
@@ -812,24 +812,24 @@ button.marker {
 .searchPopover > .searchEmpty {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 .searchInput {
   width: 100%;
   min-height: 2.75rem;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-line-strong);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
-  background: var(--color-white);
-  color: var(--color-ink);
+  background: var(--surface-raised);
+  color: var(--text);
   font: inherit;
 }
 
 .searchInput:focus-visible,
 .searchItem:focus-visible,
 .activeToggle input:focus-visible {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--text);
   outline-offset: 2px;
 }
 
@@ -837,14 +837,14 @@ button.marker {
   display: grid;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 .searchHeading {
   margin: 0 0 var(--space-1);
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-family: var(--font-family-mono);
   font-size: var(--text-meta);
   font-weight: 600;
@@ -870,7 +870,7 @@ button.marker {
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   font: inherit;
   font-weight: 600;
   text-align: left;
@@ -879,17 +879,17 @@ button.marker {
 }
 
 .searchItem:hover {
-  background: var(--color-blush);
+  background: var(--surface-soft);
 }
 
 .searchMeta {
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-weight: 400;
 }
 
 .searchEmpty {
   margin: 0;
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
 }
 
@@ -923,7 +923,7 @@ button.marker {
 
 .markerActive::after,
 .legendActive {
-  border: 3px solid var(--color-brand);
+  border: 3px solid var(--link);
   border-radius: 50%;
 }
 
@@ -936,7 +936,7 @@ button.marker {
 }
 
 .legendActive {
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 .activeCount {
@@ -973,7 +973,7 @@ button.marker {
 }
 
 .popupActive {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   font-weight: 600;
 }
 
@@ -1015,7 +1015,7 @@ button.marker {
 }
 
 .favoriteHereActive {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 /* Phase 5: tags, busiest hours, helpful reviews and contributor badges */
@@ -1029,9 +1029,9 @@ button.marker {
   align-items: center;
   min-height: 2.75rem;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-line-strong);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--surface-raised);
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -1049,14 +1049,14 @@ button.marker {
   max-height: 50dvh;
   overflow-y: auto;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-md);
 }
 
 .tagFilter > summary:focus-visible {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--text);
   outline-offset: 2px;
 }
 
@@ -1102,9 +1102,9 @@ button.marker {
 
 .contributorBadge {
   padding: 0.1rem 0.55rem;
-  border: 1px solid var(--color-brand);
+  border: 1px solid var(--link);
   border-radius: var(--radius-pill);
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   font-family: var(--font-family-mono);
   font-size: var(--text-meta);
   font-weight: 600;
@@ -1141,7 +1141,7 @@ button.marker {
 }
 
 .hoursDay {
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-family: var(--font-family-mono);
   font-size: var(--text-xs);
 }
@@ -1152,7 +1152,7 @@ button.marker {
   align-items: end;
   gap: 2px;
   height: 2rem;
-  border-bottom: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--line);
 }
 
 .hoursBar {
@@ -1162,7 +1162,7 @@ button.marker {
 }
 
 .hoursBarEmpty {
-  background: var(--color-blush);
+  background: var(--surface-soft);
 }
 
 .hoursBarTop {
@@ -1172,7 +1172,7 @@ button.marker {
 .hoursScale {
   display: flex;
   justify-content: space-between;
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-family: var(--font-family-mono);
   font-size: 0.7rem;
 }
@@ -1186,16 +1186,16 @@ button.marker {
   justify-content: center;
   min-width: 44px;
   min-height: 44px;
-  color: var(--color-slate);
+  color: var(--text-muted);
   border-radius: var(--radius-pill);
 }
 
 .bell:hover {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 .bell:focus-visible {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--text);
   outline-offset: 2px;
 }
 
@@ -1234,4 +1234,60 @@ button.marker {
   align-items: baseline;
   justify-content: space-between;
   padding-block: var(--space-3);
+}
+
+/*
+ * The dark theme and Leaflet's own widgets. The tiles stay as OpenStreetMap draws them (light, with
+ * no filter: a filter would blur the names), so the controls, the popups and the attribution take
+ * the theme's surfaces and sit over them.
+ */
+.map :global(.leaflet-bar a),
+.miniMap :global(.leaflet-bar a),
+.cityMap :global(.leaflet-bar a) {
+  background-color: var(--surface-raised);
+  color: var(--text);
+  border-bottom-color: var(--line-strong);
+}
+
+.map :global(.leaflet-bar a:hover),
+.miniMap :global(.leaflet-bar a:hover),
+.cityMap :global(.leaflet-bar a:hover) {
+  background-color: var(--surface-soft);
+  color: var(--link-strong);
+}
+
+.map :global(.leaflet-bar a.leaflet-disabled),
+.miniMap :global(.leaflet-bar a.leaflet-disabled),
+.cityMap :global(.leaflet-bar a.leaflet-disabled) {
+  background-color: var(--surface-soft);
+  color: var(--text-muted);
+}
+
+.map :global(.leaflet-popup-content-wrapper),
+.map :global(.leaflet-popup-tip),
+.miniMap :global(.leaflet-popup-content-wrapper),
+.miniMap :global(.leaflet-popup-tip),
+.cityMap :global(.leaflet-popup-content-wrapper),
+.cityMap :global(.leaflet-popup-tip) {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.map:global(.leaflet-container) :global(a.leaflet-popup-close-button),
+.miniMap:global(.leaflet-container) :global(a.leaflet-popup-close-button),
+.cityMap:global(.leaflet-container) :global(a.leaflet-popup-close-button) {
+  color: var(--text-muted);
+}
+
+.map:global(.leaflet-container) :global(.leaflet-control-attribution),
+.miniMap:global(.leaflet-container) :global(.leaflet-control-attribution),
+.cityMap:global(.leaflet-container) :global(.leaflet-control-attribution) {
+  background: color-mix(in srgb, var(--surface-raised) 85%, transparent);
+  color: var(--text-muted);
+}
+
+.map :global(.leaflet-control-attribution a),
+.miniMap :global(.leaflet-control-attribution a),
+.cityMap :global(.leaflet-control-attribution a) {
+  color: var(--link-strong);
 }

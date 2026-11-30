@@ -6,26 +6,26 @@
 }
 
 .error {
-  background: var(--color-danger-bg);
-  color: var(--color-danger);
-  border-color: #f5c2bd;
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--danger-line);
 }
 
 .success {
-  background: var(--color-success-bg);
-  color: var(--color-success);
-  border-color: #b7e3d2;
+  background: var(--success-bg);
+  color: var(--success);
+  border-color: var(--success-line);
 }
 
 .warning {
-  background: var(--color-warning-bg);
-  color: var(--color-warning);
-  border-color: color-mix(in srgb, var(--color-warning) 30%, transparent);
+  background: var(--warning-bg);
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 30%, transparent);
 }
 
 .info {
-  background: var(--color-blush);
-  color: var(--color-brand-dark);
+  background: var(--surface-soft);
+  color: var(--link-strong);
 }
 
 /* Links take the message's colour: the brand fuchsia is too light on these backgrounds. */

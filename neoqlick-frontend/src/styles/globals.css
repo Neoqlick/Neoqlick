@@ -17,8 +17,8 @@ html {
 
 body {
   margin: 0;
-  background: var(--color-white);
-  color: var(--color-ink);
+  background: var(--surface);
+  color: var(--text);
   font-family: var(--font-family-body);
   font-size: 1.0625rem;
   line-height: 1.6;
@@ -48,13 +48,32 @@ button {
   cursor: pointer;
 }
 
+/* Inputs without a style of their own sit on the field colour (the dark theme's is darker). */
+input:not([type]),
+input:is(
+  [type='text'],
+  [type='email'],
+  [type='password'],
+  [type='search'],
+  [type='number'],
+  [type='tel'],
+  [type='url'],
+  [type='date'],
+  [type='time'],
+  [type='datetime-local']
+),
+textarea,
+select {
+  background-color: var(--field);
+}
+
 /* Base typography */
 a {
-  color: var(--color-brand);
+  color: var(--link);
 }
 
 a:hover {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 h1,
@@ -93,7 +112,7 @@ kbd {
 
 /* Focus */
 :focus-visible {
-  outline: 3px solid var(--color-brand);
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
   border-radius: var(--radius-sm);
 }
@@ -139,8 +158,8 @@ html[data-app-menu-open] {
   position: absolute;
   left: -999px;
   top: 0.5rem;
-  background: var(--color-ink);
-  color: var(--color-white);
+  background: var(--inverse);
+  color: var(--on-inverse);
   padding: 0.5rem 1rem;
   border-radius: 8px;
   z-index: 100;
@@ -148,7 +167,7 @@ html[data-app-menu-open] {
 
 .skip-link:focus {
   left: 0.5rem;
-  color: var(--color-white);
+  color: var(--on-inverse);
 }
 
 .eyebrow {
@@ -156,11 +175,11 @@ html[data-app-menu-open] {
   font-size: var(--text-sm);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 .lead {
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -186,5 +205,6 @@ html[data-app-menu-open] {
 
   body {
     background: #fff;
+    color: #160f2b;
   }
 }

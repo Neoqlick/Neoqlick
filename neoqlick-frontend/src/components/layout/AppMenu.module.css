@@ -8,8 +8,8 @@
   /* The bar spans the page; its logo and buttons line up with the content (--wrap, like .main). */
   padding: var(--space-2) max(var(--gutter), calc((100% - var(--wrap)) / 2 + var(--gutter)));
   min-height: 3.75rem;
-  background: var(--color-white);
-  border-bottom: 1px solid var(--color-line);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--line);
 }
 
 .brand {
@@ -24,7 +24,7 @@
 .brandApp {
   font-family: var(--font-family-mono);
   font-size: var(--text-sm);
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 .adultBadge {
@@ -84,7 +84,7 @@
   min-height: 2.75rem;
   padding: 0 var(--space-3);
   border-radius: var(--radius-pill);
-  color: var(--color-ink);
+  color: var(--text);
   font-size: var(--text-ui);
   font-weight: 500;
   white-space: nowrap;
@@ -92,13 +92,13 @@
 }
 
 .mainLink:hover {
-  background: var(--color-blush);
-  color: var(--color-brand-dark);
+  background: var(--surface-soft);
+  color: var(--link-strong);
 }
 
 .mainLink[aria-current='page'] {
-  background: var(--color-blush);
-  color: var(--color-brand-dark);
+  background: var(--surface-soft);
+  color: var(--link-strong);
   font-weight: 600;
 }
 
@@ -116,10 +116,10 @@
   width: 2.75rem;
   height: 2.75rem;
   padding: 0;
-  border: 1.5px solid var(--color-line-strong);
+  border: 1.5px solid var(--line-strong);
   border-radius: var(--radius-pill);
-  background: var(--color-white);
-  color: var(--color-ink);
+  background: var(--surface-raised);
+  color: var(--text);
   cursor: pointer;
 }
 
@@ -137,7 +137,7 @@
 .trigger:hover,
 .close:hover,
 .trigger[aria-expanded='true'] {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   border-color: var(--color-brand-light);
 }
 
@@ -152,8 +152,8 @@
   margin: 0;
   padding: 0;
   border: 0;
-  background: var(--color-white);
-  color: var(--color-ink);
+  background: var(--surface-raised);
+  color: var(--text);
   box-shadow: var(--shadow-md);
 }
 
@@ -164,7 +164,7 @@
 }
 
 .drawer::backdrop {
-  background: rgb(20 16 31 / 45%);
+  background: var(--overlay);
 }
 
 @keyframes slide-in {
@@ -198,8 +198,8 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4) var(--space-3) var(--space-5);
-  background: var(--color-white);
-  border-bottom: 1px solid var(--color-line);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--line);
 }
 
 .title {
@@ -231,7 +231,7 @@
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .list {
@@ -249,21 +249,21 @@
   padding: 0 var(--space-3);
   border-left: 3px solid transparent;
   border-radius: var(--radius-sm);
-  color: var(--color-ink);
+  color: var(--text);
   font-size: var(--text-body);
   text-decoration: none;
 }
 
 .item:hover,
 .appItem:hover {
-  background: var(--color-blush);
-  color: var(--color-brand-dark);
+  background: var(--surface-soft);
+  color: var(--link-strong);
 }
 
 .item[aria-current='page'] {
-  border-left-color: var(--color-brand);
-  background: var(--color-blush);
-  color: var(--color-brand-dark);
+  border-left-color: var(--link);
+  background: var(--surface-soft);
+  color: var(--link-strong);
   font-weight: 600;
 }
 
@@ -274,7 +274,7 @@
   padding: var(--space-2) var(--space-3);
   border-left: 3px solid transparent;
   border-radius: var(--radius-sm);
-  color: var(--color-ink);
+  color: var(--text);
   text-decoration: none;
 }
 
@@ -290,14 +290,14 @@
 
 .appBody {
   font-size: var(--text-sm);
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .footer {
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-3) var(--space-6);
-  border-top: 1px solid var(--color-line);
+  border-top: 1px solid var(--line);
 }
 
 /* The user card at the top of the drawer: who is signed in and their two buttons, or signing in. */
@@ -307,7 +307,7 @@
   margin: var(--space-4) var(--space-3) 0;
   padding: var(--space-4);
   border-radius: var(--radius-md);
-  background: var(--color-blush);
+  background: var(--surface-soft);
 }
 
 .cardWho {
@@ -339,7 +339,7 @@
   margin: 0;
   font-family: var(--font-family-mono);
   font-size: var(--text-sm);
-  color: var(--color-slate);
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 
@@ -350,13 +350,13 @@
   font-family: var(--font-family-mono);
   font-size: var(--text-xs);
   font-weight: 500;
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 .verified svg {
   width: 0.95rem;
   height: 0.95rem;
-  fill: var(--color-brand);
+  fill: var(--link);
 }
 
 .cardButtons {
@@ -372,7 +372,7 @@
   justify-content: center;
   min-height: 2.75rem;
   padding: 0 var(--space-3);
-  border: 1.5px solid var(--color-brand);
+  border: 1.5px solid var(--link);
   border-radius: var(--radius-pill);
   font-size: var(--text-ui);
   font-weight: 600;
@@ -392,8 +392,8 @@
 }
 
 .cardSecondary {
-  background: var(--color-white);
-  color: var(--color-brand-dark);
+  background: var(--surface-raised);
+  color: var(--link-strong);
 }
 
 .cardSecondary:hover {

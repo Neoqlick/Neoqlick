@@ -83,36 +83,36 @@
 
 .outline {
   background: transparent;
-  color: var(--color-ink);
-  border-color: var(--color-ink);
+  color: var(--text);
+  border-color: var(--text);
 }
 
 .outline:hover:not(:disabled) {
-  background: var(--color-ink);
-  color: var(--color-white);
+  background: var(--inverse);
+  color: var(--on-inverse);
 }
 
 .ink,
 .ink:hover {
-  color: var(--color-white);
+  color: var(--on-inverse);
 }
 
 .ink {
-  background: var(--color-ink);
+  background: var(--inverse);
 }
 
 .ink:hover:not(:disabled) {
-  background: var(--color-ink-hover);
+  background: var(--inverse-hover);
 }
 
 .ghost {
   background: transparent;
-  color: var(--color-ink);
+  color: var(--text);
 }
 
 .ghost:hover:not(:disabled) {
-  background: var(--color-blush);
-  color: var(--color-brand-dark);
+  background: var(--surface-soft);
+  color: var(--link-strong);
 }
 
 .danger,
@@ -125,7 +125,7 @@
 }
 
 .danger:hover:not(:disabled) {
-  background: #8f1c13;
+  background: var(--color-danger-hover);
 }
 
 /*
@@ -136,9 +136,9 @@
 .ink:is(:disabled, [aria-disabled='true']):not([aria-busy='true']),
 .danger:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
   opacity: 1;
-  background: var(--color-line);
-  border-color: var(--color-line);
-  color: var(--color-slate);
+  background: var(--line);
+  border-color: var(--line);
+  color: var(--text-muted);
   box-shadow: none;
 }
 
@@ -149,11 +149,11 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .link:hover:not(:disabled) {
-  color: var(--color-ink);
+  color: var(--text);
 }

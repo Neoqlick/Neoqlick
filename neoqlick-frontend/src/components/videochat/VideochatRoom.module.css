@@ -69,7 +69,7 @@
   aspect-ratio: 4 / 3;
   border-radius: var(--radius-md);
   overflow: hidden;
-  background: var(--color-line-strong);
+  background: var(--line-strong);
   border: 2px solid var(--color-white);
   box-shadow: var(--shadow-md);
 }
@@ -105,7 +105,7 @@
   align-content: center;
   padding: var(--space-6);
   text-align: center;
-  background: radial-gradient(circle at center, var(--color-white), var(--color-blush));
+  background: radial-gradient(circle at center, var(--surface-raised), var(--surface-soft));
 }
 
 .startBox {
@@ -113,14 +113,14 @@
   display: grid;
   gap: var(--space-3);
   justify-items: center;
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .startTitle {
   font-family: var(--font-family-display);
   font-size: 1.8rem;
   margin: 0;
-  color: var(--color-ink);
+  color: var(--text);
 }
 
 .status {
@@ -128,15 +128,15 @@
   align-items: center;
   gap: var(--space-3);
   font-size: var(--text-h3);
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .spinner {
   width: 1.2rem;
   height: 1.2rem;
   border-radius: 50%;
-  border: 3px solid var(--color-line-strong);
-  border-top-color: var(--color-brand);
+  border: 3px solid var(--line-strong);
+  border-top-color: var(--link);
   animation: spin 0.9s linear infinite;
 }
 
@@ -157,13 +157,13 @@
   margin: 0;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  background: var(--color-blush);
-  color: var(--color-ink);
+  background: var(--surface-soft);
+  color: var(--text);
 }
 
 .noticeError {
-  background: var(--color-danger-bg);
-  color: var(--color-danger);
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .controls {
@@ -199,23 +199,23 @@
 }
 
 .secondary {
-  background: var(--color-white);
-  color: var(--color-ink);
-  border-color: var(--color-line-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+  border-color: var(--line-strong);
 }
 
 .secondary:hover:not(:disabled) {
-  border-color: var(--color-ink);
+  border-color: var(--text);
 }
 
 .danger {
-  background: var(--color-white);
-  color: var(--color-brand-dark);
-  border-color: var(--color-brand-dark);
+  background: var(--surface-raised);
+  color: var(--link-strong);
+  border-color: var(--link-strong);
 }
 
 .danger:hover:not(:disabled) {
-  background: var(--color-blush);
+  background: var(--surface-soft);
 }
 
 .primary:disabled,
@@ -230,16 +230,16 @@
 .danger:focus-visible,
 .chatInput:focus-visible,
 .select:focus-visible {
-  outline: 3px solid var(--color-brand);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
 .chat {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: var(--color-white);
+  background: var(--surface-raised);
   min-height: 16rem;
   max-height: 32rem;
   overflow: hidden;
@@ -255,7 +255,7 @@
 }
 
 .chatEmpty {
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
   margin: 0;
 }
@@ -279,8 +279,8 @@
 
 .lineThem {
   justify-self: start;
-  background: var(--color-blush);
-  color: var(--color-ink);
+  background: var(--surface-soft);
+  color: var(--text);
 }
 
 .lineWho {
@@ -293,7 +293,7 @@
   display: flex;
   gap: var(--space-2);
   padding: var(--space-3);
-  border-top: 1px solid var(--color-line);
+  border-top: 1px solid var(--line);
 }
 
 .chatInput,
@@ -303,10 +303,10 @@
   min-height: 2.75rem;
   padding: 0 var(--space-3);
   border-radius: var(--radius-md);
-  border: 1.5px solid var(--color-line-strong);
+  border: 1.5px solid var(--line-strong);
   font: inherit;
-  background: var(--color-white);
-  color: var(--color-ink);
+  background: var(--surface-raised);
+  color: var(--text);
 }
 
 .dialog {
@@ -315,7 +315,7 @@
   border: 0;
   border-radius: var(--radius-lg);
   padding: var(--space-6);
-  color: var(--color-ink);
+  color: var(--text);
 }
 
 .dialog::backdrop {
@@ -349,8 +349,8 @@
 }
 
 .dialog .secondary {
-  color: var(--color-ink);
-  border-color: var(--color-line-strong);
+  color: var(--text);
+  border-color: var(--line-strong);
 }
 
 .dialog .danger {
@@ -404,8 +404,8 @@
     z-index: 5;
     margin-inline: calc(-1 * var(--space-3));
     padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
-    background: rgb(255 255 255 / 94%);
-    border-top: 1px solid var(--color-line);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    border-top: 1px solid var(--line);
     backdrop-filter: blur(8px);
   }
 
@@ -449,11 +449,11 @@
   padding: 0 var(--space-4);
   text-align: center;
   font-size: var(--text-sm);
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .statusHint a {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 /* The partner's interests, under their tag; the shared ones stand out. */
@@ -500,9 +500,9 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  background: var(--color-blush);
-  color: var(--color-brand-dark);
-  border: 1.5px solid var(--color-brand);
+  background: var(--surface-soft);
+  color: var(--link-strong);
+  border: 1.5px solid var(--link);
 }
 
 .like:hover:not(:disabled) {
@@ -532,9 +532,9 @@
   gap: var(--space-4);
   max-width: 22rem;
   padding: var(--space-6);
-  border: 1.5px solid var(--color-brand);
+  border: 1.5px solid var(--link);
   border-radius: var(--radius-lg);
-  background: var(--color-white);
+  background: var(--surface-raised);
   box-shadow: var(--shadow-md);
   text-align: center;
 }
@@ -664,7 +664,7 @@
 /* Chat extras: typing, quick reactions, sounds (architecture 4.7) */
 .typing {
   margin: 0;
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
   font-style: italic;
 }
@@ -678,7 +678,7 @@
 
 .lineReaction .lineWho {
   font-size: 0.65rem;
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .reactions {
@@ -690,23 +690,23 @@
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3) 0;
-  border-top: 1px solid var(--color-line);
+  border-top: 1px solid var(--line);
 }
 
 .reaction {
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 50%;
-  border: 1px solid var(--color-line);
-  background: var(--color-white);
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
   font-size: 1.3rem;
   line-height: 1;
   cursor: pointer;
 }
 
 .reaction:hover:not(:disabled) {
-  background: var(--color-blush);
-  border-color: var(--color-brand);
+  background: var(--surface-soft);
+  border-color: var(--link);
 }
 
 .reaction:disabled {
@@ -725,7 +725,7 @@
   align-items: center;
   gap: var(--space-1);
   font-size: var(--text-meta);
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .floats {
@@ -778,7 +778,7 @@
 
 .lineReaction.lineMe {
   background: transparent;
-  color: var(--color-ink);
+  color: var(--text);
 }
 
 .sounds input {
@@ -791,7 +791,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--color-slate);
+  color: var(--text-muted);
   font: inherit;
   font-size: var(--text-xs);
   text-decoration: underline;
@@ -805,7 +805,7 @@
   gap: var(--space-2);
   margin: 0;
   font-size: var(--text-sm);
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .online::before {
@@ -824,9 +824,9 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--space-3) var(--space-4);
-  border: 1.5px solid var(--color-brand);
+  border: 1.5px solid var(--link);
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 .groupInvite p {

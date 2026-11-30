@@ -15,8 +15,8 @@
   min-height: 18rem;
   max-height: 60dvh;
   overflow-y: auto;
-  background: var(--color-white);
-  border: 1px solid var(--color-line);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
 }
 
@@ -32,16 +32,16 @@
   align-items: center;
   gap: var(--space-2);
   font-size: var(--text-sm);
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .author {
   font-weight: 600;
-  color: var(--color-ink);
+  color: var(--text);
 }
 
 .mine .author {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 .text {
@@ -53,11 +53,11 @@
 .report summary {
   cursor: pointer;
   font-size: var(--text-sm);
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .report summary:focus-visible {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--text);
   outline-offset: 2px;
 }
 
@@ -69,12 +69,12 @@
   margin: 0;
   font-family: var(--font-family-mono);
   font-size: var(--text-sm);
-  color: var(--color-slate);
+  color: var(--text-muted);
   text-align: right;
 }
 
 .counterOver {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   font-weight: 700;
 }
 
@@ -83,6 +83,6 @@
   margin: 0;
   padding: var(--space-3);
   border-radius: var(--radius-md);
-  background: var(--color-blush);
-  color: var(--color-ink);
+  background: var(--surface-soft);
+  color: var(--text);
 }

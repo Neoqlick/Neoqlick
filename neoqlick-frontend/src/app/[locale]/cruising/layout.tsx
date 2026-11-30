@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { NEOQLICK_EXOCLICK_VERIFICATION } from '@/lib/neoqlick-exoclick';
 import type { ReactNode } from 'react';
@@ -61,8 +61,6 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
     appleWebApp: { capable: true, title: 'Cruising', statusBarStyle: 'default' },
   };
 }
-
-export const viewport: Viewport = { themeColor: '#ffffff' };
 
 /** Cruising's own frame (cruising.neoqlick.com): light colours and the Neoqlick logo. */
 export default async function CruisingLayout({ children, params }: LayoutProps) {
