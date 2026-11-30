@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import { localeOrDefault } from '@/i18n/locale';
 import { entryRefusal } from '@/lib/adult-entry';
-import { isApiError } from '@/lib/api/errors';
+import { isAccountIncomplete, isApiError } from '@/lib/api/errors';
+import { redirectToCompletion } from '@/lib/account-complete';
 import {
   appealVideochatSuspension,
   createVideochatTicket,
@@ -13,39 +14,28 @@ import {
 } from '@/lib/api/videochat';
 import type { FormState } from '@/lib/forms';
 
-/** Confirms 18+ and the rules (PUT /videochat/me); the page then shows the room. */
+/** Confirms the rules and the consent (PUT /videochat/me); the page then shows the room. */
 export async function onboardAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const locale = localeOrDefault(formData.get('locale'));
   const t = await getTranslations({ locale, namespace: 'Videochat.onboarding' });
-  const birthDate = String(formData.get('birthDate') ?? '');
   const termsVersion = String(formData.get('termsVersion') ?? '');
-  const values = { birthDate };
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || Number.isNaN(Date.parse(birthDate))) {
-    return { status: 'error', fieldErrors: { birthDate: t('invalidDate') }, values };
-  }
   if (formData.get('acceptTerms') !== 'on') {
-    return { status: 'error', fieldErrors: { acceptTerms: t('mustAccept') }, values };
+    return { status: 'error', fieldErrors: { acceptTerms: t('mustAccept') } };
   }
   if (formData.get('consentSpecialData') !== 'on') {
-    return { status: 'error', fieldErrors: { consentSpecialData: t('mustConsent') }, values };
+    return { status: 'error', fieldErrors: { consentSpecialData: t('mustConsent') } };
   }
 
   try {
-    await onboardVideochat({
-      birthDate,
-      acceptTerms: true,
-      consentSpecialData: true,
-      termsVersion,
-    });
+    await onboardVideochat({ acceptTerms: true, consentSpecialData: true, termsVersion });
   } catch (error) {
+    // No age or no username yet (5.5): the account's completion page, then back here.
+    if (isAccountIncomplete(error)) redirectToCompletion(locale, 'videochat');
     const status = isApiError(error) ? error.status : 0;
-    if (status === 403) return { status: 'error', message: entryRefusal(error, t), values };
-    if (status === 400) {
-      return { status: 'error', fieldErrors: { birthDate: t('invalidDate') }, values };
-    }
-    if (status === 409) return { status: 'error', message: t('rulesChanged'), values };
-    return { status: 'error', message: t('error'), values };
+    if (status === 403) return { status: 'error', message: entryRefusal(error, t) };
+    if (status === 409) return { status: 'error', message: t('rulesChanged') };
+    return { status: 'error', message: t('error') };
   }
   revalidatePath(`/${locale}/videochat/room`);
   return { status: 'success' };

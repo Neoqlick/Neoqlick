@@ -42,7 +42,6 @@ export type SwipeProfile = {
   seeking: SwipeGender[];
   interests: Interest[];
   bio: string | null;
-  birthYear: number | null;
   country: SwipeCountry | null;
   ageMin: number;
   ageMax: number;
@@ -51,13 +50,12 @@ export type SwipeProfile = {
   blurPhotos: boolean;
 };
 
+/** Swipe's profile settings; the name and the age are the account's (architecture 5.5). */
 export type SwipeProfileInput = {
-  nickname: string;
   gender: SwipeGender | null;
   seeking: SwipeGender[];
   interests: Interest[];
   bio: string | null;
-  birthYear: number | null;
   country: SwipeCountry | null;
   ageMin: number;
   ageMax: number;
@@ -225,7 +223,6 @@ export function getSwipeStatus() {
 }
 
 export function onboardSwipe(input: {
-  birthDate: string;
   acceptTerms: true;
   /** The art. 9 consent, including that safety measures apply across the 18+ apps. */
   consentSpecialData: true;

@@ -47,6 +47,7 @@ export async function updateUserAction(
   formData: FormData,
 ): Promise<FormState> {
   const parsed = userUpdateSchema.safeParse({
+    birthYear: formString(formData, 'birthYear'),
     name: formString(formData, 'name'),
     role: formString(formData, 'role'),
     isActive: formBoolean(formData, 'isActive'),
@@ -55,7 +56,11 @@ export async function updateUserAction(
   if (!parsed.success) return invalidState(parsed.error, locale, formData);
 
   try {
-    await adminUpdateUser(id, parsed.data);
+    // The year goes only when it changed: every change is logged (architecture 5.5).
+    const { birthYear, ...rest } = parsed.data;
+    const changed =
+      birthYear !== undefined && String(birthYear) !== formString(formData, 'birthYearWas');
+    await adminUpdateUser(id, changed ? { ...rest, birthYear } : rest);
   } catch (error) {
     return failedState(error, locale, formData);
   }

@@ -19,13 +19,27 @@ import { WEBAPPS, type Webapp } from '@/lib/webapps';
 import { homeAfterSignIn, requestWebapp } from '@/lib/webapp-request';
 import { formString, zodFieldErrors, type FormState } from '@/lib/forms';
 import { registerSchema } from '@/lib/schemas/auth';
+import { birthDateRefusal, usernameRefusal } from '@/lib/account-profile';
 
 /** What the form keeps after an error: never the passwords. */
 function kept(formData: FormData) {
-  return { name: formString(formData, 'name'), email: formString(formData, 'email') };
+  return {
+    username: formString(formData, 'username'),
+    birthDate: formString(formData, 'birthDate'),
+    email: formString(formData, 'email'),
+    // Checkboxes are absent from the echoed values when they were not ticked.
+    ...(formData.get('acceptTerms') === 'on' ? { acceptTerms: 'on' } : {}),
+    ...(formData.get('acceptPrivacy') === 'on' ? { acceptPrivacy: 'on' } : {}),
+  };
 }
 
-async function failure(locale: AppLocale, error: unknown, formData: FormData): Promise<FormState> {
+async function failure(
+  locale: AppLocale,
+  error: unknown,
+  formData: FormData,
+  /** The sign-up form's fields (not the confirmation button's). */
+  fields = false,
+): Promise<FormState> {
   const t = await getTranslations({ locale, namespace: 'Register' });
   if (isCaptchaError(error))
     return { status: 'error', message: t('captcha'), values: kept(formData) };
@@ -44,6 +58,24 @@ async function failure(locale: AppLocale, error: unknown, formData: FormData): P
       values: kept(formData),
     };
   }
+  // The API's own checks of the account's data (architecture 5.5), on the fields they concern.
+  const tv = await getTranslations({ locale, namespace: 'Validation' });
+  const birth = fields ? birthDateRefusal(error) : null;
+  if (birth) {
+    return {
+      status: 'error',
+      fieldErrors: { birthDate: birth === 'underage' ? tv('adult') : tv('birthDate') },
+      values: kept(formData),
+    };
+  }
+  const name = fields ? usernameRefusal(error) : null;
+  if (name) {
+    return {
+      status: 'error',
+      fieldErrors: { username: name === 'taken' ? t('usernameTaken') : t('usernameReserved') },
+      values: kept(formData),
+    };
+  }
   const status = isApiError(error) ? error.status : 0;
   const message =
     status === 400 ? t('invalidLink') : status === 429 ? t('rateLimited') : t('error');
@@ -56,11 +88,13 @@ async function failure(locale: AppLocale, error: unknown, formData: FormData): P
 export async function registerAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const locale = cruisingLocaleOrDefault(formData.get('locale'));
   const parsed = registerSchema.safeParse({
-    name: formString(formData, 'name'),
+    username: formString(formData, 'username'),
+    birthDate: formString(formData, 'birthDate'),
     email: formString(formData, 'email'),
     password: formData.get('password') ?? '',
     confirmPassword: formData.get('confirmPassword') ?? '',
     acceptPrivacy: formData.get('acceptPrivacy') === 'on',
+    acceptTerms: formData.get('acceptTerms') === 'on',
   });
   if (!parsed.success) {
     const tv = await getTranslations({ locale, namespace: 'Validation' });
@@ -70,40 +104,24 @@ export async function registerAction(_previous: FormState, formData: FormData): 
       values: kept(formData),
     };
   }
-  const { name, email, password } = parsed.data;
-
-  // Sign-up also needs the terms and the confirmation of being 18 or older.
-  {
-    const adult = formData.get('confirmAdult') === 'on';
-    const terms = formData.get('acceptTerms') === 'on';
-    if (!adult || !terms) {
-      const tv = await getTranslations({ locale, namespace: 'Validation' });
-      return {
-        status: 'error',
-        fieldErrors: {
-          ...(adult ? {} : { confirmAdult: tv('adult') }),
-          ...(terms ? {} : { acceptTerms: tv('terms') }),
-        },
-        values: kept(formData),
-      };
-    }
-  }
+  const { username, birthDate, email, password } = parsed.data;
 
   try {
     await register({
-      name,
+      username,
+      birthDate,
       email,
       password,
       locale,
       acceptPrivacy: true,
-      acceptTerms: true as const,
+      acceptTerms: true,
       website: formString(formData, 'website'),
       // From an app's host, or on the account host the app the sign-up started from.
       app: (await requestWebapp()) ?? formApp(formData),
       captcha: formString(formData, 'captcha') || undefined,
     });
   } catch (error) {
-    return failure(locale, error, formData);
+    return failure(locale, error, formData, true);
   }
   redirect(`/${locale}/register?sent=${encodeURIComponent(email)}`);
 }

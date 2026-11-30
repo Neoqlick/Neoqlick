@@ -26,6 +26,10 @@ describe('the account host ', () => {
       action: 'rewrite',
       to: '/fr/account/security',
     });
+    expect(routeAccount('/en/complete', host, 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/en/account/complete',
+    });
     expect(routeAccount('/en/authorize', host, 'https:')).toEqual({
       action: 'rewrite',
       to: '/en/auth/authorize',

@@ -14,7 +14,7 @@ import {
 import { testPng } from './images';
 
 /*
- * Swipe on its own host (swipe.neoqlick.localhost): two people get in (18+ step, nickname, verification
+ * Swipe on its own host (swipe.neoqlick.localhost): two people get in (rules and consent, verification
  * photo, a photo), the admin approves them from the moderation page, they like each other's
  * photos, match and talk.
  */
@@ -44,7 +44,10 @@ async function upload(page: Page, pick: string, consent: RegExp, seed: number, s
   await expect(page.getByText(sent).first()).toBeVisible({ timeout: 20_000 });
 }
 
-/** Signs in on Swipe's host, passes the 18+ step, picks a nickname and sends the verification. */
+/**
+ * Signs in on Swipe's host, passes the entry (the rules and the consent: no date of birth, no name,
+ * the account has them) and sends the verification.
+ */
 async function member(
   browser: Browser,
   base: string,
@@ -57,16 +60,19 @@ async function member(
   const page = await context.newPage();
   await signIn(page, user, '/es/swipe/deck');
   await expect(page).toHaveURL(`${base}/es/deck`);
-  await page.getByLabel('Fecha de nacimiento').fill('1992-05-20');
+  await expect(page.getByLabel('Fecha de nacimiento')).toHaveCount(0);
   await page.getByLabel(/Tengo 18 años o más/).check();
   await page.getByLabel(/Consiento que Neoqlick trate datos/).check();
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.getByLabel('Fecha de nacimiento')).toBeHidden();
+  await expect(page.getByLabel(/Tengo 18 años o más/)).toBeHidden();
 
   await page.goto('/es/photos');
   // The page's title heads it, outside the profile's card (architecture 6.6).
   await expect(page.getByRole('heading', { level: 1, name: 'Mi perfil' })).toBeVisible();
-  await page.getByLabel('Nombre de usuario').fill(nickname);
+  // The name is the account's: shown, not asked (and no year of birth either).
+  await expect(page.getByText(`Tu nombre de usuario es @${nickname}`)).toBeVisible();
+  await expect(page.getByLabel('Nombre de usuario')).toHaveCount(0);
+  await expect(page.getByLabel('Año de nacimiento')).toHaveCount(0);
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Perfil guardado.')).toBeVisible();
   await page.reload();
@@ -86,6 +92,7 @@ test('two people get approved, match on Swipe and talk', async ({ browser, reque
   const base = swipeUrl(baseURL);
   const users = ['ana', 'ben'].map((name) => ({
     name,
+    username: `${name}_${tag}`,
     nickname: `${name}_${tag}`,
     email: `e2e-swipe-${name}-${tag}@neoqlick.test`,
     password: `swipe-pass-${tag}-0`,

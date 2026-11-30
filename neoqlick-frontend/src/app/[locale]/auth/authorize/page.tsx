@@ -8,7 +8,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Card } from '@/components/ui/Card';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { isAccountHost } from '@/lib/account-host';
-import { createSsoCode } from '@/lib/api/auth';
+import { createSsoCode, getAccountProfile } from '@/lib/api/auth';
 import { isApiError } from '@/lib/api/errors';
 import { getCurrentUser } from '@/lib/auth/session';
 import { callbackUrl, parseAuthorizeQuery } from '@/lib/sso';
@@ -62,6 +62,17 @@ export default async function AuthorizePage({ params, searchParams }: PageProps)
   };
 
   if (!(await getCurrentUser())) signIn();
+
+  // An account without its age or a username valid in every app completes them first, then comes
+  // back here (architecture 5.5). The admin panel is not a client of this flow.
+  try {
+    if ((await getAccountProfile()).missing.length > 0) {
+      redirect(`/${locale}/complete?next=${encodeURIComponent(self)}&app=${authorize.client}`);
+    }
+  } catch (error) {
+    if (isApiError(error) && error.status === 401) signIn();
+    throw error;
+  }
 
   let code = '';
   try {

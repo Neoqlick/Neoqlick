@@ -16,7 +16,26 @@ export const userCreateSchema = z.object({
   locale: z.enum(EMAIL_LOCALES, 'choice'),
 });
 
+/** An optional year of birth: empty keeps it, otherwise a four-digit year of someone 18 to 120. */
+export function birthYearSchema(now: Date = new Date()) {
+  const year = now.getUTCFullYear();
+  return z
+    .string()
+    .transform((value) => value.trim())
+    .pipe(
+      z
+        .string()
+        .refine((value) => {
+          if (value === '') return true;
+          const number = Number(value);
+          return /^\d{4}$/.test(value) && number <= year - 18 && number >= year - 120;
+        }, 'birthYear')
+        .transform((value) => (value === '' ? undefined : Number(value))),
+    );
+}
+
 export const userUpdateSchema = z.object({
+  birthYear: birthYearSchema().optional(),
   name: requiredString(120),
   role: z.enum(ROLES, 'choice'),
   isActive: z.boolean(),

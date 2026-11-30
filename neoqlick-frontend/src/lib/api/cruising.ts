@@ -284,7 +284,6 @@ export function getCruisingStatus() {
 }
 
 export function onboardCruising(input: {
-  birthDate: string;
   acceptTerms: true;
   consentSpecialData: true;
   termsVersion: string;
@@ -298,8 +297,7 @@ export function updateCruisingProfile(input: {
   /** Phase 3: push alerts for favourites and the daily email about them. */
   favoriteAlerts?: boolean;
   favoriteEmails?: boolean;
-  /** Phase 2. Once set it can't be removed; `409` when taken, `400` when not allowed. */
-  nickname?: string;
+  /** Phase 2. The name is the account's username (architecture 5.5): not sent from here. */
   bio?: string;
   country?: string | null;
   lookingFor?: CruisingLookingFor[];

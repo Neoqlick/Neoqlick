@@ -1,0 +1,97 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api/errors';
+import { sharedProfileAction } from './actions';
+
+const api = vi.hoisted(() => ({
+  updateAccountProfile: vi.fn(),
+  updateMe: vi.fn(),
+}));
+vi.mock('@/lib/api/auth', () => api);
+vi.mock('@/lib/api/cruising', () => ({ updateCruisingProfile: vi.fn() }));
+vi.mock('@/lib/api/cruising-notifications', () => ({ setCruisingVisits: vi.fn() }));
+vi.mock('@/lib/api/videochat', () => ({ setVideochatPeakAlerts: vi.fn() }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT ${url}`);
+  },
+}));
+vi.mock('next-intl/server', () => ({
+  getTranslations: async ({ namespace }: { namespace: string }) => {
+    return (key: string) => `${namespace}.${key}`;
+  },
+}));
+
+function form(fields: Record<string, string> = {}): FormData {
+  const data = new FormData();
+  for (const [key, value] of Object.entries({
+    gender: '',
+    country: '',
+    birthDate: '',
+    ...fields,
+  })) {
+    data.set(key, value);
+  }
+  return data;
+}
+
+const idle = { status: 'idle' } as const;
+
+beforeEach(() => {
+  api.updateAccountProfile.mockReset();
+});
+
+describe('the account’s shared profile form', () => {
+  it('saves gender and country, clearing what is left empty, and no date of birth', async () => {
+    api.updateAccountProfile.mockResolvedValue({});
+    const state = await sharedProfileAction('es', idle, form({ gender: 'WOMAN', country: 'ES' }));
+    expect(state.status).toBe('success');
+    expect(api.updateAccountProfile).toHaveBeenCalledWith({ gender: 'WOMAN', country: 'ES' });
+    await sharedProfileAction('es', idle, form());
+    expect(api.updateAccountProfile).toHaveBeenLastCalledWith({ gender: null, country: null });
+  });
+
+  it('ignores a gender or country that is not on the lists', async () => {
+    api.updateAccountProfile.mockResolvedValue({});
+    await sharedProfileAction('es', idle, form({ gender: 'OTHER', country: 'ZZ' }));
+    expect(api.updateAccountProfile).toHaveBeenCalledWith({ gender: null, country: null });
+  });
+
+  it('sends the date of birth only when it is filled in', async () => {
+    api.updateAccountProfile.mockResolvedValue({});
+    await sharedProfileAction('es', idle, form({ birthDate: '1985-03-02' }));
+    expect(api.updateAccountProfile).toHaveBeenCalledWith({
+      gender: null,
+      country: null,
+      birthDate: '1985-03-02',
+    });
+  });
+
+  it('refuses an under-age or impossible date before the API', async () => {
+    const underage = await sharedProfileAction('es', idle, form({ birthDate: '2020-01-01' }));
+    expect(underage.fieldErrors).toEqual({ birthDate: 'Validation.adult' });
+    const invalid = await sharedProfileAction('es', idle, form({ birthDate: '1985-02-31' }));
+    expect(invalid.fieldErrors).toEqual({ birthDate: 'Validation.birthDate' });
+    expect(api.updateAccountProfile).not.toHaveBeenCalled();
+  });
+
+  it('maps the API’s 403 (under 18, nothing changed) and 400 to the date field', async () => {
+    api.updateAccountProfile.mockRejectedValueOnce(new ApiError(403, { title: 'Forbidden' }));
+    expect(
+      (await sharedProfileAction('es', idle, form({ birthDate: '1985-03-02' }))).fieldErrors,
+    ).toEqual({ birthDate: 'Validation.adult' });
+    api.updateAccountProfile.mockRejectedValueOnce(
+      new ApiError(400, { errors: [{ path: 'birthDate', message: 'bad' }] }),
+    );
+    expect(
+      (await sharedProfileAction('es', idle, form({ birthDate: '1985-03-02' }))).fieldErrors,
+    ).toEqual({ birthDate: 'Validation.birthDate' });
+  });
+
+  it('goes to sign in when the session ended and says a generic error otherwise', async () => {
+    api.updateAccountProfile.mockRejectedValueOnce(new ApiError(401, {}));
+    await expect(sharedProfileAction('es', idle, form())).rejects.toThrow('REDIRECT /es/login');
+    api.updateAccountProfile.mockRejectedValueOnce(new ApiError(500, {}));
+    expect((await sharedProfileAction('es', idle, form())).message).toBe('Common.genericError');
+  });
+});

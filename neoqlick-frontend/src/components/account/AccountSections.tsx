@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { ActionForm, FormCheckbox, FormInput } from '@/components/app/ActionForm';
+import { ActionForm, FormCheckbox, FormInput, FormSelect } from '@/components/app/ActionForm';
 import { AvatarUpload } from '@/components/app/AvatarUpload';
 import { TwoFactorSetup } from '@/components/app/TwoFactorSetup';
 import { UsernameField } from '@/components/app/UsernameField';
@@ -8,7 +8,10 @@ import { Avatar } from '@/components/ui/Avatar';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import type { AppLocale } from '@/i18n/routing';
-import { getTwoFactorStatus } from '@/lib/api/auth';
+import { getTwoFactorStatus, type AccountProfile } from '@/lib/api/auth';
+import { countryName } from '@/lib/cruising';
+import { SWIPE_COUNTRIES } from '@/lib/countries';
+import { SWIPE_GENDERS } from '@/lib/api/swipe';
 import type { AuthUser } from '@/lib/api/types';
 import {
   changePasswordAction,
@@ -25,6 +28,7 @@ import {
   updateUsernameAction,
   uploadAvatarAction,
 } from '@/lib/auth/account-actions';
+import { sharedProfileAction } from '@/app/[locale]/account/actions';
 
 /**
  * The account site's sections (architecture 6.5), one component per panel so each
@@ -73,6 +77,68 @@ export async function ProfileSection({ locale, user }: SectionProps) {
           <SubmitButton variant="outline" pendingLabel={tc('saving')}>
             {t('username.save')}
           </SubmitButton>
+        </div>
+      </ActionForm>
+    </section>
+  );
+}
+
+/**
+ * What the three apps share (architecture 5.5): gender, country and the age. The year of birth is
+ * shown; a corrected date of birth is optional and only its year is kept.
+ */
+export async function SharedProfileSection({
+  locale,
+  profile,
+}: {
+  locale: AppLocale;
+  profile: AccountProfile;
+}) {
+  const t = await getTranslations({ locale, namespace: 'AccountSite.profile' });
+  const tc = await getTranslations({ locale, namespace: 'Common' });
+  const genders = SWIPE_GENDERS.map((value) => ({ value, label: t(`genders.${value}`) }));
+  const countries = SWIPE_COUNTRIES.map((code) => ({
+    value: code,
+    label: countryName(code, locale),
+  })).toSorted((a, b) => a.label.localeCompare(b.label, locale));
+  return (
+    <section className={styles.panel} aria-labelledby="account-shared-title">
+      <h2 id="account-shared-title" className={styles.panelTitle}>
+        {t('sharedTitle')}
+      </h2>
+      <ActionForm action={sharedProfileAction.bind(null, locale)} className={styles.form}>
+        <p className={styles.muted}>{t('sharedLead')}</p>
+        <FormSelect
+          name="gender"
+          label={t('gender')}
+          optionalLabel={tc('optional')}
+          placeholder={t('genderNone')}
+          options={genders}
+          defaultValue={profile.gender ?? ''}
+        />
+        <FormSelect
+          name="country"
+          label={t('country')}
+          optionalLabel={tc('optional')}
+          placeholder={t('countryNone')}
+          options={countries}
+          defaultValue={profile.country ?? ''}
+        />
+        <p>
+          {profile.birthYear === null
+            ? t('birthYearNone')
+            : t('birthYear', { year: profile.birthYear })}
+        </p>
+        <FormInput
+          name="birthDate"
+          type="date"
+          label={t('birthDate')}
+          optionalLabel={tc('optional')}
+          hint={t('birthDateHint')}
+          autoComplete="bday"
+        />
+        <div className={styles.actions}>
+          <SubmitButton pendingLabel={tc('saving')}>{tc('save')}</SubmitButton>
         </div>
       </ActionForm>
     </section>
