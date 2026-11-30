@@ -19,7 +19,7 @@
 }
 
 .meta {
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-ui);
 }
 
@@ -31,7 +31,7 @@
 
 .going {
   font-weight: 600;
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 .names {
@@ -45,7 +45,7 @@
 
 .hint {
   margin: var(--space-1) 0 0;
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
 }
 
@@ -69,11 +69,11 @@
 .disclosure summary {
   cursor: pointer;
   font-weight: 600;
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 .disclosure summary:focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -87,9 +87,9 @@
   align-items: center;
   gap: var(--space-2) var(--space-4);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 /* Safety alerts: the warning colours, with an icon and words so colour isn't the only signal. */
@@ -98,11 +98,11 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-4);
-  border: 1px solid var(--color-warning);
+  border: 1px solid var(--warning);
   border-left-width: 4px;
   border-radius: var(--radius-md);
-  background: var(--color-warning-bg);
-  color: var(--color-ink);
+  background: var(--warning-bg);
+  color: var(--text);
 }
 
 .alert p {
@@ -111,7 +111,7 @@
 
 .alertKind {
   font-weight: 700;
-  color: var(--color-warning);
+  color: var(--warning);
 }
 
 /* The map's warning marker: a small badge on the spot's marker. */
@@ -147,6 +147,6 @@
 }
 
 .popupAlert {
-  color: var(--color-warning);
+  color: var(--warning);
   font-weight: 600;
 }

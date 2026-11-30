@@ -116,6 +116,6 @@ Tu peux télécharger tes données et supprimer ton compte depuis « Mon compte 
 
 ## Cookies
 
-Uniquement des cookies techniques : \`NEXT_LOCALE\` (langue) et \`cq_at\` / \`cq_rt\` (connexion). Aucune publicité. Pour rouvrir la carte là où tu l’as laissée, le stockage de session de ton navigateur garde une entrée, \`neoqlick.cruising.map-view\` : la dernière vue de la carte (centre et zoom), pour cet onglet seulement. Ce n’est jamais la position de ton appareil, elle ne nous est jamais envoyée et elle disparaît à la fermeture de l’onglet.`,
+Uniquement des cookies techniques : \`NEXT_LOCALE\` (langue) et \`cq_at\` / \`cq_rt\` (connexion), plus \`neoqlick_theme\` si tu choisis le thème clair ou sombre (uniquement ce choix, conservé un an). Aucune publicité. Pour rouvrir la carte là où tu l’as laissée, le stockage de session de ton navigateur garde une entrée, \`neoqlick.cruising.map-view\` : la dernière vue de la carte (centre et zoom), pour cet onglet seulement. Ce n’est jamais la position de ton appareil, elle ne nous est jamais envoyée et elle disparaît à la fermeture de l’onglet.`,
   },
 };

@@ -13,5 +13,5 @@
   height: 0.5rem;
   border-radius: 50%;
   background: var(--color-success);
-  box-shadow: 0 0 0 3px var(--color-success-bg);
+  box-shadow: 0 0 0 3px var(--success-bg);
 }

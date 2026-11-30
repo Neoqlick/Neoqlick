@@ -1,7 +1,7 @@
 .markdown {
   font-size: 1.0625rem;
   line-height: 1.75;
-  color: var(--color-ink);
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 
@@ -40,7 +40,7 @@
   margin-left: 0.35em;
   font-family: var(--font-family-mono);
   font-weight: 500;
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   text-decoration: none;
   opacity: 0;
   transition: opacity var(--transition-fast);
@@ -64,14 +64,14 @@
   margin-left: 0;
   margin-right: 0;
   padding: 0.25rem 0 0.25rem 1.25rem;
-  border-left: 4px solid var(--color-brand);
-  color: var(--color-slate);
+  border-left: 4px solid var(--link);
+  color: var(--text-muted);
 }
 
 .markdown code {
   font-size: 0.9em;
-  background: var(--color-blush);
-  color: var(--color-brand-dark);
+  background: var(--surface-soft);
+  color: var(--link-strong);
   padding: 0.1em 0.35em;
   border-radius: 4px;
 }
@@ -164,7 +164,7 @@
 
 .markdown hr {
   border: 0;
-  border-top: 1px solid var(--color-line);
+  border-top: 1px solid var(--line);
 }
 
 .markdown table {
@@ -176,7 +176,7 @@
 
 .markdown th,
 .markdown td {
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   padding: 0.5rem 0.75rem;
   text-align: left;
 }

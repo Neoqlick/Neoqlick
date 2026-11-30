@@ -5,6 +5,8 @@ import { ClientMessages } from '@/i18n/ClientMessages';
 import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import { BRAND } from '@/lib/brand';
 import { requestHost } from '@/lib/request-host';
+import { THEME_COLORS, themeAttribute } from '@/lib/theme';
+import { getTheme } from '@/lib/theme-server';
 import { classifyHost } from '@/lib/hosts';
 import { fontVariables } from './fonts';
 
@@ -14,10 +16,33 @@ import { fontVariables } from './fonts';
 export default async function RootNotFound() {
   const locale = cruisingLocaleOrDefault(await getLocale());
   const { kind } = classifyHost(await requestHost());
+  const choice = await getTheme();
+  const theme = themeAttribute(choice);
 
   return (
-    <html lang={locale} className={fontVariables}>
+    <html lang={locale} className={fontVariables} data-theme={theme}>
       <head>
+        {/* A not-found file cannot export a viewport: the browser colour is set here. */}
+        {choice === 'system' ? (
+          <>
+            <meta name="color-scheme" content="light dark" />
+            <meta
+              name="theme-color"
+              content={THEME_COLORS.light}
+              media="(prefers-color-scheme: light)"
+            />
+            <meta
+              name="theme-color"
+              content={THEME_COLORS.dark}
+              media="(prefers-color-scheme: dark)"
+            />
+          </>
+        ) : (
+          <>
+            <meta name="color-scheme" content={choice} />
+            <meta name="theme-color" content={THEME_COLORS[choice]} />
+          </>
+        )}
         <link rel="icon" href={BRAND.icons.icon[0].url} sizes="any" />
         <link rel="icon" href={BRAND.icons.icon[1].url} type="image/svg+xml" />
       </head>

@@ -7,7 +7,8 @@ type LogoProps = {
   /** Locale-aware href (without locale prefix). Omit to render a non-link logo. */
   href?: string;
   size?: 'md' | 'sm';
-  tone?: 'dark' | 'light';
+  /** `auto` follows the theme; `light` is for a band that is dark in both. */
+  tone?: 'auto' | 'light';
   /** Accessible name for the link, e.g. "Neoqlick home". */
   label?: string;
   className?: string;
@@ -15,16 +16,17 @@ type LogoProps = {
 
 /**
  * Neoqlick's logo, concept D "Connection": two overlapping circles and their
- * lens in a 64×64 viewBox, then the outlined wordmark; 221×64 in all. On dark backgrounds the
- * violet is lavender and the wordmark white.
+ * lens in a 64×64 viewBox, then the outlined wordmark; 221×64 in all. On dark backgrounds (the
+ * dark theme, or `tone="light"`) the violet is lavender and the wordmark white: the fills follow
+ * `--logo-violet` and `--logo-word`.
  */
 export function NeoqlickLogoSvg({
   height,
-  tone = 'dark',
+  tone = 'auto',
   title,
 }: {
   height: number;
-  tone?: 'dark' | 'light';
+  tone?: 'auto' | 'light';
   title?: string;
 }) {
   const onDark = tone === 'light';
@@ -38,7 +40,13 @@ export function NeoqlickLogoSvg({
       aria-label={title}
       focusable="false"
     >
-      <circle cx="24" cy="32" r="18" fill={onDark ? '#A78BFA' : '#7C3AED'} />
+      <circle
+        cx="24"
+        cy="32"
+        r="18"
+        fill={onDark ? '#A78BFA' : '#7C3AED'}
+        className={onDark ? undefined : styles.violet}
+      />
       <circle cx="40" cy="32" r="18" fill="#FF5A7A" />
       <path
         d="M32 16.1 A18 18 0 0 1 32 47.9 A18 18 0 0 1 32 16.1 Z"
@@ -46,12 +54,16 @@ export function NeoqlickLogoSvg({
         stroke="#2B0F4D"
         strokeWidth="0.6"
       />
-      <path d={NEOQLICK_WORDMARK_PATH} fill={onDark ? '#FFFFFF' : '#160F2B'} />
+      <path
+        d={NEOQLICK_WORDMARK_PATH}
+        fill={onDark ? '#FFFFFF' : '#160F2B'}
+        className={onDark ? undefined : styles.word}
+      />
     </svg>
   );
 }
 
-export function Logo({ href, size = 'md', tone = 'dark', label, className }: LogoProps) {
+export function Logo({ href, size = 'md', tone = 'auto', label, className }: LogoProps) {
   const classes = [
     styles.logo,
     size === 'sm' ? styles.sm : '',

@@ -11,5 +11,5 @@
 
 .lead {
   margin: 0;
-  color: var(--color-slate);
+  color: var(--text-muted);
 }

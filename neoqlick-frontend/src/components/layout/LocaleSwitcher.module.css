@@ -3,7 +3,7 @@
   align-items: center;
   gap: 0.15rem;
   padding: 0.2rem;
-  border: 1.5px solid var(--color-line-strong);
+  border: 1.5px solid var(--line-strong);
   border-radius: var(--radius-pill);
 }
 
@@ -19,7 +19,7 @@
   font-size: var(--text-meta);
   font-weight: 500;
   text-transform: uppercase;
-  color: var(--color-ink);
+  color: var(--text);
   text-decoration: none;
 }
 
@@ -31,20 +31,20 @@
 }
 
 .option:hover {
-  color: var(--color-brand);
+  color: var(--link);
 }
 
 .active,
 .active:hover {
-  background: var(--color-ink);
-  color: var(--color-white);
+  background: var(--inverse);
+  color: var(--on-inverse);
 }
 
 /* Cruising's six languages: a menu, each language by its own name. */
 .menu {
   position: relative;
   display: inline-block;
-  border: 1.5px solid var(--color-line-strong);
+  border: 1.5px solid var(--line-strong);
   border-radius: var(--radius-pill);
 }
 
@@ -59,7 +59,7 @@
   font-size: var(--text-meta);
   font-weight: 500;
   text-transform: uppercase;
-  color: var(--color-ink);
+  color: var(--text);
   cursor: pointer;
   list-style: none;
 }
@@ -74,7 +74,7 @@
 }
 
 .summary:hover {
-  color: var(--color-brand);
+  color: var(--link);
 }
 
 .list {
@@ -86,29 +86,29 @@
   margin: 0;
   padding: 0.35rem;
   list-style: none;
-  background: var(--color-white);
-  border: 1px solid var(--color-line-strong);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-strong);
   border-radius: 0.75rem;
-  box-shadow: 0 8px 24px rgb(20 16 31 / 12%);
+  box-shadow: var(--shadow-popover);
 }
 
 .item {
   display: block;
   padding: 0.5rem 0.75rem;
   border-radius: 0.5rem;
-  color: var(--color-ink);
+  color: var(--text);
   text-decoration: none;
 }
 
 .item:hover {
-  background: var(--color-blush);
-  color: var(--color-brand);
+  background: var(--surface-soft);
+  color: var(--link);
 }
 
 .current,
 .current:hover {
-  background: var(--color-ink);
-  color: var(--color-white);
+  background: var(--inverse);
+  color: var(--on-inverse);
 }
 
 /* Cruising's languages inside an app's menu drawer: every one at hand. */
@@ -123,24 +123,24 @@
   align-items: center;
   min-height: 2.75rem;
   padding: 0 0.9rem;
-  border: 1.5px solid var(--color-line-strong);
+  border: 1.5px solid var(--line-strong);
   border-radius: var(--radius-pill);
-  color: var(--color-ink);
+  color: var(--text);
   font-size: var(--text-sm);
   text-decoration: none;
 }
 
 .chip:hover {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   border-color: var(--color-brand-light);
 }
 
 /* Same weight as .chip:hover, or the later .chip colour wins and the active pill is dark on dark. */
 .chip.active,
 .chip.active:hover {
-  border-color: var(--color-ink);
-  background: var(--color-ink);
-  color: var(--color-white);
+  border-color: var(--inverse);
+  background: var(--inverse);
+  color: var(--on-inverse);
 }
 
 /* EN | ES inside an app's menu drawer: touch-sized options. */

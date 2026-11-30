@@ -36,6 +36,8 @@ describe('session refresh helpers', () => {
     expect(protectedPathLocale('/es/admin/users')).toBe('es');
     expect(protectedPathLocale('/fr/account/complete')).toBe('fr');
     expect(protectedPathLocale('/en/videochat/room')).toBe('en');
+    // The contacts page streams (loading.tsx), so its sign-in redirect must come from here.
+    expect(protectedPathLocale('/en/videochat/contacts')).toBe('en');
     expect(protectedPathLocale('/en/account/security')).toBe('en');
     expect(protectedPathLocale('/en/portal')).toBeNull();
     expect(protectedPathLocale('/es/blog/admin')).toBeNull();

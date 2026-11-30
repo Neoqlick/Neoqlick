@@ -14,7 +14,7 @@ import { conversationHref, isUnread, previewMessage } from '@/lib/cruising';
 import { firstParam, formatDateTime } from '@/lib/format';
 import { appPath } from '@/lib/webapp-request';
 import adult from '@/components/adult/adult.module.css';
-import { CruisingGate } from '../Gate';
+import { CruisingGate } from '../../Gate';
 
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };

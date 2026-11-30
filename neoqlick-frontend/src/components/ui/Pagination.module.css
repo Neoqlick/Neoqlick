@@ -10,7 +10,7 @@
 .status {
   font-family: var(--font-family-mono);
   font-size: var(--text-sm);
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .links {

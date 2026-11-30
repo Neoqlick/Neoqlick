@@ -16,5 +16,5 @@
 }
 
 .muted {
-  color: var(--color-slate);
+  color: var(--text-muted);
 }

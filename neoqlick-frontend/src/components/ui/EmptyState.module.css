@@ -4,9 +4,9 @@
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-8);
-  border: 1.5px dashed var(--color-line-strong);
+  border: 1.5px dashed var(--line-strong);
   border-radius: var(--radius-lg);
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 @media (max-width: 30rem) {
@@ -36,7 +36,7 @@
 
 .body {
   margin: 0;
-  color: var(--color-slate);
+  color: var(--text-muted);
   max-width: var(--measure);
 }
 

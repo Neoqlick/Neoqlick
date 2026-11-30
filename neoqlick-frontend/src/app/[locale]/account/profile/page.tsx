@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { ProfileSection, SharedProfileSection } from '@/components/account/AccountSections';
 import { ActionForm, FormSelect } from '@/components/app/ActionForm';
 import { PageHeader } from '@/components/app/PageHeader';
+import { ThemeChoice } from '@/components/layout/ThemeChoice';
 import styles from '@/components/app/app.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveCruisingLocale } from '@/i18n/locale';
@@ -19,6 +20,7 @@ export default async function AccountProfilePage({
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: 'AccountSite' });
   const tc = await getTranslations({ locale, namespace: 'Common' });
+  const tt = await getTranslations({ locale, namespace: 'Theme' });
   const profile = await getAccountProfile();
 
   return (
@@ -46,6 +48,11 @@ export default async function AccountProfilePage({
             <SubmitButton pendingLabel={tc('saving')}>{tc('save')}</SubmitButton>
           </div>
         </ActionForm>
+      </section>
+      <section className={styles.panel}>
+        <h2 className={styles.panelTitle}>{tt('title')}</h2>
+        <p className={styles.muted}>{tt('body')}</p>
+        <ThemeChoice locale={locale} />
       </section>
     </div>
   );

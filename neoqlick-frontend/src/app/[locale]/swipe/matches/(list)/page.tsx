@@ -8,7 +8,7 @@ import { resolveLocale } from '@/i18n/locale';
 import { getSwipeStatus, listSwipeMatches } from '@/lib/api/swipe';
 import { requireUser } from '@/lib/auth/session';
 import adult from '@/components/adult/adult.module.css';
-import { SwipeGate } from '../Gate';
+import { SwipeGate } from '../../Gate';
 
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
