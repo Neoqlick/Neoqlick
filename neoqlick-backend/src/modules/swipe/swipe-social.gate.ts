@@ -19,7 +19,10 @@ export const SOCIAL_NEVER_OFF_KEY = 'swipeSocialNeverOff';
 export const SocialFeatureGate = (feature: SocialFeature) =>
   applyDecorators(SetMetadata(SOCIAL_FEATURE_KEY, feature), UseGuards(SocialGateGuard));
 
-/** The route answers whatever the stage (6.2.1.9): it overrides a gate on its controller. */
+/**
+ * The route answers whatever the stage (6.2.1.9): it overrides a gate on its controller. Read from
+ * the handler only, so a mark on a class never opens its routes.
+ */
 export const SocialNeverOff = () => SetMetadata(SOCIAL_NEVER_OFF_KEY, true);
 
 /** Answers 404, as if the route did not exist, when the feature is off for the caller. */
@@ -32,7 +35,8 @@ export class SocialGateGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
-    if (this.reflector.getAllAndOverride<boolean | undefined>(SOCIAL_NEVER_OFF_KEY, targets)) {
+    const handler = context.getHandler();
+    if (this.reflector.get<boolean | undefined>(SOCIAL_NEVER_OFF_KEY, handler)) {
       return true;
     }
     const feature = this.reflector.getAllAndOverride<SocialFeature | undefined>(
