@@ -5,11 +5,10 @@ import {
   INTERESTS,
   MAX_INTERESTS,
   SUSPENSION_DURATIONS,
-  ageOn,
   type Interest,
 } from '../videochat/videochat.schemas.js';
 
-export { ageOn, INTERESTS, MAX_INTERESTS, SUSPENSION_DURATIONS, type Interest };
+export { INTERESTS, MAX_INTERESTS, SUSPENSION_DURATIONS, type Interest };
 export { suspensionEnd, type SuspensionDuration } from '../videochat/videochat.schemas.js';
 /** Same shape as the video chat's: a browser's PushSubscription.toJSON() and its language. */
 export {
@@ -21,7 +20,6 @@ export {
 
 /** Version of Swipe's rules; bump it to ask everyone to accept them again. */
 export const SWIPE_TERMS_VERSION = '2026-11-17.1';
-export const SWIPE_MIN_AGE = 18;
 
 /** Photos a person can have that aren't rejected or removed (pending or live). */
 export const MAX_PHOTOS = 10;
@@ -114,8 +112,6 @@ export const HIDE_AT_ONCE: readonly ReportReason[] = ['MINOR', 'NON_CONSENSUAL',
 export const TAKEDOWN_REASONS = ['MINOR', 'NON_CONSENSUAL', 'STOLEN', 'ILLEGAL', 'OTHER'] as const;
 
 export const onboardingSchema = z.object({
-  /** YYYY-MM-DD. Checked (18+) and not stored. */
-  birthDate: z.iso.date(),
   acceptTerms: z.literal(true),
   /**
    * Explicit consent to special category data (sex life and sexual orientation, GDPR art. 9.2.a),
@@ -127,9 +123,8 @@ export const onboardingSchema = z.object({
 export type OnboardingInput = z.infer<typeof onboardingSchema>;
 
 export const profileSchema = z.object({
-  /** The account's username (owner's decision 2026-11-09). Checked like `PUT /auth/me/username`. */
-  nickname: z.string().trim().min(1).max(40),
-  gender: genderSchema.nullable(),
+  /** Saved on the account and every app profile; omitted: unchanged, null: cleared. */
+  gender: genderSchema.nullable().optional(),
   seeking: z
     .array(genderSchema)
     .max(3)
@@ -145,9 +140,7 @@ export const profileSchema = z.object({
     .transform((value) => value || null)
     .nullable()
     .default(null),
-  /** Only the year; checked against 18+ (for people who entered before it was asked). */
-  birthYear: z.number().int().min(1900).nullable().default(null),
-  country: z.enum(COUNTRIES).nullable().default(null),
+  country: z.enum(COUNTRIES).nullable().optional(),
   ageMin: z.number().int().min(MIN_AGE_FILTER).max(MAX_AGE_FILTER).default(MIN_AGE_FILTER),
   ageMax: z.number().int().min(MIN_AGE_FILTER).max(MAX_AGE_FILTER).default(MAX_AGE_FILTER),
   sameCountry: z.boolean().default(false),

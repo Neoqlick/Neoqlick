@@ -1,4 +1,10 @@
-import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { JwtService } from '@nestjs/jwt';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActivityService } from '../activity/activity.service.js';
@@ -10,6 +16,7 @@ import { totpCode } from './totp.js';
 import type { MailService } from '../mail/mail.service.js';
 import type { PasswordBreachService } from './password-breach.service.js';
 import type { PasswordService } from './password.service.js';
+import type { UsernameService } from './username.service.js';
 
 function makeUser(overrides: Partial<User> = {}): User {
   return {
@@ -48,6 +55,8 @@ function makeSession(user: User, overrides: Partial<Session> = {}): SessionWithU
   } as SessionWithUser;
 }
 
+const NOW = new Date('2026-11-30T12:00:00Z');
+
 describe('AuthService', () => {
   let repository: {
     findUserByEmail: ReturnType<typeof vi.fn>;
@@ -79,6 +88,7 @@ describe('AuthService', () => {
   let jwt: { signAsync: ReturnType<typeof vi.fn>; verifyAsync: ReturnType<typeof vi.fn> };
   let mail: { send: ReturnType<typeof vi.fn> };
   let breaches: { assertNotBreached: ReturnType<typeof vi.fn> };
+  let usernames: { problem: ReturnType<typeof vi.fn> };
   let service: AuthService;
 
   beforeEach(() => {
@@ -115,6 +125,7 @@ describe('AuthService', () => {
     };
     mail = { send: vi.fn().mockResolvedValue(undefined) };
     breaches = { assertNotBreached: vi.fn().mockResolvedValue(undefined) };
+    usernames = { problem: vi.fn().mockResolvedValue(null) };
     const config = {
       jwtAccessTtl: 900,
       refreshTokenTtlDays: 30,
@@ -132,6 +143,7 @@ describe('AuthService', () => {
       mail as unknown as MailService,
       { record: vi.fn().mockResolvedValue(undefined) } as unknown as ActivityService,
       breaches as unknown as PasswordBreachService,
+      usernames as unknown as UsernameService,
     );
   });
 
@@ -497,13 +509,18 @@ describe('AuthService', () => {
       breaches.assertNotBreached.mockRejectedValue(new BadRequestException());
 
       await expect(
-        service.register({
-          name: 'Ada',
-          email: 'ada@example.com',
-          password: 'password1234',
-          locale: 'en',
-          acceptPrivacy: true,
-        } as Parameters<AuthService['register']>[0]),
+        service.register(
+          {
+            username: 'ada_88',
+            birthDate: '1990-06-15',
+            email: 'ada@example.com',
+            password: 'password1234',
+            locale: 'en',
+            acceptPrivacy: true,
+            acceptTerms: true,
+          },
+          NOW,
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(breaches.assertNotBreached).toHaveBeenCalledWith('password1234', 'password');
       expect(repository.findUserByEmail).not.toHaveBeenCalled();
@@ -669,20 +686,21 @@ describe('AuthService', () => {
   });
 
   describe('sign-up and the account host', () => {
-    const signup = {
-      name: 'Ada',
+    const signup: Parameters<AuthService['register']>[0] = {
+      username: 'ada_88',
+      birthDate: '1990-06-15',
       email: 'Ada@Example.com',
       password: 'password1234',
       locale: 'es',
       acceptPrivacy: true,
       acceptTerms: true,
-    } as Parameters<AuthService['register']>[0];
+    };
 
     it('keeps the sign-up with the terms version and the app, and emails the account host link', async () => {
       repository.findUserByEmail.mockResolvedValue(null);
       passwords.hash.mockResolvedValue('$argon2id$new');
 
-      await service.register({ ...signup, app: 'cruising' });
+      await service.register({ ...signup, app: 'cruising' }, NOW);
 
       expect(repository.findUserByEmail).toHaveBeenCalledWith('ada@example.com');
       expect(repository.createSignupToken).toHaveBeenCalledWith(
@@ -690,6 +708,8 @@ describe('AuthService', () => {
           termsVersion: '2026-11-17.1',
           email: 'ada@example.com',
           app: 'cruising',
+          username: 'ada_88',
+          name: 'ada_88',
         }),
       );
       const message = mail.send.mock.calls[0]?.[0] as { text: string };
@@ -697,10 +717,71 @@ describe('AuthService', () => {
       expect(message.text).toContain('&app=cruising');
     });
 
+    it('keeps only the year of birth, never the date', async () => {
+      repository.findUserByEmail.mockResolvedValue(null);
+      passwords.hash.mockResolvedValue('$argon2id$new');
+
+      await service.register(signup, NOW);
+
+      expect(repository.createSignupToken).toHaveBeenCalledWith(
+        expect.objectContaining({ birthYear: 1990 }),
+      );
+      expect(JSON.stringify(repository.createSignupToken.mock.calls)).not.toContain('06-15');
+      expect(JSON.stringify(mail.send.mock.calls)).not.toContain('1990');
+    });
+
+    it('refuses under 18 with 403 before anything is stored, looked up or sent', async () => {
+      // 18 tomorrow.
+      await expect(
+        service.register({ ...signup, birthDate: '2008-12-01' }, NOW),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(repository.findUserByEmail).not.toHaveBeenCalled();
+      expect(repository.createSignupToken).not.toHaveBeenCalled();
+      expect(mail.send).not.toHaveBeenCalled();
+    });
+
+    it('admits someone who turns 18 today', async () => {
+      repository.findUserByEmail.mockResolvedValue(null);
+      passwords.hash.mockResolvedValue('$argon2id$new');
+      await service.register({ ...signup, birthDate: '2008-11-30' }, NOW);
+      expect(repository.createSignupToken).toHaveBeenCalledWith(
+        expect.objectContaining({ birthYear: 2008 }),
+      );
+    });
+
+    it('refuses an impossible age with 400 on birthDate', async () => {
+      await expect(
+        service.register({ ...signup, birthDate: '1800-01-01' }, NOW),
+      ).rejects.toMatchObject({
+        response: { errors: [{ path: 'birthDate' }] },
+      });
+      expect(repository.createSignupToken).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 on username for a taken name, before the email is looked up', async () => {
+      usernames.problem.mockResolvedValue('taken');
+      await expect(service.register(signup, NOW)).rejects.toBeInstanceOf(ConflictException);
+      expect(repository.findUserByEmail).not.toHaveBeenCalled();
+      expect(repository.createSignupToken).not.toHaveBeenCalled();
+    });
+
+    it('answers 400 on username for a reserved or invalid name, whoever owns the email', async () => {
+      repository.findUserByEmail.mockResolvedValue(makeUser());
+      for (const problem of ['reserved', 'invalid']) {
+        usernames.problem.mockResolvedValue(problem);
+        await expect(service.register(signup, NOW)).rejects.toMatchObject({
+          status: 400,
+          response: { errors: [{ path: 'username' }] },
+        });
+      }
+      expect(repository.findUserByEmail).not.toHaveBeenCalled();
+      expect(mail.send).not.toHaveBeenCalled();
+    });
+
     it('tells an existing account it already has one, without creating a sign-up', async () => {
       repository.findUserByEmail.mockResolvedValue(makeUser());
 
-      await service.register(signup);
+      await service.register(signup, NOW);
 
       expect(repository.createSignupToken).not.toHaveBeenCalled();
       const message = mail.send.mock.calls[0]?.[0] as { to: string; subject: string };
@@ -709,7 +790,7 @@ describe('AuthService', () => {
     });
 
     it('ignores a filled honeypot', async () => {
-      await service.register({ ...signup, website: 'http://spam.example' });
+      await service.register({ ...signup, website: 'http://spam.example' }, NOW);
       expect(repository.findUserByEmail).not.toHaveBeenCalled();
       expect(mail.send).not.toHaveBeenCalled();
     });

@@ -3,6 +3,8 @@ import { Module } from '@nestjs/common';
 import { JwtModule, type JwtModuleOptions } from '@nestjs/jwt';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { AccountController } from './account.controller.js';
+import { AccountProfileRepository } from './account-profile.repository.js';
+import { AccountProfileService } from './account-profile.service.js';
 import { AccountRepository } from './account.repository.js';
 import { AccountService } from './account.service.js';
 import { AuthController } from './auth.controller.js';
@@ -58,6 +60,8 @@ import { UsernameService } from './username.service.js';
     AvatarStorage,
     AvatarCleanupService,
     UsernameService,
+    AccountProfileRepository,
+    AccountProfileService,
   ],
   // JwtModule is re-exported for the global JwtAuthGuard registered in AppModule; AuthService
   // for the welcome emails sent from the users module.
@@ -68,6 +72,7 @@ import { UsernameService } from './username.service.js';
     AuthService,
     AvatarStorage,
     UsernameService,
+    AccountProfileService,
   ],
 })
 export class AuthModule {}

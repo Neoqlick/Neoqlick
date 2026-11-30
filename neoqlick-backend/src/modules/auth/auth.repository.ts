@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma, Session, User } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { usernameTaken } from './account-profile.repository.js';
+import { NICKNAME_HOLD_MS } from './auth.schemas.js';
 
 export interface CreateSessionData {
   id: string;
@@ -99,9 +101,23 @@ export class AuthRepository {
    * Spends a sign-up token: the email's account is created. Null when the token can't be used or
    * the email has an account already.
    */
-  async confirmSignup(tokenHash: string): Promise<User | null> {
+  async confirmSignup(tokenHash: string, now = new Date()): Promise<User | null> {
+    try {
+      return await this.spendSignupToken(tokenHash, now, true);
+    } catch (error) {
+      // Someone took the username in the same moment: the account is made without it and the
+      // person chooses another on the completion page.
+      if ((error as { code?: unknown } | null)?.code !== 'P2002') throw error;
+      return this.spendSignupToken(tokenHash, now, false);
+    }
+  }
+
+  private spendSignupToken(
+    tokenHash: string,
+    now: Date,
+    withUsername: boolean,
+  ): Promise<User | null> {
     return this.prisma.$transaction(async (tx) => {
-      const now = new Date();
       const token = await tx.signupToken.findUnique({ where: { tokenHash } });
       if (!token) return null;
       const spent = await tx.signupToken.updateMany({
@@ -111,9 +127,24 @@ export class AuthRepository {
       if (spent.count !== 1) return null;
       const existing = await tx.user.findUnique({ where: { email: token.email } });
       if (existing) return null;
+      // The name isn't held while the email is unconfirmed: it may be gone by now.
+      const username =
+        withUsername && token.username
+          ? (await usernameTaken(
+              tx,
+              token.username,
+              null,
+              new Date(now.getTime() - NICKNAME_HOLD_MS),
+            ))
+            ? null
+            : token.username
+          : null;
       return tx.user.create({
         data: {
           name: token.name,
+          ...(username ? { username } : {}),
+          // Links made before the year was asked have none: the completion page asks.
+          ...(token.birthYear ? { birthYear: token.birthYear, adultConfirmedAt: now } : {}),
           passwordHash: token.passwordHash,
           locale: token.locale,
           email: token.email,

@@ -20,20 +20,25 @@ import type { Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
+import { AccountProfileService, type SharedProfile } from './account-profile.service.js';
 import { AccountService, type AccountActivity, type AccountApp } from './account.service.js';
 import {
   changeEmailSchema,
+  completionSchema,
   confirmEmailChangeSchema,
   deleteAccountSchema,
   setUsernameSchema,
+  updateProfileSchema,
   usernameQuerySchema,
   updateMeSchema,
   type ChangeEmailInput,
+  type CompletionInput,
   type ConfirmEmailChangeInput,
   type DeleteAccountInput,
   type SetUsernameInput,
   type UsernameQuery,
   type UpdateMeInput,
+  type UpdateProfileInput,
 } from './auth.schemas.js';
 
 const STRICT_LIMIT = { default: { limit: 5, ttl: 60_000 } };
@@ -43,7 +48,10 @@ const EXPORT_LIMIT = { default: { limit: 3, ttl: 3_600_000 } };
 @ApiTags('auth')
 @Controller('auth')
 export class AccountController {
-  constructor(private readonly account: AccountService) {}
+  constructor(
+    private readonly account: AccountService,
+    private readonly profile: AccountProfileService,
+  ) {}
 
   /** The caller's recent account activity (the account site's security page, decision 108). */
   @ApiBearerAuth()
@@ -66,6 +74,35 @@ export class AccountController {
     @Body({ schema: updateMeSchema }) body: UpdateMeInput,
   ): Promise<AuthUser> {
     return this.account.updateMe(user.id, body);
+  }
+
+  /** The shared profile: username, age (the year), gender, country and what is missing (5.5). */
+  @ApiBearerAuth()
+  @Get('me/profile')
+  getProfile(@CurrentUser() user: AuthUser): Promise<SharedProfile> {
+    return this.profile.profile(user.id);
+  }
+
+  /** Gender and country (null clears, omitted keeps) and a corrected date of birth. */
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Patch('me/profile')
+  updateProfile(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: updateProfileSchema }) body: UpdateProfileInput,
+  ): Promise<SharedProfile> {
+    return this.profile.update(user, body);
+  }
+
+  /** The completion page: only what the account is missing (409 on a value already set). */
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Put('me/completion')
+  complete(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: completionSchema }) body: CompletionInput,
+  ): Promise<SharedProfile> {
+    return this.profile.complete(user, body);
   }
 
   /** Whether the caller could take a username (their own counts as available). */

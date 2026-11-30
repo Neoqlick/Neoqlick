@@ -16,7 +16,7 @@ import type { SwipePhoto, SwipeProfile } from '../../generated/prisma/client.js'
 import { AppConfigService } from '../../config/app-config.service.js';
 import { toApiLocale, toDbLocale } from '../../common/schemas/common.schemas.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
-import { UsernameService } from '../auth/username.service.js';
+import { AccountProfileService } from '../auth/account-profile.service.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { AdultAdminService, type AlsoReported } from '../adult/adult-admin.service.js';
@@ -34,7 +34,6 @@ import { isBlockedImage, processImage, watermark, watermarkText } from './swipe-
 import { SwipePushService, type SwipePushKind } from './swipe-push.service.js';
 import { SwipeRepository, type DeckFilter } from './swipe.repository.js';
 import {
-  ageOn,
   MAX_AGE_FILTER,
   MIN_AGE_FILTER,
   SAFE_CHAT_MESSAGES,
@@ -48,7 +47,6 @@ import {
   normalizeRef,
   REPORTS_PER_DAY,
   suspensionEnd,
-  SWIPE_MIN_AGE,
   SWIPE_TERMS_VERSION,
   TRANSCRIPT_LINES,
   UPLOADS_PER_DAY,
@@ -248,7 +246,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     private readonly mail: MailService,
     private readonly push: SwipePushService,
     private readonly config: AppConfigService,
-    private readonly usernames: UsernameService,
+    private readonly accounts: AccountProfileService,
     private readonly safety: AdultSafetyService,
     private readonly verification: AdultVerificationService,
     private readonly adultAdmin: AdultAdminService,
@@ -382,7 +380,13 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   // ---- Status and profile ------------------------------------------------------------------------
 
   async status(userId: string, now = new Date()): Promise<SwipeStatus> {
-    return this.statusOf(userId, await this.repository.findProfile(userId), now);
+    let profile = await this.repository.findProfile(userId);
+    // A profile from before names were shared shows the account's username.
+    if (profile && !profile.nickname) {
+      const { username } = await this.accounts.profile(userId);
+      if (username) profile = await this.repository.updateProfile(userId, { nickname: username });
+    }
+    return this.statusOf(userId, profile, now);
   }
 
   private async superLikesLeft(userId: string, now: Date): Promise<number> {
@@ -450,14 +454,12 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     if (input.termsVersion !== SWIPE_TERMS_VERSION) {
       throw new ConflictException('The rules changed: read them again');
     }
-    if (ageOn(input.birthDate, now) < SWIPE_MIN_AGE) {
-      throw new ForbiddenException('Swipe is only for people aged 18 or over');
-    }
+    // The age and the name come from the account (architecture 5.5).
+    const entry = await this.accounts.forEntry(userId);
     const user = await this.repository.findUser(userId);
     // An email kept after a serious suspension can't enter (decision 120).
     if (user) await this.safety.checkEntry(user.email, now);
-    const birthYear = Number(input.birthDate.slice(0, 4));
-    await this.repository.saveOnboarding(userId, SWIPE_TERMS_VERSION, birthYear, now);
+    await this.repository.saveOnboarding(userId, SWIPE_TERMS_VERSION, entry, now);
     // A shared suspension in force applies here too, from the first visit (decision 114).
     await this.safety.reapply(userId, now, ['SWIPE']);
     return this.status(userId, now);
@@ -479,30 +481,20 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     now = new Date(),
   ): Promise<SwipeStatus> {
     await this.allowedProfile(userId, now);
-    if (input.birthYear !== null && now.getUTCFullYear() - input.birthYear < SWIPE_MIN_AGE) {
-      throw new ForbiddenException('Swipe is only for people aged 18 or over');
-    }
     const [ageMin, ageMax] =
       input.ageMin <= input.ageMax ? [input.ageMin, input.ageMax] : [input.ageMax, input.ageMin];
-    // The nickname is the account's username (owner's decision 2026-11-09).
-    const { username } = await this.usernames.claim(userId, input.nickname, 'nickname');
+    // Gender and country belong to the account: they go to it and to every app profile.
+    await this.accounts.saveShared(userId, { gender: input.gender, country: input.country });
     const profile = await this.repository.updateProfile(userId, {
-      nickname: username ?? null,
-      gender: input.gender,
       seeking: input.seeking,
       interests: input.interests,
       bio: input.bio,
-      // A year already given stays when the form leaves it empty.
-      ...(input.birthYear !== null ? { birthYear: input.birthYear } : {}),
-      country: input.country,
       ageMin,
       ageMax,
       sameCountry: input.sameCountry,
       emailAlerts: input.emailAlerts,
       blurPhotos: input.blurPhotos,
     });
-    // A new name may no longer be the one on the verification paper (decision 113).
-    await this.verification.nameChanged(userId, now);
     return this.statusOf(userId, profile, now);
   }
 

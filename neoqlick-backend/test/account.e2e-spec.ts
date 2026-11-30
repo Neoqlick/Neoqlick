@@ -153,8 +153,8 @@ describe('Own account: name, email, export, deletion (e2e)', () => {
       .send({ username: name })
       .expect(409);
 
-    // Rules: reserved, too short, odd characters, two dots.
-    for (const bad of ['admin', 'ab', 'ana-maria', 'ana..m']) {
+    // Rules: reserved, too short, odd characters, dots (Cruising's pattern, so every app takes it).
+    for (const bad of ['admin', 'ab', 'ana-maria', 'ana.m']) {
       await request(server)
         .put('/v1/auth/me/username')
         .set(auth('owner'))
@@ -180,7 +180,7 @@ describe('Own account: name, email, export, deletion (e2e)', () => {
     await request(server)
       .put('/v1/auth/me/username')
       .set(auth('ana'))
-      .send({ username: `ana.m_${tag}` })
+      .send({ username: `anam_${tag}` })
       .expect(200);
     const taken = await request(server)
       .put('/v1/auth/me/username')
@@ -188,13 +188,14 @@ describe('Own account: name, email, export, deletion (e2e)', () => {
       .send({ username: name })
       .expect(200);
     expect(taken.body.username).toBe(name);
+    // It can be changed but not removed.
     await request(server)
       .put('/v1/auth/me/username')
       .set(auth('owner'))
       .send({ username: null })
-      .expect(200);
+      .expect(400);
     const log = await prisma.activityLog.findFirst({
-      where: { action: 'account.username_changed', targetLabel: `@ana.m_${tag}` },
+      where: { action: 'account.username_changed', targetLabel: `@anam_${tag}` },
     });
     expect(log).not.toBeNull();
   });

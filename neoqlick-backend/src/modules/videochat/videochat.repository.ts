@@ -9,6 +9,7 @@ import type {
   VideochatSanction,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import type { EntryData } from '../auth/account-profile.service.js';
 import type {
   AdultAppStore,
   AppEntry,
@@ -37,10 +38,23 @@ export class VideochatRepository implements AdultAppStore {
   }
 
   /** Records the 18+ confirmation and the accepted terms (again, for a new version). */
-  saveOnboarding(userId: string, termsVersion: string, now: Date): Promise<VideochatProfile> {
+  saveOnboarding(
+    userId: string,
+    termsVersion: string,
+    now: Date,
+    account: Pick<EntryData, 'gender' | 'country'>,
+  ): Promise<VideochatProfile> {
     return this.prisma.videochatProfile.upsert({
       where: { userId },
-      create: { userId, adultConfirmedAt: now, termsVersion, termsAcceptedAt: now },
+      // Gender and country come from the account; the name stays hidden until they show it.
+      create: {
+        userId,
+        adultConfirmedAt: now,
+        termsVersion,
+        termsAcceptedAt: now,
+        gender: account.gender,
+        country: account.country,
+      },
       update: { adultConfirmedAt: now, termsVersion, termsAcceptedAt: now },
     });
   }
@@ -185,10 +199,9 @@ export class VideochatRepository implements AdultAppStore {
   saveSettings(
     userId: string,
     data: {
-      nickname: string | null;
-      gender: VideochatProfile['gender'];
+      /** Omitted: unchanged; null hides the name. */
+      nickname?: string | null;
       seeking: VideochatProfile['seeking'];
-      country: string | null;
       language: string | null;
       sameCountryOnly: boolean;
       sameLanguageOnly: boolean;
@@ -641,18 +654,24 @@ export class VideochatRepository implements AdultAppStore {
     }
   }
 
-  /** The video chat shows the account's username (when the person shows a name at all). */
+  /** The name on the verification paper: the account's username, also when partners don't see it. */
   async entryOf(userId: string): Promise<AppEntry | null> {
     const profile = await this.prisma.videochatProfile.findUnique({
       where: { userId },
-      select: { termsVersion: true, suspendedAt: true, suspendedUntil: true, nickname: true },
+      select: {
+        termsVersion: true,
+        suspendedAt: true,
+        suspendedUntil: true,
+        nickname: true,
+        user: { select: { username: true } },
+      },
     });
     return profile
       ? {
           termsVersion: profile.termsVersion,
           suspendedAt: profile.suspendedAt,
           suspendedUntil: profile.suspendedUntil,
-          name: profile.nickname,
+          name: profile.nickname ?? profile.user.username,
         }
       : null;
   }

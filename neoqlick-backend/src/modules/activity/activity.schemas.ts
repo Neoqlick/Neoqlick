@@ -17,6 +17,7 @@ export type ActivityTarget = (typeof ACTIVITY_TARGETS)[number];
 export const ACTIVITY_ACTIONS = [
   'user.created',
   'user.updated',
+  'user.birth_year_changed',
   'user.deleted',
   'account.password_changed',
   'account.two_factor_enabled',
@@ -28,6 +29,7 @@ export const ACTIVITY_ACTIONS = [
   'account.registered',
   'account.email_changed',
   'account.username_changed',
+  'account.birth_year_changed',
   'account.deleted',
   'videochat.suspended',
   'videochat.unsuspended',

@@ -22,7 +22,8 @@ import type { CruisingProfile } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { AdultAdminService, type AlsoReported } from '../adult/adult-admin.service.js';
-import { UsernameService } from '../auth/username.service.js';
+import { AccountProfileService } from '../auth/account-profile.service.js';
+import { NICKNAME_HOLD_MS } from '../auth/auth.schemas.js';
 import { AdultSafetyService } from '../adult/adult-safety.service.js';
 import { AdultVerificationService } from '../adult/adult-verification.service.js';
 import { isSeriousCategory } from '../adult/adult.rules.js';
@@ -75,8 +76,6 @@ import {
 } from './cruising-media.service.js';
 import { CruisingRepository } from './cruising.repository.js';
 import {
-  ageOn,
-  CRUISING_MIN_AGE,
   NICKNAME_PATTERN,
   HIDE_AT_ONCE,
   IMPORT_MAX_ROWS,
@@ -108,8 +107,6 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** A nickname someone left stays theirs this long (decision 83). */
-const NICKNAME_HOLD_MS = 14 * 24 * 60 * 60 * 1000;
 /** Spots given their time zone per batch when the API starts (spots from before phase 5). */
 const TIME_ZONE_BATCH = 500;
 
@@ -330,9 +327,7 @@ interface ProfileChanges {
   emailAlerts?: boolean;
   favoriteAlerts?: boolean;
   favoriteEmails?: boolean;
-  nickname?: string;
   bio?: string;
-  country?: string | null;
   lookingFor?: LookingFor[];
   showAge?: boolean;
   onboardingDoneAt?: Date | null;
@@ -368,7 +363,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     private readonly safety: AdultSafetyService,
     private readonly verification: AdultVerificationService,
     private readonly adultAdmin: AdultAdminService,
-    private readonly usernames: UsernameService,
+    private readonly accounts: AccountProfileService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -472,8 +467,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
   }
 
   /**
-   * The account's username becomes the Cruising name of a member without one (owner's feedback
-   * 2026-11-17): only when it fits Cruising's rules (no `.`), isn't reserved (the team's accounts
+   * The account's username becomes the Cruising name of a member without one: only when it fits Cruising's rules (no `.`), isn't reserved (the team's accounts
    * may use reserved names), and no other member has it or holds it under decision 83's 14 days.
    * Otherwise the member chooses one, as before. Returns the profile as it now is.
    */
@@ -501,22 +495,6 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       // Someone took it at the same moment: the member chooses one.
       if (isUniqueViolation(error)) return profile;
       throw error;
-    }
-  }
-
-  /**
-   * A member whose account has no username yet gives it the Cruising name they chose, so it
-   * serves every app (the account's rules: free as a username and not reserved). Best effort: the
-   * Cruising name is saved either way.
-   */
-  private async shareNameWithAccount(userId: string, nickname: string): Promise<void> {
-    const account = await this.repository.accountName(userId);
-    if (!account || account.username) return;
-    if ((await this.usernames.problem(userId, nickname)) !== null) return;
-    try {
-      await this.usernames.claim(userId, nickname);
-    } catch (error) {
-      this.logger.warn(`Cruising name not shared with the account: ${String(error)}`);
     }
   }
 
@@ -568,21 +546,19 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     };
   }
 
-  /** Checks 18+ (the date of birth is not stored) and records the accepted rules and consent. */
+  /**
+   * Records the accepted rules and consent. The age, the name and the country come from the
+   * account (architecture 5.5): 409 `ACCOUNT_INCOMPLETE` when it lacks them.
+   */
   async onboard(userId: string, input: OnboardingInput, now = new Date()): Promise<CruisingStatus> {
     if (input.termsVersion !== this.termsVersion) {
       throw new ConflictException('The rules changed: read them again');
     }
-    const age = ageOn(input.birthDate, now);
-    if (age < CRUISING_MIN_AGE) {
-      throw new ForbiddenException('Cruising is only for people aged 18 or over');
-    }
-    if (age > 120) throw new BadRequestException('Check the date of birth');
+    const entry = await this.accounts.forEntry(userId);
     const user = await this.repository.findUser(userId);
     // An email kept after a serious suspension can't enter (decision 120).
     if (user) await this.safety.checkEntry(user.email, now);
-    const birthYear = Number(input.birthDate.slice(0, 4));
-    await this.repository.saveOnboarding(userId, this.termsVersion, birthYear, now);
+    await this.repository.saveOnboarding(userId, this.termsVersion, entry, now);
     // A shared suspension in force applies here too, from the first visit (decision 114).
     await this.safety.reapply(userId, now, ['CRUISING']);
     const entered = await this.repository.findProfile(userId);
@@ -595,14 +571,8 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     userId: string,
     input: ProfileInput,
     now = new Date(),
-    role: AuthUser['role'] = 'CLIENT',
   ): Promise<CruisingStatus> {
     const current = await this.enteredProfile(userId);
-    // Reserved words pose as the team or the platform: only the team's admins may take them, as
-    // with usernames (the account's username check lets admins through too).
-    if (input.nickname !== undefined && role !== 'ADMIN' && isReservedNickname(input.nickname)) {
-      throw new BadRequestException('This nickname is not available');
-    }
     const data: ProfileChanges = {};
     if (input.emailAlerts !== undefined) data.emailAlerts = input.emailAlerts;
     if (input.favoriteAlerts !== undefined) data.favoriteAlerts = input.favoriteAlerts;
@@ -615,43 +585,16 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       }
       data.bio = input.bio;
     }
-    if (input.country !== undefined) data.country = input.country;
     if (input.lookingFor !== undefined) data.lookingFor = input.lookingFor;
     if (input.showAge !== undefined) data.showAge = input.showAge;
     // Phase 6 (decision 102): "Done" or "Skip" ends the tour; false reopens it (from /me).
     if (input.onboardingDone !== undefined) {
       data.onboardingDoneAt = input.onboardingDone ? (current.onboardingDoneAt ?? now) : null;
     }
-    // A nickname can be changed whenever the member wants, like on Instagram (decision 83). The one
-    // left stays its owner's for 14 days, so nobody can pose as them right after a change.
-    const changing =
-      input.nickname !== undefined &&
-      current.nickname !== null &&
-      input.nickname !== current.nickname;
-    if (input.nickname !== undefined && input.nickname !== current.nickname) {
-      const since = new Date(now.getTime() - NICKNAME_HOLD_MS);
-      const owner = await this.repository.findProfileByNickname(input.nickname);
-      const reservedFor = await this.repository.nicknameReservedFor(input.nickname, since);
-      if ((owner && owner.userId !== userId) || (reservedFor !== null && reservedFor !== userId)) {
-        throw new ConflictException('This nickname is taken');
-      }
-      data.nickname = input.nickname;
-    }
-    try {
-      const saved =
-        changing && current.nickname
-          ? await this.repository.updateProfileChangingNickname(userId, data, current.nickname, now)
-          : await this.repository.updateProfile(userId, data);
-      // The badge (and a photo waiting for review) is about the name on the paper: when it is no
-      // longer one of the account's names it goes, in the three 18+ apps (decisions 87 and 113).
-      if (data.nickname !== undefined) await this.verification.nameChanged(userId, now);
-      if (data.nickname) await this.shareNameWithAccount(userId, data.nickname);
-      return this.statusOf(userId, saved, now);
-    } catch (error) {
-      // Two people saving the same nickname together: the unique index settles it.
-      if (isUniqueViolation(error)) throw new ConflictException('This nickname is taken');
-      throw error;
-    }
+    // The country belongs to the account: it goes to it and to every app profile.
+    await this.accounts.saveShared(userId, { country: input.country }, now);
+    const saved = await this.repository.updateProfile(userId, data);
+    return this.statusOf(userId, saved, now);
   }
 
   /** A member who has entered with the current rules (a suspended one can still read). */

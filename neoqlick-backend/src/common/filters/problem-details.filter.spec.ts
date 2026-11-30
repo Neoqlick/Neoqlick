@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   NotFoundException,
   ServiceUnavailableException,
   type ArgumentsHost,
@@ -86,6 +87,24 @@ describe('ProblemDetailsFilter', () => {
           { path: 'content', line: 3, key: 'API_KEY', message: 'Already on line 1' },
           { path: 'content', line: 7, message: 'Expected KEY=value' },
         ],
+      }),
+    );
+  });
+
+  it('passes a stable code through for the website to act on', () => {
+    const filter = new ProblemDetailsFilter();
+    const { host, json } = hostFor();
+
+    filter.catch(
+      new ConflictException({ message: 'Complete your account', code: 'ACCOUNT_INCOMPLETE' }),
+      host,
+    );
+
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 409,
+        detail: 'Complete your account',
+        code: 'ACCOUNT_INCOMPLETE',
       }),
     );
   });

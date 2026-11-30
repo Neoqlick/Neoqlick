@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import type { ActivityService } from '../activity/activity.service.js';
@@ -11,7 +12,7 @@ import {
   VIDEOCHAT_TERMS_VERSION,
 } from './videochat.schemas.js';
 import { isSuspended, TICKET_TTL_MS, VideochatService } from './videochat.service.js';
-import type { UsernameService } from '../auth/username.service.js';
+import type { AccountProfileService } from '../auth/account-profile.service.js';
 import type { AdultAdminService } from '../adult/adult-admin.service.js';
 import type { AdultSafetyService } from '../adult/adult-safety.service.js';
 import type { AdultVerificationService } from '../adult/adult-verification.service.js';
@@ -26,6 +27,16 @@ const adultVerification = {
   view: vi.fn().mockResolvedValue({ status: 'NONE', note: null }),
 } as unknown as AdultVerificationService;
 
+const ENTRY = { username: 'ada_88', birthYear: 1990, gender: 'WOMAN', country: 'ES' };
+
+function accountsMock() {
+  return {
+    forEntry: vi.fn().mockResolvedValue(ENTRY),
+    saveShared: vi.fn().mockResolvedValue(undefined),
+    profile: vi.fn().mockResolvedValue({ username: 'ada_88' }),
+  };
+}
+
 function service(
   profile: object | null = { termsVersion: VIDEOCHAT_TERMS_VERSION, suspendedAt: null },
   turn = { urls: ['stun:turn.test:3478', 'turn:turn.test:3478?transport=udp'], secret: 's3cret' },
@@ -33,8 +44,11 @@ function service(
   const repository = {
     findProfile: vi.fn().mockResolvedValue(profile),
     saveOnboarding: vi.fn().mockResolvedValue(undefined),
+    findUser: vi.fn().mockResolvedValue({ email: 'ada@example.com' }),
     latestSuspension: vi.fn().mockResolvedValue(null),
+    saveSettings: vi.fn().mockResolvedValue({ seeking: [], interests: [], nickname: 'ada_88' }),
   } as unknown as VideochatRepository;
+  const accounts = accountsMock();
   const config = { turn, videochatAgeVerificationRequired: false } as unknown as AppConfigService;
   return {
     svc: new VideochatService(
@@ -42,12 +56,13 @@ function service(
       config,
       {} as MailService,
       {} as ActivityService,
-      {} as UsernameService,
+      accounts as unknown as AccountProfileService,
       adultSafety,
       adultVerification,
       {} as AdultAdminService,
     ),
     repository,
+    accounts,
   };
 }
 
@@ -62,20 +77,31 @@ describe('ageOn', () => {
 });
 
 describe('VideochatService', () => {
-  it('refuses people under 18 and stores nothing for them', async () => {
+  it('enters with what the account holds and asks for no age', async () => {
     const { svc, repository } = service(null);
+    await svc.onboard(
+      'u1',
+      { acceptTerms: true, consentSpecialData: true, termsVersion: VIDEOCHAT_TERMS_VERSION },
+      new Date('2026-11-07T00:00:00Z'),
+    );
+    expect(repository.saveOnboarding).toHaveBeenCalledWith(
+      'u1',
+      VIDEOCHAT_TERMS_VERSION,
+      new Date('2026-11-07T00:00:00Z'),
+      ENTRY,
+    );
+  });
+
+  it('answers 409 and stores nothing when the account is incomplete', async () => {
+    const { svc, repository, accounts } = service(null);
+    accounts.forEntry.mockRejectedValue(new ConflictException());
     await expect(
-      svc.onboard(
-        'u1',
-        {
-          birthDate: '2010-01-01',
-          acceptTerms: true,
-          consentSpecialData: true,
-          termsVersion: VIDEOCHAT_TERMS_VERSION,
-        },
-        new Date('2026-11-07T00:00:00Z'),
-      ),
-    ).rejects.toMatchObject({ status: 403 });
+      svc.onboard('u1', {
+        acceptTerms: true,
+        consentSpecialData: true,
+        termsVersion: VIDEOCHAT_TERMS_VERSION,
+      }),
+    ).rejects.toMatchObject({ status: 409 });
     expect(repository.saveOnboarding).not.toHaveBeenCalled();
   });
 
@@ -83,12 +109,51 @@ describe('VideochatService', () => {
     const { svc } = service(null);
     await expect(
       svc.onboard('u1', {
-        birthDate: '1990-01-01',
         acceptTerms: true,
         consentSpecialData: true,
         termsVersion: 'old',
       }),
     ).rejects.toMatchObject({ status: 409 });
+  });
+
+  describe('saving the settings', () => {
+    const base = {
+      seeking: [],
+      language: null,
+      sameCountryOnly: false,
+      sameLanguageOnly: false,
+      interests: [],
+    };
+
+    it('leaves gender and country alone when they are omitted, clears them with null', async () => {
+      const { svc, accounts } = service();
+      await svc.saveSettings('u1', { ...base });
+      expect(accounts.saveShared).toHaveBeenLastCalledWith('u1', {
+        gender: undefined,
+        country: undefined,
+      });
+      await svc.saveSettings('u1', { ...base, gender: null, country: null });
+      expect(accounts.saveShared).toHaveBeenLastCalledWith('u1', { gender: null, country: null });
+    });
+
+    it("shows the account's username, whatever name the form sends, or hides it with null", async () => {
+      const { svc, repository } = service();
+      await svc.saveSettings('u1', { ...base, nickname: 'something_else' });
+      expect(repository.saveSettings).toHaveBeenLastCalledWith(
+        'u1',
+        expect.objectContaining({ nickname: 'ada_88' }),
+      );
+      await svc.saveSettings('u1', { ...base, nickname: null });
+      expect(repository.saveSettings).toHaveBeenLastCalledWith(
+        'u1',
+        expect.objectContaining({ nickname: null }),
+      );
+      await svc.saveSettings('u1', { ...base });
+      expect(repository.saveSettings).toHaveBeenLastCalledWith(
+        'u1',
+        expect.objectContaining({ nickname: undefined }),
+      );
+    });
   });
 
   it('issues single-use tickets that expire', async () => {
@@ -121,7 +186,7 @@ describe('VideochatService', () => {
       { turn: { urls: [] }, videochatAgeVerificationRequired: true } as unknown as AppConfigService,
       {} as MailService,
       {} as ActivityService,
-      {} as UsernameService,
+      accountsMock() as unknown as AccountProfileService,
       adultSafety,
       adultVerification,
       {} as AdultAdminService,
@@ -188,7 +253,7 @@ describe('settingsSchema', () => {
   });
 
   it('refuses overlong nicknames, odd countries and languages', () => {
-    // The nickname is the account's username: its rules are checked by UsernameService.
+    // The nickname is the account's username: UsernameService checks it where it is set.
     expect(settingsSchema.safeParse({ ...base, nickname: 'x'.repeat(41) }).success).toBe(false);
     expect(settingsSchema.safeParse({ ...base, country: 'es' }).success).toBe(false);
     expect(settingsSchema.safeParse({ ...base, language: 'spa' }).success).toBe(false);

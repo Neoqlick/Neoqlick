@@ -118,7 +118,7 @@
     "disposableEmail": "We don't accept temporary email addresses. Please use your usual email.",
     "acceptTerms": "I have read and accept the <link>terms of use</link>",
     "username": "Username",
-    "usernameHint": "The name shown in Cruising, Swipe and Videochat. 3 to 20 letters without accents, numbers or underscores. Never use your real name.",
+    "usernameHint": "Your name in Cruising, Swipe and Videochat (hidden in Videochat until you show it). 3 to 20 letters without accents, numbers or underscores. Never use your real name.",
     "usernameTaken": "That username is taken. Try another one.",
     "usernameReserved": "That username can’t be used. Try another one.",
     "birthDate": "Date of birth",
@@ -835,7 +835,7 @@
       "adultInterestsHint": "Only between consenting adults. They count toward the limit of {max}.",
       "account": "Your username is @{username}, the same in the three apps. Change it, and your age, in <link>your account’s profile</link>.",
       "showName": "Show my username in video chats",
-      "showNameHint": "Untick it to show no name to the people you talk to. We never show your real name or email.",
+      "showNameHint": "Off by default: the people you talk to see no name until you tick it. We never show your real name or email.",
       "sharedNote": "Gender and country are shared with Cruising and Swipe: saving them here changes them there too."
     },
     "install": {

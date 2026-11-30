@@ -15,6 +15,7 @@ import {
   toDbLocale,
   type ApiLocale,
 } from '../../common/schemas/common.schemas.js';
+import { birthYearOf } from '../../common/age.js';
 import { DISPOSABLE_EMAIL_ERROR, isDisposableEmail } from '../../common/disposable-email.js';
 import type { AccessTokenPayload, AuthUser } from '../../common/types/auth-user.js';
 import { describeUserAgent, deviceKey } from '../../common/user-agent.js';
@@ -30,9 +31,13 @@ import {
 } from './auth-emails.js';
 import type { RegisterInput } from './auth.schemas.js';
 import { PasswordBreachService } from './password-breach.service.js';
+import { toAuthUser } from './auth-user.js';
 import { PasswordService } from './password.service.js';
+import { UsernameService } from './username.service.js';
 import { SecretBox } from './secret-box.js';
 import { generateTotpSecret, otpauthUri, verifyTotp } from './totp.js';
+
+export { toAuthUser };
 
 export interface AuthTokens {
   accessToken: string;
@@ -124,18 +129,6 @@ export function hashRefreshToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-export function toAuthUser(
-  user: Pick<User, 'id' | 'email' | 'name' | 'role'> & {
-    username?: string | null;
-    avatarKey?: string | null;
-  },
-): AuthUser {
-  const base: AuthUser = { id: user.id, email: user.email, name: user.name, role: user.role };
-  if (user.username !== undefined) base.username = user.username;
-  if (user.avatarKey !== undefined) base.avatar = user.avatarKey;
-  return base;
-}
-
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -152,6 +145,7 @@ export class AuthService {
     private readonly mail: MailService,
     private readonly activity: ActivityService,
     private readonly breaches: PasswordBreachService,
+    private readonly usernames: UsernameService,
   ) {
     this.secrets = new SecretBox(config.jwtAccessSecret);
     this.challengeKey = Buffer.from(
@@ -373,14 +367,18 @@ export class AuthService {
    * Self-registration: emails the link that confirms it, or, when the email already has an
    * account, says so. Never tells the caller which happened.
    */
-  async register(input: RegisterInput): Promise<void> {
+  async register(input: RegisterInput, now = new Date()): Promise<void> {
     if (input.website && input.website.trim() !== '') return;
+    // The age is checked before anything is stored; only its year goes on (architecture 5.5).
+    const birthYear = birthYearOf(input.birthDate, now);
     const email = input.email.trim().toLowerCase();
     if (isDisposableEmail(email)) {
       throw new BadRequestException({ errors: [DISPOSABLE_EMAIL_ERROR] });
     }
     // Before looking the email up: the answer must not depend on whether it has an account.
     await this.breaches.assertNotBreached(input.password, 'password');
+    // A username is public, so saying it is taken says nothing about the email.
+    await this.assertUsernameFree(input.username, now);
     const existing = await this.repository.findUserByEmail(email);
     const site = this.config.siteUrl;
     // Signing in and up happens on the account host (decision 108); from an app the
@@ -407,7 +405,9 @@ export class AuthService {
       const token = this.generateRefreshToken();
       await this.repository.createSignupToken({
         email,
-        name: input.name,
+        name: input.username,
+        username: input.username,
+        birthYear,
         passwordHash: await this.passwords.hash(input.password),
         locale: toDbLocale(input.locale),
         tokenHash: hashRefreshToken(token),
@@ -416,7 +416,7 @@ export class AuthService {
         termsVersion: this.config.termsVersion,
       });
       message = signupConfirmEmail(
-        { name: input.name, email },
+        { name: input.username, email },
         `${linkBase}/${linkLocale}/register/confirm?token=${token}${appParam}`,
         mailLocale,
         SIGNUP_TTL_HOURS,
@@ -427,6 +427,15 @@ export class AuthService {
       const reason = error instanceof Error ? error.message : String(error);
       this.logger.error(`Failed to send a sign-up email: ${reason}`);
     });
+  }
+
+  private async assertUsernameFree(username: string, now: Date): Promise<void> {
+    const problem = await this.usernames.problem(null, username, now);
+    if (!problem) return;
+    const message = problem === 'taken' ? 'Username taken' : `Username ${problem}`;
+    const errors = [{ path: 'username', message }];
+    if (problem === 'taken') throw new ConflictException({ errors });
+    throw new BadRequestException({ errors });
   }
 
   /** The emailed link of a self-registration: the account is theirs and they are signed in. */
