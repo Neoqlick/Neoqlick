@@ -556,7 +556,7 @@ Public pages carry metadata, canonical, hreflang, JSON-LD where useful, `rating:
 - **Per-host widening:** only the hosts that show ads (Videochat and Swipe) add ExoClick's hosts (`*.magsrv.com`, `*.exoclick.com`, `*.exosrv.com`, `*.exdynsrv.com`, `*.realsrv.com`) to `script-src`, `connect-src` and `frame-src`, allow `https:` images and `script-src-attr 'unsafe-inline'` (ExoClick's tag uses inline handlers; `<script>` elements still need the nonce). Cruising's host adds `https://tile.openstreetmap.org` to `img-src`. No other host loads anything third-party.
 - **Permissions-Policy:** everything off except passkeys; `camera`, `microphone` and `display-capture` `(self)` only on Videochat; `geolocation=(self)` only on Cruising; `payment=()` everywhere.
 - **Other headers:** `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`, `Strict-Transport-Security: max-age=31536000; includeSubDomains` (production, no `preload`). `/.well-known/security.txt` is served (`lib/security-txt.ts`).
-- **Cookies:** `cq_at`, `cq_rt`, `cq_2fa` and `cq_sso_*` are httpOnly, `Secure` in production, `SameSite=Lax`, host-only.
+- **Cookies:** `cq_at`, `cq_rt`, `cq_2fa` and `cq_sso_*` are httpOnly, `Secure` in production, `SameSite=Lax`, host-only. `neoqlick_theme` (`light` or `dark`, 1 year; absent: the system's) is host-only, `SameSite=Lax`, `Secure` in production: each host keeps its own choice.
 - **API:** CORS limited to `CORS_ORIGINS`; the global and per-route throttles (3); the WebSocket's `Origin` allowlist, per-IP socket cap and message size cap (6.1); private files never served by name.
 
 ## 12. Ads (ExoClick)
