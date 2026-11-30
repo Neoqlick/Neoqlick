@@ -143,7 +143,7 @@ export class AccountController {
     return this.account.removeAvatar(user.id);
   }
 
-  /** Chooses, changes or (null) removes the caller's username. */
+  /** Chooses or changes the caller's username (it can't be removed once set). */
   @ApiBearerAuth()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Put('me/username')

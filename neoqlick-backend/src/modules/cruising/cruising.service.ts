@@ -467,9 +467,10 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
   }
 
   /**
-   * The account's username becomes the Cruising name of a member without one: only when it fits Cruising's rules (no `.`), isn't reserved (the team's accounts
-   * may use reserved names), and no other member has it or holds it under decision 83's 14 days.
-   * Otherwise the member chooses one, as before. Returns the profile as it now is.
+   * The account's username becomes the Cruising name of a member without one, only when it fits
+   * Cruising's rules (no `.`), isn't reserved (the team's accounts may use reserved names) and no
+   * other member has it or holds it for 14 days. Otherwise the status shows no name (`profile`
+   * null) and choosing any new username on the account sets it. Returns the profile as it now is.
    */
   private async adoptUsername(
     userId: string,

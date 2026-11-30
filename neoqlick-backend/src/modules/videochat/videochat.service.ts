@@ -336,6 +336,7 @@ export class VideochatService {
     if (!profile) throw new ConflictException('Confirm your age and accept the rules first');
     // Gender and country belong to the account: they go to it and to every app profile.
     await this.accounts.saveShared(userId, { gender: input.gender, country: input.country });
+    const country = input.country === undefined ? profile.country : input.country;
     // The name partners see is the account's username; null hides it.
     const nickname =
       input.nickname === undefined
@@ -348,7 +349,8 @@ export class VideochatService {
         nickname,
         seeking: input.seeking,
         language: input.language,
-        sameCountryOnly: input.sameCountryOnly,
+        // Without a country it would never match.
+        sameCountryOnly: input.sameCountryOnly && country !== null,
         sameLanguageOnly: input.sameLanguageOnly,
         interests: input.interests,
       }),

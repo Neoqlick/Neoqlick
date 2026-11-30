@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COUNTRIES, type Country } from '../../common/countries.js';
 import { localeSchema } from '../../common/schemas/common.schemas.js';
 import { SUSPENSION_CATEGORIES } from '../adult/adult.rules.js';
 import {
@@ -8,7 +9,7 @@ import {
   type Interest,
 } from '../videochat/videochat.schemas.js';
 
-export { INTERESTS, MAX_INTERESTS, SUSPENSION_DURATIONS, type Interest };
+export { COUNTRIES, INTERESTS, MAX_INTERESTS, SUSPENSION_DURATIONS, type Country, type Interest };
 export { suspensionEnd, type SuspensionDuration } from '../videochat/videochat.schemas.js';
 /** Same shape as the video chat's: a browser's PushSubscription.toJSON() and its language. */
 export {
@@ -19,7 +20,7 @@ export {
 } from '../videochat/videochat.schemas.js';
 
 /** Version of Swipe's rules; bump it to ask everyone to accept them again. */
-export const SWIPE_TERMS_VERSION = '2026-11-17.1';
+export const SWIPE_TERMS_VERSION = '2026-11-30.1';
 
 /** Photos a person can have that aren't rejected or removed (pending or live). */
 export const MAX_PHOTOS = 10;
@@ -43,52 +44,6 @@ export const UNDO_WINDOW_MS = 10 * 60 * 1000;
 export const SAFE_CHAT_MESSAGES = 5;
 export const MIN_AGE_FILTER = 18;
 export const MAX_AGE_FILTER = 99;
-
-/** Countries a profile can name (ISO 3166-1 alpha-2): Spain, Latin America, Europe, the US. */
-export const COUNTRIES = [
-  'ES',
-  'MX',
-  'AR',
-  'CO',
-  'CL',
-  'PE',
-  'VE',
-  'EC',
-  'GT',
-  'CU',
-  'BO',
-  'DO',
-  'HN',
-  'PY',
-  'SV',
-  'NI',
-  'CR',
-  'PA',
-  'UY',
-  'PR',
-  'US',
-  'CA',
-  'GB',
-  'IE',
-  'FR',
-  'PT',
-  'IT',
-  'DE',
-  'NL',
-  'BE',
-  'CH',
-  'AT',
-  'SE',
-  'NO',
-  'DK',
-  'FI',
-  'PL',
-  'RO',
-  'GR',
-  'AD',
-  'AU',
-] as const;
-export type Country = (typeof COUNTRIES)[number];
 
 export const GENDERS = ['WOMAN', 'MAN', 'NONBINARY'] as const;
 export const genderSchema = z.enum(GENDERS);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { countrySchema } from '../../common/countries.js';
 import { accountLocaleSchema, localeSchema } from '../../common/schemas/common.schemas.js';
 import { WEBAPPS } from '../../common/webapps.js';
 
@@ -41,8 +42,7 @@ export const birthDateSchema = z.iso.date();
 export const ACCOUNT_GENDERS = ['WOMAN', 'MAN', 'NONBINARY'] as const;
 export const accountGenderSchema = z.enum(ACCOUNT_GENDERS);
 
-/** ISO 3166-1 alpha-2, upper case. */
-export const countryCodeSchema = z.string().regex(/^[A-Z]{2}$/);
+export const countryCodeSchema = countrySchema;
 
 const signupFields = {
   /** The name shown in the three apps; its availability is checked by `UsernameService`. */

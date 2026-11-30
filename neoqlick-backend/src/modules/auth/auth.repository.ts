@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma, Session, User } from '../../generated/prisma/client.js';
+import { isUniqueViolation } from '../../common/unique-violation.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { usernameTaken } from './account-profile.repository.js';
 import { NICKNAME_HOLD_MS } from './auth.schemas.js';
@@ -107,7 +108,7 @@ export class AuthRepository {
     } catch (error) {
       // Someone took the username in the same moment: the account is made without it and the
       // person chooses another on the completion page.
-      if ((error as { code?: unknown } | null)?.code !== 'P2002') throw error;
+      if (!isUniqueViolation(error)) throw error;
       return this.spendSignupToken(tokenHash, now, false);
     }
   }

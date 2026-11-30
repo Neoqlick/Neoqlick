@@ -91,17 +91,25 @@ describe('UsernameService', () => {
       );
     });
 
-    it('does nothing when the username is the same', async () => {
+    it('syncs the apps when the same username is sent again, without logging a change', async () => {
       repository.findUser.mockResolvedValue(user({ username: 'pier_fan' }));
       await service.claim(ME, 'pier_fan', 'username', NOW);
+      expect(repository.setUsername).toHaveBeenCalledWith(ME, 'pier_fan', NOW);
+      expect(activity.record).not.toHaveBeenCalled();
+    });
+
+    it('leaves an old name the apps cannot take as it is when it is sent again', async () => {
+      repository.findUser.mockResolvedValue(user({ username: 'pier.fan' }));
+      await service.claim(ME, 'pier.fan', 'username', NOW);
       expect(repository.setUsername).not.toHaveBeenCalled();
     });
 
     it('answers 409 for a taken name and 400 on the field for a reserved or invalid one', async () => {
       repository.taken.mockResolvedValue(true);
-      await expect(service.claim(ME, 'pier_fan', 'username', NOW)).rejects.toBeInstanceOf(
-        ConflictException,
-      );
+      await expect(service.claim(ME, 'pier_fan', 'username', NOW)).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'USERNAME_TAKEN', errors: [{ path: 'username' }] },
+      });
       await expect(service.claim(ME, 'admin', 'username', NOW)).rejects.toMatchObject({
         response: { errors: [{ path: 'username' }] },
       });

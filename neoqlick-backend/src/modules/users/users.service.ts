@@ -123,12 +123,6 @@ export class UsersService {
       throw new BadRequestException('You cannot change your own role');
     }
 
-    // Before anything else changes: under 18 is refused outright.
-    if (input.birthYear !== undefined) {
-      await this.profiles.setBirthYearAsAdmin(actor, id, input.birthYear);
-      if (Object.keys(input).length === 1) return this.get(id);
-    }
-
     const data: Prisma.UserUpdateInput = {};
     if (input.name !== undefined) data.name = input.name;
     if (input.role !== undefined) data.role = input.role;
@@ -137,6 +131,12 @@ export class UsersService {
     if (input.password !== undefined) {
       await this.breaches.assertNotBreached(input.password, 'password');
       data.passwordHash = await this.passwords.hash(input.password);
+    }
+
+    // Every refusal comes before the first write.
+    if (input.birthYear !== undefined) {
+      await this.profiles.setBirthYearAsAdmin(actor, id, input.birthYear);
+      if (Object.keys(input).length === 1) return this.get(id);
     }
 
     // Deactivation, a password reset or a role change ends every existing session.

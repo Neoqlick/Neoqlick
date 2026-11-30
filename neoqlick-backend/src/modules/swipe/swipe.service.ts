@@ -449,7 +449,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     };
   }
 
-  /** Checks 18+ (the date of birth is not stored) and records the accepted rules. */
+  /** Records the accepted rules; the age and the name come from the account (architecture 5.5). */
   async onboard(userId: string, input: OnboardingInput, now = new Date()): Promise<SwipeStatus> {
     if (input.termsVersion !== SWIPE_TERMS_VERSION) {
       throw new ConflictException('The rules changed: read them again');
@@ -480,7 +480,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     input: SwipeProfileInput,
     now = new Date(),
   ): Promise<SwipeStatus> {
-    await this.allowedProfile(userId, now);
+    const current = await this.allowedProfile(userId, now);
     const [ageMin, ageMax] =
       input.ageMin <= input.ageMax ? [input.ageMin, input.ageMax] : [input.ageMax, input.ageMin];
     // Gender and country belong to the account: they go to it and to every app profile.
@@ -491,7 +491,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       bio: input.bio,
       ageMin,
       ageMax,
-      sameCountry: input.sameCountry,
+      // Without a country it would never match.
+      sameCountry:
+        input.sameCountry &&
+        (input.country === undefined ? current.country : input.country) !== null,
       emailAlerts: input.emailAlerts,
       blurPhotos: input.blurPhotos,
     });

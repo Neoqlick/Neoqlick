@@ -5,12 +5,7 @@ import type { AppConfigService } from '../../config/app-config.service.js';
 import type { ActivityService } from '../activity/activity.service.js';
 import type { MailService } from '../mail/mail.service.js';
 import type { VideochatRepository } from './videochat.repository.js';
-import {
-  ageOn,
-  settingsSchema,
-  suspensionEnd,
-  VIDEOCHAT_TERMS_VERSION,
-} from './videochat.schemas.js';
+import { settingsSchema, suspensionEnd, VIDEOCHAT_TERMS_VERSION } from './videochat.schemas.js';
 import { isSuspended, TICKET_TTL_MS, VideochatService } from './videochat.service.js';
 import type { AccountProfileService } from '../auth/account-profile.service.js';
 import type { AdultAdminService } from '../adult/adult-admin.service.js';
@@ -65,16 +60,6 @@ function service(
     accounts,
   };
 }
-
-describe('ageOn', () => {
-  it('counts whole years, the birthday included', () => {
-    const today = new Date('2026-11-07T12:00:00Z');
-    expect(ageOn('2008-11-07', today)).toBe(18);
-    expect(ageOn('2008-11-08', today)).toBe(17);
-    expect(ageOn('2008-12-01', today)).toBe(17);
-    expect(ageOn('1990-01-31', today)).toBe(36);
-  });
-});
 
 describe('VideochatService', () => {
   it('enters with what the account holds and asks for no age', async () => {

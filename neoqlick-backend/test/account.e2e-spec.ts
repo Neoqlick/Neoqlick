@@ -122,7 +122,7 @@ describe('Own account: name, email, export, deletion (e2e)', () => {
     people.ana = newEmail;
   });
 
-  it('lets each person hold a unique username, free again once they change it', async () => {
+  it('lets each person hold a unique username, held for 14 days once they change it', async () => {
     const server = app.getHttpServer();
     const name = `ana_${tag}`;
     const mine = await request(server)
@@ -176,22 +176,28 @@ describe('Own account: name, email, export, deletion (e2e)', () => {
       .expect(200);
     expect(forClient.body.reason).toBe('reserved');
 
-    // Ana changes hers: the old one is free at once.
+    // Ana changes hers (she has no Cruising profile): the old one stays hers for 14 days.
     await request(server)
       .put('/v1/auth/me/username')
       .set(auth('ana'))
       .send({ username: `anam_${tag}` })
       .expect(200);
-    const taken = await request(server)
+    const held = await request(server)
       .put('/v1/auth/me/username')
       .set(auth('owner'))
       .send({ username: name })
+      .expect(409);
+    expect(held.body).toMatchObject({ code: 'USERNAME_TAKEN', errors: [{ path: 'username' }] });
+    // She can go back to it.
+    await request(server)
+      .put('/v1/auth/me/username')
+      .set(auth('ana'))
+      .send({ username: name })
       .expect(200);
-    expect(taken.body.username).toBe(name);
     // It can be changed but not removed.
     await request(server)
       .put('/v1/auth/me/username')
-      .set(auth('owner'))
+      .set(auth('ana'))
       .send({ username: null })
       .expect(400);
     const log = await prisma.activityLog.findFirst({
