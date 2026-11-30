@@ -98,7 +98,7 @@ async function applyShared(
   locks?: ProfileLocks,
 ): Promise<User> {
   // Before anything is written: a change of a filter while Now is on is refused (6.2.1.1).
-  await locks?.assertUnlocked(tx, userId, changes);
+  await locks?.assertUnlocked(tx, userId, { ...changes, byTeam: changes.stampAge === false });
   const user = await tx.user.update({
     where: { id: userId },
     data: {

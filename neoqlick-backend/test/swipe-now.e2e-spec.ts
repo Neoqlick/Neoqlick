@@ -1,8 +1,11 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
 import { JwtService } from '@nestjs/jwt';
+import { PinoLogger } from 'nestjs-pino';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import * as argon2 from 'argon2';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
@@ -172,6 +175,25 @@ describe('Now: availability and list (e2e)', () => {
     api(target).get('/v1/swipe/now').set(who.auth);
   const stop = (who: Person, target: NestExpressApplication = app) =>
     api(target).delete('/v1/swipe/now').set(who.auth);
+
+  /** A transaction on the person's row that commits after `ms`, with the stop sent meanwhile. */
+  async function stopDuring(who: Person, work: (tx: PrismaService) => Promise<unknown>) {
+    const meanwhile = prisma.$transaction(
+      async (tx) => {
+        await work(tx as unknown as PrismaService);
+        await wait(1200);
+      },
+      { timeout: 20_000 },
+    );
+    await wait(300);
+    const [, res] = await Promise.all([meanwhile, stop(who)]);
+    return res;
+  }
+
+  const correct = (who: Person, birthYear: number) =>
+    api(app).patch(`/v1/admin/users/${who.id}`).set(admin.auth).send({ birthYear });
+  const yearOf = async (who: Person) =>
+    (await prisma.user.findUniqueOrThrow({ where: { id: who.id } })).birthYear;
 
   /** A viewer who is on, with `count` people on beside them who fit both ways. */
   async function crowd(count: number, options: Options = {}) {
@@ -532,6 +554,59 @@ describe('Now: availability and list (e2e)', () => {
       ).toBe(1);
     });
 
+    it('stops cleanly when the expiry job deletes the row in between', async () => {
+      const ana = await person();
+      await on(ana, { line: 'a line' });
+      const res = await stopDuring(ana, (tx) =>
+        tx.swipeAvailability.deleteMany({ where: { userId: ana.id } }),
+      );
+      expect(res.status).toBe(204);
+      expect(await prisma.swipeAvailability.count({ where: { userId: ana.id } })).toBe(0);
+    }, 30_000);
+
+    it('keeps the row the team hides while the stop is under way, and blanks the line', async () => {
+      const ana = await person();
+      await on(ana, { line: 'a line' });
+      const res = await stopDuring(ana, (tx) =>
+        tx.swipeAvailability.update({ where: { userId: ana.id }, data: { hiddenAt: new Date() } }),
+      );
+      expect(res.status).toBe(204);
+      const row = await prisma.swipeAvailability.findUniqueOrThrow({ where: { userId: ana.id } });
+      expect([row.line, row.hiddenAt === null]).toEqual([null, false]);
+    }, 30_000);
+
+    it('stops twice, and with nothing to stop, always with 204', async () => {
+      const ana = await person();
+      await on(ana);
+      expect([(await stop(ana)).status, (await stop(ana)).status]).toEqual([204, 204]);
+      const parallel = await Promise.all([stop(ana), stop(ana), stop(ana)]);
+      expect(parallel.map((res) => res.status)).toEqual([204, 204, 204]);
+    });
+
+    it('lets a start and the expiry job meet on a stale row: the start wins, once', async () => {
+      const ana = await person();
+      await prisma.swipeAvailability.create({
+        data: { userId: ana.id, cityId, intention: 'CHAT', expiresAt: new Date(Date.now() - 1000) },
+      });
+      const [res] = await Promise.all([start(ana), app.get(SwipeNowService).tidy()]);
+      expect(res.status).toBe(200);
+      const rows = await prisma.swipeAvailability.findMany({ where: { userId: ana.id } });
+      expect(rows.map((row) => row.id)).toEqual([res.body.id]);
+    });
+
+    it('lets a start and the counter job meet on an old counter: the start counts from one', async () => {
+      const ana = await person();
+      await prisma.swipeProfile.update({
+        where: { userId: ana.id },
+        data: { nowStartedToday: 3, nowCountSince: new Date(Date.now() - 25 * HOUR) },
+      });
+      const [res] = await Promise.all([start(ana), app.get(SwipeNowService).tidy()]);
+      expect(res.status).toBe(200);
+      const counted = await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ana.id } });
+      expect(counted.nowStartedToday).toBe(1);
+      expect(counted.nowCountSince).not.toBeNull();
+    });
+
     it('clears old counters and ended rows when the job runs, and only those', async () => {
       const old = await person();
       const fresh = await person();
@@ -888,7 +963,7 @@ describe('Now: availability and list (e2e)', () => {
       expect([user.gender, user.country, user.birthYear]).toEqual(['MAN', 'ES', 1990]);
     });
 
-    it('refuses through the shared service every app uses, and through the team', async () => {
+    it('refuses through the shared service every app uses', async () => {
       const ana = await person();
       expect((await start(ana)).status).toBe(200);
       const profiles = app.get(AccountProfileService);
@@ -896,12 +971,36 @@ describe('Now: availability and list (e2e)', () => {
         response: { code: 'NOW_ACTIVE' },
       });
       await expect(profiles.saveShared(ana.id, { country: 'ES' })).resolves.toBeUndefined();
-      const asTeam = await api(app)
-        .patch(`/v1/admin/users/${ana.id}`)
-        .set(admin.auth)
-        .send({ birthYear: 1985 });
-      expect([asTeam.status, asTeam.body.code]).toEqual([409, 'NOW_ACTIVE']);
-      expect((await prisma.user.findUniqueOrThrow({ where: { id: ana.id } })).birthYear).toBe(1990);
+    });
+
+    it('lets the team correct an age while the member is on, and ends the availability with it', async () => {
+      const ana = await person();
+      const other = await person();
+      const mine = (await start(ana, { line: 'around' })).body;
+      const theirs = await on(other);
+      await prisma.swipeNowChoice.create({
+        data: { viewerAvailabilityId: mine.id, targetAvailabilityId: theirs.id, interested: true },
+      });
+      expect((await correct(ana, 1985)).status).toBe(200);
+      expect(await yearOf(ana)).toBe(1985);
+      expect(await prisma.swipeAvailability.count({ where: { userId: ana.id } })).toBe(0);
+      expect(await prisma.swipeNowChoice.count()).toBe(0);
+      expect((await start(ana)).status).toBe(200);
+    });
+
+    it('lets the team correct an age without ending anything when it is the same year', async () => {
+      const ana = await person();
+      expect((await start(ana)).status).toBe(200);
+      expect((await correct(ana, 1990)).status).toBe(200);
+      expect(await prisma.swipeAvailability.count({ where: { userId: ana.id } })).toBe(1);
+    });
+
+    it('leaves a row the team hid alone when it corrects the age', async () => {
+      const ana = await person();
+      await on(ana, { hiddenAt: new Date(), line: 'a line' });
+      expect((await correct(ana, 1985)).status).toBe(200);
+      const row = await prisma.swipeAvailability.findUniqueOrThrow({ where: { userId: ana.id } });
+      expect([row.line, row.hiddenAt === null]).toEqual(['a line', false]);
     });
 
     it('does not lock a person who is not on: hidden, ended or never started', async () => {
@@ -1001,6 +1100,91 @@ describe('Now: availability and list (e2e)', () => {
         (await api(app).get('/v1/auth/me/export').set(none.auth)).body.swipe.availability,
       ).toBeNull();
     });
+
+    it('deletes the account of a member who is on, through the route, with the choices', async () => {
+      const password = 'now-password-12345';
+      const ana = await person();
+      const other = await person();
+      await prisma.user.update({
+        where: { id: ana.id },
+        data: { passwordHash: await argon2.hash(password, { type: argon2.argon2id }) },
+      });
+      const mine = (await start(ana, { line: 'around' })).body;
+      const theirs = await on(other);
+      await prisma.swipeNowChoice.createMany({
+        data: [
+          { viewerAvailabilityId: mine.id, targetAvailabilityId: theirs.id, interested: true },
+          { viewerAvailabilityId: theirs.id, targetAvailabilityId: mine.id, interested: true },
+        ],
+      });
+      const res = await api(app).delete('/v1/auth/me').set(ana.auth).send({ password });
+      expect(res.status).toBe(204);
+      expect(await prisma.user.count({ where: { id: ana.id } })).toBe(0);
+      expect(await prisma.swipeAvailability.count({ where: { userId: ana.id } })).toBe(0);
+      expect(await prisma.swipeNowChoice.count({ where: { targetAvailabilityId: mine.id } })).toBe(
+        0,
+      );
+      expect(await prisma.swipeAvailability.count({ where: { userId: other.id } })).toBe(1);
+    });
+
+    it('logs neither the line nor a user id of Now, on any route of the feature', async () => {
+      // The logger is one for the process, built silent for the tests: loud for this test only.
+      const root = PinoLogger.root!;
+      const quiet = root.level;
+      root.level = 'debug';
+      const noisy = app;
+      const lines: string[] = [];
+      // pino's stream writes to the file descriptor, through `fs.write` or `fs.writeSync`.
+      const writeSync = fs.writeSync;
+      const write = fs.write;
+      vi.spyOn(fs, 'writeSync').mockImplementation(((
+        fd: number,
+        chunk: unknown,
+        ...rest: never[]
+      ) => {
+        lines.push(String(chunk));
+        return (writeSync as (...args: unknown[]) => number)(fd, chunk, ...rest);
+      }) as typeof fs.writeSync);
+      vi.spyOn(fs, 'write').mockImplementation(((fd: number, chunk: unknown, ...rest: never[]) => {
+        lines.push(String(chunk));
+        return (write as (...args: unknown[]) => void)(fd, chunk, ...rest);
+      }) as typeof fs.write);
+      try {
+        const password = 'now-password-12345';
+        const viewer = await person();
+        const crowdOf = await Promise.all([person(), person()]);
+        await prisma.user.update({
+          where: { id: viewer.id },
+          data: { passwordHash: await argon2.hash(password, { type: argon2.argon2id }) },
+        });
+        for (const other of crowdOf) await on(other, { line: 'giraffe slow walk' });
+        const secret = 'zebra quiet drinks';
+        expect((await start(viewer, { line: secret }, noisy)).status).toBe(200);
+        expect((await list(viewer, noisy)).status).toBe(200);
+        expect((await start(viewer, { line: secret }, noisy)).status).toBe(409);
+        expect((await start(viewer, { cityId: 'nowhere', line: secret }, noisy)).status).toBe(404);
+        expect((await stop(viewer, noisy)).status).toBe(204);
+        expect((await start(viewer, { line: secret }, noisy)).status).toBe(200);
+        expect(
+          (await api(noisy).delete('/v1/auth/me').set(viewer.auth).send({ password })).status,
+        ).toBe(204);
+        await wait(300);
+        const text = lines.join('');
+        expect(text).toContain('/v1/swipe/now');
+        for (const needle of [
+          secret,
+          'giraffe slow walk',
+          viewer.id,
+          ...crowdOf.map((other) => other.id),
+        ]) {
+          expect(text).not.toContain(needle);
+        }
+      } finally {
+        vi.restoreAllMocks();
+        arrange();
+        root.level = quiet;
+      }
+    }, 60_000);
 
     it('ends the choices when either availability ends, and with the account', async () => {
       const [a, b, c] = [await person(), await person(), await person()];

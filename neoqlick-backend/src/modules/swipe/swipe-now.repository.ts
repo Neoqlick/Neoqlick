@@ -62,7 +62,8 @@ export class SwipeNowRepository implements ProfileLock, OnModuleInit {
   /**
    * Refuses (409 `NOW_ACTIVE`) a change of the person's gender, `seeking`, age range, country or
    * "only my country" while their availability is on; the same value passes. The account row is
-   * locked first, then the profile row, then the availability is read: the order of a start.
+   * locked first, then the profile row, then the availability is read: the order of a start. The
+   * team's correction of an age (`byTeam`) passes instead and ends the availability.
    */
   async assertUnlocked(
     tx: Prisma.TransactionClient,
@@ -95,6 +96,12 @@ export class SwipeNowRepository implements ProfileLock, OnModuleInit {
       (changes.ageMin !== undefined && changes.ageMin !== profile?.ageMin) ||
       (changes.ageMax !== undefined && changes.ageMax !== profile?.ageMax) ||
       (changes.sameCountry !== undefined && changes.sameCountry !== profile?.sameCountry);
+    if (differs && changes.byTeam) {
+      // The team's correction is not the member's probing: it goes through, and what the member
+      // shows changed, so the availability ends with it (a row the team hid is not read here).
+      await tx.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
+      return;
+    }
     if (differs) {
       throw new ConflictException({
         detail: 'Stop Now first: your filters cannot change while it is on',
@@ -166,16 +173,16 @@ export class SwipeNowRepository implements ProfileLock, OnModuleInit {
     });
   }
 
-  /** Stops Now: the row goes, unless the team hid it: then only the line is blanked. */
+  /**
+   * Stops Now: the row goes, unless the team hid it: then only the line is blanked. Each statement
+   * decides on the row as it stands when it runs (a row the job deleted or the team hid in
+   * between is judged again), so any interleaving ends right and it never throws.
+   */
   async stop(userId: string): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const row = await tx.swipeAvailability.findUnique({ where: { userId } });
-      if (!row) return;
-      if (row.hiddenAt) {
-        await tx.swipeAvailability.update({ where: { userId }, data: { line: null } });
-      } else {
-        await tx.swipeAvailability.delete({ where: { userId } });
-      }
+    await this.prisma.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
+    await this.prisma.swipeAvailability.updateMany({
+      where: { userId, hiddenAt: { not: null } },
+      data: { line: null },
     });
   }
 
