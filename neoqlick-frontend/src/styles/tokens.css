@@ -129,7 +129,8 @@
 /*
  * Dark theme (decision 34): over the night colours. It applies when the person chose it
  * (data-theme="dark", from the theme cookie) or, with no choice, when the system asks for it. The
- * two blocks below (screen only: a printed page stays light) hold the same values; src/styles/tokens.test.ts keeps them identical.
+ * two blocks below (screen only: a printed page stays light) hold the same values;
+ * src/styles/tokens.test.ts keeps them identical.
  */
 @media screen {
   :root[data-theme='dark'] {
