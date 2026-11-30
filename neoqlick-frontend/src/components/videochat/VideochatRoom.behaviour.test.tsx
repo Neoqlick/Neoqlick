@@ -1542,6 +1542,37 @@ describe('what the room may start by itself, and what a retry keeps until it is 
     expect(count('join')).toBe(joins);
   });
 
+  /** The socket drops and the room connects again: the new socket says it is ready. */
+  async function reconnect() {
+    const sockets = FakeSocket.instances.length;
+    await act(async () => FakeSocket.instances.at(-1)!.onclose?.());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(FakeSocket.instances.length).toBe(sockets + 1);
+    const next = FakeSocket.instances.at(-1)!;
+    await act(async () => next.serverSays({ type: 'ready', refs: true }));
+    return next.sent.map((line) => JSON.parse(line) as { type: string });
+  }
+
+  it('a connection lost while a contact rings: the ring goes and the reconnection searches once', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await ring();
+    expect(button('accept')).toBeDefined();
+    const sent = await reconnect();
+    expect(button('accept')).toBeUndefined();
+    expect(sent.filter((message) => message.type === 'join')).toHaveLength(1);
+  });
+
+  it('a connection lost while calling a contact: the reconnection searches for nobody', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says({ type: 'calling', callId: CALL, partner: { nickname: null } });
+    const sent = await reconnect();
+    expect(sent.filter((message) => message.type === 'join')).toHaveLength(0);
+  });
+
   it('after 60 s without an answer the room stays stopped through a reconnection', async () => {
     await inCall();
     await click('block');
