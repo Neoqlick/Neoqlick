@@ -4,9 +4,10 @@ import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { CruisingMap } from '@/components/cruising/CruisingMap';
 import { OnboardingTour } from '@/components/cruising/OnboardingTour';
-import { getCruisingStatus, type CruisingStatus } from '@/lib/api/cruising';
+import { getCruisingOverview, getCruisingStatus, type CruisingStatus } from '@/lib/api/cruising';
 import { getCurrentUser } from '@/lib/auth/session';
 import { alertsEndpoint } from '@/lib/cruising-community';
+import { boundsOf } from '@/lib/cruising-map';
 import { suggestionsBbox } from '@/lib/cruising-stats';
 import {
   activeEndpoint,
@@ -50,11 +51,17 @@ export default async function CruisingMapPage({ params, searchParams }: PageProp
   const query = await searchParams;
   const t = await getTranslations({ locale, namespace: 'Cruising.map' });
   const onHost = (await requestWebapp()) === 'cruising';
-  const initial = parseMapView({
+  const asked = parseMapView({
     lat: firstParam(query.lat),
     lng: firstParam(query.lng),
     zoom: firstParam(query.zoom),
   });
+  // Without a view in the address the map opens on the places there are: their box is worked out
+  // here, so it is fitted before the first tile is asked for (a stored view of the tab wins in the
+  // browser).
+  const initial = asked.located
+    ? asked
+    : { ...asked, bounds: boundsOf((await getCruisingOverview()) ?? []) };
   // "Active now" is only for members who have entered; signed out, nothing about
   // presence is asked for.
   let entered = false;

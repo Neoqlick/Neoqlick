@@ -1,0 +1,239 @@
+/*
+ * Cruising's places pages: the countries' tiles and the city page's filter and cards. Brand tokens
+ * only. A tile or card is one link stretched over the whole box (a pseudo-element), so the box is
+ * the click target and the screen reader meets one link.
+ */
+
+/*
+ * /places: a block per country, the biggest first. Countries with a few cities sit side by side
+ * (two columns from 48rem, three from 64rem); one with many (`.countryWide`) takes the row and
+ * lays its cities out in up to four columns. One column on phones.
+ */
+.countries {
+  display: grid;
+  grid-auto-flow: row dense;
+  gap: var(--space-8) var(--space-6);
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48rem) {
+  .countries {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .countryWide {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 64rem) {
+  .countries {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.country {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+/* A country that shares its row shows its cities in one column. */
+.country:not(.countryWide) .tiles {
+  grid-template-columns: 1fr;
+}
+
+.countryHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: var(--text-h3);
+}
+
+.countryHead a {
+  color: var(--color-ink);
+  text-decoration-color: var(--color-line-strong);
+  text-underline-offset: 0.2em;
+}
+
+.countryHead a:hover {
+  color: var(--color-brand-dark);
+}
+
+.countryCount {
+  color: var(--color-slate);
+  font-family: var(--font-family-body);
+  font-size: var(--text-ui);
+  font-weight: 400;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 40rem) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 48rem) {
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.tile,
+.placeCard {
+  position: relative;
+  transition: border-color 0.15s ease;
+}
+
+li.tile {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 3.5rem;
+}
+
+.tile:hover,
+.placeCard:hover {
+  border-color: var(--color-brand);
+}
+
+.tileName {
+  font-weight: 600;
+}
+
+.tileCount {
+  flex: none;
+  color: var(--color-slate);
+  font-size: var(--text-ui);
+}
+
+/* The one link of a tile or card, stretched over all of it. */
+.cover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+}
+
+.cover:hover {
+  color: var(--color-brand-dark);
+}
+
+.cover:focus-visible {
+  outline: none;
+}
+
+.cover:focus-visible::after {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.moreCities {
+  color: var(--color-brand-dark);
+  font-size: var(--text-ui);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile,
+  .placeCard {
+    transition: none;
+  }
+}
+
+/* The city page's type filter: links, so it works without JavaScript. */
+.filter {
+  margin: var(--space-4) 0 0;
+}
+
+.filterList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filterLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1.5px solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-white);
+  color: var(--color-ink);
+  font-size: var(--text-ui);
+  text-decoration: none;
+}
+
+.filterLink:hover {
+  border-color: var(--color-brand);
+}
+
+.filterLink:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.filterLink[aria-current='page'] {
+  border-color: var(--color-brand-dark);
+  background: var(--color-brand-dark);
+  color: var(--color-white);
+  font-weight: 600;
+}
+
+.filterCount {
+  margin-inline-start: var(--space-2);
+  opacity: 0.8;
+}
+
+.cityMapBlock {
+  margin: var(--space-4) 0 0;
+}
+
+/* A place's card: the name is the link, the line under it says what and how it is rated. */
+.placeName {
+  font-size: var(--text-body);
+}
+
+/* The invitation to write a first review: one line over the list. */
+.invite {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-blush);
+  color: var(--color-ink);
+  font-size: var(--text-ui);
+}
+
+.empty {
+  margin: var(--space-4) 0 0;
+}

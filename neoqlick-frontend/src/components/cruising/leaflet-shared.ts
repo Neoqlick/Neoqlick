@@ -1,8 +1,8 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import type { CruisingSpotType } from '@/lib/cruising';
+import { WORLD_VIEW, type CruisingSpotType, type MapBounds } from '@/lib/cruising';
+import { FIT_MAX_ZOOM, MAP_MAX_ZOOM, MAP_MIN_ZOOM } from '@/lib/cruising-map';
 import styles from './Cruising.module.css';
-import community from './CruisingCommunity.module.css';
 
 /**
  * What the two Leaflet maps (the big one and a spot's small one) share. Only ever loaded in the
@@ -42,49 +42,44 @@ export function spotIcon(type: CruisingSpotType): L.DivIcon {
   });
 }
 
-/**
- * The marker of a spot with someone there now: the type's marker with a pulsing ring
- * and the count. Only built for members who have entered.
- */
-export function activeSpotIcon(type: CruisingSpotType, here: number): L.DivIcon {
-  const count = here > 99 ? '99+' : String(Math.max(0, Math.floor(here)));
-  return L.divIcon({
-    className: `${styles.marker} ${styles[`marker${type}`] ?? ''} ${styles.markerActive ?? ''}`,
-    html: `${TYPE_GLYPH[type]}<span class="${styles.activeCount ?? ''}">${count}</span>`,
-    iconSize: [MARKER_SIZE, MARKER_SIZE],
-    iconAnchor: [MARKER_SIZE / 2, MARKER_SIZE / 2],
-    popupAnchor: [0, -MARKER_SIZE / 2],
-  });
+/** Whether the visitor asked for less motion: the map then moves without animating. */
+export function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    : false;
 }
 
 /**
- * The marker of a spot with active safety alerts: the spot's marker (with the active
- * ring when someone is there) and a warning badge with the count. Only built for entered members.
+ * A base map with OpenStreetMap's tiles and attribution. It opens on `bounds` when given (fitted
+ * before any tile is asked for, so there is no jump), else on `center` and `zoom`.
  */
-export function alertSpotIcon(type: CruisingSpotType, here: number, alerts: number): L.DivIcon {
-  const count = alerts > 9 ? '9+' : String(Math.max(1, Math.floor(alerts)));
-  const active = here > 0;
-  const hereCount = here > 99 ? '99+' : String(Math.max(0, Math.floor(here)));
-  return L.divIcon({
-    className: [
-      styles.marker,
-      styles[`marker${type}`] ?? '',
-      active ? (styles.markerActive ?? '') : '',
-      community.markerAlert ?? '',
-    ].join(' '),
-    html: `${TYPE_GLYPH[type]}${
-      active ? `<span class="${styles.activeCount ?? ''}">${hereCount}</span>` : ''
-    }<span class="${community.alertBadge ?? ''}">!${count === '1' ? '' : count}</span>`,
-    iconSize: [MARKER_SIZE, MARKER_SIZE],
-    iconAnchor: [MARKER_SIZE / 2, MARKER_SIZE / 2],
-    popupAnchor: [0, -MARKER_SIZE / 2],
+export function createMap(
+  element: HTMLElement,
+  center: [number, number],
+  zoom: number,
+  bounds?: MapBounds | null,
+): L.Map {
+  const calm = prefersReducedMotion();
+  const map = L.map(element, {
+    center,
+    zoom,
+    minZoom: MAP_MIN_ZOOM,
+    maxZoom: MAP_MAX_ZOOM,
+    worldCopyJump: true,
+    zoomAnimation: !calm,
+    fadeAnimation: !calm,
+    markerZoomAnimation: !calm,
   });
-}
-
-/** A base map with OpenStreetMap's tiles and attribution. */
-export function createMap(element: HTMLElement, center: [number, number], zoom: number): L.Map {
-  const map = L.map(element, { center, zoom, minZoom: 2, worldCopyJump: true });
-  L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map);
+  if (bounds) {
+    const box = L.latLngBounds([bounds.south, bounds.west], [bounds.north, bounds.east]);
+    map.fitBounds(box, { animate: false, maxZoom: FIT_MAX_ZOOM, padding: [24, 24] });
+    // Spots too far apart for the screen at the lowest zoom: open on the world instead of on
+    // the middle of their box, where there may be nothing.
+    if (map.getZoom() <= MAP_MIN_ZOOM && !map.getBounds().contains(box)) {
+      map.setView(WORLD_VIEW.center, WORLD_VIEW.zoom, { animate: false });
+    }
+  }
+  L.tileLayer(TILE_URL, { maxZoom: MAP_MAX_ZOOM, attribution: TILE_ATTRIBUTION }).addTo(map);
   return map;
 }
 
