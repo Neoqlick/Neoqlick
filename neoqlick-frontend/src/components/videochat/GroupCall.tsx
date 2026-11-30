@@ -39,7 +39,8 @@ export type GroupEvent =
   | { type: 'group-left'; memberId: string }
   | { type: 'group-signal'; from: string; data: SignalData }
   | { type: 'group-chat'; from: string; text: string }
-  | { type: 'group-contacts'; items: GroupContact[] };
+  | { type: 'group-contacts'; items: GroupContact[] }
+  | { type: 'error'; code: string };
 
 interface Link {
   pc: RTCPeerConnection;
@@ -74,7 +75,7 @@ export function GroupCall({
   mirror,
 }: {
   group: GroupState;
-  send: (message: object) => void;
+  send: (message: object) => boolean;
   /** Group messages from the socket; returns the unsubscribe. */
   subscribe: (handler: (event: GroupEvent) => void) => () => void;
   stream: MediaStream | null;
@@ -95,6 +96,9 @@ export function GroupCall({
   const [draft, setDraft] = useState('');
   const [contacts, setContacts] = useState<GroupContact[] | null>(null);
   const [reporting, setReporting] = useState<GroupMember | null>(null);
+  /** The report is sent and the dialog stays until the server answers (or the group ends). */
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
   const links = useRef(new Map<string, Link>());
   const lineId = useRef(0);
   const localVideo = useRef<HTMLVideoElement>(null);
@@ -261,6 +265,11 @@ export function GroupCall({
           case 'group-contacts':
             setContacts(event.items);
             return;
+          case 'error':
+            // A report that was refused stays in its dialog, with the reason, to send again.
+            setReportBusy(false);
+            setReportError(event.code);
+            return;
         }
       }),
     [addLine, closeLink, onSignal, subscribe],
@@ -306,6 +315,8 @@ export function GroupCall({
 
   const openReport = (member: GroupMember) => {
     setReporting(member);
+    setReportBusy(false);
+    setReportError(null);
     reportDialog.current?.showModal();
   };
 
@@ -314,14 +325,18 @@ export function GroupCall({
     if (!reporting) return;
     const form = new FormData(event.currentTarget);
     const details = String(form.get('details') ?? '').trim();
-    send({
+    const sent = send({
       type: 'group-report',
       memberId: reporting.memberId,
       reason: String(form.get('reason')),
       ...(details ? { details: details.slice(0, 1000) } : {}),
     });
-    reportDialog.current?.close();
-    event.currentTarget.reset();
+    if (!sent) {
+      setReportError('not-sent');
+      return;
+    }
+    setReportBusy(true);
+    setReportError(null);
   };
 
   const nameOf = (memberId: string) =>
@@ -491,6 +506,13 @@ export function GroupCall({
             {t('reportTitle', { name: reporting?.profile.nickname ?? tr('stranger') })}
           </h2>
           <p>{t('reportLead')}</p>
+          {reportError ? (
+            <p className={room.noticeError} role="alert">
+              {reportError === 'rate-limited'
+                ? `${tr('reportNotSent')} ${tr('rateLimited')}`
+                : tr('reportNotSent')}
+            </p>
+          ) : null}
           <label className={room.label} htmlFor="videochat-group-report-reason">
             {tr('reportReason')}
           </label>
@@ -519,7 +541,7 @@ export function GroupCall({
             >
               {tr('reportCancel')}
             </button>
-            <button type="submit" className={room.danger}>
+            <button type="submit" className={room.danger} disabled={reportBusy}>
               {tr('reportSend')}
             </button>
           </div>

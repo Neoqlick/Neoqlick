@@ -50,10 +50,10 @@ type ServerMessage =
   | { type: 'typing'; on: boolean }
   | { type: 'react'; emoji: string }
   | { type: 'partner-left' }
-  | { type: 'reported' }
-  | { type: 'blocked' }
+  | { type: 'reported'; ref?: string }
+  | { type: 'blocked'; ref?: string }
   | { type: 'suspended' }
-  | { type: 'liked' }
+  | { type: 'liked'; ref?: string }
   | { type: 'mutual'; nickname: string | null }
   | { type: 'calling'; callId: string; partner: PartnerProfile }
   | { type: 'incoming'; callId: string; partner: PartnerProfile }
@@ -109,6 +109,9 @@ type NoticeKey =
   | 'noPartner'
   | 'blockFailed'
   | 'targetGone'
+  | 'reportNotSent'
+  | 'reportConnection'
+  | 'reportCannotSend'
   | 'reportFailed'
   | 'reportBlockFailed'
   | 'rateLimited'
@@ -377,10 +380,34 @@ export function VideochatRoom({
   const reportDialog = useRef<HTMLDialogElement>(null);
   /** The call a Block, Like or Next is about (the server's opaque reference; none from an old one). */
   const callRef = useRef<string | undefined>(undefined);
+  /** The references this connection was given (an answer naming one of them is about that call). */
+  const seenRefs = useRef(new Set<string>());
+  const isEarlier = useCallback(
+    (ref: string | undefined) => !!ref && ref !== callRef.current && seenRefs.current.has(ref),
+    [],
+  );
   /** The call the open report dialog is about: kept from the moment it was opened. */
   const reportRef = useRef<string | undefined>(undefined);
   /** The person has changed since the dialog was opened: it says so. */
   const [reportElsewhere, setReportElsewhere] = useState(false);
+  /** The report is sent and the dialog stays until the server answers: nothing is lost silently. */
+  const reportPending = useRef(false);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportError, setReportError] = useState<NoticeKey | null>(null);
+  const reportForm = useRef<HTMLFormElement>(null);
+  const closeReport = useCallback(() => {
+    reportPending.current = false;
+    setReportBusy(false);
+    setReportError(null);
+    reportDialog.current?.close();
+    reportForm.current?.reset();
+  }, []);
+  const failReport = useCallback((key: NoticeKey) => {
+    if (!reportPending.current) return;
+    reportPending.current = false;
+    setReportBusy(false);
+    setReportError(key);
+  }, []);
   const chatEnd = useRef<HTMLDivElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const socket = useRef<WebSocket | null>(null);
@@ -406,10 +433,10 @@ export function VideochatRoom({
     setRinging(ring);
   }, []);
 
-  const send = useCallback((message: object) => {
-    if (socket.current?.readyState === WebSocket.OPEN) {
-      socket.current.send(JSON.stringify(message));
-    }
+  const send = useCallback((message: object): boolean => {
+    if (socket.current?.readyState !== WebSocket.OPEN) return false;
+    socket.current.send(JSON.stringify(message));
+    return true;
   }, []);
 
   /** An emoji floats up over the partner's video for a moment. */
@@ -586,7 +613,10 @@ export function VideochatRoom({
         case 'ready':
           // A new connection knows no earlier call.
           callRef.current = undefined;
-          reportRef.current = undefined;
+          // The open report keeps its reference: the new connection answers it "gone", it never
+          // falls to whoever is met next. One without a reference cannot be sent after this.
+          setReportElsewhere(true);
+          failReport('reportConnection');
           reconnectAttempt.current = 0;
           setNotice(null);
           if (pendingGroup.current) {
@@ -618,7 +648,12 @@ export function VideochatRoom({
           return;
         case 'matched':
           callRef.current = message.ref;
-          if (reportDialog.current?.open) setReportElsewhere(true);
+          if (message.ref) {
+            seenRefs.current.add(message.ref);
+            if (seenRefs.current.size > 20)
+              seenRefs.current.delete(seenRefs.current.values().next().value as string);
+          }
+          setReportElsewhere(true);
           buzz(120);
           setWeak(false);
           setRing(null);
@@ -675,6 +710,12 @@ export function VideochatRoom({
           return;
         case 'reported':
         case 'blocked':
+          if (message.type === 'reported') closeReport();
+          // About a call that is not the latest: only said, nothing else changes.
+          if (isEarlier(message.ref)) {
+            setNotice({ key: message.type, tone: 'info' });
+            return;
+          }
           if (groupRef.current) {
             // Reported or blocked from a group: out of it, and stopped.
             enterGroup(null);
@@ -739,6 +780,7 @@ export function VideochatRoom({
           return;
         }
         case 'liked':
+          if (isEarlier(message.ref)) return;
           setLiked(true);
           setNotice({ key: 'liked', tone: 'info' });
           return;
@@ -779,6 +821,15 @@ export function VideochatRoom({
           shutdown('closed');
           return;
         case 'error':
+          if (reportPending.current) {
+            if (message.code === 'report-block-failed') closeReport();
+            else if (message.code === 'rate-limited') failReport('rateLimited');
+            else if (message.code === 'target-gone') failReport('targetGone');
+            else if (message.code === 'report-failed') failReport('reportFailed');
+            else if (message.code === 'no-partner' || message.code === 'not-in-group') {
+              failReport('noPartner');
+            }
+          }
           if (message.code === 'replaced') {
             setNotice({ key: 'replaced', tone: 'error' });
             shutdown('closed');
@@ -789,6 +840,19 @@ export function VideochatRoom({
             message.code === 'report-failed' ||
             message.code === 'report-block-failed'
           ) {
+            // About a call that is not the latest: only said (the report dialog has its own).
+            if (isEarlier(message.ref)) {
+              setNotice({
+                key:
+                  message.code === 'block-failed'
+                    ? 'blockFailed'
+                    : message.code === 'report-failed'
+                      ? 'reportFailed'
+                      : 'reportBlockFailed',
+                tone: 'error',
+              });
+              return;
+            }
             if (message.ref) callRef.current = message.ref;
             // Nothing was promised: out of the call or group, stopped, no search. Block and
             // Report stay on for the same person (the server keeps them apart meanwhile).
@@ -821,12 +885,18 @@ export function VideochatRoom({
             setNotice({ key: 'ticketError', tone: 'error' });
             shutdown('closed');
           }
+          if (groupRef.current) {
+            for (const listener of groupListeners.current) listener(message);
+          }
           return;
       }
     },
     [
       closePeer,
+      closeReport,
+      isEarlier,
       enterGroup,
+      failReport,
       float,
       notify,
       onSignal,
@@ -1258,9 +1328,14 @@ export function VideochatRoom({
 
   const sendReport = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // Without a reference nobody can say who it was about once the person has changed: not sent.
+    if (!reportRef.current && reportElsewhere) {
+      setReportError('reportCannotSend');
+      return;
+    }
     const form = new FormData(event.currentTarget);
     const details = String(form.get('details') ?? '').trim();
-    send(
+    const sent = send(
       withRef(
         {
           type: 'report',
@@ -1270,8 +1345,14 @@ export function VideochatRoom({
         reportRef.current,
       ),
     );
-    reportDialog.current?.close();
-    event.currentTarget.reset();
+    if (!sent) {
+      setReportError('reportNotSent');
+      return;
+    }
+    // The dialog stays, with the reason, until the server says it was stored or why not.
+    reportPending.current = true;
+    setReportBusy(true);
+    setReportError(null);
   };
 
   const inRoom = online || phase === 'stopped';
@@ -1615,6 +1696,9 @@ export function VideochatRoom({
               onClick={() => {
                 reportRef.current = callRef.current;
                 setReportElsewhere(false);
+                setReportError(null);
+                setReportBusy(false);
+                reportPending.current = false;
                 reportDialog.current?.showModal();
               }}
               disabled={!hadPartner || !inRoom}
@@ -1714,7 +1798,7 @@ export function VideochatRoom({
             className={styles.dialog}
             aria-labelledby="videochat-report-title"
           >
-            <form onSubmit={sendReport} className={styles.dialogForm}>
+            <form ref={reportForm} onSubmit={sendReport} className={styles.dialogForm}>
               <h2 id="videochat-report-title" className={styles.dialogTitle}>
                 {t('reportTitle')}
               </h2>
@@ -1722,6 +1806,15 @@ export function VideochatRoom({
               {reportElsewhere ? (
                 <p className={styles.notice} role="note">
                   {t('reportAboutPrevious')}
+                </p>
+              ) : null}
+              {reportError ? (
+                <p className={styles.noticeError} role="alert">
+                  {reportError === 'reportNotSent' ||
+                  reportError === 'reportConnection' ||
+                  reportError === 'reportCannotSend'
+                    ? t(reportError)
+                    : `${t('reportNotSent')} ${t(reportError)}`}
                 </p>
               ) : null}
               <label className={styles.label} htmlFor="videochat-report-reason">
@@ -1745,14 +1838,10 @@ export function VideochatRoom({
                 className={styles.select}
               />
               <div className={styles.dialogActions}>
-                <button
-                  type="button"
-                  className={styles.secondary}
-                  onClick={() => reportDialog.current?.close()}
-                >
+                <button type="button" className={styles.secondary} onClick={closeReport}>
                   {t('reportCancel')}
                 </button>
-                <button type="submit" className={styles.danger}>
+                <button type="submit" className={styles.danger} disabled={reportBusy}>
                   {t('reportSend')}
                 </button>
               </div>

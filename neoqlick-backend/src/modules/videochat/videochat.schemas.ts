@@ -294,10 +294,11 @@ export type ServerMessage =
   | { type: 'typing'; on: boolean }
   | { type: 'react'; emoji: (typeof REACTIONS)[number] }
   | { type: 'partner-left' }
-  | { type: 'reported' }
-  | { type: 'blocked' }
+  /** `ref`: with a block or report by reference, the call it was about. */
+  | { type: 'reported'; ref?: string }
+  | { type: 'blocked'; ref?: string }
   | { type: 'suspended' }
-  | { type: 'liked' }
+  | { type: 'liked'; ref?: string }
   /** We liked each other: contacts now. */
   | { type: 'mutual'; nickname: string | null }
   /** Ringing a contact; `incoming` is what they get. */

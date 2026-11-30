@@ -300,7 +300,8 @@ describe('block while a call is being set up', () => {
     await liking;
     expect(a.count('mutual')).toBe(0);
     expect(b.count('mutual')).toBe(0);
-    expect(a.count('liked')).toBe(0);
+    // Answered like any like: nobody learns of the block from it.
+    expect(a.count('liked')).toBe(1);
   });
 
   it.each(DIRECTIONS)('ringing call: %s ends it for both', async (_n, blocker, blocked) => {
@@ -1039,5 +1040,218 @@ describe('two reports of one person with different reasons', () => {
       (call) => (call as unknown as [{ reason: string }])[0].reason,
     );
     expect(reasons.toSorted()).toEqual(['MINOR', 'SPAM']);
+  });
+});
+
+type Internals = { refs: Map<string, unknown>; former: Map<string, unknown> };
+const internals = (f: Fixture, client: { socket: unknown }) =>
+  f.connectionOf(client.socket) as unknown as Internals;
+
+const ref = (client: { last(type: string): Record<string, unknown> }) =>
+  client.last('matched').ref as string;
+const reportedTo = (f: Fixture) =>
+  f.service.report.mock.calls.map(
+    (call) => (call as unknown as [{ reportedId: string }])[0].reportedId,
+  );
+
+describe('what a reference promises', () => {
+  it('a report by reference keeps the lines of that call, not the later one', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const first = ref(a);
+    await a.send({ type: 'chat', text: 'one' });
+    await b.send({ type: 'chat', text: 'from b' });
+    const c = await f.signIn(C);
+    await c.send({ type: 'join' });
+    await a.send({ type: 'next' });
+    await a.send({ type: 'chat', text: 'two' });
+    await a.send({ type: 'report', reason: 'SPAM', ref: first });
+    const sent = (f.service.report.mock.calls[0] as unknown as [unknown])[0] as {
+      transcript: { text: string }[];
+    };
+    expect(sent.transcript.map((line) => line.text)).toEqual(['one', 'from b']);
+  });
+
+  it('the other side of a call that ended also loses its reference after 5 minutes', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const theirs = ref(b);
+    await a.send({ type: 'leave' });
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now');
+    clock.mockReturnValue(now + 6 * 60_000);
+    await b.send({ type: 'report', reason: 'SPAM', ref: theirs });
+    clock.mockRestore();
+    expect(f.service.report).not.toHaveBeenCalled();
+    expect(b.last('error')).toMatchObject({ code: 'target-gone' });
+  });
+
+  it('a Next for an ended call, with nobody there now, still searches', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const first = ref(a);
+    await b.send({ type: 'leave' });
+    await a.send({ type: 'next', ref: first });
+    expect(f.waiting()).toBe(1);
+  });
+
+  it('a hidden invitation cannot be accepted even if the block between them is gone', async () => {
+    const { f, clients } = await group([A, B]);
+    const c = await f.signIn(C);
+    f.blockedElsewhere(B, C);
+    await clients[0]!.send({ type: 'group-invite', contactId: C });
+    const groupId = (clients[0]!.last('group') as { groupId: string }).groupId;
+    f.participantOf(B).blocked.delete(C);
+    f.participantOf(C).blocked.delete(B);
+    await c.send({ type: 'group-answer', groupId, accept: true });
+    expect(c.count('group')).toBe(0);
+  });
+
+  it('a contact who leaves ends the hidden invitation as for any invitation, hearing nothing', async () => {
+    const { f, clients } = await group([A, B]);
+    const c = await f.signIn(C);
+    f.blockedElsewhere(B, C);
+    await clients[0]!.send({ type: 'group-invite', contactId: C });
+    f.gateway.disconnected(f.connectionOf(c.socket));
+    expect(clients[0]!.last('group-invite-ended')).toMatchObject({ reason: 'offline' });
+    expect(c.count('group-invite-ended')).toBe(0);
+  });
+
+  it('two reports of two people, both being written, are both stored', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const first = ref(a);
+    const c = await f.signIn(C);
+    await c.send({ type: 'join' });
+    const write = deferred<void>();
+    f.service.block.mockImplementationOnce(() => write.promise);
+    const slow = a.send({ type: 'report', reason: 'SPAM', ref: first });
+    await a.send({ type: 'next' });
+    await a.send({ type: 'report', reason: 'SPAM', ref: ref(a) });
+    write.resolve();
+    await slow;
+    expect(reportedTo(f).toSorted()).toEqual([B, C].toSorted());
+  });
+
+  it('after a failed write the same reference comes back, and it lasts 5 more minutes', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const first = ref(a);
+    await a.send({ type: 'leave' });
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now');
+    clock.mockReturnValue(now + 4.5 * 60_000);
+    f.service.block.mockRejectedValue(new Error('db down'));
+    await a.send({ type: 'block', ref: first });
+    expect(a.last('error').ref).toBe(first);
+    clock.mockReturnValue(now + 9 * 60_000);
+    writesWork(f);
+    await a.send({ type: 'block', ref: first });
+    clock.mockRestore();
+    expect(f.service.block).toHaveBeenCalledWith(A, B);
+    expect(a.count('blocked')).toBe(1);
+  });
+
+  it('references of calls that ran out are forgotten when a new one is made', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    await a.send({ type: 'leave' });
+    expect(internals(f, a).refs.size).toBe(1);
+    const clock = vi.spyOn(Date, 'now');
+    clock.mockReturnValue(Date.now() + 6 * 60_000);
+    const c = await f.signIn(C);
+    await a.send({ type: 'join' });
+    await c.send({ type: 'join' });
+    clock.mockRestore();
+    expect(internals(f, a).refs.size).toBe(1);
+  });
+});
+
+const setupStale = async () => {
+  const f = setup();
+  const { a } = await f.pair(A, B);
+  const first = a.last('matched').ref as string;
+  const c = await f.signIn(C);
+  await c.send({ type: 'join' });
+  await a.send({ type: 'next' });
+  return { f, a, c, first };
+};
+
+describe('an answer about a previous person leaves the current call alone', () => {
+  it('a report names its call and ends nothing', async () => {
+    const { a, c, first } = await setupStale();
+    await a.send({ type: 'report', reason: 'MINOR', ref: first });
+    expect(a.last('reported')).toMatchObject({ ref: first });
+    expect(c.count('partner-left')).toBe(0);
+  });
+
+  it('a block names its call and ends nothing', async () => {
+    const { a, c, first } = await setupStale();
+    await a.send({ type: 'block', ref: first });
+    expect(a.last('blocked')).toMatchObject({ ref: first });
+    expect(c.count('partner-left')).toBe(0);
+  });
+
+  it('a failed write names its call and ends nothing either', async () => {
+    const { f, a, c, first } = await setupStale();
+    f.service.block.mockRejectedValue(new Error('db down'));
+    await a.send({ type: 'block', ref: first });
+    expect(a.last('error')).toMatchObject({ code: 'block-failed', ref: first });
+    expect(c.count('partner-left')).toBe(0);
+  });
+
+  it('a like names its call, and a like to someone blocked is answered the same way', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const first = a.last('matched').ref as string;
+    await a.send({ type: 'like', ref: first });
+    expect(a.last('liked')).toMatchObject({ ref: first });
+    expect(f.service.like).toHaveBeenCalledTimes(1);
+    f.blockedElsewhere(B, A);
+    await a.send({ type: 'like', ref: first });
+    expect(a.count('liked')).toBe(2);
+    expect(a.last('liked')).toMatchObject({ ref: first });
+    expect(f.service.like).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a member who left the group can still be reported or blocked for 5 minutes', () => {
+  it('reported by member id after they left', async () => {
+    const { f, clients } = await group([A, B, C]);
+    const a = clients[0]!;
+    await clients[1]!.send({ type: 'group-chat', text: 'hola' });
+    const target = f.connectionOf(clients[1]!.socket)!;
+    await clients[1]!.send({ type: 'group-leave' });
+    await a.send({ type: 'group-report', memberId: target.id, reason: 'MINOR' });
+    expect(f.service.report).toHaveBeenCalledTimes(1);
+    const sent = (f.service.report.mock.calls[0] as unknown as [unknown])[0] as {
+      reportedId: string;
+      transcript: { text: string }[];
+    };
+    expect(sent.reportedId).toBe(B);
+    expect(sent.transcript.map((line) => line.text)).toEqual(['hola']);
+    expect(a.count('error')).toBe(0);
+  });
+
+  it('after the person leaves the group themselves, the others stay reportable', async () => {
+    const { f, clients } = await group([A, B, C]);
+    const a = clients[0]!;
+    const target = f.connectionOf(clients[1]!.socket)!;
+    await a.send({ type: 'group-leave' });
+    await a.send({ type: 'group-block', memberId: target.id });
+    expect(f.service.block).toHaveBeenCalledWith(A, B);
+  });
+
+  it('not after 5 minutes', async () => {
+    const { f, clients } = await group([A, B, C]);
+    const a = clients[0]!;
+    const target = f.connectionOf(clients[1]!.socket)!;
+    await clients[1]!.send({ type: 'group-leave' });
+    const clock = vi.spyOn(Date, 'now');
+    clock.mockReturnValue(Date.now() + 6 * 60_000);
+    await a.send({ type: 'group-report', memberId: target.id, reason: 'MINOR' });
+    clock.mockRestore();
+    expect(f.service.report).not.toHaveBeenCalled();
+    expect(a.last('error')).toMatchObject({ code: 'not-in-group' });
   });
 });
