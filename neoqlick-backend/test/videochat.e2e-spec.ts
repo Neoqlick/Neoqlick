@@ -338,9 +338,9 @@ describe('Video chat (e2e)', () => {
     expect(await ana.next('matched')).toEqual({
       type: 'matched',
       initiator: false,
-      // Entry copied the account's username into the profile (architecture 5.5).
+      // Hidden until the person shows it (architecture 5.5).
       partner: {
-        nickname: nick('Ben'),
+        nickname: null,
         gender: null,
         country: null,
         language: null,
@@ -771,7 +771,7 @@ describe('Video chat (e2e)', () => {
     fay.send({ type: 'like' });
     await fay.next('liked');
     expect(await eva.next('mutual')).toEqual({ type: 'mutual', nickname: nick('Fay') });
-    expect(await fay.next('mutual')).toEqual({ type: 'mutual', nickname: nick('Eva') });
+    expect(await fay.next('mutual')).toEqual({ type: 'mutual', nickname: null });
     const contacts = await request(server())
       .get('/v1/videochat/contacts')
       .set(users.eva!.auth)
@@ -806,7 +806,7 @@ describe('Video chat (e2e)', () => {
     expect(await eva.next('matched')).toMatchObject({ initiator: true });
     expect(await fay.next('matched')).toMatchObject({
       initiator: false,
-      partner: { nickname: nick('Eva') },
+      partner: { nickname: null },
     });
 
     // Only contacts can call.
@@ -1091,13 +1091,9 @@ describe('Video chat (e2e)', () => {
         .attach('file', photo, 'me.jpg');
     await onboard('kim');
     await onboard('lia');
-    // A person who hides their name can't send a verification paper (it carries the name).
-    await request(server())
-      .put('/v1/videochat/profile')
-      .set(users.kim!.auth)
-      .send({ ...nickProfile(nick('Kim')), nickname: null })
-      .expect(200);
-    await upload('kim').expect(409);
+    // The paper carries the account's username, also while partners don't see it.
+    const sentPhoto = await upload('kim').expect(201);
+    expect(sentPhoto.body.verification).toEqual({ status: 'PENDING', note: null });
     await request(server())
       .put('/v1/videochat/profile')
       .set(users.kim!.auth)
@@ -1109,8 +1105,6 @@ describe('Video chat (e2e)', () => {
       .send(nickProfile(nick('Lia')))
       .expect(200);
 
-    const sentPhoto = await upload('kim').expect(201);
-    expect(sentPhoto.body.verification).toEqual({ status: 'PENDING', note: null });
     await request(server()).get('/v1/videochat/verification/file').set(users.kim!.auth).expect(200);
     await request(server())
       .get('/v1/admin/videochat/verifications')
