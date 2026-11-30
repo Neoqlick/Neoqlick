@@ -403,7 +403,19 @@ export function parseCoordinate(
   return roundCoordinate(number);
 }
 
-export type MapView = { center: [number, number]; zoom: number; located: boolean };
+/** A box on the map; `east` goes past 180 when the box crosses the antimeridian. */
+export type MapBounds = { south: number; west: number; north: number; east: number };
+
+/**
+ * Where the map opens. `located`: the address asked for it (`?lat=&lng=`). `bounds`: the box to
+ * fit instead of `center` and `zoom` (the LIVE spots, see `lib/cruising-map.ts`).
+ */
+export type MapView = {
+  center: [number, number];
+  zoom: number;
+  located: boolean;
+  bounds?: MapBounds | null;
+};
 
 /** The whole world, until the person asks for somewhere. */
 export const WORLD_VIEW: MapView = { center: [30, 10], zoom: 2, located: false };

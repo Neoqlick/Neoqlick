@@ -388,7 +388,10 @@
       "safetyLegend": "Sicherheitswarnung",
       "tagsFilter": "Wie es dort ist",
       "tagsChosen": "{count, plural, one {Wie es dort ist · # gewählt} other {Wie es dort ist · # gewählt}}",
-      "tagsLegend": "Nur Orte mit all diesen Merkmalen zeigen"
+      "tagsLegend": "Nur Orte mit all diesen Merkmalen zeigen",
+      "groupLabel": "{count, plural, one {# Ort, zoome hinein} other {# Orte, zoome hinein}}",
+      "stackLabel": "{count, plural, one {# Ort am selben Punkt, Liste anzeigen} other {# Orte am selben Punkt, Liste anzeigen}}",
+      "stackTitle": "{count, plural, one {# Ort hier} other {# Orte hier}}"
     },
     "search": {
       "label": "Stadt oder Ort suchen",
@@ -514,7 +517,16 @@
       "activeNone": "Gerade ist an diesen Orten niemand eingecheckt.",
       "hereNow": "{count, plural, one {# gerade hier} other {# gerade hier}}",
       "spotsTitle": "Orte",
-      "roomLink": "Chat von {city} öffnen"
+      "roomLink": "Chat von {city} öffnen",
+      "filterLabel": "Nach Art filtern",
+      "filterAll": "Alle",
+      "filterEmpty": "Hier gibt es keine Orte dieser Art.",
+      "filterClear": "Alle Orte anzeigen",
+      "mapLabel": "Karte der Orte in {city}",
+      "firstReviewInvite": "{count, plural, one {# Ort hier hat noch keine Bewertung. Schreib die erste.} other {# Orte hier haben noch keine Bewertung. Schreib die erste.}}",
+      "firstReviewLink": "Fang mit {name} an",
+      "seeAllCities": "Alle {count} Städte in {country}",
+      "cities": "{count, plural, one {# Stadt} other {# Städte}}"
     },
     "new": {
       "title": "Ort vorschlagen",

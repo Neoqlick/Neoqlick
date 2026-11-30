@@ -1830,7 +1830,10 @@
       "safetyLegend": "Alerta de seguridad",
       "tagsFilter": "Cómo es",
       "tagsChosen": "{count, plural, one {Cómo es · # elegida} other {Cómo es · # elegidas}}",
-      "tagsLegend": "Mostrar solo los sitios con todas estas"
+      "tagsLegend": "Mostrar solo los sitios con todas estas",
+      "groupLabel": "{count, plural, one {# lugar, acerca el mapa} other {# lugares, acerca el mapa}}",
+      "stackLabel": "{count, plural, one {# lugar en el mismo punto, mostrar la lista} other {# lugares en el mismo punto, mostrar la lista}}",
+      "stackTitle": "{count, plural, one {# lugar aquí} other {# lugares aquí}}"
     },
     "search": {
       "label": "Busca una ciudad o un lugar",
@@ -1956,7 +1959,16 @@
       "activeNone": "Ahora mismo no hay nadie en estos lugares.",
       "hereNow": "{count, plural, one {# aquí ahora} other {# aquí ahora}}",
       "spotsTitle": "Lugares",
-      "roomLink": "Abrir el chat de {city}"
+      "roomLink": "Abrir el chat de {city}",
+      "filterLabel": "Filtrar por tipo",
+      "filterAll": "Todos",
+      "filterEmpty": "Aquí no hay lugares de ese tipo.",
+      "filterClear": "Ver todos los lugares",
+      "mapLabel": "Mapa de los lugares de {city}",
+      "firstReviewInvite": "{count, plural, one {# lugar de aquí no tiene valoraciones todavía. Sé el primero en escribir una.} other {# lugares de aquí no tienen valoraciones todavía. Sé el primero en escribir una.}}",
+      "firstReviewLink": "Empieza por {name}",
+      "seeAllCities": "Las {count} ciudades de {country}",
+      "cities": "{count, plural, one {# ciudad} other {# ciudades}}"
     },
     "new": {
       "title": "Proponer un lugar",

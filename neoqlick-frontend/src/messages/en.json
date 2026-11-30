@@ -1830,7 +1830,10 @@
       "safetyLegend": "Safety alert",
       "tagsFilter": "What it’s like",
       "tagsChosen": "{count, plural, one {What it’s like · # chosen} other {What it’s like · # chosen}}",
-      "tagsLegend": "Show only spots with all of these"
+      "tagsLegend": "Show only spots with all of these",
+      "groupLabel": "{count, plural, one {# place, zoom in} other {# places, zoom in}}",
+      "stackLabel": "{count, plural, one {# place at this point, show the list} other {# places at this point, show the list}}",
+      "stackTitle": "{count, plural, one {# place here} other {# places here}}"
     },
     "search": {
       "label": "Search a city or a spot",
@@ -1956,7 +1959,16 @@
       "activeNone": "Nobody is checked in at these spots right now.",
       "hereNow": "{count, plural, one {# here now} other {# here now}}",
       "spotsTitle": "Spots",
-      "roomLink": "Open the chat of {city}"
+      "roomLink": "Open the chat of {city}",
+      "filterLabel": "Filter by type",
+      "filterAll": "All",
+      "filterEmpty": "There are no spots of that type here.",
+      "filterClear": "Show all spots",
+      "mapLabel": "Map of the places in {city}",
+      "firstReviewInvite": "{count, plural, one {# place here has no reviews yet. Be the first to write one.} other {# places here have no reviews yet. Be the first to write one.}}",
+      "firstReviewLink": "Start with {name}",
+      "seeAllCities": "All {count} cities in {country}",
+      "cities": "{count, plural, one {# city} other {# cities}}"
     },
     "new": {
       "title": "Propose a spot",
