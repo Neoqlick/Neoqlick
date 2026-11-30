@@ -1832,7 +1832,9 @@
       "tagsChosen": "{count, plural, one {Cómo es · # elegida} other {Cómo es · # elegidas}}",
       "tagsLegend": "Mostrar solo los sitios con todas estas",
       "groupLabel": "{count, plural, one {# lugar, acerca el mapa} other {# lugares, acerca el mapa}}",
+      "groupDetails": "{count, plural, one {# lugar} other {# lugares}} ({details}), acerca el mapa",
       "stackLabel": "{count, plural, one {# lugar en el mismo punto, mostrar la lista} other {# lugares en el mismo punto, mostrar la lista}}",
+      "stackDetails": "{count, plural, one {# lugar} other {# lugares}} en el mismo punto ({details}), mostrar la lista",
       "stackTitle": "{count, plural, one {# lugar aquí} other {# lugares aquí}}"
     },
     "search": {

@@ -358,17 +358,19 @@ button.marker {
   cursor: pointer;
 }
 
-/* A finger needs more than 26 px: the button's reach grows, and markers stay 44 px apart. */
+/* A finger needs more than 26 px: the button's reach grows to 48, and the clustering keeps every
+   target clear of the next (48 for a single, 44 or 52 for a group). */
 @media (pointer: coarse) {
   button.marker::before {
     content: '';
     position: absolute;
-    inset: -9px;
+    inset: -11px;
   }
 }
 
 /* A group: the count on violet, 44 px at least (52 from 100 places). */
 .groupMarker {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -487,15 +489,6 @@ button.marker {
   gap: var(--space-8);
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
   align-items: start;
-}
-
-/* The places' cards and lists are CruisingCard.module.css's. */
-.cities {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .rowActions {

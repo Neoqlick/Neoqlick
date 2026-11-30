@@ -4,7 +4,12 @@ import {
   boundsCenter,
   boundsOf,
   clusterSpots,
-  CLUSTER_MIN_GAP_PX,
+  BIG_GROUP_PX,
+  createViewMemory,
+  clearStoredView,
+  GROUP_PX,
+  SINGLE_TARGET_PX,
+  worldTurn,
   parseStoredView,
   pickInitialView,
   projectMercator,
@@ -34,10 +39,60 @@ describe('boundsOf', () => {
     expect(boundsOf([spot('a', 10, 20)])).toEqual({ south: 10, west: 20, north: 10, east: 20 });
   });
 
+  const city = {
+    madrid: spot('madrid', 40.42, -3.7),
+    berlin: spot('berlin', 52.52, 13.4),
+    sydney: spot('sydney', -33.87, 151.21),
+    sanFrancisco: spot('sf', 37.77, -122.42),
+    newYork: spot('ny', 40.71, -74.0),
+    saoPaulo: spot('sp', -23.55, -46.63),
+  };
+
+  it('keeps the plain box unless the wrapped one is clearly narrower', () => {
+    // Madrid, Berlin and Sydney: the long way round is 4° shorter, not half.
+    const europeToSydney = boundsOf([city.madrid, city.berlin, city.sydney])!;
+    expect(europeToSydney.west).toBeCloseTo(-3.7);
+    expect(europeToSydney.east).toBeCloseTo(151.21);
+    // The Americas and Sydney: wrapped is 87° against 273°.
+    const pacific = boundsOf([city.sanFrancisco, city.sydney])!;
+    expect(pacific.west).toBeCloseTo(151.21);
+    expect(pacific.east).toBeCloseTo(360 - 122.42);
+    // New York, São Paulo, Madrid: nowhere near the seam.
+    const atlantic = boundsOf([city.newYork, city.saoPaulo, city.madrid])!;
+    expect(atlantic.west).toBeCloseTo(-74);
+    expect(atlantic.east).toBeCloseTo(-3.7);
+  });
+
+  it('wraps a group of islands on both sides of the seam', () => {
+    const fiji = boundsOf([
+      spot('a', -17, 178.4),
+      spot('b', -16.8, 179.95),
+      spot('c', -16.8, -179.9),
+    ])!;
+    expect(fiji.west).toBeCloseTo(178.4);
+    expect(fiji.east).toBeCloseTo(180.1);
+    // With Madrid too, the wrapped box is not under 40%: the plain one.
+    const all = boundsOf([city.madrid, spot('c', -16.8, -179.9), spot('b', -16.8, 179.95)])!;
+    expect(all.west).toBeCloseTo(-179.9);
+    expect(all.east).toBeCloseTo(179.95);
+  });
+
   it('takes the narrow box across the antimeridian', () => {
     const box = boundsOf([spot('a', -17, 179), spot('b', -13, -172)]);
     expect(box).toEqual({ south: -17, west: 179, north: -13, east: 188 });
     expect(boundsCenter(box!)[1]).toBeCloseTo(-176.5);
+  });
+});
+
+describe('worldTurn', () => {
+  it('puts a longitude in the world copy nearest the centre', () => {
+    expect(worldTurn(179.9, -178)).toBe(-360);
+    expect(worldTurn(-179.9, 178)).toBe(360);
+    expect(worldTurn(10, 20)).toBe(0);
+    expect(worldTurn(-3.7, 0)).toBe(0);
+    expect(worldTurn(170, 190)).toBe(0);
+    expect(worldTurn(-170, 190)).toBe(360);
+    expect(Object.is(worldTurn(10, 10), 0)).toBe(true);
   });
 });
 
@@ -114,6 +169,49 @@ describe('the first view', () => {
   });
 });
 
+describe('the memory of the view', () => {
+  function fakeStorage() {
+    const data = new Map<string, string>();
+    return {
+      data,
+      setItem: (key: string, value: string) => void data.set(key, value),
+      removeItem: (key: string) => void data.delete(key),
+    };
+  }
+
+  it('remembers until "Locate me", clears what was kept and writes nothing after it', () => {
+    const storage = fakeStorage();
+    const memory = createViewMemory(storage);
+    memory.remember({ lat: 40, lng: -3, zoom: 8 });
+    expect(storage.data.has(VIEW_STORAGE_KEY)).toBe(true);
+    memory.suspend();
+    expect(storage.data.has(VIEW_STORAGE_KEY)).toBe(false);
+    // The pans and zooms after it all derive from the device's position.
+    memory.remember({ lat: 40.41, lng: -3.7, zoom: 13 });
+    memory.remember({ lat: 40.42, lng: -3.71, zoom: 14 });
+    expect(storage.data.size).toBe(0);
+    // A search result is a view of its own again.
+    memory.resume();
+    memory.remember({ lat: 48.85, lng: 2.35, zoom: 11 });
+    expect(storage.data.has(VIEW_STORAGE_KEY)).toBe(true);
+  });
+
+  it('survives a storage that throws', () => {
+    const blocked = {
+      setItem: () => {
+        throw new Error('blocked');
+      },
+      removeItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    const memory = createViewMemory(blocked);
+    expect(() => memory.remember({ lat: 1, lng: 1, zoom: 3 })).not.toThrow();
+    expect(() => memory.suspend()).not.toThrow();
+    expect(() => clearStoredView(blocked)).not.toThrow();
+  });
+});
+
 describe('clusterSpots', () => {
   const total = (items: ClusterItem<{ id: string }>[]) =>
     items.reduce((sum, item) => sum + (item.kind === 'group' ? item.count : 1), 0);
@@ -149,17 +247,21 @@ describe('clusterSpots', () => {
     expect(total(clusterSpots([spot('a', 1, 1), spot('a', 1, 1)], 5))).toBe(1);
   });
 
-  it('keeps every marker a group-width apart', () => {
+  it('keeps every target clear of the next: a single reaches 48 px, a group 44 or 52', () => {
     const spots = Array.from({ length: 300 }, (_, i) =>
       spot(`s${i}`, 40 + ((i * 17) % 50) / 100, -4 + ((i * 29) % 50) / 100),
     );
+    const width = (item: ClusterItem<{ id: string }>) =>
+      item.kind === 'single' ? SINGLE_TARGET_PX : item.count >= 100 ? BIG_GROUP_PX : GROUP_PX;
     for (const zoom of [6, 8, 10, 12]) {
       const items = clusterSpots(spots, zoom);
       for (let i = 0; i < items.length; i += 1) {
         for (let j = i + 1; j < items.length; j += 1) {
           const a = projectMercator(items[i]!.lat, items[i]!.lng, zoom);
           const b = projectMercator(items[j]!.lat, items[j]!.lng, zoom);
-          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(CLUSTER_MIN_GAP_PX - 1);
+          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(
+            (width(items[i]!) + width(items[j]!)) / 2 - 1,
+          );
         }
       }
     }

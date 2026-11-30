@@ -30,6 +30,8 @@ import {
   spotHref,
 } from '@/lib/cruising';
 import { cityFilterHref, cityTypeFilter, typeCounts } from '@/lib/cruising-places';
+import { alertCounts } from '@/lib/cruising-community';
+import { listCruisingSafetyInBox } from '@/lib/api/cruising-community';
 import { roomHref } from '@/lib/cruising-rooms';
 import { requestWebapp } from '@/lib/webapp-request';
 import { webappAlternates, webappPath } from '@/lib/webapp-seo';
@@ -102,6 +104,37 @@ async function cityPresence(
   }
 }
 
+/**
+ * The city's spots with active safety alerts, for a member who has entered; null for anyone else
+ * (nothing is asked). The same grid box as presence.
+ */
+async function cityAlerts(
+  city: CruisingCity,
+  status: CruisingStatus | null,
+): Promise<Map<string, number> | null> {
+  if (!status?.onboarded) return null;
+  try {
+    const box = gridBboxAround(city.items);
+    if (!box) return new Map();
+    const ids = new Set(city.items.map((spot) => spot.id));
+    const items = (await listCruisingSafetyInBox(box)).filter((item) => ids.has(item.spotId));
+    return alertCounts([{ items }]);
+  } catch {
+    return null;
+  }
+}
+
+/** The number beside a filter's name; read as "Park (8)", where the eye sees a gap. */
+function FilterCount({ count }: { count: number }) {
+  return (
+    <span className={places.filterCount}>
+      <span className={styles.srOnly}> (</span>
+      {count}
+      <span className={styles.srOnly}>)</span>
+    </span>
+  );
+}
+
 /** The spots of a city, best rated first; for entered members, who is there now. */
 export default async function CruisingCityPage({ params, searchParams }: PageProps) {
   const { locale: rawLocale, country: countryParam, city: citySlug } = await params;
@@ -118,7 +151,10 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
   const tm = await getTranslations({ locale, namespace: 'Cruising.spot' });
   const country = countryName(city.countryCode, locale);
   const status = await entryStatus();
-  const presence = await cityPresence(city, status);
+  const [presence, safety] = await Promise.all([
+    cityPresence(city, status),
+    cityAlerts(city, status),
+  ]);
   const active = presence ? activeSpots(city.items, presence) : [];
   const base = placeHref(city.countryCode, city.citySlug);
 
@@ -182,7 +218,7 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
                 aria-current={type ? undefined : 'page'}
               >
                 {t('filterAll')}
-                <span className={places.filterCount}>{city.items.length}</span>
+                <FilterCount count={city.items.length} />
               </Link>
             </li>
             {types.map((entry) => (
@@ -193,7 +229,7 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
                   aria-current={type === entry.type ? 'page' : undefined}
                 >
                   {tt(entry.type)}
-                  <span className={places.filterCount}>{entry.count}</span>
+                  <FilterCount count={entry.count} />
                 </Link>
               </li>
             ))}
@@ -204,6 +240,8 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
         <div className={places.cityMapBlock}>
           <CityMap
             spots={spots}
+            active={presence ? Object.fromEntries(presence) : undefined}
+            alerts={safety ? Object.fromEntries(safety) : undefined}
             spotBase={cruisingPath(locale, '/spots/', onHost)}
             label={t('mapLabel', { city: city.city })}
           />

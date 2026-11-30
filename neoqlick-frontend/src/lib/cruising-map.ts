@@ -15,9 +15,11 @@ function wrapLng(lng: number): number {
 }
 
 /**
- * The smallest box holding the points. Across the antimeridian it is the narrow one (Fiji and
- * Samoa are a box a few degrees wide, not the whole world): `west` is then positive and `east`
- * past 180, which Leaflet takes as it is. Null without a valid point.
+ * The box holding the points. Across the antimeridian a box can be narrower (Fiji and Samoa are
+ * a few degrees wide, not the whole world): `west` is then positive and `east` past 180, which
+ * Leaflet takes as it is. The plain box is kept unless the wrapped one is under 40% of its
+ * width, so Madrid and Sydney are not drawn the long way round for being 5° nearer. Null
+ * without a valid point.
  */
 export function boundsOf(points: readonly Point[]): MapBounds | null {
   const valid = points.filter(
@@ -32,19 +34,31 @@ export function boundsOf(points: readonly Point[]): MapBounds | null {
   const lngs = [...new Set(valid.map((point) => point.lng))].sort((a, b) => a - b);
   const first = lngs[0] as number;
   const last = lngs[lngs.length - 1] as number;
-  // The widest empty stretch of longitude is the one the box leaves out.
-  let gap = first + 360 - last;
+  const plain = last - first;
+  // The widest empty stretch of longitude is the one a wrapped box leaves out.
+  let gap = 0;
   let west = first;
-  let east = last;
   for (let i = 0; i < lngs.length - 1; i += 1) {
     const here = (lngs[i + 1] as number) - (lngs[i] as number);
     if (here > gap) {
       gap = here;
       west = lngs[i + 1] as number;
-      east = (lngs[i] as number) + 360;
     }
   }
-  return { south: Math.min(...lats), west, north: Math.max(...lats), east };
+  const wrapped = 360 - gap;
+  const south = Math.min(...lats);
+  const north = Math.max(...lats);
+  if (gap > 0 && wrapped < plain * 0.4) return { south, west, north, east: west + wrapped };
+  return { south, west: first, north, east: last };
+}
+
+/**
+ * The turn (−360, 0 or 360) that puts a longitude in the copy of the world nearest `centerLng`:
+ * with the world repeating, a marker at 179.9° belongs at −180.1° for a view centred on −178°.
+ */
+export function worldTurn(lng: number, centerLng: number): number {
+  const turn = Math.round((centerLng - lng) / 360) * 360;
+  return turn === 0 ? 0 : turn;
 }
 
 /** The middle of a box, longitude wrapped into −180..180. */
@@ -62,6 +76,8 @@ export const MAP_MIN_ZOOM = 2;
 export const MAP_MAX_ZOOM = 19;
 /** Opening on the spots never zooms in further than this: one spot would fill the screen. */
 export const FIT_MAX_ZOOM = 14;
+/** A box that needs less than this on the screen isn't worth fitting: the world view opens. */
+export const FIT_MIN_ZOOM = 3;
 
 export type StoredView = { lat: number; lng: number; zoom: number };
 
@@ -112,6 +128,40 @@ export function writeStoredView(
   }
 }
 
+/** Forgets the kept view. */
+export function clearStoredView(
+  storage: Pick<Storage, 'removeItem'> | undefined = safeStorage(),
+): void {
+  try {
+    storage?.removeItem(VIEW_STORAGE_KEY);
+  } catch {
+    // Blocked storage keeps nothing worth clearing.
+  }
+}
+
+/**
+ * What the map remembers of its view. After "Locate me" the view comes from the device's position,
+ * which must never be kept: `suspend` clears the key and stops writing until `resume` (a view
+ * that doesn't come from it, like a search result).
+ */
+export function createViewMemory(
+  storage: (Pick<Storage, 'setItem'> & Pick<Storage, 'removeItem'>) | undefined = safeStorage(),
+) {
+  let suspended = false;
+  return {
+    remember(view: StoredView): void {
+      if (!suspended) writeStoredView(view, storage);
+    },
+    suspend(): void {
+      suspended = true;
+      clearStoredView(storage);
+    },
+    resume(): void {
+      suspended = false;
+    },
+  };
+}
+
 function safeStorage(): Storage | undefined {
   try {
     return typeof window === 'undefined' ? undefined : window.sessionStorage;
@@ -154,9 +204,16 @@ export const projectMercator: Project = (lat, lng, zoom) => {
   };
 };
 
-/** The grid's cell, and how far apart two markers stay, in pixels (a group is 44 px wide). */
+/** The grid's cell in pixels, and the size of what a marker's target is (a single's reach is 48). */
 export const CLUSTER_CELL_PX = 64;
-export const CLUSTER_MIN_GAP_PX = 44;
+export const SINGLE_TARGET_PX = 48;
+export const GROUP_PX = 44;
+export const BIG_GROUP_PX = 52;
+/** A group of this many places is drawn bigger. */
+export const BIG_GROUP_FROM = 100;
+
+const sizeOf = (count: number) =>
+  count === 1 ? SINGLE_TARGET_PX : count >= BIG_GROUP_FROM ? BIG_GROUP_PX : GROUP_PX;
 
 export type ClusterSingle<T> = { kind: 'single'; id: string; lat: number; lng: number; spot: T };
 export type ClusterGroup<T> = {
@@ -175,12 +232,7 @@ export type ClusterGroup<T> = {
 };
 export type ClusterItem<T> = ClusterSingle<T> | ClusterGroup<T>;
 
-export type ClusterOptions = {
-  project?: Project;
-  maxZoom?: number;
-  cell?: number;
-  gap?: number;
-};
+export type ClusterOptions = { project?: Project; maxZoom?: number };
 
 type Bucket<T> = { members: T[]; lat: number; lng: number; x: number; y: number };
 
@@ -213,8 +265,7 @@ export function clusterSpots<T extends SpotPoint>(
 ): ClusterItem<T>[] {
   const project = options.project ?? projectMercator;
   const maxZoom = options.maxZoom ?? MAP_MAX_ZOOM;
-  const cell = options.cell ?? CLUSTER_CELL_PX;
-  const gap = options.gap ?? CLUSTER_MIN_GAP_PX;
+  const cell = CLUSTER_CELL_PX;
   const world = 256 * 2 ** zoom;
 
   const seen = new Set<string>();
@@ -242,9 +293,9 @@ export function clusterSpots<T extends SpotPoint>(
   };
   let buckets = [...grid.values()].map(bucket);
 
-  // Merge what is closer than `gap`, again until nothing is (a merge moves the centre).
+  // Merge what is closer than its markers are wide, again until nothing is (a merge moves the centre).
   for (let pass = 0; pass < 5 && buckets.length > 1; pass += 1) {
-    const merged = mergeNear(buckets, gap, world, bucket);
+    const merged = mergeNear(buckets, world, bucket);
     if (merged.length === buckets.length) break;
     buckets = merged;
   }
@@ -267,24 +318,26 @@ export function clusterSpots<T extends SpotPoint>(
         lng: entry.lng,
         bounds,
         spots: members,
-        stack: zoom >= maxZoom || Math.hypot(b.x - a.x, b.y - a.y) < gap,
+        stack: zoom >= maxZoom || Math.hypot(b.x - a.x, b.y - a.y) < SINGLE_TARGET_PX,
       };
     })
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-/** One pass: buckets whose centres are closer than `gap` pixels become one (connected components). */
+/** One pass: buckets whose centres are closer than their markers are wide become one. */
 function mergeNear<T extends SpotPoint>(
   buckets: Bucket<T>[],
-  gap: number,
   world: number,
   rebuild: (members: T[]) => Bucket<T>,
 ): Bucket<T>[] {
-  const columns = Math.max(1, Math.ceil(world / gap));
+  // Columns that divide the world exactly, none narrower than the biggest marker, so the seam
+  // wraps onto a whole column and a pair at most a marker apart is in neighbouring cells.
+  const columns = Math.max(1, Math.floor(world / BIG_GROUP_PX));
+  const width = world / columns;
   const cells = new Map<string, number[]>();
   const cellOf = (entry: Bucket<T>) => [
-    Math.floor(entry.x / gap) % columns,
-    Math.floor(entry.y / gap),
+    Math.floor(entry.x / width) % columns,
+    Math.floor(entry.y / width),
   ];
   buckets.forEach((entry, index) => {
     const [cx, cy] = cellOf(entry) as [number, number];
@@ -314,7 +367,8 @@ function mergeNear<T extends SpotPoint>(
           // Across the seam the world repeats: the shorter way round counts.
           const across = Math.abs(candidate.x - entry.x);
           const deltaX = Math.min(across, world - across);
-          if (Math.hypot(deltaX, candidate.y - entry.y) < gap) {
+          const reach = (sizeOf(entry.members.length) + sizeOf(candidate.members.length)) / 2;
+          if (Math.hypot(deltaX, candidate.y - entry.y) < reach) {
             parent[find(other)] = find(index);
           }
         }

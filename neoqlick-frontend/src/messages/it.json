@@ -390,7 +390,9 @@
       "tagsChosen": "{count, plural, one {Com’è · # scelta} other {Com’è · # scelte}}",
       "tagsLegend": "Mostra solo i luoghi con tutte queste caratteristiche",
       "groupLabel": "{count, plural, one {# luogo, ingrandisci} other {# luoghi, ingrandisci}}",
+      "groupDetails": "{count, plural, one {# luogo} other {# luoghi}} ({details}), ingrandisci",
       "stackLabel": "{count, plural, one {# luogo nello stesso punto, mostra l’elenco} other {# luoghi nello stesso punto, mostra l’elenco}}",
+      "stackDetails": "{count, plural, one {# luogo} other {# luoghi}} nello stesso punto ({details}), mostra l’elenco",
       "stackTitle": "{count, plural, one {# luogo qui} other {# luoghi qui}}"
     },
     "search": {

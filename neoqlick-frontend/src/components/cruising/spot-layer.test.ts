@@ -1,0 +1,136 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from 'vitest';
+import type { CruisingSpotSummary } from '@/lib/api/cruising';
+import { L } from './leaflet-shared';
+import { createSpotLayer, type SpotLayerText } from './spot-layer';
+
+const text: SpotLayerText = {
+  view: 'See it',
+  reviews: (count) => `${count} reviews`,
+  noReviews: 'No ratings',
+  hereNow: (count) => `${count} here now`,
+  alerts: (count) => `${count} alerts`,
+  group: (count) => `${count} spots, zoom in`,
+  groupDetails: (count, details) => `${count} spots (${details}), zoom in`,
+  stack: (count) => `${count} spots at this point`,
+  stackDetails: (count, details) => `${count} spots at this point (${details})`,
+  stackTitle: (count) => `${count} spots here`,
+  typeName: (type) => type,
+};
+
+const spot = (id: string, lat: number, lng: number): CruisingSpotSummary => ({
+  id,
+  slug: id,
+  name: `Spot ${id}`,
+  type: 'PARK',
+  lat,
+  lng,
+  ratingAvg: 0,
+  ratingCount: 0,
+});
+
+const open: { map: L.Map; element: HTMLElement }[] = [];
+
+function mapAt(lat: number, lng: number, zoom: number) {
+  const element = document.createElement('div');
+  Object.defineProperty(element, 'clientWidth', { value: 900 });
+  Object.defineProperty(element, 'clientHeight', { value: 600 });
+  document.body.append(element);
+  const map = L.map(element, {
+    center: [lat, lng],
+    zoom,
+    zoomAnimation: false,
+    fadeAnimation: false,
+    markerZoomAnimation: false,
+  });
+  const layer = createSpotLayer(map, { spotBase: '/spots/', text: () => text });
+  open.push({ map, element });
+  return { map, layer, element };
+}
+
+const buttons = (element: HTMLElement) => [
+  ...element.querySelectorAll<HTMLButtonElement>('.leaflet-marker-icon button'),
+];
+
+afterEach(() => {
+  for (const { map, element } of open.splice(0)) {
+    map.remove();
+    element.remove();
+  }
+});
+
+describe('a group of places', () => {
+  const near = [spot('a', 40.4, -3.7), spot('b', 40.4005, -3.7005)];
+
+  it('shows people and alerts on its icon and in its name', () => {
+    const { layer, element } = mapAt(40.4, -3.7, 9);
+    layer.update({ spots: near, active: new Map([['b', 3]]), alerts: new Map([['a', 2]]) });
+    const [group, ...rest] = buttons(element);
+    expect(rest).toHaveLength(0);
+    expect(group?.getAttribute('aria-label')).toBe('2 spots (3 here now, 2 alerts), zoom in');
+    // The count of the group, the ring's count and the alert badge.
+    expect(group?.textContent).toContain('2');
+    expect(group?.querySelector('span')).not.toBeNull();
+    expect(group?.textContent).toContain('!2');
+    expect(group?.textContent).toContain('3');
+  });
+
+  it('says nothing extra when nothing is carried', () => {
+    const { layer, element } = mapAt(40.4, -3.7, 9);
+    layer.update({ spots: near });
+    expect(buttons(element)[0]?.getAttribute('aria-label')).toBe('2 spots, zoom in');
+    expect(buttons(element)[0]?.querySelector('span')).toBeNull();
+  });
+
+  it('is drawn again when the 60 s poll brings a new count, and not when nothing changed', () => {
+    const { layer, element } = mapAt(40.4, -3.7, 9);
+    layer.update({ spots: near, alerts: new Map([['a', 1]]) });
+    const first = buttons(element)[0];
+    expect(first?.getAttribute('aria-label')).toBe('2 spots (1 alerts), zoom in');
+    layer.update({ spots: near, alerts: new Map([['a', 1]]) });
+    expect(buttons(element)[0]).toBe(first);
+    layer.update({ spots: near, alerts: new Map([['a', 1]]), active: new Map([['b', 2]]) });
+    expect(buttons(element)[0]).not.toBe(first);
+    expect(buttons(element)[0]?.getAttribute('aria-label')).toBe(
+      '2 spots (2 here now, 1 alerts), zoom in',
+    );
+  });
+
+  it('lists what each place carries when they share a point', () => {
+    const same = [spot('a', 40.4, -3.7), spot('b', 40.4, -3.7)];
+    const { layer, element } = mapAt(40.4, -3.7, 12);
+    layer.update({ spots: same, alerts: new Map([['b', 1]]) });
+    const group = buttons(element)[0];
+    expect(group?.getAttribute('aria-label')).toBe('2 spots at this point (1 alerts)');
+    group?.click();
+    const items = [...element.querySelectorAll('.leaflet-popup li')].map((li) => li.textContent);
+    expect(items).toHaveLength(2);
+    expect(items[0]).not.toContain('alerts');
+    expect(items[1]).toContain('1 alerts');
+  });
+});
+
+describe('the copy of the world nearest the view', () => {
+  it('shows a place at 179.9° to a view centred on −178°, once', () => {
+    const { layer, element, map } = mapAt(-17, -178, 6);
+    layer.update({ spots: [spot('a', -17, 179.9)] });
+    expect(buttons(element)).toHaveLength(1);
+    const icon = element.querySelector('.leaflet-marker-icon');
+    expect(icon).not.toBeNull();
+    // Placed at −180.1°, beside the view, not 360° away.
+    const point = map.latLngToContainerPoint([-17, -180.1]);
+    expect(Math.abs(point.x)).toBeLessThan(900);
+  });
+
+  it('and a place at −179.9° to a view centred on 178°', () => {
+    const { layer, element } = mapAt(-17, 178, 6);
+    layer.update({ spots: [spot('a', -17, -179.9)] });
+    expect(buttons(element)).toHaveLength(1);
+  });
+
+  it('leaves out what is far from the view', () => {
+    const { layer, element } = mapAt(40.4, -3.7, 9);
+    layer.update({ spots: [spot('a', -17, 179.9)] });
+    expect(buttons(element)).toHaveLength(0);
+  });
+});

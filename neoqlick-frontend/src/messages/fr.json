@@ -390,7 +390,9 @@
       "tagsChosen": "{count, plural, one {Ambiance · # choisi} other {Ambiance · # choisis}}",
       "tagsLegend": "Afficher seulement les lieux qui ont tout ceci",
       "groupLabel": "{count, plural, one {# lieu, zoome} other {# lieux, zoome}}",
+      "groupDetails": "{count, plural, one {# lieu} other {# lieux}} ({details}), zoome",
       "stackLabel": "{count, plural, one {# lieu au même endroit, afficher la liste} other {# lieux au même endroit, afficher la liste}}",
+      "stackDetails": "{count, plural, one {# lieu} other {# lieux}} au même endroit ({details}), afficher la liste",
       "stackTitle": "{count, plural, one {# lieu ici} other {# lieux ici}}"
     },
     "search": {
