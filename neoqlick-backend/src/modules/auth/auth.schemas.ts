@@ -176,6 +176,39 @@ export const RESERVED_USERNAMES = new Set([
   'eliminado',
   'unknown',
   'desconocido',
+  // The addresses of pages at the root of an app's host: a profile is at `<app host>/<username>`
+  // and a page always wins (architecture 4.2). Compared without `_` and `.`, so `_next` is `next`.
+  // The website's `PAGE_ADDRESSES` (`src/lib/profile-address.ts`) must all be refused here; its test
+  // reads this list.
+  'account',
+  'app',
+  'auth',
+  'avatar',
+  'favorites',
+  'health',
+  'legal',
+  'locales',
+  'login',
+  'manifest',
+  'map',
+  'media',
+  'meetups',
+  'messages',
+  'new',
+  'next',
+  'notifications',
+  'places',
+  'privacy',
+  'register',
+  'robots',
+  'rooms',
+  'rules',
+  'sitemap',
+  'spots',
+  'takedown',
+  'terms',
+  'trips',
+  'vercel',
 ]);
 
 /** What the member says of themselves on the account's profile page. */

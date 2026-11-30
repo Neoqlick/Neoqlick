@@ -14,10 +14,11 @@ import {
 } from '@/lib/api/cruising';
 import { isApiError } from '@/lib/api/errors';
 import { formatDate } from '@/lib/format';
-import { cleanBadges, LIMITS, memberHref } from '@/lib/cruising';
+import { cleanBadges, LIMITS } from '@/lib/cruising';
 import styles from './Cruising.module.css';
 import { MemberName } from './MemberName';
 import { ReportDetails } from './ReportDetails';
+import { MemberLink } from '@/components/cruising/MemberLink';
 
 const PAGE_SIZE = 20;
 
@@ -146,12 +147,9 @@ export async function SpotReviews({ locale, spot, signedIn, status, page }: Spot
                       badges={cleanBadges(review.author.badges)}
                     >
                       {status.profile ? (
-                        <Link
-                          href={memberHref(review.author.nickname)}
-                          className={adult.inlineLink}
-                        >
+                        <MemberLink nickname={review.author.nickname} className={adult.inlineLink}>
                           {review.author.nickname}
-                        </Link>
+                        </MemberLink>
                       ) : (
                         review.author.nickname
                       )}
