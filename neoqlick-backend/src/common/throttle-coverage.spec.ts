@@ -9,7 +9,7 @@ import { IS_PUBLIC_KEY } from './decorators/public.decorator.js';
 
 /**
  * Every public route that changes something (POST, PUT, PATCH, DELETE without a session) carries
- * its own `@Throttle` (decision 109): the global 100 a minute per IP is a ceiling for reads, not a
+ * its own `@Throttle` (decision 109): the global 100 a minute is a ceiling for reads, not a
  * limit for sign-ups and reports. Routes that must not be limited by IP are listed here with the
  * reason and their own protection (none today).
  */

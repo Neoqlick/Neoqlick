@@ -10,6 +10,9 @@ export default defineConfig({
     include: ['src/**/*.spec.ts'],
     env: {
       NODE_ENV: 'test',
+      // A spec that imports AppModule needs a valid configuration; nothing here connects (port 1).
+      DATABASE_URL: 'postgresql://unit:unit@localhost:1/unit',
+      JWT_ACCESS_SECRET: 'unit-secret-unit-secret-unit-secret-unit-secret-unit-secret-unit',
     },
   },
 });
