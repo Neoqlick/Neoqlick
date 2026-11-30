@@ -42,11 +42,6 @@ p + .warning {
   font-size: var(--text-ui);
 }
 
-/* A link or a button after a list or a paragraph that has no margin of its own. */
-.afterList {
-  margin-top: var(--space-4);
-}
-
 .sectionTitle {
   font-family: var(--font-family-display);
   font-size: var(--text-h2);

@@ -113,7 +113,9 @@ export default async function VideochatLandingPage({ params }: PageProps) {
             </>
           }
         >
-          <AdultNotice title={t('warningTitle')}>{t('warning')}</AdultNotice>
+          <AdultNotice badge={meta('adultBadge')} title={t('warningTitle')}>
+            {t('warning')}
+          </AdultNotice>
         </PageHeader>
         {user ? null : <p className={landingStyles.note}>{t('accountNote')}</p>}
         <InstallApp className={styles.install} />

@@ -27,7 +27,8 @@ export type AppMenuConfig = {
   sections: AppMenuSection[];
   /**
    * The few links the header shows from 64rem (taken from `sections`, in this order; a link only
-   * appears when its section does). The drawer keeps every link.
+   * appears when it is visible there). Never signing in or up: those are the drawer's and the
+   * landing's. The drawer keeps every link.
    */
   main: AppMenuItem[];
   /** Links in the footer, before the language switcher (the rules). */
@@ -190,7 +191,8 @@ export function swipeMenu(locale: string, state: MenuState): AppMenuConfig {
   });
   return {
     sections: list,
-    main: mainLinks(list, ['deck', 'matches', 'photos']),
+    // Matches and photos need a profile: before entering, only the deck (its entry step).
+    main: mainLinks(list, state.entered ? ['deck', 'matches', 'photos'] : ['deck']),
     footer: [{ id: 'rules', href: '/swipe/rules', label: 'Swipe.nav.rules' }],
     signInHref: signIn(locale, '/swipe/deck'),
     registerHref: register(locale, '/swipe/deck'),
@@ -200,12 +202,18 @@ export function swipeMenu(locale: string, state: MenuState): AppMenuConfig {
 }
 
 export function videochatMenu(locale: string, state: MenuState): AppMenuConfig {
-  const { signedIn } = state;
+  const { signedIn, entered = false } = state;
   const list = sections({
     id: 'videochat',
     heading: 'Videochat.brand',
     items: items(
       { id: 'home', href: '/videochat', label: 'AppMenu.home' },
+      {
+        id: 'room',
+        href: '/videochat/room',
+        label: 'Videochat.roomLink',
+        when: entered,
+      },
       {
         id: 'contacts',
         href: '/videochat/contacts',
@@ -222,7 +230,8 @@ export function videochatMenu(locale: string, state: MenuState): AppMenuConfig {
   });
   return {
     sections: list,
-    main: mainLinks(list, ['home', 'contacts', 'settings']),
+    // A visitor has no header links; signed in, Home until the person has entered.
+    main: signedIn ? mainLinks(list, entered ? ['room', 'contacts', 'settings'] : ['home']) : [],
     footer: [{ id: 'rules', href: '/videochat/rules', label: 'Videochat.rulesLink' }],
     signInHref: signIn(locale, '/videochat/room'),
     registerHref: register(locale, '/videochat/room'),

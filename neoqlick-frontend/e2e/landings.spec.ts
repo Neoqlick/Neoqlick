@@ -10,9 +10,9 @@ test.use({
 });
 
 const LANDINGS = [
-  { app: 'cruising', first: 'Abrir el mapa', header: ['Mapa', 'Lugares'] },
-  { app: 'swipe', first: 'Crear una cuenta', header: [] },
-  { app: 'videochat', first: 'Crear una cuenta', header: ['Inicio'] },
+  { app: 'cruising', first: 'Abrir el mapa', header: ['Mapa', 'Lugares'], notice: 'Solo adultos' },
+  { app: 'swipe', first: 'Crear una cuenta', header: [], notice: 'Contenido para adultos' },
+  { app: 'videochat', first: 'Crear cuenta', header: [], notice: 'Contenido para adultos' },
 ] as const;
 
 async function top(page: Page, locator: ReturnType<Page['locator']>) {
@@ -21,7 +21,7 @@ async function top(page: Page, locator: ReturnType<Page['locator']>) {
   return box!.y;
 }
 
-for (const { app, first, header } of LANDINGS) {
+for (const { app, first, header, notice: wording } of LANDINGS) {
   test(`${app}: notice before the first action, one h1, decorative art`, async ({
     page,
     baseURL,
@@ -31,7 +31,7 @@ for (const { app, first, header } of LANDINGS) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     const notice = page.getByRole('note').first();
     await expect(notice).toBeVisible();
-    await expect(notice).toContainText(/Solo adultos|Contenido adulto/);
+    await expect(notice).toContainText(wording);
     const action = page.getByRole('link', { name: first, exact: true }).first();
     expect(await top(page, notice)).toBeLessThan(await top(page, action));
     // The first action is on the first screen of a phone.
@@ -46,9 +46,9 @@ for (const { app, first, header } of LANDINGS) {
     for (const name of header) {
       await expect(banner.getByRole('link', { name, exact: true })).toBeVisible();
     }
-    // A visitor can sign in and up from the header.
-    await expect(banner.getByRole('link', { name: 'Iniciar sesión' })).toBeVisible();
-    await expect(banner.getByRole('link', { name: 'Crear cuenta' })).toBeVisible();
+    // Signing in and up is the landing's and the drawer's, not the header's.
+    await expect(banner.getByRole('link', { name: 'Iniciar sesión' })).toHaveCount(0);
+    await expect(banner.getByRole('link', { name: 'Crear cuenta' })).toHaveCount(0);
     // No horizontal overflow.
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),

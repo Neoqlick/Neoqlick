@@ -158,17 +158,25 @@ export function AppMenuLink({
   href,
   app,
   className,
+  prefetch,
   children,
 }: {
   href: string;
   app: Webapp;
   className?: string;
+  /** `false` where many links sit on every page (the header's), so idle tabs fetch nothing. */
+  prefetch?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const current = isCurrentPath(pathname, href, app);
   return (
-    <Link href={href} className={className} aria-current={current ? 'page' : undefined}>
+    <Link
+      href={href}
+      className={className}
+      prefetch={prefetch}
+      aria-current={current ? 'page' : undefined}
+    >
       {children}
     </Link>
   );

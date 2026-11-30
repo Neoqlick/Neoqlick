@@ -28,6 +28,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 export default async function SwipeLandingPage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Swipe.landing' });
+  const app = await getTranslations({ locale, namespace: 'Swipe' });
   const user = await getCurrentUser();
   const deck = `/${locale}/swipe/deck`;
   const features = t.raw('features') as Feature[];
@@ -64,7 +65,9 @@ export default async function SwipeLandingPage({ params }: PageProps) {
             </>
           }
         >
-          <AdultNotice title={t('warningTitle')}>{t('warning')}</AdultNotice>
+          <AdultNotice badge={app('adultBadge')} title={t('warningTitle')}>
+            {t('warning')}
+          </AdultNotice>
         </PageHeader>
       </LandingHero>
 

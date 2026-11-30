@@ -42,6 +42,7 @@
   align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 @media (max-width: 40rem) {
@@ -50,9 +51,8 @@
   }
 }
 
-/* The main links and signing in or up are for wide screens; under 64rem the drawer has them. */
-.mainNav,
-.account {
+/* The main links are for wide screens; under 64rem the drawer has them. */
+.mainNav {
   display: none;
 }
 
@@ -63,10 +63,9 @@
     min-width: 0;
   }
 
-  .account {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
+  /* Wraps rather than overlaps when text spacing or a long language needs the room (WCAG 1.4.12). */
+  .header {
+    flex-wrap: wrap;
   }
 }
 
