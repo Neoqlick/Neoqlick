@@ -278,10 +278,30 @@ log "Nginx logs of Neoqlick's sites"
 # which would change other projects' logs on this shared server.
 LOG_DIR=/var/log/nginx/neoqlick
 LOGROTATE=/etc/logrotate.d/neoqlick-nginx
-LOG_GROUP=root
-getent group adm >/dev/null 2>&1 && LOG_GROUP=adm
+# Nginx's workers reopen their logs by path as the user of nginx.conf's `user` directive (www-data on
+# Debian and Ubuntu), so the folder belongs to root with that user's group, mode 750, and the new log
+# files after each rotation belong to that user. The same rule is in deploy/nginx-lib.sh (ensure_log_dir).
+LOG_USER="$(sed -n 's/^[[:space:]]*user[[:space:]][[:space:]]*\([A-Za-z0-9_.-]*\).*/\1/p' "${NGINX_CONF:-/etc/nginx/nginx.conf}" 2>/dev/null | head -n 1)"
+if [ -z "$LOG_USER" ]; then
+  for candidate in www-data nginx nobody; do
+    if id "$candidate" >/dev/null 2>&1; then LOG_USER="$candidate" && break; fi
+  done
+fi
+id "$LOG_USER" >/dev/null 2>&1 || fail "can't tell which user Nginx's workers run as (set 'user' in nginx.conf)"
+LOG_GROUP="$(id -gn "$LOG_USER")"
 act install -d -o root -g "$LOG_GROUP" -m 750 "$LOG_DIR"
-ROTATE_CONF="$LOG_DIR/*.log {
+if [ "$DRY_RUN" -eq 0 ]; then
+  chown "root:$LOG_GROUP" "$LOG_DIR"
+  chmod 750 "$LOG_DIR"
+  for existing in "$LOG_DIR"/*.log; do
+    if [ -e "$existing" ]; then chown "$LOG_USER" "$existing"; fi
+  done
+fi
+# The master process is told to reopen the files with USR1 on its pid file: that doesn't re-read
+# anybody's configuration, so another project's broken site can't make the rotation fail.
+ROTATE_CONF="$(
+  sed -e "s|@DIR@|$LOG_DIR|g" -e "s|@USER@|$LOG_USER|g" -e "s|@GROUP@|$LOG_GROUP|g" <<'EOF'
+@DIR@/*.log {
     daily
     rotate 14
     missingok
@@ -289,13 +309,17 @@ ROTATE_CONF="$LOG_DIR/*.log {
     compress
     delaycompress
     sharedscripts
-    create 0640 root $LOG_GROUP
+    create 0640 @USER@ @GROUP@
     postrotate
-        if [ -x /usr/sbin/nginx ]; then /usr/sbin/nginx -s reopen >/dev/null 2>&1 || true; fi
+        for pidfile in /run/nginx.pid /var/run/nginx.pid; do
+            if [ -f "$pidfile" ]; then kill -USR1 "$(cat "$pidfile")" 2>/dev/null || true; fi
+        done
     endscript
-}"
+}
+EOF
+)"
 if [ "$DRY_RUN" -eq 1 ]; then
-  echo "would write $LOGROTATE (14 daily rotations of $LOG_DIR/*.log only)"
+  echo "would write $LOGROTATE (14 daily rotations of $LOG_DIR/*.log only; owner $LOG_USER:$LOG_GROUP)"
 elif [ -f "$LOGROTATE" ] && [ "$(cat "$LOGROTATE")" = "$ROTATE_CONF" ]; then
   echo "$LOGROTATE is already in place."
 else

@@ -301,6 +301,8 @@ while IFS='|' read -r name template app names; do
     echo "$name: new site, certificate issued"
   fi
   grep -q 'listen .*443' "$site" || fail "$name's site has no TLS listener after certbot"
+  # certbot's port 80 block has no log lines: Swipe's Flash paths must not reach the common log.
+  if [ "$app" = swipe ]; then quiet_redirect_block "$site"; fi
 done <"$ORDERED"
 rm -f "$ORDERED"
 reload_nginx || fail "nginx -t refused the sites"
