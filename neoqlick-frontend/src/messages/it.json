@@ -108,6 +108,7 @@
     }
   },
   "AppMenu": {
+    "mainLabel": "Principale",
     "open": "Menu",
     "close": "Chiudi il menu",
     "title": "Menu",

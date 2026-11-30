@@ -22,14 +22,23 @@ export function LandingHero({ art, children }: { art: ReactNode; children: React
 }
 
 /**
- * The compact 18+ notice: one tinted box with an "18+" mark. Always visible, never collapsed or
+ * The compact 18+ notice: one tinted box with the app's age mark. Always visible, never collapsed or
  * dismissed, and placed before the landing's first action.
  */
-export function AdultNotice({ title, children }: { title: string; children: ReactNode }) {
+export function AdultNotice({
+  badge,
+  title,
+  children,
+}: {
+  /** The app's own "18+" badge text (its `adultBadge` message). */
+  badge: string;
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <div className={styles.notice} role="note">
       <span className={styles.noticeIcon} aria-hidden="true">
-        18+
+        {badge}
       </span>
       <p className={styles.reset}>
         <strong>{title}.</strong> {children}
@@ -45,7 +54,8 @@ export function LandingSteps({ title, steps }: { title: string; steps: Step[] })
   return (
     <section className={styles.section}>
       <h2 className={styles.title}>{title}</h2>
-      <ol className={`${styles.reset} ${styles.steps}`}>
+      {/* oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops a list's role when list-style is none */}
+      <ol className={`${styles.reset} ${styles.steps}`} role="list">
         {steps.map((step, index) => (
           <li key={step.title} className={styles.step}>
             <span className={styles.stepNumber} aria-hidden="true">
@@ -73,7 +83,8 @@ export function LandingPoints({
   return (
     <section className={styles.section}>
       <h2 className={styles.title}>{title}</h2>
-      <ul className={`${styles.reset} ${styles.points}`}>
+      {/* oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops a list's role when list-style is none */}
+      <ul className={`${styles.reset} ${styles.points}`} role="list">
         {points.map((point) => (
           <li key={point} className={styles.point}>
             <svg
@@ -101,12 +112,13 @@ export function LandingPoints({
 
 type Feature = { title: string; body: string };
 
-/** What sets the app apart: three cards across on desktop, each marked with the brand's circles. */
+/** What sets the app apart: three cards across on desktop, each marked with the brand's symbol. */
 export function LandingFeatures({ title, features }: { title: string; features: Feature[] }) {
   return (
     <section className={styles.section}>
       <h2 className={styles.title}>{title}</h2>
-      <ul className={`${styles.reset} ${styles.features}`}>
+      {/* oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops a list's role when list-style is none */}
+      <ul className={`${styles.reset} ${styles.features}`} role="list">
         {features.map((feature) => (
           <li key={feature.title} className={styles.feature}>
             <svg
@@ -115,11 +127,13 @@ export function LandingFeatures({ title, features }: { title: string; features: 
               aria-hidden="true"
               focusable="false"
             >
-              <circle cx="24" cy="32" r="18" fill="var(--color-brand)" fillOpacity="0.9" />
-              <circle cx="40" cy="32" r="18" fill="var(--color-accent)" fillOpacity="0.8" />
+              <circle cx="24" cy="32" r="18" fill="var(--color-brand)" />
+              <circle cx="40" cy="32" r="18" fill="var(--color-accent)" />
               <path
-                d="M32 17.5A18 18 0 0 1 32 46.5A18 18 0 0 1 32 17.5Z"
+                d="M32 16.1A18 18 0 0 1 32 47.9A18 18 0 0 1 32 16.1Z"
                 fill="var(--color-grape)"
+                stroke="var(--color-grape)"
+                strokeWidth="0.6"
               />
             </svg>
             <h3 className={styles.featureTitle}>{feature.title}</h3>

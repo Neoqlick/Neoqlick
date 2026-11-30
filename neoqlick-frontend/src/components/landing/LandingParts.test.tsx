@@ -4,7 +4,11 @@ import { AdultNotice, LandingHero } from './LandingParts';
 
 describe('AdultNotice', () => {
   it('is a plain, always-visible note with the wording and an 18+ mark', () => {
-    const html = renderToStaticMarkup(<AdultNotice title="Adults only">Please leave.</AdultNotice>);
+    const html = renderToStaticMarkup(
+      <AdultNotice badge="18+" title="Adults only">
+        Please leave.
+      </AdultNotice>,
+    );
     expect(html).toContain('role="note"');
     expect(html).toContain('<strong>Adults only.</strong>');
     expect(html).toContain('Please leave.');

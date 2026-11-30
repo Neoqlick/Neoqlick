@@ -894,6 +894,7 @@
       "lgbtq": "LGBTQ+",
       "nostrings": "No strings"
     },
+    "roomLink": "Start chatting",
     "contactsLink": "Contacts",
     "contacts": {
       "title": "Contacts",
@@ -1199,6 +1200,7 @@
     }
   },
   "AppMenu": {
+    "mainLabel": "Main",
     "open": "Menu",
     "close": "Close menu",
     "title": "Menu",

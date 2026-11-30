@@ -20,6 +20,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 export default async function CruisingLandingPage({ params }: PageProps) {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Cruising.landing' });
+  const app = await getTranslations({ locale, namespace: 'Cruising' });
   const steps = (['1', '2', '3'] as const).map((n) => ({
     title: t(`how${n}Title`),
     body: t(`how${n}`),
@@ -46,7 +47,7 @@ export default async function CruisingLandingPage({ params }: PageProps) {
             </>
           }
         >
-          <AdultNotice title={t('warningTitle')}>
+          <AdultNotice badge={app('adultBadge')} title={t('warningTitle')}>
             {t('warning')} <Link href="/cruising/rules">{t('rulesLink')}</Link>
           </AdultNotice>
         </PageHeader>

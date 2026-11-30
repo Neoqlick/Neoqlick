@@ -100,6 +100,9 @@ describe('the other apps', () => {
     expect(shape(videochatMenu('en', { signedIn: true }))).toEqual({
       videochat: ['home', 'contacts', 'settings'],
     });
+    expect(shape(videochatMenu('en', { signedIn: true, entered: true }))).toEqual({
+      videochat: ['home', 'room', 'contacts', 'settings'],
+    });
     expect(videochatMenu('en', { signedIn: false }).footer.map((item) => item.href)).toEqual([
       '/videochat/rules',
     ]);
@@ -129,18 +132,43 @@ describe('the header links (from 64rem)', () => {
     ]);
   });
 
-  it('Swipe and Videochat: what the person can open', () => {
+  it('Swipe: nothing for a visitor, the deck before entering, everything once entered', () => {
     expect(ids(swipeMenu('en', { signedIn: false }))).toEqual([]);
-    expect(ids(swipeMenu('en', { signedIn: true }))).toEqual(['deck', 'matches', 'photos']);
-    expect(ids(videochatMenu('en', { signedIn: false }))).toEqual(['home']);
-    expect(ids(videochatMenu('en', { signedIn: true }))).toEqual(['home', 'contacts', 'settings']);
+    expect(ids(swipeMenu('en', { signedIn: true, entered: false }))).toEqual(['deck']);
+    expect(ids(swipeMenu('en', { signedIn: true, entered: true }))).toEqual([
+      'deck',
+      'matches',
+      'photos',
+    ]);
+  });
+
+  it('Videochat: nothing for a visitor, Home before entering, room, contacts and profile after', () => {
+    expect(ids(videochatMenu('en', { signedIn: false }))).toEqual([]);
+    expect(ids(videochatMenu('en', { signedIn: true, entered: false }))).toEqual(['home']);
+    expect(ids(videochatMenu('en', { signedIn: true, entered: true }))).toEqual([
+      'room',
+      'contacts',
+      'settings',
+    ]);
+  });
+
+  it('never offer signing in or up (the drawer and the landing do)', () => {
+    for (const config of [
+      cruisingMenu('en', { signedIn: false }),
+      swipeMenu('en', { signedIn: false }),
+      videochatMenu('en', { signedIn: false }),
+    ]) {
+      for (const item of config.main) {
+        expect([config.signInHref, config.registerHref]).not.toContain(item.href);
+      }
+    }
   });
 
   it('are always links of the drawer too, with messages that exist', () => {
     for (const config of [
       cruisingMenu('en', { signedIn: true, entered: true }),
-      swipeMenu('en', { signedIn: true }),
-      videochatMenu('en', { signedIn: true }),
+      swipeMenu('en', { signedIn: true, entered: true }),
+      videochatMenu('en', { signedIn: true, entered: true }),
     ]) {
       const drawer = config.sections.flatMap((section) => section.items);
       for (const item of config.main) {

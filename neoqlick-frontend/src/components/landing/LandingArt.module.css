@@ -7,21 +7,21 @@
   aspect-ratio: 480 / 420;
 }
 
-/* Motion only for people who haven't asked for less. */
+/* Motion only for people who haven't asked for less, and never for more than 5 s in all. */
 @media (prefers-reduced-motion: no-preference) {
   .float {
-    animation: float 7s ease-in-out infinite;
+    animation: float 2.4s ease-in-out 2;
   }
 
   .pulse,
   .ring {
     transform-box: fill-box;
     transform-origin: center;
-    animation: pulse 3.4s ease-out infinite;
+    animation: pulse 1.6s ease-out 3;
   }
 
   .live {
-    animation: blink 2.4s ease-in-out infinite;
+    animation: blink 1.2s ease-in-out 4;
   }
 }
 
