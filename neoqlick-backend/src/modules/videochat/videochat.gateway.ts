@@ -167,6 +167,8 @@ interface Connection {
     chat: WindowLimiter;
     signal: WindowLimiter;
     reports: WindowLimiter;
+    blocks: WindowLimiter;
+    likes: WindowLimiter;
     calls: WindowLimiter;
   };
 }
@@ -303,6 +305,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         chat: new WindowLimiter(20, 10_000),
         signal: new WindowLimiter(200, 60_000),
         reports: new WindowLimiter(5, 60_000),
+        blocks: new WindowLimiter(5, 60_000),
+        likes: new WindowLimiter(5, 60_000),
         calls: new WindowLimiter(10, 60_000),
       },
     };
@@ -471,13 +475,13 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         await this.report(connection, message.reason, message.details, message.ref);
         return;
       case 'block':
-        if (!connection.limits.reports.take()) {
+        if (!connection.limits.blocks.take()) {
           return this.error(connection, 'rate-limited', message.ref);
         }
         await this.block(connection, message.ref);
         return;
       case 'like':
-        if (!connection.limits.reports.take()) return this.error(connection, 'rate-limited');
+        if (!connection.limits.likes.take()) return this.error(connection, 'rate-limited');
         await this.like(connection, message.ref);
         return;
       case 'call':
@@ -529,7 +533,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         );
         return;
       case 'group-block':
-        if (!connection.limits.reports.take()) {
+        if (!connection.limits.blocks.take()) {
           return this.error(connection, 'rate-limited', message.ref);
         }
         await this.groupBlock(connection, message.memberId, message.ref);
@@ -827,7 +831,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     ref?: string,
   ): { userId: string; call: CallLog; ref?: string } | undefined {
     if (ref !== undefined) {
-      const entry = connection.refs.get(ref);
+      // One memory of who a reference names: the calls, then the group members who left.
+      const entry = connection.refs.get(ref) ?? connection.former.get(ref);
       if (!entry) return undefined;
       if (entry.endedAt !== undefined && Date.now() - entry.endedAt >= REPORT_WINDOW_MS) {
         return undefined;
