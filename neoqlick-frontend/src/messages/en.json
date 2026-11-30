@@ -484,7 +484,7 @@
       "noMatchTitle": "No account matches",
       "noMatchBody": "Try another tab, app or search.",
       "birthYear": "Year of birth",
-      "birthYearHint": "Optional. Corrects the account’s age in the three apps; the year someone turns 18 this year is refused. The change is logged.",
+      "birthYearHint": "Optional. Corrects the account’s age in the three apps; the birth year of someone who turns 18 this year is refused. The change is logged.",
       "born": "born {year}",
       "noBirthYear": "This account has no year of birth yet: the member gives it on the completion page, an admin only corrects it."
     }
