@@ -18,6 +18,22 @@
   .withTabbar:has([data-tabbar-hidden]) {
     padding-bottom: 0;
   }
+
+  /* A focused control scrolled into view stays clear of the bar (WCAG 2.4.11). */
+  :global(html):has(.withTabbar:not(:has([data-tabbar-hidden]))) {
+    scroll-padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px) + var(--space-4));
+  }
+}
+
+/* A very short window: the bar is in the flow (it is static there), so no room is reserved. */
+@media (max-height: 20rem) {
+  .withTabbar {
+    padding-bottom: 0;
+  }
+
+  :global(html):has(.withTabbar) {
+    scroll-padding-bottom: 0;
+  }
 }
 
 .main {

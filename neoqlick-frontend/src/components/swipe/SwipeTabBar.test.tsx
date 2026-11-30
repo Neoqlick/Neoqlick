@@ -37,7 +37,7 @@ describe('SwipeTabBar', () => {
     });
     const html = renderToStaticMarkup(await SwipeTabBar({ items: config.tabs ?? [] }));
     expect(html.match(/<nav /g)).toHaveLength(1);
-    expect(html).toContain('aria-label="Swipe.nav.tabsLabel"');
+    expect(html).toContain('aria-label="SwipeTabs.label"');
     expect([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([
       '/swipe/deck',
       '/swipe/now',
@@ -47,5 +47,6 @@ describe('SwipeTabBar', () => {
     expect(seen.prefetch).toEqual([false, false, false, false]);
     expect(html).toContain('aria-current="page"');
     expect(html).not.toContain('<button');
+    expect(html).toContain('data-print="hide"');
   });
 });

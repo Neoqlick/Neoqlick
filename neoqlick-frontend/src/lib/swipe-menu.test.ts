@@ -94,7 +94,7 @@ describe('swipeMenu with the social features', () => {
         expect(typeof value, item.label).toBe('string');
       }
     }
-    expect(es.Swipe.nav.tabsLabel).toBeTruthy();
+    expect(Object.keys(en.SwipeTabs).toSorted()).toEqual(Object.keys(es.SwipeTabs).toSorted());
     expect(Object.keys(en.Swipe.nav).toSorted()).toEqual(Object.keys(es.Swipe.nav).toSorted());
   });
 });

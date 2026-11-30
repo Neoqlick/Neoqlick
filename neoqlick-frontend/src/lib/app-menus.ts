@@ -14,6 +14,8 @@ export type AppMenuItem = {
   label: string;
   /** An absolute URL outside the app (a plain `<a>`, never marked as the current page). */
   external?: boolean;
+  /** `false` on the links that lead to Flash or Now (architecture 10.8): never prefetched. */
+  prefetch?: false;
 };
 
 export type AppMenuSection = {
@@ -188,21 +190,39 @@ export function cruisingMenu(
   };
 }
 
+/**
+ * The social features of `GET /swipe/me`: a missing field, null or anything but a literal `true`
+ * is off (a failed call never gets here: the layout keeps the defaults).
+ */
+export function socialFlags(social: unknown): { flash: boolean; now: boolean } {
+  const value = (typeof social === 'object' && social !== null ? social : {}) as Record<
+    string,
+    unknown
+  >;
+  return { flash: value.flash === true, now: value.now === true };
+}
+
 export function swipeMenu(locale: string, state: MenuState): AppMenuConfig {
   const { signedIn, entered = false } = state;
   // Only a literal `true` turns a feature on: a missing field, an error or anything else is off.
-  const flash = state.social?.flash === true;
-  const now = state.social?.now === true;
+  const { flash, now } = socialFlags(state.social);
   const list = sections({
     id: 'swipe',
     heading: 'Swipe.brand',
     items: items(
       { id: 'deck', href: '/swipe/deck', label: 'Swipe.nav.deck', when: signedIn },
-      { id: 'now', href: '/swipe/now', label: 'Swipe.nav.now', when: signedIn && entered && now },
+      {
+        id: 'now',
+        href: '/swipe/now',
+        label: 'SwipeTabs.now',
+        prefetch: false,
+        when: signedIn && entered && now,
+      },
       {
         id: 'create',
         href: '/swipe/create',
-        label: 'Swipe.nav.create',
+        label: 'SwipeTabs.create',
+        prefetch: false,
         when: signedIn && entered && flash,
       },
       { id: 'matches', href: '/swipe/matches', label: 'Swipe.nav.matches', when: signedIn },

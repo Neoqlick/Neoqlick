@@ -6,7 +6,7 @@ import { APP_NAMESPACES, ClientMessages } from '@/i18n/ClientMessages';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { AppFrame } from '@/components/layout/AppFrame';
 import { AppFooter } from '@/components/layout/AppFooter';
-import { swipeMenu } from '@/lib/app-menus';
+import { socialFlags, swipeMenu } from '@/lib/app-menus';
 import { SwipeTabBar } from '@/components/swipe/SwipeTabBar';
 import { WebappProvider } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
@@ -67,7 +67,7 @@ export default async function SwipeLayout({ children, params }: LayoutProps) {
       const status = await getSwipeStatus();
       entered = status.allowed && status.profile !== null;
       verified = status.verification.status === 'APPROVED';
-      social = status.social ?? {};
+      social = socialFlags(status.social);
     } catch {
       // The frame still works when Swipe's state can't be read.
     }
