@@ -270,10 +270,14 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('group-report'),
     memberId: z.uuid(),
+    ref: z.uuid().optional(),
     reason: reportReasonSchema,
     details: z.string().trim().max(1_000).optional(),
   }),
-  z.object({ type: z.literal('group-block'), memberId: z.uuid() }),
+  /** `ref`: for a member it is their member id; its presence marks a page that tracks the answer. */
+  z
+    .object({ type: z.literal('group-block'), memberId: z.uuid(), ref: z.uuid().optional() })
+    .refine((message) => message.ref === undefined || message.ref === message.memberId),
   /** My contacts and whether each can be invited now. */
   z.object({ type: z.literal('group-contacts') }),
 ]);
