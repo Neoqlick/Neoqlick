@@ -165,6 +165,8 @@ describe('the routes that are never off', () => {
     const mine = found.filter((item) => never.has(item.route));
     for (const route of [
       'POST /swipe/takedown',
+      'GET /swipe/flashes/mine',
+      'DELETE /swipe/flashes/:id',
       'PUT /swipe/profile',
       'GET /auth/me/export',
       'DELETE /auth/me',

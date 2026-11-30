@@ -23,6 +23,12 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 
 const tag = randomUUID().slice(0, 8);
 const HOUR = 60 * 60 * 1000;
+/**
+ * The hash of rows that are not about any image. A HIDDEN, HELD or REMOVED row keeps its hash from
+ * a Flash upload, so a row left by a crashed run must not sit near the hash of a test image (a flat
+ * grey one hashes to 0): this one is 32 bits from 0 and from the profile photos' hash.
+ */
+const FAR_HASH = 'a5a5a5a5a5a5a5a5';
 
 type Person = { id: string; auth: { Authorization: string } };
 
@@ -51,6 +57,10 @@ describe('Flash: publishing (e2e)', () => {
   let storage: FlashStorage;
   let admin: Person;
   let limits: { live: number; perDay: number; serverCap: number };
+  let switchesBefore: {
+    feature: 'FLASH' | 'NOW';
+    stage: 'OFF' | 'TEAM' | 'INVITED' | 'EVERYONE';
+  }[];
   let counter = 0;
 
   const server = () => app.getHttpServer();
@@ -149,7 +159,7 @@ describe('Flash: publishing (e2e)', () => {
         ownerId: owner.id,
         width: 1,
         height: 1,
-        hash: '0000000000000000',
+        hash: FAR_HASH,
         viewMode: 'WINDOW',
         audience: 'DECK',
         status,
@@ -187,7 +197,7 @@ describe('Flash: publishing (e2e)', () => {
         ownerId: who.id,
         width: 1,
         height: 1,
-        hash: '0000000000000000',
+        hash: FAR_HASH,
         viewMode: 'WINDOW' as const,
         audience: 'DECK' as const,
         status,
@@ -245,6 +255,15 @@ describe('Flash: publishing (e2e)', () => {
     (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
   }
 
+  /** The switch rows as the run found them: nobody else's are deleted. */
+  async function restoreSwitches() {
+    await prisma.swipeSocialSwitch.deleteMany({ where: { feature: { in: ['FLASH', 'NOW'] } } });
+    if (switchesBefore.length > 0) {
+      await prisma.swipeSocialSwitch.createMany({ data: switchesBefore });
+    }
+    (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
+  }
+
   /** The same through the admin route, for the one test that is about the route. */
   async function setStageThroughRoute(feature: string, stage: string) {
     const res = await request(server())
@@ -272,6 +291,10 @@ describe('Flash: publishing (e2e)', () => {
 
     prisma = app.get(PrismaService);
     storage = app.get(FlashStorage);
+    switchesBefore = (await prisma.swipeSocialSwitch.findMany()).map(({ feature, stage }) => ({
+      feature,
+      stage,
+    }));
     limits = app.get<typeof limits>(FLASH_LIMITS);
     arrange();
     admin = await member({ role: Role.ADMIN });
@@ -295,7 +318,7 @@ describe('Flash: publishing (e2e)', () => {
         select: { storageKey: true },
       });
       for (const flash of flashes) await storage.remove(flash.storageKey);
-      await prisma.swipeSocialSwitch.deleteMany({});
+      await restoreSwitches();
       await prisma.activityLog.deleteMany({ where: { actorId: admin.id } });
       await prisma.user.deleteMany({ where: { id: { in: users.map((user) => user.id) } } });
     }
@@ -322,7 +345,7 @@ describe('Flash: publishing (e2e)', () => {
       });
       const res = await publish(ana, { file: await jpeg(3) }, off);
       expect(res.status).toBe(404);
-      await prisma.swipeSocialSwitch.deleteMany({});
+      await restoreSwitches();
     });
 
     it('answers 404 to a member at TEAM, and publishes for the team', async () => {
@@ -347,8 +370,6 @@ describe('Flash: publishing (e2e)', () => {
         viewMode: 'WINDOW',
         audience: 'DECK',
         expiresAt: expect.any(String),
-        views: null,
-        reactions: null,
       });
       const [row] = await rowsOf(ana);
       expect(row).toMatchObject({
@@ -580,6 +601,27 @@ describe('Flash: publishing (e2e)', () => {
       const other = await member();
       expect((await publish(other, { file })).status).toBe(201);
     });
+
+    it('does not refuse an image whose Flash is EXPIRED or LIVE: only HIDDEN, HELD and REMOVED ones count', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const file = await jpeg(37);
+      const { hash } = (await processImage(file))!;
+      const owner = await member();
+      const rows = ['EXPIRED', 'LIVE'].map((status) => ({
+        ref: `FE${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
+        ownerId: owner.id,
+        width: 1,
+        height: 1,
+        hash,
+        viewMode: 'WINDOW' as const,
+        audience: 'DECK' as const,
+        status: status as 'EXPIRED' | 'LIVE',
+        expiresAt: new Date(Date.now() + HOUR),
+      }));
+      await prisma.swipeFlash.createMany({ data: rows });
+      expect(await app.get(SwipeFlashRepository).unavailableFlashHashes()).not.toContain(hash);
+      expect((await publish(await member(), { file })).status).toBe(201);
+    });
   });
 
   describe('the limits', () => {
@@ -604,7 +646,7 @@ describe('Flash: publishing (e2e)', () => {
         ownerId: ana.id,
         width: 1,
         height: 1,
-        hash: '0000000000000000',
+        hash: FAR_HASH,
         viewMode: 'WINDOW' as const,
         audience: 'DECK' as const,
         status,
@@ -668,7 +710,7 @@ describe('Flash: publishing (e2e)', () => {
           ownerId: ana.id,
           width: 1,
           height: 1,
-          hash: '0000000000000000',
+          hash: FAR_HASH,
           viewMode: 'WINDOW' as const,
           audience: 'DECK' as const,
           status: 'EXPIRED' as const,
@@ -761,7 +803,7 @@ describe('Flash: publishing (e2e)', () => {
   });
 
   describe('the account', () => {
-    it('exports the Flashes without a live count, and deletes them with the account', async () => {
+    it('exports the Flashes with nothing about who opened them, and deletes them with the account', async () => {
       await setStage('FLASH', 'EVERYONE');
       const ana = await member({ password: 'flash-password-1' });
       const res = await publish(ana, { file: await jpeg(24) });
@@ -785,17 +827,25 @@ describe('Flash: publishing (e2e)', () => {
         },
       });
       const exported = await request(server()).get('/v1/auth/me/export').set(ana.auth).expect(200);
-      const flashes = exported.body.swipe.flashes as { ref: string; views: number | null }[];
+      const flashes = exported.body.swipe.flashes as Record<string, unknown>[];
       expect(flashes).toHaveLength(2);
-      expect(flashes.find((flash) => flash.ref === res.body.ref)).toMatchObject({
-        status: 'LIVE',
-        views: null,
-      });
+      expect(flashes.find((flash) => flash.ref === res.body.ref)).toMatchObject({ status: 'LIVE' });
       expect(flashes.find((flash) => flash.ref !== res.body.ref)).toMatchObject({
         status: 'EXPIRED',
-        views: 4,
         endReason: 'TIME',
       });
+      for (const flash of flashes) {
+        expect(Object.keys(flash).toSorted()).toEqual([
+          'audience',
+          'createdAt',
+          'endReason',
+          'endedAt',
+          'expiresAt',
+          'ref',
+          'status',
+          'viewMode',
+        ]);
+      }
       expect(JSON.stringify(exported.body)).not.toContain('storageKey');
       expect(JSON.stringify(exported.body)).not.toContain('hash');
       const key = (await rowsOf(ana)).find((row) => row.ref === res.body.ref)!.storageKey!;
@@ -862,6 +912,19 @@ describe('Flash: publishing (e2e)', () => {
         }),
       );
       expect(res.body.detail).toBe('Your account is suspended');
+    });
+
+    it('refuses, and keeps no file, when the only LIVE photo is removed in the meantime', async () => {
+      const ana = await member();
+      const res = await refusedAfter(ana, 403, () =>
+        prisma.swipePhoto.updateMany({ where: { ownerId: ana.id }, data: { status: 'REJECTED' } }),
+      );
+      expect(res.body.detail).toMatch(/live photo/);
+      // A photo moved to the private album counts no more than a removed one.
+      const bea = await member();
+      await refusedAfter(bea, 403, () =>
+        prisma.swipePhoto.updateMany({ where: { ownerId: bea.id }, data: { inAlbum: true } }),
+      );
     });
 
     it('refuses with the generic answer when a MINOR report lands in the meantime', async () => {
@@ -1003,7 +1066,7 @@ describe('Flash: publishing (e2e)', () => {
       try {
         await prisma.swipeBlockedHash.create({ data: { hash: flipped(6), reason: 'ILLEGAL' } });
         await expectRefused(await member(), 400, file);
-        await prisma.swipeBlockedHash.deleteMany({});
+        await prisma.swipeBlockedHash.deleteMany({ where: { hash: flipped(6) } });
         await prisma.swipeBlockedHash.create({ data: { hash: flipped(7), reason: 'ILLEGAL' } });
         expect((await publish(await member(), { file })).status).toBe(201);
       } finally {
@@ -1025,7 +1088,7 @@ describe('Flash: publishing (e2e)', () => {
           ownerId: owner.id,
           width: 1,
           height: 1,
-          hash: '0000000000000000',
+          hash: FAR_HASH,
           viewMode: 'WINDOW' as const,
           audience: 'DECK' as const,
           status: 'LIVE' as const,
@@ -1050,42 +1113,65 @@ describe('Flash: publishing (e2e)', () => {
       ).toBe(409);
     });
 
-    it('exports a count only for a Flash that has ended, hidden and removed ones included', async () => {
+    it('exports the status the author is told and only what is still listed, as `mine` does', async () => {
       const ana = await member();
-      const row = (
-        status: 'LIVE' | 'HIDDEN' | 'REMOVED' | 'EXPIRED',
-        views: number,
-        extra = {},
-      ) => ({
+      const row = (status: 'LIVE' | 'HIDDEN' | 'REMOVED' | 'EXPIRED' | 'HELD', extra = {}) => ({
         ref: `FV${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
         ownerId: ana.id,
         width: 1,
         height: 1,
-        hash: '0000000000000000',
+        hash: FAR_HASH,
         viewMode: 'WINDOW' as const,
         audience: 'DECK' as const,
         status,
-        viewCount: views,
         createdAt: new Date(Date.now() - 2 * HOUR),
         expiresAt: new Date(Date.now() + 20 * HOUR),
         ...extra,
       });
-      const rows = [
-        row('HIDDEN', 7),
-        row('REMOVED', 7),
-        row('EXPIRED', 2, { endedAt: new Date(), expiresAt: new Date(Date.now() - HOUR) }),
-        row('EXPIRED', 5, { endedAt: new Date(), expiresAt: new Date(Date.now() - HOUR) }),
-        row('LIVE', 9, { expiresAt: new Date(Date.now() - HOUR) }),
+      const old = new Date(Date.now() - 31 * 24 * HOUR);
+      const ended = { endedAt: new Date(), expiresAt: new Date(Date.now() - HOUR) };
+      const cases: [ReturnType<typeof row>, string | null][] = [
+        [row('LIVE'), 'LIVE'],
+        [row('LIVE', { expiresAt: new Date(Date.now() - HOUR) }), 'EXPIRED'],
+        [row('HIDDEN', { hiddenCause: 'REPORT' }), 'HIDDEN'],
+        [row('REMOVED', ended), 'REMOVED'],
+        [row('EXPIRED', ended), 'EXPIRED'],
+        [row('HELD', { ...ended, hiddenCause: 'TEAM' }), 'HELD'],
+        // A hold the author must not learn of: a case opened on it, or a suspension.
+        [row('HELD', { ...ended, hiddenCause: null }), 'EXPIRED'],
+        [row('HELD', { ...ended, hiddenCause: 'SUSPENSION' }), 'EXPIRED'],
+        // Ended early: the end counts, not the time.
+        [row('EXPIRED', { endedAt: new Date(), endReason: 'AUTHOR' as const }), 'EXPIRED'],
+        // Not listed 30 days after the end, unless it is told as something else.
+        [row('EXPIRED', { endedAt: old, expiresAt: old }), null],
+        [row('HELD', { endedAt: old, expiresAt: old, hiddenCause: null }), null],
+        [row('HELD', { endedAt: old, expiresAt: old, hiddenCause: 'REPORT' }), 'HELD'],
+        [row('REMOVED', { endedAt: old, expiresAt: old }), null],
       ];
-      await prisma.swipeFlash.createMany({ data: rows });
+      await prisma.swipeFlash.createMany({ data: cases.map(([data]) => data) });
       const exported = await request(server()).get('/v1/auth/me/export').set(ana.auth).expect(200);
-      const byRef = new Map(
-        (exported.body.swipe.flashes as { ref: string; views: number | null }[]).map((flash) => [
+      const told = new Map(
+        (exported.body.swipe.flashes as { ref: string; status: string }[]).map((flash) => [
           flash.ref,
-          flash.views,
+          flash.status,
         ]),
       );
-      expect(rows.map((item) => byRef.get(item.ref))).toEqual([null, null, null, 5, 9]);
+      expect(cases.map(([data]) => told.get(data.ref) ?? null)).toEqual(
+        cases.map(([, want]) => want),
+      );
+      const listed = await request(server())
+        .get('/v1/swipe/flashes/mine')
+        .set(ana.auth)
+        .expect(200);
+      const same = new Map(
+        (listed.body.items as { ref: string; status: string }[]).map((flash) => [
+          flash.ref,
+          flash.status,
+        ]),
+      );
+      expect(cases.map(([data]) => same.get(data.ref) ?? null)).toEqual(
+        cases.map(([, want]) => want),
+      );
     });
   });
 });
