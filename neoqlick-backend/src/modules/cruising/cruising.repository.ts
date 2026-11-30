@@ -28,7 +28,11 @@ import { ADMIN_LIST_LIMIT, MAX_LIST_ROWS, MESSAGES_PAGE } from './cruising.schem
 const personSelect = { id: true, name: true, email: true } as const;
 
 /** Whether either of two people blocked the other in Cruising's table (inside a transaction). */
-export async function blockedBetween(db: Db, a: string, b: string): Promise<boolean> {
+export async function blockedBetween(
+  db: Pick<Db, 'cruisingBlock'>,
+  a: string,
+  b: string,
+): Promise<boolean> {
   const count = await db.cruisingBlock.count({
     where: {
       OR: [
@@ -1343,13 +1347,20 @@ export class CruisingRepository implements AdultAppStore {
   async deleteConversation(id: string): Promise<CruisingConversation> {
     const found = await this.prisma.cruisingConversation.findUniqueOrThrow({ where: { id } });
     const pair = [found.userAId, found.userBId];
-    const [conversation] = await this.prisma.$transaction([
-      this.prisma.cruisingConversation.delete({ where: { id } }),
-      this.prisma.cruisingAlbumGrant.deleteMany({
+    // Under the pair's lock, so a message sent meanwhile is a 404, not a foreign-key error.
+    await this.prisma.$transaction(async (tx) => {
+      await lockPair(tx, found.userAId, found.userBId);
+      await tx.cruisingConversation.deleteMany({ where: { id } });
+      await tx.cruisingAlbumGrant.deleteMany({
         where: { ownerId: { in: pair }, granteeId: { in: pair } },
-      }),
-    ]);
-    return conversation;
+      });
+    });
+    return found;
+  }
+
+  /** Whether either of two people blocked the other (the pair check, not the whole list). */
+  isBlockedBetween(a: string, b: string): Promise<boolean> {
+    return blockedBetween(this.prisma, a, b);
   }
 
   /** Messages from `senderId` in a conversation after `since` (the unread ones). */

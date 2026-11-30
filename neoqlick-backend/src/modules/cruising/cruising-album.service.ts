@@ -105,14 +105,18 @@ export class CruisingAlbumService implements OnApplicationShutdown {
   ): Promise<{ given: AlbumGrantView[]; received: AlbumGrantView[] }> {
     await this.entered(userId);
     const [given, received] = await this.media.grantsOf(userId);
+    // A grant that survived a block is as if it did not exist.
+    const hidden = new Set(await this.repository.hiddenIds(userId));
     return {
       given: given.flatMap((row) => {
         const nickname = row.grantee.cruisingProfile?.nickname;
-        return nickname ? [{ nickname, at: row.createdAt.toISOString() }] : [];
+        return nickname && !hidden.has(row.granteeId)
+          ? [{ nickname, at: row.createdAt.toISOString() }]
+          : [];
       }),
       received: received.flatMap((row) => {
         const profile = row.owner.cruisingProfile;
-        return profile?.nickname && !isSuspended(profile, now)
+        return profile?.nickname && !isSuspended(profile, now) && !hidden.has(row.ownerId)
           ? [{ nickname: profile.nickname, at: row.createdAt.toISOString() }]
           : [];
       }),

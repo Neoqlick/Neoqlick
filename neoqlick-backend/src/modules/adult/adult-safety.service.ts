@@ -135,6 +135,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
   /** Lifts my block of a person in the three apps (one transaction); false when there was none. */
   async unblock(blockerId: string, blockedId: string): Promise<boolean> {
     return this.repository.transaction(async (db) => {
+      await lockPair(db, blockerId, blockedId);
       let lifted = false;
       for (const app of ADULT_APPS) {
         lifted = (await this.stores[app].removeBlock(db, blockerId, blockedId)) || lifted;
