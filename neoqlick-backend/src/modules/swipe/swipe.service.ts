@@ -924,6 +924,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     let reportedId: string;
     let photoId: string | null = null;
     let hide = false;
+    let reported: Awaited<ReturnType<SwipeRepository['findPhoto']>> = null;
     let transcript: { from: 'reporter' | 'reported'; text: string; at: string }[] = [];
 
     if (input.photoId) {
@@ -934,8 +935,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       reportedId = photo.ownerId;
       photoId = photo.id;
       hide = HIDE_AT_ONCE.includes(input.reason);
-      // The reporter doesn't see it again.
-      await this.repository.vote(userId, photo, false);
+      reported = photo;
     } else {
       const { match, partnerId } = await this.myMatch(userId, input.matchId as string, true);
       reportedId = partnerId;
@@ -959,8 +959,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       createdAt: now,
     });
     // After the case exists, so that closing another one at this moment sees it and keeps it hidden.
-    if (hide && photoId) await this.repository.hidePhotoIf(photoId, ['LIVE']);
     if (input.reason === 'MINOR') this.alert('minor-report', report.id);
+    if (hide && photoId) await this.repository.hidePhotoIf(photoId, ['LIVE']);
+    // The reporter doesn't see it again. Last: if it fails, the report is already kept.
+    if (reported) await this.repository.vote(userId, reported, false);
   }
 
   /** A removal request from anyone. A photo it names by reference is hidden at once. */
@@ -979,8 +981,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       createdAt: now,
     });
     // After the request exists, so that closing another one at this moment sees it.
-    if (photo) await this.repository.hidePhotoIf(photo.id, ['LIVE', 'PENDING']);
     this.alert('takedown', request.id);
+    if (photo) await this.repository.hidePhotoIf(photo.id, ['LIVE', 'PENDING']);
     this.sendMail(
       takedownEmail(input.email, input.locale, 'received', request.id, null, this.config.siteUrl),
     );
