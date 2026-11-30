@@ -9,7 +9,7 @@ import pt from './pt.json';
 /**
  * The team's own imports skip the review queue (architecture, Seeding), so Cruising must not say
  * that every place is reviewed: the team reviews every PROPOSAL. These are the old formulations,
- * per language; a sentence about a member's own proposal is fine and not matched.
+ * per language, in the places that made the claim.
  */
 const CLAIMS: Record<string, RegExp> = {
   en: /every (spot|place)\b[^.]{0,40}\b(checked|reviewed)|(checks?|reviews?) every (spot|place)\b/i,
