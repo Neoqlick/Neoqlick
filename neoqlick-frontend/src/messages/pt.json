@@ -746,7 +746,8 @@
       "dataExport": "Descarregar os meus dados",
       "accountSettings": "Definições da conta",
       "yourName": "O teu nome de utilizador: @{nickname}. É o mesmo nas três apps; altera-o no <link>perfil da tua conta</link>.",
-      "countryShared": "Partilhado com o Swipe e o Videochat: fica guardado na tua conta."
+      "countryShared": "Partilhado com o Swipe e o Videochat: fica guardado na tua conta.",
+      "needUsername": "Precisas de um nome de utilizador para fazer check-in, avaliar locais e escrever a outros membros: escolhe-o no <link>perfil da tua conta</link>."
     },
     "presence": {
       "title": "Aqui agora",
@@ -767,8 +768,8 @@
       "ended": "O teu check-in terminou.",
       "checkedIn": "Fizeste check-in.",
       "privacy": "Um check-in é apenas este local e uma hora. A tua posição nunca é pedida nem guardada.",
-      "needNickname": "Entra primeiro no Cruising para fazer check-in e ver quem está aqui.",
-      "chooseNickname": "Entrar no Cruising",
+      "needNickname": "Para fazeres check-in e veres quem está aqui, tens de ter entrado no Cruising e ter um nome de utilizador.",
+      "chooseNickname": "Abrir o teu perfil do Cruising",
       "error": "Não foi possível fazê-lo. Tenta novamente.",
       "gone": "Este local já não está disponível.",
       "tooManyToday": "Chegaste ao limite de check-ins de hoje. Tenta novamente amanhã.",
@@ -1052,8 +1053,8 @@
       "planning": "A planear…",
       "planned": "O teu encontro está planeado.",
       "refused": "Para tua segurança, não é possível partilhar aqui números de telefone, emails, ligações ou outras apps. Verifica também a hora.",
-      "needNickname": "Entra primeiro no Cruising para planear encontros e dizer que vais.",
-      "chooseNickname": "Entrar no Cruising",
+      "needNickname": "Para planeares encontros e dizeres que vais, tens de ter entrado no Cruising e ter um nome de utilizador.",
+      "chooseNickname": "Abrir o teu perfil do Cruising",
       "tooManyThisWeek": "Podes planear 3 encontros por semana. Tenta novamente daqui a uns dias.",
       "notAllowed": "Precisas de entrar no Cruising e não estar suspenso para fazer isto.",
       "spotGone": "Este local já não está disponível.",
@@ -1229,7 +1230,7 @@
       "revoked": "{nickname} já não pode ver o teu álbum privado.",
       "error": "Algo correu mal. Tenta novamente.",
       "gone": "Só o podes partilhar com um membro com quem tenhas uma conversa.",
-      "needNickname": "Entra primeiro no Cruising.",
+      "needNickname": "Primeiro tens de ter entrado no Cruising e ter um nome de utilizador.",
       "theirsOpen": "Álbum privado de {nickname} ({count})"
     },
     "rooms": {
@@ -1238,7 +1239,7 @@
       "cityLink": "{city}, {country}",
       "roomTitle": "Chat de {city}, {country}",
       "roomLead": "Os membros que entraram falam aqui sobre a cidade. Sê simpático: sem dados de contacto, ligações nem fotos, e nada sobre quem não está aqui.",
-      "chooseNickname": "Entra primeiro no Cruising para publicares aqui.",
+      "chooseNickname": "Para publicares aqui, tens de ter entrado no Cruising e ter um nome de utilizador.",
       "listLabel": "Mensagens em {city}",
       "empty": "Ainda ninguém escreveu em {city}. Diz olá.",
       "you": "Tu",
@@ -1249,7 +1250,7 @@
       "rules": "Só texto, até 500 caracteres. Números de telefone, emails, ligações e outras apps nunca são permitidos aqui. As mensagens são guardadas durante 7 dias. Podes denunciar qualquer mensagem.",
       "gone": "Este chat já não está disponível.",
       "refusal": {
-        "nickname": "Entra primeiro no Cruising para publicares aqui.",
+        "nickname": "Para publicares aqui, tens de ter entrado no Cruising e ter um nome de utilizador.",
         "newAccount": "Podes publicar quando a tua conta tiver 24 horas. Entretanto, podes ler o chat.",
         "muted": "A equipa silenciou-te nos chats da cidade.",
         "mutedUntil": "A equipa silenciou-te nos chats da cidade até {date}.",
@@ -1258,7 +1259,7 @@
       "errors": {
         "contact": "Não é possível partilhar números de telefone, emails, ligações ou outras apps nos chats da cidade.",
         "refused": "Não podes publicar neste momento: a tua conta é nova, está silenciada ou suspensa.",
-        "nickname": "Entra primeiro no Cruising.",
+        "nickname": "Primeiro tens de ter entrado no Cruising e ter um nome de utilizador.",
         "rate": "Estás a publicar demasiado depressa. Espera um momento.",
         "gone": "Este chat já não está disponível.",
         "session": "A tua sessão expirou. Recarrega a página e inicia sessão novamente.",
@@ -1303,7 +1304,7 @@
       "addPhoto": "Adicionar uma foto",
       "verify": "Verificar-me",
       "verifiedAlready": "Já estás verificado.",
-      "profileNeedsNickname": "Entra primeiro no Cruising para adicionares fotos ou te verificares."
+      "profileNeedsNickname": "Primeiro precisas de um nome de utilizador (escolhe-o no perfil da tua conta) para adicionares fotos ou te verificares."
     },
     "notifications": {
       "title": "Notificações",
@@ -1356,7 +1357,7 @@
       "sent": "Piscadela enviada.",
       "tooMany": "Chegaste ao limite de hoje de 30 piscadelas. Tenta novamente amanhã.",
       "notFound": "Este membro não está disponível.",
-      "needNickname": "Entra primeiro no Cruising.",
+      "needNickname": "Primeiro tens de ter entrado no Cruising e ter um nome de utilizador.",
       "notAllowed": "Precisas de entrar no Cruising e não estar suspenso para piscar o olho.",
       "error": "Algo correu mal. Tenta novamente."
     },
@@ -1557,7 +1558,7 @@
     "emailDisposable": "Não aceitamos endereços de email temporários. Usa o teu email habitual.",
     "username": {
       "label": "Nome de utilizador",
-      "hint": "3 a 20 caracteres: letras sem acentos, números e sublinhados. É o nome mostrado no Cruising, no Swipe e no Videochat. Podes alterá-lo quando quiseres; o antigo continua a ser teu durante 14 dias. Se o mudares, o teu selo de Verificado é retirado até voltares a verificar.",
+      "hint": "3 a 20 caracteres: letras sem acentos, números e sublinhados. É o teu nome no Cruising, no Swipe e no Videochat (oculto no Videochat até o mostrares). Podes alterá-lo quando quiseres; o antigo continua a ser teu durante 14 dias. Se o mudares, o teu selo de Verificado é retirado até voltares a verificar.",
       "checking": "A verificar…",
       "available": "@{username} está livre.",
       "yours": "@{username} é o teu nome de utilizador.",
@@ -1645,7 +1646,8 @@
         "passkey_added": "Chave de acesso adicionada",
         "passkey_renamed": "Chave de acesso renomeada",
         "passkey_deleted": "Chave de acesso removida",
-        "other": "Alteração da conta"
+        "other": "Alteração da conta",
+        "birth_year_changed": "Ano de nascimento corrigido"
       }
     },
     "privacy": {

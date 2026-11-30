@@ -6,7 +6,8 @@ import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import { birthDateRefusal } from '@/lib/account-profile';
 import { updateAccountProfile, updateMe, type AccountGender } from '@/lib/api/auth';
-import { SWIPE_COUNTRIES } from '@/lib/countries';
+import { isCountry } from '@/lib/videochat-options';
+import { sharedChange } from '@/lib/shared-profile';
 import { birthDateSchema } from '@/lib/schemas/auth';
 import { SWIPE_GENDERS } from '@/lib/api/swipe';
 import { setCruisingVisits } from '@/lib/api/cruising-notifications';
@@ -33,6 +34,8 @@ async function done(locale: AppLocale, work: () => Promise<unknown>): Promise<Fo
   return { status: 'success', message: tc('saved') };
 }
 
+const isGender = (value: string) => SWIPE_GENDERS.some((gender) => gender === value);
+
 /**
  * The profile the three apps share (architecture 5.5): gender and country, and a corrected date
  * of birth, sent only when filled in (the API keeps its year only).
@@ -44,11 +47,14 @@ export async function sharedProfileAction(
 ): Promise<FormState> {
   const tc = await getTranslations({ locale, namespace: 'Common' });
   const tv = await getTranslations({ locale, namespace: 'Validation' });
-  const gender: AccountGender | null =
-    SWIPE_GENDERS.find((g) => g === formData.get('gender')) ?? null;
-  const country = SWIPE_COUNTRIES.find((code) => code === formData.get('country')) ?? null;
+  // Each is sent only when the person changed it (a form that did not change it must not wipe it).
+  const gender = sharedChange<AccountGender>(formData, 'gender', isGender);
+  const country = sharedChange(formData, 'country', isCountry);
   const birthDate = formString(formData, 'birthDate');
-  const values = { gender: gender ?? '', country: country ?? '' };
+  const values = {
+    gender: formString(formData, 'gender'),
+    country: formString(formData, 'country'),
+  };
 
   if (birthDate) {
     const parsed = birthDateSchema.safeParse(birthDate);
@@ -62,7 +68,11 @@ export async function sharedProfileAction(
     }
   }
   try {
-    await updateAccountProfile({ gender, country, ...(birthDate ? { birthDate } : {}) });
+    await updateAccountProfile({
+      ...(gender !== undefined ? { gender } : {}),
+      ...(country !== undefined ? { country } : {}),
+      ...(birthDate ? { birthDate } : {}),
+    });
   } catch (error) {
     if (isApiError(error) && error.status === 401) redirect(`/${locale}/login`);
     // 403: under 18, nothing was changed; 400 on the date: not a real date of birth.
@@ -106,7 +116,10 @@ export async function cruisingNotificationsAction(
   });
 }
 
-/** Swipe's emails: its profile is sent back as it is, with only `emailAlerts` changed. */
+/**
+ * Swipe's emails: its profile is sent back as it is, with only `emailAlerts` changed. Gender and
+ * country are the account's: they are not sent, so this form can never wipe them.
+ */
 export async function swipeNotificationsAction(
   locale: AppLocale,
   _previous: FormState,
@@ -116,11 +129,9 @@ export async function swipeNotificationsAction(
     const { profile } = await getSwipeStatus();
     if (!profile) return;
     await saveSwipeProfile({
-      gender: profile.gender,
       seeking: profile.seeking,
       interests: profile.interests,
       bio: profile.bio,
-      country: profile.country,
       ageMin: profile.ageMin,
       ageMax: profile.ageMax,
       sameCountry: profile.sameCountry,

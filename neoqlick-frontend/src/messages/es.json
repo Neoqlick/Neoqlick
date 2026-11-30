@@ -207,7 +207,7 @@
     "emailDisposable": "No aceptamos correos temporales. Usa tu correo de siempre.",
     "username": {
       "label": "Nombre de usuario",
-      "hint": "Entre 3 y 20 caracteres: letras sin acentos, números y guion bajo. Es el nombre que se muestra en Cruising, Swipe y Videochat. Puedes cambiarlo cuando quieras; el anterior sigue siendo tuyo durante 14 días. Si lo cambias, se retira tu insignia de Verificado hasta que te verifiques de nuevo.",
+      "hint": "Entre 3 y 20 caracteres: letras sin acentos, números y guion bajo. Es tu nombre en Cruising, Swipe y Videochat (en Videochat no se ve hasta que tú lo muestres). Puedes cambiarlo cuando quieras; el anterior sigue siendo tuyo durante 14 días. Si lo cambias, se retira tu insignia de Verificado hasta que te verifiques de nuevo.",
       "checking": "Comprobando…",
       "available": "@{username} está libre.",
       "yours": "@{username} es tu nombre de usuario.",
@@ -295,7 +295,8 @@
         "passkey_added": "Llave de acceso añadida",
         "passkey_renamed": "Llave de acceso renombrada",
         "passkey_deleted": "Llave de acceso eliminada",
-        "other": "Cambio en la cuenta"
+        "other": "Cambio en la cuenta",
+        "birth_year_changed": "Año de nacimiento corregido"
       }
     },
     "privacy": {
@@ -484,7 +485,8 @@
       "noMatchBody": "Prueba con otra pestaña, otra app u otra búsqueda.",
       "birthYear": "Año de nacimiento",
       "birthYearHint": "Opcional. Corrige la edad de la cuenta en las tres apps (nunca menos de 18); el cambio queda registrado.",
-      "born": "nacido en {year}"
+      "born": "nacido en {year}",
+      "noBirthYear": "Esta cuenta aún no tiene año de nacimiento: la persona lo da en la página de completar la cuenta; el equipo solo lo corrige."
     }
   },
   "Sessions": {
@@ -2186,7 +2188,8 @@
       "dataExport": "Descargar mis datos",
       "accountSettings": "Ajustes de la cuenta",
       "yourName": "Tu nombre de usuario: @{nickname}. Es el mismo en las tres apps; cámbialo en <link>el perfil de tu cuenta</link>.",
-      "countryShared": "Compartido con Swipe y Videochat: se guarda en tu cuenta."
+      "countryShared": "Compartido con Swipe y Videochat: se guarda en tu cuenta.",
+      "needUsername": "Necesitas un nombre de usuario para marcar que estás aquí, valorar sitios y escribir a otros miembros: elígelo en <link>el perfil de tu cuenta</link>."
     },
     "presence": {
       "title": "Aquí ahora",
@@ -2207,8 +2210,8 @@
       "ended": "Tu registro ha terminado.",
       "checkedIn": "Ya figuras aquí.",
       "privacy": "Un registro es solo este lugar y una hora. Tu posición nunca se pide ni se guarda.",
-      "needNickname": "Entra primero en Cruising para marcar que estás aquí y ver quién hay.",
-      "chooseNickname": "Entrar en Cruising",
+      "needNickname": "Para marcar que estás aquí y ver quién hay necesitas haber entrado en Cruising y tener un nombre de usuario.",
+      "chooseNickname": "Abrir tu perfil de Cruising",
       "error": "No hemos podido hacerlo. Inténtalo de nuevo.",
       "gone": "Este lugar ya no está disponible.",
       "tooManyToday": "Has llegado al límite de registros de hoy. Inténtalo mañana.",
@@ -2492,8 +2495,8 @@
       "planning": "Organizando…",
       "planned": "Tu quedada está organizada.",
       "refused": "Por tu seguridad, aquí no se pueden compartir teléfonos, correos, enlaces ni otras apps. Revisa también la hora.",
-      "needNickname": "Entra primero en Cruising para organizar quedadas y decir que vas.",
-      "chooseNickname": "Entrar en Cruising",
+      "needNickname": "Para organizar quedadas y decir que vas necesitas haber entrado en Cruising y tener un nombre de usuario.",
+      "chooseNickname": "Abrir tu perfil de Cruising",
       "tooManyThisWeek": "Puedes organizar 3 quedadas a la semana. Vuelve a intentarlo en unos días.",
       "notAllowed": "Tienes que entrar en Cruising y no estar suspendido para hacerlo.",
       "spotGone": "Este lugar ya no está disponible.",
@@ -2669,7 +2672,7 @@
       "revoked": "{nickname} ya no puede ver tu álbum privado.",
       "error": "Algo salió mal. Inténtalo de nuevo.",
       "gone": "Solo puedes compartirlo con un miembro con quien tengas una conversación.",
-      "needNickname": "Entra primero en Cruising.",
+      "needNickname": "Primero necesitas haber entrado en Cruising y tener un nombre de usuario.",
       "theirsOpen": "Álbum privado de {nickname} ({count})"
     },
     "rooms": {
@@ -2678,7 +2681,7 @@
       "cityLink": "{city}, {country}",
       "roomTitle": "Chat de {city}, {country}",
       "roomLead": "Los miembros que han entrado hablan aquí de la ciudad. Sé amable: sin datos de contacto, enlaces ni fotos, y nada sobre quien no está aquí.",
-      "chooseNickname": "Entra primero en Cruising para escribir aquí.",
+      "chooseNickname": "Para escribir aquí necesitas haber entrado en Cruising y tener un nombre de usuario.",
       "listLabel": "Mensajes en {city}",
       "empty": "Todavía nadie ha escrito en {city}. Saluda.",
       "you": "Tú",
@@ -2689,7 +2692,7 @@
       "rules": "Solo texto, hasta 500 caracteres. Aquí nunca se permiten teléfonos, correos, enlaces ni otras apps. Los mensajes se guardan 7 días. Puedes denunciar cualquier mensaje.",
       "gone": "Este chat ya no está disponible.",
       "refusal": {
-        "nickname": "Entra primero en Cruising para escribir aquí.",
+        "nickname": "Para escribir aquí necesitas haber entrado en Cruising y tener un nombre de usuario.",
         "newAccount": "Podrás escribir cuando tu cuenta tenga 24 horas. Mientras tanto puedes leer el chat.",
         "muted": "El equipo te ha silenciado en los chats de ciudad.",
         "mutedUntil": "El equipo te ha silenciado en los chats de ciudad hasta el {date}.",
@@ -2698,7 +2701,7 @@
       "errors": {
         "contact": "En los chats de ciudad no se pueden compartir teléfonos, correos, enlaces ni otras apps.",
         "refused": "Ahora no puedes escribir: tu cuenta es nueva, está silenciada o suspendida.",
-        "nickname": "Entra primero en Cruising.",
+        "nickname": "Primero necesitas haber entrado en Cruising y tener un nombre de usuario.",
         "rate": "Estás escribiendo demasiado rápido. Espera un momento.",
         "gone": "Este chat ya no está disponible.",
         "session": "Tu sesión ha caducado. Recarga la página e inicia sesión de nuevo.",
@@ -2743,7 +2746,7 @@
       "addPhoto": "Añadir una foto",
       "verify": "Verificarme",
       "verifiedAlready": "Ya tienes la verificación.",
-      "profileNeedsNickname": "Entra primero en Cruising para añadir fotos o verificarte."
+      "profileNeedsNickname": "Primero necesitas un nombre de usuario (elígelo en el perfil de tu cuenta) para añadir fotos o verificarte."
     },
     "notifications": {
       "title": "Notificaciones",
@@ -2796,7 +2799,7 @@
       "sent": "Guiño enviado.",
       "tooMany": "Has llegado al límite de 30 guiños de hoy. Vuelve a intentarlo mañana.",
       "notFound": "Este miembro no está disponible.",
-      "needNickname": "Entra antes en Cruising.",
+      "needNickname": "Primero necesitas haber entrado en Cruising y tener un nombre de usuario.",
       "notAllowed": "Para guiñar un ojo tienes que haber entrado en Cruising y no estar suspendido.",
       "error": "Algo ha fallado. Inténtalo de nuevo."
     },

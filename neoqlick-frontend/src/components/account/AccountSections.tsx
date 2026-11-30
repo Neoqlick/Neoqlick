@@ -9,8 +9,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import type { AppLocale } from '@/i18n/routing';
 import { getTwoFactorStatus, type AccountProfile } from '@/lib/api/auth';
-import { countryName } from '@/lib/cruising';
-import { SWIPE_COUNTRIES } from '@/lib/countries';
+import { countryOptions } from '@/lib/videochat-options';
 import { SWIPE_GENDERS } from '@/lib/api/swipe';
 import type { AuthUser } from '@/lib/api/types';
 import {
@@ -97,10 +96,7 @@ export async function SharedProfileSection({
   const t = await getTranslations({ locale, namespace: 'AccountSite.profile' });
   const tc = await getTranslations({ locale, namespace: 'Common' });
   const genders = SWIPE_GENDERS.map((value) => ({ value, label: t(`genders.${value}`) }));
-  const countries = SWIPE_COUNTRIES.map((code) => ({
-    value: code,
-    label: countryName(code, locale),
-  })).toSorted((a, b) => a.label.localeCompare(b.label, locale));
+  const countries = countryOptions(locale);
   return (
     <section className={styles.panel} aria-labelledby="account-shared-title">
       <h2 id="account-shared-title" className={styles.panelTitle}>
@@ -108,6 +104,8 @@ export async function SharedProfileSection({
       </h2>
       <ActionForm action={sharedProfileAction.bind(null, locale)} className={styles.form}>
         <p className={styles.muted}>{t('sharedLead')}</p>
+        <input type="hidden" name="genderWas" value={profile.gender ?? ''} />
+        <input type="hidden" name="countryWas" value={profile.country ?? ''} />
         <FormSelect
           name="gender"
           label={t('gender')}

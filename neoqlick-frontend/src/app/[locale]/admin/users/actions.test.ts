@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api/errors';
 import { updateUserAction } from './actions';
 
 const api = vi.hoisted(() => ({ adminUpdateUser: vi.fn() }));
@@ -55,6 +56,18 @@ describe('the admin user edit', () => {
     for (const call of api.adminUpdateUser.mock.calls) {
       expect(call[1]).not.toHaveProperty('birthYear');
     }
+  });
+
+  it('does not validate or send a year that is as it was, even one now out of range', async () => {
+    await updateUserAction('es', 'u1', idle, form({ birthYear: '2012', birthYearWas: '2012' }));
+    expect(api.adminUpdateUser).toHaveBeenCalledTimes(1);
+    expect(api.adminUpdateUser.mock.calls[0]![1]).not.toHaveProperty('birthYear');
+  });
+
+  it('says an account without a year only gets it from the member (409)', async () => {
+    api.adminUpdateUser.mockRejectedValueOnce(new ApiError(409, { title: 'Conflict' }));
+    const state = await updateUserAction('es', 'u1', idle, form({ birthYear: '1985' }));
+    expect(state.fieldErrors).toEqual({ birthYear: 'Admin.users.noBirthYear' });
   });
 
   it('refuses a year that would make the account under 18', async () => {

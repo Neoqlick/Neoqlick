@@ -11,7 +11,9 @@ import { Link } from '@/i18n/navigation';
 import { siteLocale, type AppLocale } from '@/i18n/routing';
 import { listCruisingFavorites, type CruisingStatus } from '@/lib/api/cruising';
 import { listCruisingSuggestions } from '@/lib/api/cruising-stats';
-import { CRUISING_COUNTRIES, countryName, formatRating, spotHref, type Bbox } from '@/lib/cruising';
+import { getAccountProfile } from '@/lib/api/auth';
+import { formatRating, spotHref, type Bbox } from '@/lib/cruising';
+import { countryOptions } from '@/lib/videochat-options';
 import styles from './CruisingTour.module.css';
 import { FavoriteStar } from './FavoriteStar';
 import { TourFormStep, TourSteps, type TourStepContent } from './TourSteps';
@@ -40,15 +42,15 @@ export async function OnboardingTour({
   const ts = await getTranslations({ locale, namespace: 'Cruising.spot' });
   const tp = await getTranslations({ locale, namespace: 'Cruising.push' });
   const profile = status.profile;
-  const [suggestions, favorites] = await Promise.all([
+  const [suggestions, favorites, account] = await Promise.all([
     listCruisingSuggestions(near).catch(() => null),
     listCruisingFavorites().catch(() => []),
+    getAccountProfile().catch(() => null),
   ]);
   const saved = new Set(favorites.map((favorite) => favorite.spot.id));
-  const countries = CRUISING_COUNTRIES.map((code) => ({
-    value: code,
-    label: countryName(code, locale),
-  })).toSorted((a, b) => a.label.localeCompare(b.label, locale));
+  const countries = countryOptions(locale);
+  // The country is the account's: shown from it, sent only when changed here.
+  const country = account ? account.country : (profile?.country ?? null);
 
   const steps: TourStepContent[] = [
     {
@@ -64,6 +66,7 @@ export async function OnboardingTour({
             id={TOUR_PROFILE_FORM}
             className={styles.fields}
           >
+            <input type="hidden" name="countryWas" value={country ?? ''} />
             <FormSelect
               id="tour-country"
               name="country"
@@ -72,7 +75,7 @@ export async function OnboardingTour({
               optionalLabel={tm('optional')}
               placeholder={tm('countryNone')}
               options={countries}
-              defaultValue={profile?.country ?? ''}
+              defaultValue={country ?? ''}
             />
             <input type="hidden" name="bio" value={profile?.bio ?? ''} />
             {(profile?.lookingFor ?? []).map((value) => (

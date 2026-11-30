@@ -49,11 +49,13 @@ describe('the username form', () => {
   });
 
   it('says a username is taken or reserved', async () => {
-    api.setUsername.mockRejectedValueOnce(new ApiError(409, {}));
+    api.setUsername.mockRejectedValueOnce(new ApiError(409, { code: 'USERNAME_TAKEN' }));
     expect((await updateUsernameAction('es', idle, form('neo_q'))).fieldErrors).toEqual({
       username: 'Account.username.taken',
     });
-    api.setUsername.mockRejectedValueOnce(new ApiError(400, {}));
+    api.setUsername.mockRejectedValueOnce(
+      new ApiError(400, { errors: [{ path: 'username', message: 'reserved' }] }),
+    );
     expect((await updateUsernameAction('es', idle, form('neo_q'))).fieldErrors).toEqual({
       username: 'Account.username.reserved',
     });

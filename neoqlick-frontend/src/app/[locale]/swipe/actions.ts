@@ -22,7 +22,6 @@ import {
   MIN_AGE_FILTER,
   sendSwipeMessage,
   subscribeSwipePush,
-  SWIPE_COUNTRIES,
   SWIPE_GENDERS,
   SWIPE_REPORT_REASONS,
   TAKEDOWN_REASONS,
@@ -32,19 +31,21 @@ import {
   uploadSwipePhoto,
   voteSwipe,
   type SwipeCard,
-  type SwipeCountry,
   type SwipeGender,
   type SwipeMessage,
   type SwipeReportReason,
 } from '@/lib/api/swipe';
 import type { FormState } from '@/lib/forms';
+import { sharedChange } from '@/lib/shared-profile';
+import { isCountry } from '@/lib/videochat-options';
 import { INTERESTS, MAX_INTERESTS, type Interest } from '@/lib/videochat-interests';
 
-/** The nickname is the account's username: 3–20 of a-z, 0-9, `.` and `_`, letter or digit at both ends. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** The browser shrinks photos before sending them; anything bigger didn't come from our page. */
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+const isGender = (value: string) => SWIPE_GENDERS.some((g) => g === value);
 
 function gender(value: FormDataEntryValue | null): SwipeGender | null {
   return SWIPE_GENDERS.find((g) => g === value) ?? null;
@@ -107,7 +108,9 @@ export async function profileAction(_previous: FormState, formData: FormData): P
   const bio = String(formData.get('bio') ?? '')
     .trim()
     .slice(0, 160);
-  const country = SWIPE_COUNTRIES.find((value) => value === formData.get('country')) ?? null;
+  // Gender and country are the account's: sent only when changed here.
+  const genderChange = sharedChange<SwipeGender>(formData, 'gender', isGender);
+  const countryChange = sharedChange(formData, 'country', isCountry);
   const ageMin = wholeNumber(
     formData.get('ageMin'),
     MIN_AGE_FILTER,
@@ -126,7 +129,7 @@ export async function profileAction(_previous: FormState, formData: FormData): P
     seeking: seeking.join('\n'),
     interests: interests.join('\n'),
     bio,
-    country: country ?? '',
+    country: String(formData.get('country') ?? ''),
     ageMin: String(ageMin),
     ageMax: String(ageMax),
   };
@@ -142,11 +145,11 @@ export async function profileAction(_previous: FormState, formData: FormData): P
   }
   try {
     await saveSwipeProfile({
-      gender: gender(formData.get('gender')),
+      ...(genderChange !== undefined ? { gender: genderChange } : {}),
       seeking,
       interests,
       bio: bio || null,
-      country: country as SwipeCountry | null,
+      ...(countryChange !== undefined ? { country: countryChange } : {}),
       ageMin: Math.min(ageMin, ageMax),
       ageMax: Math.max(ageMin, ageMax),
       sameCountry: ticked('sameCountry'),

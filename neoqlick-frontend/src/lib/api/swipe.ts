@@ -42,7 +42,7 @@ export type SwipeProfile = {
   seeking: SwipeGender[];
   interests: Interest[];
   bio: string | null;
-  country: SwipeCountry | null;
+  country: string | null;
   ageMin: number;
   ageMax: number;
   sameCountry: boolean;
@@ -52,11 +52,12 @@ export type SwipeProfile = {
 
 /** Swipe's profile settings; the name and the age are the account's (architecture 5.5). */
 export type SwipeProfileInput = {
-  gender: SwipeGender | null;
+  /** Gender and country are the account's: left out, they stay as they are (architecture 5.5). */
+  gender?: SwipeGender | null;
   seeking: SwipeGender[];
   interests: Interest[];
   bio: string | null;
-  country: SwipeCountry | null;
+  country?: string | null;
   ageMin: number;
   ageMax: number;
   sameCountry: boolean;

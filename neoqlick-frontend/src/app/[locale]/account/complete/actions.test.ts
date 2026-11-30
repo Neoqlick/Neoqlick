@@ -91,16 +91,27 @@ describe('the completion form', () => {
     });
   });
 
-  it('says a username is taken, but goes on when the account was completed meanwhile', async () => {
-    api.completeAccount.mockRejectedValue(new ApiError(409, { title: 'Conflict' }));
-    api.getAccountProfile.mockResolvedValueOnce({ missing: ['username'] });
+  it('says a username is taken only for USERNAME_TAKEN', async () => {
+    api.completeAccount.mockRejectedValueOnce(new ApiError(409, { code: 'USERNAME_TAKEN' }));
     expect((await completeAction(idle, form({ username: 'taken_name' }))).fieldErrors).toEqual({
       username: 'Register.usernameTaken',
     });
+    // A bare 409 is not "taken": a generic error, the form kept.
+    api.completeAccount.mockRejectedValueOnce(new ApiError(409, { title: 'Conflict' }));
+    const bare = await completeAction(idle, form({ username: 'neo_q' }));
+    expect(bare.fieldErrors).toBeUndefined();
+    expect(bare.message).toBe('AccountSite.complete.error');
+  });
+
+  it('goes on, or reloads the page, when a value was already set (ALREADY_SET)', async () => {
+    api.completeAccount.mockRejectedValue(new ApiError(409, { code: 'ALREADY_SET' }));
     // Finished in another tab: nothing is missing any more.
     api.getAccountProfile.mockResolvedValueOnce({ missing: [] });
-    await expect(completeAction(idle, form({ username: 'taken_name' }))).rejects.toThrow(
-      'REDIRECT /es',
+    await expect(completeAction(idle, form({ username: 'neo_q' }))).rejects.toThrow('REDIRECT /es');
+    // Something is still missing: the page again, asking only for that, keeping where to go back.
+    api.getAccountProfile.mockResolvedValueOnce({ missing: ['birthDate'] });
+    await expect(completeAction(idle, form({ username: 'neo_q', app: 'swipe' }))).rejects.toThrow(
+      'REDIRECT https://account.neoqlick.com/es/complete?app=swipe',
     );
   });
 

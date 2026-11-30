@@ -36,7 +36,6 @@ import {
 } from '@/lib/api/cruising';
 import { COMMUNITY_REPORT_REASONS } from '@/lib/cruising-community';
 import {
-  CRUISING_COUNTRIES,
   isLookingFor,
   isNickname,
   LIMITS,
@@ -62,6 +61,8 @@ import {
 } from '@/lib/cruising-media';
 import { isRoomMessageId, ROOM_REPORT_REASONS } from '@/lib/cruising-rooms';
 import type { FormState } from '@/lib/forms';
+import { sharedChange } from '@/lib/shared-profile';
+import { isCountry } from '@/lib/videochat-options';
 import { appPath } from '@/lib/webapp-request';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -419,14 +420,15 @@ export async function profileAction(
   if (bio.length > LIMITS.bio) {
     return { status: 'error', fieldErrors: { bio: t('bioLong') }, values };
   }
-  const country = CRUISING_COUNTRIES.find((code) => code === countryValue) ?? null;
-  if (countryValue && !country) {
+  // The account's country: sent only when changed here (editing the bio must never wipe it).
+  const country = sharedChange(formData, 'country', isCountry);
+  if (countryValue && !isCountry(countryValue)) {
     return { status: 'error', fieldErrors: { country: t('countryInvalid') }, values };
   }
   try {
     await updateCruisingProfile({
       bio,
-      country,
+      ...(country !== undefined ? { country } : {}),
       lookingFor,
       showAge,
     });

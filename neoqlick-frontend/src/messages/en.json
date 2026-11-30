@@ -207,7 +207,7 @@
     "emailDisposable": "We don't accept temporary email addresses. Please use your usual email.",
     "username": {
       "label": "Username",
-      "hint": "3 to 20 characters: letters without accents, numbers and underscores. It is the name shown in Cruising, Swipe and Videochat. You can change it whenever you like; the old one stays yours for 14 days. If you change it, your Verified badge is removed until you verify again.",
+      "hint": "3 to 20 characters: letters without accents, numbers and underscores. It is your name in Cruising, Swipe and Videochat (hidden in Videochat until you show it). You can change it whenever you like; the old one stays yours for 14 days. If you change it, your Verified badge is removed until you verify again.",
       "checking": "Checking…",
       "available": "@{username} is free.",
       "yours": "@{username} is your username.",
@@ -295,7 +295,8 @@
         "passkey_added": "Passkey added",
         "passkey_renamed": "Passkey renamed",
         "passkey_deleted": "Passkey removed",
-        "other": "Account change"
+        "other": "Account change",
+        "birth_year_changed": "Year of birth corrected"
       }
     },
     "privacy": {
@@ -484,7 +485,8 @@
       "noMatchBody": "Try another tab, app or search.",
       "birthYear": "Year of birth",
       "birthYearHint": "Optional. Corrects the account’s age in the three apps (never under 18); the change is logged.",
-      "born": "born {year}"
+      "born": "born {year}",
+      "noBirthYear": "This account has no year of birth yet: the member gives it on the completion page, an admin only corrects it."
     }
   },
   "Sessions": {
@@ -2186,7 +2188,8 @@
       "dataExport": "Download my data",
       "accountSettings": "Account settings",
       "yourName": "Your username: @{nickname}. It is the same in the three apps; change it in <link>your account’s profile</link>.",
-      "countryShared": "Shared with Swipe and Videochat: it is saved to your account."
+      "countryShared": "Shared with Swipe and Videochat: it is saved to your account.",
+      "needUsername": "You need a username to check in, review spots and message members: choose it in <link>your account’s profile</link>."
     },
     "presence": {
       "title": "Here now",
@@ -2207,8 +2210,8 @@
       "ended": "Your check-in ended.",
       "checkedIn": "You are checked in.",
       "privacy": "A check-in is only this spot and a time. Your position is never asked for or stored.",
-      "needNickname": "Enter Cruising first to check in and to see who is here.",
-      "chooseNickname": "Enter Cruising",
+      "needNickname": "To check in and see who is here you need to have entered Cruising and have a username.",
+      "chooseNickname": "Open your Cruising profile",
       "error": "We couldn't do it. Try again.",
       "gone": "This spot isn't available any more.",
       "tooManyToday": "You've reached today's limit of check-ins. Try again tomorrow.",
@@ -2492,8 +2495,8 @@
       "planning": "Planning…",
       "planned": "Your meetup is planned.",
       "refused": "For your safety, phone numbers, emails, links and other apps can’t be shared here. Check the time too.",
-      "needNickname": "Enter Cruising first to plan meetups and say you’re going.",
-      "chooseNickname": "Enter Cruising",
+      "needNickname": "To plan meetups and say you’re going you need to have entered Cruising and have a username.",
+      "chooseNickname": "Open your Cruising profile",
       "tooManyThisWeek": "You can plan 3 meetups a week. Try again in a few days.",
       "notAllowed": "You need to enter Cruising and not be suspended to do this.",
       "spotGone": "This spot isn’t available any more.",
@@ -2669,7 +2672,7 @@
       "revoked": "{nickname} can no longer see your private album.",
       "error": "Something went wrong. Try again.",
       "gone": "You can only share it with a member you have a conversation with.",
-      "needNickname": "Enter Cruising first.",
+      "needNickname": "You need to have entered Cruising and have a username first.",
       "theirsOpen": "Private album of {nickname} ({count})"
     },
     "rooms": {
@@ -2678,7 +2681,7 @@
       "cityLink": "{city}, {country}",
       "roomTitle": "Chat of {city}, {country}",
       "roomLead": "Members who have entered talk here about the city. Be kind: no contact details, links or photos, and nothing about anyone who isn't here.",
-      "chooseNickname": "Enter Cruising first to post here.",
+      "chooseNickname": "To post here you need to have entered Cruising and have a username.",
       "listLabel": "Messages in {city}",
       "empty": "Nobody has written in {city} yet. Say hi.",
       "you": "You",
@@ -2689,7 +2692,7 @@
       "rules": "Text only, up to 500 characters. Phone numbers, emails, links and other apps are never allowed here. Messages are kept 7 days. You can report any message.",
       "gone": "This chat is no longer available.",
       "refusal": {
-        "nickname": "Enter Cruising first to post here.",
+        "nickname": "To post here you need to have entered Cruising and have a username.",
         "newAccount": "You can post once your account is 24 hours old. You can read the chat meanwhile.",
         "muted": "The team has muted you from the city chats.",
         "mutedUntil": "The team has muted you from the city chats until {date}.",
@@ -2698,7 +2701,7 @@
       "errors": {
         "contact": "Phone numbers, emails, links and other apps can't be shared in the city chats.",
         "refused": "You can't post right now: your account is new, muted or suspended.",
-        "nickname": "Enter Cruising first.",
+        "nickname": "You need to have entered Cruising and have a username first.",
         "rate": "You are posting too fast. Wait a moment.",
         "gone": "This chat is no longer available.",
         "session": "Your session has expired. Reload the page and sign in again.",
@@ -2743,7 +2746,7 @@
       "addPhoto": "Add a photo",
       "verify": "Get verified",
       "verifiedAlready": "You are already verified.",
-      "profileNeedsNickname": "Enter Cruising first to add photos or get verified."
+      "profileNeedsNickname": "You need a username first (choose it in your account’s profile) to add photos or get verified."
     },
     "notifications": {
       "title": "Notifications",
@@ -2796,7 +2799,7 @@
       "sent": "Wink sent.",
       "tooMany": "You've reached today's limit of 30 winks. Try again tomorrow.",
       "notFound": "This member isn't available.",
-      "needNickname": "Enter Cruising first.",
+      "needNickname": "You need to have entered Cruising and have a username first.",
       "notAllowed": "You need to enter Cruising and not be suspended to wink.",
       "error": "Something went wrong. Try again."
     },

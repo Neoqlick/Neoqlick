@@ -60,10 +60,18 @@ export function birthDateRefusal(error: unknown): 'underage' | 'invalid' | null 
   return null;
 }
 
-/** A taken or refused username (409, or 400 on `username`), or null for any other answer. */
+/**
+ * A taken or refused username, or null for any other answer: 409 with `code: USERNAME_TAKEN`, or
+ * 400 on `username`. A bare 409 is no longer "taken" (it can be ALREADY_SET).
+ */
 export function usernameRefusal(error: unknown): 'taken' | 'reserved' | null {
   if (!(error instanceof ApiError)) return null;
-  if (error.status === 409) return 'taken';
+  if (error.status === 409 && error.code === 'USERNAME_TAKEN') return 'taken';
   if (error.status === 400 && error.fieldErrors.username !== undefined) return 'reserved';
   return null;
+}
+
+/** The completion page's value was already set (another tab finished it): 409 `ALREADY_SET`. */
+export function isAlreadySet(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409 && error.code === 'ALREADY_SET';
 }

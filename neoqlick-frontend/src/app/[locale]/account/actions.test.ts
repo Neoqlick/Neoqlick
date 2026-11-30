@@ -42,29 +42,42 @@ beforeEach(() => {
 });
 
 describe('the account’s shared profile form', () => {
-  it('saves gender and country, clearing what is left empty, and no date of birth', async () => {
+  it('sends gender and country only when the person changed them, clearing what was emptied', async () => {
     api.updateAccountProfile.mockResolvedValue({});
     const state = await sharedProfileAction('es', idle, form({ gender: 'WOMAN', country: 'ES' }));
     expect(state.status).toBe('success');
     expect(api.updateAccountProfile).toHaveBeenCalledWith({ gender: 'WOMAN', country: 'ES' });
-    await sharedProfileAction('es', idle, form());
-    expect(api.updateAccountProfile).toHaveBeenLastCalledWith({ gender: null, country: null });
+    await sharedProfileAction(
+      'es',
+      idle,
+      form({ gender: '', genderWas: 'MAN', country: 'ES', countryWas: 'ES' }),
+    );
+    expect(api.updateAccountProfile).toHaveBeenLastCalledWith({ gender: null });
+  });
+
+  it('keeps a country outside the old short list', async () => {
+    api.updateAccountProfile.mockResolvedValue({});
+    await sharedProfileAction('es', idle, form({ country: 'AL', countryWas: 'ES' }));
+    expect(api.updateAccountProfile).toHaveBeenCalledWith({ country: 'AL' });
+    // Saved as it was: nothing about the country goes out.
+    await sharedProfileAction('es', idle, form({ country: 'AL', countryWas: 'AL' }));
+    expect(api.updateAccountProfile).toHaveBeenLastCalledWith({});
   });
 
   it('ignores a gender or country that is not on the lists', async () => {
     api.updateAccountProfile.mockResolvedValue({});
     await sharedProfileAction('es', idle, form({ gender: 'OTHER', country: 'ZZ' }));
-    expect(api.updateAccountProfile).toHaveBeenCalledWith({ gender: null, country: null });
+    expect(api.updateAccountProfile).toHaveBeenCalledWith({});
   });
 
-  it('sends the date of birth only when it is filled in', async () => {
+  it('sends the date of birth only when it is filled in, and nothing else with it', async () => {
     api.updateAccountProfile.mockResolvedValue({});
-    await sharedProfileAction('es', idle, form({ birthDate: '1985-03-02' }));
-    expect(api.updateAccountProfile).toHaveBeenCalledWith({
-      gender: null,
-      country: null,
-      birthDate: '1985-03-02',
-    });
+    await sharedProfileAction(
+      'es',
+      idle,
+      form({ birthDate: '1985-03-02', country: 'AL', countryWas: 'AL', gender: '', genderWas: '' }),
+    );
+    expect(api.updateAccountProfile).toHaveBeenCalledWith({ birthDate: '1985-03-02' });
   });
 
   it('refuses an under-age or impossible date before the API', async () => {

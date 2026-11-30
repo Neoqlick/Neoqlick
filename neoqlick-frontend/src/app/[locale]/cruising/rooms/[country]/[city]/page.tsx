@@ -57,7 +57,7 @@ export default async function CruisingRoomPage({ params }: PageProps) {
       </nav>
       <h1 className={adult.pageTitle}>{t('roomTitle', { city: city.city, country })}</h1>
       <p className={adult.muted}>{t('roomLead')}</p>
-      {status.profile ? null : (
+      {status.profile?.nickname ? null : (
         <p className={adult.muted}>
           <Link href="/cruising/me" className={adult.inlineLink}>
             {t('chooseNickname')}

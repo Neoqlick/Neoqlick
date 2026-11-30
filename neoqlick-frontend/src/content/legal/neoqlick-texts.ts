@@ -21,7 +21,7 @@ export type NeoqlickTexts = {
 };
 
 const en: NeoqlickTexts = {
-  updated: '17 November 2026',
+  updated: '30 November 2026',
   owner: {
     owner: 'Owner',
     taxId: 'Tax ID',
@@ -70,7 +70,7 @@ const en: NeoqlickTexts = {
       ],
       [
         'What we keep',
-        '- **Account:** your email, your password (only as a hash that cannot be reversed), your username (the same in Cruising, Swipe and Videochat), your gender and country if you give them, and the version of the terms you accepted and when.\n- **Sessions and security:** the devices that are signed in (browser, approximate time and IP address), sign-in attempts and the security events of your account, so we can protect it and show you where it is open.\n- **Passkeys and two-step verification:** the public part of each passkey and the data the second step needs.\n- **Your age:** you give your date of birth once, when you sign up (and can correct it in your account’s profile); we check that you are 18 or older and **only keep the year**. Each app then asks only for its rules and your consent.',
+        '- **Account:** your email, your password (only as a hash that cannot be reversed), your username (the same in Cruising, Swipe and Videochat), your gender and country if you give them, and the version of the terms you accepted and when.\n- **Sessions and security:** the devices that are signed in (browser, approximate time and IP address), sign-in attempts and the security events of your account, so we can protect it and show you where it is open.\n- **Passkeys and two-step verification:** the public part of each passkey and the data the second step needs.\n- **Your age:** you give your date of birth once, when you sign up (and can correct it in your account’s profile); we check that you are 18 or older and **only keep the year**. Each app then asks only for its rules and your consent. Accounts created before this change give it once, on the account’s completion page.',
       ],
       [
         'Why and on what basis',
@@ -136,7 +136,7 @@ const en: NeoqlickTexts = {
 };
 
 const es: NeoqlickTexts = {
-  updated: '17 de noviembre de 2026',
+  updated: '30 de noviembre de 2026',
   owner: {
     owner: 'Titular',
     taxId: 'NIF',
@@ -185,7 +185,7 @@ const es: NeoqlickTexts = {
       ],
       [
         'Qué guardamos',
-        '- **Cuenta:** tu correo electrónico, tu contraseña (solo como un hash que no se puede revertir), tu nombre de usuario (el mismo en Cruising, Swipe y Videochat), tu género y país si los das, y la versión de las condiciones que aceptaste y cuándo.\n- **Sesiones y seguridad:** los dispositivos con la sesión iniciada (navegador, hora aproximada y dirección IP), los intentos de inicio de sesión y los eventos de seguridad de tu cuenta, para protegerla y mostrarte dónde está abierta.\n- **Passkeys y verificación en dos pasos:** la parte pública de cada passkey y los datos que necesita el segundo paso.\n- **Tu edad:** das tu fecha de nacimiento una sola vez, al registrarte (y puedes corregirla en el perfil de tu cuenta); comprobamos que tienes 18 años o más y **solo guardamos el año**. Después, cada app solo pide sus normas y tu consentimiento.',
+        '- **Cuenta:** tu correo electrónico, tu contraseña (solo como un hash que no se puede revertir), tu nombre de usuario (el mismo en Cruising, Swipe y Videochat), tu género y país si los das, y la versión de las condiciones que aceptaste y cuándo.\n- **Sesiones y seguridad:** los dispositivos con la sesión iniciada (navegador, hora aproximada y dirección IP), los intentos de inicio de sesión y los eventos de seguridad de tu cuenta, para protegerla y mostrarte dónde está abierta.\n- **Passkeys y verificación en dos pasos:** la parte pública de cada passkey y los datos que necesita el segundo paso.\n- **Tu edad:** das tu fecha de nacimiento una sola vez, al registrarte (y puedes corregirla en el perfil de tu cuenta); comprobamos que tienes 18 años o más y **solo guardamos el año**. Después, cada app solo pide sus normas y tu consentimiento. Las cuentas anteriores a este cambio la dan una vez, en la página para completar la cuenta.',
       ],
       [
         'Para qué y con qué base',
@@ -251,7 +251,7 @@ const es: NeoqlickTexts = {
 };
 
 const fr: NeoqlickTexts = {
-  updated: '17 novembre 2026',
+  updated: '30 novembre 2026',
   owner: {
     owner: 'Responsable',
     taxId: 'N° fiscal',
@@ -300,7 +300,7 @@ const fr: NeoqlickTexts = {
       ],
       [
         'Ce que nous conservons',
-        '- **Compte :** votre e-mail, votre mot de passe (uniquement sous forme de hachage irréversible), votre nom d’utilisateur (le même dans Cruising, Swipe et Videochat), votre genre et votre pays si vous les indiquez, et la version des conditions acceptée, avec la date.\n- **Sessions et sécurité :** les appareils connectés (navigateur, heure approximative et adresse IP), les tentatives de connexion et les événements de sécurité de votre compte, pour le protéger et vous montrer où il est ouvert.\n- **Passkeys et vérification en deux étapes :** la partie publique de chaque passkey et les données nécessaires à la seconde étape.\n- **Votre âge :** vous indiquez votre date de naissance une seule fois, à l’inscription (et pouvez la corriger dans le profil de votre compte) ; nous vérifions que vous avez 18 ans ou plus et **ne conservons que l’année**. Ensuite, chaque application ne demande que ses règles et votre consentement.',
+        '- **Compte :** votre e-mail, votre mot de passe (uniquement sous forme de hachage irréversible), votre nom d’utilisateur (le même dans Cruising, Swipe et Videochat), votre genre et votre pays si vous les indiquez, et la version des conditions acceptée, avec la date.\n- **Sessions et sécurité :** les appareils connectés (navigateur, heure approximative et adresse IP), les tentatives de connexion et les événements de sécurité de votre compte, pour le protéger et vous montrer où il est ouvert.\n- **Passkeys et vérification en deux étapes :** la partie publique de chaque passkey et les données nécessaires à la seconde étape.\n- **Votre âge :** vous indiquez votre date de naissance une seule fois, à l’inscription (et pouvez la corriger dans le profil de votre compte) ; nous vérifions que vous avez 18 ans ou plus et **ne conservons que l’année**. Ensuite, chaque application ne demande que ses règles et votre consentement. Les comptes antérieurs à ce changement l’indiquent une fois, sur la page de finalisation du compte.',
       ],
       [
         'Pourquoi et sur quelle base',
@@ -366,7 +366,7 @@ const fr: NeoqlickTexts = {
 };
 
 const de: NeoqlickTexts = {
-  updated: '17. November 2026',
+  updated: '30. November 2026',
   owner: {
     owner: 'Verantwortlicher',
     taxId: 'Steuernummer',
@@ -415,7 +415,7 @@ const de: NeoqlickTexts = {
       ],
       [
         'Was wir speichern',
-        '- **Konto:** deine E-Mail-Adresse, dein Passwort (nur als nicht umkehrbarer Hash), dein Benutzername (in Cruising, Swipe und Videochat derselbe), dein Geschlecht und dein Land, wenn du sie angibst, sowie die Version der akzeptierten Bedingungen und der Zeitpunkt.\n- **Sitzungen und Sicherheit:** die angemeldeten Geräte (Browser, ungefähre Zeit und IP-Adresse), Anmeldeversuche und Sicherheitsereignisse deines Kontos, damit wir es schützen und dir zeigen können, wo es angemeldet ist.\n- **Passkeys und Zwei-Schritt-Bestätigung:** der öffentliche Teil jedes Passkeys und die Daten, die der zweite Schritt braucht.\n- **Dein Alter:** Du gibst dein Geburtsdatum einmal an, bei der Registrierung (und kannst es im Profil deines Kontos korrigieren); wir prüfen, dass du mindestens 18 bist, und **speichern nur das Jahr**. Danach fragt jede App nur noch nach ihren Regeln und deiner Einwilligung.',
+        '- **Konto:** deine E-Mail-Adresse, dein Passwort (nur als nicht umkehrbarer Hash), dein Benutzername (in Cruising, Swipe und Videochat derselbe), dein Geschlecht und dein Land, wenn du sie angibst, sowie die Version der akzeptierten Bedingungen und der Zeitpunkt.\n- **Sitzungen und Sicherheit:** die angemeldeten Geräte (Browser, ungefähre Zeit und IP-Adresse), Anmeldeversuche und Sicherheitsereignisse deines Kontos, damit wir es schützen und dir zeigen können, wo es angemeldet ist.\n- **Passkeys und Zwei-Schritt-Bestätigung:** der öffentliche Teil jedes Passkeys und die Daten, die der zweite Schritt braucht.\n- **Dein Alter:** Du gibst dein Geburtsdatum einmal an, bei der Registrierung (und kannst es im Profil deines Kontos korrigieren); wir prüfen, dass du mindestens 18 bist, und **speichern nur das Jahr**. Danach fragt jede App nur noch nach ihren Regeln und deiner Einwilligung. Konten von vor dieser Änderung geben es einmal auf der Seite zum Vervollständigen des Kontos an.',
       ],
       [
         'Wozu und auf welcher Grundlage',
@@ -481,7 +481,7 @@ const de: NeoqlickTexts = {
 };
 
 const it: NeoqlickTexts = {
-  updated: '17 novembre 2026',
+  updated: '30 novembre 2026',
   owner: {
     owner: 'Titolare',
     taxId: 'Codice fiscale',
@@ -530,7 +530,7 @@ const it: NeoqlickTexts = {
       ],
       [
         'Cosa conserviamo',
-        '- **Account:** la tua email, la tua password (solo come hash non reversibile), il tuo nome utente (lo stesso in Cruising, Swipe e Videochat), il tuo genere e il tuo paese se li indichi, e la versione delle condizioni accettate con la data.\n- **Sessioni e sicurezza:** i dispositivi con la sessione aperta (browser, orario approssimativo e indirizzo IP), i tentativi di accesso e gli eventi di sicurezza del tuo account, per proteggerlo e mostrarti dove è aperto.\n- **Passkey e verifica in due passaggi:** la parte pubblica di ogni passkey e i dati necessari al secondo passaggio.\n- **La tua età:** indichi la tua data di nascita una sola volta, al momento della registrazione (e puoi correggerla nel profilo del tuo account); controlliamo che tu abbia almeno 18 anni e **conserviamo solo l’anno**. In seguito ogni app chiede solo le sue regole e il tuo consenso.',
+        '- **Account:** la tua email, la tua password (solo come hash non reversibile), il tuo nome utente (lo stesso in Cruising, Swipe e Videochat), il tuo genere e il tuo paese se li indichi, e la versione delle condizioni accettate con la data.\n- **Sessioni e sicurezza:** i dispositivi con la sessione aperta (browser, orario approssimativo e indirizzo IP), i tentativi di accesso e gli eventi di sicurezza del tuo account, per proteggerlo e mostrarti dove è aperto.\n- **Passkey e verifica in due passaggi:** la parte pubblica di ogni passkey e i dati necessari al secondo passaggio.\n- **La tua età:** indichi la tua data di nascita una sola volta, al momento della registrazione (e puoi correggerla nel profilo del tuo account); controlliamo che tu abbia almeno 18 anni e **conserviamo solo l’anno**. In seguito ogni app chiede solo le sue regole e il tuo consenso. Gli account precedenti a questa modifica la indicano una volta, nella pagina di completamento dell’account.',
       ],
       [
         'Perché e su quale base',
@@ -596,7 +596,7 @@ const it: NeoqlickTexts = {
 };
 
 const pt: NeoqlickTexts = {
-  updated: '17 de novembro de 2026',
+  updated: '30 de novembro de 2026',
   owner: {
     owner: 'Titular',
     taxId: 'NIF',
@@ -645,7 +645,7 @@ const pt: NeoqlickTexts = {
       ],
       [
         'O que guardamos',
-        '- **Conta:** o teu e-mail, a tua palavra-passe (apenas como um hash irreversível), o teu nome de utilizador (o mesmo no Cruising, no Swipe e no Videochat), o teu género e país se os indicares, e a versão dos termos que aceitaste e quando.\n- **Sessões e segurança:** os dispositivos com sessão iniciada (navegador, hora aproximada e endereço IP), as tentativas de início de sessão e os eventos de segurança da tua conta, para a proteger e te mostrar onde está aberta.\n- **Passkeys e verificação em dois passos:** a parte pública de cada passkey e os dados de que o segundo passo precisa.\n- **A tua idade:** indicas a tua data de nascimento uma só vez, ao registares-te (e podes corrigi-la no perfil da tua conta); verificamos que tens 18 anos ou mais e **só guardamos o ano**. Depois, cada aplicação só pede as suas regras e o teu consentimento.',
+        '- **Conta:** o teu e-mail, a tua palavra-passe (apenas como um hash irreversível), o teu nome de utilizador (o mesmo no Cruising, no Swipe e no Videochat), o teu género e país se os indicares, e a versão dos termos que aceitaste e quando.\n- **Sessões e segurança:** os dispositivos com sessão iniciada (navegador, hora aproximada e endereço IP), as tentativas de início de sessão e os eventos de segurança da tua conta, para a proteger e te mostrar onde está aberta.\n- **Passkeys e verificação em dois passos:** a parte pública de cada passkey e os dados de que o segundo passo precisa.\n- **A tua idade:** indicas a tua data de nascimento uma só vez, ao registares-te (e podes corrigi-la no perfil da tua conta); verificamos que tens 18 anos ou mais e **só guardamos o ano**. Depois, cada aplicação só pede as suas regras e o teu consentimento. As contas anteriores a esta alteração indicam-na uma vez, na página de conclusão da conta.',
       ],
       [
         'Para quê e com que base',

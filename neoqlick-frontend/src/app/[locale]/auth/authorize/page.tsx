@@ -71,7 +71,8 @@ export default async function AuthorizePage({ params, searchParams }: PageProps)
     }
   } catch (error) {
     if (isApiError(error) && error.status === 401) signIn();
-    throw error;
+    // An older API during a deploy has no profile endpoint: nothing is missing, carry on.
+    if (!(isApiError(error) && error.status === 404)) throw error;
   }
 
   let code = '';
