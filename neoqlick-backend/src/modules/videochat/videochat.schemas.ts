@@ -349,7 +349,13 @@ export type VideochatErrorCode =
   | 'no-partner'
   | 'replaced'
   | 'not-contact'
-  | 'not-in-group';
+  | 'not-in-group'
+  /** The block could not be saved (the two stay apart for now); try again. */
+  | 'block-failed'
+  /** The report could not be saved; try again. */
+  | 'report-failed'
+  /** The report is saved but the block is not: press Block to try again. */
+  | 'report-block-failed';
 
 export const verificationDecisionSchema = z.object({
   approve: z.boolean(),

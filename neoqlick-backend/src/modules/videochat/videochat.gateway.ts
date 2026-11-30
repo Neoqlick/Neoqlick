@@ -754,31 +754,50 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       at: line.at,
     }));
     // Someone you report is also someone you don't want to see again.
-    // The report is made even when the block's write fails.
     const blocked = await this.applyBlock(connection, target.userId);
-    await this.videochat.report({
+    const stored = await this.storeReport({
       reporterId: me.userId,
       reportedId: target.userId,
       reason,
       details,
       transcript,
     });
-    if (blocked.written) this.finishBlock(connection, 'reported');
-    else this.send(connection, { type: 'reported' });
+    this.finishReport(connection, blocked.written, stored);
+  }
+
+  /** The report is made even when the block's write failed; a failure here is never silent. */
+  private async storeReport(report: Parameters<VideochatService['report']>[0]): Promise<boolean> {
+    try {
+      await this.videochat.report(report);
+      return true;
+    } catch (error) {
+      this.logger.error(`Videochat report failed: ${String(error)}`);
+      return false;
+    }
+  }
+
+  /** The one ending of a report: what the person is told depends on what was stored. */
+  private finishReport(connection: Connection, blocked: boolean, stored: boolean): void {
+    if (blocked && stored) return this.finishBlock(connection, { type: 'reported' });
+    const code = stored ? 'report-block-failed' : 'report-failed';
+    this.finishBlock(connection, { type: 'error', code });
   }
 
   private async block(connection: Connection): Promise<void> {
     const target = this.target(connection);
     if (!target) return this.error(connection, 'no-partner');
     const blocked = await this.applyBlock(connection, target.userId);
-    if (blocked.written) this.finishBlock(connection, 'blocked');
-    else this.writeFailed(connection, blocked.ended);
+    this.finishBlock(
+      connection,
+      blocked.written ? { type: 'blocked' } : { type: 'error', code: 'block-failed' },
+    );
   }
 
   /**
    * Blocks in memory first: from here on nothing pairs, calls or invites the two, whatever the
    * write takes. The caller tells the blocker; the other side hears what a call ending says.
-   * A failed write is logged: the two stay separated until the blocker reconnects.
+   * The write is tried twice; if it still fails the two stay separated until the blocker
+   * reconnects, and the caller says so.
    */
   private async applyBlock(
     connection: Connection,
@@ -787,34 +806,31 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const me = connection.participant as Participant;
     this.addBlock(me.userId, blockedUserId);
     const ended = this.separate(connection, this.byUser.get(blockedUserId), false);
-    try {
-      await this.videochat.block(me.userId, blockedUserId);
-      return { written: true, ended };
-    } catch (error) {
-      this.logger.error(`Videochat block failed: ${String(error)}`);
-      return { written: false, ended };
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await this.videochat.block(me.userId, blockedUserId);
+        return { written: true, ended };
+      } catch (error) {
+        this.logger.error(`Videochat block failed (attempt ${attempt}): ${String(error)}`);
+      }
     }
+    return { written: false, ended };
   }
 
   /**
-   * `blocked` or `reported` makes the client leave a group or search again, so what the person
-   * started meanwhile (Next, a ring, a group) is ended first: server and client agree.
+   * The one ending of a block or a report, whether it was saved or not. The client leaves a group
+   * or searches again on `blocked` and `reported` and stops on the errors, so what the person
+   * started meanwhile (Next, a ring, a group) ends first, and a ring is closed for them too.
    */
-  private finishBlock(connection: Connection, type: 'blocked' | 'reported'): void {
-    if (connection.ring) this.finishRing(connection.ring, 'offline', connection);
+  private finishBlock(connection: Connection, message: ServerMessage): void {
+    const ring = connection.ring;
+    if (ring) {
+      this.finishRing(ring, 'offline', connection);
+      this.send(connection, { type: 'call-ended', callId: ring, reason: 'offline' });
+    }
     this.endCall(connection);
     this.leaveGroup(connection);
-    this.send(connection, { type });
-  }
-
-  /**
-   * The block could not be saved. The call it ended is told as `partner-left` (the client
-   * searches again) and the error `rate-limited` shows the "try again" notice; pressing block
-   * again within 5 minutes retries.
-   */
-  private writeFailed(connection: Connection, ended: boolean): void {
-    if (ended) this.send(connection, { type: 'partner-left' });
-    this.error(connection, 'rate-limited');
+    this.send(connection, message);
   }
 
   /** Records a block in every live socket of both accounts (also those still signing in). */
@@ -1118,7 +1134,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       return;
     }
     if (!accept) return this.endInvite(group, me.userId, 'declined', connection);
-    if (this.blockedWith(group, connection)) return this.endInvite(group, me.userId, 'gone');
+    if (this.blockedWith(group, connection))
+      return this.endInvite(group, me.userId, 'declined', undefined, '');
     if (group.members.size >= GROUP_MAX) return this.endInvite(group, me.userId, 'full');
     clearTimeout(invite.timer);
     group.invites.delete(me.userId);
@@ -1179,24 +1196,40 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       }));
     this.leaveGroup(connection);
     const blocked = await this.applyBlock(connection, targetId);
-    await this.videochat.report({
+    const stored = await this.storeReport({
       reporterId: me.userId,
       reportedId: targetId,
       reason,
       details,
       transcript,
     });
-    if (blocked.written) this.finishBlock(connection, 'reported');
-    else this.send(connection, { type: 'reported' });
+    // Out of the group, Block and Report still reach this person for 5 minutes.
+    if (!blocked.written || !stored) this.rememberGroupTarget(connection, targetId, group);
+    this.finishReport(connection, blocked.written, stored);
+  }
+
+  /** Makes the person left behind the target of a retry (as after a call that just ended). */
+  private rememberGroupTarget(connection: Connection, userId: string, group: Group): void {
+    const me = connection.participant as Participant;
+    const lines = group.lines.filter((line) => line.userId === me.userId || line.userId === userId);
+    connection.last = {
+      userId,
+      call: { lines: lines.slice(-TRANSCRIPT_LINES) },
+      endedAt: Date.now(),
+    };
   }
 
   private async groupBlock(connection: Connection, memberId: string): Promise<void> {
     const targetId = this.groupTarget(connection, memberId);
     if (!targetId) return this.error(connection, 'not-in-group');
+    const group = connection.group as Group;
     this.leaveGroup(connection);
     const blocked = await this.applyBlock(connection, targetId);
-    if (blocked.written) this.finishBlock(connection, 'blocked');
-    else this.writeFailed(connection, false);
+    if (!blocked.written) this.rememberGroupTarget(connection, targetId, group);
+    this.finishBlock(
+      connection,
+      blocked.written ? { type: 'blocked' } : { type: 'error', code: 'block-failed' },
+    );
   }
 
   /** My contacts and whether each one can be invited to my group now. */
