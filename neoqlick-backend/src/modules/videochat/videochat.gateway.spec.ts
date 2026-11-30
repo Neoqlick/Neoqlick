@@ -1615,3 +1615,84 @@ describe('presses by reference: who is told what, and what is refused', () => {
     expect(f.position(a)).toBe('none');
   });
 });
+
+describe('the group presses: references, reasons and who is about whom', () => {
+  it('a group report whose reference is not the member id is refused', async () => {
+    const { f, clients } = await group([A, B, E]);
+    const target = f.connectionOf(clients[1]!.socket)!;
+    await clients[0]!.send({
+      type: 'group-report',
+      memberId: target.id,
+      reason: 'SPAM',
+      ref: uid(9),
+    });
+    expect(clients[0]!.last('error')).toMatchObject({ code: 'bad-message' });
+    expect(f.service.report).not.toHaveBeenCalled();
+  });
+
+  it('two group reports of one member with different reasons are both stored, though the first took the reporter out', async () => {
+    const { f, clients } = await group([A, B, E]);
+    const target = f.connectionOf(clients[1]!.socket)!;
+    const gate = deferred<void>();
+    f.service.block.mockImplementationOnce(() => gate.promise);
+    const first = clients[0]!.send({ type: 'group-report', memberId: target.id, reason: 'SPAM' });
+    const second = clients[0]!.send({ type: 'group-report', memberId: target.id, reason: 'MINOR' });
+    gate.resolve();
+    await Promise.all([first, second]);
+    const reasons = f.service.report.mock.calls.map(
+      (call) => (call as unknown as [{ reason: string }])[0].reason,
+    );
+    expect(reasons.toSorted()).toEqual(['MINOR', 'SPAM']);
+  });
+
+  it('a press about someone of a group the person has left moves nobody out of the one they are in', async () => {
+    const { f, clients } = await group([A, B, E]);
+    const a = clients[0]!;
+    const target = f.connectionOf(clients[1]!.socket)!;
+    await a.send({ type: 'group-leave' });
+    const c = await f.signIn(C);
+    await a.send({ type: 'group-invite', contactId: C });
+    const { groupId } = c.last('group-invited') as { groupId: string };
+    await c.send({ type: 'group-answer', groupId, accept: true });
+    expect(f.position(a)).toBe('group');
+    await a.send({ type: 'group-block', memberId: target.id, ref: target.id });
+    expect(f.service.block).toHaveBeenCalledWith(A, B);
+    expect(f.position(a)).toBe('group');
+    expect(a.last('blocked')).toMatchObject({ ref: target.id });
+  });
+
+  it('a member who has just left the group on screen: the person goes out of it too', async () => {
+    const { f, clients } = await group([A, B, E]);
+    const a = clients[0]!;
+    const target = f.connectionOf(clients[1]!.socket)!;
+    await clients[1]!.send({ type: 'group-leave' });
+    await a.send({ type: 'group-block', memberId: target.id, ref: target.id });
+    expect(f.position(a)).toBe('none');
+  });
+
+  it('rate-limited, target-gone and not-in-group name the press they answer', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    await a.send({ type: 'report', reason: 'MINOR', ref: uid(70) });
+    expect(a.last('error')).toMatchObject({ code: 'target-gone', ref: uid(70) });
+    await a.send({ type: 'group-block', memberId: uid(71), ref: uid(71) });
+    expect(a.last('error')).toMatchObject({ code: 'not-in-group', ref: uid(71) });
+    for (let n = 0; n < 5; n++) await a.send({ type: 'like' });
+    await a.send({ type: 'block', ref: uid(72) });
+    expect(a.last('error')).toMatchObject({ code: 'rate-limited', ref: uid(72) });
+  });
+
+  it('what is not a press (a chat, a like) is limited without a reference', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    for (let n = 0; n < 5; n++) await a.send({ type: 'like' });
+    await a.send({ type: 'like' });
+    expect(a.last('error')).toEqual({ type: 'error', code: 'rate-limited' });
+  });
+
+  it('ready says that this server names calls by reference', async () => {
+    const f = setup();
+    const a = await f.signIn(A);
+    expect(a.sent[0]).toEqual({ type: 'ready', refs: true });
+  });
+});
