@@ -1,6 +1,6 @@
 /** Rules of Flash's publishing (architecture 6.2.1.1 and 6.2.1.7). */
 import { randomBytes } from 'node:crypto';
-import { REF_ALPHABET } from './swipe.service.js';
+import { REF_ALPHABET } from './swipe-ref.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -8,7 +8,11 @@ const HOUR_MS = 60 * 60 * 1000;
 export const FLASH_LIFETIME_MS = 24 * HOUR_MS;
 /** Publishing pauses when the oldest unreviewed LIVE Flash is older than this (O5). */
 export const FLASH_QUEUE_PAUSE_MS = 12 * HOUR_MS;
-/** An open MINOR report blocks publishing for this long unless the team confirms it (O7). */
+/**
+ * An open MINOR report blocks publishing for this long (O7). The team's confirmation (`confirmedAt`,
+ * built with B4) must extend the check in `publishingProblem` and `authorStateWith`: a confirmed
+ * report keeps blocking after these hours.
+ */
 export const MINOR_BLOCK_MS = 24 * HOUR_MS;
 
 export interface FlashLimits {

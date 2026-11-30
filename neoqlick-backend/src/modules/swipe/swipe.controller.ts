@@ -16,7 +16,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags, type ApiBodyOptions } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
@@ -64,6 +64,20 @@ import {
   type PhotoFile,
   type SwipeStatus,
 } from './swipe.service.js';
+
+const flashBody: ApiBodyOptions = {
+  schema: {
+    type: 'object',
+    required: ['file', 'consent', 'ackScreenshots', 'viewMode', 'audience'],
+    properties: {
+      file: { type: 'string', format: 'binary' },
+      consent: { type: 'string', enum: ['true'] },
+      ackScreenshots: { type: 'string', enum: ['true'] },
+      viewMode: { type: 'string', enum: ['WINDOW', 'ONCE'] },
+      audience: { type: 'string', enum: ['DECK', 'MATCHES'] },
+    },
+  },
+};
 
 const fileBody = {
   schema: {
@@ -192,7 +206,7 @@ export class SwipeController {
   @SocialFeatureGate('FLASH')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiConsumes('multipart/form-data')
-  @ApiBody(fileBody)
+  @ApiBody(flashBody)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
   publishFlash(
     @CurrentUser() user: AuthUser,
