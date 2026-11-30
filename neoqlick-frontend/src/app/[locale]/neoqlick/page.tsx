@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { NeoqlickIcon } from '@/components/brand/NeoqlickIcon';
 import type { NeoqlickIconName } from '@/components/brand/neoqlick-icons';
 import styles from '@/components/neoqlick/neoqlick.module.css';
+import { PortalCities } from '@/components/neoqlick/PortalCities';
 import { Button } from '@/components/ui/Button';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
@@ -131,6 +132,8 @@ export default async function PortalHomePage({ params }: PageProps) {
           </ul>
         </div>
       </section>
+
+      <PortalCities locale={locale} />
 
       <section className={styles.band} aria-labelledby="portal-account">
         <Circles className={`${styles.circles} ${styles.circlesLight}`} />

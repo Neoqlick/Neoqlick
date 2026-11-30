@@ -34,12 +34,43 @@ async function render(props: ComponentProps<typeof AppFooter>) {
 
 /** [label, href, internal route?] of each link. */
 function links(html: string) {
-  return [...html.matchAll(/<a( data-route="")? href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map((m) => [
-    m[3],
-    m[2],
-    Boolean(m[1]),
-  ]);
+  return [
+    ...html.split('</nav>')[0]!.matchAll(/<a( data-route="")? href="([^"]*)"[^>]*>([^<]*)<\/a>/g),
+  ].map((m) => [m[3], m[2], Boolean(m[1])]);
 }
+
+describe('AppFooter network links', () => {
+  /** [label, href] of the links of the second nav. */
+  const network = (html: string) =>
+    [...html.split('</nav>')[1]!.matchAll(/<a href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map((m) => [
+      m[2],
+      m[1],
+    ]);
+
+  it('links to the portal and the other two apps, as plain links', async () => {
+    const html = await render({ app: 'cruising', locale: 'fr' });
+    expect(html).toContain('<nav aria-label="Neoqlick apps">');
+    expect(network(html)).toEqual([
+      ['Neoqlick', 'https://neoqlick.com/fr'],
+      [en.AppSwitcher.apps.swipe.name, 'https://swipe.neoqlick.com/en'],
+      [en.AppSwitcher.apps.videochat.name, 'https://videochat.neoqlick.com/en'],
+    ]);
+    expect(html.split('</nav>')[1]).not.toContain('data-route');
+  });
+
+  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'] as const)(
+    'links Cruising in %s and the apps without it in English or Spanish',
+    async (locale) => {
+      const html = await render({ app: 'swipe', locale });
+      const site = locale === 'es' ? 'es' : 'en';
+      expect(network(html).map(([, href]) => href)).toEqual([
+        `https://neoqlick.com/${locale}`,
+        `https://cruising.neoqlick.com/${locale}`,
+        `https://videochat.neoqlick.com/${site}`,
+      ]);
+    },
+  );
+});
 
 describe('AppFooter', () => {
   beforeEach(() => {
