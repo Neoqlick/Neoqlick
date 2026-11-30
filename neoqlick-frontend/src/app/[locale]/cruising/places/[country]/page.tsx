@@ -4,9 +4,10 @@ import { getTranslations } from 'next-intl/server';
 import { cache } from 'react';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import styles from '@/components/cruising/Cruising.module.css';
+import { CityTiles } from '@/components/cruising/CityTiles';
 import { getCruisingPlaces } from '@/lib/api/cruising';
-import { countryFromParam, countryName, placeHref } from '@/lib/cruising';
+import { countryFromParam, countryName } from '@/lib/cruising';
+import { sortPlaces } from '@/lib/cruising-places';
 import { webappAlternates, webappPath } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
 
@@ -46,6 +47,7 @@ export default async function CruisingCountryPage({ params }: PageProps) {
   if (!country) notFound();
   const t = await getTranslations({ locale, namespace: 'Cruising.places' });
   const name = countryName(country.countryCode, locale);
+  const sorted = sortPlaces([country], locale)[0]?.cities ?? [];
 
   return (
     <>
@@ -56,16 +58,11 @@ export default async function CruisingCountryPage({ params }: PageProps) {
       </nav>
       <h1 className={adult.pageTitle}>{t('countryTitle', { country: name })}</h1>
       <p className={adult.muted}>{t('spots', { count: country.count })}</p>
-      <ul className={styles.cities}>
-        {country.cities.map((city) => (
-          <li key={city.citySlug}>
-            <Link href={placeHref(country.countryCode, city.citySlug)} className={adult.inlineLink}>
-              {city.city}
-            </Link>{' '}
-            <span className={styles.muted}>({t('spots', { count: city.count })})</span>
-          </li>
-        ))}
-      </ul>
+      <CityTiles
+        countryCode={country.countryCode}
+        cities={sorted}
+        spotsLabel={(count) => t('spots', { count })}
+      />
     </>
   );
 }

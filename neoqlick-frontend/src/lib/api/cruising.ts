@@ -193,6 +193,30 @@ export function listCruisingSpots(
   });
 }
 
+/** The whole world as a grid box: where the map's first view is worked out. */
+const WORLD_BOX: Bbox = { minLng: -180, minLat: -90, maxLng: 180, maxLat: 90 };
+
+/**
+ * Up to 500 LIVE spots of the whole world, cached like the places lists, only to find where the
+ * map opens. Public data, no visitor address and no position: the same call every visitor makes.
+ * It gets 2 seconds: the page can't wait on it. Null when the API doesn't answer in time, and
+ * then the map opens on the world.
+ */
+export async function getCruisingOverview(): Promise<{
+  items: CruisingSpotSummary[];
+  truncated: boolean;
+} | null> {
+  try {
+    return await apiFetch<{ items: CruisingSpotSummary[]; truncated: boolean }>('/cruising/spots', {
+      query: { bbox: formatBbox(WORLD_BOX) },
+      revalidate: 300,
+      signal: AbortSignal.timeout(2000),
+    });
+  } catch {
+    return null;
+  }
+}
+
 /** A city a search found; the map fits itself to `bbox` (`[minLng, minLat, maxLng, maxLat]`). */
 export type CruisingPlaceMatch = {
   countryCode: string;
