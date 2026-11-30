@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AccountGender, Prisma, User } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { ProfileLocks } from './profile-lock.js';
 
 /** Names an account holds at once after changing its username. */
 const MAX_NAME_HOLDS = 5;
@@ -94,7 +95,10 @@ async function applyShared(
   userId: string,
   changes: SharedChanges,
   now: Date,
+  locks?: ProfileLocks,
 ): Promise<User> {
+  // Before anything is written: a change of a filter while Now is on is refused (6.2.1.1).
+  await locks?.assertUnlocked(tx, userId, changes);
   const user = await tx.user.update({
     where: { id: userId },
     data: {
@@ -136,7 +140,10 @@ async function applyShared(
 /** Persistence for the account's shared profile: username, age, gender and country (5.5). */
 @Injectable()
 export class AccountProfileRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly locks: ProfileLocks,
+  ) {}
 
   findUser(id: string): Promise<User | null> {
     return this.prisma.user.findUnique({ where: { id } });
@@ -153,7 +160,7 @@ export class AccountProfileRepository {
 
   /** Gender, country and the corrected year on the account and on the app profiles that exist. */
   updateShared(userId: string, changes: SharedChanges, now: Date): Promise<User> {
-    return this.prisma.$transaction((tx) => applyShared(tx, userId, changes, now));
+    return this.prisma.$transaction((tx) => applyShared(tx, userId, changes, now, this.locks));
   }
 
   /** The completion page: the username and the year, both or neither. */
@@ -167,7 +174,7 @@ export class AccountProfileRepository {
       if (changes.username !== undefined)
         user = await applyUsername(tx, userId, changes.username, now);
       if (changes.birthYear !== undefined) {
-        user = await applyShared(tx, userId, { birthYear: changes.birthYear }, now);
+        user = await applyShared(tx, userId, { birthYear: changes.birthYear }, now, this.locks);
       }
       return user ?? tx.user.findUniqueOrThrow({ where: { id: userId } });
     });

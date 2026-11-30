@@ -19,6 +19,7 @@ import { PasskeysController } from './passkeys.controller.js';
 import { PasskeyRepository } from './passkeys.repository.js';
 import { PasskeyService } from './passkeys.service.js';
 import { PasswordService } from './password.service.js';
+import { ProfileLocks } from './profile-lock.js';
 import { TokenCleanupService } from './token-cleanup.service.js';
 import { SsoController } from './sso.controller.js';
 import { SsoRepository } from './sso.repository.js';
@@ -62,6 +63,7 @@ import { UsernameService } from './username.service.js';
     UsernameService,
     AccountProfileRepository,
     AccountProfileService,
+    ProfileLocks,
   ],
   // JwtModule is re-exported for the global JwtAuthGuard registered in AppModule; AuthService
   // for the welcome emails sent from the users module.
@@ -73,6 +75,7 @@ import { UsernameService } from './username.service.js';
     AvatarStorage,
     UsernameService,
     AccountProfileService,
+    ProfileLocks,
   ],
 })
 export class AuthModule {}

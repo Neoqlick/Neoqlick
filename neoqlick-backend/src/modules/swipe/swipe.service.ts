@@ -25,6 +25,7 @@ import { AdultVerificationService } from '../adult/adult-verification.service.js
 import { isSeriousCategory, type SuspensionCategory } from '../adult/adult.rules.js';
 import { assertAllowedProfile, isSuspended } from './swipe-allowed.js';
 import { REF_ALPHABET } from './swipe-ref.js';
+import { SwipeNowRepository } from './swipe-now.repository.js';
 import { sharesContact } from './swipe-chat-guard.js';
 import {
   swipeAlertEmail,
@@ -244,6 +245,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     private readonly safety: AdultSafetyService,
     private readonly verification: AdultVerificationService,
     private readonly adultAdmin: AdultAdminService,
+    private readonly nowRepository: SwipeNowRepository,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -475,7 +477,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       input.ageMin <= input.ageMax ? [input.ageMin, input.ageMax] : [input.ageMax, input.ageMin];
     // Gender and country belong to the account: they go to it and to every app profile.
     await this.accounts.saveShared(userId, { gender: input.gender, country: input.country });
-    const profile = await this.repository.updateProfile(userId, {
+    // Under the lock of Now's filters (6.2.1.1 rule 10): 409 `NOW_ACTIVE` while a change is refused.
+    const profile = await this.nowRepository.updateProfileGuarded(userId, {
       seeking: input.seeking,
       interests: input.interests,
       bio: input.bio,

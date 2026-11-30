@@ -221,6 +221,30 @@ export class SwipeSocialService {
     return (await this.statusFor(user, [feature]))[feature];
   }
 
+  /** The ids of the Now cities that let this caller in: the lower of the ceiling and the city's stage. */
+  async openNowCities(user: AuthUser): Promise<string[]> {
+    if (this.isDisabled('NOW')) return [];
+    const snapshot = await this.snapshot();
+    const ceiling = this.effective('NOW', snapshot.stages.NOW);
+    const staged = snapshot.cities
+      .map((city) => ({ id: city.id, stage: lowerStage(ceiling, city.stage) }))
+      .filter((city) => city.stage !== 'OFF');
+    if (staged.length === 0) return [];
+    const admin = user.role === 'ADMIN';
+    const invited =
+      !admin && staged.some((city) => city.stage === 'INVITED')
+        ? (await this.repository.invitedTo(user.id)).includes('NOW')
+        : false;
+    return staged
+      .filter((city) => stageAllows(city.stage, { admin, invited }))
+      .map((city) => city.id);
+  }
+
+  /** Whether Now is on in this city for this caller; a city that is off answers as if it did not exist. */
+  async nowCityOn(cityId: string, user: AuthUser): Promise<boolean> {
+    return (await this.openNowCities(user)).includes(cityId);
+  }
+
   /** `social` of `GET /swipe/me`. */
   async social(user: AuthUser): Promise<SocialStatus> {
     const status = await this.statusFor(user, SOCIAL_FEATURES);
