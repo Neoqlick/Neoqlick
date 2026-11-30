@@ -1720,7 +1720,7 @@
   },
   "Cruising": {
     "metaTitle": "Cruising +18: mapa de lugares de ligue, con opiniones",
-    "metaDescription": "Directorio mundial de lugares de cruising gay en un mapa, con opiniones de personas adultas. Solo mayores de 18, la seguridad primero y cada lugar revisado.",
+    "metaDescription": "Directorio mundial de lugares de cruising gay en un mapa, con opiniones de personas adultas. Solo mayores de 18, la seguridad primero y cada propuesta revisada.",
     "metaSuffix": "Neoqlick Cruising",
     "ogEyebrow": "Cruising · solo +18",
     "ogTitle": "Un mapa de lugares de cruising, con opiniones y respeto",
@@ -1762,7 +1762,7 @@
     "landing": {
       "eyebrow": "Solo para adultos (+18)",
       "title": "Encuentra dónde quedar, y hazlo con seguridad",
-      "lead": "Un mapa mundial de lugares de cruising para hombres gais y bisexuales, con opiniones sinceras de otras personas adultas. Cada lugar lo revisa una persona antes de que aparezca.",
+      "lead": "Un mapa mundial de lugares de cruising para hombres gais y bisexuales, con opiniones sinceras de otras personas adultas. Los lugares los añade el equipo o los proponen los miembros; el equipo revisa cada propuesta antes de publicarla.",
       "warningTitle": "Solo adultos",
       "warning": "Este sitio habla de sexualidad adulta y es solo para mayores de 18 años. Si eres menor, o no es legal donde estás, por favor sal.",
       "rulesLink": "Lee las normas",
@@ -1773,7 +1773,7 @@
       "how1Title": "Echa un vistazo",
       "how1": "Mira el mapa y los lugares sin cuenta. Cada ficha dice qué es, dónde está y cómo lo valoran.",
       "how2Title": "Comparte lo que sabes",
-      "how2": "Con una cuenta, acepta las normas; después puedes proponer un lugar o escribir una opinión. El equipo revisa cada lugar antes de publicarlo.",
+      "how2": "Con una cuenta, acepta las normas; después puedes proponer un lugar o escribir una opinión. El equipo revisa cada propuesta antes de publicarla.",
       "how3Title": "Mantenlo al día",
       "how3": "¿Algo está mal o desactualizado? Sugiere una corrección o denúncialo. Las denuncias por menores o actividad ilegal ocultan el contenido al momento.",
       "safetyTitle": "Seguridad y respeto",
@@ -1833,7 +1833,7 @@
       "listInView": "{count, plural, one {El # lugar a la vista, en lista} other {Los # lugares a la vista, en lista}}",
       "viewSpot": "Ver el lugar",
       "proposeHere": "Proponer un lugar aquí",
-      "proposeNote": "Necesitas una cuenta. Revisamos cada lugar antes de publicarlo.",
+      "proposeNote": "Necesitas una cuenta. Revisamos cada propuesta antes de publicarla.",
       "reviewsCount": "{count, plural, one {# opinión} other {# opiniones}}",
       "noReviews": "Sin valoraciones todavía",
       "minRating": "Valoración mínima",
@@ -1996,7 +1996,7 @@
     },
     "new": {
       "title": "Proponer un lugar",
-      "lead": "Cuéntanos de un lugar que conozcas. Revisamos cada lugar antes de publicarlo y te escribiremos por correo."
+      "lead": "Cuéntanos de un lugar que conozcas. Revisamos cada propuesta antes de publicarla y te escribiremos por correo."
     },
     "spotForm": {
       "safetyTitle": "Antes de proponer",
@@ -2869,7 +2869,7 @@
   },
   "AdminCruising": {
     "title": "Cruising",
-    "lead": "Moderación de cruising.neoqlick.com: ningún lugar se publica hasta que lo apruebes.",
+    "lead": "Moderación de cruising.neoqlick.com: los lugares propuestos por miembros no se publican hasta que los apruebes.",
     "done": "Hecho.",
     "ruleTitle": "Ante la duda, rechaza.",
     "rule": "No publiques nunca un lugar cerca de colegios, parques infantiles o sitios con niños. Comprueba el entorno en el mapa, corrige lo que esté mal antes de publicar y rechaza cualquier cosa peligrosa o poco clara.",

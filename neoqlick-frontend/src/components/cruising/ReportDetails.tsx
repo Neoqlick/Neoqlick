@@ -63,7 +63,10 @@ export async function ReportDetails({ locale, kind, id }: ReportDetailsProps) {
           <p className={adult.muted}>{t('correctionLead')}</p>
         ) : (
           <>
-            <p className={adult.muted}>{t('hint')}</p>
+            {/* A report on a person or a conversation hides nothing: the team decides. */}
+            {kind !== 'profile' && kind !== 'conversation' ? (
+              <p className={adult.muted}>{t('hint')}</p>
+            ) : null}
             <FormSelect
               name="reason"
               id={`${prefix}-reason`}

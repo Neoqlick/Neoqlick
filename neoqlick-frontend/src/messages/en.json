@@ -1720,7 +1720,7 @@
   },
   "Cruising": {
     "metaTitle": "Cruising +18: a map of cruising spots, with reviews",
-    "metaDescription": "A worldwide directory of gay cruising spots on a map, with reviews by adults. Adults only, safety first, every spot reviewed.",
+    "metaDescription": "A worldwide directory of gay cruising spots on a map, with reviews by adults. Adults only, safety first, every proposed spot reviewed.",
     "metaSuffix": "Neoqlick Cruising",
     "ogEyebrow": "Cruising · 18+ only",
     "ogTitle": "A map of cruising spots, with reviews and respect",
@@ -1762,7 +1762,7 @@
     "landing": {
       "eyebrow": "Adults only (18+)",
       "title": "Find where to meet, and do it safely",
-      "lead": "A worldwide map of cruising spots for gay and bisexual men, with honest reviews from other adults. Every spot is checked by a person before it appears.",
+      "lead": "A worldwide map of cruising spots for gay and bisexual men, with honest reviews from other adults. Spots are added by the team or proposed by members, and the team reviews every proposal before it appears.",
       "warningTitle": "Adults only",
       "warning": "This site is about adult sexuality and is only for people aged 18 or over. If you are under 18, or this isn't legal where you are, please leave.",
       "rulesLink": "Read the rules",
@@ -1773,7 +1773,7 @@
       "how1Title": "Look around",
       "how1": "Browse the map and the places with no account. Each spot shows what it is, where it is and how it is rated.",
       "how2Title": "Share what you know",
-      "how2": "With an account, accept the rules, then propose a spot or write a review. The team reviews every spot before it goes live.",
+      "how2": "With an account, accept the rules, then propose a spot or write a review. The team reviews every proposal before it goes live.",
       "how3Title": "Keep it accurate",
       "how3": "Spotted something wrong or out of date? Suggest a correction or report it. Reports about minors or illegal activity hide the content at once.",
       "safetyTitle": "Safety and respect",
@@ -1833,7 +1833,7 @@
       "listInView": "{count, plural, one {The # spot in view, as a list} other {The # spots in view, as a list}}",
       "viewSpot": "See the spot",
       "proposeHere": "Propose a spot here",
-      "proposeNote": "You need an account. We review every spot before publishing it.",
+      "proposeNote": "You need an account. We review every proposal before publishing it.",
       "reviewsCount": "{count, plural, one {# review} other {# reviews}}",
       "noReviews": "No ratings yet",
       "minRating": "Minimum rating",
@@ -1996,7 +1996,7 @@
     },
     "new": {
       "title": "Propose a spot",
-      "lead": "Tell us about a place you know. We review every spot before it goes live, and you'll hear from us by email."
+      "lead": "Tell us about a place you know. We review every proposal before it goes live, and you'll hear from us by email."
     },
     "spotForm": {
       "safetyTitle": "Before you propose",
@@ -2869,7 +2869,7 @@
   },
   "AdminCruising": {
     "title": "Cruising",
-    "lead": "Moderation of cruising.neoqlick.com: no spot goes live until you approve it.",
+    "lead": "Moderation of cruising.neoqlick.com: spots proposed by members stay hidden until you approve them.",
     "done": "Done.",
     "ruleTitle": "When in doubt, reject.",
     "rule": "Never publish a spot near schools, playgrounds or places for children. Check the surroundings on the map, correct what is wrong before publishing, and reject anything dangerous or unclear.",

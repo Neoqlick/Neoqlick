@@ -102,7 +102,7 @@ const TONES: Record<CruisingSpotStatus, BadgeTone> = {
   REMOVED: 'danger',
 };
 
-/** Cruising's moderation: every spot waits here before it goes live. */
+/** Cruising's moderation: every spot a member proposes waits here before it goes live. */
 export default async function AdminCruisingPage({ params, searchParams }: PageProps) {
   const locale = resolveLocale((await params).locale);
   const query = await searchParams;
