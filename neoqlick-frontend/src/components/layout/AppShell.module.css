@@ -285,10 +285,14 @@
   }
 }
 
-/* With the sections on two rows the bar is tall: on phones it scrolls away instead of covering
+/* With the sections on two rows the bar is tall: on phones and tablets it scrolls away instead of covering
    a third of the screen. */
-@media (max-width: 520px) {
+@media (max-width: 900px) {
   .sidebar {
     position: static;
+  }
+
+  .nav {
+    overflow: visible;
   }
 }

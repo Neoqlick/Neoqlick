@@ -126,7 +126,10 @@
 /* With the camera on, the self view sits in the corner: the overlay's content keeps clear of it,
    so it never covers a button. */
 .overlayLive {
-  padding-bottom: min(calc(clamp(5.25rem, 18cqw, 10.5rem) + var(--space-3) * 2), 40cqh);
+  padding-bottom: min(
+    calc(clamp(5.25rem, 18cqw, 10.5rem) + var(--space-3) * 2),
+    calc(40cqh + var(--space-3) * 2)
+  );
 }
 
 /* Before the camera: no black video box, just the start panel as a card. */
@@ -135,6 +138,7 @@
   aspect-ratio: auto;
   max-height: none;
   width: auto;
+  height: auto;
   container-type: normal;
   overflow: visible;
   background: none;
@@ -446,7 +450,7 @@
   }
 
   .overlayLive {
-    padding-bottom: min(calc(42.7cqw + var(--space-2) * 2), 40cqh);
+    padding-bottom: min(calc(42.7cqw + var(--space-2) * 2), calc(40cqh + var(--space-3) * 2));
   }
 
   /* Buttons within thumb reach: a bar held at the bottom of the screen, "Next" the widest. */

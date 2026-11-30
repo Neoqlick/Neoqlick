@@ -134,6 +134,13 @@ describe('Cruising /me, the overview', () => {
     expect(await render()).not.toContain('data-focus');
   });
 
+  it('does not call a timer over while one runs, or when it cannot be read', async () => {
+    getMyTimer.mockResolvedValue({ endsAt: '2026-11-30T10:00:00Z' });
+    expect(await render({ timerEnded: '1' })).not.toContain('data-focus');
+    getMyTimer.mockRejectedValue(new Error('503'));
+    expect(await render({ timerEnded: '1' })).not.toContain('data-focus');
+  });
+
   it('tells the fragment redirect only the sections the member can open', async () => {
     getMyTimer.mockResolvedValue(null);
     getCruisingStatus.mockResolvedValue(status({ profile: { ...profile, nickname: null } }));

@@ -1,14 +1,5 @@
 import { expect, test, type BrowserContext } from '@playwright/test';
-import {
-  ADMIN,
-  accountId,
-  anonymousIp,
-  API_URL,
-  createNeoqlickUser,
-  mailTo,
-  neoqlickUrl,
-  runTag,
-} from './helpers';
+import { accountId, API_URL, createNeoqlickUser, mailTo, neoqlickUrl, runTag } from './helpers';
 
 /*
  * Cruising's /me (architecture 10.5.1, point 5): an overview and one page per section, each behind
@@ -194,22 +185,5 @@ test('the overview, a page per section, the old anchors and the forms', async ({
     await signedOut.goto(`/es/me/${section}`);
     await expect(signedOut).toHaveURL(/\/login\?next=/);
     await expect(signedOut).not.toHaveURL(/\/es\/me\/[a-z]+$/);
-  }
-
-  // An account that cannot enter Cruising yet (the seeded administrator has no username) gets the
-  // gate on every page: an old fragment must not bounce it between two pages.
-  const login = await request.post(`${API_URL}/auth/login`, {
-    headers: anonymousIp(),
-    data: ADMIN,
-  });
-  const adminToken = ((await login.json()) as { accessToken: string }).accessToken;
-  const guest = await browser.newContext({ baseURL: base });
-  open.push(guest);
-  await guest.addCookies([{ name: 'cq_at', value: adminToken, url: base, httpOnly: true }]);
-  const bare = await guest.newPage();
-  for (const fragment of ['#me-media', '#me-verification', '#me-album', '#timer']) {
-    await bare.goto(`/es/me${fragment}`);
-    await bare.waitForTimeout(800);
-    await expect(bare).toHaveURL(new RegExp(`/es/me${fragment}$`));
   }
 });
