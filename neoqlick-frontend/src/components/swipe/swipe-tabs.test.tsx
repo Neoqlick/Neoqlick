@@ -47,12 +47,11 @@ describe('the bottom bar styles', () => {
 
   it('never nests :has( in a selector (browsers drop the whole rule)', () => {
     for (const source of [frame, bar]) {
-      const selectors = source
-        .replace(/\/\*[\s\S]*?\*\//g, '')
-        .split(/[{}]/)
-        .filter((_, index) => index % 2 === 0)
-        .map((part) => part.trim())
+      // What comes before each `{`, inside media queries too (their own preludes are skipped).
+      const selectors = [...source.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{/g)]
+        .map((match) => (match[1] ?? '').trim())
         .filter((part) => part && !part.startsWith('@'));
+      expect(selectors.some((selector) => selector.includes(':has('))).toBe(true);
       expect(selectors.length).toBeGreaterThan(5);
       for (const selector of selectors) {
         // Walk the brackets: inside a :has( argument, another :has( is invalid.
