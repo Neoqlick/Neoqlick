@@ -764,7 +764,8 @@
       "groupInvite_full": "El grupo está completo (4 personas).",
       "groupInvite_gone": "El grupo ya no existe.",
       "groupInvite_blocked": "No se puede invitar a {name} a este grupo.",
-      "groupInvite_not-contact": "Solo puedes invitar a tus contactos."
+      "groupInvite_not-contact": "Solo puedes invitar a tus contactos.",
+      "stage": "Videollamada"
     },
     "rules": {
       "title": "Normas del videochat",
@@ -907,7 +908,6 @@
     "contacts": {
       "title": "Contactos",
       "lead": "Personas con las que os habéis dado «Me gusta» mutuamente. Puedes llamarlas, o empezar una llamada de grupo (hasta 4 personas), cuando estén en el videochat y libres.",
-      "empty": "Aún no tienes contactos. Durante una llamada (o justo después), pulsa «Me gusta»: si la otra persona también lo hace, aparecerá aquí.",
       "online": "En el videochat",
       "busy": "En una llamada",
       "offline": "No está ahora",
@@ -919,7 +919,10 @@
       "anonymous": "Sin nombre de usuario",
       "interests": "Intereses",
       "refresh": "Actualizar",
-      "group": "Grupo"
+      "group": "Grupo",
+      "emptyTitle": "Aún no tienes contactos",
+      "emptyBody": "Durante una llamada (o justo después), pulsa «Me gusta»: si la otra persona también lo hace, aparecerá aquí.",
+      "emptyAction": "Empezar a chatear"
     },
     "metaSuffix": "Neoqlick Videochat",
     "ogEyebrow": "Videochat · solo +18",
@@ -1501,10 +1504,12 @@
       "title": "Matches",
       "lead": "Personas que han dado like a una foto tuya y a las que tú también.",
       "leadNoPhotos": "Hay match cuando alguien da like a una foto tuya y tú a una suya. Para eso, sube tus fotos en «Mis fotos».",
-      "empty": "Todavía no tienes matches.",
       "noMessages": "Aún no os habéis escrito",
       "you": "Tú",
-      "unread": "{count, plural, one {# mensaje nuevo} other {# mensajes nuevos}}"
+      "unread": "{count, plural, one {# mensaje nuevo} other {# mensajes nuevos}}",
+      "emptyTitle": "Todavía no tienes matches",
+      "emptyBody": "Cuando alguien que te gusta también te elige, podréis chatear aquí.",
+      "emptyAction": "Seguir deslizando"
     },
     "chat": {
       "label": "Mensaje",
@@ -2040,7 +2045,6 @@
       "sent": "Gracias. Tu lugar está esperando revisión.",
       "saved": "Guardado. Si estaba rechazado, vuelve a estar en revisión.",
       "propose": "Proponer un lugar",
-      "empty": "Todavía no has propuesto ningún lugar.",
       "status": {
         "PENDING": "En revisión",
         "LIVE": "Publicado",
@@ -2075,7 +2079,9 @@
       "alertsSave": "Guardar",
       "alertsSaving": "Guardando…",
       "alertsSaved": "Guardado.",
-      "alertsError": "No hemos podido guardarlo. Inténtalo de nuevo."
+      "alertsError": "No hemos podido guardarlo. Inténtalo de nuevo.",
+      "emptyTitle": "Todavía no has propuesto ningún lugar",
+      "emptyBody": "¿Conoces un lugar que falta? Propónlo y el equipo lo revisa antes de publicarlo."
     },
     "rules": {
       "title": "Normas",
@@ -2138,7 +2144,7 @@
     },
     "me": {
       "title": "Mi perfil",
-      "lead": "Lo que ven los demás miembros, tu registro de presencia, tus correos y las personas que has bloqueado.",
+      "lead": "Cómo te ven los demás, qué le falta a tu perfil y dónde cambiar cada ajuste.",
       "profileTitle": "Perfil",
       "bio": "Sobre ti",
       "bioHint": "Hasta 160 caracteres. Solo texto: sin fotos, teléfonos, correos ni enlaces.",
@@ -2147,7 +2153,7 @@
       "countryNone": "No mostrar",
       "lookingFor": "Qué buscas",
       "showAge": "Mostrar mi edad",
-      "showAgeHint": "Los miembros que abran tu perfil verán tu edad. Tu fecha de nacimiento no se guarda ni se muestra nunca.",
+      "showAgeHint": "Los miembros que abran tu perfil verán tu edad. De tu fecha de nacimiento solo se guarda el año, para el filtro de edad. La fecha completa no se guarda ni se muestra nunca.",
       "save": "Guardar",
       "saving": "Guardando…",
       "saved": "Guardado.",
@@ -2187,11 +2193,11 @@
       "sectionsLabel": "Secciones del perfil",
       "sections": {
         "profile": "Perfil",
-        "photos": "Fotos y vídeos",
         "verification": "Verificación",
         "notifications": "Notificaciones",
         "safety": "Seguridad",
-        "privacy": "Privacidad"
+        "privacy": "Privacidad",
+        "media": "Fotos y vídeos"
       },
       "previewTitle": "Cómo te ven los demás",
       "completeTitle": "Perfil completado",
@@ -2212,7 +2218,18 @@
       "accountSettings": "Ajustes de la cuenta",
       "yourName": "Tu nombre de usuario: @{nickname}. Es el mismo en las tres apps; cámbialo en <link>el perfil de tu cuenta</link>.",
       "countryShared": "Compartido con Swipe y Videochat: se guarda en tu cuenta.",
-      "needUsername": "Necesitas un nombre de usuario para marcar que estás aquí, valorar sitios y escribir a otros miembros: elígelo en <link>el perfil de tu cuenta</link>."
+      "needUsername": "Necesitas un nombre de usuario para marcar que estás aquí, valorar sitios y escribir a otros miembros: elígelo en <link>el perfil de tu cuenta</link>.",
+      "overview": "Resumen",
+      "sectionsTitle": "Tus secciones",
+      "detailsTitle": "Tus datos",
+      "sectionLeads": {
+        "profile": "Tu bio, tu país, lo que buscas y el idioma de tus correos.",
+        "media": "Tus fotos y vídeos, y quién puede ver tu álbum privado.",
+        "verification": "La insignia que muestra que eres quien dicen tus fotos.",
+        "notifications": "Avisos en este dispositivo, correos, sitios favoritos y visitas.",
+        "safety": "Tu registro de presencia, «Avisa si no vuelvo» y tus contactos de confianza.",
+        "privacy": "Salud sexual, miembros bloqueados, tus datos y tu cuenta."
+      }
     },
     "presence": {
       "title": "Aquí ahora",
@@ -2277,13 +2294,15 @@
     "messages": {
       "title": "Mensajes",
       "lead": "Tus conversaciones con otros miembros, las más recientes primero.",
-      "empty": "Aún no tienes conversaciones. Abre el perfil de un miembro para saludar.",
       "unread": "Sin leer",
       "you": "Tú",
       "noMessages": "Todavía no hay mensajes.",
       "left": "Has salido de la conversación. Se ha borrado para los dos.",
       "blockedDone": "Bloqueado. La conversación se ha borrado.",
-      "error": "Algo ha fallado. Inténtalo de nuevo."
+      "error": "Algo ha fallado. Inténtalo de nuevo.",
+      "emptyTitle": "Aún no tienes conversaciones",
+      "emptyBody": "Abre el perfil de un miembro para saludar.",
+      "emptyAction": "Explorar el mapa"
     },
     "chat": {
       "back": "Todos los mensajes",

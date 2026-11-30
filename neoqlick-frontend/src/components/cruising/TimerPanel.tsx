@@ -4,6 +4,7 @@ import {
   extendTimerAction,
   startTimerAction,
 } from '@/app/[locale]/cruising/safety-actions';
+import type { FormAction } from '@/components/app/ActionForm';
 import adult from '@/components/adult/adult.module.css';
 import { ActionForm, FormCheckbox, FormSelect, FormTextarea } from '@/components/app/ActionForm';
 import { SubmitButton } from '@/components/ui/SubmitButton';
@@ -11,6 +12,7 @@ import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getMyTimer, listTrustedContacts } from '@/lib/api/cruising-safety';
 import { spotHref } from '@/lib/cruising';
+import { meHref } from '@/lib/cruising-profile';
 import {
   EXTEND_MINUTES,
   LIMITS,
@@ -46,10 +48,13 @@ export async function RunningTimer({
   locale,
   timer,
   idPrefix,
+  endAction,
 }: {
   locale: AppLocale;
   timer: CruisingTimer;
   idPrefix: string;
+  /** "I'm fine", when the page needs its own follow-up (default: a message in place). */
+  endAction?: FormAction;
 }) {
   const t = await getTranslations({ locale, namespace: 'CruisingSafety.timer' });
   const durationLabel = durationLabeller(t);
@@ -78,7 +83,7 @@ export async function RunningTimer({
         )}
       </p>
       <div className={styles.timerActions}>
-        <ActionForm action={endTimerAction.bind(null, locale)}>
+        <ActionForm action={endAction ?? endTimerAction.bind(null, locale)}>
           <SubmitButton pendingLabel={t('ending')}>{t('end')}</SubmitButton>
         </ActionForm>
         <ActionForm action={extendTimerAction.bind(null, locale)} className={styles.inlineForm}>
@@ -127,7 +132,7 @@ export async function TimerPanel({ locale, spot, idPrefix }: TimerPanelProps) {
     return (
       <p className={adult.muted}>
         {contacts.length > 0 ? t('waitingContact') : t('needContact')}{' '}
-        <Link href="/cruising/me#safety-contacts" className={adult.inlineLink}>
+        <Link href={meHref('safety', 'safety-contacts')} className={adult.inlineLink}>
           {t('manageContacts')}
         </Link>
       </p>

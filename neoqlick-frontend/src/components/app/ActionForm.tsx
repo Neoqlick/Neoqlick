@@ -162,7 +162,7 @@ export function FormCheckboxGroup({
   const { error, submitted, values } = useField(name);
   const ticked = new Set(values ? (submitted?.split('\n') ?? []) : defaultValues);
   return (
-    <fieldset className={className}>
+    <fieldset className={className ?? fieldStyles.fieldset}>
       <legend>{legend}</legend>
       {options.map((option) => (
         <Checkbox

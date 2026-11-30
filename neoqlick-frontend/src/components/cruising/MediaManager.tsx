@@ -214,10 +214,8 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
         const albumItems = items.filter((item) => item.album === each);
         const albumCounts = mediaCounts(items, each);
         return (
-          <section key={each} className={styles.albumGroup} aria-labelledby={`${fileId}-${each}`}>
-            <h3 id={`${fileId}-${each}`} className={styles.albumTitle}>
-              {t(`album.${each}`)}
-            </h3>
+          <div key={each} className={styles.albumGroup}>
+            <h3 className={styles.albumTitle}>{t(`album.${each}`)}</h3>
             <p className={styles.counts}>
               <span>{t('photosCount', { count: albumCounts.photos, max: limits.photos })}</span>
               <span>{t('videosCount', { count: albumCounts.videos, max: limits.videos })}</span>
@@ -368,7 +366,7 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
                 );
               })}
             </ul>
-          </section>
+          </div>
         );
       })}
     </div>

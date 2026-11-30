@@ -39,7 +39,7 @@ export default async function CruisingTripsPage({ params }: PageProps) {
   const canAct = status.allowed && status.profile !== null;
 
   return (
-    <>
+    <div className={adult.flow}>
       <h1 className={adult.pageTitle}>{t('pageTitle')}</h1>
       <p className={adult.muted}>{t('pageLead')}</p>
       <p>
@@ -124,6 +124,6 @@ export default async function CruisingTripsPage({ params }: PageProps) {
           ))}
         </ul>
       )}
-    </>
+    </div>
   );
 }

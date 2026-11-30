@@ -33,7 +33,7 @@ export async function CruisingGate({
   const timer = await getMyTimer().catch(() => null);
   const tt = await getTranslations({ locale, namespace: 'CruisingSafety.timer' });
   const running = timer ? (
-    <section className={panel}>
+    <section id={inline ? undefined : 'timer'} className={panel}>
       <h2 className={adult.sectionTitle}>{tt('title')}</h2>
       <RunningTimer
         locale={locale}

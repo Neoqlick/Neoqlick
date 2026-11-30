@@ -597,7 +597,6 @@
       "sent": "Obrigado. O teu local está à espera de revisão.",
       "saved": "Guardado. Se tinha sido rejeitado, voltou à revisão.",
       "propose": "Propor um local",
-      "empty": "Ainda não propuseste nenhum local.",
       "status": {
         "PENDING": "Em revisão",
         "LIVE": "Publicado",
@@ -632,7 +631,9 @@
       "alertsSave": "Guardar",
       "alertsSaving": "A guardar…",
       "alertsSaved": "Guardado.",
-      "alertsError": "Não foi possível guardar. Tenta novamente."
+      "alertsError": "Não foi possível guardar. Tenta novamente.",
+      "emptyTitle": "Ainda não propuseste nenhum local",
+      "emptyBody": "Conheces um local que falta? Propõe-no e a equipa revê-o antes de o publicar."
     },
     "rules": {
       "title": "Regras",
@@ -695,7 +696,7 @@
     },
     "me": {
       "title": "O meu perfil",
-      "lead": "O que os outros membros veem, o teu check-in, os teus emails e as pessoas que bloqueaste.",
+      "lead": "Como os outros te veem, o que falta ao teu perfil e onde mudar cada definição.",
       "profileTitle": "Perfil",
       "bio": "Sobre ti",
       "bioHint": "Até 160 caracteres. Só texto: sem fotos, números de telefone, emails nem ligações.",
@@ -704,7 +705,7 @@
       "countryNone": "Não mostrado",
       "lookingFor": "À procura de",
       "showAge": "Mostrar a minha idade",
-      "showAgeHint": "Os membros que abrem o teu perfil veem a tua idade. A tua data de nascimento nunca é guardada nem mostrada.",
+      "showAgeHint": "Os membros que abrem o teu perfil veem a tua idade. Só se guarda o teu ano de nascimento, para o filtro de idade. A data de nascimento completa nunca é guardada nem mostrada.",
       "save": "Guardar",
       "saving": "A guardar…",
       "saved": "Guardado.",
@@ -744,11 +745,11 @@
       "sectionsLabel": "Secções do perfil",
       "sections": {
         "profile": "Perfil",
-        "photos": "Fotos e vídeos",
         "verification": "Verificação",
         "notifications": "Notificações",
         "safety": "Segurança",
-        "privacy": "Privacidade"
+        "privacy": "Privacidade",
+        "media": "Fotos e vídeos"
       },
       "previewTitle": "Como os outros te veem",
       "completeTitle": "Perfil completo",
@@ -769,7 +770,18 @@
       "accountSettings": "Definições da conta",
       "yourName": "O teu nome de utilizador: @{nickname}. É o mesmo nas três apps; altera-o no <link>perfil da tua conta</link>.",
       "countryShared": "Partilhado com o Swipe e o Videochat: fica guardado na tua conta.",
-      "needUsername": "Precisas de um nome de utilizador para fazer check-in, avaliar locais e escrever a outros membros: escolhe-o no <link>perfil da tua conta</link>."
+      "needUsername": "Precisas de um nome de utilizador para fazer check-in, avaliar locais e escrever a outros membros: escolhe-o no <link>perfil da tua conta</link>.",
+      "overview": "Resumo",
+      "sectionsTitle": "As tuas secções",
+      "detailsTitle": "Os teus dados",
+      "sectionLeads": {
+        "profile": "A tua bio, o teu país, o que procuras e o idioma dos teus e-mails.",
+        "media": "As tuas fotos e vídeos, e quem pode ver o teu álbum privado.",
+        "verification": "O selo que mostra que és quem aparece nas tuas fotos.",
+        "notifications": "Avisos neste dispositivo, e-mails, sítios favoritos e visitas.",
+        "safety": "O teu check-in, «Vigia-me» e os teus contactos de confiança.",
+        "privacy": "Saúde sexual, membros bloqueados, os teus dados e a tua conta."
+      }
     },
     "presence": {
       "title": "Aqui agora",
@@ -834,13 +846,15 @@
     "messages": {
       "title": "Mensagens",
       "lead": "As tuas conversas com outros membros, as mais recentes primeiro.",
-      "empty": "Ainda não há conversas. Abre o perfil de um membro para dizer olá.",
       "unread": "Por ler",
       "you": "Tu",
       "noMessages": "Ainda não há mensagens.",
       "left": "Saíste da conversa. Foi eliminada para os dois.",
       "blockedDone": "Bloqueado. A conversa foi eliminada.",
-      "error": "Algo correu mal. Tenta novamente."
+      "error": "Algo correu mal. Tenta novamente.",
+      "emptyTitle": "Ainda não tens conversas",
+      "emptyBody": "Abre o perfil de um membro para dizer olá.",
+      "emptyAction": "Explorar o mapa"
     },
     "chat": {
       "back": "Todas as mensagens",

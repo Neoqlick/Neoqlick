@@ -597,7 +597,6 @@
       "sent": "Danke. Dein Ort wartet auf die Prüfung.",
       "saved": "Gespeichert. Falls er abgelehnt war, ist er wieder in Prüfung.",
       "propose": "Ort vorschlagen",
-      "empty": "Du hast noch keinen Ort vorgeschlagen.",
       "status": {
         "PENDING": "In Prüfung",
         "LIVE": "Veröffentlicht",
@@ -632,7 +631,9 @@
       "alertsSave": "Speichern",
       "alertsSaving": "Wird gespeichert…",
       "alertsSaved": "Gespeichert.",
-      "alertsError": "Wir konnten es nicht speichern. Versuch es noch einmal."
+      "alertsError": "Wir konnten es nicht speichern. Versuch es noch einmal.",
+      "emptyTitle": "Du hast noch keinen Ort vorgeschlagen",
+      "emptyBody": "Kennst du einen Ort, der fehlt? Schlage ihn vor, das Team prüft ihn vor der Veröffentlichung."
     },
     "rules": {
       "title": "Regeln",
@@ -695,7 +696,7 @@
     },
     "me": {
       "title": "Mein Profil",
-      "lead": "Was andere Mitglieder sehen, dein Check-in, deine E-Mails und die Leute, die du blockiert hast.",
+      "lead": "Wie andere dich sehen, was deinem Profil noch fehlt und wo du jede Einstellung änderst.",
       "profileTitle": "Profil",
       "bio": "Über dich",
       "bioHint": "Bis zu 160 Zeichen. Nur Text: keine Fotos, Telefonnummern, E-Mails oder Links.",
@@ -704,7 +705,7 @@
       "countryNone": "Nicht angezeigt",
       "lookingFor": "Sucht",
       "showAge": "Mein Alter anzeigen",
-      "showAgeHint": "Mitglieder, die dein Profil öffnen, sehen dein Alter. Dein Geburtsdatum wird nie gespeichert oder angezeigt.",
+      "showAgeHint": "Mitglieder, die dein Profil öffnen, sehen dein Alter. Nur dein Geburtsjahr wird gespeichert, für den Altersfilter. Dein vollständiges Geburtsdatum wird nie gespeichert oder angezeigt.",
       "save": "Speichern",
       "saving": "Wird gespeichert…",
       "saved": "Gespeichert.",
@@ -744,11 +745,11 @@
       "sectionsLabel": "Profilbereiche",
       "sections": {
         "profile": "Profil",
-        "photos": "Fotos & Videos",
         "verification": "Verifizierung",
         "notifications": "Benachrichtigungen",
         "safety": "Sicherheit",
-        "privacy": "Privatsphäre"
+        "privacy": "Privatsphäre",
+        "media": "Fotos und Videos"
       },
       "previewTitle": "So sehen dich andere",
       "completeTitle": "Profil-Vollständigkeit",
@@ -769,7 +770,18 @@
       "accountSettings": "Kontoeinstellungen",
       "yourName": "Dein Benutzername: @{nickname}. Er ist in den drei Apps derselbe; ändere ihn im <link>Profil deines Kontos</link>.",
       "countryShared": "Mit Swipe und Videochat geteilt: Es wird in deinem Konto gespeichert.",
-      "needUsername": "Du brauchst einen Benutzernamen, um einzuchecken, Orte zu bewerten und anderen Mitgliedern zu schreiben: Wähle ihn im <link>Profil deines Kontos</link>."
+      "needUsername": "Du brauchst einen Benutzernamen, um einzuchecken, Orte zu bewerten und anderen Mitgliedern zu schreiben: Wähle ihn im <link>Profil deines Kontos</link>.",
+      "overview": "Übersicht",
+      "sectionsTitle": "Deine Bereiche",
+      "detailsTitle": "Deine Angaben",
+      "sectionLeads": {
+        "profile": "Deine Bio, dein Land, wonach du suchst und die Sprache deiner E-Mails.",
+        "media": "Deine Fotos und Videos und wer dein privates Album sehen darf.",
+        "verification": "Das Abzeichen, das zeigt, dass du die Person auf deinen Fotos bist.",
+        "notifications": "Hinweise auf diesem Gerät, E-Mails, Lieblingsorte und Besuche.",
+        "safety": "Dein Check-in, „Pass auf mich auf“ und deine Vertrauenspersonen.",
+        "privacy": "Sexuelle Gesundheit, blockierte Mitglieder, deine Daten und dein Konto."
+      }
     },
     "presence": {
       "title": "Gerade hier",
@@ -834,13 +846,15 @@
     "messages": {
       "title": "Nachrichten",
       "lead": "Deine Unterhaltungen mit anderen Mitgliedern, die neuesten zuerst.",
-      "empty": "Noch keine Unterhaltungen. Öffne das Profil eines Mitglieds, um Hallo zu sagen.",
       "unread": "Ungelesen",
       "you": "Du",
       "noMessages": "Noch keine Nachrichten.",
       "left": "Du hast die Unterhaltung verlassen. Sie wurde für euch beide gelöscht.",
       "blockedDone": "Blockiert. Die Unterhaltung wurde gelöscht.",
-      "error": "Etwas ist schiefgelaufen. Versuch es noch einmal."
+      "error": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
+      "emptyTitle": "Noch keine Unterhaltungen",
+      "emptyBody": "Öffne das Profil eines Mitglieds, um Hallo zu sagen.",
+      "emptyAction": "Karte erkunden"
     },
     "chat": {
       "back": "Alle Nachrichten",

@@ -5,6 +5,13 @@
 }
 
 @media (min-width: 64rem) {
+  /* No chat column before the camera: the start panel is centred. */
+  .room.roomStart {
+    grid-template-columns: minmax(0, 40rem);
+    grid-template-areas: 'stage' 'notice' 'invite';
+    justify-content: center;
+  }
+
   .room {
     grid-template-columns: minmax(0, 1fr) 20rem;
     grid-template-areas:
@@ -48,6 +55,10 @@
   position: relative;
 }
 
+.stage:focus {
+  outline: none;
+}
+
 /* Hidden in full screen: the room fills the screen with the call alone. */
 .immersive .ad {
   display: none;
@@ -55,6 +66,8 @@
 
 .remote {
   position: relative;
+  /* The self view's size is a share of this box's width (cqw). */
+  container-type: size;
   aspect-ratio: 16 / 10;
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -67,6 +80,7 @@
   bottom: var(--space-3);
   width: clamp(7rem, 24%, 14rem);
   aspect-ratio: 4 / 3;
+  max-height: 40%;
   border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--line-strong);
@@ -102,10 +116,50 @@
   inset: 0;
   display: grid;
   place-items: center;
-  align-content: center;
+  align-content: safe center;
   padding: var(--space-6);
+  overflow-y: auto;
   text-align: center;
   background: radial-gradient(circle at center, var(--surface-raised), var(--surface-soft));
+}
+
+/* With the camera on, the self view sits in the corner: the overlay's content keeps clear of it,
+   so it never covers a button. */
+.overlayLive {
+  padding-bottom: min(
+    calc(clamp(5.25rem, 18cqw, 10.5rem) + var(--space-3) * 2),
+    calc(40cqh + var(--space-3) * 2)
+  );
+}
+
+/* Before the camera: no black video box, just the start panel as a card. */
+/* Two classes: the phone rule for .remote comes later and would win over one. */
+.remote.remoteStart {
+  aspect-ratio: auto;
+  max-height: none;
+  width: auto;
+  height: auto;
+  container-type: normal;
+  overflow: visible;
+  background: none;
+}
+
+.remoteStart .overlay {
+  position: relative;
+  inset: auto;
+  overflow: visible;
+  padding: var(--space-8) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+
+.startLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--link-strong);
+  font-size: var(--text-ui);
 }
 
 .startBox {
@@ -393,6 +447,10 @@
     right: var(--space-2);
     bottom: var(--space-2);
     aspect-ratio: 3 / 4;
+  }
+
+  .overlayLive {
+    padding-bottom: min(calc(42.7cqw + var(--space-2) * 2), calc(40cqh + var(--space-3) * 2));
   }
 
   /* Buttons within thumb reach: a bar held at the bottom of the screen, "Next" the widest. */
@@ -839,4 +897,43 @@
   left: var(--space-3);
   right: var(--space-3);
   z-index: 3;
+}
+
+/* A phone held sideways (or any short window): the stage takes most of the height, the buttons
+   follow it in the page instead of a sticky bar hiding half of the screen and the call's panel. */
+@media (max-height: 30rem) and (orientation: landscape) {
+  .remote {
+    aspect-ratio: auto;
+    height: 78svh;
+    max-height: none;
+  }
+
+  .controls {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding: 0;
+    background: none;
+    border-top: 0;
+    backdrop-filter: none;
+  }
+
+  .controls > :first-child {
+    flex: 1 1 100%;
+  }
+
+  /* Little height to share: a small self view, little padding, so a call's panel fits above it. */
+  .local {
+    width: clamp(5rem, 16%, 8rem);
+    max-height: 30%;
+  }
+
+  .overlay {
+    padding: var(--space-2);
+  }
+
+  .overlayLive {
+    padding-bottom: calc(30cqh + var(--space-2));
+  }
 }

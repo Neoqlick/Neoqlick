@@ -156,15 +156,15 @@
     padding: 0;
   }
 
+  /* The sections wrap onto a second row: a sideways scroll would cut them off with no hint. */
   .nav {
     order: 3;
     flex: 1 0 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
   }
 
   .list {
     flex-direction: row;
+    flex-wrap: wrap;
     gap: 0.25rem;
   }
 
@@ -282,5 +282,17 @@
 
   .main {
     padding: 0;
+  }
+}
+
+/* With the sections on two rows the bar is tall: on phones and tablets it scrolls away instead of covering
+   a third of the screen. */
+@media (max-width: 900px) {
+  .sidebar {
+    position: static;
+  }
+
+  .nav {
+    overflow: visible;
   }
 }

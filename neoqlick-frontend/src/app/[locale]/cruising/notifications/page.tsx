@@ -16,6 +16,7 @@ import {
 } from '@/lib/api/cruising-notifications';
 import { requireUser } from '@/lib/auth/session';
 import { memberHref } from '@/lib/cruising';
+import { meHref } from '@/lib/cruising-profile';
 import {
   isNotificationKind,
   notificationCount,
@@ -68,7 +69,7 @@ export default async function CruisingNotificationsPage({ params, searchParams }
   ];
 
   return (
-    <>
+    <div className={adult.flow}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       <Tabs
@@ -110,7 +111,7 @@ export default async function CruisingNotificationsPage({ params, searchParams }
           )}
         </>
       )}
-    </>
+    </div>
   );
 }
 
@@ -215,7 +216,7 @@ async function VisitorsView({ locale }: { locale: AppLocale }) {
       {!visits.showVisits ? (
         <p>
           {t('off')}{' '}
-          <Link href="/cruising/me#me-visits" className={adult.inlineLink}>
+          <Link href={meHref('notifications', 'me-visits')} className={adult.inlineLink}>
             {t('turnOn')}
           </Link>
         </p>
