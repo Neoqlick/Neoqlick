@@ -30,6 +30,17 @@ const videochatSettings = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** A spot proposal, as the website sends it. */
+const spot = (countryCode: string) => ({
+  name: `Place ${tag}`,
+  type: 'BEACH',
+  lat: 36.5,
+  lng: -4.9,
+  countryCode,
+  city: 'Somewhere',
+  description: 'A place for the country tests.',
+});
+
 const full = (username: string) => ({ birthDate: '1990-06-15', username });
 
 /** One profile for the three apps (architecture 5.5, decision 33). */
@@ -552,6 +563,32 @@ describe('Shared profile (e2e)', () => {
       }
     });
 
+    it('keeps the full country list for people, and the old list for places', async () => {
+      const nell = await person('nell', { country: 'JP' });
+      await enterAll(nell);
+      // A person in Japan, but spots are only in the places Cruising covers.
+      await request(server())
+        .post('/v1/cruising/spots')
+        .set(nell.auth)
+        .send(spot('JP'))
+        .expect(400);
+      await request(server())
+        .post('/v1/cruising/spots')
+        .set(nell.auth)
+        .send(spot('XX'))
+        .expect(400);
+      const ok = await request(server()).post('/v1/cruising/spots').set(nell.auth).send(spot('ES'));
+      expect(ok.status).toBe(201);
+      await prisma.cruisingSpot.deleteMany({ where: { createdById: nell.id } });
+      const trip = (countryCode: string) =>
+        request(server())
+          .post('/v1/cruising/trips')
+          .set(nell.auth)
+          .send({ countryCode, citySlug: 'somewhere', from: '2027-01-10', to: '2027-01-12' });
+      expect((await trip('JP')).status).toBe(400);
+      expect((await trip('ES')).status).not.toBe(400);
+    });
+
     it('switches off the "only my country" filters when the country is cleared', async () => {
       const rex = await person('rex', { country: 'FR' });
       await enterAll(rex);
@@ -588,6 +625,47 @@ describe('Shared profile (e2e)', () => {
         .expect(200);
       rows = await profiles(rex.id);
       expect([rows.videochat?.sameCountryOnly, rows.swipe?.sameCountry]).toEqual([false, false]);
+    });
+
+    it('keeps only the latest five holds, so renaming cannot squat names', async () => {
+      const ned = await person('ned');
+      for (let i = 1; i <= 7; i += 1) {
+        await request(server())
+          .put('/v1/auth/me/username')
+          .set(ned.auth)
+          .send({ username: `ned${i}_${tag}` })
+          .expect(200);
+      }
+      const held = await prisma.cruisingNicknameChange.findMany({
+        where: { userId: ned.id },
+        select: { oldNickname: true },
+      });
+      // Seven names were left behind (the first one included); the last five are held.
+      expect(held.map((row) => row.oldNickname).toSorted()).toEqual(
+        [
+          `ned_${tag}`,
+          `ned1_${tag}`,
+          `ned2_${tag}`,
+          `ned3_${tag}`,
+          `ned4_${tag}`,
+          `ned5_${tag}`,
+          `ned6_${tag}`,
+        ]
+          .slice(2)
+          .toSorted(),
+      );
+      // The oldest are free again; the latest are not.
+      const other = await person('olga');
+      await request(server())
+        .put('/v1/auth/me/username')
+        .set(other.auth)
+        .send({ username: `ned_${tag}` })
+        .expect(200);
+      await request(server())
+        .put('/v1/auth/me/username')
+        .set(other.auth)
+        .send({ username: `ned6_${tag}` })
+        .expect(409);
     });
 
     it('holds the old username for an account without a Cruising profile', async () => {
