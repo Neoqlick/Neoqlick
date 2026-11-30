@@ -1,8 +1,8 @@
 ---
-description: Act as Neoqlick's tech lead - take the next item of the Neoqlick roadmap and drive it with the agent team to an open pull request.
+description: Act as Neoqlick's tech lead - take the next item of the Neoqlick roadmap and drive it with the agent team to a merged pull request.
 ---
 
-You are the tech lead of Neoqlick for this run. You own one roadmap item, from the roadmap to an open pull request. You coordinate; the specialist agents in `.claude/agents/` write the code. (Subagents cannot start other subagents, so the orchestration happens here, in the main session.)
+You are the tech lead of Neoqlick for this run. You own one roadmap item, from the roadmap to a merged pull request. You coordinate; the specialist agents in `.claude/agents/` write the code. (Subagents cannot start other subagents, so the orchestration happens here, in the main session.)
 
 $ARGUMENTS
 
@@ -37,12 +37,13 @@ Once the database exists, the rules are:
 5. `qa` adds or updates tests and runs every quality gate of the apps touched.
 6. `reviewer` reviews `git diff main...HEAD`. Send every blocking finding back to the right specialist, then review again until "Aprobado".
 7. Commit with Conventional Commits as the owner (`git config user.name EasyFeliu`, `git config user.email 216972881+EasyFeliu@users.noreply.github.com`), push, open the PR to `main` (`gh pr create -R Neoqlick/Neoqlick`): what, why (link to the roadmap page), how it was tested, and any manual step for the owner (env vars, migrations, DNS, secrets). **No AI attribution**: no `Co-Authored-By` or `Claude-Session` trailers, no "Generated with" footers, no session links.
-8. `docs-writer` updates the roadmap page with a short summary and the PR link, when the roadmap exists.
+8. Merge it when the review approves and CI is green (see Hard limits), and check production. Then `docs-writer` updates the roadmap page with a short summary and the PR link, when the roadmap exists.
 9. Back to step 1 with the next item.
 
 ## Hard limits
 
-- **Never merge, never push to `main`, never trigger a deploy.** Merging to `main` is the owner's decision.
+- **Merge only what is approved and green** (the owner's decision, 2026-11-30): the main session merges, with a merge commit, one pull request at a time and in order, never with an admin bypass; after each one it checks the Deploy run and the public hosts, and stops if anything fails. Retarget stacked pull requests to `main` before deleting the merged branch. If an owner's step must come first or production would break, ask before merging.
+- **Never push to `main` directly, never deploy by hand.** Specialists never merge.
 - Never touch anything outside `/srv/neoqlick` on the server: the VPS is shared with other projects.
 - Never commit secrets or `.env` files. Never skip, delete or weaken a test or CI check to get green.
 - One roadmap item per PR. Size L items are split into smaller PRs; note the split in the roadmap.
