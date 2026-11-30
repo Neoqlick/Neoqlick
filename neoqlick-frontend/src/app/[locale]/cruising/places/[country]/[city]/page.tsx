@@ -5,6 +5,8 @@ import { cache } from 'react';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { CityCommunity } from '@/components/cruising/CityCommunity';
+import { CityMap } from '@/components/cruising/CityMap';
+import places from '@/components/cruising/CruisingPlaces.module.css';
 import styles from '@/components/cruising/Cruising.module.css';
 import card from '@/components/cruising/CruisingCard.module.css';
 import {
@@ -20,17 +22,25 @@ import {
   activeSpots,
   countryFromParam,
   countryName,
+  cruisingPath,
   formatRating,
   gridBboxAround,
   placeHref,
   SLUG,
   spotHref,
 } from '@/lib/cruising';
+import { cityFilterHref, cityTypeFilter, typeCounts } from '@/lib/cruising-places';
+import { alertCounts } from '@/lib/cruising-community';
+import { listCruisingSafetyInBox } from '@/lib/api/cruising-community';
 import { roomHref } from '@/lib/cruising-rooms';
+import { requestWebapp } from '@/lib/webapp-request';
 import { webappAlternates, webappPath } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
 
-type PageProps = { params: Promise<{ locale: string; country: string; city: string }> };
+type PageProps = {
+  params: Promise<{ locale: string; country: string; city: string }>;
+  searchParams: Promise<{ type?: string | string[] }>;
+};
 
 const loadCity = cache(async (countryParam: string, citySlug: string) => {
   const code = countryFromParam(countryParam);
@@ -38,7 +48,7 @@ const loadCity = cache(async (countryParam: string, citySlug: string) => {
   return getCruisingCity(code, citySlug);
 });
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { locale: rawLocale, country: countryParam, city: citySlug } = await params;
   const locale = resolveCruisingLocale(rawLocale);
   const city = await loadCity(countryParam, citySlug);
@@ -52,9 +62,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     count: city.items.length,
   });
   const path = `/places/${countryParam.toLowerCase()}/${city.citySlug}`;
+  // A filtered list is the same page: its canonical stays the city's, and it isn't indexed.
+  const filtered = (await searchParams).type !== undefined;
   return {
     title,
     description,
+    ...(filtered ? { robots: { index: false, follow: true } } : {}),
     alternates: webappAlternates('cruising', locale, path),
     openGraph: { title, description, url: webappPath('cruising', locale, path) },
   };
@@ -91,19 +104,60 @@ async function cityPresence(
   }
 }
 
+/**
+ * The city's spots with active safety alerts, for a member who has entered; null for anyone else
+ * (nothing is asked). The same grid box as presence.
+ */
+async function cityAlerts(
+  city: CruisingCity,
+  status: CruisingStatus | null,
+): Promise<Map<string, number> | null> {
+  if (!status?.onboarded) return null;
+  try {
+    const box = gridBboxAround(city.items);
+    if (!box) return new Map();
+    const ids = new Set(city.items.map((spot) => spot.id));
+    const items = (await listCruisingSafetyInBox(box)).filter((item) => ids.has(item.spotId));
+    return alertCounts([{ items }]);
+  } catch {
+    return null;
+  }
+}
+
+/** The number beside a filter's name; read as "Park (8)", where the eye sees a gap. */
+function FilterCount({ count }: { count: number }) {
+  return (
+    <span className={places.filterCount}>
+      <span className={styles.srOnly}> (</span>
+      {count}
+      <span className={styles.srOnly}>)</span>
+    </span>
+  );
+}
+
 /** The spots of a city, best rated first; for entered members, who is there now. */
-export default async function CruisingCityPage({ params }: PageProps) {
+export default async function CruisingCityPage({ params, searchParams }: PageProps) {
   const { locale: rawLocale, country: countryParam, city: citySlug } = await params;
   const locale = resolveCruisingLocale(rawLocale);
   const city = await loadCity(countryParam, citySlug);
   if (!city) notFound();
+  const type = cityTypeFilter((await searchParams).type);
+  const spots = type ? city.items.filter((spot) => spot.type === type) : city.items;
+  const types = typeCounts(city.items);
+  const unrated = spots.filter((spot) => spot.ratingCount === 0);
+  const onHost = (await requestWebapp()) === 'cruising';
   const t = await getTranslations({ locale, namespace: 'Cruising.places' });
   const tt = await getTranslations({ locale, namespace: 'Cruising.types' });
   const tm = await getTranslations({ locale, namespace: 'Cruising.spot' });
+  const tmap = await getTranslations({ locale, namespace: 'Cruising.map' });
   const country = countryName(city.countryCode, locale);
   const status = await entryStatus();
-  const presence = await cityPresence(city, status);
+  const [presence, safety] = await Promise.all([
+    cityPresence(city, status),
+    cityAlerts(city, status),
+  ]);
   const active = presence ? activeSpots(city.items, presence) : [];
+  const base = placeHref(city.countryCode, city.citySlug);
 
   return (
     <>
@@ -155,31 +209,96 @@ export default async function CruisingCityPage({ params }: PageProps) {
           status={status}
         />
       ) : null}
-      <h2 className={adult.sectionTitle}>{t('spotsTitle')}</h2>
-      <ul className={card.grid}>
-        {city.items.map((spot) => (
-          <li key={spot.id} className={card.card}>
-            <h2 className={card.title}>
-              <Link href={spotHref(spot.slug)} className={adult.inlineLink}>
-                {spot.name}
+      {types.length > 1 ? (
+        <nav aria-label={t('filterLabel')} className={places.filter}>
+          <ul className={places.filterList}>
+            <li>
+              <Link
+                href={base}
+                className={places.filterLink}
+                aria-current={type ? undefined : 'page'}
+              >
+                {t('filterAll')}
+                <FilterCount count={city.items.length} />
               </Link>
-            </h2>
-            <p className={card.meta}>
-              <span className={styles.typeTag}>{tt(spot.type)}</span>
-              <span>
-                {spot.ratingCount > 0
-                  ? tm('rating', { rating: formatRating(spot.ratingAvg), count: spot.ratingCount })
-                  : tm('noRatings')}
-              </span>
-              {(presence?.get(spot.id) ?? 0) > 0 ? (
-                <span className={styles.hereBadge}>
-                  {t('hereNow', { count: presence?.get(spot.id) ?? 0 })}
-                </span>
-              ) : null}
-            </p>
-          </li>
-        ))}
-      </ul>
+            </li>
+            {types.map((entry) => (
+              <li key={entry.type}>
+                <Link
+                  href={cityFilterHref(base, entry.type)}
+                  className={places.filterLink}
+                  aria-current={type === entry.type ? 'page' : undefined}
+                >
+                  {tt(entry.type)}
+                  <FilterCount count={entry.count} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
+      {spots.length > 0 ? (
+        <div className={places.cityMapBlock}>
+          <CityMap
+            spots={spots}
+            active={presence ? Object.fromEntries(presence) : undefined}
+            alerts={safety ? Object.fromEntries(safety) : undefined}
+            spotBase={cruisingPath(locale, '/spots/', onHost)}
+            label={t('mapLabel', { city: city.city })}
+          />
+        </div>
+      ) : null}
+      <h2 className={adult.sectionTitle}>{t('spotsTitle')}</h2>
+      {/* One invitation for the places nobody has rated, not a line of dead text on each card. */}
+      {unrated.length > 0 && unrated[0] ? (
+        <p className={places.invite}>
+          {t('firstReviewInvite', { count: unrated.length })}{' '}
+          <Link href={`${spotHref(unrated[0].slug)}#reviews-title`} className={adult.inlineLink}>
+            {t('firstReviewLink', { name: unrated[0].name })}
+          </Link>
+        </p>
+      ) : null}
+      {spots.length === 0 ? (
+        <p className={places.empty}>
+          {t('filterEmpty')}{' '}
+          <Link href={base} className={adult.inlineLink}>
+            {t('filterClear')}
+          </Link>
+        </p>
+      ) : (
+        <ul className={card.grid}>
+          {spots.map((spot) => (
+            <li key={spot.id} className={`${card.card} ${places.placeCard}`}>
+              <h3 className={`${card.title} ${places.placeName}`}>
+                <Link href={spotHref(spot.slug)} className={places.cover}>
+                  {spot.name}
+                </Link>
+              </h3>
+              <p className={card.meta}>
+                <span className={styles.typeTag}>{tt(spot.type)}</span>
+                {spot.ratingCount > 0 ? (
+                  <span>
+                    {tm('rating', {
+                      rating: formatRating(spot.ratingAvg),
+                      count: spot.ratingCount,
+                    })}
+                  </span>
+                ) : null}
+                {(safety?.get(spot.id) ?? 0) > 0 ? (
+                  <span className={places.alertNote}>
+                    ⚠ {tmap('safetyAlerts', { count: safety?.get(spot.id) ?? 0 })}
+                  </span>
+                ) : null}
+                {(presence?.get(spot.id) ?? 0) > 0 ? (
+                  <span className={styles.hereBadge}>
+                    {t('hereNow', { count: presence?.get(spot.id) ?? 0 })}
+                  </span>
+                ) : null}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }

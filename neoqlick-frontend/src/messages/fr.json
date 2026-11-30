@@ -388,7 +388,12 @@
       "safetyLegend": "Alerte de sécurité",
       "tagsFilter": "Ambiance",
       "tagsChosen": "{count, plural, one {Ambiance · # choisi} other {Ambiance · # choisis}}",
-      "tagsLegend": "Afficher seulement les lieux qui ont tout ceci"
+      "tagsLegend": "Afficher seulement les lieux qui ont tout ceci",
+      "groupLabel": "{count, plural, one {# lieu, zoome} other {# lieux, zoome}}",
+      "groupDetails": "{count, plural, one {# lieu} other {# lieux}} ({details}), zoome",
+      "stackLabel": "{count, plural, one {# lieu au même endroit, afficher la liste} other {# lieux au même endroit, afficher la liste}}",
+      "stackDetails": "{count, plural, one {# lieu} other {# lieux}} au même endroit ({details}), afficher la liste",
+      "stackTitle": "{count, plural, one {# lieu ici} other {# lieux ici}}"
     },
     "search": {
       "label": "Chercher une ville ou un lieu",
@@ -514,7 +519,16 @@
       "activeNone": "Personne n’a signalé sa présence dans ces lieux pour le moment.",
       "hereNow": "{count, plural, one {# sur place} other {# sur place}}",
       "spotsTitle": "Lieux",
-      "roomLink": "Ouvrir le chat de {city}"
+      "roomLink": "Ouvrir le chat de {city}",
+      "filterLabel": "Filtrer par type",
+      "filterAll": "Tous",
+      "filterEmpty": "Il n’y a aucun lieu de ce type ici.",
+      "filterClear": "Voir tous les lieux",
+      "mapLabel": "Carte des lieux de {city}",
+      "firstReviewInvite": "{count, plural, one {# lieu d’ici n’a pas encore de note. Sois le premier à écrire un avis.} other {# lieux d’ici n’ont pas encore de note. Sois le premier à écrire un avis.}}",
+      "firstReviewLink": "Commence par {name}",
+      "seeAllCities": "Les {count} villes de {country}",
+      "cities": "{count, plural, one {# ville} other {# villes}}"
     },
     "new": {
       "title": "Proposer un lieu",

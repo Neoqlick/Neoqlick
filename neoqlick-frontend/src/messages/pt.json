@@ -388,7 +388,12 @@
       "safetyLegend": "Alerta de segurança",
       "tagsFilter": "Como é",
       "tagsChosen": "{count, plural, one {Como é · # escolhido} other {Como é · # escolhidos}}",
-      "tagsLegend": "Mostrar só locais com todas estas"
+      "tagsLegend": "Mostrar só locais com todas estas",
+      "groupLabel": "{count, plural, one {# local, amplia} other {# locais, amplia}}",
+      "groupDetails": "{count, plural, one {# local} other {# locais}} ({details}), amplia",
+      "stackLabel": "{count, plural, one {# local no mesmo ponto, mostrar a lista} other {# locais no mesmo ponto, mostrar a lista}}",
+      "stackDetails": "{count, plural, one {# local} other {# locais}} no mesmo ponto ({details}), mostrar a lista",
+      "stackTitle": "{count, plural, one {# local aqui} other {# locais aqui}}"
     },
     "search": {
       "label": "Procurar uma cidade ou um local",
@@ -514,7 +519,16 @@
       "activeNone": "Ninguém fez check-in nestes locais neste momento.",
       "hereNow": "{count, plural, one {# aqui agora} other {# aqui agora}}",
       "spotsTitle": "Locais",
-      "roomLink": "Abrir o chat de {city}"
+      "roomLink": "Abrir o chat de {city}",
+      "filterLabel": "Filtrar por tipo",
+      "filterAll": "Todos",
+      "filterEmpty": "Não há locais deste tipo aqui.",
+      "filterClear": "Ver todos os locais",
+      "mapLabel": "Mapa dos locais em {city}",
+      "firstReviewInvite": "{count, plural, one {# local aqui ainda não tem avaliações. Escreve a primeira.} other {# locais aqui ainda não têm avaliações. Escreve a primeira.}}",
+      "firstReviewLink": "Começa por {name}",
+      "seeAllCities": "As {count} cidades em {country}",
+      "cities": "{count, plural, one {# cidade} other {# cidades}}"
     },
     "new": {
       "title": "Propor um local",

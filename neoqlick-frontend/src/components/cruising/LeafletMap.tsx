@@ -8,7 +8,6 @@ import {
   boundsToBboxes,
   formatBbox,
   snapBbox,
-  formatRating,
   mergeSpots,
   MIN_RATINGS,
   roundCoordinate,
@@ -16,20 +15,16 @@ import {
   SPOT_TYPES,
   type Bbox,
   type CruisingSpotTag,
+  type CruisingSpotType,
   type MapView,
 } from '@/lib/cruising';
 import { alertCounts } from '@/lib/cruising-community';
+import { createViewMemory, pickInitialView, readStoredView } from '@/lib/cruising-map';
 import styles from './Cruising.module.css';
 import community from './CruisingCommunity.module.css';
-import {
-  activeSpotIcon,
-  alertSpotIcon,
-  createMap,
-  L,
-  spotIcon,
-  TYPE_GLYPH,
-} from './leaflet-shared';
+import { createMap, L, prefersReducedMotion, TYPE_GLYPH } from './leaflet-shared';
 import { MapSearch } from './MapSearch';
+import { createSpotLayer, type SpotLayer } from './spot-layer';
 
 type LeafletMapProps = {
   /** The BFF route that answers with the spots in a box (never the API itself). */
@@ -85,7 +80,9 @@ export default function LeafletMap({
   const activeId = useId();
   const container = useRef<HTMLElement>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const layerRef = useRef<L.LayerGroup | null>(null);
+  const layerRef = useRef<SpotLayer | null>(null);
+  /** What the map keeps of its view; "Locate me" suspends it (the position is never kept). */
+  const memoryRef = useRef<ReturnType<typeof createViewMemory> | null>(null);
   const reload = useRef<() => void>(() => undefined);
   const [type, setType] = useState('');
   const typeRef = useRef('');
@@ -103,7 +100,7 @@ export default function LeafletMap({
   const [load, setLoad] = useState<Load>({ status: 'loading', truncated: false });
   const [locate, setLocate] = useState<Locate>('idle');
 
-  // Texts the popups are built with, kept current without rebuilding the map.
+  // Texts the markers and popups are built with, kept current without rebuilding the map.
   const labels = {
     view: t('viewSpot'),
     propose: t('proposeHere'),
@@ -112,25 +109,45 @@ export default function LeafletMap({
     noReviews: t('noReviews'),
     hereNow: (count: number) => t('hereNow', { count }),
     alerts: (count: number) => t('safetyAlerts', { count }),
+    group: (count: number) => t('groupLabel', { count }),
+    groupDetails: (count: number, details: string) => t('groupDetails', { count, details }),
+    stack: (count: number) => t('stackLabel', { count }),
+    stackDetails: (count: number, details: string) => t('stackDetails', { count, details }),
+    stackTitle: (count: number) => t('stackTitle', { count }),
+    typeName: (type: CruisingSpotType) => tt(type),
   };
   const labelsRef = useRef(labels);
   useEffect(() => {
     labelsRef.current = labels;
   });
-  const typeNamesRef = useRef<(value: string) => string>(() => '');
-  useEffect(() => {
-    typeNamesRef.current = (value: string) => tt(value as (typeof SPOT_TYPES)[number]);
-  });
-
   const [startLat, startLng] = initial.center;
   const startZoom = initial.zoom;
+  // Plain numbers, so the map isn't rebuilt by a new object with the same box.
+  const south = initial.bounds?.south;
+  const west = initial.bounds?.west;
+  const north = initial.bounds?.north;
+  const east = initial.bounds?.east;
+  const startLocated = initial.located;
 
   // The map, once (again only if the page is opened on another starting view).
   useEffect(() => {
     const element = container.current;
     if (!element) return;
-    const map = createMap(element, [startLat, startLng], startZoom);
-    const layer = L.layerGroup().addTo(map);
+    // The address's view, else this tab's last one (never sent anywhere), else the live spots.
+    const view = pickInitialView(
+      {
+        center: [startLat, startLng],
+        zoom: startZoom,
+        located: startLocated,
+        bounds:
+          south === undefined || west === undefined || north === undefined || east === undefined
+            ? null
+            : { south, west, north, east },
+      },
+      readStoredView(),
+    );
+    const map = createMap(element, view.center, view.zoom, view.bounds);
+    const layer = createSpotLayer(map, { spotBase, text: () => labelsRef.current });
     mapRef.current = map;
     layerRef.current = layer;
 
@@ -258,7 +275,15 @@ export default function LeafletMap({
       box.append(link, note);
       L.popup().setLatLng(point).setContent(box).openOn(map);
     };
+    // Kept for the next visit to this page in this tab.
+    const memory = createViewMemory();
+    memoryRef.current = memory;
+    const remember = () => {
+      const center = map.getCenter();
+      memory.remember({ lat: center.lat, lng: center.lng, zoom: map.getZoom() });
+    };
     map.on('moveend', onMoveEnd);
+    map.on('moveend', remember);
     map.on('click', onClick);
     void fetchView();
     const activeTimer = activeEndpoint
@@ -276,71 +301,34 @@ export default function LeafletMap({
       pending.activeController?.abort();
       pending.alertsController?.abort();
       map.off('moveend', onMoveEnd);
+      map.off('moveend', remember);
       map.off('click', onClick);
+      layer.destroy();
+      memoryRef.current = null;
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
     };
-  }, [endpoint, activeEndpoint, alertsEndpoint, proposeBase, startLat, startLng, startZoom]);
+  }, [
+    endpoint,
+    activeEndpoint,
+    alertsEndpoint,
+    proposeBase,
+    spotBase,
+    startLat,
+    startLng,
+    startZoom,
+    south,
+    west,
+    north,
+    east,
+    startLocated,
+  ]);
 
   // The markers, whenever the spots in view change.
   useEffect(() => {
-    const layer = layerRef.current;
-    if (!layer) return;
-    layer.clearLayers();
-    for (const spot of spots) {
-      const here = active.get(spot.id) ?? 0;
-      const warnings = alerts.get(spot.id) ?? 0;
-      if (activeOnly && here === 0) continue;
-      const hereText = here > 0 ? `, ${labelsRef.current.hereNow(here)}` : '';
-      const alertText = warnings > 0 ? `, ${labelsRef.current.alerts(warnings)}` : '';
-      const marker = L.marker([spot.lat, spot.lng], {
-        icon:
-          warnings > 0
-            ? alertSpotIcon(spot.type, here, warnings)
-            : here > 0
-              ? activeSpotIcon(spot.type, here)
-              : spotIcon(spot.type),
-        title: spot.name,
-        alt: `${spot.name} (${typeNamesRef.current(spot.type)}${hereText}${alertText})`,
-        keyboard: true,
-        zIndexOffset: warnings > 0 ? 2000 : here > 0 ? 1000 : 0,
-      });
-      marker.bindPopup(() => {
-        const text = labelsRef.current;
-        const box = document.createElement('div');
-        box.className = styles.popup ?? '';
-        const name = document.createElement('strong');
-        name.textContent = spot.name;
-        const meta = document.createElement('p');
-        meta.textContent = `${typeNamesRef.current(spot.type)} · ${
-          spot.ratingCount > 0
-            ? `${formatRating(spot.ratingAvg)} (${text.reviews(spot.ratingCount)})`
-            : text.noReviews
-        }`;
-        const link = document.createElement('a');
-        link.href = `${spotBase}${spot.slug}`;
-        link.textContent = text.view;
-        link.className = styles.popupLink ?? '';
-        box.append(name, meta);
-        if (here > 0) {
-          const now = document.createElement('p');
-          now.className = styles.popupActive ?? '';
-          now.textContent = text.hereNow(here);
-          box.append(now);
-        }
-        if (warnings > 0) {
-          const warning = document.createElement('p');
-          warning.className = community.popupAlert ?? '';
-          warning.textContent = `⚠ ${text.alerts(warnings)}`;
-          box.append(warning);
-        }
-        box.append(link);
-        return box;
-      });
-      layer.addLayer(marker);
-    }
-  }, [spots, spotBase, active, alerts, activeOnly]);
+    layerRef.current?.update({ spots, active, alerts, activeOnly });
+  }, [spots, active, alerts, activeOnly]);
 
   function changeType(value: string) {
     setType(value);
@@ -363,17 +351,26 @@ export default function LeafletMap({
 
   /** A city chosen in the search: the map shows the box around its spots. */
   function showPlace([minLng, minLat, maxLng, maxLat]: [number, number, number, number]) {
+    // A view of its own, not derived from the device's position: kept again. Whatever the
+    // position was still animating is stopped first, so its last move isn't kept.
+    mapRef.current?.stop();
+    memoryRef.current?.resume();
     mapRef.current?.fitBounds(
       [
         [minLat, minLng],
         [maxLat, maxLng],
       ],
-      { maxZoom: PLACE_MAX_ZOOM, padding: [24, 24] },
+      { maxZoom: PLACE_MAX_ZOOM, padding: [24, 24], animate: !prefersReducedMotion() },
     );
   }
 
   const hereAt = (id: string) => active.get(id) ?? 0;
   const shown = activeOnly ? spots.filter((spot) => hereAt(spot.id) > 0) : spots;
+  // The text list is the alternative to the map: what carries a safety alert comes first (then
+  // where people are), so the cut at 50 never drops it.
+  const listed = [...shown].sort(
+    (a, b) => (alerts.get(b.id) ?? 0) - (alerts.get(a.id) ?? 0) || hereAt(b.id) - hereAt(a.id),
+  );
 
   function locateMe() {
     if (!('geolocation' in navigator)) {
@@ -384,7 +381,14 @@ export default function LeafletMap({
     // The position only centres the map in this browser; it is never sent to any server.
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        mapRef.current?.setView([position.coords.latitude, position.coords.longitude], 13);
+        // From here every view derives from the position: none is kept (and the last one is
+        // erased) until a search gives a view of its own or the page is opened again.
+        memoryRef.current?.suspend();
+        mapRef.current?.setView([position.coords.latitude, position.coords.longitude], 13, {
+          // A zoom still running when a search resumes the memory would end on the position and
+          // be written down.
+          animate: false,
+        });
         setLocate('idle');
       },
       () => setLocate('denied'),
@@ -520,7 +524,7 @@ export default function LeafletMap({
         <details className={styles.inView}>
           <summary>{t('listInView', { count: shown.length })}</summary>
           <ul>
-            {shown.slice(0, 50).map((spot) => (
+            {listed.slice(0, 50).map((spot) => (
               <li key={spot.id}>
                 <a href={`${spotBase}${spot.slug}`}>{spot.name}</a> · {tt(spot.type)}
                 {hereAt(spot.id) > 0 ? ` · ${t('hereNow', { count: hereAt(spot.id) })}` : null}
