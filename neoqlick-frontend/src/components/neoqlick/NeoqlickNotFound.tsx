@@ -17,7 +17,7 @@ export async function NeoqlickNotFound({
 }) {
   const t = await getTranslations({ locale, namespace: 'NotFound' });
   return (
-    <PortalFrame locale={locale} account={account}>
+    <PortalFrame locale={locale} account={account} notFound>
       <section className={styles.notFound}>
         <title>{t('metaTitle')}</title>
         <p className={styles.sectionEyebrow}>{t('eyebrow')}</p>

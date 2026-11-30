@@ -74,14 +74,15 @@ export function Turnstile({ siteKey, locale }: { siteKey: string; locale: string
       .then((api) => {
         if (widget.cancelled) return;
         widget.api = api;
+        const size = turnstileSize(element.clientWidth);
+        element.dataset.size = size;
         widget.id = api.render(element, {
           sitekey: siteKey,
           language: locale,
           theme: 'light',
-          size: turnstileSize(element.clientWidth),
+          size,
           'response-field-name': 'captcha',
         });
-        element.dataset.state = 'ready';
       })
       .catch(() => {
         element.dataset.state = 'failed';

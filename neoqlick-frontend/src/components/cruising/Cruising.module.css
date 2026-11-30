@@ -243,14 +243,14 @@
 
 /* Down to the fold under the header, the title row and the toolbar. */
 .map {
-  height: calc(100dvh - 14rem);
+  height: calc(100dvh - 14.25rem);
   min-height: 20rem;
   max-height: 56rem;
 }
 
 @media (max-width: 40rem) {
   .map {
-    height: calc(100dvh - 14.5rem);
+    height: calc(100dvh - 14.75rem);
   }
 }
 
@@ -295,9 +295,7 @@
 
 /* Markers: a round badge in the type's colour with a letter, so colour isn't the only cue. */
 
-/* `div.marker`: Leaflet's own `.leaflet-marker-icon { display: block }` has the same weight as a
-   class alone and would put the letter top left. */
-div.marker,
+.marker,
 .legendMark {
   display: inline-flex;
   align-items: center;
@@ -310,6 +308,12 @@ div.marker,
   font-size: var(--text-xs);
   font-weight: 700;
   background: var(--color-slate);
+}
+
+/* Leaflet's own `.leaflet-marker-icon { display: block }` has the weight of a class and would put
+   the letter top left. Only `display` here: a heavier selector would beat the type colours. */
+div.marker {
+  display: inline-flex;
 }
 
 .legendMark {
@@ -813,6 +817,13 @@ div.marker,
   min-height: 2.5rem;
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+/* 44 px to the touch. */
+@media (pointer: coarse), (max-width: 48rem) {
+  .activeToggle {
+    min-height: 2.75rem;
+  }
 }
 
 .activeToggle input {

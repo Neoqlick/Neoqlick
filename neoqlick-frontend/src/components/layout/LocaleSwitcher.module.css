@@ -23,6 +23,13 @@
   text-decoration: none;
 }
 
+/* 44 px to the touch; the desktop keeps its density. */
+@media (pointer: coarse), (max-width: 48rem) {
+  .option {
+    min-height: 2.75rem;
+  }
+}
+
 .option:hover {
   color: var(--color-brand);
 }

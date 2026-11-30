@@ -60,8 +60,24 @@ function sections(...list: AppMenuSection[]): AppMenuSection[] {
 const signIn = (locale: string, next: string) =>
   `/login?next=${encodeURIComponent(`/${locale}${next}`)}`;
 
-/** The sign-up page, served as it is on every app's host. */
-const REGISTER = '/register';
+/** The sign-up page, served as it is on every app's host; it brings the person back to `next`. */
+const register = (locale: string, next: string) =>
+  `/register?next=${encodeURIComponent(`/${locale}${next}`)}`;
+
+/**
+ * A signed-out visitor's two buttons on the drawer's card, first one primary: Swipe and Videochat
+ * need an account, so signing up comes first; Cruising's map is public, so signing in does.
+ */
+export function cardAccountLinks(
+  app: Webapp,
+  config: Pick<AppMenuConfig, 'signInHref' | 'registerHref'>,
+): { id: 'register' | 'signIn'; href: string }[] {
+  const links = [
+    { id: 'register', href: config.registerHref },
+    { id: 'signIn', href: config.signInHref },
+  ] as const;
+  return app === 'cruising' ? links.toReversed() : [...links];
+}
 
 /**
  * The card's profile button of an 18+ app: its profile page once entered, else its entry screen
@@ -141,7 +157,7 @@ export function cruisingMenu(
     ),
     footer: [{ id: 'rules', href: '/cruising/rules', label: 'Cruising.nav.rules' }],
     signInHref: signIn(locale, '/cruising/map'),
-    registerHref: REGISTER,
+    registerHref: register(locale, '/cruising/map'),
     // `/cruising/me` shows the entry step (date of birth, rules, consent) until it is done.
     profile: adultProfile({ signedIn, entered }, '/cruising/me', '/cruising/me'),
   };
@@ -161,7 +177,7 @@ export function swipeMenu(locale: string, state: MenuState): AppMenuConfig {
     }),
     footer: [{ id: 'rules', href: '/swipe/rules', label: 'Swipe.nav.rules' }],
     signInHref: signIn(locale, '/swipe/deck'),
-    registerHref: REGISTER,
+    registerHref: register(locale, '/swipe/deck'),
     // The profile lives on My photos; the deck shows the entry step and the profile's creation.
     profile: adultProfile(state, '/swipe/photos', '/swipe/deck'),
   };
@@ -191,7 +207,7 @@ export function videochatMenu(locale: string, state: MenuState): AppMenuConfig {
     }),
     footer: [{ id: 'rules', href: '/videochat/rules', label: 'Videochat.rulesLink' }],
     signInHref: signIn(locale, '/videochat/room'),
-    registerHref: REGISTER,
+    registerHref: register(locale, '/videochat/room'),
     // The room shows the entry step (18+ and rules) and the profile until they are done.
     profile: adultProfile(state, '/videochat/settings', '/videochat/room'),
   };

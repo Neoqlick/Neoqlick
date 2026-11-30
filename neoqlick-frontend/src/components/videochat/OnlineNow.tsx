@@ -1,4 +1,4 @@
-import styles from '@/app/[locale]/videochat/videochat.module.css';
+import styles from './OnlineNow.module.css';
 
 /** "N online now" under the landing's eyebrow: only above zero, so an empty room shows nothing. */
 export function OnlineNow({ count, label }: { count: number | null; label: string }) {

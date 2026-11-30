@@ -87,6 +87,7 @@ export default async function VideochatLandingPage({ params }: PageProps) {
                 <LandingAccountButtons
                   registerLabel={t('createAccount')}
                   signInLabel={t('signIn')}
+                  registerHref={`/register?next=${encodeURIComponent(room)}`}
                   signInHref={`/login?next=${encodeURIComponent(room)}`}
                 />
               )}

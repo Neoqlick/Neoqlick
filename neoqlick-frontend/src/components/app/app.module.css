@@ -584,6 +584,8 @@
   display: grid;
   /* The card may shrink below its widest child: Turnstile's widget can't push the page wider. */
   grid-template-columns: minmax(0, 1fr);
+  /* A rotated phone must not leave a sideways scroll behind. */
+  overflow-x: clip;
   place-items: center;
   padding: var(--space-8) var(--gutter);
   background: var(--color-surface-app);
@@ -726,7 +728,10 @@
   min-height: 65px;
 }
 
-.turnstile[data-state='ready'],
+.turnstile[data-size='compact'] {
+  min-height: 140px;
+}
+
 .turnstile[data-state='failed'] {
   min-height: 0;
 }

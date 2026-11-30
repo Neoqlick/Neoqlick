@@ -18,12 +18,13 @@ describe('LandingAccountButtons', () => {
       <LandingAccountButtons
         registerLabel="Create an account"
         signInLabel="Sign in"
+        registerHref="/register?next=%2Fen%2Fswipe%2Fdeck"
         signInHref="/login?next=%2Fen%2Fswipe%2Fdeck"
       />,
     );
     const links = [...html.matchAll(/<a href="([^"]+)" class="([^"]*)">([^<]+)<\/a>/g)];
     expect(links.map((l) => [l[1], l[3]])).toEqual([
-      ['/register', 'Create an account'],
+      ['/register?next=%2Fen%2Fswipe%2Fdeck', 'Create an account'],
       ['/login?next=%2Fen%2Fswipe%2Fdeck', 'Sign in'],
     ]);
     expect(links[0]![2]).not.toMatch(/outline/);

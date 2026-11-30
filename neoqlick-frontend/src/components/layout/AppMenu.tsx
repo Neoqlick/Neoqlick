@@ -8,6 +8,7 @@ import { logoutAction } from '@/lib/auth/actions';
 import {
   accountSettingsHref,
   accountSiteOrigin,
+  cardAccountLinks,
   type AppMenuConfig,
   type AppMenuItem,
 } from '@/lib/app-menus';
@@ -60,7 +61,6 @@ export async function AppMenu({ app, locale, config, user, verified, locales }: 
   const ns = APP_MESSAGES[app];
   // "All apps" is the portal's home.
   const site = env.SITE_URL;
-  const registerFirst = app !== 'cruising';
 
   const link = (item: AppMenuItem, className: string) =>
     item.external ? (
@@ -106,27 +106,16 @@ export async function AppMenu({ app, locale, config, user, verified, locales }: 
           </div>
         </>
       ) : (
-        // Swipe and Videochat need an account: signing up comes first, like on their landings.
         <div className={styles.cardButtons}>
-          {registerFirst ? (
-            <>
-              <Link href={config.registerHref} className={styles.cardPrimary}>
-                {t('AppMenu.card.register')}
-              </Link>
-              <Link href={config.signInHref} className={styles.cardSecondary}>
-                {t('AppMenu.signIn')}
-              </Link>
-            </>
-          ) : (
-            <>
-              <Link href={config.signInHref} className={styles.cardPrimary}>
-                {t('AppMenu.signIn')}
-              </Link>
-              <Link href={config.registerHref} className={styles.cardSecondary}>
-                {t('AppMenu.card.register')}
-              </Link>
-            </>
-          )}
+          {cardAccountLinks(app, config).map(({ id, href }, index) => (
+            <Link
+              key={id}
+              href={href}
+              className={index === 0 ? styles.cardPrimary : styles.cardSecondary}
+            >
+              {id === 'register' ? t('AppMenu.card.register') : t('AppMenu.signIn')}
+            </Link>
+          ))}
         </div>
       )}
     </section>

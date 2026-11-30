@@ -7,15 +7,17 @@ import { Button } from '@/components/ui/Button';
 export function LandingAccountButtons({
   registerLabel,
   signInLabel,
+  registerHref,
   signInHref,
 }: {
   registerLabel: string;
   signInLabel: string;
+  registerHref: string;
   signInHref: string;
 }) {
   return (
     <>
-      <Button href="/register">{registerLabel}</Button>
+      <Button href={registerHref}>{registerLabel}</Button>
       <Button href={signInHref} variant="outline">
         {signInLabel}
       </Button>

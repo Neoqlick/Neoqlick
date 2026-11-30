@@ -546,7 +546,7 @@
       "safety2": "Bloquea a quien quieras y no volveréis a coincidir.",
       "safety3": "Reporta lo que incumpla las normas: el equipo lo revisa.",
       "safety4": "Nadie ve tu nombre ni tu email.",
-      "online": "{count, plural, =0 {Nadie conectado ahora mismo} one {# persona conectada ahora} other {# personas conectadas ahora}}",
+      "online": "{count, plural, one {# persona conectada ahora} other {# personas conectadas ahora}}",
       "featuresTitle": "Por qué este videochat",
       "features": [
         {
