@@ -7,6 +7,7 @@ import type { ClientMessage, ServerMessage } from './videochat.schemas.js';
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const C = '33333333-3333-4333-8333-333333333333';
+const D = '44444444-4444-4444-8444-444444444444';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -602,8 +603,230 @@ describe('sign-in and closed sockets', () => {
     const b = await f.signIn(B);
     f.gateway.disconnected(f.connectionOf(a.socket));
     await a.send({ type: 'join' });
+    expect(f.waiting()).toBe(0);
     await b.send({ type: 'join' });
     expect(b.count('matched')).toBe(0);
     expect(f.waiting()).toBe(1);
+  });
+
+  it('a second auth message while the first is being checked is ignored', async () => {
+    const f = setup();
+    const access = deferred<{
+      allowed: boolean;
+      prefs: undefined;
+      publicProfile: typeof PROFILE;
+    }>();
+    f.service.connection.mockImplementationOnce(() => access.promise);
+    const a = f.open();
+    const first = a.send({ type: 'auth', ticket: `ticket-${A}` });
+    const second = a.send({ type: 'auth', ticket: `ticket-${A}` });
+    access.resolve({ allowed: true, prefs: undefined, publicProfile: PROFILE });
+    await Promise.all([first, second]);
+    expect(f.service.redeemTicket).toHaveBeenCalledTimes(1);
+    expect(a.count('ready')).toBe(1);
+    expect(a.count('error')).toBe(0);
+  });
+});
+
+/** A block write that waits for the test and then fails (every attempt). */
+function failingWrite(f: Fixture) {
+  const gate = deferred<void>();
+  f.service.block.mockImplementation(async () => {
+    await gate.promise;
+    throw new Error('db down');
+  });
+  return gate;
+}
+
+function writesWork(f: Fixture) {
+  f.service.block.mockReset();
+  f.service.block.mockResolvedValue(undefined);
+}
+
+const BLOCK_FAILED = { type: 'error', code: 'block-failed' };
+
+describe('after a failed write, Block and Report reach the person it was about', () => {
+  it('block: Next during the write pairs someone new; the retry still reaches the first', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const c = await f.signIn(C);
+    await c.send({ type: 'join' });
+    const gate = failingWrite(f);
+    const blocking = a.send({ type: 'block' });
+    await a.send({ type: 'next' });
+    expect(c.count('matched')).toBe(1);
+    gate.resolve();
+    await blocking;
+    expect(a.last('error')).toEqual(BLOCK_FAILED);
+    writesWork(f);
+    await a.send({ type: 'block' });
+    expect(f.service.block).toHaveBeenCalledTimes(1);
+    expect(f.service.block).toHaveBeenCalledWith(A, B);
+    expect(a.count('blocked')).toBe(1);
+  });
+
+  it('report: Next during the write; the retry reports the first person, never the new one', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const c = await f.signIn(C);
+    await c.send({ type: 'join' });
+    const gate = failingWrite(f);
+    const reporting = a.send({ type: 'report', reason: 'MINOR' });
+    await a.send({ type: 'next' });
+    expect(c.count('matched')).toBe(1);
+    gate.resolve();
+    await reporting;
+    expect(a.last('error')).toEqual({ type: 'error', code: 'report-block-failed' });
+    await a.send({ type: 'report', reason: 'MINOR' });
+    const reported = f.service.report.mock.calls.map(
+      (call) => (call as unknown as [{ reportedId: string }])[0].reportedId,
+    );
+    expect(reported).toEqual([B, B]);
+  });
+
+  it('group block: a search during the write; the retry still reaches the member', async () => {
+    const { f, clients } = await group([A, B, C]);
+    const a = clients[0]!;
+    const d = await f.signIn(D);
+    await d.send({ type: 'join' });
+    const target = f.connectionOf(clients[1]!.socket)!;
+    const gate = failingWrite(f);
+    const blocking = a.send({ type: 'group-block', memberId: target.id });
+    await a.send({ type: 'join' });
+    expect(d.count('matched')).toBe(1);
+    gate.resolve();
+    await blocking;
+    expect(a.last('error')).toEqual(BLOCK_FAILED);
+    writesWork(f);
+    await a.send({ type: 'block' });
+    expect(f.service.block).toHaveBeenCalledTimes(1);
+    expect(f.service.block).toHaveBeenCalledWith(A, B);
+  });
+
+  it('group report: a search during the write; the retry reports the member with their lines', async () => {
+    const { f, clients } = await group([A, B, C]);
+    const a = clients[0]!;
+    await clients[1]!.send({ type: 'group-chat', text: 'hola' });
+    const d = await f.signIn(D);
+    await d.send({ type: 'join' });
+    const target = f.connectionOf(clients[1]!.socket)!;
+    const gate = failingWrite(f);
+    const reporting = a.send({
+      type: 'group-report',
+      memberId: target.id,
+      reason: 'HARASSMENT',
+    });
+    await a.send({ type: 'join' });
+    expect(d.count('matched')).toBe(1);
+    gate.resolve();
+    await reporting;
+    expect(a.last('error')).toEqual({ type: 'error', code: 'report-block-failed' });
+    await a.send({ type: 'report', reason: 'HARASSMENT' });
+    const calls = f.service.report.mock.calls.map(
+      (call) => (call as unknown as [{ reportedId: string; transcript: { text: string }[] }])[0],
+    );
+    expect(calls.map((call) => call.reportedId)).toEqual([B, B]);
+    expect(calls[1]!.transcript.map((line) => line.text)).toEqual(['hola']);
+  });
+
+  it('group report with the block failing: the report is still stored, with its lines', async () => {
+    const { f, clients } = await group([A, B, C]);
+    const a = clients[0]!;
+    await clients[1]!.send({ type: 'group-chat', text: 'hola' });
+    f.service.block.mockRejectedValue(new Error('db down'));
+    const target = f.connectionOf(clients[1]!.socket)!;
+    await a.send({ type: 'group-report', memberId: target.id, reason: 'SPAM' });
+    expect(f.service.report).toHaveBeenCalledTimes(1);
+    expect(a.last('error')).toEqual({ type: 'error', code: 'report-block-failed' });
+    expect(a.count('reported')).toBe(0);
+    writesWork(f);
+    await a.send({ type: 'report', reason: 'SPAM' });
+    expect(a.count('reported')).toBe(1);
+    expect(f.service.report).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a second press while the write is going on', () => {
+  it('Block twice: one write, one answer', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const write = deferred<void>();
+    f.service.block.mockImplementationOnce(() => write.promise);
+    const first = a.send({ type: 'block' });
+    const second = a.send({ type: 'block' });
+    write.resolve();
+    await Promise.all([first, second]);
+    expect(f.service.block).toHaveBeenCalledTimes(1);
+    expect(a.count('blocked')).toBe(1);
+  });
+
+  it('a Report while a Block of the same person is being written is not lost', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const write = deferred<void>();
+    f.service.block.mockImplementationOnce(() => write.promise);
+    const blocking = a.send({ type: 'block' });
+    const reporting = a.send({ type: 'report', reason: 'SPAM' });
+    write.resolve();
+    await Promise.all([blocking, reporting]);
+    expect(f.service.report).toHaveBeenCalledTimes(1);
+  });
+
+  it('a Report of someone else, met meanwhile, is not ignored', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const c = await f.signIn(C);
+    await c.send({ type: 'join' });
+    const write = deferred<void>();
+    f.service.block.mockImplementationOnce(() => write.promise);
+    const blocking = a.send({ type: 'block' });
+    await a.send({ type: 'next' });
+    await a.send({ type: 'report', reason: 'SPAM' });
+    write.resolve();
+    await blocking;
+    const reported = f.service.report.mock.calls.map(
+      (call) => (call as unknown as [{ reportedId: string }])[0].reportedId,
+    );
+    expect(reported).toEqual([C]);
+  });
+});
+
+describe('what a finished block cleans up, and who is told', () => {
+  it('a group started while the block was written is left before blocked', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const c = await f.signIn(C);
+    const write = deferred<void>();
+    f.service.block.mockImplementationOnce(async () => {
+      await write.promise;
+    });
+    const blocking = a.send({ type: 'block' });
+    await a.send({ type: 'group-invite', contactId: C });
+    const { groupId } = c.last('group-invited') as { groupId: string };
+    await c.send({ type: 'group-answer', groupId, accept: true });
+    write.resolve();
+    await blocking;
+    expect(a.count('blocked')).toBe(1);
+    expect(c.count('group-left')).toBe(1);
+  });
+
+  it.each(DIRECTIONS)(
+    '%s: both live sockets hold the block both ways',
+    async (_n, blocker, blocked) => {
+      const f = setup();
+      await f.signIn(A);
+      await f.signIn(B);
+      f.blockedElsewhere(blocker, blocked);
+      expect(f.participantOf(blocker).blocked.has(blocked)).toBe(true);
+      expect(f.participantOf(blocked).blocked.has(blocker)).toBe(true);
+    },
+  );
+
+  it('inviting someone a member blocked ends as offline for the inviter, never blocked', async () => {
+    const { f, clients } = await group([A, B]);
+    await f.signIn(C);
+    f.blockedElsewhere(B, C);
+    await clients[0]!.send({ type: 'group-invite', contactId: C });
+    expect(clients[0]!.last('group-invite-ended')).toMatchObject({ reason: 'offline' });
   });
 });

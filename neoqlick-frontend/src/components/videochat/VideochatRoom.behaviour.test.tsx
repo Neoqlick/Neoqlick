@@ -374,9 +374,13 @@ describe('a block or a report that could not be saved', () => {
     expect(text()).toContain('group');
     const before = joins();
     await says({ type: 'error', code: 'block-failed' });
-    expect(text()).not.toBe('group');
+    expect(text()).not.toContain('group');
     expect(text()).toContain('blockFailed');
     expect(joins()).toBe(before);
+    // Out of the group for real: a later answer is not read as one from inside a group.
+    await says({ type: 'reported' });
+    expect(text()).toContain('reported');
+    expect(text()).not.toContain('groupReported');
   });
 
   it('blocked or reported while stopped shows only the notice: no search starts', async () => {
