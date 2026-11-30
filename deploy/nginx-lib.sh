@@ -41,9 +41,68 @@ render() {
       -e "s|@WEB_PORT@|$WEB_PORT|g" -e "s|@API_PORT@|$API_PORT|g" -e "s|@UMAMI_PORT@|$UMAMI_PORT|g"
 }
 
+# nginx_worker_user: the user Nginx's workers run as (the `user` directive of nginx.conf; without
+# one, www-data, nginx or nobody, whichever exists). They reopen their logs by path after a rotation.
+nginx_worker_user() {
+  worker="$(sed -n 's/^[[:space:]]*user[[:space:]][[:space:]]*\([A-Za-z0-9_.-]*\).*/\1/p' "${NGINX_CONF:-/etc/nginx/nginx.conf}" 2>/dev/null | head -n 1)"
+  if [ -z "$worker" ]; then
+    for candidate in www-data nginx nobody; do
+      if id "$candidate" >/dev/null 2>&1; then worker="$candidate" && break; fi
+    done
+  fi
+  id "$worker" >/dev/null 2>&1 || fail "can't tell which user Nginx's workers run as (set 'user' in nginx.conf)"
+  printf '%s\n' "$worker"
+}
+
 # ensure_log_dir: the folder of the sites' own logs (/var/log/nginx/neoqlick, set up by
 # deploy/setup-server.sh). Every rendered site writes its logs there and `nginx -t` fails when the
-# folder is missing, so the scripts that write a site make sure it exists first. Only that folder.
+# folder is missing, so the scripts that write a site make sure it exists first. It belongs to root
+# with the workers' group, mode 750 (the workers reopen the files by path after a rotation, which
+# fails with "Permission denied" in a folder they can't enter); a folder made wrongly is corrected.
+# Only that folder and the .log files in it.
 ensure_log_dir() {
-  [ -d /var/log/nginx/neoqlick ] || install -d -m 750 /var/log/nginx/neoqlick
+  log_dir=/var/log/nginx/neoqlick
+  log_user="$(nginx_worker_user)"
+  log_group="$(id -gn "$log_user")"
+  install -d -o root -g "$log_group" -m 750 "$log_dir"
+  chown "root:$log_group" "$log_dir"
+  chmod 750 "$log_dir"
+  for existing in "$log_dir"/*.log; do
+    if [ -e "$existing" ]; then chown "$log_user" "$existing"; fi
+  done
+}
+
+# quiet_redirect_block SITE: certbot's port 80 block of the Swipe site (the redirect it adds, with
+# only `listen`, `server_name` and a redirect) has no log lines of its own, so Flash paths would reach
+# the server's common log. Gives each server block of the file that listens on 80 and has no
+# access_log yet this site's two log lines, with the Flash routes' access log off. Idempotent.
+quiet_redirect_block() {
+  site="$1"
+  host="$(basename "$site" .conf)"
+  awk -v host="$host" '
+    function flush(   i) { for (i = 1; i <= n; i++) print buf[i]; n = 0 }
+    /^server[ \t]*\{/ { inblock = 1; n = 0; has80 = 0; hasLog = 0; has443 = 0 }
+    {
+      if (inblock) {
+        buf[++n] = $0
+        if ($0 ~ /listen[ \t]+(\[::\]:|[0-9.]*:)?80[ \t;]/) has80 = 1
+        if ($0 ~ /listen[ \t].*443/) has443 = 1
+        if ($0 ~ /access_log/) hasLog = 1
+        if ($0 ~ /^}/) {
+          inblock = 0
+          if (has80 && !has443 && !hasLog) {
+            for (i = 1; i <= n; i++) {
+              print buf[i]
+              if (buf[i] ~ /^[ \t]*server_name[ \t]/) {
+                print "    access_log off;"
+                print "    error_log /var/log/nginx/neoqlick/" host ".error.log emerg;"
+              }
+            }
+            n = 0
+          } else flush()
+        }
+        next
+      }
+      print
+    }' "$site" >"$site.new" && cat "$site.new" >"$site" && rm -f "$site.new"
 }

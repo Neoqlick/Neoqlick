@@ -127,7 +127,7 @@ services:
       - swipe-data:/app/swipe-uploads
       # Cruising's photos and videos: private (architecture 4.15).
       - cruising-data:/app/cruising-uploads
-    # Docker logs rotate by size: at most 14 files of 25 MB (about 14 days at normal traffic).
+    # Docker logs rotate by size only: at most 14 files of 25 MB per service.
     logging:
       driver: json-file
       options:
@@ -170,7 +170,7 @@ services:
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       # The strict Content Security Policy: report-only while false, enforced when true.
       CSP_ENFORCE: ${CSP_ENFORCE:-false}
-    # Docker logs rotate by size: at most 14 files of 25 MB (about 14 days at normal traffic).
+    # Docker logs rotate by size only: at most 14 files of 25 MB per service.
     logging:
       driver: json-file
       options:
