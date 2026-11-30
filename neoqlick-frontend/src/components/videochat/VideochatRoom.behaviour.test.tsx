@@ -510,3 +510,187 @@ describe('a report, block or like names the call it is about', () => {
     expect(text()).toContain('targetGone');
   });
 });
+
+describe('a report is never lost without a word', () => {
+  const R1 = '11111111-1111-4111-8111-111111111111';
+  const R2 = '22222222-2222-4222-8222-222222222222';
+  const matched = (ref?: string) => ({
+    type: 'matched',
+    initiator: false,
+    partner: {
+      nickname: null,
+      gender: null,
+      country: null,
+      language: null,
+      interests: [],
+      verified: false,
+    },
+    ...(ref ? { ref } : {}),
+  });
+  const reports = () =>
+    FakeSocket.instances[0]!.sent.map(
+      (line) => JSON.parse(line) as { type: string; ref?: string },
+    ).filter((message) => message.type === 'report');
+  const dialog = () => host.querySelector('dialog')!;
+  const submit = () =>
+    act(async () => {
+      dialog()
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'RTCPeerConnection',
+      class {
+        addTrack() {}
+        close() {}
+        async createOffer() {
+          return { sdp: '' };
+        }
+        async setLocalDescription() {}
+      },
+    );
+  });
+
+  it('a reconnect does not turn the report into one about whoever comes next', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched(R1));
+    await click('report');
+    await says({ type: 'ready' });
+    await submit();
+    expect(reports()).toHaveLength(1);
+    expect(reports()[0]!.ref).toBe(R1);
+  });
+
+  it('a report with no reference is not sent after the person changed', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched());
+    await click('report');
+    await says({ type: 'partner-left' });
+    await says(matched());
+    await submit();
+    expect(reports()).toHaveLength(0);
+    expect(dialog().textContent).toContain('reportCannotSend');
+  });
+
+  it('nor after a reconnect', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched());
+    await click('report');
+    await says({ type: 'ready' });
+    await submit();
+    expect(reports()).toHaveLength(0);
+    expect(dialog().textContent).toContain('reportCannotSend');
+  });
+
+  it('with no reference and nobody changed it is sent as before', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched());
+    await click('report');
+    await submit();
+    expect(reports()).toHaveLength(1);
+    expect(reports()[0]!.ref).toBeUndefined();
+  });
+
+  it('the dialog stays until the server answers, then closes and clears', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched(R1));
+    await click('report');
+    const details = dialog().querySelector('textarea')!;
+    details.value = 'why';
+    await submit();
+    expect(dialog().hasAttribute('open')).toBe(true);
+    await says({ type: 'reported', ref: R1 });
+    expect(dialog().hasAttribute('open')).toBe(false);
+    expect(details.value).toBe('');
+  });
+
+  it.each([
+    ['rate-limited', 'rateLimited'],
+    ['target-gone', 'targetGone'],
+    ['report-failed', 'reportFailed'],
+    ['no-partner', 'noPartner'],
+  ])('%s keeps the dialog open and says why', async (code, key) => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched(R1));
+    await click('report');
+    await submit();
+    await says({ type: 'error', code });
+    expect(dialog().hasAttribute('open')).toBe(true);
+    expect(dialog().textContent).toContain('reportNotSent');
+    expect(dialog().textContent).toContain(key);
+    // Sending again is possible.
+    await submit();
+    expect(reports()).toHaveLength(2);
+  });
+
+  it('a report that is stored but whose block failed closes the dialog', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched(R1));
+    await click('report');
+    await submit();
+    await says({ type: 'error', code: 'report-block-failed', ref: R1 });
+    expect(dialog().hasAttribute('open')).toBe(false);
+  });
+
+  it('a closed socket keeps the dialog and the reason, and says it was not sent', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched(R1));
+    await click('report');
+    FakeSocket.instances[0]!.readyState = 3;
+    await submit();
+    expect(dialog().hasAttribute('open')).toBe(true);
+    expect(dialog().textContent).toContain('reportNotSent');
+  });
+
+  it('a reconnect while it waits for the answer says so and lets it be sent again', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched(R1));
+    await click('report');
+    await submit();
+    await says({ type: 'ready' });
+    expect(dialog().textContent).toContain('reportConnection');
+    await submit();
+    expect(reports()).toHaveLength(2);
+  });
+
+  it('opening it again forgets the warning about an earlier person', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched(R1));
+    await click('report');
+    await says(matched(R2));
+    expect(dialog().textContent).toContain('reportAboutPrevious');
+    await click('reportCancel');
+    await click('report');
+    expect(dialog().textContent).not.toContain('reportAboutPrevious');
+  });
+
+  it('an answer about an earlier call only says so: no search, no stop, no heart', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched(R1));
+    await says(matched(R2));
+    const before = FakeSocket.instances[0]!.sent.filter((line) => line.includes('"join"')).length;
+    await says({ type: 'reported', ref: R1 });
+    await says({ type: 'blocked', ref: R1 });
+    await says({ type: 'error', code: 'block-failed', ref: R1 });
+    await says({ type: 'liked', ref: R1 });
+    const after = FakeSocket.instances[0]!.sent.filter((line) => line.includes('"join"')).length;
+    expect(after).toBe(before);
+    expect(button('resume')).toBeUndefined();
+    expect(button('like')?.getAttribute('aria-pressed')).toBe('false');
+    await says({ type: 'liked', ref: R2 });
+    expect(button('like')?.getAttribute('aria-pressed')).toBe('true');
+  });
+});
