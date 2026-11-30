@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { neoqlickUrl } from './helpers';
+import { adminUrl, asAdmin, neoqlickUrl } from './helpers';
 
 /*
  * The colour theme (architecture 10.5.1): System / Light / Dark in the portal's footer and the
@@ -89,5 +89,33 @@ test('the app menu has the control too, and the browser colour follows the choic
   await expect(theme.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
   await theme.getByRole('button', { name: 'Light' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await context.close();
+});
+
+test('on phones and tablets the control leaves the header: no overlap, no overflow', async ({
+  browser,
+}) => {
+  const context = await browser.newContext();
+  await asAdmin(context);
+  const page = await context.newPage();
+  for (const width of [320, 390, 768]) {
+    for (const locale of ['en', 'es']) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${adminUrl()}/${locale}`);
+      const theme = page.getByRole('group', { name: /Theme|Tema/ });
+      // Hidden elements are not in the role tree: only the one after the page is there.
+      await expect(theme).toHaveCount(1);
+      const logo = await page
+        .getByRole('link', { name: /Neoqlick/ })
+        .first()
+        .boundingBox();
+      const box = await theme.boundingBox();
+      expect(box!.y).toBeGreaterThan(logo!.y + logo!.height);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `${locale} ${width}`,
+      ).toBeLessThanOrEqual(width);
+    }
+  }
   await context.close();
 });
