@@ -69,12 +69,12 @@
 
 /* iPhone gives a date field a width of its own (wider than the card) and centres its text while it
    keeps the native look: without it the field follows the width above, like the others. */
-.control[type='date'] {
+.control:is([type='date'], [type='datetime-local'], [type='month']) {
   appearance: none;
   text-align: start;
 }
 
-.control[type='date']::-webkit-date-and-time-value {
+.control:is([type='date'], [type='datetime-local'], [type='month'])::-webkit-date-and-time-value {
   min-height: 1.4em;
   text-align: start;
 }
