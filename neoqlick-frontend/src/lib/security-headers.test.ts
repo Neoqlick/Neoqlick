@@ -104,7 +104,7 @@ describe('strictCsp', () => {
 
 describe('previousCsp', () => {
   it('keeps inline scripts but everything else of the strict policy', () => {
-    const policy = parse(previousCsp(context('cruising')));
+    const policy = parse(previousCsp(context('cruising'), 'abc'));
     expect(policy['script-src']).toEqual([
       "'self'",
       "'unsafe-inline'",
@@ -112,6 +112,14 @@ describe('previousCsp', () => {
     ]);
     expect(policy['frame-ancestors']).toEqual(["'none'"]);
     expect(policy['report-uri']).toBeUndefined();
+  });
+
+  it('carries the nonce where Next.js looks first, outside `script-src`', () => {
+    const policy = previousCsp(context(null), 'abc');
+    // Next.js: the first directive that starts with `script-src`.
+    const first = policy.split('; ').find((directive) => directive.startsWith('script-src'));
+    expect(first).toBe("script-src-nonce 'nonce-abc'");
+    expect(parse(policy)['script-src']).not.toContain("'nonce-abc'");
   });
 });
 
