@@ -181,6 +181,61 @@ export class SwipeRepository implements AdultAppStore {
     return this.prisma.swipePhoto.update({ where: { id }, data });
   }
 
+  /**
+   * Hides a photo only if it is still in one of `from`: one conditional update, so a photo that was
+   * rejected, deleted or published in the meantime is left as it is. True when it was hidden.
+   */
+  async hidePhotoIf(
+    id: string,
+    from: SwipePhotoStatus[],
+    review?: { byId: string; at: Date },
+  ): Promise<boolean> {
+    const { count } = await this.prisma.swipePhoto.updateMany({
+      where: { id, status: { in: from } },
+      data: {
+        status: 'HIDDEN',
+        ...(review ? { reviewedById: review.byId, reviewedAt: review.at } : {}),
+      },
+    });
+    return count > 0;
+  }
+
+  /**
+   * A person approves a photo that is PENDING or HIDDEN, once: the update only applies while it is
+   * still in the status and review state they looked at. True when it was published.
+   */
+  async publishPhoto(
+    photo: { id: string; status: SwipePhotoStatus; reviewedAt: Date | null },
+    reviewedById: string,
+    now: Date,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.swipePhoto.updateMany({
+      where: { id: photo.id, status: photo.status, reviewedAt: photo.reviewedAt },
+      data: { status: 'LIVE', rejectReason: null, reviewedById, reviewedAt: now },
+    });
+    return count > 0;
+  }
+
+  /**
+   * The one place a hidden photo comes back (a report dismissed, a removal request closed): only
+   * when no report and no removal request about it is open, and to the status it had earned. LIVE
+   * only if a person approved it before (`reviewedAt`); otherwise PENDING, back in the review
+   * queue, because HIDDEN does not remember it was never reviewed (architecture 6.2). One
+   * statement, so two closings at once, an approval or a deletion in between cannot slip through.
+   * Returns the new status, or null when nothing changed.
+   */
+  async restoreHiddenPhoto(id: string): Promise<SwipePhotoStatus | null> {
+    const rows = await this.prisma.$queryRaw<{ status: SwipePhotoStatus }[]>`
+      UPDATE swipe_photos AS p
+      SET status = CASE WHEN p.reviewed_at IS NOT NULL THEN 'LIVE' ELSE 'PENDING' END::"SwipePhotoStatus"
+      WHERE p.id = ${id}::uuid
+        AND p.status = 'HIDDEN'
+        AND NOT EXISTS (SELECT 1 FROM swipe_reports r WHERE r.photo_id = p.id AND r.status = 'OPEN')
+        AND NOT EXISTS (SELECT 1 FROM swipe_takedowns t WHERE t.photo_id = p.id AND t.status = 'OPEN')
+      RETURNING p.status::text AS status`;
+    return rows[0]?.status ?? null;
+  }
+
   deletePhoto(id: string): Promise<SwipePhoto> {
     return this.prisma.swipePhoto.delete({ where: { id } });
   }
@@ -730,18 +785,6 @@ export class SwipeRepository implements AdultAppStore {
     return this.prisma.swipeReport.update({
       where: { id },
       data: { status, reviewedById, reviewedAt: now },
-    });
-  }
-
-  countOpenReportsOn(photoId: string, exceptId?: string): Promise<number> {
-    return this.prisma.swipeReport.count({
-      where: { photoId, status: 'OPEN', ...(exceptId ? { id: { not: exceptId } } : {}) },
-    });
-  }
-
-  countOpenTakedownsOn(photoId: string, exceptId?: string): Promise<number> {
-    return this.prisma.swipeTakedown.count({
-      where: { photoId, status: 'OPEN', ...(exceptId ? { id: { not: exceptId } } : {}) },
     });
   }
 

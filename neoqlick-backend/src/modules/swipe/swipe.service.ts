@@ -923,6 +923,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
     let reportedId: string;
     let photoId: string | null = null;
+    let hide = false;
+    let reported: Awaited<ReturnType<SwipeRepository['findPhoto']>> = null;
     let transcript: { from: 'reporter' | 'reported'; text: string; at: string }[] = [];
 
     if (input.photoId) {
@@ -932,11 +934,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       }
       reportedId = photo.ownerId;
       photoId = photo.id;
-      if (photo.status === 'LIVE' && HIDE_AT_ONCE.includes(input.reason)) {
-        await this.repository.updatePhoto(photo.id, { status: 'HIDDEN' });
-      }
-      // The reporter doesn't see it again.
-      await this.repository.vote(userId, photo, false);
+      hide = HIDE_AT_ONCE.includes(input.reason);
+      reported = photo;
     } else {
       const { match, partnerId } = await this.myMatch(userId, input.matchId as string, true);
       reportedId = partnerId;
@@ -959,7 +958,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       transcript,
       createdAt: now,
     });
+    // After the case exists, so that closing another one at this moment sees it and keeps it hidden.
     if (input.reason === 'MINOR') this.alert('minor-report', report.id);
+    if (hide && photoId) await this.repository.hidePhotoIf(photoId, ['LIVE']);
+    // The reporter doesn't see it again. Last: if it fails, the report is already kept.
+    if (reported) await this.repository.vote(userId, reported, false);
   }
 
   /** A removal request from anyone. A photo it names by reference is hidden at once. */
@@ -968,9 +971,6 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     if (input.website) return { id: '00000000-0000-0000-0000-000000000000' };
     const ref = input.photoRef ? normalizeRef(input.photoRef) : '';
     const photo = ref.length >= 6 ? await this.repository.findPhotoByRef(ref) : null;
-    if (photo && (photo.status === 'LIVE' || photo.status === 'PENDING')) {
-      await this.repository.updatePhoto(photo.id, { status: 'HIDDEN' });
-    }
     const request = await this.repository.createTakedown({
       email: input.email,
       photoRef: input.photoRef || null,
@@ -980,7 +980,9 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       locale: toDbLocale(input.locale),
       createdAt: now,
     });
+    // After the request exists, so that closing another one at this moment sees it.
     this.alert('takedown', request.id);
+    if (photo) await this.repository.hidePhotoIf(photo.id, ['LIVE', 'PENDING']);
     this.sendMail(
       takedownEmail(input.email, input.locale, 'received', request.id, null, this.config.siteUrl),
     );
@@ -1047,14 +1049,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     if (photo.status !== 'PENDING' && photo.status !== 'HIDDEN') {
       throw new ConflictException('Only pending or hidden photos can be published');
     }
-    await this.repository.updatePhoto(photo.id, {
-      status: 'LIVE',
-      rejectReason: null,
-      reviewedById: actor.id,
-      reviewedAt: now,
-    });
-    // Only a first publication is news; one that comes back after a report isn't mailed.
-    if (photo.status === 'PENDING') void this.notifyUser(photo.ownerId, 'photo-live', null, now);
+    if (!(await this.repository.publishPhoto(photo, actor.id, now))) {
+      throw new ConflictException('The photo changed meanwhile: look at it again');
+    }
+    // Only a first approval is news; one that comes back after a report isn't mailed.
+    if (photo.reviewedAt === null) void this.notifyUser(photo.ownerId, 'photo-live', null, now);
     await this.activity.record(actor, {
       action: 'swipe.photo_approved',
       targetId: photo.id,
@@ -1096,11 +1095,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   async hidePhoto(actor: AuthUser, photoId: string, now = new Date()): Promise<void> {
     const photo = await this.reviewablePhoto(photoId);
     if (photo.status !== 'LIVE') throw new ConflictException('Only live photos can be hidden');
-    await this.repository.updatePhoto(photo.id, {
-      status: 'HIDDEN',
-      reviewedById: actor.id,
-      reviewedAt: now,
-    });
+    // A photo nobody approved stays unreviewed, so it comes back to the queue, not to the deck.
+    const review = photo.reviewedAt ? { byId: actor.id, at: now } : undefined;
+    if (!(await this.repository.hidePhotoIf(photo.id, ['LIVE'], review))) {
+      throw new ConflictException('Only live photos can be hidden');
+    }
     await this.activity.record(actor, {
       action: 'swipe.photo_hidden',
       targetId: photo.id,
@@ -1153,14 +1152,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   async dismissReport(actor: AuthUser, reportId: string, now = new Date()): Promise<void> {
     const report = await this.openReport(reportId);
     await this.repository.closeReport(report.id, 'DISMISSED', actor.id, now);
-    const photo = report.photo;
-    if (
-      photo?.status === 'HIDDEN' &&
-      (await this.repository.countOpenReportsOn(photo.id)) === 0 &&
-      (await this.repository.countOpenTakedownsOn(photo.id)) === 0
-    ) {
-      await this.repository.updatePhoto(photo.id, { status: 'LIVE' });
-    }
+    if (report.photo) await this.repository.restoreHiddenPhoto(report.photo.id);
     const reported = await this.repository.findUser(report.reportedId);
     await this.activity.record(actor, {
       action: 'swipe.report_dismissed',
@@ -1259,16 +1251,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         request.reason,
         now,
       );
-    } else if (
-      !input.remove &&
-      photo?.status === 'HIDDEN' &&
-      (await this.repository.countOpenReportsOn(photo.id)) === 0 &&
-      (await this.repository.countOpenTakedownsOn(photo.id, request.id)) === 0
-    ) {
-      await this.repository.updatePhoto(photo.id, { status: 'LIVE' });
     }
     const status = input.remove ? 'REMOVED' : 'CLOSED';
     await this.repository.closeTakedown(request.id, status, input.response || null, actor.id, now);
+    // After closing, so the check sees this request closed (and the other one, if it closed too).
+    if (!input.remove && photo) await this.repository.restoreHiddenPhoto(photo.id);
     await this.activity.record(actor, {
       action: input.remove ? 'swipe.takedown_removed' : 'swipe.takedown_closed',
       targetId: request.id,
