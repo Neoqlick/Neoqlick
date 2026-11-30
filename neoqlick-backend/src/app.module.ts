@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { ActivityModule } from './modules/activity/activity.module.js';
 import { AdultModule } from './modules/adult/adult.module.js';
 import { ErrorsModule } from './modules/errors/errors.module.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
+import { MemberThrottlerGuard } from './common/guards/member-throttler.guard.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 import { AppConfigService } from './config/app-config.service.js';
 import { AppConfigModule } from './config/config.module.js';
@@ -41,7 +42,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
   ],
   providers: [
     // Order matters: rate limit first, then authentication, then authorization.
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: MemberThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],

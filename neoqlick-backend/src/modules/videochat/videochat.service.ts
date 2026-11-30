@@ -253,7 +253,7 @@ export class VideochatService {
   private readonly logger = new Logger(VideochatService.name);
   /** SHA-256 of each unused ticket → its user and expiry. */
   private readonly tickets = new Map<string, { userId: string; expiresAt: number }>();
-  /** Tickets per account: 10 a minute (the HTTP throttle counts per IP). */
+  /** Tickets per account: 10 a minute (stricter than the 30 of the HTTP throttle). */
   private readonly ticketLimits = new Map<string, WindowLimiter>();
   /** Users suspended right now: the gateway disconnects them. */
   readonly suspensions = new Subject<string>();
