@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isUniqueViolation } from '../../common/unique-violation.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { SocialFeature, SocialStage } from './swipe-social.rules.js';
 
@@ -38,20 +39,25 @@ export class SwipeSocialRepository {
     return this.prisma.swipeNowCity.findMany({ select: { id: true, stage: true } });
   }
 
-  /** Sets the stage and says what it was, in one transaction. */
+  /**
+   * Sets the stage and says what it was. The row is made if missing and locked, so two changes
+   * made together each report the stage the other left.
+   */
   async setStage(
     feature: SocialFeature,
     stage: SocialStage,
     byId: string,
   ): Promise<{ previous: SocialStage; row: SwitchRow }> {
     return this.prisma.$transaction(async (tx) => {
-      const before = await tx.swipeSocialSwitch.findUnique({ where: { feature } });
-      const row = await tx.swipeSocialSwitch.upsert({
+      await tx.$executeRaw`INSERT INTO swipe_social_switches (feature, stage, updated_at)
+        VALUES (${feature}::"SwipeSocialFeature", 'OFF', now()) ON CONFLICT (feature) DO NOTHING`;
+      const locked = await tx.$queryRaw<{ stage: SocialStage }[]>`SELECT stage::text AS stage
+        FROM swipe_social_switches WHERE feature = ${feature}::"SwipeSocialFeature" FOR UPDATE`;
+      const row = await tx.swipeSocialSwitch.update({
         where: { feature },
-        create: { feature, stage, updatedById: byId },
-        update: { stage, updatedById: byId },
+        data: { stage, updatedById: byId },
       });
-      return { previous: before?.stage ?? 'OFF', row };
+      return { previous: locked[0]?.stage ?? 'OFF', row };
     });
   }
 
@@ -73,10 +79,7 @@ export class SwipeSocialRepository {
   }
 
   async userIdByEmail(email: string): Promise<string | null> {
-    const user = await this.prisma.user.findFirst({
-      where: { email: { equals: email, mode: 'insensitive' } },
-      select: { id: true },
-    });
+    const user = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
     return user?.id ?? null;
   }
 
@@ -106,13 +109,14 @@ export class SwipeSocialRepository {
     });
   }
 
-  /** True when the city is new. */
-  async addCity(data: { id: string; countryCode: string; name: string }): Promise<boolean> {
-    const { count } = await this.prisma.swipeNowCity.createMany({
-      data: [data],
-      skipDuplicates: true,
-    });
-    return count > 0;
+  /** The new city, or null when it is already on the list. */
+  async addCity(data: { id: string; countryCode: string; name: string }): Promise<CityRow | null> {
+    try {
+      return await this.prisma.swipeNowCity.create({ data });
+    } catch (error) {
+      if (isUniqueViolation(error)) return null;
+      throw error;
+    }
   }
 
   async importCities(data: { id: string; countryCode: string; name: string }[]): Promise<number> {
@@ -126,10 +130,11 @@ export class SwipeSocialRepository {
     stage: SocialStage,
   ): Promise<{ previous: SocialStage; row: CityRow } | null> {
     return this.prisma.$transaction(async (tx) => {
-      const before = await tx.swipeNowCity.findUnique({ where: { id } });
-      if (!before) return null;
+      const locked = await tx.$queryRaw<{ stage: SocialStage }[]>`SELECT stage::text AS stage
+        FROM swipe_now_cities WHERE id = ${id} FOR UPDATE`;
+      if (!locked[0]) return null;
       const row = await tx.swipeNowCity.update({ where: { id }, data: { stage } });
-      return { previous: before.stage, row };
+      return { previous: locked[0].stage, row };
     });
   }
 }

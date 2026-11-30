@@ -10,6 +10,7 @@ import { configureApp } from '../src/app.setup.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { SOCIAL_READY } from '../src/modules/swipe/swipe-social.rules.js';
+import { SwipeSocialService } from '../src/modules/swipe/swipe-social.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 const tag = randomUUID().slice(0, 8);
@@ -45,6 +46,11 @@ async function boot(ready: { flash: boolean; now: boolean } | null) {
 const city = (name: string) => `${name} ${tag}`;
 const slug = (name: string) => `${name.toLowerCase()} ${tag}`.replaceAll(' ', '-');
 const api = (app: NestExpressApplication) => request(app.getHttpServer());
+
+const long = (n: number) => ({
+  countryCode: 'ES',
+  name: `${String(n).padStart(4, '0')} ${tag} ${'x'.repeat(90)}`,
+});
 
 describe('Swipe social switch (e2e)', () => {
   let shipped: NestExpressApplication;
@@ -97,8 +103,15 @@ describe('Swipe social switch (e2e)', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
-    await setStage(ready, 'FLASH', 'OFF');
-    await setStage(ready, 'NOW', 'OFF');
+    await prisma.swipeSocialSwitch.updateMany({ data: { stage: 'OFF' } });
+    await prisma.swipeNowCity.updateMany({
+      where: { id: { endsWith: tag } },
+      data: { stage: 'OFF' },
+    });
+    (ready.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
+    await prisma.swipeSocialInvite.deleteMany({
+      where: { userId: { in: [invited.id, member.id] } },
+    });
   });
 
   afterAll(async () => {
@@ -295,6 +308,46 @@ describe('Swipe social switch (e2e)', () => {
       expect(statuses).toEqual([404, 404, 400, 400, 400]);
     });
 
+    it('finds the account by its exact email: an underscore is not a wildcard', async () => {
+      const lookalike = await person('Wild-cardxy');
+      const wanted = await person('Wild_cardxy');
+      const res = await post({ feature: 'FLASH', email: wanted.email.toUpperCase() });
+      expect(res.status).toBe(201);
+      expect(res.body.userId).toBe(wanted.id);
+      expect(await prisma.swipeSocialInvite.count({ where: { userId: lookalike.id } })).toBe(0);
+      expect(await prisma.swipeSocialInvite.count({ where: { userId: wanted.id } })).toBe(1);
+    });
+
+    it('keeps the switch and the invitations when the administrator who made them is deleted', async () => {
+      const temp = await person('Tempadmin', Role.ADMIN);
+      await prisma.swipeSocialSwitch.deleteMany({ where: { feature: 'FLASH' } });
+      const put = await api(shipped)
+        .put('/v1/admin/swipe/social/switch')
+        .set(temp.auth)
+        .send({ feature: 'FLASH', stage: 'OFF' });
+      const invite = await api(shipped)
+        .post('/v1/admin/swipe/social/invites')
+        .set(temp.auth)
+        .send({ feature: 'FLASH', userId: member.id });
+      expect([put.status, invite.status]).toEqual([200, 201]);
+      expect(
+        (await prisma.swipeSocialSwitch.findUnique({ where: { feature: 'FLASH' } }))?.updatedById,
+      ).toBe(temp.id);
+      await prisma.user.delete({ where: { id: temp.id } });
+      expect(
+        await prisma.swipeSocialSwitch.findUnique({ where: { feature: 'FLASH' } }),
+      ).toMatchObject({
+        stage: 'OFF',
+        updatedById: null,
+      });
+      expect(
+        await prisma.swipeSocialInvite.findFirst({ where: { userId: member.id } }),
+      ).toMatchObject({
+        feature: 'FLASH',
+        byId: null,
+      });
+    });
+
     it('goes with the account: the invitation is deleted with the person', async () => {
       const temp = await person('Temp');
       await api(shipped)
@@ -348,7 +401,7 @@ describe('Swipe social switch (e2e)', () => {
           ],
         })
         .expect(200);
-      expect(imported.body).toEqual({ created: 2, skipped: 1 });
+      expect(imported.body).toEqual({ created: 2, skipped: 1, invalid: 0 });
 
       const list = await api(shipped)
         .get('/v1/admin/swipe/social/cities')
@@ -447,6 +500,77 @@ describe('Swipe social switch (e2e)', () => {
       await setStage(ready, 'FLASH', 'OFF').expect(200);
     });
 
+    it('refuses a city stage with the same codes as the feature', async () => {
+      const created = await api(ready)
+        .post('/v1/admin/swipe/social/cities')
+        .set(admin.auth)
+        .send({ countryCode: 'ES', name: city('Bilbao') })
+        .expect(201);
+      cityIds.push(created.body.id);
+      const patch = (stage: string) =>
+        api(ready)
+          .patch(`/v1/admin/swipe/social/cities/${created.body.id}`)
+          .set(admin.auth)
+          .send({ stage });
+      vi.spyOn(ready.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue([]);
+      const unconfirmed = await patch('EVERYONE');
+      expect([unconfirmed.status, unconfirmed.body.code]).toEqual([409, 'LAUNCH_NOT_CONFIRMED']);
+      expect((await patch('TEAM')).status).toBe(200);
+      vi.spyOn(ready.get(AppConfigService), 'socialKill', 'get').mockReturnValue(['now']);
+      const killed = await patch('TEAM');
+      expect([killed.status, killed.body.code]).toEqual([409, 'KILLED']);
+      expect((await patch('OFF')).status).toBe(200);
+    });
+
+    it('imports 500 names at the longest, refuses 501 and counts names with no letters', async () => {
+      const items = Array.from({ length: 500 }, (_, n) => long(n));
+      const over = await api(ready)
+        .post('/v1/admin/swipe/social/cities/import')
+        .set(admin.auth)
+        .send({ items: [...items, long(500)] });
+      expect(over.status).toBe(400);
+      const some = await api(ready)
+        .post('/v1/admin/swipe/social/cities/import')
+        .set(admin.auth)
+        .send({ items: [...items.slice(0, 3), { countryCode: 'ES', name: '!!' }] });
+      expect([some.status, some.body.created, some.body.invalid]).toEqual([200, 3, 1]);
+      const all = await api(ready)
+        .post('/v1/admin/swipe/social/cities/import')
+        .set(admin.auth)
+        .send({ items });
+      expect([all.status, all.body.created, all.body.skipped]).toEqual([200, 497, 3]);
+      await prisma.swipeNowCity.deleteMany({ where: { name: { endsWith: 'xxxxxxxxxx' } } });
+    });
+
+    it('lets in the invited at INVITED, for the ceiling and for the city', async () => {
+      vi.spyOn(ready.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['now']);
+      const created = await api(ready)
+        .post('/v1/admin/swipe/social/cities')
+        .set(admin.auth)
+        .send({ countryCode: 'ES', name: city('Leon') })
+        .expect(201);
+      cityIds.push(created.body.id);
+      await api(ready)
+        .post('/v1/admin/swipe/social/invites')
+        .set(admin.auth)
+        .send({ feature: 'NOW', userId: invited.id })
+        .expect(201);
+      const patched = await api(ready)
+        .patch(`/v1/admin/swipe/social/cities/${created.body.id}`)
+        .set(admin.auth)
+        .send({ stage: 'INVITED' });
+      expect([patched.status, (await setStage(ready, 'NOW', 'INVITED')).status]).toEqual([
+        200, 200,
+      ]);
+      expect([
+        (await social(ready, admin)).now,
+        (await social(ready, invited)).now,
+        (await social(ready, member)).now,
+      ]).toEqual([true, true, false]);
+      expect((await setStage(ready, 'NOW', 'TEAM')).status).toBe(200);
+      expect((await social(ready, invited)).now).toBe(false);
+    });
+
     it('applies the lower of Now ceiling and city stage', async () => {
       vi.spyOn(ready.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['now']);
       const created = await api(ready)
@@ -504,12 +628,25 @@ describe('Swipe social switch (e2e)', () => {
       const flash = now.body.items.find((item: { feature: string }) => item.feature === 'FLASH');
       expect(stages).toContain(flash.stage);
       expect((await logged('swipe.social_switch')).length).toBe(before + 3);
-      const expected = { TEAM: [true, false], INVITED: [true, false], EVERYONE: [true, true] }[
-        flash.stage as 'TEAM' | 'INVITED' | 'EVERYONE'
-      ];
-      expect([(await social(ready, admin)).flash, (await social(ready, member)).flash]).toEqual(
-        expected,
-      );
+      await api(ready)
+        .post('/v1/admin/swipe/social/invites')
+        .set(admin.auth)
+        .send({ feature: 'FLASH', userId: invited.id })
+        .expect(201);
+      const expected = {
+        TEAM: [true, false, false],
+        INVITED: [true, true, false],
+        EVERYONE: [true, true, true],
+      }[flash.stage as 'TEAM' | 'INVITED' | 'EVERYONE'];
+      expect([
+        (await social(ready, admin)).flash,
+        (await social(ready, invited)).flash,
+        (await social(ready, member)).flash,
+      ]).toEqual(expected);
+      const chain = (await logged('swipe.social_switch'))
+        .slice(before)
+        .map((entry) => entry.details as { from: string; to: string });
+      for (let i = 1; i < chain.length; i += 1) expect(chain[i]?.from).toBe(chain[i - 1]?.to);
     });
   });
 });

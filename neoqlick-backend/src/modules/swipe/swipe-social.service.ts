@@ -115,6 +115,7 @@ export class SwipeSocialService {
     if (cached && Date.now() - cached.at < SWITCH_CACHE_MS) return cached.value;
     if (this.loading) return this.loading;
     const generation = this.generation;
+    const startedAt = Date.now();
     const load = (async (): Promise<Snapshot> => {
       const [rows, cities] = await Promise.all([
         this.repository.switches(),
@@ -123,7 +124,7 @@ export class SwipeSocialService {
       const stages: Snapshot['stages'] = { FLASH: 'OFF', NOW: 'OFF' };
       for (const row of rows) stages[row.feature] = row.stage;
       const value = { stages, cities };
-      if (generation === this.generation) this.cache = { at: Date.now(), value };
+      if (generation === this.generation) this.cache = { at: startedAt, value };
       return value;
     })();
     this.loading = load;
@@ -140,6 +141,15 @@ export class SwipeSocialService {
     this.loading = null;
   }
 
+  /** Runs a change and drops the cache whatever happens to it. */
+  private async write<T>(change: () => Promise<T>): Promise<T> {
+    try {
+      return await change();
+    } finally {
+      this.invalidate();
+    }
+  }
+
   private isReady(feature: SocialFeature): boolean {
     return this.ready[featureKey(feature)];
   }
@@ -152,26 +162,23 @@ export class SwipeSocialService {
     return this.config.socialLaunchOk.includes(featureKey(feature));
   }
 
-  /** The stage that applies to a feature: OFF unless it is ready and not killed. */
+  /** A feature that is not ready or is killed is OFF whatever the database says. */
+  private isDisabled(feature: SocialFeature): boolean {
+    return !this.isReady(feature) || this.isKilled(feature);
+  }
+
+  /**
+   * The stage that applies to a feature: OFF unless it is ready and not killed, and no higher
+   * than TEAM until the owner has confirmed the launch.
+   */
   private effective(feature: SocialFeature, stage: SocialStage): SocialStage {
-    return this.isReady(feature) && !this.isKilled(feature) ? stage : 'OFF';
-  }
-
-  /** The feature's own stage (for Now, the ceiling over its cities). */
-  async stageOf(feature: SocialFeature): Promise<SocialStage> {
-    return this.effective(feature, (await this.snapshot()).stages[feature]);
-  }
-
-  /** Now's stage in one city: the lower of the ceiling and the city's stage. */
-  async nowStageOfCity(cityId: string): Promise<SocialStage> {
-    const snapshot = await this.snapshot();
-    const city = snapshot.cities.find((item) => item.id === cityId);
-    if (!city) return 'OFF';
-    return lowerStage(this.effective('NOW', snapshot.stages.NOW), city.stage);
+    if (this.isDisabled(feature)) return 'OFF';
+    return needsLaunchOk(stage) && !this.isLaunchConfirmed(feature) ? 'TEAM' : stage;
   }
 
   /** The highest stage the feature has anywhere: Flash's own, Now's best city under its ceiling. */
   private async reach(feature: SocialFeature): Promise<SocialStage> {
+    if (this.isDisabled(feature)) return 'OFF';
     const snapshot = await this.snapshot();
     const own = this.effective(feature, snapshot.stages[feature]);
     if (feature === 'FLASH') return own;
@@ -269,8 +276,9 @@ export class SwipeSocialService {
 
   async setStage(actor: AuthUser, feature: SocialFeature, stage: SocialStage): Promise<SwitchView> {
     this.assertCanSet(feature, stage);
-    const { previous, row } = await this.repository.setStage(feature, stage, actor.id);
-    this.invalidate();
+    const { previous, row } = await this.write(() =>
+      this.repository.setStage(feature, stage, actor.id),
+    );
     await this.activity.record(actor, {
       action: 'swipe.social_switch',
       targetId: feature,
@@ -293,9 +301,10 @@ export class SwipeSocialService {
     if (!userId || !(await this.repository.userExists(userId))) {
       throw new NotFoundException('No such account');
     }
-    const created = await this.repository.addInvite(userId, input.feature, actor.id);
+    const created = await this.write(() =>
+      this.repository.addInvite(userId, input.feature, actor.id),
+    );
     if (created) {
-      this.invalidate();
       await this.activity.record(actor, {
         action: 'swipe.social_invite',
         targetId: userId,
@@ -306,10 +315,9 @@ export class SwipeSocialService {
   }
 
   async uninvite(actor: AuthUser, userId: string, feature: SocialFeature): Promise<void> {
-    if (!(await this.repository.removeInvite(userId, feature))) {
+    if (!(await this.write(() => this.repository.removeInvite(userId, feature)))) {
       throw new NotFoundException('No such invitation');
     }
-    this.invalidate();
     await this.activity.record(actor, {
       action: 'swipe.social_invite',
       targetId: userId,
@@ -325,43 +333,43 @@ export class SwipeSocialService {
     const id = nowCityId(input.countryCode, input.name);
     if (!id) throw new BadRequestException('The name needs letters or digits');
     const name = input.name.trim();
-    const created = await this.repository.addCity({ id, countryCode: input.countryCode, name });
-    if (!created) throw new ConflictException('That city is already on the list');
-    this.invalidate();
+    const city = await this.write(() =>
+      this.repository.addCity({ id, countryCode: input.countryCode, name }),
+    );
+    if (!city) throw new ConflictException('That city is already on the list');
     await this.activity.record(actor, {
       action: 'swipe.social_city',
       targetId: id,
       targetLabel: name,
       details: { change: 'created' },
     });
-    const city = (await this.repository.cities()).find((item) => item.id === id);
-    if (!city) throw new NotFoundException('No such city');
     return toCity(city);
   }
 
   async importCities(
     actor: AuthUser,
     input: ImportCitiesInput,
-  ): Promise<{ created: number; skipped: number }> {
+  ): Promise<{ created: number; skipped: number; invalid: number }> {
     const rows = new Map<string, { id: string; countryCode: string; name: string }>();
+    let invalid = 0;
     for (const item of input.items) {
       const id = nowCityId(item.countryCode, item.name);
-      if (id && !rows.has(id)) rows.set(id, { id, countryCode: item.countryCode, name: item.name });
+      if (!id) invalid += 1;
+      else if (!rows.has(id)) rows.set(id, { id, countryCode: item.countryCode, name: item.name });
     }
-    const created = await this.repository.importCities([...rows.values()]);
-    if (created > 0) this.invalidate();
+    const created = await this.write(() => this.repository.importCities([...rows.values()]));
+    const skipped = input.items.length - invalid - created;
     await this.activity.record(actor, {
       action: 'swipe.social_city',
-      details: { change: 'imported', created, received: input.items.length },
+      details: { change: 'imported', created, skipped, invalid },
     });
-    return { created, skipped: input.items.length - created };
+    return { created, skipped, invalid };
   }
 
   async setCityStage(actor: AuthUser, id: string, stage: SocialStage): Promise<CityView> {
     this.assertCanSet('NOW', stage);
-    const result = await this.repository.setCityStage(id, stage);
+    const result = await this.write(() => this.repository.setCityStage(id, stage));
     if (!result) throw new NotFoundException('No such city');
-    this.invalidate();
     await this.activity.record(actor, {
       action: 'swipe.social_city',
       targetId: id,

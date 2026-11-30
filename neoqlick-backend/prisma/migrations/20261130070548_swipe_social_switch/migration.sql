@@ -26,7 +26,7 @@ CREATE TABLE "swipe_social_invites" (
 
 -- CreateTable
 CREATE TABLE "swipe_now_cities" (
-    "id" VARCHAR(80) NOT NULL,
+    "id" VARCHAR(90) NOT NULL,
     "country_code" VARCHAR(2) NOT NULL,
     "name" VARCHAR(120) NOT NULL,
     "stage" "SwipeSocialStage" NOT NULL DEFAULT 'OFF',

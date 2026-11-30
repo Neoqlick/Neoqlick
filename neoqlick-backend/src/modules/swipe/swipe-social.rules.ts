@@ -1,5 +1,4 @@
 /** Pure rules of Swipe's social switch (architecture 6.2.1.9). */
-import { PLACE_COUNTRIES } from '../../common/countries.js';
 import type { SocialFeatureKey } from '../../config/env.schema.js';
 import { slugify } from '../cruising/cruising.rules.js';
 
@@ -60,11 +59,9 @@ export const needsLaunchOk = (stage: SocialStage): boolean =>
 
 /** A Now city's id: `<countryCode>-<slug>`, the slug made as Cruising makes its city slugs. */
 export function nowCityId(countryCode: string, name: string): string | null {
-  const slug = slugify(name, 70);
+  const slug = slugify(name, 80);
   return slug ? `${countryCode}-${slug}` : null;
 }
-
-export const NOW_COUNTRIES = PLACE_COUNTRIES;
 
 /**
  * Routes that answer for any caller whatever the stage, so nobody is trapped by the switch
@@ -80,4 +77,6 @@ export const NEVER_OFF = [
   'POST /swipe/appeals',
   'POST /swipe/takedown',
   'PUT /swipe/profile',
+  'GET /auth/me/export',
+  'DELETE /auth/me',
 ] as const;

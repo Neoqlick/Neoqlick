@@ -107,46 +107,71 @@ const joinPath = (base: unknown, path: unknown): string =>
     .map((part) => part.replace(/^\/+|\/+$/g, ''))
     .join('/')}`;
 
+interface Found {
+  route: string;
+  gated: boolean;
+  marked: boolean;
+}
+
+async function routes(): Promise<Found[]> {
+  const found: Found[] = [];
+  for (const file of controllerFiles(SRC)) {
+    const module = (await import(pathToFileURL(file).href)) as Record<string, unknown>;
+    for (const controller of Object.values(module)) {
+      if (typeof controller !== 'function') continue;
+      const base: unknown = Reflect.getMetadata(PATH_METADATA, controller);
+      if (base === undefined) continue;
+      const proto = (controller as { prototype: Record<string, unknown> }).prototype;
+      for (const name of Object.getOwnPropertyNames(proto)) {
+        const handler = proto[name];
+        if (name === 'constructor' || typeof handler !== 'function') continue;
+        const method: unknown = Reflect.getMetadata(METHOD_METADATA, handler);
+        if (typeof method !== 'number') continue;
+        found.push({
+          route: `${RequestMethod[method]} ${joinPath(base, Reflect.getMetadata(PATH_METADATA, handler))}`,
+          gated:
+            Reflect.getMetadata(SOCIAL_FEATURE_KEY, handler) !== undefined ||
+            Reflect.getMetadata(SOCIAL_FEATURE_KEY, controller) !== undefined,
+          marked: Reflect.getMetadata(SOCIAL_NEVER_OFF_KEY, handler) === true,
+        });
+      }
+    }
+  }
+  return found;
+}
+
 describe('the routes that are never off', () => {
   it('lists each route once, as METHOD /path', () => {
     expect(new Set(NEVER_OFF).size).toBe(NEVER_OFF.length);
-    for (const route of NEVER_OFF) expect(route).toMatch(/^(GET|POST|PUT|PATCH|DELETE) \/swipe\//);
+    for (const route of NEVER_OFF) expect(route).toMatch(/^(GET|POST|PUT|PATCH|DELETE) \/\S+$/);
   });
 
-  it('carry no gate, on the route or on its controller', async () => {
+  it('that exist carry no gate unless they are marked, and the export and deletion do exist', async () => {
     const never = new Set<string>(NEVER_OFF);
-    const found: string[] = [];
-    const gated: string[] = [];
-    for (const file of controllerFiles(SRC)) {
-      const module = (await import(pathToFileURL(file).href)) as Record<string, unknown>;
-      for (const controller of Object.values(module)) {
-        if (typeof controller !== 'function') continue;
-        const base: unknown = Reflect.getMetadata(PATH_METADATA, controller);
-        if (base === undefined) continue;
-        const proto = (controller as { prototype: Record<string, unknown> }).prototype;
-        for (const name of Object.getOwnPropertyNames(proto)) {
-          const handler = proto[name];
-          if (name === 'constructor' || typeof handler !== 'function') continue;
-          const method: unknown = Reflect.getMetadata(METHOD_METADATA, handler);
-          if (typeof method !== 'number') continue;
-          const route = `${RequestMethod[method]} ${joinPath(base, Reflect.getMetadata(PATH_METADATA, handler))}`;
-          if (!never.has(route)) continue;
-          found.push(route);
-          const hasGate =
-            Reflect.getMetadata(SOCIAL_FEATURE_KEY, handler) !== undefined ||
-            Reflect.getMetadata(SOCIAL_FEATURE_KEY, controller) !== undefined;
-          const marked = Reflect.getMetadata(SOCIAL_NEVER_OFF_KEY, handler) === true;
-          if (hasGate && !marked) gated.push(route);
-        }
-      }
+    const found = await routes();
+    const mine = found.filter((item) => never.has(item.route));
+    for (const route of [
+      'POST /swipe/takedown',
+      'PUT /swipe/profile',
+      'GET /auth/me/export',
+      'DELETE /auth/me',
+    ]) {
+      expect(mine.map((item) => item.route)).toContain(route);
     }
-    expect(found).toContain('POST /swipe/takedown');
-    expect(found).toContain('PUT /swipe/profile');
-    expect(gated).toEqual([]);
+    expect(mine.filter((item) => item.gated && !item.marked).map((item) => item.route)).toEqual([]);
   }, 120_000);
 
-  it('carry no gate on the social admin controller either', async () => {
-    const { SwipeSocialAdminController } = await import('./swipe-social-admin.controller.js');
-    expect(Reflect.getMetadata(SOCIAL_FEATURE_KEY, SwipeSocialAdminController)).toBeUndefined();
-  });
+  it('are the only routes marked with @SocialNeverOff', async () => {
+    const never = new Set<string>(NEVER_OFF);
+    const strays = (await routes()).filter((item) => item.marked && !never.has(item.route));
+    expect(strays.map((item) => item.route)).toEqual([]);
+  }, 120_000);
+
+  it('leave every admin route without a gate', async () => {
+    const admin = (await routes()).filter((item) =>
+      item.route.split(' ')[1]?.startsWith('/admin/'),
+    );
+    expect(admin.length).toBeGreaterThan(50);
+    expect(admin.filter((item) => item.gated).map((item) => item.route)).toEqual([]);
+  }, 120_000);
 });

@@ -86,10 +86,10 @@ class FakeRepository {
       row: { id, countryCode: 'ES', name: 'Madrid', stage, createdAt: new Date('2026-01-01') },
     };
   });
-  addCity = vi.fn(async ({ id }: { id: string }) => {
-    if (this.cityMap.has(id)) return false;
-    this.cityMap.set(id, 'OFF');
-    return true;
+  addCity = vi.fn(async (data: { id: string; countryCode: string; name: string }) => {
+    if (this.cityMap.has(data.id)) return null;
+    this.cityMap.set(data.id, 'OFF');
+    return { ...data, stage: 'OFF' as const, createdAt: new Date('2026-01-01') };
   });
   importCities = vi.fn(async (rows: { id: string }[]) => {
     let created = 0;
@@ -120,7 +120,7 @@ function setup(options: {
   const repository = new FakeRepository();
   const config = {
     socialKill: options.kill ?? [],
-    socialLaunchOk: options.ok ?? [],
+    socialLaunchOk: options.ok ?? ['flash', 'now'],
   } as unknown as AppConfigService;
   const record = vi.fn(async () => undefined);
   const service = new SwipeSocialService(
@@ -131,6 +131,52 @@ function setup(options: {
   );
   return { repository, service, record };
 }
+
+const failing = () => {
+  const { repository, service } = setup({ ready: READY });
+  for (const name of ['switches', 'cityStages', 'invitedTo'] as const) {
+    repository[name].mockRejectedValue(new Error('database down'));
+  }
+  return { repository, service };
+};
+
+describe('what needs no database', () => {
+  it('answers GET /swipe/me for a feature that is not ready without a single query', async () => {
+    const { repository, service } = failing();
+    expect(await service.social(GUEST)).toEqual({ flash: false, now: false });
+    expect(await service.social(ADMIN)).toEqual({ flash: false, now: false });
+    expect(await service.isOn('FLASH', GUEST)).toBe(false);
+    expect(repository.switches).not.toHaveBeenCalled();
+    expect(repository.cityStages).not.toHaveBeenCalled();
+    expect(repository.invitedTo).not.toHaveBeenCalled();
+  });
+
+  it('does the same for features killed at boot', async () => {
+    const { repository, service } = setup({ kill: ['flash', 'now'] });
+    repository.switches.mockRejectedValue(new Error('database down'));
+    expect(await service.social(GUEST)).toEqual({ flash: false, now: false });
+    expect(repository.switches).not.toHaveBeenCalled();
+  });
+});
+
+describe('the launch confirmation', () => {
+  it('keeps INVITED and EVERYONE at TEAM until the feature is confirmed', async () => {
+    const { service, repository } = setup({ ok: [] });
+    repository.stages.FLASH = 'EVERYONE';
+    repository.stages.NOW = 'INVITED';
+    repository.cityMap.set('ES-madrid', 'EVERYONE');
+    repository.invited.add('invited:FLASH');
+    repository.invited.add('invited:NOW');
+    expect(await service.social(ADMIN)).toEqual({ flash: true, now: true });
+    expect(await service.social(GUEST)).toEqual({ flash: false, now: false });
+    expect(await service.social(INVITED)).toEqual({ flash: false, now: false });
+    expect((await service.switches()).items[0]).toMatchObject({
+      stage: 'EVERYONE',
+      effectiveStage: 'TEAM',
+      launchConfirmed: false,
+    });
+  });
+});
 
 describe('the READY flags in code', () => {
   it('are false until the last pull request of each feature sets them', () => {
@@ -176,7 +222,6 @@ describe('the stage of Flash', () => {
     repository.cityMap.set('ES-madrid', 'EVERYONE');
     expect(await service.social(ADMIN)).toEqual({ flash: false, now: false });
     expect(await service.social(GUEST)).toEqual({ flash: false, now: false });
-    expect(await service.stageOf('FLASH')).toBe('OFF');
   });
 
   it('is off for a feature in SWIPE_SOCIAL_KILL, whatever the table says, and only that one', async () => {
@@ -212,7 +257,6 @@ describe('the stage of Now: the ceiling over the cities', () => {
       repository.cityMap.set('ES-madrid', city);
       const lower =
         SOCIAL_STAGES[Math.min(SOCIAL_STAGES.indexOf(ceiling), SOCIAL_STAGES.indexOf(city))];
-      expect(await service.nowStageOfCity('ES-madrid')).toBe(lower);
       expect((await service.social(GUEST)).now).toBe(lower === 'EVERYONE');
       expect((await service.social(ADMIN)).now).toBe(lower !== 'OFF');
     },
@@ -221,7 +265,6 @@ describe('the stage of Now: the ceiling over the cities', () => {
   it('is off in a city that is not on the list and with no cities at all', async () => {
     const { service, repository } = setup({});
     repository.stages.NOW = 'EVERYONE';
-    expect(await service.nowStageOfCity('ES-nowhere')).toBe('OFF');
     expect((await service.social(ADMIN)).now).toBe(false);
   });
 
@@ -273,7 +316,7 @@ describe('setting a stage', () => {
   });
 
   it('lets TEAM through without the launch confirmation, but not INVITED or EVERYONE', async () => {
-    const { service, repository } = setup({});
+    const { service, repository } = setup({ ok: [] });
     await expect(service.setStage(ADMIN, 'FLASH', 'TEAM')).resolves.toMatchObject({
       stage: 'TEAM',
     });
@@ -319,7 +362,7 @@ describe('setting a stage', () => {
     await expect(service.setCityStage(ADMIN, 'ES-madrid', 'TEAM')).rejects.toBeInstanceOf(
       ConflictException,
     );
-    const open = setup({});
+    const open = setup({ ok: [] });
     open.repository.cityMap.set('ES-madrid', 'OFF');
     await expect(open.service.setCityStage(ADMIN, 'ES-madrid', 'EVERYONE')).rejects.toBeInstanceOf(
       ConflictException,
@@ -425,7 +468,7 @@ describe('the 5-second cache', () => {
       service.setStage(ADMIN, 'FLASH', 'INVITED'),
     ]);
     const stored = repository.stages.FLASH;
-    expect(await service.stageOf('FLASH')).toBe(stored);
+    expect(await service.isOn('FLASH', GUEST)).toBe(stored === 'EVERYONE');
     expect(record).toHaveBeenCalledTimes(3);
   });
 });
@@ -495,6 +538,22 @@ describe('cities', () => {
     );
   });
 
+  it('counts names with no letters apart from repeats', async () => {
+    const { service, record } = setup({});
+    const result = await service.importCities(ADMIN, {
+      items: [
+        { countryCode: 'ES', name: 'Vigo' },
+        { countryCode: 'ES', name: '!!' },
+        { countryCode: 'ES', name: 'vigo' },
+      ],
+    });
+    expect(result).toEqual({ created: 1, skipped: 1, invalid: 1 });
+    expect(record).toHaveBeenCalledWith(ADMIN, {
+      action: 'swipe.social_city',
+      details: { change: 'imported', created: 1, skipped: 1, invalid: 1 },
+    });
+  });
+
   it('imports a list once: repeats inside it and cities already there are skipped', async () => {
     const { service, repository, record } = setup({});
     repository.cityMap.set('ES-madrid', 'OFF');
@@ -506,10 +565,10 @@ describe('cities', () => {
         { countryCode: 'MX', name: 'Puebla' },
       ],
     });
-    expect(result).toEqual({ created: 2, skipped: 2 });
+    expect(result).toEqual({ created: 2, skipped: 2, invalid: 0 });
     expect(record).toHaveBeenCalledWith(ADMIN, {
       action: 'swipe.social_city',
-      details: { change: 'imported', created: 2, received: 4 },
+      details: { change: 'imported', created: 2, skipped: 2, invalid: 0 },
     });
     expect([...repository.cityMap.keys()].toSorted()).toEqual([
       'ES-madrid',
