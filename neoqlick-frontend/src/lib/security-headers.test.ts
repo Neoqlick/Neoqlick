@@ -1,3 +1,4 @@
+import { getScriptNonceFromHeaders } from 'next/dist/server/app-render/get-script-nonce-from-header';
 import { describe, expect, it } from 'vitest';
 import {
   cspHeaders,
@@ -115,11 +116,22 @@ describe('previousCsp', () => {
   });
 
   it('carries the nonce where Next.js looks first, outside `script-src`', () => {
-    const policy = previousCsp(context(null), 'abc');
-    // Next.js: the first directive that starts with `script-src`.
-    const first = policy.split('; ').find((directive) => directive.startsWith('script-src'));
-    expect(first).toBe("script-src-nonce 'nonce-abc'");
-    expect(parse(policy)['script-src']).not.toContain("'nonce-abc'");
+    const nonce = makeNonce();
+    // Next.js' own lookup, on the response headers it copies over the request's.
+    for (const app of [null, ...WEBAPPS, 'account', 'admin']) {
+      for (const enforce of [true, false]) {
+        const sent = Object.fromEntries(
+          Object.entries(cspHeaders(context(app), nonce, enforce)).map(([name, value]) => [
+            name.toLowerCase(),
+            value,
+          ]),
+        );
+        expect(getScriptNonceFromHeaders(sent)).toBe(nonce);
+      }
+    }
+    expect(parse(previousCsp(context(null), nonce))['script-src']).not.toContain(
+      `'nonce-${nonce}'`,
+    );
   });
 });
 
