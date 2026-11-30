@@ -47,6 +47,8 @@ const RECENT_MS = 24 * 60 * 60 * 1000;
 const RECENT_MAX = 20;
 /** A call that just ended can still be reported or blocked for this long. */
 const REPORT_WINDOW_MS = 5 * 60_000;
+/** Calls a connection remembers by reference. */
+const MAX_REFS = 10;
 /** Text messages of a call kept for a report. */
 const TRANSCRIPT_LINES = 30;
 /** Sent every 30 s; a socket that didn't answer the previous one is dropped. */
@@ -98,6 +100,8 @@ interface GroupInvite {
   from: Connection;
   to: Connection;
   timer: NodeJS.Timeout;
+  /** The invited person is not told: a member blocked them, and it ends as unanswered. */
+  silent?: boolean;
 }
 
 interface CallLog {
@@ -109,7 +113,15 @@ interface CallLog {
 }
 
 /** Who a Block or Report reaches after a failed write. */
-type Retry = { userId: string; call: CallLog };
+type Retry = { userId: string; call: CallLog; ref?: string };
+
+/** What a call reference stands for (per connection; nothing leaves the server but the key). */
+interface CallRef {
+  userId: string;
+  call: CallLog;
+  /** Set when the call ended: the reference lasts `REPORT_WINDOW_MS` from then. */
+  endedAt?: number;
+}
 
 interface Connection {
   id: string;
@@ -135,6 +147,12 @@ interface Connection {
   call?: CallLog;
   /** The call that ended last, for a report or block right after it. */
   last?: { userId: string; call: CallLog; endedAt: number };
+  /** Members of a group that this person or they left: reportable for 5 minutes (`MAX_REFS`). */
+  former: Map<string, { userId: string; call: CallLog; group: Group; endedAt: number }>;
+  /** The calls this person can still report or block by reference (at most `MAX_REFS`). */
+  refs: Map<string, CallRef>;
+  /** The reference of the call going on. */
+  callRef?: string;
   /** Blocks and reports being written by this person ("block:<id>", "report:<id>"). */
   writing: Set<string>;
   /** The group call this person is in. */
@@ -149,6 +167,8 @@ interface Connection {
     chat: WindowLimiter;
     signal: WindowLimiter;
     reports: WindowLimiter;
+    blocks: WindowLimiter;
+    likes: WindowLimiter;
     calls: WindowLimiter;
   };
 }
@@ -277,12 +297,16 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       alive: true,
       groupInvites: new Set(),
       writing: new Set(),
+      refs: new Map(),
+      former: new Map(),
       limits: {
         all: new WindowLimiter(400, 60_000),
         next: new WindowLimiter(20, 60_000),
         chat: new WindowLimiter(20, 10_000),
         signal: new WindowLimiter(200, 60_000),
         reports: new WindowLimiter(5, 60_000),
+        blocks: new WindowLimiter(5, 60_000),
+        likes: new WindowLimiter(5, 60_000),
         calls: new WindowLimiter(10, 60_000),
       },
     };
@@ -365,6 +389,15 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       this.error(connection, 'not-authenticated');
       return;
     }
+    // A Next for a call that already ended must not end the one that began since.
+    if (
+      message.type === 'next' &&
+      message.ref !== undefined &&
+      message.ref !== connection.callRef &&
+      this.matchmaker.partnerOf(connection.id)
+    ) {
+      return;
+    }
     // Searching, skipping or stopping also hangs up a contact's call that is ringing.
     if (
       connection.ring &&
@@ -436,16 +469,20 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         return;
       }
       case 'report':
-        if (!connection.limits.reports.take()) return this.error(connection, 'rate-limited');
-        await this.report(connection, message.reason, message.details);
+        if (!connection.limits.reports.take()) {
+          return this.error(connection, 'rate-limited', message.ref);
+        }
+        await this.report(connection, message.reason, message.details, message.ref);
         return;
       case 'block':
-        if (!connection.limits.reports.take()) return this.error(connection, 'rate-limited');
-        await this.block(connection);
+        if (!connection.limits.blocks.take()) {
+          return this.error(connection, 'rate-limited', message.ref);
+        }
+        await this.block(connection, message.ref);
         return;
       case 'like':
-        if (!connection.limits.reports.take()) return this.error(connection, 'rate-limited');
-        await this.like(connection);
+        if (!connection.limits.likes.take()) return this.error(connection, 'rate-limited');
+        await this.like(connection, message.ref);
         return;
       case 'call':
         if (!connection.limits.calls.take()) return this.error(connection, 'rate-limited');
@@ -484,12 +521,22 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         return;
       }
       case 'group-report':
-        if (!connection.limits.reports.take()) return this.error(connection, 'rate-limited');
-        await this.groupReport(connection, message.memberId, message.reason, message.details);
+        if (!connection.limits.reports.take()) {
+          return this.error(connection, 'rate-limited', message.ref);
+        }
+        await this.groupReport(
+          connection,
+          message.memberId,
+          message.reason,
+          message.details,
+          message.ref,
+        );
         return;
       case 'group-block':
-        if (!connection.limits.reports.take()) return this.error(connection, 'rate-limited');
-        await this.groupBlock(connection, message.memberId);
+        if (!connection.limits.blocks.take()) {
+          return this.error(connection, 'rate-limited', message.ref);
+        }
+        await this.groupBlock(connection, message.memberId, message.ref);
         return;
       case 'group-contacts':
         if (!connection.limits.calls.take()) return this.error(connection, 'rate-limited');
@@ -543,7 +590,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     connection.profile = access.publicProfile;
     this.byUser.set(userId, connection);
     this.statistics.markActive(userId);
-    this.send(connection, { type: 'ready' });
+    this.send(connection, { type: 'ready', refs: true });
     this.sendOnline(connection);
   }
 
@@ -601,12 +648,49 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       type: 'matched',
       initiator: true,
       partner: other.profile ?? anonymous,
+      ref: this.openRef(initiator, other, call),
     });
     this.send(other, {
       type: 'matched',
       initiator: false,
       partner: initiator.profile ?? anonymous,
+      ref: this.openRef(other, initiator, call),
     });
+  }
+
+  /** A new reference for the call of connection with partner; old ones are pruned. */
+  private openRef(connection: Connection, partner: Connection, call: CallLog): string {
+    return this.addRef(connection, partner.participant?.userId ?? '', call, undefined, true);
+  }
+
+  private addRef(
+    connection: Connection,
+    userId: string,
+    call: CallLog,
+    endedAt: number | undefined,
+    current: boolean,
+    ref: string = randomUUID(),
+  ): string {
+    const now = Date.now();
+    for (const [known, entry] of connection.refs) {
+      if (entry.endedAt !== undefined && now - entry.endedAt >= REPORT_WINDOW_MS) {
+        connection.refs.delete(known);
+      }
+    }
+    while (connection.refs.size >= MAX_REFS) {
+      const oldest = connection.refs.keys().next().value as string;
+      connection.refs.delete(oldest);
+    }
+    connection.refs.set(ref, { userId, call, endedAt });
+    if (current) connection.callRef = ref;
+    return ref;
+  }
+
+  /** The call of connection is over: its reference runs out 5 minutes from now. */
+  private closeRef(connection: Connection): void {
+    const entry = connection.callRef ? connection.refs.get(connection.callRef) : undefined;
+    if (entry) entry.endedAt = Date.now();
+    connection.callRef = undefined;
   }
 
   /** Tells someone waiting how things stand, when that changed. */
@@ -725,6 +809,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     partnerParticipant.lastPartner = { userId: me.userId, until: now + REMATCH_COOLDOWN_MS };
     connection.last = { userId: partnerParticipant.userId, call, endedAt: now };
     connection.call = undefined;
+    this.closeRef(connection);
     if (call.startedAt !== undefined) {
       this.statistics.logCall(call.startedAt, now, call.waitedMs ?? null);
       this.statistics.countCall(call.startedAt, now, me.userId, partnerParticipant.userId);
@@ -732,12 +817,28 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (partner) {
       partner.last = { userId: me.userId, call, endedAt: now };
       partner.call = undefined;
+      this.closeRef(partner);
       this.send(partner, { type: 'partner-left' });
     }
   }
 
-  /** The person of the current call, or of the one that just ended. */
-  private target(connection: Connection): { userId: string; call: CallLog } | undefined {
+  /**
+   * The person of the current call, or of the one that just ended. With a `ref` exactly the
+   * person of that call, while it lasts, and nobody else (without one, as before).
+   */
+  private target(
+    connection: Connection,
+    ref?: string,
+  ): { userId: string; call: CallLog; ref?: string } | undefined {
+    if (ref !== undefined) {
+      // One memory of who a reference names: the calls, then the group members who left.
+      const entry = connection.refs.get(ref) ?? connection.former.get(ref);
+      if (!entry) return undefined;
+      if (entry.endedAt !== undefined && Date.now() - entry.endedAt >= REPORT_WINDOW_MS) {
+        return undefined;
+      }
+      return { userId: entry.userId, call: entry.call, ref };
+    }
     const partner = this.matchmaker.partnerOf(connection.id);
     if (partner) return { userId: partner.userId, call: connection.call ?? { lines: [] } };
     if (connection.last && Date.now() - connection.last.endedAt < REPORT_WINDOW_MS) {
@@ -750,18 +851,20 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     connection: Connection,
     reason: ReportReason,
     details: string | undefined,
+    ref?: string,
   ): Promise<void> {
     const me = connection.participant as Participant;
-    const target = this.target(connection);
-    if (!target) return this.error(connection, 'no-partner');
+    const target = this.target(connection, ref);
+    if (!target) return this.error(connection, ref ? 'target-gone' : 'no-partner', ref);
     const transcript: TranscriptLine[] = target.call.lines.map((line) => ({
       from: line.userId === me.userId ? 'reporter' : 'reported',
       text: line.text,
       at: line.at,
     }));
-    await this.once(connection, `report:${target.userId}`, async () => {
+    const earlier = ref !== undefined && ref !== connection.callRef;
+    await this.once(connection, `report:${target.userId}:${reason}`, async () => {
       // Someone you report is also someone you don't want to see again.
-      const blocked = await this.applyBlock(connection, target.userId);
+      const blocked = await this.applyBlock(connection, target.userId, earlier);
       const stored = await this.storeReport({
         reporterId: me.userId,
         reportedId: target.userId,
@@ -769,7 +872,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         details,
         transcript,
       });
-      this.finishReport(connection, blocked, stored, target);
+      this.finishReport(connection, blocked, stored, target, ref);
     });
   }
 
@@ -808,19 +911,22 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     blocked: boolean,
     stored: boolean,
     retry: Retry,
+    ref?: string,
   ): void {
-    if (blocked && stored) return this.finishBlock(connection, { type: 'reported' });
+    if (blocked && stored)
+      return this.finishBlock(connection, { type: 'reported' }, undefined, ref);
     const code = stored ? 'report-block-failed' : 'report-failed';
-    this.finishBlock(connection, { type: 'error', code }, retry);
+    this.finishBlock(connection, { type: 'error', code }, retry, ref);
   }
 
-  private async block(connection: Connection): Promise<void> {
-    const target = this.target(connection);
-    if (!target) return this.error(connection, 'no-partner');
+  private async block(connection: Connection, ref?: string): Promise<void> {
+    const target = this.target(connection, ref);
+    if (!target) return this.error(connection, ref ? 'target-gone' : 'no-partner', ref);
+    const earlier = ref !== undefined && ref !== connection.callRef;
     await this.once(connection, `block:${target.userId}`, async () => {
-      const blocked = await this.applyBlock(connection, target.userId);
-      if (blocked) this.finishBlock(connection, { type: 'blocked' });
-      else this.finishBlock(connection, { type: 'error', code: 'block-failed' }, target);
+      const blocked = await this.applyBlock(connection, target.userId, earlier);
+      if (blocked) this.finishBlock(connection, { type: 'blocked' }, undefined, ref);
+      else this.finishBlock(connection, { type: 'error', code: 'block-failed' }, target, ref);
     });
   }
 
@@ -830,10 +936,18 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
    * The write is tried twice; if it still fails the two stay separated until both have
    * reconnected, and the caller says so. Returns whether it was written.
    */
-  private async applyBlock(connection: Connection, blockedUserId: string): Promise<boolean> {
+  private async applyBlock(
+    connection: Connection,
+    blockedUserId: string,
+    earlier = false,
+  ): Promise<boolean> {
     const me = connection.participant as Participant;
     this.addBlock(me.userId, blockedUserId);
-    this.separate(connection, this.byUser.get(blockedUserId), false);
+    const ended = this.separate(connection, this.byUser.get(blockedUserId), false);
+    // A press about an earlier call that ended the one going on (the same person met again):
+    // the room does not expect it, so it is told what it understands.
+    if (earlier && ended.call) this.send(connection, { type: 'partner-left' });
+    if (earlier && ended.group) this.send(connection, { type: 'blocked' });
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         await this.videochat.block(me.userId, blockedUserId);
@@ -851,8 +965,23 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
    * started meanwhile (Next, a ring, a group) ends first, and a ring is closed for them too.
    * After a failure `retry` is who a new Block or Report reaches (for 5 minutes): set last, once
    * what was started meanwhile has ended, so that a call begun during the write cannot replace it.
+   * By reference (`ref`) none of that: the person was taken out at the press, and the answer
+   * only names the call (a page that sends no reference gets the endings above, as before).
    */
-  private finishBlock(connection: Connection, message: ServerMessage, retry?: Retry): void {
+  private finishBlock(
+    connection: Connection,
+    message: ServerMessage,
+    retry?: Retry,
+    ref?: string,
+  ): void {
+    if (ref) {
+      // By reference the place of the person was decided at the press and the room mirrors it:
+      // the answer ends nothing, and a failure keeps the reference alive for a retry.
+      const known = connection.refs.get(ref);
+      if (known && message.type === 'error') known.endedAt = Date.now();
+      this.send(connection, { ...message, ref } as ServerMessage);
+      return;
+    }
     const ring = connection.ring;
     if (ring) {
       this.finishRing(ring, 'offline', connection);
@@ -860,7 +989,12 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
     this.endCall(connection);
     this.leaveGroup(connection);
-    if (retry) connection.last = { userId: retry.userId, call: retry.call, endedAt: Date.now() };
+    if (retry) {
+      const now = Date.now();
+      connection.last = { userId: retry.userId, call: retry.call, endedAt: now };
+      const retryRef = this.addRef(connection, retry.userId, retry.call, now, false);
+      if (message.type === 'error') message = { ...message, ref: retryRef };
+    }
     this.send(connection, message);
   }
 
@@ -887,14 +1021,22 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
    * `call-ended` to both, which starts no search). The other side hears the usual messages and
    * never who blocked.
    */
-  private separate(first: Connection, second: Connection | undefined, tellFirst: boolean): void {
+  private separate(
+    first: Connection,
+    second: Connection | undefined,
+    tellFirst: boolean,
+  ): { call: boolean; group: boolean } {
     const a = first.participant;
     const b = second?.participant;
-    if (!second || !a || !b) return;
+    const none = { call: false, group: false };
+    if (!second || !a || !b) return none;
     let ended = false;
+    let endedCall = false;
+    let endedGroup = false;
     if (this.matchmaker.partnerOf(first.id)?.userId === b.userId) {
       this.endCall(first);
       ended = true;
+      endedCall = true;
     }
     if (first.ring && first.ring === second.ring) {
       // `offline`: both stop (no search starts) and the texts name no block.
@@ -912,23 +1054,30 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (first.group && first.group === second.group) {
       this.leaveGroup(first);
       ended = true;
+      endedGroup = true;
     }
     if (ended && tellFirst) this.send(first, { type: 'blocked' });
+    return { call: endedCall, group: endedGroup };
   }
 
   // --- Mutual contacts ---------------------------------------------------------------------
 
   /** "I like them"; when it is mutual, both are told they are contacts now. */
-  private async like(connection: Connection): Promise<void> {
+  private async like(connection: Connection, ref?: string): Promise<void> {
     const me = connection.participant as Participant;
-    const target = this.target(connection);
-    if (!target || this.blockedBetween(connection, target.userId)) {
-      return this.error(connection, 'no-partner');
+    const target = this.target(connection, ref);
+    if (!target) return this.error(connection, ref ? 'target-gone' : 'no-partner');
+    // A block between them is answered like any like (nothing is written, nobody hears of it),
+    // so that a like cannot tell whether the other person blocked.
+    if (this.blockedBetween(connection, target.userId)) {
+      return this.send(connection, { type: 'liked', ref: target.ref });
     }
     const mutual = await this.videochat.like(me.userId, target.userId);
-    // A block that landed during the write: neither the like nor "mutual" is announced.
-    if (this.blockedBetween(connection, target.userId)) return this.error(connection, 'no-partner');
-    this.send(connection, { type: 'liked' });
+    // A block that landed during the write: the like is answered, "mutual" is not announced.
+    if (this.blockedBetween(connection, target.userId)) {
+      return this.send(connection, { type: 'liked', ref: target.ref });
+    }
+    this.send(connection, { type: 'liked', ref: target.ref });
     if (!mutual) return;
     const other = this.byUser.get(target.userId);
     this.send(connection, { type: 'mutual', nickname: other?.profile?.nickname ?? null });
@@ -1064,10 +1213,11 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const other = this.byUser.get(contactId);
     const nickname = other?.profile?.nickname ?? null;
     if (!known) {
+      // Nothing about an account that is not a contact: no nickname.
       this.send(connection, {
         type: 'group-invite-ended',
         groupId: connection.group?.id ?? randomUUID(),
-        nickname,
+        nickname: null,
         reason: 'not-contact',
       });
       return;
@@ -1095,16 +1245,18 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (group.invites.has(contactId) || other?.group === group) return;
     if (!other?.participant) return fail('offline');
     if (group.members.size + group.invites.size >= GROUP_MAX) return fail('full');
-    if (this.blockedWith(group, other)) return fail('offline');
     if (this.isBusy(other)) return fail('busy');
+    // A member blocked them: it looks like an invitation nobody answered (they hear nothing).
+    const silent = this.blockedWith(group, other);
     const groupId = group.id;
     const timer = setTimeout(() => {
       const current = this.groups.get(groupId);
       if (current) this.endInvite(current, contactId, 'timeout');
     }, GROUP_INVITE_MS);
     timer.unref();
-    group.invites.set(contactId, { from: connection, to: other, timer });
+    group.invites.set(contactId, { from: connection, to: other, timer, silent });
     other.groupInvites.add(groupId);
+    if (silent) return;
     this.send(other, {
       type: 'group-invited',
       groupId,
@@ -1137,7 +1289,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         reason: seen(invite.from, 'declined'),
       });
     }
-    if (invite.to !== by) {
+    if (invite.to !== by && !invite.silent) {
       this.send(invite.to, {
         type: 'group-invite-ended',
         groupId: group.id,
@@ -1152,7 +1304,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const me = connection.participant as Participant;
     const group = this.groups.get(groupId);
     const invite = group?.invites.get(me.userId);
-    if (!group || !invite || invite.to !== connection) {
+    if (!group || !invite || invite.to !== connection || invite.silent) {
       if (accept) {
         this.send(connection, {
           type: 'group-invite-ended',
@@ -1190,6 +1342,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     connection.onlineSent = undefined;
     for (const member of group.members.values()) {
       this.send(member, { type: 'group-left', memberId: connection.id });
+      this.forgetLater(member, connection, group);
+      this.forgetLater(connection, member, group);
     }
     if (group.members.size === 0) {
       for (const userId of group.invites.keys()) this.endInvite(group, userId, 'gone');
@@ -1197,11 +1351,46 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
-  /** A member of my group, by their member id (never myself). */
-  private groupTarget(connection: Connection, memberId: string): string | undefined {
+  /** `holder` can still report or block `gone` for 5 minutes after one of them left. */
+  private forgetLater(holder: Connection, gone: Connection, group: Group): void {
+    const userId = gone.participant?.userId;
+    const holderId = holder.participant?.userId;
+    if (!userId || !holderId) return;
+    const now = Date.now();
+    for (const [id, entry] of holder.former) {
+      if (now - entry.endedAt >= REPORT_WINDOW_MS) holder.former.delete(id);
+    }
+    while (holder.former.size >= MAX_REFS) {
+      holder.former.delete(holder.former.keys().next().value as string);
+    }
+    // The lines as they are at parting: later messages of the group are not this person's.
+    holder.former.set(gone.id, {
+      userId,
+      call: this.groupCall(group, holderId, userId),
+      group,
+      endedAt: now,
+    });
+  }
+
+  /** A member of my group, or one who left it less than 5 minutes ago (never myself). */
+  private groupTarget(
+    connection: Connection,
+    memberId: string,
+  ): { userId: string; call: CallLog; group: Group } | undefined {
     const target = connection.group?.members.get(memberId);
-    if (!target || target === connection) return undefined;
-    return target.participant?.userId;
+    const mine = connection.participant?.userId;
+    if (target && connection.group) {
+      return target === connection || !target.participant || !mine
+        ? undefined
+        : {
+            userId: target.participant.userId,
+            call: this.groupCall(connection.group, mine, target.participant.userId),
+            group: connection.group,
+          };
+    }
+    const former = connection.former.get(memberId);
+    if (!former || Date.now() - former.endedAt >= REPORT_WINDOW_MS) return undefined;
+    return { userId: former.userId, call: former.call, group: former.group };
   }
 
   /** Reports a member: the reporter leaves the group and blocks them; the report keeps both
@@ -1211,23 +1400,26 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     memberId: string,
     reason: ReportReason,
     details: string | undefined,
+    ref?: string,
   ): Promise<void> {
     const me = connection.participant as Participant;
-    const group = connection.group;
-    const targetId = this.groupTarget(connection, memberId);
-    if (!group || !targetId) return this.error(connection, 'not-in-group');
-    const transcript: TranscriptLine[] = group.lines
-      .filter((line) => line.userId === me.userId || line.userId === targetId)
-      .slice(-TRANSCRIPT_LINES)
-      .map((line) => ({
-        from: line.userId === me.userId ? 'reporter' : 'reported',
-        text: line.text,
-        at: line.at,
-      }));
+    const resolved = this.groupTarget(connection, memberId);
+    if (!resolved) return this.error(connection, 'not-in-group', ref);
+    const { userId: targetId, call, group } = resolved;
+    if (ref && !this.registerRef(connection, ref, targetId, call)) {
+      return this.error(connection, 'target-gone', ref);
+    }
+    const transcript: TranscriptLine[] = call.lines.map((line) => ({
+      from: line.userId === me.userId ? 'reporter' : 'reported',
+      text: line.text,
+      at: line.at,
+    }));
     // Out of the group, Block and Report still reach this person for 5 minutes after a failure.
-    const retry = { userId: targetId, call: this.groupCall(group, me.userId, targetId) };
-    this.leaveGroup(connection);
-    await this.once(connection, `report:${targetId}`, async () => {
+    const retry = { userId: targetId, call };
+    // Out of the group the person is about (one they left in the meantime is another matter:
+    // a press about somebody who is not here moves nobody).
+    if (connection.group === group) this.leaveGroup(connection);
+    await this.once(connection, `report:${targetId}:${reason}`, async () => {
       const blocked = await this.applyBlock(connection, targetId);
       const stored = await this.storeReport({
         reporterId: me.userId,
@@ -1236,7 +1428,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         details,
         transcript,
       });
-      this.finishReport(connection, blocked, stored, retry);
+      this.finishReport(connection, blocked, stored, retry, ref);
     });
   }
 
@@ -1246,20 +1438,31 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     return { lines: lines.slice(-TRANSCRIPT_LINES) };
   }
 
-  private async groupBlock(connection: Connection, memberId: string): Promise<void> {
-    const targetId = this.groupTarget(connection, memberId);
-    if (!targetId) return this.error(connection, 'not-in-group');
-    const me = connection.participant as Participant;
-    const retry = {
-      userId: targetId,
-      call: this.groupCall(connection.group as Group, me.userId, targetId),
-    };
-    this.leaveGroup(connection);
+  private async groupBlock(connection: Connection, memberId: string, ref?: string): Promise<void> {
+    const resolved = this.groupTarget(connection, memberId);
+    if (!resolved) return this.error(connection, 'not-in-group', ref);
+    const { userId: targetId, call, group } = resolved;
+    if (ref && !this.registerRef(connection, ref, targetId, call)) {
+      return this.error(connection, 'target-gone', ref);
+    }
+    const retry = { userId: targetId, call };
+    if (connection.group === group) this.leaveGroup(connection);
     await this.once(connection, `block:${targetId}`, async () => {
       const blocked = await this.applyBlock(connection, targetId);
-      if (blocked) this.finishBlock(connection, { type: 'blocked' });
-      else this.finishBlock(connection, { type: 'error', code: 'block-failed' }, retry);
+      if (blocked) this.finishBlock(connection, { type: 'blocked' }, undefined, ref);
+      else this.finishBlock(connection, { type: 'error', code: 'block-failed' }, retry, ref);
     });
+  }
+
+  /**
+   * Registers a member's own id as the reference of that person for this connection. One that is
+   * already taken is never pointed at someone else.
+   */
+  private registerRef(connection: Connection, ref: string, userId: string, call: CallLog): boolean {
+    const known = connection.refs.get(ref);
+    if (known) return known.userId === userId;
+    this.addRef(connection, userId, call, Date.now(), false, ref);
+    return true;
   }
 
   /** My contacts and whether each one can be invited to my group now. */
@@ -1320,8 +1523,9 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
-  private error(connection: Connection, code: VideochatErrorCode): void {
-    this.send(connection, { type: 'error', code });
+  /** `ref`: with the answer to a press by reference, which press it answers. */
+  private error(connection: Connection, code: VideochatErrorCode, ref?: string): void {
+    this.send(connection, ref ? { type: 'error', code, ref } : { type: 'error', code });
   }
 
   private close(connection: Connection, code: number, reason: string): void {
