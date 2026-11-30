@@ -70,7 +70,7 @@ const CLEANUP_FIRST_MS = 60_000;
 const CLEANUP_EVERY_MS = 6 * 60 * 60 * 1000;
 /** A file nothing points to is deleted once it is this old (an upload may still be saving it). */
 const ORPHAN_AGE_MS = 60 * 60 * 1000;
-const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 /** Unread messages are emailed once they have waited this long… */
 const UNREAD_AFTER_MS = 15 * 60 * 1000;
 /** …checked this often, for chats active in the last week. */

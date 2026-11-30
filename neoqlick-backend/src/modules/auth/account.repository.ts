@@ -136,6 +136,7 @@ export class AccountRepository {
       cruisingVisits,
       cruisingNotifications,
       swipeSocialInvites,
+      swipeFlashes,
     ] = await Promise.all([
       p.user.findUniqueOrThrow({
         where: { id: userId },
@@ -456,6 +457,21 @@ export class AccountRepository {
         orderBy: { createdAt: 'asc' },
         select: { feature: true, createdAt: true },
       }),
+      p.swipeFlash.findMany({
+        where: { ownerId: userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          ref: true,
+          viewMode: true,
+          audience: true,
+          status: true,
+          createdAt: true,
+          expiresAt: true,
+          endedAt: true,
+          endReason: true,
+          viewCount: true,
+        },
+      }),
     ]);
     // Architecture 4.16: what the three 18+ apps share (never the verification photo).
     const blockSelect = {
@@ -516,7 +532,7 @@ export class AccountRepository {
           }
         : null,
       swipe:
-        swipe || swipeSocialInvites.length > 0
+        swipe || swipeSocialInvites.length > 0 || swipeFlashes.length > 0
           ? {
               profile: swipe,
               photos: swipePhotos,
@@ -524,6 +540,7 @@ export class AccountRepository {
               messagesSent: swipeMessages,
               reportsMade: swipeReportsMade,
               socialInvites: swipeSocialInvites,
+              flashes: exportedFlashes(swipeFlashes),
             }
           : null,
       cruising: cruising
@@ -589,4 +606,29 @@ export class AccountRepository {
     ]);
     return { videochat, swipe, cruising };
   }
+}
+
+/**
+ * The person's Flashes for the export. The number of opens only shows for a Flash that has ended
+ * and was opened 3 times or more, like `GET /swipe/flashes/mine`, so an export never gives a live
+ * count (architecture 6.2.1.11).
+ */
+function exportedFlashes(
+  flashes: {
+    ref: string;
+    viewMode: string;
+    audience: string;
+    status: string;
+    createdAt: Date;
+    expiresAt: Date;
+    endedAt: Date | null;
+    endReason: string | null;
+    viewCount: number;
+  }[],
+  now = new Date(),
+) {
+  return flashes.map(({ viewCount, ...flash }) => {
+    const ended = flash.status !== 'LIVE' || flash.expiresAt <= now;
+    return { ...flash, views: ended && viewCount >= 3 ? viewCount : null };
+  });
 }
