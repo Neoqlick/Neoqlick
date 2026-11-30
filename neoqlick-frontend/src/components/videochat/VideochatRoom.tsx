@@ -933,12 +933,13 @@ export function VideochatRoom({
             if (!waiting.wasPaused) searchWhenIdle();
             return;
           }
-          if (serverRefs.current) {
-            // An answer to nothing the room pressed: said, nothing else.
+          if (serverRefs.current && saving.current) {
+            // Not the answer to the press in wait (that one names it): said, nothing else.
             setNotice({ key: message.type, tone: 'info' });
             return;
           }
-          // No reference (an older server): as it always was.
+          // No reference: an older server, or the server itself took the person out (a block made
+          // in another app, or an earlier press that ended the group they are in).
           if (groupRef.current) {
             // Reported or blocked from a group: out of it, and stopped.
             enterGroup(null);
@@ -1261,6 +1262,8 @@ export function VideochatRoom({
         paused.current = true;
       }
       showInvite(null);
+      // A ring cannot be answered after the connection that had it: the new one knows nothing of it.
+      setRing(null);
       if (!closingOnPurpose.current) retryLater();
     };
     // A socket the browser blocks (a policy, a proxy) may never open nor close: give it 10 s.
@@ -1285,7 +1288,17 @@ export function VideochatRoom({
       }
     };
     ws.onclose = lost;
-  }, [closePeer, enterGroup, failReport, getTicketAction, onMessage, shutdown, showInvite, wsUrl]);
+  }, [
+    closePeer,
+    enterGroup,
+    failReport,
+    getTicketAction,
+    onMessage,
+    setRing,
+    shutdown,
+    showInvite,
+    wsUrl,
+  ]);
 
   useEffect(() => {
     connectRef.current = connect;

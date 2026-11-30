@@ -1133,6 +1133,25 @@ describe('answers that are not about the press in wait, and the late timer', () 
     await click('block');
   }
 
+  it('a block made in another app takes the blocker out of the call: the answer names no press', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says(matched(R1));
+    const joins = count('join');
+    await says({ type: 'blocked' });
+    expect(count('join')).toBe(joins + 1);
+  });
+
+  it('a block made in another app takes the blocker out of the group: the answer names no press', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says({ type: 'group', groupId: INVITE, self: R1, members: [] });
+    const joins = count('join');
+    await says({ type: 'blocked' });
+    expect(text()).toContain('groupBlocked');
+    expect(count('join')).toBe(joins);
+  });
+
   it('a server that names presses: an answer with no reference (a chat limited) is not the press', async () => {
     await saving(true);
     const leaves = count('leave');
