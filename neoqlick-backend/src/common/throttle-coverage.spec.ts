@@ -87,6 +87,65 @@ async function publicMutations(): Promise<Route[]> {
   return routes;
 }
 
+/** Every controller route, to check what it sets on the throttler (not only public mutations). */
+async function allHandlers(): Promise<{ route: string; handler: object; controller: object }[]> {
+  const found: { route: string; handler: object; controller: object }[] = [];
+  for (const file of controllerFiles(SRC)) {
+    const module = (await import(pathToFileURL(file).href)) as Record<string, unknown>;
+    for (const controller of Object.values(module)) {
+      if (typeof controller !== 'function') continue;
+      const base: unknown = Reflect.getMetadata(PATH_METADATA, controller);
+      if (base === undefined) continue;
+      const proto = (controller as { prototype: Record<string, unknown> }).prototype;
+      for (const name of Object.getOwnPropertyNames(proto)) {
+        const handler = proto[name];
+        if (name === 'constructor' || typeof handler !== 'function') continue;
+        const method: unknown = Reflect.getMetadata(METHOD_METADATA, handler);
+        if (typeof method !== 'number') continue;
+        const path: unknown = Reflect.getMetadata(PATH_METADATA, handler);
+        found.push({
+          route: `${RequestMethod[method]} ${joinPath(base, path)}`,
+          handler,
+          controller,
+        });
+      }
+    }
+  }
+  return found;
+}
+
+describe('who a rate limit counts (architecture 11.1)', () => {
+  it('lets no route choose its own tracker or key: MemberThrottlerGuard decides', async () => {
+    const handlers = await allHandlers();
+    expect(handlers.length).toBeGreaterThan(100);
+    const custom = handlers
+      .filter(({ handler, controller }) =>
+        [handler, controller].some((target) =>
+          Reflect.getMetadataKeys(target).some(
+            (key) =>
+              typeof key === 'string' &&
+              (key.startsWith('THROTTLER:TRACKER') || key.startsWith('THROTTLER:KEY_GENERATOR')) &&
+              Reflect.getMetadata(key, target) !== undefined,
+          ),
+        ),
+      )
+      .map(({ route }) => route);
+    expect(custom).toEqual([]);
+  }, 120_000);
+
+  it('registers the member-aware limiter first, before authentication', async () => {
+    const { AppModule } = await import('../app.module.js');
+    const providers = (Reflect.getMetadata('providers', AppModule) ?? []) as {
+      useClass: { name: string };
+    }[];
+    expect(providers.map((provider) => provider.useClass.name)).toEqual([
+      'MemberThrottlerGuard',
+      'JwtAuthGuard',
+      'RolesGuard',
+    ]);
+  }, 120_000);
+});
+
 describe('rate limits of public mutations', () => {
   it('gives every public POST, PUT, PATCH and DELETE its own @Throttle', async () => {
     const routes = await publicMutations();
