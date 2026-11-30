@@ -47,6 +47,18 @@ export const PAGE_ADDRESSES: readonly string[] = [
   'privacy',
   'register',
   'terms',
+  // The pages of the other apps' hosts (their profiles come later), planned ones included.
+  'contacts',
+  'create',
+  'deck',
+  'flash',
+  'img',
+  'matches',
+  'notices',
+  'now',
+  'photos',
+  'room',
+  'settings',
   // The apps and the portal, and what the app itself serves.
   'app',
   'avatar',
@@ -87,8 +99,11 @@ export function profileName(segment: string): string | null {
 export type ProfileRoute =
   /** Not a profile address: the host's other rules apply. */
   | { action: 'pass' }
-  /** A permanent redirect to the one address (a path of this host). */
-  | { action: 'redirect'; to: string }
+  /**
+   * A permanent redirect to the one address (a path of this host). `locale` is the language of
+   * an old address, which a document navigation keeps (cookie), as the language switch does.
+   */
+  | { action: 'redirect'; to: string; locale?: string }
   /** `/{locale}/<name>`, what the language switcher writes: remember the language, go to `to`. */
   | { action: 'language'; locale: string; to: string }
   /** Serve the profile route of `app`, in the language the request chooses. */
@@ -128,7 +143,7 @@ export function routeProfile(
   const rest = pathname.slice(locale.length + 1).replace(/\/$/, '');
   const old = new RegExp(`^(?:/${app})?/${route}/([^/]+)$`).exec(rest);
   const oldName = old?.[1] ? profileName(old[1]) : null;
-  if (oldName) return { action: 'redirect', to: `/${oldName}` };
+  if (oldName) return { action: 'redirect', to: `/${oldName}`, locale };
   const named = /^\/([^/]+)$/.exec(rest);
   const name = named?.[1] ? profileName(named[1]) : null;
   if (name) return { action: 'language', locale, to: `/${name}` };

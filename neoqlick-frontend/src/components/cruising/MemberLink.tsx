@@ -12,5 +12,11 @@ type MemberLinkProps = { nickname: string } & Omit<ComponentPropsWithoutRef<'a'>
  */
 export function MemberLink({ nickname, ...props }: MemberLinkProps) {
   const { href, short } = profileHref('cruising', nickname);
-  return short ? <NextLink href={href} {...props} /> : <Link href={href} {...props} />;
+  // No prefetch: an address with no language answers in the visitor's language at the moment, and
+  // the router's cache would hand one language's page to another.
+  return short ? (
+    <NextLink href={href} prefetch={false} {...props} />
+  ) : (
+    <Link href={href} {...props} />
+  );
 }

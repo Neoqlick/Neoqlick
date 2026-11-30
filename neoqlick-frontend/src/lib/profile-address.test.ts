@@ -54,6 +54,7 @@ describe('routeProfile', () => {
         expect(routeProfile('cruising', path, true), path).toEqual({
           action: 'redirect',
           to: '/pepe_88',
+          locale,
         });
         // Not a navigation: served where it is.
         expect(routeProfile('cruising', path, false), path).toEqual(pass);
@@ -114,7 +115,8 @@ function pageNames(): string[] {
     readdirSync(join(root, path), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name);
-  for (const app of Object.keys(PROFILE_ROUTES)) {
+  // Every app's pages: their profiles come later, and a name taken now would block them.
+  for (const app of NEOQLICK_APPS) {
     for (const name of dirs(`src/app/[locale]/${app}`)) names.add(name);
   }
   for (const name of dirs('src/app/[locale]')) names.add(name);

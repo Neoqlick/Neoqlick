@@ -252,14 +252,20 @@ async function route(request: NextRequest): Promise<NextResponse> {
     // The old addresses and the other cases of one name are permanent; the language switch is
     // not (it depends on the language chosen).
     const response = NextResponse.redirect(target, profile.action === 'redirect' ? 308 : 307);
-    if (profile.action === 'language') {
-      response.cookies.set('NEXT_LOCALE', profile.locale, {
+    // The language belongs to a person opening an address, not to the router's prefetches and
+    // revalidations (`sec-fetch-dest: empty`), which would overwrite a language just left. A
+    // session cookie, as next-intl's.
+    const locale = profile.locale;
+    if (locale && (!dest || dest === 'document')) {
+      response.cookies.set('NEXT_LOCALE', locale, {
         path: '/',
         sameSite: 'lax',
-        maxAge: 60 * 60 * 24 * 365,
         secure: protocol === 'https:',
       });
     }
+    // A cached redirect would skip the cookie, and would outlive a page named like a member.
+    response.headers.set('Cache-Control', 'no-store');
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
     return response;
   }
 
@@ -288,7 +294,10 @@ async function route(request: NextRequest): Promise<NextResponse> {
     const url = request.nextUrl.clone();
     url.pathname = webapp.to;
     const routed = new NextRequest(url, request);
-    return rewritten(await handle(routed), url, routed.headers);
+    const response = rewritten(await handle(routed), url, routed.headers);
+    // Profiles are for members: robots.txt's `/*/members` no longer covers their addresses.
+    if (profile.action === 'profile') response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    return response;
   }
   return handle(request);
 }
