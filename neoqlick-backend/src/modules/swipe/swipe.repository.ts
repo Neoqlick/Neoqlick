@@ -12,6 +12,7 @@ import type {
   SwipeReportStatus,
   SwipeTakedownStatus,
 } from '../../generated/prisma/client.js';
+import { isUniqueViolation } from '../../common/unique-violation.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { EntryData } from '../auth/account-profile.service.js';
 import type {
@@ -21,6 +22,7 @@ import type {
   Db,
   ProfileSuspension,
 } from '../adult/adult-app-store.js';
+import { lockPair } from '../adult/pair-lock.js';
 
 const personSelect = { id: true, name: true, email: true } as const;
 
@@ -252,17 +254,17 @@ export class SwipeRepository implements AdultAppStore {
     });
   }
 
-  isBlockedEitherWay(a: string, b: string): Promise<boolean> {
-    return this.prisma.swipeBlock
-      .count({
-        where: {
-          OR: [
-            { blockerId: a, blockedId: b },
-            { blockerId: b, blockedId: a },
-          ],
-        },
-      })
-      .then((count) => count > 0);
+  /** Whether either blocked the other; inside a transaction when `db` is given. */
+  async isBlockedEitherWay(a: string, b: string, db: Pick<Db, 'swipeBlock'> = this.prisma) {
+    const count = await db.swipeBlock.count({
+      where: {
+        OR: [
+          { blockerId: a, blockedId: b },
+          { blockerId: b, blockedId: a },
+        ],
+      },
+    });
+    return count > 0;
   }
 
   // ---- Votes and matches -------------------------------------------------------------------------
@@ -360,19 +362,37 @@ export class SwipeRepository implements AdultAppStore {
       .then((count) => count > 0);
   }
 
-  /** Creates the match of two people; returns null when they already had one. */
+  /**
+   * Creates the match of two people; returns null when they already had one or one blocked the
+   * other. It excludes a block of the same two (the pair's lock, architecture 7) and re-reads the
+   * block inside, so a match never outlives a block, in any order of events.
+   */
   async createMatch(a: string, b: string): Promise<SwipeMatch | null> {
     const [userAId, userBId] = a < b ? [a, b] : [b, a];
-    const existing = await this.prisma.swipeMatch.findUnique({
-      where: { userAId_userBId: { userAId, userBId } },
-    });
-    if (existing) return null;
     try {
-      return await this.prisma.swipeMatch.create({ data: { userAId, userBId } });
-    } catch {
-      // Both liked each other at the same moment: the other request created it.
-      return null;
+      return await this.prisma.$transaction(async (tx) => {
+        await lockPair(tx, a, b);
+        if (await this.isBlockedEitherWay(a, b, tx)) return null;
+        const existing = await tx.swipeMatch.findUnique({
+          where: { userAId_userBId: { userAId, userBId } },
+        });
+        if (existing) return null;
+        return tx.swipeMatch.create({ data: { userAId, userBId } });
+      });
+    } catch (error) {
+      // Only the unique violation (the same match made at the same moment) is not an error.
+      if (isUniqueViolation(error)) return null;
+      throw error;
     }
+  }
+
+  /** The people who blocked `userId` or whom they blocked (the matches with them are unusable). */
+  async blockedPeople(userId: string): Promise<Set<string>> {
+    const rows = await this.prisma.swipeBlock.findMany({
+      where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
+      select: { blockerId: true, blockedId: true },
+    });
+    return new Set(rows.map((row) => (row.blockerId === userId ? row.blockedId : row.blockerId)));
   }
 
   matchesOf(userId: string): Promise<MatchWithPeople[]> {
@@ -396,8 +416,12 @@ export class SwipeRepository implements AdultAppStore {
     return this.prisma.swipeMatch.findUnique({ where: { id } });
   }
 
-  deleteMatch(id: string): Promise<SwipeMatch> {
-    return this.prisma.swipeMatch.delete({ where: { id } });
+  /** Ends a match under the pair's lock, so a message sent meanwhile is a 404, not a FK error. */
+  async deleteMatch(match: SwipeMatch): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await lockPair(tx, match.userAId, match.userBId);
+      await tx.swipeMatch.deleteMany({ where: { id: match.id } });
+    });
   }
 
   /** Messages from `senderId` in a match after `since` (unread ones). */
@@ -430,18 +454,26 @@ export class SwipeRepository implements AdultAppStore {
       .then((items) => items.toReversed());
   }
 
+  /**
+   * Adds a message; null when the match is gone or one of the two blocked the other, checked under
+   * the pair's lock so a message never lands after a block (architecture 7).
+   */
   async addMessage(match: SwipeMatch, senderId: string, text: string, now: Date) {
     const readField = match.userAId === senderId ? { readAAt: now } : { readBAt: now };
-    const [message] = await this.prisma.$transaction([
-      this.prisma.swipeMessage.create({
+    return this.prisma.$transaction(async (tx) => {
+      await lockPair(tx, match.userAId, match.userBId);
+      if (await this.isBlockedEitherWay(match.userAId, match.userBId, tx)) return null;
+      const alive = await tx.swipeMatch.count({ where: { id: match.id } });
+      if (alive === 0) return null;
+      const message = await tx.swipeMessage.create({
         data: { matchId: match.id, senderId, text, createdAt: now },
-      }),
-      this.prisma.swipeMatch.update({
+      });
+      await tx.swipeMatch.update({
         where: { id: match.id },
         data: { lastMessageAt: now, ...readField },
-      }),
-    ]);
-    return message;
+      });
+      return message;
+    });
   }
 
   /** Messages each person has sent in a match. */

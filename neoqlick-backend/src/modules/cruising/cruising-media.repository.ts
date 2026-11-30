@@ -7,6 +7,8 @@ import type {
   Prisma,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { lockPair } from '../adult/pair-lock.js';
+import { blockedBetween } from './cruising.repository.js';
 import { isSuspended } from './cruising.rules.js';
 import { ADMIN_LIST_LIMIT } from './cruising.schemas.js';
 
@@ -221,13 +223,23 @@ export class CruisingMediaRepository {
     return (await this.prisma.cruisingAlbumGrant.count({ where: { ownerId, granteeId } })) > 0;
   }
 
-  /** Shares the owner's private album; true when it is new (not shared already). */
-  async grant(ownerId: string, granteeId: string, now: Date): Promise<boolean> {
-    const { count } = await this.prisma.cruisingAlbumGrant.createMany({
-      data: [{ ownerId, granteeId, createdAt: now }],
-      skipDuplicates: true,
+  /**
+   * Shares the owner's private album; true when it is new (not shared already), null when the two
+   * are blocked or have no conversation any more. Under the pair's lock, so a grant never outlives
+   * a block (architecture 7).
+   */
+  async grant(ownerId: string, granteeId: string, now: Date): Promise<boolean | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await lockPair(tx, ownerId, granteeId);
+      if (await blockedBetween(tx, ownerId, granteeId)) return null;
+      const [userAId, userBId] = ownerId < granteeId ? [ownerId, granteeId] : [granteeId, ownerId];
+      if ((await tx.cruisingConversation.count({ where: { userAId, userBId } })) === 0) return null;
+      const { count } = await tx.cruisingAlbumGrant.createMany({
+        data: [{ ownerId, granteeId, createdAt: now }],
+        skipDuplicates: true,
+      });
+      return count > 0;
     });
-    return count > 0;
   }
 
   async revoke(ownerId: string, granteeId: string): Promise<void> {

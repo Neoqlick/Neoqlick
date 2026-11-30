@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { lockPair } from '../adult/pair-lock.js';
+import { blockedBetween } from './cruising.repository.js';
 import type { NotificationData, NotificationKind } from './cruising-notifications.rules.js';
 
 /** What names a member in a list of winks or visitors. */
@@ -124,8 +126,13 @@ export class CruisingNotificationsRepository {
     );
   }
 
+  /** Records a wink; null when one blocked the other (under the pair's lock, architecture 7). */
   createWink(senderId: string, recipientId: string, now: Date) {
-    return this.prisma.cruisingWink.create({ data: { senderId, recipientId, createdAt: now } });
+    return this.prisma.$transaction(async (tx) => {
+      await lockPair(tx, senderId, recipientId);
+      if (await blockedBetween(tx, senderId, recipientId)) return null;
+      return tx.cruisingWink.create({ data: { senderId, recipientId, createdAt: now } });
+    });
   }
 
   /** The winks a member received since `since`, newest first, not from `excludeIds`. */

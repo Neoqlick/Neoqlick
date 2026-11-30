@@ -331,30 +331,4 @@ export class AdultRepository {
   setPhotoKey(userId: string, photoKey: string) {
     return this.prisma.adultVerification.update({ where: { userId }, data: { photoKey } });
   }
-
-  /**
-   * Pairs blocked in any app (a < b) that still have something a block ends between them: a Swipe
-   * match, a Cruising conversation or album grant, or a video chat like. Up to `take`.
-   */
-  async blockedPairsToClear(take: number): Promise<Array<{ a: string; b: string }>> {
-    return this.prisma.$queryRaw<Array<{ a: string; b: string }>>`
-      WITH pairs AS (
-        SELECT DISTINCT LEAST(blocker_id, blocked_id) AS a, GREATEST(blocker_id, blocked_id) AS b
-        FROM (
-          SELECT blocker_id, blocked_id FROM cruising_blocks
-          UNION ALL SELECT blocker_id, blocked_id FROM swipe_blocks
-          UNION ALL SELECT blocker_id, blocked_id FROM videochat_blocks
-        ) blocks
-      )
-      SELECT p.a::text AS a, p.b::text AS b FROM pairs p
-      WHERE EXISTS (SELECT 1 FROM swipe_matches m WHERE m.user_a_id = p.a AND m.user_b_id = p.b)
-         OR EXISTS (SELECT 1 FROM cruising_conversations c
-                    WHERE c.user_a_id = p.a AND c.user_b_id = p.b)
-         OR EXISTS (SELECT 1 FROM cruising_album_grants g
-                    WHERE (g.owner_id = p.a AND g.grantee_id = p.b)
-                       OR (g.owner_id = p.b AND g.grantee_id = p.a))
-         OR EXISTS (SELECT 1 FROM videochat_likes l
-                    WHERE (l.from_id = p.a AND l.to_id = p.b) OR (l.from_id = p.b AND l.to_id = p.a))
-      LIMIT ${take}`;
-  }
 }

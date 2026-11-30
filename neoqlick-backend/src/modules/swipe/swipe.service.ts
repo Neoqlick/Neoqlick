@@ -327,6 +327,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         if (readAt && readAt >= match.lastMessageAt) continue;
         // Told already, and they haven't read since.
         if (notifiedAt && (!readAt || notifiedAt > readAt)) continue;
+        if (await this.repository.isBlockedEitherWay(match.userAId, match.userBId)) continue;
         await this.repository.markNotified(match, reader, now);
         await this.notifyUser(reader, 'unread', null, now);
         sent += 1;
@@ -622,12 +623,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     await this.allowedProfile(userId, now);
     const { partnerId } = await this.myMatch(userId, matchId);
     const partner = await this.repository.findProfile(partnerId);
-    if (
-      isSuspended(partner, now) ||
-      (await this.repository.isBlockedEitherWay(userId, partnerId))
-    ) {
-      return [];
-    }
+    if (isSuspended(partner, now)) return [];
     return (await this.repository.albumOf(partnerId)).map((photo) => ({
       id: photo.id,
       ref: photo.ref,
@@ -765,7 +761,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       void this.notifyUser(photo.ownerId, 'match', null, now);
       return { match: { id: match.id, nickname: photo.owner.swipeProfile?.nickname ?? '—' } };
     }
-    if (loves && !(await this.repository.hasMatch(userId, photo.ownerId))) {
+    if (
+      loves &&
+      !(await this.repository.hasMatch(userId, photo.ownerId)) &&
+      !(await this.repository.isBlockedEitherWay(userId, photo.ownerId))
+    ) {
       void this.notifyUser(photo.ownerId, 'loved', null, now);
     }
     return { match: null };
@@ -800,7 +800,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   async matches(userId: string): Promise<MatchView[]> {
-    const matches = await this.repository.matchesOf(userId);
+    const blocked = await this.repository.blockedPeople(userId);
+    const matches = (await this.repository.matchesOf(userId)).filter(
+      (match) => !blocked.has(match.userAId === userId ? match.userBId : match.userAId),
+    );
     const partners = matches.map((match) => (match.userAId === userId ? match.userB : match.userA));
     const partnerIds = partners.map((partner) => partner.id);
     const [photos, albums] = await Promise.all([
@@ -833,12 +836,22 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     );
   }
 
-  private async myMatch(userId: string, matchId: string) {
+  /**
+   * A match I am in. A block either way makes it 404 (if one survived, it is as if it did not
+   * exist), except where `allowBlocked`: leaving it, blocking again and reporting it, so a person
+   * can still end it and hand over what the other wrote.
+   */
+  private async myMatch(userId: string, matchId: string, allowBlocked = false) {
     const match = await this.repository.findMatch(matchId);
     if (!match || (match.userAId !== userId && match.userBId !== userId)) {
       throw new NotFoundException('Match not found');
     }
-    return { match, partnerId: match.userAId === userId ? match.userBId : match.userAId };
+    const partnerId = match.userAId === userId ? match.userBId : match.userAId;
+    // A block either way ends the match: if one survived, it is as if it did not exist.
+    if (!allowBlocked && (await this.repository.isBlockedEitherWay(userId, partnerId))) {
+      throw new NotFoundException('Match not found');
+    }
+    return { match, partnerId };
   }
 
   /** The chat's messages (after `after`, or the last 100); marks them read. */
@@ -879,6 +892,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       }
     }
     const message = await this.repository.addMessage(match, userId, text, now);
+    // Gone or blocked since it was opened.
+    if (!message) throw new NotFoundException('Match not found');
     const key = `${match.id}:${partnerId}`;
     if (now.getTime() - (this.messagePushedAt.get(key) ?? 0) > MESSAGE_PUSH_GAP_MS) {
       this.messagePushedAt.set(key, now.getTime());
@@ -895,13 +910,13 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
   /** Ends a match: the chat is deleted for both. */
   async unmatch(userId: string, matchId: string): Promise<void> {
-    const { match } = await this.myMatch(userId, matchId);
-    await this.repository.deleteMatch(match.id);
+    const { match } = await this.myMatch(userId, matchId, true);
+    await this.repository.deleteMatch(match);
   }
 
   /** Blocks the other person of a match: the match ends and neither sees the other again. */
   async blockMatch(userId: string, matchId: string): Promise<void> {
-    const { partnerId } = await this.myMatch(userId, matchId);
+    const { partnerId } = await this.myMatch(userId, matchId, true);
     // Shared in the three 18+ apps (decision 112).
     await this.safety.block(userId, partnerId, 'SWIPE');
   }
@@ -934,7 +949,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       // The reporter doesn't see it again.
       await this.repository.vote(userId, photo, false);
     } else {
-      const { match, partnerId } = await this.myMatch(userId, input.matchId as string);
+      const { match, partnerId } = await this.myMatch(userId, input.matchId as string, true);
       reportedId = partnerId;
       transcript = (await this.repository.lastMessages(match.id, TRANSCRIPT_LINES)).map(
         (message) => ({
