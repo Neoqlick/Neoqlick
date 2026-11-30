@@ -165,11 +165,16 @@ describe('the header links (from 64rem)', () => {
   });
 
   it('are always links of the drawer too, with messages that exist', () => {
-    for (const config of [
-      cruisingMenu('en', { signedIn: true, entered: true }),
-      swipeMenu('en', { signedIn: true, entered: true }),
-      videochatMenu('en', { signedIn: true, entered: true }),
-    ]) {
+    const states = [
+      { signedIn: false },
+      { signedIn: true },
+      { signedIn: true, entered: true },
+    ];
+    for (const config of states.flatMap((state) => [
+      cruisingMenu('en', state),
+      swipeMenu('en', state),
+      videochatMenu('en', state),
+    ])) {
       const drawer = config.sections.flatMap((section) => section.items);
       for (const item of config.main) {
         expect(drawer).toContainEqual(item);
