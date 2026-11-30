@@ -223,9 +223,10 @@ docker compose -f docker-compose.prod.yml start api web
 are deleted when they end must not survive in a dump). `swipe_held_cases` stays in on purpose (held
 evidence, architecture 6.2.1.14). A table that does not exist yet is not an error. The script is
 bind-mounted: a running `backup` container keeps the old one until it is recreated. So check the
-script the container has loaded, which is the only check that means something before the tables exist:
+script the container has loaded, which is the only check that means something before the tables exist (as `nqadmin`, who can read `.env`):
 
 ```bash
+sudo -iu nqadmin
 cd /srv/neoqlick
 docker compose -f docker-compose.prod.yml up -d --force-recreate backup    # picks up the new script; dumps at once
 docker compose -f docker-compose.prod.yml exec backup sh -c 'grep -o exclude-table-data /usr/local/bin/backup.sh | wc -l'   # 4
@@ -280,9 +281,9 @@ already routed to this stack), so the sites the server has today keep their logs
 you do the steps below.
 
 **Owner's steps for Swipe's Flash (on the server, as a user with sudo).** This pull request changes
-only `deploy/` and docs, so it triggers no CI and no Deploy: it reaches the server with the next
+only `deploy/`, `docker-compose.prod.yml` and docs, so it triggers no CI and no Deploy: it reaches the server with the next
 release (or Actions > Deploy > Run workflow). **Do step 2 only after that**: it reads a file of the
-repository on the server (`git -C /srv/neoqlick log -1 --oneline -- deploy/nginx/swipe-flash.conf.inc`
+repository on the server (`sudo -u nqadmin git -C /srv/neoqlick log -1 --oneline -- deploy/nginx/swipe-flash.conf.inc`
 must print the commit). Nothing here is needed for the release itself.
 
 1. The folder and the rotation, from the branch's `deploy/setup-server.sh` (copy it as in section B).

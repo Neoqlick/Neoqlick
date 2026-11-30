@@ -294,7 +294,7 @@ if [ "$DRY_RUN" -eq 0 ]; then
   chown "root:$LOG_GROUP" "$LOG_DIR"
   chmod 750 "$LOG_DIR"
   for existing in "$LOG_DIR"/*.log; do
-    if [ -e "$existing" ]; then chown "$LOG_USER" "$existing"; fi
+    if [ -e "$existing" ]; then chown -h "$LOG_USER" "$existing"; fi
   done
 fi
 # The master process is told to reopen the files with USR1 on its pid file: that doesn't re-read

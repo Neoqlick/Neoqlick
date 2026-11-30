@@ -68,7 +68,7 @@ ensure_log_dir() {
   chown "root:$log_group" "$log_dir"
   chmod 750 "$log_dir"
   for existing in "$log_dir"/*.log; do
-    if [ -e "$existing" ]; then chown "$log_user" "$existing"; fi
+    if [ -e "$existing" ]; then chown -h "$log_user" "$existing"; fi
   done
 }
 
