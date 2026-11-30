@@ -47,7 +47,7 @@ export async function AppShell({
             <Avatar file={user.avatar} name={user.name} size="sm" />
             {t('signedInAs', { name: user.name })}
           </span>
-          <ThemeChoice locale={locale} />
+          <ThemeChoice locale={locale} className={styles.themeSide} />
           <div className={styles.userActions}>
             <LocaleSwitcher locales={locales} />
             <form action={logoutAction}>
@@ -61,6 +61,8 @@ export async function AppShell({
       </aside>
       <main id="app-main" className={styles.main}>
         <div className={styles.content}>{children}</div>
+        {/* Where the sidebar is a header, the theme moves here, out of its crowded row. */}
+        <ThemeChoice locale={locale} className={styles.themeFoot} />
       </main>
     </div>
   );
