@@ -16,7 +16,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags, type ApiBodyOptions } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
@@ -48,6 +48,9 @@ import {
   type UploadFields,
   type VoteInput,
 } from './swipe.schemas.js';
+import { SwipeFlashService, type MyFlashView } from './swipe-flash.service.js';
+import { publishFlashSchema, type PublishFlashInput } from './swipe-flash.schemas.js';
+import { SocialFeatureGate } from './swipe-social.gate.js';
 import { SwipePushService } from './swipe-push.service.js';
 import { SwipeSocialService, type SocialStatus } from './swipe-social.service.js';
 import {
@@ -61,6 +64,20 @@ import {
   type PhotoFile,
   type SwipeStatus,
 } from './swipe.service.js';
+
+const flashBody: ApiBodyOptions = {
+  schema: {
+    type: 'object',
+    required: ['file', 'consent', 'ackScreenshots', 'viewMode', 'audience'],
+    properties: {
+      file: { type: 'string', format: 'binary' },
+      consent: { type: 'string', enum: ['true'] },
+      ackScreenshots: { type: 'string', enum: ['true'] },
+      viewMode: { type: 'string', enum: ['WINDOW', 'ONCE'] },
+      audience: { type: 'string', enum: ['DECK', 'MATCHES'] },
+    },
+  },
+};
 
 const fileBody = {
   schema: {
@@ -84,6 +101,7 @@ export class SwipeController {
     private readonly swipe: SwipeService,
     private readonly push: SwipePushService,
     private readonly social: SwipeSocialService,
+    private readonly flashes: SwipeFlashService,
   ) {}
 
   /** The VAPID key this browser subscribes with; null while notifications are off. */
@@ -178,6 +196,24 @@ export class SwipeController {
     @Body({ schema: uploadFieldsSchema }) fields: UploadFields,
   ): Promise<MyPhotoView> {
     return this.swipe.uploadPhoto(user.id, file?.buffer, new Date(), fields.album === 'true');
+  }
+
+  /**
+   * Publishes a Flash (6.2.1): `consent` and `ackScreenshots` are the two ticks ("true"); it
+   * answers 404 while Flash is off for the caller.
+   */
+  @Post('flashes')
+  @SocialFeatureGate('FLASH')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody(flashBody)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
+  publishFlash(
+    @CurrentUser() user: AuthUser,
+    @UploadedFile() file: { buffer: Buffer } | undefined,
+    @Body({ schema: publishFlashSchema }) fields: PublishFlashInput,
+  ): Promise<MyFlashView> {
+    return this.flashes.publish(user.id, file?.buffer, fields);
   }
 
   /** Moves a photo into (`album: true`) or out of the private album. */

@@ -176,6 +176,12 @@ export class SwipeSocialService {
     return needsLaunchOk(stage) && !this.isLaunchConfirmed(feature) ? 'TEAM' : stage;
   }
 
+  /** The feature's own stage that applies now: OFF while it is not ready or is killed. */
+  async stageOf(feature: SocialFeature): Promise<SocialStage> {
+    if (this.isDisabled(feature)) return 'OFF';
+    return this.effective(feature, (await this.snapshot()).stages[feature]);
+  }
+
   /** The highest stage the feature has anywhere: Flash's own, Now's best city under its ceiling. */
   private async reach(feature: SocialFeature): Promise<SocialStage> {
     if (this.isDisabled(feature)) return 'OFF';
