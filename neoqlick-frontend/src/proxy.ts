@@ -31,10 +31,18 @@ import {
 } from './lib/account-host';
 import { routeAdmin } from './lib/admin-host';
 import { classifyHost } from './lib/hosts';
-import { hostApp, localeRedirect, requestLocales } from './lib/locales';
+import { hostApp, localeOf, localeRedirect, requestLocales } from './lib/locales';
+import { routeProfile, type ProfileRoute } from './lib/profile-address';
 import { cspHeaders, makeNonce, type CspContext } from './lib/security-headers';
 import { SSO_COOKIE_MAX_AGE, routeSignIn, ssoClientForHost, startSso } from './lib/sso';
-import { WEBAPPS, routePortal, routeWebapp, webappForHost, webappHost } from './lib/webapps';
+import {
+  WEBAPPS,
+  routePortal,
+  routeWebapp,
+  webappForHost,
+  webappHost,
+  type WebappRoute,
+} from './lib/webapps';
 
 // The portal, the account host and Cruising speak six languages, every other host two: each has
 // its own locale routing, so a visitor's browser language or cookie never sends an app to /fr.
@@ -54,6 +62,19 @@ function handleI18nRouting(request: NextRequest): NextResponse {
     request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || request.headers.get('host');
   const all = requestLocales(request.nextUrl.pathname, hostApp(host)).length > SITE_LOCALES.length;
   return (all ? cruisingI18nRouting : siteI18nRouting)(request);
+}
+
+/**
+ * The language a request without one is served in: the host's own choice (the `NEXT_LOCALE`
+ * cookie, then `Accept-Language`, then English), which is what next-intl redirects it to.
+ */
+function negotiatedLocale(request: NextRequest): string {
+  const location = handleI18nRouting(request).headers.get('location');
+  try {
+    return (location && localeOf(new URL(location, request.url).pathname)?.locale) || 'en';
+  } catch {
+    return 'en';
+  }
 }
 
 /** The visitor's host and protocol (behind Nginx the request URL says http://localhost). */
@@ -222,14 +243,39 @@ async function route(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  const webapp =
-    sso && isAccountHost(host)
-      ? routeAccount(pathname, host, protocol, navigation)
-      : kind === 'admin'
-        ? routeAdmin(pathname, host, protocol, navigation)
-        : kind === 'portal'
-          ? routePortal(pathname, host, protocol, navigation)
-          : routeWebapp(pathname, host, protocol, navigation);
+  // A member's profile is at `<app host>/<username>` (architecture 4.2).
+  const profile: ProfileRoute =
+    kind === 'app' ? routeProfile(webappForHost(host), pathname, navigation) : { action: 'pass' };
+  if (profile.action === 'redirect' || profile.action === 'language') {
+    const target = new URL(profile.to, `${protocol}//${host}`);
+    target.search = search;
+    // The old addresses and the other cases of one name are permanent; the language switch is
+    // not (it depends on the language chosen).
+    const response = NextResponse.redirect(target, profile.action === 'redirect' ? 308 : 307);
+    if (profile.action === 'language') {
+      response.cookies.set('NEXT_LOCALE', profile.locale, {
+        path: '/',
+        sameSite: 'lax',
+        maxAge: 60 * 60 * 24 * 365,
+        secure: protocol === 'https:',
+      });
+    }
+    return response;
+  }
+
+  const webapp: WebappRoute =
+    profile.action === 'profile'
+      ? {
+          action: 'rewrite',
+          to: `/${negotiatedLocale(request)}/${profile.app}/${profile.route}/${profile.name}`,
+        }
+      : sso && isAccountHost(host)
+        ? routeAccount(pathname, host, protocol, navigation)
+        : kind === 'admin'
+          ? routeAdmin(pathname, host, protocol, navigation)
+          : kind === 'portal'
+            ? routePortal(pathname, host, protocol, navigation)
+            : routeWebapp(pathname, host, protocol, navigation);
   if (webapp.action === 'redirect') {
     const target = new URL(webapp.to, `${protocol}//${host}`);
     target.search = search;
@@ -335,7 +381,8 @@ export const config = {
   // body up to `experimental.proxyClientMaxBodySize` and cuts the rest, so a 100 MB video must
   // reach its route handler without passing here (the handler streams it to the API). The route
   // is called by its own address, so it needs no rewrite; it checks the session itself.
+  // `api` and the others are matched as whole segments: a username may start with one (`apiary`).
   matcher: [
-    '/((?!api|site-draft|_next|_vercel|(?:en|es|fr|de|it|pt)/cruising/api/media$|.*\\..*).*)',
+    '/((?!(?:api|site-draft|_next|_vercel)(?:/|$)|(?:en|es|fr|de|it|pt)/cruising/api/media$|.*\\..*).*)',
   ],
 };

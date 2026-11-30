@@ -13,7 +13,7 @@ import { Link } from '@/i18n/navigation';
 import { getMyCruisingMedia } from '@/lib/api/cruising';
 import { getMyTimer } from '@/lib/api/cruising-safety';
 import { accountUrl } from '@/lib/account-links';
-import { memberHref } from '@/lib/cruising';
+import { profileHref } from '@/lib/profile-address';
 import { meHref, meSections, PROFILE_GAPS, profileCompleteness } from '@/lib/cruising-profile';
 import { loadMe, MeFrame, meMetadata } from './shell';
 
@@ -130,7 +130,12 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
               }}
             >
               <p>
-                <Button href={memberHref(profile.nickname)} variant="outline" size="sm">
+                <Button
+                  href={profileHref('cruising', profile.nickname).href}
+                  external={profileHref('cruising', profile.nickname).short}
+                  variant="outline"
+                  size="sm"
+                >
                   {t('viewProfile')}
                 </Button>
               </p>

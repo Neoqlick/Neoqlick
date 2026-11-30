@@ -3,9 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import type { RoomSendResult } from '@/app/[locale]/cruising/room-actions';
-import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import { memberHref } from '@/lib/cruising';
 import {
   mergeRoomMessages,
   postingRefusalKey,
@@ -21,6 +19,7 @@ import chat from './Cruising.module.css';
 import { RoomReport } from './RoomReport';
 import styles from './CruisingRooms.module.css';
 import { VerifiedBadge } from './VerifiedBadge';
+import { MemberLink } from '@/components/cruising/MemberLink';
 
 type RoomChatProps = {
   locale: AppLocale;
@@ -132,9 +131,9 @@ export function RoomChat({
               {message.mine ? (
                 <span className={styles.author}>{t('you')}</span>
               ) : (
-                <Link href={memberHref(message.nickname)} className={styles.author}>
+                <MemberLink nickname={message.nickname} className={styles.author}>
                   {message.nickname}
-                </Link>
+                </MemberLink>
               )}
               {message.verified ? <VerifiedBadge label={tv('label')} help={tv('help')} /> : null}
               <time dateTime={message.at}>{time(message.at)}</time>

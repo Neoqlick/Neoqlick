@@ -15,7 +15,6 @@ import {
   listCruisingWinks,
 } from '@/lib/api/cruising-notifications';
 import { requireUser } from '@/lib/auth/session';
-import { memberHref } from '@/lib/cruising';
 import { meHref } from '@/lib/cruising-profile';
 import {
   isNotificationKind,
@@ -35,6 +34,7 @@ import { Tabs } from '@/components/ui/Tabs';
 import { startConversationAction } from '../actions';
 import { CruisingGate } from '../Gate';
 import { markAllReadAction, winkAction } from '../notifications-actions';
+import { MemberLink } from '@/components/cruising/MemberLink';
 
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -171,9 +171,9 @@ async function WinksView({ locale, hasNickname }: { locale: AppLocale; hasNickna
             <li key={wink.nickname} className={`${card.card} ${styles.notificationItem}`}>
               <span>
                 <MemberName locale={locale} member={{ ...wink, coverId: null }}>
-                  <Link href={memberHref(wink.nickname)} className={adult.inlineLink}>
+                  <MemberLink nickname={wink.nickname} className={adult.inlineLink}>
                     {wink.nickname}
-                  </Link>
+                  </MemberLink>
                 </MemberName>{' '}
                 <time dateTime={wink.at} className={adult.muted}>
                   {formatDateTime(wink.at, locale)}
@@ -229,9 +229,9 @@ async function VisitorsView({ locale }: { locale: AppLocale }) {
             {visits.items.map((visitor) => (
               <li key={visitor.nickname} className={`${card.card} ${styles.notificationItem}`}>
                 <MemberName locale={locale} member={{ ...visitor, coverId: null }}>
-                  <Link href={memberHref(visitor.nickname)} className={adult.inlineLink}>
+                  <MemberLink nickname={visitor.nickname} className={adult.inlineLink}>
                     {visitor.nickname}
-                  </Link>
+                  </MemberLink>
                 </MemberName>
                 <time dateTime={visitor.at} className={adult.muted}>
                   {formatDateTime(visitor.at, locale)}
