@@ -1686,6 +1686,7 @@
     "reportsAgainst": "{count, plural, =0 {sin denuncias} one {# denuncia} other {# denuncias}}",
     "reported": "Denunciado",
     "reporter": "Denunciante",
+    "reporterDeleted": "Cuenta eliminada",
     "suspendedNow": "suspendido",
     "noSuspension": "Sin suspensión",
     "photoStatus": {

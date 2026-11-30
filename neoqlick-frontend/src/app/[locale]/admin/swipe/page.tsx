@@ -26,6 +26,7 @@ import {
 } from '@/lib/api/swipe';
 import { firstParam, formatDateTime } from '@/lib/format';
 import { liftAction, photoAction, reportAction, takedownAction } from './actions';
+import { reporterLine } from '@/lib/swipe-reporter';
 import swipe from './swipe-admin.module.css';
 
 type PageProps = {
@@ -177,8 +178,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                   <AlsoReported data={report.reported.alsoReported} />
                 </p>
                 <p className={styles.muted}>
-                  {t('reporter')}: {report.reporter.nickname ?? report.reporter.name} ·{' '}
-                  {report.reporter.email}
+                  {t('reporter')}: {reporterLine(report.reporter) ?? t('reporterDeleted')}
                 </p>
                 {report.details ? <p className={styles.prewrap}>{report.details}</p> : null}
                 {report.transcript.length > 0 ? (
