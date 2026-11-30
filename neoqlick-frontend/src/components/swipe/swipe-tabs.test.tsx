@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { APP_NAMESPACES, BASE_CLIENT_NAMESPACES } from '@/i18n/client-namespaces';
 import { AppFrame } from '@/components/layout/AppFrame';
 import {
   cruisingMenu,
@@ -20,10 +21,10 @@ const frame = css('../layout/AppFrame.module.css');
 describe('the bottom bar styles', () => {
   it('keeps a focused control clear of the bar, under 64rem and only where the bar is drawn', () => {
     const rule =
-      /@media \(max-width: 63\.999rem\) \{[\s\S]*?scroll-padding-bottom: calc\(\s*3\.5rem \+ 1px \+ env\(safe-area-inset-bottom, 0px\) \+ var\(--space-4\)\s*\)/;
+      /@media \(max-width: 63\.999rem\) and \(min-height: 20\.001rem\) \{[\s\S]*?scroll-padding-bottom: calc\(\s*3\.5rem \+ 1px \+ env\(safe-area-inset-bottom, 0px\) \+ var\(--space-4\)\s*\)/;
     expect(frame).toMatch(rule);
     // Only when the frame has the bar and the page does not hide it (the chat).
-    expect(frame).toContain(':global(html):has(.withTabbar:not(:has([data-tabbar-hidden])))');
+    expect(frame).toContain(':global(html):has(.withTabbar):not(:has([data-tabbar-hidden])) {');
   });
 
   it('hides on focus only on touch screens and only for text-like fields', () => {
@@ -40,7 +41,32 @@ describe('the bottom bar styles', () => {
   it('is in the flow in a very short window, keeps the focus ring inside and is not printed', () => {
     expect(bar).toMatch(/@media \(max-height: 20rem\) \{\s*\.bar \{\s*position: static;/);
     expect(bar).toMatch(/\.link:focus-visible \{\s*outline-offset: -3px;/);
-    expect(frame).toMatch(/@media \(max-height: 20rem\)/);
+    // Nothing is reserved in a window that short: the room's media query has a minimum height.
+    expect(frame).not.toMatch(/@media \(max-height: 20rem\)/);
+  });
+
+  it('never nests :has( in a selector (browsers drop the whole rule)', () => {
+    for (const source of [frame, bar]) {
+      const selectors = source
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .split(/[{}]/)
+        .filter((_, index) => index % 2 === 0)
+        .map((part) => part.trim())
+        .filter((part) => part && !part.startsWith('@'));
+      expect(selectors.length).toBeGreaterThan(5);
+      for (const selector of selectors) {
+        // Walk the brackets: inside a :has( argument, another :has( is invalid.
+        const open: boolean[] = [];
+        for (let i = 0; i < selector.length; i++) {
+          if (selector.startsWith(':has(', i)) {
+            expect(open.includes(true), selector).toBe(false);
+            open.push(true);
+            i += 4;
+          } else if (selector[i] === '(') open.push(false);
+          else if (selector[i] === ')') open.pop();
+        }
+      }
+    }
   });
 });
 
@@ -134,5 +160,7 @@ describe('the social flags', () => {
   it('keep the new strings out of the namespaces the client receives', () => {
     expect(Object.keys(en.SwipeTabs)).toEqual(['now', 'create', 'label']);
     expect(Object.keys(es.SwipeTabs)).toEqual(['now', 'create', 'label']);
+    expect(BASE_CLIENT_NAMESPACES as readonly string[]).not.toContain('SwipeTabs');
+    expect(APP_NAMESPACES.swipe as readonly string[]).not.toContain('SwipeTabs');
   });
 });
