@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { AdultModule } from '../adult/adult.module.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { SwipeFlashRepository } from './swipe-flash.repository.js';
+import { DEFAULT_FLASH_LIMITS, FLASH_LIMITS } from './swipe-flash.rules.js';
+import { SwipeFlashService } from './swipe-flash.service.js';
 import { SwipeSocialAdminController } from './swipe-social-admin.controller.js';
 import { SocialGateGuard } from './swipe-social.gate.js';
 import { SwipeSocialRepository } from './swipe-social.repository.js';
@@ -11,7 +14,7 @@ import { SwipePushService } from './swipe-push.service.js';
 import { SwipeController, SwipePublicController } from './swipe.controller.js';
 import { SwipeRepository } from './swipe.repository.js';
 import { SwipeService } from './swipe.service.js';
-import { SwipeStorage } from './swipe.storage.js';
+import { FlashStorage, SwipeStorage } from './swipe.storage.js';
 
 /** Swipe at swipe.neoqlick.com (architecture 4.10). */
 @Module({
@@ -27,6 +30,10 @@ import { SwipeStorage } from './swipe.storage.js';
     SwipePushService,
     SwipeRepository,
     SwipeStorage,
+    FlashStorage,
+    SwipeFlashService,
+    SwipeFlashRepository,
+    { provide: FLASH_LIMITS, useValue: { ...DEFAULT_FLASH_LIMITS } },
     SwipeSocialService,
     SwipeSocialRepository,
     SocialGateGuard,
