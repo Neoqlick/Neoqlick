@@ -272,6 +272,7 @@
   background: var(--surface-soft);
 }
 
+.primary[aria-disabled='true'],
 .primary:disabled,
 .secondary:disabled,
 .danger:disabled {
