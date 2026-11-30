@@ -11,6 +11,12 @@ const LeafletCityMap = dynamic(() => import('./LeafletCityMap'), {
 });
 
 /** The map of a city's places; the list under it says the same in text. */
-export function CityMap(props: { spots: CruisingSpotSummary[]; spotBase: string; label: string }) {
+export function CityMap(props: {
+  spots: CruisingSpotSummary[];
+  active?: Record<string, number>;
+  alerts?: Record<string, number>;
+  spotBase: string;
+  label: string;
+}) {
   return <LeafletCityMap {...props} />;
 }

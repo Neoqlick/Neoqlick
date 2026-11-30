@@ -390,7 +390,9 @@
       "tagsChosen": "{count, plural, one {Como é · # escolhido} other {Como é · # escolhidos}}",
       "tagsLegend": "Mostrar só locais com todas estas",
       "groupLabel": "{count, plural, one {# local, amplia} other {# locais, amplia}}",
+      "groupDetails": "{count, plural, one {# local} other {# locais}} ({details}), amplia",
       "stackLabel": "{count, plural, one {# local no mesmo ponto, mostrar a lista} other {# locais no mesmo ponto, mostrar a lista}}",
+      "stackDetails": "{count, plural, one {# local} other {# locais}} no mesmo ponto ({details}), mostrar a lista",
       "stackTitle": "{count, plural, one {# local aqui} other {# locais aqui}}"
     },
     "search": {

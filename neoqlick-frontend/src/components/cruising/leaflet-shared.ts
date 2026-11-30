@@ -1,13 +1,13 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { WORLD_VIEW, type CruisingSpotType, type MapBounds } from '@/lib/cruising';
-import { FIT_MAX_ZOOM, MAP_MAX_ZOOM, MAP_MIN_ZOOM } from '@/lib/cruising-map';
+import { FIT_MAX_ZOOM, FIT_MIN_ZOOM, MAP_MAX_ZOOM, MAP_MIN_ZOOM } from '@/lib/cruising-map';
 import styles from './Cruising.module.css';
 
 /**
- * What the two Leaflet maps (the big one and a spot's small one) share. Only ever loaded in the
- * browser, by a dynamic import with `ssr: false` (Leaflet reads `window`), and only on /map and
- * the spot pages. Leaflet comes from npm: no CDN (architecture 4.15).
+ * What Cruising's Leaflet maps (the big one, a city's and a spot's) share. Only ever loaded in the
+ * browser, by a dynamic import with `ssr: false` (Leaflet reads `window`), and only on the pages
+ * that show a map. Leaflet comes from npm: no CDN (architecture 4.15).
  */
 
 /** OpenStreetMap's tile server; the Cruising host's CSP allows exactly this host for images. */
@@ -72,11 +72,13 @@ export function createMap(
   });
   if (bounds) {
     const box = L.latLngBounds([bounds.south, bounds.west], [bounds.north, bounds.east]);
-    map.fitBounds(box, { animate: false, maxZoom: FIT_MAX_ZOOM, padding: [24, 24] });
-    // Spots too far apart for the screen at the lowest zoom: open on the world instead of on
-    // the middle of their box, where there may be nothing.
-    if (map.getZoom() <= MAP_MIN_ZOOM && !map.getBounds().contains(box)) {
+    const padding = L.point(24, 24);
+    // Spots so far apart that the box needs less than zoom 3 on this screen (one far outlier, or
+    // a phone): the world view says as much, and the groups say where they are.
+    if (map.getBoundsZoom(box, false, padding) < FIT_MIN_ZOOM) {
       map.setView(WORLD_VIEW.center, WORLD_VIEW.zoom, { animate: false });
+    } else {
+      map.fitBounds(box, { animate: false, maxZoom: FIT_MAX_ZOOM, padding: [24, 24] });
     }
   }
   L.tileLayer(TILE_URL, { maxZoom: MAP_MAX_ZOOM, attribution: TILE_ATTRIBUTION }).addTo(map);

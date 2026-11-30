@@ -390,7 +390,9 @@
       "tagsChosen": "{count, plural, one {Wie es dort ist · # gewählt} other {Wie es dort ist · # gewählt}}",
       "tagsLegend": "Nur Orte mit all diesen Merkmalen zeigen",
       "groupLabel": "{count, plural, one {# Ort, zoome hinein} other {# Orte, zoome hinein}}",
+      "groupDetails": "{count, plural, one {# Ort} other {# Orte}} ({details}), zoome hinein",
       "stackLabel": "{count, plural, one {# Ort am selben Punkt, Liste anzeigen} other {# Orte am selben Punkt, Liste anzeigen}}",
+      "stackDetails": "{count, plural, one {# Ort} other {# Orte}} am selben Punkt ({details}), Liste anzeigen",
       "stackTitle": "{count, plural, one {# Ort hier} other {# Orte hier}}"
     },
     "search": {
