@@ -32,6 +32,5 @@ import { SwipeStorage } from './swipe.storage.js';
     SocialGateGuard,
     { provide: SOCIAL_READY, useValue: READY },
   ],
-  exports: [SwipeSocialService],
 })
 export class SwipeModule {}

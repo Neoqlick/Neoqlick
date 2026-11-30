@@ -21,7 +21,7 @@ export const addInviteSchema = z
   .object({
     feature: socialFeatureSchema,
     userId: z.uuid().optional(),
-    email: z.email().max(254).optional(),
+    email: z.email().trim().toLowerCase().max(254).optional(),
   })
   .refine((value) => (value.userId === undefined) !== (value.email === undefined), {
     message: 'Send userId or email, not both',
@@ -42,7 +42,7 @@ export const importCitiesSchema = z.object({
 });
 export type ImportCitiesInput = z.infer<typeof importCitiesSchema>;
 
-export const cityParamSchema = z.object({ id: z.string().min(4).max(80) });
+export const cityParamSchema = z.object({ id: z.string().regex(/^[A-Z]{2}-[a-z0-9-]{1,80}$/) });
 export type CityParam = z.infer<typeof cityParamSchema>;
 
 export const setCityStageSchema = z.object({ stage: socialStageSchema });

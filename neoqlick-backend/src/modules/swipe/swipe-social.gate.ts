@@ -1,7 +1,9 @@
 import {
+  applyDecorators,
   Injectable,
   NotFoundException,
   SetMetadata,
+  UseGuards,
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
@@ -15,7 +17,7 @@ export const SOCIAL_NEVER_OFF_KEY = 'swipeSocialNeverOff';
 
 /** The route belongs to a social feature: 404 for anyone the switch does not let in. */
 export const SocialFeatureGate = (feature: SocialFeature) =>
-  SetMetadata(SOCIAL_FEATURE_KEY, feature);
+  applyDecorators(SetMetadata(SOCIAL_FEATURE_KEY, feature), UseGuards(SocialGateGuard));
 
 /** The route answers whatever the stage (6.2.1.9): it overrides a gate on its controller. */
 export const SocialNeverOff = () => SetMetadata(SOCIAL_NEVER_OFF_KEY, true);
