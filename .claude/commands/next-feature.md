@@ -37,6 +37,17 @@ The rules are:
 9. Merge it when the review approves and CI is green (see Hard limits), and check production: every CI run of the merge commit, and that the Deploy run really executed "Deploy over SSH" (a green run may have skipped it). Then `docs-writer` updates the roadmap page with a short summary and the PR link, when the roadmap exists.
 10. Back to step 1 with the next item.
 
+## When a bug appears
+
+In review, in CI or in production, the same way each time:
+
+1. **Contain**: a red `main` or a fault in production goes before any feature; nothing else is merged meanwhile. If undoing is safer than fixing, revert through a pull request.
+2. **Reproduce** it with a test that fails, in the conditions where it happened.
+3. **Find the cause**, not the symptom, and look for the same cause elsewhere. A test that fails now and then has a cause too: rerunning it is not a fix.
+4. **Fix the cause** with the smallest change that does it: no swallowed errors, longer timeouts, retries, skipped tests or special cases to hide it. A temporary measure is written as such, with its item in the roadmap.
+5. **Prove it**: the test passes, fails again without the fix, and the rest still passes.
+6. **Review and release** as any change, check the effect in production, and tell the owner what happened, what it affected and what was not checked. Bugs found outside the item go to the roadmap or to their own pull request.
+
 ## Hard limits
 
 - **Merge only what is approved and green** (the owner's decision, 2026-11-30): the main session merges, with a merge commit, one pull request at a time and in order, never with an admin bypass; after each one it checks the Deploy run and the public hosts, and stops if anything fails. Retarget stacked pull requests to `main` before deleting the merged branch. If an owner's step must come first or production would break, ask before merging.
