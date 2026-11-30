@@ -43,6 +43,13 @@ function loadTurnstile(): Promise<TurnstileApi> {
   return loading;
 }
 
+/** The widget's own minimum width in `flexible` size; narrower rooms get the 150 px compact one. */
+const FLEXIBLE_MIN_WIDTH = 300;
+
+export function turnstileSize(width: number): 'flexible' | 'compact' {
+  return width > 0 && width < FLEXIBLE_MIN_WIDTH ? 'compact' : 'flexible';
+}
+
 export function Turnstile({ siteKey, locale }: { siteKey: string; locale: string }) {
   const container = useRef<HTMLDivElement>(null);
 
@@ -71,11 +78,13 @@ export function Turnstile({ siteKey, locale }: { siteKey: string; locale: string
           sitekey: siteKey,
           language: locale,
           theme: 'light',
-          size: 'flexible',
+          size: turnstileSize(element.clientWidth),
           'response-field-name': 'captcha',
         });
+        element.dataset.state = 'ready';
       })
       .catch(() => {
+        element.dataset.state = 'failed';
         // Blocked or offline: the API answers that the check is missing, and the form says so.
       });
     form?.addEventListener('submit', onSubmit);

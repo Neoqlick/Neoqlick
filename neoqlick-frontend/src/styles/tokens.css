@@ -51,7 +51,9 @@
   --text-h3: 1.125rem;
   --text-lead: clamp(1rem, 0.9rem + 0.4vw, 1.125rem);
   --text-body: 1rem;
+  --text-ui: 0.9375rem; /* 15px: controls and card text */
   --text-sm: 0.875rem;
+  --text-meta: 0.8125rem; /* 13px: dense labels */
   --text-xs: 0.75rem;
 
   /* Spacing scale */
@@ -84,6 +86,7 @@
   /* Elevation */
   --shadow-sm: 0 1px 2px rgba(22, 15, 43, 0.06);
   --shadow-md: 0 6px 24px rgba(22, 15, 43, 0.08);
+  --shadow-marker: 0 1px 3px rgba(22, 15, 43, 0.3); /* map markers: small, so many overlapping stay legible */
 
   /* Motion */
   --transition-fast: 0.15s;

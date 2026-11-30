@@ -73,7 +73,8 @@ export async function PortalFrame({
             <ul className={footer.links}>
               {links.map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className={footer.link}>
+                  {/* On an app's 404 these addresses lead to the portal: a prefetch would be cross-origin. */}
+                  <Link href={item.href} className={footer.link} prefetch={false}>
                     {item.label}
                   </Link>
                 </li>

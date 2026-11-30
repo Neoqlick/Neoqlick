@@ -22,6 +22,11 @@
   line-height: 1.5;
 }
 
+/* After a paragraph (a spot's text): room above. */
+p + .warning {
+  margin-top: var(--space-6);
+}
+
 /* "Leave": quiet, but 44 px to the touch like every control. */
 .leaveLink {
   display: inline-flex;
@@ -35,7 +40,17 @@
 .note,
 .muted {
   color: var(--color-slate);
-  font-size: 0.95rem;
+  font-size: var(--text-ui);
+}
+
+/* The landing's note under the buttons. */
+.note {
+  margin-top: var(--space-3);
+}
+
+/* A link or a button after a list or a paragraph that has no margin of its own. */
+.afterList {
+  margin-top: var(--space-4);
 }
 
 .columns {
@@ -78,6 +93,11 @@
   font-family: var(--font-family-display);
   font-size: var(--text-h1);
   margin: 0 0 var(--space-3);
+}
+
+/* Under a breadcrumb. */
+.muted + .pageTitle {
+  margin-top: var(--space-3);
 }
 
 /* Shared with Swipe and Cruising: a compact panel (20 px of padding, 16 px on phones). */
@@ -136,7 +156,7 @@
 
 .hint {
   margin: calc(var(--space-2) * -1) 0 0;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   color: var(--color-slate);
 }
 

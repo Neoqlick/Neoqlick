@@ -8,6 +8,11 @@
 }
 
 /* The symbol keeps its size when the header gets tight. */
+/* The link is 44 px high to the touch (the symbol stays 28 px). */
+a.logo {
+  min-height: 2.75rem;
+}
+
 .logo svg {
   flex-shrink: 0;
 }
@@ -25,7 +30,7 @@
 }
 
 .sm .wordmark {
-  font-size: 1.1rem;
+  font-size: var(--text-h3);
 }
 
 .light,
