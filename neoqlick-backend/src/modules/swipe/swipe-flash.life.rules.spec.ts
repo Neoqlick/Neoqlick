@@ -4,12 +4,18 @@ import {
   planHold,
   FLASH_HELD_TERM_MS,
   FLASH_ROW_KEEP_MS,
-  flashEnded,
-  flashStatusNow,
-  flashViews,
+  authorSees,
+  authorStatus,
   planEnd,
   planRelease,
   rowMayGo,
+  CIRCLES_MAX,
+  FAILED_ROW_ASIDE_MS,
+  FLASH_ORPHAN_MIN_AGE_MS,
+  JOB_BATCH,
+  JOB_MAX_BATCHES,
+  MINE_MAX,
+  ORPHAN_MAX_PER_RUN,
   type FlashFacts,
 } from './swipe-flash.rules.js';
 
@@ -166,24 +172,82 @@ describe('planRelease and fileMayGo', () => {
   });
 });
 
-describe('what the author sees', () => {
-  it('has ended when it was ended or its time has passed, whatever the status', () => {
-    expect(flashEnded({ endedAt: null, expiresAt: at(1) }, NOW)).toBe(false);
-    expect(flashEnded({ endedAt: null, expiresAt: NOW }, NOW)).toBe(true);
-    expect(flashEnded({ endedAt: at(-1), expiresAt: at(5) }, NOW)).toBe(true);
+describe('what the author is told', () => {
+  it('calls a LIVE Flash past its time EXPIRED, with no job involved, also at the very instant', () => {
+    expect(authorStatus(facts({ expiresAt: at(-1) }), NOW)).toBe('EXPIRED');
+    expect(authorStatus(facts({ expiresAt: NOW }), NOW)).toBe('EXPIRED');
+    expect(authorStatus(facts({ expiresAt: new Date(NOW.getTime() + 1) }), NOW)).toBe('LIVE');
   });
 
-  it('counts opens only after the end and from 3 on', () => {
-    const ended = { endedAt: at(-1), expiresAt: at(5) };
-    expect(flashViews({ ...ended, viewCount: 2 }, NOW)).toBeNull();
-    expect(flashViews({ ...ended, viewCount: 3 }, NOW)).toBe(3);
-    expect(flashViews({ endedAt: null, expiresAt: at(5), viewCount: 50 }, NOW)).toBeNull();
-    expect(flashViews({ endedAt: null, expiresAt: at(-5), viewCount: 4 }, NOW)).toBe(4);
+  it('tells HELD only when its cause was told to the author: a report, a takedown or the team', () => {
+    for (const hiddenCause of ['REPORT', 'TAKEDOWN', 'TEAM'] as const) {
+      expect(authorStatus(facts({ status: 'HELD', hiddenCause }), NOW)).toBe('HELD');
+    }
+    // A case that opened on a LIVE or EXPIRED Flash, or a suspension's hold, are not told.
+    for (const hiddenCause of ['SUSPENSION', null] as const) {
+      expect(authorStatus(facts({ status: 'HELD', hiddenCause }), NOW)).toBe('EXPIRED');
+    }
   });
 
-  it('calls a LIVE Flash past its time EXPIRED, with no job involved', () => {
-    expect(flashStatusNow({ status: 'LIVE', expiresAt: at(-1) }, NOW)).toBe('EXPIRED');
-    expect(flashStatusNow({ status: 'LIVE', expiresAt: at(1) }, NOW)).toBe('LIVE');
-    expect(flashStatusNow({ status: 'HIDDEN', expiresAt: at(-1) }, NOW)).toBe('HIDDEN');
+  it('shows every other status as it is, a HIDDEN one past its time too', () => {
+    for (const status of ['HIDDEN', 'REMOVED', 'EXPIRED'] as const) {
+      expect(authorStatus(facts({ status, expiresAt: at(-1) }), NOW)).toBe(status);
+    }
+    expect(authorStatus(facts({ status: 'HIDDEN' }), NOW)).toBe('HIDDEN');
+  });
+
+  it('stops listing what is told as EXPIRED 30 days after its end, and only that', () => {
+    const edge = new Date(NOW.getTime() - FLASH_ROW_KEEP_MS);
+    const gone = { status: 'EXPIRED' as const, endedAt: edge, expiresAt: edge };
+    expect(authorSees(facts(gone), NOW)).toBe(false);
+    expect(authorSees(facts({ ...gone, endedAt: new Date(edge.getTime() + 1) }), NOW)).toBe(true);
+    // A masked HELD one follows the same term; a told one, and REMOVED, are listed as they live.
+    expect(authorSees(facts({ ...gone, status: 'HELD', hiddenCause: null }), NOW)).toBe(false);
+    expect(authorSees(facts({ ...gone, status: 'HELD', hiddenCause: 'TEAM' }), NOW)).toBe(true);
+    expect(authorSees(facts({ ...gone, status: 'REMOVED' }), NOW)).toBe(true);
+    // With no end date the time counts.
+    expect(authorSees(facts({ ...gone, endedAt: null }), NOW)).toBe(false);
+    expect(authorSees(facts(), NOW)).toBe(true);
+  });
+});
+
+describe('the borders of the transitions', () => {
+  it('ends by time at the very instant, not a millisecond before', () => {
+    expect(planEnd(facts({ expiresAt: NOW }), 'TIME', false, NOW)).toMatchObject({
+      status: 'EXPIRED',
+      endReason: 'TIME',
+    });
+    expect(
+      planEnd(facts({ expiresAt: new Date(NOW.getTime() + 1) }), 'TIME', false, NOW),
+    ).toBeNull();
+  });
+
+  it('releases a HELD Flash at the very instant of its term, not before, and only from HELD', () => {
+    const atTerm = facts({ status: 'HELD', fileKeepUntil: NOW });
+    expect(planRelease(atTerm, false, NOW)?.status).toBe('EXPIRED');
+    expect(
+      planRelease({ ...atTerm, fileKeepUntil: new Date(NOW.getTime() + 1) }, false, NOW),
+    ).toBeNull();
+    for (const status of ['LIVE', 'EXPIRED', 'HIDDEN', 'REMOVED'] as const) {
+      expect(planRelease({ ...atTerm, status }, false, NOW)).toBeNull();
+    }
+  });
+
+  it('keeps the term of a HELD Flash at 30 days, whoever it is told to', () => {
+    const change = planEnd(facts({ status: 'HIDDEN', hiddenCause: 'TEAM' }), 'AUTHOR', false, NOW);
+    expect(change?.fileKeepUntil?.getTime()).toBe(NOW.getTime() + FLASH_HELD_TERM_MS);
+  });
+});
+
+describe('the numbers of the spec', () => {
+  it('are the ones 6.2.1.6 and 6.2.1.7 give, whatever the tests use them for', () => {
+    expect(JOB_BATCH * JOB_MAX_BATCHES).toBe(1000);
+    expect(ORPHAN_MAX_PER_RUN).toBe(1000);
+    expect(MINE_MAX).toBe(100);
+    expect(CIRCLES_MAX).toBe(30);
+    expect(FLASH_HELD_TERM_MS).toBe(30 * 24 * HOUR);
+    expect(FLASH_ROW_KEEP_MS).toBe(30 * 24 * HOUR);
+    expect(FLASH_ORPHAN_MIN_AGE_MS).toBe(HOUR);
+    expect(FAILED_ROW_ASIDE_MS).toBe(HOUR);
   });
 });

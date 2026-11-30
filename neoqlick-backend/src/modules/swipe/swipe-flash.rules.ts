@@ -56,8 +56,6 @@ export const FLASH_HELD_TERM_MS = 30 * DAY_MS;
 export const FLASH_ROW_KEEP_MS = 30 * DAY_MS;
 /** A file in `flash/` that no row points to is deleted only when it is older than this. */
 export const FLASH_ORPHAN_MIN_AGE_MS = HOUR_MS;
-/** The count of opens (and the reactions) is shown only from this many opens on. */
-export const FLASH_RESULTS_MIN_VIEWS = 3;
 /** Circles returned, no paging. */
 export const CIRCLES_MAX = 30;
 /** Rows of the author's own list: 5 a day for 30 days is 150, a screenful is enough. */
@@ -65,6 +63,8 @@ export const MINE_MAX = 100;
 /** One batch of a job, and how many batches one run takes at most. */
 export const JOB_BATCH = 200;
 export const JOB_MAX_BATCHES = 5;
+/** A Flash whose settling failed is left alone this long (in memory, per instance). */
+export const FAILED_ROW_ASIDE_MS = HOUR_MS;
 /** Stray files one run of the orphan sweep deletes at most. */
 export const ORPHAN_MAX_PER_RUN = 1000;
 
@@ -95,28 +95,37 @@ export interface FlashChange {
 /** What ends a Flash: its time, its author, or the author's lost standing. */
 export type EndTrigger = 'TIME' | 'AUTHOR' | 'STANDING';
 
+/** The causes of a hide that the author is told about (6.2.1.8): their `HELD` Flash is shown as it is. */
+const TOLD_CAUSES: readonly (FlashHiddenCause | null)[] = ['REPORT', 'TAKEDOWN', 'TEAM'];
+
 /**
- * Whether the Flash has ended: it was ended, or its time has passed (the job may be late, and a
- * `HIDDEN` or `HELD` Flash that is still within its time has not ended). One rule for the list of
- * the author's own Flashes and for the export.
+ * The status the author is told, one rule for `GET /swipe/flashes/mine` and the export. A `LIVE`
+ * Flash past its time is `EXPIRED`, job or no job. A `HELD` one is `EXPIRED` unless its cause is
+ * one the author was told (a report, a takedown or the team): otherwise the status would say that a
+ * case is open, or that a suspension holds it, to someone who must not know yet. Every other
+ * status is shown as it is.
  */
-export function flashEnded(flash: Pick<FlashFacts, 'endedAt' | 'expiresAt'>, now: Date): boolean {
-  return flash.endedAt !== null || flash.expiresAt <= now;
-}
-
-/** The number of opens the author may see: only after the end and only from 3 opens on. */
-export function flashViews(
-  flash: Pick<FlashFacts, 'endedAt' | 'expiresAt'> & { viewCount: number },
+export function authorStatus(
+  flash: Pick<FlashFacts, 'status' | 'expiresAt' | 'hiddenCause'>,
   now: Date,
-): number | null {
-  return flashEnded(flash, now) && flash.viewCount >= FLASH_RESULTS_MIN_VIEWS
-    ? flash.viewCount
-    : null;
+): FlashStatus {
+  if (flash.status === 'LIVE' && flash.expiresAt <= now) return 'EXPIRED';
+  if (flash.status === 'HELD' && !TOLD_CAUSES.includes(flash.hiddenCause)) return 'EXPIRED';
+  return flash.status;
 }
 
-/** The status the author is told: a `LIVE` Flash past its time is `EXPIRED`, job or no job. */
-export function flashStatusNow(flash: Pick<FlashFacts, 'status' | 'expiresAt'>, now: Date) {
-  return flash.status === 'LIVE' && flash.expiresAt <= now ? 'EXPIRED' : flash.status;
+/**
+ * Whether the author's list still shows the Flash: one that is told as `EXPIRED` stops being listed
+ * 30 days after its end (the row goes then if nothing keeps it); the others are listed as long as
+ * the row exists.
+ */
+export function authorSees(
+  flash: Pick<FlashFacts, 'status' | 'expiresAt' | 'hiddenCause' | 'endedAt'>,
+  now: Date,
+): boolean {
+  if (authorStatus(flash, now) !== 'EXPIRED') return true;
+  const ended = flash.endedAt ?? flash.expiresAt;
+  return ended.getTime() + FLASH_ROW_KEEP_MS > now.getTime();
 }
 
 /**

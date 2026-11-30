@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma, SwipeFlash, SwipeGender } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { activeWhere } from '../adult/adult.repository.js';
+import { isSuspended } from './swipe-allowed.js';
 import {
   fileMayGo,
   FLASH_HELD_TERM_MS,
@@ -67,6 +68,12 @@ type CircleSelected = {
 };
 
 const asFacts = (flash: SwipeFlash): FlashFacts => flash;
+
+/** No report and no takedown about the Flash is open: what its plan needs to act on a file or a row. */
+const noOpenCase = {
+  reports: { none: { status: 'OPEN' } },
+  takedowns: { none: { status: 'OPEN' } },
+} as const satisfies Prisma.SwipeFlashWhereInput;
 
 /**
  * The life of a Flash after it is published: the author's list, the circles, and every transition
@@ -191,6 +198,18 @@ export class SwipeFlashLifeRepository {
     ];
   }
 
+  /** Whether the viewer may use Flash at all: an active account with no shared suspension in force. */
+  async viewerAllowed(userId: string, now: Date): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { isActive: true },
+    });
+    if (!user?.isActive) return false;
+    return (
+      (await this.prisma.adultSuspension.count({ where: { userId, ...activeWhere(now) } })) === 0
+    );
+  }
+
   /** The author's own Flashes, newest first (rows live 30 days after the end). */
   mine(ownerId: string, take: number) {
     return this.prisma.swipeFlash.findMany({
@@ -205,7 +224,7 @@ export class SwipeFlashLifeRepository {
         audience: true,
         expiresAt: true,
         endedAt: true,
-        viewCount: true,
+        hiddenCause: true,
       },
     });
   }
@@ -237,11 +256,12 @@ export class SwipeFlashLifeRepository {
     return this.ids(
       await this.prisma.swipeFlash.findMany({
         where: {
-          status: { in: ['EXPIRED', 'REMOVED'] },
           storageKey: { not: null },
           preserve: false,
           OR: [{ fileKeepUntil: null }, { fileKeepUntil: { lte: now } }],
           id: { notIn: exclude },
+          // EXPIRED stays in whatever its cases: the plan holds it. REMOVED with a case can do nothing.
+          AND: [{ OR: [{ status: 'EXPIRED' }, { status: 'REMOVED', ...noOpenCase }] }],
         },
         orderBy: { createdAt: 'asc' },
         take,
@@ -259,16 +279,26 @@ export class SwipeFlashLifeRepository {
           expiresAt: { gt: now },
           id: { notIn: exclude },
           owner: {
-            OR: [
-              { isActive: false },
-              { swipeProfile: { is: null } },
+            // A suspension in force, Swipe's or shared, is not a standing end: it holds or hides on
+            // its own path, and a serious one also withdraws the verification.
+            adultSuspensions: { none: activeWhere(now) },
+            AND: [
+              { OR: [{ swipeProfile: { is: null } }, { swipeProfile: { is: notSuspended(now) } }] },
               {
-                swipeProfile: {
-                  is: { OR: [{ termsVersion: { not: SWIPE_TERMS_VERSION } }, { nickname: null }] },
-                },
+                OR: [
+                  { isActive: false },
+                  { swipeProfile: { is: null } },
+                  {
+                    swipeProfile: {
+                      is: {
+                        OR: [{ termsVersion: { not: SWIPE_TERMS_VERSION } }, { nickname: null }],
+                      },
+                    },
+                  },
+                  { adultVerification: { is: null } },
+                  { adultVerification: { is: { status: { not: 'APPROVED' } } } },
+                ],
               },
-              { adultVerification: { is: null } },
-              { adultVerification: { is: { status: { not: 'APPROVED' } } } },
             ],
           },
         },
@@ -288,6 +318,7 @@ export class SwipeFlashLifeRepository {
           preserve: false,
           fileKeepUntil: { lte: now },
           id: { notIn: exclude },
+          ...noOpenCase,
         },
         orderBy: { fileKeepUntil: 'asc' },
         take,
@@ -304,9 +335,8 @@ export class SwipeFlashLifeRepository {
           status: 'HELD',
           preserve: false,
           fileKeepUntil: null,
-          reports: { none: { status: 'OPEN' } },
-          takedowns: { none: { status: 'OPEN' } },
           id: { notIn: exclude },
+          ...noOpenCase,
         },
         orderBy: { createdAt: 'asc' },
         take,
@@ -326,6 +356,7 @@ export class SwipeFlashLifeRepository {
           preserve: false,
           OR: [{ endedAt: { lte: cutoff } }, { endedAt: null, expiresAt: { lte: cutoff } }],
           id: { notIn: exclude },
+          ...noOpenCase,
         },
         orderBy: { expiresAt: 'asc' },
         take,
@@ -382,13 +413,18 @@ export class SwipeFlashLifeRepository {
   }
 
   /**
-   * Lost standing (6.2.1.1 rule 3), without suspension: a suspension hides or holds on its own path
-   * (6.2.1.8), and ending a suspended person's Flash here would delete what it must keep.
+   * Lost standing (6.2.1.1 rule 3), judged only when no suspension is in force, Swipe's or shared:
+   * a suspension hides or holds on its own path (6.2.1.8), a serious one also withdraws the
+   * verification, and ending the Flash here would delete what it must keep.
    */
-  private async standingLost(db: Db, ownerId: string): Promise<boolean> {
+  private async standingLost(db: Db, ownerId: string, now: Date): Promise<boolean> {
+    const profile = await db.swipeProfile.findUnique({ where: { userId: ownerId } });
+    if (isSuspended(profile, now)) return false;
+    if ((await db.adultSuspension.count({ where: { userId: ownerId, ...activeWhere(now) } })) > 0) {
+      return false;
+    }
     const user = await db.user.findUnique({ where: { id: ownerId }, select: { isActive: true } });
     if (!user?.isActive) return true;
-    const profile = await db.swipeProfile.findUnique({ where: { userId: ownerId } });
     if (!profile || profile.termsVersion !== SWIPE_TERMS_VERSION || !profile.nickname) return true;
     const verification = await db.adultVerification.findUnique({
       where: { userId: ownerId },
@@ -440,7 +476,7 @@ export class SwipeFlashLifeRepository {
 
         let change: FlashChange | null = null;
         if (step.kind === 'END') change = planEnd(asFacts(flash), step.trigger, openCase, now);
-        if (step.kind === 'LOST_STANDING' && (await this.standingLost(tx, ownerId))) {
+        if (step.kind === 'LOST_STANDING' && (await this.standingLost(tx, ownerId, now))) {
           change = planEnd(asFacts(flash), 'STANDING', openCase, now);
         }
         if (step.kind === 'RELEASE') change = planRelease(asFacts(flash), openCase, now);

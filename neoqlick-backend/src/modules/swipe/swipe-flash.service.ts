@@ -36,9 +36,6 @@ export interface MyFlashView {
   viewMode: 'WINDOW' | 'ONCE';
   audience: 'DECK' | 'MATCHES';
   expiresAt: string;
-  /** Null while the Flash lives and under 3 opens (6.2.1.1 rule 8). */
-  views: number | null;
-  reactions: { kind: string; nickname: string }[] | null;
 }
 
 const LIMIT_MESSAGES: Record<FlashLimitReached, [HttpStatus, string]> = {
@@ -181,8 +178,6 @@ export class SwipeFlashService {
         viewMode: result.flash.viewMode,
         audience: result.flash.audience,
         expiresAt: result.flash.expiresAt.toISOString(),
-        views: null,
-        reactions: null,
       };
     } catch (error) {
       // Whatever went wrong after the file was written, nothing may stay on disk. A failure to

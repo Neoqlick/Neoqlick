@@ -370,8 +370,6 @@ describe('Flash: publishing (e2e)', () => {
         viewMode: 'WINDOW',
         audience: 'DECK',
         expiresAt: expect.any(String),
-        views: null,
-        reactions: null,
       });
       const [row] = await rowsOf(ana);
       expect(row).toMatchObject({
@@ -805,7 +803,7 @@ describe('Flash: publishing (e2e)', () => {
   });
 
   describe('the account', () => {
-    it('exports the Flashes without a live count, and deletes them with the account', async () => {
+    it('exports the Flashes with nothing about who opened them, and deletes them with the account', async () => {
       await setStage('FLASH', 'EVERYONE');
       const ana = await member({ password: 'flash-password-1' });
       const res = await publish(ana, { file: await jpeg(24) });
@@ -829,17 +827,25 @@ describe('Flash: publishing (e2e)', () => {
         },
       });
       const exported = await request(server()).get('/v1/auth/me/export').set(ana.auth).expect(200);
-      const flashes = exported.body.swipe.flashes as { ref: string; views: number | null }[];
+      const flashes = exported.body.swipe.flashes as Record<string, unknown>[];
       expect(flashes).toHaveLength(2);
-      expect(flashes.find((flash) => flash.ref === res.body.ref)).toMatchObject({
-        status: 'LIVE',
-        views: null,
-      });
+      expect(flashes.find((flash) => flash.ref === res.body.ref)).toMatchObject({ status: 'LIVE' });
       expect(flashes.find((flash) => flash.ref !== res.body.ref)).toMatchObject({
         status: 'EXPIRED',
-        views: 4,
         endReason: 'TIME',
       });
+      for (const flash of flashes) {
+        expect(Object.keys(flash).toSorted()).toEqual([
+          'audience',
+          'createdAt',
+          'endReason',
+          'endedAt',
+          'expiresAt',
+          'ref',
+          'status',
+          'viewMode',
+        ]);
+      }
       expect(JSON.stringify(exported.body)).not.toContain('storageKey');
       expect(JSON.stringify(exported.body)).not.toContain('hash');
       const key = (await rowsOf(ana)).find((row) => row.ref === res.body.ref)!.storageKey!;
@@ -1107,13 +1113,9 @@ describe('Flash: publishing (e2e)', () => {
       ).toBe(409);
     });
 
-    it('exports a count only for a Flash that has ended, hidden and removed ones included', async () => {
+    it('exports the status the author is told and only what is still listed, as `mine` does', async () => {
       const ana = await member();
-      const row = (
-        status: 'LIVE' | 'HIDDEN' | 'REMOVED' | 'EXPIRED' | 'HELD',
-        views: number,
-        extra = {},
-      ) => ({
+      const row = (status: 'LIVE' | 'HIDDEN' | 'REMOVED' | 'EXPIRED' | 'HELD', extra = {}) => ({
         ref: `FV${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
         ownerId: ana.id,
         width: 1,
@@ -1122,31 +1124,54 @@ describe('Flash: publishing (e2e)', () => {
         viewMode: 'WINDOW' as const,
         audience: 'DECK' as const,
         status,
-        viewCount: views,
         createdAt: new Date(Date.now() - 2 * HOUR),
         expiresAt: new Date(Date.now() + 20 * HOUR),
         ...extra,
       });
-      const rows = [
-        row('HIDDEN', 7),
-        row('REMOVED', 7),
-        row('EXPIRED', 2, { endedAt: new Date(), expiresAt: new Date(Date.now() - HOUR) }),
-        row('EXPIRED', 5, { endedAt: new Date(), expiresAt: new Date(Date.now() - HOUR) }),
-        row('LIVE', 9, { expiresAt: new Date(Date.now() - HOUR) }),
-        // Ended early by its author: the time has not come, the end has.
-        row('EXPIRED', 4, { endedAt: new Date(), endReason: 'AUTHOR' as const }),
-        row('HELD', 6, { endedAt: new Date(), endReason: 'AUTHOR' as const }),
-        row('EXPIRED', 2, { endedAt: new Date(), endReason: 'AUTHOR' as const }),
+      const old = new Date(Date.now() - 31 * 24 * HOUR);
+      const ended = { endedAt: new Date(), expiresAt: new Date(Date.now() - HOUR) };
+      const cases: [ReturnType<typeof row>, string | null][] = [
+        [row('LIVE'), 'LIVE'],
+        [row('LIVE', { expiresAt: new Date(Date.now() - HOUR) }), 'EXPIRED'],
+        [row('HIDDEN', { hiddenCause: 'REPORT' }), 'HIDDEN'],
+        [row('REMOVED', ended), 'REMOVED'],
+        [row('EXPIRED', ended), 'EXPIRED'],
+        [row('HELD', { ...ended, hiddenCause: 'TEAM' }), 'HELD'],
+        // A hold the author must not learn of: a case opened on it, or a suspension.
+        [row('HELD', { ...ended, hiddenCause: null }), 'EXPIRED'],
+        [row('HELD', { ...ended, hiddenCause: 'SUSPENSION' }), 'EXPIRED'],
+        // Ended early: the end counts, not the time.
+        [row('EXPIRED', { endedAt: new Date(), endReason: 'AUTHOR' as const }), 'EXPIRED'],
+        // Not listed 30 days after the end, unless it is told as something else.
+        [row('EXPIRED', { endedAt: old, expiresAt: old }), null],
+        [row('HELD', { endedAt: old, expiresAt: old, hiddenCause: null }), null],
+        [row('HELD', { endedAt: old, expiresAt: old, hiddenCause: 'REPORT' }), 'HELD'],
+        [row('REMOVED', { endedAt: old, expiresAt: old }), 'REMOVED'],
       ];
-      await prisma.swipeFlash.createMany({ data: rows });
+      await prisma.swipeFlash.createMany({ data: cases.map(([data]) => data) });
       const exported = await request(server()).get('/v1/auth/me/export').set(ana.auth).expect(200);
-      const byRef = new Map(
-        (exported.body.swipe.flashes as { ref: string; views: number | null }[]).map((flash) => [
+      const told = new Map(
+        (exported.body.swipe.flashes as { ref: string; status: string }[]).map((flash) => [
           flash.ref,
-          flash.views,
+          flash.status,
         ]),
       );
-      expect(rows.map((item) => byRef.get(item.ref))).toEqual([null, null, null, 5, 9, 4, 6, null]);
+      expect(cases.map(([data]) => told.get(data.ref) ?? null)).toEqual(
+        cases.map(([, want]) => want),
+      );
+      const listed = await request(server())
+        .get('/v1/swipe/flashes/mine')
+        .set(ana.auth)
+        .expect(200);
+      const same = new Map(
+        (listed.body.items as { ref: string; status: string }[]).map((flash) => [
+          flash.ref,
+          flash.status,
+        ]),
+      );
+      expect(cases.map(([data]) => same.get(data.ref) ?? null)).toEqual(
+        cases.map(([, want]) => want),
+      );
     });
   });
 });

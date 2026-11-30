@@ -2,7 +2,13 @@ import { Injectable } from '@nestjs/common';
 import type { Locale, User } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { deleteUserRecomputingRatings } from '../cruising/cruising.repository.js';
-import { flashViews } from '../swipe/swipe-flash.rules.js';
+import {
+  authorSees,
+  authorStatus,
+  type FlashEndReason,
+  type FlashHiddenCause,
+  type FlashStatus,
+} from '../swipe/swipe-flash.rules.js';
 import { maskEmail } from '../../common/mask-email.js';
 
 export type EmailChangeResult =
@@ -470,7 +476,7 @@ export class AccountRepository {
           expiresAt: true,
           endedAt: true,
           endReason: true,
-          viewCount: true,
+          hiddenCause: true,
         },
       }),
     ]);
@@ -610,29 +616,28 @@ export class AccountRepository {
 }
 
 /**
- * The person's Flashes for the export. The number of opens only shows for a Flash that has ended
- * and was opened 3 times or more, like `GET /swipe/flashes/mine`, so an export never gives a live
- * count (architecture 6.2.1.11).
+ * The person's Flashes for the export, as `GET /swipe/flashes/mine` tells them: the status the
+ * author is told (`authorStatus`) and only the ones still listed (`authorSees`). The cause of a
+ * hide is read to decide that and is not exported. Nothing about who opened or reacted (6.2.1.11).
  */
 function exportedFlashes(
   flashes: {
     ref: string;
     viewMode: string;
     audience: string;
-    status: string;
+    status: FlashStatus;
     createdAt: Date;
     expiresAt: Date;
     endedAt: Date | null;
-    endReason: string | null;
-    viewCount: number;
+    endReason: FlashEndReason | null;
+    hiddenCause: FlashHiddenCause | null;
   }[],
   now = new Date(),
 ) {
-  // The same rule as `GET /swipe/flashes/mine` (`flashViews`): a Flash has ended when it was ended
-  // (`endedAt`, also set by an early end) or its time has passed, whatever its status. One that
-  // is `HIDDEN` or `HELD` and still within its time, or held by a suspension, has not.
-  return flashes.map(({ viewCount, ...flash }) => ({
-    ...flash,
-    views: flashViews({ ...flash, viewCount }, now),
-  }));
+  return flashes
+    .filter((flash) => authorSees(flash, now))
+    .map(({ hiddenCause, ...flash }) => ({
+      ...flash,
+      status: authorStatus({ ...flash, hiddenCause }, now),
+    }));
 }

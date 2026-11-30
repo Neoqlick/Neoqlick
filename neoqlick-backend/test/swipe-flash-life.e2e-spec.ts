@@ -1,9 +1,10 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JwtService } from '@nestjs/jwt';
+import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import sharp from 'sharp';
@@ -15,7 +16,19 @@ import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role, type Prisma } from '../src/generated/prisma/client.js';
 import { SwipeFlashLifeRepository } from '../src/modules/swipe/swipe-flash-life.repository.js';
 import { SwipeFlashLifeService } from '../src/modules/swipe/swipe-flash-life.service.js';
-import { DEFAULT_FLASH_LIMITS, FLASH_LIMITS } from '../src/modules/swipe/swipe-flash.rules.js';
+import { AdultSafetyService } from '../src/modules/adult/adult-safety.service.js';
+import type { AuthUser } from '../src/common/types/auth-user.js';
+import {
+  CIRCLES_MAX,
+  DEFAULT_FLASH_LIMITS,
+  FLASH_HELD_TERM_MS,
+  FLASH_LIMITS,
+  FLASH_ROW_KEEP_MS,
+  JOB_BATCH,
+  JOB_MAX_BATCHES,
+  MINE_MAX,
+  ORPHAN_MAX_PER_RUN,
+} from '../src/modules/swipe/swipe-flash.rules.js';
 import { SOCIAL_READY } from '../src/modules/swipe/swipe-social.rules.js';
 import { SwipeSocialService } from '../src/modules/swipe/swipe-social.service.js';
 import { SwipeRepository } from '../src/modules/swipe/swipe.repository.js';
@@ -80,6 +93,19 @@ function holdLock(
   return { hasLock, release, done };
 }
 
+async function statuses(count: number, call: () => PromiseLike<{ status: number }>) {
+  const out: number[] = [];
+  for (let i = 0; i < count; i += 1) out.push((await call()).status);
+  return out;
+}
+
+const adminUser = (who: { id: string; email: string }): AuthUser => ({
+  id: who.id,
+  email: who.email,
+  name: 'Admin',
+  role: 'ADMIN',
+});
+
 describe('Flash: list, delete, transitions and jobs (e2e)', () => {
   let app: NestExpressApplication;
   let shipped: NestExpressApplication;
@@ -88,6 +114,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
   let life: SwipeFlashLifeService;
   let uploads: string;
   let counter = 0;
+  let admin: Person & { email: string };
   let switchesBefore: { feature: 'FLASH' | 'NOW'; stage: Stage }[];
 
   const server = () => app.getHttpServer();
@@ -192,6 +219,41 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
   }
 
+  /** `count` rows of one owner, all alike, in one statement; their ids come back. */
+  async function many(owner: Person, count: number, extra: FlashData = {}, keys = false) {
+    const { file: _file, ...data } = extra;
+    const rows = await prisma.swipeFlash.createManyAndReturn({
+      data: Array.from({ length: count }, (_, i) => ({
+        ref: `FM${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
+        ownerId: owner.id,
+        width: 1,
+        height: 1,
+        hash: FAR_HASH,
+        viewMode: 'WINDOW' as const,
+        audience: 'DECK' as const,
+        status: 'LIVE' as const,
+        createdAt: new Date(Date.now() - 20 * HOUR + i),
+        expiresAt: new Date(Date.now() + 10 * HOUR),
+        storageKey: keys ? `${randomUUID()}.webp` : null,
+        ...data,
+      })),
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
+  }
+
+  /** An open report about each of these Flashes. */
+  const reportAll = (ids: string[], reporter: Person, owner: Person) =>
+    prisma.swipeReport.createMany({
+      data: ids.map((flashId) => ({
+        reporterId: reporter.id,
+        reportedId: owner.id,
+        flashId,
+        reason: 'OTHER' as const,
+        about: 'FLASH' as const,
+      })),
+    });
+
   const reload = (id: string) => prisma.swipeFlash.findUnique({ where: { id } });
   const fileOf = async (key: string | null | undefined) =>
     key ? await storage.size(key) : undefined;
@@ -288,6 +350,11 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       stage,
     }));
     arrange();
+    const root = await member({ role: Role.ADMIN });
+    admin = {
+      ...root,
+      email: (await prisma.user.findUniqueOrThrow({ where: { id: root.id } })).email,
+    };
   });
 
   afterEach(async () => {
@@ -552,9 +619,9 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     it('returns at most 30, with no paging', async () => {
       await setStage('FLASH', 'EVERYONE');
       const viewer = await member();
-      for (let i = 0; i < 31; i += 1) await flash(await member());
+      for (let i = 0; i <= CIRCLES_MAX; i += 1) await flash(await member());
       const res = await circles(viewer);
-      expect(res.body.items).toHaveLength(30);
+      expect(res.body.items).toHaveLength(CIRCLES_MAX);
       expect(Object.keys(res.body)).toEqual(['items']);
     });
   });
@@ -562,72 +629,131 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
   // ---- My Flashes --------------------------------------------------------------------------------
 
   describe('my Flashes', () => {
-    it('lists only mine, newest first, and shows the results by the rules', async () => {
+    it('lists only mine, newest first, with the status the author is told and nothing about who opened', async () => {
       const ana = await member();
       const other = await member();
       await flash(other);
-      const live = await flash(ana, { viewCount: 9, createdAt: new Date(Date.now() - HOUR) });
-      const two = await flash(ana, {
+      const live = await flash(ana, { createdAt: new Date(Date.now() - HOUR) });
+      const ended = await flash(ana, {
         status: 'EXPIRED',
-        viewCount: 2,
         endedAt: new Date(),
         createdAt: new Date(Date.now() - 2 * HOUR),
       });
-      const three = await flash(ana, {
-        status: 'EXPIRED',
-        viewCount: 3,
+      const told = await flash(ana, {
+        status: 'HELD',
+        hiddenCause: 'TEAM',
         endedAt: new Date(),
         createdAt: new Date(Date.now() - 3 * HOUR),
       });
-      const early = await flash(ana, {
+      const masked = await flash(ana, {
         status: 'HELD',
-        viewCount: 5,
+        hiddenCause: null,
         endedAt: new Date(),
-        expiresAt: new Date(Date.now() + 5 * HOUR),
         createdAt: new Date(Date.now() - 4 * HOUR),
       });
       const hidden = await flash(ana, {
         status: 'HIDDEN',
-        viewCount: 8,
         createdAt: new Date(Date.now() - 5 * HOUR),
       });
       const res = await mine(ana);
       expect([res.status, res.body.detail]).toEqual([200, undefined]);
       const items = res.body.items as Record<string, unknown>[];
-      expect(items.map((item) => item.id)).toEqual([
-        live.id,
-        two.id,
-        three.id,
-        early.id,
-        hidden.id,
+      expect(items.map((item) => [item.id, item.status])).toEqual([
+        [live.id, 'LIVE'],
+        [ended.id, 'EXPIRED'],
+        [told.id, 'HELD'],
+        [masked.id, 'EXPIRED'],
+        [hidden.id, 'HIDDEN'],
       ]);
-      const pick = (id: string) => {
-        const { views, reactions, status } = items.find((item) => item.id === id)!;
-        return { views, reactions, status };
-      };
-      expect(pick(live.id)).toEqual({ views: null, reactions: null, status: 'LIVE' });
-      expect(pick(two.id)).toEqual({ views: null, reactions: null, status: 'EXPIRED' });
-      expect(pick(three.id)).toEqual({ views: 3, reactions: [], status: 'EXPIRED' });
-      expect(pick(early.id)).toEqual({ views: 5, reactions: [], status: 'HELD' });
-      expect(pick(hidden.id)).toEqual({ views: null, reactions: null, status: 'HIDDEN' });
       expect(Object.keys(items[0]!).toSorted()).toEqual([
         'audience',
         'expiresAt',
         'id',
-        'reactions',
         'ref',
         'status',
         'viewMode',
-        'views',
       ]);
+      expect(items[0]).toMatchObject({
+        expiresAt: live.expiresAt.toISOString(),
+        ref: live.ref,
+        viewMode: 'WINDOW',
+        audience: 'DECK',
+      });
     });
 
-    it('tells a LIVE Flash past its time EXPIRED with the job stopped, and shows its results', async () => {
+    it('tells a LIVE Flash past its time EXPIRED with the job stopped, at the very instant too', async () => {
       const ana = await member();
-      const late = await flash(ana, { viewCount: 4, expiresAt: new Date(Date.now() - 1000) });
+      const late = await flash(ana, { expiresAt: new Date(Date.now() - 1000) });
       const res = await mine(ana);
-      expect(res.body.items[0]).toMatchObject({ id: late.id, status: 'EXPIRED', views: 4 });
+      expect(res.body.items[0]).toMatchObject({ id: late.id, status: 'EXPIRED' });
       expect((await reload(late.id))?.status).toBe('LIVE');
+      const at = await life.mine(ana.id, late.expiresAt);
+      expect(at.items[0]?.status).toBe('EXPIRED');
+      const before = await life.mine(ana.id, new Date(late.expiresAt.getTime() - 1));
+      expect(before.items[0]?.status).toBe('LIVE');
+    });
+
+    it('stops listing what is told as EXPIRED 30 days after its end, not before', async () => {
+      const ana = await member();
+      const ended = new Date(Date.now() - FLASH_ROW_KEEP_MS);
+      const row = await flash(ana, {
+        status: 'EXPIRED',
+        file: false,
+        endedAt: ended,
+        expiresAt: ended,
+      });
+      const edge = ended.getTime() + FLASH_ROW_KEEP_MS;
+      expect((await life.mine(ana.id, new Date(edge - 1))).items).toHaveLength(1);
+      expect((await life.mine(ana.id, new Date(edge))).items).toHaveLength(0);
+      const listed = (await mine(ana)).body.items as { id: string }[];
+      expect(listed.map((item) => item.id)).not.toContain(row.id);
+    });
+
+    it('returns the newest MINE_MAX when there are more', async () => {
+      const ana = await member();
+      await many(ana, MINE_MAX + 50, { status: 'EXPIRED', endedAt: new Date() });
+      const newest = await flash(ana, { createdAt: new Date() });
+      const res = await mine(ana);
+      expect(res.body.items).toHaveLength(MINE_MAX);
+      expect(res.body.items[0].id).toBe(newest.id);
+    });
+
+    it('answers nobody signed in 401, and a caller who never entered Swipe an empty list and a 404 on delete', async () => {
+      expect((await request(server()).get('/v1/swipe/flashes/mine')).status).toBe(401);
+      expect((await request(server()).delete(`/v1/swipe/flashes/${randomUUID()}`)).status).toBe(
+        401,
+      );
+      const stranger = await member({ entered: false, verified: false });
+      const res = await mine(stranger);
+      expect([res.status, res.body.items]).toEqual([200, []]);
+      expect((await del(stranger, randomUUID())).status).toBe(404);
+    });
+
+    it('is private on both GETs: no cache, no index, no referrer', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const ana = await member();
+      for (const res of [await mine(ana), await circles(ana)]) {
+        expect(res.status).toBe(200);
+        expect(res.headers['cache-control']).toBe('no-store, private');
+        expect(res.headers['x-robots-tag']).toBe('noindex');
+        expect(res.headers['referrer-policy']).toBe('no-referrer');
+      }
+    });
+
+    it('limits the circles to 60 a minute and the delete to 20', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const ana = await member();
+      const bea = await member();
+      const circle = await statuses(61, () => circles(ana));
+      expect([circle.slice(0, 60).every((status) => status === 200), circle[60]]).toEqual([
+        true,
+        429,
+      ]);
+      const deletes = await statuses(21, () => del(bea, randomUUID()));
+      expect([deletes.slice(0, 20).every((status) => status === 404), deletes[20]]).toEqual([
+        true,
+        429,
+      ]);
     });
   });
 
@@ -703,8 +829,10 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
         expect((await del(ana, row.id)).status).toBe(204);
         const after = await reload(row.id);
         expect(after).toMatchObject({ status: 'HELD', storageKey: row.storageKey });
-        expect(after!.fileKeepUntil!.getTime() - before).toBeGreaterThan(30 * DAY - 60_000);
-        expect(after!.fileKeepUntil!.getTime() - before).toBeLessThan(30 * DAY + 60_000);
+        expect(after!.fileKeepUntil!.getTime() - before).toBeGreaterThan(
+          FLASH_HELD_TERM_MS - 60_000,
+        );
+        expect(after!.fileKeepUntil!.getTime() - before).toBeLessThan(FLASH_HELD_TERM_MS + 60_000);
         expect(await gone(row.storageKey)).toBe(false);
       }
     });
@@ -1213,7 +1341,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       const bea = await member();
       const due = await flash(ana, {
         status: 'HELD',
-        endedAt: new Date(Date.now() - 31 * DAY),
+        endedAt: new Date(Date.now() - FLASH_ROW_KEEP_MS - DAY),
         fileKeepUntil: new Date(Date.now() - HOUR),
       });
       const withCase = await flash(ana, {
@@ -1253,8 +1381,8 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       const before = Date.now();
       await life.flashCatchUp();
       const term = (await reload(bare.id))!.fileKeepUntil!.getTime() - before;
-      expect(term).toBeGreaterThan(30 * DAY - 60_000);
-      expect(term).toBeLessThan(30 * DAY + 60_000);
+      expect(term).toBeGreaterThan(FLASH_HELD_TERM_MS - 60_000);
+      expect(term).toBeLessThan(FLASH_HELD_TERM_MS + 60_000);
       expect((await reload(withCase.id))?.fileKeepUntil).toBeNull();
       expect((await reload(preserved.id))?.fileKeepUntil).toBeNull();
     });
@@ -1290,7 +1418,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       expect(await life.sweepOrphans(justUnder)).toBe(0);
       expect(await gone(young)).toBe(false);
       const counts = await life.flashCatchUp();
-      expect(counts.orphans).toBe(0);
+      expect(counts.orphans).toBeUndefined();
       expect(await gone(young)).toBe(false);
       expect(await life.sweepOrphans(new Date(Date.now() + 61 * 60 * 1000))).toBeGreaterThanOrEqual(
         1,
@@ -1316,7 +1444,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       );
       const later = new Date(Date.now() + 2 * HOUR);
       const first = await life.sweepOrphans(later);
-      expect(first).toBeLessThanOrEqual(1000);
+      expect(first).toBeLessThanOrEqual(ORPHAN_MAX_PER_RUN);
       for (const key of keys) expect(await gone(key)).toBe(true);
     });
 
@@ -1336,8 +1464,8 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
         flash(ana, {
           status: 'EXPIRED',
           file: false,
-          endedAt: new Date(Date.now() - 31 * DAY),
-          expiresAt: new Date(Date.now() - 31 * DAY),
+          endedAt: new Date(Date.now() - FLASH_ROW_KEEP_MS - DAY),
+          expiresAt: new Date(Date.now() - FLASH_ROW_KEEP_MS - DAY),
           ...extra,
         });
       const due = await old();
@@ -1380,6 +1508,529 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       });
       await life.socialCleanup();
       expect((await reload(young.id)) !== null).toBe(true);
+    });
+  });
+
+  // ---- Who is listed: borders and the viewer ------------------------------------------------------
+
+  describe('who is listed, to the letter', () => {
+    it('applies the viewer age range at both ends', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const year = new Date().getUTCFullYear();
+      const young = await flash(await member({ birthYear: year - 21 }));
+      const exactMax = await flash(await member({ birthYear: year - 30 }));
+      const exactMin = await flash(await member({ birthYear: year - 25 }));
+      const tooOld = await flash(await member({ birthYear: year - 31 }));
+      const tooYoung = await flash(await member({ birthYear: year - 24 }));
+      const viewer = await member({ ageMin: 25, ageMax: 30 });
+      const ids = await circleIds(viewer);
+      expect(ids).toEqual(expect.arrayContaining([exactMax.id, exactMin.id]));
+      for (const row of [young, tooOld, tooYoung]) expect(ids).not.toContain(row.id);
+    });
+
+    it('does not count a photo that is not LIVE, public and the owner own', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const viewer = await member();
+      const owners = [
+        await member({ photo: false }),
+        await member({ photo: false }),
+        await member({ photo: false }),
+      ];
+      const status = ['PENDING', 'HIDDEN', 'REJECTED'] as const;
+      const rows = [];
+      for (const [i, owner] of owners.entries()) {
+        await prisma.swipePhoto.create({
+          data: {
+            ref: `Z${i}${randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()}`,
+            ownerId: owner.id,
+            storageKey: `${randomUUID()}.webp`,
+            width: 1,
+            height: 1,
+            hash: 'f0f0f0f00f0f0f0f',
+            status: status[i]!,
+          },
+        });
+        rows.push(await flash(owner));
+      }
+      const ids = await circleIds(viewer);
+      for (const row of rows) expect(ids).not.toContain(row.id);
+    });
+
+    it('lists a Flash up to its last instant and not at it', async () => {
+      const owner = await member();
+      const viewer = await member();
+      const row = await flash(owner);
+      const idsAt = async (at: Date) =>
+        (await life.circles(viewer.id, at)).items.map((item) => item.id);
+      expect(await idsAt(new Date(row.expiresAt.getTime() - 1))).toContain(row.id);
+      expect(await idsAt(row.expiresAt)).not.toContain(row.id);
+    });
+
+    it('lets a suspension go at the very instant it ends, as the gate does', async () => {
+      const until = new Date(Date.now() + 10 * HOUR);
+      const owner = await member();
+      await prisma.swipeProfile.update({
+        where: { userId: owner.id },
+        data: { suspendedAt: new Date(), suspendedUntil: until, suspensionReason: 'test' },
+      });
+      const viewer = await member();
+      const row = await flash(owner);
+      const idsAt = async (at: Date) =>
+        (await life.circles(viewer.id, at)).items.map((item) => item.id);
+      expect(await idsAt(new Date(until.getTime() - 1))).not.toContain(row.id);
+      expect(await idsAt(until)).toContain(row.id);
+    });
+
+    it('answers 403 to a viewer who is deactivated or has a shared suspension in force', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const suspended = await member();
+      await prisma.adultSuspension.create({
+        data: { userId: suspended.id, category: 'MINOR', sourceApp: 'SWIPE', reason: 'test' },
+      });
+      const inactive = await member({ active: false });
+      const free = await member();
+      await prisma.adultSuspension.create({
+        data: {
+          userId: free.id,
+          category: 'MINOR',
+          sourceApp: 'SWIPE',
+          reason: 'test',
+          liftedAt: new Date(),
+        },
+      });
+      expect((await circles(suspended)).status).toBe(403);
+      expect((await circles(inactive)).status).toBe(403);
+      expect((await circles(free)).status).toBe(200);
+    });
+  });
+
+  // ---- A suspension is not a lost standing ---------------------------------------------------------
+
+  describe('a suspension and the standing end', () => {
+    it('keeps the Flash and its file under a real serious suspension, which also withdraws the verification', async () => {
+      const owner = await member();
+      const row = await flash(owner);
+      await app.get(AdultSafetyService).suspend(adminUser(admin), owner.id, {
+        category: 'MINOR',
+        sourceApp: 'SWIPE',
+        reason: 'test',
+        duration: 'permanent',
+      });
+      // What the real suspension did: the verification is gone and the profile is suspended.
+      expect(
+        (await prisma.adultVerification.findUnique({ where: { userId: owner.id } }))?.status,
+      ).toBe('NONE');
+      expect(
+        (await prisma.swipeProfile.findUnique({ where: { userId: owner.id } }))?.suspendedAt,
+      ).not.toBeNull();
+      const repository = app.get(SwipeFlashLifeRepository);
+      expect(await repository.lostStanding(new Date(), 5000, [])).not.toContain(row.id);
+      expect(await repository.settle(row.id, { kind: 'LOST_STANDING' })).toMatchObject({
+        found: true,
+        changed: false,
+        status: 'LIVE',
+      });
+      await life.expireFlashes();
+      expect(await reload(row.id)).toMatchObject({ status: 'LIVE', storageKey: row.storageKey });
+      expect(await gone(row.storageKey)).toBe(false);
+    });
+
+    it('keeps it for a Swipe suspension alone and for a shared one with the verification withdrawn: in the query and under the lock, each by itself', async () => {
+      const swipeOnly = await member({ suspended: true, verified: false });
+      const shared = await member();
+      await prisma.adultSuspension.create({
+        data: { userId: shared.id, category: 'ILLEGAL', sourceApp: 'SWIPE', reason: 'test' },
+      });
+      await prisma.adultVerification.update({
+        where: { userId: shared.id },
+        data: { status: 'NONE' },
+      });
+      const rows = [await flash(swipeOnly), await flash(shared)];
+      const repository = app.get(SwipeFlashLifeRepository);
+      // The query does not offer them, whichever of the two facts is the only one there is...
+      const offered = await repository.lostStanding(new Date(), 5000, []);
+      for (const row of rows) expect(offered).not.toContain(row.id);
+      // ...and the lock does not end them either, if they were offered by a stale read.
+      await prisma.swipeProfile.update({
+        where: { userId: shared.id },
+        data: { suspendedAt: null, suspensionReason: null },
+      });
+      for (const row of rows) {
+        expect(await repository.settle(row.id, { kind: 'LOST_STANDING' })).toMatchObject({
+          found: true,
+          changed: false,
+          status: 'LIVE',
+        });
+      }
+      await life.expireFlashes();
+      for (const row of rows) {
+        expect(await reload(row.id)).toMatchObject({ status: 'LIVE', storageKey: row.storageKey });
+        expect(await gone(row.storageKey)).toBe(false);
+      }
+    });
+
+    it('ends it by standing once the suspension is over and the verification did not come back', async () => {
+      const owner = await member({ verified: false });
+      await prisma.adultSuspension.create({
+        data: {
+          userId: owner.id,
+          category: 'MINOR',
+          sourceApp: 'SWIPE',
+          reason: 'test',
+          until: new Date(Date.now() - HOUR),
+        },
+      });
+      const row = await flash(owner);
+      await life.expireFlashes();
+      expect(await reload(row.id)).toMatchObject({
+        status: 'EXPIRED',
+        endReason: 'STANDING',
+        storageKey: null,
+      });
+    });
+  });
+
+  // ---- A job is bounded and nothing starves it ---------------------------------------------------
+
+  describe('a job is bounded, and what can never finish does not starve the rest', () => {
+    const LOTS = JOB_BATCH * JOB_MAX_BATCHES;
+
+    it('releases the one HELD Flash that can go behind a thousand with an open case', async () => {
+      const owner = await member();
+      const reporter = await member();
+      const stuck = await many(owner, LOTS, {
+        status: 'HELD',
+        endedAt: new Date(),
+        fileKeepUntil: new Date(Date.now() - HOUR),
+        createdAt: new Date(Date.now() - 40 * HOUR),
+      });
+      await reportAll(stuck, reporter, owner);
+      const [normal] = await many(owner, 1, {
+        status: 'HELD',
+        endedAt: new Date(),
+        fileKeepUntil: new Date(Date.now() - HOUR),
+      });
+      const counts = await life.flashCatchUp();
+      expect(counts.released).toBe(1);
+      expect((await reload(normal!))?.status).toBe('EXPIRED');
+      expect(await prisma.swipeFlash.count({ where: { id: { in: stuck }, status: 'HELD' } })).toBe(
+        LOTS,
+      );
+    });
+
+    it('clears the one file that can go behind a thousand REMOVED ones with an open case', async () => {
+      const owner = await member();
+      const reporter = await member();
+      // A key each, with no file under it: what a stuck row looks like.
+      const stuck = await many(
+        owner,
+        LOTS,
+        { status: 'REMOVED', endedAt: new Date(), createdAt: new Date(Date.now() - 40 * HOUR) },
+        true,
+      );
+      await reportAll(stuck, reporter, owner);
+      const normal = await flash(owner, { status: 'EXPIRED', endedAt: new Date() });
+      await life.expireFlashes();
+      expect(await reload(normal.id)).toMatchObject({ storageKey: null });
+      expect(await gone(normal.storageKey)).toBe(true);
+      expect(
+        await prisma.swipeFlash.count({ where: { id: { in: stuck }, storageKey: { not: null } } }),
+      ).toBe(LOTS);
+    });
+
+    it('deletes the one old row that can go behind a thousand with an open case', async () => {
+      const owner = await member();
+      const reporter = await member();
+      const old = new Date(Date.now() - FLASH_ROW_KEEP_MS - 5 * DAY);
+      const stuck = await many(owner, LOTS, {
+        status: 'EXPIRED',
+        endedAt: old,
+        expiresAt: old,
+        createdAt: new Date(old.getTime() - DAY),
+      });
+      await reportAll(stuck, reporter, owner);
+      const [normal] = await many(owner, 1, {
+        status: 'EXPIRED',
+        endedAt: new Date(old.getTime() + HOUR),
+        expiresAt: new Date(old.getTime() + HOUR),
+      });
+      const counts = await life.socialCleanup();
+      expect(counts.rows).toBe(1);
+      expect(await reload(normal!)).toBeNull();
+      expect(await prisma.swipeFlash.count({ where: { id: { in: stuck } } })).toBe(LOTS);
+    });
+
+    it('does not ask again, for an hour, for a thousand rows that fail, so the next run reaches the one that does not', async () => {
+      const owner = await member();
+      const failing = await many(owner, LOTS, {
+        expiresAt: new Date(Date.now() - 5 * HOUR),
+        createdAt: new Date(Date.now() - 30 * HOUR),
+      });
+      const [normal] = await many(owner, 1, { expiresAt: new Date(Date.now() - HOUR) });
+      const repository = app.get(SwipeFlashLifeRepository);
+      const original = repository.settle.bind(repository);
+      const stuck = new Set(failing);
+      const calls: string[] = [];
+      vi.spyOn(repository, 'settle').mockImplementation(async (id, step, options) => {
+        calls.push(id);
+        if (stuck.has(id)) throw new Error('cannot finish');
+        return original(id, step, options);
+      });
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const first = await life.expireFlashes();
+      expect(first.failed).toBe(LOTS);
+      expect((await reload(normal!))?.status).toBe('LIVE');
+      expect(error).toHaveBeenCalledTimes(LOTS);
+      calls.length = 0;
+      error.mockClear();
+      const second = await life.expireFlashes();
+      expect(second.ended).toBe(1);
+      expect(second.failed).toBeUndefined();
+      expect(calls).toEqual([normal]);
+      expect(error).not.toHaveBeenCalled();
+      expect((await reload(normal!))?.status).toBe('EXPIRED');
+      // An hour later they are asked for again, once each.
+      calls.length = 0;
+      const third = await life.expireFlashes(new Date(Date.now() + 61 * 60 * 1000));
+      expect(third.failed).toBe(LOTS);
+      expect(calls).toHaveLength(LOTS);
+    });
+
+    it.each([LOTS + 1, LOTS + JOB_BATCH + 1])(
+      'ends %i due Flashes in runs of at most %i',
+      async (total) => {
+        const owner = await member();
+        await many(owner, total, { expiresAt: new Date(Date.now() - HOUR) });
+        const first = await life.expireFlashes();
+        expect(first.ended).toBe(LOTS);
+        const second = await life.expireFlashes();
+        expect(second.ended).toBe(total - LOTS);
+        expect(
+          await prisma.swipeFlash.count({ where: { ownerId: owner.id, status: 'LIVE' } }),
+        ).toBe(0);
+      },
+      240_000,
+    );
+
+    it('deletes the oldest stray files first, at most ORPHAN_MAX_PER_RUN a run', async () => {
+      const total = ORPHAN_MAX_PER_RUN + 1;
+      const keys: string[] = [];
+      for (let i = 0; i < total; i += 1) keys.push(await storage.write(Buffer.from('x')));
+      // Key 0 is the oldest, a day and a bit; the last is three hours old.
+      for (const [i, key] of keys.entries()) {
+        const at = new Date(Date.now() - 3 * HOUR - (total - i) * 1000);
+        await utimes(storage.path(key), at, at);
+      }
+      const removed = await life.sweepOrphans(new Date());
+      expect(removed).toBe(ORPHAN_MAX_PER_RUN);
+      expect(await gone(keys[0])).toBe(true);
+      expect(await gone(keys[total - 2])).toBe(true);
+      expect(await gone(keys[total - 1])).toBe(false);
+      expect(await life.sweepOrphans(new Date())).toBe(1);
+      expect(await gone(keys[total - 1])).toBe(true);
+    }, 120_000);
+  });
+
+  // ---- A phase that fails does not stop the next -------------------------------------------------
+
+  describe('the phases of a job', () => {
+    it('still clears the due files when ending the Flashes fails', async () => {
+      const owner = await member();
+      const row = await flash(owner, { status: 'EXPIRED', endedAt: new Date() });
+      const repository = app.get(SwipeFlashLifeRepository);
+      vi.spyOn(repository, 'dueEnds').mockRejectedValue(new Error('down'));
+      vi.spyOn(repository, 'lostStanding').mockRejectedValue(new Error('down'));
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      await life.expireFlashes();
+      expect(await gone(row.storageKey)).toBe(true);
+      expect(error).toHaveBeenCalledTimes(2);
+    });
+
+    it('still sweeps the stray files when releasing the HELD ones fails', async () => {
+      const stray = await storage.write(Buffer.from('stray'));
+      const repository = app.get(SwipeFlashLifeRepository);
+      vi.spyOn(repository, 'heldDue').mockRejectedValue(new Error('down'));
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const counts = await life.flashCatchUp(new Date(Date.now() + 2 * HOUR));
+      expect(counts.orphans).toBeGreaterThanOrEqual(1);
+      expect(await gone(stray)).toBe(true);
+    });
+
+    it('says nothing, and keeps no zero, when a run finds nothing to do', async () => {
+      const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+      const counts = await life.flashCatchUp();
+      expect(counts).toEqual({});
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    it('logs a folder that cannot be read instead of taking it for an empty one, and goes on', async () => {
+      // The folder of the Flash files is a file: unreadable on every system (ENOTDIR).
+      const broken = await mkdtemp(join(tmpdir(), 'neoqlick-flashlife-broken-'));
+      await writeFile(join(broken, 'flash'), 'a file where the folder should be');
+      vi.spyOn(app.get(AppConfigService), 'swipeUploadsDir', 'get').mockReturnValue(broken);
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      await expect(life.flashCatchUp()).resolves.toEqual({});
+      expect(error.mock.calls.map(([message]) => String(message))).toEqual([
+        expect.stringContaining('orphans failed'),
+      ]);
+    });
+
+    it('takes a folder that does not exist for an empty one', async () => {
+      vi.spyOn(app.get(AppConfigService), 'swipeUploadsDir', 'get').mockReturnValue(
+        join(uploads, 'missing'),
+      );
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      expect(await life.sweepOrphans(new Date())).toBe(0);
+      expect(error).not.toHaveBeenCalled();
+    });
+  });
+
+  // ---- More of the transitions ----------------------------------------------------------------------
+
+  describe('more of the transitions', () => {
+    it('lets the file go when the takedown is decided: only an open one keeps it', async () => {
+      const ana = await member();
+      const closed = await flash(ana);
+      await prisma.swipeTakedown.create({
+        data: {
+          email: `takedown-${tag}@neoqlick.test`,
+          reason: 'OTHER',
+          details: 'test',
+          flashId: closed.id,
+          status: 'CLOSED',
+        },
+      });
+      const removed = await flash(ana);
+      await prisma.swipeTakedown.create({
+        data: {
+          email: `takedown-${tag}@neoqlick.test`,
+          reason: 'OTHER',
+          details: 'test',
+          flashId: removed.id,
+          status: 'REMOVED',
+        },
+      });
+      for (const row of [closed, removed]) {
+        expect((await del(ana, row.id)).status).toBe(204);
+        expect(await reload(row.id)).toMatchObject({ status: 'EXPIRED', storageKey: null });
+        expect(await gone(row.storageKey)).toBe(true);
+      }
+    });
+
+    it('gives the term to a HELD Flash with no term and no case, and to nothing else', async () => {
+      const ana = await member();
+      const bea = await member();
+      const repository = app.get(SwipeFlashLifeRepository);
+      const at = new Date();
+      const bare = await flash(ana, { status: 'HELD', endedAt: at });
+      const withCase = await flash(ana, { status: 'HELD', endedAt: at });
+      await openReport(withCase, bea, ana);
+      const kept = await flash(ana, { status: 'HELD', endedAt: at, preserve: true });
+      const termed = await flash(ana, {
+        status: 'HELD',
+        endedAt: at,
+        fileKeepUntil: new Date(at.getTime() + HOUR),
+      });
+      const live = await flash(ana);
+      expect(await repository.settle(bare.id, { kind: 'TERM' }, { at })).toMatchObject({
+        changed: true,
+        status: 'HELD',
+      });
+      expect((await reload(bare.id))?.fileKeepUntil).toEqual(
+        new Date(at.getTime() + FLASH_HELD_TERM_MS),
+      );
+      for (const row of [withCase, kept, termed, live]) {
+        expect(await repository.settle(row.id, { kind: 'TERM' }, { at })).toMatchObject({
+          found: true,
+          changed: false,
+        });
+      }
+      expect((await reload(withCase.id))?.fileKeepUntil).toBeNull();
+      expect((await reload(kept.id))?.fileKeepUntil).toBeNull();
+      expect((await reload(termed.id))?.fileKeepUntil).toEqual(new Date(at.getTime() + HOUR));
+    });
+
+    it('takes the time the job was given: ends, and clears, as of that moment', async () => {
+      const ana = await member();
+      const later = new Date(Date.now() + 6 * HOUR);
+      const due = await flash(ana, { expiresAt: new Date(Date.now() + 5 * HOUR) });
+      const kept = await flash(ana, {
+        status: 'REMOVED',
+        endedAt: new Date(),
+        fileKeepUntil: new Date(Date.now() + 3 * HOUR),
+      });
+      await life.expireFlashes();
+      expect((await reload(due.id))?.status).toBe('LIVE');
+      expect((await reload(kept.id))?.storageKey).toBe(kept.storageKey);
+      await life.expireFlashes(later);
+      expect(await reload(due.id)).toMatchObject({ status: 'EXPIRED', endedAt: due.expiresAt });
+      expect((await reload(kept.id))?.storageKey).toBeNull();
+    });
+
+    it('waits for an account deletion under way, then finds no Flash and leaves the file to the sweep', async () => {
+      const ana = await member();
+      const row = await flash(ana);
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let locked!: () => void;
+      const hasLock = new Promise<void>((resolve) => {
+        locked = resolve;
+      });
+      // An account's deletion: the account row first, the cascade after.
+      const deletion = prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM users WHERE id = ${ana.id}::uuid FOR UPDATE`;
+          locked();
+          await released;
+          await tx.user.delete({ where: { id: ana.id } });
+        },
+        { timeout: 30_000 },
+      );
+      await hasLock;
+      const deleting = life.delete(ana.id, row.id).then(
+        () => 'deleted',
+        (error: unknown) => (error as { status?: number }).status,
+      );
+      await sleep(400);
+      release();
+      await deletion;
+      expect(await deleting).toBe(404);
+      expect(await gone(row.storageKey)).toBe(false);
+      await life.sweepOrphans(new Date(Date.now() + 2 * HOUR));
+      expect(await gone(row.storageKey)).toBe(true);
+    });
+
+    it('does not deadlock with the deletion of an administrator who reviewed the Flash', async () => {
+      const owner = await member();
+      const reviewer = await member({ role: Role.ADMIN });
+      const row = await flash(owner, { reviewedById: reviewer.id, reviewedAt: new Date() });
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let started!: () => void;
+      const hasStarted = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      // The deletion sets reviewed_by_id to null on the Flash row and holds it until it commits.
+      const deletion = prisma.$transaction(
+        async (tx) => {
+          await tx.user.delete({ where: { id: reviewer.id } });
+          started();
+          await released;
+        },
+        { timeout: 30_000 },
+      );
+      await hasStarted;
+      const deleting = del(owner, row.id);
+      const job = life.expireFlashes();
+      await sleep(400);
+      release();
+      const [res] = await Promise.all([deleting, job, deletion]);
+      expect(res.status).toBe(204);
+      expect(await reload(row.id)).toMatchObject({ status: 'EXPIRED', reviewedById: null });
     });
   });
 });
