@@ -42,7 +42,7 @@ type SignalData =
   { sdp: { type: 'offer' | 'answer'; sdp: string } } | { candidate: RTCIceCandidateInit };
 
 type ServerMessage =
-  | { type: 'ready' }
+  | { type: 'ready'; refs?: boolean }
   | { type: 'waiting'; others: number; filtered: boolean; widened: boolean }
   | { type: 'matched'; initiator: boolean; partner: PartnerProfile; ref?: string }
   | { type: 'signal'; data: SignalData }
@@ -542,6 +542,8 @@ export function VideochatRoom({
     timer: ReturnType<typeof setTimeout>;
   } | null>(null);
   /** Failed presses that can be sent again, each with its own reference. */
+  /** The server names calls by reference: an answer without one is not about a press. */
+  const serverRefs = useRef(false);
   const [retries, setRetries] = useState<Press[]>([]);
   /** What could not be confirmed (the connection or the room went): said, never silent. */
   const [unconfirmed, setUnconfirmed] = useState<Press[] | null>(null);
@@ -574,6 +576,8 @@ export function VideochatRoom({
       const key = `${kind}:${ref}`;
       const known = presses.current.get(key);
       presses.current.delete(key);
+      // A report cannot be sent again without its reason: the notice says it was not saved.
+      if (kind === 'report' && !known?.reason) return;
       addRetry(known ?? { kind, ref, group: false, at: Date.now() });
     },
     [addRetry],
@@ -742,6 +746,7 @@ export function VideochatRoom({
     (message: ServerMessage) => {
       switch (message.type) {
         case 'ready':
+          serverRefs.current = message.refs === true;
           // A new connection knows no earlier call.
           callRef.current = undefined;
           // The open report keeps its reference: the new connection answers it "gone", it never
@@ -994,7 +999,11 @@ export function VideochatRoom({
           const failed =
             code === 'block-failed' || code === 'report-failed' || code === 'report-block-failed';
           const ref = message.ref ?? (failed ? saving.current?.ref : undefined);
-          const dialogWaiting = reportPending.current;
+          // An answer that names no press (a chat, a like) is nobody's here when the server
+          // names the presses; an older server names none, and then it is read as before.
+          const forPress = message.ref ? message.ref === saving.current?.ref : !serverRefs.current;
+          const forDialog = message.ref ? message.ref === reportRef.current : !serverRefs.current;
+          const dialogWaiting = reportPending.current && forDialog;
           if (dialogWaiting) {
             // Answers that name a call are for the report of that call; the others, for the wait.
             if (code === 'report-block-failed' || code === 'report-failed') {
@@ -1029,6 +1038,7 @@ export function VideochatRoom({
           }
           if (
             saving.current &&
+            forPress &&
             (code === 'rate-limited' ||
               code === 'target-gone' ||
               code === 'no-partner' ||

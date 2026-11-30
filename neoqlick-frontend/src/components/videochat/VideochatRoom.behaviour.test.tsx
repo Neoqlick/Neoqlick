@@ -1085,3 +1085,157 @@ describe('the table: a press, where the person is, and the answer', () => {
     expect(count('join')).toBe(joins);
   });
 });
+
+describe('answers that are not about the press in wait, and the late timer', () => {
+  const R1 = '11111111-1111-4111-8111-111111111111';
+  const R2 = '22222222-2222-4222-8222-222222222222';
+  const INVITE = '44444444-4444-4444-8444-444444444444';
+  const matched = (ref: string) => ({
+    type: 'matched',
+    initiator: false,
+    partner: {
+      nickname: null,
+      gender: null,
+      country: null,
+      language: null,
+      interests: [],
+      verified: false,
+    },
+    ref,
+  });
+  const sentAll = () =>
+    FakeSocket.instances[0]!.sent.map((line) => JSON.parse(line) as { type: string; ref?: string });
+  const count = (type: string) => sentAll().filter((message) => message.type === type).length;
+  const buttons = (label: string) =>
+    [...host.querySelectorAll('button')].filter((item) => item.textContent === label).length;
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'RTCPeerConnection',
+      class {
+        addTrack() {}
+        close() {}
+        async createOffer() {
+          return { sdp: '' };
+        }
+        async setLocalDescription() {}
+      },
+    );
+  });
+
+  async function saving(refs: boolean) {
+    await startRoom();
+    await says({ type: 'ready', ...(refs ? { refs: true } : {}) });
+    await says(matched(R1));
+    await click('block');
+  }
+
+  it('a server that names presses: an answer with no reference (a chat limited) is not the press', async () => {
+    await saving(true);
+    const leaves = count('leave');
+    await says({ type: 'error', code: 'rate-limited' });
+    expect(count('leave')).toBe(leaves);
+    expect(button('retryBlock')).toBeUndefined();
+    const joins = count('join');
+    await says({ type: 'blocked', ref: R1 });
+    expect(count('join')).toBe(joins + 1);
+  });
+
+  it('a server that names presses: one that names another press is not this one either', async () => {
+    await saving(true);
+    const leaves = count('leave');
+    await says({ type: 'error', code: 'rate-limited', ref: R2 });
+    expect(count('leave')).toBe(leaves);
+  });
+
+  it('a server that names presses: one that names this press is, and it can be sent again', async () => {
+    await saving(true);
+    const leaves = count('leave');
+    await says({ type: 'error', code: 'rate-limited', ref: R1 });
+    expect(count('leave')).toBe(leaves + 1);
+    expect(button('retryBlock')).toBeDefined();
+  });
+
+  it('an older server (it does not say it names presses): any such answer is read as before', async () => {
+    await saving(false);
+    const leaves = count('leave');
+    await says({ type: 'error', code: 'rate-limited' });
+    expect(count('leave')).toBe(leaves + 1);
+  });
+
+  it('a server that names presses: a chat limited does not fail the report waiting in the dialog', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says(matched(R1));
+    await click('report');
+    await act(async () => {
+      host
+        .querySelector('dialog form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await says({ type: 'error', code: 'rate-limited' });
+    expect(host.querySelector('dialog button[type=submit]')?.hasAttribute('disabled')).toBe(true);
+    expect(host.querySelector('dialog')?.textContent).not.toContain('rateLimited');
+    await says({ type: 'error', code: 'rate-limited', ref: R1 });
+    expect(host.querySelector('dialog')?.textContent).toContain('rateLimited');
+  });
+
+  it('a report that failed without its reason known is said not to be saved and offers no retry', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says(matched(R1));
+    await says({ type: 'error', code: 'report-failed', ref: R2 });
+    expect(text()).toContain('reportFailed');
+    expect(button('retryReport')).toBeUndefined();
+    expect(button('retryDismiss')).toBeUndefined();
+  });
+
+  it('a group accepted while it is saved leaves the wait', async () => {
+    await saving(true);
+    await says({
+      type: 'group-invited',
+      groupId: INVITE,
+      from: { nickname: null },
+      size: 1,
+    });
+    await click('groupJoin');
+    const joins = count('join');
+    await says({ type: 'blocked', ref: R1 });
+    expect(count('join')).toBe(joins);
+  });
+
+  it('the tab was hidden and the 60 s timer ran late: an answer after it is a notice, not a second ending', async () => {
+    await saving(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(button('resume')).toBeDefined();
+    expect(buttons('retryBlock')).toBe(1);
+    const joins = count('join');
+    await says({ type: 'blocked', ref: R1 });
+    expect(count('join')).toBe(joins);
+    expect(button('retryBlock')).toBeUndefined();
+    expect(button('resume')).toBeDefined();
+  });
+
+  it('a failure after the timer ran keeps one retry, not two', async () => {
+    await saving(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    await says({ type: 'error', code: 'block-failed', ref: R1 });
+    expect(buttons('retryBlock')).toBe(1);
+  });
+
+  it('the answer first, the timer after: the timer finds nothing to do', async () => {
+    await saving(true);
+    await says({ type: 'blocked', ref: R1 });
+    const joins = count('join');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120_000);
+    });
+    expect(count('join')).toBe(joins);
+    expect(text()).not.toContain('saveUnconfirmed');
+    expect(button('retryBlock')).toBeUndefined();
+  });
+});

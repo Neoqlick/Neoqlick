@@ -267,13 +267,15 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   /** WebRTC negotiation with one member of my group. */
   z.object({ type: z.literal('group-signal'), to: z.uuid(), data: signalDataSchema }),
   z.object({ type: z.literal('group-chat'), text: z.string().trim().min(1).max(CHAT_MAX_LENGTH) }),
-  z.object({
-    type: z.literal('group-report'),
-    memberId: z.uuid(),
-    ref: z.uuid().optional(),
-    reason: reportReasonSchema,
-    details: z.string().trim().max(1_000).optional(),
-  }),
+  z
+    .object({
+      type: z.literal('group-report'),
+      memberId: z.uuid(),
+      ref: z.uuid().optional(),
+      reason: reportReasonSchema,
+      details: z.string().trim().max(1_000).optional(),
+    })
+    .refine((message) => message.ref === undefined || message.ref === message.memberId),
   /** `ref`: for a member it is their member id; its presence marks a page that tracks the answer. */
   z
     .object({ type: z.literal('group-block'), memberId: z.uuid(), ref: z.uuid().optional() })
@@ -285,7 +287,8 @@ export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
 /** Server → browser. */
 export type ServerMessage =
-  | { type: 'ready' }
+  /** `refs`: this server names calls by reference (an answer without one is not about a press). */
+  | { type: 'ready'; refs?: boolean }
   /**
    * `others`: people waiting who can't be paired with this one now (filters, blocks, cooldown);
    * `filtered`: this person has filters; `widened`: this wait ignores them.
