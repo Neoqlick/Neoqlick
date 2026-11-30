@@ -841,14 +841,19 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     );
   }
 
-  private async myMatch(userId: string, matchId: string) {
+  /**
+   * A match I am in. A block either way makes it 404 (if one survived, it is as if it did not
+   * exist), except where `allowBlocked`: leaving it, blocking again and reporting it, so a person
+   * can still end it and hand over what the other wrote.
+   */
+  private async myMatch(userId: string, matchId: string, allowBlocked = false) {
     const match = await this.repository.findMatch(matchId);
     if (!match || (match.userAId !== userId && match.userBId !== userId)) {
       throw new NotFoundException('Match not found');
     }
     const partnerId = match.userAId === userId ? match.userBId : match.userAId;
     // A block either way ends the match: if one survived, it is as if it did not exist.
-    if (await this.repository.isBlockedEitherWay(userId, partnerId)) {
+    if (!allowBlocked && (await this.repository.isBlockedEitherWay(userId, partnerId))) {
       throw new NotFoundException('Match not found');
     }
     return { match, partnerId };
@@ -910,13 +915,13 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
   /** Ends a match: the chat is deleted for both. */
   async unmatch(userId: string, matchId: string): Promise<void> {
-    const { match } = await this.myMatch(userId, matchId);
-    await this.repository.deleteMatch(match.id);
+    const { match } = await this.myMatch(userId, matchId, true);
+    await this.repository.deleteMatch(match);
   }
 
   /** Blocks the other person of a match: the match ends and neither sees the other again. */
   async blockMatch(userId: string, matchId: string): Promise<void> {
-    const { partnerId } = await this.myMatch(userId, matchId);
+    const { partnerId } = await this.myMatch(userId, matchId, true);
     // Shared in the three 18+ apps (decision 112).
     await this.safety.block(userId, partnerId, 'SWIPE');
   }
@@ -949,7 +954,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       // The reporter doesn't see it again.
       await this.repository.vote(userId, photo, false);
     } else {
-      const { match, partnerId } = await this.myMatch(userId, input.matchId as string);
+      const { match, partnerId } = await this.myMatch(userId, input.matchId as string, true);
       reportedId = partnerId;
       transcript = (await this.repository.lastMessages(match.id, TRANSCRIPT_LINES)).map(
         (message) => ({
