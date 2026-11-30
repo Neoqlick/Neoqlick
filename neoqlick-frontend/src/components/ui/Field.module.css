@@ -54,6 +54,8 @@
 
 .control {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   padding: 0.7rem 0.9rem;
   border: 1.5px solid var(--line-strong);
@@ -63,6 +65,18 @@
   font-size: var(--text-body);
   line-height: 1.4;
   transition: border-color var(--transition-fast);
+}
+
+/* iPhone gives a date field a width of its own (wider than the card) and centres its text while it
+   keeps the native look: without it the field follows the width above, like the others. */
+.control[type='date'] {
+  appearance: none;
+  text-align: start;
+}
+
+.control[type='date']::-webkit-date-and-time-value {
+  min-height: 1.4em;
+  text-align: start;
 }
 
 .control:hover {
