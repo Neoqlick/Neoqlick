@@ -19,7 +19,7 @@ export async function LoadingRegion({ children }: { children: ReactNode }) {
 type SkeletonProps = {
   width?: CSSProperties['width'];
   height?: CSSProperties['height'];
-  shape?: 'sm' | 'md' | 'lg' | 'pill' | 'round';
+  shape?: 'lg' | 'pill' | 'round';
   className?: string;
   style?: CSSProperties;
 };
@@ -32,18 +32,18 @@ export function Skeleton({
   className,
   style,
 }: SkeletonProps) {
-  const classes = [styles.block, shape && shape !== 'sm' ? styles[shape] : '', className ?? '']
+  const classes = [styles.block, shape ? styles[shape] : '', className ?? '']
     .filter(Boolean)
     .join(' ');
   return <span className={classes} style={{ width, height, ...style }} />;
 }
 
 /** The page title and a lead under it, as `PageHeader` and `adult.pageTitle` space them. */
-export function SkeletonTitle({ lead = true }: { lead?: boolean }) {
+export function SkeletonTitle() {
   return (
     <div className={styles.title}>
       <Skeleton width="min(20rem, 70%)" height="calc(var(--text-h1) * 1.15)" />
-      {lead ? <Skeleton width="min(32rem, 90%)" height="1.4em" /> : null}
+      <Skeleton width="min(32rem, 90%)" height="1.4em" />
     </div>
   );
 }

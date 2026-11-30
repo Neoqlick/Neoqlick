@@ -30,7 +30,13 @@ describe('theme cookie', () => {
   it('is host-only, for a year, SameSite=Lax and carries the neoqlick prefix', () => {
     expect(THEME_COOKIE).toBe('neoqlick_theme');
     const options = themeCookieOptions(true);
-    expect(options).toMatchObject({ sameSite: 'lax', path: '/', maxAge: 31_536_000, secure: true });
+    expect(options).toMatchObject({
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 31_536_000,
+      secure: true,
+      httpOnly: true,
+    });
     // Host-only: no `domain`, so no other host of Neoqlick receives it.
     expect(options).not.toHaveProperty('domain');
     expect(themeCookieOptions(false).secure).toBe(false);

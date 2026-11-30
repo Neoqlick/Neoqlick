@@ -43,7 +43,7 @@ test('the footer control keeps the choice in a host-only cookie, over the system
   await expect(theme.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
 
   const cookie = (await context.cookies(host())).find((item) => item.name === 'neoqlick_theme');
-  expect(cookie).toMatchObject({ value: 'dark', sameSite: 'Lax', httpOnly: false });
+  expect(cookie).toMatchObject({ value: 'dark', sameSite: 'Lax', httpOnly: true });
   // About a year, and host-only: no leading dot on the domain.
   expect(cookie!.expires - Date.now() / 1000).toBeGreaterThan(360 * 24 * 3600);
   expect(cookie!.domain.startsWith('.')).toBe(false);

@@ -25,9 +25,9 @@ export function themeAttribute(theme: Theme): 'light' | 'dark' | undefined {
   return theme === 'system' ? undefined : theme;
 }
 
-/** The theme cookie's attributes: readable by scripts is fine, it is only a preference. */
+/** The theme cookie's attributes: only the server reads it (the layout), so scripts never do. */
 export function themeCookieOptions(secure: boolean) {
-  return { httpOnly: false, secure, sameSite: 'lax', path: '/', maxAge: THEME_MAX_AGE } as const;
+  return { httpOnly: true, secure, sameSite: 'lax', path: '/', maxAge: THEME_MAX_AGE } as const;
 }
 
 /** The browser's own chrome: white on light, night on dark. */

@@ -55,10 +55,6 @@
   border-radius: var(--radius-pill);
 }
 
-.md {
-  border-radius: var(--radius-md);
-}
-
 .lg {
   border-radius: var(--radius-lg);
 }

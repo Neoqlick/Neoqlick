@@ -180,7 +180,6 @@
 
 .select:focus-visible,
 .mapButton:focus-visible,
-.marker:focus-visible,
 .disclosure summary:focus-visible,
 .inView summary:focus-visible {
   outline: 3px solid var(--text);
@@ -393,8 +392,10 @@ button.marker {
   background: var(--color-brand-dark);
 }
 
+.marker:focus-visible,
 .groupMarker:focus-visible {
-  outline: 3px solid var(--text);
+  /* Over the map, whose tiles stay light in both themes: the ring is ink in both. */
+  outline: 3px solid var(--color-ink);
   outline-offset: 2px;
 }
 
@@ -927,6 +928,11 @@ button.marker {
   border-radius: 50%;
 }
 
+/* On the map's light tiles the ring is the brand violet in both themes. */
+.markerActive::after {
+  border-color: var(--color-brand);
+}
+
 .markerActive::after {
   content: '';
   position: absolute;
@@ -1166,7 +1172,8 @@ button.marker {
 }
 
 .hoursBarTop {
-  background: var(--color-brand-dark);
+  /* Darker than the other bars on light, lighter on dark: a step in both. */
+  background: var(--link-strong);
 }
 
 .hoursScale {
@@ -1289,5 +1296,12 @@ button.marker {
 .map :global(.leaflet-control-attribution a),
 .miniMap :global(.leaflet-control-attribution a),
 .cityMap :global(.leaflet-control-attribution a) {
+  color: var(--link-strong);
+}
+
+/* A link in a popup: Leaflet's `.leaflet-container a` would colour it. */
+.map:global(.leaflet-container) :global(.leaflet-popup-content a),
+.miniMap:global(.leaflet-container) :global(.leaflet-popup-content a),
+.cityMap:global(.leaflet-container) :global(.leaflet-popup-content a) {
   color: var(--link-strong);
 }

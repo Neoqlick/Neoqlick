@@ -129,50 +129,52 @@
 /*
  * Dark theme (decision 34): over the night colours. It applies when the person chose it
  * (data-theme="dark", from the theme cookie) or, with no choice, when the system asks for it. The
- * two blocks below hold the same values; src/styles/tokens.test.ts keeps them identical.
+ * two blocks below (screen only: a printed page stays light) hold the same values; src/styles/tokens.test.ts keeps them identical.
  */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --surface: #1a1033;
-  --surface-raised: #251a45;
-  --surface-soft: #2d2152;
-  --surface-app: #140c29;
-  --field: #120a25;
-  --text: #f1ecfd;
-  --text-muted: #cfc7e3;
-  --text-placeholder: #9d94b8;
-  --line: #34285a;
-  --line-strong: #4a3d78;
-  --line-hover: #6a5a9e;
-  --overlay: rgb(8 4 20 / 70%);
-  --link: #a78bfa;
-  --link-strong: #c4b5fd;
-  --focus: #c4b5fd;
-  --accent-text: #ff5a7a;
-  --inverse: #f1ecfd;
-  --inverse-hover: #ddd4f5;
-  --on-inverse: #1a1033;
-  --success: #5fd3a4;
-  --success-bg: #12362c;
-  --success-line: #1f5c4a;
-  --danger: #ff8f84;
-  --danger-bg: #3b1722;
-  --danger-line: #6b2a38;
-  --danger-field: #2a1424;
-  --warning: #f2b560;
-  --warning-bg: #382a12;
-  --info: #93b6ff;
-  --info-bg: #1a2a4f;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
-  --shadow-md: 0 6px 24px rgb(0 0 0 / 45%);
-  --shadow-popover: 0 8px 24px rgb(0 0 0 / 55%);
-  --logo-violet: #a78bfa;
-  --logo-word: #ffffff;
-  --art-road: #4a3d78;
-  --brand-symbol: url('/neoqlick/svg/neoqlick-symbol-dark.svg');
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --surface: #1a1033;
+    --surface-raised: #251a45;
+    --surface-soft: #2d2152;
+    --surface-app: #140c29;
+    --field: #120a25;
+    --text: #f1ecfd;
+    --text-muted: #cfc7e3;
+    --text-placeholder: #9d94b8;
+    --line: #34285a;
+    --line-strong: #4a3d78;
+    --line-hover: #6a5a9e;
+    --overlay: rgb(8 4 20 / 70%);
+    --link: #a78bfa;
+    --link-strong: #c4b5fd;
+    --focus: #c4b5fd;
+    --accent-text: #ff5a7a;
+    --inverse: #f1ecfd;
+    --inverse-hover: #ddd4f5;
+    --on-inverse: #1a1033;
+    --success: #5fd3a4;
+    --success-bg: #12362c;
+    --success-line: #1f5c4a;
+    --danger: #ff8f84;
+    --danger-bg: #3b1722;
+    --danger-line: #6b2a38;
+    --danger-field: #2a1424;
+    --warning: #f2b560;
+    --warning-bg: #382a12;
+    --info: #93b6ff;
+    --info-bg: #1a2a4f;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+    --shadow-md: 0 6px 24px rgb(0 0 0 / 45%);
+    --shadow-popover: 0 8px 24px rgb(0 0 0 / 55%);
+    --logo-violet: #a78bfa;
+    --logo-word: #ffffff;
+    --art-road: #4a3d78;
+    --brand-symbol: url('/neoqlick/svg/neoqlick-symbol-dark.svg');
+  }
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) {
     color-scheme: dark;
     --surface: #1a1033;

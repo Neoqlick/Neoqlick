@@ -39,9 +39,12 @@ const FIXED_BRAND = [
   'components/neoqlick/neoqlick.module.css: color: var(--color-ink);',
   'components/neoqlick/neoqlick.module.css: color: var(--color-blush);',
   'components/swipe/Swipe.module.css: color: var(--color-ink);',
+  'components/swipe/Swipe.module.css: color: var(--color-brand);', // stamps on a white scrim
+  'components/swipe/Swipe.module.css: color: var(--color-slate);',
 ];
 
 const SEMANTIC_ONLY = [
+  /^(color|border[a-z-]*|outline[a-z-]*):.*var\(--color-(success|danger|warning|info)\)/,
   /^background(-color)?:.*var\(--color-(white|blush|slate|line|line-strong|surface-app)\)/,
   /^color:.*var\(--color-(ink|slate|brand|brand-dark|blush|accent-text)\)/,
   /^(border|outline)[a-z-]*:.*var\(--color-(line|line-strong|slate)\)/,

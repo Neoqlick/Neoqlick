@@ -191,3 +191,12 @@ div.centerMarker {
 .centerMap :global(.leaflet-control-attribution a) {
   color: var(--link-strong);
 }
+
+.centerMap:global(.leaflet-container) :global(.leaflet-popup-content a) {
+  color: var(--link-strong);
+}
+
+div.centerMarker:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}

@@ -200,13 +200,13 @@
 
 .stampLike {
   left: var(--space-4);
-  color: var(--link);
+  color: var(--color-brand);
   transform: rotate(-12deg);
 }
 
 .stampSkip {
   right: var(--space-4);
-  color: var(--text-muted);
+  color: var(--color-slate);
   transform: rotate(12deg);
 }
 

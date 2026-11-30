@@ -21,18 +21,16 @@ describe('setThemeAction', () => {
     revalidatePath.mockClear();
   });
 
-  it.each(['light', 'dark'])(
-    'keeps the %s choice in the cookie and renders again',
-    async (theme) => {
-      await setThemeAction(form(theme));
-      expect(jar.set).toHaveBeenCalledWith(
-        'neoqlick_theme',
-        theme,
-        expect.objectContaining({ sameSite: 'lax', maxAge: 31_536_000, path: '/' }),
-      );
-      expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
-    },
-  );
+  it.each(['light', 'dark'])('keeps the %s choice in the cookie', async (theme) => {
+    await setThemeAction(form(theme));
+    expect(jar.set).toHaveBeenCalledWith(
+      'neoqlick_theme',
+      theme,
+      expect.objectContaining({ sameSite: 'lax', maxAge: 31_536_000, path: '/' }),
+    );
+    // Setting the cookie re-renders the page; nothing shared is purged.
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
 
   it('removes the cookie for the system', async () => {
     await setThemeAction(form('system'));
