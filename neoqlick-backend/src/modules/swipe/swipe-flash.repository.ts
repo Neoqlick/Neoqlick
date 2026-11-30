@@ -41,7 +41,7 @@ export class SwipeFlashRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   /** The author's standing, read with `db` (the pool, or the transaction that holds the lock). */
-  private async authorStateWith(db: Db, userId: string, now: Date): Promise<AuthorState> {
+  async authorStateWith(db: Db, userId: string, now: Date): Promise<AuthorState> {
     const [user, profile, shared, verification, photo, minor] = await Promise.all([
       db.user.findUnique({ where: { id: userId }, select: { isActive: true } }),
       db.swipeProfile.findUnique({ where: { userId } }),

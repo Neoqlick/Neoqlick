@@ -4,6 +4,9 @@ import { AuthModule } from '../auth/auth.module.js';
 import { SwipeFlashRepository } from './swipe-flash.repository.js';
 import { DEFAULT_FLASH_LIMITS, FLASH_LIMITS } from './swipe-flash.rules.js';
 import { SwipeFlashService } from './swipe-flash.service.js';
+import { SwipeNowController } from './swipe-now.controller.js';
+import { SwipeNowRepository } from './swipe-now.repository.js';
+import { SwipeNowService } from './swipe-now.service.js';
 import { SwipeSocialAdminController } from './swipe-social-admin.controller.js';
 import { SocialGateGuard } from './swipe-social.gate.js';
 import { SwipeSocialRepository } from './swipe-social.repository.js';
@@ -24,6 +27,7 @@ import { FlashStorage, SwipeStorage } from './swipe.storage.js';
     SwipeController,
     SwipeAdminController,
     SwipeSocialAdminController,
+    SwipeNowController,
   ],
   providers: [
     SwipeService,
@@ -33,6 +37,8 @@ import { FlashStorage, SwipeStorage } from './swipe.storage.js';
     FlashStorage,
     SwipeFlashService,
     SwipeFlashRepository,
+    SwipeNowService,
+    SwipeNowRepository,
     { provide: FLASH_LIMITS, useValue: { ...DEFAULT_FLASH_LIMITS } },
     SwipeSocialService,
     SwipeSocialRepository,

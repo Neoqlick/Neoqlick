@@ -137,6 +137,7 @@ export class AccountRepository {
       cruisingNotifications,
       swipeSocialInvites,
       swipeFlashes,
+      swipeAvailability,
     ] = await Promise.all([
       p.user.findUniqueOrThrow({
         where: { id: userId },
@@ -472,6 +473,11 @@ export class AccountRepository {
           viewCount: true,
         },
       }),
+      // The person's own availability, if one is on: never the choices, never the team's marks.
+      p.swipeAvailability.findUnique({
+        where: { userId },
+        select: { cityId: true, intention: true, line: true, startedAt: true, expiresAt: true },
+      }),
     ]);
     // Architecture 4.16: what the three 18+ apps share (never the verification photo).
     const blockSelect = {
@@ -532,7 +538,7 @@ export class AccountRepository {
           }
         : null,
       swipe:
-        swipe || swipeSocialInvites.length > 0 || swipeFlashes.length > 0
+        swipe || swipeSocialInvites.length > 0 || swipeFlashes.length > 0 || swipeAvailability
           ? {
               profile: swipe,
               photos: swipePhotos,
@@ -541,6 +547,7 @@ export class AccountRepository {
               reportsMade: swipeReportsMade,
               socialInvites: swipeSocialInvites,
               flashes: exportedFlashes(swipeFlashes),
+              availability: swipeAvailability,
             }
           : null,
       cruising: cruising
