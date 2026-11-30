@@ -24,17 +24,18 @@ The rules are:
 
 1. Read the roadmap item, `CLAUDE.md` and the relevant sections of `docs/architecture.md`.
 2. **Document before implementing** (non-negotiable): `docs-writer` adds or updates the spec in `docs/architecture.md` (API contract in section 9 if the API changes).
-3. Branch from an up-to-date `main` (see above for dependent items): `feat/<slug>` or `fix/<slug>`. Never a `claude/…` branch name.
-4. Delegate the implementation:
+3. **Design before coding** for anything with state, concurrency, files, permissions or moderation: a table of state x event x outcome (what the data says, what each person sees, what can be deduced, what is on disk), the order of the locks, and who decides each change of state: one side, at one moment. Have `reviewer` read the table against the spec; code starts when it has no open question. A one-line fix needs its cause written down instead.
+4. Branch from an up-to-date `main` (see above for dependent items): `feat/<slug>` or `fix/<slug>`. Never a `claude/…` branch name.
+5. Delegate the implementation, with the table in the brief:
    - API, Prisma, modules → `backend-dev`
    - Portal, account host, the three apps, admin panel, i18n → `frontend-dev`
    - Docker, Nginx, `deploy/`, workflows → `devops`
    - Backend first when the frontend needs a new endpoint. Independent parts can run in parallel.
-5. `qa` adds or updates tests and runs every quality gate of the apps touched.
-6. `reviewer` reviews `git diff main...HEAD`. Send every blocking finding back to the right specialist, then review again until "Aprobado".
-7. Commit with Conventional Commits as the owner (`git config user.name EasyFeliu`, `git config user.email 216972881+EasyFeliu@users.noreply.github.com`), push, open the PR to `main` (`gh pr create -R Neoqlick/Neoqlick`): what, why (link to the roadmap page), how it was tested, and any manual step for the owner (env vars, migrations, DNS, secrets). **No AI attribution**: no `Co-Authored-By` or `Claude-Session` trailers, no "Generated with" footers, no session links.
-8. Merge it when the review approves and CI is green (see Hard limits), and check production. Then `docs-writer` updates the roadmap page with a short summary and the PR link, when the roadmap exists.
-9. Back to step 1 with the next item.
+6. `qa` adds or updates tests and runs every quality gate of the apps touched, as CI does (see its file). Read the diff yourself before the review.
+7. `reviewer` reviews `git diff main...HEAD`. Before sending findings back, find their common cause in the code and say it: if two findings share one, change the design, not the two lines. Then review again until "Aprobado". After a second "Cambios necesarios", go back to step 3.
+8. Commit with Conventional Commits as the owner (`git config user.name EasyFeliu`, `git config user.email 216972881+EasyFeliu@users.noreply.github.com`). Once the review says "Aprobado", and not before, push and open the PR to `main` (`gh pr create -R Neoqlick/Neoqlick`): what, why (link to the roadmap page), how it was tested, and any manual step for the owner (env vars, migrations, DNS, secrets). **No AI attribution**: no `Co-Authored-By` or `Claude-Session` trailers, no "Generated with" footers, no session links.
+9. Merge it when the review approves and CI is green (see Hard limits), and check production: every CI run of the merge commit, and that the Deploy run really executed "Deploy over SSH" (a green run may have skipped it). Then `docs-writer` updates the roadmap page with a short summary and the PR link, when the roadmap exists.
+10. Back to step 1 with the next item.
 
 ## Hard limits
 
