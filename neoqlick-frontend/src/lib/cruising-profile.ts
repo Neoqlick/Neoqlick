@@ -60,9 +60,14 @@ export const ME_FRAGMENTS: Record<string, { section: MeSection; anchor?: string 
 
 /**
  * The page of `/me` an old fragment leads to, as a path under `/me` (`/safety#timer`), or null
- * when the fragment is unknown or the page already has that element (`onPage`).
+ * when the fragment is unknown, the page already has that element (`onPage`) or the member
+ * cannot open that section (`available`: no username yet, which would bounce them back here).
  */
-export function meFragmentTarget(hash: string, onPage: (id: string) => boolean): string | null {
+export function meFragmentTarget(
+  hash: string,
+  onPage: (id: string) => boolean,
+  available: readonly MeSection[] = ME_SECTIONS,
+): string | null {
   let id: string;
   try {
     id = decodeURIComponent(hash.replace(/^#/, ''));
@@ -71,7 +76,8 @@ export function meFragmentTarget(hash: string, onPage: (id: string) => boolean):
   }
   if (!id || onPage(id)) return null;
   const target = Object.hasOwn(ME_FRAGMENTS, id) ? ME_FRAGMENTS[id] : undefined;
-  if (!target) return null;
+  // A section the member cannot open (no username yet) would send them straight back here.
+  if (!target || !available.includes(target.section)) return null;
   return `/${target.section}${target.anchor ? `#${target.anchor}` : ''}`;
 }
 
@@ -82,8 +88,9 @@ export function meFragmentTarget(hash: string, onPage: (id: string) => boolean):
 export function meFragmentUrl(
   place: { pathname: string; hash: string },
   onPage: (id: string) => boolean,
+  available: readonly MeSection[] = ME_SECTIONS,
 ): string | null {
-  const target = meFragmentTarget(place.hash, onPage);
+  const target = meFragmentTarget(place.hash, onPage, available);
   return target ? `${place.pathname.replace(/\/+$/, '')}${target}` : null;
 }
 

@@ -284,3 +284,11 @@
     padding: 0;
   }
 }
+
+/* With the sections on two rows the bar is tall: on phones it scrolls away instead of covering
+   a third of the screen. */
+@media (max-width: 520px) {
+  .sidebar {
+    position: static;
+  }
+}

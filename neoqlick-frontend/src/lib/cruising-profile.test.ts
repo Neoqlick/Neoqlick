@@ -77,6 +77,21 @@ describe("Cruising's profile pages", () => {
       expect(meFragmentUrl({ pathname: '/es/me', hash: '' }, none)).toBeNull();
     });
 
+    it('stays when the section is not open to the member (no username), or it would loop', () => {
+      const open = ['profile', 'notifications', 'safety', 'privacy'] as const;
+      for (const hash of [
+        '#me-media',
+        '#me-album',
+        '#photos',
+        '#me-verification',
+        '#verification',
+      ]) {
+        expect(meFragmentTarget(hash, none, open)).toBeNull();
+        expect(meFragmentUrl({ pathname: '/es/me', hash }, none, open)).toBeNull();
+      }
+      expect(meFragmentTarget('#health', none, open)).toBe('/privacy#health');
+    });
+
     it('only leads to sections that exist', () => {
       for (const { section } of Object.values(ME_FRAGMENTS)) expect(ME_SECTIONS).toContain(section);
     });

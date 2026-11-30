@@ -78,7 +78,7 @@
 
 /* A sub-section inside a panel: smaller than the panel's title, so two headings in a row read as
    a title and its part, with a little room between them. */
-.panel h3 {
+.panel h3:not([class]) {
   margin: var(--space-2) 0 0;
   font-size: var(--text-body);
   font-weight: 600;

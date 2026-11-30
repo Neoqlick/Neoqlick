@@ -212,10 +212,22 @@ test('two people who like each other become contacts and call each other', async
     await cai.goto('/es/contacts');
     await expect(cai.getByText(`dan_${tag}`)).toBeVisible();
     await expect(cai.getByText(/^En el videochat · Contactos desde/)).toBeVisible();
+    // Dan answers on a phone held sideways: the short screen is the hard case for the stage.
+    await dan.setViewportSize({ width: 640, height: 360 });
     await cai.getByRole('link', { name: 'Llamar' }).click();
     await cai.getByRole('button', { name: 'Activar cámara y empezar' }).click();
     await expect(cai.getByText(`Llamando a dan_${tag}…`)).toBeVisible();
     await expect(dan.getByText('Un contacto te está llamando')).toBeVisible();
+    // The call's panel and its buttons are whole and clear of the self view.
+    const panel = await dan.getByRole('alertdialog').boundingBox();
+    const own = await dan.locator('video[muted]').locator('xpath=..').boundingBox();
+    expect(panel && own).toBeTruthy();
+    expect(
+      panel!.x + panel!.width <= own!.x ||
+        own!.x + own!.width <= panel!.x ||
+        panel!.y + panel!.height <= own!.y ||
+        own!.y + own!.height <= panel!.y,
+    ).toBe(true);
     await dan.getByRole('button', { name: 'Aceptar' }).click();
     await inCall(cai);
     await inCall(dan);
@@ -315,21 +327,32 @@ test('three contacts meet in a group call', async ({ browser, request, baseURL }
 });
 
 /** At phone widths the self view sits in a corner of the stage: it never covers an action. */
-for (const width of [320, 390, 768]) {
-  test(`the self view covers no action at ${width} px`, async ({ browser, request, baseURL }) => {
+const SIZES = [
+  [320, 640],
+  [390, 844],
+  [768, 1024],
+  [640, 360],
+  [568, 320],
+] as const;
+for (const [width, height] of SIZES) {
+  test(`the self view covers no action at ${width}x${height}`, async ({
+    browser,
+    request,
+    baseURL,
+  }) => {
     const tag = runTag();
     const base = videochatUrl(baseURL);
     const user = {
       name: 'zoe',
       username: `zoe_${tag}`,
-      email: `e2e-vc-zoe-${tag}-${width}@neoqlick.test`,
+      email: `e2e-vc-zoe-${tag}-${width}x${height}@neoqlick.test`,
       password: `videochat-pass-${tag}-0`,
     };
     await createNeoqlickUser(request, user);
     try {
       const context = await browser.newContext({
         baseURL: base,
-        viewport: { width, height: 700 },
+        viewport: { width, height },
         permissions: ['camera', 'microphone'],
       });
       open.push(context);
@@ -345,19 +368,22 @@ for (const width of [320, 390, 768]) {
       expect(startBox && startBox.x >= 0 && startBox.x + startBox.width <= width).toBe(true);
       await start.click();
       await expect(page.getByText('Buscando a alguien…')).toBeVisible();
+      // The status line is inside the stage too: it stays clear of the self view.
       const overlaps = await page.evaluate(() => {
         const self = [...document.querySelectorAll('video')].find((video) => video.muted);
         const own = self?.parentElement?.getBoundingClientRect();
         if (!own) return ['no self view'];
-        const actions = [...document.querySelectorAll('a, button')].filter((element) => {
-          const box = element.getBoundingClientRect();
-          return (
-            box.width > 0 &&
-            box.height > 0 &&
-            !self?.parentElement?.contains(element) &&
-            element.closest('[role="group"]') !== null
-          );
-        });
+        const actions = [...document.querySelectorAll('a, button, [aria-live]')].filter(
+          (element) => {
+            const box = element.getBoundingClientRect();
+            return (
+              box.width > 0 &&
+              box.height > 0 &&
+              !self?.parentElement?.contains(element) &&
+              element.closest('[role="group"]') !== null
+            );
+          },
+        );
         return actions
           .filter((element) => {
             const box = element.getBoundingClientRect();
@@ -381,6 +407,54 @@ for (const width of [320, 390, 768]) {
     }
   });
 }
+
+/** Without the camera the notice sits right under the start card, not a screen away from it. */
+test('the notice of a refused camera follows the start card at 390x844', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  const tag = runTag();
+  const user = {
+    name: 'noa',
+    username: `noa_${tag}`,
+    email: `e2e-vc-noa-${tag}@neoqlick.test`,
+    password: `videochat-pass-${tag}-0`,
+  };
+  await createNeoqlickUser(request, user);
+  try {
+    const context = await browser.newContext({
+      baseURL: videochatUrl(baseURL),
+      viewport: { width: 390, height: 844 },
+    });
+    open.push(context);
+    await context.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException('no', 'NotAllowedError'));
+    });
+    const page = await context.newPage();
+    await signIn(page, user, '/es/videochat/room');
+    await page.getByLabel(/Tengo 18 años o más/).check();
+    await page.getByLabel(/Consiento que Neoqlick trate datos/).check();
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    const start = page.getByRole('button', { name: 'Activar cámara y empezar' });
+    await start.click();
+    const notice = page.getByRole('alert').filter({ hasText: 'No tenemos permiso' });
+    await expect(notice).toBeVisible();
+    // Still only the start panel (no controls, no chat), the notice just under its card.
+    await expect(page.getByRole('button', { name: 'Parar' })).toHaveCount(0);
+    const card = await start
+      .locator('xpath=ancestor::div[contains(@class,"overlay")]')
+      .boundingBox();
+    const message = await notice.boundingBox();
+    expect(card && message).toBeTruthy();
+    expect(message!.y).toBeGreaterThanOrEqual(card!.y + card!.height - 1);
+    expect(message!.y - (card!.y + card!.height)).toBeLessThanOrEqual(32);
+  } finally {
+    await leave();
+    await deleteNeoqlickUser(request, user);
+  }
+});
 
 test('the video chat installs as its own app', async ({ page, baseURL }) => {
   // Through the browser: it, unlike Node, sends *.localhost to this machine.

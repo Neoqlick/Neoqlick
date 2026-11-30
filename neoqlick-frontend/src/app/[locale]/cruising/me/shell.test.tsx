@@ -70,6 +70,13 @@ describe('the pages of /me', () => {
     expect((await loadMe(params)).ok).toBe(true);
   });
 
+  it('lets an account with no Cruising profile at all see the overview and the open sections', async () => {
+    getCruisingStatus.mockResolvedValue({ allowed: true, suspended: false, profile: null });
+    expect((await loadMe(params)).ok).toBe(true);
+    expect((await loadMe(params, 'safety')).ok).toBe(true);
+    await expect(loadMe(params, 'media')).rejects.toThrow('redirect:/es/cruising/me');
+  });
+
   it('let a member with a username into every section', async () => {
     getCruisingStatus.mockResolvedValue(status('ana'));
     for (const section of ['profile', 'media', 'verification', 'notifications'] as const) {
