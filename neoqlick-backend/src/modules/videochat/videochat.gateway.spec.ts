@@ -1,0 +1,393 @@
+import { Subject } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AdultEvents } from '../adult/adult-events.js';
+import { VideochatGateway } from './videochat.gateway.js';
+import type { ClientMessage, ServerMessage } from './videochat.schemas.js';
+
+const A = '11111111-1111-4111-8111-111111111111';
+const B = '22222222-2222-4222-8222-222222222222';
+const C = '33333333-3333-4333-8333-333333333333';
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+const PROFILE = {
+  nickname: 'nick',
+  gender: null,
+  country: null,
+  language: null,
+  interests: [],
+  verified: false,
+};
+
+type Gateway = {
+  connected(socket: unknown, request: unknown): void;
+  connections: Map<string, { socket: unknown }>;
+  received(connection: unknown, raw: Buffer, isBinary: boolean): Promise<void>;
+  byUser: Map<string, unknown>;
+  onModuleDestroy(): void;
+  onApplicationBootstrap(): void;
+};
+
+class Fixture {
+  readonly events = new AdultEvents();
+  readonly service = {
+    suspensions: new Subject<string>(),
+    redeemTicket: vi.fn((ticket: string) => ticket.slice('ticket-'.length)),
+    connection: vi.fn(async () => ({ allowed: true, prefs: undefined, publicProfile: PROFILE })),
+    blockedUserIds: vi.fn(async (_userId: string): Promise<string[]> => []),
+    areContacts: vi.fn(async () => true),
+    like: vi.fn(async () => true),
+    block: vi.fn(async (a: string, b: string) => {
+      this.events.blocked.next({ a, b, sourceApp: 'VIDEOCHAT' });
+    }),
+  };
+  readonly gateway: Gateway;
+  private ips = 0;
+
+  constructor() {
+    const gateway = new VideochatGateway(
+      { httpAdapter: { getHttpServer: () => ({ on: vi.fn(), off: vi.fn() }) } } as never,
+      this.service as never,
+      { nodeEnv: 'test', videochatOrigins: [] } as never,
+      { enabled: false } as never,
+      { markActive: vi.fn(), logCall: vi.fn(), countCall: vi.fn() } as never,
+      this.events,
+    );
+    this.gateway = gateway as unknown as Gateway;
+    this.gateway.onApplicationBootstrap();
+  }
+
+  /** A socket that is open but not yet signed in. */
+  open() {
+    const sent: ServerMessage[] = [];
+    const socket = {
+      readyState: 1,
+      sent,
+      closed: [] as number[],
+      on: vi.fn(),
+      send: (text: string) => sent.push(JSON.parse(text) as ServerMessage),
+      close(code: number) {
+        socket.closed.push(code);
+      },
+      terminate: vi.fn(),
+      ping: vi.fn(),
+    };
+    this.ips += 1;
+    this.gateway.connected(socket, { headers: { 'x-real-ip': `10.0.0.${this.ips}` } });
+    const connection = [...this.gateway.connections.values()].find((c) => c.socket === socket);
+    const client = {
+      socket,
+      sent,
+      send: (message: ClientMessage | Record<string, unknown>) =>
+        this.gateway.received(connection, Buffer.from(JSON.stringify(message)), false),
+      types: () => sent.map((message) => message.type),
+      count: (type: string) => sent.filter((message) => message.type === type).length,
+      last: (type: string) =>
+        sent.findLast((message) => message.type === type) as Record<string, unknown>,
+    };
+    return client;
+  }
+
+  async signIn(userId: string) {
+    const client = this.open();
+    await client.send({ type: 'auth', ticket: `ticket-${userId}` });
+    if (!client.types().includes('ready')) throw new Error('not ready');
+    return client;
+  }
+
+  /** Two signed-in people paired by random search. */
+  async pair(userA: string, userB: string) {
+    const a = await this.signIn(userA);
+    const b = await this.signIn(userB);
+    await a.send({ type: 'join' });
+    await b.send({ type: 'join' });
+    if (a.count('matched') !== 1 || b.count('matched') !== 1) throw new Error('not paired');
+    return { a, b };
+  }
+
+  blockedElsewhere(a: string, b: string) {
+    this.events.blocked.next({ a, b, sourceApp: 'CRUISING' });
+  }
+}
+
+let fixture: Fixture | undefined;
+function setup() {
+  fixture = new Fixture();
+  return fixture;
+}
+afterEach(() => {
+  fixture?.gateway.onModuleDestroy();
+  fixture = undefined;
+});
+
+/** Both directions: who blocked whom must not matter. */
+const DIRECTIONS = [
+  ['A blocks B', A, B],
+  ['B blocks A', B, A],
+] as const;
+
+describe('block while signing in', () => {
+  it.each(DIRECTIONS)(
+    '%s while both read their lists: never paired',
+    async (_n, blocker, blocked) => {
+      const f = setup();
+      const listA = deferred<string[]>();
+      const listB = deferred<string[]>();
+      f.service.blockedUserIds
+        .mockImplementationOnce(() => listA.promise)
+        .mockImplementationOnce(() => listB.promise);
+      const a = f.open();
+      const b = f.open();
+      const signingA = a.send({ type: 'auth', ticket: `ticket-${A}` });
+      const signingB = b.send({ type: 'auth', ticket: `ticket-${B}` });
+      await vi.waitFor(() => expect(f.service.blockedUserIds).toHaveBeenCalledTimes(2));
+      f.blockedElsewhere(blocker, blocked);
+      // Both lists were read before the block committed.
+      listA.resolve([]);
+      listB.resolve([]);
+      await Promise.all([signingA, signingB]);
+      await a.send({ type: 'join' });
+      await b.send({ type: 'join' });
+      expect(a.count('matched')).toBe(0);
+      expect(b.count('matched')).toBe(0);
+    },
+  );
+
+  it.each(DIRECTIONS)(
+    '%s while one reads the list: no call either way',
+    async (_n, blocker, blocked) => {
+      const f = setup();
+      const a = await f.signIn(A);
+      const list = deferred<string[]>();
+      f.service.blockedUserIds.mockImplementationOnce(() => list.promise);
+      const b = f.open();
+      const signing = b.send({ type: 'auth', ticket: `ticket-${B}` });
+      await vi.waitFor(() => expect(f.service.blockedUserIds).toHaveBeenCalledTimes(2));
+      f.blockedElsewhere(blocker, blocked);
+      list.resolve([]);
+      await signing;
+      await b.send({ type: 'call', contactId: A });
+      await a.send({ type: 'call', contactId: B });
+      expect(a.count('incoming')).toBe(0);
+      expect(b.count('incoming')).toBe(0);
+      await b.send({ type: 'group-invite', contactId: A });
+      expect(a.count('group-invited')).toBe(0);
+    },
+  );
+
+  it('a block committed before signing in comes with the list: never paired', async () => {
+    const f = setup();
+    const waiting = await f.signIn(A);
+    f.service.blockedUserIds.mockImplementationOnce(async () => [A]);
+    const other = await f.signIn(B);
+    await waiting.send({ type: 'join' });
+    await other.send({ type: 'join' });
+    expect(other.count('matched')).toBe(0);
+  });
+
+  it.each(DIRECTIONS)('%s right after signing in: never paired', async (_n, blocker, blocked) => {
+    const f = setup();
+    const a = await f.signIn(A);
+    const b = await f.signIn(B);
+    f.blockedElsewhere(blocker, blocked);
+    await a.send({ type: 'join' });
+    await b.send({ type: 'join' });
+    expect(a.count('matched')).toBe(0);
+  });
+
+  it('fails closed when the block list cannot be read', async () => {
+    const f = setup();
+    f.service.blockedUserIds.mockRejectedValueOnce(new Error('db down'));
+    const client = f.open();
+    await client.send({ type: 'auth', ticket: `ticket-${A}` });
+    expect(client.types()).not.toContain('ready');
+    expect(client.socket.closed).toEqual([1011]);
+    expect(f.gateway.byUser.size).toBe(0);
+  });
+
+  it('a second tab still signing in keeps the block that lands meanwhile', async () => {
+    const f = setup();
+    const first = await f.signIn(A);
+    const other = await f.signIn(B);
+    const list = deferred<string[]>();
+    f.service.blockedUserIds.mockImplementationOnce(() => list.promise);
+    const second = f.open();
+    const signing = second.send({ type: 'auth', ticket: `ticket-${A}` });
+    await vi.waitFor(() => expect(f.service.blockedUserIds).toHaveBeenCalledTimes(3));
+    f.blockedElsewhere(B, A);
+    list.resolve([]);
+    await signing;
+    expect(first.count('error')).toBe(1);
+    await second.send({ type: 'join' });
+    await other.send({ type: 'join' });
+    expect(second.count('matched')).toBe(0);
+  });
+});
+
+describe('block while a call is being set up', () => {
+  it.each(DIRECTIONS)('call: %s while the contact is checked', async (_n, blocker, blocked) => {
+    const f = setup();
+    const a = await f.signIn(A);
+    const b = await f.signIn(B);
+    const check = deferred<boolean>();
+    f.service.areContacts.mockImplementationOnce(() => check.promise);
+    const calling = a.send({ type: 'call', contactId: B });
+    f.blockedElsewhere(blocker, blocked);
+    check.resolve(true);
+    await calling;
+    expect(b.count('incoming')).toBe(0);
+    expect(a.count('calling')).toBe(0);
+    expect(a.last('error')).toEqual({ type: 'error', code: 'not-contact' });
+  });
+
+  it.each(DIRECTIONS)(
+    'group invitation: %s while the contact is checked',
+    async (_n, blocker, blocked) => {
+      const f = setup();
+      const a = await f.signIn(A);
+      const b = await f.signIn(B);
+      const check = deferred<boolean>();
+      f.service.areContacts.mockImplementationOnce(() => check.promise);
+      const inviting = a.send({ type: 'group-invite', contactId: B });
+      f.blockedElsewhere(blocker, blocked);
+      check.resolve(true);
+      await inviting;
+      expect(b.count('group-invited')).toBe(0);
+      expect(a.count('group')).toBe(0);
+    },
+  );
+
+  it.each(DIRECTIONS)('like: %s while it is written: no mutual', async (_n, blocker, blocked) => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const write = deferred<boolean>();
+    f.service.like.mockImplementationOnce(() => write.promise);
+    const liking = a.send({ type: 'like' });
+    f.blockedElsewhere(blocker, blocked);
+    write.resolve(true);
+    await liking;
+    expect(a.count('mutual')).toBe(0);
+    expect(b.count('mutual')).toBe(0);
+    expect(a.count('liked')).toBe(0);
+  });
+
+  it.each(DIRECTIONS)('ringing call: %s ends it for both', async (_n, blocker, blocked) => {
+    const f = setup();
+    const a = await f.signIn(A);
+    const b = await f.signIn(B);
+    await a.send({ type: 'call', contactId: B });
+    const callId = (b.last('incoming') as { callId: string }).callId;
+    f.blockedElsewhere(blocker, blocked);
+    expect(a.last('call-ended')).toMatchObject({ reason: 'cancelled' });
+    expect(b.last('call-ended')).toMatchObject({ reason: 'cancelled' });
+    await b.send({ type: 'answer', callId, accept: true });
+    expect(a.count('matched')).toBe(0);
+  });
+});
+
+describe('block during a call', () => {
+  it.each(DIRECTIONS)(
+    'running call: %s ends it; they never meet again',
+    async (_n, blocker, blocked) => {
+      const f = setup();
+      const { a, b } = await f.pair(A, B);
+      f.blockedElsewhere(blocker, blocked);
+      const [blockerClient, blockedClient] = blocker === A ? [a, b] : [b, a];
+      expect(blockedClient.count('partner-left')).toBe(1);
+      expect(blockedClient.count('blocked')).toBe(0);
+      expect(blockerClient.count('blocked')).toBe(1);
+      await a.send({ type: 'join' });
+      await b.send({ type: 'join' });
+      expect(a.count('matched')).toBe(1);
+      expect(b.count('matched')).toBe(1);
+    },
+  );
+
+  it('a block from the call: ended before the write, told once', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const write = deferred<void>();
+    f.service.block.mockImplementationOnce(async (x: string, y: string) => {
+      await write.promise;
+      f.events.blocked.next({ a: x, b: y, sourceApp: 'VIDEOCHAT' });
+    });
+    const blocking = a.send({ type: 'block' });
+    expect(b.count('partner-left')).toBe(1);
+    await a.send({ type: 'join' });
+    await b.send({ type: 'join' });
+    expect(a.count('matched')).toBe(1);
+    write.resolve();
+    await blocking;
+    expect(a.count('blocked')).toBe(1);
+    expect(b.count('partner-left')).toBe(1);
+  });
+});
+
+/** A group of the first user with the others, who each accepted. */
+async function group(users: string[]) {
+  const f = setup();
+  const clients = [];
+  for (const user of users) clients.push(await f.signIn(user));
+  const [host, ...guests] = clients as [(typeof clients)[0], ...typeof clients];
+  for (const [index, guest] of guests.entries()) {
+    await host.send({ type: 'group-invite', contactId: users[index + 1] });
+    const { groupId } = guest.last('group-invited') as { groupId: string };
+    await guest.send({ type: 'group-answer', groupId, accept: true });
+  }
+  return { f, clients };
+}
+
+describe('block in groups', () => {
+  it.each([
+    ['A blocks B', A, B],
+    ['B blocks A', B, A],
+    ['B blocks C', B, C],
+  ] as const)('group of three: %s splits them, the third stays', async (_n, blocker, blocked) => {
+    const { f, clients } = await group([A, B, C]);
+    const byUser = new Map([
+      [A, clients[0]!],
+      [B, clients[1]!],
+      [C, clients[2]!],
+    ]);
+    f.blockedElsewhere(blocker, blocked);
+    const out = byUser.get(blocker)!;
+    const stays = byUser.get(blocked)!;
+    const third = [...byUser.values()].find((c) => c !== out && c !== stays)!;
+    expect(out.count('blocked')).toBe(1);
+    expect(stays.count('blocked')).toBe(0);
+    // The blocked person and the third hear one member leave: nothing says why.
+    expect(stays.count('group-left')).toBe(1);
+    expect(third.count('group-left')).toBe(1);
+    // The one who left cannot be invited back by the other.
+    const invited = out.count('group-invited');
+    await stays.send({ type: 'group-invite', contactId: blocker });
+    expect(out.count('group-invited')).toBe(invited);
+  });
+
+  it.each(DIRECTIONS)('pending invitation: %s ends it', async (_n, blocker, blocked) => {
+    const f = setup();
+    const a = await f.signIn(A);
+    const b = await f.signIn(B);
+    await a.send({ type: 'group-invite', contactId: B });
+    expect(b.count('group-invited')).toBe(1);
+    f.blockedElsewhere(blocker, blocked);
+    expect(b.last('group-invite-ended')).toMatchObject({ reason: 'blocked' });
+  });
+
+  it('an invitation to a group that holds someone who blocked the invited ends', async () => {
+    const { f, clients } = await group([A, B]);
+    const c = await f.signIn(C);
+    await clients[0]!.send({ type: 'group-invite', contactId: C });
+    expect(c.count('group-invited')).toBe(1);
+    f.blockedElsewhere(B, C);
+    expect(c.last('group-invite-ended')).toMatchObject({ reason: 'blocked' });
+  });
+});

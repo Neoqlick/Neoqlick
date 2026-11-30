@@ -121,6 +121,10 @@ interface Connection {
   /** The last `waiting` this person was told (to send only changes). */
   waitingSent?: string;
   participant?: Participant;
+  /** A ticket is being redeemed: no second `auth` is taken meanwhile. */
+  authenticating?: boolean;
+  /** While the block list is read: blocks that land meanwhile, merged into the participant. */
+  joining?: { userId: string; blocked: Set<string> };
   /** The call to or from a contact ringing now. */
   ring?: string;
   /** What partners see of this person. */
@@ -487,7 +491,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   private async authenticate(connection: Connection, ticket: string): Promise<void> {
-    if (connection.participant) return;
+    if (connection.participant || connection.authenticating) return;
+    connection.authenticating = true;
     const userId = this.videochat.redeemTicket(ticket);
     const access = userId ? await this.videochat.connection(userId) : undefined;
     if (!userId || !access?.allowed) {
@@ -496,6 +501,21 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       return;
     }
     if (!this.connections.has(connection.id)) return;
+    // Blocks that land while the list is read go into `blocked`, and the list is merged into it
+    // in the same step that registers the person, so no event is lost (both directions).
+    const blocked = new Set<string>();
+    connection.joining = { userId, blocked };
+    let listed: string[];
+    try {
+      listed = await this.videochat.blockedUserIds(userId);
+    } catch (error) {
+      this.logger.error(`Videochat block list failed: ${String(error)}`);
+      this.close(connection, 1011, 'Try again');
+      return;
+    }
+    if (!this.connections.has(connection.id)) return;
+    connection.joining = undefined;
+    for (const id of listed) blocked.add(id);
     if (connection.authTimer) clearTimeout(connection.authTimer);
     // One live connection per account: a new tab takes over.
     const previous = this.byUser.get(userId);
@@ -506,7 +526,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     connection.participant = {
       id: connection.id,
       userId,
-      blocked: new Set(await this.videochat.blockedUserIds(userId)),
+      blocked,
       prefs: access.prefs,
       interests: access.publicProfile.interests,
       recent: this.recentOf(userId),
@@ -751,12 +771,62 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
 
   private async applyBlock(connection: Connection, blockedUserId: string): Promise<void> {
     const me = connection.participant as Participant;
+    // In memory first: from here on nothing pairs, calls or invites the two, whatever the write
+    // takes. The caller tells the blocker; the other side hears what any call ending says.
+    this.addBlock(me.userId, blockedUserId);
+    this.separate(connection, this.byUser.get(blockedUserId), false);
     await this.videochat.block(me.userId, blockedUserId);
-    me.blocked.add(blockedUserId);
-    this.byUser.get(blockedUserId)?.participant?.blocked.add(me.userId);
-    if (this.matchmaker.partnerOf(connection.id)?.userId === blockedUserId) {
-      this.endCall(connection);
+  }
+
+  /** Records a block in every live socket of both accounts (also those still signing in). */
+  private addBlock(blockerId: string, blockedId: string): void {
+    for (const connection of this.connections.values()) {
+      const side = connection.participant ?? connection.joining;
+      if (side?.userId === blockerId) side.blocked.add(blockedId);
+      else if (side?.userId === blockedId) side.blocked.add(blockerId);
     }
+  }
+
+  /** Whether either of two people blocked the other (the sets hold both directions). */
+  private blockedBetween(connection: Connection, userId: string): boolean {
+    const me = connection.participant;
+    if (!me) return true;
+    return me.blocked.has(userId) || !!this.byUser.get(userId)?.participant?.blocked.has(me.userId);
+  }
+
+  /**
+   * Ends everything live between two people who blocked each other: their call, a ringing call,
+   * invitations either way and a group they share (the blocker leaves it). `first` is the
+   * blocker; they hear `blocked` when `tellFirst` and something ended (the other side hears the
+   * usual messages and never who blocked).
+   */
+  private separate(first: Connection, second: Connection | undefined, tellFirst: boolean): void {
+    const a = first.participant;
+    const b = second?.participant;
+    if (!second || !a || !b) return;
+    let ended = false;
+    if (this.matchmaker.partnerOf(first.id)?.userId === b.userId) {
+      this.endCall(first);
+      ended = true;
+    }
+    if (first.ring && first.ring === second.ring) {
+      this.finishRing(first.ring, 'cancelled');
+      ended = true;
+    }
+    for (const [from, to] of [
+      [first, second],
+      [second, first],
+    ] as const) {
+      const group = from.group;
+      if (group && to.participant && group.invites.has(to.participant.userId)) {
+        this.endInvite(group, to.participant.userId, 'blocked');
+      }
+    }
+    if (first.group && first.group === second.group) {
+      this.leaveGroup(first);
+      ended = true;
+    }
+    if (ended && tellFirst) this.send(first, { type: 'blocked' });
   }
 
   // --- Mutual contacts ---------------------------------------------------------------------
@@ -765,8 +835,12 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   private async like(connection: Connection): Promise<void> {
     const me = connection.participant as Participant;
     const target = this.target(connection);
-    if (!target || me.blocked.has(target.userId)) return this.error(connection, 'no-partner');
+    if (!target || this.blockedBetween(connection, target.userId)) {
+      return this.error(connection, 'no-partner');
+    }
     const mutual = await this.videochat.like(me.userId, target.userId);
+    // A block that landed during the write: neither the like nor "mutual" is announced.
+    if (this.blockedBetween(connection, target.userId)) return this.error(connection, 'no-partner');
     this.send(connection, { type: 'liked' });
     if (!mutual) return;
     const other = this.byUser.get(target.userId);
@@ -777,10 +851,14 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   /** Rings a mutual contact who is here and free. */
   private async call(connection: Connection, contactId: string): Promise<void> {
     const me = connection.participant as Participant;
-    if (me.blocked.has(contactId) || !(await this.videochat.areContacts(me.userId, contactId))) {
+    if (
+      this.blockedBetween(connection, contactId) ||
+      !(await this.videochat.areContacts(me.userId, contactId))
+    ) {
       return this.error(connection, 'not-contact');
     }
     if (!this.connections.has(connection.id)) return;
+    if (this.blockedBetween(connection, contactId)) return this.error(connection, 'not-contact');
     const other = this.byUser.get(contactId);
     const callId = randomUUID();
     if (!other?.participant) {
@@ -816,6 +894,10 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       this.finishRing(callId, 'declined', connection);
       // Declining while searching goes on searching.
       if (ring.toWasWaiting) this.join(connection);
+      return;
+    }
+    if (this.blockedBetween(connection, ring.from.participant?.userId ?? '')) {
+      this.finishRing(callId, 'cancelled');
       return;
     }
     this.clearRing(ring);
@@ -887,9 +969,11 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   /** Invites a mutual contact to my group; the first invitation starts the group. */
   private async groupInvite(connection: Connection, contactId: string): Promise<void> {
     const me = connection.participant as Participant;
-    const known =
-      !me.blocked.has(contactId) && (await this.videochat.areContacts(me.userId, contactId));
+    const contacts =
+      !this.blockedBetween(connection, contactId) &&
+      (await this.videochat.areContacts(me.userId, contactId));
     if (!this.connections.has(connection.id)) return;
+    const known = contacts && !this.blockedBetween(connection, contactId);
     const other = this.byUser.get(contactId);
     const nickname = other?.profile?.nickname ?? null;
     if (!known) {
@@ -1100,22 +1184,9 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
    * call, a ringing call or a group invitation between them ends.
    */
   private blockedElsewhere(a: string, b: string): void {
+    this.addBlock(a, b);
     const first = this.byUser.get(a);
-    const second = this.byUser.get(b);
-    first?.participant?.blocked.add(b);
-    second?.participant?.blocked.add(a);
-    if (!first || !second) return;
-    if (this.matchmaker.partnerOf(first.id)?.userId === b) this.endCall(first);
-    if (first.ring && first.ring === second.ring) this.finishRing(first.ring, 'cancelled');
-    for (const [from, to] of [
-      [first, second],
-      [second, first],
-    ] as const) {
-      const group = from.group;
-      if (group && to.participant && group.invites.has(to.participant.userId)) {
-        this.endInvite(group, to.participant.userId, 'blocked');
-      }
-    }
+    if (first) this.separate(first, this.byUser.get(b), true);
   }
 
   private suspended(userId: string): void {
