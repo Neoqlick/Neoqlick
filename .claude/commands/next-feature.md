@@ -10,17 +10,13 @@ If an argument is given above, work only on that roadmap item (name or ID). Othe
 
 ## Source of work: the Neoqlick roadmap in Notion
 
-**Placeholder: Neoqlick has no roadmap database yet.** The owner creates it (a "Platform Roadmap" like Codeqlick's, in a Neoqlick wiki) and replaces this section with its data source ID. Until then:
+The database is **Neoqlick Roadmap**, in the owner's Neoqlick wiki: data source `collection://428dfa08-f2f5-814b-b2a7-000b6e0223ed`. Beside it are "Roadmap: visión y decisiones" (order, the owner's decisions and open questions, definition of done) and the product pages. They are in Spanish. Never read or write another product's roadmap. If Notion is not connected, work only on an item named in the argument and say so in the report.
 
-- Do not read or write Codeqlick's Platform Roadmap: it is another product.
-- If an argument names the work, treat the argument as the item and its spec (ask the owner for anything it leaves open). Skip the Notion status steps below and say so in the final report.
-- With no argument, stop and tell the owner that the roadmap is missing, and list the "Next steps" of `CLAUDE.md` as candidates.
-
-Once the database exists, the rules are:
+The rules are:
 
 - Pick order: `Status = Next up`, then `Horizon = Now`, then `Priority` P1 → P3, then smaller `Size` first. Skip `Blocked` items and items whose `Depends on` is not Shipped.
 - One pull request per item. Items that don't depend on each other each branch from `main`. When an item needs another one's unmerged code, branch from that item's branch and say so in its PR ("merge #N first").
-- On start: set `Status = In progress`. When the PR is open: fill `PR` with its URL. Only the owner sets `Shipped`, after merging.
+- On start: set `Status = In progress`. When the PR is open: set `In review` and fill `PR` with its URL. After merging and checking production: `Shipped`. `Needs owner` items stay `Blocked` until the owner answers.
 - If something stops you (missing secret, product decision, ambiguous spec): set `Status = Blocked`, write the question at the top of the Notion page, report, and stop.
 - When the queue is empty, propose 3 to 5 well-reasoned items (Feature, Why, Area, Priority, Size, Depends on, a short spec starting with "Proposed by the agent team on <date>", `Status = Next up`) and work on them. Never propose items that need money, accounts or legal decisions from the owner, never re-propose something already in the roadmap, and never propose payments or paid tiers (decision 18).
 
