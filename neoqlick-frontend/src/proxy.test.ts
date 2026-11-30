@@ -163,7 +163,10 @@ describe('proxy: Content Security Policy (architecture 6.4)', () => {
     const strict = response.headers.get('content-security-policy-report-only')!;
     const nonce = /'nonce-([^']+)'/.exec(strict)?.[1];
     expect(nonce).toMatch(/^[A-Za-z0-9+/]{22}==$/);
-    expect(response.headers.get('content-security-policy')).toContain("'unsafe-inline'");
+    const enforced = response.headers.get('content-security-policy');
+    expect(enforced).toContain("'unsafe-inline'");
+    // Next.js reads the nonce from this one, not from the forwarded header.
+    expect(enforced).toContain(`script-src-nonce 'nonce-${nonce}'`);
     expect(response.headers.get('reporting-endpoints')).toBe(
       'csp="https://neoqlick.com/api/csp-report"',
     );

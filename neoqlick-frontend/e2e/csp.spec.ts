@@ -4,7 +4,7 @@ import { neoqlickUrl } from './helpers';
 /*
  * The Content Security Policy (architecture 6.4) on the main pages of every host: no violation,
  * enforced or report-only, and the page hydrates. Only against a production build (`next dev`
- * sends no policy); CI runs it with CSP_ENFORCE=true, so a script without the nonce fails here.
+ * sends no policy), with CSP_ENFORCE on and off: a script without the nonce fails here. Not in CI.
  */
 
 const PAGES: Record<string, string[]> = {
