@@ -111,6 +111,11 @@ services:
       # Cruising's disk guard: uploads are warned about, then refused, under these free GB.
       DISK_LOW_GB: ${DISK_LOW_GB:-30}
       DISK_MIN_GB: ${DISK_MIN_GB:-15}
+      # Swipe's Flash and Now (architecture 6.2.1.9): comma lists of `flash` and `now`. The first is a
+      # boot-level backstop that forces them off; the second is the owner's confirmation that allows
+      # the INVITED and EVERYONE stages. Empty is the safe default.
+      SWIPE_SOCIAL_KILL: ${SWIPE_SOCIAL_KILL:-}
+      SWIPE_SOCIAL_LAUNCH_OK: ${SWIPE_SOCIAL_LAUNCH_OK:-}
       # Private media: served only through the API, on their own volumes.
       UPLOADS_DIR: /app/uploads
       SWIPE_UPLOADS_DIR: /app/swipe-uploads
@@ -122,6 +127,12 @@ services:
       - swipe-data:/app/swipe-uploads
       # Cruising's photos and videos: private (architecture 4.15).
       - cruising-data:/app/cruising-uploads
+    # Docker logs rotate by size: at most 14 files of 25 MB (about 14 days at normal traffic).
+    logging:
+      driver: json-file
+      options:
+        max-size: "25m"
+        max-file: "14"
     ports:
       - "127.0.0.1:${API_PORT:-4030}:4000"
 
@@ -159,6 +170,12 @@ services:
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       # The strict Content Security Policy: report-only while false, enforced when true.
       CSP_ENFORCE: ${CSP_ENFORCE:-false}
+    # Docker logs rotate by size: at most 14 files of 25 MB (about 14 days at normal traffic).
+    logging:
+      driver: json-file
+      options:
+        max-size: "25m"
+        max-file: "14"
     ports:
       - "127.0.0.1:${WEB_PORT:-3030}:3000"
 

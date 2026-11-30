@@ -30,7 +30,7 @@ touch `/srv/domfeliu` or `/srv/circlesfera*`, nor any other project's folders.
 | `deploy/switch-to-neoqlick.sh` | One-off (sudo): routes the hosts to this stack (`--dry-run`, `--rollback`) |
 | `deploy/setup-nginx.sh` | Nginx sites + certificates for hosts that don't exist yet, on a fresh server |
 | `deploy/deploy.sh`, `deploy/ci-deploy.sh` | A release; the entry point of GitHub Actions |
-| `deploy/nginx/*.template`, `deploy/nginx-lib.sh` | The sites and the code that renders them |
+| `deploy/nginx/*.template`, `deploy/nginx/*.inc`, `deploy/nginx-lib.sh` | The sites, the Cruising upload and Swipe Flash route blocks they include, and the code that renders them |
 
 ## A. This server today (already set up, not routed): owner steps in order
 
@@ -218,6 +218,20 @@ docker compose -f docker-compose.prod.yml exec backup \
 docker compose -f docker-compose.prod.yml start api web
 ```
 
+**What the backups leave out.** `pg_dump` skips the *data* of `swipe_availabilities`,
+`swipe_now_choices`, `swipe_flash_views` and `swipe_flash_reactions` (Swipe's Flash and Now: rows that
+are deleted when they end must not survive in a dump). `swipe_held_cases` stays in on purpose (held
+evidence, architecture 6.2.1.14). A table that does not exist yet is not an error. The script is
+bind-mounted: a running `backup` container keeps the old one until it is recreated. Check the newest
+dump (the four excluded tables must not appear; `swipe_held_cases`, once it exists, must):
+
+```bash
+cd /srv/neoqlick
+docker compose -f docker-compose.prod.yml up -d --force-recreate backup    # picks up the new script; dumps at once
+docker compose -f docker-compose.prod.yml exec backup sh -c \
+  'pg_restore -l "$(ls -1 /backups/neoqlick-*.dump | tail -n 1)" | grep -E "TABLE DATA public swipe_(availabilities|now_choices|flash_views|flash_reactions|held_cases) "'
+```
+
 **Push keys.** `VAPID_*` must stay the pair browsers subscribed with. A new pair
 (`deploy/.env.example` has the command) unsubscribes everybody.
 
@@ -225,3 +239,58 @@ docker compose -f docker-compose.prod.yml start api web
 deploy key, delete its line (comment `github-actions-deploy@neoqlick`) from `~nqadmin/.ssh/authorized_keys`.
 
 **Monitoring.** Not set up here yet.
+
+## Logs
+
+| Log | Where | Kept | Not written |
+|---|---|---|---|
+| Nginx, per site | `/var/log/nginx/neoqlick/<host>.access.log` and `<host>.error.log` | 14 daily rotations (`/etc/logrotate.d/neoqlick-nginx`, that folder only) | Swipe's Flash routes (`/<lang>/flash/...`, `/<lang>/swipe/flash/...`, `/<lang>/flash-file/...`, `/<lang>/swipe/flash-file/...`): `access_log off` and `error_log /dev/null crit` in their location of `swipe.neoqlick.com` |
+| API and website | Docker's `json-file`: `docker compose -f docker-compose.prod.yml logs api web` | At most 14 files of 25 MB per service | The API's own request log skips Flash routes (done in the backend) |
+
+`deploy/setup-server.sh` makes the folder and the logrotate file (it is safe to run again);
+`setup-nginx.sh` and `switch-to-neoqlick.sh` also create the folder before they write a site, because
+`nginx -t` fails when a log path's folder is missing. **Nothing rewrites a live site**: those two
+scripts never change a site that already exists (or is already routed to this stack), so the sites
+the server has today keep their logs where they are until you do the step below.
+
+**Owner's steps for Swipe's Flash (on the server, as a user with sudo; no step is needed for an
+ordinary deploy):**
+
+1. The folder and the rotation. From the branch's `deploy/setup-server.sh` (copy it as in section B):
+
+   ```bash
+   sudo sh /tmp/setup-server.sh --dry-run    # step 7 lists the folder and /etc/logrotate.d/neoqlick-nginx
+   sudo sh /tmp/setup-server.sh
+   sudo logrotate -d /etc/logrotate.d/neoqlick-nginx     # a dry run: no error expected
+   ```
+
+   Do this **before** step 2, or `nginx -t` will refuse the new log lines.
+2. The live `swipe.neoqlick.com` site (certbot has edited it, so it is changed by hand). Print the
+   lines to paste:
+
+   ```bash
+   cd /srv/neoqlick
+   sed 's|@WEB_PORT@|3030|' deploy/nginx/swipe-flash.conf.inc    # use your WEB_PORT from .env
+   ```
+
+   In `/etc/nginx/sites-available/swipe.neoqlick.com.conf`, in the `server` block that has
+   `listen 443 ssl` (after its `server_name` line) add
+
+   ```nginx
+       access_log /var/log/nginx/neoqlick/swipe.neoqlick.com.access.log;
+       error_log /var/log/nginx/neoqlick/swipe.neoqlick.com.error.log;
+   ```
+
+   and paste the printed `location ~ "^/[a-z]{2}/(swipe/)?(flash|flash-file)/" { ... }` block just
+   before `location / {`. Then `sudo nginx -t && sudo systemctl reload nginx`. (A site that does not
+   exist yet gets all of this from the template; `switch-to-neoqlick.sh` renders it.)
+3. The other live sites keep writing to Nginx's default logs. To give each its own, add the same two
+   `access_log` and `error_log` lines (with its host name) to its `server` blocks, and reload.
+4. Check: request `https://swipe.neoqlick.com/en/flash/x` and `https://swipe.neoqlick.com/en`; then
+   `sudo grep -c 'flash' /var/log/nginx/neoqlick/swipe.neoqlick.com.access.log` prints `0` while
+   `sudo tail -n 2` of that file shows the `/en` request.
+5. The backup check above ("What the backups leave out"). It must be done **before** the first pull
+   request that creates Swipe's Flash tables is merged: until then it excludes nothing.
+
+`SWIPE_SOCIAL_KILL` and `SWIPE_SOCIAL_LAUNCH_OK` are optional in `/srv/neoqlick/.env` (empty is the
+default; `deploy/.env.example` documents them). Nothing needs adding for an ordinary deploy.

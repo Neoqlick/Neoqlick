@@ -21,6 +21,8 @@
 #   5. The GitHub Actions deploy key in ~nqadmin/.ssh/authorized_keys, pinned to deploy/ci-deploy.sh.
 #   6. The firewall for coturn (video chat's TURN): 3479/tcp+udp and 49500-49740/udp, when ufw is
 #      active; otherwise it prints the rules to open in OVH's network firewall.
+#   7. Nginx's logs for Neoqlick's own sites: /var/log/nginx/neoqlick (made before any reload) and
+#      /etc/logrotate.d/neoqlick-nginx for that folder only, 14 daily rotations (no server-wide drop-in).
 #
 # Options: --server-ip IP (else the address of the default route's interface).
 # Safe to run again: a variable already in .env is kept (only missing ones are added), the user,
@@ -54,7 +56,7 @@ while [ $# -gt 0 ]; do
       DEPLOY_PUBKEY="$(head -n 1 "$1")"
       ;;
     -h | --help)
-      sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -269,6 +271,39 @@ else
   echo "allow: TCP 3479, UDP 3479 and UDP 49500-49740 from anywhere."
 fi
 
+# --- 7. Nginx logs ------------------------------------------------------------------------------------
+log "Nginx logs of Neoqlick's sites"
+# Each Neoqlick site writes /var/log/nginx/neoqlick/<host>.access.log and .error.log (deploy/nginx/*.template),
+# so the folder must exist before any reload. Rotation covers THAT folder only: no server-wide drop-in,
+# which would change other projects' logs on this shared server.
+LOG_DIR=/var/log/nginx/neoqlick
+LOGROTATE=/etc/logrotate.d/neoqlick-nginx
+LOG_GROUP=root
+getent group adm >/dev/null 2>&1 && LOG_GROUP=adm
+act install -d -o root -g "$LOG_GROUP" -m 750 "$LOG_DIR"
+ROTATE_CONF="$LOG_DIR/*.log {
+    daily
+    rotate 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    sharedscripts
+    create 0640 root $LOG_GROUP
+    postrotate
+        if [ -x /usr/sbin/nginx ]; then /usr/sbin/nginx -s reopen >/dev/null 2>&1 || true; fi
+    endscript
+}"
+if [ "$DRY_RUN" -eq 1 ]; then
+  echo "would write $LOGROTATE (14 daily rotations of $LOG_DIR/*.log only)"
+elif [ -f "$LOGROTATE" ] && [ "$(cat "$LOGROTATE")" = "$ROTATE_CONF" ]; then
+  echo "$LOGROTATE is already in place."
+else
+  printf '%s\n' "$ROTATE_CONF" >"$LOGROTATE.new"
+  chmod 644 "$LOGROTATE.new"
+  mv "$LOGROTATE.new" "$LOGROTATE"
+  echo "Wrote $LOGROTATE."
+fi
 echo
 if [ "$DRY_RUN" -eq 1 ]; then
   echo "Dry run: nothing was changed."

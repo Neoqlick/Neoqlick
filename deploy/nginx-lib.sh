@@ -23,13 +23,27 @@ render() {
   host="$3"
   file="$TEMPLATES/$template"
   [ -f "$file" ] || fail "missing $file"
-  # The marker line `#@UPLOAD@` becomes Cruising's 100 MB route, and disappears elsewhere.
-  awk -v upload="$TEMPLATES/cruising-upload.conf.inc" -v app="$app" '
+  # The marker line `#@UPLOAD@` becomes Cruising's 100 MB route, and `#@FLASH@` Swipe's Flash routes
+  # (out of the logs); each disappears for every other app.
+  flash_inc="$TEMPLATES/swipe-flash.conf.inc"
+  if [ "$app" = swipe ]; then [ -f "$flash_inc" ] || fail "missing $flash_inc"; fi
+  awk -v upload="$TEMPLATES/cruising-upload.conf.inc" -v flash="$flash_inc" -v app="$app" '
     /^#@UPLOAD@$/ {
       if (app == "cruising") { while ((getline line < upload) > 0) print line }
+      next
+    }
+    /^#@FLASH@$/ {
+      if (app == "swipe") { while ((getline line < flash) > 0) print line }
       next
     }
     { print }' "$file" |
     sed -e "s|@HOST@|$host|g" -e "s|@APP@|$app|g" \
       -e "s|@WEB_PORT@|$WEB_PORT|g" -e "s|@API_PORT@|$API_PORT|g" -e "s|@UMAMI_PORT@|$UMAMI_PORT|g"
+}
+
+# ensure_log_dir: the folder of the sites' own logs (/var/log/nginx/neoqlick, set up by
+# deploy/setup-server.sh). Every rendered site writes its logs there and `nginx -t` fails when the
+# folder is missing, so the scripts that write a site make sure it exists first. Only that folder.
+ensure_log_dir() {
+  [ -d /var/log/nginx/neoqlick ] || install -d -m 750 /var/log/nginx/neoqlick
 }
