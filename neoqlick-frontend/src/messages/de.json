@@ -538,13 +538,10 @@
       "firstReviewInvite": "{count, plural, one {# Ort hier hat noch keine Bewertung. Schreib die erste.} other {# Orte hier haben noch keine Bewertung. Schreib die erste.}}",
       "firstReviewLink": "Fang mit {name} an",
       "contentGroupingTitle": "Wie die Orte gruppiert sind",
-      "contentTypesLabel": "Orte nach Typ",
       "contentSafetyTitle": "Sicherheit und Respekt",
       "contentFaqTitle": "Häufige Fragen",
       "contentNearbyTitle": "Städte in der Nähe",
-      "contentNearbyLabel": "Städte in der Nähe auf Neoqlick",
       "contentOthersTitle": "Weitere Städte: {country}",
-      "contentOthersLabel": "Weitere Städte in {country} auf Neoqlick",
       "seeAllCities": "Alle {count} Städte in {country}",
       "cities": "{count, plural, one {# Stadt} other {# Städte}}"
     },

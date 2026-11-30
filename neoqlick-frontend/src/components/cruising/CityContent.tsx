@@ -61,12 +61,8 @@ export function CityFaq({ faq }: { faq: CityText['faq'] }) {
 }
 
 /** A pill-shaped link list (types, nearby cities); each item is already a link. */
-export function CityChips({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <nav aria-label={label}>
-      <ul className={styles.types}>{children}</ul>
-    </nav>
-  );
+export function CityChips({ children }: { children: ReactNode }) {
+  return <ul className={styles.types}>{children}</ul>;
 }
 
 export { styles as cityContentStyles };
