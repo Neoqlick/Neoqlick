@@ -53,7 +53,10 @@
     "confirmMismatch": "Das stimmt nicht überein: Gib es genau so ein.",
     "breachedPassword": "Dieses Passwort ist in einem Datenleck aufgetaucht, deshalb probieren Angreifer es zuerst. Wähle ein anderes.",
     "terms": "Du musst die Nutzungsbedingungen akzeptieren.",
-    "adult": "Du musst mindestens 18 Jahre alt sein."
+    "adult": "Du musst mindestens 18 Jahre alt sein.",
+    "username": "Nutze 3 bis 20 Buchstaben ohne Akzente, Zahlen oder Unterstriche.",
+    "birthDate": "Gib ein gültiges Geburtsdatum ein.",
+    "birthYear": "Gib ein gültiges Geburtsjahr ein: Wer dieses Jahr 18 wird, wird abgelehnt, das späteste Jahr liegt also ein Jahr früher."
   },
   "Pagination": {
     "label": "Seitennavigation",
@@ -182,7 +185,6 @@
     "metaDescription": "Erstelle dein Neoqlick-Konto für Erwachsene (18+) und nutze Cruising, Swipe und Videochat mit einer Anmeldung.",
     "title": "Erstelle dein Konto",
     "subtitle": "Ein Konto für Cruising, Swipe und Videochat. Du musst mindestens 18 Jahre alt sein.",
-    "name": "Name",
     "email": "E-Mail",
     "password": "Passwort",
     "passwordHint": "Mindestens 12 Zeichen.",
@@ -206,7 +208,12 @@
     "captcha": "Wir konnten nicht prüfen, ob du ein Mensch bist. Warte, bis die Prüfung abgeschlossen ist, und versuch es noch einmal.",
     "disposableEmail": "Wegwerf-E-Mail-Adressen akzeptieren wir nicht. Bitte verwende deine übliche E-Mail.",
     "acceptTerms": "Ich habe die <link>Nutzungsbedingungen</link> gelesen und akzeptiere sie",
-    "confirmAdult": "Ich bin mindestens 18 Jahre alt"
+    "username": "Benutzername",
+    "usernameHint": "Dein Name in Cruising, Swipe und Videochat (in Videochat verborgen, bis du ihn zeigst). 3 bis 20 Buchstaben ohne Akzente, Zahlen oder Unterstriche. Verwende nie deinen echten Namen.",
+    "usernameTaken": "Dieser Benutzername ist vergeben. Versuche einen anderen.",
+    "usernameReserved": "Dieser Benutzername kann nicht verwendet werden. Versuche einen anderen.",
+    "birthDate": "Geburtsdatum",
+    "birthDateHint": "Wir prüfen, dass du mindestens 18 bist, und speichern nur das Jahr."
   },
   "ForgotPassword": {
     "metaTitle": "Passwort vergessen",
@@ -307,7 +314,7 @@
       "how1Title": "Schau dich um",
       "how1": "Durchsuche Karte und Städte ohne Konto. Jeder Ort zeigt, was er ist, wo er liegt und wie er bewertet wird.",
       "how2Title": "Teile, was du weißt",
-      "how2": "Bestätige mit einem Konto dein Alter und akzeptiere die Regeln, dann kannst du einen Ort vorschlagen oder eine Bewertung schreiben. Das Team prüft jeden Ort, bevor er online geht.",
+      "how2": "Akzeptiere mit einem Konto die Regeln, dann kannst du einen Ort vorschlagen oder eine Bewertung schreiben. Das Team prüft jeden Ort, bevor er online geht.",
       "how3Title": "Halte alles aktuell",
       "how3": "Ist etwas falsch oder veraltet? Schlag eine Korrektur vor oder melde es. Meldungen zu Minderjährigen oder illegalen Aktivitäten blenden den Inhalt sofort aus.",
       "safetyTitle": "Sicherheit und Respekt",
@@ -321,17 +328,14 @@
     },
     "onboarding": {
       "title": "Bevor du weitermachst",
-      "lead": "Bestätige, dass du volljährig bist, akzeptiere die Regeln und gib deine Einwilligung.",
+      "lead": "Akzeptiere die Regeln und gib deine Einwilligung.",
       "leadAgain": "Die Regeln haben sich geändert. Bitte lies sie und bestätige erneut.",
-      "birthDate": "Geburtsdatum",
-      "birthDateHint": "Wir prüfen, dass du mindestens 18 bist. Wir speichern nur das Jahr.",
       "accept": "Ich bin mindestens 18 und akzeptiere die Regeln und Nutzungsbedingungen von Cruising",
       "consent": "Ich willige ein, dass Neoqlick für die Nutzung von Cruising Daten verarbeitet, die meine sexuelle Orientierung oder mein Sexualleben offenbaren können, und dass Sicherheitsmaßnahmen (Sperren, schwere Sperrungen, Verifizierung) in allen 18+-Apps von Neoqlick gelten",
       "consentHint": "Besondere Kategorien personenbezogener Daten (Art. 9 Abs. 2 lit. a DSGVO). Du kannst deine Einwilligung jederzeit widerrufen, indem du dein Konto löschst.",
       "readRules": "Regeln lesen",
       "submit": "Weiter",
       "submitting": "Wird gespeichert…",
-      "invalidDate": "Gib ein gültiges Datum ein.",
       "mustAccept": "Du musst die Regeln akzeptieren, um weiterzumachen.",
       "mustConsent": "Wir brauchen deine ausdrückliche Einwilligung, um weiterzumachen.",
       "underage": "Cruising ist nur für Personen ab 18 Jahren.",
@@ -670,10 +674,7 @@
     "me": {
       "title": "Mein Profil",
       "lead": "Was andere Mitglieder sehen, dein Check-in, deine E-Mails und die Leute, die du blockiert hast.",
-      "leadNew": "Wähle einen Benutzernamen, um an Orten einzuchecken und anderen Mitgliedern zu schreiben. Niemand sieht deinen Namen oder deine E-Mail.",
       "profileTitle": "Profil",
-      "nickname": "Benutzername",
-      "nicknameHint": "3 bis 20 Zeichen: Kleinbuchstaben, Ziffern und Unterstriche. Du kannst ihn später ändern.",
       "bio": "Über dich",
       "bioHint": "Bis zu 160 Zeichen. Nur Text: keine Fotos, Telefonnummern, E-Mails oder Links.",
       "optional": "optional",
@@ -703,16 +704,11 @@
       "unblocking": "Wird aufgehoben…",
       "unblocked": "Blockierung aufgehoben.",
       "blockedDone": "Blockiert. Ihr könnt euch nicht mehr sehen und die Unterhaltung wurde gelöscht.",
-      "nicknameInvalid": "Verwende 3 bis 20 Zeichen: Kleinbuchstaben, Ziffern und Unterstriche.",
-      "nicknameTaken": "Dieser Benutzername ist schon vergeben. Probier einen anderen.",
-      "nicknameRefused": "Dieser Benutzername ist nicht erlaubt. Probier einen anderen.",
       "bioLong": "Verwende höchstens 160 Zeichen.",
       "countryInvalid": "Wähle ein Land aus der Liste.",
       "notAllowed": "Um dein Profil zu ändern, musst du Cruising betreten haben und darfst nicht gesperrt sein.",
       "error": "Wir konnten es nicht speichern. Versuch es noch einmal.",
       "bioContact": "Keine Telefonnummern, E-Mails, Links oder Social-Media-Namen in deiner Bio.",
-      "nicknameChange": "Du kannst ihn jederzeit ändern. Den alten behältst du 14 Tage: Niemand sonst kann ihn nehmen und du kannst zu ihm zurückwechseln.",
-      "nicknameVerifiedNote": "Wenn du ihn änderst, wird dein Abzeichen „Verifiziert“ entfernt, bis du dich erneut verifizierst.",
       "contributions": "Deine Beiträge",
       "tourTitle": "Erste Schritte",
       "tourLead": "Die kurze Tour, die du nach dem Eintreten gesehen hast: dein Benutzername, Lieblingsorte, Benachrichtigungen und deine Fotos.",
@@ -749,8 +745,9 @@
       "dataLead": "Lade herunter, was Neoqlick über dich speichert, Cruising inklusive, oder ändere deine E-Mail, dein Passwort und deine Anmeldeoptionen.",
       "dataExport": "Meine Daten herunterladen",
       "accountSettings": "Kontoeinstellungen",
-      "yourName": "Dein Benutzername: @{nickname}",
-      "useOther": "Einen anderen Namen in Cruising verwenden"
+      "yourName": "Dein Benutzername: @{nickname}. Er ist in den drei Apps derselbe; ändere ihn im <link>Profil deines Kontos</link>.",
+      "countryShared": "Mit Swipe und Videochat geteilt: Es wird in deinem Konto gespeichert.",
+      "needUsername": "Du brauchst einen Benutzernamen, um einzuchecken, Orte zu bewerten und anderen Mitgliedern zu schreiben: Wähle ihn im <link>Profil deines Kontos</link>."
     },
     "presence": {
       "title": "Gerade hier",
@@ -771,8 +768,8 @@
       "ended": "Dein Check-in ist beendet.",
       "checkedIn": "Du bist eingecheckt.",
       "privacy": "Ein Check-in besteht nur aus diesem Ort und einer Zeit. Dein Standort wird nie abgefragt oder gespeichert.",
-      "needNickname": "Wähle einen Benutzernamen, um einzuchecken und zu sehen, wer hier ist.",
-      "chooseNickname": "Benutzernamen wählen",
+      "needNickname": "Um einzuchecken und zu sehen, wer hier ist, musst du Cruising beigetreten sein und einen Benutzernamen haben.",
+      "chooseNickname": "Dein Cruising-Profil öffnen",
       "error": "Das hat nicht geklappt. Versuch es noch einmal.",
       "gone": "Dieser Ort ist nicht mehr verfügbar.",
       "tooManyToday": "Du hast das heutige Limit an Check-ins erreicht. Versuch es morgen wieder.",
@@ -869,7 +866,7 @@
       "errors": {
         "invalid": "Das sieht nicht nach einem Foto aus, das wir verwenden können. Verwende ein JPEG-, PNG- oder WebP-Bild.",
         "notAllowed": "Du kannst es gerade nicht senden.",
-        "conflict": "Du hast schon ein Foto in Prüfung oder freigegeben, oder du hast noch keinen Benutzernamen gewählt.",
+        "conflict": "Du hast schon ein Foto in Prüfung oder freigegeben.",
         "tooLarge": "Das Foto ist zu groß.",
         "tooManyToday": "Heute wurden zu viele Fotos gesendet. Versuch es morgen wieder.",
         "error": "Etwas ist schiefgelaufen. Versuch es noch einmal."
@@ -1056,8 +1053,8 @@
       "planning": "Wird geplant…",
       "planned": "Dein Treffen ist geplant.",
       "refused": "Zu deiner Sicherheit können hier keine Telefonnummern, E-Mails, Links und anderen Apps geteilt werden. Prüf auch die Uhrzeit.",
-      "needNickname": "Wähle einen Benutzernamen, um Treffen zu planen und zuzusagen.",
-      "chooseNickname": "Benutzernamen wählen",
+      "needNickname": "Um Treffen zu planen und zuzusagen, musst du Cruising beigetreten sein und einen Benutzernamen haben.",
+      "chooseNickname": "Dein Cruising-Profil öffnen",
       "tooManyThisWeek": "Du kannst 3 Treffen pro Woche planen. Versuch es in ein paar Tagen wieder.",
       "notAllowed": "Dafür musst du Cruising betreten haben und darfst nicht gesperrt sein.",
       "spotGone": "Dieser Ort ist nicht mehr verfügbar.",
@@ -1233,7 +1230,7 @@
       "revoked": "{nickname} kann dein privates Album nicht mehr sehen.",
       "error": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
       "gone": "Du kannst es nur mit einem Mitglied teilen, mit dem du eine Unterhaltung hast.",
-      "needNickname": "Wähle zuerst deinen Benutzernamen in deinem Profil.",
+      "needNickname": "Du musst zuerst Cruising beigetreten sein und einen Benutzernamen haben.",
       "theirsOpen": "Privates Album von {nickname} ({count})"
     },
     "rooms": {
@@ -1242,7 +1239,7 @@
       "cityLink": "{city}, {country}",
       "roomTitle": "Chat von {city}, {country}",
       "roomLead": "Mitglieder, die eingetreten sind, reden hier über die Stadt. Sei freundlich: keine Kontaktdaten, Links oder Fotos und nichts über Leute, die nicht hier sind.",
-      "chooseNickname": "Wähle in deinem Profil einen Benutzernamen, um hier zu posten.",
+      "chooseNickname": "Um hier zu posten, musst du Cruising beigetreten sein und einen Benutzernamen haben.",
       "listLabel": "Nachrichten in {city}",
       "empty": "In {city} hat noch niemand geschrieben. Sag Hallo.",
       "you": "Du",
@@ -1253,7 +1250,7 @@
       "rules": "Nur Text, bis zu 500 Zeichen. Telefonnummern, E-Mails, Links und andere Apps sind hier nie erlaubt. Nachrichten werden 7 Tage gespeichert. Du kannst jede Nachricht melden.",
       "gone": "Dieser Chat ist nicht mehr verfügbar.",
       "refusal": {
-        "nickname": "Wähle in deinem Profil einen Benutzernamen, um hier zu posten.",
+        "nickname": "Um hier zu posten, musst du Cruising beigetreten sein und einen Benutzernamen haben.",
         "newAccount": "Du kannst posten, sobald dein Konto 24 Stunden alt ist. Bis dahin kannst du den Chat lesen.",
         "muted": "Das Team hat dich in den Stadt-Chats stummgeschaltet.",
         "mutedUntil": "Das Team hat dich bis {date} in den Stadt-Chats stummgeschaltet.",
@@ -1262,7 +1259,7 @@
       "errors": {
         "contact": "In den Stadt-Chats können keine Telefonnummern, E-Mails, Links und anderen Apps geteilt werden.",
         "refused": "Du kannst gerade nicht posten: Dein Konto ist neu, stummgeschaltet oder gesperrt.",
-        "nickname": "Wähle zuerst in deinem Profil einen Benutzernamen.",
+        "nickname": "Du musst zuerst Cruising beigetreten sein und einen Benutzernamen haben.",
         "rate": "Du postest zu schnell. Warte einen Moment.",
         "gone": "Dieser Chat ist nicht mehr verfügbar.",
         "session": "Deine Sitzung ist abgelaufen. Lade die Seite neu und melde dich erneut an.",
@@ -1291,10 +1288,10 @@
       "toggle": "Schritte der Tour",
       "saving": "Einen Moment…",
       "error": "Das hat nicht geklappt. Versuch es noch einmal.",
-      "nicknameTitle": "Wähle einen Benutzernamen",
-      "nicknameLead": "Unter deinem Benutzernamen sehen dich andere. Du brauchst einen, um einzuchecken, Orte zu bewerten und Nachrichten zu senden. Verwende nie deinen echten Namen.",
-      "nicknameDone": "Du bist {nickname}. Du kannst ihn jederzeit ändern.",
-      "countryHint": "Wir schlagen dir Orte in deinem Land vor.",
+      "nicknameTitle": "Dein Benutzername",
+      "nicknameLead": "Unter deinem Benutzernamen sehen dich andere, in allen drei Apps. Verwende nie deinen echten Namen.",
+      "nicknameDone": "Du bist {nickname}, in allen drei Apps. Du kannst ihn im Profil deines Kontos ändern.",
+      "countryHint": "Wir schlagen dir Orte in deinem Land vor. Es wird in deinem Konto gespeichert.",
       "favoritesTitle": "Speichere deine Lieblingsorte",
       "favoritesLead": "Die bestbewerteten und belebtesten Orte in deinem Land. Speichere die, die dir gefallen: Wir sagen dir Bescheid, wenn jemand dort ist, ohne zu verraten, wer.",
       "favoritesLeadNear": "Die bestbewerteten und belebtesten Orte in der Nähe des Kartenausschnitts. Speichere die, die dir gefallen: Wir sagen dir Bescheid, wenn jemand dort ist, ohne zu verraten, wer.",
@@ -1307,7 +1304,7 @@
       "addPhoto": "Foto hinzufügen",
       "verify": "Verifizieren lassen",
       "verifiedAlready": "Du bist schon verifiziert.",
-      "profileNeedsNickname": "Wähle zuerst einen Benutzernamen (Schritt 1), um Fotos hinzuzufügen oder dich verifizieren zu lassen."
+      "profileNeedsNickname": "Du brauchst zuerst einen Benutzernamen (wähle ihn im Profil deines Kontos), um Fotos hinzuzufügen oder dich verifizieren zu lassen."
     },
     "notifications": {
       "title": "Benachrichtigungen",
@@ -1360,7 +1357,7 @@
       "sent": "Zwinkern gesendet.",
       "tooMany": "Du hast das heutige Limit von 30 Zwinkern erreicht. Versuch es morgen wieder.",
       "notFound": "Dieses Mitglied ist nicht verfügbar.",
-      "needNickname": "Wähle zuerst einen Benutzernamen.",
+      "needNickname": "Du musst zuerst Cruising beigetreten sein und einen Benutzernamen haben.",
       "notAllowed": "Um zu zwinkern, musst du Cruising betreten haben und darfst nicht gesperrt sein.",
       "error": "Etwas ist schiefgelaufen. Versuch es noch einmal."
     },
@@ -1561,18 +1558,16 @@
     "emailDisposable": "Wir akzeptieren keine Wegwerf-E-Mail-Adressen. Bitte nutze deine übliche E-Mail.",
     "username": {
       "label": "Benutzername",
-      "hint": "3 bis 20 Zeichen: Buchstaben ohne Akzente, Zahlen, Punkte und Unterstriche. Du kannst ihn jederzeit ändern; der alte wird dann für andere frei.",
+      "hint": "3 bis 20 Zeichen: Buchstaben ohne Akzente, Zahlen und Unterstriche. Es ist dein Name in Cruising, Swipe und Videochat (in Videochat verborgen, bis du ihn zeigst). Du kannst ihn jederzeit ändern; der alte bleibt 14 Tage lang deiner. Wenn du ihn änderst, wird dein Abzeichen „Verifiziert“ entfernt, bis du dich erneut verifizierst.",
       "checking": "Wird geprüft…",
       "available": "@{username} ist frei.",
       "yours": "@{username} ist dein Benutzername.",
       "taken": "Dieser Benutzername ist vergeben. Versuch einen anderen.",
       "reserved": "Dieser Name ist reserviert. Versuch einen anderen.",
-      "invalid": "Nutze 3 bis 20 Zeichen: Buchstaben ohne Akzente, Zahlen, Punkte und Unterstriche, am Anfang und Ende ein Buchstabe oder eine Zahl.",
+      "invalid": "Nutze 3 bis 20 Zeichen: Buchstaben ohne Akzente, Zahlen und Unterstriche.",
       "save": "Benutzernamen speichern",
       "saved": "Erledigt: Du bist jetzt @{username}.",
-      "removed": "Du hast deinen Benutzernamen entfernt.",
-      "rateLimited": "Zu viele Änderungen hintereinander. Warte eine Minute.",
-      "none": "Du hast noch keinen Benutzernamen."
+      "rateLimited": "Zu viele Änderungen hintereinander. Warte eine Minute."
     },
     "avatar": {
       "title": "Profilfoto",
@@ -1615,7 +1610,22 @@
       "lead": "So erscheinst du bei Neoqlick: In den Apps wird nur dein Benutzername angezeigt.",
       "languageTitle": "Sprache unserer E-Mails",
       "languageBody": "Die E-Mails, die wir dir schicken, sind in dieser Sprache geschrieben.",
-      "languageLabel": "Sprache"
+      "languageLabel": "Sprache",
+      "sharedTitle": "Von den drei Apps geteilt",
+      "sharedLead": "Dein Benutzername, Geschlecht, Land und Alter sind in Cruising, Swipe und Videochat dieselben: Du gibst sie einmal an und änderst sie hier oder in den Einstellungen jeder App.",
+      "gender": "Geschlecht",
+      "genderNone": "Möchte ich nicht angeben",
+      "genders": {
+        "WOMAN": "Frau",
+        "MAN": "Mann",
+        "NONBINARY": "Nicht-binär"
+      },
+      "country": "Land",
+      "countryNone": "Möchte ich nicht angeben",
+      "birthYear": "Geburtsjahr: {year}",
+      "birthYearNone": "Dein Geburtsjahr haben wir noch nicht.",
+      "birthDate": "Geburtsdatum korrigieren",
+      "birthDateHint": "Lass das Feld leer, um alles zu belassen. Wir speichern nur das Jahr, und es ändert dein Alter in den drei Apps."
     },
     "security": {
       "lead": "Dein Passwort, deine E-Mail, die Zwei-Faktor-Authentifizierung, Passkeys und wo du angemeldet bist.",
@@ -1636,7 +1646,8 @@
         "passkey_added": "Passkey hinzugefügt",
         "passkey_renamed": "Passkey umbenannt",
         "passkey_deleted": "Passkey entfernt",
-        "other": "Kontoänderung"
+        "other": "Kontoänderung",
+        "birth_year_changed": "Geburtsjahr korrigiert"
       }
     },
     "privacy": {
@@ -1668,6 +1679,12 @@
       "body": "Der Anmeldelink ist abgelaufen oder wurde schon verwendet (zum Beispiel nach dem Zurückgehen oder in einem anderen Tab). Versuch es noch einmal: Wenn du noch in deinem Konto angemeldet bist, dauert es nur eine Sekunde.",
       "retry": "Noch einmal versuchen",
       "invalid": "Dieser Anmeldelink ist ungültig. Geh zurück zur App und melde dich erneut an."
+    },
+    "complete": {
+      "title": "Schließe die Einrichtung deines Kontos ab",
+      "lead": "Wir fragen nur einmal nach dem, was deinem Konto fehlt: Cruising, Swipe und Videochat teilen es, also fragt keine App erneut.",
+      "submit": "Speichern und weiter",
+      "error": "Das konnten wir gerade nicht speichern. Bitte versuche es erneut."
     }
   },
   "TwoFactor": {

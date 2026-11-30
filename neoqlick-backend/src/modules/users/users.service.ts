@@ -10,6 +10,7 @@ import { toApiLocale, toDbLocale, type ApiLocale } from '../../common/schemas/co
 import type { Prisma } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { AdultSafetyService } from '../adult/adult-safety.service.js';
+import { AccountProfileService } from '../auth/account-profile.service.js';
 import { PasswordBreachService } from '../auth/password-breach.service.js';
 import { PasswordService } from '../auth/password.service.js';
 import type { Webapp } from '../../common/webapps.js';
@@ -20,6 +21,8 @@ import type { CreateUserInput, ListUsersQuery, UpdateUserInput } from './users.s
 export type AdminUser = AuthUser & {
   isActive: boolean;
   locale: ApiLocale;
+  /** Only the year, never the date (architecture 5.5). */
+  birthYear: number | null;
   /** The apps it signed up from or uses. */
   apps: Webapp[];
   /** The app it signed up from; null when it signed up on the account host or was created by the team. */
@@ -36,6 +39,7 @@ export function toAdminUser(user: UserWithUsage): AdminUser {
     role: user.role,
     isActive: user.isActive,
     locale: toApiLocale(user.locale),
+    birthYear: user.birthYear,
     apps: appsOf(user),
     signupApp: signupAppOf(user),
     createdAt: user.createdAt.toISOString(),
@@ -50,6 +54,7 @@ export class UsersService {
     private readonly activity: ActivityService,
     private readonly breaches: PasswordBreachService,
     private readonly adultSafety: AdultSafetyService,
+    private readonly profiles: AccountProfileService,
   ) {}
 
   async list(query: ListUsersQuery): Promise<Paginated<AdminUser>> {
@@ -126,6 +131,12 @@ export class UsersService {
     if (input.password !== undefined) {
       await this.breaches.assertNotBreached(input.password, 'password');
       data.passwordHash = await this.passwords.hash(input.password);
+    }
+
+    // Every refusal comes before the first write.
+    if (input.birthYear !== undefined) {
+      await this.profiles.setBirthYearAsAdmin(actor, id, input.birthYear);
+      if (Object.keys(input).length === 1) return this.get(id);
     }
 
     // Deactivation, a password reset or a role change ends every existing session.

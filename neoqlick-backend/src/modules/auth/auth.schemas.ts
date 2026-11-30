@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { countrySchema } from '../../common/countries.js';
 import { accountLocaleSchema, localeSchema } from '../../common/schemas/common.schemas.js';
 import { WEBAPPS } from '../../common/webapps.js';
 
@@ -32,8 +33,21 @@ export const changePasswordSchema = z
   .strict();
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
+export const usernameField = z.string().trim().toLowerCase().max(40);
+
+/** YYYY-MM-DD: checked (18 to 120) and never stored: only the year is kept (architecture 5.5). */
+export const birthDateSchema = z.iso.date();
+
+/** The account's gender, shared by the three apps. */
+export const ACCOUNT_GENDERS = ['WOMAN', 'MAN', 'NONBINARY'] as const;
+export const accountGenderSchema = z.enum(ACCOUNT_GENDERS);
+
+export const countryCodeSchema = countrySchema;
+
 const signupFields = {
-  name: z.string().trim().min(1).max(120),
+  /** The name shown in the three apps; its availability is checked by `UsernameService`. */
+  username: usernameField,
+  birthDate: birthDateSchema,
   password: z.string().min(12).max(256),
   /** Language of their account (six languages; emails go out in EN or ES). */
   locale: accountLocaleSchema,
@@ -109,8 +123,11 @@ export const updateMeSchema = z
   .strict();
 export type UpdateMeInput = z.infer<typeof updateMeSchema>;
 
-/** Usernames: 3–20 of a-z, 0-9, `.` and `_`, starting and ending with a letter or digit, no `..`. */
-export const USERNAME_PATTERN = /^(?!.*\.\.)[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$/;
+/** Usernames: 3–20 of a-z, 0-9 and `_`: Cruising's pattern, so one name works in every app. */
+export const USERNAME_PATTERN = /^[a-z0-9_]{3,20}$/;
+
+/** A nickname someone left stays theirs this long (decision 83). */
+export const NICKNAME_HOLD_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** Names nobody can take: the team's, the platform's and the apps'. */
 export const RESERVED_USERNAMES = new Set([
@@ -148,9 +165,39 @@ export const RESERVED_USERNAMES = new Set([
   'null',
   'undefined',
   'anonymous',
+  // Cruising's generic words.
+  'member',
+  'members',
+  'miembro',
+  'miembros',
+  'nickname',
+  'apodo',
+  'deleted',
+  'eliminado',
+  'unknown',
+  'desconocido',
 ]);
 
-export const usernameField = z.string().trim().toLowerCase().max(40);
+/** What the member says of themselves on the account's profile page. */
+export const updateProfileSchema = z
+  .object({
+    /** Omitted: unchanged. null clears. */
+    gender: accountGenderSchema.nullable().optional(),
+    country: countryCodeSchema.nullable().optional(),
+    /** A corrected date of birth: the same check as at sign-up; only the year is kept. */
+    birthDate: birthDateSchema.optional(),
+  })
+  .strict();
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+/** Only what the account is missing (architecture 5.5, the completion page). */
+export const completionSchema = z
+  .object({
+    birthDate: birthDateSchema.optional(),
+    username: usernameField.optional(),
+  })
+  .strict();
+export type CompletionInput = z.infer<typeof completionSchema>;
 
 export const setUsernameSchema = z.object({ username: usernameField.nullable() }).strict();
 export type SetUsernameInput = z.infer<typeof setUsernameSchema>;

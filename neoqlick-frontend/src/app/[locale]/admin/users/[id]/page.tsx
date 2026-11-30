@@ -66,6 +66,24 @@ export default async function EditUserPage({
             options={EMAIL_LOCALES.map((value) => ({ value, label: tl(value) }))}
             defaultValue={user.locale}
           />
+          {user.birthYear ? (
+            <>
+              <input type="hidden" name="birthYearWas" value={user.birthYear} />
+              <FormInput
+                name="birthYear"
+                type="number"
+                inputMode="numeric"
+                label={t('birthYear')}
+                hint={t('birthYearHint')}
+                optionalLabel={tc('optional')}
+                min={new Date().getUTCFullYear() - 120}
+                max={new Date().getUTCFullYear() - 19}
+                defaultValue={String(user.birthYear)}
+              />
+            </>
+          ) : (
+            <p className={styles.muted}>{t('noBirthYear')}</p>
+          )}
           <FormCheckbox
             name="isActive"
             label={t('isActive')}

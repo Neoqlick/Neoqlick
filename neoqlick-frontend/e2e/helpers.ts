@@ -124,7 +124,24 @@ export function anonymousIp() {
   return { 'X-Forwarded-For': `10.${octet()}.${octet()}.${octet()}` };
 }
 
-export type NeoqlickUser = { email: string; password: string; name: string };
+export type NeoqlickUser = {
+  email: string;
+  password: string;
+  name: string;
+  /** The account's username (architecture 5.5); by default made from `name`. */
+  username?: string;
+  /** YYYY-MM-DD, asked once at sign-up; by default an adult. */
+  birthDate?: string;
+};
+
+/** A username Cruising accepts from a display name: `Tour abc123` becomes `tour_abc123`. */
+export function usernameFor(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return slug.slice(0, 20).padEnd(3, '_');
+}
 
 /**
  * A new account: it signs up through the API like the account
@@ -138,7 +155,8 @@ export async function createNeoqlickUser(
   const registered = await request.post(`${API_URL}/auth/register`, {
     headers,
     data: {
-      name: user.name,
+      username: user.username ?? usernameFor(user.name),
+      birthDate: user.birthDate ?? '1990-01-01',
       email: user.email,
       password: user.password,
       locale: 'es',

@@ -22,6 +22,7 @@ const KNOWN_ACTIONS = [
   'account.two_factor_disabled',
   'account.sessions_revoked',
   'account.username_changed',
+  'account.birth_year_changed',
   'account.passkey_added',
   'account.passkey_renamed',
   'account.passkey_deleted',

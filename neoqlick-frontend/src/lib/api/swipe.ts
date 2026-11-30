@@ -31,7 +31,7 @@ export type SwipeSuspension = (typeof SWIPE_SUSPENSIONS)[number];
 export type PhotoStatus = 'PENDING' | 'LIVE' | 'REJECTED' | 'HIDDEN';
 export type VerificationStatus = 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
 
-export { SWIPE_COUNTRIES } from '../countries';
+export { PLACE_COUNTRIES } from '../countries';
 export type { SwipeCountry };
 export const MIN_AGE_FILTER = 18;
 export const MAX_AGE_FILTER = 99;
@@ -42,8 +42,7 @@ export type SwipeProfile = {
   seeking: SwipeGender[];
   interests: Interest[];
   bio: string | null;
-  birthYear: number | null;
-  country: SwipeCountry | null;
+  country: string | null;
   ageMin: number;
   ageMax: number;
   sameCountry: boolean;
@@ -51,14 +50,14 @@ export type SwipeProfile = {
   blurPhotos: boolean;
 };
 
+/** Swipe's profile settings; the name and the age are the account's (architecture 5.5). */
 export type SwipeProfileInput = {
-  nickname: string;
-  gender: SwipeGender | null;
+  /** Gender and country are the account's: left out, they stay as they are (architecture 5.5). */
+  gender?: SwipeGender | null;
   seeking: SwipeGender[];
   interests: Interest[];
   bio: string | null;
-  birthYear: number | null;
-  country: SwipeCountry | null;
+  country?: string | null;
   ageMin: number;
   ageMax: number;
   sameCountry: boolean;
@@ -225,7 +224,6 @@ export function getSwipeStatus() {
 }
 
 export function onboardSwipe(input: {
-  birthDate: string;
   acceptTerms: true;
   /** The art. 9 consent, including that safety measures apply across the 18+ apps. */
   consentSpecialData: true;

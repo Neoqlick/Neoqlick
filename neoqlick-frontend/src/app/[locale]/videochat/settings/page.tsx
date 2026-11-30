@@ -6,7 +6,6 @@ import {
   ActionForm,
   FormCheckbox,
   FormCheckboxGroup,
-  FormInput,
   FormSelect,
 } from '@/components/app/ActionForm';
 import { WeekStats } from '@/components/app/WeekStats';
@@ -28,6 +27,7 @@ import {
 } from '@/lib/api/videochat';
 import { ADULT_INTERESTS } from '@/lib/videochat-interests';
 import { listAdultBlocks } from '@/lib/api/adult';
+import { accountUrl } from '@/lib/account-links';
 import { requireUser } from '@/lib/auth/session';
 import { formatDate } from '@/lib/format';
 import { countryOptions, languageOptions } from '@/lib/videochat-options';
@@ -45,7 +45,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 /** Public profile and matching filters (architecture 4.7). All free. */
 export default async function VideochatSettingsPage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
-  await requireUser(locale, `/${locale}/videochat/settings`);
+  const user = await requireUser(locale, `/${locale}/videochat/settings`);
   const t = await getTranslations({ locale, namespace: 'Videochat.settings' });
   const tg = await getTranslations({ locale, namespace: 'Videochat.genders' });
   const tp = await getTranslations({ locale, namespace: 'Videochat.push' });
@@ -53,6 +53,7 @@ export default async function VideochatSettingsPage({ params }: PageProps) {
   const status = await getVideochatStatus();
   if (!status.profile) redirect(await appPath(`/${locale}/videochat/room`, locale));
   const profile = status.profile;
+  // As the people in the video chat see them: sent only when changed here.
   const genders = GENDERS.map((value) => ({ value, label: tg(value) }));
   const tv = await getTranslations({ locale, namespace: 'Videochat' });
   const verification = status.verification;
@@ -82,16 +83,21 @@ export default async function VideochatSettingsPage({ params }: PageProps) {
         <p className={adult.muted}>{t('lead')}</p>
         <ActionForm action={settingsAction} className={adult.form}>
           <input type="hidden" name="locale" value={locale} />
-          <FormInput
-            name="nickname"
-            label={t('nickname')}
-            hint={t('nicknameHint')}
-            defaultValue={profile.nickname ?? ''}
-            maxLength={21}
-            autoCapitalize="none"
-            spellCheck={false}
-            autoComplete="off"
+          <p>
+            {t.rich('account', {
+              username: user.username ?? '',
+              link: (chunks) => <a href={accountUrl(locale, '/profile')}>{chunks}</a>,
+            })}
+          </p>
+          <FormCheckbox
+            name="showName"
+            label={t('showName')}
+            hint={t('showNameHint')}
+            defaultChecked={profile.nickname !== null}
           />
+          <p className={adult.hint}>{t('sharedNote')}</p>
+          <input type="hidden" name="genderWas" value={profile.gender ?? ''} />
+          <input type="hidden" name="countryWas" value={profile.country ?? ''} />
           <FormSelect
             name="gender"
             label={t('gender')}
@@ -172,10 +178,10 @@ export default async function VideochatSettingsPage({ params }: PageProps) {
             />
           ) : null}
           {verification.status === 'NONE' || verification.status === 'REJECTED' ? (
-            profile.nickname ? (
+            (user.username ?? profile.nickname) ? (
               <>
                 <p className={adult.muted}>
-                  {tv('verification.lead', { nickname: profile.nickname })}
+                  {tv('verification.lead', { nickname: user.username ?? profile.nickname ?? '' })}
                 </p>
                 <PhotoUpload
                   action={uploadVerificationAction.bind(null, locale)}
@@ -185,7 +191,11 @@ export default async function VideochatSettingsPage({ params }: PageProps) {
                 />
               </>
             ) : (
-              <p className={adult.muted}>{tv('verification.nicknameFirst')}</p>
+              <p className={adult.muted}>
+                {tv.rich('verification.nicknameFirst', {
+                  link: (chunks) => <a href={accountUrl(locale, '/profile')}>{chunks}</a>,
+                })}
+              </p>
             )
           ) : null}
         </section>

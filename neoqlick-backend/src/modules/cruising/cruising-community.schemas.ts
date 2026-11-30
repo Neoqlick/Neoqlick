@@ -7,7 +7,8 @@ import {
   MEETUP_MIN_HOURS,
   SAFETY_KINDS,
 } from './cruising-community.rules.js';
-import { activeQuerySchema, COUNTRIES, nicknameLookupSchema } from './cruising.schemas.js';
+import { PLACE_COUNTRIES } from '../../common/countries.js';
+import { activeQuerySchema, nicknameLookupSchema } from './cruising.schemas.js';
 
 /** Meetups a list answers at most. */
 export const MAX_MEETUPS_LISTED = 100;
@@ -56,7 +57,7 @@ export type AttendanceInput = z.infer<typeof attendanceSchema>;
 // ---- Trips (decision 90) -------------------------------------------------------------------------
 
 export const tripSchema = z.object({
-  countryCode: z.enum(COUNTRIES),
+  countryCode: z.enum(PLACE_COUNTRIES),
   citySlug: slugSchema,
   from: z.iso.date(),
   to: z.iso.date(),

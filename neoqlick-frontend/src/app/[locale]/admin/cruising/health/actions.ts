@@ -11,7 +11,7 @@ import {
   updateHealthCenter,
   type HealthImportResult,
 } from '@/lib/api/cruising-safety';
-import { SWIPE_COUNTRIES } from '@/lib/countries';
+import { PLACE_COUNTRIES } from '@/lib/countries';
 import { SPOT_IMPORT_MAX_BYTES, spotImportFormat, type SpotImportState } from '@/lib/cruising';
 import { parseCenterForm } from '@/lib/cruising-safety';
 import type { FormState } from '@/lib/forms';
@@ -39,7 +39,7 @@ export async function createCenterAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const form = parseCenterForm(formData, SWIPE_COUNTRIES);
+  const form = parseCenterForm(formData, PLACE_COUNTRIES);
   if (!form.data) return invalid(locale, form);
   try {
     await createHealthCenter(form.data);
@@ -57,7 +57,7 @@ export async function updateCenterAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const form = parseCenterForm(formData, SWIPE_COUNTRIES);
+  const form = parseCenterForm(formData, PLACE_COUNTRIES);
   if (!UUID.test(id)) return { status: 'error' };
   if (!form.data) return invalid(locale, form);
   try {

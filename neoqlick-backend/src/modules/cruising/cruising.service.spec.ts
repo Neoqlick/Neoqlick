@@ -19,7 +19,7 @@ import type { AdultSafetyService } from '../adult/adult-safety.service.js';
 import type { AdultVerificationService } from '../adult/adult-verification.service.js';
 import type { CruisingRoomsRepository } from './cruising-rooms.repository.js';
 import type { CruisingRepository } from './cruising.repository.js';
-import type { UsernameService } from '../auth/username.service.js';
+import type { AccountProfileService } from '../auth/account-profile.service.js';
 import { CruisingService, newSpotFields, spotChanges } from './cruising.service.js';
 import type { SpotInput } from './cruising.schemas.js';
 
@@ -87,6 +87,9 @@ const input: SpotInput = {
   description: 'A cove.',
 };
 
+/** What the account gives an app at entry (architecture 5.5). */
+const ENTRY = { username: 'pier_fan', birthYear: 1990, gender: null, country: null };
+
 function build() {
   const repo = {
     findProfile: vi.fn().mockResolvedValue(profile()),
@@ -94,8 +97,10 @@ function build() {
     accountName: vi.fn().mockResolvedValue({ username: null, role: 'CLIENT' }),
     saveOnboarding: vi
       .fn()
-      .mockImplementation((userId, termsVersion, birthYear, now) =>
-        Promise.resolve(profile({ userId, termsVersion, birthYear, acceptedAt: now })),
+      .mockImplementation((userId, termsVersion, entry, now) =>
+        Promise.resolve(
+          profile({ userId, termsVersion, birthYear: entry.birthYear, acceptedAt: now }),
+        ),
       ),
     updateProfile: vi.fn().mockImplementation((_id, data) => Promise.resolve(profile(data))),
     recipient: vi.fn().mockResolvedValue({
@@ -106,9 +111,6 @@ function build() {
     }),
     findProfileByNickname: vi.fn().mockResolvedValue(null),
     nicknameReservedFor: vi.fn().mockResolvedValue(null),
-    updateProfileChangingNickname: vi
-      .fn()
-      .mockImplementation((_id, data) => Promise.resolve(profile(data))),
     hiddenIds: vi.fn().mockResolvedValue([]),
     endCheckIns: vi.fn().mockResolvedValue(undefined),
     findConversation: vi.fn().mockResolvedValue(null),
@@ -223,9 +225,9 @@ function build() {
     nameChanged: vi.fn().mockResolvedValue(undefined),
   };
   const adultAdmin = { alsoReported: vi.fn().mockResolvedValue(new Map()) };
-  const usernames = {
-    problem: vi.fn().mockResolvedValue(null),
-    claim: vi.fn().mockResolvedValue(undefined),
+  const accounts = {
+    forEntry: vi.fn().mockResolvedValue(ENTRY),
+    saveShared: vi.fn().mockResolvedValue(undefined),
   };
   const service = new CruisingService(
     repo as unknown as CruisingRepository,
@@ -239,7 +241,7 @@ function build() {
     safety as unknown as AdultSafetyService,
     verification as unknown as AdultVerificationService,
     adultAdmin as unknown as AdultAdminService,
-    usernames as unknown as UsernameService,
+    accounts as unknown as AccountProfileService,
   );
   return {
     service,
@@ -253,7 +255,7 @@ function build() {
     rooms,
     safety,
     verification,
-    usernames,
+    accounts,
   };
 }
 
@@ -330,16 +332,21 @@ describe('CruisingService', () => {
       termsVersion: VERSION,
     };
 
-    it('stores only the year of birth', async () => {
-      const status = await t.service.onboard(ME, { ...body, birthDate: '1990-06-15' }, NOW);
-      expect(t.repo.saveOnboarding).toHaveBeenCalledWith(ME, VERSION, 1990, NOW);
-      expect(JSON.stringify(t.repo.saveOnboarding.mock.calls)).not.toContain('06-15');
+    it('takes the age and the country from the account, asking for neither', async () => {
+      const status = await t.service.onboard(ME, body, NOW);
+      expect(t.repo.saveOnboarding).toHaveBeenCalledWith(ME, VERSION, ENTRY, NOW);
       expect(status).toMatchObject({ onboarded: true, allowed: true, suspended: false });
     });
 
-    const enter = () => t.service.onboard(ME, { ...body, birthDate: '1990-06-15' }, NOW);
+    it('answers 409 ACCOUNT_INCOMPLETE and stores nothing when the account lacks its age or name', async () => {
+      t.accounts.forEntry.mockRejectedValue(new ConflictException());
+      await expect(t.service.onboard(ME, body, NOW)).rejects.toBeInstanceOf(ConflictException);
+      expect(t.repo.saveOnboarding).not.toHaveBeenCalled();
+    });
 
-    describe("the account's username as the Cruising name (owner's feedback 2026-11-17)", () => {
+    const enter = () => t.service.onboard(ME, body, NOW);
+
+    describe("the account's username as the Cruising name", () => {
       it('takes the username on entry when it is free', async () => {
         t.repo.accountName.mockResolvedValue({ username: 'pier_fan', role: 'CLIENT' });
         const status = await enter();
@@ -383,49 +390,11 @@ describe('CruisingService', () => {
         await t.service.status(ME, NOW);
         expect(t.repo.updateProfile).not.toHaveBeenCalled();
       });
-
-      it('writes a chosen name to the account when it has no username yet', async () => {
-        await t.service.updateProfile(ME, { nickname: 'dune_walker' }, NOW);
-        expect(t.usernames.claim).toHaveBeenCalledWith(ME, 'dune_walker');
-      });
-
-      it('leaves the account alone when it has a username or the name is not free there', async () => {
-        t.repo.accountName.mockResolvedValue({ username: 'already', role: 'CLIENT' });
-        await t.service.updateProfile(ME, { nickname: 'dune_walker' }, NOW);
-        t.repo.accountName.mockResolvedValue({ username: null, role: 'CLIENT' });
-        t.usernames.problem.mockResolvedValueOnce('taken');
-        const status = await t.service.updateProfile(ME, { nickname: 'dune_walker' }, NOW);
-        expect(t.usernames.claim).not.toHaveBeenCalled();
-        expect(status.profile?.nickname).toBe('dune_walker');
-      });
-    });
-
-    it('refuses under 18 and stores nothing', async () => {
-      await expect(
-        t.service.onboard(ME, { ...body, birthDate: '2008-11-16' }, NOW),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-      expect(t.repo.saveOnboarding).not.toHaveBeenCalled();
-    });
-
-    it('admits someone who turns 18 today', async () => {
-      await expect(
-        t.service.onboard(ME, { ...body, birthDate: '2008-11-15' }, NOW),
-      ).resolves.toMatchObject({ onboarded: true });
-    });
-
-    it('refuses an impossible age', async () => {
-      await expect(
-        t.service.onboard(ME, { ...body, birthDate: '1800-01-01' }, NOW),
-      ).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('refuses an old terms version with 409', async () => {
       await expect(
-        t.service.onboard(
-          ME,
-          { ...body, termsVersion: '2000-01-01', birthDate: '1990-01-01' },
-          NOW,
-        ),
+        t.service.onboard(ME, { ...body, termsVersion: '2000-01-01' }, NOW),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(t.repo.saveOnboarding).not.toHaveBeenCalled();
     });
@@ -461,18 +430,6 @@ describe('CruisingService', () => {
       t.repo.findProfile.mockResolvedValue(profile({ suspendedAt: NOW }));
       await t.service.updateProfile(ME, { emailAlerts: false }, NOW);
       expect(t.repo.updateProfile).toHaveBeenCalledWith(ME, { emailAlerts: false });
-    });
-
-    it('lets only admins take a reserved nickname, like usernames', async () => {
-      t.repo.findProfile.mockResolvedValue(profile());
-      await expect(t.service.updateProfile(ME, { nickname: 'neoqlick' }, NOW)).rejects.toThrow(
-        'This nickname is not available',
-      );
-      const asAdmin = await t.service
-        .updateProfile(ME, { nickname: 'neoqlick' }, NOW, 'ADMIN')
-        .then(() => null)
-        .catch((error: Error) => error.message);
-      expect(asAdmin).not.toBe('This nickname is not available');
     });
 
     it('ends the onboarding tour once, and reopens it (decision 102)', async () => {
@@ -1495,18 +1452,23 @@ describe('CruisingService', () => {
 
   describe('the profile (phase 2)', () => {
     const everything = {
-      nickname: 'pier_fan',
       bio: 'Quiet evenings',
       country: 'ES' as const,
       lookingFor: ['CHAT', 'FRIENDS'] as ('CHAT' | 'FRIENDS')[],
       showAge: false,
     };
 
-    it('saves only what the member sent and shows the profile once there is a nickname', async () => {
+    it('saves only what the member sent, sends the country to the account and shows the profile', async () => {
+      t.repo.updateProfile.mockImplementation((_id, data) =>
+        Promise.resolve(profile({ nickname: 'pier_fan', country: 'ES', ...data })),
+      );
       const status = await t.service.updateProfile(ME, everything, NOW);
-      expect(t.repo.updateProfile).toHaveBeenCalledWith(ME, everything);
+      const { country, ...own } = everything;
+      expect(t.accounts.saveShared).toHaveBeenCalledWith(ME, { country }, NOW);
+      expect(t.repo.updateProfile).toHaveBeenCalledWith(ME, own);
       expect(status.profile).toEqual({
         ...everything,
+        nickname: 'pier_fan',
         verified: false,
         badges: [],
         contributions: { spotsLive: 0, helpfulReceived: 0, reviewsWritten: 0 },
@@ -1519,65 +1481,11 @@ describe('CruisingService', () => {
       expect(status.profile).toBeNull();
     });
 
-    it('refuses a nickname somebody else has with 409, but not my own', async () => {
-      t.repo.findProfileByNickname.mockResolvedValue({ userId: OTHER });
-      await expect(
-        t.service.updateProfile(ME, { nickname: 'pier_fan' }, NOW),
-      ).rejects.toBeInstanceOf(ConflictException);
-      expect(t.repo.updateProfile).not.toHaveBeenCalled();
-      t.repo.findProfileByNickname.mockResolvedValue({ userId: ME });
-      await t.service.updateProfile(ME, { nickname: 'pier_fan' }, NOW);
-      expect(t.repo.updateProfile).toHaveBeenCalledWith(ME, { nickname: 'pier_fan' });
-    });
-
-    it('changes a nickname and keeps the old one reserved for its owner (decision 83)', async () => {
-      t.repo.findProfile.mockResolvedValue(profile({ nickname: 'pier_fan' }));
-      await t.service.updateProfile(ME, { nickname: 'dune_walker' }, NOW);
-      expect(t.repo.updateProfileChangingNickname).toHaveBeenCalledWith(
-        ME,
-        { nickname: 'dune_walker' },
-        'pier_fan',
-        NOW,
-      );
-      expect(t.repo.updateProfile).not.toHaveBeenCalled();
-    });
-
-    it('changes it as often as the member wants: no waiting between changes', async () => {
-      t.repo.findProfile.mockResolvedValue(profile({ nickname: 'pier_fan' }));
-      for (const nickname of ['one_name', 'two_name', 'three_name']) {
-        await t.service.updateProfile(ME, { nickname }, NOW);
-      }
-      expect(t.repo.updateProfileChangingNickname).toHaveBeenCalledTimes(3);
-    });
-
-    it('refuses a nickname someone left less than 14 days ago, but lets its owner go back to it', async () => {
-      t.repo.findProfile.mockResolvedValue(profile({ nickname: 'dune_walker' }));
-      t.repo.nicknameReservedFor.mockResolvedValue(OTHER);
-      await expect(
-        t.service.updateProfile(ME, { nickname: 'pier_fan' }, NOW),
-      ).rejects.toBeInstanceOf(ConflictException);
-      t.repo.nicknameReservedFor.mockResolvedValue(ME);
-      await t.service.updateProfile(ME, { nickname: 'pier_fan' }, NOW);
-      expect(t.repo.updateProfileChangingNickname).toHaveBeenCalledWith(
-        ME,
-        { nickname: 'pier_fan' },
-        'dune_walker',
-        NOW,
-      );
-    });
-
-    it('saves the same nickname again without counting a change', async () => {
-      t.repo.findProfile.mockResolvedValue(profile({ nickname: 'pier_fan' }));
-      await t.service.updateProfile(ME, { nickname: 'pier_fan', bio: 'Hi' }, NOW);
-      expect(t.repo.updateProfile).toHaveBeenCalledWith(ME, { bio: 'Hi' });
-      expect(t.repo.updateProfileChangingNickname).not.toHaveBeenCalled();
-    });
-
-    it('answers 409 when the unique index settles two people saving the same nickname', async () => {
-      t.repo.updateProfile.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' }));
-      await expect(
-        t.service.updateProfile(ME, { nickname: 'pier_fan' }, NOW),
-      ).rejects.toBeInstanceOf(ConflictException);
+    it('leaves the country alone when it is omitted and clears it with null', async () => {
+      await t.service.updateProfile(ME, { bio: 'Hi' }, NOW);
+      expect(t.accounts.saveShared).toHaveBeenLastCalledWith(ME, { country: undefined }, NOW);
+      await t.service.updateProfile(ME, { country: null }, NOW);
+      expect(t.accounts.saveShared).toHaveBeenLastCalledWith(ME, { country: null }, NOW);
     });
 
     it('lets any other error through', async () => {

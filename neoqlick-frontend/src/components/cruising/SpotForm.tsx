@@ -10,7 +10,7 @@ import {
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import { SWIPE_COUNTRIES } from '@/lib/countries';
+import { PLACE_COUNTRIES } from '@/lib/countries';
 import { countryName, LIMITS, SPOT_TYPES } from '@/lib/cruising';
 import { SpotExtraFields } from './SpotExtraFields';
 
@@ -33,7 +33,7 @@ type SpotFormProps = {
 export async function SpotForm({ locale, action, defaults = {}, mode, extras }: SpotFormProps) {
   const t = await getTranslations({ locale, namespace: 'Cruising.spotForm' });
   const tt = await getTranslations({ locale, namespace: 'Cruising.types' });
-  const countries = SWIPE_COUNTRIES.map((code) => ({
+  const countries = PLACE_COUNTRIES.map((code) => ({
     value: code,
     label: countryName(code, locale),
   })).toSorted((a, b) => a.label.localeCompare(b.label, locale));

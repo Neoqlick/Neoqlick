@@ -45,6 +45,8 @@ export type AdminUser = AuthUser & {
   apps: Webapp[];
   /** The web app it signed up from; null on neoqlick.com or created by the team. */
   signupApp: Webapp | null;
+  /** The account's year of birth (architecture 5.5); the API may leave it out. */
+  birthYear?: number | null;
   createdAt: string;
 };
 
@@ -74,6 +76,8 @@ export type UserPatch = {
   isActive?: boolean;
   role?: Role;
   locale?: 'en' | 'es';
+  /** Never under 18 (the API refuses); logged as `user.birth_year_changed`. */
+  birthYear?: number;
   weeklyDigest?: boolean;
   monthlyReport?: boolean;
 };
@@ -96,6 +100,8 @@ export type ProblemDetails = {
   instance?: string;
   errors?: ProblemFieldError[];
   requestId?: string;
+  /** A machine-readable reason some 4xx add (`ACCOUNT_INCOMPLETE`). */
+  code?: string;
 };
 
 /** `POST /auth/login` when the account has two-step verification on: the code comes next. */

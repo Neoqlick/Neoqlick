@@ -137,26 +137,27 @@ describe('Cruising social (e2e)', () => {
     await app?.close();
   });
 
-  it("uses the account's username as the Cruising name, and shares a chosen one with the account", async () => {
+  it("uses the account's username as the Cruising name, and the name is changed on the account", async () => {
     const enter = (who: Person) =>
       request(server())
         .put('/v1/cruising/me')
         .set(who.auth)
-        .send({
-          birthDate: '1990-01-01',
-          acceptTerms: true,
-          consentSpecialData: true,
-          termsVersion: version,
-        })
+        .send({ acceptTerms: true, consentSpecialData: true, termsVersion: version })
         .expect(200);
     const short = tag.slice(0, 6);
+    const complete = (who: Person, username: string) =>
+      prisma.user.update({
+        where: { id: who.id },
+        data: { username, birthYear: 1990, adultConfirmedAt: new Date() },
+      });
 
     // An account with a username enters: Cruising takes it.
     const named = await person('UNamed');
-    await prisma.user.update({ where: { id: named.id }, data: { username: `named_${short}` } });
+    await complete(named, `named_${short}`);
     expect((await enter(named)).body.profile).toMatchObject({ nickname: `named_${short}` });
 
-    // Taken in Cruising by another member: the person chooses one, as before.
+    // A nickname from before the shared profile may collide with a username: the member keeps
+    // no Cruising name until they change the username on the account, which then reaches Cruising.
     const holder = await person('UHolder');
     await prisma.cruisingProfile.create({
       data: {
@@ -168,22 +169,28 @@ describe('Cruising social (e2e)', () => {
       },
     });
     const late = await person('ULate');
-    await prisma.user.update({ where: { id: late.id }, data: { username: `taken_${short}` } });
+    await complete(late, `taken_${short}`);
     expect((await enter(late)).body.profile).toBeNull();
-
-    // No username yet: the Cruising name chosen becomes the account's username too.
-    const fresh = await person('UFresh');
-    await enter(fresh);
+    await request(server())
+      .put('/v1/auth/me/username')
+      .set(late.auth)
+      .send({ username: `late_${short}` })
+      .expect(200);
     expect(
-      (await request(server()).get('/v1/cruising/me').set(fresh.auth)).body.profile,
-    ).toBeNull();
+      (await request(server()).get('/v1/cruising/me').set(late.auth)).body.profile,
+    ).toMatchObject({ nickname: `late_${short}` });
+
+    // The profile no longer takes a name: the one sent is ignored.
     await request(server())
       .patch('/v1/cruising/profile')
-      .set(fresh.auth)
-      .send({ nickname: `fresh_${short}` })
+      .set(named.auth)
+      .send({ nickname: `fresh_${short}`, bio: 'Hi' })
       .expect(200);
-    const account = await prisma.user.findUniqueOrThrow({ where: { id: fresh.id } });
-    expect(account.username).toBe(`fresh_${short}`);
+    const account = await prisma.user.findUniqueOrThrow({ where: { id: named.id } });
+    expect(account.username).toBe(`named_${short}`);
+    expect(
+      (await prisma.cruisingProfile.findUniqueOrThrow({ where: { userId: named.id } })).nickname,
+    ).toBe(`named_${short}`);
   });
 
   it('sets a nickname once and shows profiles only to members with a nickname', async () => {
@@ -201,43 +208,31 @@ describe('Cruising social (e2e)', () => {
     expect(saved.status).toBe(200);
     expect(saved.body.profile).toMatchObject({ bio: 'Hello', showAge: false });
 
-    // Taken, invalid or reserved nicknames are refused.
-    const taken = await request(server())
+    // The name is the account's username, changed there (architecture 5.5): taken, invalid or
+    // reserved ones are refused, and the profile route ignores a name.
+    await prisma.user.update({ where: { id: ana.id }, data: { username: ana.nick } });
+    await prisma.user.update({ where: { id: bea.id }, data: { username: bea.nick } });
+    const rename = (who: Person, username: string) =>
+      request(server()).put('/v1/auth/me/username').set(who.auth).send({ username });
+    expect((await rename(bea, ana.nick)).status).toBe(409);
+    expect((await rename(bea, 'No spaces!')).status).toBe(400);
+    const ignored = await request(server())
       .patch('/v1/cruising/profile')
-      .set(bea.auth)
-      .send({ nickname: ana.nick });
-    expect(taken.status).toBe(409);
-    const invalid = await request(server())
-      .patch('/v1/cruising/profile')
-      .set(bea.auth)
-      .send({ nickname: 'No spaces!' });
-    expect(invalid.status).toBe(400);
-    // Nicknames can change (decision 83); the old one stays Ana's for 14 days.
+      .set(ana.auth)
+      .send({ nickname: `ignored_${tag}` });
+    expect(ignored.status).toBe(200);
+    expect(ignored.body.profile.nickname).toBe(ana.nick);
+    // Names can change (decision 83); the old one stays Ana's for 14 days.
     const oldNick = ana.nick;
     const newNick = `new_${tag}`;
-    const rename = await request(server())
-      .patch('/v1/cruising/profile')
-      .set(ana.auth)
-      .send({ nickname: newNick });
-    expect(rename.status).toBe(200);
-    expect(rename.body.profile.nickname).toBe(newNick);
+    expect((await rename(ana, newNick)).status).toBe(200);
+    const renamed = await request(server()).get('/v1/cruising/me').set(ana.auth);
+    expect(renamed.body.profile.nickname).toBe(newNick);
     ana.nick = newNick;
-    const grab = await request(server())
-      .patch('/v1/cruising/profile')
-      .set(bea.auth)
-      .send({ nickname: oldNick });
-    expect(grab.status).toBe(409);
+    expect((await rename(bea, oldNick)).status).toBe(409);
     // No waiting: another change at once, then back to the old one.
-    const third = await request(server())
-      .patch('/v1/cruising/profile')
-      .set(ana.auth)
-      .send({ nickname: `third_${tag}` });
-    expect(third.status).toBe(200);
-    const back = await request(server())
-      .patch('/v1/cruising/profile')
-      .set(ana.auth)
-      .send({ nickname: oldNick });
-    expect(back.status).toBe(200);
+    expect((await rename(ana, `third_${tag}`)).status).toBe(200);
+    expect((await rename(ana, oldNick)).status).toBe(200);
     ana.nick = oldNick;
 
     // Without a nickname, profiles stay closed.

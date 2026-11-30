@@ -31,8 +31,15 @@ test('signing in once on the account host opens the apps without asking again', 
   await page.waitForURL(/account\.[^/]+\/es$/);
   await expect(page.getByText(`Sesión iniciada como SSO ${tag}`)).toBeVisible();
 
-  // An app's host: its protected page opens straight away, with cookies of its own host.
+  // The team made this account without a username or an age: the authorize step asks for them
+  // once, on the account host, and then carries on to the app (architecture 5.5).
   await page.goto(`${neoqlickUrl('videochat')}/es/room`);
+  await expect(page).toHaveURL(/account\.[^/]+\/es\/complete/);
+  await page.getByLabel('Nombre de usuario').fill(`sso_${tag}`);
+  await page.getByLabel('Fecha de nacimiento').fill('1990-05-17');
+  await page.getByRole('button', { name: 'Guardar y continuar' }).click();
+
+  // An app's host: its protected page opens, with cookies of its own host.
   await expect(page).toHaveURL(/videochat\.[^/]+\/es\/room$/);
   await expect(page.getByLabel('Contraseña', { exact: true })).toHaveCount(0);
   const cookies = await page.context().cookies(neoqlickUrl('videochat'));

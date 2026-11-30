@@ -13,6 +13,7 @@ import type {
   SwipeTakedownStatus,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import type { EntryData } from '../auth/account-profile.service.js';
 import type {
   AdultAppStore,
   AppEntry,
@@ -89,12 +90,23 @@ export class SwipeRepository implements AdultAppStore {
   saveOnboarding(
     userId: string,
     termsVersion: string,
-    birthYear: number,
+    account: EntryData,
     now: Date,
   ): Promise<SwipeProfile> {
+    const { birthYear } = account;
     return this.prisma.swipeProfile.upsert({
       where: { userId },
-      create: { userId, adultConfirmedAt: now, termsVersion, termsAcceptedAt: now, birthYear },
+      // A new profile starts from the account's name, gender and country.
+      create: {
+        userId,
+        adultConfirmedAt: now,
+        termsVersion,
+        termsAcceptedAt: now,
+        birthYear,
+        nickname: account.username,
+        gender: account.gender,
+        country: account.country,
+      },
       update: { adultConfirmedAt: now, termsVersion, termsAcceptedAt: now, birthYear },
     });
   }

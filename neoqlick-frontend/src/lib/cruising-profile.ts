@@ -63,14 +63,20 @@ export type Completeness = {
  * verification (a pending verification counts as done: there's nothing left for me to do).
  */
 export function profileCompleteness(input: {
-  profile: { bio: string; country: string | null; lookingFor: readonly string[] } | null;
+  profile: {
+    /** Null or empty: the account has no name in Cruising yet. */
+    nickname?: string | null;
+    bio: string;
+    country: string | null;
+    lookingFor: readonly string[];
+  } | null;
   hasPhoto: boolean;
   verification: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED' | string;
   verified: boolean;
 }): Completeness {
   const { profile } = input;
   const steps: [ProfileGap, boolean][] = [
-    ['nickname', profile !== null],
+    ['nickname', profile !== null && (profile.nickname === undefined || Boolean(profile.nickname))],
     ['photo', input.hasPhoto],
     ['bio', Boolean(profile?.bio.trim())],
     ['lookingFor', (profile?.lookingFor.length ?? 0) > 0],

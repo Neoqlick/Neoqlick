@@ -4,7 +4,7 @@ import { API_URL, createNeoqlickUser, neoqlickUrl, runTag } from './helpers';
 /*
  * Cruising's onboarding tour on the map, on Cruising's own host (cruising.neoqlick.localhost):
  * a compact panel over the map that leaves the map in view on a desktop and on a phone, one primary
- * action per step ("Guardar y seguir" saves the nickname and moves on), folds down to its header,
+ * action per step ("Guardar y seguir" saves the country and moves on), folds down to its header,
  * and "Saltar" ends it for good.
  */
 test.use({ launchOptions: { executablePath: process.env.E2E_CHROMIUM_PATH || undefined } });
@@ -13,18 +13,22 @@ function cruisingUrl(baseURL: string | undefined): string {
   return neoqlickUrl('cruising', baseURL);
 }
 
-/** A new account that has entered Cruising (age and terms) but not done the tour; its token. */
+/** A new account that has entered Cruising (rules and consent) but not done the tour; its token. */
 async function newMember(request: APIRequestContext): Promise<string> {
   const tag = runTag();
   const member = { email: `e2e-tour-${tag}@neoqlick.test`, password: `tour-pass-${tag}-0` };
   // Neoqlick's accounts are a user base of their own (architecture 4.18).
-  const token = await createNeoqlickUser(request, { ...member, name: `Tour ${tag}` });
+  const token = await createNeoqlickUser(request, {
+    ...member,
+    name: `Tour ${tag}`,
+    username: `tour_${tag}`,
+  });
   const headers = { Authorization: `Bearer ${token}` };
   const status = await request.get(`${API_URL}/cruising/me`, { headers });
   const { termsVersion } = (await status.json()) as { termsVersion: string };
   const entered = await request.put(`${API_URL}/cruising/me`, {
     headers,
-    data: { birthDate: '1990-01-01', acceptTerms: true, consentSpecialData: true, termsVersion },
+    data: { acceptTerms: true, consentSpecialData: true, termsVersion },
   });
   expect(entered.ok()).toBeTruthy();
   return token;
@@ -61,7 +65,8 @@ test('the tour floats over the map and leaves it in view (desktop and phone)', a
     await page.goto(`${base}/es/map`);
     const tour = page.getByRole('region', { name: 'Te damos la bienvenida a Cruising' });
     await expect(tour).toBeVisible();
-    await expect(tour.getByText('1/4')).toBeVisible();
+    // The account already has its username, so the tour opens after the name step.
+    await expect(tour.getByText('2/4')).toBeVisible();
     await expectMapInView(page);
     // No page-wide sideways scrolling on the phone.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -84,12 +89,17 @@ test('one action per step, foldable, and "Saltar" ends it', async ({
   await page.goto(`${base}/es/map`);
   const tour = page.getByRole('region', { name: 'Te damos la bienvenida a Cruising' });
 
-  // Step 1: the nickname form has no button of its own; "Guardar y seguir" saves and moves on.
-  await expect(tour.getByRole('heading', { name: 'Elige un nombre de usuario' })).toBeVisible();
-  await expect(tour.getByRole('button', { name: 'Siguiente' })).toHaveCount(0);
-  await tour.getByLabel('Nombre de usuario').fill(`tour_${runTag()}`);
-  await tour.getByRole('button', { name: 'Guardar y seguir' }).click();
+  // The account's username comes from sign-up, so the tour opens at step 2; Back reaches step 1.
   const favourites = tour.getByRole('heading', { name: 'Guarda tus sitios favoritos' });
+  await expect(favourites).toBeVisible();
+  await tour.getByRole('button', { name: 'Atrás' }).click();
+
+  // Step 1: no name to type (it is the account's); the form has no button of its own, and
+  // "Guardar y seguir" saves the country and moves on.
+  await expect(tour.getByRole('heading', { name: 'Tu nombre de usuario' })).toBeVisible();
+  await expect(tour.getByLabel('Nombre de usuario')).toHaveCount(0);
+  await expect(tour.getByRole('button', { name: 'Siguiente' })).toHaveCount(0);
+  await tour.getByRole('button', { name: 'Guardar y seguir' }).click();
   await expect(favourites).toBeFocused();
   await expect(tour.getByText('2/4')).toBeVisible();
 

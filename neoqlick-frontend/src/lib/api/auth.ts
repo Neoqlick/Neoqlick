@@ -187,13 +187,15 @@ export function revokeOtherSessions(refreshToken: string) {
 
 /** Self-registration: the API emails the link that confirms it; same answer for any email. */
 export function register(input: {
-  name: string;
+  username: string;
+  /** YYYY-MM-DD: checked by the API, which keeps only the year (architecture 5.5). */
+  birthDate: string;
   email: string;
   password: string;
   locale: AccountLocale;
   acceptPrivacy: true;
-  /** Neoqlick's sign-up (architecture 4.18): the account terms, recorded with their version. */
-  acceptTerms?: true;
+  /** The account terms, recorded with their version. */
+  acceptTerms: true;
   website?: string;
   app?: Webapp;
   captcha?: string;
@@ -245,8 +247,8 @@ export function removeAvatar() {
   return apiFetch<AuthUser>('/auth/me/avatar', { method: 'DELETE', auth: 'required' });
 }
 
-/** Chooses, changes or (null) removes the caller's username. */
-export function setUsername(username: string | null) {
+/** Chooses or changes the caller's username (it can't be removed once set). */
+export function setUsername(username: string) {
   return apiFetch<AuthUser>('/auth/me/username', {
     method: 'PUT',
     body: { username },
@@ -330,4 +332,43 @@ export function accountActivity() {
 /** The parts of the platform the caller uses. */
 export function accountApps() {
   return apiFetch<{ items: AccountApp[] }>('/auth/apps', { auth: 'required' });
+}
+
+export type AccountGender = 'WOMAN' | 'MAN' | 'NONBINARY';
+
+/** The profile the three apps share (architecture 5.5). */
+export type AccountProfile = {
+  username: string | null;
+  birthYear: number | null;
+  adultConfirmedAt: string | null;
+  gender: AccountGender | null;
+  country: string | null;
+  /** What the completion page still has to ask for. */
+  missing: ('birthDate' | 'username')[];
+};
+
+export function getAccountProfile() {
+  return apiFetch<AccountProfile>('/auth/me/profile', { auth: 'required' });
+}
+
+/** Gender and country (null clears), and a corrected date of birth (only its year is kept). */
+export function updateAccountProfile(input: {
+  gender?: AccountGender | null;
+  country?: string | null;
+  birthDate?: string;
+}) {
+  return apiFetch<AccountProfile>('/auth/me/profile', {
+    method: 'PATCH',
+    body: input,
+    auth: 'required',
+  });
+}
+
+/** The completion page: only what is missing. 409 on a value already set, 403 under 18. */
+export function completeAccount(input: { birthDate?: string; username?: string }) {
+  return apiFetch<AccountProfile>('/auth/me/completion', {
+    method: 'PUT',
+    body: input,
+    auth: 'required',
+  });
 }

@@ -105,6 +105,14 @@ describe('proxy: single sign-on through the account host ', () => {
     const login = await visit('account.neoqlick.com', '/pt/login');
     expect(login.headers.get('location')).toBeNull();
   });
+
+  it('serves the completion page behind a session, keeping where to go back to', async () => {
+    const response = await visit('account.neoqlick.com', '/fr/complete?app=swipe');
+    // Signed out: sign in first and come back to the account route, query kept.
+    expect(response.headers.get('location')).toBe(
+      'http://account.neoqlick.com/fr/login?next=%2Ffr%2Faccount%2Fcomplete%3Fapp%3Dswipe',
+    );
+  });
 });
 
 describe('proxy: the admin host', () => {
