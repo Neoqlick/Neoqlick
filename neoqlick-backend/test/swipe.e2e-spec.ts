@@ -482,11 +482,13 @@ describe('Swipe (e2e)', () => {
         .set(admin.auth)
         .expect(204);
       expect(await photoStatus(photo.id)).toBe('LIVE');
-      expect(liveMails()).toBe(1);
+      await vi.waitFor(() => expect(liveMails()).toBe(1));
     });
 
     it('a photo a person approved comes back LIVE, without the mail', async () => {
       const photo = await livePhoto(gina, 22);
+      // The mail of its first approval goes out in the background: wait for it, then start clean.
+      await vi.waitFor(() => expect(liveMails()).toBeGreaterThan(0));
       sent.length = 0;
       const id = await removalRequest(photo.ref);
       expect(await photoStatus(photo.id)).toBe('HIDDEN');
@@ -504,7 +506,7 @@ describe('Swipe (e2e)', () => {
         .set(admin.auth)
         .expect(204);
       expect(await photoStatus(photo.id)).toBe('LIVE');
-      expect(liveMails()).toBe(1);
+      await vi.waitFor(() => expect(liveMails()).toBe(1));
     });
 
     it('stays hidden while another case is open, then goes where it belongs', async () => {
