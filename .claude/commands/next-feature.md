@@ -24,17 +24,30 @@ The rules are:
 
 1. Read the roadmap item, `CLAUDE.md` and the relevant sections of `docs/architecture.md`.
 2. **Document before implementing** (non-negotiable): `docs-writer` adds or updates the spec in `docs/architecture.md` (API contract in section 9 if the API changes).
-3. Branch from an up-to-date `main` (see above for dependent items): `feat/<slug>` or `fix/<slug>`. Never a `claude/…` branch name.
-4. Delegate the implementation:
+3. **Design before coding** for anything with state, concurrency, files, permissions or moderation: a table of state x event x outcome (what the data says, what each person sees, what can be deduced, what is on disk), the order of the locks, and who decides each change of state: one side, at one moment. Have `reviewer` read the table against the spec; code starts when it has no open question, and `docs-writer` puts what it decides into the spec. A one-line fix needs its cause written down instead.
+4. Branch from an up-to-date `main` (see above for dependent items): `feat/<slug>` or `fix/<slug>`. Never a `claude/…` branch name.
+5. Delegate the implementation, with the table, or the cause, in the brief:
    - API, Prisma, modules → `backend-dev`
    - Portal, account host, the three apps, admin panel, i18n → `frontend-dev`
    - Docker, Nginx, `deploy/`, workflows → `devops`
    - Backend first when the frontend needs a new endpoint. Independent parts can run in parallel.
-5. `qa` adds or updates tests and runs every quality gate of the apps touched.
-6. `reviewer` reviews `git diff main...HEAD`. Send every blocking finding back to the right specialist, then review again until "Aprobado".
-7. Commit with Conventional Commits as the owner (`git config user.name EasyFeliu`, `git config user.email 216972881+EasyFeliu@users.noreply.github.com`), push, open the PR to `main` (`gh pr create -R Neoqlick/Neoqlick`): what, why (link to the roadmap page), how it was tested, and any manual step for the owner (env vars, migrations, DNS, secrets). **No AI attribution**: no `Co-Authored-By` or `Claude-Session` trailers, no "Generated with" footers, no session links.
-8. Merge it when the review approves and CI is green (see Hard limits), and check production. Then `docs-writer` updates the roadmap page with a short summary and the PR link, when the roadmap exists.
-9. Back to step 1 with the next item.
+   - Read each diff yourself and commit it, with Conventional Commits as the owner (`git config user.name EasyFeliu`, `git config user.email 216972881+EasyFeliu@users.noreply.github.com`), before `qa` starts.
+6. `qa` adds or updates tests and runs every quality gate of the apps touched, as CI does (see its file); commit its tests the same way.
+7. `reviewer` reviews `git diff main...HEAD`. Send every blocking finding back to the right specialist; before that, find their common cause in the code and say it: if two findings share one, change the design, not the two lines. Then review again until "Aprobado". After a second "Cambios necesarios" about the behaviour, go back to step 3 on the same branch.
+8. Once the review says "Aprobado", and not before, push and open the PR to `main` (`gh pr create -R Neoqlick/Neoqlick`): what, why (link to the roadmap page), how it was tested, and any manual step for the owner (env vars, migrations, DNS, secrets). A commit after the "Aprobado" is reviewed again before merging. **No AI attribution**, in commits or in the PR: no `Co-Authored-By` or `Claude-Session` trailers, no "Generated with" footers, no session links.
+9. Merge it when the review approves and CI is green (see Hard limits), and check production: every CI run of the merge commit, that one Deploy run of that commit really executed "Deploy over SSH" (a green run may have skipped it), and the public hosts. A merge with no Backend or Frontend run deploys nothing and goes out with the next release, or when the owner runs Deploy by hand: say so, and never start it yourself. Then `docs-writer` updates the roadmap page with a short summary and the PR link, when the roadmap exists.
+10. Back to step 1 with the next item.
+
+## When a bug appears
+
+In CI on `main` or in production, all six steps. In review or on a branch, steps 2 to 5 for a wrong behaviour; a typo, a name or a text only needs fixing.
+
+1. **Contain**: stop the queue and tell the owner at once. No feature is merged meanwhile. The fix, or the revert if undoing is safer, goes through its own pull request under the Hard limits. A revert never removes an applied migration and never means a deploy by hand.
+2. **Reproduce** it in the conditions where it happened, with a test that fails or, when no test can, with the command that shows it. Never on production and never with members' data.
+3. **Find the cause**, not the symptom, and look for the same cause elsewhere. A test that fails now and then has a cause too: rerunning it is not a fix.
+4. **Fix the cause** with the smallest change that does it, and nothing that only hides it (swallowed errors, longer timeouts, retries, skipped tests, special cases). A longer time or a retry is a fix when the cause is proven and is exactly that (a slow first run, a serialization conflict): limited to that spot, with the reason in the code. A temporary measure is written as such, with its item in the roadmap.
+5. **Prove it**: the test, or that reproduction, fails without the fix and passes with it, and the rest still passes.
+6. **Check the effect in production** after the release, and tell the owner what happened, what it affected and what was not checked. Bugs found outside the item go to the roadmap or to their own pull request.
 
 ## Hard limits
 
