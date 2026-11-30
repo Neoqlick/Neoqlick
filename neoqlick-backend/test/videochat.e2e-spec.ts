@@ -917,9 +917,9 @@ describe('Video chat (e2e)', () => {
     });
     await hal.next('group-chat');
 
-    // Nobody joins where a member blocked them; only contacts can be invited.
+    // Nobody joins where a member blocked them (the inviter hears "offline", never "blocked"); only contacts can be invited.
     hal.send({ type: 'group-invite', contactId: id('jon') });
-    expect(await hal.next('group-invite-ended')).toMatchObject({ reason: 'blocked' });
+    expect(await hal.next('group-invite-ended')).toMatchObject({ reason: 'offline' });
     gia.send({ type: 'group-invite', contactId: id('jon') });
     expect(await gia.next('group-invite-ended')).toMatchObject({ reason: 'not-contact' });
     expect(jon.inbox.some((m) => m.type === 'group-invited')).toBe(false);
