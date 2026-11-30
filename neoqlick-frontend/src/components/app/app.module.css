@@ -600,6 +600,12 @@
   gap: var(--space-5);
 }
 
+/* A title with no lead under it (sign-in) keeps its distance from what follows. */
+.loginCard .title + .form,
+.loginCard .title + [role] {
+  margin-top: var(--space-5);
+}
+
 @media (max-width: 40rem) {
   .row {
     grid-template-columns: minmax(0, 1fr);

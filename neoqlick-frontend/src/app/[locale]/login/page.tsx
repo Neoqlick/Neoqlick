@@ -65,7 +65,6 @@ export default async function LoginPage({ params, searchParams }: PageProps) {
         <Logo href="/" label={tc('homeLabel')} />
         <Card bordered>
           <h1 className={styles.title}>{t('title')}</h1>
-          <p className={styles.muted}>{t('subtitle')}</p>
           {query.reset ? <Alert tone="success">{t('passwordReset')}</Alert> : null}
           {query.welcome ? <Alert tone="success">{t('passwordCreated')}</Alert> : null}
           {query.emailChanged ? (
