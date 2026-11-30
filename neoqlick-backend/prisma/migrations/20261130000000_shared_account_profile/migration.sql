@@ -21,7 +21,13 @@ UPDATE "users" AS u
 SET "birth_year" = COALESCE(u."birth_year", ages.year),
     "adult_confirmed_at" = COALESCE(u."adult_confirmed_at", ages.first_at),
     "gender" = COALESCE(u."gender", COALESCE(sp."gender"::text, vp."gender"::text)::"AccountGender"),
-    "country" = COALESCE(u."country", sp."country", vp."country", cp."country")
+    -- Videochat's country was not checked as strictly: only a two-letter code goes on the account.
+    "country" = COALESCE(
+      u."country",
+      sp."country",
+      CASE WHEN vp."country" ~ '^[A-Z]{2}$' THEN vp."country" END,
+      cp."country"
+    )
 FROM "users" AS base
 LEFT JOIN "swipe_profiles" AS sp ON sp."user_id" = base."id"
 LEFT JOIN "videochat_profiles" AS vp ON vp."user_id" = base."id"
@@ -64,3 +70,12 @@ WHERE cp."user_id" = u."id"
   AND NOT EXISTS (
     SELECT 1 FROM "users" AS other WHERE other."username" = cp."nickname"
   );
+
+-- Swipe's age filter reads the year from its own profile: copy the account's where it has none.
+-- Nothing else is copied down: a hidden gender or country would show to strangers.
+UPDATE "swipe_profiles" AS sp
+SET "birth_year" = u."birth_year"
+FROM "users" AS u
+WHERE u."id" = sp."user_id"
+  AND sp."birth_year" IS NULL
+  AND u."birth_year" IS NOT NULL;

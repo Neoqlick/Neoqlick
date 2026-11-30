@@ -123,6 +123,16 @@ describe('Shared profile migration: the backfill (e2e)', () => {
       },
     });
 
+    // A Swipe profile with no year, a Videochat country that is not a two-letter code.
+    const h = await make('h');
+    await prisma.cruisingProfile.create({
+      data: { userId: h, birthYear: 1988, termsVersion: 'v', acceptedAt: new Date() },
+    });
+    await prisma.swipeProfile.create({ data: terms(h, '2026-02-02T00:00:00Z') });
+    await prisma.videochatProfile.create({
+      data: { ...terms(h, '2026-02-03T00:00:00Z'), gender: 'MAN', country: 'JPN' },
+    });
+
     // Someone who never entered an app.
     await make('g');
 
@@ -181,6 +191,13 @@ describe('Shared profile migration: the backfill (e2e)', () => {
     expect(await user('e')).toMatchObject({ gender: 'NONBINARY', country: 'DE', birthYear: null });
     expect((await user('b')).country).toBeNull();
     expect((await user('c')).birthYear).toBe(1980);
+  });
+
+  it('fills the year Swipe lacks, nothing else, and skips a country that is not two letters', async () => {
+    expect(await user('h')).toMatchObject({ birthYear: 1988, gender: 'MAN', country: null });
+    const swipe = await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ids.h } });
+    // Gender and country are not copied down: they would show to strangers.
+    expect(swipe).toMatchObject({ birthYear: 1988, gender: null, country: null });
   });
 
   it('leaves alone an account that never entered an app', async () => {

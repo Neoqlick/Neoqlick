@@ -112,7 +112,7 @@ export class AccountService {
     return reason ? { username, available: false, reason } : { username, available: true };
   }
 
-  /** Chooses, changes or (null) removes the caller's username. */
+  /** Chooses or changes the caller's username; sending the current one syncs the apps' names. */
   async setUsername(userId: string, username: string | null): Promise<AuthUser> {
     const user = await this.usernames.claim(userId, username);
     // The name on the 18+ apps' verification paper must still be one of the account's (113).

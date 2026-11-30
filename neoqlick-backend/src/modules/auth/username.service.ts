@@ -4,7 +4,9 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { isUniqueViolation } from '../../common/unique-violation.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
+import type { User } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { AccountProfileRepository } from './account-profile.repository.js';
 import { NICKNAME_HOLD_MS, RESERVED_USERNAMES, USERNAME_PATTERN } from './auth.schemas.js';
@@ -15,13 +17,6 @@ export type UsernameProblem = 'invalid' | 'reserved' | 'taken';
 /** Lower-cased, without a leading @ (how usernames are typed, checked and stored). */
 export function normalizeUsername(value: string): string {
   return value.trim().toLowerCase().replace(/^@/, '');
-}
-
-/** Whether Prisma refused a write because the value is taken (P2002). */
-export function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002'
-  );
 }
 
 /**
@@ -55,8 +50,28 @@ export class UsernameService {
   }
 
   /**
-   * Chooses or changes the username: 400 invalid or reserved, 409 taken (also when two people
-   * claim it together: the unique index settles it). It can't be removed once set.
+   * The normalised username `raw` for `userId`, or the refusal: 400 invalid or reserved, 409
+   * `USERNAME_TAKEN` (with the field), both on `field`.
+   */
+  async validate(
+    userId: string,
+    raw: string,
+    field = 'username',
+    now = new Date(),
+  ): Promise<string> {
+    const username = normalizeUsername(raw);
+    const problem = await this.problem(userId, username, now);
+    if (problem === 'taken') throw usernameTakenError(field);
+    if (problem) {
+      throw new BadRequestException({ errors: [{ path: field, message: `Username ${problem}` }] });
+    }
+    return username;
+  }
+
+  /**
+   * Chooses or changes the username (sending the current one again syncs the apps' names, so a
+   * member from before the shared profile can unify them). 409 `USERNAME_TAKEN` also when two
+   * people claim it together: the unique index settles it. It can't be removed once set.
    */
   async claim(
     userId: string,
@@ -74,26 +89,39 @@ export class UsernameService {
       }
       return toAuthUser(user);
     }
-    const username = normalizeUsername(raw);
-    if (username === user.username) return toAuthUser(user);
-    const problem = await this.problem(userId, username, now);
-    if (problem === 'taken') throw new ConflictException('This username is taken');
-    if (problem) {
-      throw new BadRequestException({ errors: [{ path: field, message: `Username ${problem}` }] });
+    let username = normalizeUsername(raw);
+    if (username === user.username) {
+      // An old name the apps can't take (a dot, a reserved word) stays as it is.
+      const problem = await this.problem(userId, username, now);
+      if (problem === 'invalid' || problem === 'reserved') return toAuthUser(user);
     }
+    username = await this.validate(userId, username, field, now);
     let updated;
     try {
       updated = await this.repository.setUsername(userId, username, now);
     } catch (error) {
-      if (isUniqueViolation(error)) throw new ConflictException('This username is taken');
+      if (isUniqueViolation(error)) throw usernameTakenError(field);
       throw error;
     }
-    await this.activity.record(toAuthUser(updated), {
-      action: 'account.username_changed',
-      targetId: user.id,
-      targetLabel: `@${username}`,
-      details: { from: user.username, to: username },
-    });
+    if (username !== user.username) await this.logChange(updated, user.username);
     return toAuthUser(updated);
   }
+
+  async logChange(user: User, from: string | null): Promise<void> {
+    await this.activity.record(toAuthUser(user), {
+      action: 'account.username_changed',
+      targetId: user.id,
+      targetLabel: `@${user.username}`,
+      details: { from, to: user.username },
+    });
+  }
+}
+
+/** 409 for a name someone else has: a stable `code` and the field it is about. */
+export function usernameTakenError(field: string): ConflictException {
+  return new ConflictException({
+    detail: 'This username is taken',
+    code: 'USERNAME_TAKEN',
+    errors: [{ path: field, message: 'Username taken' }],
+  });
 }

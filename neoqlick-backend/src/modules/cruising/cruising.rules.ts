@@ -192,24 +192,9 @@ export function isSuspended(
   return !profile.suspendedUntil || profile.suspendedUntil > now;
 }
 
-/** Words only Cruising reserves, besides the platform's reserved usernames. */
-const RESERVED_NICKNAMES = new Set([
-  'member',
-  'members',
-  'miembro',
-  'miembros',
-  'nickname',
-  'apodo',
-  'deleted',
-  'eliminado',
-  'unknown',
-  'desconocido',
-]);
-
 /** Nicknames nobody can take: the team's, the platform's and the generic words of the app. */
 export function isReservedNickname(nickname: string): boolean {
-  const word = nickname.toLowerCase().replace(/[._]/g, '');
-  return RESERVED_USERNAMES.has(word) || RESERVED_NICKNAMES.has(word);
+  return RESERVED_USERNAMES.has(nickname.toLowerCase().replace(/[._]/g, ''));
 }
 
 /** The age shown on a profile: the current year minus the year of birth. */
@@ -253,12 +238,7 @@ export function contactStillBlocked(
   return sentByMe < needed || sentByPartner < needed;
 }
 
-/** A write refused because the value is taken (Prisma's P2002). */
-export function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002'
-  );
-}
+export { isUniqueViolation } from '../../common/unique-violation.js';
 
 // ---- Favourites and alerts (phase 3, decision 85) ----------------------------------------------
 

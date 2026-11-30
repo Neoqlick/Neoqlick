@@ -33,7 +33,7 @@ import type { RegisterInput } from './auth.schemas.js';
 import { PasswordBreachService } from './password-breach.service.js';
 import { toAuthUser } from './auth-user.js';
 import { PasswordService } from './password.service.js';
-import { UsernameService } from './username.service.js';
+import { usernameTakenError, UsernameService } from './username.service.js';
 import { SecretBox } from './secret-box.js';
 import { generateTotpSecret, otpauthUri, verifyTotp } from './totp.js';
 
@@ -431,11 +431,12 @@ export class AuthService {
 
   private async assertUsernameFree(username: string, now: Date): Promise<void> {
     const problem = await this.usernames.problem(null, username, now);
-    if (!problem) return;
-    const message = problem === 'taken' ? 'Username taken' : `Username ${problem}`;
-    const errors = [{ path: 'username', message }];
-    if (problem === 'taken') throw new ConflictException({ errors });
-    throw new BadRequestException({ errors });
+    if (problem === 'taken') throw usernameTakenError('username');
+    if (problem) {
+      throw new BadRequestException({
+        errors: [{ path: 'username', message: `Username ${problem}` }],
+      });
+    }
   }
 
   /** The emailed link of a self-registration: the account is theirs and they are signed in. */

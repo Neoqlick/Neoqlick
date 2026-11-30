@@ -29,7 +29,7 @@ export function birthYearSchema(now?: Date) {
           // The bounds move with the calendar: read when validating, not when this module loads.
           const year = (now ?? new Date()).getUTCFullYear();
           const number = Number(value);
-          return /^\d{4}$/.test(value) && number <= year - 18 && number >= year - 120;
+          return /^\d{4}$/.test(value) && number < year - 18 && number >= year - 120;
         }, 'birthYear')
         .transform((value) => (value === '' ? undefined : Number(value))),
     );

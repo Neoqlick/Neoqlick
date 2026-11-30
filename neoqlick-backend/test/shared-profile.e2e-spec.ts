@@ -21,6 +21,17 @@ type Person = {
   auth: { Authorization: string; 'X-Forwarded-For': string };
 };
 
+/** A video chat settings form, as the website sends it. */
+const videochatSettings = (over: Record<string, unknown> = {}) => ({
+  seeking: [],
+  language: null,
+  sameCountryOnly: false,
+  sameLanguageOnly: false,
+  ...over,
+});
+
+const full = (username: string) => ({ birthDate: '1990-06-15', username });
+
 /** One profile for the three apps (architecture 5.5, decision 33). */
 describe('Shared profile (e2e)', () => {
   let app: NestExpressApplication;
@@ -495,6 +506,291 @@ describe('Shared profile (e2e)', () => {
         .set(nia.auth)
         .send({ birthYear: 1970 })
         .expect(403);
+    });
+  });
+
+  describe('review round 1', () => {
+    it('takes a country outside the old Swipe list everywhere, and never loses it', async () => {
+      const pia = await person('pia');
+      await enterAll(pia);
+      await request(server())
+        .put('/v1/videochat/profile')
+        .set(pia.auth)
+        .send(videochatSettings({ country: 'JP', gender: 'WOMAN' }))
+        .expect(200);
+      let rows = await profiles(pia.id);
+      expect(rows.user).toMatchObject({ country: 'JP', gender: 'WOMAN' });
+      expect(rows.swipe?.country).toBe('JP');
+      expect(rows.cruising?.country).toBe('JP');
+      // Swipe's form leaves them out: nothing is touched, and the country survives.
+      await request(server())
+        .put('/v1/swipe/profile')
+        .set(pia.auth)
+        .send({ seeking: [], interests: [], bio: 'Hi' })
+        .expect(200);
+      // The other forms accept it too.
+      await request(server())
+        .patch('/v1/cruising/profile')
+        .set(pia.auth)
+        .send({ country: 'JP' })
+        .expect(200);
+      await request(server())
+        .patch('/v1/auth/me/profile')
+        .set(pia.auth)
+        .send({ country: 'NZ' })
+        .expect(200);
+      rows = await profiles(pia.id);
+      expect(rows.user).toMatchObject({ country: 'NZ', gender: 'WOMAN' });
+      expect(rows.videochat?.country).toBe('NZ');
+      // Not an ISO code: refused, whichever form.
+      for (const path of ['/v1/videochat/profile', '/v1/swipe/profile']) {
+        await request(server())
+          .put(path)
+          .set(pia.auth)
+          .send({ ...videochatSettings({ country: 'XX' }), interests: [] })
+          .expect(400);
+      }
+    });
+
+    it('switches off the "only my country" filters when the country is cleared', async () => {
+      const rex = await person('rex', { country: 'FR' });
+      await enterAll(rex);
+      await request(server())
+        .put('/v1/videochat/profile')
+        .set(rex.auth)
+        .send(videochatSettings({ sameCountryOnly: true }))
+        .expect(200);
+      await request(server())
+        .put('/v1/swipe/profile')
+        .set(rex.auth)
+        .send({ seeking: [], interests: [], sameCountry: true })
+        .expect(200);
+      let rows = await profiles(rex.id);
+      expect([rows.videochat?.sameCountryOnly, rows.swipe?.sameCountry]).toEqual([true, true]);
+      await request(server())
+        .patch('/v1/auth/me/profile')
+        .set(rex.auth)
+        .send({ country: null })
+        .expect(200);
+      rows = await profiles(rex.id);
+      expect(rows.videochat).toMatchObject({ country: null, sameCountryOnly: false });
+      expect(rows.swipe).toMatchObject({ country: null, sameCountry: false });
+      // Asking for the filter without a country is quietly off as well.
+      await request(server())
+        .put('/v1/videochat/profile')
+        .set(rex.auth)
+        .send(videochatSettings({ sameCountryOnly: true }))
+        .expect(200);
+      await request(server())
+        .put('/v1/swipe/profile')
+        .set(rex.auth)
+        .send({ seeking: [], interests: [], sameCountry: true })
+        .expect(200);
+      rows = await profiles(rex.id);
+      expect([rows.videochat?.sameCountryOnly, rows.swipe?.sameCountry]).toEqual([false, false]);
+    });
+
+    it('holds the old username for an account without a Cruising profile', async () => {
+      const sam = await person('sam');
+      const tess = await person('tess');
+      await request(server())
+        .put('/v1/auth/me/username')
+        .set(sam.auth)
+        .send({ username: `sam_new_${tag}` })
+        .expect(200);
+      expect(
+        await prisma.cruisingNicknameChange.count({
+          where: { userId: sam.id, oldNickname: `sam_${tag}` },
+        }),
+      ).toBe(1);
+      const taken = await request(server())
+        .put('/v1/auth/me/username')
+        .set(tess.auth)
+        .send({ username: `sam_${tag}` })
+        .expect(409);
+      expect(taken.body).toMatchObject({ code: 'USERNAME_TAKEN', errors: [{ path: 'username' }] });
+      await request(server())
+        .put('/v1/auth/me/username')
+        .set(sam.auth)
+        .send({ username: `sam_${tag}` })
+        .expect(200);
+    });
+
+    it('holds both old names, once each, and unifies a member whose two names differ', async () => {
+      const una = await person('una');
+      await enterAll(una);
+      // From before the shared profile: the Cruising name is not the username.
+      await prisma.cruisingProfile.update({
+        where: { userId: una.id },
+        data: { nickname: `una_cruise_${tag}` },
+      });
+      // Her video chat name is hidden.
+      await request(server())
+        .put('/v1/videochat/profile')
+        .set(una.auth)
+        .send(videochatSettings({ nickname: null }))
+        .expect(200);
+      // Sending the username she already has unifies the names and holds the Cruising one.
+      await request(server())
+        .put('/v1/auth/me/username')
+        .set(una.auth)
+        .send({ username: `una_${tag}` })
+        .expect(200);
+      let rows = await profiles(una.id);
+      expect(rows.cruising?.nickname).toBe(`una_${tag}`);
+      expect(rows.swipe?.nickname).toBe(`una_${tag}`);
+      expect(rows.videochat?.nickname).toBeNull();
+      expect(
+        await prisma.cruisingNicknameChange.count({
+          where: { userId: una.id, oldNickname: `una_cruise_${tag}` },
+        }),
+      ).toBe(1);
+      // Two different old names at once.
+      await prisma.cruisingProfile.update({
+        where: { userId: una.id },
+        data: { nickname: `una_other_${tag}` },
+      });
+      await request(server())
+        .put('/v1/auth/me/username')
+        .set(una.auth)
+        .send({ username: `una_next_${tag}` })
+        .expect(200);
+      const held = await prisma.cruisingNicknameChange.findMany({
+        where: { userId: una.id },
+        select: { oldNickname: true },
+      });
+      expect(held.map((row) => row.oldNickname).toSorted()).toEqual(
+        [`una_${tag}`, `una_cruise_${tag}`, `una_other_${tag}`].toSorted(),
+      );
+      // Another member can take none of them, and she can go back to either.
+      const vic = await person('vic');
+      for (const name of [`una_${tag}`, `una_other_${tag}`]) {
+        await request(server())
+          .put('/v1/auth/me/username')
+          .set(vic.auth)
+          .send({ username: name })
+          .expect(409);
+      }
+      await request(server())
+        .put('/v1/auth/me/username')
+        .set(una.auth)
+        .send({ username: `una_other_${tag}` })
+        .expect(200);
+      rows = await profiles(una.id);
+      expect(rows.cruising?.nickname).toBe(`una_other_${tag}`);
+    });
+
+    it('gives a Cruising member with no name the free username on the next status, and a new username otherwise', async () => {
+      const wes = await person('wes');
+      const now = new Date();
+      await prisma.cruisingProfile.create({
+        data: {
+          userId: wes.id,
+          birthYear: 1990,
+          termsVersion: (await request(server()).get('/v1/cruising/me').set(wes.auth)).body
+            .termsVersion,
+          acceptedAt: now,
+        },
+      });
+      const status = await request(server()).get('/v1/cruising/me').set(wes.auth).expect(200);
+      expect(status.body.profile).toMatchObject({ nickname: `wes_${tag}` });
+      // A name another member holds: no name shows, and any new username sets it.
+      const zed = await person('zed', { username: `zed_${tag}` });
+      await prisma.cruisingProfile.create({
+        data: {
+          userId: zed.id,
+          birthYear: 1990,
+          termsVersion: status.body.termsVersion,
+          acceptedAt: now,
+        },
+      });
+      const other = await person('zoe');
+      await prisma.cruisingProfile.create({
+        data: {
+          userId: other.id,
+          birthYear: 1990,
+          termsVersion: status.body.termsVersion,
+          acceptedAt: now,
+          nickname: `zed_${tag}`,
+        },
+      });
+      const stuck = await request(server()).get('/v1/cruising/me').set(zed.auth).expect(200);
+      expect(stuck.body).toMatchObject({ onboarded: true, profile: null });
+      await request(server())
+        .put('/v1/auth/me/username')
+        .set(zed.auth)
+        .send({ username: `zed2_${tag}` })
+        .expect(200);
+      const fixed = await request(server()).get('/v1/cruising/me').set(zed.auth).expect(200);
+      expect(fixed.body.profile).toMatchObject({ nickname: `zed2_${tag}` });
+    });
+
+    it('saves the username and the year together on the completion page, or neither', async () => {
+      const yan = await person('yan', { username: null, birthYear: null });
+      const taker = await person('taker');
+      const refused = await request(server())
+        .put('/v1/auth/me/completion')
+        .set(yan.auth)
+        .send(full(`taker_${tag}`))
+        .expect(409);
+      expect(refused.body).toMatchObject({
+        code: 'USERNAME_TAKEN',
+        errors: [{ path: 'username' }],
+      });
+      expect((await profiles(yan.id)).user).toMatchObject({ birthYear: null, username: null });
+      await request(server())
+        .put('/v1/auth/me/completion')
+        .set(yan.auth)
+        .send(full(`yan_${tag}`))
+        .expect(200);
+      const again = await request(server())
+        .put('/v1/auth/me/completion')
+        .set(yan.auth)
+        .send({ birthDate: '1991-01-01' })
+        .expect(409);
+      expect(again.body).toMatchObject({ code: 'ALREADY_SET' });
+      expect(taker.id).toBeTruthy();
+    });
+
+    it('lets the team correct a year only, never confirming an age for the person', async () => {
+      const abe = await person('abe');
+      const before = (await profiles(abe.id)).user.adultConfirmedAt;
+      const year = new Date().getUTCFullYear();
+      await request(server())
+        .patch(`/v1/admin/users/${abe.id}`)
+        .set(admin.auth)
+        .send({ birthYear: 1975 })
+        .expect(200);
+      const after = (await profiles(abe.id)).user;
+      expect(after.birthYear).toBe(1975);
+      expect(after.adultConfirmedAt).toEqual(before);
+      for (const [birthYear, status] of [
+        [year - 17, 403],
+        [year - 150 > 1900 ? year - 150 : 1901, 400],
+      ] as const) {
+        await request(server())
+          .patch(`/v1/admin/users/${abe.id}`)
+          .set(admin.auth)
+          .send({ birthYear })
+          .expect(status);
+      }
+      // No year given by the person: an admin can't stand in for it.
+      const bea = await person('bea', { birthYear: null });
+      await request(server())
+        .patch(`/v1/admin/users/${bea.id}`)
+        .set(admin.auth)
+        .send({ birthYear: 1980 })
+        .expect(409);
+      expect((await profiles(bea.id)).user.birthYear).toBeNull();
+    });
+
+    it('does not write the year when the same request fails another check', async () => {
+      await request(server())
+        .patch(`/v1/admin/users/${admin.id}`)
+        .set(admin.auth)
+        .send({ birthYear: 1970, isActive: false })
+        .expect(400);
+      expect((await profiles(admin.id)).user.birthYear).toBe(1990);
     });
   });
 

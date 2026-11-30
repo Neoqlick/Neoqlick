@@ -30,8 +30,9 @@ describe('userUpdateSchema and passwordResetSchema', () => {
     const year = birthYearSchema(now);
     expect(year.parse('')).toBeUndefined();
     expect(year.parse(' 1990 ')).toBe(1990);
-    expect(year.parse('2008')).toBe(2008);
-    expect(year.safeParse('2009').success).toBe(false);
+    expect(year.parse('2007')).toBe(2007);
+    // Someone born in 2008 may still be 17.
+    expect(year.safeParse('2008').success).toBe(false);
     expect(year.safeParse('1905').success).toBe(false);
     expect(year.safeParse('abcd').success).toBe(false);
     const update = { name: 'Ada', role: 'CLIENT', isActive: true, locale: 'es' };

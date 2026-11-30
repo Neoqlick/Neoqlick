@@ -1,14 +1,9 @@
 import { z } from 'zod';
-import { ageOn } from '../../common/age.js';
+import { countrySchema } from '../../common/countries.js';
 import { SUSPENSION_CATEGORIES } from '../adult/adult.rules.js';
-
-export { ageOn };
 
 /** Version of the rules and terms people accept; bump it to ask everyone to accept them again. */
 export const VIDEOCHAT_TERMS_VERSION = '2026-11-17.1';
-
-/** Minimum age to use the video chat. */
-export const VIDEOCHAT_MIN_AGE = 18;
 
 /** Explicit content between adults is allowed, so nudity is not a reason (see schema.prisma). */
 export const REPORT_REASONS = [
@@ -100,11 +95,7 @@ export const settingsSchema = z.object({
     .array(genderSchema)
     .max(3)
     .transform((list) => [...new Set(list)]),
-  country: z
-    .string()
-    .regex(/^[A-Z]{2}$/)
-    .nullable()
-    .optional(),
+  country: countrySchema.nullable().optional(),
   language: z
     .string()
     .regex(/^[a-z]{2}$/)

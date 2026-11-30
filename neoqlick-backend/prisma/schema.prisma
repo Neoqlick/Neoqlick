@@ -276,13 +276,14 @@ model EmailChangeToken {
   @@map("email_change_tokens")
 }
 
-/// A self-registration waiting for its email to be confirmed (24 hours).
+/// The account's gender, shared by the three apps.
 enum AccountGender {
   WOMAN
   MAN
   NONBINARY
 }
 
+/// A self-registration waiting for its email to be confirmed (24 hours).
 model SignupToken {
   id           String    @id @default(uuid()) @db.Uuid
   email        String

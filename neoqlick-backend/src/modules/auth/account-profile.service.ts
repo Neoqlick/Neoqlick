@@ -1,18 +1,20 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { MIN_AGE, birthYearOf } from '../../common/age.js';
+import { MAX_AGE, MIN_AGE, birthYearOf } from '../../common/age.js';
+import { isUniqueViolation } from '../../common/unique-violation.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import type { AccountGender, User } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { AdultVerificationService } from '../adult/adult-verification.service.js';
 import { AccountProfileRepository } from './account-profile.repository.js';
 import { USERNAME_PATTERN, type CompletionInput, type UpdateProfileInput } from './auth.schemas.js';
-import { UsernameService } from './username.service.js';
+import { usernameTakenError, UsernameService } from './username.service.js';
 
 /** What an account still has to give before it can enter an app. */
 export type MissingField = 'birthDate' | 'username';
@@ -35,9 +37,11 @@ export interface EntryData {
   country: string | null;
 }
 
-export function missingOf(user: Pick<User, 'username' | 'birthYear'>): MissingField[] {
+export function missingOf(
+  user: Pick<User, 'username' | 'birthYear' | 'adultConfirmedAt'>,
+): MissingField[] {
   const missing: MissingField[] = [];
-  if (!user.birthYear) missing.push('birthDate');
+  if (!user.birthYear || !user.adultConfirmedAt) missing.push('birthDate');
   if (!user.username || !USERNAME_PATTERN.test(user.username)) missing.push('username');
   return missing;
 }
@@ -81,7 +85,10 @@ export class AccountProfileService {
     return this.viewOf(updated);
   }
 
-  /** The completion page: only what the account is missing; never a value already set. */
+  /**
+   * The completion page: only what the account is missing, never a value already set (409
+   * `ALREADY_SET`). The username and the year are saved together or not at all.
+   */
   async complete(
     actor: AuthUser,
     input: CompletionInput,
@@ -89,25 +96,37 @@ export class AccountProfileService {
   ): Promise<SharedProfile> {
     const user = await this.activeUser(actor.id);
     const missing = missingOf(user);
-    if (input.birthDate !== undefined && !missing.includes('birthDate')) {
-      throw new ConflictException('The date of birth is already set');
+    for (const [field, key] of [
+      ['birthDate', input.birthDate],
+      ['username', input.username],
+    ] as const) {
+      if (key !== undefined && !missing.includes(field)) {
+        throw new ConflictException({
+          detail: `The ${field === 'birthDate' ? 'date of birth' : 'username'} is already set`,
+          code: 'ALREADY_SET',
+          errors: [{ path: field, message: 'Already set' }],
+        });
+      }
     }
-    if (input.username !== undefined && !missing.includes('username')) {
-      throw new ConflictException('The username is already set');
-    }
-    // The age first: under 18 changes nothing.
+    // Everything that can be refused comes before anything is written; under 18 first.
     const birthYear = input.birthDate ? birthYearOf(input.birthDate, now) : undefined;
-    // Then the username, the step that can be refused: the form is sent again whole, so a date
-    // saved beside a taken name would come back as already set.
-    if (input.username !== undefined) {
-      await this.usernames.claim(user.id, input.username, 'username', now);
+    const username =
+      input.username === undefined
+        ? undefined
+        : await this.usernames.validate(user.id, input.username, 'username', now);
+    let saved: User;
+    try {
+      saved = await this.repository.complete(user.id, { username, birthYear }, now);
+    } catch (error) {
+      if (isUniqueViolation(error)) throw usernameTakenError('username');
+      throw error;
+    }
+    if (username !== undefined) {
+      await this.usernames.logChange(saved, user.username);
       await this.verification.nameChanged(user.id, now);
     }
-    if (birthYear !== undefined) {
-      await this.repository.updateShared(user.id, { birthYear }, now);
-      await this.logBirthYear(actor, user, null, birthYear);
-    }
-    return this.viewOf(await this.activeUser(actor.id));
+    if (birthYear !== undefined) await this.logBirthYear(actor, user, user.birthYear, birthYear);
+    return this.viewOf(saved);
   }
 
   /**
@@ -147,20 +166,41 @@ export class AccountProfileService {
     };
   }
 
-  /** The team corrects an age (never to under 18); mirrored to the app profiles. */
+  /**
+   * Checks the team's correction of an age before anything is written: 409 when the person never
+   * declared one (an admin can't stand in for that), 403 for under 18 and 400 for over 120, both
+   * by year only, so the year someone turns 18 is refused: they may still be 17.
+   */
+  async assertAdminBirthYear(userId: string, birthYear: number, now = new Date()): Promise<User> {
+    const user = await this.repository.findUser(userId);
+    if (!user) throw new NotFoundException('User not found');
+    if (!user.birthYear) {
+      throw new ConflictException(
+        'This person has not given a date of birth: it is theirs to give',
+      );
+    }
+    const year = now.getUTCFullYear();
+    if (birthYear >= year - MIN_AGE) {
+      throw new ForbiddenException('Neoqlick is only for people aged 18 or over');
+    }
+    if (birthYear < year - MAX_AGE) {
+      throw new BadRequestException({
+        errors: [{ path: 'birthYear', message: 'Check the year of birth' }],
+      });
+    }
+    return user;
+  }
+
+  /** The team corrects an age: mirrored to the app profiles, `adultConfirmedAt` left as it is. */
   async setBirthYearAsAdmin(
     actor: AuthUser,
     userId: string,
     birthYear: number,
     now = new Date(),
   ): Promise<void> {
-    const user = await this.repository.findUser(userId);
-    if (!user) throw new NotFoundException('User not found');
-    if (now.getUTCFullYear() - birthYear < MIN_AGE) {
-      throw new ForbiddenException('Neoqlick is only for people aged 18 or over');
-    }
+    const user = await this.assertAdminBirthYear(userId, birthYear, now);
     if (user.birthYear === birthYear) return;
-    await this.repository.updateShared(userId, { birthYear }, now);
+    await this.repository.updateShared(userId, { birthYear, stampAge: false }, now);
     await this.activity.record(actor, {
       action: 'user.birth_year_changed',
       targetId: userId,

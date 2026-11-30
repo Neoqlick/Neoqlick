@@ -31,8 +31,12 @@ describe('AccountProfileService', () => {
   let repository: {
     findUser: ReturnType<typeof vi.fn>;
     updateShared: ReturnType<typeof vi.fn>;
+    complete: ReturnType<typeof vi.fn>;
   };
-  let usernames: { claim: ReturnType<typeof vi.fn> };
+  let usernames: {
+    validate: ReturnType<typeof vi.fn>;
+    logChange: ReturnType<typeof vi.fn>;
+  };
   let activity: { record: ReturnType<typeof vi.fn> };
   let verification: { nameChanged: ReturnType<typeof vi.fn> };
   let service: AccountProfileService;
@@ -47,8 +51,21 @@ describe('AccountProfileService', () => {
             user(changes.birthYear === undefined ? {} : { birthYear: changes.birthYear }),
           ),
         ),
+      complete: vi.fn().mockImplementation((_id, changes) =>
+        Promise.resolve(
+          user({
+            ...(changes.username ? { username: changes.username } : {}),
+            ...(changes.birthYear ? { birthYear: changes.birthYear } : {}),
+          }),
+        ),
+      ),
     };
-    usernames = { claim: vi.fn().mockResolvedValue(undefined) };
+    usernames = {
+      validate: vi
+        .fn()
+        .mockImplementation((_id, raw: string) => Promise.resolve(raw.toLowerCase())),
+      logChange: vi.fn().mockResolvedValue(undefined),
+    };
     activity = { record: vi.fn().mockResolvedValue(undefined) };
     verification = { nameChanged: vi.fn().mockResolvedValue(undefined) };
     service = new AccountProfileService(
@@ -143,47 +160,73 @@ describe('AccountProfileService', () => {
   });
 
   describe('completion (PUT /auth/me/completion)', () => {
-    it('cannot change a value already set', async () => {
-      await expect(
-        service.complete(actor, { birthDate: '1990-01-01' }, NOW),
-      ).rejects.toBeInstanceOf(ConflictException);
-      await expect(service.complete(actor, { username: 'other_name' }, NOW)).rejects.toBeInstanceOf(
-        ConflictException,
+    it('cannot change a value already set: 409 ALREADY_SET', async () => {
+      await expect(service.complete(actor, { birthDate: '1990-01-01' }, NOW)).rejects.toMatchObject(
+        {
+          status: 409,
+          response: { code: 'ALREADY_SET' },
+        },
       );
-      expect(repository.updateShared).not.toHaveBeenCalled();
-      expect(usernames.claim).not.toHaveBeenCalled();
+      await expect(service.complete(actor, { username: 'other_name' }, NOW)).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'ALREADY_SET' },
+      });
+      expect(repository.complete).not.toHaveBeenCalled();
     });
 
-    it('sets what is missing and re-checks the verification for a new name', async () => {
+    it('saves the username and the year in one write and re-checks the verification', async () => {
       repository.findUser.mockResolvedValue(user({ birthYear: null, username: null }));
-      await service.complete(actor, { birthDate: '1990-06-15', username: 'new_name' }, NOW);
-      expect(repository.updateShared).toHaveBeenCalledWith(ME, { birthYear: 1990 }, NOW);
-      expect(usernames.claim).toHaveBeenCalledWith(ME, 'new_name', 'username', NOW);
+      await service.complete(actor, { birthDate: '1990-06-15', username: 'New_Name' }, NOW);
+      expect(usernames.validate).toHaveBeenCalledWith(ME, 'New_Name', 'username', NOW);
+      expect(repository.complete).toHaveBeenCalledTimes(1);
+      expect(repository.complete).toHaveBeenCalledWith(
+        ME,
+        { username: 'new_name', birthYear: 1990 },
+        NOW,
+      );
       expect(verification.nameChanged).toHaveBeenCalledWith(ME, NOW);
     });
 
-    it('saves no date when the username is taken, so the whole form can be sent again', async () => {
+    it('writes nothing when the username is refused, so the whole form can be sent again', async () => {
       repository.findUser.mockResolvedValue(user({ birthYear: null, username: null }));
-      usernames.claim.mockRejectedValueOnce(new ConflictException('This username is taken'));
+      usernames.validate.mockRejectedValueOnce(new ConflictException('taken'));
       await expect(
         service.complete(actor, { birthDate: '1990-06-15', username: 'taken_name' }, NOW),
       ).rejects.toBeInstanceOf(ConflictException);
-      expect(repository.updateShared).not.toHaveBeenCalled();
+      expect(repository.complete).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 USERNAME_TAKEN when two people claim the name together', async () => {
+      repository.findUser.mockResolvedValue(user({ username: null }));
+      repository.complete.mockRejectedValueOnce(
+        Object.assign(new Error('unique'), { code: 'P2002' }),
+      );
+      await expect(service.complete(actor, { username: 'new_name' }, NOW)).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'USERNAME_TAKEN', errors: [{ path: 'username' }] },
+      });
     });
 
     it('lets an account with a dotted username choose a new one', async () => {
       repository.findUser.mockResolvedValue(user({ username: 'pier.fan' }));
       await service.complete(actor, { username: 'pier_fan' }, NOW);
-      expect(usernames.claim).toHaveBeenCalled();
+      expect(repository.complete).toHaveBeenCalled();
     });
 
-    it('refuses under 18 with 403 before the username is claimed', async () => {
+    it('asks for the date again when the year has no confirmation time', async () => {
+      repository.findUser.mockResolvedValue(user({ adultConfirmedAt: null }));
+      expect(missingOf(user({ adultConfirmedAt: null }))).toEqual(['birthDate']);
+      await service.complete(actor, { birthDate: '1990-06-15' }, NOW);
+      expect(repository.complete).toHaveBeenCalledWith(ME, { birthYear: 1990 }, NOW);
+    });
+
+    it('refuses under 18 with 403 before anything is validated or written', async () => {
       repository.findUser.mockResolvedValue(user({ birthYear: null, username: null }));
       await expect(
         service.complete(actor, { birthDate: '2010-01-01', username: 'new_name' }, NOW),
       ).rejects.toMatchObject({ status: 403 });
-      expect(usernames.claim).not.toHaveBeenCalled();
-      expect(repository.updateShared).not.toHaveBeenCalled();
+      expect(usernames.validate).not.toHaveBeenCalled();
+      expect(repository.complete).not.toHaveBeenCalled();
     });
   });
 
@@ -210,9 +253,13 @@ describe('AccountProfileService', () => {
   });
 
   describe('an admin correcting an age', () => {
-    it('mirrors it and logs the old and new year', async () => {
+    it('mirrors it, leaves adultConfirmedAt alone and logs the old and new year', async () => {
       await service.setBirthYearAsAdmin(actor, ME, 1985, NOW);
-      expect(repository.updateShared).toHaveBeenCalledWith(ME, { birthYear: 1985 }, NOW);
+      expect(repository.updateShared).toHaveBeenCalledWith(
+        ME,
+        { birthYear: 1985, stampAge: false },
+        NOW,
+      );
       expect(activity.record).toHaveBeenCalledWith(
         actor,
         expect.objectContaining({
@@ -222,11 +269,24 @@ describe('AccountProfileService', () => {
       );
     });
 
-    it('never makes anyone under 18', async () => {
-      await expect(service.setBirthYearAsAdmin(actor, ME, 2012, NOW)).rejects.toMatchObject({
-        status: 403,
+    it('is only a correction: 409 when the person never gave a year', async () => {
+      repository.findUser.mockResolvedValue(user({ birthYear: null }));
+      await expect(service.setBirthYearAsAdmin(actor, ME, 1985, NOW)).rejects.toMatchObject({
+        status: 409,
       });
       expect(repository.updateShared).not.toHaveBeenCalled();
+    });
+
+    it('never makes anyone under 18, by year and on the safe side, or over 120', async () => {
+      // Anyone born in 2009 is under 18 for part of 2026 at least: refused by year.
+      await expect(service.setBirthYearAsAdmin(actor, ME, 2008, NOW)).rejects.toMatchObject({
+        status: 403,
+      });
+      await service.setBirthYearAsAdmin(actor, ME, 2007, NOW);
+      await expect(service.setBirthYearAsAdmin(actor, ME, 1900, NOW)).rejects.toMatchObject({
+        status: 400,
+      });
+      expect(repository.updateShared).toHaveBeenCalledTimes(1);
     });
   });
 });
