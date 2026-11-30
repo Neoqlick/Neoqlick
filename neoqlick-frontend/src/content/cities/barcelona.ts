@@ -91,7 +91,7 @@ export const barcelona: CityContent = {
         },
         {
           q: '¿Qué hago si alguien me incomoda?',
-          a: 'Bloquéalo y denúncialo (para denunciar hace falta haber entrado en Cruising). Un bloqueo vale en las tres aplicaciones +18 de Neoqlick. Un lugar, una opinión, una foto o un mensaje de un chat de ciudad denunciados por menores o por contenido ilegal se ocultan hasta que el equipo los revise; la denuncia de una persona llega al equipo.',
+          a: 'Bloquéalo y denúncialo (para denunciar hace falta haber entrado en Cruising). Un bloqueo vale en las tres aplicaciones +18 de Neoqlick. Si se denuncia un lugar, una opinión, una foto o un mensaje de un chat de ciudad porque afecta a menores o es contenido ilegal, se oculta hasta que el equipo lo revise; la denuncia de una persona llega al equipo.',
         },
         {
           q: '¿Cómo pido que se retire un lugar?',
@@ -283,7 +283,7 @@ export const barcelona: CityContent = {
         },
         {
           q: 'O que faço se alguém me deixar desconfortável?',
-          a: 'Bloqueia e denuncia (para denunciar, tens de ter entrado no Cruising). Um bloqueio vale nas três apps 18+ da Neoqlick. Um local, uma avaliação, uma foto ou uma mensagem de um chat da cidade denunciados por menores ou por conteúdo ilegal ficam ocultos até a equipa os rever; a denúncia de uma pessoa chega à equipa.',
+          a: 'Bloqueia e denuncia (para denunciar, tens de ter entrado no Cruising). Um bloqueio vale nas três apps 18+ da Neoqlick. Se um local, uma avaliação, uma foto ou uma mensagem de um chat da cidade for denunciado por envolver menores ou conteúdo ilegal, fica oculto até a equipa o rever; a denúncia de uma pessoa chega à equipa.',
         },
         {
           q: 'Como peço que um local seja retirado?',
