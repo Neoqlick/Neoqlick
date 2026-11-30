@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   dHash,
   hashDistance,
@@ -71,6 +71,17 @@ describe('helpers', () => {
 });
 
 describe('watermark', () => {
+  // The first text sharp draws on a fresh Windows machine took over 5 seconds in CI (later ones are
+  // milliseconds), so that first one gets its own time here.
+  beforeAll(async () => {
+    await watermark(
+      await sharp({ create: { width: 64, height: 64, channels: 3, background: '#000' } })
+        .webp()
+        .toBuffer(),
+      'warm up',
+    );
+  }, 60_000);
+
   it('keeps the size and still matches the clean image', async () => {
     const clean = await sharp({
       create: { width: 400, height: 300, channels: 3, background: { r: 200, g: 120, b: 160 } },
