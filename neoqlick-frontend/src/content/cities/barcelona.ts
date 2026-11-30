@@ -1,7 +1,7 @@
 import type { CityContent } from './types';
 
 export const barcelona: CityContent = {
-  nearby: ['sitges', 'reus', 'lleida'],
+  nearby: ['sitges'],
   text: {
     en: {
       intro: [
@@ -13,7 +13,7 @@ export const barcelona: CityContent = {
       safety: [
         {
           title: 'Plan before you go out',
-          text: "Tell someone you trust where you are heading and when you expect to be back, and set up Cruising's check-in timer for your trusted contacts, who are warned if you do not end it. Keep your phone charged and the address of where you are staying at hand.",
+          text: 'Tell someone you trust where you are heading and when you expect to be back, and turn on “Check on me” in Cruising so your trusted contacts are warned if you do not end it. Keep your phone charged and the address of where you are staying at hand.',
         },
         {
           title: 'Look after your belongings and your head',
@@ -31,19 +31,19 @@ export const barcelona: CityContent = {
       faq: [
         {
           q: 'Can I suggest a place in Barcelona that is missing?',
-          a: "Yes, with an account: you can propose up to five places a day. Each waits for the team's review before it appears, and any place close to a school, a playground or a space meant for children is always rejected.",
+          a: "Yes, once you have an account and have entered Cruising: you can propose up to five places a day. Each waits for the team's review before it appears, and places near schools, playgrounds or anywhere children go must not be proposed: the team rejects a spot whenever it has a doubt.",
         },
         {
           q: 'Does Neoqlick know where I am when I use the map?',
-          a: "No. If you allow it, your device's position only centres the map on your screen; it is not sent to Neoqlick's servers or stored. The map pictures themselves come from OpenStreetMap's servers, which receive your IP address and the area you are looking at.",
+          a: "Not your exact position. If you allow it, your device's position only centres the map on your screen; it is not sent to Neoqlick's servers or stored. To draw the map, Neoqlick's servers only get the coarse grid cells of the area shown, and OpenStreetMap's servers, which supply the map pictures, receive your IP address and the area you are looking at.",
         },
         {
           q: 'How do I see only one kind of place?',
-          a: 'Pick a type among the links above the map. Each one opens this same page filtered, with no scripts needed, and All brings the full list back.',
+          a: 'Pick a type among the links above the map. Each one opens this same page filtered, with no scripts needed, and “All” brings the full list back.',
         },
         {
           q: 'What do I do if someone makes me uncomfortable?',
-          a: "Block them and report them. A block holds in all three of Neoqlick's 18+ apps, and reports go to the team; those about minors or illegal content hide the item at once until the team has looked at them.",
+          a: "Block them and report them (to report, you need to have entered Cruising). A block holds in all three of Neoqlick's 18+ apps. A place, review, photo or city chat message reported for minors or illegal content is hidden until the team has looked at it; a report about a person goes to the team.",
         },
         {
           q: 'How can I ask for a place to be taken down?',
@@ -61,7 +61,7 @@ export const barcelona: CityContent = {
       safety: [
         {
           title: 'Planifica antes de salir',
-          text: 'Cuéntale a alguien de confianza adónde vas y cuándo piensas volver, y programa en Cruising el temporizador de aviso a tus contactos de confianza, que serán avisados si no lo cierras. Lleva el móvil cargado y ten a mano la dirección de donde te alojas.',
+          text: 'Cuéntale a alguien de confianza adónde vas y cuándo piensas volver, y pon en marcha en Cruising «Avisa si no vuelvo» para que tus contactos de confianza reciban un aviso si no lo cierras. Lleva el móvil cargado y ten a mano la dirección de donde te alojas.',
         },
         {
           title: 'Cuida tus cosas y tu cabeza',
@@ -79,19 +79,19 @@ export const barcelona: CityContent = {
       faq: [
         {
           q: '¿Puedo proponer un lugar de Barcelona que falta?',
-          a: 'Sí, con una cuenta: puedes proponer hasta cinco lugares al día. Cada uno espera la revisión del equipo antes de aparecer, y se rechaza siempre cualquiera cercano a un colegio, un parque infantil o un espacio pensado para la infancia.',
+          a: 'Sí, cuando tengas una cuenta y hayas entrado en Cruising: puedes proponer hasta cinco lugares al día. Cada uno espera la revisión del equipo antes de aparecer, y no deben proponerse lugares cercanos a colegios, parques infantiles o sitios a los que van niños: ante la duda, el equipo rechaza el lugar.',
         },
         {
           q: '¿Sabe Neoqlick dónde estoy cuando uso el mapa?',
-          a: 'No. Si lo permites, la posición de tu dispositivo solo sirve para centrar el mapa en tu pantalla: no se envía a los servidores de Neoqlick ni se guarda. Las imágenes del mapa proceden de los servidores de OpenStreetMap, que reciben tu dirección IP y la zona que estás viendo.',
+          a: 'Tu posición exacta, no. Si lo permites, la posición de tu dispositivo solo sirve para centrar el mapa en tu pantalla: no se envía a los servidores de Neoqlick ni se guarda. Para dibujar el mapa, los servidores de Neoqlick solo reciben las celdas amplias de una cuadrícula que cubren la zona mostrada, y los de OpenStreetMap, que sirven las imágenes del mapa, reciben tu dirección IP y la zona que estás viendo.',
         },
         {
           q: '¿Cómo veo solo un tipo de lugar?',
-          a: 'Elige un tipo entre los enlaces que hay sobre el mapa. Cada uno abre esta misma página filtrada, sin necesidad de JavaScript, y Todos devuelve la lista completa.',
+          a: 'Elige un tipo entre los enlaces que hay sobre el mapa. Cada uno abre esta misma página filtrada, sin necesidad de JavaScript, y «Todos» devuelve la lista completa.',
         },
         {
           q: '¿Qué hago si alguien me incomoda?',
-          a: 'Bloquéalo y denúncialo. Un bloqueo vale en las tres aplicaciones +18 de Neoqlick, y los informes llegan al equipo; los que tratan de menores o de contenido ilegal ocultan el elemento al instante hasta que el equipo los revisa.',
+          a: 'Bloquéalo y denúncialo (para denunciar hace falta haber entrado en Cruising). Un bloqueo vale en las tres aplicaciones +18 de Neoqlick. Un lugar, una opinión, una foto o un mensaje de un chat de ciudad denunciados por menores o por contenido ilegal se ocultan hasta que el equipo los revise; la denuncia de una persona llega al equipo.',
         },
         {
           q: '¿Cómo pido que se retire un lugar?',
@@ -101,93 +101,93 @@ export const barcelona: CityContent = {
     },
     fr: {
       intro: [
-        "Barcelone, capitale de la Catalogne, se trouve sur la côte méditerranéenne de l'Espagne. Voici les lieux de Barcelone recensés sur Neoqlick, intégrés par l'équipe ou suggérés par des membres, classés par type et placés sur la carte.",
-        "Il s'agit d'un répertoire d'information réservé aux adultes, à partir de 18 ans, et non d'une invitation à quoi que ce soit d'illégal. Que vous habitiez ici ou soyez de passage, regardez d'abord la note d'un lieu, gardez en tête les règles de l'établissement et de la ville, et pensez à votre sécurité avant tout.",
+        'Barcelone, capitale de la Catalogne, se trouve sur la côte méditerranéenne de l’Espagne. Voici les lieux de Barcelone recensés sur Neoqlick, intégrés par l’équipe ou suggérés par des membres, classés par type et placés sur la carte.',
+        'Il s’agit d’un répertoire d’information réservé aux adultes, à partir de 18 ans, et non d’une invitation à quoi que ce soit d’illégal. Que tu habites ici ou que tu sois de passage, regarde d’abord la note d’un lieu, garde en tête les règles de l’établissement et de la ville, et pense à ta sécurité avant tout.',
       ],
       grouping:
-        "Les lieux de Barcelone sont regroupés par type, et chacun n'en a qu'un. Vous pouvez garder la liste complète ou choisir un type pour ne voir que ces lieux ; c'est la même page, filtrée. Voici les types que compte la ville aujourd'hui, avec, pour chacun, son nombre de lieux.",
+        'Les lieux de Barcelone sont regroupés par type, et chacun n’en a qu’un. Tu peux garder la liste complète ou choisir un type pour ne voir que ces lieux ; c’est la même page, filtrée. Voici les types que compte la ville aujourd’hui, avec, pour chacun, son nombre de lieux.',
       safety: [
         {
-          title: 'Préparer sa sortie',
-          text: "Dites à une personne de confiance où vous allez et à quelle heure vous pensez rentrer, et programmez dans Cruising le minuteur d'alerte pour vos contacts de confiance, qui seront prévenus si vous ne l'arrêtez pas. Gardez votre téléphone chargé et l'adresse de votre logement à portée de main.",
+          title: 'Préparer ta sortie',
+          text: 'Dis à une personne de confiance où tu vas et à quelle heure tu penses rentrer, et active dans Cruising « Veille sur moi » pour que tes contacts de confiance soient prévenus si tu ne l’arrêtes pas. Garde ton téléphone chargé et l’adresse de ton logement à portée de main.',
         },
         {
-          title: 'Veiller à ses affaires et à sa lucidité',
-          text: "N'emportez que le nécessaire, gardez téléphone, portefeuille et clés sur vous, et servez-vous d'un casier quand l'établissement en propose. L'alcool et les drogues brouillent le jugement et rendent le consentement comme la sécurité plus difficiles à garantir : restez raisonnable.",
+          title: 'Veiller à tes affaires et à ta lucidité',
+          text: 'N’emporte que le nécessaire, garde téléphone, portefeuille et clés sur toi, et sers-toi d’un casier quand l’établissement en propose. L’alcool et les drogues brouillent le jugement et rendent le consentement comme la sécurité plus difficiles à garantir : reste raisonnable.',
         },
         {
           title: 'Loi, règlement intérieur et respect',
-          text: "Chaque établissement a sa politique d'entrée et son règlement ; demandez en cas de doute. Avoir des rapports sexuels devant des tiers peut être un délit ou une infraction sanctionnée, et personne ne doit être poussé à quoi que ce soit. Soyez courtois avec le personnel et les autres clients, et partez si on vous le demande.",
+          text: 'Chaque établissement a sa politique d’entrée et son règlement ; demande en cas de doute. Avoir des rapports sexuels devant des tiers peut être un délit ou une infraction sanctionnée, et personne ne doit être poussé à quoi que ce soit. Sois courtois avec le personnel et les autres clients, et pars si on te le demande.',
         },
         {
           title: 'Consentement, âge et santé sexuelle',
-          text: "Un oui doit être clair et un non est définitif. Les moins de 18 ans n'ont pas leur place ici : partez et signalez-le. Protégez-vous, faites-vous dépister régulièrement et parlez-en avant. Ne filmez ni ne photographiez personne, et gardez pour vous ce que vous apprenez sur les autres.",
+          text: 'Un oui doit être clair et un non est définitif. Les moins de 18 ans n’ont pas leur place ici : pars et signale-le. Protège-toi, fais-toi dépister régulièrement et parles-en avant. Ne filme ni ne photographie personne, et garde pour toi ce que tu apprends sur les autres.',
         },
       ],
       faq: [
         {
           q: 'Puis-je proposer un lieu de Barcelone qui manque ?',
-          a: "Oui, avec un compte : vous pouvez proposer jusqu'à cinq lieux par jour. Chacun attend la vérification de l'équipe avant d'apparaître, et tout lieu proche d'une école, d'une aire de jeux ou d'un espace destiné aux enfants est toujours refusé.",
+          a: 'Oui, une fois que tu as un compte et que tu es entré dans Cruising : tu peux proposer jusqu’à cinq lieux par jour. Chacun attend la vérification de l’équipe avant d’apparaître, et il ne faut pas proposer de lieu proche d’une école, d’une aire de jeux ou d’un endroit fréquenté par des enfants : l’équipe refuse un lieu dès qu’elle a un doute.',
         },
         {
-          q: "Neoqlick sait-il où je suis quand j'utilise la carte ?",
-          a: "Non. Si vous l'autorisez, la position de votre appareil sert seulement à centrer la carte sur votre écran : elle n'est ni envoyée aux serveurs de Neoqlick ni conservée. Les images de la carte viennent des serveurs d'OpenStreetMap, qui reçoivent votre adresse IP et la zone affichée.",
+          q: 'Neoqlick sait-il où je suis quand j’utilise la carte ?',
+          a: 'Pas ta position exacte. Si tu l’autorises, la position de ton appareil sert seulement à centrer la carte sur ton écran : elle n’est ni envoyée aux serveurs de Neoqlick ni conservée. Pour dessiner la carte, les serveurs de Neoqlick ne reçoivent que les grandes cases d’une grille couvrant la zone affichée, et ceux d’OpenStreetMap, qui fournissent les images de la carte, reçoivent ton adresse IP et la zone affichée.',
         },
         {
-          q: "Comment n'afficher qu'un seul type de lieu ?",
-          a: 'Choisissez un type parmi les liens au-dessus de la carte. Chacun ouvre cette même page filtrée, sans JavaScript, et Tous ramène la liste complète.',
+          q: 'Comment n’afficher qu’un seul type de lieu ?',
+          a: 'Choisis un type parmi les liens au-dessus de la carte. Chacun ouvre cette même page filtrée, sans JavaScript, et « Tous » ramène la liste complète.',
         },
         {
-          q: "Que faire si quelqu'un me met mal à l'aise ?",
-          a: "Bloquez-le et signalez-le. Un blocage vaut dans les trois applications 18+ de Neoqlick, et l'équipe reçoit les signalements ; ceux qui concernent des mineurs ou un contenu illégal masquent aussitôt l'élément jusqu'à ce que l'équipe les ait examinés.",
+          q: 'Que faire si quelqu’un me met mal à l’aise ?',
+          a: 'Bloque-le et signale-le (pour signaler, il faut être entré dans Cruising). Un blocage vaut dans les trois applis 18+ de Neoqlick. Un lieu, un avis, une photo ou un message d’un chat de ville signalés pour des mineurs ou un contenu illégal sont masqués jusqu’à ce que l’équipe les ait examinés ; le signalement d’une personne est transmis à l’équipe.',
         },
         {
-          q: "Comment demander le retrait d'un lieu ?",
+          q: 'Comment demander le retrait d’un lieu ?',
           a: 'Toute personne, avec ou sans compte, peut envoyer une demande de retrait, à laquelle il est répondu sous 24 heures. Si la demande concerne des mineurs ou une chose illégale et donne le lien, le lieu est masqué aussitôt.',
         },
       ],
     },
     de: {
       intro: [
-        'Barcelona, die Hauptstadt Kataloniens, liegt an der Mittelmeerküste Spaniens. Hier finden Sie die Orte in Barcelona auf Neoqlick, die vom Team eingetragen oder von Mitgliedern angeregt wurden, nach Typ sortiert und auf der Karte verortet.',
-        'Das ist ein Informationsverzeichnis für Erwachsene ab 18 und keine Aufforderung zu irgendetwas Rechtswidrigem. Ob Sie hier wohnen oder zu Besuch sind: Schauen Sie zuerst auf die Bewertung eines Ortes, bedenken Sie die Regeln des Lokals und der Stadt und denken Sie vor allem an Ihre Sicherheit.',
+        'Barcelona, die Hauptstadt Kataloniens, liegt an der Mittelmeerküste Spaniens. Hier findest du die Orte in Barcelona auf Neoqlick, die vom Team eingetragen oder von Mitgliedern angeregt wurden, nach Typ sortiert und auf der Karte verortet.',
+        'Das ist ein Informationsverzeichnis für Erwachsene ab 18 und keine Aufforderung zu irgendetwas Rechtswidrigem. Ob du hier wohnst oder zu Besuch bist: Schau zuerst auf die Bewertung eines Ortes, beachte die Regeln des Lokals und der Stadt und denk vor allem an deine Sicherheit.',
       ],
       grouping:
-        'Die Orte in Barcelona sind nach Typ gruppiert, und jeder Ort hat nur einen. Sie können bei der vollständigen Liste bleiben oder einen Typ anklicken, um nur diese Orte zu sehen; es ist dieselbe Seite, gefiltert. Das sind die Typen, die es heute in der Stadt gibt, mit der Zahl der Orte je Typ.',
+        'Die Orte in Barcelona sind nach Typ gruppiert, und jeder Ort hat nur einen. Du kannst bei der vollständigen Liste bleiben oder einen Typ anklicken, um nur diese Orte zu sehen; es ist dieselbe Seite, gefiltert. Das sind die Typen, die es heute in der Stadt gibt, mit der Zahl der Orte je Typ.',
       safety: [
         {
           title: 'Vor dem Ausgehen planen',
-          text: 'Sagen Sie einer Vertrauensperson, wohin Sie gehen und wann Sie zurück sein wollen, und stellen Sie in Cruising den Alarm-Timer für Ihre Vertrauenskontakte ein, die gewarnt werden, falls Sie ihn nicht beenden. Halten Sie das Handy geladen und die Adresse Ihrer Unterkunft griffbereit.',
+          text: 'Sag einer Vertrauensperson, wohin du gehst und wann du zurück sein willst, und starte in Cruising „Pass auf mich auf“, damit deine Vertrauenspersonen gewarnt werden, falls du es nicht beendest. Lade dein Handy auf und halte die Adresse deiner Unterkunft griffbereit.',
         },
         {
           title: 'Auf Sachen und einen klaren Kopf achten',
-          text: 'Nehmen Sie nur das Nötige mit, behalten Sie Handy, Geldbeutel und Schlüssel bei sich und nutzen Sie ein Schließfach, wenn das Lokal eines bietet. Alkohol und Drogen trüben das Urteil und erschweren sowohl das Einverständnis als auch die Sicherheit; bleiben Sie maßvoll.',
+          text: 'Nimm nur das Nötige mit, behalte Handy, Geldbeutel und Schlüssel bei dir und nutze ein Schließfach, wenn das Lokal eines bietet. Alkohol und Drogen trüben das Urteil und erschweren Einverständnis und Sicherheit gleichermaßen; geh damit maßvoll um.',
         },
         {
           title: 'Gesetz, Hausregeln und Respekt',
-          text: 'Jedes Lokal hat eigene Einlassregeln und eine Hausordnung; fragen Sie im Zweifel nach. Sex vor Dritten kann eine Straftat oder eine bußgeldbewehrte Ordnungswidrigkeit sein, und niemand darf zu etwas gedrängt werden. Begegnen Sie Personal und anderen Gästen höflich und gehen Sie, wenn man Sie darum bittet.',
+          text: 'Jedes Lokal hat eigene Einlassregeln und eine Hausordnung; frag im Zweifel nach. Sex vor Dritten kann eine Straftat oder eine bußgeldbewehrte Ordnungswidrigkeit sein, und niemand darf zu etwas gedrängt werden. Sei höflich zu Personal und anderen Gästen und geh, wenn man dich darum bittet.',
         },
         {
           title: 'Einverständnis, Alter und sexuelle Gesundheit',
-          text: 'Ein Ja muss klar sein, ein Nein ist endgültig. Personen unter 18 haben hier nichts verloren: Gehen Sie und melden Sie es. Schützen Sie sich, lassen Sie sich regelmäßig testen und sprechen Sie vorher darüber. Filmen oder fotografieren Sie niemanden und behalten Sie für sich, was Sie über andere erfahren.',
+          text: 'Ein Ja muss klar sein, ein Nein ist endgültig. Personen unter 18 haben hier nichts verloren: Geh und melde es. Schütze dich, lass dich regelmäßig testen und sprecht vorher darüber. Filme oder fotografiere niemanden und behalte für dich, was du über andere erfährst.',
         },
       ],
       faq: [
         {
           q: 'Kann ich einen fehlenden Ort in Barcelona vorschlagen?',
-          a: 'Ja, mit einem Konto: Sie können bis zu fünf Orte pro Tag vorschlagen. Jeder wartet auf die Prüfung durch das Team, bevor er erscheint, und jeder Ort in der Nähe einer Schule, eines Spielplatzes oder eines Bereichs für Kinder wird immer abgelehnt.',
+          a: 'Ja, sobald du ein Konto hast und Cruising betreten hast: Du kannst bis zu fünf Orte pro Tag vorschlagen. Jeder wartet auf die Prüfung durch das Team, bevor er erscheint, und Orte nahe bei Schulen, Spielplätzen oder anderen Plätzen, an denen sich Kinder aufhalten, dürfen nicht vorgeschlagen werden: Hat das Team Zweifel, lehnt es den Ort ab.',
         },
         {
           q: 'Weiß Neoqlick, wo ich bin, wenn ich die Karte nutze?',
-          a: 'Nein. Wenn Sie es erlauben, dient der Standort Ihres Geräts nur dazu, die Karte auf Ihrem Bildschirm zu zentrieren; er wird weder an die Server von Neoqlick gesendet noch gespeichert. Die Kartenbilder selbst kommen von den Servern von OpenStreetMap, die Ihre IP-Adresse und den angezeigten Bereich erhalten.',
+          a: 'Deine genaue Position nicht. Wenn du es erlaubst, dient der Standort deines Geräts nur dazu, die Karte auf deinem Bildschirm zu zentrieren; er wird weder an die Server von Neoqlick gesendet noch gespeichert. Zum Zeichnen der Karte erhalten die Server von Neoqlick nur die groben Rasterfelder des gezeigten Bereichs, und die Server von OpenStreetMap, die die Kartenbilder liefern, erhalten deine IP-Adresse und den angezeigten Bereich.',
         },
         {
           q: 'Wie sehe ich nur eine Art von Ort?',
-          a: 'Wählen Sie einen Typ unter den Links über der Karte. Jeder öffnet dieselbe Seite gefiltert, ganz ohne Skripte, und Alle bringt die vollständige Liste zurück.',
+          a: 'Wähle einen Typ unter den Links über der Karte. Jeder öffnet dieselbe Seite gefiltert, ganz ohne Skripte, und „Alle“ bringt die vollständige Liste zurück.',
         },
         {
-          q: 'Was tue ich, wenn mich jemand verunsichert?',
-          a: 'Blockieren und melden Sie die Person. Eine Blockierung gilt in allen drei 18+-Apps von Neoqlick, und Meldungen gehen an das Team; solche zu Minderjährigen oder rechtswidrigen Inhalten blenden den Eintrag sofort aus, bis das Team sie geprüft hat.',
+          q: 'Was tue ich, wenn ich mich mit jemandem unwohl fühle?',
+          a: 'Blockiere die Person und melde sie (zum Melden musst du Cruising betreten haben). Eine Blockierung gilt in allen drei 18+-Apps von Neoqlick. Ein Ort, eine Bewertung, ein Foto oder eine Stadt-Chat-Nachricht, die wegen Minderjähriger oder rechtswidriger Inhalte gemeldet wird, wird ausgeblendet, bis das Team sie geprüft hat; eine Meldung zu einer Person geht an das Team.',
         },
         {
           q: 'Wie lasse ich einen Ort entfernen?',
@@ -198,44 +198,44 @@ export const barcelona: CityContent = {
     it: {
       intro: [
         'Barcellona, capitale della Catalogna, si affaccia sulla costa mediterranea della Spagna. Qui trovi i luoghi di Barcellona censiti su Neoqlick, inseriti dal team o suggeriti da alcuni membri, ordinati per tipo e collocati sulla mappa.',
-        'È un elenco informativo per persone maggiorenni (18 anni compiuti), non un invito a nulla di illecito. Che tu viva qui o sia in visita, guarda prima la valutazione di un luogo, tieni presenti le regole del locale e della città e pensa alla tua sicurezza prima di tutto.',
+        'È un elenco informativo per persone maggiorenni (18 anni compiuti), non un invito a nulla di illecito. Che tu viva qui o sia in visita, guarda prima il voto di un luogo, tieni presenti le regole del locale e della città e pensa alla tua sicurezza prima di tutto.',
       ],
       grouping:
-        "I luoghi di Barcellona sono raggruppati per tipo, e ognuno ne ha uno solo. Puoi restare sull'elenco completo oppure premere un tipo per vedere soltanto quei luoghi; è la stessa pagina, filtrata. Questi sono i tipi presenti oggi in città, con il numero di luoghi di ciascuno.",
+        'I luoghi di Barcellona sono raggruppati per tipo, e ognuno ne ha uno solo. Puoi restare sull’elenco completo oppure toccare un tipo per vedere solo quei luoghi; è la stessa pagina, filtrata. Questi sono i tipi presenti oggi in città, con il numero di luoghi di ciascuno.',
       safety: [
         {
           title: 'Organizzati prima di uscire',
-          text: "Di' a una persona fidata dove vai e quando pensi di rientrare, e imposta in Cruising il timer di allerta per i tuoi contatti di fiducia, che vengono avvisati se non lo termini. Tieni il telefono carico e l'indirizzo di dove alloggi a portata di mano.",
+          text: 'Di’ a una persona fidata dove vai e quando pensi di rientrare, e attiva in Cruising «Controlla che stia bene», così i tuoi contatti di fiducia vengono avvisati se non lo termini. Tieni il telefono carico e l’indirizzo di dove alloggi a portata di mano.',
         },
         {
           title: 'Bada alle tue cose e alla lucidità',
-          text: "Porta con te solo l'indispensabile, tieni addosso telefono, portafoglio e chiavi e usa un armadietto se il locale lo offre. Alcol e droghe offuscano il giudizio e rendono più difficili sia il consenso sia la sicurezza: mantieniti moderato.",
+          text: 'Porta con te solo l’indispensabile, tieni addosso telefono, portafoglio e chiavi e usa un armadietto se il locale lo offre. Alcol e droghe offuscano il giudizio e rendono più difficili sia il consenso sia la sicurezza: non esagerare.',
         },
         {
           title: 'Legge, regole del locale e rispetto',
-          text: "Ogni locale ha la propria politica d'ingresso e il proprio regolamento; chiedi se hai dubbi. Il sesso davanti a terzi può costituire reato o essere sanzionato, e nessuno deve essere spinto a fare qualcosa. Tratta con cortesia il personale e gli altri clienti e vai via se ti viene chiesto.",
+          text: 'Ogni locale ha la propria politica d’ingresso e il proprio regolamento; chiedi se hai dubbi. Fare sesso davanti ad altri può costituire reato o essere sanzionato, e nessuno deve sentirsi spinto a fare qualcosa. Sii cortese con il personale e con gli altri clienti e vai via se ti viene chiesto.',
         },
         {
           title: 'Consenso, età e salute sessuale',
-          text: "Un sì deve essere chiaro e un no è definitivo. I minori di 18 anni qui non c'entrano: vai via e segnalalo. Proteggiti, fai test regolari e parlatene prima. Non filmare né fotografare nessuno e tieni per te ciò che vieni a sapere sugli altri.",
+          text: 'Un sì deve essere chiaro e un no è definitivo. Qui non c’è posto per chi ha meno di 18 anni: vai via e segnalalo. Proteggiti, fai test regolari e parlatene prima. Non filmare né fotografare nessuno e tieni per te ciò che vieni a sapere sugli altri.',
         },
       ],
       faq: [
         {
           q: 'Posso proporre un luogo di Barcellona che manca?',
-          a: "Sì, con un account: puoi proporre fino a cinque luoghi al giorno. Ognuno attende il controllo del team prima di comparire, e qualunque luogo vicino a una scuola, a un'area giochi o a uno spazio pensato per l'infanzia viene sempre rifiutato.",
+          a: 'Sì, quando hai un account e sei entrato in Cruising: puoi proporre fino a cinque luoghi al giorno. Ognuno attende il controllo del team prima di comparire, e non vanno proposti luoghi vicino a scuole, aree giochi o posti frequentati da bambini: nel dubbio, il team rifiuta il luogo.',
         },
         {
           q: 'Neoqlick sa dove mi trovo quando uso la mappa?',
-          a: "No. Se lo consenti, la posizione del tuo dispositivo serve solo a centrare la mappa sul tuo schermo: non viene inviata ai server di Neoqlick né salvata. Le immagini della mappa provengono dai server di OpenStreetMap, che ricevono il tuo indirizzo IP e l'area che stai guardando.",
+          a: 'La tua posizione esatta no. Se lo consenti, la posizione del tuo dispositivo serve solo a centrare la mappa sul tuo schermo: non viene inviata ai server di Neoqlick né salvata. Per disegnare la mappa, i server di Neoqlick ricevono soltanto i grandi riquadri di una griglia che coprono la zona mostrata, e quelli di OpenStreetMap, che forniscono le immagini della mappa, ricevono il tuo indirizzo IP e la zona che stai guardando.',
         },
         {
           q: 'Come vedo un solo tipo di luogo?',
-          a: "Scegli un tipo tra i link sopra la mappa. Ognuno apre questa stessa pagina filtrata, senza bisogno di JavaScript, e Tutti riporta l'elenco completo.",
+          a: 'Scegli un tipo tra i link sopra la mappa. Ognuno apre questa stessa pagina filtrata, senza bisogno di JavaScript, e «Tutti» riporta l’elenco completo.',
         },
         {
           q: 'Cosa faccio se qualcuno mi mette a disagio?',
-          a: "Bloccalo e segnalalo. Un blocco vale in tutte e tre le app 18+ di Neoqlick, e le segnalazioni arrivano al team; quelle su minori o contenuti illegali nascondono subito l'elemento finché il team non le ha esaminate.",
+          a: 'Bloccalo e segnalalo (per segnalare devi essere entrato in Cruising). Un blocco vale in tutte e tre le app 18+ di Neoqlick. Un luogo, una recensione, una foto o un messaggio di una chat di città segnalati per minori o contenuti illegali vengono nascosti finché il team non li ha esaminati; la segnalazione di una persona arriva al team.',
         },
         {
           q: 'Come chiedo che un luogo venga rimosso?',
@@ -245,45 +245,45 @@ export const barcelona: CityContent = {
     },
     pt: {
       intro: [
-        'Barcelona, capital da Catalunha, fica na costa mediterrânica de Espanha. Aqui encontra os locais de Barcelona registados na Neoqlick, inseridos pela equipa ou sugeridos por membros, ordenados por tipo e colocados no mapa.',
-        'É um diretório informativo para maiores de 18 anos, não um convite a nada ilegal. Quer viva aqui, quer esteja de visita, veja primeiro a avaliação de cada local, tenha presentes as regras do espaço e da cidade e pense na sua segurança acima de tudo.',
+        'Barcelona, capital da Catalunha, fica na costa mediterrânica de Espanha. Aqui encontras os locais de Barcelona registados na Neoqlick, inseridos pela equipa ou sugeridos por membros, ordenados por tipo e colocados no mapa.',
+        'É um diretório informativo para maiores de idade (18 anos ou mais), não um convite a nada ilegal. Quer vivas aqui, quer estejas de visita, vê primeiro a avaliação de cada local, tem presentes as regras do espaço e da cidade e pensa na tua segurança acima de tudo.',
       ],
       grouping:
-        'Os locais de Barcelona estão agrupados por tipo, e cada um tem apenas um. Pode ficar com a lista completa ou carregar num tipo para ver só esses locais; é a mesma página, filtrada. Estes são os tipos que a cidade tem hoje, com o número de locais de cada um.',
+        'Os locais de Barcelona estão agrupados por tipo, e cada um tem apenas um. Podes ficar com a lista completa ou carregar num tipo para ver só esses locais; é a mesma página, filtrada. Estes são os tipos que a cidade tem hoje, com o número de locais de cada um.',
       safety: [
         {
-          title: 'Planeie antes de sair',
-          text: 'Diga a alguém de confiança para onde vai e quando pensa voltar, e programe no Cruising o temporizador de alerta para os seus contactos de confiança, que são avisados se não o terminar. Mantenha o telemóvel carregado e a morada de onde está alojado à mão.',
+          title: 'Planeia antes de saíres',
+          text: 'Diz a alguém de confiança para onde vais e quando pensas voltar, e ativa no Cruising o «Vigia-me» para que os teus contactos de confiança sejam avisados se não o terminares. Mantém o telemóvel carregado e a morada de onde estás alojado à mão.',
         },
         {
-          title: 'Cuide dos seus pertences e da cabeça',
-          text: 'Leve apenas o necessário, traga consigo o telemóvel, a carteira e as chaves e use um cacifo quando o espaço o ofereça. O álcool e as drogas turvam o discernimento e tornam mais difíceis tanto o consentimento como a segurança; modere o consumo.',
+          title: 'Cuida dos teus pertences e da cabeça',
+          text: 'Leva só o necessário, traz contigo o telemóvel, a carteira e as chaves e usa um cacifo quando o espaço o ofereça. O álcool e as drogas turvam o discernimento e tornam mais difíceis tanto o consentimento como a segurança; modera o consumo.',
         },
         {
           title: 'Lei, regras da casa e respeito',
-          text: 'Cada espaço tem a sua política de entrada e o seu regulamento; pergunte se tiver dúvidas. Sexo diante de terceiros pode ser crime ou contraordenação, e ninguém deve ser levado a fazer o que não quer. Trate com cortesia o pessoal e os restantes clientes e saia quando lhe pedirem.',
+          text: 'Cada espaço tem a sua política de entrada e o seu regulamento; pergunta se tiveres dúvidas. Sexo diante de terceiros pode ser crime ou contraordenação, e ninguém deve ser levado a fazer o que não quer. Trata com cortesia o pessoal e os restantes clientes e sai quando te pedirem.',
         },
         {
           title: 'Consentimento, idade e saúde sexual',
-          text: 'Um sim tem de ser claro e um não é definitivo. Menores de 18 anos não têm lugar aqui: saia e denuncie. Proteja-se, faça testes com regularidade e conversem sobre isso antes. Não filme nem fotografe ninguém e guarde para si o que souber sobre outras pessoas.',
+          text: 'Um sim tem de ser claro e um não é definitivo. Menores de 18 anos não têm lugar aqui: sai e denuncia. Protege-te, faz testes com regularidade e falem disso antes. Não filmes nem fotografes ninguém e guarda para ti o que souberes sobre outras pessoas.',
         },
       ],
       faq: [
         {
           q: 'Posso propor um local de Barcelona que falta?',
-          a: 'Sim, com uma conta: pode propor até cinco locais por dia. Cada um aguarda a revisão da equipa antes de aparecer, e qualquer local perto de uma escola, de um parque infantil ou de um espaço pensado para a infância é sempre recusado.',
+          a: 'Sim, quando tiveres uma conta e entrares no Cruising: podes propor até cinco locais por dia. Cada um aguarda a revisão da equipa antes de aparecer, e não se devem propor locais perto de escolas, parques infantis ou sítios frequentados por crianças: na dúvida, a equipa recusa o local.',
         },
         {
           q: 'A Neoqlick sabe onde estou quando uso o mapa?',
-          a: 'Não. Se o permitir, a posição do seu dispositivo serve apenas para centrar o mapa no seu ecrã: não é enviada para os servidores da Neoqlick nem guardada. As imagens do mapa vêm dos servidores do OpenStreetMap, que recebem o seu endereço IP e a zona que está a ver.',
+          a: 'A tua posição exata, não. Se o permitires, a posição do teu dispositivo serve apenas para centrar o mapa no teu ecrã: não é enviada para os servidores da Neoqlick nem guardada. Para desenhar o mapa, os servidores da Neoqlick recebem só as quadrículas grandes de uma grelha que cobrem a zona mostrada, e os do OpenStreetMap, que fornecem as imagens do mapa, recebem o teu endereço IP e a zona que estás a ver.',
         },
         {
           q: 'Como vejo apenas um tipo de local?',
-          a: 'Escolha um tipo entre as ligações por cima do mapa. Cada uma abre esta mesma página filtrada, sem precisar de JavaScript, e Todos devolve a lista completa.',
+          a: 'Escolhe um tipo entre as ligações por cima do mapa. Cada uma abre esta mesma página filtrada, sem precisar de JavaScript, e «Todos» devolve a lista completa.',
         },
         {
           q: 'O que faço se alguém me deixar desconfortável?',
-          a: 'Bloqueie e denuncie. Um bloqueio vale nas três aplicações 18+ da Neoqlick, e as denúncias chegam à equipa; as que dizem respeito a menores ou a conteúdo ilegal ocultam logo o item até a equipa as analisar.',
+          a: 'Bloqueia e denuncia (para denunciar, tens de ter entrado no Cruising). Um bloqueio vale nas três apps 18+ da Neoqlick. Um local, uma avaliação, uma foto ou uma mensagem de um chat da cidade denunciados por menores ou por conteúdo ilegal ficam ocultos até a equipa os rever; a denúncia de uma pessoa chega à equipa.',
         },
         {
           q: 'Como peço que um local seja retirado?',

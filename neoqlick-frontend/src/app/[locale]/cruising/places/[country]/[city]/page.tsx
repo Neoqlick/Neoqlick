@@ -135,18 +135,24 @@ async function cityAlerts(
   }
 }
 
+const RELATED_WAIT_MS = 1500;
+
 /** The cities to link under the text, from the places list; none when it can't be read. */
 async function relatedFor(
   city: CruisingCity,
   content: NonNullable<ReturnType<typeof cityContent>>,
 ) {
+  const none = { kind: 'nearby' as const, cities: [] };
   try {
-    const country = (await getCruisingPlaces()).countries.find(
-      (entry) => entry.countryCode === city.countryCode,
-    );
-    return relatedCities(content, country?.cities ?? [], city.citySlug);
+    // A slow list never holds the page: past a second and a half the section is left out.
+    const list = await Promise.race([
+      getCruisingPlaces(),
+      new Promise<null>((resolve) => setTimeout(resolve, RELATED_WAIT_MS, null)),
+    ]);
+    const country = list?.countries.find((entry) => entry.countryCode === city.countryCode);
+    return country ? relatedCities(content, country.cities, city.citySlug) : none;
   } catch {
-    return { kind: 'nearby' as const, cities: [] };
+    return none;
   }
 }
 
@@ -167,7 +173,8 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
   const locale = resolveCruisingLocale(rawLocale);
   const city = await loadCity(countryParam, citySlug);
   if (!city) notFound();
-  const type = cityTypeFilter((await searchParams).type);
+  const typeParam = (await searchParams).type;
+  const type = cityTypeFilter(typeParam);
   const spots = type ? city.items.filter((spot) => spot.type === type) : city.items;
   const types = typeCounts(city.items);
   const unrated = spots.filter((spot) => spot.ratingCount === 0);
@@ -178,18 +185,16 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
   const tmap = await getTranslations({ locale, namespace: 'Cruising.map' });
   const country = countryName(city.countryCode, locale);
   const status = await entryStatus();
-  const [presence, safety] = await Promise.all([
+  // The long text is for the city's own page: a filtered view is noindex and would repeat it.
+  const own = showsCityContent(typeParam) ? cityContent(city.countryCode, city.citySlug) : null;
+  const text = own?.text[locale] ?? null;
+  const [presence, safety, related] = await Promise.all([
     cityPresence(city, status),
     cityAlerts(city, status),
+    own ? relatedFor(city, own) : null,
   ]);
   const active = presence ? activeSpots(city.items, presence) : [];
   const base = placeHref(city.countryCode, city.citySlug);
-  // The long text is for the city's own page: a filtered view is noindex and would repeat it.
-  const own = showsCityContent((await searchParams).type)
-    ? cityContent(city.countryCode, city.citySlug)
-    : null;
-  const text = own?.text[locale] ?? null;
-  const related = own ? await relatedFor(city, own) : null;
 
   return (
     <>
@@ -345,7 +350,7 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
         <>
           <CityBlock id="city-grouping" title={t('contentGroupingTitle')}>
             <p>{text.grouping}</p>
-            <CityChips label={t('contentTypesLabel')}>
+            <CityChips>
               {types.map((entry) => (
                 <li key={entry.type}>
                   <Link href={cityFilterHref(base, entry.type)} className={cityContentStyles.chip}>
@@ -371,13 +376,7 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
                   : t('contentOthersTitle', { country })
               }
             >
-              <CityChips
-                label={
-                  related.kind === 'nearby'
-                    ? t('contentNearbyLabel')
-                    : t('contentOthersLabel', { country })
-                }
-              >
+              <CityChips>
                 {related.cities.map((entry) => (
                   <li key={entry.citySlug}>
                     <Link

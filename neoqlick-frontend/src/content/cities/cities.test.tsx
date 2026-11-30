@@ -1,7 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CityFaq } from '@/components/cruising/CityContent';
-import { routing } from '@/i18n/routing';
+import { routing, type AppLocale } from '@/i18n/routing';
+import de from '@/messages/de.json';
+import en from '@/messages/en.json';
+import es from '@/messages/es.json';
+import fr from '@/messages/fr.json';
+import it_ from '@/messages/it.json';
+import pt from '@/messages/pt.json';
 import {
   cityRobots,
   faqJsonLd,
@@ -12,6 +18,22 @@ import {
 import { CITY_CONTENT_KEYS, cityContent, type CityText } from '.';
 
 const KEYS = ['es/madrid', 'es/barcelona'];
+
+const MESSAGES: Record<AppLocale, Pick<typeof en, 'Cruising' | 'CruisingSafety'>> = {
+  en,
+  es,
+  fr,
+  de,
+  it: it_,
+  pt,
+};
+
+/** What the text must not say in each language: Cruising speaks to a person as tu, du and tu. */
+const WRONG_REGISTER: Partial<Record<AppLocale, RegExp>> = {
+  fr: /(?<![-\w])(vous|votre|vos|[Rr]espectez|[Dd]emandez)\b/,
+  de: /\b(Sie|Ihre?[mnrs]?|Ihnen)\b/,
+  pt: /\b(você|vocês|os seus contactos|o seu telemóvel|a sua conta|a sua mensagem|a sua resposta|a sua data)\b/,
+};
 
 /** The slugs Spain has in production today: a configured slug that is not here would never show. */
 const SPAIN_SLUGS = [
@@ -45,6 +67,11 @@ const SPAIN_SLUGS = [
   'valencia',
   'vigo',
 ];
+
+/** Spaces before a question mark are non-breaking in the messages and plain in the texts. */
+function squash(value: string): string {
+  return value.replace(/[  ]/g, ' ');
+}
 
 function strings(text: CityText): string[] {
   return [
@@ -119,6 +146,35 @@ describe('cities with own content', () => {
       for (const near of content?.nearby ?? []) {
         expect(SPAIN_SLUGS, near).toContain(near);
         expect(near).not.toBe(slug);
+      }
+    });
+  }
+
+  for (const locale of routing.locales) {
+    it(`use the product's own labels in ${locale}`, () => {
+      const m = MESSAGES[locale];
+      const madrid = cityContent('ES', 'madrid')?.text[locale];
+      const barcelona = cityContent('ES', 'barcelona')?.text[locale];
+      if (!madrid || !barcelona) throw new Error('missing');
+      const timer = m.CruisingSafety.timer.title;
+      const faq = madrid.faq.map((item) => item.a).join(' ');
+      expect(madrid.faq[4]?.a, 'timer').toContain(timer);
+      expect(madrid.faq[4]?.a, 'section').toContain(m.Cruising.me.sections.safety);
+      expect(madrid.faq[4]?.a, 'page').toContain(m.Cruising.me.title);
+      expect(faq).toContain(m.Cruising.report.correctionOpen);
+      expect(squash(faq)).toContain(squash(m.Cruising.spot.reportTitle));
+      expect(madrid.safety[3]?.text).toContain(timer);
+      expect(barcelona.safety[0]?.text).toContain(timer);
+    });
+
+    it(`speak to the reader in the register of ${locale}`, () => {
+      const wrong = WRONG_REGISTER[locale];
+      if (!wrong) return;
+      for (const key of KEYS) {
+        const [country, slug] = key.split('/') as [string, string];
+        const text = cityContent(country, slug)?.text[locale];
+        if (!text) throw new Error('missing');
+        for (const value of strings(text)) expect(value, value).not.toMatch(wrong);
       }
     });
   }

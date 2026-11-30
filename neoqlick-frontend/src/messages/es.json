@@ -1986,13 +1986,10 @@
       "firstReviewInvite": "{count, plural, one {# lugar de aquí no tiene valoraciones todavía. Sé el primero en escribir una.} other {# lugares de aquí no tienen valoraciones todavía. Sé el primero en escribir una.}}",
       "firstReviewLink": "Empieza por {name}",
       "contentGroupingTitle": "Cómo se agrupan los lugares",
-      "contentTypesLabel": "Lugares por tipo",
       "contentSafetyTitle": "Seguridad y respeto",
       "contentFaqTitle": "Preguntas frecuentes",
       "contentNearbyTitle": "Ciudades cercanas",
-      "contentNearbyLabel": "Ciudades cercanas en Neoqlick",
       "contentOthersTitle": "Otras ciudades de {country}",
-      "contentOthersLabel": "Otras ciudades de {country} en Neoqlick",
       "seeAllCities": "Las {count} ciudades de {country}",
       "cities": "{count, plural, one {# ciudad} other {# ciudades}}"
     },
