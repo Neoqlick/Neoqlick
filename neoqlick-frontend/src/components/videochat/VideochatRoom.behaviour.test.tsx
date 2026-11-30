@@ -777,11 +777,11 @@ describe('the answer to another report does not close this one', () => {
     expect(dialog().querySelector('button[type=submit]')?.hasAttribute('disabled')).toBe(false);
   });
 
-  it('the room closing with a report waiting says it was not sent', async () => {
+  it('the room closing with a report waiting says only that it could not be confirmed', async () => {
     await waiting();
     await says({ type: 'error', code: 'replaced' });
-    expect(text()).toContain('reportNotSent');
-    expect(text()).toContain('replaced');
+    expect(text()).toContain('saveUnconfirmed');
+    expect(text()).not.toContain('reportNotSent');
   });
 
   it('after a reconnect Block no longer names a call of the old connection', async () => {
@@ -962,6 +962,9 @@ describe('the table: a press, where the person is, and the answer', () => {
         (m) => m.type === (label === 'retryBlock' ? 'block' : 'report'),
       );
       expect(again.at(-1)!.ref).toBe(ref);
+      // It stays until its own answer comes, and a success is what removes it.
+      expect(button(label)).toBeDefined();
+      await says({ type: label === 'retryBlock' ? 'blocked' : 'reported', ref });
       expect(button(label)).toBeUndefined();
     }
   });
@@ -1237,5 +1240,427 @@ describe('answers that are not about the press in wait, and the late timer', () 
     expect(count('join')).toBe(joins);
     expect(text()).not.toContain('saveUnconfirmed');
     expect(button('retryBlock')).toBeUndefined();
+  });
+});
+
+describe('what the room may start by itself, and what a retry keeps until it is answered', () => {
+  const R1 = '11111111-1111-4111-8111-111111111111';
+  const R2 = '22222222-2222-4222-8222-222222222222';
+  const CALL = '33333333-3333-4333-8333-333333333333';
+  const INVITE = '44444444-4444-4444-8444-444444444444';
+  const M1 = '55555555-5555-4555-8555-555555555555';
+  const matched = (ref: string) => ({
+    type: 'matched',
+    initiator: false,
+    partner: {
+      nickname: null,
+      gender: null,
+      country: null,
+      language: null,
+      interests: [],
+      verified: false,
+    },
+    ref,
+  });
+  const sentAll = () =>
+    FakeSocket.instances[0]!.sent.map(
+      (line) => JSON.parse(line) as { type: string; ref?: string; reason?: string },
+    );
+  const count = (type: string) => sentAll().filter((message) => message.type === type).length;
+  const peers: Array<{ closed: boolean }> = [];
+  const dialog = () => host.querySelector('dialog')!;
+  const submit = () =>
+    act(async () => {
+      dialog()
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+  const invite = () =>
+    says({ type: 'group-invited', groupId: INVITE, from: { nickname: null }, size: 1 });
+  const ring = () => says({ type: 'incoming', callId: CALL, partner: { nickname: null } });
+
+  beforeEach(() => {
+    peers.length = 0;
+    group.props = null;
+    vi.stubGlobal(
+      'RTCPeerConnection',
+      class {
+        state = { closed: false };
+        constructor() {
+          peers.push(this.state);
+        }
+        addTrack() {}
+        close() {
+          this.state.closed = true;
+        }
+        async createOffer() {
+          return { sdp: '' };
+        }
+        async setLocalDescription() {}
+      },
+    );
+  });
+
+  async function inCall(refs = true) {
+    await startRoom();
+    await says({ type: 'ready', ...(refs ? { refs: true } : {}) });
+    await says(matched(R1));
+  }
+
+  // --- a ring or an invitation going when the answer comes: every action, every outcome -------
+  const ANSWERS = [
+    'ok',
+    'block-failed',
+    'report-failed',
+    'report-block-failed',
+    'target-gone',
+    'rate-limited',
+  ] as const;
+  const cases = (['block', 'report', 'group-block', 'group-report'] as const).flatMap((action) =>
+    (['ring', 'invite'] as const).flatMap((interruption) =>
+      ANSWERS.filter(
+        (answer) =>
+          !(
+            action.endsWith('block') &&
+            (answer === 'report-failed' || answer === 'report-block-failed')
+          ) && !(action.endsWith('report') && answer === 'block-failed'),
+      ).map((answer) => [action, interruption, answer] as const),
+    ),
+  );
+
+  it.each(cases)('%s, then a %s is going: answered %s', async (action, interruption, answer) => {
+    const grouped = action.startsWith('group');
+    const kind = action.endsWith('block') ? 'block' : 'report';
+    if (grouped) {
+      await startRoom();
+      await says({ type: 'ready', refs: true });
+      await says({ type: 'group', groupId: 'g', self: 's', members: [] });
+      group.props!.onPress({ kind, memberId: M1, reason: kind === 'report' ? 'SPAM' : undefined });
+      await act(async () => undefined);
+    } else {
+      await inCall();
+      if (kind === 'block') await click('block');
+      else {
+        await click('report');
+        await submit();
+      }
+    }
+    const ref = grouped ? M1 : R1;
+    if (interruption === 'ring') await ring();
+    else await invite();
+    const joins = count('join');
+    const reply =
+      answer === 'ok'
+        ? { type: kind === 'report' ? 'reported' : 'blocked', ref }
+        : { type: 'error', code: answer, ...(answer === 'target-gone' ? {} : { ref }) };
+    await says(reply);
+    // Nothing starts a search while something is ringing or an invitation is being shown, and
+    // what is going stays there to be answered.
+    expect(count('join')).toBe(joins);
+    expect(button(interruption === 'ring' ? 'accept' : 'groupJoin')).toBeDefined();
+  });
+
+  it('a partner leaving while an invitation is shown does not start a search', async () => {
+    await inCall();
+    await invite();
+    const joins = count('join');
+    await says({ type: 'partner-left' });
+    expect(count('join')).toBe(joins);
+    expect(button('groupJoin')).toBeDefined();
+  });
+
+  it('nor does a ready with an invitation shown', async () => {
+    await inCall();
+    await invite();
+    const joins = count('join');
+    await says({ type: 'ready', refs: true });
+    expect(count('join')).toBe(joins);
+  });
+
+  it('a partner leaving with nothing else going on still starts the search', async () => {
+    await inCall();
+    const joins = count('join');
+    await says({ type: 'partner-left' });
+    expect(count('join')).toBe(joins + 1);
+  });
+
+  // --- the rest of the list -------------------------------------------------------------
+  it('just reconnected, with a server that names calls: Block, Like and Report are not sent', async () => {
+    await inCall();
+    await says({ type: 'ready', refs: true });
+    await click('block');
+    await click('like');
+    await click('report');
+    await submit();
+    expect(count('block') + count('like') + count('report')).toBe(0);
+    expect(dialog().textContent).toContain('noPartner');
+  });
+
+  it('a group on screen is not left to start a search', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says({ type: 'group', groupId: 'g', self: 's', members: [] });
+    const joins = count('join');
+    await says({ type: 'partner-left' });
+    expect(count('join')).toBe(joins);
+  });
+
+  it('a report waiting without a reference, when the room closes, says it could not be confirmed', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says({
+      type: 'matched',
+      initiator: false,
+      partner: {
+        nickname: null,
+        gender: null,
+        country: null,
+        language: null,
+        interests: [],
+        verified: false,
+      },
+    });
+    await click('report');
+    await submit();
+    await says({ type: 'error', code: 'replaced' });
+    expect(text()).toContain('saveUnconfirmed');
+  });
+
+  it('a reconnection moves the retries to what could not be confirmed', async () => {
+    await inCall();
+    await says({ type: 'error', code: 'block-failed', ref: R1 });
+    expect(button('retryBlock')).toBeDefined();
+    await says({ type: 'ready', refs: true });
+    expect(button('retryBlock')).toBeUndefined();
+    expect(text()).toContain('saveUnconfirmed');
+  });
+
+  it('a press answered gone, out of the wait, is forgotten: a reconnection says nothing of it', async () => {
+    await inCall();
+    await click('block');
+    await click('resume');
+    await says({ type: 'error', code: 'target-gone', ref: R1 });
+    await says({ type: 'ready', refs: true });
+    expect(text()).not.toContain('saveUnconfirmed');
+  });
+
+  it('a limit answered out of the wait offers a retry; a gone call offers none', async () => {
+    await inCall();
+    await says(matched(R2));
+    await click('stop');
+    await click('block');
+    await says({ type: 'error', code: 'rate-limited', ref: R2 });
+    expect(button('retryBlock')).toBeDefined();
+    await says({ type: 'error', code: 'target-gone', ref: R2 });
+    expect(button('retryBlock')).toBeUndefined();
+    expect(text()).toContain('targetGone');
+  });
+
+  it('a gone call in the wait offers no retry that cannot work', async () => {
+    await inCall();
+    await click('block');
+    await says({ type: 'error', code: 'target-gone', ref: R1 });
+    expect(button('retryBlock')).toBeUndefined();
+  });
+
+  it('60 s with the dialog waiting: it says so and Send is enabled again', async () => {
+    await inCall();
+    await click('report');
+    await submit();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(dialog().textContent).toContain('reportTimeout');
+    expect(dialog().querySelector('button[type=submit]')?.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('a block without a reference from a server that names them is not the answer in wait', async () => {
+    await inCall();
+    await click('block');
+    const joins = count('join');
+    await says({ type: 'blocked' });
+    expect(count('join')).toBe(joins);
+    await says({ type: 'blocked', ref: R1 });
+    expect(count('join')).toBe(joins + 1);
+  });
+
+  it('a retry stays until a success removes it; a limit keeps it', async () => {
+    await inCall();
+    await says({ type: 'error', code: 'block-failed', ref: R1 });
+    await click('retryBlock');
+    expect(button('retryBlock')).toBeDefined();
+    await says({ type: 'error', code: 'rate-limited', ref: R1 });
+    expect(button('retryBlock')).toBeDefined();
+    await says({ type: 'blocked', ref: R1 });
+    expect(button('retryBlock')).toBeUndefined();
+  });
+
+  it('a retry is still there just before 5 minutes', async () => {
+    await inCall();
+    await says({ type: 'error', code: 'block-failed', ref: R1 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5 * 60_000 - 1_000);
+    });
+    expect(button('retryBlock')).toBeDefined();
+  });
+
+  it('a retry is forgotten after 5 minutes', async () => {
+    await inCall();
+    await says({ type: 'error', code: 'block-failed', ref: R1 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5 * 60_000 + 1);
+    });
+    expect(button('retryBlock')).toBeUndefined();
+  });
+
+  it('after a failure and after 60 s the room stays stopped through a reconnection', async () => {
+    await inCall();
+    await click('block');
+    await says({ type: 'error', code: 'block-failed', ref: R1 });
+    await click('retryDismiss');
+    const joins = count('join');
+    await says({ type: 'ready', refs: true });
+    expect(count('join')).toBe(joins);
+  });
+
+  it('after 60 s without an answer the room stays stopped through a reconnection', async () => {
+    await inCall();
+    await click('block');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    await click('retryDismiss');
+    const joins = count('join');
+    await says({ type: 'ready', refs: true });
+    expect(count('join')).toBe(joins);
+  });
+
+  it('a group press leaves the group for good: a later call that ends starts a search', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says({ type: 'group', groupId: 'g', self: 's', members: [] });
+    group.props!.onPress({ kind: 'block', memberId: M1 });
+    await act(async () => undefined);
+    await says({ type: 'blocked', ref: M1 });
+    await ring();
+    await click('accept');
+    await says(matched(R2));
+    const joins = count('join');
+    await says({ type: 'partner-left' });
+    expect(count('join')).toBe(joins + 1);
+  });
+
+  it('a report opened on one call is not about the call that came after it', async () => {
+    await inCall();
+    await click('report');
+    await says(matched(R2));
+    const before = peers.length;
+    await submit();
+    expect(peers.length).toBe(before);
+    expect(peers.at(-1)!.closed).toBe(false);
+  });
+});
+
+describe('what the room shows when something ends or is being saved', () => {
+  const R1 = '11111111-1111-4111-8111-111111111111';
+  const CALL = '33333333-3333-4333-8333-333333333333';
+  const matched = (ref: string) => ({
+    type: 'matched',
+    initiator: false,
+    partner: {
+      nickname: null,
+      gender: null,
+      country: null,
+      language: null,
+      interests: [],
+      verified: false,
+    },
+    ref,
+  });
+  const count = (type: string) =>
+    FakeSocket.instances[0]!.sent.filter(
+      (line) => (JSON.parse(line) as { type: string }).type === type,
+    ).length;
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'RTCPeerConnection',
+      class {
+        addTrack() {}
+        close() {}
+        async createOffer() {
+          return { sdp: '' };
+        }
+        async setLocalDescription() {}
+      },
+    );
+  });
+
+  const REASONS = ['declined', 'timeout', 'busy', 'offline', 'cancelled'] as const;
+  const NOTICE: Record<(typeof REASONS)[number], string> = {
+    declined: 'callDeclined',
+    timeout: 'callTimeout',
+    busy: 'callBusy',
+    offline: 'callOffline',
+    cancelled: 'callUnavailable',
+  };
+  const cases = (['out', 'in'] as const).flatMap((direction) =>
+    (['searching', 'stopped'] as const).flatMap((phase) =>
+      REASONS.map((reason) => [direction, phase, reason] as const),
+    ),
+  );
+
+  it.each(cases)('a ring %s while %s ends with %s', async (direction, phase, reason) => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says(matched(R1));
+    if (phase === 'searching') await says({ type: 'partner-left' });
+    else await click('stop');
+    if (direction === 'out')
+      await says({ type: 'calling', callId: CALL, partner: { nickname: null } });
+    else await says({ type: 'incoming', callId: CALL, partner: { nickname: null } });
+    const joins = count('join');
+    await says({ type: 'call-ended', callId: CALL, reason });
+    expect(count('join')).toBe(joins);
+    expect(button('accept')).toBeUndefined();
+    expect(text()).not.toContain('callingAnonymous');
+    if (direction === 'out') {
+      // The caller is not left on "Calling...": stopped, with why.
+      expect(button('resume')).toBeDefined();
+      expect(text()).toContain(NOTICE[reason]);
+    } else {
+      expect(button('resume') !== undefined).toBe(phase === 'stopped');
+      expect(text().includes('callMissed')).toBe(reason !== 'declined');
+    }
+  });
+
+  it('a ring that ends when nothing was ringing here is not shown', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says(matched(R1));
+    await says({ type: 'call-ended', callId: CALL, reason: 'cancelled' });
+    expect(button('resume')).toBeUndefined();
+  });
+
+  it('while a block is being saved the screen says so, not "you stopped"', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says(matched(R1));
+    await click('block');
+    expect(text()).toContain('saving');
+    expect(text()).not.toContain('stopped');
+    expect(button('resume')).toBeDefined();
+    await says({ type: 'blocked', ref: R1 });
+    expect(text()).not.toContain('saving');
+  });
+
+  it('the notice comes first in the room, above the stage and the fixed bar', async () => {
+    await startRoom();
+    await says({ type: 'ready', refs: true });
+    await says(matched(R1));
+    await says({ type: 'error', code: 'block-failed', ref: R1 });
+    const room = host.firstElementChild!;
+    expect(room.firstElementChild?.getAttribute('role')).toBe('alert');
+    expect(room.querySelector('button')?.textContent).toBe('retryBlock');
   });
 });
