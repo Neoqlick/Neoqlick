@@ -11,6 +11,7 @@ import { configureApp } from '../src/app.setup.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
+import { SwipeRepository } from '../src/modules/swipe/swipe.repository.js';
 import { SwipeService } from '../src/modules/swipe/swipe.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -114,6 +115,30 @@ describe('Swipe (e2e)', () => {
       .expect(204);
     return { id: res.body.id, ref: res.body.ref };
   }
+
+  const liveMails = () =>
+    sent.filter((mail) => mail.subject === 'Your photo is live — Swipe').length;
+
+  const photoStatus = async (id: string) =>
+    (await prisma.swipePhoto.findUnique({ where: { id } }))?.status;
+
+  /** What the public removal form does (its route is throttled to 5 a minute): no account. */
+  async function removalRequest(ref: string, reason = 'NON_CONSENSUAL'): Promise<string> {
+    const { id } = await app.get(SwipeService).takedown({
+      email: `victim-${tag}@example.com`,
+      photoRef: ref,
+      reason: reason as 'NON_CONSENSUAL',
+      details: 'This is me and I never agreed to it.',
+      locale: 'en',
+    } as Parameters<SwipeService['takedown']>[0]);
+    return id;
+  }
+
+  const closeRequest = (id: string) =>
+    request(server())
+      .post(`/v1/admin/swipe/takedowns/${id}`)
+      .set(admin.auth)
+      .send({ remove: false, response: 'Not for us.' });
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -419,6 +444,155 @@ describe('Swipe (e2e)', () => {
       .post('/v1/swipe/takedown')
       .send({ email: 'bot@example.com', reason: 'OTHER', details: 'xxxxxxxxxxxx', website: 'x' })
       .expect(200);
+  });
+
+  describe('a hidden photo comes back to what it earned (architecture 6.2)', () => {
+    let gina: Person;
+    let dani: Person;
+    /** A photo nobody has looked at yet. */
+    async function pendingPhoto(seed: number): Promise<{ id: string; ref: string }> {
+      const res = await upload(gina, '/v1/swipe/photos', seed, 201);
+      return { id: res.body.id, ref: res.body.ref };
+    }
+
+    beforeAll(async () => {
+      gina = await person('Gina');
+      dani = await person('Dani2');
+      await uploader(gina, 'WOMAN', 20);
+      await onboard(dani).expect(200);
+    });
+
+    it('closing a removal request about a photo nobody approved sends it back to review', async () => {
+      const photo = await pendingPhoto(21);
+      const id = await removalRequest(photo.ref);
+      expect(await photoStatus(photo.id)).toBe('HIDDEN');
+      await closeRequest(id).expect(204);
+      expect(await photoStatus(photo.id)).toBe('PENDING');
+      expect(liveMails()).toBe(0);
+      const queue = await request(server())
+        .get('/v1/admin/swipe/photos?status=PENDING')
+        .set(admin.auth)
+        .expect(200);
+      expect(queue.body.items.map((item: { id: string }) => item.id)).toContain(photo.id);
+      await request(server()).get(`/v1/swipe/photos/${photo.id}/file`).set(bea.auth).expect(404);
+
+      // Its first approval is the news, as before.
+      await request(server())
+        .post(`/v1/admin/swipe/photos/${photo.id}/approve`)
+        .set(admin.auth)
+        .expect(204);
+      expect(await photoStatus(photo.id)).toBe('LIVE');
+      expect(liveMails()).toBe(1);
+    });
+
+    it('a photo a person approved comes back LIVE, without the mail', async () => {
+      const photo = await livePhoto(gina, 22);
+      sent.length = 0;
+      const id = await removalRequest(photo.ref);
+      expect(await photoStatus(photo.id)).toBe('HIDDEN');
+      await closeRequest(id).expect(204);
+      expect(await photoStatus(photo.id)).toBe('LIVE');
+      expect(liveMails()).toBe(0);
+    });
+
+    it('approving a hidden photo nobody approved is its first approval', async () => {
+      const photo = await pendingPhoto(23);
+      await removalRequest(photo.ref);
+      sent.length = 0;
+      await request(server())
+        .post(`/v1/admin/swipe/photos/${photo.id}/approve`)
+        .set(admin.auth)
+        .expect(204);
+      expect(await photoStatus(photo.id)).toBe('LIVE');
+      expect(liveMails()).toBe(1);
+    });
+
+    it('stays hidden while another case is open, then goes where it belongs', async () => {
+      const photo = await pendingPhoto(24);
+      const first = await removalRequest(photo.ref);
+      const second = await removalRequest(photo.ref, 'STOLEN');
+      await closeRequest(first).expect(204);
+      expect(await photoStatus(photo.id)).toBe('HIDDEN');
+      await closeRequest(second).expect(204);
+      expect(await photoStatus(photo.id)).toBe('PENDING');
+    });
+
+    it('two requests closed at once never publish an unreviewed photo', async () => {
+      const photo = await pendingPhoto(25);
+      const first = await removalRequest(photo.ref);
+      const second = await removalRequest(photo.ref, 'STOLEN');
+      await Promise.all([closeRequest(first).expect(204), closeRequest(second).expect(204)]);
+      expect(await photoStatus(photo.id)).toBe('PENDING');
+    });
+
+    it('a photo that went live without review (before this fix) is never trusted by a report', async () => {
+      const photo = await pendingPhoto(26);
+      // Live with no review: what the old code could leave behind.
+      await prisma.swipePhoto.update({ where: { id: photo.id }, data: { status: 'LIVE' } });
+      await request(server())
+        .post('/v1/swipe/reports')
+        .set(dani.auth)
+        .send({ photoId: photo.id, reason: 'MINOR' })
+        .expect(204);
+      expect(await photoStatus(photo.id)).toBe('HIDDEN');
+      const report = await prisma.swipeReport.findFirstOrThrow({ where: { photoId: photo.id } });
+      await request(server())
+        .post(`/v1/admin/swipe/reports/${report.id}/dismiss`)
+        .set(admin.auth)
+        .expect(204);
+      expect(await photoStatus(photo.id)).toBe('PENDING');
+
+      // A team hide of a live photo nobody approved does not count as an approval either.
+      await prisma.swipePhoto.update({ where: { id: photo.id }, data: { status: 'LIVE' } });
+      await request(server())
+        .post(`/v1/admin/swipe/photos/${photo.id}/hide`)
+        .set(admin.auth)
+        .expect(204);
+      const hidden = await prisma.swipePhoto.findUnique({ where: { id: photo.id } });
+      expect(hidden?.status).toBe('HIDDEN');
+      expect(hidden?.reviewedAt).toBeNull();
+    });
+
+    it('closing a case never revives a photo the team already rejected', async () => {
+      const photo = await livePhoto(gina, 29);
+      await request(server())
+        .post('/v1/swipe/reports')
+        .set(dani.auth)
+        .send({ photoId: photo.id, reason: 'MINOR' })
+        .expect(204);
+      const report = await prisma.swipeReport.findFirstOrThrow({ where: { photoId: photo.id } });
+      const id = await removalRequest(photo.ref);
+      await request(server())
+        .post(`/v1/admin/swipe/takedowns/${id}`)
+        .set(admin.auth)
+        .send({ remove: true, response: 'Removed.' })
+        .expect(204);
+      expect(await photoStatus(photo.id)).toBe('REJECTED');
+      await request(server())
+        .post(`/v1/admin/swipe/reports/${report.id}/dismiss`)
+        .set(admin.auth)
+        .expect(204);
+      expect(await photoStatus(photo.id)).toBe('REJECTED');
+    });
+
+    it('does not trip over a photo deleted, rejected or published in the meantime', async () => {
+      const repository = app.get(SwipeRepository);
+      const gone = await pendingPhoto(27);
+      await prisma.swipePhoto.delete({ where: { id: gone.id } });
+      expect(await repository.restoreHiddenPhoto(gone.id)).toBeNull();
+      expect(await repository.hidePhotoIf(gone.id, ['LIVE', 'PENDING'])).toBe(false);
+
+      // Someone looked at a HIDDEN photo; another team member published it before they clicked.
+      const photo = await pendingPhoto(28);
+      await removalRequest(photo.ref);
+      const stale = await prisma.swipePhoto.findUniqueOrThrow({ where: { id: photo.id } });
+      expect(await repository.publishPhoto(stale, admin.id, new Date())).toBe(true);
+      expect(await repository.publishPhoto(stale, admin.id, new Date())).toBe(false);
+      // A hide that arrives after a rejection does not bring the photo back as HIDDEN.
+      await prisma.swipePhoto.update({ where: { id: photo.id }, data: { status: 'REJECTED' } });
+      expect(await repository.hidePhotoIf(photo.id, ['LIVE', 'PENDING'])).toBe(false);
+      expect(await photoStatus(photo.id)).toBe('REJECTED');
+    });
   });
 
   it('suspends and lifts', async () => {
