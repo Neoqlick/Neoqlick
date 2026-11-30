@@ -42,12 +42,64 @@
   align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 @media (max-width: 40rem) {
   .action {
     display: none;
   }
+}
+
+/* The main links are for wide screens; under 64rem the drawer has them. */
+.mainNav {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .mainNav {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* Wraps rather than overlaps when text spacing or a long language needs the room (WCAG 1.4.12). */
+  .header {
+    flex-wrap: wrap;
+  }
+}
+
+.mainList {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mainLink {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.mainLink:hover {
+  background: var(--color-blush);
+  color: var(--color-brand-dark);
+}
+
+.mainLink[aria-current='page'] {
+  background: var(--color-blush);
+  color: var(--color-brand-dark);
+  font-weight: 600;
 }
 
 @media (max-width: 22rem) {

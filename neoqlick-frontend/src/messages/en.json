@@ -97,7 +97,6 @@
     "email": "Email",
     "password": "Password",
     "passwordHint": "At least 12 characters.",
-    "confirmPassword": "Repeat the password",
     "acceptPrivacy": "I have read and accept the <link>privacy policy</link>",
     "submit": "Create my account",
     "submitting": "Creating…",
@@ -895,6 +894,7 @@
       "lgbtq": "LGBTQ+",
       "nostrings": "No strings"
     },
+    "roomLink": "Start chatting",
     "contactsLink": "Contacts",
     "contacts": {
       "title": "Contacts",
@@ -1200,6 +1200,7 @@
     }
   },
   "AppMenu": {
+    "mainLabel": "Main",
     "open": "Menu",
     "close": "Close menu",
     "title": "Menu",
