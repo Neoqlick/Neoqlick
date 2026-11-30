@@ -623,12 +623,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     await this.allowedProfile(userId, now);
     const { partnerId } = await this.myMatch(userId, matchId);
     const partner = await this.repository.findProfile(partnerId);
-    if (
-      isSuspended(partner, now) ||
-      (await this.repository.isBlockedEitherWay(userId, partnerId))
-    ) {
-      return [];
-    }
+    if (isSuspended(partner, now)) return [];
     return (await this.repository.albumOf(partnerId)).map((photo) => ({
       id: photo.id,
       ref: photo.ref,
