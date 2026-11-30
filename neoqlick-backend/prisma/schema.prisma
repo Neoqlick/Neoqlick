@@ -6,6 +6,7 @@ generator client {
   moduleFormat        = "esm"
   importFileExtension = "js"
 }
+
 datasource db {
   provider = "postgresql"
 }
@@ -26,42 +27,42 @@ enum Locale {
 }
 
 model User {
-  id                 String    @id @default(uuid()) @db.Uuid
-  email              String    @unique
-  passwordHash       String    @map("password_hash")
+  id                 String         @id @default(uuid()) @db.Uuid
+  email              String         @unique
+  passwordHash       String         @map("password_hash")
   name               String
   /// Optional unique username (lower-cased, shown as @name); freed when changed or deleted.
-  username           String?   @unique
+  username           String?        @unique
   /// Year of birth, asked once at sign-up (the date is never stored); the apps read it from here.
-  birthYear          Int?      @map("birth_year")
+  birthYear          Int?           @map("birth_year")
   /// When the age was confirmed at sign-up (or corrected later).
-  adultConfirmedAt   DateTime? @map("adult_confirmed_at") @db.Timestamptz(3)
+  adultConfirmedAt   DateTime?      @map("adult_confirmed_at") @db.Timestamptz(3)
   /// Shared by the three apps; optional.
   gender             AccountGender?
   /// ISO 3166-1 alpha-2, shared by the three apps; optional.
-  country            String?   @db.VarChar(2)
+  country            String?        @db.VarChar(2)
   /// Profile photo (file name under UPLOADS_DIR/avatars); never shown in the 18+ apps.
-  avatarKey          String?   @map("avatar_key")
-  role               Role      @default(CLIENT)
-  isActive           Boolean   @default(true) @map("is_active")
+  avatarKey          String?        @map("avatar_key")
+  role               Role           @default(CLIENT)
+  isActive           Boolean        @default(true) @map("is_active")
   /// Language of the emails the platform sends this user (welcome, project updates).
-  locale             Locale    @default(EN)
+  locale             Locale         @default(EN)
   /// Two-step verification: the authenticator secret, encrypted (see secret-box.ts). Set while
   /// setting it up; it only counts once `totpEnabledAt` is set.
-  totpSecret         String?   @map("totp_secret")
-  totpEnabledAt      DateTime? @map("totp_enabled_at") @db.Timestamptz(3)
+  totpSecret         String?        @map("totp_secret")
+  totpEnabledAt      DateTime?      @map("totp_enabled_at") @db.Timestamptz(3)
   /// Last accepted time step, so a code can't be used twice.
-  totpLastStep       Int?      @map("totp_last_step")
+  totpLastStep       Int?           @map("totp_last_step")
   /// SHA-256 of each unused recovery code.
-  totpRecoveryHashes String[]  @default([]) @map("totp_recovery_hashes")
+  totpRecoveryHashes String[]       @default([]) @map("totp_recovery_hashes")
   /// The Neoqlick app the person signed up from (`videochat`, `swipe`, `cruising`; see webapps.ts).
   /// Null: signed up on the account host.
-  signupApp          String?   @map("signup_app")
+  signupApp          String?        @map("signup_app")
   /// The version of the account terms accepted at sign-up, and when.
-  termsVersion       String?   @map("terms_version")
-  termsAcceptedAt    DateTime? @map("terms_accepted_at") @db.Timestamptz(3)
-  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  termsVersion       String?        @map("terms_version")
+  termsAcceptedAt    DateTime?      @map("terms_accepted_at") @db.Timestamptz(3)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sessions                   Session[]
   passkeys                   Passkey[]
@@ -98,6 +99,9 @@ model User {
   swipeBlocksMade            SwipeBlock[]                @relation("SwipeBlocker")
   swipeBlocksGot             SwipeBlock[]                @relation("SwipeBlocked")
   swipeTakedownsReviewed     SwipeTakedown[]
+  swipeSocialSwitchesSet     SwipeSocialSwitch[]
+  swipeSocialInvites         SwipeSocialInvite[]         @relation("SwipeSocialInvited")
+  swipeSocialInvitesMade     SwipeSocialInvite[]         @relation("SwipeSocialInviter")
   cruisingProfile            CruisingProfile?
   cruisingSpots              CruisingSpot[]
   cruisingReviews            CruisingReview[]
@@ -303,7 +307,6 @@ model SignupToken {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([email])
-
   @@map("signup_tokens")
 }
 
@@ -846,6 +849,58 @@ model SwipeBlockedHash {
   createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@map("swipe_blocked_hashes")
+}
+
+/// Swipe social (architecture 6.2.1.9): the two features and the stage each is at.
+enum SwipeSocialFeature {
+  FLASH
+  NOW
+}
+
+enum SwipeSocialStage {
+  OFF
+  TEAM
+  INVITED
+  EVERYONE
+}
+
+/// One row per feature; no row means OFF. Now's row is a ceiling over the cities' stages.
+model SwipeSocialSwitch {
+  feature     SwipeSocialFeature @id
+  stage       SwipeSocialStage   @default(OFF)
+  updatedAt   DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedById String?            @map("updated_by_id") @db.Uuid
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+  @@map("swipe_social_switches")
+}
+
+model SwipeSocialInvite {
+  userId    String             @map("user_id") @db.Uuid
+  feature   SwipeSocialFeature
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  byId      String?            @map("by_id") @db.Uuid
+
+  user User  @relation("SwipeSocialInvited", fields: [userId], references: [id], onDelete: Cascade)
+  by   User? @relation("SwipeSocialInviter", fields: [byId], references: [id], onDelete: SetNull)
+
+  @@id([userId, feature])
+  @@index([byId])
+  @@map("swipe_social_invites")
+}
+
+/// The team's list of cities where Now can open: `<countryCode>-<slug>`.
+model SwipeNowCity {
+  id          String           @id @db.VarChar(80)
+  countryCode String           @map("country_code") @db.VarChar(2)
+  name        String           @db.VarChar(120)
+  stage       SwipeSocialStage @default(OFF)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([countryCode])
+  @@map("swipe_now_cities")
 }
 
 /// Where a recorded error happened: the API, or the website (its server or a visitor's browser).
