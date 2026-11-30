@@ -537,6 +537,11 @@
       "mapLabel": "Mappa dei luoghi di {city}",
       "firstReviewInvite": "{count, plural, one {# luogo qui non ha ancora recensioni. Scrivi la prima.} other {# luoghi qui non hanno ancora recensioni. Scrivi la prima.}}",
       "firstReviewLink": "Comincia da {name}",
+      "contentGroupingTitle": "Come sono raggruppati i luoghi",
+      "contentSafetyTitle": "Sicurezza e rispetto",
+      "contentFaqTitle": "Domande frequenti",
+      "contentNearbyTitle": "Città vicine",
+      "contentOthersTitle": "Altre città: {country}",
       "seeAllCities": "Tutte le {count} città in {country}",
       "cities": "{count, plural, one {# città} other {# città}}"
     },

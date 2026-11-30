@@ -537,6 +537,11 @@
       "mapLabel": "Carte des lieux de {city}",
       "firstReviewInvite": "{count, plural, one {# lieu d’ici n’a pas encore de note. Sois le premier à écrire un avis.} other {# lieux d’ici n’ont pas encore de note. Sois le premier à écrire un avis.}}",
       "firstReviewLink": "Commence par {name}",
+      "contentGroupingTitle": "Comment les lieux sont regroupés",
+      "contentSafetyTitle": "Sécurité et respect",
+      "contentFaqTitle": "Questions fréquentes",
+      "contentNearbyTitle": "Villes proches",
+      "contentOthersTitle": "Autres villes : {country}",
       "seeAllCities": "Les {count} villes de {country}",
       "cities": "{count, plural, one {# ville} other {# villes}}"
     },

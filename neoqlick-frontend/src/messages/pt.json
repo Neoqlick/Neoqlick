@@ -537,6 +537,11 @@
       "mapLabel": "Mapa dos locais em {city}",
       "firstReviewInvite": "{count, plural, one {# local aqui ainda não tem avaliações. Escreve a primeira.} other {# locais aqui ainda não têm avaliações. Escreve a primeira.}}",
       "firstReviewLink": "Começa por {name}",
+      "contentGroupingTitle": "Como os locais estão agrupados",
+      "contentSafetyTitle": "Segurança e respeito",
+      "contentFaqTitle": "Perguntas frequentes",
+      "contentNearbyTitle": "Cidades próximas",
+      "contentOthersTitle": "Outras cidades: {country}",
       "seeAllCities": "As {count} cidades em {country}",
       "cities": "{count, plural, one {# cidade} other {# cidades}}"
     },

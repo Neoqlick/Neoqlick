@@ -1985,6 +1985,11 @@
       "mapLabel": "Mapa de los lugares de {city}",
       "firstReviewInvite": "{count, plural, one {# lugar de aquí no tiene valoraciones todavía. Sé el primero en escribir una.} other {# lugares de aquí no tienen valoraciones todavía. Sé el primero en escribir una.}}",
       "firstReviewLink": "Empieza por {name}",
+      "contentGroupingTitle": "Cómo se agrupan los lugares",
+      "contentSafetyTitle": "Seguridad y respeto",
+      "contentFaqTitle": "Preguntas frecuentes",
+      "contentNearbyTitle": "Ciudades cercanas",
+      "contentOthersTitle": "Otras ciudades de {country}",
       "seeAllCities": "Las {count} ciudades de {country}",
       "cities": "{count, plural, one {# ciudad} other {# ciudades}}"
     },

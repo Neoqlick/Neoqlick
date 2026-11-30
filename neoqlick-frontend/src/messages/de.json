@@ -537,6 +537,11 @@
       "mapLabel": "Karte der Orte in {city}",
       "firstReviewInvite": "{count, plural, one {# Ort hier hat noch keine Bewertung. Schreib die erste.} other {# Orte hier haben noch keine Bewertung. Schreib die erste.}}",
       "firstReviewLink": "Fang mit {name} an",
+      "contentGroupingTitle": "Wie die Orte gruppiert sind",
+      "contentSafetyTitle": "Sicherheit und Respekt",
+      "contentFaqTitle": "Häufige Fragen",
+      "contentNearbyTitle": "Städte in der Nähe",
+      "contentOthersTitle": "Weitere Städte: {country}",
       "seeAllCities": "Alle {count} Städte in {country}",
       "cities": "{count, plural, one {# Stadt} other {# Städte}}"
     },

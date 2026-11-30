@@ -1985,6 +1985,11 @@
       "mapLabel": "Map of the spots in {city}",
       "firstReviewInvite": "{count, plural, one {# spot here has no reviews yet. Be the first to write one.} other {# spots here have no reviews yet. Be the first to write one.}}",
       "firstReviewLink": "Start with {name}",
+      "contentGroupingTitle": "How the places are grouped",
+      "contentSafetyTitle": "Safety and respect",
+      "contentFaqTitle": "Frequently asked questions",
+      "contentNearbyTitle": "Nearby cities",
+      "contentOthersTitle": "Other cities in {country}",
       "seeAllCities": "All {count} cities in {country}",
       "cities": "{count, plural, one {# city} other {# cities}}"
     },
