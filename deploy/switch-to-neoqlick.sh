@@ -264,6 +264,7 @@ trap on_error EXIT
 BACKUP_DIR="$STATE_DIR/switch-$STAMP"
 log "Switching the sites (originals saved in $BACKUP_DIR)"
 install -d -m 700 "$STATE_DIR" "$BACKUP_DIR"
+ensure_log_dir
 PHASE=switching
 # admin first: it is new, so nothing that serves traffic changes yet.
 ORDERED="$(mktemp)"
@@ -300,6 +301,8 @@ while IFS='|' read -r name template app names; do
     echo "$name: new site, certificate issued"
   fi
   grep -q 'listen .*443' "$site" || fail "$name's site has no TLS listener after certbot"
+  # certbot's port 80 block has no log lines: Swipe's Flash paths must not reach the common log.
+  if [ "$app" = swipe ]; then quiet_redirect_block "$site"; fi
 done <"$ORDERED"
 rm -f "$ORDERED"
 reload_nginx || fail "nginx -t refused the sites"

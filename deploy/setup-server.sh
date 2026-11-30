@@ -21,6 +21,8 @@
 #   5. The GitHub Actions deploy key in ~nqadmin/.ssh/authorized_keys, pinned to deploy/ci-deploy.sh.
 #   6. The firewall for coturn (video chat's TURN): 3479/tcp+udp and 49500-49740/udp, when ufw is
 #      active; otherwise it prints the rules to open in OVH's network firewall.
+#   7. Nginx's logs for Neoqlick's own sites: /var/log/nginx/neoqlick (made before any reload) and
+#      /etc/logrotate.d/neoqlick-nginx for that folder only, 14 daily rotations (no server-wide drop-in).
 #
 # Options: --server-ip IP (else the address of the default route's interface).
 # Safe to run again: a variable already in .env is kept (only missing ones are added), the user,
@@ -54,7 +56,7 @@ while [ $# -gt 0 ]; do
       DEPLOY_PUBKEY="$(head -n 1 "$1")"
       ;;
     -h | --help)
-      sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -269,6 +271,63 @@ else
   echo "allow: TCP 3479, UDP 3479 and UDP 49500-49740 from anywhere."
 fi
 
+# --- 7. Nginx logs ------------------------------------------------------------------------------------
+log "Nginx logs of Neoqlick's sites"
+# Each Neoqlick site writes /var/log/nginx/neoqlick/<host>.access.log and .error.log (deploy/nginx/*.template),
+# so the folder must exist before any reload. Rotation covers THAT folder only: no server-wide drop-in,
+# which would change other projects' logs on this shared server.
+LOG_DIR=/var/log/nginx/neoqlick
+LOGROTATE=/etc/logrotate.d/neoqlick-nginx
+# Nginx's workers reopen their logs by path as the user of nginx.conf's `user` directive (www-data on
+# Debian and Ubuntu), so the folder belongs to root with that user's group, mode 750, and the new log
+# files after each rotation belong to that user. The same rule is in deploy/nginx-lib.sh (ensure_log_dir).
+LOG_USER="$(sed -n 's/^[[:space:]]*user[[:space:]][[:space:]]*\([A-Za-z0-9_.-]*\).*/\1/p' "${NGINX_CONF:-/etc/nginx/nginx.conf}" 2>/dev/null | head -n 1)"
+if [ -z "$LOG_USER" ]; then
+  for candidate in www-data nginx nobody; do
+    if id "$candidate" >/dev/null 2>&1; then LOG_USER="$candidate" && break; fi
+  done
+fi
+id "$LOG_USER" >/dev/null 2>&1 || fail "can't tell which user Nginx's workers run as (set 'user' in nginx.conf)"
+LOG_GROUP="$(id -gn "$LOG_USER")"
+act install -d -o root -g "$LOG_GROUP" -m 750 "$LOG_DIR"
+if [ "$DRY_RUN" -eq 0 ]; then
+  chown "root:$LOG_GROUP" "$LOG_DIR"
+  chmod 750 "$LOG_DIR"
+  for existing in "$LOG_DIR"/*.log; do
+    if [ -e "$existing" ]; then chown -h "$LOG_USER" "$existing"; fi
+  done
+fi
+# The master process is told to reopen the files with USR1 on its pid file: that doesn't re-read
+# anybody's configuration, so another project's broken site can't make the rotation fail.
+ROTATE_CONF="$(
+  sed -e "s|@DIR@|$LOG_DIR|g" -e "s|@USER@|$LOG_USER|g" -e "s|@GROUP@|$LOG_GROUP|g" <<'EOF'
+@DIR@/*.log {
+    daily
+    rotate 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    sharedscripts
+    create 0640 @USER@ @GROUP@
+    postrotate
+        for pidfile in /run/nginx.pid /var/run/nginx.pid; do
+            if [ -f "$pidfile" ]; then kill -USR1 "$(cat "$pidfile")" 2>/dev/null || true; fi
+        done
+    endscript
+}
+EOF
+)"
+if [ "$DRY_RUN" -eq 1 ]; then
+  echo "would write $LOGROTATE (14 daily rotations of $LOG_DIR/*.log only; owner $LOG_USER:$LOG_GROUP)"
+elif [ -f "$LOGROTATE" ] && [ "$(cat "$LOGROTATE")" = "$ROTATE_CONF" ]; then
+  echo "$LOGROTATE is already in place."
+else
+  printf '%s\n' "$ROTATE_CONF" >"$LOGROTATE.new"
+  chmod 644 "$LOGROTATE.new"
+  mv "$LOGROTATE.new" "$LOGROTATE"
+  echo "Wrote $LOGROTATE."
+fi
 echo
 if [ "$DRY_RUN" -eq 1 ]; then
   echo "Dry run: nothing was changed."

@@ -12,7 +12,12 @@ keep_days="${BACKUP_KEEP_DAYS:-14}"
 
 while true; do
   file="/backups/neoqlick-$(date -u +%Y%m%dT%H%M%SZ).dump"
-  if pg_dump --format=custom --file="$file.tmp"; then
+  # Swipe's Flash and Now tables whose rows must not outlive their end are dumped without their
+  # data (architecture 6.2.1.14); `swipe_held_cases` stays in. A pattern that matches no table (the
+  # tables do not exist before their migration) is not an error for pg_dump.
+  if pg_dump --format=custom --file="$file.tmp" \
+    --exclude-table-data=swipe_availabilities --exclude-table-data=swipe_now_choices \
+    --exclude-table-data=swipe_flash_views --exclude-table-data=swipe_flash_reactions; then
     mv "$file.tmp" "$file"
     echo "backup written: $file ($(du -h "$file" | cut -f1))"
     # Old dumps are only removed after a new one succeeded, so a failing database never leaves the

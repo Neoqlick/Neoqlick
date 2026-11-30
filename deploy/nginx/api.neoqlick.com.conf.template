@@ -7,6 +7,9 @@ server {
     listen 80;
     listen [::]:80;
     server_name api.neoqlick.com;
+    # This site's own logs; the folder is made by setup-server.sh (README, "Logs"), before any reload.
+    access_log /var/log/nginx/neoqlick/@HOST@.access.log;
+    error_log /var/log/nginx/neoqlick/@HOST@.error.log;
     # HTTP/2 on the TLS listener certbot adds (nginx >= 1.25).
     http2 on;
 
