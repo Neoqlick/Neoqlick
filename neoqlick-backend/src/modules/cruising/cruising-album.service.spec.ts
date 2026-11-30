@@ -124,6 +124,26 @@ describe('CruisingAlbumService (decision 99)', () => {
     await expect(service.share(ME, 'beach_guy', NOW)).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('answers 404, and tells nobody, when the store refuses the grant (blocked since)', async () => {
+    const { service, media, push, notifications } = build();
+    media.grant.mockResolvedValueOnce(null);
+    await expect(service.share(ME, 'beach_guy', NOW)).rejects.toThrow(NotFoundException);
+    await service.settled();
+    expect(push.notify).not.toHaveBeenCalled();
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it('leaves out of the grants a person who blocked me or I blocked', async () => {
+    const { service, media, repo } = build();
+    repo.hiddenIds.mockResolvedValueOnce([THEM]);
+    const at = new Date('2026-11-16T10:00:00Z');
+    media.grantsOf.mockResolvedValueOnce([
+      [{ granteeId: THEM, createdAt: at, grantee: person('beach_guy') }],
+      [{ ownerId: THEM, createdAt: at, owner: person('beach_guy') }],
+    ]);
+    expect(await service.grants(ME, NOW)).toEqual({ given: [], received: [] });
+  });
+
   it('revokes, whether shared or not', async () => {
     const { service, media } = build();
     await service.revoke(ME, 'beach_guy');

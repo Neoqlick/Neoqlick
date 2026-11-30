@@ -234,6 +234,10 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
         if (readAt && readAt >= conversation.lastMessageAt) continue;
         // Told already, and they haven't read since.
         if (notifiedAt && (!readAt || notifiedAt > readAt)) continue;
+        // Blocked either way: nothing to tell (and not marked, so nothing is owed later).
+        if (await this.repository.isBlockedBetween(conversation.userAId, conversation.userBId)) {
+          continue;
+        }
         await this.repository.markNotified(conversation, reader, now);
         if (await this.notifyUnread(reader, now)) sent += 1;
       }
@@ -566,20 +570,30 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
 
   // ---- Conversations -----------------------------------------------------------------------------
 
-  /** A conversation I am in, and who the other person is; 404 otherwise. */
-  private async mine(userId: string, conversationId: string) {
+  /**
+   * A conversation I am in, and who the other person is; 404 otherwise, and for a block either way
+   * (if one survived, it is as if it did not exist) unless `allowBlocked`: leaving it and blocking
+   * again stay possible, so nobody is stuck with it.
+   */
+  private async mine(userId: string, conversationId: string, allowBlocked = false) {
     const conversation = await this.repository.findConversation(conversationId);
     if (!conversation || (conversation.userAId !== userId && conversation.userBId !== userId)) {
       throw new NotFoundException('Conversation not found');
     }
     const partnerId = conversation.userAId === userId ? conversation.userBId : conversation.userAId;
+    if (!allowBlocked && (await this.repository.isBlockedBetween(userId, partnerId))) {
+      throw new NotFoundException('Conversation not found');
+    }
     return { conversation, partnerId };
   }
 
   /** My conversations, latest first. */
   async conversations(userId: string): Promise<CruisingConversationView[]> {
     const me = await this.entered(userId);
-    const rows = await this.repository.conversationsOf(userId);
+    const hidden = new Set(await this.repository.hiddenIds(userId));
+    const rows = (await this.repository.conversationsOf(userId)).filter(
+      (row) => !hidden.has(row.userAId === userId ? row.userBId : row.userAId),
+    );
     const badges = await this.mediaRepository.badges(
       rows.map((row) => (row.userAId === userId ? row.userBId : row.userAId)),
     );
@@ -633,6 +647,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     }
     try {
       const created = await this.repository.createConversation(userId, target.userId);
+      if (!created) throw new NotFoundException('Member not found');
       return { id: created.id, created: true };
     } catch (error) {
       // Both opened it at the same moment: the other request created it.
@@ -690,6 +705,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
       }
     }
     const message = await this.repository.addMessage(conversation, userId, text, now);
+    if (!message) throw new NotFoundException('Conversation not found');
     // The other person's devices hear about it at once; the unread email still follows later.
     this.later(() => this.tellMessage(partnerId, userId, conversation.id, now), 'message push');
     return {
@@ -723,7 +739,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
   /** Leaving a conversation deletes it for both. */
   async deleteConversation(userId: string, conversationId: string): Promise<void> {
     await this.entered(userId);
-    const { conversation } = await this.mine(userId, conversationId);
+    const { conversation } = await this.mine(userId, conversationId, true);
     await this.repository.deleteConversation(conversation.id);
   }
 
@@ -755,7 +771,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
   /** Blocks the other person of a conversation: it is deleted and neither sees the other again. */
   async blockConversation(userId: string, conversationId: string): Promise<void> {
     await this.entered(userId);
-    const { partnerId } = await this.mine(userId, conversationId);
+    const { partnerId } = await this.mine(userId, conversationId, true);
     await this.safety.block(userId, partnerId, 'CRUISING');
   }
 

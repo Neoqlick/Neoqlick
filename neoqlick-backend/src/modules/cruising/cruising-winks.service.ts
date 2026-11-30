@@ -110,7 +110,9 @@ export class CruisingWinksService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-    await this.winksRepository.createWink(userId, target.userId, now);
+    if (!(await this.winksRepository.createWink(userId, target.userId, now))) {
+      throw new NotFoundException('Member not found');
+    }
     await this.notifications.notify(target.userId, 'WINK', { count: 1 }, now);
     await this.pushWink(target.userId);
   }

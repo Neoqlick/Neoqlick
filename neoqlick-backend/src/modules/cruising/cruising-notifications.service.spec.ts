@@ -227,6 +227,14 @@ describe('Cruising winks, visits and notifications', () => {
       expect(t.push.notify).toHaveBeenCalledWith('wink', [{ userId: OTHER, locale: 'es' }]);
     });
 
+    it('answers 404 and tells nobody when the store refuses the wink (blocked since)', async () => {
+      t.store.createWink.mockResolvedValue(null);
+      const error = await t.winks.wink(ME, 'pier_fan', NOW).catch((e: unknown) => e);
+      expect(status(error)).toBe(404);
+      expect(t.store.createNotifications).not.toHaveBeenCalled();
+      expect(t.push.notify).not.toHaveBeenCalled();
+    });
+
     it('changes nothing on a second wink the same day', async () => {
       t.store.winkedSince.mockResolvedValue(true);
       await t.winks.wink(ME, 'pier_fan', NOW);
