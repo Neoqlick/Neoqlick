@@ -3,14 +3,14 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdultEvents } from '../adult/adult-events.js';
 import type { AdultVerificationService } from '../adult/adult-verification.service.js';
 import type { CruisingNotificationsService } from './cruising-notifications.service.js';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import type { ActivityService } from '../activity/activity.service.js';
 import type { MailService } from '../mail/mail.service.js';
-import { dHash } from '../swipe/swipe-image.js';
+import { dHash, watermark } from '../swipe/swipe-image.js';
 import type { CruisingFfmpeg } from './cruising-ffmpeg.js';
 import type { CruisingMediaRepository } from './cruising-media.repository.js';
 import { CruisingMediaService } from './cruising-media.service.js';
@@ -192,6 +192,17 @@ async function status(promise: Promise<unknown>): Promise<number | 'ok'> {
 
 describe('CruisingMediaService', () => {
   let t: Awaited<ReturnType<typeof setup>>;
+
+  // The first text sharp draws on a fresh Windows machine took over 5 seconds in CI (later ones are
+  // milliseconds), so that first one gets its own time here.
+  beforeAll(async () => {
+    await watermark(
+      await sharp({ create: { width: 64, height: 64, channels: 3, background: '#000' } })
+        .webp()
+        .toBuffer(),
+      'warm up',
+    );
+  }, 60_000);
 
   beforeEach(async () => {
     t = await setup();
