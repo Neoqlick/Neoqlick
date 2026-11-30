@@ -63,13 +63,13 @@
   gap: var(--space-1);
   min-height: 44px;
   margin: calc(var(--space-3) * -1) 0 var(--space-1);
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
   text-decoration: none;
 }
 
 .back:hover {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 .eyebrow {
@@ -97,7 +97,7 @@
   margin-top: var(--space-3);
   font-size: var(--text-lead);
   line-height: 1.5;
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .lead > p {

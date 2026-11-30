@@ -1,0 +1,55 @@
+.form {
+  min-width: 0;
+}
+
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.options {
+  display: inline-flex;
+  max-width: 100%;
+  gap: 0.15rem;
+  padding: 0.2rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+}
+
+.option {
+  min-width: 3rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.option:hover {
+  color: var(--link);
+}
+
+.option[aria-pressed='true'],
+.option[aria-pressed='true']:hover {
+  background: var(--inverse);
+  color: var(--on-inverse);
+}
+
+@media (forced-colors: active) {
+  .option[aria-pressed='true'] {
+    border: 2px solid CanvasText;
+  }
+}

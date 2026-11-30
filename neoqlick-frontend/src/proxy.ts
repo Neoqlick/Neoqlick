@@ -1,7 +1,7 @@
 /**
  * Next.js 16 proxy (formerly middleware): the hosts of neoqlick.com (portal, account, admin and
  * the three apps: `src/lib/hosts.ts`, `webapps.ts`), next-intl locale routing, token refresh and
- * route protection for /{locale}/admin and /{locale}/videochat/room. The refresh/forwarding
+ * route protection (`PROTECTED_PATH` in `src/lib/auth/constants.ts`). The refresh/forwarding
  * mechanics are documented and implemented in `src/lib/auth/refresh.ts`.
  */
 import createMiddleware from 'next-intl/middleware';

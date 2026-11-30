@@ -52,7 +52,8 @@ export function LocaleSwitcher({
       <details className={[styles.menu, className ?? ''].filter(Boolean).join(' ')}>
         <summary
           className={styles.summary}
-          aria-label={`${t('label')}: ${LOCALE_NAMES[locale as AppLocale]} (${locale})`}
+          // The name starts with the visible text ("en"), as WCAG 2.5.3 asks.
+          aria-label={`${locale}: ${t('label')}, ${LOCALE_NAMES[locale as AppLocale]}`}
         >
           <span lang={locale}>{locale}</span>
         </summary>
@@ -96,7 +97,7 @@ export function LocaleSwitcher({
             lang={l}
             className={[styles.option, active ? styles.active : ''].filter(Boolean).join(' ')}
             aria-current={active ? 'true' : undefined}
-            aria-label={t(l)}
+            aria-label={`${l}: ${t(l)}`}
           >
             {l}
           </Link>

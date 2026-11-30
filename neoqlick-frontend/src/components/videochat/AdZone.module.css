@@ -17,7 +17,7 @@
 }
 
 .label {
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-family: var(--font-family-mono);
   font-size: 0.7rem;
   letter-spacing: 0.08em;

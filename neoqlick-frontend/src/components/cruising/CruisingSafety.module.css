@@ -5,7 +5,7 @@
   font-family: var(--font-family-display);
   font-size: 1.75rem;
   font-weight: 700;
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -13,9 +13,9 @@
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);
-  border: 2px solid var(--color-brand);
+  border: 2px solid var(--link);
   border-radius: var(--radius-md);
-  background: var(--color-blush);
+  background: var(--surface-soft);
 }
 
 .timerActions {
@@ -48,9 +48,9 @@
   gap: var(--space-3);
   max-width: 40rem;
   padding: var(--space-3);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 .contactName {
@@ -64,8 +64,8 @@
   border-radius: 999px;
   font-size: var(--text-meta);
   font-weight: 600;
-  background: var(--color-blush);
-  color: var(--color-ink);
+  background: var(--surface-soft);
+  color: var(--text);
 }
 
 .statusACCEPTED {
@@ -74,8 +74,8 @@
 }
 
 .statusREFUSED {
-  background: var(--color-line);
-  color: var(--color-slate);
+  background: var(--line);
+  color: var(--text-muted);
 }
 
 .healthFacts {
@@ -96,9 +96,9 @@
   width: 100%;
   height: min(60dvh, 32rem);
   min-height: 20rem;
-  border: 1px solid var(--color-line-strong);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
-  background: var(--color-blush);
+  background: var(--surface-soft);
 }
 
 /* `div.`: see `.marker` in Cruising.module.css (Leaflet's display: block). */
@@ -129,9 +129,9 @@ div.centerMarker {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-4);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 .centerCard h4 {
@@ -163,4 +163,58 @@ div.centerMarker {
   margin: var(--space-4) 0 0;
   padding: 0;
   list-style: none;
+}
+
+/* Leaflet's own widgets follow the theme (the tiles stay light). */
+.centerMap :global(.leaflet-bar a) {
+  background-color: var(--surface-raised);
+  color: var(--text);
+  border-bottom-color: var(--line-strong);
+}
+
+.centerMap :global(.leaflet-bar a:hover) {
+  background-color: var(--surface-soft);
+  color: var(--link-strong);
+}
+
+.centerMap :global(.leaflet-bar a.leaflet-disabled) {
+  background-color: var(--surface-soft);
+  color: var(--text-muted);
+}
+
+.centerMap :global(.leaflet-bar a:focus-visible) {
+  outline-offset: -3px;
+}
+
+.centerMap:global(.leaflet-container) :global(a.leaflet-popup-close-button) {
+  color: var(--text-muted);
+}
+
+.centerMap:global(.leaflet-container) :global(a.leaflet-popup-close-button:hover),
+.centerMap:global(.leaflet-container) :global(a.leaflet-popup-close-button:focus) {
+  color: var(--text);
+}
+
+.centerMap :global(.leaflet-popup-content-wrapper),
+.centerMap :global(.leaflet-popup-tip) {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.centerMap:global(.leaflet-container) :global(.leaflet-control-attribution) {
+  background: color-mix(in srgb, var(--surface-raised) 85%, transparent);
+  color: var(--text-muted);
+}
+
+.centerMap :global(.leaflet-control-attribution a) {
+  color: var(--link-strong);
+}
+
+.centerMap:global(.leaflet-container) :global(.leaflet-popup-content a) {
+  color: var(--link-strong);
+}
+
+div.centerMarker:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
 }

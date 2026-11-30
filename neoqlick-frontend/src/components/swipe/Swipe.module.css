@@ -10,33 +10,33 @@
 }
 
 .hint {
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
   margin: 0;
 }
 
 .ok {
-  color: var(--color-ink);
-  background: var(--color-blush);
+  color: var(--text);
+  background: var(--surface-soft);
   border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-3);
   margin: 0;
 }
 
 .error {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   font-weight: 600;
   margin: 0;
 }
 
 .notice {
   text-align: center;
-  color: var(--color-slate);
+  color: var(--text-muted);
   margin: 0;
 }
 
 .inlineLink {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 /* Buttons */
@@ -67,14 +67,14 @@
 }
 
 .ghost {
-  background: var(--color-white);
-  color: var(--color-ink);
-  border-color: var(--color-line);
+  background: var(--surface-raised);
+  color: var(--text);
+  border-color: var(--line);
 }
 
 .danger {
-  background: var(--color-ink);
-  color: var(--color-white);
+  background: var(--inverse);
+  color: var(--on-inverse);
 }
 
 .primary:disabled,
@@ -87,7 +87,7 @@
 .reportLink {
   background: none;
   border: none;
-  color: var(--color-slate);
+  color: var(--text-muted);
   text-decoration: underline;
   font: inherit;
   font-size: var(--text-sm);
@@ -120,7 +120,7 @@
   max-height: 18rem;
   object-fit: contain;
   border-radius: var(--radius-md);
-  background: var(--color-surface-app);
+  background: var(--surface-app);
 }
 
 .consent {
@@ -148,8 +148,8 @@
 
 .card {
   position: relative;
-  background: var(--color-white);
-  border: 1px solid var(--color-line);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   overflow: hidden;
@@ -227,7 +227,7 @@
   font-family: var(--font-family-body);
   font-size: var(--text-ui);
   font-weight: 400;
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .chips {
@@ -243,13 +243,13 @@
   font-size: var(--text-meta);
   padding: 0.15rem 0.6rem;
   border-radius: var(--radius-pill);
-  background: var(--color-blush);
-  color: var(--color-brand-dark);
+  background: var(--surface-soft);
+  color: var(--link-strong);
 }
 
 .ref {
   font-size: var(--text-meta);
-  color: var(--color-slate);
+  color: var(--text-muted);
   margin: 0;
 }
 
@@ -268,12 +268,12 @@
   font-size: 1.8rem;
   line-height: 1;
   cursor: pointer;
-  border: 2px solid var(--color-line);
-  background: var(--color-white);
+  border: 2px solid var(--line);
+  background: var(--surface-raised);
 }
 
 .skip {
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .like {
@@ -290,8 +290,8 @@
 .empty:not(:has(> div)) {
   text-align: center;
   padding: var(--space-12) var(--space-4);
-  background: var(--color-white);
-  border: 1px dashed var(--color-line);
+  background: var(--surface-raised);
+  border: 1px dashed var(--line);
   border-radius: var(--radius-lg);
 }
 
@@ -305,7 +305,7 @@
 .keysHint {
   text-align: center;
   font-size: var(--text-meta);
-  color: var(--color-slate);
+  color: var(--text-muted);
   margin: 0;
 }
 
@@ -314,8 +314,8 @@
   gap: var(--space-2);
   padding: var(--space-4);
   border-radius: var(--radius-lg);
-  background: var(--color-blush);
-  border: 1.5px solid var(--color-brand);
+  background: var(--surface-soft);
+  border: 1.5px solid var(--link);
 }
 
 .match strong {
@@ -336,8 +336,8 @@
   display: grid;
   gap: var(--space-3);
   padding: var(--space-4);
-  border-top: 1px solid var(--color-line);
-  background: var(--color-surface-app);
+  border-top: 1px solid var(--line);
+  background: var(--surface-app);
 }
 
 .reportTitle {
@@ -368,7 +368,7 @@
 .detailsLabel textarea {
   font: inherit;
   padding: var(--space-2);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
 }
 
@@ -394,7 +394,7 @@
   aspect-ratio: 3 / 4;
   object-fit: cover;
   border-radius: var(--radius-md);
-  background: var(--color-surface-app);
+  background: var(--surface-app);
 }
 
 .status {
@@ -404,8 +404,8 @@
   padding: 0.1rem 0.5rem;
   border-radius: var(--radius-pill);
   justify-self: start;
-  background: var(--color-surface-app);
-  color: var(--color-slate);
+  background: var(--surface-app);
+  color: var(--text-muted);
 }
 
 .statusLIVE {
@@ -414,8 +414,8 @@
 }
 
 .statusPENDING {
-  background: var(--color-blush);
-  color: var(--color-brand-dark);
+  background: var(--surface-soft);
+  color: var(--link-strong);
 }
 
 .matchList {
@@ -431,15 +431,15 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3);
-  background: var(--color-white);
-  border: 1px solid var(--color-line);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  color: var(--color-ink);
+  color: var(--text);
   text-decoration: none;
 }
 
 .matchItem:hover {
-  border-color: var(--color-brand);
+  border-color: var(--link);
 }
 
 .avatar {
@@ -447,7 +447,7 @@
   height: 56px;
   border-radius: 50%;
   object-fit: cover;
-  background: var(--color-blush);
+  background: var(--surface-soft);
   flex: none;
 }
 
@@ -459,7 +459,7 @@
 }
 
 .matchText span {
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -507,7 +507,7 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);
-  background: var(--color-surface-app);
+  background: var(--surface-app);
   border-radius: var(--radius-md);
 }
 
@@ -524,8 +524,8 @@
   min-height: 16rem;
   max-height: 60dvh;
   overflow-y: auto;
-  background: var(--color-white);
-  border: 1px solid var(--color-line);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
 }
 
@@ -558,12 +558,12 @@
 }
 
 .theirs .bubble {
-  background: var(--color-surface-app);
+  background: var(--surface-app);
 }
 
 .time {
   font-size: 0.7rem;
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .compose {
@@ -577,7 +577,7 @@
   min-height: 44px;
   font: inherit;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-pill);
 }
 
@@ -622,7 +622,7 @@
 
 .bio {
   margin: 0;
-  color: var(--color-ink);
+  color: var(--text);
 }
 
 .undo,
@@ -633,16 +633,16 @@
   font-size: 1.3rem;
   line-height: 1;
   cursor: pointer;
-  border: 2px solid var(--color-line);
-  background: var(--color-white);
+  border: 2px solid var(--line);
+  background: var(--surface-raised);
 }
 
 .undo {
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .love {
-  color: var(--color-brand);
+  color: var(--link);
   border-color: var(--color-brand-light);
 }
 
@@ -664,8 +664,8 @@
 }
 
 .guard {
-  color: var(--color-ink);
-  background: var(--color-blush);
+  color: var(--text);
+  background: var(--surface-soft);
   border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-3);
   margin: 0;
@@ -677,9 +677,9 @@
   max-width: 40rem;
   margin: 0 auto var(--space-4);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 .album summary {

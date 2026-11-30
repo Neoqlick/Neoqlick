@@ -22,7 +22,8 @@
     "changeFile": "Mudar ficheiro",
     "dropFile": "ou larga-o aqui",
     "confirmType": "Escreve «{text}» para confirmar",
-    "showPassword": "Mostrar palavra-passe"
+    "showPassword": "Mostrar palavra-passe",
+    "loading": "A carregar"
   },
   "Error": {
     "eyebrow": "Erro",
@@ -141,6 +142,14 @@
     "label": "Idioma",
     "en": "English",
     "es": "Español"
+  },
+  "Theme": {
+    "label": "Tema",
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Escuro",
+    "title": "Aspeto",
+    "body": "Escolhe o aspeto do Neoqlick. «Sistema» segue o teu dispositivo. A escolha fica guardada neste navegador, para este site."
   },
   "Login": {
     "metaTitle": "Iniciar sessão",

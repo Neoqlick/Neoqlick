@@ -54,8 +54,8 @@
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-brand-light);
   border-radius: var(--radius-md);
-  background: var(--color-blush);
-  color: var(--color-ink);
+  background: var(--surface-soft);
+  color: var(--text);
   font-size: var(--text-sm);
   line-height: 1.45;
 }
@@ -78,13 +78,13 @@
 }
 
 .notice a {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .notice a:hover {
-  color: var(--color-ink);
+  color: var(--text);
 }
 
 /* Sections */
@@ -124,9 +124,9 @@
   gap: var(--space-2);
   align-content: start;
   padding: var(--space-5);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 .stepNumber {
@@ -153,7 +153,7 @@
 .step p,
 .feature p {
   margin: 0;
-  color: var(--color-slate);
+  color: var(--text-muted);
   line-height: 1.55;
 }
 
@@ -175,8 +175,8 @@
   gap: var(--space-3);
   padding: var(--space-4);
   border-radius: var(--radius-md);
-  background: var(--color-blush);
-  color: var(--color-ink);
+  background: var(--surface-soft);
+  color: var(--text);
   line-height: 1.5;
 }
 
@@ -185,7 +185,7 @@
   width: 1.5rem;
   height: 1.5rem;
   margin-top: 0.1rem;
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 /* Features: one column, two from 40rem, three from 64rem (never an uneven 4 + 2). */
@@ -211,9 +211,9 @@
   gap: var(--space-2);
   align-content: start;
   padding: var(--space-5);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 .featureMark {
@@ -234,9 +234,9 @@
 }
 
 .faqItem {
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--surface-raised);
 }
 
 .faqItem summary {
@@ -260,8 +260,8 @@
   flex: none;
   width: 0.5rem;
   height: 0.5rem;
-  border-right: 2px solid var(--color-brand-dark);
-  border-bottom: 2px solid var(--color-brand-dark);
+  border-right: 2px solid var(--link-strong);
+  border-bottom: 2px solid var(--link-strong);
   transform: rotate(45deg);
   transition: transform var(--transition-fast);
 }
@@ -274,7 +274,7 @@
   max-width: var(--measure);
   margin: 0;
   padding: 0 var(--space-4) var(--space-4);
-  color: var(--color-slate);
+  color: var(--text-muted);
   line-height: 1.55;
 }
 
@@ -291,13 +291,13 @@
   justify-items: start;
   padding: var(--space-6);
   border-radius: var(--radius-lg);
-  background: var(--color-blush);
+  background: var(--surface-soft);
 }
 
 .join p {
   margin: 0;
   max-width: var(--measure);
-  color: var(--color-slate);
+  color: var(--text-muted);
   line-height: 1.55;
 }
 
@@ -310,12 +310,12 @@
 }
 
 .takedown a {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 /* A quiet note under the hero's buttons (Videochat: where the sign-up link leads). */
 .note {
   margin: var(--space-3) 0 0;
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
 }

@@ -7,7 +7,7 @@
  *   something useful without a connection. Pages, the API, the BFF routes and members' photos are
  *   never cached: they are personal or change all the time.
  */
-const CACHE = 'neoqlick-cruising-shell-v1';
+const CACHE = 'neoqlick-cruising-shell-v2';
 const OFFLINE_URL = '/cruising-offline.html';
 const SHELL = [
   OFFLINE_URL,

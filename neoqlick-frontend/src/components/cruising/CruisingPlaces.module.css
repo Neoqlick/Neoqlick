@@ -55,17 +55,17 @@
 }
 
 .countryHead a {
-  color: var(--color-ink);
-  text-decoration-color: var(--color-line-strong);
+  color: var(--text);
+  text-decoration-color: var(--line-strong);
   text-underline-offset: 0.2em;
 }
 
 .countryHead a:hover {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 .countryCount {
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-family: var(--font-family-body);
   font-size: var(--text-ui);
   font-weight: 400;
@@ -114,7 +114,7 @@ li.tile {
 
 .tile:hover,
 .placeCard:hover {
-  border-color: var(--color-brand);
+  border-color: var(--link);
 }
 
 .tileName {
@@ -123,7 +123,7 @@ li.tile {
 
 .tileCount {
   flex: none;
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-ui);
 }
 
@@ -141,7 +141,7 @@ li.tile {
 }
 
 .cover:hover {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 .cover:focus-visible {
@@ -149,12 +149,12 @@ li.tile {
 }
 
 .cover:focus-visible::after {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--text);
   outline-offset: 2px;
 }
 
 .moreCities {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   font-size: var(--text-ui);
   font-weight: 600;
 }
@@ -185,20 +185,20 @@ li.tile {
   align-items: center;
   min-height: 44px;
   padding: 0 var(--space-4);
-  border: 1.5px solid var(--color-line-strong);
+  border: 1.5px solid var(--line-strong);
   border-radius: var(--radius-pill);
-  background: var(--color-white);
-  color: var(--color-ink);
+  background: var(--surface-raised);
+  color: var(--text);
   font-size: var(--text-ui);
   text-decoration: none;
 }
 
 .filterLink:hover {
-  border-color: var(--color-brand);
+  border-color: var(--link);
 }
 
 .filterLink:focus-visible {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--text);
   outline-offset: 2px;
 }
 
@@ -228,8 +228,8 @@ li.tile {
   margin: var(--space-2) 0 0;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  background: var(--color-blush);
-  color: var(--color-ink);
+  background: var(--surface-soft);
+  color: var(--text);
   font-size: var(--text-ui);
 }
 
@@ -239,7 +239,7 @@ li.tile {
 
 /* A spot with active safety alerts (members who have entered only). */
 .alertNote {
-  color: var(--color-warning);
+  color: var(--warning);
   font-size: var(--text-ui);
   font-weight: 600;
 }

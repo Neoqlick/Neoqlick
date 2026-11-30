@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { NEOQLICK_EXOCLICK_VERIFICATION } from '@/lib/neoqlick-exoclick';
 import type { ReactNode } from 'react';
@@ -56,8 +56,6 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
     appleWebApp: { capable: true, title: 'Videochat', statusBarStyle: 'default' },
   };
 }
-
-export const viewport: Viewport = { themeColor: '#ffffff' };
 
 /** The video chat's own frame (videochat.neoqlick.com): Neoqlick's light colours, no site header or footer. */
 export default async function VideochatLayout({ children, params }: LayoutProps) {

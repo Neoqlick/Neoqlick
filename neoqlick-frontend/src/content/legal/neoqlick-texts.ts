@@ -78,7 +78,7 @@ const en: NeoqlickTexts = {
       ],
       [
         'Cookies and storage',
-        'We only use the cookies the account needs to work: the session cookies (httpOnly, only for the host you are on, never shared between hosts) and a short-lived one while signing in. There are no advertising or tracking cookies on this website; its visit statistics are cookieless and anonymous. The apps with ads (Swipe, Videochat) say what their ad provider does in their own policies.',
+        'We only use the cookies the account needs to work: the session cookies (httpOnly, only for the host you are on, never shared between hosts), a short-lived one while signing in and, only if you choose a light or dark theme, `neoqlick_theme`, which just remembers that choice for a year. There are no advertising or tracking cookies on this website; its visit statistics are cookieless and anonymous. The apps with ads (Swipe, Videochat) say what their ad provider does in their own policies.',
       ],
       [
         'How long',
@@ -193,7 +193,7 @@ const es: NeoqlickTexts = {
       ],
       [
         'Cookies y almacenamiento',
-        'Solo usamos las cookies que la cuenta necesita para funcionar: las de sesión (httpOnly, solo para el sitio en el que estás, nunca compartidas entre sitios) y una de corta duración al iniciar sesión. No hay cookies publicitarias ni de seguimiento en este sitio web; sus estadísticas de visitas no usan cookies y son anónimas. Las apps con anuncios (Swipe, Videochat) explican en sus propias políticas lo que hace su proveedor de publicidad.',
+        'Solo usamos las cookies que la cuenta necesita para funcionar: las de sesión (httpOnly, solo para el sitio en el que estás, nunca compartidas entre sitios), una de corta duración al iniciar sesión y, solo si eliges el tema claro u oscuro, `neoqlick_theme`, que únicamente recuerda esa elección durante un año. No hay cookies publicitarias ni de seguimiento en este sitio web; sus estadísticas de visitas no usan cookies y son anónimas. Las apps con anuncios (Swipe, Videochat) explican en sus propias políticas lo que hace su proveedor de publicidad.',
       ],
       [
         'Durante cuánto tiempo',
@@ -308,7 +308,7 @@ const fr: NeoqlickTexts = {
       ],
       [
         'Cookies et stockage',
-        'Nous n’utilisons que les cookies nécessaires au fonctionnement du compte : les cookies de session (httpOnly, propres à l’hôte où vous vous trouvez, jamais partagés entre hôtes) et un cookie de courte durée pendant la connexion. Il n’y a ni cookie publicitaire ni cookie de suivi sur ce site ; ses statistiques de visite n’utilisent pas de cookies et sont anonymes. Les applications avec publicité (Swipe, Videochat) précisent dans leurs propres politiques ce que fait leur fournisseur de publicité.',
+        'Nous n’utilisons que les cookies nécessaires au fonctionnement du compte : les cookies de session (httpOnly, propres à l’hôte où vous vous trouvez, jamais partagés entre hôtes), un cookie de courte durée pendant la connexion et, uniquement si vous choisissez le thème clair ou sombre, `neoqlick_theme`, qui ne fait que mémoriser ce choix pendant un an. Il n’y a ni cookie publicitaire ni cookie de suivi sur ce site ; ses statistiques de visite n’utilisent pas de cookies et sont anonymes. Les applications avec publicité (Swipe, Videochat) précisent dans leurs propres politiques ce que fait leur fournisseur de publicité.',
       ],
       [
         'Combien de temps',
@@ -423,7 +423,7 @@ const de: NeoqlickTexts = {
       ],
       [
         'Cookies und Speicher',
-        'Wir verwenden nur die Cookies, die das Konto zum Funktionieren braucht: die Sitzungs-Cookies (httpOnly, nur für den jeweiligen Host, nie zwischen Hosts geteilt) und ein kurzlebiges Cookie während der Anmeldung. Auf dieser Website gibt es keine Werbe- oder Tracking-Cookies; ihre Besucherstatistik arbeitet ohne Cookies und anonym. Die Apps mit Werbung (Swipe, Videochat) erklären in ihren eigenen Erklärungen, was ihr Werbeanbieter tut.',
+        'Wir verwenden nur die Cookies, die das Konto zum Funktionieren braucht: die Sitzungs-Cookies (httpOnly, nur für den jeweiligen Host, nie zwischen Hosts geteilt), ein kurzlebiges Cookie während der Anmeldung und, nur wenn Sie das helle oder dunkle Design wählen, `neoqlick_theme`, das sich lediglich diese Wahl ein Jahr lang merkt. Auf dieser Website gibt es keine Werbe- oder Tracking-Cookies; ihre Besucherstatistik arbeitet ohne Cookies und anonym. Die Apps mit Werbung (Swipe, Videochat) erklären in ihren eigenen Erklärungen, was ihr Werbeanbieter tut.',
       ],
       [
         'Wie lange',
@@ -538,7 +538,7 @@ const it: NeoqlickTexts = {
       ],
       [
         'Cookie e archiviazione',
-        'Usiamo solo i cookie necessari al funzionamento dell’account: quelli di sessione (httpOnly, solo per l’host in cui ti trovi, mai condivisi tra host) e uno di breve durata durante l’accesso. Su questo sito non ci sono cookie pubblicitari né di tracciamento; le sue statistiche di visita non usano cookie e sono anonime. Le app con pubblicità (Swipe, Videochat) spiegano nelle proprie informative cosa fa il loro fornitore pubblicitario.',
+        'Usiamo solo i cookie necessari al funzionamento dell’account: quelli di sessione (httpOnly, solo per l’host in cui ti trovi, mai condivisi tra host), uno di breve durata durante l’accesso e, solo se scegli il tema chiaro o scuro, `neoqlick_theme`, che ricorda soltanto quella scelta per un anno. Su questo sito non ci sono cookie pubblicitari né di tracciamento; le sue statistiche di visita non usano cookie e sono anonime. Le app con pubblicità (Swipe, Videochat) spiegano nelle proprie informative cosa fa il loro fornitore pubblicitario.',
       ],
       [
         'Per quanto tempo',
@@ -653,7 +653,7 @@ const pt: NeoqlickTexts = {
       ],
       [
         'Cookies e armazenamento',
-        'Só usamos os cookies de que a conta precisa para funcionar: os de sessão (httpOnly, apenas para o sítio em que estás, nunca partilhados entre sítios) e um de curta duração durante o início de sessão. Neste sítio não há cookies publicitários nem de seguimento; as suas estatísticas de visitas não usam cookies e são anónimas. As aplicações com anúncios (Swipe, Videochat) explicam nas suas próprias políticas o que faz o seu fornecedor de publicidade.',
+        'Só usamos os cookies de que a conta precisa para funcionar: os de sessão (httpOnly, apenas para o sítio em que estás, nunca partilhados entre sítios), um de curta duração durante o início de sessão e, só se escolheres o tema claro ou escuro, `neoqlick_theme`, que apenas se lembra dessa escolha durante um ano. Neste sítio não há cookies publicitários nem de seguimento; as suas estatísticas de visitas não usam cookies e são anónimas. As aplicações com anúncios (Swipe, Videochat) explicam nas suas próprias políticas o que faz o seu fornecedor de publicidade.',
       ],
       [
         'Durante quanto tempo',

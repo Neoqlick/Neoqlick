@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { NEOQLICK_EXOCLICK_VERIFICATION } from '@/lib/neoqlick-exoclick';
 import type { ReactNode } from 'react';
@@ -51,9 +51,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   };
 }
 
-export const viewport: Viewport = { themeColor: '#ffffff' };
-
-/** Swipe's own frame (swipe.neoqlick.com): light colours and the Neoqlick logo, no site header. */
+/** Swipe's own frame (swipe.neoqlick.com): its colours and the Neoqlick logo, no site header. */
 export default async function SwipeLayout({ children, params }: LayoutProps) {
   const locale = resolveLocale((await params).locale);
   setRequestLocale(locale);

@@ -4,12 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1a1033" media="(prefers-color-scheme: dark)" />
     <title>You're offline · Cruising</title>
     <link rel="icon" href="/neoqlick/svg/favicon.svg" type="image/svg+xml" />
     <style>
       :root {
-        color-scheme: light;
+        color-scheme: light dark;
       }
       body {
         margin: 0;
@@ -17,7 +18,7 @@
         display: grid;
         place-items: center;
         background: #ffffff;
-        color: #14101f;
+        color: #160f2b;
         font-family:
           'IBM Plex Sans',
           system-ui,
@@ -37,25 +38,25 @@
       }
       h1 {
         margin: 1rem 0 0.5rem;
-        font-family: 'Space Grotesk', system-ui, sans-serif;
+        font-family: Montserrat, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
         font-size: 1.6rem;
       }
       p {
         margin: 0 0 1rem;
-        color: #5c5768;
+        color: #4a4560;
       }
       a {
         display: inline-block;
         margin-top: 0.5rem;
         padding: 0.65rem 1.25rem;
         border-radius: 999px;
-        background: #a80f5e;
+        background: #7c3aed;
         color: #ffffff;
         font-weight: 600;
         text-decoration: none;
       }
       a:focus-visible {
-        outline: 3px solid #14101f;
+        outline: 3px solid #160f2b;
         outline-offset: 2px;
       }
       hr {
@@ -63,6 +64,23 @@
         width: 4rem;
         border: 0;
         border-top: 1px solid #eee8ef;
+      }
+      /* This page is served from the service worker's cache, which cannot read the theme cookie:
+         it follows the system. */
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #1a1033;
+          color: #f1ecfd;
+        }
+        p {
+          color: #cfc7e3;
+        }
+        a:focus-visible {
+          outline-color: #c4b5fd;
+        }
+        hr {
+          border-top-color: #34285a;
+        }
       }
     </style>
   </head>

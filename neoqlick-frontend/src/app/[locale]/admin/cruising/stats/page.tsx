@@ -131,7 +131,7 @@ export default async function AdminCruisingStatsPage({ params }: PageProps) {
             series={[
               {
                 label: t('members'),
-                color: 'var(--color-brand)',
+                color: 'var(--link)',
                 values: values((w) => w.members),
               },
             ]}
@@ -142,9 +142,7 @@ export default async function AdminCruisingStatsPage({ params }: PageProps) {
           <BarChart
             title={t('activeChart')}
             {...chart}
-            series={[
-              { label: t('active'), color: 'var(--color-ink)', values: values((w) => w.active) },
-            ]}
+            series={[{ label: t('active'), color: 'var(--text)', values: values((w) => w.active) }]}
           />
         </section>
         <section className={styles.panel}>
@@ -155,7 +153,7 @@ export default async function AdminCruisingStatsPage({ params }: PageProps) {
             series={[
               {
                 label: t('spotsLive'),
-                color: 'var(--color-brand)',
+                color: 'var(--link)',
                 values: values((w) => w.spots.live),
               },
               {
@@ -165,7 +163,7 @@ export default async function AdminCruisingStatsPage({ params }: PageProps) {
               },
               {
                 label: t('spotsRejected'),
-                color: 'var(--color-slate)',
+                color: 'var(--text-muted)',
                 values: values((w) => w.spots.rejected),
               },
             ]}
@@ -179,15 +177,15 @@ export default async function AdminCruisingStatsPage({ params }: PageProps) {
             series={[
               {
                 label: t('checkIns'),
-                color: 'var(--color-brand)',
+                color: 'var(--link)',
                 values: values((w) => w.checkIns),
               },
               {
                 label: t('meetups'),
-                color: 'var(--color-brand-dark)',
+                color: 'var(--link-strong)',
                 values: values((w) => w.meetups),
               },
-              { label: t('media'), color: 'var(--color-slate)', values: values((w) => w.media) },
+              { label: t('media'), color: 'var(--text-muted)', values: values((w) => w.media) },
             ]}
           />
         </section>
@@ -199,7 +197,7 @@ export default async function AdminCruisingStatsPage({ params }: PageProps) {
             series={[
               {
                 label: t('messages'),
-                color: 'var(--color-ink)',
+                color: 'var(--text)',
                 values: values((w) => w.messages),
               },
               {
@@ -218,12 +216,12 @@ export default async function AdminCruisingStatsPage({ params }: PageProps) {
             series={[
               {
                 label: t('reportsOpened'),
-                color: 'var(--color-brand-dark)',
+                color: 'var(--link-strong)',
                 values: values((w) => w.reportsOpened),
               },
               {
                 label: t('takedowns'),
-                color: 'var(--color-slate)',
+                color: 'var(--text-muted)',
                 values: values((w) => w.takedowns),
               },
             ]}

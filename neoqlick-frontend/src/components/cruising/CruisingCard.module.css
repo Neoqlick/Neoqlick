@@ -11,10 +11,10 @@
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-4);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--color-white);
-  color: var(--color-ink);
+  background: var(--surface-raised);
+  color: var(--text);
 }
 
 /* Beats a child's own single-class margin (`.star`, `.spotMeta`…). */
@@ -30,13 +30,13 @@
 
 /* Something new (an unread conversation or notification). */
 .unread {
-  border-color: var(--color-brand);
-  background: var(--color-blush);
+  border-color: var(--link);
+  background: var(--surface-soft);
 }
 
 /* Fuchsia on blush is under 4.5:1: links on an unread card use the darker fuchsia. */
 .unread a {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 .title {
@@ -50,7 +50,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
 }
 

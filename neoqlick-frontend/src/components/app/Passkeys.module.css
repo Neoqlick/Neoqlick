@@ -7,7 +7,7 @@
 }
 
 .muted {
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .manage {
@@ -16,7 +16,7 @@
 
 .manage > summary {
   cursor: pointer;
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
   font-size: var(--text-sm);
 }
 
