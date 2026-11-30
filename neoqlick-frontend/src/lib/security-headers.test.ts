@@ -1,3 +1,4 @@
+import { getScriptNonceFromHeaders } from 'next/dist/server/app-render/get-script-nonce-from-header';
 import { describe, expect, it } from 'vitest';
 import {
   cspHeaders,
@@ -104,7 +105,7 @@ describe('strictCsp', () => {
 
 describe('previousCsp', () => {
   it('keeps inline scripts but everything else of the strict policy', () => {
-    const policy = parse(previousCsp(context('cruising')));
+    const policy = parse(previousCsp(context('cruising'), 'abc'));
     expect(policy['script-src']).toEqual([
       "'self'",
       "'unsafe-inline'",
@@ -112,6 +113,25 @@ describe('previousCsp', () => {
     ]);
     expect(policy['frame-ancestors']).toEqual(["'none'"]);
     expect(policy['report-uri']).toBeUndefined();
+  });
+
+  it('carries the nonce where Next.js looks first, outside `script-src`', () => {
+    const nonce = makeNonce();
+    // Next.js' own lookup, on the response headers it copies over the request's.
+    for (const app of [null, ...WEBAPPS, 'account', 'admin']) {
+      for (const enforce of [true, false]) {
+        const sent = Object.fromEntries(
+          Object.entries(cspHeaders(context(app), nonce, enforce)).map(([name, value]) => [
+            name.toLowerCase(),
+            value,
+          ]),
+        );
+        expect(getScriptNonceFromHeaders(sent)).toBe(nonce);
+      }
+    }
+    expect(parse(previousCsp(context(null), nonce))['script-src']).not.toContain(
+      `'nonce-${nonce}'`,
+    );
   });
 });
 
