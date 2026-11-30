@@ -923,6 +923,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
     let reportedId: string;
     let photoId: string | null = null;
+    let hide = false;
     let transcript: { from: 'reporter' | 'reported'; text: string; at: string }[] = [];
 
     if (input.photoId) {
@@ -932,9 +933,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       }
       reportedId = photo.ownerId;
       photoId = photo.id;
-      if (photo.status === 'LIVE' && HIDE_AT_ONCE.includes(input.reason)) {
-        await this.repository.hidePhotoIf(photo.id, ['LIVE']);
-      }
+      hide = HIDE_AT_ONCE.includes(input.reason);
       // The reporter doesn't see it again.
       await this.repository.vote(userId, photo, false);
     } else {
@@ -959,6 +958,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       transcript,
       createdAt: now,
     });
+    // After the case exists, so that closing another one at this moment sees it and keeps it hidden.
+    if (hide && photoId) await this.repository.hidePhotoIf(photoId, ['LIVE']);
     if (input.reason === 'MINOR') this.alert('minor-report', report.id);
   }
 
@@ -968,9 +969,6 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     if (input.website) return { id: '00000000-0000-0000-0000-000000000000' };
     const ref = input.photoRef ? normalizeRef(input.photoRef) : '';
     const photo = ref.length >= 6 ? await this.repository.findPhotoByRef(ref) : null;
-    if (photo && (photo.status === 'LIVE' || photo.status === 'PENDING')) {
-      await this.repository.hidePhotoIf(photo.id, ['LIVE', 'PENDING']);
-    }
     const request = await this.repository.createTakedown({
       email: input.email,
       photoRef: input.photoRef || null,
@@ -980,6 +978,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       locale: toDbLocale(input.locale),
       createdAt: now,
     });
+    // After the request exists, so that closing another one at this moment sees it.
+    if (photo) await this.repository.hidePhotoIf(photo.id, ['LIVE', 'PENDING']);
     this.alert('takedown', request.id);
     this.sendMail(
       takedownEmail(input.email, input.locale, 'received', request.id, null, this.config.siteUrl),
