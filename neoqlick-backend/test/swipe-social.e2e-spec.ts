@@ -646,7 +646,10 @@ describe('Swipe social switch (e2e)', () => {
       const chain = (await logged('swipe.social_switch'))
         .slice(before)
         .map((entry) => entry.details as { from: string; to: string });
-      for (let i = 1; i < chain.length; i += 1) expect(chain[i]?.from).toBe(chain[i - 1]?.to);
+      // Entries are written after their commits, so their order may differ: each stage is left once.
+      const left = ['OFF', ...chain.map((entry) => entry.to)];
+      left.splice(left.lastIndexOf(flash.stage), 1);
+      expect(chain.map((entry) => entry.from).sort()).toEqual(left.sort());
     });
   });
 });

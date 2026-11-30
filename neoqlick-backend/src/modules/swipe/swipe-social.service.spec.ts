@@ -233,14 +233,16 @@ describe('the stage of Flash', () => {
   });
 
   it('asks the invitations only when the stage is INVITED and the caller is not on the team', async () => {
+    const open = setup({});
+    open.repository.stages.FLASH = 'EVERYONE';
+    await open.service.social(GUEST);
+    expect(open.repository.invitedTo).not.toHaveBeenCalled();
     const { service, repository } = setup({});
-    repository.stages.FLASH = 'EVERYONE';
-    await service.social(GUEST);
     repository.stages.FLASH = 'INVITED';
     await service.social(ADMIN);
     expect(repository.invitedTo).not.toHaveBeenCalled();
-    await service.social(user('guest', 'CLIENT'));
-    expect(repository.invitedTo).not.toHaveBeenCalled();
+    await service.social(GUEST);
+    expect(repository.invitedTo).toHaveBeenCalledOnce();
   });
 });
 

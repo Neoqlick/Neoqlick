@@ -31,6 +31,12 @@ class OpenController {
   list() {}
 }
 
+@SocialFeatureGate('FLASH')
+@(SocialNeverOff() as ClassDecorator)
+class MarkedController {
+  list() {}
+}
+
 function context(
   controller: new () => object,
   handler: string,
@@ -77,6 +83,13 @@ describe('the social gate', () => {
     const { guard: g, isOn } = guard(false);
     await expect(g.canActivate(context(GatedController, 'remove', MEMBER))).resolves.toBe(true);
     expect(isOn).not.toHaveBeenCalled();
+  });
+
+  it('ignores a never-off mark on a class', async () => {
+    const { guard: g } = guard(false);
+    await expect(g.canActivate(context(MarkedController, 'list', MEMBER))).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 
   it('leaves a route with no feature alone', async () => {
