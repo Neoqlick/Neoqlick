@@ -22,6 +22,7 @@ describe('map markers', () => {
       .map((line) => line.trim().split(':')[0]!.trim())
       .filter(Boolean);
     expect(declarations).toEqual(['display']);
+    expect(rule('button.marker')).not.toContain('background');
   });
 
   it('gives every type its colour on a single-class rule, after the base marker', () => {
