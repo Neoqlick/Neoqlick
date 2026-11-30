@@ -33,6 +33,8 @@ const makeStream = () => {
       getTracks: () => tracks,
       getVideoTracks: () => [tracks[0]],
       getAudioTracks: () => [tracks[1]],
+      removeTrack: vi.fn(),
+      addTrack: vi.fn(),
     },
   };
 };
@@ -271,5 +273,68 @@ describe('the room when the connection is over', () => {
     await act(async () => first.serverSays({ type: 'error', code: 'replaced' }));
     expect(controlsShown()).toBe(true);
     expect(allStopped(streams[0]!)).toBe(false);
+  });
+
+  it('a camera turned off during a pending switch stays off on the new track', async () => {
+    const gum = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+    (navigator.mediaDevices.enumerateDevices as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { kind: 'videoinput' },
+      { kind: 'videoinput' },
+    ]);
+    await startRoom();
+    let release!: () => void;
+    const fresh = makeStream();
+    gum.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(fresh.stream);
+        }),
+    );
+    await click('switchCamera');
+    await click('cameraOff');
+    await act(async () => release());
+    expect(fresh.tracks[0]!.enabled).toBe(false);
+  });
+
+  it('a ticket request that rejects (offline) ends like a ticket error: camera off, start panel', async () => {
+    ticket.mockRejectedValue(new Error('offline'));
+    await startRoom();
+    expect(allStopped(streams[0]!)).toBe(true);
+    expect(controlsShown()).toBe(false);
+    expect(text()).toContain('ticketError');
+  });
+
+  it('a ticket request that rejects on a reconnect is retried, then gives up with the media off', async () => {
+    await startRoom();
+    ticket.mockRejectedValue(new Error('offline'));
+    await act(async () => FakeSocket.instances[0]!.onclose?.());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_500);
+    });
+    // Still retrying, camera still on.
+    expect(text()).toContain('reconnecting');
+    expect(allStopped(streams[0]!)).toBe(false);
+    for (let round = 0; round < 12; round++) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(31_000);
+      });
+    }
+    expect(allStopped(streams[0]!)).toBe(true);
+    expect(controlsShown()).toBe(false);
+    expect(text()).toContain('connectionLost');
+  });
+
+  it('the start button keeps keyboard focus while the browser asks for the camera', async () => {
+    const gum = navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+    gum.mockImplementationOnce(() => new Promise(() => undefined));
+    await act(async () => {
+      root.render(<VideochatRoom wsUrl="ws://x" getTicketAction={ticket} locale="en" />);
+    });
+    const start = button('start')!;
+    start.focus();
+    await act(async () => start.click());
+    expect(start.hasAttribute('disabled')).toBe(false);
+    expect(start.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(start);
   });
 });

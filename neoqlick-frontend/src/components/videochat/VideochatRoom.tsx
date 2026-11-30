@@ -322,6 +322,8 @@ export function VideochatRoom({
   const [draft, setDraft] = useState('');
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
+  /** The camera switch the person last chose, for a track that arrives later (a pending switch). */
+  const camOnRef = useRef(true);
   const [hadPartner, setHadPartner] = useState(false);
   /** People waiting who can't be paired with this person now (filters, blocks, just met). */
   const [othersWaiting, setOthersWaiting] = useState(0);
@@ -447,6 +449,7 @@ export function VideochatRoom({
     setSwitching(false);
     setMicOn(true);
     setCamOn(true);
+    camOnRef.current = true;
     setFacing('user');
     setImmersive(false);
     setLiked(false);
@@ -806,7 +809,11 @@ export function VideochatRoom({
       reconnectTimer.current = setTimeout(() => void connectRef.current(), delay);
     };
 
-    const result = await getTicketAction();
+    // Offline, the action itself can fail: that is a ticket error like any other (retried).
+    const result = await getTicketAction().catch(() => ({
+      ok: false as const,
+      reason: 'error' as const,
+    }));
     // Left the room, or the camera was released meanwhile (closed): no socket for nobody.
     if (!mounted.current || !stream.current) return;
     if (!result.ok) {
@@ -1090,7 +1097,7 @@ export function VideochatRoom({
     }
     if (old) current.removeTrack(old);
     if (track) {
-      track.enabled = camOn;
+      track.enabled = camOnRef.current;
       current.addTrack(track);
       const sender = peer.current?.getSenders().find((item) => item.track?.kind === 'video');
       await sender?.replaceTrack(track).catch(() => undefined);
@@ -1162,6 +1169,7 @@ export function VideochatRoom({
   const toggleCam = () => {
     const enabled = !camOn;
     for (const track of stream.current?.getVideoTracks() ?? []) track.enabled = enabled;
+    camOnRef.current = enabled;
     setCamOn(enabled);
   };
 
@@ -1350,7 +1358,8 @@ export function VideochatRoom({
                     type="button"
                     className={styles.primary}
                     onClick={() => void start()}
-                    disabled={booting}
+                    // Not `disabled`: that would drop keyboard focus while the browser asks for the camera.
+                    aria-disabled={booting}
                     aria-busy={booting}
                   >
                     {phase === 'closed' ? t('retry') : t('start')}
