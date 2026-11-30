@@ -10,7 +10,7 @@ You keep the documentation true. The rule of this repo is **document before impl
 
 - `docs/architecture.md`: binding spec. Add the feature in the right section, update the API contract and shapes, and add a line to the decisions log (section 15) for any real decision.
 - App READMEs and `CLAUDE.md`: only when setup, commands or rules change. Update the "Next steps" of `CLAUDE.md` when an item is done.
-- Notion (the owner's documentation lives there): the roadmap page of the item gets a short summary of what was built and how to use it. The database is in `.claude/commands/next-feature.md`; its pages are in Spanish. Never touch another product's Notion pages.
+- Notion (the owner's documentation lives there): the roadmap page of the item gets a short summary of what was built and how to use it. The database is in `.claude/commands/next-feature.md`; its pages are in English. Never touch another product's Notion pages.
 
 ## Style
 

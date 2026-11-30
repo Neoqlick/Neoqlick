@@ -10,7 +10,7 @@ If an argument is given above, work only on that roadmap item (name or ID). Othe
 
 ## Source of work: the Neoqlick roadmap in Notion
 
-The database is **Neoqlick Roadmap**, in the owner's Neoqlick wiki: data source `collection://428dfa08-f2f5-814b-b2a7-000b6e0223ed`. Beside it are "Roadmap: visión y decisiones" (order, the owner's decisions and open questions, definition of done) and the product pages. They are in Spanish. Never read or write another product's roadmap. If Notion is not connected, work only on an item named in the argument and say so in the report.
+The database is **Neoqlick Roadmap**, in the owner's Neoqlick wiki: data source `collection://428dfa08-f2f5-81d3-903f-000b2ddec49c`. Beside it are "Roadmap: vision and decisions" (order, the owner's decisions and open questions, definition of done) and the product pages. They are in English. Never read or write another product's roadmap. If Notion is not connected, work only on an item named in the argument and say so in the report.
 
 The rules are:
 
