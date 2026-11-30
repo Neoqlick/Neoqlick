@@ -1,0 +1,99 @@
+/* Swipe's bottom bar (architecture 10.8): fixed under 64rem, the header has the links above. */
+
+.bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 10;
+  background: var(--surface-raised);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  /* It comes back 0.3 s after a field loses the focus: a tap on a button the bar would cover is
+     not lost to the bar (the focus leaves before the click arrives). */
+  transition: visibility 0s linear 0.3s;
+}
+
+@media (min-width: 64rem) {
+  .bar {
+    display: none;
+  }
+}
+
+/* On a touch screen a text field has the focus (the keyboard is up): the bar steps aside. */
+@media (hover: none) and (pointer: coarse) {
+  :global(body):has(
+      input:is(
+          :not([type]),
+          [type='text'],
+          [type='search'],
+          [type='email'],
+          [type='password'],
+          [type='url'],
+          [type='tel'],
+          [type='number']
+        ):focus,
+      textarea:focus
+    )
+    .bar {
+    visibility: hidden;
+    transition-delay: 0s;
+  }
+}
+
+/* A very short window (a phone on its side with the keyboard up): the bar is part of the page. */
+@media (max-height: 20rem) {
+  .bar {
+    position: static;
+  }
+}
+
+/* A page with its own bottom controls (the chat's composer) hides it. */
+:global(body):has([data-tabbar-hidden]) .bar {
+  display: none;
+}
+
+.list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 3.5rem;
+  padding: 0 var(--space-1);
+  border-top: 3px solid transparent;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/* The focus ring stays inside the link: the bar is flush with the screen's edges. */
+.link:focus-visible {
+  outline-offset: -3px;
+}
+
+.link:hover {
+  background: var(--surface-soft);
+  color: var(--link-strong);
+}
+
+/* The current tab is bold and carries a bar, not only a colour. */
+.link[aria-current='page'] {
+  border-top-color: var(--link-strong);
+  color: var(--link-strong);
+  font-weight: 700;
+}

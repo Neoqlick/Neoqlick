@@ -1242,6 +1242,11 @@
       "appsLabel": "Neoqlick apps"
     }
   },
+  "SwipeTabs": {
+    "now": "Now",
+    "create": "Create",
+    "label": "Swipe sections"
+  },
   "Swipe": {
     "metaTitle": "Swipe +18",
     "metaDescription": "Intimate photos of adults who choose to share them. Swipe, like and match. Adults only.",
