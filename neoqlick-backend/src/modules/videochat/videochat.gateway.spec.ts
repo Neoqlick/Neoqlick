@@ -33,7 +33,11 @@ type Gateway = {
   connections: Map<string, { id: string; socket: unknown }>;
   received(connection: unknown, raw: Buffer, isBinary: boolean): Promise<void>;
   byUser: Map<string, unknown>;
-  matchmaker: { waitingCount: number };
+  matchmaker: {
+    waitingCount: number;
+    partnerOf(id: string): unknown;
+    isWaiting(id: string): boolean;
+  };
   disconnected(connection: unknown): void;
   onModuleDestroy(): void;
   onApplicationBootstrap(): void;
@@ -126,6 +130,20 @@ class Fixture {
   /** People in the random-search queue. */
   waiting() {
     return this.gateway.matchmaker.waitingCount;
+  }
+
+  /** Where the server holds a person: a call, the queue, a group, a ring, or nowhere. */
+  position(client: { socket: unknown }) {
+    const connection = this.connectionOf(client.socket) as unknown as {
+      id: string;
+      group?: unknown;
+      ring?: string;
+    };
+    if (this.gateway.matchmaker.partnerOf(connection.id)) return 'call';
+    if (this.gateway.matchmaker.isWaiting(connection.id)) return 'queue';
+    if (connection.group) return 'group';
+    if (connection.ring) return 'ring';
+    return 'none';
   }
 
   connectionOf(socket: unknown) {
@@ -1047,7 +1065,7 @@ type Internals = { refs: Map<string, unknown>; former: Map<string, unknown> };
 const internals = (f: Fixture, client: { socket: unknown }) =>
   f.connectionOf(client.socket) as unknown as Internals;
 
-const ref = (client: { last(type: string): Record<string, unknown> }) =>
+const matchedOf = (client: { last(type: string): Record<string, unknown> }) =>
   client.last('matched').ref as string;
 const reportedTo = (f: Fixture) =>
   f.service.report.mock.calls.map(
@@ -1058,7 +1076,7 @@ describe('what a reference promises', () => {
   it('a report by reference keeps the lines of that call, not the later one', async () => {
     const f = setup();
     const { a, b } = await f.pair(A, B);
-    const first = ref(a);
+    const first = matchedOf(a);
     await a.send({ type: 'chat', text: 'one' });
     await b.send({ type: 'chat', text: 'from b' });
     const c = await f.signIn(C);
@@ -1075,7 +1093,7 @@ describe('what a reference promises', () => {
   it('the other side of a call that ended also loses its reference after 5 minutes', async () => {
     const f = setup();
     const { a, b } = await f.pair(A, B);
-    const theirs = ref(b);
+    const theirs = matchedOf(b);
     await a.send({ type: 'leave' });
     const now = Date.now();
     const clock = vi.spyOn(Date, 'now');
@@ -1089,7 +1107,7 @@ describe('what a reference promises', () => {
   it('a Next for an ended call, with nobody there now, still searches', async () => {
     const f = setup();
     const { a, b } = await f.pair(A, B);
-    const first = ref(a);
+    const first = matchedOf(a);
     await b.send({ type: 'leave' });
     await a.send({ type: 'next', ref: first });
     expect(f.waiting()).toBe(1);
@@ -1120,14 +1138,14 @@ describe('what a reference promises', () => {
   it('two reports of two people, both being written, are both stored', async () => {
     const f = setup();
     const { a } = await f.pair(A, B);
-    const first = ref(a);
+    const first = matchedOf(a);
     const c = await f.signIn(C);
     await c.send({ type: 'join' });
     const write = deferred<void>();
     f.service.block.mockImplementationOnce(() => write.promise);
     const slow = a.send({ type: 'report', reason: 'SPAM', ref: first });
     await a.send({ type: 'next' });
-    await a.send({ type: 'report', reason: 'SPAM', ref: ref(a) });
+    await a.send({ type: 'report', reason: 'SPAM', ref: matchedOf(a) });
     write.resolve();
     await slow;
     expect(reportedTo(f).toSorted()).toEqual([B, C].toSorted());
@@ -1136,7 +1154,7 @@ describe('what a reference promises', () => {
   it('after a failed write the same reference comes back, and it lasts 5 more minutes', async () => {
     const f = setup();
     const { a } = await f.pair(A, B);
-    const first = ref(a);
+    const first = matchedOf(a);
     await a.send({ type: 'leave' });
     const now = Date.now();
     const clock = vi.spyOn(Date, 'now');
@@ -1253,5 +1271,347 @@ describe('a member who left the group can still be reported or blocked for 5 min
     clock.mockRestore();
     expect(f.service.report).not.toHaveBeenCalled();
     expect(a.last('error')).toMatchObject({ code: 'not-in-group' });
+  });
+});
+
+const E = '55555555-5555-4555-8555-555555555555';
+
+type Action = 'block' | 'report' | 'group-block' | 'group-report';
+type Where = 'nothing' | 'waiting' | 'ringing' | 'another-call' | 'another-group' | 'stopped';
+type Outcome = 'ok' | 'block-failed' | 'report-failed' | 'report-block-failed';
+
+const ACTIONS: Record<Action, Outcome[]> = {
+  block: ['ok', 'block-failed'],
+  report: ['ok', 'report-failed', 'report-block-failed'],
+  'group-block': ['ok', 'block-failed'],
+  'group-report': ['ok', 'report-failed', 'report-block-failed'],
+};
+const WHERE: Where[] = [
+  'nothing',
+  'waiting',
+  'ringing',
+  'another-call',
+  'another-group',
+  'stopped',
+];
+
+type Answer = { type: string; code?: string; ref?: string; apart?: boolean };
+
+/** Moves `client` (who is in a call or nowhere) to where `where` says, with C available. */
+async function moveTo(
+  f: Fixture,
+  where: Where,
+  client: { send(message: object): Promise<void> },
+  c: { last(type: string): Record<string, unknown>; send(message: object): Promise<void> },
+) {
+  if (where === 'waiting' || where === 'another-call') await client.send({ type: 'next' });
+  if (where === 'ringing') await client.send({ type: 'call', contactId: C });
+  if (where === 'another-group') {
+    await client.send({ type: 'group-invite', contactId: C });
+    const { groupId } = c.last('group-invited') as { groupId: string };
+    await c.send({ type: 'group-answer', groupId, accept: true });
+  }
+  if (where === 'stopped') await client.send({ type: 'leave' });
+  void f;
+}
+
+describe('the table: an action, where the person is when it is answered, and how it ends', () => {
+  const cases = (Object.keys(ACTIONS) as Action[]).flatMap((action) =>
+    WHERE.flatMap((where) =>
+      ACTIONS[action].flatMap((outcome) =>
+        [true, false].map((tracked) => [action, where, outcome, tracked] as const),
+      ),
+    ),
+  );
+
+  /** Where each state leaves the person once the press has taken them out of the call. */
+  const PLACE: Record<Where, string> = {
+    nothing: 'none',
+    waiting: 'queue',
+    ringing: 'ring',
+    'another-call': 'call',
+    'another-group': 'group',
+    stopped: 'none',
+  };
+
+  it.each(cases)(
+    '%s answered while %s (%s), reference %s',
+    async (action, where, outcome, tracked) => {
+      const grouped = action.startsWith('group');
+      let f: Fixture;
+      let a: Awaited<ReturnType<Fixture['signIn']>>;
+      let memberId = '';
+      let callRef: string | undefined;
+      if (grouped) {
+        const made = await group([A, B, E]);
+        f = made.f;
+        a = made.clients[0]!;
+        memberId = f.connectionOf(made.clients[1]!.socket)!.id;
+      } else {
+        f = setup();
+        const pair = await f.pair(A, B);
+        a = pair.a;
+        callRef = tracked ? (pair.a.last('matched').ref as string) : undefined;
+      }
+      const c = await f.signIn(C);
+      if (where === 'another-call') await c.send({ type: 'join' });
+
+      const gate = deferred<void>();
+      const blockFails = outcome === 'block-failed' || outcome === 'report-block-failed';
+      f.service.block.mockImplementation(async () => {
+        await gate.promise;
+        if (blockFails) throw new Error('db down');
+      });
+      if (outcome === 'report-failed') f.service.report.mockRejectedValue(new Error('db down'));
+      const trigger =
+        action === 'block'
+          ? a.send({ type: 'block', ref: callRef })
+          : action === 'report'
+            ? a.send({ type: 'report', reason: 'SPAM', ref: callRef })
+            : action === 'group-block'
+              ? a.send({ type: 'group-block', memberId, ref: tracked ? memberId : undefined })
+              : a.send({
+                  type: 'group-report',
+                  memberId,
+                  reason: 'SPAM',
+                  ref: tracked ? memberId : undefined,
+                });
+      await moveTo(f, where, a, c);
+      const before = a.sent.length;
+      gate.resolve();
+      await trigger;
+
+      const answer = a.sent
+        .slice(before)
+        .find((m) => ['blocked', 'reported', 'error'].includes(m.type)) as unknown as Answer;
+      // What the person is told: by reference it names the call and nothing else.
+      expect(answer).toMatchObject(
+        outcome === 'ok'
+          ? { type: action.endsWith('block') ? 'blocked' : 'reported' }
+          : { type: 'error', code: outcome },
+      );
+      expect(tracked ? answer.ref : undefined).toBe(
+        tracked ? (grouped ? memberId : callRef) : undefined,
+      );
+      // Where the server leaves them. Tracked: the press took them out of the call (or group) and
+      // the answer moves nobody, so they are where they went meanwhile. Untracked (an older page):
+      // the answer ends whatever there is, as it always did.
+      expect(f.position(a)).toBe(tracked ? PLACE[where] : 'none');
+      // Who a retry reaches.
+      f.service.block.mockReset();
+      f.service.block.mockResolvedValue(undefined);
+      if (outcome !== 'ok') await a.send({ type: 'block', ref: answer.ref });
+      const reached =
+        outcome === 'ok' ||
+        f.service.block.mock.calls.some((args) => args[0] === A && args[1] === B);
+      expect(reached).toBe(true);
+    },
+  );
+
+  it.each(WHERE)(
+    'a reference that is gone, with the person %s: said, nothing else changes',
+    async (where) => {
+      const f = setup();
+      const { a } = await f.pair(A, B);
+      const c = await f.signIn(C);
+      if (where === 'another-call') await c.send({ type: 'join' });
+      await moveTo(f, where === 'nothing' ? 'nothing' : where, a, c);
+      const position = f.position(a);
+      await a.send({ type: 'report', reason: 'MINOR', ref: uid(77) });
+      expect(a.last('error')).toMatchObject({ code: 'target-gone' });
+      expect(f.position(a)).toBe(position);
+      expect(f.service.report).not.toHaveBeenCalled();
+    },
+  );
+
+  it('too many presses: rate-limited, nothing else changes', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    for (let n = 0; n < 5; n++) await a.send({ type: 'like' });
+    await a.send({ type: 'block' });
+    expect(a.last('error')).toMatchObject({ code: 'rate-limited' });
+    expect(f.service.block).not.toHaveBeenCalled();
+    expect(f.position(a)).toBe('call');
+  });
+
+  it('a reconnect while it is written: the new connection knows nothing of the old call', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const ref = a.last('matched').ref as string;
+    const gate = deferred<void>();
+    f.service.block.mockImplementation(async () => {
+      await gate.promise;
+      throw new Error('db down');
+    });
+    const trigger = a.send({ type: 'block', ref });
+    f.gateway.disconnected(f.connectionOf(a.socket));
+    const again = await f.signIn(A);
+    gate.resolve();
+    await trigger;
+    expect(again.count('error')).toBe(0);
+    await again.send({ type: 'block', ref });
+    expect(again.last('error')).toMatchObject({ code: 'target-gone' });
+    expect(f.position(again)).toBe('none');
+  });
+});
+
+describe('what a group keeps of those who left', () => {
+  it('the lines are those of the moment of parting, not of the group as it goes on', async () => {
+    const { f, clients } = await group([A, B, E]);
+    const a = clients[0]!;
+    await clients[1]!.send({ type: 'group-chat', text: 'one' });
+    const target = f.connectionOf(clients[1]!.socket)!;
+    await clients[1]!.send({ type: 'group-leave' });
+    await a.send({ type: 'group-chat', text: 'after' });
+    await a.send({ type: 'group-report', memberId: target.id, reason: 'SPAM' });
+    const sent = (f.service.report.mock.calls[0] as unknown as [unknown])[0] as {
+      transcript: { text: string }[];
+    };
+    expect(sent.transcript.map((line) => line.text)).toEqual(['one']);
+  });
+
+  it('at most 10 are remembered, and the ones that ran out are forgotten', async () => {
+    const f = setup();
+    const a = await f.signIn(A);
+    // Two members invite in turn: one socket may invite only so often.
+    const e = await f.signIn(E);
+    await a.send({ type: 'group-invite', contactId: E });
+    await e.send({
+      type: 'group-answer',
+      groupId: (e.last('group-invited') as { groupId: string }).groupId,
+      accept: true,
+    });
+    const join = async (n: number) => {
+      const guest = await f.signIn(uid(n));
+      await (n % 2 ? a : e).send({ type: 'group-invite', contactId: uid(n) });
+      const { groupId } = guest.last('group-invited') as { groupId: string };
+      await guest.send({ type: 'group-answer', groupId, accept: true });
+      await guest.send({ type: 'group-leave' });
+    };
+    for (let n = 1; n <= 12; n++) await join(n);
+    expect(internals(f, a).former.size).toBe(10);
+    const clock = vi.spyOn(Date, 'now');
+    clock.mockReturnValue(Date.now() + 6 * 60_000);
+    await join(13);
+    clock.mockRestore();
+    expect(internals(f, a).former.size).toBe(1);
+  });
+});
+
+const matchedRef = (client: { last(type: string): Record<string, unknown> }) =>
+  client.last('matched').ref as string;
+
+describe('presses by reference: who is told what, and what is refused', () => {
+  it('a press about the call going on says nothing of it: the room mirrors it', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    await a.send({ type: 'block', ref: matchedRef(a) });
+    expect(a.count('partner-left')).toBe(0);
+    expect(b.count('partner-left')).toBe(1);
+    expect(f.position(a)).toBe('none');
+  });
+
+  it('a press about an earlier call that ends the one going on (the same person again) is told as partner-left', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const first = matchedRef(a);
+    await a.send({ type: 'leave' });
+    await b.send({ type: 'leave' });
+    const clock = vi.spyOn(Date, 'now');
+    clock.mockReturnValue(Date.now() + 61_000);
+    await b.send({ type: 'join' });
+    await a.send({ type: 'join' });
+    expect(a.count('matched')).toBe(2);
+    await a.send({ type: 'block', ref: first });
+    clock.mockRestore();
+    expect(a.count('partner-left')).toBe(1);
+    expect(f.position(a)).toBe('none');
+    expect(a.last('blocked')).toMatchObject({ ref: first });
+  });
+
+  it('a group press whose reference is not the member id is refused', async () => {
+    const { f, clients } = await group([A, B, E]);
+    const target = f.connectionOf(clients[1]!.socket)!;
+    await clients[0]!.send({ type: 'group-block', memberId: target.id, ref: uid(5) });
+    expect(clients[0]!.last('error')).toMatchObject({ code: 'bad-message' });
+    expect(f.service.block).not.toHaveBeenCalled();
+  });
+
+  it('a reference already taken by someone else is never pointed at the member', async () => {
+    const { f, clients } = await group([A, B, E]);
+    const target = f.connectionOf(clients[1]!.socket)!;
+    internals(f, clients[0]!).refs.set(target.id, { userId: E, call: { lines: [] } });
+    await clients[0]!.send({ type: 'group-block', memberId: target.id, ref: target.id });
+    expect(clients[0]!.last('error')).toMatchObject({ code: 'target-gone' });
+    expect(f.service.block).not.toHaveBeenCalled();
+  });
+
+  it('a group press registers its reference: a retry by it reaches the member, with the lines', async () => {
+    const { f, clients } = await group([A, B, E]);
+    await clients[1]!.send({ type: 'group-chat', text: 'hola' });
+    const target = f.connectionOf(clients[1]!.socket)!;
+    f.service.block.mockRejectedValue(new Error('db down'));
+    await clients[0]!.send({
+      type: 'group-report',
+      memberId: target.id,
+      reason: 'SPAM',
+      ref: target.id,
+    });
+    expect(clients[0]!.last('error')).toMatchObject({
+      code: 'report-block-failed',
+      ref: target.id,
+    });
+    writesWork(f);
+    await clients[0]!.send({ type: 'report', reason: 'SPAM', ref: target.id });
+    const sent = (f.service.report.mock.calls[1] as unknown as [unknown])[0] as {
+      reportedId: string;
+      transcript: { text: string }[];
+    };
+    expect(sent.reportedId).toBe(B);
+    expect(sent.transcript.map((line) => line.text)).toEqual(['hola']);
+  });
+
+  it('Report then Block of the same call, different outcomes: each answers by itself, with the same reference', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const ref = matchedRef(a);
+    f.service.report.mockRejectedValueOnce(new Error('db down'));
+    await a.send({ type: 'report', reason: 'SPAM', ref });
+    await a.send({ type: 'block', ref });
+    expect(a.last('error')).toMatchObject({ code: 'report-failed', ref });
+    expect(a.last('blocked')).toMatchObject({ ref });
+  });
+
+  it('mutual presses: A blocks B while B blocks A', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const gate = deferred<void>();
+    f.service.block.mockImplementation(async () => {
+      await gate.promise;
+    });
+    const one = a.send({ type: 'block', ref: matchedRef(a) });
+    const two = b.send({ type: 'block', ref: matchedRef(b) });
+    gate.resolve();
+    await Promise.all([one, two]);
+    expect(a.count('blocked')).toBe(1);
+    expect(b.count('blocked')).toBe(1);
+    expect(f.position(a)).toBe('none');
+    expect(f.position(b)).toBe('none');
+  });
+
+  it('A reports B while B presses Next: B is paired elsewhere, A is told it was stored', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const c = await f.signIn(C);
+    await c.send({ type: 'join' });
+    const gate = deferred<void>();
+    f.service.block.mockImplementationOnce(() => gate.promise);
+    const reporting = a.send({ type: 'report', reason: 'SPAM', ref: matchedRef(a) });
+    await b.send({ type: 'next' });
+    gate.resolve();
+    await reporting;
+    expect(a.last('reported')).toBeDefined();
+    expect(c.count('matched')).toBe(1);
+    expect(f.position(a)).toBe('none');
   });
 });

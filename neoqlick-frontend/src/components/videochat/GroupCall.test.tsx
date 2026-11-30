@@ -8,7 +8,7 @@ vi.mock('next-intl', () => ({
   useLocale: () => 'en',
 }));
 
-import { GroupCall, type GroupEvent } from './GroupCall';
+import { GroupCall, type GroupEvent, type GroupPress } from './GroupCall';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -16,6 +16,7 @@ let root: Root;
 let host: HTMLDivElement;
 let handler: ((event: GroupEvent) => void) | null;
 const send = vi.fn<(message: object) => boolean>();
+const onPress = vi.fn<(press: GroupPress) => boolean>();
 
 const noTranslation = {
   supported: false,
@@ -30,6 +31,7 @@ async function open() {
       <GroupCall
         group={{ groupId: 'g', self: 's', members: [] }}
         send={send}
+        onPress={onPress}
         subscribe={(next) => {
           handler = next;
           return () => {
@@ -57,10 +59,12 @@ async function open() {
       },
     }),
   );
-  await act(async () => {
-    [...host.querySelectorAll('button')].find((b) => b.textContent === 'report')?.click();
-  });
 }
+
+const press = (label: string) =>
+  act(async () => {
+    [...host.querySelectorAll('button')].find((b) => b.textContent === label)?.click();
+  });
 
 const submit = () =>
   act(async () => {
@@ -70,12 +74,10 @@ const submit = () =>
   });
 
 const text = () => host.querySelector('dialog')?.textContent ?? '';
-const submitButton = () =>
-  [...host.querySelectorAll('dialog button')].find((b) => b.textContent === 'reportSend') as
-    HTMLButtonElement | undefined;
 
 beforeEach(() => {
   send.mockReset();
+  onPress.mockReset();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -86,26 +88,31 @@ afterEach(async () => {
   host.remove();
 });
 
-describe('the group report dialog', () => {
-  it('stays with a message when the socket is closed, and sends nothing', async () => {
-    send.mockReturnValue(false);
+describe('the group screen hands blocks and reports to the room', () => {
+  it('Block of a member is handed over by their member id', async () => {
+    onPress.mockReturnValue(true);
     await open();
-    await submit();
-    expect(text()).toContain('reportNotSent');
-    expect(submitButton()?.disabled).toBe(false);
+    await press('block');
+    expect(onPress).toHaveBeenCalledWith({ kind: 'block', memberId: 'm1' });
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it('waits for the answer once sent, and shows why when it is refused', async () => {
-    send.mockReturnValue(true);
+  it('a report is handed over with its reason, and says nothing more when it went out', async () => {
+    onPress.mockReturnValue(true);
     await open();
+    await press('report');
     await submit();
-    expect(send).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'group-report', memberId: 'm1' }),
+    expect(onPress).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'report', memberId: 'm1', reason: 'MINOR' }),
     );
-    expect(submitButton()?.disabled).toBe(true);
-    await act(async () => handler?.({ type: 'error', code: 'rate-limited' }));
+    expect(text()).not.toContain('reportNotSent');
+  });
+
+  it('a report that did not go out stays in its dialog, with the reason, and says so', async () => {
+    onPress.mockReturnValue(false);
+    await open();
+    await press('report');
+    await submit();
     expect(text()).toContain('reportNotSent');
-    expect(text()).toContain('rateLimited');
-    expect(submitButton()?.disabled).toBe(false);
   });
 });
