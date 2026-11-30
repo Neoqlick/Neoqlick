@@ -153,7 +153,7 @@ html[data-app-menu-open] {
 
 .eyebrow {
   font-family: var(--font-family-mono);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-brand-dark);

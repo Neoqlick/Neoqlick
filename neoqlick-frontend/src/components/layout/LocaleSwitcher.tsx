@@ -50,7 +50,10 @@ export function LocaleSwitcher({
   if (locales.length > SITE_LOCALES.length) {
     return (
       <details className={[styles.menu, className ?? ''].filter(Boolean).join(' ')}>
-        <summary className={styles.summary} aria-label={t('label')}>
+        <summary
+          className={styles.summary}
+          aria-label={`${t('label')}: ${LOCALE_NAMES[locale as AppLocale]} (${locale})`}
+        >
           <span lang={locale}>{locale}</span>
         </summary>
         <ul className={styles.list} aria-label={t('label')}>

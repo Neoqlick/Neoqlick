@@ -36,7 +36,7 @@
   align-items: center;
   gap: 0.25rem;
   font-family: var(--font-family-mono);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   line-height: 1;
   color: var(--color-brand-dark);
@@ -115,7 +115,7 @@
   justify-content: space-between;
   gap: var(--space-2);
   color: var(--color-slate);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .refLine code {
@@ -192,7 +192,7 @@
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
   color: var(--color-slate);
-  font-size: 0.95rem;
+  font-size: var(--text-ui);
   margin: 0;
 }
 
@@ -222,7 +222,7 @@
   display: grid;
   place-items: center;
   color: var(--color-slate);
-  font-size: 0.8rem;
+  font-size: var(--text-meta);
   text-align: center;
 }
 
@@ -247,7 +247,7 @@
 .status {
   display: inline-block;
   font-family: var(--font-family-mono);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   padding: 0.2rem 0.5rem;
   border-radius: var(--radius-pill);
@@ -321,7 +321,7 @@
 
 .galleryTitle {
   font-family: var(--font-family-display);
-  font-size: 1.15rem;
+  font-size: var(--text-h3);
   margin: var(--space-4) 0 0;
 }
 
@@ -359,7 +359,7 @@
 
 .albumTitle {
   font-family: var(--font-family-display);
-  font-size: 1.15rem;
+  font-size: var(--text-h3);
   margin: 0;
 }
 

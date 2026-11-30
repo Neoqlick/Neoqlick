@@ -546,7 +546,7 @@
       "safety2": "Bloquea a quien quieras y no volveréis a coincidir.",
       "safety3": "Reporta lo que incumpla las normas: el equipo lo revisa.",
       "safety4": "Nadie ve tu nombre ni tu email.",
-      "online": "{count, plural, =0 {Nadie conectado ahora mismo} one {# persona conectada ahora} other {# personas conectadas ahora}}",
+      "online": "{count, plural, one {# persona conectada ahora} other {# personas conectadas ahora}}",
       "featuresTitle": "Por qué este videochat",
       "features": [
         {
@@ -1259,7 +1259,7 @@
       "enter": "Entrar",
       "signIn": "Iniciar sesión",
       "createAccount": "Crear una cuenta",
-      "leave": "Salir de aquí",
+      "leave": "Soy menor o no quiero entrar",
       "howTitle": "Cómo funciona",
       "how1Title": "Acepta las normas",
       "how1": "Acepta las normas y da tu consentimiento.",
@@ -1751,7 +1751,7 @@
       "rulesLink": "Lee las normas",
       "openMap": "Abrir el mapa",
       "browsePlaces": "Ver por lugares",
-      "leave": "Salir",
+      "leave": "Soy menor o no quiero entrar",
       "howTitle": "Cómo funciona",
       "how1Title": "Echa un vistazo",
       "how1": "Mira el mapa y los lugares sin cuenta. Cada ficha dice qué es, dónde está y cómo lo valoran.",

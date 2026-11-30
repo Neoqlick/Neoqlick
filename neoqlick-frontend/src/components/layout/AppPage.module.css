@@ -3,21 +3,6 @@
  * the landing's two columns, cards, card and section titles and rows of actions.
  */
 
-/* A landing's header beside its card (Cloud's terminal, Meetings' "Join"), one column on phones. */
-.split {
-  display: grid;
-  gap: var(--space-8);
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  align-items: start;
-}
-
-@media (max-width: 52rem) {
-  .split {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
-  }
-}
-
 .card {
   display: grid;
   gap: var(--space-4);

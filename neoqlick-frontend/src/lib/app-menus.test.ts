@@ -4,6 +4,7 @@ import {
   accountSettingsHref,
   accountSiteOrigin,
   appFooter,
+  cardAccountLinks,
   cruisingMenu,
   isCurrentPath,
   swipeMenu,
@@ -125,7 +126,7 @@ describe('the user card', () => {
       videochatMenu('es', { signedIn: false }),
     ]) {
       expect(config.profile).toBeNull();
-      expect(config.registerHref).toBe('/register');
+      expect(config.registerHref).toMatch(/^\/register\?next=%2Fes%2F/);
       expect(config.signInHref).toMatch(/^\/login\?next=/);
     }
   });
@@ -256,5 +257,28 @@ describe('appFooter', () => {
     for (const key of ['label', 'copyright']) {
       expect(typeof message(`AppMenu.footer.${key}`), key).toBe('string');
     }
+  });
+});
+
+describe('the user card’s signed-out buttons', () => {
+  it('puts sign-up first on the apps that need an account, sign-in first on Cruising', () => {
+    const order = (app: Webapp, config: AppMenuConfig) =>
+      cardAccountLinks(app, config).map((link) => link.id);
+    expect(order('swipe', swipeMenu('en', { signedIn: false }))).toEqual(['register', 'signIn']);
+    expect(order('videochat', videochatMenu('en', { signedIn: false }))).toEqual([
+      'register',
+      'signIn',
+    ]);
+    expect(order('cruising', cruisingMenu('en', { signedIn: false }))).toEqual([
+      'signIn',
+      'register',
+    ]);
+  });
+
+  it('brings the person back to the app after signing up, like after signing in', () => {
+    const links = cardAccountLinks('swipe', swipeMenu('es', { signedIn: false }));
+    expect(links.find((link) => link.id === 'register')?.href).toBe(
+      '/register?next=%2Fes%2Fswipe%2Fdeck',
+    );
   });
 });

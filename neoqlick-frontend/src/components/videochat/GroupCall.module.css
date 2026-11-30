@@ -1,7 +1,7 @@
 .header {
   margin: 0 0 var(--space-2);
   font-family: var(--font-family-mono);
-  font-size: 0.8125rem;
+  font-size: var(--text-meta);
   color: var(--color-slate);
 }
 
@@ -32,7 +32,7 @@
   display: grid;
   place-items: center;
   color: var(--color-white);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 .tileActions {
@@ -51,7 +51,7 @@
   background: rgb(20 16 31 / 70%);
   color: var(--color-white);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   cursor: pointer;
 }
 
@@ -83,7 +83,7 @@
 
 .inviteTitle {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-body);
 }
 
 .inviteList {
@@ -102,7 +102,7 @@
 }
 
 .inviteStatus {
-  font-size: 0.8125rem;
+  font-size: var(--text-meta);
   color: var(--color-slate);
 }
 

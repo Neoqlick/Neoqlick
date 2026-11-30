@@ -109,7 +109,10 @@ export default async function LoginPage({ params, searchParams }: PageProps) {
             />
           )}
           <p>
-            <Link href="/forgot-password">{t('forgot')}</Link>
+            {/* The admin host's recovery page lives on the account host: no cross-origin prefetch. */}
+            <Link href="/forgot-password" prefetch={adminHost ? false : undefined}>
+              {t('forgot')}
+            </Link>
           </p>
           {adminHost ? null : (
             <p>
