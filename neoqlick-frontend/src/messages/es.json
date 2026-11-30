@@ -125,7 +125,7 @@
     "disposableEmail": "No aceptamos correos temporales. Usa tu correo de siempre.",
     "acceptTerms": "He leído y acepto las <link>condiciones de uso</link>",
     "username": "Nombre de usuario",
-    "usernameHint": "Tu nombre en Cruising, Swipe y Videochat (en Videochat no se ve hasta que tú lo muestres). De 3 a 20 letras sin tildes, números o guiones bajos. No uses nunca tu nombre real.",
+    "usernameHint": "Tu nombre en las tres apps (en Videochat no se ve hasta que tú lo muestres). De 3 a 20 letras sin tildes, números o guiones bajos. Nunca tu nombre real.",
     "usernameTaken": "Ese nombre de usuario ya está en uso. Prueba con otro.",
     "usernameReserved": "Ese nombre de usuario no se puede usar. Prueba con otro.",
     "birthDate": "Fecha de nacimiento",
