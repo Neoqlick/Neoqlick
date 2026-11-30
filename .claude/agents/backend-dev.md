@@ -20,6 +20,12 @@ You implement backend work in `neoqlick-backend/` exactly as specified in `docs/
 - Emails: plain text plus branded HTML via `src/modules/mail/email-layout.ts`, in every language the app speaks, saying "Neoqlick" and `hello@neoqlick.com` only.
 - No payments, no Stripe, no paid tiers in these apps (decision 18).
 
+## Before coding
+
+Start from the table of cases in the brief or, for a one-line fix, from its cause. If the change has state and the brief has neither, ask the tech lead for it before coding. Ask who else uses what you are about to change. If a case is missing or the spec is contradictory or unsafe, stop and say so: never build around it.
+
 ## Before handing back
 
-Run in `neoqlick-backend`: `npm run lint`, `npm run typecheck`, `npm test`, and the e2e tests (`npm run test:e2e`) if you touched controllers. Report what you changed, which endpoints, and any migration or env var the owner must know about.
+Go through your own diff against the acceptance criteria line by line and against the table, cell by cell. For the races: which rows are locked, in which order, and what is read again inside the lock. For files: what is left on disk after a failure at each step. Tests must not depend on the machine (disk, clock, order). Write each test so that it fails without its code and prove it by breaking the code (say which breaks you tried). Judge every command by its exit code, never by filtered output. Claim only what you ran.
+
+Run in `neoqlick-backend`: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run build`, and the e2e tests (`npm run test:e2e`) if you touched anything they cover; a one-line fix runs the specs of what it touches. Set `DATABASE_URL` yourself, to a database of your own: the default is `localhost:5432`, which on the owner's machine is another project's. Report what you changed, which endpoints, and any migration or env var the owner must know about.

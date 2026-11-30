@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { activeWhere } from '../adult/adult.repository.js';
 import { isSuspended } from './swipe-allowed.js';
 import {
+  authorSees,
   fileMayGo,
   FLASH_HELD_TERM_MS,
   FLASH_ROW_KEEP_MS,
@@ -473,6 +474,10 @@ export class SwipeFlashLifeRepository {
           await tx.swipeFlash.delete({ where: { id } });
           return { found: true, changed: true, status: null, removeKey: null };
         }
+
+        // What the author no longer sees answers as if it did not exist: a 204 here would tell apart the
+        // row kept for a case from the one already gone.
+        if (step.kind === 'END' && authorId && !authorSees(asFacts(flash), now)) return NOTHING;
 
         let change: FlashChange | null = null;
         if (step.kind === 'END') change = planEnd(asFacts(flash), step.trigger, openCase, now);

@@ -326,6 +326,7 @@ describe('Video chat (e2e)', () => {
     expect(await ben.next('matched')).toEqual({
       type: 'matched',
       initiator: true,
+      ref: expect.stringMatching(/^[0-9a-f-]{36}$/),
       partner: {
         nickname: nick('Ana'),
         gender: 'WOMAN',
@@ -338,6 +339,7 @@ describe('Video chat (e2e)', () => {
     expect(await ana.next('matched')).toEqual({
       type: 'matched',
       initiator: false,
+      ref: expect.stringMatching(/^[0-9a-f-]{36}$/),
       // Hidden until the person shows it (architecture 5.5).
       partner: {
         nickname: null,
@@ -917,9 +919,9 @@ describe('Video chat (e2e)', () => {
     });
     await hal.next('group-chat');
 
-    // Nobody joins where a member blocked them (the inviter hears "offline", never "blocked"); only contacts can be invited.
+    // Nobody joins where a member blocked them, and the inviter learns nothing: it looks like an
+    // invitation nobody answered. Only contacts can be invited.
     hal.send({ type: 'group-invite', contactId: id('jon') });
-    expect(await hal.next('group-invite-ended')).toMatchObject({ reason: 'offline' });
     gia.send({ type: 'group-invite', contactId: id('jon') });
     expect(await gia.next('group-invite-ended')).toMatchObject({ reason: 'not-contact' });
     expect(jon.inbox.some((m) => m.type === 'group-invited')).toBe(false);

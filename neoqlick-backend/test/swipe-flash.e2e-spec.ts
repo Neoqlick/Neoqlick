@@ -1146,7 +1146,7 @@ describe('Flash: publishing (e2e)', () => {
         [row('EXPIRED', { endedAt: old, expiresAt: old }), null],
         [row('HELD', { endedAt: old, expiresAt: old, hiddenCause: null }), null],
         [row('HELD', { endedAt: old, expiresAt: old, hiddenCause: 'REPORT' }), 'HELD'],
-        [row('REMOVED', { endedAt: old, expiresAt: old }), 'REMOVED'],
+        [row('REMOVED', { endedAt: old, expiresAt: old }), null],
       ];
       await prisma.swipeFlash.createMany({ data: cases.map(([data]) => data) });
       const exported = await request(server()).get('/v1/auth/me/export').set(ana.auth).expect(200);

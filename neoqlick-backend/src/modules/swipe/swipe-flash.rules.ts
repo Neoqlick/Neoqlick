@@ -115,15 +115,15 @@ export function authorStatus(
 }
 
 /**
- * Whether the author's list still shows the Flash: one that is told as `EXPIRED` stops being listed
- * 30 days after its end (the row goes then if nothing keeps it); the others are listed as long as
- * the row exists.
+ * Whether the author still sees the Flash, in the list, the export and the delete (a 404 otherwise): one
+ * told as `EXPIRED` or `REMOVED` stops 30 days after its end, also when its row is kept for a case
+ * (or the author could tell that there is one); the others, as long as the row exists.
  */
 export function authorSees(
   flash: Pick<FlashFacts, 'status' | 'expiresAt' | 'hiddenCause' | 'endedAt'>,
   now: Date,
 ): boolean {
-  if (authorStatus(flash, now) !== 'EXPIRED') return true;
+  if (!['EXPIRED', 'REMOVED'].includes(authorStatus(flash, now))) return true;
   const ended = flash.endedAt ?? flash.expiresAt;
   return ended.getTime() + FLASH_ROW_KEEP_MS > now.getTime();
 }

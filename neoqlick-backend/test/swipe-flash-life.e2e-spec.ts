@@ -871,6 +871,34 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       for (const row of [held, removed, preserved]) expect(await gone(row.storageKey)).toBe(false);
     });
 
+    it('answers 404 past 30 days whatever became of the row: kept for a case, removed or gone', async () => {
+      const ana = await member();
+      const bea = await member();
+      const old = new Date(Date.now() - 31 * DAY);
+      const ended = { endedAt: old, expiresAt: old };
+      const plain = await flash(ana, { status: 'EXPIRED', ...ended, storageKey: null });
+      const kept = await flash(ana, { status: 'HELD', ...ended });
+      await openReport(kept, bea, ana);
+      const removed = await flash(ana, { status: 'REMOVED', ...ended, file: false });
+      const unknown = randomUUID();
+      const answers = await Promise.all(
+        [plain.id, kept.id, removed.id, unknown].map(async (id) => {
+          const res = await del(ana, id);
+          const body = { ...(res.body as Record<string, unknown>) };
+          delete body.instance;
+          delete body.requestId;
+          return [res.status, body];
+        }),
+      );
+      for (const answer of answers) expect(answer).toEqual(answers[3]);
+      expect(answers[3]![0]).toBe(404);
+      // The case and its file are as they were, and a fresh one still answers.
+      expect((await reload(kept.id))?.status).toBe('HELD');
+      expect(await gone(kept.storageKey)).toBe(false);
+      const told = await flash(ana, { status: 'HELD', ...ended, hiddenCause: 'REPORT' });
+      expect((await del(ana, told.id)).status).toBe(204);
+    });
+
     it('dates the end of a Flash whose time had passed by its time', async () => {
       const ana = await member();
       const expiresAt = new Date(Date.now() - 3 * HOUR);
