@@ -32,3 +32,14 @@ export class VideochatPhotoStorage extends SwipeStorage {
     return join(this.config.swipeUploadsDir, 'videochat');
   }
 }
+
+/**
+ * Flash files (architecture 6.2.1.3), in the `flash` sub-folder of the same private volume. The
+ * photo cleanup only lists files directly in the top folder, so it never touches these.
+ */
+@Injectable()
+export class FlashStorage extends SwipeStorage {
+  protected override dir(): string {
+    return join(this.config.swipeUploadsDir, 'flash');
+  }
+}
