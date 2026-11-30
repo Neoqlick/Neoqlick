@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Locale, User } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { deleteUserRecomputingRatings } from '../cruising/cruising.repository.js';
+import { flashViews } from '../swipe/swipe-flash.rules.js';
 import { maskEmail } from '../../common/mask-email.js';
 
 export type EmailChangeResult =
@@ -627,9 +628,11 @@ function exportedFlashes(
   }[],
   now = new Date(),
 ) {
-  return flashes.map(({ viewCount, ...flash }) => {
-    // Ended is ended: a Flash that is merely hidden or held is still running, so it has no count.
-    const ended = flash.endedAt !== null || flash.expiresAt <= now;
-    return { ...flash, views: ended && viewCount >= 3 ? viewCount : null };
-  });
+  // The same rule as `GET /swipe/flashes/mine` (`flashViews`): a Flash has ended when it was ended
+  // (`endedAt`, also set by an early end) or its time has passed, whatever its status. One that
+  // is `HIDDEN` or `HELD` and still within its time, or held by a suspension, has not.
+  return flashes.map(({ viewCount, ...flash }) => ({
+    ...flash,
+    views: flashViews({ ...flash, viewCount }, now),
+  }));
 }

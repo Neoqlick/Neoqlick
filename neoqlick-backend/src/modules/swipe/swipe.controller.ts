@@ -48,6 +48,11 @@ import {
   type UploadFields,
   type VoteInput,
 } from './swipe.schemas.js';
+import {
+  SwipeFlashLifeService,
+  type CircleView,
+  type MineView,
+} from './swipe-flash-life.service.js';
 import { SwipeFlashService, type MyFlashView } from './swipe-flash.service.js';
 import { publishFlashSchema, type PublishFlashInput } from './swipe-flash.schemas.js';
 import { SocialFeatureGate } from './swipe-social.gate.js';
@@ -102,6 +107,7 @@ export class SwipeController {
     private readonly push: SwipePushService,
     private readonly social: SwipeSocialService,
     private readonly flashes: SwipeFlashService,
+    private readonly flashLife: SwipeFlashLifeService,
   ) {}
 
   /** The VAPID key this browser subscribes with; null while notifications are off. */
@@ -214,6 +220,41 @@ export class SwipeController {
     @Body({ schema: publishFlashSchema }) fields: PublishFlashInput,
   ): Promise<MyFlashView> {
     return this.flashes.publish(user.id, file?.buffer, fields);
+  }
+
+  /**
+   * The circles (6.2.1.1 rule 2): at most 30 Flashes the caller may open, matches first, never the
+   * file. 404 while Flash is off for the caller; 409 or 403 without the entry (the same as the deck).
+   */
+  @Get('flashes')
+  @SocialFeatureGate('FLASH')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  flashCircles(@CurrentUser() user: AuthUser): Promise<{ items: CircleView[] }> {
+    return this.flashLife.circles(user.id);
+  }
+
+  /**
+   * My Flashes and their results. Never off and no entry gate (6.2.1.9): withdrawal and results
+   * work while Flash is off, while suspended and on old terms. Declared before the routes with an id.
+   */
+  @Get('flashes/mine')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  myFlashes(@CurrentUser() user: AuthUser): Promise<{ items: MineView[] }> {
+    return this.flashLife.mine(user.id);
+  }
+
+  /**
+   * The author ends a Flash in any state: 204, or 404 for one that is not theirs. Never off, no
+   * entry gate: it works while suspended or on old terms.
+   */
+  @Delete('flashes/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  deleteFlash(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<void> {
+    return this.flashLife.delete(user.id, params.id);
   }
 
   /** Moves a photo into (`album: true`) or out of the private album. */
