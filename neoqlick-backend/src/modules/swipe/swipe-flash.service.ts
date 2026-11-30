@@ -36,9 +36,6 @@ export interface MyFlashView {
   viewMode: 'WINDOW' | 'ONCE';
   audience: 'DECK' | 'MATCHES';
   expiresAt: string;
-  /** Null while the Flash lives and under 3 opens (6.2.1.1 rule 8). */
-  views: number | null;
-  reactions: { kind: string; nickname: string }[] | null;
 }
 
 const LIMIT_MESSAGES: Record<FlashLimitReached, [HttpStatus, string]> = {
@@ -116,9 +113,11 @@ export class SwipeFlashService {
     fields: PublishFlashInput,
     now = new Date(),
   ): Promise<MyFlashView> {
-    const problem = publishingProblem(await this.repository.authorState(userId, now), now);
+    const state = await this.repository.authorState(userId, now);
+    const problem = publishingProblem(state, now);
     if (problem) throw problem;
-    const profile = await this.swipe.findProfile(userId);
+    // The nickname is the one just read: the judgement above was made on this very profile.
+    const nickname = state.profile?.nickname;
     if (!data || data.length === 0) {
       throw new BadRequestException('Send the image in a multipart field called "file"');
     }
@@ -152,7 +151,7 @@ export class SwipeFlashService {
     const ref = newFlashRef();
     // The hash is the clean image's; the stored file carries the watermark.
     const storageKey = await this.storage.write(
-      await watermark(image.data, watermarkText(profile?.nickname, ref)),
+      await watermark(image.data, watermarkText(nickname, ref)),
     );
     try {
       const result = await this.repository.createWithinLimits(
@@ -179,8 +178,6 @@ export class SwipeFlashService {
         viewMode: result.flash.viewMode,
         audience: result.flash.audience,
         expiresAt: result.flash.expiresAt.toISOString(),
-        views: null,
-        reactions: null,
       };
     } catch (error) {
       // Whatever went wrong after the file was written, nothing may stay on disk. A failure to
