@@ -20,21 +20,12 @@ type SkeletonProps = {
   width?: CSSProperties['width'];
   height?: CSSProperties['height'];
   shape?: 'lg' | 'pill' | 'round';
-  className?: string;
   style?: CSSProperties;
 };
 
 /** One grey shape: a line of text (1em tall by default), an image, an avatar. */
-export function Skeleton({
-  width = '100%',
-  height = '1em',
-  shape,
-  className,
-  style,
-}: SkeletonProps) {
-  const classes = [styles.block, shape ? styles[shape] : '', className ?? '']
-    .filter(Boolean)
-    .join(' ');
+export function Skeleton({ width = '100%', height = '1em', shape, style }: SkeletonProps) {
+  const classes = [styles.block, shape ? styles[shape] : ''].filter(Boolean).join(' ');
   return <span className={classes} style={{ width, height, ...style }} />;
 }
 
