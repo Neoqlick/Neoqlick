@@ -179,7 +179,8 @@ export type AdminReport = {
   reviewedAt: string | null;
   reviewedBy: { id: string; name: string } | null;
   photo: { id: string; ref: string; status: PhotoStatus } | null;
-  reporter: Person & { nickname: string | null };
+  /** `null` once the reporter's account is deleted (architecture O12). */
+  reporter: (Person & { nickname: string | null }) | null;
   reported: Person & {
     nickname: string | null;
     suspended: boolean;
