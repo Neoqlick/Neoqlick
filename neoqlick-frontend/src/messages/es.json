@@ -3483,7 +3483,7 @@
     "cities": {
       "eyebrow": "Ciudades",
       "title": "Ciudades en el mapa",
-      "lead": "Encuentra lugares ciudad por ciudad, con valoraciones de otros adultos.",
+      "lead": "Encuentra lugares ciudad por ciudad, con valoraciones de otras personas adultas.",
       "link": "Cruising en {city}",
       "count": "{count, plural, one {# lugar} other {# lugares}}",
       "all": "Ver todos los lugares"

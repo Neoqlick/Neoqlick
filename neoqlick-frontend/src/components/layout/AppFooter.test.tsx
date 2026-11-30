@@ -58,15 +58,18 @@ describe('AppFooter network links', () => {
     expect(html.split('</nav>')[1]).not.toContain('data-route');
   });
 
-  it("keeps Cruising's six languages and leaves out the app itself", async () => {
-    const html = await render({ app: 'swipe', locale: 'es' });
-    const hrefs = network(html).map(([, href]) => href);
-    expect(hrefs).toEqual([
-      'https://neoqlick.com/es',
-      'https://cruising.neoqlick.com/es',
-      'https://videochat.neoqlick.com/es',
-    ]);
-  });
+  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'] as const)(
+    'links Cruising in %s and the apps without it in English or Spanish',
+    async (locale) => {
+      const html = await render({ app: 'swipe', locale });
+      const site = locale === 'es' ? 'es' : 'en';
+      expect(network(html).map(([, href]) => href)).toEqual([
+        `https://neoqlick.com/${locale}`,
+        `https://cruising.neoqlick.com/${locale}`,
+        `https://videochat.neoqlick.com/${site}`,
+      ]);
+    },
+  );
 });
 
 describe('AppFooter', () => {
