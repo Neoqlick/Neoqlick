@@ -54,8 +54,6 @@ export default async function VideochatSettingsPage({ params }: PageProps) {
   if (!status.profile) redirect(await appPath(`/${locale}/videochat/room`, locale));
   const profile = status.profile;
   // As the people in the video chat see them: sent only when changed here.
-  const accountGender = profile.gender;
-  const accountCountry = profile.country;
   const genders = GENDERS.map((value) => ({ value, label: tg(value) }));
   const tv = await getTranslations({ locale, namespace: 'Videochat' });
   const verification = status.verification;
@@ -98,14 +96,14 @@ export default async function VideochatSettingsPage({ params }: PageProps) {
             defaultChecked={profile.nickname !== null}
           />
           <p className={adult.hint}>{t('sharedNote')}</p>
-          <input type="hidden" name="genderWas" value={accountGender ?? ''} />
-          <input type="hidden" name="countryWas" value={accountCountry ?? ''} />
+          <input type="hidden" name="genderWas" value={profile.gender ?? ''} />
+          <input type="hidden" name="countryWas" value={profile.country ?? ''} />
           <FormSelect
             name="gender"
             label={t('gender')}
             placeholder={t('genderNone')}
             options={genders}
-            defaultValue={accountGender ?? ''}
+            defaultValue={profile.gender ?? ''}
           />
           <FormCheckboxGroup
             name="seeking"
@@ -120,7 +118,7 @@ export default async function VideochatSettingsPage({ params }: PageProps) {
             label={t('country')}
             placeholder={t('notSaid')}
             options={countryOptions(locale)}
-            defaultValue={accountCountry ?? ''}
+            defaultValue={profile.country ?? ''}
           />
           <FormCheckbox
             name="sameCountryOnly"

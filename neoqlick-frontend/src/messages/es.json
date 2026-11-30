@@ -484,7 +484,7 @@
       "noMatchTitle": "Ninguna cuenta coincide",
       "noMatchBody": "Prueba con otra pestaña, otra app u otra búsqueda.",
       "birthYear": "Año de nacimiento",
-      "birthYearHint": "Opcional. Corrige la edad de la cuenta en las tres apps; se rechaza el año en que alguien cumple 18. El cambio queda registrado.",
+      "birthYearHint": "Opcional. Corrige la edad de la cuenta en las tres apps; se rechaza el año de nacimiento de quien cumple 18 este año. El cambio queda registrado.",
       "born": "nacido en {year}",
       "noBirthYear": "Esta cuenta aún no tiene año de nacimiento: la persona lo da en la página de completar la cuenta; el equipo solo lo corrige."
     }

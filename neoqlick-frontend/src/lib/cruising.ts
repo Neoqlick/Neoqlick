@@ -211,9 +211,6 @@ export const LIMITS = {
   mediaRef: 8,
 } as const;
 
-/** The countries a profile can name: the same fixed list as Swipe's and the spots'. */
-export const CRUISING_COUNTRIES = PLACE_COUNTRIES;
-
 /** The most spots one map request returns (the API's cap). */
 export const MAX_SPOTS = 500;
 
