@@ -11,7 +11,7 @@ import styles from './SwipeTabBar.module.css';
 export async function SwipeTabBar({ items }: { items: AppMenuItem[] }) {
   const t = await getTranslations();
   return (
-    <nav className={styles.bar} aria-label={t('Swipe.nav.tabsLabel')}>
+    <nav className={styles.bar} aria-label={t('SwipeTabs.label')} data-print="hide">
       <ul className={styles.list}>
         {items.map((item) => (
           <li key={item.id} className={styles.item}>

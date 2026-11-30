@@ -43,8 +43,10 @@ describe('robots.txt', () => {
     }
   });
 
-  it('disallows everything on the admin host', async () => {
-    host.value = 'admin.neoqlick.com';
-    expect((await robots()).rules).toEqual([{ userAgent: '*', disallow: '/' }]);
+  it('disallows everything on the admin and account hosts', async () => {
+    for (const h of ['admin.neoqlick.com', 'account.neoqlick.com']) {
+      host.value = h;
+      expect((await robots()).rules).toEqual([{ userAgent: '*', disallow: '/' }]);
+    }
   });
 });

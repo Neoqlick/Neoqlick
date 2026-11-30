@@ -69,7 +69,7 @@ export async function AppMenu({ app, locale, config, user, verified, locales }: 
         {t(item.label)}
       </a>
     ) : (
-      <AppMenuLink href={item.href} app={app} className={className}>
+      <AppMenuLink href={item.href} app={app} className={className} prefetch={item.prefetch}>
         {t(item.label)}
       </AppMenuLink>
     );
