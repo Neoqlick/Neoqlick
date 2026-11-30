@@ -8,6 +8,18 @@
   flex-direction: column;
 }
 
+/* Room for Swipe's bottom bar (3.5rem, its hairline and the device's safe area) so it never covers content. */
+@media (max-width: 63.999rem) {
+  .withTabbar {
+    padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* A page that hides the bar (the chat, with its composer) needs no room for it. */
+  .withTabbar:has([data-tabbar-hidden]) {
+    padding-bottom: 0;
+  }
+}
+
 .main {
   flex: 1;
   width: 100%;

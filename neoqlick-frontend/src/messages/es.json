@@ -1254,6 +1254,9 @@
     "signOut": "Salir",
     "footerTakedown": "¿Hay una foto tuya sin tu permiso? Pide que la retiremos",
     "nav": {
+      "now": "Ahora",
+      "create": "Crear",
+      "tabsLabel": "Secciones de Swipe",
       "deck": "Deslizar",
       "matches": "Matches",
       "photos": "Mis fotos",
