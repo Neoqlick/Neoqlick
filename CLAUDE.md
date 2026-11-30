@@ -30,13 +30,13 @@ Neoqlick is its own product, split off in November 2026 from another product of 
 - Lint with oxlint, format with Prettier (`singleQuote`, `trailingComma: all`, `printWidth: 100`). Lint warnings fail CI like errors (`--deny-warnings`), and CI also runs on Windows: fix warnings, don't leave them.
 - **No payments.** No Stripe, no paid tiers, no payment origins in the CSP (decision 18).
 - **Adults only, minimal data.** The date of birth is checked and never stored; no photo leaves the server without an access check; positions are never stored (architecture 2 and 6).
-- **Document before implementing:** a feature's spec goes into `docs/architecture.md` (and its row into the Neoqlick roadmap, when it exists) before its code.
+- **Document before implementing:** a feature's spec goes into `docs/architecture.md` (and its row into the Neoqlick roadmap in Notion) before its code.
 - Commits: Conventional Commits. Work on branches, open PRs to `main` (`gh pr create -R Neoqlick/Neoqlick`).
 - **No AI attribution** (decision 25): no `Co-Authored-By: Claude…` or `Claude-Session:` trailers, no "Generated with/by Claude Code" footers or session links in commits, pull requests or comments, and no `claude/…` branch names. Commit as the owner: `git config user.name EasyFeliu` and `git config user.email 216972881+EasyFeliu@users.noreply.github.com`. `.claude/settings.json` turns the footers off and the **Attribution** CI check blocks the merge otherwise.
 
 ## Agent team
 
-Development runs with an agent team defined in `.claude/`. Start a run with **`/next-feature`** (or `/next-feature <roadmap item>`): the main session acts as tech lead and delegates to the specialists in `.claude/agents/`. **Neoqlick has no Notion roadmap database yet**: the command points at a placeholder, so give it the item as an argument until the owner creates the roadmap and puts its data source ID in `.claude/commands/next-feature.md`.
+Development runs with an agent team defined in `.claude/`. Start a run with **`/next-feature`** (or `/next-feature <roadmap item>`): the main session acts as tech lead and delegates to the specialists in `.claude/agents/`. The roadmap and backlog are the **Neoqlick Roadmap** database in Notion (data source in `.claude/commands/next-feature.md`).
 
 | Agent | Scope |
 |---|---|
@@ -75,7 +75,7 @@ Run checks with `npm run lint`, `npm run format:check`, `npm run typecheck`, `np
 2. **Start from scratch:** Neoqlick has no data to move (decision 28); the owner registers again.
 3. **Owner tasks outside the code:** the OVH mailbox `hello@neoqlick.com` with SPF, DKIM and DMARC; DNS `A` records for every host; Neoqlick's ExoClick zones (Swipe's IDs are empty); Turnstile hostnames; VAPID keys; the operator's legal variables.
 4. **Planned apps work** (not built, architecture 7): one inbox and notification centre, calls from a conversation, linked profiles.
-5. **A Neoqlick roadmap in Notion** for `/next-feature`.
+5. **The Neoqlick roadmap in Notion** has everything planned, starting with growth and Swipe's Flash, Ahora and Directos.
 
 ## Production
 
