@@ -597,7 +597,6 @@
       "sent": "Grazie. Il tuo luogo è in attesa di revisione.",
       "saved": "Salvato. Se era stato rifiutato, è tornato in revisione.",
       "propose": "Proponi un luogo",
-      "empty": "Non hai ancora proposto nessun luogo.",
       "status": {
         "PENDING": "In revisione",
         "LIVE": "Pubblicato",
@@ -632,7 +631,9 @@
       "alertsSave": "Salva",
       "alertsSaving": "Salvataggio…",
       "alertsSaved": "Salvato.",
-      "alertsError": "Non siamo riusciti a salvare. Riprova."
+      "alertsError": "Non siamo riusciti a salvare. Riprova.",
+      "emptyTitle": "Non hai ancora proposto nessun luogo",
+      "emptyBody": "Conosci un luogo che manca? Proponilo e il team lo controlla prima di pubblicarlo."
     },
     "rules": {
       "title": "Regole",
@@ -695,7 +696,7 @@
     },
     "me": {
       "title": "Il mio profilo",
-      "lead": "Cosa vedono gli altri membri, la tua presenza, le tue email e le persone che hai bloccato.",
+      "lead": "Come ti vedono gli altri, cosa manca al tuo profilo e dove cambiare ogni impostazione.",
       "profileTitle": "Profilo",
       "bio": "Su di te",
       "bioHint": "Fino a 160 caratteri. Solo testo: niente foto, numeri di telefono, email o link.",
@@ -704,7 +705,7 @@
       "countryNone": "Non mostrato",
       "lookingFor": "Cerco",
       "showAge": "Mostra la mia età",
-      "showAgeHint": "I membri che aprono il tuo profilo vedono la tua età. La tua data di nascita non viene mai conservata né mostrata.",
+      "showAgeHint": "I membri che aprono il tuo profilo vedono la tua età. Viene conservato solo il tuo anno di nascita, per il filtro dell’età. La data di nascita completa non viene mai conservata né mostrata.",
       "save": "Salva",
       "saving": "Salvataggio…",
       "saved": "Salvato.",
@@ -744,11 +745,11 @@
       "sectionsLabel": "Sezioni del profilo",
       "sections": {
         "profile": "Profilo",
-        "photos": "Foto e video",
         "verification": "Verifica",
         "notifications": "Notifiche",
         "safety": "Sicurezza",
-        "privacy": "Privacy"
+        "privacy": "Privacy",
+        "media": "Foto e video"
       },
       "previewTitle": "Come ti vedono gli altri",
       "completeTitle": "Completezza del profilo",
@@ -769,7 +770,18 @@
       "accountSettings": "Impostazioni dell'account",
       "yourName": "Il tuo nome utente: @{nickname}. È lo stesso nelle tre app; cambialo nel <link>profilo del tuo account</link>.",
       "countryShared": "Condiviso con Swipe e Videochat: viene salvato nel tuo account.",
-      "needUsername": "Ti serve un nome utente per segnalare che sei in un luogo, recensire luoghi e scrivere ad altri membri: sceglilo nel <link>profilo del tuo account</link>."
+      "needUsername": "Ti serve un nome utente per segnalare che sei in un luogo, recensire luoghi e scrivere ad altri membri: sceglilo nel <link>profilo del tuo account</link>.",
+      "overview": "Panoramica",
+      "sectionsTitle": "Le tue sezioni",
+      "detailsTitle": "I tuoi dati",
+      "sectionLeads": {
+        "profile": "La tua bio, il tuo paese, cosa cerchi e la lingua delle tue email.",
+        "media": "Le tue foto e i tuoi video, e chi può vedere il tuo album privato.",
+        "verification": "Il badge che mostra che sei la persona delle tue foto.",
+        "notifications": "Avvisi su questo dispositivo, email, luoghi preferiti e visite.",
+        "safety": "La tua presenza, «Controlla che stia bene» e i tuoi contatti di fiducia.",
+        "privacy": "Salute sessuale, membri bloccati, i tuoi dati e il tuo account."
+      }
     },
     "presence": {
       "title": "Qui ora",
@@ -834,13 +846,15 @@
     "messages": {
       "title": "Messaggi",
       "lead": "Le tue conversazioni con altri membri, le più recenti per prime.",
-      "empty": "Ancora nessuna conversazione. Apri il profilo di un membro per salutarlo.",
       "unread": "Non letto",
       "you": "Tu",
       "noMessages": "Ancora nessun messaggio.",
       "left": "Hai lasciato la conversazione. È stata eliminata per entrambi.",
       "blockedDone": "Bloccato. La conversazione è stata eliminata.",
-      "error": "Qualcosa è andato storto. Riprova."
+      "error": "Qualcosa è andato storto. Riprova.",
+      "emptyTitle": "Ancora nessuna conversazione",
+      "emptyBody": "Apri il profilo di un membro per salutarlo.",
+      "emptyAction": "Esplora la mappa"
     },
     "chat": {
       "back": "Tutti i messaggi",

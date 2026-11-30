@@ -161,7 +161,10 @@ html[data-app-menu-open] {
   top: 0.5rem;
   background: var(--inverse);
   color: var(--on-inverse);
-  padding: 0.5rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
   border-radius: 8px;
   z-index: 100;
 }
@@ -207,5 +210,31 @@ html[data-app-menu-open] {
   body {
     background: #fff;
     color: #160f2b;
+  }
+}
+
+/* Touch targets: 44 px on phones and touch screens (:where() keeps components' own sizes). */
+@media (pointer: coarse), (max-width: 48rem) {
+  :where(summary) {
+    min-height: 44px;
+    padding-block: 0.6rem;
+    box-sizing: border-box;
+  }
+
+  :where(input[type='file']) {
+    min-height: 44px;
+  }
+
+  input[type='file']::file-selector-button {
+    min-height: 44px;
+    margin-right: 0.75rem;
+    padding: 0 1rem;
+    border: 1.5px solid var(--line-strong);
+    border-radius: var(--radius-pill);
+    background: var(--surface-raised);
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
   }
 }

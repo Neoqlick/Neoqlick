@@ -47,6 +47,14 @@ describe('CruisingGate', () => {
     expect(await html({ suspended: true })).toContain('running timer');
   });
 
+  it('gives a running timer the #timer anchor the safety emails link to, without JavaScript', async () => {
+    getMyTimer.mockResolvedValue({ endsAt: '2026-11-30T10:00:00Z' });
+    expect(await html({})).toContain('id="timer"');
+    expect(await html({ suspended: true })).toContain('id="timer"');
+    getMyTimer.mockResolvedValue(null);
+    expect(await html({})).not.toContain('id="timer"');
+  });
+
   it('shows the entry alone without a timer, also when the API refuses', async () => {
     getMyTimer.mockRejectedValue(new Error('403'));
     const out = await html({});

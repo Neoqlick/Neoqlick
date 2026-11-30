@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import styles from '@/components/swipe/Swipe.module.css';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { AdZone } from '@/components/videochat/AdZone';
@@ -31,7 +33,11 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{status.canUpload ? t('lead') : t('leadNoPhotos')}</p>
       {matches.length === 0 ? (
-        <p className={styles.empty}>{t('empty')}</p>
+        <EmptyState
+          title={t('emptyTitle')}
+          body={t('emptyBody')}
+          action={<Button href="/swipe/deck">{t('emptyAction')}</Button>}
+        />
       ) : (
         <ul className={styles.matchList}>
           {matches.map((match) => (

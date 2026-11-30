@@ -122,6 +122,16 @@ describe('Cruising as a web app', () => {
       action: 'redirect',
       to: '/es/messages/abc',
     });
+    for (const page of ['profile', 'media', 'verification', 'notifications', 'safety', 'privacy']) {
+      expect(routeWebapp('/es/me/' + page, host, 'https:')).toEqual({
+        action: 'rewrite',
+        to: '/es/cruising/me/' + page,
+      });
+      expect(routeWebapp('/es/cruising/me/' + page, host, 'https:')).toEqual({
+        action: 'redirect',
+        to: '/es/me/' + page,
+      });
+    }
     expect(routeWebapp('/es/cruising/me', 'neoqlick.com', 'https:')).toEqual({
       action: 'redirect',
       to: 'https://cruising.neoqlick.com/es/me',

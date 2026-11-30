@@ -18,6 +18,7 @@ import {
   type GroupMember,
   type GroupState,
 } from './GroupCall';
+import { roomView, type RoomPhase } from './room-view';
 import { TranslatedText } from './TranslatedText';
 import { useChatTranslation } from './translate';
 import { isInterest } from '@/lib/videochat-interests';
@@ -99,16 +100,7 @@ type PartnerProfile = {
 /** After this long waiting with filters on, the room offers to search without them once. */
 const WIDEN_AFTER_MS = 30_000;
 
-type Phase =
-  | 'idle'
-  | 'starting'
-  | 'searching'
-  | 'calling'
-  | 'connecting'
-  | 'connected'
-  | 'stopped'
-  | 'group'
-  | 'closed';
+type Phase = RoomPhase;
 
 type NoticeKey =
   | 'partnerLeft'
@@ -349,6 +341,7 @@ export function VideochatRoom({
   /** The call's connection is poor (see QUALITY_EVERY_MS). */
   const [weak, setWeak] = useState(false);
   const roomRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [partnerTyping, setPartnerTyping] = useState(false);
   const [floats, setFloats] = useState<Array<{ id: number; emoji: string; mine: boolean }>>([]);
   const sounds = useSyncExternalStore(subscribeSounds, soundsOn, () => true);
@@ -870,6 +863,8 @@ export function VideochatRoom({
     }
     if (localVideo.current) localVideo.current.srcObject = stream.current;
     setHasCamera(true);
+    // The start panel goes now, not after the device list: one click starts it.
+    setPhase('starting');
     try {
       const devices = await navigator.mediaDevices.enumerateDevices();
       setCanSwitch(devices.filter((device) => device.kind === 'videoinput').length > 1);
@@ -1155,6 +1150,18 @@ export function VideochatRoom({
   };
 
   const inRoom = online || phase === 'stopped';
+  const { live } = roomView(phase, hasCamera);
+  // The controls and the chat appear with the camera: focus goes to the stage, so the next Tab
+  // reaches them (the start button it came from is gone).
+  const wasLive = useRef(false);
+  useEffect(() => {
+    if (live && !wasLive.current) stageRef.current?.focus({ preventScroll: true });
+    wasLive.current = live;
+  }, [live]);
+  // Full screen has no way out without the controls: back to the start panel leaves it.
+  useEffect(() => {
+    if (!live && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  }, [live]);
   const offerWiden = phase === 'searching' && filters.filtered && !filters.widened;
   useEffect(() => {
     if (!offerWiden) return;
@@ -1210,11 +1217,28 @@ export function VideochatRoom({
   }
 
   return (
-    <div ref={roomRef} className={immersive ? `${styles.room} ${styles.immersive}` : styles.room}>
-      <div className={styles.stage}>
-        <div className={styles.remote}>
-          {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- a live call: no captions exist */}
-          <video ref={remoteVideo} autoPlay playsInline className={styles.video} />
+    <div
+      ref={roomRef}
+      className={[
+        styles.room,
+        immersive && live ? styles.immersive : '',
+        live ? '' : styles.roomStart,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <div
+        ref={stageRef}
+        className={styles.stage}
+        tabIndex={live ? -1 : undefined}
+        role={live ? 'group' : undefined}
+        aria-label={live ? t('stage') : undefined}
+      >
+        <div className={live ? styles.remote : `${styles.remote} ${styles.remoteStart}`}>
+          {live ? (
+            // oxlint-disable-next-line jsx-a11y/media-has-caption -- a live call: no captions exist
+            <video ref={remoteVideo} autoPlay playsInline className={styles.video} />
+          ) : null}
           <div className={styles.floats} aria-hidden="true">
             {floats.map((item) => (
               <span key={item.id} className={item.mine ? styles.floatMine : styles.float}>
@@ -1226,7 +1250,7 @@ export function VideochatRoom({
             <output className={styles.weak}>{t('weakConnection')}</output>
           ) : null}
           {phase !== 'connected' ? (
-            <div className={styles.overlay}>
+            <div className={live ? `${styles.overlay} ${styles.overlayLive}` : styles.overlay}>
               {ringing?.direction === 'in' ? (
                 <div
                   className={styles.incoming}
@@ -1262,6 +1286,9 @@ export function VideochatRoom({
                   >
                     {phase === 'closed' && hasCamera ? t('retry') : t('start')}
                   </button>
+                  <Link href="/videochat/settings" className={styles.startLink}>
+                    {t('checkFilters')}
+                  </Link>
                 </div>
               ) : (
                 <p className={styles.status} aria-live="polite">
@@ -1302,16 +1329,18 @@ export function VideochatRoom({
               ) : null}
             </div>
           ) : null}
-          <span className={styles.tag}>
-            {partner?.nickname ?? t('stranger')}
-            {partner?.verified ? <VerifiedBadge label={tv('verified')} /> : null}
-            {partner?.gender ? ` · ${tg(partner.gender)}` : ''}
-            {partner?.country
-              ? ` · ${countryFlag(partner.country)} ${countryName(partner.country, locale)}`
-              : ''}
-            {partner?.language ? ` · ${languageName(partner.language, locale)}` : ''}
-          </span>
-          {partner?.interests?.length ? (
+          {live ? (
+            <span className={styles.tag}>
+              {partner?.nickname ?? t('stranger')}
+              {partner?.verified ? <VerifiedBadge label={tv('verified')} /> : null}
+              {partner?.gender ? ` · ${tg(partner.gender)}` : ''}
+              {partner?.country
+                ? ` · ${countryFlag(partner.country)} ${countryName(partner.country, locale)}`
+                : ''}
+              {partner?.language ? ` · ${languageName(partner.language, locale)}` : ''}
+            </span>
+          ) : null}
+          {live && partner?.interests?.length ? (
             <ul className={styles.interests} aria-label={t('partnerInterests')}>
               {partner.interests.map((interest) => (
                 <li
@@ -1326,7 +1355,8 @@ export function VideochatRoom({
             </ul>
           ) : null}
         </div>
-        <div className={styles.local}>
+        {/* Always mounted (it holds the camera stream), shown once the room is in use. */}
+        <div className={styles.local} hidden={!live}>
           <video
             ref={localVideo}
             autoPlay
@@ -1363,224 +1393,233 @@ export function VideochatRoom({
         </div>
       ) : null}
 
-      <div className={styles.controls}>
-        {phase === 'stopped' ? (
-          <button type="button" className={styles.primary} onClick={resume}>
-            {t('resume')}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className={styles.primary}
-            onClick={() => {
-              setNotice(null);
-              next();
-            }}
-            disabled={!inRoom}
-            aria-keyshortcuts="Escape"
-          >
-            {t('next')} <kbd className={styles.kbd}>Esc</kbd>
-          </button>
-        )}
-        <button
-          type="button"
-          className={styles.secondary}
-          onClick={stop}
-          disabled={!inRoom || phase === 'stopped'}
-        >
-          {t('stop')}
-        </button>
-        <button
-          type="button"
-          className={styles.secondary}
-          onClick={toggleMic}
-          disabled={!hasCamera}
-          aria-pressed={!micOn}
-        >
-          {micOn ? t('mute') : t('unmute')}
-        </button>
-        <button
-          type="button"
-          className={styles.secondary}
-          onClick={toggleCam}
-          disabled={!hasCamera}
-          aria-pressed={!camOn}
-        >
-          {camOn ? t('cameraOff') : t('cameraOn')}
-        </button>
-        {canSwitch ? (
-          <button
-            type="button"
-            className={styles.secondary}
-            onClick={() => void switchCamera()}
-            disabled={!hasCamera || switching}
-          >
-            {t('switchCamera')}
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className={`${styles.secondary} ${styles.fullToggle}`}
-          onClick={toggleImmersive}
-          disabled={!hasCamera}
-          aria-pressed={immersive}
-        >
-          {immersive ? t('exitFullScreen') : t('fullScreen')}
-        </button>
-        <span className={styles.spacer} />
-        <button
-          type="button"
-          className={styles.like}
-          onClick={() => send({ type: 'like' })}
-          disabled={!hadPartner || !inRoom || liked}
-          aria-pressed={liked}
-        >
-          ♥ {t('like')}
-        </button>
-        <button
-          type="button"
-          className={styles.danger}
-          onClick={() => send({ type: 'block' })}
-          disabled={!hadPartner || !inRoom}
-        >
-          {t('block')}
-        </button>
-        <button
-          type="button"
-          className={styles.danger}
-          onClick={() => reportDialog.current?.showModal()}
-          disabled={!hadPartner || !inRoom}
-        >
-          {t('report')}
-        </button>
-      </div>
-
-      {/* Ads only while no partner is on screen: never over or beside a call (4.7). */}
-      {phase === 'searching' ? <AdZone zone="waiting" className={styles.ad} /> : null}
-      {phase === 'stopped' ? <AdZone zone="between" className={styles.ad} /> : null}
-
-      <section className={styles.chat} aria-label={t('chatLabel')}>
-        <div className={styles.chatLog} aria-live="polite">
-          {chat.length === 0 ? <p className={styles.chatEmpty}>{t('chatEmpty')}</p> : null}
-          {chat.map((line) => (
-            <p
-              key={line.id}
-              className={`${line.from === 'me' ? styles.lineMe : styles.lineThem}${
-                line.reaction ? ` ${styles.lineReaction}` : ''
-              }`}
-            >
-              <span className={styles.lineWho}>
-                {line.from === 'me' ? t('chatMe') : t('chatThem')}
-              </span>
-              {line.reaction ? (
-                line.text
-              ) : (
-                <TranslatedText text={line.text} translated={line.translated} />
-              )}
-            </p>
-          ))}
-          {partnerTyping && phase === 'connected' ? (
-            <p className={styles.typing}>{t('typing')}</p>
-          ) : null}
-          <div ref={chatEnd} />
-        </div>
-        <fieldset className={styles.reactions}>
-          <legend className="visually-hidden">{t('reactions')}</legend>
-          {REACTIONS.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              className={styles.reaction}
-              onClick={() => sendReaction(emoji)}
-              disabled={phase !== 'connected'}
-              aria-label={t('reactWith', { emoji })}
-            >
-              {emoji}
-            </button>
-          ))}
-          <label className={styles.sounds}>
-            <input
-              type="checkbox"
-              checked={sounds}
-              onChange={(event) => setSounds(event.target.checked)}
-            />
-            {t('sounds')}
-          </label>
-          {translation.supported ? (
-            <label className={styles.sounds}>
-              <input
-                type="checkbox"
-                checked={translation.on}
-                onChange={(event) => translation.setOn(event.target.checked)}
-              />
-              {t('translate')}
-            </label>
-          ) : null}
-        </fieldset>
-        <form className={styles.chatForm} onSubmit={sendChat}>
-          <label className="visually-hidden" htmlFor="videochat-message">
-            {t('chatPlaceholder')}
-          </label>
-          <input
-            id="videochat-message"
-            className={styles.chatInput}
-            value={draft}
-            onChange={(event) => onDraft(event.target.value)}
-            maxLength={CHAT_MAX}
-            placeholder={t('chatPlaceholder')}
-            disabled={phase !== 'connected'}
-            autoComplete="off"
-          />
-          <button
-            type="submit"
-            className={styles.secondary}
-            disabled={phase !== 'connected' || !draft.trim()}
-          >
-            {t('chatSend')}
-          </button>
-        </form>
-      </section>
-
-      <dialog ref={reportDialog} className={styles.dialog} aria-labelledby="videochat-report-title">
-        <form onSubmit={sendReport} className={styles.dialogForm}>
-          <h2 id="videochat-report-title" className={styles.dialogTitle}>
-            {t('reportTitle')}
-          </h2>
-          <p>{t('reportLead')}</p>
-          <label className={styles.label} htmlFor="videochat-report-reason">
-            {t('reportReason')}
-          </label>
-          <select id="videochat-report-reason" name="reason" className={styles.select} required>
-            {REASONS.map((reason) => (
-              <option key={reason} value={reason}>
-                {t(`reasons.${reason}`)}
-              </option>
-            ))}
-          </select>
-          <label className={styles.label} htmlFor="videochat-report-details">
-            {t('reportDetails')}
-          </label>
-          <textarea
-            id="videochat-report-details"
-            name="details"
-            maxLength={1000}
-            rows={3}
-            className={styles.select}
-          />
-          <div className={styles.dialogActions}>
+      {/* Controls, reactions and chat come with the camera: before it, only the start panel. */}
+      {live ? (
+        <>
+          <div className={styles.controls}>
+            {phase === 'stopped' ? (
+              <button type="button" className={styles.primary} onClick={resume}>
+                {t('resume')}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={styles.primary}
+                onClick={() => {
+                  setNotice(null);
+                  next();
+                }}
+                disabled={!inRoom}
+                aria-keyshortcuts="Escape"
+              >
+                {t('next')} <kbd className={styles.kbd}>Esc</kbd>
+              </button>
+            )}
             <button
               type="button"
               className={styles.secondary}
-              onClick={() => reportDialog.current?.close()}
+              onClick={stop}
+              disabled={!inRoom || phase === 'stopped'}
             >
-              {t('reportCancel')}
+              {t('stop')}
             </button>
-            <button type="submit" className={styles.danger}>
-              {t('reportSend')}
+            <button
+              type="button"
+              className={styles.secondary}
+              onClick={toggleMic}
+              disabled={!hasCamera}
+              aria-pressed={!micOn}
+            >
+              {micOn ? t('mute') : t('unmute')}
+            </button>
+            <button
+              type="button"
+              className={styles.secondary}
+              onClick={toggleCam}
+              disabled={!hasCamera}
+              aria-pressed={!camOn}
+            >
+              {camOn ? t('cameraOff') : t('cameraOn')}
+            </button>
+            {canSwitch ? (
+              <button
+                type="button"
+                className={styles.secondary}
+                onClick={() => void switchCamera()}
+                disabled={!hasCamera || switching}
+              >
+                {t('switchCamera')}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={`${styles.secondary} ${styles.fullToggle}`}
+              onClick={toggleImmersive}
+              disabled={!hasCamera}
+              aria-pressed={immersive}
+            >
+              {immersive ? t('exitFullScreen') : t('fullScreen')}
+            </button>
+            <span className={styles.spacer} />
+            <button
+              type="button"
+              className={styles.like}
+              onClick={() => send({ type: 'like' })}
+              disabled={!hadPartner || !inRoom || liked}
+              aria-pressed={liked}
+            >
+              ♥ {t('like')}
+            </button>
+            <button
+              type="button"
+              className={styles.danger}
+              onClick={() => send({ type: 'block' })}
+              disabled={!hadPartner || !inRoom}
+            >
+              {t('block')}
+            </button>
+            <button
+              type="button"
+              className={styles.danger}
+              onClick={() => reportDialog.current?.showModal()}
+              disabled={!hadPartner || !inRoom}
+            >
+              {t('report')}
             </button>
           </div>
-        </form>
-      </dialog>
+
+          {/* Ads only while no partner is on screen: never over or beside a call (4.7). */}
+          {phase === 'searching' ? <AdZone zone="waiting" className={styles.ad} /> : null}
+          {phase === 'stopped' ? <AdZone zone="between" className={styles.ad} /> : null}
+
+          <section className={styles.chat} aria-label={t('chatLabel')}>
+            <div className={styles.chatLog} aria-live="polite">
+              {chat.length === 0 ? <p className={styles.chatEmpty}>{t('chatEmpty')}</p> : null}
+              {chat.map((line) => (
+                <p
+                  key={line.id}
+                  className={`${line.from === 'me' ? styles.lineMe : styles.lineThem}${
+                    line.reaction ? ` ${styles.lineReaction}` : ''
+                  }`}
+                >
+                  <span className={styles.lineWho}>
+                    {line.from === 'me' ? t('chatMe') : t('chatThem')}
+                  </span>
+                  {line.reaction ? (
+                    line.text
+                  ) : (
+                    <TranslatedText text={line.text} translated={line.translated} />
+                  )}
+                </p>
+              ))}
+              {partnerTyping && phase === 'connected' ? (
+                <p className={styles.typing}>{t('typing')}</p>
+              ) : null}
+              <div ref={chatEnd} />
+            </div>
+            <fieldset className={styles.reactions}>
+              <legend className="visually-hidden">{t('reactions')}</legend>
+              {REACTIONS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  className={styles.reaction}
+                  onClick={() => sendReaction(emoji)}
+                  disabled={phase !== 'connected'}
+                  aria-label={t('reactWith', { emoji })}
+                >
+                  {emoji}
+                </button>
+              ))}
+              <label className={styles.sounds}>
+                <input
+                  type="checkbox"
+                  checked={sounds}
+                  onChange={(event) => setSounds(event.target.checked)}
+                />
+                {t('sounds')}
+              </label>
+              {translation.supported ? (
+                <label className={styles.sounds}>
+                  <input
+                    type="checkbox"
+                    checked={translation.on}
+                    onChange={(event) => translation.setOn(event.target.checked)}
+                  />
+                  {t('translate')}
+                </label>
+              ) : null}
+            </fieldset>
+            <form className={styles.chatForm} onSubmit={sendChat}>
+              <label className="visually-hidden" htmlFor="videochat-message">
+                {t('chatPlaceholder')}
+              </label>
+              <input
+                id="videochat-message"
+                className={styles.chatInput}
+                value={draft}
+                onChange={(event) => onDraft(event.target.value)}
+                maxLength={CHAT_MAX}
+                placeholder={t('chatPlaceholder')}
+                disabled={phase !== 'connected'}
+                autoComplete="off"
+              />
+              <button
+                type="submit"
+                className={styles.secondary}
+                disabled={phase !== 'connected' || !draft.trim()}
+              >
+                {t('chatSend')}
+              </button>
+            </form>
+          </section>
+
+          <dialog
+            ref={reportDialog}
+            className={styles.dialog}
+            aria-labelledby="videochat-report-title"
+          >
+            <form onSubmit={sendReport} className={styles.dialogForm}>
+              <h2 id="videochat-report-title" className={styles.dialogTitle}>
+                {t('reportTitle')}
+              </h2>
+              <p>{t('reportLead')}</p>
+              <label className={styles.label} htmlFor="videochat-report-reason">
+                {t('reportReason')}
+              </label>
+              <select id="videochat-report-reason" name="reason" className={styles.select} required>
+                {REASONS.map((reason) => (
+                  <option key={reason} value={reason}>
+                    {t(`reasons.${reason}`)}
+                  </option>
+                ))}
+              </select>
+              <label className={styles.label} htmlFor="videochat-report-details">
+                {t('reportDetails')}
+              </label>
+              <textarea
+                id="videochat-report-details"
+                name="details"
+                maxLength={1000}
+                rows={3}
+                className={styles.select}
+              />
+              <div className={styles.dialogActions}>
+                <button
+                  type="button"
+                  className={styles.secondary}
+                  onClick={() => reportDialog.current?.close()}
+                >
+                  {t('reportCancel')}
+                </button>
+                <button type="submit" className={styles.danger}>
+                  {t('reportSend')}
+                </button>
+              </div>
+            </form>
+          </dialog>
+        </>
+      ) : null}
     </div>
   );
 }

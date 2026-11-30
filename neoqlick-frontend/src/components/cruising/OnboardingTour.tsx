@@ -12,6 +12,7 @@ import { siteLocale, type AppLocale } from '@/i18n/routing';
 import { listCruisingFavorites, type CruisingStatus } from '@/lib/api/cruising';
 import { listCruisingSuggestions } from '@/lib/api/cruising-stats';
 import { formatRating, spotHref, type Bbox } from '@/lib/cruising';
+import { meHref } from '@/lib/cruising-profile';
 import { countryOptions } from '@/lib/videochat-options';
 import styles from './CruisingTour.module.css';
 import { FavoriteStar } from './FavoriteStar';
@@ -149,11 +150,11 @@ export async function OnboardingTour({
         <>
           <p>{t('profileLead')}</p>
           <p className={styles.links}>
-            {profile ? <Link href="/cruising/me#me-media">{t('addPhoto')}</Link> : null}
+            {profile ? <Link href={meHref('media', 'me-media')}>{t('addPhoto')}</Link> : null}
             {status.verified ? (
               <span>{t('verifiedAlready')}</span>
             ) : profile ? (
-              <Link href="/cruising/me#me-verification">{t('verify')}</Link>
+              <Link href={meHref('verification', 'me-verification')}>{t('verify')}</Link>
             ) : (
               <span>{t('profileNeedsNickname')}</span>
             )}

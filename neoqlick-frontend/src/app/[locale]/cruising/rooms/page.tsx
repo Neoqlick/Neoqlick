@@ -33,7 +33,7 @@ export default async function CruisingRoomsPage({ params }: PageProps) {
   const rooms = await listCruisingRooms();
 
   return (
-    <>
+    <div className={adult.flow}>
       <h1 className={adult.pageTitle}>{t('pageTitle')}</h1>
       <p className={adult.muted}>{t('pageLead')}</p>
       <p>
@@ -75,6 +75,6 @@ export default async function CruisingRoomsPage({ params }: PageProps) {
           ))}
         </ul>
       )}
-    </>
+    </div>
   );
 }

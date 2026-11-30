@@ -39,6 +39,20 @@ describe('session refresh helpers', () => {
     // The contacts page streams (loading.tsx), so its sign-in redirect must come from here.
     expect(protectedPathLocale('/en/videochat/contacts')).toBe('en');
     expect(protectedPathLocale('/en/account/security')).toBe('en');
+    // Every page of Cruising's /me is behind the account, not only its overview.
+    for (const page of [
+      '',
+      '/profile',
+      '/media',
+      '/verification',
+      '/notifications',
+      '/safety',
+      '/privacy',
+    ]) {
+      expect(protectedPathLocale('/de/cruising/me' + page)).toBe('de');
+    }
+    expect(protectedPathLocale('/de/cruising/members/ana')).toBe('de');
+    expect(protectedPathLocale('/de/cruising/measure')).toBeNull();
     expect(protectedPathLocale('/en/portal')).toBeNull();
     expect(protectedPathLocale('/es/blog/admin')).toBeNull();
     expect(protectedPathLocale('/es')).toBeNull();
