@@ -2,7 +2,7 @@ import type { CruisingLegalTexts } from '../cruising';
 
 /** Cruising's terms of use and privacy policy in Portuguese. */
 export const pt: CruisingLegalTexts = {
-  updated: '17 de novembro de 2026',
+  updated: '30 de novembro de 2026',
   owner: {
     owner: 'Titular',
     taxId: 'Número fiscal (NIF)',
@@ -81,8 +81,8 @@ Usar o Cruising pode revelar aspetos da tua **vida sexual ou orientação sexual
 
 ## Que dados tratamos e porquê
 
-- **Conta:** nome, e-mail, palavra-passe (encriptada) e idioma, para te dar acesso (artigo 6.º, n.º 1, alínea b)), e o teu nome de utilizador, género e país, que pertencem à tua conta Neoqlick e são os mesmos no Cruising, no Swipe e no Videochat.
-- **Idade:** indicas a tua data de nascimento uma só vez, ao criares a tua conta Neoqlick (e podes corrigi-la no perfil da tua conta), mas **só guardamos o ano**.
+- **Conta:** nome, e-mail, palavra-passe (encriptada) e idioma, para te dar acesso (artigo 6.º, n.º 1, alínea b)), e o teu nome de utilizador, género e país, que pertencem à tua conta Neoqlick e são os mesmos no Cruising, no Swipe e no Videochat. Uma conta anterior pode manter um nome do Cruising mais antigo até mudar de nome de utilizador.
+- **Idade:** indicas a tua data de nascimento uma só vez, ao criares a tua conta Neoqlick (e podes corrigi-la no perfil da tua conta), mas **só guardamos o ano**. As contas anteriores a esta alteração indicam-na uma vez, na página de conclusão da conta.
 - **Entrada:** a versão das regras que aceitaste e quando, e se ativaste os alertas por e-mail.
 - **Locais:** os que propões (nome, tipo, localização, descrição, horários) associados à tua conta, para que os possas ver e editar e para que os possamos moderar.
 - **Avaliações e denúncias:** as que escreves e fazes.

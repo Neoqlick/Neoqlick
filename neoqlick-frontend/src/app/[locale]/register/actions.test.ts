@@ -102,7 +102,9 @@ describe('the sign-up form', () => {
     expect((await registerAction(idle, form())).fieldErrors).toEqual({
       birthDate: 'Validation.birthDate',
     });
-    api.register.mockRejectedValueOnce(new ApiError(409, { title: 'Conflict' }));
+    api.register.mockRejectedValueOnce(
+      new ApiError(409, { title: 'Conflict', code: 'USERNAME_TAKEN' }),
+    );
     expect((await registerAction(idle, form())).fieldErrors).toEqual({
       username: 'Register.usernameTaken',
     });

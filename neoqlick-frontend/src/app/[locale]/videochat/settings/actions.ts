@@ -20,6 +20,7 @@ import {
 } from '@/lib/api/videochat';
 import type { AppLocale } from '@/i18n/routing';
 import type { FormState } from '@/lib/forms';
+import { sharedChange } from '@/lib/shared-profile';
 import { isCountry, isLanguage } from '@/lib/videochat-options';
 
 function gender(value: FormDataEntryValue | null): Gender | null {
@@ -35,6 +36,8 @@ export async function settingsAction(_previous: FormState, formData: FormData): 
     formData.get('showName') === 'on' ? ((await getCurrentUser())?.username ?? '') : '';
   const country = String(formData.get('country') ?? '');
   const language = String(formData.get('language') ?? '');
+  const genderChange = sharedChange<Gender>(formData, 'gender', (value) => gender(value) !== null);
+  const countryChange = sharedChange(formData, 'country', isCountry);
   const seeking = formData
     .getAll('seeking')
     .map(gender)
@@ -75,9 +78,10 @@ export async function settingsAction(_previous: FormState, formData: FormData): 
   try {
     await saveVideochatSettings({
       nickname: nickname || null,
-      gender: gender(formData.get('gender')),
+      // Gender and country are the account's: sent only when changed here.
+      ...(genderChange !== undefined ? { gender: genderChange } : {}),
       seeking,
-      country: isCountry(country) ? country : null,
+      ...(countryChange !== undefined ? { country: countryChange } : {}),
       language: isLanguage(language) ? language : null,
       sameCountryOnly: Boolean(values.sameCountryOnly),
       sameLanguageOnly: Boolean(values.sameLanguageOnly),

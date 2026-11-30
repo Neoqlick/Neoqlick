@@ -746,7 +746,8 @@
       "dataExport": "Scarica i miei dati",
       "accountSettings": "Impostazioni dell'account",
       "yourName": "Il tuo nome utente: @{nickname}. È lo stesso nelle tre app; cambialo nel <link>profilo del tuo account</link>.",
-      "countryShared": "Condiviso con Swipe e Videochat: viene salvato nel tuo account."
+      "countryShared": "Condiviso con Swipe e Videochat: viene salvato nel tuo account.",
+      "needUsername": "Ti serve un nome utente per segnalare che sei in un luogo, recensire luoghi e scrivere ad altri membri: sceglilo nel <link>profilo del tuo account</link>."
     },
     "presence": {
       "title": "Qui ora",
@@ -767,8 +768,8 @@
       "ended": "La tua presenza è terminata.",
       "checkedIn": "Hai segnalato che sei qui.",
       "privacy": "Una presenza è solo questo luogo e un orario. La tua posizione non viene mai chiesta né conservata.",
-      "needNickname": "Entra prima in Cruising per segnalare che sei qui e vedere chi c’è.",
-      "chooseNickname": "Entra in Cruising",
+      "needNickname": "Per segnalare che sei qui e vedere chi c’è devi essere entrato in Cruising e avere un nome utente.",
+      "chooseNickname": "Apri il tuo profilo Cruising",
       "error": "Non ci siamo riusciti. Riprova.",
       "gone": "Questo luogo non è più disponibile.",
       "tooManyToday": "Hai raggiunto il limite di presenze di oggi. Riprova domani.",
@@ -1052,8 +1053,8 @@
       "planning": "Organizzazione…",
       "planned": "Il tuo incontro è in programma.",
       "refused": "Per la tua sicurezza, qui non si possono condividere numeri di telefono, email, link e altre app. Controlla anche l’orario.",
-      "needNickname": "Entra prima in Cruising per organizzare incontri e dire che partecipi.",
-      "chooseNickname": "Entra in Cruising",
+      "needNickname": "Per organizzare incontri e dire che partecipi devi essere entrato in Cruising e avere un nome utente.",
+      "chooseNickname": "Apri il tuo profilo Cruising",
       "tooManyThisWeek": "Puoi organizzare 3 incontri a settimana. Riprova tra qualche giorno.",
       "notAllowed": "Per farlo devi essere entrato in Cruising e non essere sospeso.",
       "spotGone": "Questo luogo non è più disponibile.",
@@ -1229,7 +1230,7 @@
       "revoked": "{nickname} non può più vedere il tuo album privato.",
       "error": "Qualcosa è andato storto. Riprova.",
       "gone": "Puoi condividerlo solo con un membro con cui hai una conversazione.",
-      "needNickname": "Entra prima in Cruising.",
+      "needNickname": "Prima devi essere entrato in Cruising e avere un nome utente.",
       "theirsOpen": "Album privato di {nickname} ({count})"
     },
     "rooms": {
@@ -1238,7 +1239,7 @@
       "cityLink": "{city}, {country}",
       "roomTitle": "Chat di {city}, {country}",
       "roomLead": "Qui i membri che sono entrati parlano della città. Sii gentile: niente contatti, link o foto, e niente su chi non è qui.",
-      "chooseNickname": "Entra prima in Cruising per scrivere qui.",
+      "chooseNickname": "Per scrivere qui devi essere entrato in Cruising e avere un nome utente.",
       "listLabel": "Messaggi a {city}",
       "empty": "Nessuno ha ancora scritto a {city}. Saluta.",
       "you": "Tu",
@@ -1249,7 +1250,7 @@
       "rules": "Solo testo, fino a 500 caratteri. Numeri di telefono, email, link e altre app qui non sono mai consentiti. I messaggi si conservano 7 giorni. Puoi segnalare qualsiasi messaggio.",
       "gone": "Questa chat non è più disponibile.",
       "refusal": {
-        "nickname": "Entra prima in Cruising per scrivere qui.",
+        "nickname": "Per scrivere qui devi essere entrato in Cruising e avere un nome utente.",
         "newAccount": "Potrai scrivere quando il tuo account avrà 24 ore. Nel frattempo puoi leggere la chat.",
         "muted": "Il team ti ha silenziato nelle chat delle città.",
         "mutedUntil": "Il team ti ha silenziato nelle chat delle città fino al {date}.",
@@ -1258,7 +1259,7 @@
       "errors": {
         "contact": "Nelle chat delle città non si possono condividere numeri di telefono, email, link e altre app.",
         "refused": "Non puoi scrivere in questo momento: il tuo account è nuovo, silenziato o sospeso.",
-        "nickname": "Entra prima in Cruising.",
+        "nickname": "Prima devi essere entrato in Cruising e avere un nome utente.",
         "rate": "Stai scrivendo troppo in fretta. Aspetta un momento.",
         "gone": "Questa chat non è più disponibile.",
         "session": "La tua sessione è scaduta. Ricarica la pagina e accedi di nuovo.",
@@ -1303,7 +1304,7 @@
       "addPhoto": "Aggiungi una foto",
       "verify": "Verificati",
       "verifiedAlready": "Sei già verificato.",
-      "profileNeedsNickname": "Entra prima in Cruising per aggiungere foto o verificarti."
+      "profileNeedsNickname": "Prima ti serve un nome utente (scegline uno nel profilo del tuo account) per aggiungere foto o verificarti."
     },
     "notifications": {
       "title": "Notifiche",
@@ -1356,7 +1357,7 @@
       "sent": "Occhiolino inviato.",
       "tooMany": "Hai raggiunto il limite di 30 occhiolini di oggi. Riprova domani.",
       "notFound": "Questo membro non è disponibile.",
-      "needNickname": "Entra prima in Cruising.",
+      "needNickname": "Prima devi essere entrato in Cruising e avere un nome utente.",
       "notAllowed": "Per fare l’occhiolino devi essere entrato in Cruising e non essere sospeso.",
       "error": "Qualcosa è andato storto. Riprova."
     },
@@ -1557,7 +1558,7 @@
     "emailDisposable": "Non accettiamo indirizzi email temporanei. Usa la tua email abituale.",
     "username": {
       "label": "Nome utente",
-      "hint": "Da 3 a 20 caratteri: lettere senza accenti, numeri e trattini bassi. È il nome mostrato in Cruising, Swipe e Videochat. Puoi cambiarlo quando vuoi; quello vecchio resta tuo per 14 giorni. Se lo cambi, il tuo badge Verificato viene rimosso finché non ti verifichi di nuovo.",
+      "hint": "Da 3 a 20 caratteri: lettere senza accenti, numeri e trattini bassi. È il tuo nome in Cruising, Swipe e Videochat (nascosto in Videochat finché non lo mostri). Puoi cambiarlo quando vuoi; quello vecchio resta tuo per 14 giorni. Se lo cambi, il tuo badge Verificato viene rimosso finché non ti verifichi di nuovo.",
       "checking": "Verifica…",
       "available": "@{username} è libero.",
       "yours": "@{username} è il tuo nome utente.",
@@ -1645,7 +1646,8 @@
         "passkey_added": "Passkey aggiunta",
         "passkey_renamed": "Passkey rinominata",
         "passkey_deleted": "Passkey rimossa",
-        "other": "Modifica dell’account"
+        "other": "Modifica dell’account",
+        "birth_year_changed": "Anno di nascita corretto"
       }
     },
     "privacy": {

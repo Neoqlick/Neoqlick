@@ -6,7 +6,8 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import { completionDestination, completionTarget } from '@/lib/account-complete';
-import { birthDateRefusal, usernameRefusal } from '@/lib/account-profile';
+import { accountUrl } from '@/lib/account-links';
+import { birthDateRefusal, isAlreadySet, usernameRefusal } from '@/lib/account-profile';
 import { completeAccount, getAccountProfile } from '@/lib/api/auth';
 import { isApiError } from '@/lib/api/errors';
 import { formString, isValidationKey, type FormState } from '@/lib/forms';
@@ -58,11 +59,15 @@ export async function completeAction(_previous: FormState, formData: FormData): 
         values,
       };
     }
-    const name = usernameRefusal(error);
-    if (name) {
-      // A value that was already set (another tab finished it) is not an error: go on.
+    // A value that was already set (another tab finished it, `ALREADY_SET`) is not an error: go on
+    // when nothing is missing, else reload the page, which then asks only for what is.
+    if (isAlreadySet(error)) {
       const profile = await getAccountProfile().catch(() => null);
       if (profile && profile.missing.length === 0) return finish(locale, formData);
+      redirect(accountUrl(locale, `/complete${backQuery(formData)}`));
+    }
+    const name = usernameRefusal(error);
+    if (name) {
       const tr = await getTranslations({ locale, namespace: 'Register' });
       return {
         status: 'error',
@@ -73,6 +78,16 @@ export async function completeAction(_previous: FormState, formData: FormData): 
     return { status: 'error', message: t('error'), values };
   }
   return finish(locale, formData);
+}
+
+/** The page's own query (`?app=…&next=…`), to come back to it. */
+function backQuery(formData: FormData): string {
+  const query = new URLSearchParams();
+  for (const key of ['app', 'next']) {
+    const value = formData.get(key);
+    if (typeof value === 'string' && value) query.set(key, value);
+  }
+  return query.size > 0 ? `?${query}` : '';
 }
 
 /** Goes back to where the person came from. */

@@ -20,7 +20,7 @@ type SpotMeetupsProps = { locale: AppLocale; spot: CruisingSpotPublic; status: C
  */
 export async function SpotMeetups({ locale, spot, status }: SpotMeetupsProps) {
   const t = await getTranslations({ locale, namespace: 'Cruising.meetups' });
-  const canAct = status.allowed && status.profile !== null;
+  const canAct = status.allowed && Boolean(status.profile?.nickname);
   let meetups: CruisingMeetup[] | null = null;
   try {
     meetups = await listCruisingMeetups({ spotId: spot.id });
@@ -98,7 +98,7 @@ export async function SpotMeetups({ locale, spot, status }: SpotMeetupsProps) {
             <SubmitButton pendingLabel={t('planning')}>{t('plan')}</SubmitButton>
           </ActionForm>
         </details>
-      ) : status.profile === null ? (
+      ) : !status.profile?.nickname ? (
         <p className={adult.muted}>
           {t('needNickname')}{' '}
           <Link href="/cruising/me" className={adult.inlineLink}>

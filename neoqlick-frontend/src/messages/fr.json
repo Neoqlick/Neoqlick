@@ -746,7 +746,8 @@
       "dataExport": "Télécharger mes données",
       "accountSettings": "Paramètres du compte",
       "yourName": "Ton nom d’utilisateur : @{nickname}. C’est le même dans les trois applis ; change-le dans <link>le profil de ton compte</link>.",
-      "countryShared": "Partagé avec Swipe et Videochat : il est enregistré sur ton compte."
+      "countryShared": "Partagé avec Swipe et Videochat : il est enregistré sur ton compte.",
+      "needUsername": "Il te faut un nom d’utilisateur pour signaler ta présence, donner ton avis sur des lieux et écrire à d’autres membres : choisis-le dans <link>le profil de ton compte</link>."
     },
     "presence": {
       "title": "Sur place",
@@ -767,8 +768,8 @@
       "ended": "Ta présence a pris fin.",
       "checkedIn": "Ta présence est signalée.",
       "privacy": "Signaler ta présence, c’est seulement ce lieu et une heure. Ta position n’est jamais demandée ni enregistrée.",
-      "needNickname": "Entre d’abord dans Cruising pour signaler ta présence et voir qui est là.",
-      "chooseNickname": "Entrer dans Cruising",
+      "needNickname": "Pour signaler ta présence et voir qui est là, tu dois être entré dans Cruising et avoir un nom d’utilisateur.",
+      "chooseNickname": "Ouvrir ton profil Cruising",
       "error": "Ça n’a pas marché. Réessaie.",
       "gone": "Ce lieu n’est plus disponible.",
       "tooManyToday": "Tu as atteint la limite de signalements de présence pour aujourd’hui. Réessaie demain.",
@@ -1052,8 +1053,8 @@
       "planning": "Organisation…",
       "planned": "Ta rencontre est organisée.",
       "refused": "Pour ta sécurité, les numéros de téléphone, e-mails, liens et autres applis ne peuvent pas être partagés ici. Vérifie aussi l’heure.",
-      "needNickname": "Entre d’abord dans Cruising pour organiser des rencontres et indiquer que tu y vas.",
-      "chooseNickname": "Entrer dans Cruising",
+      "needNickname": "Pour organiser des rencontres et indiquer que tu y vas, tu dois être entré dans Cruising et avoir un nom d’utilisateur.",
+      "chooseNickname": "Ouvrir ton profil Cruising",
       "tooManyThisWeek": "Tu peux organiser 3 rencontres par semaine. Réessaie dans quelques jours.",
       "notAllowed": "Tu dois être entré dans Cruising et ne pas être suspendu pour faire ça.",
       "spotGone": "Ce lieu n’est plus disponible.",
@@ -1229,7 +1230,7 @@
       "revoked": "{nickname} ne peut plus voir ton album privé.",
       "error": "Une erreur s’est produite. Réessaie.",
       "gone": "Tu ne peux le partager qu’avec un membre avec qui tu as une conversation.",
-      "needNickname": "Entre d’abord dans Cruising.",
+      "needNickname": "Il te faut d’abord être entré dans Cruising et avoir un nom d’utilisateur.",
       "theirsOpen": "Album privé de {nickname} ({count})"
     },
     "rooms": {
@@ -1238,7 +1239,7 @@
       "cityLink": "{city}, {country}",
       "roomTitle": "Chat de {city}, {country}",
       "roomLead": "Les membres entrés dans Cruising parlent ici de la ville. Sois sympa : pas de coordonnées, de liens ni de photos, et rien sur quelqu’un qui n’est pas là.",
-      "chooseNickname": "Entre d’abord dans Cruising pour publier ici.",
+      "chooseNickname": "Pour publier ici, tu dois être entré dans Cruising et avoir un nom d’utilisateur.",
       "listLabel": "Messages à {city}",
       "empty": "Personne n’a encore écrit à {city}. Dis bonjour.",
       "you": "Toi",
@@ -1249,7 +1250,7 @@
       "rules": "Texte uniquement, jusqu’à 500 caractères. Les numéros de téléphone, e-mails, liens et autres applis ne sont jamais autorisés ici. Les messages sont conservés 7 jours. Tu peux signaler n’importe quel message.",
       "gone": "Ce chat n’est plus disponible.",
       "refusal": {
-        "nickname": "Entre d’abord dans Cruising pour publier ici.",
+        "nickname": "Pour publier ici, tu dois être entré dans Cruising et avoir un nom d’utilisateur.",
         "newAccount": "Tu pourras publier quand ton compte aura 24 heures. En attendant, tu peux lire le chat.",
         "muted": "L’équipe t’a rendu muet dans les chats des villes.",
         "mutedUntil": "L’équipe t’a rendu muet dans les chats des villes jusqu’au {date}.",
@@ -1258,7 +1259,7 @@
       "errors": {
         "contact": "Les numéros de téléphone, e-mails, liens et autres applis ne peuvent pas être partagés dans les chats des villes.",
         "refused": "Tu ne peux pas publier pour le moment : ton compte est récent, rendu muet ou suspendu.",
-        "nickname": "Entre d’abord dans Cruising.",
+        "nickname": "Il te faut d’abord être entré dans Cruising et avoir un nom d’utilisateur.",
         "rate": "Tu publies trop vite. Attends un instant.",
         "gone": "Ce chat n’est plus disponible.",
         "session": "Ta session a expiré. Recharge la page et reconnecte-toi.",
@@ -1303,7 +1304,7 @@
       "addPhoto": "Ajouter une photo",
       "verify": "Me faire vérifier",
       "verifiedAlready": "Tu es déjà vérifié.",
-      "profileNeedsNickname": "Entre d’abord dans Cruising pour ajouter des photos ou te faire vérifier."
+      "profileNeedsNickname": "Il te faut d’abord un nom d’utilisateur (choisis-le dans le profil de ton compte) pour ajouter des photos ou te faire vérifier."
     },
     "notifications": {
       "title": "Notifications",
@@ -1356,7 +1357,7 @@
       "sent": "Clin d’œil envoyé.",
       "tooMany": "Tu as atteint la limite de 30 clins d’œil pour aujourd’hui. Réessaie demain.",
       "notFound": "Ce membre n’est pas disponible.",
-      "needNickname": "Entre d’abord dans Cruising.",
+      "needNickname": "Il te faut d’abord être entré dans Cruising et avoir un nom d’utilisateur.",
       "notAllowed": "Tu dois être entré dans Cruising et ne pas être suspendu pour faire un clin d’œil.",
       "error": "Une erreur s’est produite. Réessaie."
     },
@@ -1557,7 +1558,7 @@
     "emailDisposable": "Nous n’acceptons pas les adresses e-mail temporaires. Utilise ton e-mail habituel.",
     "username": {
       "label": "Nom d’utilisateur",
-      "hint": "3 à 20 caractères : lettres sans accents, chiffres et tirets bas. C’est le nom affiché dans Cruising, Swipe et Videochat. Tu peux le changer quand tu veux ; l’ancien reste à toi pendant 14 jours. Si tu le changes, ton badge « Vérifié » est retiré jusqu’à ce que tu te fasses vérifier à nouveau.",
+      "hint": "3 à 20 caractères : lettres sans accents, chiffres et tirets bas. C’est ton nom dans Cruising, Swipe et Videochat (masqué dans Videochat tant que tu ne l’affiches pas). Tu peux le changer quand tu veux ; l’ancien reste à toi pendant 14 jours. Si tu le changes, ton badge « Vérifié » est retiré jusqu’à ce que tu te fasses vérifier à nouveau.",
       "checking": "Vérification…",
       "available": "@{username} est libre.",
       "yours": "@{username} est ton nom d’utilisateur.",
@@ -1645,7 +1646,8 @@
         "passkey_added": "Clé d’accès ajoutée",
         "passkey_renamed": "Clé d’accès renommée",
         "passkey_deleted": "Clé d’accès supprimée",
-        "other": "Modification du compte"
+        "other": "Modification du compte",
+        "birth_year_changed": "Année de naissance corrigée"
       }
     },
     "privacy": {

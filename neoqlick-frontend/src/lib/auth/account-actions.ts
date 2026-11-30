@@ -17,7 +17,7 @@ import {
   type UsernameCheck,
 } from '@/lib/api/auth';
 import { isApiError, isDisposableEmailError } from '@/lib/api/errors';
-import { normalizeUsername, USERNAME } from '@/lib/account-profile';
+import { normalizeUsername, USERNAME, usernameRefusal } from '@/lib/account-profile';
 import { formString, type FormState } from '@/lib/forms';
 import { clearAuthCookies } from './session';
 
@@ -111,13 +111,10 @@ export async function updateUsernameAction(
   } catch (error) {
     if (isApiError(error)) {
       if (error.status === 401) redirect(`/${locale}/login`);
-      if (error.status === 409) {
-        return { status: 'error', fieldErrors: { username: t('taken') }, values };
-      }
       if (error.status === 429) return { status: 'error', message: t('rateLimited'), values };
-      if (error.status === 400) {
-        return { status: 'error', fieldErrors: { username: t('reserved') }, values };
-      }
+      // `USERNAME_TAKEN` (409), or a name that can't be used (400): a bare 409 is neither.
+      const refusal = usernameRefusal(error);
+      if (refusal) return { status: 'error', fieldErrors: { username: t(refusal) }, values };
     }
     return { status: 'error', message: tc('genericError'), values };
   }

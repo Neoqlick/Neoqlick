@@ -746,7 +746,8 @@
       "dataExport": "Meine Daten herunterladen",
       "accountSettings": "Kontoeinstellungen",
       "yourName": "Dein Benutzername: @{nickname}. Er ist in den drei Apps derselbe; ändere ihn im <link>Profil deines Kontos</link>.",
-      "countryShared": "Mit Swipe und Videochat geteilt: Es wird in deinem Konto gespeichert."
+      "countryShared": "Mit Swipe und Videochat geteilt: Es wird in deinem Konto gespeichert.",
+      "needUsername": "Du brauchst einen Benutzernamen, um einzuchecken, Orte zu bewerten und anderen Mitgliedern zu schreiben: Wähle ihn im <link>Profil deines Kontos</link>."
     },
     "presence": {
       "title": "Gerade hier",
@@ -767,8 +768,8 @@
       "ended": "Dein Check-in ist beendet.",
       "checkedIn": "Du bist eingecheckt.",
       "privacy": "Ein Check-in besteht nur aus diesem Ort und einer Zeit. Dein Standort wird nie abgefragt oder gespeichert.",
-      "needNickname": "Tritt zuerst Cruising bei, um einzuchecken und zu sehen, wer hier ist.",
-      "chooseNickname": "Cruising beitreten",
+      "needNickname": "Um einzuchecken und zu sehen, wer hier ist, musst du Cruising beigetreten sein und einen Benutzernamen haben.",
+      "chooseNickname": "Dein Cruising-Profil öffnen",
       "error": "Das hat nicht geklappt. Versuch es noch einmal.",
       "gone": "Dieser Ort ist nicht mehr verfügbar.",
       "tooManyToday": "Du hast das heutige Limit an Check-ins erreicht. Versuch es morgen wieder.",
@@ -1052,8 +1053,8 @@
       "planning": "Wird geplant…",
       "planned": "Dein Treffen ist geplant.",
       "refused": "Zu deiner Sicherheit können hier keine Telefonnummern, E-Mails, Links und anderen Apps geteilt werden. Prüf auch die Uhrzeit.",
-      "needNickname": "Tritt zuerst Cruising bei, um Treffen zu planen und zuzusagen.",
-      "chooseNickname": "Cruising beitreten",
+      "needNickname": "Um Treffen zu planen und zuzusagen, musst du Cruising beigetreten sein und einen Benutzernamen haben.",
+      "chooseNickname": "Dein Cruising-Profil öffnen",
       "tooManyThisWeek": "Du kannst 3 Treffen pro Woche planen. Versuch es in ein paar Tagen wieder.",
       "notAllowed": "Dafür musst du Cruising betreten haben und darfst nicht gesperrt sein.",
       "spotGone": "Dieser Ort ist nicht mehr verfügbar.",
@@ -1229,7 +1230,7 @@
       "revoked": "{nickname} kann dein privates Album nicht mehr sehen.",
       "error": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
       "gone": "Du kannst es nur mit einem Mitglied teilen, mit dem du eine Unterhaltung hast.",
-      "needNickname": "Tritt zuerst Cruising bei.",
+      "needNickname": "Du musst zuerst Cruising beigetreten sein und einen Benutzernamen haben.",
       "theirsOpen": "Privates Album von {nickname} ({count})"
     },
     "rooms": {
@@ -1238,7 +1239,7 @@
       "cityLink": "{city}, {country}",
       "roomTitle": "Chat von {city}, {country}",
       "roomLead": "Mitglieder, die eingetreten sind, reden hier über die Stadt. Sei freundlich: keine Kontaktdaten, Links oder Fotos und nichts über Leute, die nicht hier sind.",
-      "chooseNickname": "Tritt zuerst Cruising bei, um hier zu posten.",
+      "chooseNickname": "Um hier zu posten, musst du Cruising beigetreten sein und einen Benutzernamen haben.",
       "listLabel": "Nachrichten in {city}",
       "empty": "In {city} hat noch niemand geschrieben. Sag Hallo.",
       "you": "Du",
@@ -1249,7 +1250,7 @@
       "rules": "Nur Text, bis zu 500 Zeichen. Telefonnummern, E-Mails, Links und andere Apps sind hier nie erlaubt. Nachrichten werden 7 Tage gespeichert. Du kannst jede Nachricht melden.",
       "gone": "Dieser Chat ist nicht mehr verfügbar.",
       "refusal": {
-        "nickname": "Tritt zuerst Cruising bei, um hier zu posten.",
+        "nickname": "Um hier zu posten, musst du Cruising beigetreten sein und einen Benutzernamen haben.",
         "newAccount": "Du kannst posten, sobald dein Konto 24 Stunden alt ist. Bis dahin kannst du den Chat lesen.",
         "muted": "Das Team hat dich in den Stadt-Chats stummgeschaltet.",
         "mutedUntil": "Das Team hat dich bis {date} in den Stadt-Chats stummgeschaltet.",
@@ -1258,7 +1259,7 @@
       "errors": {
         "contact": "In den Stadt-Chats können keine Telefonnummern, E-Mails, Links und anderen Apps geteilt werden.",
         "refused": "Du kannst gerade nicht posten: Dein Konto ist neu, stummgeschaltet oder gesperrt.",
-        "nickname": "Tritt zuerst Cruising bei.",
+        "nickname": "Du musst zuerst Cruising beigetreten sein und einen Benutzernamen haben.",
         "rate": "Du postest zu schnell. Warte einen Moment.",
         "gone": "Dieser Chat ist nicht mehr verfügbar.",
         "session": "Deine Sitzung ist abgelaufen. Lade die Seite neu und melde dich erneut an.",
@@ -1303,7 +1304,7 @@
       "addPhoto": "Foto hinzufügen",
       "verify": "Verifizieren lassen",
       "verifiedAlready": "Du bist schon verifiziert.",
-      "profileNeedsNickname": "Tritt zuerst Cruising bei, um Fotos hinzuzufügen oder dich verifizieren zu lassen."
+      "profileNeedsNickname": "Du brauchst zuerst einen Benutzernamen (wähle ihn im Profil deines Kontos), um Fotos hinzuzufügen oder dich verifizieren zu lassen."
     },
     "notifications": {
       "title": "Benachrichtigungen",
@@ -1356,7 +1357,7 @@
       "sent": "Zwinkern gesendet.",
       "tooMany": "Du hast das heutige Limit von 30 Zwinkern erreicht. Versuch es morgen wieder.",
       "notFound": "Dieses Mitglied ist nicht verfügbar.",
-      "needNickname": "Tritt zuerst Cruising bei.",
+      "needNickname": "Du musst zuerst Cruising beigetreten sein und einen Benutzernamen haben.",
       "notAllowed": "Um zu zwinkern, musst du Cruising betreten haben und darfst nicht gesperrt sein.",
       "error": "Etwas ist schiefgelaufen. Versuch es noch einmal."
     },
@@ -1557,7 +1558,7 @@
     "emailDisposable": "Wir akzeptieren keine Wegwerf-E-Mail-Adressen. Bitte nutze deine übliche E-Mail.",
     "username": {
       "label": "Benutzername",
-      "hint": "3 bis 20 Zeichen: Buchstaben ohne Akzente, Zahlen und Unterstriche. Es ist der Name, der in Cruising, Swipe und Videochat angezeigt wird. Du kannst ihn jederzeit ändern; der alte bleibt 14 Tage lang deiner. Wenn du ihn änderst, wird dein Abzeichen „Verifiziert“ entfernt, bis du dich erneut verifizierst.",
+      "hint": "3 bis 20 Zeichen: Buchstaben ohne Akzente, Zahlen und Unterstriche. Es ist dein Name in Cruising, Swipe und Videochat (in Videochat verborgen, bis du ihn zeigst). Du kannst ihn jederzeit ändern; der alte bleibt 14 Tage lang deiner. Wenn du ihn änderst, wird dein Abzeichen „Verifiziert“ entfernt, bis du dich erneut verifizierst.",
       "checking": "Wird geprüft…",
       "available": "@{username} ist frei.",
       "yours": "@{username} ist dein Benutzername.",
@@ -1645,7 +1646,8 @@
         "passkey_added": "Passkey hinzugefügt",
         "passkey_renamed": "Passkey umbenannt",
         "passkey_deleted": "Passkey entfernt",
-        "other": "Kontoänderung"
+        "other": "Kontoänderung",
+        "birth_year_changed": "Geburtsjahr korrigiert"
       }
     },
     "privacy": {

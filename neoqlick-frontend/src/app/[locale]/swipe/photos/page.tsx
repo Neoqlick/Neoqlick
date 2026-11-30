@@ -26,11 +26,12 @@ import {
   type MyPhoto,
   MAX_AGE_FILTER,
   MIN_AGE_FILTER,
-  SWIPE_COUNTRIES,
   SWIPE_GENDERS,
 } from '@/lib/api/swipe';
 import { listAdultBlocks } from '@/lib/api/adult';
 import { accountUrl } from '@/lib/account-links';
+import { getAccountProfile } from '@/lib/api/auth';
+import { countryOptions } from '@/lib/videochat-options';
 import { requireUser } from '@/lib/auth/session';
 import { formatDate } from '@/lib/format';
 import { INTERESTS, MAX_INTERESTS } from '@/lib/videochat-interests';
@@ -112,11 +113,11 @@ export default async function SwipePhotosPage({ params }: PageProps) {
       ))}
     </ul>
   );
-  const regionNames = new Intl.DisplayNames([locale], { type: 'region' });
-  const countries = SWIPE_COUNTRIES.map((value) => ({
-    value,
-    label: regionNames.of(value) ?? value,
-  })).sort((a, b) => a.label.localeCompare(b.label, locale));
+  const countries = countryOptions(locale);
+  // Gender and country are the account's: shown from it, sent only when changed here.
+  const account = await getAccountProfile().catch(() => null);
+  const gender = account ? account.gender : profile.gender;
+  const country = account ? account.country : profile.country;
   // Figures only matter once there are photos for others to see.
   const stats = status.canUpload ? await getSwipeStats().catch(() => null) : null;
   const pushKey = await getSwipePushKey()
@@ -152,12 +153,14 @@ export default async function SwipePhotosPage({ params }: PageProps) {
             })}
           </p>
           <p className={styles.hint}>{t('profile.sharedNote')}</p>
+          <input type="hidden" name="genderWas" value={gender ?? ''} />
+          <input type="hidden" name="countryWas" value={country ?? ''} />
           <FormSelect
             name="gender"
             label={t('profile.gender')}
             placeholder={t('profile.genderNone')}
             options={genders}
-            defaultValue={profile.gender ?? ''}
+            defaultValue={gender ?? ''}
           />
           <FormCheckboxGroup
             name="seeking"
@@ -188,7 +191,7 @@ export default async function SwipePhotosPage({ params }: PageProps) {
             label={t('profile.country')}
             placeholder={t('profile.countryNone')}
             options={countries}
-            defaultValue={profile.country ?? ''}
+            defaultValue={country ?? ''}
           />
           <fieldset className={adult.fieldset}>
             <legend>{t('profile.ages')}</legend>

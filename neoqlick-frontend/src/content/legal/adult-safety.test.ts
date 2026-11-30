@@ -28,7 +28,7 @@ describe("the 'Safety across Neoqlick's 18+ apps' section", () => {
       const document = cruisingLegalDocument(page, OWNER, locale);
       const kind = page === 'cruising-terms' ? 'terms' : 'privacy';
       expect(document.markdown.endsWith(adultSafetySection(kind, locale, LINK))).toBe(true);
-      expect(document.updated).toContain('17');
+      expect(document.updated).toContain('30');
     }
   });
 

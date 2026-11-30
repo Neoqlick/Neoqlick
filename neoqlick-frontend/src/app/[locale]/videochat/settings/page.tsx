@@ -28,6 +28,7 @@ import {
 import { ADULT_INTERESTS } from '@/lib/videochat-interests';
 import { listAdultBlocks } from '@/lib/api/adult';
 import { accountUrl } from '@/lib/account-links';
+import { getAccountProfile } from '@/lib/api/auth';
 import { requireUser } from '@/lib/auth/session';
 import { formatDate } from '@/lib/format';
 import { countryOptions, languageOptions } from '@/lib/videochat-options';
@@ -51,8 +52,12 @@ export default async function VideochatSettingsPage({ params }: PageProps) {
   const tp = await getTranslations({ locale, namespace: 'Videochat.push' });
   const ti = await getTranslations({ locale, namespace: 'Videochat.interests' });
   const status = await getVideochatStatus();
+  // Gender and country are the account's: shown from it, sent only when changed here.
+  const account = await getAccountProfile().catch(() => null);
   if (!status.profile) redirect(await appPath(`/${locale}/videochat/room`, locale));
   const profile = status.profile;
+  const accountGender = account ? account.gender : profile.gender;
+  const accountCountry = account ? account.country : profile.country;
   const genders = GENDERS.map((value) => ({ value, label: tg(value) }));
   const tv = await getTranslations({ locale, namespace: 'Videochat' });
   const verification = status.verification;
@@ -95,12 +100,14 @@ export default async function VideochatSettingsPage({ params }: PageProps) {
             defaultChecked={profile.nickname !== null}
           />
           <p className={adult.hint}>{t('sharedNote')}</p>
+          <input type="hidden" name="genderWas" value={accountGender ?? ''} />
+          <input type="hidden" name="countryWas" value={accountCountry ?? ''} />
           <FormSelect
             name="gender"
             label={t('gender')}
             placeholder={t('genderNone')}
             options={genders}
-            defaultValue={profile.gender ?? ''}
+            defaultValue={accountGender ?? ''}
           />
           <FormCheckboxGroup
             name="seeking"
@@ -115,7 +122,7 @@ export default async function VideochatSettingsPage({ params }: PageProps) {
             label={t('country')}
             placeholder={t('notSaid')}
             options={countryOptions(locale)}
-            defaultValue={profile.country ?? ''}
+            defaultValue={accountCountry ?? ''}
           />
           <FormCheckbox
             name="sameCountryOnly"

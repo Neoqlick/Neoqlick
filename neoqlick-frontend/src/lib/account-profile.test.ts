@@ -3,6 +3,7 @@ import { ApiError } from './api/errors';
 import {
   birthDateProblem,
   birthDateRefusal,
+  isAlreadySet,
   normalizeUsername,
   USERNAME,
   usernameRefusal,
@@ -55,7 +56,12 @@ describe('the API refusals', () => {
   });
 
   it('maps 409 to taken and 400 on username to reserved', () => {
-    expect(usernameRefusal(new ApiError(409, {}))).toBe('taken');
+    expect(usernameRefusal(new ApiError(409, { code: 'USERNAME_TAKEN' }))).toBe('taken');
+    // A bare 409 (or ALREADY_SET) is not "taken".
+    expect(usernameRefusal(new ApiError(409, {}))).toBeNull();
+    expect(usernameRefusal(new ApiError(409, { code: 'ALREADY_SET' }))).toBeNull();
+    expect(isAlreadySet(new ApiError(409, { code: 'ALREADY_SET' }))).toBe(true);
+    expect(isAlreadySet(new ApiError(409, {}))).toBe(false);
     expect(
       usernameRefusal(new ApiError(400, { errors: [{ path: 'username', message: 'x' }] })),
     ).toBe('reserved');
