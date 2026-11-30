@@ -1263,6 +1263,8 @@ export function VideochatRoom({
       }
       showInvite(null);
       // A ring cannot be answered after the connection that had it: the new one knows nothing of it.
+      // Who was calling stays stopped, as when the call ends: the reconnection searches for nobody.
+      if (ringingRef.current?.direction === 'out') paused.current = true;
       setRing(null);
       if (!closingOnPurpose.current) retryLater();
     };
