@@ -1,0 +1,163 @@
+import type { ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createTranslator } from 'use-intl';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '@/messages/en.json';
+import de from '@/messages/de.json';
+
+const api = vi.hoisted(() => ({
+  cities: {} as Record<string, unknown>,
+  placesFails: false,
+}));
+
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react')>()),
+  cache: <T,>(fn: T) => fn,
+}));
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NOT_FOUND');
+  },
+}));
+vi.mock('next-intl/server', () => ({
+  getTranslations: async ({ locale, namespace }: { locale: string; namespace: string }) =>
+    createTranslator({
+      locale,
+      messages: locale === 'de' ? de : en,
+      namespace,
+    } as never),
+}));
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock('@/components/cruising/CityMap', () => ({ CityMap: () => null }));
+vi.mock('@/components/cruising/CityCommunity', () => ({ CityCommunity: () => null }));
+vi.mock('@/lib/auth/session', () => ({ getCurrentUser: async () => null }));
+vi.mock('@/lib/webapp-request', () => ({ requestWebapp: async () => 'cruising' }));
+vi.mock('@/lib/api/cruising-community', () => ({ listCruisingSafetyInBox: async () => [] }));
+vi.mock('@/lib/api/cruising', () => ({
+  getCruisingCity: async (country: string, slug: string) =>
+    api.cities[`${country}/${slug}`] ?? null,
+  getCruisingStatus: async () => null,
+  listCruisingActive: async () => [],
+  getCruisingPlaces: async () => {
+    if (api.placesFails) throw new Error('API down');
+    return {
+      countries: [
+        {
+          countryCode: 'ES',
+          count: 9,
+          cities: [
+            { city: 'Madrid', citySlug: 'madrid', count: 3 },
+            { city: 'Sevilla', citySlug: 'sevilla', count: 4 },
+            { city: 'Bilbao', citySlug: 'bilbao', count: 2 },
+          ],
+        },
+      ],
+    };
+  },
+}));
+
+import CruisingCityPage, { generateMetadata } from './page';
+
+const spot = (id: string, type: string) => ({
+  id,
+  slug: `s-${id}`,
+  name: `Place ${id}`,
+  type,
+  lat: 40.4,
+  lng: -3.7,
+  ratingAvg: 0,
+  ratingCount: 0,
+});
+
+function city(slug: string, name: string) {
+  return {
+    countryCode: 'ES',
+    city: name,
+    citySlug: slug,
+    items: [spot('1', 'SAUNA'), spot('2', 'BAR_CLUB'), spot('3', 'SAUNA')],
+  };
+}
+
+async function render(slug: string, locale = 'en', type?: string): Promise<string> {
+  const props = {
+    params: Promise.resolve({ locale, country: 'es', city: slug }),
+    searchParams: Promise.resolve(type === undefined ? {} : { type }),
+  };
+  return renderToStaticMarkup((await CruisingCityPage(props)) as ReactElement);
+}
+
+describe('the city page', () => {
+  beforeEach(() => {
+    api.placesFails = false;
+    api.cities = {
+      'ES/madrid': city('madrid', 'Madrid'),
+      'ES/barcelona': city('barcelona', 'Barcelona'),
+      'ES/valencia': city('valencia', 'Valencia'),
+    };
+  });
+
+  it('adds the own content, the FAQ markup and the data-driven links to Madrid', async () => {
+    const html = await render('madrid');
+    expect(html.match(/<h1/g)).toHaveLength(1);
+    expect(html.match(/<details/g)).toHaveLength(5);
+    expect(html).toContain('"@type":"FAQPage"');
+    expect(html).toContain('Safety and respect');
+    // The types and their counts come from the data.
+    expect(html).toContain('/places/es/madrid?type=SAUNA');
+    expect(html).toContain('Other cities in Spain');
+    // Madrid is excluded and the largest come first.
+    expect(html.indexOf('es/sevilla')).toBeLessThan(html.indexOf('es/bilbao'));
+    expect(html.slice(html.indexOf('Other cities in Spain'))).not.toContain('es/madrid');
+  });
+
+  it('writes the German page in German', async () => {
+    const html = await render('madrid', 'de');
+    expect(html).toContain('Häufige Fragen');
+    expect(html).toContain('„Pass auf mich auf“');
+  });
+
+  it('leaves out the long text and the JSON-LD on a filtered view', async () => {
+    const html = await render('madrid', 'en', 'SAUNA');
+    expect(html).not.toContain('FAQPage');
+    expect(html).not.toContain('<details');
+    expect(html).not.toContain('Safety and respect');
+    expect(html.match(/<h1/g)).toHaveLength(1);
+    const meta = await generateMetadata({
+      params: Promise.resolve({ locale: 'en', country: 'es', city: 'madrid' }),
+      searchParams: Promise.resolve({ type: 'SAUNA' }),
+    });
+    expect(meta.robots).toEqual({ index: false, follow: true });
+    const plain = await generateMetadata({
+      params: Promise.resolve({ locale: 'en', country: 'es', city: 'madrid' }),
+      searchParams: Promise.resolve({}),
+    });
+    expect(plain.robots).toBeUndefined();
+    expect(plain.alternates?.canonical).toContain('/en/places/es/madrid');
+  });
+
+  it('leaves another city as it was', async () => {
+    const html = await render('valencia');
+    expect(html).not.toContain('FAQPage');
+    expect(html).not.toContain('<details');
+    expect(html).not.toContain('Safety and respect');
+    expect(html).toContain('Place 1');
+  });
+
+  it('still renders the text when the places list fails', async () => {
+    api.placesFails = true;
+    const html = await render('barcelona');
+    expect(html.match(/<details/g)).toHaveLength(5);
+    expect(html).not.toContain('Nearby cities');
+    expect(html).not.toContain('Other cities in');
+  });
+
+  it('answers 404 for a city with no places', async () => {
+    await expect(render('nowhere')).rejects.toThrow('NOT_FOUND');
+  });
+});

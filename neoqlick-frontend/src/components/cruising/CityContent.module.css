@@ -1,0 +1,133 @@
+/*
+ * The own text of a city page: measure-width prose, safety notes and the FAQ. Semantic tokens
+ * only, so both themes follow.
+ */
+.intro,
+.block {
+  max-width: var(--measure);
+}
+
+.intro {
+  margin-top: var(--space-3);
+}
+
+.intro p,
+.block p {
+  margin: 0 0 var(--space-3);
+  line-height: 1.6;
+}
+
+.block {
+  margin-top: var(--space-8);
+}
+
+.blockTitle {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-family-display);
+  font-size: var(--text-h2);
+}
+
+.types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-block;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  line-height: 1.75rem;
+  text-decoration: none;
+}
+
+.chip:hover {
+  border-color: var(--link-strong);
+  color: var(--link-strong);
+}
+
+.notes {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.noteTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.note p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.faq {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.faqItem {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.faqItem summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 3rem;
+  padding: var(--space-2) var(--space-4);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faqItem summary::-webkit-details-marker {
+  display: none;
+}
+
+.faqItem summary::after {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid var(--link-strong);
+  border-bottom: 2px solid var(--link-strong);
+  transform: rotate(45deg);
+  transition: transform var(--transition-fast);
+}
+
+.faqItem[open] summary::after {
+  transform: rotate(-135deg);
+}
+
+.faqItem p {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-4);
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faqItem summary::after {
+    transition: none;
+  }
+}
