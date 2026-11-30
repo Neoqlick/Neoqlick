@@ -8,7 +8,7 @@ import { APP_NAMESPACES, ClientMessages } from '@/i18n/ClientMessages';
 import { resolveLocale } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
 import { listAdminHealthCenters } from '@/lib/api/cruising-safety';
-import { SWIPE_COUNTRIES } from '@/lib/countries';
+import { PLACE_COUNTRIES } from '@/lib/countries';
 import { countryName, osmLink } from '@/lib/cruising';
 import type { HealthCenter } from '@/lib/cruising-safety';
 import { firstParam } from '@/lib/format';
@@ -139,7 +139,7 @@ export default async function AdminCruisingHealthPage({ params, searchParams }: 
   const q = (firstParam((await searchParams).q) ?? '').trim();
   const t = await getTranslations({ locale, namespace: 'AdminCruisingHealth' });
   const centers = await listAdminHealthCenters(q);
-  const countries = SWIPE_COUNTRIES.map((code) => ({
+  const countries = PLACE_COUNTRIES.map((code) => ({
     value: code,
     label: countryName(code, locale),
   })).toSorted((a, b) => a.label.localeCompare(b.label, locale));

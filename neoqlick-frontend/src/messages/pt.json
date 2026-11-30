@@ -56,7 +56,7 @@
     "adult": "Tens de ter 18 anos ou mais.",
     "username": "Usa 3 a 20 letras sem acentos, números ou sublinhados.",
     "birthDate": "Introduz uma data de nascimento válida.",
-    "birthYear": "Introduz um ano de nascimento válido (18 anos ou mais)."
+    "birthYear": "Introduz um ano de nascimento válido: quem faz 18 anos este ano é recusado, por isso o último ano é o anterior."
   },
   "Pagination": {
     "label": "Paginação",
@@ -314,7 +314,7 @@
       "how1Title": "Explora",
       "how1": "Explora o mapa e os lugares sem conta. Cada local mostra o que é, onde fica e como está avaliado.",
       "how2Title": "Partilha o que sabes",
-      "how2": "Com uma conta, confirma a tua idade e aceita as regras; depois propõe um local ou escreve uma avaliação. A equipa revê cada local antes de ser publicado.",
+      "how2": "Com uma conta, aceita as regras; depois propõe um local ou escreve uma avaliação. A equipa revê cada local antes de ser publicado.",
       "how3Title": "Mantém a informação correta",
       "how3": "Viste algo errado ou desatualizado? Sugere uma correção ou denuncia. As denúncias sobre menores ou atividades ilegais ocultam o conteúdo de imediato.",
       "safetyTitle": "Segurança e respeito",

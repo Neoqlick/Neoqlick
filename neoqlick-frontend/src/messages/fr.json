@@ -56,7 +56,7 @@
     "adult": "Vous devez avoir 18 ans ou plus.",
     "username": "Utilise 3 à 20 lettres sans accents, chiffres ou tirets bas.",
     "birthDate": "Saisis une date de naissance valide.",
-    "birthYear": "Saisis une année de naissance valide (18 ans ou plus)."
+    "birthYear": "Saisis une année de naissance valide : une personne qui a 18 ans cette année est refusée, la dernière année est donc la précédente."
   },
   "Pagination": {
     "label": "Pagination",
@@ -314,7 +314,7 @@
       "how1Title": "Jette un œil",
       "how1": "Parcours la carte et les destinations sans compte. Chaque lieu indique ce que c’est, où il se trouve et comment il est noté.",
       "how2Title": "Partage ce que tu sais",
-      "how2": "Avec un compte, confirme ton âge et accepte les règles, puis propose un lieu ou écris un avis. L’équipe vérifie chaque lieu avant sa mise en ligne.",
+      "how2": "Avec un compte, accepte les règles, puis propose un lieu ou écris un avis. L’équipe vérifie chaque lieu avant sa mise en ligne.",
       "how3Title": "Garde les infos à jour",
       "how3": "Tu as repéré une erreur ou une info dépassée ? Propose une correction ou signale-la. Les signalements concernant des mineurs ou une activité illégale masquent le contenu immédiatement.",
       "safetyTitle": "Sécurité et respect",

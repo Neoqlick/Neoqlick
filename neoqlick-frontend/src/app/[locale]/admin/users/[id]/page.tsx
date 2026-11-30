@@ -77,7 +77,7 @@ export default async function EditUserPage({
                 hint={t('birthYearHint')}
                 optionalLabel={tc('optional')}
                 min={new Date().getUTCFullYear() - 120}
-                max={new Date().getUTCFullYear() - 18}
+                max={new Date().getUTCFullYear() - 19}
                 defaultValue={String(user.birthYear)}
               />
             </>

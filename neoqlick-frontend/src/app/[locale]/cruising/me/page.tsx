@@ -31,7 +31,6 @@ import { getCruisingStatus, getMyCruisingCheckIn, getMyCruisingMedia } from '@/l
 import { listAdultBlocks } from '@/lib/api/adult';
 import { getCruisingAlbumGrants } from '@/lib/api/cruising-rooms';
 import { getCruisingVisits } from '@/lib/api/cruising-notifications';
-import { getAccountProfile } from '@/lib/api/auth';
 import { countryOptions } from '@/lib/videochat-options';
 import { requireUser } from '@/lib/auth/session';
 import { LIMITS, LOOKING_FOR, memberHref, spotHref } from '@/lib/cruising';
@@ -98,9 +97,8 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
   const verification = status.verification;
 
   const countries = countryOptions(locale);
-  // The country is the account's (architecture 5.5): shown from it, sent only when changed here.
-  const account = await getAccountProfile().catch(() => null);
-  const country = account ? account.country : (profile?.country ?? null);
+  // As the people in Cruising see it: sent only when changed here.
+  const country = profile?.country ?? null;
 
   // What others see: the public album's live items, the cover first.
   const publicItems = (media?.items ?? []).filter(

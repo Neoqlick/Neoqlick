@@ -30,7 +30,6 @@ import {
 } from '@/lib/api/swipe';
 import { listAdultBlocks } from '@/lib/api/adult';
 import { accountUrl } from '@/lib/account-links';
-import { getAccountProfile } from '@/lib/api/auth';
 import { countryOptions } from '@/lib/videochat-options';
 import { requireUser } from '@/lib/auth/session';
 import { formatDate } from '@/lib/format';
@@ -114,10 +113,9 @@ export default async function SwipePhotosPage({ params }: PageProps) {
     </ul>
   );
   const countries = countryOptions(locale);
-  // Gender and country are the account's: shown from it, sent only when changed here.
-  const account = await getAccountProfile().catch(() => null);
-  const gender = account ? account.gender : profile.gender;
-  const country = account ? account.country : profile.country;
+  // As the people in Swipe see them (they are the account's too): sent only when changed here.
+  const gender = profile.gender;
+  const country = profile.country;
   // Figures only matter once there are photos for others to see.
   const stats = status.canUpload ? await getSwipeStats().catch(() => null) : null;
   const pushKey = await getSwipePushKey()

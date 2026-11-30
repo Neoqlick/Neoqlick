@@ -60,7 +60,7 @@
     "adult": "Debes tener 18 años o más.",
     "username": "Usa de 3 a 20 letras sin tildes, números o guiones bajos.",
     "birthDate": "Introduce una fecha de nacimiento válida.",
-    "birthYear": "Introduce un año de nacimiento válido (18 años o más)."
+    "birthYear": "Introduce un año de nacimiento válido: quien cumple 18 este año se rechaza, así que el último año es el anterior."
   },
   "Login": {
     "metaTitle": "Iniciar sesión",
@@ -484,7 +484,7 @@
       "noMatchTitle": "Ninguna cuenta coincide",
       "noMatchBody": "Prueba con otra pestaña, otra app u otra búsqueda.",
       "birthYear": "Año de nacimiento",
-      "birthYearHint": "Opcional. Corrige la edad de la cuenta en las tres apps (nunca menos de 18); el cambio queda registrado.",
+      "birthYearHint": "Opcional. Corrige la edad de la cuenta en las tres apps; se rechaza el año en que alguien cumple 18. El cambio queda registrado.",
       "born": "nacido en {year}",
       "noBirthYear": "Esta cuenta aún no tiene año de nacimiento: la persona lo da en la página de completar la cuenta; el equipo solo lo corrige."
     }
@@ -1261,7 +1261,7 @@
       "createAccount": "Crear una cuenta",
       "leave": "Salir de aquí",
       "howTitle": "Cómo funciona",
-      "how1Title": "Confirma tu edad",
+      "how1Title": "Acepta las normas",
       "how1": "Acepta las normas y da tu consentimiento.",
       "how2Title": "Desliza",
       "how2": "Derecha o ♥ para dar like, izquierda o ✕ para pasar. En el ordenador, con las flechas.",
@@ -1756,7 +1756,7 @@
       "how1Title": "Echa un vistazo",
       "how1": "Mira el mapa y los lugares sin cuenta. Cada ficha dice qué es, dónde está y cómo lo valoran.",
       "how2Title": "Comparte lo que sabes",
-      "how2": "Con una cuenta, confirma tu edad y acepta las normas; después puedes proponer un lugar o escribir una opinión. El equipo revisa cada lugar antes de publicarlo.",
+      "how2": "Con una cuenta, acepta las normas; después puedes proponer un lugar o escribir una opinión. El equipo revisa cada lugar antes de publicarlo.",
       "how3Title": "Mantenlo al día",
       "how3": "¿Algo está mal o desactualizado? Sugiere una corrección o denúncialo. Las denuncias por menores o actividad ilegal ocultan el contenido al momento.",
       "safetyTitle": "Seguridad y respeto",

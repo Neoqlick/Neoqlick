@@ -31,7 +31,7 @@ export type SwipeSuspension = (typeof SWIPE_SUSPENSIONS)[number];
 export type PhotoStatus = 'PENDING' | 'LIVE' | 'REJECTED' | 'HIDDEN';
 export type VerificationStatus = 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
 
-export { SWIPE_COUNTRIES } from '../countries';
+export { PLACE_COUNTRIES } from '../countries';
 export type { SwipeCountry };
 export const MIN_AGE_FILTER = 18;
 export const MAX_AGE_FILTER = 99;

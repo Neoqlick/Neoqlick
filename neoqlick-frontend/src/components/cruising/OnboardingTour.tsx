@@ -11,7 +11,6 @@ import { Link } from '@/i18n/navigation';
 import { siteLocale, type AppLocale } from '@/i18n/routing';
 import { listCruisingFavorites, type CruisingStatus } from '@/lib/api/cruising';
 import { listCruisingSuggestions } from '@/lib/api/cruising-stats';
-import { getAccountProfile } from '@/lib/api/auth';
 import { formatRating, spotHref, type Bbox } from '@/lib/cruising';
 import { countryOptions } from '@/lib/videochat-options';
 import styles from './CruisingTour.module.css';
@@ -42,15 +41,14 @@ export async function OnboardingTour({
   const ts = await getTranslations({ locale, namespace: 'Cruising.spot' });
   const tp = await getTranslations({ locale, namespace: 'Cruising.push' });
   const profile = status.profile;
-  const [suggestions, favorites, account] = await Promise.all([
+  const [suggestions, favorites] = await Promise.all([
     listCruisingSuggestions(near).catch(() => null),
     listCruisingFavorites().catch(() => []),
-    getAccountProfile().catch(() => null),
   ]);
   const saved = new Set(favorites.map((favorite) => favorite.spot.id));
   const countries = countryOptions(locale);
-  // The country is the account's: shown from it, sent only when changed here.
-  const country = account ? account.country : (profile?.country ?? null);
+  // As the people in Cruising see it: sent only when changed here.
+  const country = profile?.country ?? null;
 
   const steps: TourStepContent[] = [
     {
