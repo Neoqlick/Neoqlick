@@ -16,7 +16,7 @@
   width: min(35rem, calc(100vw - 2 * var(--gutter) - 2 * var(--space-3)));
   /* At least a quarter of the screen of map stays in view above it (the header, the title row and
      the toolbar take about 14 rem, the card sits 4 rem above the bottom). */
-  max-height: max(16rem, min(calc(100dvh - 12rem), calc(75dvh - 19rem)));
+  max-height: min(calc(100dvh - 12rem), max(16rem, calc(75dvh - 19rem)));
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-4) var(--space-5);

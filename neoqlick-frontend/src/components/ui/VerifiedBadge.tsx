@@ -12,7 +12,7 @@ export function VerifiedBadge({ label }: { label: string }) {
         <path
           d="M4.5 8.2 7 10.6l4.6-5"
           fill="none"
-          stroke="#fff"
+          stroke="var(--surface-raised)"
           strokeWidth="1.8"
           strokeLinecap="round"
           strokeLinejoin="round"

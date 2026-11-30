@@ -239,7 +239,7 @@ li.tile {
 
 /* A spot with active safety alerts (members who have entered only). */
 .alertNote {
-  color: var(--color-warning);
+  color: var(--warning);
   font-size: var(--text-ui);
   font-weight: 600;
 }

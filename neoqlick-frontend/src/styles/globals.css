@@ -48,22 +48,23 @@ button {
   cursor: pointer;
 }
 
-/* Inputs without a style of their own sit on the field colour (the dark theme's is darker). */
-input:not([type]),
-input:is(
-  [type='text'],
-  [type='email'],
-  [type='password'],
-  [type='search'],
-  [type='number'],
-  [type='tel'],
-  [type='url'],
-  [type='date'],
-  [type='time'],
-  [type='datetime-local']
-),
-textarea,
-select {
+/* Text fields sit on the field colour (the dark theme's is darker). `:where` keeps the weight at
+   zero, so any class that styles a field wins. */
+:where(
+  input:not([type]),
+  input[type='text'],
+  input[type='email'],
+  input[type='password'],
+  input[type='search'],
+  input[type='number'],
+  input[type='tel'],
+  input[type='url'],
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'],
+  textarea,
+  select
+) {
   background-color: var(--field);
 }
 
@@ -196,7 +197,7 @@ html[data-app-menu-open] {
   }
 }
 
-/* Printing (proposals saved as PDF): only the document, on white. */
+/* Printing (a page saved as PDF): only the document, dark on white; the dark theme is screen-only. */
 @media print {
   [data-print='hide'],
   .skip-link {

@@ -89,6 +89,7 @@ const SEMANTIC: [string, string, number][] = [
   ['text-placeholder', 'field', 3], // hints in a field
   ['accent-text', 'surface', 3],
   ['accent-text', 'surface-raised', 3],
+  ['accent-text', 'surface-soft', 3],
   ['on-inverse', 'inverse', 4.5],
   ['on-inverse', 'inverse-hover', 4.5],
   ['line-strong', 'surface', 1.3],
@@ -96,6 +97,8 @@ const SEMANTIC: [string, string, number][] = [
     [state, `${state}-bg`, 4.5],
     [state, 'surface', 4.5],
     [state, 'surface-raised', 4.5],
+    [state, 'surface-app', 4.5],
+    [state, 'surface-soft', 4.5],
   ]),
   ['danger', 'danger-field', 4.5],
 ];
@@ -135,8 +138,7 @@ describe('Themes', () => {
           !/^(font-|text-(display|h|lead|body|ui|sm|meta|xs)|space|radius|wrap|gutter|measure|form|narrow|header|transition|shadow-marker|brand-symbol)/.test(
             name,
           ),
-      )
-      .filter((name) => !name.startsWith('shadow-marker'));
+      );
     const dark = new Set(names(DARK));
     expect(semantic.filter((name) => !dark.has(name))).toEqual([]);
   });
