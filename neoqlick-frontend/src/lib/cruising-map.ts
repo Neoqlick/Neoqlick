@@ -312,7 +312,7 @@ export function clusterSpots<T extends SpotPoint>(
       const b = project(bounds.north, bounds.east, maxZoom);
       return {
         kind: 'group',
-        id: `group-${first.id}-${members.length}`,
+        id: `group-${members.map((member) => member.id).join(',')}`,
         count: members.length,
         lat: entry.lat,
         lng: entry.lng,

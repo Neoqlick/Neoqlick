@@ -149,6 +149,7 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
   const t = await getTranslations({ locale, namespace: 'Cruising.places' });
   const tt = await getTranslations({ locale, namespace: 'Cruising.types' });
   const tm = await getTranslations({ locale, namespace: 'Cruising.spot' });
+  const tmap = await getTranslations({ locale, namespace: 'Cruising.map' });
   const country = countryName(city.countryCode, locale);
   const status = await entryStatus();
   const [presence, safety] = await Promise.all([
@@ -281,6 +282,11 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
                       rating: formatRating(spot.ratingAvg),
                       count: spot.ratingCount,
                     })}
+                  </span>
+                ) : null}
+                {(safety?.get(spot.id) ?? 0) > 0 ? (
+                  <span className={places.alertNote}>
+                    ⚠ {tmap('safetyAlerts', { count: safety?.get(spot.id) ?? 0 })}
                   </span>
                 ) : null}
                 {(presence?.get(spot.id) ?? 0) > 0 ? (

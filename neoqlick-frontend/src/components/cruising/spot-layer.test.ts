@@ -134,3 +134,33 @@ describe('the copy of the world nearest the view', () => {
     expect(buttons(element)).toHaveLength(0);
   });
 });
+
+describe('the edges of the map', () => {
+  it('draws a group in the corner where the zoom buttons are, with its alert', () => {
+    const { layer, element, map } = mapAt(40.4, -3.7, 9);
+    const corner = map.containerPointToLatLng([30, 30]);
+    const near = [spot('a', corner.lat, corner.lng), spot('b', corner.lat + 0.0005, corner.lng)];
+    layer.update({ spots: near, alerts: new Map([['a', 1]]) });
+    expect(buttons(element)).toHaveLength(1);
+    expect(buttons(element)[0]?.getAttribute('aria-label')).toContain('1 alerts');
+  });
+
+  it('pans a marker into view for the keyboard, not for a click', () => {
+    const { layer, element, map } = mapAt(40.4, -3.7, 9);
+    layer.update({ spots: [spot('a', 40.4, -3.7), spot('b', 41.3, -3.7)] });
+    const pans: unknown[] = [];
+    map.panInside = ((...args: unknown[]) => {
+      pans.push(args);
+      return map;
+    }) as typeof map.panInside;
+    const [first, second] = buttons(element);
+    // A mouse press: the focus it gives must not move the map from under the pointer.
+    document.dispatchEvent(new Event('pointerdown'));
+    first?.focus();
+    expect(pans).toHaveLength(0);
+    // A key press: Tab to the next marker.
+    document.dispatchEvent(new Event('keydown'));
+    second?.focus();
+    expect(pans).toHaveLength(1);
+  });
+});

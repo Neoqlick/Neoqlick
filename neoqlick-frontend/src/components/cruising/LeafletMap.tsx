@@ -351,7 +351,9 @@ export default function LeafletMap({
 
   /** A city chosen in the search: the map shows the box around its spots. */
   function showPlace([minLng, minLat, maxLng, maxLat]: [number, number, number, number]) {
-    // A view of its own, not derived from the device's position: kept again.
+    // A view of its own, not derived from the device's position: kept again. Whatever the
+    // position was still animating is stopped first, so its last move isn't kept.
+    mapRef.current?.stop();
     memoryRef.current?.resume();
     mapRef.current?.fitBounds(
       [

@@ -30,6 +30,13 @@ async function openMap(page: Page, base: string, path = '/en/map') {
   await page.waitForTimeout(300);
 }
 
+/** Waits for the map to stand still: a zoom button pressed during an animation is ignored. */
+async function settled(page: Page) {
+  await expect(page.locator('.leaflet-container.leaflet-zoom-anim')).toHaveCount(0);
+  await expect(page.locator('.leaflet-container.leaflet-pan-anim')).toHaveCount(0);
+  await page.waitForTimeout(400);
+}
+
 /** The zoom the tiles on screen were asked at (the map's own zoom isn't exposed). */
 async function tileZoom(page: Page): Promise<number> {
   return page.evaluate(() => {
@@ -68,8 +75,7 @@ test('the last view of the tab is kept over a reload', async ({ page, baseURL })
   // One step at a time: a click during the zoom animation is ignored.
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
   await expect.poll(() => tileZoom(page)).toBe(first + 1);
-  await expect(page.locator('.leaflet-zoom-anim.leaflet-zoom-animated')).toHaveCount(0);
-  await page.waitForTimeout(500);
+  await settled(page);
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
   await expect.poll(() => tileZoom(page)).toBe(first + 2);
   // The view is kept when the map settles, which can be after its tiles are drawn.
@@ -100,6 +106,7 @@ test('"Locate me" is never kept', async ({ page, baseURL, context }) => {
   expect(await page.evaluate((key) => sessionStorage.getItem(key), VIEW_KEY)).toBeNull();
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
   await expect.poll(() => tileZoom(page)).toBe(14);
+  await settled(page);
   expect(await page.evaluate((key) => sessionStorage.getItem(key), VIEW_KEY)).toBeNull();
 });
 
@@ -128,4 +135,54 @@ test('a filtered city page is not indexed and keeps the city canonical', async (
   }
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   expect(await page.locator('link[rel="canonical"]').getAttribute('href')).toBe(canonical);
+});
+
+test('a mouse click on a marker near the edge opens it and does not propose a spot', async ({
+  page,
+  baseURL,
+}) => {
+  await openMap(page, neoqlickUrl('cruising', baseURL), '/en/map?lat=40.4168&lng=-3.7038&zoom=13');
+  const markers = page.locator('.leaflet-marker-icon button');
+  test.skip((await markers.count()) === 0, 'no spots in this database');
+  const map = (await page.locator('.leaflet-container').boundingBox())!;
+  // Bring the first marker to 120 px from the left and 56 px from the top: inside the room the
+  // keyboard's focus keeps clear, beside the zoom buttons.
+  const at = (await markers.first().boundingBox())!;
+  const dx = map.x + 120 - (at.x + at.width / 2);
+  const dy = map.y + 56 - (at.y + at.height / 2);
+  const from = { x: map.x + map.width / 2, y: map.y + map.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + dx, from.y + dy, { steps: 8 });
+  // Still before letting go: a fling would carry the map on (Leaflet's inertia).
+  await page.waitForTimeout(400);
+  await page.mouse.up();
+  await settled(page);
+  // Whatever marker is now nearest that point.
+  const boxes = await markers.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const rect = node.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    }),
+  );
+  const target = { x: map.x + 120, y: map.y + 56 };
+  const nearest = boxes.sort(
+    (a, b) =>
+      Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y),
+  )[0]!;
+  const before = await tileZoom(page);
+  // A press that is held a moment, as a hand does: a map that moves under it loses the click.
+  await page.mouse.move(nearest.x, nearest.y);
+  await page.mouse.down();
+  await page.waitForTimeout(350);
+  await page.mouse.up();
+  // It opened (a spot's popup, or a group zooming in), and no "Propose a spot here" popup came.
+  await expect
+    .poll(
+      async () =>
+        (await page.locator('.leaflet-popup a', { hasText: 'See the spot' }).count()) +
+        ((await tileZoom(page)) > before ? 1 : 0),
+    )
+    .toBeGreaterThan(0);
+  await expect(page.getByRole('link', { name: 'Propose a spot here' })).toHaveCount(0);
 });
