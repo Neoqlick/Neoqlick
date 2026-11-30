@@ -59,6 +59,13 @@
   font-size: var(--text-ui);
 }
 
+/* 44 px to the touch; the desktop keeps its density. */
+@media (pointer: coarse), (max-width: 48rem) {
+  .navLink {
+    min-height: 2.75rem;
+  }
+}
+
 .navLink:hover {
   background: var(--color-blush);
   color: var(--color-brand-dark);

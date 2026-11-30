@@ -39,6 +39,7 @@ export default async function SwipeLandingPage({ params }: PageProps) {
                 <LandingAccountButtons
                   registerLabel={t('createAccount')}
                   signInLabel={t('signIn')}
+                  registerHref={`/register?next=${encodeURIComponent(deck)}`}
                   signInHref={`/login?next=${encodeURIComponent(deck)}`}
                 />
               )}

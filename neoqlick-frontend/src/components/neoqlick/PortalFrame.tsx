@@ -20,11 +20,14 @@ export async function PortalFrame({
   locale,
   children,
   account = true,
+  notFound = false,
 }: {
   locale: AppLocale;
   children: ReactNode;
   /** The header's "My account" link (not on the account host itself, which is where it goes). */
   account?: boolean;
+  /** The 404 on an app's host: the legal links lead to the portal, so they are not prefetched. */
+  notFound?: boolean;
 }) {
   const t = await getTranslations({ locale, namespace: 'Neoqlick' });
   const tc = await getTranslations({ locale, namespace: 'Common' });
@@ -73,8 +76,11 @@ export async function PortalFrame({
             <ul className={footer.links}>
               {links.map((item) => (
                 <li key={item.href}>
-                  {/* On an app's 404 these addresses lead to the portal: a prefetch would be cross-origin. */}
-                  <Link href={item.href} className={footer.link} prefetch={false}>
+                  <Link
+                    href={item.href}
+                    className={footer.link}
+                    prefetch={notFound ? false : undefined}
+                  >
                     {item.label}
                   </Link>
                 </li>
