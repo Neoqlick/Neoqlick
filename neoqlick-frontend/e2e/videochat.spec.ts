@@ -12,7 +12,7 @@ import { testPng } from './images';
 
 /*
  * The video chat on its own host (videochat.neoqlick.localhost: browsers send *.localhost to this machine)
- * with two real browsers and a fake camera: sign in there, confirm 18+, set a nickname, get
+ * with two real browsers and a fake camera: sign in there, accept the rules, show the username, get
  * paired, see each other's video, chat, and move on with Esc.
  */
 test.use({

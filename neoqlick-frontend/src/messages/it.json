@@ -56,7 +56,7 @@
     "adult": "Devi avere almeno 18 anni.",
     "username": "Usa da 3 a 20 lettere senza accenti, numeri o trattini bassi.",
     "birthDate": "Inserisci una data di nascita valida.",
-    "birthYear": "Inserisci un anno di nascita valido (almeno 18 anni)."
+    "birthYear": "Inserisci un anno di nascita valido: chi compie 18 anni quest’anno viene rifiutato, quindi l’ultimo anno è il precedente."
   },
   "Pagination": {
     "label": "Paginazione",
@@ -314,7 +314,7 @@
       "how1Title": "Dai un’occhiata",
       "how1": "Esplora la mappa e le località senza account. Ogni luogo mostra cos’è, dove si trova e che voto ha.",
       "how2Title": "Condividi ciò che sai",
-      "how2": "Con un account, conferma la tua età e accetta le regole, poi proponi un luogo o scrivi una recensione. Il team controlla ogni luogo prima che venga pubblicato.",
+      "how2": "Con un account, accetta le regole, poi proponi un luogo o scrivi una recensione. Il team controlla ogni luogo prima che venga pubblicato.",
       "how3Title": "Tienilo aggiornato",
       "how3": "Hai notato qualcosa di sbagliato o non aggiornato? Suggerisci una correzione o segnalalo. Le segnalazioni che riguardano minori o attività illegali nascondono subito il contenuto.",
       "safetyTitle": "Sicurezza e rispetto",

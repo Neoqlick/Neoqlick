@@ -31,7 +31,7 @@ import {
 } from '@/lib/api/cruising';
 import { reportedCommunityTarget } from '@/lib/cruising-community';
 import { reportedMedia, type MediaSummary } from '@/lib/cruising-media';
-import { SWIPE_COUNTRIES } from '@/lib/countries';
+import { PLACE_COUNTRIES } from '@/lib/countries';
 import {
   ALL_REPORT_REASONS,
   countryName,
@@ -122,7 +122,7 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
     ...SUSPENSIONS.map((value) => ({ value, label: t(`durations.${value}`) })),
   ];
   const muteDurations = SUSPENSIONS.map((value) => ({ value, label: t(`durations.${value}`) }));
-  const countries = SWIPE_COUNTRIES.map((code) => ({
+  const countries = PLACE_COUNTRIES.map((code) => ({
     value: code,
     label: countryName(code, locale),
   })).toSorted((a, b) => a.label.localeCompare(b.label, locale));

@@ -1,8 +1,9 @@
 /**
- * Countries a profile or a Cruising spot can name (the API's COUNTRIES, ISO 3166-1 alpha-2). Pure, so
- * forms, validation and tests share it with no server-only module.
+ * The countries places can be in: Cruising spots, trips, meetups and health centres (the API's
+ * COUNTRIES for places, ISO 3166-1 alpha-2). A person's own country uses `PROFILE_COUNTRIES`
+ * below. Pure, so forms, validation and tests share it with no server-only module.
  */
-export const SWIPE_COUNTRIES = [
+export const PLACE_COUNTRIES = [
   'ES',
   'MX',
   'AR',
@@ -45,11 +46,11 @@ export const SWIPE_COUNTRIES = [
   'AD',
   'AU',
 ] as const;
-export type SwipeCountry = (typeof SWIPE_COUNTRIES)[number];
+export type SwipeCountry = (typeof PLACE_COUNTRIES)[number];
 
 /**
  * Every country a person can say they live in (ISO 3166-1 alpha-2): the account's country and the
- * three apps' selects share this one list. Cruising spots keep their own, shorter one above.
+ * three apps' selects share this one list. Places keep their own, shorter one above.
  */
 export const PROFILE_COUNTRIES: readonly string[] = (
   'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR ' +

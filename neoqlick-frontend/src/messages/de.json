@@ -56,7 +56,7 @@
     "adult": "Du musst mindestens 18 Jahre alt sein.",
     "username": "Nutze 3 bis 20 Buchstaben ohne Akzente, Zahlen oder Unterstriche.",
     "birthDate": "Gib ein gültiges Geburtsdatum ein.",
-    "birthYear": "Gib ein gültiges Geburtsjahr ein (mindestens 18)."
+    "birthYear": "Gib ein gültiges Geburtsjahr ein: Wer dieses Jahr 18 wird, wird abgelehnt, das späteste Jahr liegt also ein Jahr früher."
   },
   "Pagination": {
     "label": "Seitennavigation",
@@ -314,7 +314,7 @@
       "how1Title": "Schau dich um",
       "how1": "Durchsuche Karte und Städte ohne Konto. Jeder Ort zeigt, was er ist, wo er liegt und wie er bewertet wird.",
       "how2Title": "Teile, was du weißt",
-      "how2": "Bestätige mit einem Konto dein Alter und akzeptiere die Regeln, dann kannst du einen Ort vorschlagen oder eine Bewertung schreiben. Das Team prüft jeden Ort, bevor er online geht.",
+      "how2": "Akzeptiere mit einem Konto die Regeln, dann kannst du einen Ort vorschlagen oder eine Bewertung schreiben. Das Team prüft jeden Ort, bevor er online geht.",
       "how3Title": "Halte alles aktuell",
       "how3": "Ist etwas falsch oder veraltet? Schlag eine Korrektur vor oder melde es. Meldungen zu Minderjährigen oder illegalen Aktivitäten blenden den Inhalt sofort aus.",
       "safetyTitle": "Sicherheit und Respekt",

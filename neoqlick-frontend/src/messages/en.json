@@ -60,7 +60,7 @@
     "adult": "You must be 18 or older.",
     "username": "Use 3 to 20 letters without accents, numbers or underscores.",
     "birthDate": "Enter a valid date of birth.",
-    "birthYear": "Enter a valid year of birth (18 or older)."
+    "birthYear": "Enter a valid year of birth: someone who turns 18 this year is refused, so the latest year is one earlier."
   },
   "Login": {
     "metaTitle": "Sign in",
@@ -484,7 +484,7 @@
       "noMatchTitle": "No account matches",
       "noMatchBody": "Try another tab, app or search.",
       "birthYear": "Year of birth",
-      "birthYearHint": "Optional. Corrects the account’s age in the three apps (never under 18); the change is logged.",
+      "birthYearHint": "Optional. Corrects the account’s age in the three apps; the year someone turns 18 this year is refused. The change is logged.",
       "born": "born {year}",
       "noBirthYear": "This account has no year of birth yet: the member gives it on the completion page, an admin only corrects it."
     }
@@ -1261,7 +1261,7 @@
       "createAccount": "Create an account",
       "leave": "Leave",
       "howTitle": "How it works",
-      "how1Title": "Confirm your age",
+      "how1Title": "Accept the rules",
       "how1": "Accept the rules and give your consent.",
       "how2Title": "Swipe",
       "how2": "Right or ♥ to like, left or ✕ to skip. On a computer, with the arrow keys.",
@@ -1756,7 +1756,7 @@
       "how1Title": "Look around",
       "how1": "Browse the map and the places with no account. Each spot shows what it is, where it is and how it is rated.",
       "how2Title": "Share what you know",
-      "how2": "With an account, confirm your age and accept the rules, then propose a spot or write a review. The team reviews every spot before it goes live.",
+      "how2": "With an account, accept the rules, then propose a spot or write a review. The team reviews every spot before it goes live.",
       "how3Title": "Keep it accurate",
       "how3": "Spotted something wrong or out of date? Suggest a correction or report it. Reports about minors or illegal activity hide the content at once.",
       "safetyTitle": "Safety and respect",
