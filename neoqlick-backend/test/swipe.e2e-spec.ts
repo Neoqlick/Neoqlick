@@ -51,18 +51,31 @@ describe('Swipe (e2e)', () => {
 
   const server = () => app.getHttpServer();
 
-  async function person(name: string, role: Role = Role.CLIENT): Promise<Person> {
+  /** A complete account: the apps read the name and the age from it (architecture 5.5). */
+  async function person(
+    name: string,
+    role: Role = Role.CLIENT,
+    extra: { birthYear?: number | null; username?: string | null } = {},
+  ): Promise<Person> {
     const email = `e2e-swipe-${name.toLowerCase()}-${tag}@neoqlick.test`;
     const user = await prisma.user.create({
-      data: { email, name, role, passwordHash: 'x' },
+      data: {
+        email,
+        name,
+        role,
+        passwordHash: 'x',
+        username: nick(name),
+        birthYear: 1990,
+        adultConfirmedAt: new Date(),
+        ...extra,
+      },
     });
     const token = await app.get(JwtService).signAsync({ sub: user.id, email, name, role });
     return { id: user.id, auth: { Authorization: `Bearer ${token}` } };
   }
 
-  const onboard = (who: Person, birthDate = '1990-01-01') =>
+  const onboard = (who: Person) =>
     request(server()).put('/v1/swipe/me').set(who.auth).send({
-      birthDate,
       acceptTerms: true,
       consentSpecialData: true,
       termsVersion: SWIPE_TERMS_VERSION,
@@ -77,12 +90,12 @@ describe('Swipe (e2e)', () => {
       .expect(status);
 
   /** Onboarded, with a nickname and an approved verification photo. */
-  async function uploader(who: Person, nickname: string, gender: string, seed: number) {
+  async function uploader(who: Person, gender: string, seed: number) {
     await onboard(who).expect(200);
     await request(server())
       .put('/v1/swipe/profile')
       .set(who.auth)
-      .send({ nickname, gender, seeking: [], interests: ['flirting'] })
+      .send({ gender, seeking: [], interests: ['flirting'] })
       .expect(200);
     await upload(who, '/v1/swipe/verification', seed, 201);
     await request(server())
@@ -115,8 +128,8 @@ describe('Swipe (e2e)', () => {
     ana = await person('Ana');
     bea = await person('Bea');
     carla = await person('Carla');
-    await uploader(ana, nick('Ana'), 'WOMAN', 1);
-    await uploader(bea, nick('Bea'), 'WOMAN', 2);
+    await uploader(ana, 'WOMAN', 1);
+    await uploader(bea, 'WOMAN', 2);
   });
 
   beforeEach(() => {
@@ -140,9 +153,12 @@ describe('Swipe (e2e)', () => {
 
   it('asks for 18+ and the current rules before anything else', async () => {
     await request(server()).get('/v1/swipe/deck').set(carla.auth).expect(409);
-    await onboard(carla, '2015-05-05').expect(403);
+    // An account without its age or a name can't enter: 409 with a code the website acts on.
+    const bare = await person('Bare', Role.CLIENT, { birthYear: null, username: null });
+    const incomplete = await onboard(bare).expect(409);
+    expect(incomplete.body).toMatchObject({ code: 'ACCOUNT_INCOMPLETE' });
+    expect(await prisma.swipeProfile.findUnique({ where: { userId: bare.id } })).toBeNull();
     const old = await request(server()).put('/v1/swipe/me').set(carla.auth).send({
-      birthDate: '1990-01-01',
       acceptTerms: true,
       consentSpecialData: true,
       termsVersion: '2000-01-01',
@@ -150,6 +166,8 @@ describe('Swipe (e2e)', () => {
     expect(old.status).toBe(409);
     const ok = await onboard(carla).expect(200);
     expect(ok.body).toMatchObject({ onboarded: true, allowed: true, canUpload: false });
+    // The profile starts from the account: its name and its year.
+    expect(ok.body.profile).toMatchObject({ nickname: nick('Carla'), birthYear: 1990 });
   });
 
   it('only lets verified people upload, and re-encodes without metadata', async () => {
@@ -158,7 +176,7 @@ describe('Swipe (e2e)', () => {
     await request(server())
       .put('/v1/swipe/profile')
       .set(carla.auth)
-      .send({ nickname: nick('Carla'), gender: 'WOMAN', seeking: ['MAN'], interests: [] })
+      .send({ gender: 'WOMAN', seeking: ['MAN'], interests: [] })
       .expect(200);
     await request(server())
       .post('/v1/swipe/verification')
@@ -420,12 +438,12 @@ describe('Swipe (e2e)', () => {
   });
 
   it('filters, loves, undoes, keeps contacts out of new chats and tells people', async () => {
-    const eva = await person('Eva');
+    const eva = await person('Eva', Role.CLIENT, { birthYear: 1995 });
     const fran = await person('Fran');
-    await onboard(eva, '1995-06-01').expect(200);
-    await onboard(fran, '1990-01-01').expect(200);
-    await uploader(eva, nick('Eva'), 'WOMAN', 11);
-    await uploader(fran, nick('Fran'), 'MAN', 12);
+    await onboard(eva).expect(200);
+    await onboard(fran).expect(200);
+    await uploader(eva, 'WOMAN', 11);
+    await uploader(fran, 'MAN', 12);
     // One verification for the three 18+ apps: the email names none of them (architecture 4.16).
     expect(sent.map((mail) => mail.subject)).toContain("You are verified in Neoqlick's 18+ apps");
 
@@ -434,7 +452,6 @@ describe('Swipe (e2e)', () => {
       .put('/v1/swipe/profile')
       .set(fran.auth)
       .send({
-        nickname: nick('Fran'),
         gender: 'MAN',
         seeking: ['WOMAN'],
         interests: [],
@@ -458,8 +475,30 @@ describe('Swipe (e2e)', () => {
     await request(server())
       .put('/v1/swipe/profile')
       .set(fran.auth)
-      .send({ nickname: nick('Fran'), gender: 'MAN', seeking: [], interests: [], birthYear: 2015 })
-      .expect(403);
+      .send({
+        nickname: 'someone_else',
+        gender: 'MAN',
+        seeking: [],
+        interests: [],
+        birthYear: 2015,
+      })
+      .expect(200);
+    // The age and the name belong to the account: the form can't change them.
+    const stillFran = await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: fran.id } });
+    expect(stillFran).toMatchObject({ nickname: nick('Fran'), birthYear: 1990 });
+    await request(server())
+      .put('/v1/swipe/profile')
+      .set(fran.auth)
+      .send({
+        gender: 'MAN',
+        seeking: ['WOMAN'],
+        interests: [],
+        bio: 'Me gusta el mar',
+        country: 'ES',
+        ageMax: 30,
+        blurPhotos: true,
+      })
+      .expect(200);
 
     sent.length = 0;
     const evaPhoto = await livePhoto(eva, 13);
@@ -488,7 +527,7 @@ describe('Swipe (e2e)', () => {
     await request(server())
       .put('/v1/swipe/profile')
       .set(fran.auth)
-      .send({ nickname: nick('Fran'), gender: 'MAN', seeking: ['WOMAN'], interests: [] })
+      .send({ gender: 'MAN', seeking: ['WOMAN'], interests: [] })
       .expect(200);
     const deck = await request(server()).get('/v1/swipe/deck').set(fran.auth).expect(200);
     expect(deck.body.items[0]).toMatchObject({ id: evaPhoto.id, lovesYou: true, bio: null });

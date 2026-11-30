@@ -139,7 +139,16 @@ describe('Video chat (e2e)', () => {
     ] as const) {
       const email = `e2e-videochat-${key}-${tag}@neoqlick.test`;
       const user = await prisma.user.create({
-        data: { email, name: key, role, passwordHash: 'x' },
+        // A complete account: the apps read the name and the age from it (architecture 5.5).
+        data: {
+          email,
+          name: key,
+          role,
+          passwordHash: 'x',
+          username: nick(key),
+          birthYear: 1995,
+          adultConfirmedAt: new Date(),
+        },
       });
       const token = await jwt.signAsync({
         sub: user.id,
@@ -169,7 +178,6 @@ describe('Video chat (e2e)', () => {
       // Each person from their own address: onboarding is limited per IP.
       .set('X-Forwarded-For', `10.7.0.${Object.keys(users).indexOf(key) + 1}`)
       .send({
-        birthDate: '1995-05-20',
         acceptTerms: true,
         consentSpecialData: true,
         termsVersion: VIDEOCHAT_TERMS_VERSION,
@@ -196,22 +204,31 @@ describe('Video chat (e2e)', () => {
     expect(body).toMatchObject({ onboarded: false, suspended: false });
     await request(server()).post('/v1/videochat/ticket').set(users.ana!.auth).expect(409);
 
-    const under18 = new Date();
-    under18.setUTCFullYear(under18.getUTCFullYear() - 17);
-    await request(server())
+    // The account must be complete (architecture 5.5): 409 with a code the website acts on.
+    const bare = await prisma.user.create({
+      data: { email: `e2e-videochat-bare-${tag}@neoqlick.test`, name: 'bare', passwordHash: 'x' },
+    });
+    const bareToken = await app.get(JwtService).signAsync({
+      sub: bare.id,
+      email: bare.email,
+      name: 'bare',
+      role: Role.CLIENT,
+    });
+    const incomplete = await request(server())
       .put('/v1/videochat/me')
-      .set(users.ana!.auth)
+      .set({ Authorization: `Bearer ${bareToken}` })
       .send({
-        birthDate: under18.toISOString().slice(0, 10),
         acceptTerms: true,
         consentSpecialData: true,
         termsVersion: VIDEOCHAT_TERMS_VERSION,
       })
-      .expect(403);
+      .expect(409);
+    expect(incomplete.body).toMatchObject({ code: 'ACCOUNT_INCOMPLETE', status: 409 });
+    expect(await prisma.videochatProfile.findUnique({ where: { userId: bare.id } })).toBeNull();
     await request(server())
       .put('/v1/videochat/me')
       .set(users.ana!.auth)
-      .send({ birthDate: '1995-05-20', acceptTerms: false, termsVersion: VIDEOCHAT_TERMS_VERSION })
+      .send({ acceptTerms: false, termsVersion: VIDEOCHAT_TERMS_VERSION })
       .expect(400);
 
     for (const key of ['ana', 'ben', 'cai', 'dan']) {
@@ -321,8 +338,9 @@ describe('Video chat (e2e)', () => {
     expect(await ana.next('matched')).toEqual({
       type: 'matched',
       initiator: false,
+      // Entry copied the account's username into the profile (architecture 5.5).
       partner: {
-        nickname: null,
+        nickname: nick('Ben'),
         gender: null,
         country: null,
         language: null,
@@ -753,7 +771,7 @@ describe('Video chat (e2e)', () => {
     fay.send({ type: 'like' });
     await fay.next('liked');
     expect(await eva.next('mutual')).toEqual({ type: 'mutual', nickname: nick('Fay') });
-    expect(await fay.next('mutual')).toEqual({ type: 'mutual', nickname: null });
+    expect(await fay.next('mutual')).toEqual({ type: 'mutual', nickname: nick('Eva') });
     const contacts = await request(server())
       .get('/v1/videochat/contacts')
       .set(users.eva!.auth)
@@ -788,7 +806,7 @@ describe('Video chat (e2e)', () => {
     expect(await eva.next('matched')).toMatchObject({ initiator: true });
     expect(await fay.next('matched')).toMatchObject({
       initiator: false,
-      partner: { nickname: null },
+      partner: { nickname: nick('Eva') },
     });
 
     // Only contacts can call.
@@ -1073,6 +1091,12 @@ describe('Video chat (e2e)', () => {
         .attach('file', photo, 'me.jpg');
     await onboard('kim');
     await onboard('lia');
+    // A person who hides their name can't send a verification paper (it carries the name).
+    await request(server())
+      .put('/v1/videochat/profile')
+      .set(users.kim!.auth)
+      .send({ ...nickProfile(nick('Kim')), nickname: null })
+      .expect(200);
     await upload('kim').expect(409);
     await request(server())
       .put('/v1/videochat/profile')

@@ -32,6 +32,14 @@ model User {
   name               String
   /// Optional unique username (lower-cased, shown as @name); freed when changed or deleted.
   username           String?   @unique
+  /// Year of birth, asked once at sign-up (the date is never stored); the apps read it from here.
+  birthYear          Int?      @map("birth_year")
+  /// When the age was confirmed at sign-up (or corrected later).
+  adultConfirmedAt   DateTime? @map("adult_confirmed_at") @db.Timestamptz(3)
+  /// Shared by the three apps; optional.
+  gender             AccountGender?
+  /// ISO 3166-1 alpha-2, shared by the three apps; optional.
+  country            String?   @db.VarChar(2)
   /// Profile photo (file name under UPLOADS_DIR/avatars); never shown in the 18+ apps.
   avatarKey          String?   @map("avatar_key")
   role               Role      @default(CLIENT)
@@ -269,10 +277,20 @@ model EmailChangeToken {
 }
 
 /// A self-registration waiting for its email to be confirmed (24 hours).
+enum AccountGender {
+  WOMAN
+  MAN
+  NONBINARY
+}
+
 model SignupToken {
   id           String    @id @default(uuid()) @db.Uuid
   email        String
   name         String
+  /// The username chosen at sign-up (null for links made before it was asked).
+  username     String?
+  /// Only the year of the date of birth; the date is never stored.
+  birthYear    Int?      @map("birth_year")
   passwordHash String    @map("password_hash")
   locale       Locale
   tokenHash    String    @unique @map("token_hash")

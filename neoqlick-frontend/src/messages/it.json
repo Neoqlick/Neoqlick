@@ -209,7 +209,7 @@
     "disposableEmail": "Non accettiamo indirizzi email temporanei. Usa la tua email abituale.",
     "acceptTerms": "Ho letto e accetto le <link>condizioni d’uso</link>",
     "username": "Nome utente",
-    "usernameHint": "Il nome mostrato in Cruising, Swipe e Videochat. Da 3 a 20 lettere senza accenti, numeri o trattini bassi. Non usare mai il tuo vero nome.",
+    "usernameHint": "Il tuo nome in Cruising, Swipe e Videochat (nascosto in Videochat finché non lo mostri). Da 3 a 20 lettere senza accenti, numeri o trattini bassi. Non usare mai il tuo vero nome.",
     "usernameTaken": "Questo nome utente è già in uso. Provane un altro.",
     "usernameReserved": "Questo nome utente non può essere usato. Provane un altro.",
     "birthDate": "Data di nascita",

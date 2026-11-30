@@ -5,10 +5,10 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user.js';
-import { PrismaService } from '../../prisma/prisma.service.js';
 import { ActivityService } from '../activity/activity.service.js';
-import { RESERVED_USERNAMES, USERNAME_PATTERN } from './auth.schemas.js';
-import { toAuthUser } from './auth.service.js';
+import { AccountProfileRepository } from './account-profile.repository.js';
+import { NICKNAME_HOLD_MS, RESERVED_USERNAMES, USERNAME_PATTERN } from './auth.schemas.js';
+import { toAuthUser } from './auth-user.js';
 
 export type UsernameProblem = 'invalid' | 'reserved' | 'taken';
 
@@ -17,69 +17,81 @@ export function normalizeUsername(value: string): string {
   return value.trim().toLowerCase().replace(/^@/, '');
 }
 
+/** Whether Prisma refused a write because the value is taken (P2002). */
+export function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002'
+  );
+}
+
 /**
- * The account's unique username (architecture 6, "Username"). It is also the name the account
- * shows in Videochat and Swipe (owner's decision 2026-11-09): setting it updates the nickname of
- * the person's video chat profile (when they show one) and Swipe profile.
+ * The account's unique username (architecture 5.5): the name the account shows in the three
+ * apps. Setting it writes the account and the apps' nicknames in one transaction.
  */
 @Injectable()
 export class UsernameService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly repository: AccountProfileRepository,
     private readonly activity: ActivityService,
   ) {}
 
-  /** Why `userId` can't use a username, or null. */
-  async problem(userId: string, username: string): Promise<UsernameProblem | null> {
+  /**
+   * Why `userId` (null: someone signing up) can't use a username, or null. The one rule for
+   * every place that sets it.
+   */
+  async problem(
+    userId: string | null,
+    username: string,
+    now = new Date(),
+  ): Promise<UsernameProblem | null> {
     if (!USERNAME_PATTERN.test(username)) return 'invalid';
-    const caller = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { role: true },
-    });
     if (RESERVED_USERNAMES.has(username.replace(/[._]/g, ''))) {
       // Reserved names keep people from posing as the team; the team's own accounts may use them.
+      const caller = userId ? await this.repository.findUser(userId) : null;
       if (caller?.role !== 'ADMIN') return 'reserved';
     }
-    const owner = await this.prisma.user.findUnique({ where: { username }, select: { id: true } });
-    return owner && owner.id !== userId ? 'taken' : null;
+    const since = new Date(now.getTime() - NICKNAME_HOLD_MS);
+    return (await this.repository.taken(username, userId, since)) ? 'taken' : null;
   }
 
   /**
-   * Chooses, changes or (null) removes the username: 400 invalid or reserved, 409 taken. The old
-   * one is free at once; the unique index settles two people saving the same name together.
+   * Chooses or changes the username: 400 invalid or reserved, 409 taken (also when two people
+   * claim it together: the unique index settles it). It can't be removed once set.
    */
-  async claim(userId: string, raw: string | null, field = 'username'): Promise<AuthUser> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+  async claim(
+    userId: string,
+    raw: string | null,
+    field = 'username',
+    now = new Date(),
+  ): Promise<AuthUser> {
+    const user = await this.repository.findUser(userId);
     if (!user || !user.isActive) throw new UnauthorizedException('Account not available');
-    const username = raw === null ? null : normalizeUsername(raw);
-    if (username === user.username) return toAuthUser(user);
-    if (username !== null) {
-      const problem = await this.problem(userId, username);
-      if (problem === 'taken') throw new ConflictException('This username is taken');
-      if (problem) {
-        throw new BadRequestException({ errors: [{ field, message: `Username ${problem}` }] });
+    if (raw === null) {
+      if (user.username) {
+        throw new BadRequestException({
+          errors: [{ path: field, message: 'A username cannot be removed' }],
+        });
       }
+      return toAuthUser(user);
     }
-    const [updated] = await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: userId }, data: { username } }),
-      ...(username === null
-        ? []
-        : [
-            // Shown in the apps as the account's username; a hidden video chat name stays hidden.
-            this.prisma.videochatProfile.updateMany({
-              where: { userId, nickname: { not: null } },
-              data: { nickname: username },
-            }),
-            this.prisma.swipeProfile.updateMany({
-              where: { userId },
-              data: { nickname: username },
-            }),
-          ]),
-    ]);
+    const username = normalizeUsername(raw);
+    if (username === user.username) return toAuthUser(user);
+    const problem = await this.problem(userId, username, now);
+    if (problem === 'taken') throw new ConflictException('This username is taken');
+    if (problem) {
+      throw new BadRequestException({ errors: [{ path: field, message: `Username ${problem}` }] });
+    }
+    let updated;
+    try {
+      updated = await this.repository.setUsername(userId, username, now);
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ConflictException('This username is taken');
+      throw error;
+    }
     await this.activity.record(toAuthUser(updated), {
       action: 'account.username_changed',
       targetId: user.id,
-      targetLabel: username ? `@${username}` : user.email,
+      targetLabel: `@${username}`,
       details: { from: user.username, to: username },
     });
     return toAuthUser(updated);

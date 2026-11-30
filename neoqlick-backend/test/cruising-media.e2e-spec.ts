@@ -391,11 +391,14 @@ describe('Cruising media (e2e)', () => {
 
   it('loses the badge when the nickname changes', async () => {
     const nora = await member('Nora', { verified: true });
-    const saved = await request(server())
-      .patch('/v1/cruising/profile')
+    // The name is the account's username now: changing it there changes the Cruising name.
+    await request(server())
+      .put('/v1/auth/me/username')
       .set(nora.auth)
-      .send({ nickname: `${nora.nick.slice(0, 15)}_new` })
+      .send({ username: `${nora.nick.slice(0, 15)}_new` })
       .expect(200);
+    const saved = await request(server()).get('/v1/cruising/me').set(nora.auth).expect(200);
+    expect(saved.body.profile.nickname).toBe(`${nora.nick.slice(0, 15)}_new`);
     expect(saved.body.verified).toBe(false);
     expect(saved.body.verification.status).toBe('NONE');
     // Without the badge they can still upload: verification is optional.

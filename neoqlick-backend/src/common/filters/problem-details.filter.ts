@@ -157,6 +157,8 @@ function fromHttpException(exception: HttpException): ProblemDetails {
   } else {
     problem.detail = exception.message;
   }
+  // A stable code the website acts on (e.g. `ACCOUNT_INCOMPLETE`), next to the standard members.
+  if (typeof body.code === 'string') problem.code = body.code;
   return problem;
 }
 

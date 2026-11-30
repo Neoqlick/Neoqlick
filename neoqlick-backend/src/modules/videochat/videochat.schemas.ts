@@ -1,5 +1,8 @@
 import { z } from 'zod';
+import { ageOn } from '../../common/age.js';
 import { SUSPENSION_CATEGORIES } from '../adult/adult.rules.js';
+
+export { ageOn };
 
 /** Version of the rules and terms people accept; bump it to ask everyone to accept them again. */
 export const VIDEOCHAT_TERMS_VERSION = '2026-11-17.1';
@@ -20,20 +23,7 @@ export const REPORT_REASONS = [
 export const reportReasonSchema = z.enum(REPORT_REASONS);
 export type ReportReason = z.infer<typeof reportReasonSchema>;
 
-/** Age in whole years on `today` of someone born on `birthDate` (both YYYY-MM-DD, UTC). */
-export function ageOn(birthDate: string, today: Date): number {
-  const [year, month, day] = birthDate.split('-').map(Number) as [number, number, number];
-  let age = today.getUTCFullYear() - year;
-  const beforeBirthday =
-    today.getUTCMonth() + 1 < month ||
-    (today.getUTCMonth() + 1 === month && today.getUTCDate() < day);
-  if (beforeBirthday) age -= 1;
-  return age;
-}
-
 export const onboardingSchema = z.object({
-  /** YYYY-MM-DD. Checked (18+) and not stored. */
-  birthDate: z.iso.date(),
   acceptTerms: z.literal(true),
   /**
    * Explicit consent to special category data (sex life and sexual orientation, GDPR art. 9.2.a),
@@ -102,9 +92,10 @@ export const genderSchema = z.enum(GENDERS);
 
 /** Public profile and matching filters (architecture 4.7). All free. */
 export const settingsSchema = z.object({
-  /** The account's username, shown to partners (null: show no name). Checked like `PUT /auth/me/username`. */
-  nickname: z.string().trim().min(1).max(40).nullable(),
-  gender: genderSchema.nullable(),
+  /** Show the account's username to partners (a string) or no name (null); omitted: unchanged. */
+  nickname: z.string().trim().min(1).max(40).nullable().optional(),
+  /** Saved on the account and every app profile; omitted: unchanged, null: cleared. */
+  gender: genderSchema.nullable().optional(),
   seeking: z
     .array(genderSchema)
     .max(3)
@@ -112,7 +103,8 @@ export const settingsSchema = z.object({
   country: z
     .string()
     .regex(/^[A-Z]{2}$/)
-    .nullable(),
+    .nullable()
+    .optional(),
   language: z
     .string()
     .regex(/^[a-z]{2}$/)
@@ -126,6 +118,12 @@ export const settingsSchema = z.object({
     .default([]),
 });
 export type VideochatSettings = z.infer<typeof settingsSchema>;
+/** The settings as saved: nickname, gender and country are always there (null: none). */
+export type VideochatSettingsView = Omit<VideochatSettings, 'nickname' | 'gender' | 'country'> & {
+  nickname: string | null;
+  gender: (typeof GENDERS)[number] | null;
+  country: string | null;
+};
 
 /** What a partner sees of someone during a call. */
 export interface PublicProfile {

@@ -39,6 +39,7 @@ import {
   type PushSubscriptionInput,
   type PushUnsubscribeInput,
   type VideochatSettings,
+  type VideochatSettingsView,
 } from './videochat.schemas.js';
 import {
   VideochatService,
@@ -128,7 +129,7 @@ export class VideochatController {
   saveSettings(
     @CurrentUser() user: AuthUser,
     @Body({ schema: settingsSchema }) body: VideochatSettings,
-  ): Promise<VideochatSettings> {
+  ): Promise<VideochatSettingsView> {
     return this.videochat.saveSettings(user.id, body);
   }
 

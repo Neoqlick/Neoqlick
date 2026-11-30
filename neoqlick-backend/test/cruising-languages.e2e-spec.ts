@@ -130,7 +130,8 @@ describe('Cruising in more languages (decision 103, e2e)', () => {
       .set('X-Forwarded-For', '203.0.113.103')
       .send({
         email: newcomer,
-        name: 'Nouveau',
+        username: `nouveau_${tag}`,
+        birthDate: '1990-06-15',
         password: 'a-long-password-for-signup-9',
         locale: 'fr',
         acceptPrivacy: true,

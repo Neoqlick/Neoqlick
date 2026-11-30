@@ -118,7 +118,7 @@
     "disposableEmail": "No aceptamos correos temporales. Usa tu correo de siempre.",
     "acceptTerms": "He leído y acepto las <link>condiciones de uso</link>",
     "username": "Nombre de usuario",
-    "usernameHint": "El nombre que se muestra en Cruising, Swipe y Videochat. De 3 a 20 letras sin tildes, números o guiones bajos. No uses nunca tu nombre real.",
+    "usernameHint": "Tu nombre en Cruising, Swipe y Videochat (en Videochat no se ve hasta que tú lo muestres). De 3 a 20 letras sin tildes, números o guiones bajos. No uses nunca tu nombre real.",
     "usernameTaken": "Ese nombre de usuario ya está en uso. Prueba con otro.",
     "usernameReserved": "Ese nombre de usuario no se puede usar. Prueba con otro.",
     "birthDate": "Fecha de nacimiento",
@@ -835,7 +835,7 @@
       "adultInterestsHint": "Solo entre personas adultas que consienten. Cuentan para el máximo de {max}.",
       "account": "Tu nombre de usuario es @{username}, el mismo en las tres apps. Cámbialo, y tu edad, en <link>el perfil de tu cuenta</link>.",
       "showName": "Mostrar mi nombre de usuario en las videollamadas",
-      "showNameHint": "Desmárcalo para no mostrar ningún nombre a las personas con quienes hablas. Nunca mostramos tu nombre real ni tu correo.",
+      "showNameHint": "Desactivado al principio: las personas con quienes hablas no ven ningún nombre hasta que lo marques. Nunca mostramos tu nombre real ni tu correo.",
       "sharedNote": "El género y el país se comparten con Cruising y Swipe: al guardarlos aquí también cambian allí."
     },
     "install": {

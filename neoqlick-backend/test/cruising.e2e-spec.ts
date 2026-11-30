@@ -70,11 +70,11 @@ describe('Cruising (e2e)', () => {
     return who;
   }
 
-  const enter = (who: Person, birthDate = '1990-01-01') =>
+  const enter = (who: Person) =>
     request(server())
       .put('/v1/cruising/me')
       .set(who.auth)
-      .send({ birthDate, acceptTerms: true, consentSpecialData: true, termsVersion: version });
+      .send({ acceptTerms: true, consentSpecialData: true, termsVersion: version });
 
   const propose = async (who: Person, name: string, n: number, over = {}) => {
     const res = await request(server())
@@ -200,9 +200,20 @@ describe('Cruising (e2e)', () => {
       .send({ spotId: randomUUID(), reason: 'SPAM' })
       .expect(403);
 
-    await enter(carla, '2015-05-05').expect(403);
+    // An account without its age or a name can't enter: 409 with a code the website acts on.
+    const incomplete = await enter(carla).expect(409);
+    expect(incomplete.body).toMatchObject({ code: 'ACCOUNT_INCOMPLETE' });
+    expect(await prisma.cruisingProfile.count({ where: { userId: carla.id } })).toBe(0);
+    await prisma.user.update({
+      where: { id: carla.id },
+      data: {
+        birthYear: 1990,
+        adultConfirmedAt: new Date(),
+        username: `carla_${tag}`,
+        country: 'FR',
+      },
+    });
     const old = await request(server()).put('/v1/cruising/me').set(carla.auth).send({
-      birthDate: '1990-01-01',
       acceptTerms: true,
       consentSpecialData: true,
       termsVersion: '2000-01-01',
@@ -211,13 +222,12 @@ describe('Cruising (e2e)', () => {
     await request(server())
       .put('/v1/cruising/me')
       .set(carla.auth)
-      .send({ birthDate: '1990-01-01', acceptTerms: true, termsVersion: version })
+      .send({ acceptTerms: true, termsVersion: version })
       .expect(400);
     await request(server())
       .put('/v1/cruising/me')
       .set(carla.auth)
       .send({
-        birthDate: '1990-01-01',
         acceptTerms: true,
         consentSpecialData: false,
         termsVersion: version,
@@ -225,11 +235,12 @@ describe('Cruising (e2e)', () => {
       .expect(400);
     expect(await prisma.cruisingProfile.count({ where: { userId: carla.id } })).toBe(0);
 
-    const ok = await enter(carla, '1990-06-15').expect(200);
+    const ok = await enter(carla).expect(200);
     expect(ok.body).toMatchObject({ onboarded: true, allowed: true, suspended: false });
     const profile = await prisma.cruisingProfile.findUnique({ where: { userId: carla.id } });
     expect(profile?.birthYear).toBe(1990);
-    expect(JSON.stringify(profile)).not.toContain('06-15');
+    // The country and the name come from the account too.
+    expect(profile).toMatchObject({ country: 'FR', nickname: `carla_${tag}` });
 
     // A new version asks again.
     await prisma.cruisingProfile.update({
@@ -851,7 +862,17 @@ describe('Cruising (e2e)', () => {
 
   it('exports the Cruising data and deletes it with the account, keeping the spots', async () => {
     const ines = await person('Ines');
-    await enter(ines, '1985-03-03').expect(200);
+    await prisma.user.update({
+      where: { id: ines.id },
+      data: {
+        birthYear: 1985,
+        adultConfirmedAt: new Date(),
+        username: `ines_${tag}`,
+        gender: 'WOMAN',
+        country: 'ES',
+      },
+    });
+    await enter(ines).expect(200);
     const mine = await liveSpot('Ines spot', 14, ines);
     const target = await liveSpot('Rated by Ines', 15);
     await request(server())
@@ -875,6 +896,14 @@ describe('Cruising (e2e)', () => {
 
     const exported = await request(server()).get('/v1/auth/me/export').set(ines.auth).expect(200);
     expect(exported.body.cruising.profile).toMatchObject({ birthYear: 1985, emailAlerts: true });
+    // The shared fields are in the export too, the year only.
+    expect(exported.body.user).toMatchObject({
+      username: `ines_${tag}`,
+      birthYear: 1985,
+      gender: 'WOMAN',
+      country: 'ES',
+    });
+    expect(exported.body.user.adultConfirmedAt).toBeTruthy();
     expect(JSON.stringify(exported.body.cruising)).not.toContain('1985-03-03');
     expect(exported.body.cruising.spotsProposed.map((s: { slug: string }) => s.slug)).toEqual([
       mine.slug,

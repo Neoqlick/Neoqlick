@@ -25,6 +25,8 @@ export const updateUserSchema = z
     isActive: z.boolean().optional(),
     role: roleSchema.optional(),
     locale: localeSchema.optional(),
+    /** The team corrects an age (never to under 18); it reaches the app profiles. */
+    birthYear: z.number().int().min(1900).max(2100).optional(),
   })
   .strict();
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;
