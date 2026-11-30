@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { SwipeFlash } from '../../generated/prisma/client.js';
+import type { Prisma, SwipeFlash, SwipeProfile } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { FLASH_LIFETIME_MS, MINOR_BLOCK_MS } from './swipe-flash.rules.js';
 import type { FlashLimitReached, FlashLimits } from './swipe-flash.rules.js';
+
+type Db = PrismaService | Prisma.TransactionClient;
 
 export interface NewFlash {
   ref: string;
@@ -12,41 +15,63 @@ export interface NewFlash {
   hash: string;
   viewMode: 'WINDOW' | 'ONCE';
   audience: 'DECK' | 'MATCHES';
-  createdAt: Date;
-  expiresAt: Date;
 }
 
-export type CreateResult = { flash: SwipeFlash } | { reached: FlashLimitReached };
+/** Everything that says whether a person may publish, read at one moment. */
+export interface AuthorState {
+  /** False when the account is gone. */
+  exists: boolean;
+  active: boolean;
+  profile: SwipeProfile | null;
+  /** A shared 18+ suspension in force. */
+  sharedSuspension: boolean;
+  verified: boolean;
+  livePublicPhoto: boolean;
+  /** An open MINOR report made in the last 24 hours (O7). */
+  openMinorReport: boolean;
+}
+
+/** `refusal` is what the caller's `judge` said about the author's state inside the lock. */
+export type CreateResult<R> =
+  { flash: SwipeFlash } | { reached: FlashLimitReached } | { refusal: R } | { gone: true };
 
 /** Flash's table and what publishing reads around it. */
 @Injectable()
 export class SwipeFlashRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async isActive(userId: string): Promise<boolean> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { isActive: true },
-    });
-    return user?.isActive === true;
+  /** The author's standing, read with `db` (the pool, or the transaction that holds the lock). */
+  private async authorStateWith(db: Db, userId: string, now: Date): Promise<AuthorState> {
+    const [user, profile, shared, verification, photo, minor] = await Promise.all([
+      db.user.findUnique({ where: { id: userId }, select: { isActive: true } }),
+      db.swipeProfile.findUnique({ where: { userId } }),
+      db.adultSuspension.count({
+        where: { userId, liftedAt: null, OR: [{ until: null }, { until: { gt: now } }] },
+      }),
+      db.adultVerification.findUnique({ where: { userId }, select: { status: true } }),
+      db.swipePhoto.count({ where: { ownerId: userId, status: 'LIVE', inAlbum: false }, take: 1 }),
+      db.swipeReport.count({
+        where: {
+          reportedId: userId,
+          reason: 'MINOR',
+          status: 'OPEN',
+          createdAt: { gt: new Date(now.getTime() - MINOR_BLOCK_MS) },
+        },
+      }),
+    ]);
+    return {
+      exists: !!user,
+      active: user?.isActive === true,
+      profile,
+      sharedSuspension: shared > 0,
+      verified: verification?.status === 'APPROVED',
+      livePublicPhoto: photo > 0,
+      openMinorReport: minor > 0,
+    };
   }
 
-  /** A LIVE photo in the public part of the profile (not the private album). */
-  async hasLivePublicPhoto(ownerId: string): Promise<boolean> {
-    const count = await this.prisma.swipePhoto.count({
-      where: { ownerId, status: 'LIVE', inAlbum: false },
-      take: 1,
-    });
-    return count > 0;
-  }
-
-  /** An open MINOR report about the person, made since `since`. */
-  async hasOpenMinorReportSince(userId: string, since: Date): Promise<boolean> {
-    const count = await this.prisma.swipeReport.count({
-      where: { reportedId: userId, reason: 'MINOR', status: 'OPEN', createdAt: { gt: since } },
-      take: 1,
-    });
-    return count > 0;
+  authorState(userId: string, now: Date): Promise<AuthorState> {
+    return this.authorStateWith(this.prisma, userId, now);
   }
 
   /** When the oldest LIVE Flash that nobody has reviewed was published. */
@@ -88,17 +113,28 @@ export class SwipeFlashRepository {
   }
 
   /**
-   * Inserts the Flash if the limits hold. The author's profile row is locked first, so two
-   * publishes made together are counted one after the other and cannot both pass (6.2.1.5).
+   * Inserts the Flash if the author may still publish and the limits hold, all under the author's
+   * locks and with the time of the lock. The account row is locked first (`FOR KEY SHARE`, the
+   * lock the foreign key takes anyway), then the profile row: the order of an account's deletion
+   * and of a username change, so the three never wait on each other. Two publishes made together
+   * are counted one after the other (6.2.1.5). A suspension, a deletion or a MINOR report that
+   * landed since the first checks is seen here: `judge` says what to refuse.
    */
-  async createWithinLimits(
+  async createWithinLimits<R>(
     data: NewFlash,
     limits: FlashLimits,
-    now: Date,
-    dayStart: Date,
-  ): Promise<CreateResult> {
+    judge: (state: AuthorState, now: Date) => R | null,
+  ): Promise<CreateResult<R>> {
     return this.prisma.$transaction(async (tx) => {
+      const account = await tx.$queryRaw<
+        { id: string }[]
+      >`SELECT id FROM users WHERE id = ${data.ownerId}::uuid FOR KEY SHARE`;
+      if (account.length === 0) return { gone: true as const };
       await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${data.ownerId}::uuid FOR UPDATE`;
+      const now = new Date();
+      const refusal = judge(await this.authorStateWith(tx, data.ownerId, now), now);
+      if (refusal !== null) return { refusal };
+      const dayStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
       const live = await tx.swipeFlash.count({
         where: { ownerId: data.ownerId, status: 'LIVE', expiresAt: { gt: now } },
       });
@@ -112,7 +148,13 @@ export class SwipeFlashRepository {
       });
       if (server >= limits.serverCap) return { reached: 'SERVER' as const };
       const flash = await tx.swipeFlash.create({
-        data: { ...data, status: 'LIVE', watermarked: true },
+        data: {
+          ...data,
+          status: 'LIVE',
+          watermarked: true,
+          createdAt: now,
+          expiresAt: new Date(now.getTime() + FLASH_LIFETIME_MS),
+        },
       });
       return { flash };
     });

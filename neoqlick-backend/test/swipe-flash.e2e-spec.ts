@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import * as argon2 from 'argon2';
 import sharp from 'sharp';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -14,6 +15,7 @@ import { Role } from '../src/generated/prisma/client.js';
 import { SwipeFlashRepository } from '../src/modules/swipe/swipe-flash.repository.js';
 import { DEFAULT_FLASH_LIMITS, FLASH_LIMITS } from '../src/modules/swipe/swipe-flash.rules.js';
 import { SOCIAL_READY } from '../src/modules/swipe/swipe-social.rules.js';
+import { SwipeSocialService } from '../src/modules/swipe/swipe-social.service.js';
 import { processImage } from '../src/modules/swipe/swipe-image.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { FlashStorage } from '../src/modules/swipe/swipe.storage.js';
@@ -63,6 +65,7 @@ describe('Flash: publishing (e2e)', () => {
       photo?: 'LIVE' | 'ALBUM' | 'PENDING' | 'NONE';
       active?: boolean;
       suspended?: boolean;
+      password?: string;
     } = {},
   ): Promise<Person> {
     counter += 1;
@@ -73,7 +76,7 @@ describe('Flash: publishing (e2e)', () => {
         email,
         name: `Flash ${counter}`,
         role,
-        passwordHash: 'x',
+        passwordHash: options.password ? await argon2.hash(options.password) : 'x',
         username: `flash${counter}_${tag}`,
         birthYear: 1990,
         adultConfirmedAt: new Date(),
@@ -134,7 +137,11 @@ describe('Flash: publishing (e2e)', () => {
     return req;
   };
 
-  const stale = async (ageHours: number, reviewed = false) => {
+  const stale = async (
+    ageHours: number,
+    reviewed = false,
+    status: 'LIVE' | 'EXPIRED' | 'HIDDEN' = 'LIVE',
+  ) => {
     const owner = await member();
     return prisma.swipeFlash.create({
       data: {
@@ -145,7 +152,7 @@ describe('Flash: publishing (e2e)', () => {
         hash: '0000000000000000',
         viewMode: 'WINDOW',
         audience: 'DECK',
-        status: 'LIVE',
+        status,
         createdAt: new Date(Date.now() - ageHours * HOUR),
         expiresAt: new Date(Date.now() + (24 - ageHours) * HOUR),
         reviewedAt: reviewed ? new Date() : null,
@@ -153,6 +160,68 @@ describe('Flash: publishing (e2e)', () => {
     });
   };
   const clean = () => prisma.swipeFlash.deleteMany({ where: { ref: { startsWith: 'FQ' } } });
+
+  /**
+   * What every test starts from: the launch confirmed, and a disk with all the room it needs (the
+   * machine running the tests may be short of it: the guard has its own test).
+   */
+  const arrange = () => {
+    const config = app.get(AppConfigService);
+    vi.spyOn(config, 'socialLaunchOk', 'get').mockReturnValue(['flash']);
+    vi.spyOn(config, 'disk', 'get').mockReturnValue({ lowBytes: 0, minBytes: 0 });
+  };
+
+  /** Runs `change` after the early checks, just before the insert: the moment of the race. */
+  const beforeInsert = (change: () => Promise<unknown>) => {
+    const repository = app.get(SwipeFlashRepository);
+    const original = repository.createWithinLimits.bind(repository);
+    vi.spyOn(repository, 'createWithinLimits').mockImplementationOnce(((
+      ...args: Parameters<typeof original>
+    ) => change().then(() => original(...args))) as typeof original);
+  };
+
+  const insert = (who: Person, count: number, status: 'LIVE' | 'EXPIRED') =>
+    prisma.swipeFlash.createMany({
+      data: Array.from({ length: count }, () => ({
+        ref: `FW${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
+        ownerId: who.id,
+        width: 1,
+        height: 1,
+        hash: '0000000000000000',
+        viewMode: 'WINDOW' as const,
+        audience: 'DECK' as const,
+        status,
+        expiresAt: new Date(Date.now() + HOUR),
+      })),
+    });
+
+  async function refusedAfter(who: Person, status: number, change: () => Promise<unknown>) {
+    await setStage('FLASH', 'EVERYONE');
+    const before = await flashFiles();
+    beforeInsert(change);
+    const res = await publish(who, { file: await jpeg(30) });
+    expect([res.status, res.body.detail]).toEqual([status, res.body.detail]);
+    expect(await rowsOf(who)).toHaveLength(0);
+    expect(await flashFiles()).toEqual(before);
+    return res;
+  }
+
+  /** Like `refusedAfter`, for a change that adds rows of the person's own: no new file. */
+  async function refusedAfterKeepingRows(
+    who: Person,
+    status: number,
+    change: () => Promise<unknown>,
+  ) {
+    await setStage('FLASH', 'EVERYONE');
+    const before = await flashFiles();
+    const rows = (await rowsOf(who)).length;
+    beforeInsert(change);
+    const res = await publish(who, { file: await jpeg(31) });
+    expect([res.status, res.body.detail]).toEqual([status, res.body.detail]);
+    expect(await flashFiles()).toEqual(before);
+    expect((await rowsOf(who)).length).toBeGreaterThanOrEqual(rows);
+    return res;
+  }
 
   const rowsOf = (who: Person) => prisma.swipeFlash.findMany({ where: { ownerId: who.id } });
 
@@ -166,7 +235,18 @@ describe('Flash: publishing (e2e)', () => {
     return res;
   }
 
+  /** The switch is set in the table and the cache dropped: the admin route has a limit per minute. */
   async function setStage(feature: string, stage: string) {
+    await prisma.swipeSocialSwitch.upsert({
+      where: { feature: feature as 'FLASH' },
+      create: { feature: feature as 'FLASH', stage: stage as 'OFF' },
+      update: { stage: stage as 'OFF' },
+    });
+    (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
+  }
+
+  /** The same through the admin route, for the one test that is about the route. */
+  async function setStageThroughRoute(feature: string, stage: string) {
     const res = await request(server())
       .put('/v1/admin/swipe/social/switch')
       .set(admin.auth)
@@ -193,14 +273,14 @@ describe('Flash: publishing (e2e)', () => {
     prisma = app.get(PrismaService);
     storage = app.get(FlashStorage);
     limits = app.get<typeof limits>(FLASH_LIMITS);
-    vi.spyOn(app.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['flash']);
+    arrange();
     admin = await member({ role: Role.ADMIN });
   });
 
   afterEach(async () => {
     Object.assign(limits, DEFAULT_FLASH_LIMITS);
     vi.restoreAllMocks();
-    vi.spyOn(app.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['flash']);
+    arrange();
     await setStage('FLASH', 'OFF');
   });
 
@@ -246,7 +326,7 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('answers 404 to a member at TEAM, and publishes for the team', async () => {
-      await setStage('FLASH', 'TEAM');
+      await setStageThroughRoute('FLASH', 'TEAM');
       const ana = await member();
       expect((await publish(ana, { file: await jpeg(4) })).status).toBe(404);
       expect((await publish(admin, { file: await jpeg(4) })).status).toBe(201);
@@ -293,12 +373,45 @@ describe('Flash: publishing (e2e)', () => {
         1600,
       ]);
       expect(bytes.includes(Buffer.from('secret-camera'))).toBe(false);
-      // Burnt in, so it differs from the same image re-encoded without it.
-      const plain = await processImage(await jpeg(5, 2400));
-      expect(bytes.equals(plain!.data)).toBe(false);
       const mode = (await stat(storage.path(row!.storageKey!))).mode & 0o777;
       // Windows has no file modes.
       expect(process.platform === 'win32' ? 0o600 : mode).toBe(0o600);
+    });
+
+    it('burns the watermark into the bottom right corner and nowhere else', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const ana = await member();
+      const flat = await sharp({
+        create: { width: 800, height: 800, channels: 3, background: { r: 90, g: 90, b: 90 } },
+      })
+        .jpeg()
+        .toBuffer();
+      const res = await publish(ana, { file: flat });
+      expect(res.status).toBe(201);
+      const [row] = await rowsOf(ana);
+      const stored = await sharp((await storage.readAll(row!.storageKey!))!)
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const plain = await sharp((await processImage(flat))!.data)
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const { width, channels } = stored.info;
+      const region = (x0: number, y0: number, x1: number, y1: number) => {
+        let sum = 0;
+        let count = 0;
+        for (let y = y0; y < y1; y += 1) {
+          for (let x = x0; x < x1; x += 1) {
+            sum += Math.abs(
+              (stored.data[(y * width + x) * channels] ?? 0) -
+                (plain.data[(y * width + x) * channels] ?? 0),
+            );
+            count += 1;
+          }
+        }
+        return sum / count;
+      };
+      expect(region(0, 0, 400, 400)).toBeLessThan(1);
+      expect(region(400, 700, 800, 800)).toBeGreaterThan(5);
     });
 
     it('takes ONCE and MATCHES as chosen', async () => {
@@ -386,59 +499,63 @@ describe('Flash: publishing (e2e)', () => {
       const file = await jpeg(9);
       const { hash } = (await processImage(file))!;
       const answers: unknown[] = [];
+      try {
+        const blocked = await member();
+        await prisma.swipeBlockedHash.create({ data: { hash, reason: 'ILLEGAL' } });
+        answers.push((await expectRefused(blocked, 400, file)).body.detail);
+        await prisma.swipeBlockedHash.delete({ where: { hash } });
 
-      const blocked = await member();
-      await prisma.swipeBlockedHash.create({ data: { hash, reason: 'ILLEGAL' } });
-      answers.push((await expectRefused(blocked, 400, file)).body.detail);
-      await prisma.swipeBlockedHash.delete({ where: { hash } });
+        const owner = await member();
+        for (const status of ['HIDDEN', 'HELD', 'REMOVED'] as const) {
+          const taken = await prisma.swipeFlash.create({
+            data: {
+              ref: `FX${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
+              ownerId: owner.id,
+              storageKey: `${randomUUID()}.webp`,
+              width: 1,
+              height: 1,
+              hash,
+              viewMode: 'WINDOW',
+              audience: 'DECK',
+              status,
+              createdAt: new Date(Date.now() - 2 * HOUR),
+              expiresAt: new Date(Date.now() + HOUR),
+            },
+          });
+          const who = await member();
+          answers.push((await expectRefused(who, 400, file)).body.detail);
+          await prisma.swipeFlash.delete({ where: { id: taken.id } });
+        }
 
-      const owner = await member();
-      for (const status of ['HIDDEN', 'HELD', 'REMOVED'] as const) {
-        const taken = await prisma.swipeFlash.create({
-          data: {
-            ref: `FX${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
-            ownerId: owner.id,
-            storageKey: `${randomUUID()}.webp`,
-            width: 1,
-            height: 1,
-            hash,
-            viewMode: 'WINDOW',
-            audience: 'DECK',
-            status,
-            createdAt: new Date(Date.now() - 2 * HOUR),
-            expiresAt: new Date(Date.now() + HOUR),
-          },
-        });
-        const who = await member();
-        answers.push((await expectRefused(who, 400, file)).body.detail);
-        await prisma.swipeFlash.delete({ where: { id: taken.id } });
-      }
-
-      for (const status of ['PENDING', 'HIDDEN', 'REJECTED'] as const) {
-        const who = await member({ photo: 'NONE' });
-        await prisma.swipePhoto.create({
-          data: {
-            ref: `Q${status}${counter}`.slice(0, 8),
-            ownerId: who.id,
-            storageKey: `${randomUUID()}.webp`,
-            width: 1,
-            height: 1,
-            hash,
-            status,
-          },
-        });
-        await prisma.swipePhoto.create({
-          data: {
-            ref: `L${counter}${tag}`.slice(0, 8).toUpperCase(),
-            ownerId: who.id,
-            storageKey: `${randomUUID()}.webp`,
-            width: 1,
-            height: 1,
-            hash: 'f0f0f0f00f0f0f0f',
-            status: 'LIVE',
-          },
-        });
-        answers.push((await expectRefused(who, 400, file)).body.detail);
+        for (const status of ['PENDING', 'HIDDEN', 'REJECTED'] as const) {
+          const who = await member({ photo: 'NONE' });
+          await prisma.swipePhoto.create({
+            data: {
+              ref: `Q${randomUUID().replaceAll('-', '').slice(0, 7).toUpperCase()}`,
+              ownerId: who.id,
+              storageKey: `${randomUUID()}.webp`,
+              width: 1,
+              height: 1,
+              hash,
+              status,
+            },
+          });
+          await prisma.swipePhoto.create({
+            data: {
+              ref: `L${counter}${tag}`.slice(0, 8).toUpperCase(),
+              ownerId: who.id,
+              storageKey: `${randomUUID()}.webp`,
+              width: 1,
+              height: 1,
+              hash: 'f0f0f0f00f0f0f0f',
+              status: 'LIVE',
+            },
+          });
+          answers.push((await expectRefused(who, 400, file)).body.detail);
+        }
+      } finally {
+        await prisma.swipeBlockedHash.deleteMany({ where: { hash } });
+        await prisma.swipeFlash.deleteMany({ where: { ref: { startsWith: 'FX' } } });
       }
       expect(new Set(answers).size).toBe(1);
     });
@@ -571,32 +688,50 @@ describe('Flash: publishing (e2e)', () => {
   describe('the review queue pause (O5)', () => {
     it('answers 503 FLASH_PAUSED at EVERYONE and INVITED while the oldest unreviewed is over 12 hours', async () => {
       await clean();
-      await stale(13);
-      for (const stage of ['EVERYONE', 'INVITED']) {
-        await setStage('FLASH', stage);
-        const ana = await member();
-        const invited = await prisma.swipeSocialInvite.create({
-          data: { userId: ana.id, feature: 'FLASH' },
-        });
-        const res = await expectRefused(ana, 503);
-        expect(res.body.code).toBe('FLASH_PAUSED');
-        await prisma.swipeSocialInvite.delete({
-          where: { userId_feature: { userId: invited.userId, feature: 'FLASH' } },
-        });
+      try {
+        await stale(13);
+        for (const stage of ['EVERYONE', 'INVITED']) {
+          await setStage('FLASH', stage);
+          const ana = await member();
+          await prisma.swipeSocialInvite.create({ data: { userId: ana.id, feature: 'FLASH' } });
+          const res = await expectRefused(ana, 503);
+          expect(res.body.code).toBe('FLASH_PAUSED');
+        }
+      } finally {
+        await clean();
       }
+    });
+
+    it('does not count a Flash that is not LIVE or whose time has passed', async () => {
       await clean();
+      try {
+        await setStage('FLASH', 'EVERYONE');
+        await stale(13, false, 'EXPIRED');
+        await stale(13, false, 'HIDDEN');
+        const lapsed = await stale(13);
+        await prisma.swipeFlash.update({
+          where: { id: lapsed.id },
+          data: { expiresAt: new Date(Date.now() - HOUR) },
+        });
+        expect((await publish(await member(), { file: await jpeg(25) })).status).toBe(201);
+      } finally {
+        await clean();
+      }
     });
 
     it('does not pause under 12 hours, when the old one was reviewed, or at TEAM', async () => {
       await clean();
-      await setStage('FLASH', 'EVERYONE');
-      await stale(11);
-      await stale(20, true);
-      expect((await publish(await member(), { file: await jpeg(21) })).status).toBe(201);
-      await stale(13);
-      await setStage('FLASH', 'TEAM');
-      expect((await publish(admin, { file: await jpeg(22) })).status).toBe(201);
-      await clean();
+      try {
+        await setStage('FLASH', 'EVERYONE');
+        await stale(11);
+        await stale(20, true);
+        expect((await publish(await member(), { file: await jpeg(21) })).status).toBe(201);
+        await stale(13);
+        await setStage('FLASH', 'TEAM');
+        expect((await publish(admin, { file: await jpeg(22) })).status).toBe(201);
+      } finally {
+        await clean();
+      }
     });
   });
 
@@ -628,7 +763,7 @@ describe('Flash: publishing (e2e)', () => {
   describe('the account', () => {
     it('exports the Flashes without a live count, and deletes them with the account', async () => {
       await setStage('FLASH', 'EVERYONE');
-      const ana = await member();
+      const ana = await member({ password: 'flash-password-1' });
       const res = await publish(ana, { file: await jpeg(24) });
       expect(res.status).toBe(201);
       await prisma.swipeFlash.update({ where: { ref: res.body.ref }, data: { viewCount: 7 } });
@@ -664,22 +799,293 @@ describe('Flash: publishing (e2e)', () => {
       expect(JSON.stringify(exported.body)).not.toContain('storageKey');
       expect(JSON.stringify(exported.body)).not.toContain('hash');
       const key = (await rowsOf(ana)).find((row) => row.ref === res.body.ref)!.storageKey!;
-      await prisma.user.delete({ where: { id: ana.id } });
+      const gone = await request(server())
+        .delete('/v1/auth/me')
+        .set(ana.auth)
+        .send({ password: 'flash-password-1' });
+      expect(gone.status).toBe(204);
       expect(await prisma.swipeFlash.count({ where: { ownerId: ana.id } })).toBe(0);
       await storage.remove(key);
     });
 
-    it('leaves the reports as they were: about OTHER, no Flash', async () => {
-      const a = await member();
-      const b = await member();
-      const report = await prisma.swipeReport.create({
-        data: { reporterId: a.id, reportedId: b.id, reason: 'SPAM' },
+    it('leaves the reports as they were: a photo report, a chat report and a takedown', async () => {
+      const reporter = await member();
+      const reported = await member();
+      const photo = await prisma.swipePhoto.findFirstOrThrow({ where: { ownerId: reported.id } });
+      const [a, b] = [reporter.id, reported.id].toSorted();
+      const match = await prisma.swipeMatch.create({ data: { userAId: a!, userBId: b! } });
+      const photoReport = await request(server())
+        .post('/v1/swipe/reports')
+        .set(reporter.auth)
+        .send({ photoId: photo.id, reason: 'SPAM' });
+      const chatReport = await request(server())
+        .post('/v1/swipe/reports')
+        .set(reporter.auth)
+        .send({ matchId: match.id, reason: 'HARASSMENT', details: 'rude' });
+      const takedown = await request(server())
+        .post('/v1/swipe/takedown')
+        .send({
+          email: `victim-${tag}@example.com`,
+          photoRef: photo.ref,
+          reason: 'OTHER',
+          details: 'It is me, take it down please',
+        });
+      expect([photoReport.status, chatReport.status, takedown.status]).toEqual([204, 204, 200]);
+      const reports = await prisma.swipeReport.findMany({ where: { reporterId: reporter.id } });
+      expect(reports).toHaveLength(2);
+      for (const report of reports) expect(report).toMatchObject({ about: 'OTHER', flashId: null });
+      expect(new Set(reports.map((report) => report.photoId))).toEqual(new Set([null, photo.id]));
+      expect(
+        await prisma.swipeTakedown.findFirstOrThrow({ where: { photoId: photo.id } }),
+      ).toMatchObject({
+        flashId: null,
       });
-      expect(report).toMatchObject({ about: 'OTHER', flashId: null });
-      const takedown = await prisma.swipeTakedown.create({
-        data: { email: 'x@neoqlick.test', reason: 'OTHER', details: 'x' },
+    });
+  });
+  describe('what changes while a publish is under way', () => {
+    it('refuses, and keeps no file, when the person is suspended in the meantime', async () => {
+      const ana = await member();
+      const res = await refusedAfter(ana, 403, () =>
+        prisma.swipeProfile.update({
+          where: { userId: ana.id },
+          data: { suspendedAt: new Date(), suspensionReason: 'test' },
+        }),
+      );
+      expect(res.body.detail).toBe('Your account is suspended');
+    });
+
+    it('refuses when a shared suspension lands in the meantime', async () => {
+      const ana = await member();
+      const res = await refusedAfter(ana, 403, () =>
+        prisma.adultSuspension.create({
+          data: { userId: ana.id, category: 'MINOR', sourceApp: 'SWIPE', reason: 'test' },
+        }),
+      );
+      expect(res.body.detail).toBe('Your account is suspended');
+    });
+
+    it('refuses with the generic answer when a MINOR report lands in the meantime', async () => {
+      const ana = await member();
+      const other = await member();
+      const res = await refusedAfter(ana, 403, () =>
+        prisma.swipeReport.create({
+          data: { reporterId: other.id, reportedId: ana.id, reason: 'MINOR' },
+        }),
+      );
+      expect(res.body.detail).toBe('Publishing is not available');
+    });
+
+    it('refuses when the terms changed, the profile went, the account was switched off or the badge withdrawn', async () => {
+      const terms = await member();
+      const noProfile = await member();
+      const inactive = await member();
+      const badge = await member();
+      const answers = [
+        await refusedAfter(terms, 409, () =>
+          prisma.swipeProfile.update({
+            where: { userId: terms.id },
+            data: { termsVersion: 'old' },
+          }),
+        ),
+        await refusedAfter(noProfile, 409, () =>
+          prisma.swipeProfile.delete({ where: { userId: noProfile.id } }),
+        ),
+        await refusedAfter(inactive, 403, () =>
+          prisma.user.update({ where: { id: inactive.id }, data: { isActive: false } }),
+        ),
+        await refusedAfter(badge, 403, () =>
+          prisma.adultVerification.update({
+            where: { userId: badge.id },
+            data: { status: 'NONE' },
+          }),
+        ),
+      ];
+      expect(answers.map((res) => res.status)).toEqual([409, 409, 403, 403]);
+    });
+
+    it('refuses cleanly when the account is deleted in the meantime', async () => {
+      const ana = await member();
+      const res = await refusedAfter(ana, 403, () => prisma.user.delete({ where: { id: ana.id } }));
+      expect(res.body.detail).toBe('Publishing is not available');
+    });
+
+    it('counts the limits again inside the lock: the author, the day and the server', async () => {
+      const filled = await member();
+      const live = await refusedAfterKeepingRows(filled, 409, () => insert(filled, 3, 'LIVE'));
+      expect(live.body.detail).toMatch(/most Flashes/);
+      const busy = await member();
+      const res = await refusedAfter(busy, 429, async () => {
+        limits.serverCap = await prisma.swipeFlash.count({
+          where: { status: 'LIVE', expiresAt: { gt: new Date() } },
+        });
       });
-      expect(takedown.flashId).toBeNull();
+      expect(res.body.detail).toMatch(/busy/);
+      limits.serverCap = DEFAULT_FLASH_LIMITS.serverCap;
+      const tired = await member();
+      const day = await refusedAfterKeepingRows(tired, 429, () => insert(tired, 5, 'EXPIRED'));
+      expect(day.body.detail).toMatch(/today/);
+    });
+
+    it('does not wait on an account deletion in the opposite order: a clean refusal, no deadlock', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const ana = await member();
+      const before = await flashFiles();
+      // The deletion's order: the account row, then the profile, then the delete itself.
+      const deletion = prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM users WHERE id = ${ana.id}::uuid FOR UPDATE`;
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${ana.id}::uuid FOR UPDATE`;
+          await tx.user.delete({ where: { id: ana.id } });
+        },
+        { timeout: 20_000 },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const published = publish(ana, { file: await jpeg(32) });
+      const [deleted, res] = await Promise.all([deletion.then(() => 'done'), published]);
+      expect(deleted).toBe('done');
+      expect([res.status, res.body.detail]).toEqual([403, 'Publishing is not available']);
+      expect(await prisma.swipeFlash.count({ where: { ownerId: ana.id } })).toBe(0);
+      expect(await flashFiles()).toEqual(before);
+    }, 30_000);
+  });
+
+  describe('what else the checks must catch', () => {
+    it('refuses a shared suspension, but not one that was lifted or has ended', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const active = await member();
+      await prisma.adultSuspension.create({
+        data: { userId: active.id, category: 'MINOR', sourceApp: 'SWIPE', reason: 'test' },
+      });
+      await expectRefused(active, 403);
+      const lifted = await member();
+      await prisma.adultSuspension.create({
+        data: {
+          userId: lifted.id,
+          category: 'MINOR',
+          sourceApp: 'SWIPE',
+          reason: 'test',
+          liftedAt: new Date(),
+        },
+      });
+      const ended = await member();
+      await prisma.adultSuspension.create({
+        data: {
+          userId: ended.id,
+          category: 'MINOR',
+          sourceApp: 'SWIPE',
+          reason: 'test',
+          until: new Date(Date.now() - HOUR),
+        },
+      });
+      for (const who of [lifted, ended]) {
+        expect((await publish(who, { file: await jpeg(33) })).status).toBe(201);
+      }
+    });
+
+    it('answers 409 to someone who entered with older terms', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const ana = await member();
+      await prisma.swipeProfile.update({
+        where: { userId: ana.id },
+        data: { termsVersion: 'old' },
+      });
+      const res = await expectRefused(ana, 409);
+      expect(res.body.detail).toMatch(/rules/);
+    });
+
+    it('takes an image for a removed one when it is within 6 bits, not at 7', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const file = await jpeg(34);
+      const { hash } = (await processImage(file))!;
+      const flipped = (bits: number) =>
+        (BigInt(`0x${hash}`) ^ ((1n << BigInt(bits)) - 1n)).toString(16).padStart(16, '0');
+      try {
+        await prisma.swipeBlockedHash.create({ data: { hash: flipped(6), reason: 'ILLEGAL' } });
+        await expectRefused(await member(), 400, file);
+        await prisma.swipeBlockedHash.deleteMany({});
+        await prisma.swipeBlockedHash.create({ data: { hash: flipped(7), reason: 'ILLEGAL' } });
+        expect((await publish(await member(), { file })).status).toBe(201);
+      } finally {
+        await prisma.swipeBlockedHash.deleteMany({
+          where: { hash: { in: [flipped(6), flipped(7)] } },
+        });
+      }
+    });
+
+    it('does not count lapsed Flashes toward the server cap', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const owner = await member();
+      const live = await prisma.swipeFlash.count({
+        where: { status: 'LIVE', expiresAt: { gt: new Date() } },
+      });
+      await prisma.swipeFlash.createMany({
+        data: Array.from({ length: 4 }, () => ({
+          ref: `FL${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
+          ownerId: owner.id,
+          width: 1,
+          height: 1,
+          hash: '0000000000000000',
+          viewMode: 'WINDOW' as const,
+          audience: 'DECK' as const,
+          status: 'LIVE' as const,
+          createdAt: new Date(Date.now() - 30 * HOUR),
+          expiresAt: new Date(Date.now() - 6 * HOUR),
+        })),
+      });
+      limits.serverCap = live + 1;
+      expect((await publish(await member(), { file: await jpeg(35) })).status).toBe(201);
+      expect((await publish(await member(), { file: await jpeg(35) })).status).toBe(429);
+    });
+
+    it('limits the route to 5 a minute for each member', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const ana = await member({ entered: false });
+      const statuses: number[] = [];
+      for (let i = 0; i < 6; i += 1)
+        statuses.push((await publish(ana, { file: await jpeg(36) })).status);
+      expect(statuses).toEqual([409, 409, 409, 409, 409, 429]);
+      expect(
+        (await publish(await member({ entered: false }), { file: await jpeg(36) })).status,
+      ).toBe(409);
+    });
+
+    it('exports a count only for a Flash that has ended, hidden and removed ones included', async () => {
+      const ana = await member();
+      const row = (
+        status: 'LIVE' | 'HIDDEN' | 'REMOVED' | 'EXPIRED',
+        views: number,
+        extra = {},
+      ) => ({
+        ref: `FV${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
+        ownerId: ana.id,
+        width: 1,
+        height: 1,
+        hash: '0000000000000000',
+        viewMode: 'WINDOW' as const,
+        audience: 'DECK' as const,
+        status,
+        viewCount: views,
+        createdAt: new Date(Date.now() - 2 * HOUR),
+        expiresAt: new Date(Date.now() + 20 * HOUR),
+        ...extra,
+      });
+      const rows = [
+        row('HIDDEN', 7),
+        row('REMOVED', 7),
+        row('EXPIRED', 2, { endedAt: new Date(), expiresAt: new Date(Date.now() - HOUR) }),
+        row('EXPIRED', 5, { endedAt: new Date(), expiresAt: new Date(Date.now() - HOUR) }),
+        row('LIVE', 9, { expiresAt: new Date(Date.now() - HOUR) }),
+      ];
+      await prisma.swipeFlash.createMany({ data: rows });
+      const exported = await request(server()).get('/v1/auth/me/export').set(ana.auth).expect(200);
+      const byRef = new Map(
+        (exported.body.swipe.flashes as { ref: string; views: number | null }[]).map((flash) => [
+          flash.ref,
+          flash.views,
+        ]),
+      );
+      expect(rows.map((item) => byRef.get(item.ref))).toEqual([null, null, null, 5, 9]);
     });
   });
 });

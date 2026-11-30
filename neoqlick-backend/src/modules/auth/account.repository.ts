@@ -628,7 +628,8 @@ function exportedFlashes(
   now = new Date(),
 ) {
   return flashes.map(({ viewCount, ...flash }) => {
-    const ended = flash.status !== 'LIVE' || flash.expiresAt <= now;
+    // Ended is ended: a Flash that is merely hidden or held is still running, so it has no count.
+    const ended = flash.endedAt !== null || flash.expiresAt <= now;
     return { ...flash, views: ended && viewCount >= 3 ? viewCount : null };
   });
 }

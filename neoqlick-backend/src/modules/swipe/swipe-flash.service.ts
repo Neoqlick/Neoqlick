@@ -1,23 +1,20 @@
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   HttpException,
   HttpStatus,
   Inject,
   Injectable,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { readDiskSpace } from '../../common/disk-space.js';
-import { AdultSafetyService } from '../adult/adult-safety.service.js';
-import { AdultVerificationService } from '../adult/adult-verification.service.js';
-import { SwipeFlashRepository } from './swipe-flash.repository.js';
+import { assertAllowedProfile } from './swipe-allowed.js';
+import { SwipeFlashRepository, type AuthorState } from './swipe-flash.repository.js';
 import {
-  FLASH_LIFETIME_MS,
   FLASH_LIMITS,
   FLASH_QUEUE_PAUSE_MS,
-  MINOR_BLOCK_MS,
   newFlashRef,
   queuePauses,
   type FlashLimitReached,
@@ -26,9 +23,7 @@ import {
 import type { PublishFlashInput } from './swipe-flash.schemas.js';
 import { isBlockedImage, processImage, watermark, watermarkText } from './swipe-image.js';
 import { SwipeSocialService } from './swipe-social.service.js';
-import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 import { SwipeRepository } from './swipe.repository.js';
-import { isSuspended } from './swipe.service.js';
 import { FlashStorage } from './swipe.storage.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -52,49 +47,45 @@ const LIMIT_MESSAGES: Record<FlashLimitReached, [HttpStatus, string]> = {
   SERVER: [HttpStatus.TOO_MANY_REQUESTS, 'Flash is busy right now: try again later'],
 };
 
+/**
+ * Whether the person may publish, from what was read at one moment (6.2.1.1 rule 3 and 6.2.1.4):
+ * the same judgement before the image work and again inside the lock of the insert. A MINOR
+ * report counts for 24 hours (O7); once the team can confirm one (B4), the confirmed ones must
+ * keep blocking after that.
+ */
+export function publishingProblem(state: AuthorState, now: Date): HttpException | null {
+  if (!state.exists) return new ForbiddenException('Publishing is not available');
+  try {
+    assertAllowedProfile(state.profile, now);
+  } catch (error) {
+    return error as HttpException;
+  }
+  if (state.sharedSuspension) return new ForbiddenException('Your account is suspended');
+  if (!state.active) return new ForbiddenException('Publishing is not available');
+  if (!state.verified || !state.profile?.nickname) {
+    return new ForbiddenException('Your verification photo must be approved first');
+  }
+  if (!state.livePublicPhoto) {
+    return new ForbiddenException('You need a live photo on your profile to publish a Flash');
+  }
+  // Generic on purpose: it names no report.
+  if (state.openMinorReport) return new ForbiddenException('Publishing is not available');
+  return null;
+}
+
 /** Publishing a Flash (architecture 6.2.1). Everything else about Flash comes in later pull requests. */
 @Injectable()
 export class SwipeFlashService {
+  private readonly logger = new Logger(SwipeFlashService.name);
+
   constructor(
     private readonly repository: SwipeFlashRepository,
     private readonly swipe: SwipeRepository,
     private readonly storage: FlashStorage,
     private readonly config: AppConfigService,
-    private readonly safety: AdultSafetyService,
-    private readonly verification: AdultVerificationService,
     private readonly social: SwipeSocialService,
     @Inject(FLASH_LIMITS) private readonly limits: FlashLimits,
   ) {}
-
-  /** Entered with the current terms, not suspended; then the standing of 6.2.1.1 rule 3. */
-  private async assertMayPublish(userId: string, now: Date) {
-    const profile = await this.swipe.findProfile(userId);
-    if (!profile || profile.termsVersion !== SWIPE_TERMS_VERSION) {
-      throw new ConflictException('Confirm your age and accept the rules first');
-    }
-    if (isSuspended(profile, now) || (await this.safety.sharedState(userId, now))) {
-      throw new ForbiddenException('Your account is suspended');
-    }
-    if (!(await this.repository.isActive(userId))) {
-      throw new ForbiddenException('Publishing is not available');
-    }
-    if (!(await this.verification.isVerified(userId)) || !profile.nickname) {
-      throw new ForbiddenException('Your verification photo must be approved first');
-    }
-    if (!(await this.repository.hasLivePublicPhoto(userId))) {
-      throw new ForbiddenException('You need a live photo on your profile to publish a Flash');
-    }
-    // Generic on purpose: it names no report.
-    if (
-      await this.repository.hasOpenMinorReportSince(
-        userId,
-        new Date(now.getTime() - MINOR_BLOCK_MS),
-      )
-    ) {
-      throw new ForbiddenException('Publishing is not available');
-    }
-    return profile;
-  }
 
   private async diskFull(): Promise<boolean> {
     try {
@@ -125,7 +116,9 @@ export class SwipeFlashService {
     fields: PublishFlashInput,
     now = new Date(),
   ): Promise<MyFlashView> {
-    const profile = await this.assertMayPublish(userId, now);
+    const problem = publishingProblem(await this.repository.authorState(userId, now), now);
+    if (problem) throw problem;
+    const profile = await this.swipe.findProfile(userId);
     if (!data || data.length === 0) {
       throw new BadRequestException('Send the image in a multipart field called "file"');
     }
@@ -144,9 +137,8 @@ export class SwipeFlashService {
         });
       }
     }
-    const dayStart = new Date(now.getTime() - DAY_MS);
     // An early refusal, before any image work; the insert counts again under the lock.
-    const counts = await this.repository.counts(userId, now, dayStart);
+    const counts = await this.repository.counts(userId, now, new Date(now.getTime() - DAY_MS));
     if (counts.live >= this.limits.live) throw this.limitError('LIVE');
     if (counts.day >= this.limits.perDay) throw this.limitError('DAY');
     if (counts.server >= this.limits.serverCap) throw this.limitError('SERVER');
@@ -160,7 +152,7 @@ export class SwipeFlashService {
     const ref = newFlashRef();
     // The hash is the clean image's; the stored file carries the watermark.
     const storageKey = await this.storage.write(
-      await watermark(image.data, watermarkText(profile.nickname, ref)),
+      await watermark(image.data, watermarkText(profile?.nickname, ref)),
     );
     try {
       const result = await this.repository.createWithinLimits(
@@ -173,17 +165,13 @@ export class SwipeFlashService {
           hash: image.hash,
           viewMode: fields.viewMode,
           audience: fields.audience,
-          createdAt: now,
-          expiresAt: new Date(now.getTime() + FLASH_LIFETIME_MS),
         },
         this.limits,
-        now,
-        dayStart,
+        publishingProblem,
       );
-      if ('reached' in result) {
-        await this.storage.remove(storageKey);
-        throw this.limitError(result.reached);
-      }
+      if ('gone' in result) throw new ForbiddenException('Publishing is not available');
+      if ('refusal' in result) throw result.refusal;
+      if ('reached' in result) throw this.limitError(result.reached);
       return {
         id: result.flash.id,
         ref: result.flash.ref,
@@ -195,8 +183,11 @@ export class SwipeFlashService {
         reactions: null,
       };
     } catch (error) {
-      // A failure after the file was written must leave nothing on disk (removing twice is safe).
-      await this.storage.remove(storageKey);
+      // Whatever went wrong after the file was written, nothing may stay on disk. A failure to
+      // remove it is logged and does not hide the first error.
+      await this.storage.remove(storageKey).catch((removeError: unknown) => {
+        this.logger.error(`Could not remove ${storageKey}: ${String(removeError)}`);
+      });
       throw error;
     }
   }

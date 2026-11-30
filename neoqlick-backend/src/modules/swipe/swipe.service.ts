@@ -23,6 +23,8 @@ import { AdultAdminService, type AlsoReported } from '../adult/adult-admin.servi
 import { AdultSafetyService } from '../adult/adult-safety.service.js';
 import { AdultVerificationService } from '../adult/adult-verification.service.js';
 import { isSeriousCategory, type SuspensionCategory } from '../adult/adult.rules.js';
+import { assertAllowedProfile, isSuspended } from './swipe-allowed.js';
+import { REF_ALPHABET } from './swipe-ref.js';
 import { sharesContact } from './swipe-chat-guard.js';
 import {
   swipeAlertEmail,
@@ -70,7 +72,6 @@ const CLEANUP_FIRST_MS = 60_000;
 const CLEANUP_EVERY_MS = 6 * 60 * 60 * 1000;
 /** A file nothing points to is deleted once it is this old (an upload may still be saving it). */
 const ORPHAN_AGE_MS = 60 * 60 * 1000;
-export const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 /** Unread messages are emailed once they have waited this long… */
 const UNREAD_AFTER_MS = 15 * 60 * 1000;
 /** …checked this often, for chats active in the last week. */
@@ -97,14 +98,7 @@ export function ageFromYear(birthYear: number | null | undefined, now: Date): nu
   return birthYear ? now.getUTCFullYear() - birthYear : null;
 }
 
-/** Suspended right now: a timed suspension that ended no longer counts. */
-export function isSuspended(
-  profile: Pick<SwipeProfile, 'suspendedAt' | 'suspendedUntil'> | null | undefined,
-  now: Date = new Date(),
-): boolean {
-  if (!profile?.suspendedAt) return false;
-  return !profile.suspendedUntil || profile.suspendedUntil > now;
-}
+export { isSuspended };
 
 /** 8 characters without look-alikes (no I, O, 0, 1), e.g. K7QM2XPA. */
 export function newRef(): string {
@@ -468,12 +462,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
   /** A person who may use Swipe now, or the reason they can't. */
   private async allowedProfile(userId: string, now: Date): Promise<SwipeProfile> {
-    const profile = await this.repository.findProfile(userId);
-    if (!profile || profile.termsVersion !== SWIPE_TERMS_VERSION) {
-      throw new ConflictException('Confirm your age and accept the rules first');
-    }
-    if (isSuspended(profile, now)) throw new ForbiddenException('Your account is suspended');
-    return profile;
+    return assertAllowedProfile(await this.repository.findProfile(userId), now);
   }
 
   async saveProfile(
