@@ -135,6 +135,7 @@ export class AccountRepository {
       cruisingWinks,
       cruisingVisits,
       cruisingNotifications,
+      swipeSocialInvites,
     ] = await Promise.all([
       p.user.findUniqueOrThrow({
         where: { id: userId },
@@ -450,6 +451,11 @@ export class AccountRepository {
         orderBy: { createdAt: 'asc' },
         select: { kind: true, data: true, readAt: true, createdAt: true },
       }),
+      p.swipeSocialInvite.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: { feature: true, createdAt: true },
+      }),
     ]);
     // Architecture 4.16: what the three 18+ apps share (never the verification photo).
     const blockSelect = {
@@ -509,15 +515,17 @@ export class AccountRepository {
             appeals,
           }
         : null,
-      swipe: swipe
-        ? {
-            profile: swipe,
-            photos: swipePhotos,
-            likesGiven: swipeLikesGiven,
-            messagesSent: swipeMessages,
-            reportsMade: swipeReportsMade,
-          }
-        : null,
+      swipe:
+        swipe || swipeSocialInvites.length > 0
+          ? {
+              profile: swipe,
+              photos: swipePhotos,
+              likesGiven: swipeLikesGiven,
+              messagesSent: swipeMessages,
+              reportsMade: swipeReportsMade,
+              socialInvites: swipeSocialInvites,
+            }
+          : null,
       cruising: cruising
         ? {
             profile: cruising,
