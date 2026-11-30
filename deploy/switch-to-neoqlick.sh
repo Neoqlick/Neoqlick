@@ -264,6 +264,7 @@ trap on_error EXIT
 BACKUP_DIR="$STATE_DIR/switch-$STAMP"
 log "Switching the sites (originals saved in $BACKUP_DIR)"
 install -d -m 700 "$STATE_DIR" "$BACKUP_DIR"
+ensure_log_dir
 PHASE=switching
 # admin first: it is new, so nothing that serves traffic changes yet.
 ORDERED="$(mktemp)"

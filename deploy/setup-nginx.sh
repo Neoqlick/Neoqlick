@@ -141,6 +141,7 @@ fi
 
 # --- 2. Nginx sites ----------------------------------------------------------------------------------
 log "Nginx sites"
+if [ "$DRY_RUN" -eq 0 ]; then ensure_log_dir; fi
 added=""
 while IFS='|' read -r name template app _; do
   available="$AVAILABLE_DIR/$name.conf"
