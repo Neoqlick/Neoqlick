@@ -15,7 +15,9 @@ test('a visitor signs up on the account host, confirms their email and uses an a
   await expect(page.getByLabel('Nombre', { exact: true })).toHaveCount(0);
   await page.getByLabel('Correo electrónico').fill(email);
   await page.getByLabel('Contraseña', { exact: true }).fill(`signup-pass-${tag}-0`);
-  await page.getByLabel('Repite la contraseña').fill(`signup-pass-${tag}-0`);
+  // The password is asked once, with a button that shows it; there is no repeat field.
+  await expect(page.getByLabel('Repite la contraseña')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Mostrar contraseña' })).toBeVisible();
   await page.getByLabel(/condiciones de uso/).check();
   await page.getByLabel(/política de privacidad/).check();
   await page.getByRole('button', { name: 'Crear mi cuenta' }).click();

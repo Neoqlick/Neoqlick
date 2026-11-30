@@ -1,6 +1,6 @@
 /*
  * What the 18+ apps' pages share (Videochat, Swipe, Cruising; architecture 6.6): the warning,
- * panels, forms, rules, steps and notices. Brand tokens only.
+ * panels, forms, rules and notices (the landings' own parts are in components/landing). Brand tokens only.
  */
 
 .inlineLink:hover {
@@ -37,50 +37,15 @@ p + .warning {
   font-size: var(--text-sm);
 }
 
-.note,
 .muted {
   color: var(--color-slate);
   font-size: var(--text-ui);
-}
-
-/* The landing's note under the buttons. */
-.note {
-  margin-top: var(--space-3);
-}
-
-/* A link or a button after a list or a paragraph that has no margin of its own. */
-.afterList {
-  margin-top: var(--space-4);
-}
-
-.columns {
-  display: grid;
-  gap: var(--space-8);
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
 }
 
 .sectionTitle {
   font-family: var(--font-family-display);
   font-size: var(--text-h2);
   margin: var(--space-6) 0 var(--space-3);
-}
-
-.steps,
-.safety {
-  margin: 0;
-  padding-left: 1.2rem;
-  display: grid;
-  gap: var(--space-3);
-  color: var(--color-slate);
-}
-
-.steps li {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.steps strong {
-  color: var(--color-ink);
 }
 
 /* Rules, onboarding and notices */

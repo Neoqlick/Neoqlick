@@ -7,25 +7,41 @@ import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { getCurrentUser } from '@/lib/auth/session';
 import adult from '@/components/adult/adult.module.css';
-import styles from '../videochat/videochat.module.css';
+import { SwipeArt } from '@/components/landing/SwipeArt';
+import {
+  AdultNotice,
+  LandingFaq,
+  LandingFeatures,
+  LandingHero,
+  LandingPage,
+  LandingPoints,
+  LandingSteps,
+  landingStyles,
+} from '@/components/landing/LandingParts';
 
 type Feature = { title: string; body: string };
 type Question = { q: string; a: string };
 
 type PageProps = { params: Promise<{ locale: string }> };
 
-/** swipe.neoqlick.com: what it is, the adult-content warning, and the way in. */
+/** swipe.neoqlick.com: what it is, the adult-content notice, and the way in. */
 export default async function SwipeLandingPage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Swipe.landing' });
+  const app = await getTranslations({ locale, namespace: 'Swipe' });
   const user = await getCurrentUser();
   const deck = `/${locale}/swipe/deck`;
   const features = t.raw('features') as Feature[];
   const faq = t.raw('faq') as Question[];
+  const steps = (['1', '2', '3'] as const).map((n) => ({
+    title: t(`how${n}Title`),
+    body: t(`how${n}`),
+  }));
+  const safety = (['1', '2', '3', '4'] as const).map((n) => t(`safety${n}`));
 
   return (
-    <div className={adult.landing}>
-      <section>
+    <LandingPage>
+      <LandingHero art={<SwipeArt />}>
         <PageHeader
           variant="hero"
           eyebrow={t('eyebrow')}
@@ -49,63 +65,21 @@ export default async function SwipeLandingPage({ params }: PageProps) {
             </>
           }
         >
-          <div className={adult.warning} role="note">
-            <strong>{t('warningTitle')}.</strong> {t('warning')}
-          </div>
+          <AdultNotice badge={app('adultBadge')} title={t('warningTitle')}>
+            {t('warning')}
+          </AdultNotice>
         </PageHeader>
-      </section>
+      </LandingHero>
 
-      <section className={adult.columns}>
-        <div>
-          <h2 className={adult.sectionTitle}>{t('howTitle')}</h2>
-          <ol className={adult.steps}>
-            {(['1', '2', '3'] as const).map((n) => (
-              <li key={n}>
-                <strong>{t(`how${n}Title`)}</strong>
-                <span>{t(`how${n}`)}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <div>
-          <h2 className={adult.sectionTitle}>{t('safetyTitle')}</h2>
-          <ul className={adult.safety}>
-            {(['1', '2', '3', '4'] as const).map((n) => (
-              <li key={n}>{t(`safety${n}`)}</li>
-            ))}
-          </ul>
-          <p className={adult.afterList}>
-            <Link href="/swipe/takedown" className={adult.inlineLink}>
-              {t('takedownLink')}
-            </Link>
-          </p>
-        </div>
-      </section>
-
-      <section>
-        <h2 className={adult.sectionTitle}>{t('featuresTitle')}</h2>
-        <ul className={styles.features}>
-          {features.map((feature) => (
-            <li key={feature.title}>
-              <h3 className={styles.featureTitle}>{feature.title}</h3>
-              <p>{feature.body}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section>
-        <h2 className={adult.sectionTitle}>{t('faqTitle')}</h2>
-        <div className={styles.faq}>
-          {faq.map(({ q, a }) => (
-            <details key={q} className={styles.faqItem}>
-              <summary>{q}</summary>
-              <p>{a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
+      <LandingSteps title={t('howTitle')} steps={steps} />
+      <LandingPoints title={t('safetyTitle')} points={safety}>
+        <p className={landingStyles.takedown}>
+          <Link href="/swipe/takedown">{t('takedownLink')}</Link>
+        </p>
+      </LandingPoints>
+      <LandingFeatures title={t('featuresTitle')} features={features} />
+      <LandingFaq title={t('faqTitle')} questions={faq} />
       <AdZone app="swipe" zone="pages" />
-    </div>
+    </LandingPage>
   );
 }

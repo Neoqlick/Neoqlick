@@ -48,17 +48,11 @@ export const birthDateSchema = z.string().superRefine((value, context) => {
 });
 
 /** The sign-up form (architecture 5.5): username, date of birth, email and password. */
-export const registerSchema = z
-  .object({
-    username: usernameSchema,
-    birthDate: birthDateSchema,
-    email: z.string().trim().min(1, 'required').pipe(z.email('email')),
-    password: z.string().min(12, 'password').max(256, 'tooLong'),
-    confirmPassword: z.string(),
-    acceptPrivacy: z.literal(true, 'privacy'),
-    acceptTerms: z.literal(true, 'terms'),
-  })
-  .refine((value) => value.password === value.confirmPassword, {
-    path: ['confirmPassword'],
-    message: 'passwordMismatch',
-  });
+export const registerSchema = z.object({
+  username: usernameSchema,
+  birthDate: birthDateSchema,
+  email: z.string().trim().min(1, 'required').pipe(z.email('email')),
+  password: z.string().min(12, 'password').max(256, 'tooLong'),
+  acceptPrivacy: z.literal(true, 'privacy'),
+  acceptTerms: z.literal(true, 'terms'),
+});

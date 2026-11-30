@@ -25,6 +25,12 @@ export type AppMenuSection = {
 
 export type AppMenuConfig = {
   sections: AppMenuSection[];
+  /**
+   * The few links the header shows from 64rem (taken from `sections`, in this order; a link only
+   * appears when it is visible there). Never signing in or up: those are the drawer's and the
+   * landing's. The drawer keeps every link.
+   */
+  main: AppMenuItem[];
   /** Links in the footer, before the language switcher (the rules). */
   footer: AppMenuItem[];
   /** Where "Sign in" goes when signed out (`/login?next=…`). */
@@ -50,6 +56,12 @@ type Entry = AppMenuItem & { when?: boolean };
 /** The visible items: an entry with `when: false` is left out, the rest lose `when`. */
 function items(...entries: Entry[]): AppMenuItem[] {
   return entries.filter((entry) => entry.when !== false).map(({ when: _when, ...item }) => item);
+}
+
+/** The header's links: the visible items of `list` named by `ids`, in that order. */
+function mainLinks(list: AppMenuSection[], ids: string[]): AppMenuItem[] {
+  const all = list.flatMap((section) => section.items);
+  return ids.flatMap((id) => all.filter((item) => item.id === id));
 }
 
 /** Sections with no visible item are left out. */
@@ -98,63 +110,66 @@ export function cruisingMenu(
   locale: string,
   { signedIn, entered = false }: MenuState,
 ): AppMenuConfig {
+  const list = sections(
+    {
+      id: 'discover',
+      heading: 'AppMenu.sections.discover',
+      items: items(
+        { id: 'map', href: '/cruising/map', label: 'Cruising.nav.map' },
+        { id: 'places', href: '/cruising/places', label: 'Cruising.nav.places' },
+        {
+          id: 'meetups',
+          href: '/cruising/meetups',
+          label: 'Cruising.nav.meetups',
+          when: entered,
+        },
+        { id: 'health', href: '/cruising/health', label: 'Cruising.nav.health' },
+      ),
+    },
+    {
+      id: 'community',
+      heading: 'AppMenu.sections.community',
+      items: items(
+        {
+          id: 'messages',
+          href: '/cruising/messages',
+          label: 'Cruising.nav.messages',
+          when: entered,
+        },
+        { id: 'rooms', href: '/cruising/rooms', label: 'Cruising.nav.rooms', when: entered },
+        {
+          id: 'favorites',
+          href: '/cruising/favorites',
+          label: 'Cruising.nav.favorites',
+          when: entered,
+        },
+        { id: 'trips', href: '/cruising/trips', label: 'Cruising.nav.trips', when: entered },
+        {
+          id: 'notifications',
+          href: '/cruising/notifications',
+          label: 'Cruising.nav.notifications',
+          when: entered,
+        },
+      ),
+    },
+    {
+      id: 'me',
+      heading: 'AppMenu.sections.me',
+      items: items(
+        {
+          id: 'my-spots',
+          href: '/cruising/my-spots',
+          label: 'Cruising.nav.mySpots',
+          when: signedIn,
+        },
+        { id: 'propose', href: '/cruising/new', label: 'Cruising.nav.propose' },
+      ),
+    },
+  );
   return {
-    sections: sections(
-      {
-        id: 'discover',
-        heading: 'AppMenu.sections.discover',
-        items: items(
-          { id: 'map', href: '/cruising/map', label: 'Cruising.nav.map' },
-          { id: 'places', href: '/cruising/places', label: 'Cruising.nav.places' },
-          {
-            id: 'meetups',
-            href: '/cruising/meetups',
-            label: 'Cruising.nav.meetups',
-            when: entered,
-          },
-          { id: 'health', href: '/cruising/health', label: 'Cruising.nav.health' },
-        ),
-      },
-      {
-        id: 'community',
-        heading: 'AppMenu.sections.community',
-        items: items(
-          {
-            id: 'messages',
-            href: '/cruising/messages',
-            label: 'Cruising.nav.messages',
-            when: entered,
-          },
-          { id: 'rooms', href: '/cruising/rooms', label: 'Cruising.nav.rooms', when: entered },
-          {
-            id: 'favorites',
-            href: '/cruising/favorites',
-            label: 'Cruising.nav.favorites',
-            when: entered,
-          },
-          { id: 'trips', href: '/cruising/trips', label: 'Cruising.nav.trips', when: entered },
-          {
-            id: 'notifications',
-            href: '/cruising/notifications',
-            label: 'Cruising.nav.notifications',
-            when: entered,
-          },
-        ),
-      },
-      {
-        id: 'me',
-        heading: 'AppMenu.sections.me',
-        items: items(
-          {
-            id: 'my-spots',
-            href: '/cruising/my-spots',
-            label: 'Cruising.nav.mySpots',
-            when: signedIn,
-          },
-          { id: 'propose', href: '/cruising/new', label: 'Cruising.nav.propose' },
-        ),
-      },
-    ),
+    sections: list,
+    // "Propose a spot" is the header's own button, so it is not repeated here.
+    main: mainLinks(list, ['map', 'places', 'meetups', 'messages']),
     footer: [{ id: 'rules', href: '/cruising/rules', label: 'Cruising.nav.rules' }],
     signInHref: signIn(locale, '/cruising/map'),
     registerHref: register(locale, '/cruising/map'),
@@ -165,16 +180,19 @@ export function cruisingMenu(
 
 export function swipeMenu(locale: string, state: MenuState): AppMenuConfig {
   const { signedIn } = state;
+  const list = sections({
+    id: 'swipe',
+    heading: 'Swipe.brand',
+    items: items(
+      { id: 'deck', href: '/swipe/deck', label: 'Swipe.nav.deck', when: signedIn },
+      { id: 'matches', href: '/swipe/matches', label: 'Swipe.nav.matches', when: signedIn },
+      { id: 'photos', href: '/swipe/photos', label: 'Swipe.nav.photos', when: signedIn },
+    ),
+  });
   return {
-    sections: sections({
-      id: 'swipe',
-      heading: 'Swipe.brand',
-      items: items(
-        { id: 'deck', href: '/swipe/deck', label: 'Swipe.nav.deck', when: signedIn },
-        { id: 'matches', href: '/swipe/matches', label: 'Swipe.nav.matches', when: signedIn },
-        { id: 'photos', href: '/swipe/photos', label: 'Swipe.nav.photos', when: signedIn },
-      ),
-    }),
+    sections: list,
+    // Matches and photos need a profile: before entering, only the deck (its entry step).
+    main: mainLinks(list, state.entered ? ['deck', 'matches', 'photos'] : ['deck']),
     footer: [{ id: 'rules', href: '/swipe/rules', label: 'Swipe.nav.rules' }],
     signInHref: signIn(locale, '/swipe/deck'),
     registerHref: register(locale, '/swipe/deck'),
@@ -184,27 +202,36 @@ export function swipeMenu(locale: string, state: MenuState): AppMenuConfig {
 }
 
 export function videochatMenu(locale: string, state: MenuState): AppMenuConfig {
-  const { signedIn } = state;
+  const { signedIn, entered = false } = state;
+  const list = sections({
+    id: 'videochat',
+    heading: 'Videochat.brand',
+    items: items(
+      { id: 'home', href: '/videochat', label: 'AppMenu.home' },
+      {
+        id: 'room',
+        href: '/videochat/room',
+        label: 'Videochat.roomLink',
+        when: entered,
+      },
+      {
+        id: 'contacts',
+        href: '/videochat/contacts',
+        label: 'Videochat.contactsLink',
+        when: signedIn,
+      },
+      {
+        id: 'settings',
+        href: '/videochat/settings',
+        label: 'Videochat.settingsLink',
+        when: signedIn,
+      },
+    ),
+  });
   return {
-    sections: sections({
-      id: 'videochat',
-      heading: 'Videochat.brand',
-      items: items(
-        { id: 'home', href: '/videochat', label: 'AppMenu.home' },
-        {
-          id: 'contacts',
-          href: '/videochat/contacts',
-          label: 'Videochat.contactsLink',
-          when: signedIn,
-        },
-        {
-          id: 'settings',
-          href: '/videochat/settings',
-          label: 'Videochat.settingsLink',
-          when: signedIn,
-        },
-      ),
-    }),
+    sections: list,
+    // A visitor has no header links; signed in, Home until the person has entered.
+    main: signedIn ? mainLinks(list, entered ? ['room', 'contacts', 'settings'] : ['home']) : [],
     footer: [{ id: 'rules', href: '/videochat/rules', label: 'Videochat.rulesLink' }],
     signInHref: signIn(locale, '/videochat/room'),
     registerHref: register(locale, '/videochat/room'),

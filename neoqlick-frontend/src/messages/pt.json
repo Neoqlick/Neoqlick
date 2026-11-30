@@ -108,6 +108,7 @@
     }
   },
   "AppMenu": {
+    "mainLabel": "Principal",
     "open": "Menu",
     "close": "Fechar o menu",
     "title": "Menu",
@@ -188,7 +189,6 @@
     "email": "Email",
     "password": "Palavra-passe",
     "passwordHint": "Pelo menos 12 caracteres.",
-    "confirmPassword": "Repete a palavra-passe",
     "acceptPrivacy": "Li e aceito a <link>política de privacidade</link>",
     "submit": "Criar a minha conta",
     "submitting": "A criar…",
