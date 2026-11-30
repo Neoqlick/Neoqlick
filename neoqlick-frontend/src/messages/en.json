@@ -693,6 +693,8 @@
       "reported": "Thanks. We got your report and you won't be paired again.",
       "blocked": "Blocked. You won't be paired again.",
       "noPartner": "There's nobody to report or block right now.",
+      "reportAboutPrevious": "This report is about the person you were just with, not the new one.",
+      "targetGone": "That person is no longer available to report, block or like.",
       "blockFailed": "We couldn't save the block. Try again.",
       "reportFailed": "We couldn't save your report. Try again.",
       "reportBlockFailed": "We received your report, but couldn't save the block. Press Block to try again.",

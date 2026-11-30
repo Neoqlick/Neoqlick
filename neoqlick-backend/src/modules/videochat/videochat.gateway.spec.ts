@@ -48,6 +48,12 @@ class Fixture {
     blockedUserIds: vi.fn(async (_userId: string): Promise<string[]> => []),
     areContacts: vi.fn(async () => true),
     like: vi.fn(async () => true),
+    contacts: vi.fn(async () => ({
+      items: [
+        { contactId: B, nickname: 'b' },
+        { contactId: C, nickname: 'c' },
+      ],
+    })),
     report: vi.fn(async () => undefined),
     block: vi.fn(async (a: string, b: string) => {
       this.events.blocked.next({ a, b, sourceApp: 'VIDEOCHAT' });
@@ -472,7 +478,7 @@ describe('a block that cannot be saved, and what is started meanwhile', () => {
     f.service.block.mockRejectedValue(new Error('db down'));
     await a.send({ type: 'block' });
     expect(f.service.block).toHaveBeenCalledTimes(2);
-    expect(a.last('error')).toEqual({ type: 'error', code: 'block-failed' });
+    expect(a.last('error')).toMatchObject({ type: 'error', code: 'block-failed' });
     expect(a.count('blocked')).toBe(0);
     expect(a.count('partner-left')).toBe(0);
     expect(b.count('partner-left')).toBe(1);
@@ -493,7 +499,7 @@ describe('a block that cannot be saved, and what is started meanwhile', () => {
     const target = f.connectionOf(clients[1]!.socket)!;
     f.service.block.mockRejectedValue(new Error('db down'));
     await a.send({ type: 'group-block', memberId: target.id });
-    expect(a.last('error')).toEqual({ type: 'error', code: 'block-failed' });
+    expect(a.last('error')).toMatchObject({ type: 'error', code: 'block-failed' });
     expect(a.count('blocked')).toBe(0);
     f.service.block.mockReset();
     f.service.block.mockResolvedValue(undefined);
@@ -517,7 +523,7 @@ describe('a block that cannot be saved, and what is started meanwhile', () => {
     await a.send({ type: 'report', reason: 'MINOR' });
     expect(f.service.report).toHaveBeenCalledTimes(1);
     expect(a.count('reported')).toBe(0);
-    expect(a.last('error')).toEqual({ type: 'error', code: 'report-block-failed' });
+    expect(a.last('error')).toMatchObject({ type: 'error', code: 'report-block-failed' });
     expect(b.count('partner-left')).toBe(1);
   });
 
@@ -527,12 +533,12 @@ describe('a block that cannot be saved, and what is started meanwhile', () => {
     f.service.report.mockRejectedValue(new Error('db down'));
     await a.send({ type: 'report', reason: 'MINOR' });
     expect(a.count('reported')).toBe(0);
-    expect(a.last('error')).toEqual({ type: 'error', code: 'report-failed' });
+    expect(a.last('error')).toMatchObject({ type: 'error', code: 'report-failed' });
     f.service.report.mockResolvedValue(undefined);
     f.service.block.mockRejectedValue(new Error('db down'));
     await a.send({ type: 'report', reason: 'MINOR' });
     expect(f.service.report).toHaveBeenCalledTimes(2);
-    expect(a.last('error')).toEqual({ type: 'error', code: 'report-block-failed' });
+    expect(a.last('error')).toMatchObject({ type: 'error', code: 'report-block-failed' });
   });
 
   it('a block from someone with a ring open closes it for them first, then blocked', async () => {
@@ -657,7 +663,7 @@ describe('after a failed write, Block and Report reach the person it was about',
     expect(c.count('matched')).toBe(1);
     gate.resolve();
     await blocking;
-    expect(a.last('error')).toEqual(BLOCK_FAILED);
+    expect(a.last('error')).toMatchObject(BLOCK_FAILED);
     writesWork(f);
     await a.send({ type: 'block' });
     expect(f.service.block).toHaveBeenCalledTimes(1);
@@ -676,7 +682,7 @@ describe('after a failed write, Block and Report reach the person it was about',
     expect(c.count('matched')).toBe(1);
     gate.resolve();
     await reporting;
-    expect(a.last('error')).toEqual({ type: 'error', code: 'report-block-failed' });
+    expect(a.last('error')).toMatchObject({ type: 'error', code: 'report-block-failed' });
     await a.send({ type: 'report', reason: 'MINOR' });
     const reported = f.service.report.mock.calls.map(
       (call) => (call as unknown as [{ reportedId: string }])[0].reportedId,
@@ -696,7 +702,7 @@ describe('after a failed write, Block and Report reach the person it was about',
     expect(d.count('matched')).toBe(1);
     gate.resolve();
     await blocking;
-    expect(a.last('error')).toEqual(BLOCK_FAILED);
+    expect(a.last('error')).toMatchObject(BLOCK_FAILED);
     writesWork(f);
     await a.send({ type: 'block' });
     expect(f.service.block).toHaveBeenCalledTimes(1);
@@ -720,7 +726,7 @@ describe('after a failed write, Block and Report reach the person it was about',
     expect(d.count('matched')).toBe(1);
     gate.resolve();
     await reporting;
-    expect(a.last('error')).toEqual({ type: 'error', code: 'report-block-failed' });
+    expect(a.last('error')).toMatchObject({ type: 'error', code: 'report-block-failed' });
     await a.send({ type: 'report', reason: 'HARASSMENT' });
     const calls = f.service.report.mock.calls.map(
       (call) => (call as unknown as [{ reportedId: string; transcript: { text: string }[] }])[0],
@@ -737,7 +743,7 @@ describe('after a failed write, Block and Report reach the person it was about',
     const target = f.connectionOf(clients[1]!.socket)!;
     await a.send({ type: 'group-report', memberId: target.id, reason: 'SPAM' });
     expect(f.service.report).toHaveBeenCalledTimes(1);
-    expect(a.last('error')).toEqual({ type: 'error', code: 'report-block-failed' });
+    expect(a.last('error')).toMatchObject({ type: 'error', code: 'report-block-failed' });
     expect(a.count('reported')).toBe(0);
     writesWork(f);
     await a.send({ type: 'report', reason: 'SPAM' });
@@ -822,11 +828,216 @@ describe('what a finished block cleans up, and who is told', () => {
     },
   );
 
-  it('inviting someone a member blocked ends as offline for the inviter, never blocked', async () => {
+  it('inviting someone busy whom a member blocked says busy, like anyone busy', async () => {
     const { f, clients } = await group([A, B]);
-    await f.signIn(C);
+    const c = await f.signIn(C);
+    const d = await f.signIn(D);
+    await c.send({ type: 'join' });
+    await d.send({ type: 'join' });
     f.blockedElsewhere(B, C);
     await clients[0]!.send({ type: 'group-invite', contactId: C });
-    expect(clients[0]!.last('group-invite-ended')).toMatchObject({ reason: 'offline' });
+    expect(clients[0]!.last('group-invite-ended')).toMatchObject({ reason: 'busy' });
+  });
+});
+
+const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+describe('a contact whom a member blocked tells nothing', () => {
+  it('the invitation is unanswered: nothing to the inviter or the contact until it times out', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { f, clients } = await group([A, B]);
+      const c = await f.signIn(C);
+      f.blockedElsewhere(B, C);
+      const host = clients[0]!;
+      await host.send({ type: 'group-contacts' });
+      const listed = (host.last('group-contacts') as { items: { status: string }[] }).items;
+      expect(listed.map((item) => item.status)).toEqual(['in-group', 'free']);
+      const before = host.count('group-invite-ended');
+      await host.send({ type: 'group-invite', contactId: C });
+      expect(host.count('group-invite-ended')).toBe(before);
+      expect(c.count('group-invited')).toBe(0);
+      // It is shown as invited, like any invitation, and ends as one nobody answered.
+      await host.send({ type: 'group-contacts' });
+      const after = (
+        host.last('group-contacts') as { items: { contactId: string; status: string }[] }
+      ).items;
+      expect(after.find((item) => item.contactId === C)?.status).toBe('invited');
+      vi.advanceTimersByTime(60_000);
+      expect(host.last('group-invite-ended')).toMatchObject({ reason: 'timeout' });
+      expect(c.count('group-invite-ended')).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the hidden invitation cannot be accepted', async () => {
+    const { f, clients } = await group([A, B]);
+    const c = await f.signIn(C);
+    f.blockedElsewhere(B, C);
+    await clients[0]!.send({ type: 'group-invite', contactId: C });
+    const groupId = (clients[0]!.last('group') as { groupId: string }).groupId;
+    await c.send({ type: 'group-answer', groupId, accept: true });
+    expect(c.count('group')).toBe(0);
+  });
+
+  it('not-contact carries no nickname', async () => {
+    const f = setup();
+    const a = await f.signIn(A);
+    await f.signIn(B);
+    f.service.areContacts.mockResolvedValueOnce(false);
+    await a.send({ type: 'group-invite', contactId: B });
+    expect(a.last('group-invite-ended')).toMatchObject({ reason: 'not-contact', nickname: null });
+  });
+});
+
+const refOf = (client: { last(type: string): Record<string, unknown> }) =>
+  client.last('matched').ref as string;
+const reportedIds = (f: Fixture) =>
+  f.service.report.mock.calls.map(
+    (call) => (call as unknown as [{ reportedId: string }])[0].reportedId,
+  );
+
+describe('a call reference names exactly one call', () => {
+  it('matched carries a different opaque reference to each side, with no account in it', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    expect(refOf(a)).toMatch(/^[0-9a-f-]{36}$/);
+    expect(refOf(a)).not.toBe(refOf(b));
+    expect(JSON.stringify([a.sent, b.sent])).not.toContain(A.slice(0, 8));
+  });
+
+  it('a report with the reference of the first call reaches that person after a new match', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const first = refOf(a);
+    const c = await f.signIn(C);
+    await c.send({ type: 'join' });
+    await a.send({ type: 'next' });
+    expect(c.count('matched')).toBe(1);
+    await a.send({ type: 'report', reason: 'MINOR', ref: first });
+    expect(reportedIds(f)).toEqual([B]);
+    expect(a.count('reported')).toBe(1);
+  });
+
+  it('a report with the reference of the new call reaches the new person; without one, as before', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const c = await f.signIn(C);
+    await c.send({ type: 'join' });
+    await a.send({ type: 'next' });
+    await a.send({ type: 'report', reason: 'SPAM', ref: refOf(a) });
+    expect(reportedIds(f)).toEqual([C]);
+    const d = await f.signIn(D);
+    await d.send({ type: 'join' });
+    await a.send({ type: 'next' });
+    await a.send({ type: 'report', reason: 'HATE' });
+    expect(reportedIds(f)).toEqual([C, D]);
+  });
+
+  it('an unknown reference is never answered with someone else', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    await a.send({ type: 'report', reason: 'MINOR', ref: uid(99) });
+    expect(f.service.report).not.toHaveBeenCalled();
+    expect(a.last('error')).toMatchObject({ code: 'target-gone' });
+    await a.send({ type: 'block', ref: uid(99) });
+    expect(f.service.block).not.toHaveBeenCalled();
+    expect(a.last('error')).toMatchObject({ code: 'target-gone' });
+  });
+
+  it('a reference of a call that ended lasts 5 minutes and then is gone', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const first = refOf(a);
+    await a.send({ type: 'leave' });
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now');
+    clock.mockReturnValue(now + 4 * 60_000);
+    await a.send({ type: 'report', reason: 'SPAM', ref: first });
+    expect(reportedIds(f)).toEqual([B]);
+    clock.mockReturnValue(now + 6 * 60_000);
+    await a.send({ type: 'report', reason: 'HATE', ref: first });
+    expect(reportedIds(f)).toEqual([B]);
+    expect(a.last('error')).toMatchObject({ code: 'target-gone' });
+    clock.mockRestore();
+  });
+
+  it('only the last 10 calls are remembered', async () => {
+    const f = setup();
+    const a = await f.signIn(A);
+    await a.send({ type: 'join' });
+    const refs: string[] = [];
+    for (let n = 1; n <= 12; n++) {
+      const other = await f.signIn(uid(n));
+      await other.send({ type: 'join' });
+      refs.push(refOf(a));
+      await a.send({ type: 'next' });
+    }
+    await a.send({ type: 'block', ref: refs[0] });
+    expect(a.last('error')).toMatchObject({ code: 'target-gone' });
+    await a.send({ type: 'block', ref: refs[11] });
+    expect(f.service.block).toHaveBeenLastCalledWith(A, uid(12));
+  });
+
+  it('the error of a failed write carries the reference of the person a retry reaches', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const c = await f.signIn(C);
+    await c.send({ type: 'join' });
+    const gate = failingWrite(f);
+    const blocking = a.send({ type: 'block', ref: refOf(a) });
+    await a.send({ type: 'next' });
+    gate.resolve();
+    await blocking;
+    const ref = a.last('error').ref as string;
+    expect(ref).toMatch(/^[0-9a-f-]{36}$/);
+    writesWork(f);
+    await a.send({ type: 'block', ref });
+    expect(f.service.block).toHaveBeenCalledWith(A, B);
+  });
+
+  it('a like with the reference of the first call reaches that person', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const first = refOf(a);
+    const c = await f.signIn(C);
+    await c.send({ type: 'join' });
+    await a.send({ type: 'next' });
+    await a.send({ type: 'like', ref: first });
+    expect(f.service.like).toHaveBeenCalledWith(A, B);
+  });
+
+  it('a Next for a call that already ended does not end the one that began since', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const first = refOf(a);
+    const c = await f.signIn(C);
+    await b.send({ type: 'leave' });
+    await c.send({ type: 'join' });
+    await a.send({ type: 'join' });
+    expect(a.count('matched')).toBe(2);
+    await a.send({ type: 'next', ref: first });
+    expect(a.count('partner-left')).toBe(1);
+    expect(c.count('partner-left')).toBe(0);
+    await a.send({ type: 'next', ref: refOf(a) });
+    expect(c.count('partner-left')).toBe(1);
+  });
+});
+
+describe('two reports of one person with different reasons', () => {
+  it('a MINOR sent while a SPAM about the same person is written is stored; one of someone else too', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const write = deferred<void>();
+    f.service.block.mockImplementationOnce(() => write.promise);
+    const spam = a.send({ type: 'report', reason: 'SPAM' });
+    const minor = a.send({ type: 'report', reason: 'MINOR' });
+    write.resolve();
+    await Promise.all([spam, minor]);
+    const reasons = f.service.report.mock.calls.map(
+      (call) => (call as unknown as [{ reason: string }])[0].reason,
+    );
+    expect(reasons.toSorted()).toEqual(['MINOR', 'SPAM']);
   });
 });
