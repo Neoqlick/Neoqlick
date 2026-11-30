@@ -271,7 +271,7 @@
   },
   "Cruising": {
     "metaTitle": "Cruising +18 : la carte des lieux de drague, avec des avis",
-    "metaDescription": "Un annuaire mondial des lieux de drague gay sur une carte, avec des avis d’adultes. Réservé aux adultes, la sécurité d’abord, chaque lieu vérifié.",
+    "metaDescription": "Un annuaire mondial des lieux de drague gay sur une carte, avec des avis d’adultes. Réservé aux adultes, la sécurité d’abord, chaque proposition vérifiée.",
     "metaSuffix": "Neoqlick Cruising",
     "ogEyebrow": "Cruising · 18+ uniquement",
     "ogTitle": "La carte des lieux de drague, avec des avis et du respect",
@@ -313,7 +313,7 @@
     "landing": {
       "eyebrow": "Réservé aux adultes (18+)",
       "title": "Trouve où faire des rencontres, en toute sécurité",
-      "lead": "Une carte mondiale des lieux de drague pour hommes gays et bisexuels, avec des avis honnêtes d’autres adultes. Chaque lieu est vérifié par une personne avant d’apparaître.",
+      "lead": "Une carte mondiale des lieux de drague pour hommes gays et bisexuels, avec des avis honnêtes d’autres adultes. Les lieux sont ajoutés par l’équipe ou proposés par les membres ; l’équipe vérifie chaque proposition avant sa mise en ligne.",
       "warningTitle": "Réservé aux adultes",
       "warning": "Ce site traite de sexualité adulte et s’adresse uniquement aux personnes de 18 ans ou plus. Si tu as moins de 18 ans, ou si ce n’est pas légal là où tu te trouves, quitte le site.",
       "rulesLink": "Lire les règles",
@@ -324,7 +324,7 @@
       "how1Title": "Jette un œil",
       "how1": "Parcours la carte et les destinations sans compte. Chaque lieu indique ce que c’est, où il se trouve et comment il est noté.",
       "how2Title": "Partage ce que tu sais",
-      "how2": "Avec un compte, accepte les règles, puis propose un lieu ou écris un avis. L’équipe vérifie chaque lieu avant sa mise en ligne.",
+      "how2": "Avec un compte, accepte les règles, puis propose un lieu ou écris un avis. L’équipe vérifie chaque proposition avant sa mise en ligne.",
       "how3Title": "Garde les infos à jour",
       "how3": "Tu as repéré une erreur ou une info dépassée ? Propose une correction ou signale-la. Les signalements concernant des mineurs ou une activité illégale masquent le contenu immédiatement.",
       "safetyTitle": "Sécurité et respect",
@@ -384,7 +384,7 @@
       "listInView": "{count, plural, one {Le # lieu affiché, sous forme de liste} other {Les # lieux affichés, sous forme de liste}}",
       "viewSpot": "Voir le lieu",
       "proposeHere": "Proposer un lieu ici",
-      "proposeNote": "Il te faut un compte. Nous vérifions chaque lieu avant de le publier.",
+      "proposeNote": "Il te faut un compte. Nous vérifions chaque proposition avant de la publier.",
       "reviewsCount": "{count, plural, one {# avis} other {# avis}}",
       "noReviews": "Pas encore de note",
       "minRating": "Note minimale",
@@ -547,7 +547,7 @@
     },
     "new": {
       "title": "Proposer un lieu",
-      "lead": "Parle-nous d’un lieu que tu connais. Nous vérifions chaque lieu avant sa mise en ligne, et nous te répondons par e-mail."
+      "lead": "Parle-nous d’un lieu que tu connais. Nous vérifions chaque proposition avant sa mise en ligne, et nous te répondons par e-mail."
     },
     "spotForm": {
       "safetyTitle": "Avant de proposer",

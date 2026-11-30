@@ -271,7 +271,7 @@
   },
   "Cruising": {
     "metaTitle": "Cruising 18+: eine Karte der Cruising-Orte, mit Bewertungen",
-    "metaDescription": "Ein weltweites Verzeichnis schwuler Cruising-Orte auf einer Karte, mit Bewertungen von Erwachsenen. Nur für Erwachsene, Sicherheit zuerst, jeder Ort geprüft.",
+    "metaDescription": "Ein weltweites Verzeichnis schwuler Cruising-Orte auf einer Karte, mit Bewertungen von Erwachsenen. Nur für Erwachsene, Sicherheit zuerst, jeder Vorschlag geprüft.",
     "metaSuffix": "Neoqlick Cruising",
     "ogEyebrow": "Cruising · nur ab 18",
     "ogTitle": "Eine Karte der Cruising-Orte, mit Bewertungen und Respekt",
@@ -313,7 +313,7 @@
     "landing": {
       "eyebrow": "Nur für Erwachsene (18+)",
       "title": "Finde Orte zum Treffen – und triff dich sicher",
-      "lead": "Eine weltweite Karte der Cruising-Orte für schwule und bisexuelle Männer, mit ehrlichen Bewertungen anderer Erwachsener. Jeder Ort wird von einem Menschen geprüft, bevor er erscheint.",
+      "lead": "Eine weltweite Karte der Cruising-Orte für schwule und bisexuelle Männer, mit ehrlichen Bewertungen anderer Erwachsener. Orte werden vom Team ergänzt oder von Mitgliedern vorgeschlagen; das Team prüft jeden Vorschlag, bevor er erscheint.",
       "warningTitle": "Nur für Erwachsene",
       "warning": "Diese Website handelt von Sexualität unter Erwachsenen und ist nur für Personen ab 18 Jahren. Wenn du unter 18 bist oder das dort, wo du bist, nicht legal ist, verlass bitte die Seite.",
       "rulesLink": "Regeln lesen",
@@ -324,7 +324,7 @@
       "how1Title": "Schau dich um",
       "how1": "Durchsuche Karte und Städte ohne Konto. Jeder Ort zeigt, was er ist, wo er liegt und wie er bewertet wird.",
       "how2Title": "Teile, was du weißt",
-      "how2": "Akzeptiere mit einem Konto die Regeln, dann kannst du einen Ort vorschlagen oder eine Bewertung schreiben. Das Team prüft jeden Ort, bevor er online geht.",
+      "how2": "Akzeptiere mit einem Konto die Regeln, dann kannst du einen Ort vorschlagen oder eine Bewertung schreiben. Das Team prüft jeden Vorschlag, bevor er online geht.",
       "how3Title": "Halte alles aktuell",
       "how3": "Ist etwas falsch oder veraltet? Schlag eine Korrektur vor oder melde es. Meldungen zu Minderjährigen oder illegalen Aktivitäten blenden den Inhalt sofort aus.",
       "safetyTitle": "Sicherheit und Respekt",
@@ -384,7 +384,7 @@
       "listInView": "{count, plural, one {Der # Ort im Ausschnitt als Liste} other {Die # Orte im Ausschnitt als Liste}}",
       "viewSpot": "Ort ansehen",
       "proposeHere": "Hier einen Ort vorschlagen",
-      "proposeNote": "Du brauchst ein Konto. Wir prüfen jeden Ort vor der Veröffentlichung.",
+      "proposeNote": "Du brauchst ein Konto. Wir prüfen jeden Vorschlag vor der Veröffentlichung.",
       "reviewsCount": "{count, plural, one {# Bewertung} other {# Bewertungen}}",
       "noReviews": "Noch keine Bewertungen",
       "minRating": "Mindestbewertung",
@@ -547,7 +547,7 @@
     },
     "new": {
       "title": "Ort vorschlagen",
-      "lead": "Erzähl uns von einem Ort, den du kennst. Wir prüfen jeden Ort, bevor er online geht, und melden uns per E-Mail bei dir."
+      "lead": "Erzähl uns von einem Ort, den du kennst. Wir prüfen jeden Vorschlag, bevor er online geht, und melden uns per E-Mail bei dir."
     },
     "spotForm": {
       "safetyTitle": "Bevor du etwas vorschlägst",

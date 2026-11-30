@@ -271,7 +271,7 @@
   },
   "Cruising": {
     "metaTitle": "Cruising +18: um mapa de locais de cruising, com avaliações",
-    "metaDescription": "Um diretório mundial de locais de cruising gay num mapa, com avaliações de adultos. Só para adultos, segurança em primeiro lugar, todos os locais revistos.",
+    "metaDescription": "Um diretório mundial de locais de cruising gay num mapa, com avaliações de adultos. Só para adultos, segurança em primeiro lugar, todas as propostas revistas.",
     "metaSuffix": "Neoqlick Cruising",
     "ogEyebrow": "Cruising · Só para maiores de 18",
     "ogTitle": "Um mapa de locais de cruising, com avaliações e respeito",
@@ -313,7 +313,7 @@
     "landing": {
       "eyebrow": "Só para adultos (18+)",
       "title": "Descobre onde te encontrares, e fá-lo em segurança",
-      "lead": "Um mapa mundial de locais de cruising para homens gays e bissexuais, com avaliações honestas de outros adultos. Cada local é verificado por uma pessoa antes de aparecer.",
+      "lead": "Um mapa mundial de locais de cruising para homens gays e bissexuais, com avaliações honestas de outros adultos. Os locais são adicionados pela equipa ou propostos por membros; a equipa revê cada proposta antes de aparecer.",
       "warningTitle": "Só para adultos",
       "warning": "Este site trata de sexualidade adulta e é só para maiores de 18 anos. Se tens menos de 18 anos, ou se isto não é legal onde estás, sai, por favor.",
       "rulesLink": "Ler as regras",
@@ -324,7 +324,7 @@
       "how1Title": "Explora",
       "how1": "Explora o mapa e os lugares sem conta. Cada local mostra o que é, onde fica e como está avaliado.",
       "how2Title": "Partilha o que sabes",
-      "how2": "Com uma conta, aceita as regras; depois propõe um local ou escreve uma avaliação. A equipa revê cada local antes de ser publicado.",
+      "how2": "Com uma conta, aceita as regras; depois propõe um local ou escreve uma avaliação. A equipa revê cada proposta antes de ser publicada.",
       "how3Title": "Mantém a informação correta",
       "how3": "Viste algo errado ou desatualizado? Sugere uma correção ou denuncia. As denúncias sobre menores ou atividades ilegais ocultam o conteúdo de imediato.",
       "safetyTitle": "Segurança e respeito",
@@ -384,7 +384,7 @@
       "listInView": "{count, plural, one {O # local visível, em lista} other {Os # locais visíveis, em lista}}",
       "viewSpot": "Ver o local",
       "proposeHere": "Propor um local aqui",
-      "proposeNote": "Precisas de uma conta. Revemos cada local antes de o publicar.",
+      "proposeNote": "Precisas de uma conta. Revemos cada proposta antes de a publicar.",
       "reviewsCount": "{count, plural, one {# avaliação} other {# avaliações}}",
       "noReviews": "Ainda sem classificações",
       "minRating": "Classificação mínima",
@@ -547,7 +547,7 @@
     },
     "new": {
       "title": "Propor um local",
-      "lead": "Fala-nos de um local que conheces. Revemos cada local antes de ser publicado, e terás notícias nossas por email."
+      "lead": "Fala-nos de um local que conheces. Revemos cada proposta antes de ser publicada, e terás notícias nossas por email."
     },
     "spotForm": {
       "safetyTitle": "Antes de propores",
