@@ -4,7 +4,7 @@
  */
 
 .inlineLink:hover {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 /* Landing */
@@ -14,8 +14,8 @@
 }
 
 .warning {
-  border: 1.5px solid var(--color-brand);
-  background: var(--color-blush);
+  border: 1.5px solid var(--link);
+  background: var(--surface-soft);
   border-radius: var(--radius-md);
   padding: var(--space-4);
   margin: 0 0 var(--space-6);
@@ -33,12 +33,12 @@ p + .warning {
   align-items: center;
   min-height: 44px;
   padding: 0 var(--space-2);
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-sm);
 }
 
 .muted {
-  color: var(--color-slate);
+  color: var(--text-muted);
   font-size: var(--text-ui);
 }
 
@@ -73,9 +73,9 @@ p + .warning {
   margin: var(--space-6) auto;
   padding: var(--space-5);
   border-radius: var(--radius-lg);
-  background: var(--color-white);
-  color: var(--color-ink);
-  border: 1px solid var(--color-line);
+  background: var(--surface-raised);
+  color: var(--text);
+  border: 1px solid var(--line);
   box-shadow: var(--shadow-md);
 }
 
@@ -103,7 +103,7 @@ p + .warning {
 }
 
 .inlineLink {
-  color: var(--color-brand-dark);
+  color: var(--link-strong);
 }
 
 .fieldset {
@@ -122,7 +122,7 @@ p + .warning {
 .hint {
   margin: calc(var(--space-2) * -1) 0 0;
   font-size: var(--text-sm);
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .backLink {
@@ -151,8 +151,8 @@ p + .warning {
 
 .answer {
   padding: var(--space-3) var(--space-4);
-  border-left: 3px solid var(--color-brand);
-  background: var(--color-blush);
+  border-left: 3px solid var(--link);
+  background: var(--surface-soft);
   white-space: pre-wrap;
 }
 

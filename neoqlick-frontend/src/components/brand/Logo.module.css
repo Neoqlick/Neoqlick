@@ -2,7 +2,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: var(--color-ink);
+  color: var(--text);
   text-decoration: none;
   flex-shrink: 0;
 }
@@ -18,7 +18,7 @@ a.logo {
 }
 
 .logo:hover {
-  color: var(--color-ink);
+  color: var(--text);
 }
 
 .wordmark {
@@ -36,4 +36,13 @@ a.logo {
 .light,
 .light:hover {
   color: var(--color-white);
+}
+
+/* A stylesheet fill beats the attribute: the light fills stay as the fallback. */
+.violet {
+  fill: var(--logo-violet);
+}
+
+.word {
+  fill: var(--logo-word);
 }

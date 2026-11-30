@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { turnstileSize } from './Turnstile';
+import { turnstileSize, turnstileTheme } from './Turnstile';
 
 describe('turnstileSize', () => {
   it('uses the compact widget where the flexible one (300 px at least) would overflow', () => {
@@ -11,5 +11,14 @@ describe('turnstileSize', () => {
     expect(turnstileSize(300)).toBe('flexible');
     expect(turnstileSize(358)).toBe('flexible');
     expect(turnstileSize(0)).toBe('flexible');
+  });
+});
+
+describe('turnstileTheme', () => {
+  it("follows the page's chosen theme, else the browser's", () => {
+    expect(turnstileTheme('dark')).toBe('dark');
+    expect(turnstileTheme('light')).toBe('light');
+    expect(turnstileTheme(undefined)).toBe('auto');
+    expect(turnstileTheme('other')).toBe('auto');
   });
 });

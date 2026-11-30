@@ -8,6 +8,7 @@ import type { AuthUser } from '@/lib/api/types';
 import { logoutAction } from '@/lib/auth/actions';
 import { AppNav, type AppNavItem } from './AppNav';
 import { LocaleSwitcher } from './LocaleSwitcher';
+import { ThemeChoice } from './ThemeChoice';
 import styles from './AppShell.module.css';
 
 /** Dense app layout for the admin panel. */
@@ -46,6 +47,7 @@ export async function AppShell({
             <Avatar file={user.avatar} name={user.name} size="sm" />
             {t('signedInAs', { name: user.name })}
           </span>
+          <ThemeChoice locale={locale} />
           <div className={styles.userActions}>
             <LocaleSwitcher locales={locales} />
             <form action={logoutAction}>

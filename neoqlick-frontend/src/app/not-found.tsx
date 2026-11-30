@@ -5,6 +5,8 @@ import { ClientMessages } from '@/i18n/ClientMessages';
 import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import { BRAND } from '@/lib/brand';
 import { requestHost } from '@/lib/request-host';
+import { themeAttribute } from '@/lib/theme';
+import { getTheme } from '@/lib/theme-server';
 import { classifyHost } from '@/lib/hosts';
 import { fontVariables } from './fonts';
 
@@ -14,9 +16,10 @@ import { fontVariables } from './fonts';
 export default async function RootNotFound() {
   const locale = cruisingLocaleOrDefault(await getLocale());
   const { kind } = classifyHost(await requestHost());
+  const theme = themeAttribute(await getTheme());
 
   return (
-    <html lang={locale} className={fontVariables}>
+    <html lang={locale} className={fontVariables} data-theme={theme}>
       <head>
         <link rel="icon" href={BRAND.icons.icon[0].url} sizes="any" />
         <link rel="icon" href={BRAND.icons.icon[1].url} type="image/svg+xml" />

@@ -7,7 +7,7 @@ const SRC = join(import.meta.dirname, '..');
 /** The only files that may place an ad zone: landing and feed pages, and the videochat room. */
 const ALLOWED = [
   'app/[locale]/swipe/deck/page.tsx',
-  'app/[locale]/swipe/matches/page.tsx',
+  'app/[locale]/swipe/matches/(list)/page.tsx',
   'app/[locale]/swipe/page.tsx',
   'app/[locale]/videochat/page.tsx',
   'components/videochat/VideochatRoom.tsx',

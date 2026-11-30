@@ -22,7 +22,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: none;
-  color: var(--color-slate);
+  color: var(--text-muted);
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -37,11 +37,11 @@
 }
 
 .tab:hover {
-  color: var(--color-ink);
+  color: var(--text);
 }
 
 .tab:focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -57,9 +57,9 @@
   display: inline-flex;
   gap: 2px;
   padding: 3px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-pill);
-  background: var(--color-surface-app);
+  background: var(--surface-app);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -69,9 +69,9 @@
 }
 
 .segmented .tab:is([aria-current='page'], [aria-selected='true']) {
-  border-color: var(--color-line-strong);
-  background: var(--color-white);
-  color: var(--color-ink);
+  border-color: var(--line-strong);
+  background: var(--surface-raised);
+  color: var(--text);
   box-shadow: var(--shadow-sm);
 }
 
@@ -86,17 +86,17 @@
 }
 
 .pills .tab {
-  border-color: var(--color-line-strong);
-  background: var(--color-white);
+  border-color: var(--line-strong);
+  background: var(--surface-raised);
   font-weight: 500;
 }
 
 .pills .tab:hover {
-  border-color: var(--color-ink);
+  border-color: var(--text);
 }
 
 .pills .tab:is([aria-current='page'], [aria-selected='true']) {
-  border-color: var(--color-ink);
-  background: var(--color-ink);
-  color: var(--color-white);
+  border-color: var(--inverse);
+  background: var(--inverse);
+  color: var(--on-inverse);
 }

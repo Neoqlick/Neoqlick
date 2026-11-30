@@ -83,12 +83,12 @@ export function SwipeArt() {
             y="272"
             width="230"
             height="62"
-            fill="var(--color-white)"
+            fill="var(--surface-raised)"
             fillOpacity="0.95"
           />
         </g>
-        <rect x="145" y="288" width="120" height="12" rx="6" fill="var(--color-ink)" />
-        <rect x="145" y="308" width="82" height="9" rx="4.5" fill="var(--color-line-strong)" />
+        <rect x="145" y="288" width="120" height="12" rx="6" fill="var(--text)" />
+        <rect x="145" y="308" width="82" height="9" rx="4.5" fill="var(--line-strong)" />
         <g transform="rotate(-12 175 92)">
           <rect
             x="143"
@@ -110,13 +110,13 @@ export function SwipeArt() {
         cx="172"
         cy="382"
         r="27"
-        fill="var(--color-white)"
-        stroke="var(--color-line-strong)"
+        fill="var(--surface-raised)"
+        stroke="var(--line-strong)"
         strokeWidth="2"
       />
       <path
         d="M162 372l20 20M182 372l-20 20"
-        stroke="var(--color-slate)"
+        stroke="var(--text-muted)"
         strokeWidth="4"
         strokeLinecap="round"
       />

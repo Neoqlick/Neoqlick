@@ -8,7 +8,7 @@
 }
 
 .report:focus {
-  outline: 2px solid var(--color-brand-dark);
+  outline: 2px solid var(--focus);
 }
 
 @media (min-width: 900px) {
@@ -40,7 +40,7 @@
 
 .history {
   align-self: start;
-  background: var(--color-blush);
+  background: var(--surface-soft);
   border-radius: 8px;
   padding: var(--space-3);
   font-size: var(--text-sm);
@@ -59,7 +59,7 @@
 }
 
 .history dt {
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .history dd {
@@ -70,7 +70,7 @@
 
 .historyNote {
   margin-top: var(--space-2);
-  color: var(--color-slate);
+  color: var(--text-muted);
 }
 
 .bulk {
@@ -105,7 +105,7 @@
   padding: 0;
   font: inherit;
   font-size: var(--text-sm);
-  color: var(--color-slate);
+  color: var(--text-muted);
   cursor: pointer;
 }
 
@@ -131,7 +131,7 @@
 .keys kbd {
   font-family: var(--font-family-mono);
   font-size: var(--text-meta);
-  border: 1px solid var(--color-slate);
+  border: 1px solid var(--text-muted);
   border-radius: 4px;
   padding: 0 0.3rem;
 }

@@ -1,0 +1,92 @@
+/*
+ * Loading skeletons (architecture 10.5.1): grey shapes where the page's content will be, in the
+ * size the real thing takes, so nothing moves when it arrives. They appear after 200 ms, so a
+ * page that loads quickly never shows them, and they stand still under reduced motion.
+ */
+
+@keyframes skeleton-show {
+  from {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  to {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+
+@keyframes skeleton-sweep {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* Hidden (and out of the accessibility tree) for the first 200 ms; its space is already held. */
+.region {
+  visibility: hidden;
+  animation: skeleton-show 0.2s ease-out 0.2s forwards;
+}
+
+.block {
+  display: block;
+  background:
+    linear-gradient(
+        90deg,
+        transparent 25%,
+        color-mix(in srgb, var(--surface-raised) 55%, transparent) 50%,
+        transparent 75%
+      )
+      0 0 / 200% 100%,
+    var(--surface-soft);
+  border-radius: var(--radius-sm);
+  animation: skeleton-sweep 1.4s linear infinite;
+}
+
+.round {
+  border-radius: 50%;
+}
+
+.pill {
+  border-radius: var(--radius-pill);
+}
+
+.md {
+  border-radius: var(--radius-md);
+}
+
+.lg {
+  border-radius: var(--radius-lg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block {
+    background: var(--surface-soft);
+    animation: none;
+  }
+}
+
+/* Forced colours drop backgrounds: an outline keeps the shapes. */
+@media (forced-colors: active) {
+  .block {
+    border: 1px solid CanvasText;
+    opacity: 0.4;
+  }
+}
+
+/* Under a title the page spaces its lead and content as a page header does. */
+.title {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+@media (min-width: 48rem) {
+  .title {
+    margin-bottom: var(--space-8);
+  }
+}
