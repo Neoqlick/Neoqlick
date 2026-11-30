@@ -693,6 +693,8 @@
       "reported": "Gracias. Hemos recibido el reporte y no volveréis a coincidir.",
       "blocked": "Persona bloqueada. No volveréis a coincidir.",
       "noPartner": "Ahora mismo no hay nadie a quien reportar o bloquear.",
+      "reportAboutPrevious": "Este reporte es sobre la persona con la que estabas, no sobre la nueva.",
+      "targetGone": "Esa persona ya no está disponible para reportar, bloquear o dar like.",
       "blockFailed": "No hemos podido guardar el bloqueo. Inténtalo de nuevo.",
       "reportFailed": "No hemos podido guardar tu reporte. Inténtalo de nuevo.",
       "reportBlockFailed": "Hemos recibido tu reporte, pero no hemos podido guardar el bloqueo. Pulsa Bloquear para intentarlo de nuevo.",

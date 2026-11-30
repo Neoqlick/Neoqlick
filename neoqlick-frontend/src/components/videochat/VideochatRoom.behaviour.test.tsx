@@ -402,3 +402,111 @@ describe('a block or a report that could not be saved', () => {
     expect(joins()).toBe(before + 1);
   });
 });
+
+describe('a report, block or like names the call it is about', () => {
+  const R1 = '11111111-1111-4111-8111-111111111111';
+  const R2 = '22222222-2222-4222-8222-222222222222';
+  const matched = (ref?: string) => ({
+    type: 'matched',
+    initiator: false,
+    partner: {
+      nickname: null,
+      gender: null,
+      country: null,
+      language: null,
+      interests: [],
+      verified: false,
+    },
+    ...(ref ? { ref } : {}),
+  });
+  const sentOf = (type: string) =>
+    FakeSocket.instances[0]!.sent.map(
+      (line) => JSON.parse(line) as { type: string; ref?: string; reason?: string },
+    ).filter((message) => message.type === type);
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'RTCPeerConnection',
+      class {
+        addTrack() {}
+        close() {}
+        async createOffer() {
+          return { sdp: '' };
+        }
+        async setLocalDescription() {}
+        async setRemoteDescription() {}
+        async addIceCandidate() {}
+      },
+    );
+  });
+
+  const submitReport = async () => {
+    await act(async () => {
+      host
+        .querySelector('dialog form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+  };
+
+  it('the report sent after the person changed still names the one it was opened for', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched(R1));
+    await click('report');
+    await says({ type: 'partner-left' });
+    await says(matched(R2));
+    // The dialog says the report is not about the new person, and still sends it.
+    expect(text()).toContain('reportAboutPrevious');
+    await submitReport();
+    expect(sentOf('report')).toHaveLength(1);
+    expect(sentOf('report')[0]!.ref).toBe(R1);
+  });
+
+  it('a report opened for the current person does not carry the warning', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched(R1));
+    await click('report');
+    expect(text()).not.toContain('reportAboutPrevious');
+    await submitReport();
+    expect(sentOf('report')[0]!.ref).toBe(R1);
+  });
+
+  it('Block and Like name the current call; Next names the one it leaves', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched(R1));
+    await says(matched(R2));
+    await click('block');
+    await click('like');
+    expect(sentOf('block')[0]!.ref).toBe(R2);
+    expect(sentOf('like')[0]!.ref).toBe(R2);
+    await click('next');
+    expect(sentOf('next')[0]!.ref).toBe(R2);
+  });
+
+  it('after a failed write, the reference the server gave is the one Block uses', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched(R1));
+    await says({ type: 'error', code: 'block-failed', ref: R2 });
+    await click('block');
+    expect(sentOf('block')[0]!.ref).toBe(R2);
+  });
+
+  it('with a server that sends no reference nothing is added', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched());
+    await click('block');
+    expect(sentOf('block')[0]).toEqual({ type: 'block' });
+  });
+
+  it('target-gone says the person is no longer available', async () => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says(matched(R1));
+    await says({ type: 'error', code: 'target-gone' });
+    expect(text()).toContain('targetGone');
+  });
+});

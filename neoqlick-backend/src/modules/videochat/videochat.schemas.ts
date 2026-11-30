@@ -238,7 +238,8 @@ export const REACTIONS = ['❤️', '😂', '😮', '🔥', '👍', '😘'] as c
 export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('auth'), ticket: z.string().min(16).max(128) }),
   z.object({ type: z.literal('join') }),
-  z.object({ type: z.literal('next') }),
+  /** `ref`: the call it is about; a `next` for a call that already ended is ignored. */
+  z.object({ type: z.literal('next'), ref: z.uuid().optional() }),
   z.object({ type: z.literal('leave') }),
   /** Search without my own filters, for this wait only. */
   z.object({ type: z.literal('widen') }),
@@ -248,12 +249,13 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('react'), emoji: z.enum(REACTIONS) }),
   z.object({
     type: z.literal('report'),
+    ref: z.uuid().optional(),
     reason: reportReasonSchema,
     details: z.string().trim().max(1_000).optional(),
   }),
-  z.object({ type: z.literal('block') }),
+  z.object({ type: z.literal('block'), ref: z.uuid().optional() }),
   /** "I like them": the current partner or the one of a call that just ended. */
-  z.object({ type: z.literal('like') }),
+  z.object({ type: z.literal('like'), ref: z.uuid().optional() }),
   /** Call a mutual contact who is in the video chat and free. */
   z.object({ type: z.literal('call'), contactId: z.uuid() }),
   z.object({ type: z.literal('answer'), callId: z.uuid(), accept: z.boolean() }),
@@ -285,7 +287,8 @@ export type ServerMessage =
    * `filtered`: this person has filters; `widened`: this wait ignores them.
    */
   | { type: 'waiting'; others: number; filtered: boolean; widened: boolean }
-  | { type: 'matched'; initiator: boolean; partner: PublicProfile }
+  /** `ref`: this call's opaque reference for this connection (it names no account). */
+  | { type: 'matched'; initiator: boolean; partner: PublicProfile; ref: string }
   | { type: 'signal'; data: SignalData }
   | { type: 'chat'; text: string }
   | { type: 'typing'; on: boolean }
@@ -319,7 +322,8 @@ export type ServerMessage =
   | { type: 'group-signal'; from: string; data: SignalData }
   | { type: 'group-chat'; from: string; text: string }
   | { type: 'group-contacts'; items: GroupContact[] }
-  | { type: 'error'; code: VideochatErrorCode };
+  /** `ref`: with a failed block or report, who a retry reaches. */
+  | { type: 'error'; code: VideochatErrorCode; ref?: string };
 
 /** Someone in a group, as the others see them (the id is per connection, not the account's). */
 export interface GroupMember {
@@ -355,7 +359,9 @@ export type VideochatErrorCode =
   /** The report could not be completed (it may already be stored); try again. */
   | 'report-failed'
   /** The report is saved but the block is not: press Block to try again. */
-  | 'report-block-failed';
+  | 'report-block-failed'
+  /** The call a block, report or like named is no longer available. */
+  | 'target-gone';
 
 export const verificationDecisionSchema = z.object({
   approve: z.boolean(),

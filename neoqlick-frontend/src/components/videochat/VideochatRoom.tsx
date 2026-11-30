@@ -44,7 +44,7 @@ type SignalData =
 type ServerMessage =
   | { type: 'ready' }
   | { type: 'waiting'; others: number; filtered: boolean; widened: boolean }
-  | { type: 'matched'; initiator: boolean; partner: PartnerProfile }
+  | { type: 'matched'; initiator: boolean; partner: PartnerProfile; ref?: string }
   | { type: 'signal'; data: SignalData }
   | { type: 'chat'; text: string }
   | { type: 'typing'; on: boolean }
@@ -76,7 +76,7 @@ type ServerMessage =
       nickname: string | null;
       reason: GroupInviteEndReason;
     }
-  | { type: 'error'; code: string };
+  | { type: 'error'; code: string; ref?: string };
 
 type GroupInviteEndReason =
   'declined' | 'timeout' | 'busy' | 'offline' | 'full' | 'gone' | 'blocked' | 'not-contact';
@@ -108,6 +108,7 @@ type NoticeKey =
   | 'blocked'
   | 'noPartner'
   | 'blockFailed'
+  | 'targetGone'
   | 'reportFailed'
   | 'reportBlockFailed'
   | 'rateLimited'
@@ -134,6 +135,12 @@ type NoticeKey =
   | 'groupBlocked'
   | 'groupInviteMissed'
   | `groupInvite_${GroupInviteEndReason}`;
+
+/** A message about a call carries the server's reference to it, when there is one. */
+const withRef = (message: object, ref: string | undefined) => ({
+  ...message,
+  ...(ref ? { ref } : {}),
+});
 
 const CALL_END_NOTICE = {
   declined: 'callDeclined',
@@ -368,6 +375,12 @@ export function VideochatRoom({
   const localVideo = useRef<HTMLVideoElement>(null);
   const remoteVideo = useRef<HTMLVideoElement>(null);
   const reportDialog = useRef<HTMLDialogElement>(null);
+  /** The call a Block, Like or Next is about (the server's opaque reference; none from an old one). */
+  const callRef = useRef<string | undefined>(undefined);
+  /** The call the open report dialog is about: kept from the moment it was opened. */
+  const reportRef = useRef<string | undefined>(undefined);
+  /** The person has changed since the dialog was opened: it says so. */
+  const [reportElsewhere, setReportElsewhere] = useState(false);
   const chatEnd = useRef<HTMLDivElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const socket = useRef<WebSocket | null>(null);
@@ -494,7 +507,7 @@ export function VideochatRoom({
     closePeer();
     setChat([]);
     setPhase('searching');
-    send({ type: 'next' });
+    send(withRef({ type: 'next' }, callRef.current));
   }, [closePeer, send]);
 
   const startPeer = useCallback(
@@ -571,6 +584,9 @@ export function VideochatRoom({
     (message: ServerMessage) => {
       switch (message.type) {
         case 'ready':
+          // A new connection knows no earlier call.
+          callRef.current = undefined;
+          reportRef.current = undefined;
           reconnectAttempt.current = 0;
           setNotice(null);
           if (pendingGroup.current) {
@@ -601,6 +617,8 @@ export function VideochatRoom({
           setFilters({ filtered: message.filtered, widened: message.widened });
           return;
         case 'matched':
+          callRef.current = message.ref;
+          if (reportDialog.current?.open) setReportElsewhere(true);
           buzz(120);
           setWeak(false);
           setRing(null);
@@ -771,6 +789,7 @@ export function VideochatRoom({
             message.code === 'report-failed' ||
             message.code === 'report-block-failed'
           ) {
+            if (message.ref) callRef.current = message.ref;
             // Nothing was promised: out of the call or group, stopped, no search. Block and
             // Report stay on for the same person (the server keeps them apart meanwhile).
             enterGroup(null);
@@ -789,6 +808,8 @@ export function VideochatRoom({
                     : 'reportBlockFailed',
               tone: 'error',
             });
+          } else if (message.code === 'target-gone') {
+            setNotice({ key: 'targetGone', tone: 'info' });
           } else if (message.code === 'no-partner') {
             setNotice({ key: 'noPartner', tone: 'info' });
           } else if (message.code === 'not-contact') {
@@ -1239,11 +1260,16 @@ export function VideochatRoom({
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const details = String(form.get('details') ?? '').trim();
-    send({
-      type: 'report',
-      reason: String(form.get('reason')),
-      ...(details ? { details: details.slice(0, 1000) } : {}),
-    });
+    send(
+      withRef(
+        {
+          type: 'report',
+          reason: String(form.get('reason')),
+          ...(details ? { details: details.slice(0, 1000) } : {}),
+        },
+        reportRef.current,
+      ),
+    );
     reportDialog.current?.close();
     event.currentTarget.reset();
   };
@@ -1569,7 +1595,7 @@ export function VideochatRoom({
             <button
               type="button"
               className={styles.like}
-              onClick={() => send({ type: 'like' })}
+              onClick={() => send(withRef({ type: 'like' }, callRef.current))}
               disabled={!hadPartner || !inRoom || liked}
               aria-pressed={liked}
             >
@@ -1578,7 +1604,7 @@ export function VideochatRoom({
             <button
               type="button"
               className={styles.danger}
-              onClick={() => send({ type: 'block' })}
+              onClick={() => send(withRef({ type: 'block' }, callRef.current))}
               disabled={!hadPartner || !inRoom}
             >
               {t('block')}
@@ -1586,7 +1612,11 @@ export function VideochatRoom({
             <button
               type="button"
               className={styles.danger}
-              onClick={() => reportDialog.current?.showModal()}
+              onClick={() => {
+                reportRef.current = callRef.current;
+                setReportElsewhere(false);
+                reportDialog.current?.showModal();
+              }}
               disabled={!hadPartner || !inRoom}
             >
               {t('report')}
@@ -1689,6 +1719,11 @@ export function VideochatRoom({
                 {t('reportTitle')}
               </h2>
               <p>{t('reportLead')}</p>
+              {reportElsewhere ? (
+                <p className={styles.notice} role="note">
+                  {t('reportAboutPrevious')}
+                </p>
+              ) : null}
               <label className={styles.label} htmlFor="videochat-report-reason">
                 {t('reportReason')}
               </label>
