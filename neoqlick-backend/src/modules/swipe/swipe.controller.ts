@@ -53,6 +53,7 @@ import {
   type CircleView,
   type MineView,
 } from './swipe-flash-life.service.js';
+import { FlashPrivateHeaders } from './swipe-flash.headers.js';
 import { SwipeFlashService, type MyFlashView } from './swipe-flash.service.js';
 import { publishFlashSchema, type PublishFlashInput } from './swipe-flash.schemas.js';
 import { SocialFeatureGate } from './swipe-social.gate.js';
@@ -227,6 +228,7 @@ export class SwipeController {
    * file. 404 while Flash is off for the caller; 409 or 403 without the entry (the same as the deck).
    */
   @Get('flashes')
+  @FlashPrivateHeaders()
   @SocialFeatureGate('FLASH')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   flashCircles(@CurrentUser() user: AuthUser): Promise<{ items: CircleView[] }> {
@@ -238,6 +240,7 @@ export class SwipeController {
    * work while Flash is off, while suspended and on old terms. Declared before the routes with an id.
    */
   @Get('flashes/mine')
+  @FlashPrivateHeaders()
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   myFlashes(@CurrentUser() user: AuthUser): Promise<{ items: MineView[] }> {
     return this.flashLife.mine(user.id);

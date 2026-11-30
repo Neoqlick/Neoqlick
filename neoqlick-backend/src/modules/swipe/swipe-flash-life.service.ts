@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -15,17 +16,21 @@ import {
 import {
   CIRCLES_MAX,
   FLASH_ORPHAN_MIN_AGE_MS,
-  flashStatusNow,
-  flashViews,
+  authorSees,
+  authorStatus,
+  FAILED_ROW_ASIDE_MS,
   JOB_BATCH,
   JOB_MAX_BATCHES,
   MINE_MAX,
   ORPHAN_MAX_PER_RUN,
-  type FlashStatus,
 } from './swipe-flash.rules.js';
+import type { MyFlashView } from './swipe-flash.service.js';
 import { birthYearsFor } from './swipe.service.js';
 import { SwipeRepository } from './swipe.repository.js';
 import { FlashStorage } from './swipe.storage.js';
+
+/** The time a job works at: the clock of a test, or the real one read when it is asked. */
+const clock = (at: Date | undefined): Date => at ?? new Date();
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -49,19 +54,8 @@ export interface CircleView {
   seen: boolean;
 }
 
-/** One of the author's own Flashes in `GET /swipe/flashes/mine`. */
-export interface MineView {
-  id: string;
-  ref: string;
-  status: FlashStatus;
-  viewMode: 'WINDOW' | 'ONCE';
-  audience: 'DECK' | 'MATCHES';
-  expiresAt: string;
-  /** Null while it lives and under 3 opens (6.2.1.1 rule 8). */
-  views: number | null;
-  /** Null while it lives and under 3 opens; nobody can react before B3, so an empty list after. */
-  reactions: { kind: string; nickname: string }[] | null;
-}
+/** One of the author's own Flashes in `GET /swipe/flashes/mine`: the shape publishing answers. */
+export type MineView = MyFlashView;
 
 export interface JobCounts {
   [name: string]: number;
@@ -79,6 +73,8 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
   private readonly logger = new Logger(SwipeFlashLifeService.name);
   private timers: NodeJS.Timeout[] = [];
   private running = new Set<string>();
+  /** Flashes whose settling failed: left alone until the time, so they never starve the rest. */
+  private asideUntil = new Map<string, number>();
 
   constructor(
     private readonly repository: SwipeFlashLifeRepository,
@@ -114,6 +110,10 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
    */
   async circles(userId: string, now = new Date()): Promise<{ items: CircleView[] }> {
     const profile = assertAllowedProfile(await this.swipe.findProfile(userId), now);
+    // The viewer's own standing: an inactive account or a shared suspension (the deck's gate misses it).
+    if (!(await this.repository.viewerAllowed(userId, now))) {
+      throw new ForbiddenException('Your account is suspended');
+    }
     const found = await this.repository.circles(
       {
         id: userId,
@@ -136,23 +136,24 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
     };
   }
 
-  /** The author's own Flashes, with the results that the rules allow (`GET /swipe/flashes/mine`). */
+  /**
+   * The author's own Flashes (`GET /swipe/flashes/mine`), with the status the author is told
+   * (`authorStatus`) and without the ones no longer listed (`authorSees`). Who opened a Flash is
+   * B3's: it adds `views` here.
+   */
   async mine(userId: string, now = new Date()): Promise<{ items: MineView[] }> {
     const rows = await this.repository.mine(userId, MINE_MAX);
     return {
-      items: rows.map((row) => {
-        const views = flashViews(row, now);
-        return {
+      items: rows
+        .filter((row) => authorSees(row, now))
+        .map((row) => ({
           id: row.id,
           ref: row.ref,
-          status: flashStatusNow(row, now),
+          status: authorStatus(row, now),
           viewMode: row.viewMode,
           audience: row.audience,
           expiresAt: row.expiresAt.toISOString(),
-          views,
-          reactions: views === null ? null : [],
-        };
-      }),
+        })),
     };
   }
 
@@ -187,9 +188,17 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
     }
   }
 
+  /** The Flashes set aside after a failure, still within their hour; the others are forgotten. */
+  private setAside(at: Date | undefined): string[] {
+    const now = (at ?? new Date()).getTime();
+    for (const [id, until] of this.asideUntil) if (until <= now) this.asideUntil.delete(id);
+    return [...this.asideUntil.keys()];
+  }
+
   /**
    * Settles every Flash `find` gives, in batches, each in its own transaction. A row that fails is
-   * logged and left (and not asked for again in this run); the rest go on.
+   * logged and set aside for an hour (in memory, on this instance), so a row that can never finish
+   * does not take a slot of every run; the rest go on.
    */
   private async drain(
     find: (take: number, exclude: string[]) => Promise<string[]>,
@@ -198,7 +207,7 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
     counts: JobCounts,
     key: string,
   ): Promise<void> {
-    const seen: string[] = [];
+    const seen: string[] = [...this.setAside(at)];
     for (let batch = 0; batch < JOB_MAX_BATCHES; batch += 1) {
       const ids = await find(JOB_BATCH, seen);
       if (ids.length === 0) return;
@@ -211,9 +220,19 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
         } catch (error) {
           counts.failed = (counts.failed ?? 0) + 1;
           this.logger.error(`Flash ${id} (${step.kind}): ${String(error)}`);
+          this.asideUntil.set(id, (at ?? new Date()).getTime() + FAILED_ROW_ASIDE_MS);
         }
       }
       if (ids.length < JOB_BATCH) return;
+    }
+  }
+
+  /** A phase of a job: its failure is logged and the next phase still runs. */
+  private async phase(name: string, work: () => Promise<void>): Promise<void> {
+    try {
+      await work();
+    } catch (error) {
+      this.logger.error(`${name} failed: ${String(error)}`);
     }
   }
 
@@ -236,75 +255,91 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
   /**
    * Every 5 minutes: ends the Flashes whose time has passed, ends those of people who lost
    * standing, and deletes the files that may go. Expiry is also enforced on every read, so a
-   * stopped job only leaves files on disk.
+   * stopped job only leaves files on disk. The three phases are independent: one that fails is
+   * logged and the next still runs.
    */
   expireFlashes(at?: Date): Promise<JobCounts> {
     return this.job('expireFlashes', async (counts) => {
-      const now = () => at ?? new Date();
-      await this.drain(
-        (take, exclude) => this.repository.dueEnds(now(), take, exclude),
-        { kind: 'END', trigger: 'TIME' },
-        at,
-        counts,
-        'ended',
+      await this.phase('ends', () =>
+        this.drain(
+          (take, exclude) => this.repository.dueEnds(clock(at), take, exclude),
+          { kind: 'END', trigger: 'TIME' },
+          at,
+          counts,
+          'ended',
+        ),
       );
-      await this.drain(
-        (take, exclude) => this.repository.lostStanding(now(), take, exclude),
-        { kind: 'LOST_STANDING' },
-        at,
-        counts,
-        'standing',
+      await this.phase('standing', () =>
+        this.drain(
+          (take, exclude) => this.repository.lostStanding(clock(at), take, exclude),
+          { kind: 'LOST_STANDING' },
+          at,
+          counts,
+          'standing',
+        ),
       );
-      await this.drain(
-        (take, exclude) => this.repository.filesDue(now(), take, exclude),
-        { kind: 'FILE' },
-        at,
-        counts,
-        'cleared',
+      await this.phase('files', () =>
+        this.drain(
+          (take, exclude) => this.repository.filesDue(clock(at), take, exclude),
+          { kind: 'FILE' },
+          at,
+          counts,
+          'cleared',
+        ),
       );
     });
   }
 
   /**
    * Hourly: releases `HELD` Flashes at the end of their term, gives a term to those with none,
-   * deletes the files that are due, and deletes the files in `flash/` that no row points to.
+   * deletes the files that are due, and deletes the files in `flash/` that no row points to. Each
+   * phase is independent of the others, and what it did is logged only when it did something.
    */
   flashCatchUp(at?: Date): Promise<JobCounts> {
     return this.job('flashCatchUp', async (counts) => {
-      const now = () => at ?? new Date();
-      await this.drain(
-        (take, exclude) => this.repository.heldDue(now(), take, exclude),
-        { kind: 'RELEASE' },
-        at,
-        counts,
-        'released',
+      await this.phase('release', () =>
+        this.drain(
+          (take, exclude) => this.repository.heldDue(clock(at), take, exclude),
+          { kind: 'RELEASE' },
+          at,
+          counts,
+          'released',
+        ),
       );
-      await this.drain(
-        (take, exclude) => this.repository.heldWithoutTerm(take, exclude),
-        { kind: 'TERM' },
-        at,
-        counts,
-        'termed',
+      await this.phase('term', () =>
+        this.drain(
+          (take, exclude) => this.repository.heldWithoutTerm(take, exclude),
+          { kind: 'TERM' },
+          at,
+          counts,
+          'termed',
+        ),
       );
-      await this.drain(
-        (take, exclude) => this.repository.filesDue(now(), take, exclude),
-        { kind: 'FILE' },
-        at,
-        counts,
-        'cleared',
+      await this.phase('files', () =>
+        this.drain(
+          (take, exclude) => this.repository.filesDue(clock(at), take, exclude),
+          { kind: 'FILE' },
+          at,
+          counts,
+          'cleared',
+        ),
       );
-      counts.orphans = await this.sweepOrphans(now());
+      await this.phase('orphans', async () => {
+        const removed = await this.sweepOrphans(clock(at));
+        if (removed > 0) counts.orphans = removed;
+      });
     });
   }
 
   /**
    * Deletes files in `flash/` that no Flash row points to and that are older than an hour (a file
    * being published is younger: it is written just before its row; a file whose row was deleted
-   * with the account, or whose removal failed after the key was cleared, is older). Bounded per
-   * run; a file that is a key of a row is never touched.
+   * with the account, or whose removal failed after the key was cleared, is older). The oldest go
+   * first, at most 1,000 a run; a file that is a key of a row is never touched. A folder that
+   * cannot be read throws (only a missing one is empty), so the phase logs it.
    */
   async sweepOrphans(now: Date): Promise<number> {
-    const old = (await this.storage.list())
+    const old = (await this.storage.listStrict())
       .filter((file) => now.getTime() - file.modifiedAt.getTime() >= FLASH_ORPHAN_MIN_AGE_MS)
       .toSorted((a, b) => a.modifiedAt.getTime() - b.modifiedAt.getTime());
     let removed = 0;
@@ -327,12 +362,14 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
   /** Twice a day: deletes the rows of Flashes that ended 30 days ago and have nothing left to keep. */
   socialCleanup(at?: Date): Promise<JobCounts> {
     return this.job('socialCleanup', async (counts) => {
-      await this.drain(
-        (take, exclude) => this.repository.rowsDue(at ?? new Date(), take, exclude),
-        { kind: 'ROW' },
-        at,
-        counts,
-        'rows',
+      await this.phase('rows', () =>
+        this.drain(
+          (take, exclude) => this.repository.rowsDue(at ?? new Date(), take, exclude),
+          { kind: 'ROW' },
+          at,
+          counts,
+          'rows',
+        ),
       );
     });
   }

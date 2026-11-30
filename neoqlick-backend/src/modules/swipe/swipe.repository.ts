@@ -28,7 +28,7 @@ const personSelect = { id: true, name: true, email: true } as const;
 
 /** Not suspended at `now`: never suspended, or a timed suspension that ended. */
 export function notSuspended(now: Date): Prisma.SwipeProfileWhereInput {
-  return { OR: [{ suspendedAt: null }, { suspendedUntil: { lt: now } }] };
+  return { OR: [{ suspendedAt: null }, { suspendedUntil: { lte: now } }] };
 }
 
 /** The account's verification (architecture 4.16): APPROVED shows the badge. */
