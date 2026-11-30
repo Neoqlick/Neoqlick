@@ -11,6 +11,7 @@ import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getMyTimer, listTrustedContacts } from '@/lib/api/cruising-safety';
 import { spotHref } from '@/lib/cruising';
+import { meHref } from '@/lib/cruising-profile';
 import {
   EXTEND_MINUTES,
   LIMITS,
@@ -127,7 +128,7 @@ export async function TimerPanel({ locale, spot, idPrefix }: TimerPanelProps) {
     return (
       <p className={adult.muted}>
         {contacts.length > 0 ? t('waitingContact') : t('needContact')}{' '}
-        <Link href="/cruising/me#safety-contacts" className={adult.inlineLink}>
+        <Link href={meHref('safety', 'safety-contacts')} className={adult.inlineLink}>
           {t('manageContacts')}
         </Link>
       </p>

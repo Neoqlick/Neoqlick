@@ -125,8 +125,21 @@ test('two people meet in the video chat, talk and move on', async ({
     await expect(ana.getByRole('combobox', { name: 'País' })).toHaveValue('ES');
     await ana.goto('/es/room');
 
+    // Before the camera is on only the start panel shows: no controls, reactions, chat or video.
+    await expect(ana.getByRole('button', { name: 'Activar cámara y empezar' })).toBeVisible();
+    for (const control of ['Parar', 'Silenciar', 'Pantalla completa', 'Bloquear', 'Reportar']) {
+      await expect(ana.getByRole('button', { name: control })).toHaveCount(0);
+    }
+    await expect(ana.getByRole('button', { name: 'Reaccionar con 🔥' })).toHaveCount(0);
+    await expect(ana.getByPlaceholder('Escribe un mensaje…')).toHaveCount(0);
+    await expect(ana.locator('video:visible')).toHaveCount(0);
+
     await ana.getByRole('button', { name: 'Activar cámara y empezar' }).click();
     await expect(ana.getByText('Buscando a alguien…')).toBeVisible();
+    // They come with the camera, and keyboard focus moves to the call (the start button is gone).
+    await expect(ana.getByRole('button', { name: 'Parar' })).toBeVisible();
+    await expect(ana.getByPlaceholder('Escribe un mensaje…')).toBeVisible();
+    await expect(ana.getByRole('group', { name: 'Videollamada' })).toBeFocused();
     await ben.getByRole('button', { name: 'Activar cámara y empezar' }).click();
     await inCall(ana);
     await inCall(ben);
@@ -300,6 +313,74 @@ test('three contacts meet in a group call', async ({ browser, request, baseURL }
     for (const user of users) await deleteNeoqlickUser(request, user);
   }
 });
+
+/** At phone widths the self view sits in a corner of the stage: it never covers an action. */
+for (const width of [320, 390, 768]) {
+  test(`the self view covers no action at ${width} px`, async ({ browser, request, baseURL }) => {
+    const tag = runTag();
+    const base = videochatUrl(baseURL);
+    const user = {
+      name: 'zoe',
+      username: `zoe_${tag}`,
+      email: `e2e-vc-zoe-${tag}-${width}@neoqlick.test`,
+      password: `videochat-pass-${tag}-0`,
+    };
+    await createNeoqlickUser(request, user);
+    try {
+      const context = await browser.newContext({
+        baseURL: base,
+        viewport: { width, height: 700 },
+        permissions: ['camera', 'microphone'],
+      });
+      open.push(context);
+      const page = await context.newPage();
+      await signIn(page, user, '/es/videochat/room');
+      await page.getByLabel(/Tengo 18 años o más/).check();
+      await page.getByLabel(/Consiento que Neoqlick trate datos/).check();
+      await page.getByRole('button', { name: 'Entrar' }).click();
+      const start = page.getByRole('button', { name: 'Activar cámara y empezar' });
+      await expect(start).toBeVisible();
+      // The start panel alone, with its button inside the viewport and nothing over it.
+      const startBox = await start.boundingBox();
+      expect(startBox && startBox.x >= 0 && startBox.x + startBox.width <= width).toBe(true);
+      await start.click();
+      await expect(page.getByText('Buscando a alguien…')).toBeVisible();
+      const overlaps = await page.evaluate(() => {
+        const self = [...document.querySelectorAll('video')].find((video) => video.muted);
+        const own = self?.parentElement?.getBoundingClientRect();
+        if (!own) return ['no self view'];
+        const actions = [...document.querySelectorAll('a, button')].filter((element) => {
+          const box = element.getBoundingClientRect();
+          return (
+            box.width > 0 &&
+            box.height > 0 &&
+            !self?.parentElement?.contains(element) &&
+            element.closest('[role="group"]') !== null
+          );
+        });
+        return actions
+          .filter((element) => {
+            const box = element.getBoundingClientRect();
+            return !(
+              box.right <= own.left ||
+              box.left >= own.right ||
+              box.bottom <= own.top ||
+              box.top >= own.bottom
+            );
+          })
+          .map((element) => element.textContent?.trim() ?? '');
+      });
+      expect(overlaps).toEqual([]);
+      const sideways = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(sideways).toBeLessThanOrEqual(0);
+    } finally {
+      await leave();
+      await deleteNeoqlickUser(request, user);
+    }
+  });
+}
 
 test('the video chat installs as its own app', async ({ page, baseURL }) => {
   // Through the browser: it, unlike Node, sends *.localhost to this machine.

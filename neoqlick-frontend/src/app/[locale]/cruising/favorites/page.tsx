@@ -9,6 +9,7 @@ import { resolveCruisingLocale } from '@/i18n/locale';
 import { getCruisingStatus, listCruisingFavorites } from '@/lib/api/cruising';
 import { requireUser } from '@/lib/auth/session';
 import { formatRating, spotHref } from '@/lib/cruising';
+import { meHref } from '@/lib/cruising-profile';
 import { formatDate } from '@/lib/format';
 import adult from '@/components/adult/adult.module.css';
 import { Button } from '@/components/ui/Button';
@@ -34,11 +35,11 @@ export default async function CruisingFavoritesPage({ params }: PageProps) {
   const favorites = await listCruisingFavorites();
 
   return (
-    <>
+    <div className={adult.flow}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       <p>
-        <Link href="/cruising/me#me-favorites" className={adult.inlineLink}>
+        <Link href={meHref('notifications', 'me-favorites')} className={adult.inlineLink}>
           {t('alertsLink')}
         </Link>
       </p>
@@ -87,6 +88,6 @@ export default async function CruisingFavoritesPage({ params }: PageProps) {
           ))}
         </ul>
       )}
-    </>
+    </div>
   );
 }

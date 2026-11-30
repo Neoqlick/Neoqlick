@@ -764,7 +764,8 @@
       "groupInvite_full": "The group is full (4 people).",
       "groupInvite_gone": "The group no longer exists.",
       "groupInvite_blocked": "{name} can't be invited to this group.",
-      "groupInvite_not-contact": "You can only invite your contacts."
+      "groupInvite_not-contact": "You can only invite your contacts.",
+      "stage": "Video call"
     },
     "rules": {
       "title": "Video chat rules",
@@ -907,7 +908,6 @@
     "contacts": {
       "title": "Contacts",
       "lead": "People you and they both liked. You can call them, or start a group call (up to 4 people), when they're in the video chat and free.",
-      "empty": "No contacts yet. During a call (or right after), press “Like”: if they do too, they will show up here.",
       "online": "In the video chat",
       "busy": "In a call",
       "offline": "Not here now",
@@ -919,7 +919,10 @@
       "anonymous": "No username",
       "interests": "Interests",
       "refresh": "Refresh",
-      "group": "Group"
+      "group": "Group",
+      "emptyTitle": "No contacts yet",
+      "emptyBody": "During a call (or right after), press “Like”: if they do too, they will show up here.",
+      "emptyAction": "Start chatting"
     },
     "metaSuffix": "Neoqlick Videochat",
     "ogEyebrow": "Video chat · 18+ only",
@@ -1501,10 +1504,12 @@
       "title": "Matches",
       "lead": "People who liked one of your photos and whose photo you liked.",
       "leadNoPhotos": "A match happens when someone likes one of your photos and you like one of theirs. Upload yours in “My photos”.",
-      "empty": "No matches yet.",
       "noMessages": "You haven't written yet",
       "you": "You",
-      "unread": "{count, plural, one {# new message} other {# new messages}}"
+      "unread": "{count, plural, one {# new message} other {# new messages}}",
+      "emptyTitle": "No matches yet",
+      "emptyBody": "When someone you liked likes you back, you can chat here.",
+      "emptyAction": "Keep swiping"
     },
     "chat": {
       "label": "Message",
@@ -2040,7 +2045,6 @@
       "sent": "Thanks. Your spot is waiting for review.",
       "saved": "Saved. If it was rejected, it is back in review.",
       "propose": "Propose a spot",
-      "empty": "You haven't proposed any spot yet.",
       "status": {
         "PENDING": "In review",
         "LIVE": "Published",
@@ -2075,7 +2079,9 @@
       "alertsSave": "Save",
       "alertsSaving": "Saving…",
       "alertsSaved": "Saved.",
-      "alertsError": "We couldn't save it. Try again."
+      "alertsError": "We couldn't save it. Try again.",
+      "emptyTitle": "You haven’t proposed any spot yet",
+      "emptyBody": "Know a place that is missing? Propose it and the team reviews it before it goes live."
     },
     "rules": {
       "title": "Rules",
@@ -2138,7 +2144,7 @@
     },
     "me": {
       "title": "My profile",
-      "lead": "What other members see, your check-in, your emails and the people you blocked.",
+      "lead": "How others see you, what your profile is missing and where to change each setting.",
       "profileTitle": "Profile",
       "bio": "About you",
       "bioHint": "Up to 160 characters. Text only: no photos, phone numbers, emails or links.",
@@ -2147,7 +2153,7 @@
       "countryNone": "Not shown",
       "lookingFor": "Looking for",
       "showAge": "Show my age",
-      "showAgeHint": "Members who open your profile see your age. Your date of birth is never stored or shown.",
+      "showAgeHint": "Members who open your profile see your age. Only the year of your birth is kept, for the age filter. Your date of birth is never stored or shown.",
       "save": "Save",
       "saving": "Saving…",
       "saved": "Saved.",
@@ -2187,11 +2193,11 @@
       "sectionsLabel": "Profile sections",
       "sections": {
         "profile": "Profile",
-        "photos": "Photos & videos",
         "verification": "Verification",
         "notifications": "Notifications",
         "safety": "Safety",
-        "privacy": "Privacy"
+        "privacy": "Privacy",
+        "media": "Photos & videos"
       },
       "previewTitle": "How others see you",
       "completeTitle": "Profile completeness",
@@ -2212,7 +2218,18 @@
       "accountSettings": "Account settings",
       "yourName": "Your username: @{nickname}. It is the same in the three apps; change it in <link>your account’s profile</link>.",
       "countryShared": "Shared with Swipe and Videochat: it is saved to your account.",
-      "needUsername": "You need a username to check in, review spots and message members: choose it in <link>your account’s profile</link>."
+      "needUsername": "You need a username to check in, review spots and message members: choose it in <link>your account’s profile</link>.",
+      "overview": "Overview",
+      "sectionsTitle": "Your sections",
+      "detailsTitle": "Your details",
+      "sectionLeads": {
+        "profile": "Your bio, country, what you look for and the language of your emails.",
+        "media": "Your photos and videos, and who can see your private album.",
+        "verification": "The badge that shows you are the person in your photos.",
+        "notifications": "Alerts on this device, emails, favourite spots and visits.",
+        "safety": "Your check-in, “Check on me” and your trusted contacts.",
+        "privacy": "Sexual health, blocked members, your data and your account."
+      }
     },
     "presence": {
       "title": "Here now",
@@ -2277,13 +2294,15 @@
     "messages": {
       "title": "Messages",
       "lead": "Your conversations with other members, the latest first.",
-      "empty": "No conversations yet. Open a member's profile to say hi.",
       "unread": "Unread",
       "you": "You",
       "noMessages": "No messages yet.",
       "left": "You left the conversation. It was deleted for both of you.",
       "blockedDone": "Blocked. The conversation was deleted.",
-      "error": "Something went wrong. Try again."
+      "error": "Something went wrong. Try again.",
+      "emptyTitle": "No conversations yet",
+      "emptyBody": "Open a member’s profile to say hi.",
+      "emptyAction": "Explore the map"
     },
     "chat": {
       "back": "All messages",

@@ -5,6 +5,13 @@
 }
 
 @media (min-width: 64rem) {
+  /* No chat column before the camera: the start panel is centred. */
+  .room.roomStart {
+    grid-template-columns: minmax(0, 40rem);
+    grid-template-areas: 'stage' 'notice' 'invite';
+    justify-content: center;
+  }
+
   .room {
     grid-template-columns: minmax(0, 1fr) 20rem;
     grid-template-areas:
@@ -48,6 +55,10 @@
   position: relative;
 }
 
+.stage:focus {
+  outline: none;
+}
+
 /* Hidden in full screen: the room fills the screen with the call alone. */
 .immersive .ad {
   display: none;
@@ -55,6 +66,8 @@
 
 .remote {
   position: relative;
+  /* The self view's size is a share of this box's width (cqw). */
+  container-type: inline-size;
   aspect-ratio: 16 / 10;
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -104,8 +117,41 @@
   place-items: center;
   align-content: center;
   padding: var(--space-6);
+  overflow-y: auto;
   text-align: center;
   background: radial-gradient(circle at center, var(--surface-raised), var(--surface-soft));
+}
+
+/* With the camera on, the self view sits in the corner: the overlay's content keeps clear of it,
+   so it never covers a button. */
+.overlayLive {
+  padding-bottom: calc(clamp(5.25rem, 18cqw, 10.5rem) + var(--space-3) * 2);
+}
+
+/* Before the camera: no black video box, just the start panel as a card. */
+.remoteStart {
+  aspect-ratio: auto;
+  max-height: none;
+  overflow: visible;
+  background: none;
+}
+
+.remoteStart .overlay {
+  position: relative;
+  inset: auto;
+  overflow: visible;
+  padding: var(--space-8) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+
+.startLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--link-strong);
+  font-size: var(--text-ui);
 }
 
 .startBox {
@@ -393,6 +439,10 @@
     right: var(--space-2);
     bottom: var(--space-2);
     aspect-ratio: 3 / 4;
+  }
+
+  .overlayLive {
+    padding-bottom: calc(42.7cqw + var(--space-2) * 2);
   }
 
   /* Buttons within thumb reach: a bar held at the bottom of the screen, "Next" the widest. */

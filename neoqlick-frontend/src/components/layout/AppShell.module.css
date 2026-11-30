@@ -156,15 +156,15 @@
     padding: 0;
   }
 
+  /* The sections wrap onto a second row: a sideways scroll would cut them off with no hint. */
   .nav {
     order: 3;
     flex: 1 0 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
   }
 
   .list {
     flex-direction: row;
+    flex-wrap: wrap;
     gap: 0.25rem;
   }
 

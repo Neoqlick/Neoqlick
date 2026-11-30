@@ -179,16 +179,20 @@ test('a member profile and my profile, with their sections', async ({
   await page.getByRole('button', { name: 'Guiñar un ojo' }).click();
   await expect(page.getByText('Hoy ya le has guiñado un ojo.')).toBeVisible();
 
-  // My own profile: how others see me, what's missing, the sections and the older anchors.
+  // My own profile: how others see me, what's missing and the sections (each a page: cruising-me.spec).
   await page.goto('/es/me');
   await expect(page.getByRole('heading', { level: 1, name: 'Mi perfil' })).toBeVisible();
   const preview = page.getByRole('region', { name: 'Cómo te ven los demás' });
   await expect(preview.getByRole('heading', { name: viewer.nickname })).toBeVisible();
   const complete = page.getByRole('region', { name: 'Perfil completado' });
   await expect(complete.getByText('1 de 6 hechos')).toBeVisible();
-  await expect(complete.getByRole('link', { name: 'Una foto' })).toHaveAttribute('href', '#photos');
+  await expect(complete.getByRole('link', { name: 'Una foto' })).toHaveAttribute(
+    'href',
+    '/es/me/media',
+  );
   const sections = page.getByRole('navigation', { name: 'Secciones del perfil' });
   for (const name of [
+    'Resumen',
     'Perfil',
     'Fotos y vídeos',
     'Verificación',
@@ -198,20 +202,19 @@ test('a member profile and my profile, with their sections', async ({
   ]) {
     await expect(sections.getByRole('link', { name, exact: true })).toBeVisible();
   }
-  for (const anchor of ['#timer', '#health', '#safety-contacts', '#me-favorites', '#me-media']) {
-    await expect(page.locator(anchor)).toHaveCount(1);
-  }
 
   // The name is the account's username: shown with a link to its profile, never asked here.
+  await sections.getByRole('link', { name: 'Perfil', exact: true }).click();
+  await expect(page).toHaveURL(/\/es\/me\/profile$/);
   await expect(page.getByText(`Tu nombre de usuario: @${viewer.nickname}`)).toBeVisible();
   await expect(page.getByRole('link', { name: 'el perfil de tu cuenta' })).toBeVisible();
   await expect(page.getByLabel('Nombre de usuario', { exact: true })).toHaveCount(0);
 
-  // The profile form still saves, and the preview follows.
+  // The profile form still saves, and the overview's preview follows.
   await page.getByLabel('Sobre ti').fill('Here for the sunsets.');
   await page.getByRole('button', { name: 'Guardar', exact: true }).first().click();
   await expect(page.getByText('Guardado.').first()).toBeVisible();
-  await page.reload();
+  await page.goto('/es/me');
   await expect(preview.getByText('Here for the sunsets.')).toBeVisible();
   await expect(complete.getByText('2 de 6 hechos')).toBeVisible();
 });

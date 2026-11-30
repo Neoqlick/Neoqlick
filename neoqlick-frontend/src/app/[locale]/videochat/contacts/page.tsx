@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { Link } from '@/i18n/navigation';
@@ -38,7 +40,11 @@ export default async function VideochatContactsPage({ params }: PageProps) {
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       {items.length === 0 ? (
-        <p className={styles.empty}>{t('empty')}</p>
+        <EmptyState
+          title={t('emptyTitle')}
+          body={t('emptyBody')}
+          action={<Button href="/videochat/room">{t('emptyAction')}</Button>}
+        />
       ) : (
         <ul className={styles.contacts}>
           {items.map((contact) => {

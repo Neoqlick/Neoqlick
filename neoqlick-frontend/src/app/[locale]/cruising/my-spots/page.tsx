@@ -4,6 +4,7 @@ import { ActionForm, FormCheckbox } from '@/components/app/ActionForm';
 import { Alert } from '@/components/ui/Alert';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import styles from '@/components/cruising/Cruising.module.css';
 import card from '@/components/cruising/CruisingCard.module.css';
@@ -46,16 +47,17 @@ export default async function CruisingMySpotsPage({ params, searchParams }: Page
   const spots = await listMyCruisingSpots();
 
   return (
-    <>
+    <div className={adult.flow}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       {firstParam(query.sent) ? <Alert tone="success">{t('sent')}</Alert> : null}
       {firstParam(query.saved) ? <Alert tone="success">{t('saved')}</Alert> : null}
-      <p>
-        <Button href="/cruising/new">{t('propose')}</Button>
-      </p>
       {spots.length === 0 ? (
-        <p>{t('empty')}</p>
+        <EmptyState
+          title={t('emptyTitle')}
+          body={t('emptyBody')}
+          action={<Button href="/cruising/new">{t('propose')}</Button>}
+        />
       ) : (
         <ul className={card.grid}>
           {spots.map((spot) => {
@@ -118,6 +120,6 @@ export default async function CruisingMySpotsPage({ params, searchParams }: Page
           </SubmitButton>
         </ActionForm>
       </section>
-    </>
+    </div>
   );
 }
