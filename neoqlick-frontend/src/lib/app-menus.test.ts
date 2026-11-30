@@ -165,11 +165,7 @@ describe('the header links (from 64rem)', () => {
   });
 
   it('are always links of the drawer too, with messages that exist', () => {
-    const states = [
-      { signedIn: false },
-      { signedIn: true },
-      { signedIn: true, entered: true },
-    ];
+    const states = [{ signedIn: false }, { signedIn: true }, { signedIn: true, entered: true }];
     for (const config of states.flatMap((state) => [
       cruisingMenu('en', state),
       swipeMenu('en', state),
