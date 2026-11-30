@@ -8,6 +8,7 @@ import { logoutAction } from '@/lib/auth/actions';
 import {
   accountSettingsHref,
   accountSiteOrigin,
+  cardAccountLinks,
   type AppMenuConfig,
   type AppMenuItem,
 } from '@/lib/app-menus';
@@ -106,12 +107,15 @@ export async function AppMenu({ app, locale, config, user, verified, locales }: 
         </>
       ) : (
         <div className={styles.cardButtons}>
-          <Link href={config.signInHref} className={styles.cardPrimary}>
-            {t('AppMenu.signIn')}
-          </Link>
-          <Link href={config.registerHref} className={styles.cardSecondary}>
-            {t('AppMenu.card.register')}
-          </Link>
+          {cardAccountLinks(app, config).map(({ id, href }, index) => (
+            <Link
+              key={id}
+              href={href}
+              className={index === 0 ? styles.cardPrimary : styles.cardSecondary}
+            >
+              {id === 'register' ? t('AppMenu.card.register') : t('AppMenu.signIn')}
+            </Link>
+          ))}
         </div>
       )}
     </section>

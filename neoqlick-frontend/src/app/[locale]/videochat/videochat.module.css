@@ -52,24 +52,6 @@
   line-height: 1.5;
 }
 
-.online {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-4);
-  font-family: var(--font-family-mono);
-  font-size: 0.875rem;
-}
-
-.online::before {
-  content: '';
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--color-success);
-  box-shadow: 0 0 0 3px var(--color-success-bg);
-}
-
 /* Notifications and "install the app" (architecture 4.7). */
 .subsection {
   margin-top: 2rem;
@@ -101,7 +83,7 @@
 
 .install h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--text-h3);
 }
 
 .install p {
@@ -151,7 +133,7 @@
 .contactMeta {
   margin: var(--space-1) 0 0;
   color: var(--color-slate);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 .contactInterests {
@@ -167,7 +149,7 @@
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
   background: var(--color-blush);
-  font-size: 0.8125rem;
+  font-size: var(--text-meta);
 }
 
 .presence {

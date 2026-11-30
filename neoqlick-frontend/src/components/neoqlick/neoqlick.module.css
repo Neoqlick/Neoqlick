@@ -104,6 +104,18 @@
   opacity: 0.14;
 }
 
+/* Up to the desktop the circles reach under the text: fainter, and the note in white, so it stays
+   4.5:1. */
+@media (max-width: 64rem) {
+  .circles {
+    opacity: 0.08;
+  }
+
+  .hero .eyebrow {
+    color: var(--color-white);
+  }
+}
+
 .cards {
   list-style: none;
   margin: 0;
@@ -123,15 +135,16 @@
   height: 100%;
 }
 
-/* App cards on the violet hero: translucent white. */
+/* App cards on the violet hero: a translucent grape veil. White text on a light veil over the
+   violet came to 4.43:1; the grape one gives 5.5:1 or more, also over the hero's circles. */
 .appCard {
-  background: rgb(255 255 255 / 0.14);
+  background: rgb(43 15 77 / 0.2);
   border: 1px solid rgb(255 255 255 / 0.32);
   color: var(--color-white);
 }
 
 .appCard:hover {
-  background: rgb(255 255 255 / 0.22);
+  background: rgb(43 15 77 / 0.3);
 }
 
 .cardIcon {

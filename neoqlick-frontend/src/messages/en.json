@@ -546,7 +546,7 @@
       "safety2": "Block anyone and you'll never be paired again.",
       "safety3": "Report anything that breaks the rules: the team reviews it.",
       "safety4": "Nobody sees your name or email.",
-      "online": "{count, plural, =0 {Nobody online right now} one {# person online now} other {# people online now}}",
+      "online": "{count, plural, one {# person online now} other {# people online now}}",
       "featuresTitle": "Why this video chat",
       "features": [
         {
@@ -1259,7 +1259,7 @@
       "enter": "Enter",
       "signIn": "Sign in",
       "createAccount": "Create an account",
-      "leave": "Leave",
+      "leave": "I'm under 18 or don't want to enter",
       "howTitle": "How it works",
       "how1Title": "Accept the rules",
       "how1": "Accept the rules and give your consent.",
@@ -1751,7 +1751,7 @@
       "rulesLink": "Read the rules",
       "openMap": "Open the map",
       "browsePlaces": "Browse by place",
-      "leave": "Leave",
+      "leave": "I'm under 18 or don't want to enter",
       "howTitle": "How it works",
       "how1Title": "Look around",
       "how1": "Browse the map and the places with no account. Each spot shows what it is, where it is and how it is rated.",

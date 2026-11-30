@@ -67,7 +67,7 @@ export default async function CruisingLandingPage({ params }: PageProps) {
       <section>
         <h2 className={adult.sectionTitle}>{t('joinTitle')}</h2>
         <p className={adult.muted}>{t('join')}</p>
-        <div className={appUi.actions}>
+        <div className={`${appUi.actions} ${adult.afterList}`}>
           <Button href="/cruising/new" variant="outline">
             {t('propose')}
           </Button>
