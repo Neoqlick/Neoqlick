@@ -5,7 +5,7 @@ import {
   profileAction,
 } from '@/app/[locale]/cruising/actions';
 import { finishTourAction } from '@/app/[locale]/cruising/onboarding-actions';
-import { ActionForm, FormInput, FormSelect } from '@/components/app/ActionForm';
+import { ActionForm, FormSelect } from '@/components/app/ActionForm';
 import { PushToggle } from '@/components/videochat/PushToggle';
 import { Link } from '@/i18n/navigation';
 import { siteLocale, type AppLocale } from '@/i18n/routing';
@@ -16,12 +16,12 @@ import styles from './CruisingTour.module.css';
 import { FavoriteStar } from './FavoriteStar';
 import { TourFormStep, TourSteps, type TourStepContent } from './TourSteps';
 
-/** The nickname step's form: the tour's "Save and continue" submits it. */
+/** The username step's form: the tour's "Save and continue" submits it. */
 const TOUR_PROFILE_FORM = 'cruising-tour-profile';
 
 /**
  * The onboarding tour, shown on the map after entering until it is finished or
- * skipped: a nickname, favourites from suggested spots, notifications on this device, and a photo
+ * skipped: the username and country, favourites from suggested spots, notifications on this device, and a photo
  * or the verification (both optional). Each step reuses what /me does; it reopens from there.
  */
 export async function OnboardingTour({
@@ -58,25 +58,12 @@ export async function OnboardingTour({
       content: (
         <>
           <p>{profile ? t('nicknameDone', { nickname: profile.nickname }) : t('nicknameLead')}</p>
-          {/* The /me profile form's action: the fields not shown here keep their values. */}
+          {/* The /me profile form's action: the fields not shown here keep their values. The name is the account's. */}
           <ActionForm
             action={profileAction.bind(null, locale)}
             id={TOUR_PROFILE_FORM}
             className={styles.fields}
           >
-            <FormInput
-              id="tour-nickname"
-              name="nickname"
-              label={tm('nickname')}
-              hint={profile ? tm('nicknameChange') : tm('nicknameHint')}
-              defaultValue={profile?.nickname ?? ''}
-              minLength={3}
-              maxLength={20}
-              autoCapitalize="none"
-              autoComplete="off"
-              spellCheck={false}
-              required
-            />
             <FormSelect
               id="tour-country"
               name="country"
@@ -175,8 +162,8 @@ export async function OnboardingTour({
     },
   ];
 
-  // A member who already has a name (their account's username, owner's feedback 2026-11-17) opens
-  // the tour after the name step; Back still reaches it, and /me changes it.
+  // A member who already has a name (every member since architecture 5.5: it is the account's username)
+  // opens the tour after the first step; Back still reaches it, and the account's profile changes the name.
   return (
     <TourSteps
       steps={steps}

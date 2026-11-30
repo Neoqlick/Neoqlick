@@ -29,7 +29,7 @@ Per proporre un luogo, recensirne uno o fare una segnalazione, dichiari di avere
 
 ## Il tuo account
 
-Ti serve un account con un’e-mail verificata e, per entrare in Cruising, indicare la tua data di nascita, accettare le regole e dare il tuo consenso. Sei responsabile di ciò che fai con il tuo account.
+Ti serve un account con un’e-mail verificata e, per entrare in Cruising, accettare le regole e dare il tuo consenso. Sei responsabile di ciò che fai con il tuo account.
 
 ## Cosa contribuisci
 
@@ -81,8 +81,8 @@ L’uso di Cruising può rivelare aspetti della tua **vita sessuale o del tuo or
 
 ## Quali dati trattiamo e perché
 
-- **Account:** nome, e-mail, password (cifrata) e lingua, per darti accesso (articolo 6.1.b).
-- **Età:** indichi la tua data di nascita quando entri, ma **conserviamo solo l’anno**.
+- **Account:** nome, e-mail, password (cifrata) e lingua, per darti accesso (articolo 6.1.b), e il tuo nome utente, genere e paese, che appartengono al tuo account Neoqlick e sono gli stessi in Cruising, Swipe e Videochat.
+- **Età:** indichi la tua data di nascita una sola volta, quando crei il tuo account Neoqlick (e puoi correggerla nel profilo del tuo account), ma **conserviamo solo l’anno**.
 - **Ingresso:** la versione delle regole che hai accettato e quando, e se hai attivato gli avvisi via e-mail.
 - **Luoghi:** quelli che proponi (nome, tipo, posizione, descrizione, orari) con il tuo account, affinché tu possa vederli e modificarli e noi possiamo moderarli.
 - **Recensioni e segnalazioni:** quelle che scrivi e che fai.

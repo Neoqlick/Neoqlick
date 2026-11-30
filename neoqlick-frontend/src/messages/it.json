@@ -53,7 +53,10 @@
     "confirmMismatch": "Non coincide: scrivilo esattamente.",
     "breachedPassword": "Questa password è comparsa in una violazione di dati, quindi gli attaccanti la provano per prima. Scegline un’altra.",
     "terms": "Devi accettare le condizioni d’uso.",
-    "adult": "Devi avere almeno 18 anni."
+    "adult": "Devi avere almeno 18 anni.",
+    "username": "Usa da 3 a 20 lettere senza accenti, numeri o trattini bassi.",
+    "birthDate": "Inserisci una data di nascita valida.",
+    "birthYear": "Inserisci un anno di nascita valido (almeno 18 anni)."
   },
   "Pagination": {
     "label": "Paginazione",
@@ -182,7 +185,6 @@
     "metaDescription": "Crea il tuo account Neoqlick, riservato agli adulti (18+), e usa Cruising, Swipe e Videochat con un solo accesso.",
     "title": "Crea il tuo account",
     "subtitle": "Un solo account per Cruising, Swipe e Videochat. Devi avere almeno 18 anni.",
-    "name": "Nome",
     "email": "Email",
     "password": "Password",
     "passwordHint": "Almeno 12 caratteri.",
@@ -206,7 +208,12 @@
     "captcha": "Non siamo riusciti a verificare che sei una persona. Aspetta che il controllo finisca e riprova.",
     "disposableEmail": "Non accettiamo indirizzi email temporanei. Usa la tua email abituale.",
     "acceptTerms": "Ho letto e accetto le <link>condizioni d’uso</link>",
-    "confirmAdult": "Ho 18 anni o più"
+    "username": "Nome utente",
+    "usernameHint": "Il nome mostrato in Cruising, Swipe e Videochat. Da 3 a 20 lettere senza accenti, numeri o trattini bassi. Non usare mai il tuo vero nome.",
+    "usernameTaken": "Questo nome utente è già in uso. Provane un altro.",
+    "usernameReserved": "Questo nome utente non può essere usato. Provane un altro.",
+    "birthDate": "Data di nascita",
+    "birthDateHint": "Controlliamo che tu abbia almeno 18 anni e conserviamo solo l’anno."
   },
   "ForgotPassword": {
     "metaTitle": "Password dimenticata",
@@ -321,17 +328,14 @@
     },
     "onboarding": {
       "title": "Prima di continuare",
-      "lead": "Conferma di essere maggiorenne, accetta le regole e dai il tuo consenso.",
+      "lead": "Accetta le regole e dai il tuo consenso.",
       "leadAgain": "Le regole sono cambiate. Leggile e conferma di nuovo.",
-      "birthDate": "Data di nascita",
-      "birthDateHint": "Controlliamo che tu abbia almeno 18 anni. Conserviamo solo l’anno.",
       "accept": "Ho almeno 18 anni e accetto le regole e i termini d’uso di Cruising",
       "consent": "Acconsento al trattamento da parte di Neoqlick di dati che possono rivelare il mio orientamento sessuale o la mia vita sessuale, per usare Cruising, e che le misure di sicurezza (blocchi, sospensioni gravi, verifica) valgono in tutte le app 18+ di Neoqlick",
       "consentHint": "Dati di categorie particolari (GDPR art. 9.2.a). Puoi revocare il consenso quando vuoi eliminando il tuo account.",
       "readRules": "Leggi le regole",
       "submit": "Continua",
       "submitting": "Salvataggio…",
-      "invalidDate": "Inserisci una data valida.",
       "mustAccept": "Devi accettare le regole per continuare.",
       "mustConsent": "Ci serve il tuo consenso esplicito per continuare.",
       "underage": "Cruising è solo per persone di almeno 18 anni.",
@@ -670,10 +674,7 @@
     "me": {
       "title": "Il mio profilo",
       "lead": "Cosa vedono gli altri membri, la tua presenza, le tue email e le persone che hai bloccato.",
-      "leadNew": "Scegli un nome utente per segnalare che sei in un luogo e per scrivere ad altri membri. Nessuno vede il tuo nome o la tua email.",
       "profileTitle": "Profilo",
-      "nickname": "Nome utente",
-      "nicknameHint": "Da 3 a 20 caratteri: lettere minuscole, numeri e trattini bassi. Puoi cambiarlo in seguito.",
       "bio": "Su di te",
       "bioHint": "Fino a 160 caratteri. Solo testo: niente foto, numeri di telefono, email o link.",
       "optional": "facoltativo",
@@ -703,16 +704,11 @@
       "unblocking": "Sblocco…",
       "unblocked": "Sbloccato.",
       "blockedDone": "Bloccato. Non potete più vedervi e la conversazione è stata eliminata.",
-      "nicknameInvalid": "Usa da 3 a 20 caratteri: lettere minuscole, numeri e trattini bassi.",
-      "nicknameTaken": "Quel nome utente è già preso. Provane un altro.",
-      "nicknameRefused": "Quel nome utente non è consentito. Provane un altro.",
       "bioLong": "Usa al massimo 160 caratteri.",
       "countryInvalid": "Scegli un paese dall’elenco.",
       "notAllowed": "Per modificare il tuo profilo devi essere entrato in Cruising e non essere sospeso.",
       "error": "Non siamo riusciti a salvare. Riprova.",
       "bioContact": "Niente numeri di telefono, email, link o profili social nella tua bio.",
-      "nicknameChange": "Puoi cambiarlo quando vuoi. Quello che lasci resta tuo per 14 giorni: nessun altro può prenderlo e puoi tornare a usarlo.",
-      "nicknameVerifiedNote": "Se lo cambi, il tuo badge Verificato viene rimosso finché non ti verifichi di nuovo.",
       "contributions": "I tuoi contributi",
       "tourTitle": "Primi passi",
       "tourLead": "Il breve tour che hai visto dopo essere entrato: il tuo nome utente, i luoghi preferiti, le notifiche e le tue foto.",
@@ -749,8 +745,8 @@
       "dataLead": "Scarica ciò che Neoqlick conserva su di te, Cruising incluso, oppure cambia email, password e opzioni di accesso.",
       "dataExport": "Scarica i miei dati",
       "accountSettings": "Impostazioni dell'account",
-      "yourName": "Il tuo nome utente: @{nickname}",
-      "useOther": "Usa un altro nome su Cruising"
+      "yourName": "Il tuo nome utente: @{nickname}. È lo stesso nelle tre app; cambialo nel <link>profilo del tuo account</link>.",
+      "countryShared": "Condiviso con Swipe e Videochat: viene salvato nel tuo account."
     },
     "presence": {
       "title": "Qui ora",
@@ -771,8 +767,8 @@
       "ended": "La tua presenza è terminata.",
       "checkedIn": "Hai segnalato che sei qui.",
       "privacy": "Una presenza è solo questo luogo e un orario. La tua posizione non viene mai chiesta né conservata.",
-      "needNickname": "Scegli un nome utente per segnalare che sei qui e vedere chi c’è.",
-      "chooseNickname": "Scegli un nome utente",
+      "needNickname": "Entra prima in Cruising per segnalare che sei qui e vedere chi c’è.",
+      "chooseNickname": "Entra in Cruising",
       "error": "Non ci siamo riusciti. Riprova.",
       "gone": "Questo luogo non è più disponibile.",
       "tooManyToday": "Hai raggiunto il limite di presenze di oggi. Riprova domani.",
@@ -869,7 +865,7 @@
       "errors": {
         "invalid": "Non sembra una foto che possiamo usare. Usa un’immagine JPEG, PNG o WebP.",
         "notAllowed": "Non puoi inviarla in questo momento.",
-        "conflict": "Hai già una foto in attesa o approvata, oppure non hai ancora scelto un nome utente.",
+        "conflict": "Hai già una foto in attesa o approvata.",
         "tooLarge": "La foto è troppo grande.",
         "tooManyToday": "Troppe foto inviate oggi. Riprova domani.",
         "error": "Qualcosa è andato storto. Riprova."
@@ -1056,8 +1052,8 @@
       "planning": "Organizzazione…",
       "planned": "Il tuo incontro è in programma.",
       "refused": "Per la tua sicurezza, qui non si possono condividere numeri di telefono, email, link e altre app. Controlla anche l’orario.",
-      "needNickname": "Scegli un nome utente per organizzare incontri e dire che partecipi.",
-      "chooseNickname": "Scegli un nome utente",
+      "needNickname": "Entra prima in Cruising per organizzare incontri e dire che partecipi.",
+      "chooseNickname": "Entra in Cruising",
       "tooManyThisWeek": "Puoi organizzare 3 incontri a settimana. Riprova tra qualche giorno.",
       "notAllowed": "Per farlo devi essere entrato in Cruising e non essere sospeso.",
       "spotGone": "Questo luogo non è più disponibile.",
@@ -1233,7 +1229,7 @@
       "revoked": "{nickname} non può più vedere il tuo album privato.",
       "error": "Qualcosa è andato storto. Riprova.",
       "gone": "Puoi condividerlo solo con un membro con cui hai una conversazione.",
-      "needNickname": "Scegli prima il tuo nome utente nel profilo.",
+      "needNickname": "Entra prima in Cruising.",
       "theirsOpen": "Album privato di {nickname} ({count})"
     },
     "rooms": {
@@ -1242,7 +1238,7 @@
       "cityLink": "{city}, {country}",
       "roomTitle": "Chat di {city}, {country}",
       "roomLead": "Qui i membri che sono entrati parlano della città. Sii gentile: niente contatti, link o foto, e niente su chi non è qui.",
-      "chooseNickname": "Scegli un nome utente nel tuo profilo per scrivere qui.",
+      "chooseNickname": "Entra prima in Cruising per scrivere qui.",
       "listLabel": "Messaggi a {city}",
       "empty": "Nessuno ha ancora scritto a {city}. Saluta.",
       "you": "Tu",
@@ -1253,7 +1249,7 @@
       "rules": "Solo testo, fino a 500 caratteri. Numeri di telefono, email, link e altre app qui non sono mai consentiti. I messaggi si conservano 7 giorni. Puoi segnalare qualsiasi messaggio.",
       "gone": "Questa chat non è più disponibile.",
       "refusal": {
-        "nickname": "Scegli un nome utente nel tuo profilo per scrivere qui.",
+        "nickname": "Entra prima in Cruising per scrivere qui.",
         "newAccount": "Potrai scrivere quando il tuo account avrà 24 ore. Nel frattempo puoi leggere la chat.",
         "muted": "Il team ti ha silenziato nelle chat delle città.",
         "mutedUntil": "Il team ti ha silenziato nelle chat delle città fino al {date}.",
@@ -1262,7 +1258,7 @@
       "errors": {
         "contact": "Nelle chat delle città non si possono condividere numeri di telefono, email, link e altre app.",
         "refused": "Non puoi scrivere in questo momento: il tuo account è nuovo, silenziato o sospeso.",
-        "nickname": "Scegli prima un nome utente nel tuo profilo.",
+        "nickname": "Entra prima in Cruising.",
         "rate": "Stai scrivendo troppo in fretta. Aspetta un momento.",
         "gone": "Questa chat non è più disponibile.",
         "session": "La tua sessione è scaduta. Ricarica la pagina e accedi di nuovo.",
@@ -1291,10 +1287,10 @@
       "toggle": "Passi del tour",
       "saving": "Un momento…",
       "error": "Non ha funzionato. Riprova.",
-      "nicknameTitle": "Scegli un nome utente",
-      "nicknameLead": "Il tuo nome utente è come ti vedono gli altri. Ti serve per segnalare che sei in un luogo, recensire luoghi e inviare messaggi. Non usare mai il tuo vero nome.",
-      "nicknameDone": "Sei {nickname}. Puoi cambiarlo quando vuoi.",
-      "countryHint": "Ti suggeriamo luoghi nel tuo paese.",
+      "nicknameTitle": "Il tuo nome utente",
+      "nicknameLead": "Il tuo nome utente è come ti vedono gli altri, nelle tre app. Non usare mai il tuo vero nome.",
+      "nicknameDone": "Sei {nickname}, nelle tre app. Puoi cambiarlo nel profilo del tuo account.",
+      "countryHint": "Ti suggeriamo luoghi nel tuo paese. Viene salvato nel tuo account.",
       "favoritesTitle": "Salva i tuoi luoghi preferiti",
       "favoritesLead": "I luoghi più votati e più frequentati del tuo paese. Salva quelli che ti piacciono: ti avvisiamo quando c’è qualcuno, senza dire chi.",
       "favoritesLeadNear": "I luoghi più votati e più frequentati vicino alla mappa. Salva quelli che ti piacciono: ti avvisiamo quando c’è qualcuno, senza dire chi.",
@@ -1307,7 +1303,7 @@
       "addPhoto": "Aggiungi una foto",
       "verify": "Verificati",
       "verifiedAlready": "Sei già verificato.",
-      "profileNeedsNickname": "Scegli prima un nome utente (passo 1) per aggiungere foto o verificarti."
+      "profileNeedsNickname": "Entra prima in Cruising per aggiungere foto o verificarti."
     },
     "notifications": {
       "title": "Notifiche",
@@ -1360,7 +1356,7 @@
       "sent": "Occhiolino inviato.",
       "tooMany": "Hai raggiunto il limite di 30 occhiolini di oggi. Riprova domani.",
       "notFound": "Questo membro non è disponibile.",
-      "needNickname": "Scegli prima un nome utente.",
+      "needNickname": "Entra prima in Cruising.",
       "notAllowed": "Per fare l’occhiolino devi essere entrato in Cruising e non essere sospeso.",
       "error": "Qualcosa è andato storto. Riprova."
     },
@@ -1561,18 +1557,16 @@
     "emailDisposable": "Non accettiamo indirizzi email temporanei. Usa la tua email abituale.",
     "username": {
       "label": "Nome utente",
-      "hint": "Da 3 a 20 caratteri: lettere senza accenti, numeri, punti e trattini bassi. Puoi cambiarlo quando vuoi; quello vecchio torna libero per gli altri.",
+      "hint": "Da 3 a 20 caratteri: lettere senza accenti, numeri e trattini bassi. È il nome mostrato in Cruising, Swipe e Videochat. Puoi cambiarlo quando vuoi; quello vecchio resta tuo per 14 giorni. Se lo cambi, il tuo badge Verificato viene rimosso finché non ti verifichi di nuovo.",
       "checking": "Verifica…",
       "available": "@{username} è libero.",
       "yours": "@{username} è il tuo nome utente.",
       "taken": "Questo nome utente è già preso. Provane un altro.",
       "reserved": "Questo nome è riservato. Provane un altro.",
-      "invalid": "Usa da 3 a 20 caratteri: lettere senza accenti, numeri, punti e trattini bassi, iniziando e finendo con una lettera o un numero.",
+      "invalid": "Usa da 3 a 20 caratteri: lettere senza accenti, numeri e trattini bassi.",
       "save": "Salva nome utente",
       "saved": "Fatto: ora sei @{username}.",
-      "removed": "Hai rimosso il tuo nome utente.",
-      "rateLimited": "Troppe modifiche di fila. Aspetta un minuto.",
-      "none": "Non hai ancora un nome utente."
+      "rateLimited": "Troppe modifiche di fila. Aspetta un minuto."
     },
     "avatar": {
       "title": "Foto del profilo",
@@ -1615,7 +1609,22 @@
       "lead": "Come appari su Neoqlick: nelle app si vede solo il tuo nome utente.",
       "languageTitle": "Lingua delle nostre email",
       "languageBody": "Le email che ti inviamo sono scritte in questa lingua.",
-      "languageLabel": "Lingua"
+      "languageLabel": "Lingua",
+      "sharedTitle": "Condiviso dalle tre app",
+      "sharedLead": "Il tuo nome utente, genere, paese ed età sono gli stessi in Cruising, Swipe e Videochat: li dai una volta e li cambi qui o nelle impostazioni di qualsiasi app.",
+      "gender": "Genere",
+      "genderNone": "Preferisco non dirlo",
+      "genders": {
+        "WOMAN": "Donna",
+        "MAN": "Uomo",
+        "NONBINARY": "Non binario"
+      },
+      "country": "Paese",
+      "countryNone": "Preferisco non dirlo",
+      "birthYear": "Anno di nascita: {year}",
+      "birthYearNone": "Non abbiamo ancora il tuo anno di nascita.",
+      "birthDate": "Correggi la tua data di nascita",
+      "birthDateHint": "Lascia vuoto per non cambiare nulla. Conserviamo solo l’anno e cambia la tua età nelle tre app."
     },
     "security": {
       "lead": "La tua password, l’email, la verifica in due passaggi, le passkey e dove hai effettuato l’accesso.",
@@ -1668,6 +1677,12 @@
       "body": "Il link di accesso è scaduto o è già stato usato (per esempio dopo essere tornato indietro, o in un’altra scheda). Riprova: se hai ancora l’accesso al tuo account, basta un secondo.",
       "retry": "Riprova",
       "invalid": "Questo link di accesso non è valido. Torna all’app e accedi di nuovo."
+    },
+    "complete": {
+      "title": "Completa la configurazione del tuo account",
+      "lead": "Ti chiediamo, una sola volta, solo ciò che manca al tuo account: Cruising, Swipe e Videochat lo condividono, quindi nessuna app lo richiede di nuovo.",
+      "submit": "Salva e continua",
+      "error": "Non siamo riusciti a salvare ora. Riprova."
     }
   },
   "TwoFactor": {

@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { ActionForm, FormCheckbox, FormInput } from '@/components/app/ActionForm';
+import { ActionForm, FormCheckbox } from '@/components/app/ActionForm';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
@@ -40,14 +40,6 @@ export async function SwipeGate({ locale, status }: { locale: AppLocale; status:
       <ActionForm action={onboardAction} className={adult.form}>
         <input type="hidden" name="locale" value={locale} />
         <input type="hidden" name="termsVersion" value={status.termsVersion} />
-        <FormInput
-          name="birthDate"
-          type="date"
-          label={t('onboarding.birthDate')}
-          hint={t('onboarding.birthDateHint')}
-          autoComplete="bday"
-          required
-        />
         <FormCheckbox name="acceptTerms" label={t('onboarding.accept')} required />
         <FormCheckbox
           name="consentSpecialData"

@@ -6,7 +6,8 @@ import { localeOrDefault } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
 import { entryRefusal } from '@/lib/adult-entry';
 import { uploadAdultVerification, unblockAdult } from '@/lib/api/adult';
-import { isApiError } from '@/lib/api/errors';
+import { isAccountIncomplete, isApiError } from '@/lib/api/errors';
+import { redirectToCompletion } from '@/lib/account-complete';
 import {
   blockSwipeMatch,
   deleteSwipePhoto,
@@ -40,7 +41,6 @@ import type { FormState } from '@/lib/forms';
 import { INTERESTS, MAX_INTERESTS, type Interest } from '@/lib/videochat-interests';
 
 /** The nickname is the account's username: 3–20 of a-z, 0-9, `.` and `_`, letter or digit at both ends. */
-const NICKNAME = /^(?!.*\.\.)[a-z0-9][a-z0-9._]{1,18}[a-z0-9]$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** The browser shrinks photos before sending them; anything bigger didn't come from our page. */
@@ -61,35 +61,27 @@ function refresh(locale: AppLocale, page: string): void {
   revalidatePath(`/${locale}/swipe/${page}`);
 }
 
-/** Confirms 18+ and the rules (PUT /swipe/me); the page then shows the cards. */
+/** Confirms the rules and the consent (PUT /swipe/me); the page then shows the cards. */
 export async function onboardAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const locale = localeOrDefault(formData.get('locale'));
   const t = await getTranslations({ locale, namespace: 'Swipe.onboarding' });
-  const birthDate = String(formData.get('birthDate') ?? '');
   const termsVersion = String(formData.get('termsVersion') ?? '');
-  const values = { birthDate };
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || Number.isNaN(Date.parse(birthDate))) {
-    return { status: 'error', fieldErrors: { birthDate: t('invalidDate') }, values };
-  }
   if (formData.get('acceptTerms') !== 'on') {
-    return { status: 'error', fieldErrors: { acceptTerms: t('mustAccept') }, values };
+    return { status: 'error', fieldErrors: { acceptTerms: t('mustAccept') } };
   }
   if (formData.get('consentSpecialData') !== 'on') {
-    return { status: 'error', fieldErrors: { consentSpecialData: t('mustConsent') }, values };
+    return { status: 'error', fieldErrors: { consentSpecialData: t('mustConsent') } };
   }
   try {
-    await onboardSwipe({
-      birthDate,
-      acceptTerms: true,
-      consentSpecialData: true,
-      termsVersion,
-    });
+    await onboardSwipe({ acceptTerms: true, consentSpecialData: true, termsVersion });
   } catch (error) {
+    // No age or no username yet (5.5): the account's completion page, then back here.
+    if (isAccountIncomplete(error)) redirectToCompletion(locale, 'swipe');
     const status = isApiError(error) ? error.status : 0;
-    if (status === 403) return { status: 'error', message: entryRefusal(error, t), values };
-    if (status === 409) return { status: 'error', message: t('rulesChanged'), values };
-    return { status: 'error', message: t('error'), values };
+    if (status === 403) return { status: 'error', message: entryRefusal(error, t) };
+    if (status === 409) return { status: 'error', message: t('rulesChanged') };
+    return { status: 'error', message: t('error') };
   }
   refresh(locale, 'deck');
   return { status: 'success' };
@@ -99,10 +91,6 @@ export async function onboardAction(_previous: FormState, formData: FormData): P
 export async function profileAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const locale = localeOrDefault(formData.get('locale'));
   const t = await getTranslations({ locale, namespace: 'Swipe.profile' });
-  const nickname = String(formData.get('nickname') ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/^@/, '');
   const seeking = formData
     .getAll('seeking')
     .map(gender)
@@ -119,7 +107,6 @@ export async function profileAction(_previous: FormState, formData: FormData): P
   const bio = String(formData.get('bio') ?? '')
     .trim()
     .slice(0, 160);
-  const yearText = String(formData.get('birthYear') ?? '').trim();
   const country = SWIPE_COUNTRIES.find((value) => value === formData.get('country')) ?? null;
   const ageMin = wholeNumber(
     formData.get('ageMin'),
@@ -135,29 +122,16 @@ export async function profileAction(_previous: FormState, formData: FormData): P
   );
   const ticked = (name: string) => formData.get(name) === 'on';
   const values: Record<string, string> = {
-    nickname,
     gender: String(formData.get('gender') ?? ''),
     seeking: seeking.join('\n'),
     interests: interests.join('\n'),
     bio,
-    birthYear: yearText,
     country: country ?? '',
     ageMin: String(ageMin),
     ageMax: String(ageMax),
   };
   for (const name of ['sameCountry', 'emailAlerts', 'blurPhotos']) {
     if (ticked(name)) values[name] = 'on';
-  }
-  if (!NICKNAME.test(nickname)) {
-    return { status: 'error', fieldErrors: { nickname: t('nicknameInvalid') }, values };
-  }
-  const thisYear = new Date().getUTCFullYear();
-  const birthYear = yearText ? Number(yearText) : null;
-  if (
-    birthYear !== null &&
-    (!Number.isInteger(birthYear) || birthYear < 1900 || thisYear - birthYear < 18)
-  ) {
-    return { status: 'error', fieldErrors: { birthYear: t('birthYearInvalid') }, values };
   }
   if (interests.length > MAX_INTERESTS) {
     return {
@@ -168,12 +142,10 @@ export async function profileAction(_previous: FormState, formData: FormData): P
   }
   try {
     await saveSwipeProfile({
-      nickname,
       gender: gender(formData.get('gender')),
       seeking,
       interests,
       bio: bio || null,
-      birthYear,
       country: country as SwipeCountry | null,
       ageMin: Math.min(ageMin, ageMax),
       ageMax: Math.max(ageMin, ageMax),
@@ -181,14 +153,7 @@ export async function profileAction(_previous: FormState, formData: FormData): P
       emailAlerts: ticked('emailAlerts'),
       blurPhotos: ticked('blurPhotos'),
     });
-  } catch (error) {
-    const status = isApiError(error) ? error.status : 0;
-    if (status === 409) {
-      return { status: 'error', fieldErrors: { nickname: t('nicknameTaken') }, values };
-    }
-    if (status === 400 && isApiError(error) && error.fieldErrors.nickname) {
-      return { status: 'error', fieldErrors: { nickname: t('nicknameReserved') }, values };
-    }
+  } catch {
     return { status: 'error', message: t('error'), values };
   }
   refresh(locale, 'photos');

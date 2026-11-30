@@ -33,20 +33,26 @@ async function cruisingMember(
 ): Promise<Member> {
   const email = `e2e-cruising-profile-${name}-${tag}@neoqlick.test`;
   const password = `cruising-pass-${tag}-0`;
-  const accessToken = await createNeoqlickUser(request, { email, name, password });
+  const nickname = `${name}_${tag}`;
+  // The username is chosen at sign-up and Cruising's name mirrors it (architecture 5.5).
+  const accessToken = await createNeoqlickUser(request, {
+    email,
+    name,
+    password,
+    username: nickname,
+  });
   const id = await accountId(request, accessToken);
   const auth = { Authorization: `Bearer ${accessToken}` };
   const status = await request.get(`${API_URL}/cruising/me`, { headers: auth });
   const { termsVersion } = (await status.json()) as { termsVersion: string };
   const entered = await request.put(`${API_URL}/cruising/me`, {
     headers: auth,
-    data: { birthDate: '1990-05-20', acceptTerms: true, consentSpecialData: true, termsVersion },
+    data: { acceptTerms: true, consentSpecialData: true, termsVersion },
   });
   expect(entered.ok()).toBeTruthy();
-  const nickname = `${name}_${tag}`;
   const saved = await request.patch(`${API_URL}/cruising/profile`, {
     headers: auth,
-    data: { nickname, ...profile },
+    data: profile,
   });
   expect(saved.ok()).toBeTruthy();
   return { id, nickname, auth };
@@ -196,11 +202,10 @@ test('a member profile and my profile, with their sections', async ({
     await expect(page.locator(anchor)).toHaveCount(1);
   }
 
-  // The name is shown as the username; another one just for Cruising is behind a disclosure.
+  // The name is the account's username: shown with a link to its profile, never asked here.
   await expect(page.getByText(`Tu nombre de usuario: @${viewer.nickname}`)).toBeVisible();
-  await expect(page.getByLabel('Nombre de usuario', { exact: true })).toBeHidden();
-  await page.getByText('Usar otro nombre en Cruising').click();
-  await expect(page.getByLabel('Nombre de usuario', { exact: true })).toHaveValue(viewer.nickname);
+  await expect(page.getByRole('link', { name: 'el perfil de tu cuenta' })).toBeVisible();
+  await expect(page.getByLabel('Nombre de usuario', { exact: true })).toHaveCount(0);
 
   // The profile form still saves, and the preview follows.
   await page.getByLabel('Sobre ti').fill('Here for the sunsets.');

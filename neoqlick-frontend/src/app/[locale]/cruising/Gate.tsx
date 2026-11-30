@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { ActionForm, FormCheckbox, FormInput } from '@/components/app/ActionForm';
+import { ActionForm, FormCheckbox } from '@/components/app/ActionForm';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
@@ -10,7 +10,7 @@ import { onboardAction } from './actions';
 
 /**
  * What a signed-in person sees before proposing or reviewing: the suspension, or the entry step
- * (date of birth, the rules and the consent to special category data). Null when they may go on.
+ * (the rules and the consent to special category data). Null when they may go on.
  * `inline` is for a page that already has its own title (a spot's reviews).
  */
 export async function CruisingGate({
@@ -57,14 +57,6 @@ export async function CruisingGate({
       <ActionForm action={onboardAction} className={adult.form}>
         <input type="hidden" name="locale" value={locale} />
         <input type="hidden" name="termsVersion" value={status.termsVersion} />
-        <FormInput
-          name="birthDate"
-          type="date"
-          label={t('onboarding.birthDate')}
-          hint={t('onboarding.birthDateHint')}
-          autoComplete="bday"
-          required
-        />
         <FormCheckbox name="acceptTerms" label={t('onboarding.accept')} required />
         <FormCheckbox
           name="consentSpecialData"

@@ -108,8 +108,8 @@ Las fotos íntimas y lo que indicas sobre a quién quieres ver revelan aspectos 
 ## Qué datos tratamos y para qué
 
 - **Cuenta:** nombre, correo, contraseña (cifrada) e idioma, para darte acceso (artículo 6.1.b).
-- **Edad:** compruebas tu fecha de nacimiento al entrar, pero **solo guardamos el año**, para el filtro de edad.
-- **Perfil:** nombre de usuario, género, a quién quieres ver, intereses, una frase, país (opcional) y tus filtros y preferencias.
+- **Edad:** das tu fecha de nacimiento una sola vez, al crear tu cuenta de Neoqlick (y puedes corregirla en el perfil de tu cuenta), pero **solo guardamos el año**, para el filtro de edad.
+- **Perfil:** nombre de usuario, género y país (opcional), que pertenecen a tu cuenta de Neoqlick y son los mismos en Cruising, Swipe y Videochat; y, en Swipe, a quién quieres ver, intereses, una frase y tus filtros y preferencias.
 - **Foto de verificación:** solo para comprobar que eres tú y que eres adulto; solo la ve el equipo. Si se aprueba, se guarda en privado mientras la verificación siga vigente (y la usamos para comparar las fotos nuevas que subes) y se borra cuando se retira o se pierde, se sustituye o borras tu cuenta; la verificación se comparte con las otras apps +18 de Neoqlick.
 - **Fotos:** las guardamos sin metadatos (sin datos de la cámara ni ubicación), con una marca de agua, y una huella para impedir que una foto retirada se vuelva a subir.
 - **Actividad:** los «me gusta» y «me encanta», los matches, los mensajes, las denuncias y las solicitudes de retirada.
@@ -147,8 +147,8 @@ Intimate photos and what you say about whom you want to see reveal your **sex li
 ## What data we process and why
 
 - **Account:** name, email, password (hashed) and language, to give you access (article 6.1.b).
-- **Age:** you confirm your date of birth when you enter, but **we only keep the year**, for the age filter.
-- **Profile:** username, gender, whom you want to see, interests, a sentence, country (optional) and your filters and preferences.
+- **Age:** you give your date of birth once, when you create your Neoqlick account (and can correct it in your account’s profile), but **we only keep the year**, for the age filter.
+- **Profile:** username, gender and country (optional), which belong to your Neoqlick account and are the same in Cruising, Swipe and Videochat; and, in Swipe, whom you want to see, interests, a sentence and your filters and preferences.
 - **Verification photo:** only to check that it is you and that you are an adult; only the team sees it. If approved, it is kept privately while the verification stands (and we use it to compare the new photos you upload) and deleted when it is withdrawn or lost, replaced or when you delete your account; the verification is shared with Neoqlick's other 18+ apps.
 - **Photos:** stored without metadata (no camera data or location), with a watermark, and a fingerprint so a removed photo can't be uploaded again.
 - **Activity:** likes and «me encanta», matches, messages, reports and removal requests.

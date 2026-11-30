@@ -7,7 +7,8 @@ import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import { routing, type AppLocale } from '@/i18n/routing';
 import { entryRefusal } from '@/lib/adult-entry';
 import { unblockAdult, uploadAdultVerification } from '@/lib/api/adult';
-import { isApiError } from '@/lib/api/errors';
+import { isAccountIncomplete, isApiError } from '@/lib/api/errors';
+import { redirectToCompletion } from '@/lib/account-complete';
 import {
   blockCruisingConversation,
   blockCruisingMember,
@@ -39,7 +40,6 @@ import {
   isLookingFor,
   isNickname,
   LIMITS,
-  normalizeNickname,
   parseCheckInHours,
   parseSpotForm,
   MEDIA_REPORT_REASONS,
@@ -73,35 +73,27 @@ function refreshAll(_locale: AppLocale): void {
   for (const each of routing.locales) revalidatePath(`/${each}/cruising`, 'layout');
 }
 
-/** Confirms 18+, the rules and the consent to special category data (PUT /cruising/me). */
+/** Confirms the rules and the consent to special category data (PUT /cruising/me). */
 export async function onboardAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const locale = cruisingLocaleOrDefault(formData.get('locale'));
   const t = await getTranslations({ locale, namespace: 'Cruising.onboarding' });
-  const birthDate = String(formData.get('birthDate') ?? '');
   const termsVersion = String(formData.get('termsVersion') ?? '');
-  const values = { birthDate };
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || Number.isNaN(Date.parse(birthDate))) {
-    return { status: 'error', fieldErrors: { birthDate: t('invalidDate') }, values };
-  }
   if (formData.get('acceptTerms') !== 'on') {
-    return { status: 'error', fieldErrors: { acceptTerms: t('mustAccept') }, values };
+    return { status: 'error', fieldErrors: { acceptTerms: t('mustAccept') } };
   }
   if (formData.get('consentSpecialData') !== 'on') {
-    return { status: 'error', fieldErrors: { consentSpecialData: t('mustConsent') }, values };
+    return { status: 'error', fieldErrors: { consentSpecialData: t('mustConsent') } };
   }
   try {
-    await onboardCruising({
-      birthDate,
-      acceptTerms: true,
-      consentSpecialData: true,
-      termsVersion,
-    });
+    await onboardCruising({ acceptTerms: true, consentSpecialData: true, termsVersion });
   } catch (error) {
+    // No age or no username yet (5.5): the account's completion page, then back here.
+    if (isAccountIncomplete(error)) redirectToCompletion(locale, 'cruising');
     const status = isApiError(error) ? error.status : 0;
-    if (status === 403) return { status: 'error', message: entryRefusal(error, t), values };
-    if (status === 409) return { status: 'error', message: t('rulesChanged'), values };
-    return { status: 'error', message: t('error'), values };
+    if (status === 403) return { status: 'error', message: entryRefusal(error, t) };
+    if (status === 409) return { status: 'error', message: t('rulesChanged') };
+    return { status: 'error', message: t('error') };
   }
   refreshAll(locale);
   return { status: 'success' };
@@ -403,29 +395,27 @@ export async function takedownAction(_previous: FormState, formData: FormData): 
 
 // ---- Phase 2: profile, check-ins, blocks and messages ------------------------------------------
 
-/** Saves my profile (PATCH /cruising/profile). The nickname is sent only while I have none. */
+/**
+ * Saves my profile (PATCH /cruising/profile). The name is the account's username (architecture
+ * 5.5) and the country the account's too: the API writes it there as well.
+ */
 export async function profileAction(
   locale: AppLocale,
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
   const t = await getTranslations({ locale, namespace: 'Cruising.me' });
-  const nickname = normalizeNickname(String(formData.get('nickname') ?? ''));
   const bio = String(formData.get('bio') ?? '').trim();
   const countryValue = String(formData.get('country') ?? '');
   const lookingFor: CruisingLookingFor[] = formData.getAll('lookingFor').filter(isLookingFor);
   const showAge = formData.get('showAge') === 'on';
   const values: Record<string, string> = {
-    nickname,
     bio,
     country: countryValue,
     lookingFor: lookingFor.join('\n'),
     ...(showAge ? { showAge: 'on' } : {}),
   };
 
-  if (!isNickname(nickname)) {
-    return { status: 'error', fieldErrors: { nickname: t('nicknameInvalid') }, values };
-  }
   if (bio.length > LIMITS.bio) {
     return { status: 'error', fieldErrors: { bio: t('bioLong') }, values };
   }
@@ -435,8 +425,6 @@ export async function profileAction(
   }
   try {
     await updateCruisingProfile({
-      // Unchanged, the API leaves it as it is; changed, the old one stays mine for 14 days.
-      nickname,
       bio,
       country,
       lookingFor,
@@ -444,15 +432,9 @@ export async function profileAction(
     });
   } catch (error) {
     const status = isApiError(error) ? error.status : 0;
-    if (status === 409) {
-      return { status: 'error', fieldErrors: { nickname: t('nicknameTaken') }, values };
-    }
     // A refused bio (contact details) is a 400 too: the API's message says which.
     if (status === 400 && /bio/i.test(isApiError(error) ? error.message : '')) {
       return { status: 'error', fieldErrors: { bio: t('bioContact') }, values };
-    }
-    if (status === 400) {
-      return { status: 'error', fieldErrors: { nickname: t('nicknameRefused') }, values };
     }
     if (status === 403) return { status: 'error', message: t('notAllowed'), values };
     return { status: 'error', message: t('error'), values };

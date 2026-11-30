@@ -76,7 +76,24 @@ export default async function RegisterPage({ params, searchParams }: PageProps) 
                 <input type="hidden" name="locale" value={locale} />
                 {next ? <input type="hidden" name="next" value={next} /> : null}
                 {app ? <input type="hidden" name="app" value={app} /> : null}
-                <FormInput name="name" label={t('name')} autoComplete="name" required />
+                <FormInput
+                  name="username"
+                  label={t('username')}
+                  hint={t('usernameHint')}
+                  autoComplete="nickname"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={21}
+                  required
+                />
+                <FormInput
+                  name="birthDate"
+                  type="date"
+                  label={t('birthDate')}
+                  hint={t('birthDateHint')}
+                  autoComplete="bday"
+                  required
+                />
                 <FormInput
                   name="email"
                   type="email"
@@ -100,7 +117,6 @@ export default async function RegisterPage({ params, searchParams }: PageProps) 
                   autoComplete="new-password"
                   required
                 />
-                <FormCheckbox name="confirmAdult" label={t('confirmAdult')} required />
                 <FormCheckbox
                   name="acceptTerms"
                   label={t.rich('acceptTerms', {

@@ -30,6 +30,7 @@ import {
   SWIPE_GENDERS,
 } from '@/lib/api/swipe';
 import { listAdultBlocks } from '@/lib/api/adult';
+import { accountUrl } from '@/lib/account-links';
 import { requireUser } from '@/lib/auth/session';
 import { formatDate } from '@/lib/format';
 import { INTERESTS, MAX_INTERESTS } from '@/lib/videochat-interests';
@@ -144,17 +145,13 @@ export default async function SwipePhotosPage({ params }: PageProps) {
         <p className={adult.muted}>{t('profile.lead')}</p>
         <ActionForm action={profileAction} className={adult.form}>
           <input type="hidden" name="locale" value={locale} />
-          <FormInput
-            name="nickname"
-            label={t('profile.nickname')}
-            hint={t('profile.nicknameHint')}
-            defaultValue={profile.nickname ?? user.username ?? ''}
-            maxLength={21}
-            autoCapitalize="none"
-            spellCheck={false}
-            autoComplete="off"
-            required
-          />
+          <p>
+            {t.rich('profile.account', {
+              username: profile.nickname ?? user.username ?? '',
+              link: (chunks) => <a href={accountUrl(locale, '/profile')}>{chunks}</a>,
+            })}
+          </p>
+          <p className={styles.hint}>{t('profile.sharedNote')}</p>
           <FormSelect
             name="gender"
             label={t('profile.gender')}
@@ -186,17 +183,6 @@ export default async function SwipePhotosPage({ params }: PageProps) {
             maxLength={160}
             rows={2}
           />
-          {profile.birthYear === null ? (
-            <FormInput
-              name="birthYear"
-              type="number"
-              inputMode="numeric"
-              label={t('profile.birthYear')}
-              hint={t('profile.birthYearHint')}
-              min={1900}
-              max={new Date().getUTCFullYear() - 18}
-            />
-          ) : null}
           <FormSelect
             name="country"
             label={t('profile.country')}
@@ -296,7 +282,11 @@ export default async function SwipePhotosPage({ params }: PageProps) {
               />
             </>
           ) : (
-            <p className={adult.muted}>{t('verification.nicknameFirst')}</p>
+            <p className={adult.muted}>
+              {t.rich('verification.nicknameFirst', {
+                link: (chunks) => <a href={accountUrl(locale, '/profile')}>{chunks}</a>,
+              })}
+            </p>
           )
         ) : null}
       </section>

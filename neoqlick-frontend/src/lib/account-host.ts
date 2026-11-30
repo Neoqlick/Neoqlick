@@ -40,6 +40,7 @@ export const ACCOUNT_ROUTES = [
   'notifications',
   'apps',
   'export',
+  'complete',
 ];
 
 /** Whether `host` is the account host (`account.neoqlick.com`, `account.localhost:3000`). */

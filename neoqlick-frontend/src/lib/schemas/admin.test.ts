@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { passwordResetSchema, userCreateSchema, userUpdateSchema } from './admin';
+import { birthYearSchema, passwordResetSchema, userCreateSchema, userUpdateSchema } from './admin';
 
 describe('userCreateSchema', () => {
   const base = { name: ' Ada ', email: 'ada@example.com', role: 'ADMIN', locale: 'en' };
@@ -23,6 +23,20 @@ describe('userUpdateSchema and passwordResetSchema', () => {
       userUpdateSchema.safeParse({ name: 'Ada', role: 'CLIENT', isActive: true, locale: 'es' })
         .success,
     ).toBe(true);
+  });
+
+  it('takes an optional year of birth of someone 18 to 120', () => {
+    const now = new Date('2026-11-30T00:00:00Z');
+    const year = birthYearSchema(now);
+    expect(year.parse('')).toBeUndefined();
+    expect(year.parse(' 1990 ')).toBe(1990);
+    expect(year.parse('2008')).toBe(2008);
+    expect(year.safeParse('2009').success).toBe(false);
+    expect(year.safeParse('1905').success).toBe(false);
+    expect(year.safeParse('abcd').success).toBe(false);
+    const update = { name: 'Ada', role: 'CLIENT', isActive: true, locale: 'es' };
+    expect(userUpdateSchema.parse({ ...update, birthYear: '1990' }).birthYear).toBe(1990);
+    expect(userUpdateSchema.safeParse({ ...update, birthYear: '1999x' }).success).toBe(false);
   });
 
   it('wants a password of at least 12 characters', () => {

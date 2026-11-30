@@ -116,6 +116,7 @@ export default async function AdminUsersPage({ params, searchParams }: PageProps
                       <span className={styles.sub}>
                         {user.username ? `@${user.username} · ` : ''}
                         {user.email}
+                        {user.birthYear ? ` · ${t('born', { year: user.birthYear })}` : ''}
                       </span>
                     </th>
                     <td data-label={t('role')} data-badge>

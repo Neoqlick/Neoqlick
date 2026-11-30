@@ -178,7 +178,6 @@ export function getVideochatStatus() {
 }
 
 export function onboardVideochat(input: {
-  birthDate: string;
   acceptTerms: true;
   /** The art. 9 consent, including that safety measures apply across the 18+ apps. */
   consentSpecialData: true;

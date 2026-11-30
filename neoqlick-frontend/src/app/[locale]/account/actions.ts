@@ -4,13 +4,17 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
-import { updateMe } from '@/lib/api/auth';
+import { birthDateRefusal } from '@/lib/account-profile';
+import { updateAccountProfile, updateMe, type AccountGender } from '@/lib/api/auth';
+import { SWIPE_COUNTRIES } from '@/lib/countries';
+import { birthDateSchema } from '@/lib/schemas/auth';
+import { SWIPE_GENDERS } from '@/lib/api/swipe';
 import { setCruisingVisits } from '@/lib/api/cruising-notifications';
 import { updateCruisingProfile } from '@/lib/api/cruising';
 import { isApiError } from '@/lib/api/errors';
 import { getSwipeStatus, saveSwipeProfile } from '@/lib/api/swipe';
 import { setVideochatPeakAlerts } from '@/lib/api/videochat';
-import { formBoolean, type FormState } from '@/lib/forms';
+import { formBoolean, formString, type FormState } from '@/lib/forms';
 
 /**
  * The account site's own actions (architecture 6.5): the language of the emails
@@ -24,6 +28,53 @@ async function done(locale: AppLocale, work: () => Promise<unknown>): Promise<Fo
   } catch (error) {
     if (isApiError(error) && error.status === 401) redirect(`/${locale}/login`);
     return { status: 'error', message: tc('genericError') };
+  }
+  revalidatePath(`/${locale}`, 'layout');
+  return { status: 'success', message: tc('saved') };
+}
+
+/**
+ * The profile the three apps share (architecture 5.5): gender and country, and a corrected date
+ * of birth, sent only when filled in (the API keeps its year only).
+ */
+export async function sharedProfileAction(
+  locale: AppLocale,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const tc = await getTranslations({ locale, namespace: 'Common' });
+  const tv = await getTranslations({ locale, namespace: 'Validation' });
+  const gender: AccountGender | null =
+    SWIPE_GENDERS.find((g) => g === formData.get('gender')) ?? null;
+  const country = SWIPE_COUNTRIES.find((code) => code === formData.get('country')) ?? null;
+  const birthDate = formString(formData, 'birthDate');
+  const values = { gender: gender ?? '', country: country ?? '' };
+
+  if (birthDate) {
+    const parsed = birthDateSchema.safeParse(birthDate);
+    if (!parsed.success) {
+      const message = parsed.error.issues[0]?.message;
+      return {
+        status: 'error',
+        fieldErrors: { birthDate: message === 'adult' ? tv('adult') : tv('birthDate') },
+        values,
+      };
+    }
+  }
+  try {
+    await updateAccountProfile({ gender, country, ...(birthDate ? { birthDate } : {}) });
+  } catch (error) {
+    if (isApiError(error) && error.status === 401) redirect(`/${locale}/login`);
+    // 403: under 18, nothing was changed; 400 on the date: not a real date of birth.
+    const refusal = birthDateRefusal(error);
+    if (refusal) {
+      return {
+        status: 'error',
+        fieldErrors: { birthDate: refusal === 'underage' ? tv('adult') : tv('birthDate') },
+        values,
+      };
+    }
+    return { status: 'error', message: tc('genericError'), values };
   }
   revalidatePath(`/${locale}`, 'layout');
   return { status: 'success', message: tc('saved') };
@@ -63,14 +114,12 @@ export async function swipeNotificationsAction(
 ): Promise<FormState> {
   return done(locale, async () => {
     const { profile } = await getSwipeStatus();
-    if (!profile?.nickname) return;
+    if (!profile) return;
     await saveSwipeProfile({
-      nickname: profile.nickname,
       gender: profile.gender,
       seeking: profile.seeking,
       interests: profile.interests,
       bio: profile.bio,
-      birthYear: profile.birthYear,
       country: profile.country,
       ageMin: profile.ageMin,
       ageMax: profile.ageMax,

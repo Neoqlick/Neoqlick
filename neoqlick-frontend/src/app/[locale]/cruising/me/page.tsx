@@ -4,7 +4,6 @@ import {
   ActionForm,
   FormCheckbox,
   FormCheckboxGroup,
-  FormInput,
   FormSelect,
   FormTextarea,
 } from '@/components/app/ActionForm';
@@ -127,34 +126,13 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
   // The account itself (email, password, sign-in, the data download) lives on the account site.
   const accountSettings = accountUrl(locale);
   const accountExport = accountUrl(locale, '/export');
-
-  const nicknameField = (
-    <FormInput
-      id="me-nickname"
-      name="nickname"
-      label={t('nickname')}
-      hint={
-        profile
-          ? status.verified
-            ? `${t('nicknameChange')} ${t('nicknameVerifiedNote')}`
-            : t('nicknameChange')
-          : t('nicknameHint')
-      }
-      defaultValue={profile?.nickname ?? ''}
-      minLength={3}
-      maxLength={20}
-      autoCapitalize="none"
-      autoComplete="off"
-      spellCheck={false}
-      required={profile === null}
-    />
-  );
+  const accountProfile = accountUrl(locale, '/profile');
 
   return (
     <div className={styles.page}>
       <div>
         <h1 className={adult.pageTitle}>{t('title')}</h1>
-        <p className={styles.muted}>{profile ? t('lead') : t('leadNew')}</p>
+        <p className={styles.muted}>{t('lead')}</p>
       </div>
       {firstParam(query.blocked) ? <Alert tone="success">{t('blockedDone')}</Alert> : null}
 
@@ -236,20 +214,14 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
             <div className={panel}>
               <ActionForm action={profileAction.bind(null, locale)} className={adult.form}>
                 {profile ? (
-                  // The name is the account's username by default (owner's feedback 2026-11-17);
-                  // another one just for Cruising stays possible.
-                  <>
-                    <p className={styles.yourName}>
-                      {t('yourName', { nickname: profile.nickname })}
-                    </p>
-                    <details className={styles.otherName}>
-                      <summary>{t('useOther')}</summary>
-                      {nicknameField}
-                    </details>
-                  </>
-                ) : (
-                  nicknameField
-                )}
+                  // The name is the account's username (architecture 5.5): changed there.
+                  <p className={styles.yourName}>
+                    {t.rich('yourName', {
+                      nickname: profile.nickname,
+                      link: (chunks) => <a href={accountProfile}>{chunks}</a>,
+                    })}
+                  </p>
+                ) : null}
                 <FormTextarea
                   id="me-bio"
                   name="bio"
@@ -265,6 +237,7 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
                   name="country"
                   label={t('country')}
                   optionalLabel={t('optional')}
+                  hint={t('countryShared')}
                   placeholder={t('countryNone')}
                   options={countries}
                   defaultValue={profile?.country ?? ''}

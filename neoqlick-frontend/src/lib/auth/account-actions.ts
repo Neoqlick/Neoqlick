@@ -17,6 +17,7 @@ import {
   type UsernameCheck,
 } from '@/lib/api/auth';
 import { isApiError, isDisposableEmailError } from '@/lib/api/errors';
+import { normalizeUsername, USERNAME } from '@/lib/account-profile';
 import { formString, type FormState } from '@/lib/forms';
 import { clearAuthCookies } from './session';
 
@@ -81,13 +82,10 @@ export async function removeAvatarAction(
   return { status: 'success', message: t('removed') };
 }
 
-/** Same rules as the API: 3–20 of a-z, 0-9, `.` and `_`, letter or digit at both ends, no `..`. */
-const USERNAME_PATTERN = /^(?!.*\.\.)[a-z0-9][a-z0-9._]{1,18}[a-z0-9]$/;
-
 /** Live check while typing: free, taken, reserved or not valid. */
 export async function checkUsernameAction(raw: string): Promise<UsernameCheck | null> {
-  const username = raw.trim().toLowerCase().replace(/^@/, '');
-  if (!USERNAME_PATTERN.test(username)) return { username, available: false, reason: 'invalid' };
+  const username = normalizeUsername(raw);
+  if (!USERNAME.test(username)) return { username, available: false, reason: 'invalid' };
   try {
     return await checkUsername(username);
   } catch {
@@ -95,7 +93,7 @@ export async function checkUsernameAction(raw: string): Promise<UsernameCheck | 
   }
 }
 
-/** Chooses, changes or (empty) removes the username. */
+/** Changes the username, the same in the three apps (it can't be removed). */
 export async function updateUsernameAction(
   locale: AppLocale,
   _previous: FormState,
@@ -103,13 +101,13 @@ export async function updateUsernameAction(
 ): Promise<FormState> {
   const t = await getTranslations({ locale, namespace: 'Account.username' });
   const tc = await getTranslations({ locale, namespace: 'Common' });
-  const username = formString(formData, 'username').toLowerCase().replace(/^@/, '');
+  const username = normalizeUsername(formString(formData, 'username'));
   const values = { username };
-  if (username && !USERNAME_PATTERN.test(username)) {
+  if (!USERNAME.test(username)) {
     return { status: 'error', fieldErrors: { username: t('invalid') }, values };
   }
   try {
-    await setUsername(username || null);
+    await setUsername(username);
   } catch (error) {
     if (isApiError(error)) {
       if (error.status === 401) redirect(`/${locale}/login`);
@@ -124,7 +122,7 @@ export async function updateUsernameAction(
     return { status: 'error', message: tc('genericError'), values };
   }
   revalidatePath(`/${locale}`, 'layout');
-  return { status: 'success', message: username ? t('saved', { username }) : t('removed') };
+  return { status: 'success', message: t('saved', { username }) };
 }
 
 /** Sends the confirmation link to the new address. The password is never echoed back. */
