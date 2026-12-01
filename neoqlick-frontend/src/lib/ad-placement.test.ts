@@ -59,4 +59,18 @@ describe('ad placement', () => {
       '<AdZone',
     );
   });
+
+  it('keeps every ad off the Flash pages: create, My Flashes and their pieces', () => {
+    const flashFiles = sources(SRC)
+      .map((file) => relative(SRC, file).split('\\').join('/'))
+      .filter(
+        (file) =>
+          file.startsWith('app/[locale]/swipe/create/') ||
+          /^components\/swipe\/(Flash|MyFlashes)/.test(file),
+      );
+    expect(flashFiles.length).toBeGreaterThanOrEqual(5);
+    for (const file of flashFiles) {
+      expect(readFileSync(join(SRC, file), 'utf8'), file).not.toMatch(/AdZone|exoclick/i);
+    }
+  });
 });
