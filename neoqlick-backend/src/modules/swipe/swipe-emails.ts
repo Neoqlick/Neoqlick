@@ -1,6 +1,7 @@
 import type { ApiLocale } from '../../common/schemas/common.schemas.js';
 import { renderEmail } from '../mail/email-layout.js';
 import type { MailMessage } from '../mail/mail.service.js';
+import { REFUSED_PENDING_REASON } from './swipe-photo.rules.js';
 
 /** What the team is told first, by kind: a photo reported for a reason that hides it at once, or a removal request. */
 export type SwipeAlertKind =
@@ -216,6 +217,8 @@ const NOTICE_COPY: Record<
   },
 };
 
+const REFUSED_PENDING_ES = 'Esta imagen se retiró de Swipe y no se puede subir';
+
 /** An email to a Swipe user about `notice`; `note` is the team's note or reason, if any. */
 export function swipeNoticeEmail(
   to: string,
@@ -227,6 +230,8 @@ export function swipeNoticeEmail(
 ): MailMessage {
   const copy = NOTICE_COPY[locale];
   const text = copy[notice];
+  // The machine's own reason is said in the person's language; the team writes its own.
+  const reason = note === REFUSED_PENDING_REASON && locale === 'es' ? REFUSED_PENDING_ES : note;
   const optional = notice === 'match' || notice === 'loved' || notice === 'unread';
   return {
     to,
@@ -237,10 +242,10 @@ export function swipeNoticeEmail(
         preheader: text.body,
         title: text.subject,
         intro: [text.body],
-        quote: note
+        quote: reason
           ? {
               title: notice === 'photo-rejected' ? copy.reasonTitle : copy.noteTitle,
-              body: note,
+              body: reason,
             }
           : undefined,
         button: { label: text.button, url: `${swipeUrl}/${locale}${text.path}` },

@@ -5,6 +5,7 @@ import type { SwipeProfile } from '../../generated/prisma/client.js';
 import { swipeNoticeEmail } from './swipe-emails.js';
 import { FLASH_PUBLISHING, NOW_PUBLISHING, publishingProblem } from './swipe-flash.service.js';
 import type { AuthorState } from './swipe-flash.repository.js';
+import { REFUSED_PENDING_REASON } from './swipe-photo.rules.js';
 import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 
 const NOW = new Date('2026-12-01T12:00:00Z');
@@ -60,6 +61,9 @@ describe('publishingProblem: the rule is a parameter (decision 37)', () => {
   });
 });
 
+const refusedMail = (locale: 'en' | 'es') =>
+  swipeNoticeEmail('a@b.c', locale, 'photo-rejected', REFUSED_PENDING_REASON, 'u', 'u').text;
+
 describe('emails of Swipe after decision 37', () => {
   const NOTICES = ['photo-rejected', 'match', 'loved', 'unread'] as const;
 
@@ -84,6 +88,12 @@ describe('emails of Swipe after decision 37', () => {
     expect(en.text).not.toMatch(/reviewed|didn't publish/i);
     expect(es.text).toContain('Hemos retirado una de tus fotos');
     expect(es.text).not.toMatch(/revisado|no la hemos publicado/i);
+  });
+
+  it("says the machine's own reason in the person's language", () => {
+    expect(refusedMail('en')).toContain(REFUSED_PENDING_REASON);
+    expect(refusedMail('es')).not.toContain(REFUSED_PENDING_REASON);
+    expect(refusedMail('es')).toContain('Esta imagen se retiró de Swipe');
   });
 
   it('has no email for a photo going live and none that promises a review', () => {
