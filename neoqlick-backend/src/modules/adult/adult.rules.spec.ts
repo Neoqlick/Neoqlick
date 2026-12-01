@@ -6,7 +6,10 @@ import {
   endsLater,
   isActiveSuspension,
   isSeriousCategory,
+  keptName,
   mostSerious,
+  nameAtBlock,
+  NAME_AT_BLOCK_MAX,
   nameStillHeld,
   normalizeEmail,
   PERMANENT_BAN_MS,
@@ -114,5 +117,31 @@ describe('blocks and verification', () => {
     expect(nameStillHeld('old_name', names)).toBe(false);
     expect(nameStillHeld('ana_l', { username: null, cruising: null })).toBe(false);
     expect(nameStillHeld(null, names)).toBe(true);
+  });
+});
+
+describe('the name a block keeps (flash-v3 A3)', () => {
+  it('keeps the current name, or the one the blocker was looking at, or nothing', () => {
+    expect(nameAtBlock('carl', undefined)).toBe('carl');
+    expect(nameAtBlock('carl', null)).toBe('carl');
+    expect(nameAtBlock('carl', 'bob')).toBe('bob');
+    // No name in the app: empty, whatever name was shown.
+    expect(nameAtBlock(null, 'bob')).toBe('');
+    expect(nameAtBlock(undefined)).toBe('');
+    expect(nameAtBlock('', 'bob')).toBe('');
+  });
+
+  it('never keeps more than the column holds', () => {
+    const long = 'x'.repeat(40);
+    expect(nameAtBlock(long)).toBe('x'.repeat(NAME_AT_BLOCK_MAX));
+    expect(Array.from(nameAtBlock('\u00e9'.repeat(40)))).toHaveLength(NAME_AT_BLOCK_MAX);
+  });
+
+  it('lists the kept name; the current one only where none was kept; empty is no name', () => {
+    expect(keptName('bob', 'carl')).toBe('bob');
+    expect(keptName(null, 'carl')).toBe('carl');
+    expect(keptName(undefined, 'carl')).toBe('carl');
+    expect(keptName(null, undefined)).toBeNull();
+    expect(keptName('', 'carl')).toBeNull();
   });
 });

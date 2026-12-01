@@ -33,9 +33,10 @@ import {
   endsLater,
   isActiveSuspension,
   isSeriousCategory,
+  keptName,
 } from './adult.rules.js';
 import { AdultVerificationService } from './adult-verification.service.js';
-import { lockPair } from './pair-lock.js';
+import { lockAccounts, lockPair } from './pair-lock.js';
 
 /** What a refused entry says (decision 120): neutral, nothing about why. */
 export const BANNED_ENTRY_MESSAGE =
@@ -118,15 +119,33 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
 
   /**
    * Blocks `blockedId` for `blockerId` in the three apps at once, with each app's side effects, in
-   * one transaction; then the video chat ends anything live between them.
+   * one transaction; then the video chat ends anything live between them. Each row keeps the
+   * person's name in its own app when the block is made; `shownName` is the name the blocker was
+   * looking at in `sourceApp`, written in that app's row only.
    */
-  async block(blockerId: string, blockedId: string, sourceApp: AdultApp): Promise<void> {
+  async block(
+    blockerId: string,
+    blockedId: string,
+    sourceApp: AdultApp,
+    shownName?: string | null,
+  ): Promise<void> {
     if (blockerId === blockedId) throw new BadRequestException('You cannot block yourself');
     await this.repository.transaction(async (db) => {
       // Excludes whatever creates a tie between the two at this instant (architecture 7).
       await lockPair(db, blockerId, blockedId);
+      // The accounts' rows: a username change or a deletion in flight is over before the names are
+      // read, and none starts until the block is written (the one lock order of architecture 6.2.1.5).
+      if (!(await lockAccounts(db, blockerId, blockedId))) {
+        throw new NotFoundException('Member not found');
+      }
       for (const app of ADULT_APPS) {
-        await this.stores[app].applyBlock(db, blockerId, blockedId, sourceApp);
+        await this.stores[app].applyBlock(
+          db,
+          blockerId,
+          blockedId,
+          sourceApp,
+          app === sourceApp ? shownName : undefined,
+        );
       }
     });
     this.events.blocked.next({ a: blockerId, b: blockedId, sourceApp });
@@ -146,33 +165,50 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
 
   /** The people I blocked, by the person; the earliest row and its app. */
   private async blocksMade(userId: string) {
-    const byPerson = new Map<string, { sourceApp: AdultApp | null; createdAt: Date }>();
+    const byPerson = new Map<
+      string,
+      {
+        sourceApp: AdultApp | null;
+        createdAt: Date;
+        /** The name each app's row kept: absent, no row there; null, an older row. */
+        namesAtBlock: Map<AdultApp, string | null>;
+      }
+    >();
     for (const app of ADULT_APPS) {
       for (const row of await this.stores[app].blocksMadeBy(userId)) {
-        const seen = byPerson.get(row.blockedId);
-        if (!seen || row.createdAt < seen.createdAt) {
-          byPerson.set(row.blockedId, {
-            sourceApp: row.sourceApp ?? seen?.sourceApp ?? null,
-            createdAt: row.createdAt,
-          });
+        let seen = byPerson.get(row.blockedId);
+        if (!seen) {
+          seen = { sourceApp: row.sourceApp, createdAt: row.createdAt, namesAtBlock: new Map() };
+          byPerson.set(row.blockedId, seen);
+        } else if (row.createdAt < seen.createdAt) {
+          seen.sourceApp = row.sourceApp ?? seen.sourceApp;
+          seen.createdAt = row.createdAt;
         } else if (!seen.sourceApp && row.sourceApp) {
           seen.sourceApp = row.sourceApp;
         }
+        seen.namesAtBlock.set(app, row.nameAtBlock);
       }
     }
     return byPerson;
   }
 
-  /** My blocks in the three apps, newest first, each person named in the asking app. */
+  /**
+   * My blocks in the three apps, newest first, each person named in the asking app by the name
+   * that app's row kept when the block was made (the current name only on a row with none kept;
+   * an empty one: no name there). Never another app's name.
+   */
   async blocks(userId: string, app: AdultApp): Promise<{ items: AdultBlockView[] }> {
     const byPerson = await this.blocksMade(userId);
-    const names = await this.stores[app].namesOf([...byPerson.keys()]);
+    const unnamed = [...byPerson.entries()]
+      .filter(([, row]) => (row.namesAtBlock.get(app) ?? null) === null)
+      .map(([blockedId]) => blockedId);
+    const current = await this.stores[app].namesOf(unnamed);
     return {
       items: [...byPerson.entries()]
         .toSorted(([, a], [, b]) => b.createdAt.getTime() - a.createdAt.getTime())
         .map(([blockedId, row]) => ({
           ref: blockRef(userId, blockedId),
-          name: names.get(blockedId) ?? null,
+          name: keptName(row.namesAtBlock.get(app), current.get(blockedId)),
           sourceApp: row.sourceApp,
           createdAt: row.createdAt.toISOString(),
         })),

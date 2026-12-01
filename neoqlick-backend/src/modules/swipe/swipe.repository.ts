@@ -23,6 +23,7 @@ import type {
 } from '../adult/adult-app-store.js';
 import { activeWhere } from '../adult/adult.repository.js';
 import { lockAccounts, lockPair } from '../adult/pair-lock.js';
+import { nameAtBlock } from '../adult/adult.rules.js';
 import { isSuspended } from './swipe-allowed.js';
 import type { PersonFacts } from './swipe-people.rules.js';
 import {
@@ -924,10 +925,25 @@ export class SwipeRepository implements AdultAppStore {
   readonly app = 'SWIPE' as const;
 
   /** A block (shared in the three 18+ apps), which also ends any match between them. */
-  async applyBlock(db: Db, blockerId: string, blockedId: string, sourceApp: AdultApp) {
+  async applyBlock(
+    db: Db,
+    blockerId: string,
+    blockedId: string,
+    sourceApp: AdultApp,
+    shownName?: string | null,
+  ) {
+    const profile = await db.swipeProfile.findUnique({
+      where: { userId: blockedId },
+      select: { nickname: true },
+    });
     await db.swipeBlock.upsert({
       where: { blockerId_blockedId: { blockerId, blockedId } },
-      create: { blockerId, blockedId, sourceApp },
+      create: {
+        blockerId,
+        blockedId,
+        sourceApp,
+        nameAtBlock: nameAtBlock(profile?.nickname, shownName),
+      },
       update: {},
     });
     await this.clearBetween(db, blockerId, blockedId);
@@ -1064,7 +1080,7 @@ export class SwipeRepository implements AdultAppStore {
     return this.prisma.swipeBlock.findMany({
       where: { blockerId: userId },
       orderBy: { createdAt: 'desc' },
-      select: { blockedId: true, sourceApp: true, createdAt: true },
+      select: { blockedId: true, sourceApp: true, createdAt: true, nameAtBlock: true },
     });
   }
 

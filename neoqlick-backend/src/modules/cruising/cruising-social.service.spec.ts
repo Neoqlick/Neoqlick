@@ -66,6 +66,8 @@ function build() {
   const repo = {
     findProfile: vi.fn().mockResolvedValue(profile()),
     findProfileByNickname: vi.fn().mockResolvedValue(other()),
+    blockedByKeptName: vi.fn().mockResolvedValue(null),
+    blockKeptNoName: vi.fn().mockResolvedValue(true),
     hiddenIds: vi.fn().mockResolvedValue([]),
     isBlockedBetween: vi.fn().mockResolvedValue(false),
     liveReviewsBy: vi.fn().mockResolvedValue([]),
@@ -812,9 +814,9 @@ describe('CruisingSocialService', () => {
       expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING');
     });
 
-    it('blocks a person by nickname', async () => {
+    it('blocks a person by nickname, keeping the nickname they were looking at', async () => {
       await t.service.block(ME, SECRET_NICKNAME);
-      expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING');
+      expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING', SECRET_NICKNAME);
     });
 
     it('does not block an unknown person or myself', async () => {
@@ -846,6 +848,23 @@ describe('CruisingSocialService', () => {
       );
       t.repo.findProfileByNickname.mockResolvedValue(null);
       await expect(t.service.unblock(ME, 'nobody')).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('lifts by the name the block kept, before any current name', async () => {
+      t.repo.blockedByKeptName.mockResolvedValue('kept-person');
+      await t.service.unblock(ME, 'old_name');
+      expect(t.repo.blockedByKeptName).toHaveBeenCalledWith(ME, 'old_name');
+      expect(t.safety.unblock).toHaveBeenCalledWith(ME, 'kept-person');
+      expect(t.repo.findProfileByNickname).not.toHaveBeenCalled();
+    });
+
+    it('lifts by the current name only a block that kept none', async () => {
+      t.repo.blockKeptNoName.mockResolvedValue(false);
+      await expect(t.service.unblock(ME, SECRET_NICKNAME)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(t.repo.blockKeptNoName).toHaveBeenCalledWith(ME, OTHER);
+      expect(t.safety.unblock).not.toHaveBeenCalled();
     });
   });
 
