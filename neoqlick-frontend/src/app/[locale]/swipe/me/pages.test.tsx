@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   cloneElement,
   isValidElement,
@@ -104,8 +105,16 @@ vi.mock('@/components/app/ActionForm', () => ({
   ActionForm: ({ action, children }: { action: { actionName: string }; children: ReactNode }) => (
     <form data-action={action.actionName}>{children}</form>
   ),
-  FormCheckbox: ({ name, hint }: { name: string; hint?: ReactNode }) => (
-    <div>
+  FormCheckbox: ({
+    name,
+    hint,
+    className,
+  }: {
+    name: string;
+    hint?: ReactNode;
+    className?: string;
+  }) => (
+    <div className={className}>
       <input type="checkbox" name={name} />
       {hint}
     </div>
@@ -181,6 +190,7 @@ vi.mock('@/components/swipe/MyPhotos', () => ({
   ),
 }));
 
+import { MyPhotos } from '@/components/swipe/MyPhotos';
 import SwipeMePage from './page';
 import SwipeMeBlockedPage from './blocked/page';
 import SwipeMeNotificationsPage from './notifications/page';
@@ -210,6 +220,20 @@ async function resolve(node: ReactNode): Promise<ReactNode> {
   return cloneElement(element, undefined, ...(Array.isArray(resolved) ? resolved : [resolved]));
 }
 const params = Promise.resolve({ locale: 'en' });
+
+/** The key React gives the first element of this type in a tree (null when there is none). */
+function keyOf(node: ReactNode, type: unknown): string | null | undefined {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = keyOf(child, type);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  if (!isValidElement<{ children?: ReactNode }>(node)) return undefined;
+  if (node.type === type) return node.key;
+  return keyOf(node.props.children, type);
+}
 
 async function home(tab?: string) {
   return strip(
@@ -259,6 +283,13 @@ beforeEach(() => {
 });
 
 describe('Swipe, My profile: the home', () => {
+  it('gives each tab its own photos grid, so one tab’s open dialog never carries over', async () => {
+    const tree = (tab?: string) =>
+      SwipeMePage({ params, searchParams: Promise.resolve(tab ? { tab } : {}) });
+    expect(keyOf(await tree(), MyPhotos)).toBe('photos');
+    expect(keyOf(await tree('album'), MyPhotos)).toBe('album');
+  });
+
   it('shows my card as others see it: ProfileView at level 2 with nothing blurred', async () => {
     const out = await home();
     expect(out.match(/<h1/g)).toHaveLength(1);
@@ -439,6 +470,18 @@ describe('Swipe, My profile: the sections', () => {
     },
   );
 
+  it('gives the checkboxes of Privacy, Notifications and “only my country” the touch-target class', async () => {
+    for (const Page of [SwipeMePrivacyPage, SwipeMeNotificationsPage, SwipeMeSearchPage]) {
+      const out = await page(Page as never);
+      expect(out).toMatch(/<div class="[^"]*check[^"]*"><input type="checkbox"/);
+    }
+    // And the style itself: 44 px on touch, only inside that class.
+    const css = readFileSync('src/components/swipe/SwipeMe.module.css', 'utf8');
+    expect(css).toMatch(
+      /@media \(pointer: coarse\) \{\s*\.check input\[type='checkbox'\] \{\s*width: 2\.75rem;\s*height: 2\.75rem;/,
+    );
+  });
+
   it('has one heading level 1 and the sub-navigation with the page current', async () => {
     const out = await page(SwipeMePrivacyPage as never);
     expect(out.match(/<h1/g)).toHaveLength(1);
@@ -463,9 +506,15 @@ describe('Swipe, My profile: the sections', () => {
     expect(out).toContain('data-max="5"');
   });
 
-  it('shows the age as not set when the card cannot be read', async () => {
+  it('leaves the age row out when the card cannot be read, and says "not set" only for no age', async () => {
     state.card = null;
-    expect(await page(SwipeMeProfilePage as never)).toContain('Swipe.me.shared.none');
+    const unread = await page(SwipeMeProfilePage as never);
+    expect(unread).not.toContain('Swipe.me.shared.age');
+    expect(unread).not.toContain('Swipe.me.shared.years');
+    state.card = { nickname: 'ana_88', age: null, photos: [], interests: [], verified: false };
+    const noAge = await page(SwipeMeProfilePage as never);
+    expect(noAge).toContain('Swipe.me.shared.age');
+    expect(noAge).toMatch(/Swipe\.me\.shared\.age<\/dt><dd>Swipe\.me\.shared\.none</);
   });
 
   it('What I look for: three genders as chips and the country hint pointing to the account', async () => {

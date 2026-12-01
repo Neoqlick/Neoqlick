@@ -31,6 +31,7 @@ export default async function SwipeMePrivacyPage({
           <input type="hidden" name="locale" value={locale} />
           <LeaveGuard message={t('leave')} />
           <FormCheckbox
+            className={styles.check}
             name="blurPhotos"
             label={t('privacy.blurPhotos')}
             hint={t('privacy.blurPhotosHint')}

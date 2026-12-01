@@ -128,12 +128,3 @@ export function focusAfterRemoval(index: number, remaining: number): number | nu
   if (remaining <= 0) return null;
   return Math.min(index, remaining - 1);
 }
-
-/** The ids and names of the fields of each form, which the action and the page share. */
-export const SWIPE_FIELDS = {
-  profile: ['bio', 'interests'],
-  search: ['seeking', 'ageMin', 'ageMax', 'sameCountry'],
-  privacy: ['blurPhotos'],
-  notifications: ['emailAlerts'],
-} as const;
-export type SwipeFormSection = keyof typeof SWIPE_FIELDS;

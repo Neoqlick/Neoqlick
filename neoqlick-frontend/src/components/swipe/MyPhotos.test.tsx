@@ -6,6 +6,8 @@ import type { MyPhoto } from '@/lib/api/swipe';
 import { MyPhotos } from './MyPhotos';
 
 const actions = vi.hoisted(() => ({
+  setPhotos: null as null | ((photos: MyPhoto[]) => void),
+  setView: null as null | ((view: { album?: boolean; canAdd?: boolean }) => void),
   remove: null as null | ((locale: string, id: string) => void),
   deleted: [] as string[],
   moved: [] as [string, boolean][],
@@ -64,13 +66,16 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
   async function render(initial: MyPhoto[], props: { canAdd?: boolean; album?: boolean } = {}) {
     function Harness() {
       const [photos, setPhotos] = useState(initial);
+      const [view, setView] = useState(props);
+      actions.setPhotos = setPhotos;
+      actions.setView = (change) => setView((now) => ({ ...now, ...change }));
       actions.remove = (_locale, id) => setPhotos((list) => list.filter((one) => one.id !== id));
       return (
         <MyPhotos
           locale="es"
           photos={photos}
-          album={props.album ?? false}
-          canAdd={props.canAdd ?? true}
+          album={view.album ?? false}
+          canAdd={view.canAdd ?? true}
           addNote={<p data-note>cannot add</p>}
           rules="What may be uploaded"
           uploadAction={upload}
@@ -239,5 +244,54 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
     );
     await act(async () => button('profileView.close').click());
     expect(document.activeElement).toBe(tiles()[0]);
+  });
+
+  it('does not open a dialog by itself in the other tab after a photo was moved there', async () => {
+    await render([photo('a'), photo('b')]);
+    await act(async () => tiles()[0]!.click());
+    await act(async () => button('photos.toAlbum').click());
+    await act(async () => {});
+    expect(dialog()).toBeNull();
+    // The page now shows the album, where the moved photo is: nothing opens.
+    await act(async () => {
+      actions.setPhotos?.([photo('a', { inAlbum: true })]);
+      actions.setView?.({ album: true });
+    });
+    expect(dialog()).toBeNull();
+  });
+
+  it('puts the focus on Cancel when Delete is pressed, and back on Delete when cancelled', async () => {
+    await render([photo('a')]);
+    await act(async () => tiles()[0]!.click());
+    await act(async () => button('photos.delete').click());
+    expect(document.activeElement).toBe(button('photos.cancel'));
+    await act(async () => button('photos.cancel').click());
+    expect(document.activeElement).toBe(button('photos.delete'));
+  });
+
+  it('says in one polite live region that a photo was deleted or moved', async () => {
+    await render([photo('a'), photo('b')]);
+    const region = () => container.querySelectorAll('[aria-live="polite"]');
+    expect(region()).toHaveLength(1);
+    expect(text(region()[0]!)).toBe('');
+    await act(async () => tiles()[0]!.click());
+    await act(async () => button('photos.toAlbum').click());
+    await act(async () => {});
+    expect(region()).toHaveLength(1);
+    expect(text(region()[0]!)).toContain('photos.moved');
+    await act(async () => tiles()[0]!.click());
+    await act(async () => button('photos.delete').click());
+    await act(async () => button('photos.deleteYes').click());
+    await act(async () => {});
+    expect(region()).toHaveLength(1);
+    expect(text(region()[0]!)).toContain('photos.deleted');
+  });
+
+  it('focuses the heading when the add dialog closes and there is no plus tile any more', async () => {
+    await render([photo('a')]);
+    await act(async () => tiles()[1]!.click());
+    await act(async () => actions.setView?.({ canAdd: false }));
+    await act(async () => button('profileView.close').click());
+    expect(document.activeElement).toBe(container.querySelector('p[tabindex="-1"]'));
   });
 });

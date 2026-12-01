@@ -210,17 +210,16 @@ export default async function SwipeMePage({ params, searchParams }: PageProps) {
         {photos === null ? (
           <p role="alert">{t('photos.loadError')}</p>
         ) : (
-          <>
-            <MyPhotos
-              locale={locale}
-              photos={inTab}
-              album={album}
-              canAdd={canAdd}
-              addNote={addNote}
-              rules={t('photos.rules')}
-              uploadAction={(album ? uploadAlbumPhotoAction : uploadPhotoAction).bind(null, locale)}
-            />
-          </>
+          <MyPhotos
+            key={tab}
+            locale={locale}
+            photos={inTab}
+            album={album}
+            canAdd={canAdd}
+            addNote={addNote}
+            rules={t('photos.rules')}
+            uploadAction={(album ? uploadAlbumPhotoAction : uploadPhotoAction).bind(null, locale)}
+          />
         )}
       </section>
 

@@ -33,7 +33,14 @@ type MyPhotosProps = {
   uploadAction: (formData: FormData) => Promise<UploadResult>;
 };
 
-type Open = { kind: 'photo'; id: string } | { kind: 'add' } | null;
+type Open =
+  // `index` is where the photo was in the list when it was opened.
+  | { kind: 'photo'; id: string; index: number }
+  | { kind: 'add' }
+  // The open photo left the list: its dialog is closed, and the focus goes to `index` (a photo)
+  // or, without one, to the plus tile or the heading.
+  | { kind: 'gone'; index: number | null }
+  | null;
 
 /**
  * My photos as a grid of three: each tile opens its photo in a dialog with its state, its
@@ -55,32 +62,36 @@ export function MyPhotos({
   const tiles = useRef(new Map<string, HTMLButtonElement>());
   const addTile = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLParagraphElement>(null);
-  const lastIndex = useRef(-1);
-  // The photo whose leaving was already answered with a move of the focus.
-  const handled = useRef<string | null>(null);
+  // What the person asked for, so it can be said once the photo is gone.
+  const [intent, setIntent] = useState<'deleted' | 'moved'>('moved');
+  const focused = useRef<Open>(null);
+  const [announcement, setAnnouncement] = useState('');
   const opened = open?.kind === 'photo' ? photos.find((photo) => photo.id === open.id) : undefined;
   const stale = open?.kind === 'photo' && !opened;
 
-  // Where the open photo is, so that its place is known once it has left the list.
+  // A photo that left the list (deleted, or moved to the other tab) takes its dialog with it for
+  // good, so it cannot open again by itself when the list changes (the moved photo is in the
+  // other tab). The focus then goes to the photo that took its place, else the one before, else
+  // the add tile.
+  if (stale) {
+    setOpen({ kind: 'gone', index: focusAfterRemoval(open.index, photos.length) });
+    setAnnouncement(t(intent));
+  }
   useEffect(() => {
-    if (opened) lastIndex.current = photos.indexOf(opened);
-  }, [opened, photos]);
-
-  // A photo that left the list (deleted, or moved to the other tab) takes its dialog with it, and
-  // the focus goes to the photo that took its place, else the one before, else the add tile.
-  useEffect(() => {
-    if (!open || open.kind !== 'photo' || !stale || handled.current === open.id) return;
-    handled.current = open.id;
-    const index = focusAfterRemoval(lastIndex.current, photos.length);
+    if (open?.kind !== 'gone' || focused.current === open) return;
+    focused.current = open;
     const target =
-      index === null ? (addTile.current ?? heading.current) : tiles.current.get(photos[index]!.id);
+      open.index === null
+        ? (addTile.current ?? heading.current)
+        : tiles.current.get(photos[open.index]!.id);
     requestAnimationFrame(() => target?.focus());
-  }, [stale, open, photos]);
+  }, [open, photos]);
 
-  function close(returnTo?: HTMLElement | null) {
+  function close(returnTo: () => HTMLElement | null | undefined) {
     setOpen(null);
-    // After the dialog has closed, so the browser's own return of the focus doesn't win.
-    requestAnimationFrame(() => returnTo?.focus());
+    // After the dialog has closed, so the browser's own return of the focus doesn't win; and to
+    // the heading when what opened it is gone (the plus tile once the limit is reached).
+    requestAnimationFrame(() => (returnTo() ?? heading.current)?.focus());
   }
 
   return (
@@ -98,7 +109,7 @@ export function MyPhotos({
                 else tiles.current.delete(photo.id);
               }}
               className={styles.tile}
-              onClick={() => setOpen({ kind: 'photo', id: photo.id })}
+              onClick={() => setOpen({ kind: 'photo', id: photo.id, index })}
             >
               {showsImage(photo) ? (
                 // oxlint-disable-next-line nextjs/no-img-element -- private image through the BFF route
@@ -139,23 +150,33 @@ export function MyPhotos({
         ) : null}
       </ul>
       {canAdd ? null : addNote}
+      <output aria-live="polite" className="visually-hidden">
+        {announcement}
+      </output>
 
       {opened ? (
         <ProfileDialog
           labelledBy="my-photo-title"
-          onClose={() => close(tiles.current.get(opened.id))}
+          onClose={() => close(() => tiles.current.get(opened.id))}
         >
           <PhotoDetails
             key={opened.id}
             locale={locale}
             photo={opened}
             number={photos.indexOf(opened) + 1}
-            onGone={() => close(tiles.current.get(opened.id))}
+            onIntent={(kind) => {
+              setIntent(kind);
+              setAnnouncement('');
+            }}
+            onGone={() => {
+              setAnnouncement(t(intent));
+              close(() => tiles.current.get(opened.id));
+            }}
           />
         </ProfileDialog>
       ) : null}
       {open?.kind === 'add' ? (
-        <ProfileDialog labelledBy="my-photo-add" onClose={() => close(addTile.current)}>
+        <ProfileDialog labelledBy="my-photo-add" onClose={() => close(() => addTile.current)}>
           <h2 id="my-photo-add" className={styles.dialogTitle}>
             {album ? t('addToAlbum') : t('add')}
           </h2>
@@ -178,16 +199,27 @@ function PhotoDetails({
   locale,
   photo,
   number,
+  onIntent,
   onGone,
 }: {
   locale: SiteLocale;
   photo: MyPhoto;
   number: number;
+  onIntent: (kind: 'deleted' | 'moved') => void;
   onGone: () => void;
 }) {
   const t = useTranslations('Swipe.me.photos');
   const tu = useTranslations('Swipe.upload');
   const [confirming, setConfirming] = useState(false);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  // Pressing Delete takes its button away: the focus goes to Cancel, and back on Cancel.
+  const focusAfter = useRef<'cancel' | 'delete' | null>(null);
+  useEffect(() => {
+    if (focusAfter.current === 'cancel') cancelButton.current?.focus();
+    if (focusAfter.current === 'delete') deleteButton.current?.focus();
+    focusAfter.current = null;
+  }, [confirming]);
   const status = t(`status.${photo.status}`);
 
   return (
@@ -231,6 +263,7 @@ function PhotoDetails({
           action={movePhotoAction.bind(null, locale, photo.id, !photo.inAlbum)}
           label={photo.inAlbum ? t('toPublic') : t('toAlbum')}
           pending={t('moving')}
+          onSubmit={() => onIntent('moved')}
           onDone={onGone}
         />
       )}
@@ -243,15 +276,32 @@ function PhotoDetails({
               label={t('deleteYes')}
               pending={t('deleting')}
               danger
+              onSubmit={() => onIntent('deleted')}
               onDone={onGone}
             />
-            <button type="button" className={styles.secondary} onClick={() => setConfirming(false)}>
+            <button
+              ref={cancelButton}
+              type="button"
+              className={styles.secondary}
+              onClick={() => {
+                focusAfter.current = 'delete';
+                setConfirming(false);
+              }}
+            >
               {t('cancel')}
             </button>
           </div>
         </fieldset>
       ) : (
-        <button type="button" className={styles.secondary} onClick={() => setConfirming(true)}>
+        <button
+          ref={deleteButton}
+          type="button"
+          className={styles.secondary}
+          onClick={() => {
+            focusAfter.current = 'cancel';
+            setConfirming(true);
+          }}
+        >
           {t('delete')}
         </button>
       )}
@@ -265,12 +315,14 @@ function PhotoAction({
   label,
   pending,
   danger = false,
+  onSubmit,
   onDone,
 }: {
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
   label: string;
   pending: string;
   danger?: boolean;
+  onSubmit: () => void;
   onDone: () => void;
 }) {
   const [state, run, isPending] = useActionState(action, initialFormState);
@@ -283,7 +335,7 @@ function PhotoAction({
     if (done) latest.current();
   }, [done]);
   return (
-    <form action={run} className={styles.action}>
+    <form action={run} onSubmit={onSubmit} className={styles.action}>
       {state.status === 'error' && state.message ? (
         <Alert tone="error">{state.message}</Alert>
       ) : null}

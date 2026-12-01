@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({
   updateMe: vi.fn(),
 }));
 vi.mock('@/lib/api/auth', () => api);
-const swipe = vi.hoisted(() => ({ getSwipeStatus: vi.fn(), saveSwipeProfile: vi.fn() }));
+const swipe = vi.hoisted(() => ({ patchSwipeProfile: vi.fn() }));
 vi.mock('@/lib/api/swipe', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api/swipe')>()),
   ...swipe,
@@ -43,6 +43,7 @@ function form(fields: Record<string, string> = {}): FormData {
 const idle = { status: 'idle' } as const;
 
 beforeEach(() => {
+  swipe.patchSwipeProfile.mockReset().mockResolvedValue({});
   api.updateAccountProfile.mockReset();
 });
 
@@ -136,13 +137,28 @@ describe('a change refused because Now is on (409 NOW_ACTIVE)', () => {
   });
 
   it('says it too when the form only sends Swipe’s emails or the language', async () => {
-    swipe.getSwipeStatus.mockResolvedValue({ profile: { seeking: [], interests: [] } });
-    swipe.saveSwipeProfile.mockRejectedValueOnce(nowActive());
+    swipe.patchSwipeProfile.mockRejectedValueOnce(nowActive());
     const state = await swipeNotificationsAction('es', idle, form({ emailAlerts: 'on' }));
     expect(state).toEqual({ status: 'error', message: 'AccountSite.profile.nowActive' });
     api.updateMe.mockRejectedValueOnce(nowActive());
     expect((await emailLanguageAction('es', idle, form({ emailLocale: 'en' }))).message).toBe(
       'AccountSite.profile.nowActive',
     );
+  });
+
+  it('Swipe’s emails send only emailAlerts, with PATCH, and the generic error when there is none', async () => {
+    expect((await swipeNotificationsAction('es', idle, form({ emailAlerts: 'on' }))).status).toBe(
+      'success',
+    );
+    await swipeNotificationsAction('es', idle, form());
+    expect(swipe.patchSwipeProfile.mock.calls).toEqual([
+      [{ emailAlerts: true }],
+      [{ emailAlerts: false }],
+    ]);
+    swipe.patchSwipeProfile.mockRejectedValueOnce(new ApiError(404, { code: 'NOT_FOUND' }));
+    expect(await swipeNotificationsAction('es', idle, form({ emailAlerts: 'on' }))).toEqual({
+      status: 'error',
+      message: 'Common.genericError',
+    });
   });
 });

@@ -4,8 +4,7 @@ import { profileAction as cruisingProfile } from './cruising/actions';
 
 const api = vi.hoisted(() => ({
   updateCruisingProfile: vi.fn(),
-  saveSwipeProfile: vi.fn(),
-  getSwipeStatus: vi.fn(),
+  patchSwipeProfile: vi.fn(),
 }));
 vi.mock('@/lib/api/cruising', async (original) => ({
   ...(await original<object>()),
@@ -13,8 +12,7 @@ vi.mock('@/lib/api/cruising', async (original) => ({
 }));
 vi.mock('@/lib/api/swipe', async (original) => ({
   ...(await original<object>()),
-  saveSwipeProfile: api.saveSwipeProfile,
-  getSwipeStatus: api.getSwipeStatus,
+  patchSwipeProfile: api.patchSwipeProfile,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({
@@ -38,30 +36,14 @@ const idle = { status: 'idle' } as const;
 
 beforeEach(() => {
   api.updateCruisingProfile.mockReset().mockResolvedValue({});
-  api.saveSwipeProfile.mockReset().mockResolvedValue({});
-  api.getSwipeStatus.mockReset();
+  api.patchSwipeProfile.mockReset().mockResolvedValue({});
 });
 
 describe('gender and country belong to the account', () => {
   it('Swipe’s e-mail switch sends neither', async () => {
-    api.getSwipeStatus.mockResolvedValue({
-      profile: {
-        nickname: 'neo_q',
-        gender: 'WOMAN',
-        country: 'AL',
-        seeking: [],
-        interests: [],
-        bio: null,
-        ageMin: 18,
-        ageMax: 99,
-        sameCountry: false,
-        emailAlerts: false,
-        blurPhotos: false,
-      },
-    });
     const state = await swipeNotificationsAction('es', idle, form({ emailAlerts: 'on' }));
     expect(state.status).toBe('success');
-    const sent = api.saveSwipeProfile.mock.calls[0]![0] as Record<string, unknown>;
+    const sent = api.patchSwipeProfile.mock.calls[0]![0] as Record<string, unknown>;
     expect(sent.emailAlerts).toBe(true);
     expect(sent).not.toHaveProperty('gender');
     expect(sent).not.toHaveProperty('country');

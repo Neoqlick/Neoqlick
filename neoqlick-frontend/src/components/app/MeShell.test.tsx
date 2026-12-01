@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { ComponentProps } from 'react';
 import { renderToStaticMarkup as renderMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -64,5 +65,10 @@ describe('the shell of "My profile"', () => {
   it('knows nothing of any app: no Cruising names, no state', () => {
     const html = render(<MeShell title="x">y</MeShell>);
     expect(html).not.toMatch(/cruising|swipe|videochat/i);
+  });
+
+  it('draws the way-back arrow as decoration: its alternative text is empty', () => {
+    const css = readFileSync('src/components/app/MeShell.module.css', 'utf8');
+    expect(css).toContain("content: '‹' / '';");
   });
 });

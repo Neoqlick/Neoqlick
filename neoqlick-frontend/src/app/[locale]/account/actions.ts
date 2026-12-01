@@ -9,11 +9,10 @@ import { updateAccountProfile, updateMe, type AccountGender } from '@/lib/api/au
 import { isCountry } from '@/lib/videochat-options';
 import { sharedChange } from '@/lib/shared-profile';
 import { birthDateSchema } from '@/lib/schemas/auth';
-import { SWIPE_GENDERS } from '@/lib/api/swipe';
+import { patchSwipeProfile, SWIPE_GENDERS } from '@/lib/api/swipe';
 import { setCruisingVisits } from '@/lib/api/cruising-notifications';
 import { updateCruisingProfile } from '@/lib/api/cruising';
 import { isApiError, isNowActive } from '@/lib/api/errors';
-import { getSwipeStatus, saveSwipeProfile } from '@/lib/api/swipe';
 import { setVideochatPeakAlerts } from '@/lib/api/videochat';
 import { formBoolean, formString, type FormState } from '@/lib/forms';
 
@@ -129,28 +128,18 @@ export async function cruisingNotificationsAction(
 }
 
 /**
- * Swipe's emails: its profile is sent back as it is, with only `emailAlerts` changed. Gender and
- * country are the account's: they are not sent, so this form can never wipe them.
+ * Swipe's emails: only `emailAlerts` is sent (PATCH), so this form can never rewrite or wipe the
+ * rest of the profile. An API without PATCH says the generic error: the profile is never sent
+ * whole instead.
  */
 export async function swipeNotificationsAction(
   locale: AppLocale,
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  return done(locale, async () => {
-    const { profile } = await getSwipeStatus();
-    if (!profile) return;
-    await saveSwipeProfile({
-      seeking: profile.seeking,
-      interests: profile.interests,
-      bio: profile.bio,
-      ageMin: profile.ageMin,
-      ageMax: profile.ageMax,
-      sameCountry: profile.sameCountry,
-      emailAlerts: formBoolean(formData, 'emailAlerts'),
-      blurPhotos: profile.blurPhotos,
-    });
-  });
+  return done(locale, () =>
+    patchSwipeProfile({ emailAlerts: formBoolean(formData, 'emailAlerts') }),
+  );
 }
 
 /** The video chat's peak time alerts. */

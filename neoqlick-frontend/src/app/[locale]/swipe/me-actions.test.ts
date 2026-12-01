@@ -10,22 +10,16 @@ import {
 
 const api = vi.hoisted(() => ({
   patched: [] as unknown[],
-  put: [] as unknown[],
   answer: (async () => ({})) as () => Promise<unknown>,
   patchSwipeProfile: async (body: unknown) => {
     api.patched.push(body);
     return api.answer();
-  },
-  saveSwipeProfile: async (body: unknown) => {
-    api.put.push(body);
-    return {};
   },
   revalidated: [] as unknown[][],
 }));
 vi.mock('@/lib/api/swipe', async (original) => ({
   ...(await original<object>()),
   patchSwipeProfile: api.patchSwipeProfile,
-  saveSwipeProfile: api.saveSwipeProfile,
   deleteSwipePhoto: async () => api.answer(),
 }));
 vi.mock('next/cache', () => ({
@@ -59,7 +53,6 @@ function fail(status: number, problem: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   api.patched.length = 0;
-  api.put.length = 0;
   api.revalidated.length = 0;
   api.answer = async () => ({});
 });
@@ -72,6 +65,14 @@ describe('each section sends all the fields of its own and none of another’s',
     );
     expect(state.status).toBe('success');
     expect(api.patched).toEqual([{ bio: 'Hola', interests: ['music', 'travel'] }]);
+  });
+
+  it('Edit profile: a line break counts one, so 160 characters with a break are kept, and as LF', async () => {
+    const typed = `${'a'.repeat(79)}\r\n${'b'.repeat(80)}`;
+    expect(typed.length).toBe(161);
+    const state = await profileSectionAction(idle, form({ bio: typed }));
+    expect(state.status).toBe('success');
+    expect(api.patched).toEqual([{ bio: `${'a'.repeat(79)}\n${'b'.repeat(80)}`, interests: [] }]);
   });
 
   it('Edit profile: an empty sentence clears it (null), and no interests is an empty list', async () => {
@@ -121,15 +122,6 @@ describe('each section sends all the fields of its own and none of another’s',
         expect(body).not.toHaveProperty(field);
       }
     }
-  });
-
-  it('never sends the whole profile with PUT, not even when the API has no PATCH', async () => {
-    fail(404);
-    await profileSectionAction(idle, form({ bio: 'x' }));
-    await searchSectionAction(idle, form({ ageMin: '18', ageMax: '99' }));
-    await privacySectionAction(idle, form());
-    await notificationsSectionAction(idle, form());
-    expect(api.put).toEqual([]);
   });
 
   it('refreshes the home, its sections and the card with the layout', async () => {

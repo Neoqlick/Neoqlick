@@ -52,6 +52,9 @@ export function LeaveGuard({ message }: { message: string }) {
       if (!window.confirm(message)) {
         event.preventDefault();
         event.stopPropagation();
+      } else {
+        // They chose to leave: the page is left as it is, so the browser must not ask again.
+        clean.current = formSnapshot(form);
       }
     };
     window.addEventListener('beforeunload', onUnload);

@@ -68,6 +68,7 @@ export default async function SwipeMeSearchPage({
             <p className={styles.hint}>{t('search.agesHint')}</p>
           </fieldset>
           <FormCheckbox
+            className={styles.check}
             name="sameCountry"
             label={t('search.sameCountry')}
             hint={

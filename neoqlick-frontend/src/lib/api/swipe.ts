@@ -50,21 +50,6 @@ export type SwipeProfile = {
   blurPhotos: boolean;
 };
 
-/** Swipe's profile settings; the name and the age are the account's (architecture 5.5). */
-export type SwipeProfileInput = {
-  /** Gender and country are the account's: left out, they stay as they are (architecture 5.5). */
-  gender?: SwipeGender | null;
-  seeking: SwipeGender[];
-  interests: Interest[];
-  bio: string | null;
-  country?: string | null;
-  ageMin: number;
-  ageMax: number;
-  sameCountry: boolean;
-  emailAlerts: boolean;
-  blurPhotos: boolean;
-};
-
 /**
  * One section of the profile (`PATCH /swipe/profile`): additive, every field optional. Absent is
  * unchanged; `null` clears only `bio`. A form sends all the fields of its own section and none of
@@ -304,10 +289,6 @@ export function onboardSwipe(input: {
   termsVersion: string;
 }) {
   return apiFetch<SwipeStatus>('/swipe/me', { method: 'PUT', body: input, auth: 'required' });
-}
-
-export function saveSwipeProfile(input: SwipeProfileInput) {
-  return apiFetch<SwipeStatus>('/swipe/profile', { method: 'PUT', body: input, auth: 'required' });
 }
 
 /** One section of my profile; the API answers 404 when it is older than this page. */
