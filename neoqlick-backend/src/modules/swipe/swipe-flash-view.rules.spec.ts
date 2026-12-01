@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   hashToken,
   isTokenShaped,
@@ -70,6 +70,17 @@ describe('the opens of an hour', () => {
     for (let i = 0; i < OPENS_PER_HOUR; i += 1) counter.take('a', at(i));
     expect(counter.take('a', at(100))).toBe(false);
     expect(counter.take('b', at(100))).toBe(true);
+  });
+
+  it('looks for members to forget at most once a minute, not at every open', () => {
+    const counter = new OpenCounter();
+    const prune = vi.spyOn(counter, 'prune');
+    counter.take('a', at(0));
+    counter.take('a', at(10_000));
+    counter.take('b', at(59_999));
+    expect(prune).toHaveBeenCalledTimes(1);
+    counter.take('b', at(60_000));
+    expect(prune).toHaveBeenCalledTimes(2);
   });
 
   it('forgets members with nothing in the hour', () => {

@@ -107,7 +107,7 @@ export class AccountRepository {
    * What the platform keeps about the person (GDPR access and portability): their own records in
    * the three apps.
    */
-  async export(userId: string) {
+  async export(userId: string, options: { flashOpen?: boolean } = {}) {
     const p = this.prisma;
     const [
       user,
@@ -516,7 +516,9 @@ export class AccountRepository {
       }),
     ]);
     // The Flashes the person opened that they could open now (never who opened theirs, never a time).
-    const swipeFlashesOpened = swipe ? await this.openedFlashes(userId, swipe) : [];
+    // Only while Flash is open to the person, as everything else of Flash.
+    const swipeFlashesOpened =
+      swipe && options.flashOpen ? await this.openedFlashes(userId, swipe) : [];
     // Architecture 4.16: what the three 18+ apps share (never the verification photo).
     const blockSelect = {
       where: { blockerId: userId },

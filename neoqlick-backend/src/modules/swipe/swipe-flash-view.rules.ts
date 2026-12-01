@@ -8,8 +8,8 @@ export const TOKEN_EXPIRES_IN = TOKEN_TTL_MS / 1000;
 /** Opens a member may make in an hour, any outcome after the body is checked (in memory). */
 export const OPENS_PER_HOUR = 60;
 const HOUR_MS = 60 * 60 * 1000;
-/** Above this many members in memory, the ones with nothing in the last hour are forgotten. */
-const MAX_TRACKED_MEMBERS = 5_000;
+/** The members with nothing in the last hour are forgotten at most this often. */
+const PRUNE_EVERY_MS = 60_000;
 
 /** What a token looks like: 32 random bytes in base64url. Anything else is not one. */
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -34,10 +34,14 @@ export const isUuid = (value: string): boolean => UUID_PATTERN.test(value);
  */
 export class OpenCounter {
   private readonly opens = new Map<string, number[]>();
+  private prunedAt = 0;
 
   /** Counts an open and returns true, or returns false (and counts nothing) when over the limit. */
   take(memberId: string, now: Date, limit = OPENS_PER_HOUR): boolean {
-    if (this.opens.size > MAX_TRACKED_MEMBERS) this.prune(now);
+    if (now.getTime() - this.prunedAt >= PRUNE_EVERY_MS) {
+      this.prunedAt = now.getTime();
+      this.prune(now);
+    }
     const since = now.getTime() - HOUR_MS;
     const recent = (this.opens.get(memberId) ?? []).filter((at) => at > since);
     if (recent.length >= limit) {

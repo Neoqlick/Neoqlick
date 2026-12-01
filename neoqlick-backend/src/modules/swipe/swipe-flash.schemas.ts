@@ -16,9 +16,9 @@ export type PublishFlashInput = z.infer<typeof publishFlashSchema>;
  * the service's to answer with the one 404, never a 400 that would tell a garbage id from a missing
  * Flash.
  */
-export const flashIdParamSchema = z.object({ id: z.string().max(128) });
+export const flashIdParamSchema = z.object({ id: z.string() });
 export type FlashIdParam = z.infer<typeof flashIdParamSchema>;
-export const flashTokenParamSchema = z.object({ token: z.string().max(512) });
+export const flashTokenParamSchema = z.object({ token: z.string() });
 export type FlashTokenParam = z.infer<typeof flashTokenParamSchema>;
 
 /**

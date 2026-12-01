@@ -169,6 +169,23 @@ describe('Flash: opening and serving under the locks (e2e)', () => {
       expect((await h.file(viewer, opened.body.token)).status).toBe(404);
     });
 
+    for (const who of ['author', 'viewer'] as const) {
+      it(`open first: the deletion of the ${who} waits for the opening, which gets its token, and then goes through`, async () => {
+        const { viewer, author, flash } = await trio();
+        await h.prisma.swipeFlashView.create({ data: { flashId: flash.id, viewerId: viewer.id } });
+        const held = await h.holdView(flash.id, viewer.id);
+        const opening = start(h.open(viewer, flash.id));
+        await h.waiting(1);
+        const target = who === 'author' ? author : viewer;
+        const deleting = Promise.resolve(h.prisma.user.delete({ where: { id: target.id } }));
+        await h.waiting(2);
+        held.release();
+        await held.finished;
+        expect([(await opening).status, (await deleting).id]).toEqual([200, target.id]);
+        expect(await h.prisma.swipeFlashView.count({ where: { flashId: flash.id } })).toBe(0);
+      });
+    }
+
     it('block first: the opening waits for the pair and is a 404 with no row', async () => {
       const { viewer, author, flash } = await trio();
       const held = await h.holdPair(viewer.id, author.id, async (tx) => {

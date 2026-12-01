@@ -33,6 +33,8 @@ import { FlashStorage } from './swipe.storage.js';
 const clock = (at: Date | undefined): Date => at ?? new Date();
 
 const MINUTE_MS = 60_000;
+/** The views of what ended are deleted in passes of a batch: a busy hour leaves many more rows than Flashes. */
+export const VIEW_MAX_BATCHES = 50;
 const HOUR_MS = 60 * MINUTE_MS;
 
 /** `expireFlashes`, `flashCatchUp` and `socialCleanup`: first run after the start, then every ... */
@@ -292,7 +294,7 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
    * reaches the other phases.
    */
   private async deleteEndedViews(at: Date | undefined, counts: JobCounts): Promise<void> {
-    for (let batch = 0; batch < JOB_MAX_BATCHES; batch += 1) {
+    for (let batch = 0; batch < VIEW_MAX_BATCHES; batch += 1) {
       const deleted = await this.repository.deleteEndedViews(clock(at), JOB_BATCH);
       if (deleted > 0) counts.views = (counts.views ?? 0) + deleted;
       if (deleted < JOB_BATCH) return;

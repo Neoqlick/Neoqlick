@@ -2,7 +2,10 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SwipeFlashLifeRepository } from '../src/modules/swipe/swipe-flash-life.repository.js';
-import { SwipeFlashLifeService } from '../src/modules/swipe/swipe-flash-life.service.js';
+import {
+  SwipeFlashLifeService,
+  VIEW_MAX_BATCHES,
+} from '../src/modules/swipe/swipe-flash-life.service.js';
 import { JOB_BATCH, JOB_MAX_BATCHES } from '../src/modules/swipe/swipe-flash.rules.js';
 import { bootFlash, HOUR, type FlashData, type FlashHarness } from './flash-harness.js';
 
@@ -169,7 +172,7 @@ describe('Flash: the views of what ended (e2e)', () => {
   });
 
   describe('in batches', () => {
-    it('deletes at most a batch for each of the batches of a run, and the next run takes the rest', async () => {
+    it('takes more rows in one run than the ordinary cap of a job: a busy hour has many views for each Flash', async () => {
       const owner = await h.member();
       const viewer = await h.member();
       const total = JOB_BATCH * JOB_MAX_BATCHES + 7;
@@ -196,11 +199,8 @@ describe('Flash: the views of what ended (e2e)', () => {
         data: rows.map((row) => ({ flashId: row.id, viewerId: viewer.id })),
       });
       const mine = { viewerId: viewer.id };
-      const first = await life.expireFlashes();
-      expect(first.views).toBe(JOB_BATCH * JOB_MAX_BATCHES);
-      expect(await h.prisma.swipeFlashView.count({ where: mine })).toBe(7);
-      const second = await life.expireFlashes();
-      expect(second.views).toBe(7);
+      // More than the five batches of the other phases: this phase counts by passes of its own.
+      expect((await life.expireFlashes()).views).toBe(total);
       expect(await h.prisma.swipeFlashView.count({ where: mine })).toBe(0);
       // Nothing to do: nothing counted.
       expect((await life.expireFlashes()).views).toBeUndefined();
@@ -216,8 +216,8 @@ describe('Flash: the views of what ended (e2e)', () => {
       expect(spy).toHaveBeenCalledTimes(2);
       spy.mockClear();
       spy.mockResolvedValue(JOB_BATCH);
-      expect((await life.expireFlashes()).views).toBe(JOB_BATCH * JOB_MAX_BATCHES);
-      expect(spy).toHaveBeenCalledTimes(JOB_MAX_BATCHES);
+      expect((await life.expireFlashes()).views).toBe(JOB_BATCH * VIEW_MAX_BATCHES);
+      expect(spy).toHaveBeenCalledTimes(VIEW_MAX_BATCHES);
     });
   });
 

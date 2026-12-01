@@ -5,6 +5,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { SwipeProfile } from '../../generated/prisma/client.js';
@@ -39,6 +40,7 @@ export interface OpenView {
 @Injectable()
 export class SwipeFlashViewService {
   private readonly opens = new OpenCounter();
+  private readonly logger = new Logger(SwipeFlashViewService.name);
 
   constructor(
     private readonly views: SwipeFlashViewRepository,
@@ -127,7 +129,11 @@ export class SwipeFlashViewService {
     const head = await this.views.tokenHead(hash);
     if (!head || head.viewerId !== userId || !head.storageKey) throw new NotFoundException();
     const bytes = await this.storage.readAll(head.storageKey);
-    if (!bytes) throw new NotFoundException();
+    if (!bytes) {
+      // Missing or unreadable (EIO, EACCES): the one 404, and a line that names nothing.
+      this.logger.warn('A Flash file could not be read');
+      throw new NotFoundException();
+    }
     if (!(await this.views.serve(userId, hash, head.storageKey, at))) throw new NotFoundException();
     return bytes;
   }
