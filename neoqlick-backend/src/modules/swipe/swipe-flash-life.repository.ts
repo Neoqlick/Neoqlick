@@ -17,7 +17,13 @@ import {
   type FlashFacts,
 } from './swipe-flash.rules.js';
 import { notSuspended } from './swipe.repository.js';
-import { matchedBranch, restBranch, type CircleViewer } from './swipe-flash.viewable.js';
+import {
+  listedViewerWhere,
+  matchedBranch,
+  restBranch,
+  type CircleViewer,
+} from './swipe-flash.viewable.js';
+import { viewerRef, type ReactionKind } from './swipe-flash-view.rules.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -155,8 +161,11 @@ export class SwipeFlashLifeRepository {
     );
   }
 
-  /** The author's own Flashes, newest first (rows live 30 days after the end). */
-  mine(ownerId: string, take: number) {
+  /**
+   * The author's own Flashes, newest first (rows live 30 days after the end), each with how many
+   * people are in its list: the very filter the list reads, counted in the same query.
+   */
+  mine(ownerId: string, take: number, now: Date) {
     return this.prisma.swipeFlash.findMany({
       where: { ownerId },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
@@ -170,8 +179,81 @@ export class SwipeFlashLifeRepository {
         expiresAt: true,
         endedAt: true,
         hiddenCause: true,
+        _count: {
+          select: { views: { where: { flash: { ownerId }, ...listedViewerWhere(ownerId, now) } } },
+        },
       },
     });
+  }
+
+  /**
+   * Whether the author is in good standing for their list (R4 of the design): an active account
+   * with no shared suspension in force, with a Swipe profile that has a username and is not
+   * suspended. The terms and the verification are not asked: the list is theirs on old terms too.
+   */
+  async authorInStanding(userId: string, now: Date, db: Db = this.prisma): Promise<boolean> {
+    const user = await db.user.findUnique({
+      where: { id: userId },
+      select: {
+        isActive: true,
+        adultSuspensions: { where: activeWhere(now), take: 1, select: { id: true } },
+        swipeProfile: { select: { nickname: true, suspendedAt: true, suspendedUntil: true } },
+      },
+    });
+    if (!user?.isActive || user.adultSuspensions.length > 0) return false;
+    return !!user.swipeProfile?.nickname && !isSuspended(user.swipeProfile, now);
+  }
+
+  /**
+   * The author's list of one Flash, a page of it: null for everything but their own Flash that is
+   * `LIVE`, in time and whose author is in standing. The people are the ones of `listedViewerWhere`,
+   * by the name they opened it with (never their current one), then by id; their reactions come in
+   * one more query for the whole page, so the number of queries never depends on the number of people.
+   */
+  async viewersOf(
+    ownerId: string,
+    flashId: string,
+    now: Date,
+    skip: number,
+    take: number,
+  ): Promise<{
+    total: number;
+    items: { ref: string; nickname: string; reaction: ReactionKind | null }[];
+  } | null> {
+    // One snapshot for the whole page: the Flash, the author's standing, the number, the page and the
+    // reactions are read together, so the number is the length of the list that is shown.
+    return this.prisma.$transaction(
+      async (tx) => {
+        const flash = await tx.swipeFlash.findFirst({
+          where: { id: flashId, ownerId, status: 'LIVE', expiresAt: { gt: now } },
+          select: { id: true },
+        });
+        if (!flash || !(await this.authorInStanding(ownerId, now, tx))) return null;
+        const where = { flashId: flash.id, ...listedViewerWhere(ownerId, now) };
+        const total = await tx.swipeFlashView.count({ where });
+        const page = await tx.swipeFlashView.findMany({
+          where,
+          orderBy: [{ viewerName: 'asc' }, { viewerId: 'asc' }],
+          skip,
+          take,
+          select: { viewerId: true, viewerName: true },
+        });
+        const reactions = await tx.swipeFlashReaction.findMany({
+          where: { flashId: flash.id, userId: { in: page.map((row) => row.viewerId) } },
+          select: { userId: true, kind: true },
+        });
+        const kinds = new Map(reactions.map((row) => [row.userId, row.kind]));
+        return {
+          total,
+          items: page.map((row) => ({
+            ref: viewerRef(flash.id, row.viewerId),
+            nickname: row.viewerName ?? '',
+            reaction: kinds.get(row.viewerId) ?? null,
+          })),
+        };
+      },
+      { isolationLevel: 'RepeatableRead', maxWait: 10_000, timeout: 15_000 },
+    );
   }
 
   // ---- Candidates for the jobs -------------------------------------------------------------------
@@ -324,6 +406,29 @@ export class SwipeFlashLifeRepository {
       DELETE FROM swipe_flash_views v
       USING due
       WHERE v.flash_id = due.flash_id AND v.viewer_id = due.viewer_id`;
+  }
+
+  /**
+   * Deletes up to `take` reactions of Flashes that ended, by the same test as their views and in
+   * the same way: one statement that locks only the reaction rows, skips the ones somebody holds
+   * and waits for nobody.
+   */
+  async deleteEndedReactions(now: Date, take: number): Promise<number> {
+    return this.prisma.$executeRaw`
+      WITH due AS (
+        SELECT r.flash_id, r.user_id
+        FROM swipe_flash_reactions r
+        JOIN swipe_flashes f ON f.id = r.flash_id
+        WHERE f.status = 'EXPIRED'
+           OR f.expires_at <= ${now}::timestamptz
+           OR f.end_reason IN ('AUTHOR', 'STANDING')
+        ORDER BY r.flash_id, r.user_id
+        LIMIT ${take}
+        FOR UPDATE OF r SKIP LOCKED
+      )
+      DELETE FROM swipe_flash_reactions r
+      USING due
+      WHERE r.flash_id = due.flash_id AND r.user_id = due.user_id`;
   }
 
   /** Which of these keys a Flash row still points to. */

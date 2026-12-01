@@ -19,6 +19,22 @@ describe('blockPersonSchema', () => {
     expect(blockPersonSchema.safeParse({ photoId: ID, matchId: OTHER }).success).toBe(false);
   });
 
+  it('takes a Flash too, and with it a reference of 24 hex characters, never alone', () => {
+    const ref = 'ab12cd34ef56ab12cd34ef56';
+    expect(blockPersonSchema.safeParse({ flashId: ID }).success).toBe(true);
+    expect(blockPersonSchema.safeParse({ flashId: ID, viewerRef: ref }).success).toBe(true);
+    expect(blockPersonSchema.safeParse({ viewerRef: ref }).success).toBe(false);
+    expect(blockPersonSchema.safeParse({ photoId: ID, viewerRef: ref }).success).toBe(false);
+    expect(blockPersonSchema.safeParse({ flashId: ID, photoId: OTHER }).success).toBe(false);
+    expect(blockPersonSchema.safeParse({ flashId: ID, matchId: OTHER }).success).toBe(false);
+    for (const bad of ['', 'AB12CD34EF56AB12CD34EF56', ref.slice(1), `${ref}0`, 'g'.repeat(24)]) {
+      expect([bad, blockPersonSchema.safeParse({ flashId: ID, viewerRef: bad }).success]).toEqual([
+        bad,
+        false,
+      ]);
+    }
+  });
+
   it('never takes an account id or anything else', () => {
     expect(blockPersonSchema.safeParse({ photoId: ID, userId: OTHER }).success).toBe(false);
     expect(blockPersonSchema.safeParse({ userId: OTHER }).success).toBe(false);

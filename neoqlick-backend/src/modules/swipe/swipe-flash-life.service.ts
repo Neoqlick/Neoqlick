@@ -6,6 +6,8 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
+import type { Paginated } from '../../common/types/paginated.js';
+import { paginate, pageToSkipTake } from '../../common/types/paginated.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { assertAllowedProfile } from './swipe-allowed.js';
 import {
@@ -26,6 +28,7 @@ import {
 } from './swipe-flash.rules.js';
 import type { MyFlashView } from './swipe-flash.service.js';
 import { circleViewerOf } from './swipe-flash.viewable.js';
+import { isUuid, type ReactionKind } from './swipe-flash-view.rules.js';
 import { SwipeRepository } from './swipe.repository.js';
 import { FlashStorage } from './swipe.storage.js';
 
@@ -56,8 +59,19 @@ export interface CircleView {
   seen: boolean;
 }
 
-/** One of the author's own Flashes in `GET /swipe/flashes/mine`: the shape publishing answers. */
-export type MineView = MyFlashView;
+/**
+ * One of the author's own Flashes in `GET /swipe/flashes/mine`: the shape publishing answers, and
+ * how many people are in its list (null unless it is `LIVE`, in time and its author in standing:
+ * after that nothing is left to count).
+ */
+export type MineView = MyFlashView & { views: number | null };
+
+/** A person in the author's list: the name they opened the Flash with, and their reaction. */
+export interface ViewerView {
+  ref: string;
+  nickname: string;
+  reaction: ReactionKind | null;
+}
 
 export interface JobCounts {
   [name: string]: number;
@@ -135,11 +149,14 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
 
   /**
    * The author's own Flashes (`GET /swipe/flashes/mine`), with the status the author is told
-   * (`authorStatus`) and without the ones no longer listed (`authorSees`). Who opened a Flash is
-   * B3's: it adds `views` here.
+   * (`authorStatus`) and without the ones no longer listed (`authorSees`). `views` is the length of
+   * the list of each (`GET /swipe/flashes/:id/viewers`) while there is one, null otherwise.
    */
   async mine(userId: string, now = new Date()): Promise<{ items: MineView[] }> {
-    const rows = await this.repository.mine(userId, MINE_MAX);
+    const rows = await this.repository.mine(userId, MINE_MAX, now);
+    const standing = rows.some((row) => row.status === 'LIVE' && row.expiresAt > now)
+      ? await this.repository.authorInStanding(userId, now)
+      : false;
     return {
       items: rows
         .filter((row) => authorSees(row, now))
@@ -150,8 +167,28 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
           viewMode: row.viewMode,
           audience: row.audience,
           expiresAt: row.expiresAt.toISOString(),
+          views: standing && row.status === 'LIVE' && row.expiresAt > now ? row._count.views : null,
         })),
     };
+  }
+
+  /**
+   * `GET /swipe/flashes/:id/viewers`: who opened the author's own Flash, live and by name, a page
+   * of it. The one 404 for everything that is not their own `LIVE` Flash in time with its author in
+   * good standing: a hidden, held, ended or foreign one, an id that is not one.
+   */
+  async viewers(
+    userId: string,
+    id: string,
+    page: number,
+    pageSize: number,
+    now = new Date(),
+  ): Promise<Paginated<ViewerView>> {
+    if (!isUuid(id)) throw new NotFoundException();
+    const { skip, take } = pageToSkipTake(page, pageSize);
+    const found = await this.repository.viewersOf(userId, id, now, skip, take);
+    if (!found) throw new NotFoundException();
+    return paginate(found.items, found.total, page, pageSize);
   }
 
   // ---- The author's delete -----------------------------------------------------------------------
@@ -285,6 +322,7 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
         ),
       );
       await this.phase('views', () => this.deleteEndedViews(at, counts));
+      await this.phase('reactions', () => this.deleteEndedReactions(at, counts));
     });
   }
 
@@ -297,6 +335,15 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
     for (let batch = 0; batch < VIEW_MAX_BATCHES; batch += 1) {
       const deleted = await this.repository.deleteEndedViews(clock(at), JOB_BATCH);
       if (deleted > 0) counts.views = (counts.views ?? 0) + deleted;
+      if (deleted < JOB_BATCH) return;
+    }
+  }
+
+  /** The same for their reactions (R9): a phase of its own, so one failing never stops the other. */
+  private async deleteEndedReactions(at: Date | undefined, counts: JobCounts): Promise<void> {
+    for (let batch = 0; batch < VIEW_MAX_BATCHES; batch += 1) {
+      const deleted = await this.repository.deleteEndedReactions(clock(at), JOB_BATCH);
+      if (deleted > 0) counts.reactions = (counts.reactions ?? 0) + deleted;
       if (deleted < JOB_BATCH) return;
     }
   }
