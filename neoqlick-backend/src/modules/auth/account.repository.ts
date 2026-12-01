@@ -2,6 +2,13 @@ import { Injectable } from '@nestjs/common';
 import type { Locale, User } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { deleteUserRecomputingRatings } from '../cruising/cruising.repository.js';
+import {
+  authorSees,
+  authorStatus,
+  type FlashEndReason,
+  type FlashHiddenCause,
+  type FlashStatus,
+} from '../swipe/swipe-flash.rules.js';
 import { maskEmail } from '../../common/mask-email.js';
 
 export type EmailChangeResult =
@@ -470,7 +477,7 @@ export class AccountRepository {
           expiresAt: true,
           endedAt: true,
           endReason: true,
-          viewCount: true,
+          hiddenCause: true,
         },
       }),
       // The person's own availability, if one is on: never the choices, never the team's marks.
@@ -616,27 +623,28 @@ export class AccountRepository {
 }
 
 /**
- * The person's Flashes for the export. The number of opens only shows for a Flash that has ended
- * and was opened 3 times or more, like `GET /swipe/flashes/mine`, so an export never gives a live
- * count (architecture 6.2.1.11).
+ * The person's Flashes for the export, as `GET /swipe/flashes/mine` tells them: the status the
+ * author is told (`authorStatus`) and only the ones still listed (`authorSees`). The cause of a
+ * hide is read to decide that and is not exported. Nothing about who opened or reacted (6.2.1.11).
  */
 function exportedFlashes(
   flashes: {
     ref: string;
     viewMode: string;
     audience: string;
-    status: string;
+    status: FlashStatus;
     createdAt: Date;
     expiresAt: Date;
     endedAt: Date | null;
-    endReason: string | null;
-    viewCount: number;
+    endReason: FlashEndReason | null;
+    hiddenCause: FlashHiddenCause | null;
   }[],
   now = new Date(),
 ) {
-  return flashes.map(({ viewCount, ...flash }) => {
-    // Ended is ended: a Flash that is merely hidden or held is still running, so it has no count.
-    const ended = flash.endedAt !== null || flash.expiresAt <= now;
-    return { ...flash, views: ended && viewCount >= 3 ? viewCount : null };
-  });
+  return flashes
+    .filter((flash) => authorSees(flash, now))
+    .map(({ hiddenCause, ...flash }) => ({
+      ...flash,
+      status: authorStatus({ ...flash, hiddenCause }, now),
+    }));
 }

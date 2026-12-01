@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AdultModule } from '../adult/adult.module.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { SwipeFlashLifeRepository } from './swipe-flash-life.repository.js';
+import { SwipeFlashLifeService } from './swipe-flash-life.service.js';
 import { SwipeFlashRepository } from './swipe-flash.repository.js';
 import { DEFAULT_FLASH_LIMITS, FLASH_LIMITS } from './swipe-flash.rules.js';
 import { SwipeFlashService } from './swipe-flash.service.js';
@@ -39,6 +41,8 @@ import { FlashStorage, SwipeStorage } from './swipe.storage.js';
     SwipeFlashRepository,
     SwipeNowService,
     SwipeNowRepository,
+    SwipeFlashLifeService,
+    SwipeFlashLifeRepository,
     { provide: FLASH_LIMITS, useValue: { ...DEFAULT_FLASH_LIMITS } },
     SwipeSocialService,
     SwipeSocialRepository,
