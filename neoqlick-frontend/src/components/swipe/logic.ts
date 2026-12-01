@@ -99,13 +99,14 @@ export const TAP_SLOP = 10;
 /**
  * Whether a press on the card's photo opens the profile: the primary button of the primary pointer
  * (a right or middle click, a second finger, is not a tap), pressed on the photo and not on one of
- * its controls, and moved under `TAP_SLOP` pixels in both directions. The press is judged from
- * where it started to where it ended, so a drag that comes back to its start is still a drag.
+ * its controls, that never moved `TAP_SLOP` pixels in either direction (`moved`: a drag that comes
+ * back to its start is still a drag).
  */
 export function isProfileTap(press: {
   button: number;
   primary: boolean;
   onPhoto: boolean;
+  moved: boolean;
   dx: number;
   dy: number;
 }): boolean {
@@ -113,6 +114,7 @@ export function isProfileTap(press: {
     press.button === 0 &&
     press.primary &&
     press.onPhoto &&
+    !press.moved &&
     Math.abs(press.dx) < TAP_SLOP &&
     Math.abs(press.dy) < TAP_SLOP
   );

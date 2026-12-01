@@ -18,6 +18,7 @@ import {
   restoreCard,
   sameCard,
   stepPhoto,
+  TAP_SLOP,
   voteOutcome,
 } from './logic';
 import { ProfileDialog } from './ProfileDialog';
@@ -96,10 +97,16 @@ export function SwipeDeck({
     button: number;
     primary: boolean;
     onPhoto: boolean;
+    moved: boolean;
   } | null>(null);
+  // The press that ended was a tap on the photo: its click, which comes after it, does what a tap
+  // does. Doing it on the release would let a touch's click fall on whatever opened under the finger.
+  const tapped = useRef(false);
   const [profileOpen, setProfileOpen] = useState(false);
   // Whether the dialog pushed a history entry that is still on top (the phone's back button pops it).
   const profileEntry = useRef(false);
+  // The card the dialog was opened for: what happens to another one does not close it.
+  const profileCard = useRef<string | null>(null);
   const profileLink = useRef<HTMLAnchorElement>(null);
   const loading = useRef(false);
   const deck = useRef<HTMLDivElement>(null);
@@ -158,6 +165,7 @@ export function SwipeDeck({
       '',
     );
     profileEntry.current = true;
+    profileCard.current = card.id;
     setReporting(false);
     setProfileOpen(true);
   }, [card, profileOpen]);
@@ -245,9 +253,11 @@ export function SwipeDeck({
       lastWasLove.current = false;
       for (const id of cardPhotoIds(result.card)) seen.current.delete(id);
       setExhausted(false);
+      // Another person comes to the front: a profile open meanwhile was not theirs.
+      closeProfile();
       setCards((current) => restoreCard(current, result.card));
     });
-  }, [undoAction, t]);
+  }, [undoAction, closeProfile, t]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -280,6 +290,7 @@ export function SwipeDeck({
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     const target = event.target as HTMLElement;
+    tapped.current = false;
     // A drag starts on the card, never on its controls: capturing the pointer takes the mouse's
     // click away from them (the reasons of a report could not be chosen).
     if (target.closest('button, a, label, input, textarea, select')) return;
@@ -290,11 +301,20 @@ export function SwipeDeck({
       button: event.button,
       primary: event.isPrimary,
       onPhoto: target.closest('[data-profile-tap]') !== null,
+      moved: false,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (drag.current?.id === event.pointerId) setDx(event.clientX - drag.current.x);
+    const press = drag.current;
+    if (press?.id !== event.pointerId) return;
+    // A drag that comes back to where it started is still a drag.
+    if (
+      Math.abs(event.clientX - press.x) >= TAP_SLOP ||
+      Math.abs(event.clientY - press.y) >= TAP_SLOP
+    )
+      press.moved = true;
+    setDx(event.clientX - press.x);
   }
   function onPointerUp(event: React.PointerEvent<HTMLDivElement>) {
     const press = drag.current;
@@ -306,19 +326,21 @@ export function SwipeDeck({
       return;
     }
     setDx(0);
-    // A tap on the photo: the first one on a blurred photo reveals it, the next opens the profile.
-    if (
-      isProfileTap({
-        button: press.button,
-        primary: press.primary,
-        onPhoto: press.onPhoto,
-        dx: event.clientX - press.x,
-        dy: event.clientY - press.y,
-      })
-    ) {
-      if (blurred && photo) setRevealed(photo.id);
-      else openProfile();
-    }
+    tapped.current = isProfileTap({
+      button: press.button,
+      primary: press.primary,
+      onPhoto: press.onPhoto,
+      moved: press.moved,
+      dx: event.clientX - press.x,
+      dy: event.clientY - press.y,
+    });
+  }
+  /** A tap on the photo: the first one on a blurred photo reveals it, the next opens the profile. */
+  function onCardClick() {
+    if (!tapped.current) return;
+    tapped.current = false;
+    if (blurred && photo) setRevealed(photo.id);
+    else openProfile();
   }
 
   /** A report or a block is final: its card goes, wherever it is, and no vote can be undone now. */
@@ -331,7 +353,7 @@ export function SwipeDeck({
     // A vote meanwhile may have moved on: the card is dropped wherever it is.
     for (const id of cardPhotoIds(dropped)) seen.current.add(id);
     setCards((current) => current.filter((other) => !sameCard(other, dropped)));
-    closeProfile();
+    if (profileCard.current === dropped.id) closeProfile();
   }
 
   async function sendReport(reason: string, details: string): Promise<boolean> {
@@ -402,6 +424,8 @@ export function SwipeDeck({
       ) : null}
 
       {card ? (
+        // A pointer's shortcut only: the keyboard has the "View profile" link.
+        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
         <div
           key={card.id}
           className={styles.card}
@@ -409,6 +433,7 @@ export function SwipeDeck({
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
+          onClick={onCardClick}
           onPointerCancel={() => {
             drag.current = null;
             setDx(0);
@@ -584,7 +609,11 @@ export function SwipeDeck({
         </div>
       )}
       {profileOpen && card ? (
-        <ProfileDialog labelledBy="deck-profile-name" onClose={closeProfile}>
+        <ProfileDialog
+          key={`profile-${card.id}`}
+          labelledBy="deck-profile-name"
+          onClose={closeProfile}
+        >
           <ProfileView
             locale={locale}
             person={cardProfile(card)}

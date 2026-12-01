@@ -23,6 +23,7 @@ const APP_PRIVATE_PAGES = {
     '/*/create',
     '/*/now',
     '/*/notices',
+    '/*/people',
   ],
   // The map's data route is for the page, not for crawlers.
   cruising: [

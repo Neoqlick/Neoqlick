@@ -108,7 +108,14 @@ describe('SwipeDeck: a person’s profile in a dialog, from the card', () => {
   /** A press and release on `target`, as the card sees them (the card captures the pointer). */
   async function tap(
     target: Element,
-    { dx = 0, dy = 0, button = 0, primary = true } = {},
+    {
+      dx = 0,
+      dy = 0,
+      button = 0,
+      primary = true,
+      through = 0,
+      clickOn = target as Element | null,
+    } = {},
   ): Promise<void> {
     const at = (x: number, y: number) => ({
       bubbles: true,
@@ -121,12 +128,23 @@ describe('SwipeDeck: a person’s profile in a dialog, from the card', () => {
     await act(async () => {
       target.dispatchEvent(new PointerEvent('pointerdown', at(100, 100)));
     });
+    if (through > 0) {
+      await act(async () => {
+        target.dispatchEvent(new PointerEvent('pointermove', at(100 + through, 100)));
+      });
+    }
     await act(async () => {
       target.dispatchEvent(new PointerEvent('pointermove', at(100 + dx, 100 + dy)));
     });
     await act(async () => {
       target.dispatchEvent(new PointerEvent('pointerup', at(100 + dx, 100 + dy)));
     });
+    // The browser's click comes after the release, on what is under the finger by then.
+    if (clickOn && button === 0) {
+      await act(async () => {
+        clickOn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      });
+    }
   }
 
   const dialog = () => container.querySelector('dialog');
@@ -247,6 +265,76 @@ describe('SwipeDeck: a person’s profile in a dialog, from the card', () => {
     expect(next.closest('[data-profile-tap]')).not.toBeNull();
     await tap(next);
     expect(dialog()).toBeNull();
+  });
+
+  it('opens on the click that follows the release, so a touch never falls on what opens under it', async () => {
+    await render();
+    await tap(frame(), { clickOn: null });
+    expect(dialog()).toBeNull();
+    await act(async () => {
+      frame().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+    expect(dialog()).not.toBeNull();
+  });
+
+  it('does not open on a click that no tap came before (a control, a key, a drag)', async () => {
+    await render();
+    await tap(frame(), { clickOn: null });
+    // Another press in between forgets the tap.
+    await tap(byLabel('Swipe.deck.photoNext')!);
+    expect(dialog()).toBeNull();
+    await act(async () => {
+      frame().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+    expect(dialog()).toBeNull();
+  });
+
+  it('a tap is used once: a click from the keyboard afterwards opens nothing', async () => {
+    await render({ blur: true });
+    await tap(frame());
+    expect(dialog()).toBeNull();
+    // Enter on a button of the card is a click with no press before it.
+    await click(byLabel('Swipe.deck.photoNext'));
+    await click(frame());
+    expect(dialog()).toBeNull();
+  });
+
+  it('a drag that comes back to where it started is a drag', async () => {
+    await render();
+    await tap(frame(), { through: 90 });
+    expect(dialog()).toBeNull();
+    expect(voteAction).not.toHaveBeenCalled();
+  });
+
+  it('an undo that arrives while a profile is open closes it: no action goes to another person', async () => {
+    let finish: (result: { ok: true; card: SwipeCard }) => void = () => {};
+    undoAction.mockReturnValueOnce(
+      new Promise((resolve) => (finish = resolve as typeof finish)) as never,
+    );
+    await render();
+    await click(byLabel('Swipe.deck.like'));
+    await click(byLabel('Swipe.deck.undo'));
+    await click(link('bea'));
+    expect(dialog()).not.toBeNull();
+    await act(async () => finish({ ok: true, card: person('Ana', {}, 'a1', 'a2', 'a3') }));
+    expect(cardShown()).toBe('a1');
+    expect(dialog()).toBeNull();
+  });
+
+  it('a report of one person that arrives late does not close the profile of the next', async () => {
+    let finish: (result: { ok: boolean }) => void = () => {};
+    reportAction.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await render();
+    const open = [...container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Swipe.deck.report',
+    )!;
+    await click(open);
+    await click(container.querySelector('[data-testid="send-report"]'));
+    await click(byLabel('Swipe.deck.skip'));
+    await click(link('bea'));
+    expect(dialog()).not.toBeNull();
+    await act(async () => finish({ ok: true }));
+    expect(dialog()).not.toBeNull();
   });
 
   it('does not open from the card outside the photo', async () => {
