@@ -69,3 +69,11 @@ export function isDisposableEmailError(error: unknown): boolean {
 export function isAccountIncomplete(error: unknown): boolean {
   return isApiError(error) && error.status === 409 && error.code === 'ACCOUNT_INCOMPLETE';
 }
+
+/**
+ * A change of gender, country or the year of birth refused because the person's Now (Swipe's
+ * availability) is on: those fields are locked while it runs (architecture 6.2.1.1, rule 10).
+ */
+export function isNowActive(error: unknown): boolean {
+  return isApiError(error) && error.status === 409 && error.code === 'NOW_ACTIVE';
+}

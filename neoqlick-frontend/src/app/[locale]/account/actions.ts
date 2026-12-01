@@ -12,7 +12,7 @@ import { birthDateSchema } from '@/lib/schemas/auth';
 import { SWIPE_GENDERS } from '@/lib/api/swipe';
 import { setCruisingVisits } from '@/lib/api/cruising-notifications';
 import { updateCruisingProfile } from '@/lib/api/cruising';
-import { isApiError } from '@/lib/api/errors';
+import { isApiError, isNowActive } from '@/lib/api/errors';
 import { getSwipeStatus, saveSwipeProfile } from '@/lib/api/swipe';
 import { setVideochatPeakAlerts } from '@/lib/api/videochat';
 import { formBoolean, formString, type FormState } from '@/lib/forms';
@@ -28,10 +28,17 @@ async function done(locale: AppLocale, work: () => Promise<unknown>): Promise<Fo
     await work();
   } catch (error) {
     if (isApiError(error) && error.status === 401) redirect(`/${locale}/login`);
+    if (isNowActive(error)) return { status: 'error', message: await nowActiveMessage(locale) };
     return { status: 'error', message: tc('genericError') };
   }
   revalidatePath(`/${locale}`, 'layout');
   return { status: 'success', message: tc('saved') };
+}
+
+/** "Stop Now in Swipe first": what a 409 `NOW_ACTIVE` means to the person, in plain words. */
+async function nowActiveMessage(locale: AppLocale): Promise<string> {
+  const t = await getTranslations({ locale, namespace: 'AccountSite.profile' });
+  return t('nowActive');
 }
 
 const isGender = (value: string) => SWIPE_GENDERS.some((gender) => gender === value);
@@ -54,6 +61,7 @@ export async function sharedProfileAction(
   const values = {
     gender: formString(formData, 'gender'),
     country: formString(formData, 'country'),
+    birthDate,
   };
 
   if (birthDate) {
@@ -75,6 +83,10 @@ export async function sharedProfileAction(
     });
   } catch (error) {
     if (isApiError(error) && error.status === 401) redirect(`/${locale}/login`);
+    // 409 NOW_ACTIVE: gender, country and the year are locked while Now runs; what was typed stays.
+    if (isNowActive(error)) {
+      return { status: 'error', message: await nowActiveMessage(locale), values };
+    }
     // 403: under 18, nothing was changed; 400 on the date: not a real date of birth.
     const refusal = birthDateRefusal(error);
     if (refusal) {
