@@ -225,4 +225,58 @@ describe('LeaveGuard: ask only when there are changes nobody saved', () => {
       expect(confirm).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('a form that takes the person to another page (the tour’s "show it again")', () => {
+    async function renderLeaving(leavesPage = true) {
+      await act(async () => {
+        root.render(
+          <>
+            <ActionForm action={async () => ({ status: 'success' })}>
+              <LeaveGuard message="Unsaved changes. Leave?" />
+              <FormInput name="bio" label="Bio" defaultValue="hello" />
+            </ActionForm>
+            <ActionForm action={async () => ({ status: 'success' })} leavesPage={leavesPage}>
+              <button type="submit">Again</button>
+            </ActionForm>
+          </>,
+        );
+      });
+    }
+    const again = () =>
+      [...container.querySelectorAll('button')].find((button) => button.textContent === 'Again')!;
+    /** A click on its button; true when the form would have been sent. */
+    function clickAgain(): boolean {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+      again().dispatchEvent(event);
+      return !event.defaultPrevented;
+    }
+
+    it('does not ask when nothing changed', async () => {
+      await renderLeaving();
+      expect(clickAgain()).toBe(true);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('asks with changes, stops the form if refused and sends it if the person agrees', async () => {
+      await renderLeaving();
+      await type('changed');
+      confirm.mockReturnValue(false);
+      expect(clickAgain()).toBe(false);
+      expect(confirm).toHaveBeenCalledWith('Unsaved changes. Leave?');
+      confirm.mockReturnValue(true);
+      expect(clickAgain()).toBe(true);
+      expect(confirm).toHaveBeenCalledTimes(2);
+      // After a yes the page is as good as left: no second question, not even on the tab.
+      expect(clickAgain()).toBe(true);
+      expect(confirm).toHaveBeenCalledTimes(2);
+      expect(unload()).toBe(false);
+    });
+
+    it('does not ask for a form that stays on the page', async () => {
+      await renderLeaving(false);
+      await type('changed');
+      expect(clickAgain()).toBe(true);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+  });
 });

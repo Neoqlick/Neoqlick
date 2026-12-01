@@ -40,6 +40,10 @@ export default async function CruisingMeProfilePage({
   // The account's facts, read-only here; without them (an error) the rows say nothing wrong.
   const account = await getAccountProfile().catch(() => null);
   const none = t('shared.none');
+  // The account is the one source of the username and the country; Cruising's copy only stands in
+  // when the account cannot be read (the API gives no profile at all to a member without a name).
+  const username = account?.username ?? profile?.nickname ?? null;
+  const country = account ? account.country : (profile?.country ?? null);
   const age = account?.birthYear ? new Date().getUTCFullYear() - account.birthYear : null;
 
   return (
@@ -48,7 +52,7 @@ export default async function CruisingMeProfilePage({
       status={status}
       section="profile"
       title={t('sections.profile')}
-      lead={t('sectionLeads.profile')}
+      lead={t(profile ? 'sectionLeads.profile' : 'sectionLeads.profileNoName')}
     >
       <section className={panel} aria-labelledby="me-details">
         <h2 id="me-details" className={card.title}>
@@ -93,11 +97,11 @@ export default async function CruisingMeProfilePage({
         <dl className={me.shared}>
           <div>
             <dt>{t('shared.username')}</dt>
-            <dd>{profile?.nickname ?? none}</dd>
+            <dd>{username ?? none}</dd>
           </div>
           <div>
             <dt>{t('shared.country')}</dt>
-            <dd>{profile?.country ? countryName(profile.country, locale) : none}</dd>
+            <dd>{country ? countryName(country, locale) : none}</dd>
           </div>
           {account ? (
             <>
@@ -156,7 +160,8 @@ export default async function CruisingMeProfilePage({
           {t('tourTitle')}
         </h2>
         <p className={styles.muted}>{t('tourLead')}</p>
-        <ActionForm action={reopenTourAction.bind(null, locale)}>
+        {/* It leaves for the map: with unsaved changes above, the guards ask first. */}
+        <ActionForm action={reopenTourAction.bind(null, locale)} leavesPage>
           <SubmitButton variant="outline" size="sm" pendingLabel={t('saving')}>
             {t('tourReopen')}
           </SubmitButton>

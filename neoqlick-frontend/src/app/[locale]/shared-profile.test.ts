@@ -50,7 +50,8 @@ describe('gender and country belong to the account', () => {
   });
 
   it('Cruising’s profile sends only its own fields, whatever the form carries', async () => {
-    // A form that still had the old country input, or a forged one, must not reach the account.
+    // Nothing in Cruising's website has a country field any more (the tour's was removed); a page
+    // loaded before the deploy, or a forged form, still posts one: it must not reach the account.
     const state = await cruisingProfile(
       'es',
       idle,
@@ -72,7 +73,7 @@ describe('gender and country belong to the account', () => {
     expect(sent).not.toHaveProperty('gender');
   });
 
-  it('Cruising’s profile does not say the country is invalid: it no longer reads it', async () => {
+  it('Cruising’s profile ignores a country from an old page without calling it invalid', async () => {
     const state = await cruisingProfile('es', idle, form({ bio: 'x', country: 'ZZ' }));
     expect(state.status).toBe('success');
   });

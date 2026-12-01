@@ -9,7 +9,8 @@ const guards = new Set<() => void>();
 
 /**
  * Put inside an `ActionForm`: asks before the person leaves with changes nobody saved (closing or
- * reloading the tab, or following a link), and never when nothing changed. A successful save is
+ * reloading the tab, following a link or sending a form marked `leavesPage`), and never when
+ * nothing changed. A successful save is
  * the new "nothing changed"; a refusal keeps the changes, so it keeps the question too. A page with
  * several forms (Cruising's sections) has a guard in each: one click asks once, and leaving after
  * a yes is not asked again by the others, nor by the browser.
@@ -56,9 +57,12 @@ export function LeaveGuard({ message }: { message: string }) {
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0) return;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const anchor = (event.target as Element | null)?.closest?.('a[href]');
-      if (!anchor || !dirty()) return;
-      if (!leavesPage(anchor as HTMLAnchorElement, window.location)) return;
+      const target = event.target as Element | null;
+      const anchor = target?.closest?.('a[href]');
+      // A button that submits a form which takes the person elsewhere (`ActionForm leavesPage`).
+      const leaving = target?.closest?.('button[type="submit"]')?.closest('form[data-leaves-page]');
+      if ((!anchor && !leaving) || !dirty()) return;
+      if (anchor && !leavesPage(anchor as HTMLAnchorElement, window.location)) return;
       if (!window.confirm(message)) {
         event.preventDefault();
         event.stopPropagation();

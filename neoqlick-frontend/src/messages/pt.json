@@ -708,8 +708,6 @@
       "bio": "Sobre ti",
       "bioHint": "Até 160 caracteres. Só texto: sem fotos, números de telefone, emails nem ligações.",
       "optional": "opcional",
-      "country": "País",
-      "countryNone": "Não mostrado",
       "lookingForCount": "{count} de {max} escolhidos",
       "lookingFor": "À procura de",
       "showAge": "Mostrar a minha idade",
@@ -778,6 +776,7 @@
       "detailsTitle": "Os teus dados",
       "sectionLeads": {
         "profile": "A tua bio, o que procuras, se a tua idade se vê e o idioma dos teus e-mails.",
+        "profileNoName": "A tua bio, o que procuras, se a tua idade se vê e o idioma dos teus e-mails. Os outros veem-nos quando tiveres nome de utilizador.",
         "media": "As tuas fotos e vídeos, e quem pode ver o teu álbum privado.",
         "verification": "O selo que mostra que és quem aparece nas tuas fotos.",
         "notifications": "Avisos neste dispositivo, e-mails, sítios favoritos e visitas.",
@@ -789,6 +788,7 @@
       "leave": "Tens alterações por guardar. Queres mesmo sair desta página?",
       "states": {
         "profileEmpty": "Ainda não adicionaste nada",
+        "profileNoName": "Os outros veem-no quando tiveres nome de utilizador",
         "bio": "Bio escrita",
         "lookingFor": "{count, plural, one {# coisa que procuras} other {# coisas que procuras}}",
         "media": "{count, plural, =0 {Nada carregado} one {# foto ou vídeo} other {# fotos e vídeos}}",
@@ -796,7 +796,7 @@
           "NONE": "Por verificar",
           "PENDING": "À espera da equipa",
           "APPROVED": "Verificado",
-          "REJECTED": "Não aprovada: podes enviar outra"
+          "REJECTED": "Foto não aprovada: podes enviar outra"
         },
         "emailOn": "E-mails ativados",
         "emailOff": "E-mails desativados",
@@ -1355,7 +1355,6 @@
       "progress": "Passo {step} de {total}",
       "back": "Voltar",
       "next": "Seguinte",
-      "saveAndContinue": "Guardar e continuar",
       "skip": "Saltar",
       "done": "Concluído",
       "toggle": "Passos da visita",
@@ -1364,7 +1363,7 @@
       "nicknameTitle": "O teu nome de utilizador",
       "nicknameLead": "O teu nome de utilizador é como os outros te veem, nas três apps. Nunca uses o teu nome verdadeiro.",
       "nicknameDone": "És {nickname}, nas três apps. Podes mudá-lo no perfil da tua conta.",
-      "countryHint": "Sugerimos locais no teu país. Fica guardado na tua conta.",
+      "nicknameLink": "Abrir o perfil da tua conta",
       "favoritesTitle": "Guarda os teus locais favoritos",
       "favoritesLead": "Os locais mais bem avaliados e mais movimentados do teu país. Guarda os que gostares: avisamos-te quando estiver lá alguém, sem dizer quem.",
       "favoritesLeadNear": "Os locais mais bem avaliados e mais movimentados perto do mapa. Guarda os que gostares: avisamos-te quando estiver lá alguém, sem dizer quem.",

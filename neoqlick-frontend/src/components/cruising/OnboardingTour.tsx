@@ -2,28 +2,23 @@ import { getTranslations } from 'next-intl/server';
 import {
   cruisingPushSubscribeAction,
   cruisingPushUnsubscribeAction,
-  profileAction,
 } from '@/app/[locale]/cruising/actions';
 import { finishTourAction } from '@/app/[locale]/cruising/onboarding-actions';
-import { ActionForm, FormSelect } from '@/components/app/ActionForm';
 import { PushToggle } from '@/components/videochat/PushToggle';
 import { Link } from '@/i18n/navigation';
 import { siteLocale, type AppLocale } from '@/i18n/routing';
 import { listCruisingFavorites, type CruisingStatus } from '@/lib/api/cruising';
 import { listCruisingSuggestions } from '@/lib/api/cruising-stats';
+import { accountUrl } from '@/lib/account-links';
 import { formatRating, spotHref, type Bbox } from '@/lib/cruising';
 import { meHref } from '@/lib/cruising-profile';
-import { countryOptions } from '@/lib/videochat-options';
 import styles from './CruisingTour.module.css';
 import { FavoriteStar } from './FavoriteStar';
-import { TourFormStep, TourSteps, type TourStepContent } from './TourSteps';
-
-/** The username step's form: the tour's "Save and continue" submits it. */
-const TOUR_PROFILE_FORM = 'cruising-tour-profile';
+import { TourSteps, type TourStepContent } from './TourSteps';
 
 /**
  * The onboarding tour, shown on the map after entering until it is finished or
- * skipped: the username and country, favourites from suggested spots, notifications on this device, and a photo
+ * skipped: the username (the account's), favourites from suggested spots, notifications on this device, and a photo
  * or the verification (both optional). Each step reuses what /me does; it reopens from there.
  */
 export async function OnboardingTour({
@@ -37,7 +32,6 @@ export async function OnboardingTour({
   near: Bbox | null;
 }) {
   const t = await getTranslations({ locale, namespace: 'Cruising.tour' });
-  const tm = await getTranslations({ locale, namespace: 'Cruising.me' });
   const tt = await getTranslations({ locale, namespace: 'Cruising.types' });
   const ts = await getTranslations({ locale, namespace: 'Cruising.spot' });
   const tp = await getTranslations({ locale, namespace: 'Cruising.push' });
@@ -47,42 +41,18 @@ export async function OnboardingTour({
     listCruisingFavorites().catch(() => []),
   ]);
   const saved = new Set(favorites.map((favorite) => favorite.spot.id));
-  const countries = countryOptions(locale);
-  // As the people in Cruising see it: sent only when changed here.
-  const country = profile?.country ?? null;
 
   const steps: TourStepContent[] = [
     {
       id: 'nickname',
       title: t('nicknameTitle'),
-      formId: TOUR_PROFILE_FORM,
       content: (
         <>
           <p>{profile ? t('nicknameDone', { nickname: profile.nickname }) : t('nicknameLead')}</p>
-          {/* The /me profile form's action: the fields not shown here keep their values. The name is the account's. */}
-          <ActionForm
-            action={profileAction.bind(null, locale)}
-            id={TOUR_PROFILE_FORM}
-            className={styles.fields}
-          >
-            <input type="hidden" name="countryWas" value={country ?? ''} />
-            <FormSelect
-              id="tour-country"
-              name="country"
-              label={tm('country')}
-              hint={t('countryHint')}
-              optionalLabel={tm('optional')}
-              placeholder={tm('countryNone')}
-              options={countries}
-              defaultValue={country ?? ''}
-            />
-            <input type="hidden" name="bio" value={profile?.bio ?? ''} />
-            {(profile?.lookingFor ?? []).map((value) => (
-              <input key={value} type="hidden" name="lookingFor" value={value} />
-            ))}
-            {(profile?.showAge ?? true) ? <input type="hidden" name="showAge" value="on" /> : null}
-            <TourFormStep />
-          </ActionForm>
+          {/* The username and the country are the account's: this step only points there. */}
+          <p>
+            <a href={accountUrl(locale, '/profile')}>{t('nicknameLink')}</a>
+          </p>
         </>
       ),
     },

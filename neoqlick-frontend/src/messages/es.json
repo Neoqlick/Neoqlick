@@ -2476,8 +2476,6 @@
       "bio": "Sobre ti",
       "bioHint": "Hasta 160 caracteres. Solo texto: sin fotos, teléfonos, correos ni enlaces.",
       "optional": "opcional",
-      "country": "País",
-      "countryNone": "No mostrar",
       "lookingForCount": "{count} de {max} elegidos",
       "lookingFor": "Qué buscas",
       "showAge": "Mostrar mi edad",
@@ -2546,6 +2544,7 @@
       "detailsTitle": "Tus datos",
       "sectionLeads": {
         "profile": "Tu bio, lo que buscas, si se ve tu edad y el idioma de tus correos.",
+        "profileNoName": "Tu bio, lo que buscas, si se ve tu edad y el idioma de tus correos. Los demás los ven cuando tengas nombre de usuario.",
         "media": "Tus fotos y vídeos, y quién puede ver tu álbum privado.",
         "verification": "La insignia que muestra que eres quien dicen tus fotos.",
         "notifications": "Avisos en este dispositivo, correos, sitios favoritos y visitas.",
@@ -2557,6 +2556,7 @@
       "leave": "Tienes cambios sin guardar. ¿Quieres salir de esta página igualmente?",
       "states": {
         "profileEmpty": "Todavía no has añadido nada",
+        "profileNoName": "Los demás lo ven cuando tengas nombre de usuario",
         "bio": "Descripción escrita",
         "lookingFor": "{count, plural, one {# cosa que buscas} other {# cosas que buscas}}",
         "media": "{count, plural, =0 {Nada subido} one {# foto o vídeo} other {# fotos y vídeos}}",
@@ -2564,7 +2564,7 @@
           "NONE": "Sin verificar",
           "PENDING": "Esperando al equipo",
           "APPROVED": "Verificado",
-          "REJECTED": "No aprobada: puedes enviar otra"
+          "REJECTED": "Foto no aprobada: puedes enviar otra"
         },
         "emailOn": "Correos activados",
         "emailOff": "Correos desactivados",
@@ -3123,7 +3123,6 @@
       "progress": "Paso {step} de {total}",
       "back": "Atrás",
       "next": "Siguiente",
-      "saveAndContinue": "Guardar y seguir",
       "skip": "Saltar",
       "done": "Hecho",
       "toggle": "Pasos del recorrido",
@@ -3132,7 +3131,7 @@
       "nicknameTitle": "Tu nombre de usuario",
       "nicknameLead": "Tu nombre de usuario es cómo te ven los demás, en las tres apps. No uses nunca tu nombre real.",
       "nicknameDone": "Eres {nickname}, en las tres apps. Puedes cambiarlo en el perfil de tu cuenta.",
-      "countryHint": "Te sugerimos sitios de tu país. Se guarda en tu cuenta.",
+      "nicknameLink": "Abrir el perfil de tu cuenta",
       "favoritesTitle": "Guarda tus sitios favoritos",
       "favoritesLead": "Los sitios mejor valorados y con más actividad de tu país. Guarda los que te gusten: te avisamos cuando haya alguien, sin decir quién.",
       "favoritesLeadNear": "Los sitios mejor valorados y con más actividad cerca del mapa. Guarda los que te gusten: te avisamos cuando haya alguien, sin decir quién.",

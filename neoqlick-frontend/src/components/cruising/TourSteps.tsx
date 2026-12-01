@@ -1,19 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-  type Dispatch,
-  type ReactNode,
-  type SetStateAction,
-} from 'react';
-import { useFormStatus } from 'react-dom';
-import { ActionForm, useFormState, type FormAction } from '@/components/app/ActionForm';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActionForm, type FormAction } from '@/components/app/ActionForm';
 import { Button } from '@/components/ui/Button';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import styles from './CruisingTour.module.css';
@@ -22,44 +11,12 @@ export type TourStepContent = {
   id: string;
   title: string;
   content: ReactNode;
-  /**
-   * The id of the step's form (an ActionForm with a `<TourFormStep />` inside): the step's one
-   * primary action is then "Save and continue", which submits it and moves on once it is saved.
-   */
-  formId?: string;
 };
-
-type TourControls = { next: () => void; setPending: Dispatch<SetStateAction<boolean>> };
-
-const TourContext = createContext<TourControls | null>(null);
-
-/**
- * Inside a step's form: moves the tour on when the form saves, and lends its pending state to the
- * tour's "Save and continue" button (which sits outside the form, joined with `form=`).
- */
-export function TourFormStep() {
-  const tour = useContext(TourContext);
-  const state = useFormState();
-  const { pending } = useFormStatus();
-
-  const setPending = tour?.setPending;
-  useEffect(() => {
-    setPending?.(pending);
-  }, [setPending, pending]);
-
-  // Only a new result moves the tour on (not a re-render with the same one).
-  const saved = useEffectEvent(() => tour?.next());
-  useEffect(() => {
-    if (state.status === 'success') saved();
-  }, [state]);
-
-  return null;
-}
 
 /**
  * The onboarding tour's frame: a compact panel floating over the map (a bottom sheet
  * on phones) that leaves the map in view. One step at a time with Back and one primary action
- * (Next, "Save and continue" on a step with a form, or Done on the last); "Skip" in its header ends
+ * (Next, or Done on the last); "Skip" in its header ends
  * it for good, and the chevron folds it down to its header. Each step's content is rendered on the
  * server.
  */
@@ -76,7 +33,6 @@ export function TourSteps({
   const t = useTranslations('Cruising.tour');
   const [index, setIndex] = useState(start);
   const [open, setOpen] = useState(true);
-  const [pending, setPending] = useState(false);
   const moved = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const step = steps[Math.min(index, steps.length - 1)];
@@ -90,10 +46,8 @@ export function TourSteps({
   if (!step) return null;
   const go = (to: number) => {
     moved.current = true;
-    setPending(false);
     setIndex(Math.max(0, Math.min(steps.length - 1, to)));
   };
-  const controls: TourControls = { next: () => go(index + 1), setPending };
 
   return (
     <section
@@ -146,20 +100,14 @@ export function TourSteps({
         <h3 ref={heading} tabIndex={-1} className={styles.stepTitle}>
           {step.title}
         </h3>
-        <TourContext value={controls}>
-          <div className={styles.body}>{step.content}</div>
-        </TourContext>
+        <div className={styles.body}>{step.content}</div>
         <div className={styles.nav}>
           {index > 0 ? (
             <Button variant="ghost" size="sm" onClick={() => go(index - 1)}>
               {t('back')}
             </Button>
           ) : null}
-          {step.formId ? (
-            <Button type="submit" form={step.formId} size="sm" disabled={pending}>
-              {pending ? t('saving') : t('saveAndContinue')}
-            </Button>
-          ) : last ? (
+          {last ? (
             <ActionForm action={finishAction}>
               <SubmitButton size="sm" pendingLabel={t('saving')}>
                 {t('done')}
