@@ -36,6 +36,14 @@ describe('robots.txt', () => {
     }
   });
 
+  it('keeps the private pages of Videochat, My profile and its old address, out of search', async () => {
+    const list = await disallowed('videochat.neoqlick.com');
+    for (const path of ['/*/room', '/*/contacts', '/*/me', '/*/settings', '/*/videochat/']) {
+      expect(list).toContain(path);
+    }
+    expect(list).not.toContain('/*/rules');
+  });
+
   it('adds nothing of Flash or Now to the other hosts', async () => {
     for (const other of ['cruising.neoqlick.com', 'videochat.neoqlick.com', 'neoqlick.com']) {
       const list = await disallowed(other);

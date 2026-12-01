@@ -145,9 +145,9 @@ describe('Shared profile (e2e)', () => {
     const ana = await person('ana', { gender: 'WOMAN', country: 'ES' });
     await enterAll(ana);
     const rows = await profiles(ana.id);
-    // Strangers see no name in Videochat until the person shows it.
+    // In Videochat too: a new member shows it until they hide it.
     expect(rows.videochat).toMatchObject({
-      nickname: null,
+      nickname: `ana_${tag}`,
       gender: 'WOMAN',
       country: 'ES',
     });

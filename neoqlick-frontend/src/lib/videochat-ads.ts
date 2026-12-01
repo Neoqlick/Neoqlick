@@ -7,7 +7,7 @@ export const VIDEOCHAT_AD_ZONES = {
   waiting: '6083476',
   /** Room, after "Stop": between conversations. */
   between: '6083482',
-  /** Bottom of the landing and of the profile settings. */
+  /** Bottom of the landing. */
   pages: '6083484',
 } as const;
 

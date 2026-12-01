@@ -1923,7 +1923,7 @@ export function VideochatRoom({
                   >
                     {phase === 'closed' ? t('retry') : t('start')}
                   </button>
-                  <Link href="/videochat/settings" className={styles.startLink}>
+                  <Link href="/videochat/me/search" className={styles.startLink}>
                     {t('checkFilters')}
                   </Link>
                 </div>
@@ -1949,7 +1949,7 @@ export function VideochatRoom({
               {phase === 'searching' && othersWaiting > 0 ? (
                 <p className={styles.statusHint}>
                   {t('othersWaiting', { count: othersWaiting })}{' '}
-                  <Link href="/videochat/settings">{t('checkFilters')}</Link>
+                  <Link href="/videochat/me/search">{t('checkFilters')}</Link>
                 </p>
               ) : null}
               {offerWiden && canWiden ? (

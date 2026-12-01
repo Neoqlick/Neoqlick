@@ -12,7 +12,7 @@ import { testPng } from './images';
 
 /*
  * The video chat on its own host (videochat.neoqlick.localhost: browsers send *.localhost to this machine)
- * with two real browsers and a fake camera: sign in there, accept the rules, show the username, get
+ * with two real browsers and a fake camera: sign in there, accept the rules (the username is shown from the start), get
  * paired, see each other's video, chat, and move on with Esc.
  */
 test.use({
@@ -49,6 +49,9 @@ async function person(browser: Browser, base: string, user: { email: string; pas
   await expect(page).toHaveURL(`${base}/es/room`);
   // The entry has no date of birth: the account has it from sign-up.
   await expect(page.getByLabel('Fecha de nacimiento')).toHaveCount(0);
+  // Before accepting: strangers see the username, and where to hide it.
+  await expect(page.getByText('ven tu nombre de usuario', { exact: false })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Privacidad' }).first()).toBeVisible();
   await page.getByLabel(/Tengo 18 años o más/).check();
   await page.getByLabel(/Consiento que Neoqlick trate datos/).check();
   await page.getByRole('button', { name: 'Entrar' }).click();
@@ -56,13 +59,16 @@ async function person(browser: Browser, base: string, user: { email: string; pas
   return page;
 }
 
-/** Partners see no name until the person shows theirs in the settings. */
-async function showName(page: Page) {
-  await page.goto('/es/settings');
-  await page.getByLabel('Mostrar mi nombre de usuario en las videollamadas').check();
+/** A new member shows the username: this hides it in Privacy, so partners see no name. */
+async function hideName(page: Page) {
+  await page.goto('/es/me/privacy');
+  const box = page.getByLabel('Mostrar mi nombre de usuario');
+  await expect(box).toBeChecked();
+  await box.uncheck();
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Guardado.', { exact: false })).toBeVisible();
-  await page.goto('/es/room');
+  await page.getByRole('link', { name: 'Volver a la sala' }).click();
+  await expect(page.getByRole('button', { name: 'Activar cámara y empezar' })).toBeVisible();
 }
 
 /** In a call: the partner's video plays and the chat is open. */
@@ -99,30 +105,31 @@ test('two people meet in the video chat, talk and move on', async ({
       await person(browser, base, users[1]!),
     ];
 
-    // The account's username (set at sign-up), not a real name, is what Ben sees.
+    // The old address leads to My profile (307), whose card shows the account's username (set at
+    // sign-up), not a real name: it is what Ben sees.
     await ana.goto('/es/settings');
-    await expect(ana.getByRole('heading', { level: 1, name: 'Tu perfil y filtros' })).toBeVisible();
+    await expect(ana).toHaveURL(new RegExp('/es/me$'));
+    await expect(ana.getByRole('heading', { level: 1, name: 'Mi perfil' })).toBeVisible();
+    await expect(ana.getByRole('article').getByText(`ana_${tag}`)).toBeVisible();
+    // The name, the gender and the country are the account's: shown, not asked.
+    await ana.goto('/es/me/profile');
     await expect(ana.getByLabel('Nombre de usuario', { exact: true })).toHaveCount(0);
-    await ana.getByLabel('Mostrar mi nombre de usuario en las videollamadas').check();
-    await ana.getByRole('combobox', { name: 'Género' }).selectOption('WOMAN');
-    await ana.getByRole('combobox', { name: 'País' }).selectOption('ES');
+    await expect(ana.getByRole('combobox', { name: 'Género' })).toHaveCount(0);
     await ana.getByRole('combobox', { name: 'Idioma' }).selectOption('es');
     await ana.getByLabel('Música').check();
     await ana.getByLabel('Viajar').check();
     await ana.getByLabel('Charla picante').check();
-    // The selects keep what was saved after each save (the form reset used to blank them) and
-    // after a reload.
+    // The select keeps what was saved after each save (the form reset used to blank it) and after a
+    // reload.
     for (let save = 0; save < 2; save++) {
       await ana.getByRole('button', { name: 'Guardar' }).click();
       await ana.waitForLoadState('networkidle');
       await expect(ana.getByText('Guardado.', { exact: false })).toBeVisible();
-      await expect(ana.getByRole('combobox', { name: 'Género' })).toHaveValue('WOMAN');
-      await expect(ana.getByRole('combobox', { name: 'País' })).toHaveValue('ES');
       await expect(ana.getByRole('combobox', { name: 'Idioma' })).toHaveValue('es');
     }
     await ana.reload();
-    await expect(ana.getByRole('combobox', { name: 'Género' })).toHaveValue('WOMAN');
-    await expect(ana.getByRole('combobox', { name: 'País' })).toHaveValue('ES');
+    await expect(ana.getByRole('combobox', { name: 'Idioma' })).toHaveValue('es');
+    await expect(ana.getByLabel('Charla picante')).toBeChecked();
     await ana.goto('/es/room');
 
     // Before the camera is on only the start panel shows: no controls, reactions, chat or video.
@@ -191,7 +198,8 @@ test('two people who like each other become contacts and call each other', async
       await person(browser, base, users[0]!),
       await person(browser, base, users[1]!),
     ];
-    await showName(dan);
+    // Cai hides her name: Dan is never shown one.
+    await hideName(cai);
     await cai.getByRole('button', { name: 'Activar cámara y empezar' }).click();
     await dan.getByRole('button', { name: 'Activar cámara y empezar' }).click();
     await inCall(cai);
@@ -269,7 +277,8 @@ test('three contacts meet in a group call', async ({ browser, request, baseURL }
       await person(browser, base, users[1]!),
       await person(browser, base, users[2]!),
     ];
-    for (const page of [fay, gus]) await showName(page);
+    // Eva hides her name; Fay and Gus show theirs, as every new member.
+    await hideName(eva);
     // Eva becomes a contact of Fay, then of Gus.
     await eva.getByRole('button', { name: 'Activar cámara y empezar' }).click();
     for (const other of [fay, gus]) {
@@ -512,9 +521,10 @@ test('a person gets the verified badge from a photo the team approves', async ({
 
   try {
     const kim = await person(browser, base, user);
-    await kim.goto('/es/settings');
+    await kim.goto('/es/me');
     // Her week is there from the start (nothing yet).
     await expect(kim.getByRole('heading', { name: 'Tu semana' })).toBeVisible();
+    await kim.goto('/es/me/verification');
     // The username comes from the account: the photo can be sent at once.
     await kim.getByLabel('Elige la foto').setInputFiles({
       name: 'me.png',

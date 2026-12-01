@@ -40,7 +40,6 @@ export default async function SwipeMeNotificationsPage({
           <input type="hidden" name="locale" value={locale} />
           <LeaveGuard message={t('leave')} />
           <FormCheckbox
-            className={styles.check}
             name="emailAlerts"
             label={t('notifications.emailAlerts')}
             hint={t('notifications.emailAlertsHint')}

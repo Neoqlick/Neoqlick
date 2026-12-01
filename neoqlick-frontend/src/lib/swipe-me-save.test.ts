@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api/errors';
-import { isNowActive, sectionFieldErrors } from './swipe-me-save';
+import { fieldErrorsFor, isNowActive, sectionFieldErrors } from './swipe-me-save';
 
 describe('Now locks the filters', () => {
   it('is only a 409 with the code NOW_ACTIVE', () => {
@@ -46,5 +46,18 @@ describe('the API’s field errors, on the inputs they are about', () => {
     expect(
       sectionFieldErrors({ _form: 'x', gender: 'x', country: 'x', toString: 'x' }, text),
     ).toEqual({});
+  });
+});
+
+describe('fieldErrorsFor: the same with another app’s fields', () => {
+  it('knows only the fields it is given', () => {
+    const text = (key: string, max: number) => `${key}:${max}`;
+    expect(
+      fieldErrorsFor(
+        { language: 'lang', interests: 'list' },
+        { language: 'x', 'interests.0': 'x', bio: 'x', constructor: 'x' },
+        text,
+      ),
+    ).toEqual({ language: 'lang:5', interests: 'list:5' });
   });
 });

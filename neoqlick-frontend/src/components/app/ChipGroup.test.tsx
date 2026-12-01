@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ActionForm, type FormAction } from './ActionForm';
@@ -17,7 +17,11 @@ describe('ChipGroup: choices as real checkboxes with one counter', () => {
   const counter = () => container.querySelector('p[aria-live]');
   const save = () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
 
-  async function render(action?: FormAction, defaults: string[] = []) {
+  async function render(
+    action?: FormAction,
+    defaults: string[] = [],
+    more?: ComponentProps<typeof ChipGroup>['more'],
+  ) {
     await act(async () => {
       root.render(
         <ActionForm action={action ?? (async () => ({ status: 'success' }))}>
@@ -25,6 +29,7 @@ describe('ChipGroup: choices as real checkboxes with one counter', () => {
             name="interests"
             legend="Interests"
             options={options}
+            more={more}
             defaultValues={defaults}
             max={2}
             counterText="{count} of {max} chosen"
@@ -93,5 +98,35 @@ describe('ChipGroup: choices as real checkboxes with one counter', () => {
     expect(boxes().map((box) => box.checked)).toEqual([true, true, false, false]);
     expect(counter()?.textContent).toBe('2 of 2 chosen');
     expect(container.querySelector('fieldset [role="alert"]')?.textContent).toBe('Too many');
+  });
+
+  it('has a second list under its own title, with the same name, limit and counter', async () => {
+    await render(undefined, ['a', 'x'], {
+      title: 'More',
+      hint: 'Same limit',
+      options: [
+        { value: 'x', label: 'X' },
+        { value: 'y', label: 'Y' },
+      ],
+    });
+    expect(boxes()).toHaveLength(6);
+    expect(new Set(boxes().map((box) => box.name))).toEqual(new Set(['interests']));
+    const group = container.querySelector('fieldset fieldset')!;
+    expect(group.querySelector('legend')?.textContent).toBe('More');
+    expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'Same limit',
+    );
+    expect(container.querySelectorAll('[aria-live]')).toHaveLength(1);
+    expect(counter()?.textContent).toBe('2 of 2 chosen');
+    // One of each list is the limit of both.
+    expect(boxes().map((box) => box.disabled)).toEqual([false, true, true, true, false, true]);
+    await act(async () => boxes()[4]!.click());
+    expect(counter()?.textContent).toBe('1 of 2 chosen');
+    expect(boxes().some((box) => box.disabled)).toBe(false);
+  });
+
+  it('has no second list unless it is given one', async () => {
+    await render();
+    expect(container.querySelector('fieldset fieldset')).toBeNull();
   });
 });

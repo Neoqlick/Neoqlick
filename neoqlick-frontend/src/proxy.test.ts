@@ -454,3 +454,37 @@ describe("proxy: a person's profile on Swipe is at swipe.neoqlick.com/<username>
     }
   });
 });
+
+describe('Videochat: My profile', () => {
+  const videochat = 'videochat.neoqlick.com';
+  const visit = (path: string, signedIn: boolean) =>
+    proxy(
+      new NextRequest(`http://${videochat}${path}`, {
+        headers: {
+          host: videochat,
+          'sec-fetch-dest': 'document',
+          ...(signedIn ? { cookie: 'cq_at=token' } : {}),
+        },
+      }),
+    );
+
+  it('serves the home and its sections as pages of the app, signed in only', async () => {
+    for (const [path, page] of [
+      ['/en/me', '/en/videochat/me'],
+      ['/es/me/privacy', '/es/videochat/me/privacy'],
+      ['/en/me/blocked', '/en/videochat/me/blocked'],
+    ] as const) {
+      expect((await visit(path, true)).headers.get('x-middleware-rewrite'), path).toContain(page);
+      const signedOut = await visit(path, false);
+      const location = new URL(signedOut.headers.get('location')!);
+      expect(location.pathname, path).toBe(`/${path.slice(1, 3)}/login`);
+      expect(location.searchParams.get('next'), path).toBe(page);
+    }
+  });
+
+  it('keeps the old address a page of the app, which sends to the new one', async () => {
+    expect((await visit('/es/settings', true)).headers.get('x-middleware-rewrite')).toContain(
+      '/es/videochat/settings',
+    );
+  });
+});

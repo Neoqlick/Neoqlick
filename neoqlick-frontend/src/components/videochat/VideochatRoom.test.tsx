@@ -27,7 +27,8 @@ describe('VideochatRoom before the camera is on', () => {
     const out = html();
     expect(out).toContain('startTitle');
     expect(out).toContain('start</button>');
-    expect(out).toContain('href="/videochat/settings"');
+    expect(out).toContain('href="/videochat/me/search"');
+    expect(out).not.toContain('/videochat/settings');
   });
 
   it('shows no controls, reactions, chat or self view to use', () => {

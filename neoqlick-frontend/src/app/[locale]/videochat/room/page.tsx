@@ -9,6 +9,8 @@ import { resolveLocale } from '@/i18n/locale';
 import { getVideochatStatus } from '@/lib/api/videochat';
 import { requireUser } from '@/lib/auth/session';
 import { env } from '@/lib/env';
+import { videochatMeHref } from '@/lib/videochat-me';
+import { VIDEOCHAT_TERMS_VERSION } from '@/lib/videochat-terms';
 import adult from '@/components/adult/adult.module.css';
 import { appealAction, onboardAction, ticketAction } from './actions';
 
@@ -93,13 +95,35 @@ export default async function VideochatRoomPage({ params, searchParams }: PagePr
     return (
       <section className={adult.panel}>
         <h1 className={adult.pageTitle}>{t('onboarding.title')}</h1>
-        <p className={adult.muted}>{t('onboarding.lead')}</p>
+        <p className={adult.muted}>
+          {t(status.profile ? 'onboarding.leadAgain' : 'onboarding.lead')}
+        </p>
         <div className={adult.warning} role="note">
           <strong>{t('landing.warningTitle')}.</strong> {t('landing.warning')}
         </div>
         <ActionForm action={onboardAction} className={adult.form}>
           <input type="hidden" name="locale" value={locale} />
-          <input type="hidden" name="termsVersion" value={status.termsVersion} />
+          <input type="hidden" name="termsVersion" value={VIDEOCHAT_TERMS_VERSION} />
+          {/* Before accepting: a new member shows the name; who is in keeps it hidden or shown. */}
+          <p>
+            {t.rich(
+              status.profile && status.profile.nickname === null
+                ? 'onboarding.usernameHidden'
+                : 'onboarding.usernameShown',
+              {
+                link: (chunks) => (
+                  <Link
+                    href={videochatMeHref('privacy')}
+                    prefetch={false}
+                    target="_blank"
+                    className={adult.inlineLink}
+                  >
+                    {chunks}
+                  </Link>
+                ),
+              },
+            )}
+          </p>
           <FormCheckbox name="acceptTerms" label={t('onboarding.accept')} required />
           <FormCheckbox
             name="consentSpecialData"

@@ -98,10 +98,10 @@ describe('the other apps', () => {
   it('Videochat: contacts and profile only when signed in, rules always', () => {
     expect(shape(videochatMenu('en', { signedIn: false }))).toEqual({ videochat: ['home'] });
     expect(shape(videochatMenu('en', { signedIn: true }))).toEqual({
-      videochat: ['home', 'contacts', 'settings'],
+      videochat: ['home', 'contacts', 'me'],
     });
     expect(shape(videochatMenu('en', { signedIn: true, entered: true }))).toEqual({
-      videochat: ['home', 'room', 'contacts', 'settings'],
+      videochat: ['home', 'room', 'contacts', 'me'],
     });
     expect(videochatMenu('en', { signedIn: false }).footer.map((item) => item.href)).toEqual([
       '/videochat/rules',
@@ -148,7 +148,7 @@ describe('the header links (from 64rem)', () => {
     expect(ids(videochatMenu('en', { signedIn: true, entered: true }))).toEqual([
       'room',
       'contacts',
-      'settings',
+      'me',
     ]);
   });
 
@@ -213,10 +213,8 @@ describe('the user card', () => {
       '/videochat/room',
       'AppMenu.card.completeProfile',
     ]);
-    expect(profile(videochatMenu('es', after))).toEqual([
-      '/videochat/settings',
-      'AppMenu.card.profile',
-    ]);
+    expect(profile(videochatMenu('es', after))).toEqual(['/videochat/me', 'AppMenu.card.profile']);
+    expect(JSON.stringify(videochatMenu('es', after))).not.toContain('/videochat/settings');
   });
 
   it('My account: the account site when it is on, else the app’s own account pages', () => {
