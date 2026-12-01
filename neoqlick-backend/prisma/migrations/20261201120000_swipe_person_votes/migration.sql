@@ -39,7 +39,7 @@ CREATE INDEX "swipe_photos_owner_live_idx" ON "swipe_photos" ("owner_id", "creat
 -- The copy of what the old table knows, in this order, idempotent (`ON CONFLICT`), every statement
 -- grouped by the pair. After a rollback to the old release and a new deploy the owner runs the same
 -- three statements again with '-infinity' replaced by the day of the rollback, so that only what was
--- done since is copied (swipe-person-votes.migration.e2e-spec.ts reads this block and runs it).
+-- done since is copied (swipe-person-votes-migration.e2e-spec.ts reads this block and runs it).
 -- copy:begin
 -- 1. Reports of a photo (not of a chat, Flash or Now): the person was reported. A row made only for
 --    this is synthetic: it has no real vote and is left out of the numbers.
@@ -55,7 +55,8 @@ ON CONFLICT ("voter_id", "owner_id") DO UPDATE
   SET "reported_at" = COALESCE("swipe_person_votes"."reported_at", EXCLUDED."reported_at");
 
 -- 2. Likes: one row per pair; a love if any of its photos got one, dated by the love, else by the
---    latest like. Over a row of step 1 it sets the like and keeps `reported_at`.
+--    latest like. Over a row of step 1 it sets the like and keeps `reported_at`; over a pass it wins
+--    only if it is newer (a like given in the old release after a rollback).
 INSERT INTO "swipe_person_votes" ("voter_id", "owner_id", "like", "super_like", "returns_at", "reported_at", "matched_at", "synthetic", "created_at")
 SELECT v."voter_id", v."owner_id", true, bool_or(v."super_like"), NULL, NULL, NULL, false,
        COALESCE(MAX(v."created_at") FILTER (WHERE v."super_like"), MAX(v."created_at"))
@@ -69,9 +70,11 @@ GROUP BY v."voter_id", v."owner_id"
 ON CONFLICT ("voter_id", "owner_id") DO UPDATE
   SET "like" = true,
       "super_like" = EXCLUDED."super_like",
+      "returns_at" = NULL,
       "created_at" = EXCLUDED."created_at",
       "synthetic" = false
-  WHERE "swipe_person_votes"."synthetic";
+  WHERE "swipe_person_votes"."synthetic"
+     OR (NOT "swipe_person_votes"."like" AND EXCLUDED."created_at" > "swipe_person_votes"."created_at");
 
 -- 3. Matches, in both directions: `matched_at` is what stops an ended match from being made again.
 --    A row made only for this is synthetic; over an existing row only `matched_at` is set.
