@@ -29,6 +29,7 @@ import { assertAllowedProfile, isSuspended } from './swipe-allowed.js';
 import type { PersonCard } from './swipe-vote.rules.js';
 import { REF_ALPHABET } from './swipe-ref.js';
 import { SwipeNowService } from './swipe-now.service.js';
+import { SwipeFlashViewRepository } from './swipe-flash-view.repository.js';
 import {
   canVoteOn,
   lovesYouOn,
@@ -92,6 +93,14 @@ function photoConflict(
   detail: string,
 ): ConflictException {
   return new ConflictException({ detail, code });
+}
+
+/** The one 409 of a reply to a Flash that cannot be sent, whatever the cause (design flash-v3, 3.3). */
+function flashUnavailable(): ConflictException {
+  return new ConflictException({
+    message: 'That Flash is not available any more',
+    code: 'FLASH_UNAVAILABLE',
+  });
 }
 
 /** The orphan cleanup: first run a minute after start, then every 6 hours. */
@@ -298,6 +307,8 @@ export interface MessageView {
   mine: boolean;
   text: string;
   createdAt: string;
+  /** The message answered a Flash (the Flash itself is never named, and may be long gone). */
+  flashReply: boolean;
 }
 
 export interface PhotoFile {
@@ -324,6 +335,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     private readonly adultAdmin: AdultAdminService,
     private readonly nowService: SwipeNowService,
     private readonly photoStore: SwipePhotoRepository,
+    private readonly flashViews: SwipeFlashViewRepository,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -1223,14 +1235,23 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       mine: message.senderId === userId,
       text: message.text,
       createdAt: message.createdAt.toISOString(),
+      flashReply: message.flashReply,
     }));
   }
 
+  /**
+   * Sends a message. With `reply` it answers the partner's Flash (design flash-v3, 3.3): the same
+   * checks as any message first (the gate, the match and the block: 404 as today, the chat's safety
+   * rule: 400), then one 409 `FLASH_UNAVAILABLE` for every other way the Flash can fail the person
+   * (it is closed to them, it is not the partner's, it ended, is hidden, held, removed or reported by
+   * them, or they never opened it), and then nothing is saved.
+   */
   async sendMessage(
     userId: string,
     matchId: string,
     text: string,
     now = new Date(),
+    reply?: { flashId: string; flashOn: boolean },
   ): Promise<MessageView> {
     await this.allowedProfile(userId, now);
     const { match, partnerId } = await this.myMatch(userId, matchId);
@@ -1245,9 +1266,20 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         );
       }
     }
-    const message = await this.repository.addMessage(match, userId, text, now);
+    if (reply && !reply.flashOn) throw flashUnavailable();
+    const message = await this.repository.addMessage(
+      match,
+      userId,
+      text,
+      now,
+      reply && {
+        flashId: reply.flashId,
+        check: (tx) => this.flashViews.replyVerdict(tx, userId, partnerId, reply.flashId),
+      },
+    );
     // Gone or blocked since it was opened.
     if (!message) throw new NotFoundException('Match not found');
+    if (message === 'FLASH_UNAVAILABLE') throw flashUnavailable();
     const key = `${match.id}:${partnerId}`;
     if (now.getTime() - (this.messagePushedAt.get(key) ?? 0) > MESSAGE_PUSH_GAP_MS) {
       this.messagePushedAt.set(key, now.getTime());
@@ -1259,6 +1291,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       mine: true,
       text: message.text,
       createdAt: message.createdAt.toISOString(),
+      flashReply: message.flashReply,
     };
   }
 

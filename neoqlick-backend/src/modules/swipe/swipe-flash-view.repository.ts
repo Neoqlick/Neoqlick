@@ -12,6 +12,7 @@ import {
   viewableFlashWhere,
 } from './swipe-flash.viewable.js';
 import { newFlashToken, TOKEN_TTL_MS, type ReactionKind } from './swipe-flash-view.rules.js';
+import type { FlashVerdict } from './swipe.repository.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -250,6 +251,38 @@ export class SwipeFlashViewRepository {
       });
       return true;
     }, TX_OPTIONS);
+  }
+
+  /**
+   * The Flash half of a reply (`POST /swipe/matches/:id/messages` with `flashId`), run inside the
+   * message's own transaction after the pair's lock: the accounts' rows, the Flash `FOR SHARE`, then
+   * the person's own view row, the order of an opening, and every condition read again under them
+   * with the clock of that moment (6.2.1.5): the partner's Flash, the file served to the person
+   * (`servedAt`) and the Flash one they may still open (live, in time, its author in good standing,
+   * the audience and their filters, no block, not reported by them; an `ONCE` one they saw counts).
+   * Being in the author's list is not asked: a reply goes to the chat, not to the list. 'GONE' when
+   * an account is gone (the match with it); 'UNAVAILABLE' for everything else; nothing is written.
+   */
+  async replyVerdict(
+    tx: Prisma.TransactionClient,
+    senderId: string,
+    partnerId: string,
+    flashId: string,
+  ): Promise<FlashVerdict> {
+    if (!(await lockAccounts(tx, senderId, partnerId))) return 'GONE';
+    // Lock the Flash only when it belongs to the partner whose account row we hold (6.2.1.5).
+    const locked = await tx.$queryRaw<
+      { id: string }[]
+    >`SELECT id FROM swipe_flashes WHERE id = ${flashId}::uuid AND owner_id = ${partnerId}::uuid FOR SHARE`;
+    if (locked.length === 0) return 'UNAVAILABLE';
+    await tx.$queryRaw`SELECT 1 FROM swipe_flash_views
+      WHERE flash_id = ${flashId}::uuid AND viewer_id = ${senderId}::uuid FOR UPDATE`;
+    const view = await tx.swipeFlashView.findUnique({
+      where: { flashId_viewerId: { flashId, viewerId: senderId } },
+      select: { servedAt: true },
+    });
+    if (!view?.servedAt) return 'UNAVAILABLE';
+    return (await this.allowed(tx, senderId, flashId, false, new Date())) ? 'OK' : 'UNAVAILABLE';
   }
 
   /** `DELETE /swipe/flashes/:id/reaction`: takes the person's own reaction away, whatever else is true. */
