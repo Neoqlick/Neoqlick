@@ -22,6 +22,7 @@ describe('robots.txt', () => {
     for (const path of [
       '/*/deck',
       '/*/photos',
+      '/*/me',
       '/*/matches',
       '/*/img/',
       '/*/swipe/',
