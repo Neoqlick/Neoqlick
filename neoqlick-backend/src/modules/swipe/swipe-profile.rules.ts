@@ -1,5 +1,5 @@
 import type { SwipeProfile } from '../../generated/prisma/client.js';
-import type { SwipeProfilePatch } from './swipe.schemas.js';
+import { MAX_AGE_FILTER, MIN_AGE_FILTER, type SwipeProfilePatch } from './swipe.schemas.js';
 
 /** The part of the stored row the rules between fields read. */
 export type PatchableProfile = Pick<
@@ -88,4 +88,15 @@ export function planProfilePatch(
       sameCountry: input.sameCountry ?? current.sameCountry,
     },
   };
+}
+
+/** The deck's birth years for an age range, or undefined for the full range (anyone). */
+export function birthYearsFor(
+  ageMin: number,
+  ageMax: number,
+  now: Date,
+): { from: number; to: number } | undefined {
+  if (ageMin <= MIN_AGE_FILTER && ageMax >= MAX_AGE_FILTER) return undefined;
+  const year = now.getUTCFullYear();
+  return { from: year - ageMax, to: year - ageMin };
 }

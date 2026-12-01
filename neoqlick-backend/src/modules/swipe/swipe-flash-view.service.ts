@@ -1,0 +1,134 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { SwipeProfile } from '../../generated/prisma/client.js';
+import { assertAllowedProfile } from './swipe-allowed.js';
+import { SwipeFlashLifeRepository } from './swipe-flash-life.repository.js';
+import { SwipeFlashViewRepository, type ClosedFlash } from './swipe-flash-view.repository.js';
+import {
+  hashToken,
+  isTokenShaped,
+  isUuid,
+  OpenCounter,
+  TOKEN_EXPIRES_IN,
+} from './swipe-flash-view.rules.js';
+import { SwipeRepository } from './swipe.repository.js';
+import { FlashStorage } from './swipe.storage.js';
+
+/** What `POST /swipe/flashes/:id/view` answers (reactions come with their own pull request). */
+export interface OpenView {
+  token: string;
+  expiresIn: number;
+  width: number;
+  height: number;
+  once: boolean;
+  myReaction: string | null;
+}
+
+/**
+ * Opening a Flash and getting its file (design flash-v3, 3.2, 4 and 6). Every refusal about the
+ * Flash, its author, the pair or the person's own view is the one empty 404, so nothing tells a
+ * hidden Flash from an ended one, a blocked pair or one that never existed.
+ */
+@Injectable()
+export class SwipeFlashViewService {
+  private readonly opens = new OpenCounter();
+
+  constructor(
+    private readonly views: SwipeFlashViewRepository,
+    private readonly life: SwipeFlashLifeRepository,
+    private readonly swipe: SwipeRepository,
+    private readonly storage: FlashStorage,
+  ) {}
+
+  /** The entry gate of a viewer: 409 not entered or on old terms, 403 suspended or inactive. */
+  private async gate(userId: string, now: Date): Promise<SwipeProfile> {
+    const profile = assertAllowedProfile(await this.swipe.findProfile(userId), now);
+    if (!(await this.life.viewerAllowed(userId, now))) {
+      throw new ForbiddenException('Your account is suspended');
+    }
+    return profile;
+  }
+
+  /**
+   * A person with no username cannot open somebody else's Flash (they would look unlisted); their
+   * own, they can. The 409 comes before anything that tells whether the Flash exists.
+   */
+  private async needsName(
+    profile: SwipeProfile,
+    userId: string,
+    id: string,
+    now: Date,
+  ): Promise<void> {
+    if (profile.nickname) return;
+    if (isUuid(id) && (await this.views.isOwnLive(userId, id, now))) return;
+    throw new ConflictException({
+      message: 'Complete your account first: your username',
+      code: 'ACCOUNT_INCOMPLETE',
+    });
+  }
+
+  /** `GET /swipe/flashes/:id`: what the closed viewer shows. Writes nothing. */
+  async closed(userId: string, id: string, now = new Date()): Promise<ClosedFlash> {
+    const profile = await this.gate(userId, now);
+    await this.needsName(profile, userId, id, now);
+    if (!isUuid(id)) throw new NotFoundException();
+    const flash = await this.views.closed(userId, profile, id, now);
+    if (!flash) throw new NotFoundException();
+    return flash;
+  }
+
+  /**
+   * `POST /swipe/flashes/:id/view`: the order of the answers is the design's (6): the gate (409,
+   * 403), the body (400: the person must have said they know they will be listed), the 60 opens an
+   * hour (429, counted for any open that gets this far, so a "no" costs what a "yes" does), then
+   * the one 404.
+   */
+  async open(userId: string, id: string, ackListed: unknown, now = new Date()): Promise<OpenView> {
+    const profile = await this.gate(userId, now);
+    await this.needsName(profile, userId, id, now);
+    if (ackListed !== true) {
+      throw new BadRequestException('Confirm that the author will see that you opened it');
+    }
+    if (!this.opens.take(userId, now)) {
+      throw new HttpException(
+        'Too many Flashes opened: try again later',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    if (!isUuid(id)) throw new NotFoundException();
+    const opened = await this.views.open(userId, id);
+    if (!opened) throw new NotFoundException();
+    return {
+      token: opened.token,
+      expiresIn: TOKEN_EXPIRES_IN,
+      width: opened.width,
+      height: opened.height,
+      once: opened.once,
+      myReaction: null,
+    };
+  }
+
+  /**
+   * `GET /swipe/flash-files/:token`: the bytes of the file, once. Everything that can be checked
+   * cheaply is checked first and nothing is spent by a refusal; the bytes are read before the
+   * transaction (it holds a connection for as long as it lasts, never for a disk) and returned
+   * after it has committed. A `HEAD` is a 404 that spends nothing.
+   */
+  async file(userId: string, token: string, method: string, at?: Date): Promise<Buffer> {
+    if (method.toUpperCase() === 'HEAD' || !isTokenShaped(token)) throw new NotFoundException();
+    const hash = hashToken(token);
+    const head = await this.views.tokenHead(hash);
+    if (!head || head.viewerId !== userId || !head.storageKey) throw new NotFoundException();
+    const bytes = await this.storage.readAll(head.storageKey);
+    if (!bytes) throw new NotFoundException();
+    if (!(await this.views.serve(userId, hash, head.storageKey, at))) throw new NotFoundException();
+    return bytes;
+  }
+}
