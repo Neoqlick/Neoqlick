@@ -13,7 +13,7 @@ type MeShellProps = {
    * above the content. Without it (the card could not be read) the page is just its content.
    */
   aside?: ReactNode;
-  /** The pages of the profile: links that wrap on phones and are a column from 64 rem. */
+  /** The pages of the profile, its home first: a column from 64 rem; phones show only the way home. */
   nav?: { label: string; items: MeNavItem[] };
   children: ReactNode;
 };

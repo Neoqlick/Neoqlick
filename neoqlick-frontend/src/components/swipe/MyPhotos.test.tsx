@@ -72,6 +72,7 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
           album={props.album ?? false}
           canAdd={props.canAdd ?? true}
           addNote={<p data-note>cannot add</p>}
+          rules="What may be uploaded"
           uploadAction={upload}
         />
       );
@@ -120,6 +121,8 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
     expect(container.querySelectorAll('img')).toHaveLength(0);
     expect(text(tiles()[0]!)).toContain('status.REJECTED');
     expect(text(tiles()[1]!)).toContain('status.HIDDEN');
+    // Once each, whole: a badge over it would say it again, cut on a small screen.
+    expect(text(tiles()[0]!).split('status.REJECTED')).toHaveLength(2);
   });
 
   it('opens a photo with its state, reference and date, and gives the focus back to its tile on close', async () => {
@@ -228,7 +231,9 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
 
   it('opens the upload from the plus tile, in the right tab’s words', async () => {
     await render([], { album: true });
+    expect(text(container)).not.toContain('What may be uploaded');
     await act(async () => tiles()[0]!.click());
+    expect(text(container)).toContain('What may be uploaded');
     expect(container.querySelector('[data-upload]')?.getAttribute('data-upload')).toBe(
       'Swipe.me.photos.pickAlbum',
     );

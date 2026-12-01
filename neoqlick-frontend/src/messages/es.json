@@ -417,7 +417,7 @@
   "NotFound": {
     "metaTitle": "Página no encontrada",
     "eyebrow": "Error 404",
-    "title": "Esta página no llegó a producción.",
+    "title": "Esta página no existe.",
     "body": "Puede que el enlace esté roto o que la página se haya movido.",
     "cta": "Volver al inicio"
   },
