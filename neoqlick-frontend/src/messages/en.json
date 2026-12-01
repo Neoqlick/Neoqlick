@@ -214,7 +214,7 @@
     "emailDisposable": "We don't accept temporary email addresses. Please use your usual email.",
     "username": {
       "label": "Username",
-      "hint": "3 to 20 characters: letters without accents, numbers and underscores. It is your name in Cruising, Swipe and Videochat (hidden in Videochat until you show it). You can change it whenever you like; the old one stays yours for 14 days. If you change it, your Verified badge is removed until you verify again.",
+      "hint": "3 to 20 characters: letters without accents, numbers and underscores. It is your name in Cruising, Swipe and Videochat (in Videochat you can hide it). You can change it whenever you like; the old one stays yours for 14 days. If you change it, your Verified badge is removed until you verify again.",
       "checking": "Checking…",
       "available": "@{username} is free.",
       "yours": "@{username} is your username.",
@@ -561,7 +561,7 @@
       "safety1": "Video goes straight from browser to browser: we don't record it.",
       "safety2": "Block anyone and you'll never be paired again.",
       "safety3": "Report anything that breaks the rules: the team reviews it.",
-      "safety4": "Nobody sees your name or email.",
+      "safety4": "Nobody sees your real name or email. The person you talk to sees your username, which you can hide.",
       "online": "{count, plural, one {# person online now} other {# people online now}}",
       "featuresTitle": "Why this video chat",
       "features": [
@@ -606,7 +606,7 @@
         },
         {
           "q": "Who sees my name or email?",
-          "a": "Nobody. The other person only sees your video and, if you add them, your nickname, country, language and interests."
+          "a": "Your real name and email, nobody. The other person sees your video, your username (the same one you have in Cruising and Swipe) unless you hide it in Privacy, inside My profile, and your gender, country, language and interests if you give them."
         },
         {
           "q": "Are the video calls recorded?",
@@ -631,12 +631,15 @@
       "submitting": "Checking…",
       "underage": "The video chat is for people aged 18 or older only.",
       "mustAccept": "You have to accept the rules to enter.",
-      "rulesChanged": "The rules changed: read and accept them again.",
+      "rulesChanged": "The rules changed: reload the page and read them.",
       "error": "We couldn't save it. Try again.",
       "consent": "I consent to Neoqlick handling data that may reveal my sexual orientation or sex life, for using the video chat, and that safety measures (blocks, serious suspensions, verification) apply across Neoqlick's 18+ apps",
       "consentHint": "Special category data (GDPR art. 9.2.a). You can withdraw your consent whenever you like by deleting your account.",
       "mustConsent": "We need your explicit consent to enter.",
-      "notAllowed": "This account can't use Neoqlick's 18+ apps; contact hello@neoqlick.com"
+      "notAllowed": "This account can't use Neoqlick's 18+ apps; contact hello@neoqlick.com",
+      "usernameShown": "The people you talk to, whom you don't know, see your username. It is the same one you have in Cruising and Swipe, so they could look for you there. You can hide it in <link>Privacy</link>, inside My profile, before your first call or whenever you like.",
+      "usernameHidden": "New members show their username to the people they talk to. Yours stays hidden, as you have it: accepting the rules does not change it. You can show it in <link>Privacy</link>, inside My profile.",
+      "tryAgain": "The video chat is being updated. Try again in a few minutes."
     },
     "suspended": {
       "title": "Your access is suspended",
@@ -794,7 +797,7 @@
     },
     "rules": {
       "title": "Video chat rules",
-      "updated": "Version of 17 November 2026",
+      "updated": "Version of 1 December 2026",
       "intro": "Neoqlick's video chat is an adult service. By entering you accept these rules. If you break them, we suspend your access.",
       "sections": [
         {
@@ -815,7 +818,8 @@
         },
         {
           "title": "5. Privacy",
-          "body": "Video and audio go straight between the two browsers (or encrypted through our relay server) and are never recorded. Nobody sees your name or email. We keep your account, when you confirmed your age and accepted these rules, your blocks, and reports, which include the last text messages of that call. Your date of birth is not stored: only its year is kept on your account."
+          "body": "Video and audio go straight between the two browsers (or encrypted through our relay server) and are never recorded. Nobody sees your real name or email. The people you talk to, whom you don't know, and your contacts see your username, the same one you have in Cruising and Swipe, so they could look for you there. You can hide it whenever you like in Privacy, inside My profile: it counts from the next time you enter the room. If you had already entered before this version of the rules, your username stays hidden or shown as you had it. They also see your gender, country, language and interests if you give them, and your Verified badge. We keep your account, when you confirmed your age and accepted these rules, your blocks, and reports, which include the last text messages of that call. Your date of birth is not stored: only its year is kept on your account.",
+          "link": "Show or hide my username in Privacy"
         },
         {
           "title": "6. Be careful",
@@ -837,41 +841,151 @@
       "metaTitle": "Adult video chat rules",
       "metaDescription": "The rules of Neoqlick's random video chat: adults only (18+), consent always, no recording without permission, reports and suspensions."
     },
-    "settingsLink": "Your profile",
+    "meLink": "My profile",
     "genders": {
       "WOMAN": "Woman",
       "MAN": "Man",
       "NONBINARY": "Non-binary"
     },
-    "settings": {
-      "title": "Your profile and filters",
-      "lead": "What the other person sees during the call, and who you want to meet. All free.",
-      "gender": "Gender",
-      "genderNone": "Prefer not to say",
-      "seeking": "I want to meet",
-      "seekingHint": "None ticked means anyone. If you filter, you only meet people who gave their gender.",
-      "country": "Country",
-      "notSaid": "Not given",
-      "sameCountryOnly": "Only people from my country",
-      "language": "Language",
-      "sameLanguageOnly": "Only people who speak my language",
-      "filtersHint": "Filters work both ways: you only meet people who are also looking for you. The more you set, the longer you may wait.",
-      "countryNeeded": "Choose your country to filter by country.",
-      "languageNeeded": "Choose your language to filter by language.",
-      "save": "Save",
-      "saving": "Saving…",
-      "saved": "Saved. It applies the next time you join the room.",
-      "error": "Couldn't save. Please try again.",
+    "me": {
+      "title": "My profile",
+      "lead": "What the people you talk to see, and whom you want to meet. All free. We never show your real name or email.",
+      "overview": "My profile",
+      "navLabel": "My profile sections",
+      "edit": "Edit",
+      "leave": "You have changes that are not saved. Leave this page anyway?",
       "backToRoom": "Back to the room",
-      "interests": "Your interests",
-      "interestsHint": "Pick up to {max}. They don't leave anyone out: you meet people who share them first, and your partner sees them.",
-      "interestsTooMany": "Pick at most {max} interests.",
-      "adultInterests": "+18 interests",
-      "adultInterestsHint": "Only between consenting adults. They count toward the limit of {max}.",
-      "account": "Your username is @{username}, the same in the three apps. Change it, and your age, in <link>your account’s profile</link>.",
-      "showName": "Show my username in video chats",
-      "showNameHint": "Off by default: the people you talk to see no name until you tick it. We never show your real name or email.",
-      "sharedNote": "Gender and country are shared with Cruising and Swipe: saving them here changes them there too."
+      "card": {
+        "label": "What the other person sees",
+        "noName": "No name",
+        "noNameHint": "Your username is hidden: the people you talk to see no name.",
+        "nothing": "Nothing else yet: no gender, country, language or interests."
+      },
+      "completeTitle": "Complete your profile",
+      "completeValue": "{done} of {total} done",
+      "missingLabel": "What is missing",
+      "gaps": {
+        "gender": "Choose your gender (in your account)",
+        "interests": "Choose your interests",
+        "language": "Choose your language"
+      },
+      "sectionsTitle": "Your settings",
+      "sections": {
+        "profile": {
+          "title": "Edit profile",
+          "lead": "The language and the interests the other person sees."
+        },
+        "search": {
+          "title": "What I look for",
+          "lead": "Whom you meet in the room."
+        },
+        "privacy": {
+          "title": "Privacy",
+          "lead": "Whether the people you talk to see your username."
+        },
+        "notifications": {
+          "title": "Notifications",
+          "lead": "When we tell you that someone is there."
+        },
+        "verification": {
+          "title": "Verification",
+          "lead": "The Verified badge. It is optional."
+        },
+        "blocked": {
+          "title": "Blocked people",
+          "lead": "The people you blocked, in the three 18+ apps."
+        }
+      },
+      "states": {
+        "language": "Language: {language}",
+        "interests": "{count, plural, one {# interest} other {# interests}}",
+        "profileEmpty": "Nothing added yet",
+        "everyone": "Everyone",
+        "sameCountry": "Only my country",
+        "sameLanguage": "Only my language",
+        "nameShown": "Your username is shown",
+        "nameHidden": "Your username is hidden",
+        "peakOn": "Peak time alerts on",
+        "peakOff": "Peak time alerts off",
+        "pushUnavailable": "Not available right now",
+        "verification": {
+          "NONE": "Not verified",
+          "PENDING": "Waiting for the team",
+          "APPROVED": "Verified",
+          "REJECTED": "Not approved: you can send another"
+        },
+        "blockedUnknown": "We couldn't read the list",
+        "blockedNone": "Nobody blocked",
+        "blocked": "{count, plural, one {# person} other {# people}}"
+      },
+      "profile": {
+        "title": "What the other person sees",
+        "language": "Language",
+        "notSaid": "Not given",
+        "languageHint": "If you remove it, “Only people who speak my language” is turned off too.",
+        "interests": "Your interests",
+        "interestsHint": "They don't leave anyone out: you meet people who share them first, and the person you talk to sees them.",
+        "interestsCount": "{count} of {max} chosen",
+        "adultInterests": "+18 interests",
+        "adultInterestsHint": "Only between consenting adults. They count toward the same limit."
+      },
+      "shared": {
+        "title": "From your account",
+        "lead": "These are the same in all of Neoqlick's apps, so they are changed in your account. In the video chat others see your gender and country, never your age.",
+        "username": "Username",
+        "age": "Age",
+        "years": "{age} years old",
+        "gender": "Gender",
+        "country": "Country",
+        "none": "Not set",
+        "link": "Change them in your account"
+      },
+      "search": {
+        "title": "Whom you meet",
+        "seeking": "I want to meet",
+        "seekingHint": "Choose none to meet anyone. If you filter, you only meet people who gave their gender.",
+        "seekingCount": "{count} of {max} chosen",
+        "sameCountryOnly": "Only people from my country",
+        "sameCountryHint": "Uses the country in your account.",
+        "needCountry": "First choose your country in <link>your account</link>.",
+        "sameLanguageOnly": "Only people who speak my language",
+        "sameLanguageHint": "Uses the language in Edit profile.",
+        "needLanguage": "First choose your language in <link>Edit profile</link>.",
+        "filtersHint": "Filters work both ways: you only meet people who are also looking for you. The more you set, the longer you may wait."
+      },
+      "privacy": {
+        "title": "Your username",
+        "showName": "Show my username",
+        "showNameHint": "The people you talk to, whom you don't know, and your contacts see “{username}”. It is the same name you have in Cruising and Swipe, so they could look for you there. If you turn it off, they see no name. We never show your real name or email.",
+        "noUsername": "First choose your username in <link>your account’s profile</link>.",
+        "openCall": "It counts from the next time you enter the room. It does not change a call that is open: the people in it keep seeing what they saw.",
+        "beforeEntering": "When you enter the video chat, the people you talk to see your username, the same one you have in Cruising and Swipe. This is where you hide it, as soon as you have entered and before your first call.",
+        "enter": "Go to the video chat"
+      },
+      "notifications": {
+        "peakTitle": "Peak time",
+        "peakDevices": "It reaches the devices where you turned notifications on.",
+        "unavailable": "Notifications are not available right now."
+      },
+      "blocked": {
+        "loadError": "We couldn't load the list. Reload the page in a moment."
+      },
+      "save": {
+        "button": "Save",
+        "saving": "Saving…",
+        "saved": "Saved.",
+        "savedRoom": "Saved. It counts from the next time you enter the room.",
+        "error": "We couldn't save. Try again.",
+        "tryLater": "We can't save this right now. Try again in a few minutes.",
+        "errors": {
+          "interests": "Choose at most {max} interests.",
+          "language": "Choose a language from the list.",
+          "seeking": "Choose from the list.",
+          "sameCountryOnly": "First choose your country in your account, then turn this on.",
+          "sameLanguageOnly": "First choose your language in Edit profile, then turn this on.",
+          "showName": "First choose your username in your account, then turn this on."
+        }
+      }
     },
     "install": {
       "title": "Take it on your phone",
@@ -989,7 +1103,11 @@
       "send": "Send for review",
       "alt": "Your verification photo",
       "shared": "One verification for all of Neoqlick's 18+ apps (Cruising, Swipe and Videochat): the badge shows in the three. We keep the photo privately while it stands (only the team sees it) and delete it if the verification is withdrawn or lost, if you replace it or if you delete your account.",
-      "notAllowed": "You can't send it right now."
+      "errors": {
+        "notAllowed": "You can't send it right now.",
+        "conflict": "You already have a photo waiting or approved.",
+        "rulesFirst": "The rules changed: enter the room and accept them first, then send the photo."
+      }
     },
     "stats": {
       "title": "Your week",

@@ -44,7 +44,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
       images: [image],
     },
     twitter: { card: 'summary_large_image', title, description, images: [image] },
-    // Public pages are indexed; the account-only ones (room, contacts, settings) opt out.
+    // Public pages are indexed; the account-only ones (room, contacts, My profile) opt out.
     robots: { index: true, follow: true, 'max-image-preview': 'large' },
     other: {
       // Sexual content between adults: Google's label, so SafeSearch filters it as it must.

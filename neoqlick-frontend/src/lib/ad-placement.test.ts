@@ -29,6 +29,15 @@ const PROFILE_FILES = [
   'components/swipe/ProfileSafety.tsx',
   'components/swipe/ProfileView.tsx',
   'components/swipe/SwipeDeck.tsx',
+  'components/videochat/PublicCard.tsx',
+  'app/[locale]/videochat/me/shell.tsx',
+  'app/[locale]/videochat/me/page.tsx',
+  'app/[locale]/videochat/me/profile/page.tsx',
+  'app/[locale]/videochat/me/search/page.tsx',
+  'app/[locale]/videochat/me/privacy/page.tsx',
+  'app/[locale]/videochat/me/notifications/page.tsx',
+  'app/[locale]/videochat/me/verification/page.tsx',
+  'app/[locale]/videochat/me/blocked/page.tsx',
 ];
 
 describe('ad placement', () => {

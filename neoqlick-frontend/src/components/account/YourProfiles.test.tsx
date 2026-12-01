@@ -25,7 +25,7 @@ describe('the “Your profiles” block', () => {
       apps: [{ app: 'swipe' }, { app: 'videochat' }],
     });
     expect(html).toContain('href="https://swipe.neoqlick.test/en/me"');
-    expect(html).toContain('href="https://videochat.neoqlick.test/en/settings"');
+    expect(html).toContain('href="https://videochat.neoqlick.test/en/me"');
     expect(html).toContain('edit:apps.swipe.name');
     expect(html).toContain('href="https://swipe.neoqlick.test/ana_88"');
     // Videochat has no profile page; Cruising is offered apart, in the person's language.

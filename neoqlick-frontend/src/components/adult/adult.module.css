@@ -127,19 +127,6 @@ p + .warning {
   color: var(--link-strong);
 }
 
-.fieldset {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.fieldset legend {
-  margin-bottom: var(--space-2);
-  font-weight: 600;
-}
-
 .hint {
   margin: calc(var(--space-2) * -1) 0 0;
   font-size: var(--text-sm);
@@ -175,32 +162,4 @@ p + .warning {
   border-left: 3px solid var(--link);
   background: var(--surface-soft);
   white-space: pre-wrap;
-}
-
-/* Interests: a list of 20, in columns where there is room. */
-.interests {
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-  column-gap: var(--space-4);
-}
-
-/* A page made of panels: its title above them, outside cards, in their column (architecture 6.6). */
-header.panelHeader {
-  width: 100%;
-  max-width: 32rem;
-  margin: 0 auto;
-}
-
-header.panelHeader + .panel {
-  margin-top: var(--space-4);
-}
-
-/* In a landing's grid: the gap and the next panel's margin come to 16 px. */
-.landing > header.panelHeader {
-  margin-bottom: calc(var(--space-4) - var(--space-12) - var(--space-6));
-}
-
-@media (max-width: 40rem) {
-  .landing > header.panelHeader {
-    margin-bottom: calc(-1 * var(--space-12));
-  }
 }

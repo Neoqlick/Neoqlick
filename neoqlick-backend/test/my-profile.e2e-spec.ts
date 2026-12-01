@@ -172,6 +172,13 @@ describe('My profile: the API (e2e)', () => {
     api(target).put('/v1/swipe/profile').set(who.auth).send(body);
   const putVideo = (who: Person, body: object, target = app) =>
     api(target).put('/v1/videochat/profile').set(who.auth).send(body);
+  const enter = (who: Person, termsVersion: string = VIDEOCHAT_TERMS_VERSION) =>
+    fire(
+      api(app)
+        .put('/v1/videochat/me')
+        .set(who.auth)
+        .send({ acceptTerms: true, consentSpecialData: true, termsVersion }),
+    );
   const card = (who: Person, target = app) => api(target).get('/v1/swipe/me/card').set(who.auth);
 
   const swipeRow = (who: Person) =>
@@ -988,6 +995,115 @@ describe('My profile: the API (e2e)', () => {
       expect((await patchVideo(onlyVideo, { peakAlerts: true })).status).toBe(200);
       expect((await patchSwipe(onlyVideo, { bio: 'x' })).status).toBe(409);
       expect((await card(onlyVideo)).status).toBe(409);
+    });
+  });
+
+  // ---- The entry to Videochat and the name -------------------------------------------------------
+
+  describe('PUT /videochat/me: a new member shows the username, whoever is in keeps their choice', () => {
+    const OLD = '2026-11-17.1';
+
+    it('a new member starts with the username of the account shown, in the row and in the answer', async () => {
+      const who = await person({ videochat: false });
+      const res = await enter(who);
+      expect([res.status, res.body.profile.nickname]).toEqual([200, who.username]);
+      const row = await videoRow(who);
+      expect([row.nickname, row.gender, row.country, row.termsVersion]).toEqual([
+        who.username,
+        'MAN',
+        'ES',
+        VIDEOCHAT_TERMS_VERSION,
+      ]);
+      // It follows a later change of the username, as any shown name.
+      const renamed = await api(app)
+        .put('/v1/auth/me/username')
+        .set(who.auth)
+        .send({ username: `ren_${tag}` });
+      expect(renamed.status).toBe(200);
+      expect((await videoRow(who)).nickname).toBe(`ren_${tag}`);
+    });
+
+    it.each([
+      ['hidden', () => null],
+      ['shown', (who: Person) => who.username],
+    ] as const)(
+      'a member whose name was %s accepts the new rules and keeps it so',
+      async (_name, name) => {
+        const who = await person({ videochat: { termsVersion: OLD } });
+        await prisma.videochatProfile.update({
+          where: { userId: who.id },
+          data: { nickname: name(who) },
+        });
+        const before = await api(app).get('/v1/videochat/me').set(who.auth);
+        expect([before.body.onboarded, before.body.profile.nickname]).toEqual([false, name(who)]);
+        const res = await enter(who);
+        expect([res.status, res.body.onboarded, res.body.profile.nickname]).toEqual([
+          200,
+          true,
+          name(who),
+        ]);
+        const row = await videoRow(who);
+        expect([row.nickname, row.termsVersion]).toEqual([name(who), VIDEOCHAT_TERMS_VERSION]);
+        // Accepting the same rules again changes nothing either.
+        expect((await enter(who)).status).toBe(200);
+        expect((await videoRow(who)).nickname).toBe(name(who));
+      },
+    );
+
+    it('a form with the old rules is a 409 and writes nothing, for a new member and for one who is in', async () => {
+      expect(VIDEOCHAT_TERMS_VERSION > OLD).toBe(true);
+      const fresh = await person({ videochat: false });
+      expect((await enter(fresh, OLD)).status).toBe(409);
+      expect(await prisma.videochatProfile.findUnique({ where: { userId: fresh.id } })).toBeNull();
+      const member = await person({ videochat: { termsVersion: OLD, nickname: null } });
+      expect((await enter(member, OLD)).status).toBe(409);
+      const row = await videoRow(member);
+      expect([row.termsVersion, row.nickname]).toEqual([OLD, null]);
+    });
+
+    it('an account without a valid username is still refused, and gets no row', async () => {
+      for (const username of [null, `do.t_${tag}`]) {
+        const who = await person({ videochat: false, swipe: false, username });
+        const res = await enter(who);
+        expect([res.status, res.body.code]).toEqual([409, 'ACCOUNT_INCOMPLETE']);
+        expect(await prisma.videochatProfile.findUnique({ where: { userId: who.id } })).toBeNull();
+      }
+    });
+
+    it('a username change first: the entry shows the new name, never the one it read before', async () => {
+      const who = await person({ videochat: false });
+      const renaming = await hold(async (tx) => {
+        await tx.user.update({ where: { id: who.id }, data: { username: `late_${tag}` } });
+      });
+      const entry = enter(who);
+      await waiting(1);
+      renaming.release();
+      await renaming.finished;
+      const res = await entry;
+      expect([res.status, res.body.profile.nickname]).toEqual([200, `late_${tag}`]);
+      expect((await videoRow(who)).nickname).toBe(`late_${tag}`);
+    });
+
+    it('then PATCH and PUT work as before: showName hides and shows, PUT without a name leaves it', async () => {
+      const who = await person({ videochat: false });
+      await enter(who);
+      expect((await patchVideo(who, { showName: false })).body.nickname).toBeNull();
+      const put = {
+        seeking: [],
+        language: null,
+        sameCountryOnly: false,
+        sameLanguageOnly: false,
+      };
+      expect((await putVideo(who, put)).body.nickname).toBeNull();
+      expect((await patchVideo(who, { showName: true })).body.nickname).toBe(who.username);
+      expect((await putVideo(who, put)).body.nickname).toBe(who.username);
+      expect((await putVideo(who, { ...put, nickname: null })).body.nickname).toBeNull();
+    });
+
+    it('the status carries peakAlerts, which My profile shows', async () => {
+      const who = await person({ videochat: { peakAlerts: true } });
+      const res = await api(app).get('/v1/videochat/me').set(who.auth);
+      expect(res.body.peakAlerts).toBe(true);
     });
   });
 

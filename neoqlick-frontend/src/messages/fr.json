@@ -1601,7 +1601,7 @@
     "emailDisposable": "Nous n’acceptons pas les adresses e-mail temporaires. Utilise ton e-mail habituel.",
     "username": {
       "label": "Nom d’utilisateur",
-      "hint": "3 à 20 caractères : lettres sans accents, chiffres et tirets bas. C’est ton nom dans Cruising, Swipe et Videochat (masqué dans Videochat tant que tu ne l’affiches pas). Tu peux le changer quand tu veux ; l’ancien reste à toi pendant 14 jours. Si tu le changes, ton badge « Vérifié » est retiré jusqu’à ce que tu te fasses vérifier à nouveau.",
+      "hint": "3 à 20 caractères : lettres sans accents, chiffres et tirets bas. C’est ton nom dans Cruising, Swipe et Videochat (dans Videochat, tu peux le masquer). Tu peux le changer quand tu veux ; l’ancien reste à toi pendant 14 jours. Si tu le changes, ton badge « Vérifié » est retiré jusqu’à ce que tu te fasses vérifier à nouveau.",
       "checking": "Vérification…",
       "available": "@{username} est libre.",
       "yours": "@{username} est ton nom d’utilisateur.",

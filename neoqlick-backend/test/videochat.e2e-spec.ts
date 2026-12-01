@@ -340,9 +340,9 @@ describe('Video chat (e2e)', () => {
       type: 'matched',
       initiator: false,
       ref: expect.stringMatching(/^[0-9a-f-]{36}$/),
-      // Hidden until the person shows it (architecture 5.5).
+      // A new member shows the username until they hide it (architecture 5.5).
       partner: {
-        nickname: null,
+        nickname: nick('Ben'),
         gender: null,
         country: null,
         language: null,
@@ -744,6 +744,12 @@ describe('Video chat (e2e)', () => {
   it('makes contacts of two people who like each other, who can then call each other', async () => {
     await onboard('eva');
     await onboard('fay');
+    // Eva hides her name: in a call, a contact or a ring nobody sees one.
+    await request(server())
+      .patch('/v1/videochat/profile')
+      .set(users.eva!.auth)
+      .send({ showName: false })
+      .expect(200);
     await request(server())
       .put('/v1/videochat/profile')
       .set(users.fay!.auth)
