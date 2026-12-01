@@ -739,14 +739,52 @@ describe('Swipe person votes (e2e)', () => {
         .set(viewer.auth)
         .send({ photoId: photo.id, reason: 'SPAM' })
         .expect(204);
-      // Bea likes the viewer through an old card: stored, no match.
-      const res = await h.vote(bea, mine.id, true).expect(200);
-      expect(res.body).toEqual({ match: null, recorded: true });
-      expect(await h.row(bea.id, viewer.id)).toMatchObject({ like: true });
+      // Bea likes the viewer through an old card: the same 404 as for a suspended person, and
+      // nothing is written.
+      const answer = await h.vote(bea, mine.id, true).expect(404);
+      expect(await h.row(bea.id, viewer.id)).toBeNull();
       expect(await h.matchBetween(viewer, bea)).toBeNull();
+      const gone = await owner('Gone');
+      const gonePhoto = await h.photo(gone.id);
+      await h.prisma.swipeProfile.update({
+        where: { userId: gone.id },
+        data: { suspendedAt: new Date(), suspendedUntil: null },
+      });
+      const suspended = await h.vote(bea, gonePhoto.id, true).expect(404);
+      expect({ ...suspended.body, requestId: '' }).toEqual({ ...answer.body, requestId: '' });
     });
 
-    it('a love to someone who reported me is stored and not told to them', async () => {
+    it('a love given before the report cannot be accepted: gone, never a like with no match', async () => {
+      const { viewer, owner } = await scene();
+      const bea = await owner('Bea');
+      const mine = await h.photo(viewer.id);
+      const photo = await h.photo(bea.id);
+      await h.vote(viewer, photo.id, true, true).expect(200);
+      await request(h.server())
+        .post('/v1/swipe/reports')
+        .set(viewer.auth)
+        .send({ photoId: photo.id, reason: 'SPAM' })
+        .expect(204);
+      await h.vote(bea, mine.id, true).expect(404);
+      expect(await h.row(bea.id, viewer.id)).toBeNull();
+    });
+
+    it('undoing a vote on someone who then reported me answers as if they were gone', async () => {
+      const { viewer, owner } = await scene();
+      const bea = await owner('Bea');
+      const mine = await h.photo(viewer.id);
+      const photo = await h.photo(bea.id);
+      await h.vote(viewer, photo.id, false).expect(200);
+      await request(h.server())
+        .post('/v1/swipe/reports')
+        .set(bea.auth)
+        .send({ photoId: mine.id, reason: 'SPAM' })
+        .expect(204);
+      await request(h.server()).post('/v1/swipe/votes/undo').set(viewer.auth).expect(404);
+      expect(await h.row(viewer.id, bea.id)).not.toBeNull();
+    });
+
+    it('a love to someone who reported me is refused, not spent and not told to them', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
       const photo = await h.photo(viewer.id);
@@ -757,9 +795,10 @@ describe('Swipe person votes (e2e)', () => {
         .send({ photoId: photo.id, reason: 'SPAM' })
         .expect(204);
       const told = noticesTo(bea.id, 'loved');
-      const res = await h.vote(viewer, beaPhoto.id, true, true).expect(200);
-      expect(res.body).toEqual({ match: null, recorded: true });
-      expect(await h.row(viewer.id, bea.id)).toMatchObject({ like: true, superLike: true });
+      await h.vote(viewer, beaPhoto.id, true, true).expect(404);
+      expect(await h.row(viewer.id, bea.id)).toBeNull();
+      const me = await request(h.server()).get('/v1/swipe/me').set(viewer.auth).expect(200);
+      expect(me.body.superLikesLeft).toBe(3);
       expect(told()).toBe(0);
     });
 
