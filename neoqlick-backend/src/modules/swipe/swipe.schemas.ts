@@ -120,6 +120,58 @@ export const profileSchema = z.object({
 });
 export type SwipeProfileInput = z.infer<typeof profileSchema>;
 
+/**
+ * `PATCH /swipe/profile` (6.2): one section of the profile, additive. Every field is optional and
+ * has no default: absent is unchanged, `null` clears only the sentence. Gender, country, username
+ * and age are the account's, so they are not here: an unknown field is a 400.
+ */
+export const profilePatchSchema = z
+  .strictObject({
+    bio: z
+      .string()
+      .trim()
+      .max(160)
+      .transform((value) => value || null)
+      .nullable()
+      .optional(),
+    seeking: z
+      .array(genderSchema)
+      .max(3)
+      .transform((list) => [...new Set(list)])
+      .optional(),
+    interests: z
+      .array(z.enum(INTERESTS))
+      .max(MAX_INTERESTS)
+      .transform((list) => [...new Set(list)])
+      .optional(),
+    ageMin: z.number().int().min(MIN_AGE_FILTER).max(MAX_AGE_FILTER).optional(),
+    ageMax: z.number().int().min(MIN_AGE_FILTER).max(MAX_AGE_FILTER).optional(),
+    sameCountry: z.boolean().optional(),
+    emailAlerts: z.boolean().optional(),
+    blurPhotos: z.boolean().optional(),
+  })
+  .superRefine((value, ctx) => {
+    // Both or none: the range is one value, never half of one.
+    if ((value.ageMin === undefined) !== (value.ageMax === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [value.ageMin === undefined ? 'ageMin' : 'ageMax'],
+        message: 'Send the age range whole: ageMin and ageMax together',
+      });
+    } else if (
+      value.ageMin !== undefined &&
+      value.ageMax !== undefined &&
+      value.ageMin > value.ageMax
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ageMin'],
+        message: 'The youngest age cannot be above the oldest',
+      });
+    }
+  });
+export type SwipeProfilePatch = z.infer<typeof profilePatchSchema>;
+
 /** The multipart fields sent with a photo: the uploader confirms it is them and they agree. */
 export const uploadFieldsSchema = z.object({
   consent: z.literal('true'),

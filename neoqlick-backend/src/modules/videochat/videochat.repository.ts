@@ -38,6 +38,35 @@ export class VideochatRepository implements AdultAppStore {
     return this.prisma.videochatProfile.findUnique({ where: { userId } });
   }
 
+  /**
+   * One section of the settings (`PATCH`, 6.1) in one transaction, in the order of 6.2.1.5: the
+   * person's account row (`FOR KEY SHARE`, taken once: the request only reads the username, and a
+   * rename (a key column) waits for it, so it is ordered before or after the whole request), then
+   * their profile `FOR UPDATE`, then
+   * `decide` on the row as read under both, then the write of what it returns. `decide` throws to
+   * refuse and returns an empty object when nothing changes (no write: `updated_at` stays).
+   * `gone`: no account.
+   */
+  patchSettings(
+    userId: string,
+    decide: (
+      row: VideochatProfile | null,
+      username: string | null,
+    ) => Promise<Prisma.VideochatProfileUncheckedUpdateInput>,
+  ): Promise<{ gone: true } | { profile: VideochatProfile }> {
+    return this.prisma.$transaction(async (tx) => {
+      const account = await tx.$queryRaw<
+        { username: string | null }[]
+      >`SELECT username FROM users WHERE id = ${userId}::uuid FOR KEY SHARE`;
+      if (account.length === 0) return { gone: true as const };
+      await tx.$queryRaw`SELECT 1 FROM videochat_profiles WHERE user_id = ${userId}::uuid FOR UPDATE`;
+      const row = await tx.videochatProfile.findUnique({ where: { userId } });
+      const data = await decide(row, account[0]!.username);
+      if (Object.keys(data).length === 0) return { profile: row! };
+      return { profile: await tx.videochatProfile.update({ where: { userId }, data }) };
+    });
+  }
+
   /** Records the 18+ confirmation and the accepted terms (again, for a new version). */
   saveOnboarding(
     userId: string,

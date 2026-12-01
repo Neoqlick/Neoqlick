@@ -116,6 +116,33 @@ export class SwipeRepository implements AdultAppStore {
     return this.prisma.swipeProfile.findUnique({ where: { userId } });
   }
 
+  /**
+   * One section of the profile (`PATCH`, 6.2) in one transaction, in the order of 6.2.1.5: the
+   * person's account row (`FOR NO KEY UPDATE`: the strength Now's lock needs, taken once and never
+   * upgraded), then their profile `FOR UPDATE`, then `decide` on the row as read under both, then
+   * the write of what it returns. `decide` throws to refuse (nothing is written) and returns an
+   * empty object when nothing changes (no write: `updated_at` stays). `gone`: no account.
+   */
+  patchProfile(
+    userId: string,
+    decide: (
+      row: SwipeProfile | null,
+      tx: Prisma.TransactionClient,
+    ) => Promise<Prisma.SwipeProfileUncheckedUpdateInput>,
+  ): Promise<{ gone: true } | { profile: SwipeProfile }> {
+    return this.prisma.$transaction(async (tx) => {
+      const account = await tx.$queryRaw<
+        { id: string }[]
+      >`SELECT id FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
+      if (account.length === 0) return { gone: true as const };
+      await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${userId}::uuid FOR UPDATE`;
+      const row = await tx.swipeProfile.findUnique({ where: { userId } });
+      const data = await decide(row, tx);
+      if (Object.keys(data).length === 0) return { profile: row! };
+      return { profile: await tx.swipeProfile.update({ where: { userId }, data }) };
+    });
+  }
+
   saveOnboarding(
     userId: string,
     termsVersion: string,
