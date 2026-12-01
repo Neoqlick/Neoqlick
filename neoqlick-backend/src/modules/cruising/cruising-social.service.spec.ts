@@ -66,6 +66,7 @@ function build() {
   const repo = {
     findProfile: vi.fn().mockResolvedValue(profile()),
     findProfileByNickname: vi.fn().mockResolvedValue(other()),
+    blockedByKeptName: vi.fn().mockResolvedValue(null),
     hiddenIds: vi.fn().mockResolvedValue([]),
     isBlockedBetween: vi.fn().mockResolvedValue(false),
     liveReviewsBy: vi.fn().mockResolvedValue([]),
@@ -161,6 +162,7 @@ function build() {
   const safety = {
     block: vi.fn().mockResolvedValue(undefined),
     unblock: vi.fn().mockResolvedValue(true),
+    unblockByCurrentName: vi.fn().mockResolvedValue(true),
     blocks: vi.fn().mockResolvedValue({ items: [] }),
   };
   const service = new CruisingSocialService(
@@ -734,8 +736,12 @@ describe('CruisingSocialService', () => {
       t.repo.isBlockedBetween.mockResolvedValue(true);
       await t.service.deleteConversation(ME, CONVERSATION);
       expect(t.repo.deleteConversation).toHaveBeenCalledWith(CONVERSATION);
+      t.repo.findProfile.mockImplementation(async (id: string) =>
+        id === OTHER ? other() : profile(),
+      );
       await t.service.blockConversation(ME, CONVERSATION);
-      expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING');
+      // The partner's nickname, as the conversation showed it, is the name the list keeps.
+      expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING', SECRET_NICKNAME);
     });
 
     it('a message the store refuses (blocked or gone since it was opened) is a 404', async () => {
@@ -808,13 +814,17 @@ describe('CruisingSocialService', () => {
 
     it('blocking from a conversation blocks the other person', async () => {
       t.repo.findConversation.mockResolvedValue(conversation({ userAId: OTHER, userBId: ME }));
+      t.repo.findProfile.mockImplementation(async (id: string) =>
+        id === OTHER ? other() : profile(),
+      );
       await t.service.blockConversation(ME, CONVERSATION);
-      expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING');
+      // The partner's nickname, as the conversation showed it, is the name the list keeps.
+      expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING', SECRET_NICKNAME);
     });
 
-    it('blocks a person by nickname', async () => {
+    it('blocks a person by nickname, keeping the nickname they were looking at', async () => {
       await t.service.block(ME, SECRET_NICKNAME);
-      expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING');
+      expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING', SECRET_NICKNAME);
     });
 
     it('does not block an unknown person or myself', async () => {
@@ -839,13 +849,33 @@ describe('CruisingSocialService', () => {
 
     it('lifts a block, and answers 404 when there was none', async () => {
       await t.service.unblock(ME, SECRET_NICKNAME);
-      expect(t.safety.unblock).toHaveBeenCalledWith(ME, OTHER);
-      t.safety.unblock.mockResolvedValue(false);
+      expect(t.safety.unblockByCurrentName).toHaveBeenCalledWith(ME, OTHER, 'CRUISING');
+      t.safety.unblockByCurrentName.mockResolvedValue(false);
       await expect(t.service.unblock(ME, SECRET_NICKNAME)).rejects.toBeInstanceOf(
         NotFoundException,
       );
       t.repo.findProfileByNickname.mockResolvedValue(null);
       await expect(t.service.unblock(ME, 'nobody')).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('lifts by the name the block kept, before any current name', async () => {
+      t.repo.blockedByKeptName.mockResolvedValue('kept-person');
+      await t.service.unblock(ME, 'old_name');
+      expect(t.repo.blockedByKeptName).toHaveBeenCalledWith(ME, 'old_name');
+      expect(t.safety.unblock).toHaveBeenCalledWith(ME, 'kept-person');
+      expect(t.repo.findProfileByNickname).not.toHaveBeenCalled();
+      expect(t.safety.unblockByCurrentName).not.toHaveBeenCalled();
+      t.safety.unblock.mockResolvedValue(false);
+      await expect(t.service.unblock(ME, 'old_name')).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('a name nobody kept goes to the safety service, which decides by the row', async () => {
+      t.safety.unblockByCurrentName.mockResolvedValue(false);
+      await expect(t.service.unblock(ME, SECRET_NICKNAME)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(t.safety.unblockByCurrentName).toHaveBeenCalledWith(ME, OTHER, 'CRUISING');
+      expect(t.safety.unblock).not.toHaveBeenCalled();
     });
   });
 

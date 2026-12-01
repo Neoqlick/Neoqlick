@@ -30,6 +30,7 @@ function store(
   return {
     app,
     applyBlock: vi.fn().mockResolvedValue(undefined),
+    nameIn: vi.fn().mockResolvedValue(null),
     clearBetween: vi.fn().mockResolvedValue(undefined),
     removeBlock: vi.fn().mockResolvedValue(true),
     suspensionState: vi.fn().mockResolvedValue(state),
@@ -41,7 +42,12 @@ function store(
 }
 
 function build() {
-  const db = { tx: true, $executeRaw: vi.fn().mockResolvedValue(1) };
+  const db = {
+    tx: true,
+    $executeRaw: vi.fn().mockResolvedValue(1),
+    // The two accounts' rows, locked after the pair (FOR KEY SHARE).
+    $queryRaw: vi.fn().mockResolvedValue([{ id: 'a' }, { id: 'b' }]),
+  };
   const repository = {
     transaction: vi.fn().mockImplementation((work: (db: unknown) => unknown) => work(db)),
     findUser: vi
@@ -104,6 +110,17 @@ function build() {
   };
 }
 
+const row = (blockedId: string, nameAtBlock: string | null, createdAt = NOW) => ({
+  blockedId,
+  sourceApp: 'CRUISING' as const,
+  createdAt,
+  nameAtBlock,
+});
+const oldRows = (sourceApp: 'CRUISING' | 'SWIPE' | null, nameAtBlock: string | null) => [
+  { blockedId: 'b', sourceApp, createdAt: NOW, nameAtBlock },
+];
+const day = (n: number) => new Date(NOW.getTime() - n * HOUR);
+
 describe('AdultSafetyService', () => {
   let t: ReturnType<typeof build>;
   beforeEach(() => {
@@ -121,11 +138,67 @@ describe('AdultSafetyService', () => {
       expect(t.db.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
         t.swipe.applyBlock.mock.invocationCallOrder[0]!,
       );
+      // The accounts are locked after the pair and before any name is read or row written.
+      expect(t.db.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(t.db.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        t.db.$queryRaw.mock.invocationCallOrder[0]!,
+      );
+      expect(t.db.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        t.cruising.applyBlock.mock.invocationCallOrder[0]!,
+      );
       for (const app of [t.cruising, t.swipe, t.videochat]) {
-        expect(app.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'SWIPE');
+        expect(app.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'SWIPE', '');
       }
       // The video chat hears it after the commit (it ends a live call between them).
       expect(seen).toEqual([{ a: 'a', b: 'b', sourceApp: 'SWIPE' }]);
+    });
+
+    it('keeps the name the blocker saw, the same in the three rows, and reads no other', async () => {
+      await t.service.block('a', 'b', 'CRUISING', 'bob');
+      for (const app of [t.cruising, t.swipe, t.videochat]) {
+        expect(app.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'CRUISING', 'bob');
+        expect(app.nameIn).not.toHaveBeenCalled();
+      }
+    });
+
+    it('keeps nothing when they saw none (a hidden name): empty in the three rows', async () => {
+      for (const app of [t.cruising, t.swipe, t.videochat]) app.nameIn.mockResolvedValue('has_one');
+      await t.service.block('a', 'b', 'VIDEOCHAT', null);
+      for (const app of [t.cruising, t.swipe, t.videochat]) {
+        expect(app.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'VIDEOCHAT', '');
+      }
+    });
+
+    it('without a shown name reads the name in the source app only, under the locks', async () => {
+      t.swipe.nameIn.mockResolvedValue('swipe_b');
+      t.cruising.nameIn.mockResolvedValue('cruise_b');
+      await t.service.block('a', 'b', 'SWIPE');
+      expect(t.swipe.nameIn).toHaveBeenCalledWith(t.db, 'b');
+      expect(t.cruising.nameIn).not.toHaveBeenCalled();
+      expect(t.videochat.nameIn).not.toHaveBeenCalled();
+      expect(t.db.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        t.swipe.nameIn.mock.invocationCallOrder[0]!,
+      );
+      for (const app of [t.cruising, t.swipe, t.videochat]) {
+        expect(app.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'SWIPE', 'swipe_b');
+      }
+    });
+
+    it('cuts the name to the column', async () => {
+      await t.service.block('a', 'b', 'CRUISING', 'x'.repeat(40));
+      expect(t.swipe.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'CRUISING', 'x'.repeat(30));
+    });
+
+    it('writes nothing when an account is gone', async () => {
+      t.db.$queryRaw.mockResolvedValue([{ id: 'a' }]);
+      const seen: unknown[] = [];
+      t.events.blocked.subscribe((event) => seen.push(event));
+      await expect(t.service.block('a', 'b', 'SWIPE')).rejects.toMatchObject({ status: 404 });
+      // A call or a chat in progress between them still ends.
+      expect(seen).toEqual([{ a: 'a', b: 'b', sourceApp: 'SWIPE' }]);
+      for (const app of [t.cruising, t.swipe, t.videochat]) {
+        expect(app.applyBlock).not.toHaveBeenCalled();
+      }
     });
 
     it('refuses blocking oneself', async () => {
@@ -141,22 +214,69 @@ describe('AdultSafetyService', () => {
       }
     });
 
-    it('lists each person once, named in the asking app or not at all', async () => {
+    it('lists each person once; a row from before shows the current name only where it may', async () => {
       const older = new Date(NOW.getTime() - HOUR);
       t.cruising.blocksMadeBy.mockResolvedValue([
-        { blockedId: 'b', sourceApp: null, createdAt: older },
-        { blockedId: 'c', sourceApp: 'CRUISING', createdAt: NOW },
+        { blockedId: 'b', sourceApp: null, createdAt: older, nameAtBlock: null },
+        { blockedId: 'c', sourceApp: 'CRUISING', createdAt: NOW, nameAtBlock: null },
+        { blockedId: 'd', sourceApp: 'SWIPE', createdAt: day(2), nameAtBlock: null },
       ]);
       t.swipe.blocksMadeBy.mockResolvedValue([
-        { blockedId: 'b', sourceApp: 'SWIPE', createdAt: NOW },
+        { blockedId: 'b', sourceApp: null, createdAt: NOW, nameAtBlock: null },
       ]);
-      t.cruising.namesOf.mockResolvedValue(new Map([['c', 'pier_fan']]));
+      t.cruising.namesOf.mockResolvedValue(
+        new Map([
+          ['b', 'now_b'],
+          ['c', 'pier_fan'],
+          ['d', 'now_d'],
+        ]),
+      );
       const { items } = await t.service.blocks('a', 'CRUISING');
-      expect(items).toEqual([
-        expect.objectContaining({ name: 'pier_fan', sourceApp: 'CRUISING' }),
-        expect.objectContaining({ name: null, sourceApp: 'SWIPE', createdAt: older.toISOString() }),
+      // b: no source app (the earlier row's), c: made in Cruising; d: made in Swipe, so nothing.
+      expect(items.map((item) => item.name)).toEqual(['pier_fan', 'now_b', null]);
+      expect(t.cruising.namesOf).toHaveBeenCalledWith(['b', 'c']);
+      expect(JSON.stringify(items)).not.toContain('now_d');
+    });
+
+    it('shows what the row kept, whatever the app: a name, or nobody for an empty one', async () => {
+      t.cruising.blocksMadeBy.mockResolvedValue([
+        row('kept', 'seen_name', day(1)),
+        row('hidden', '', day(2)),
       ]);
-      expect(JSON.stringify(items)).not.toContain('"b"');
+      t.swipe.blocksMadeBy.mockResolvedValue([
+        row('kept', 'seen_name', day(1)),
+        row('hidden', '', day(2)),
+      ]);
+      t.cruising.namesOf.mockResolvedValue(
+        new Map([
+          ['kept', 'now_name'],
+          ['hidden', 'now_hidden'],
+        ]),
+      );
+      for (const app of ['CRUISING', 'SWIPE'] as const) {
+        const { items } = await t.service.blocks('a', app);
+        expect(items.map((item) => item.name)).toEqual(['seen_name', null]);
+      }
+      expect(t.cruising.namesOf).toHaveBeenCalledWith([]);
+    });
+
+    it('lifts by the current name only a row that kept none, made in the asking app or nowhere', async () => {
+      t.cruising.blocksMadeBy.mockResolvedValue(oldRows('CRUISING', null));
+      expect(await t.service.unblockByCurrentName('a', 'b', 'CRUISING')).toBe(true);
+      t.cruising.blocksMadeBy.mockResolvedValue(oldRows(null, null));
+      expect(await t.service.unblockByCurrentName('a', 'b', 'CRUISING')).toBe(true);
+      for (const refused of [
+        oldRows('SWIPE', null),
+        oldRows('CRUISING', 'seen'),
+        oldRows('CRUISING', ''),
+      ]) {
+        t.cruising.removeBlock.mockClear();
+        t.cruising.blocksMadeBy.mockResolvedValue(refused);
+        expect(await t.service.unblockByCurrentName('a', 'b', 'CRUISING')).toBe(false);
+        expect(t.cruising.removeBlock).not.toHaveBeenCalled();
+      }
+      t.cruising.blocksMadeBy.mockResolvedValue([]);
+      expect(await t.service.unblockByCurrentName('a', 'b', 'CRUISING')).toBe(false);
     });
   });
 

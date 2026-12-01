@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdultEvents } from '../adult/adult-events.js';
@@ -20,7 +21,7 @@ function deferred<T>() {
 }
 
 const PROFILE = {
-  nickname: 'nick',
+  nickname: 'nick' as string | null,
   gender: null,
   country: null,
   language: null,
@@ -48,7 +49,11 @@ class Fixture {
   readonly service = {
     suspensions: new Subject<string>(),
     redeemTicket: vi.fn((ticket: string) => ticket.slice('ticket-'.length)),
-    connection: vi.fn(async () => ({ allowed: true, prefs: undefined, publicProfile: PROFILE })),
+    connection: vi.fn(async (_userId?: string) => ({
+      allowed: true,
+      prefs: undefined,
+      publicProfile: PROFILE,
+    })),
     blockedUserIds: vi.fn(async (_userId: string): Promise<string[]> => []),
     areContacts: vi.fn(async () => true),
     like: vi.fn(async () => true),
@@ -508,7 +513,7 @@ describe('a block that cannot be saved, and what is started meanwhile', () => {
     f.service.block.mockReset();
     f.service.block.mockResolvedValue(undefined);
     await a.send({ type: 'block' });
-    expect(f.service.block).toHaveBeenLastCalledWith(A, B);
+    expect(f.service.block).toHaveBeenLastCalledWith(A, B, 'nick');
     expect(a.count('blocked')).toBe(1);
   });
 
@@ -523,7 +528,7 @@ describe('a block that cannot be saved, and what is started meanwhile', () => {
     f.service.block.mockReset();
     f.service.block.mockResolvedValue(undefined);
     await a.send({ type: 'block' });
-    expect(f.service.block).toHaveBeenLastCalledWith(A, B);
+    expect(f.service.block).toHaveBeenLastCalledWith(A, B, 'nick');
     expect(a.count('blocked')).toBe(1);
   });
 
@@ -686,7 +691,7 @@ describe('after a failed write, Block and Report reach the person it was about',
     writesWork(f);
     await a.send({ type: 'block' });
     expect(f.service.block).toHaveBeenCalledTimes(1);
-    expect(f.service.block).toHaveBeenCalledWith(A, B);
+    expect(f.service.block).toHaveBeenCalledWith(A, B, 'nick');
     expect(a.count('blocked')).toBe(1);
   });
 
@@ -725,7 +730,7 @@ describe('after a failed write, Block and Report reach the person it was about',
     writesWork(f);
     await a.send({ type: 'block' });
     expect(f.service.block).toHaveBeenCalledTimes(1);
-    expect(f.service.block).toHaveBeenCalledWith(A, B);
+    expect(f.service.block).toHaveBeenCalledWith(A, B, 'nick');
   });
 
   it('group report: a search during the write; the retry reports the member with their lines', async () => {
@@ -996,7 +1001,7 @@ describe('a call reference names exactly one call', () => {
     await a.send({ type: 'block', ref: refs[0] });
     expect(a.last('error')).toMatchObject({ code: 'target-gone' });
     await a.send({ type: 'block', ref: refs[11] });
-    expect(f.service.block).toHaveBeenLastCalledWith(A, uid(12));
+    expect(f.service.block).toHaveBeenLastCalledWith(A, uid(12), 'nick');
   });
 
   it('the error of a failed write carries the reference of the person a retry reaches', async () => {
@@ -1013,7 +1018,7 @@ describe('a call reference names exactly one call', () => {
     expect(ref).toMatch(/^[0-9a-f-]{36}$/);
     writesWork(f);
     await a.send({ type: 'block', ref });
-    expect(f.service.block).toHaveBeenCalledWith(A, B);
+    expect(f.service.block).toHaveBeenCalledWith(A, B, 'nick');
   });
 
   it('a like with the reference of the first call reaches that person', async () => {
@@ -1166,7 +1171,7 @@ describe('what a reference promises', () => {
     writesWork(f);
     await a.send({ type: 'block', ref: first });
     clock.mockRestore();
-    expect(f.service.block).toHaveBeenCalledWith(A, B);
+    expect(f.service.block).toHaveBeenCalledWith(A, B, 'nick');
     expect(a.count('blocked')).toBe(1);
   });
 
@@ -1257,7 +1262,7 @@ describe('a member who left the group can still be reported or blocked for 5 min
     const target = f.connectionOf(clients[1]!.socket)!;
     await a.send({ type: 'group-leave' });
     await a.send({ type: 'group-block', memberId: target.id });
-    expect(f.service.block).toHaveBeenCalledWith(A, B);
+    expect(f.service.block).toHaveBeenCalledWith(A, B, 'nick');
   });
 
   it('not after 5 minutes', async () => {
@@ -1675,7 +1680,7 @@ describe('the group presses: references, reasons and who is about whom', () => {
     await c.send({ type: 'group-answer', groupId, accept: true });
     expect(f.position(a)).toBe('group');
     await a.send({ type: 'group-block', memberId: target.id, ref: target.id });
-    expect(f.service.block).toHaveBeenCalledWith(A, B);
+    expect(f.service.block).toHaveBeenCalledWith(A, B, 'nick');
     expect(f.position(a)).toBe('group');
     expect(a.last('blocked')).toMatchObject({ ref: target.id });
   });
@@ -1873,5 +1878,52 @@ describe('the limits of presses, and the order of what a press does first', () =
     expect(f.position(clients[0]!)).toBe('none');
     gate.resolve();
     await reporting;
+  });
+});
+
+/** Everyone shows the nickname `name-<last digit of the id>` in the call. */
+function named(f: Fixture) {
+  f.service.connection.mockImplementation(async (userId?: string) => ({
+    allowed: true,
+    prefs: undefined,
+    publicProfile: { ...PROFILE, nickname: `name-${String(userId).slice(0, 1)}` },
+  }));
+}
+
+describe('the name the blocker saw is the one the list of blocks keeps (A3)', () => {
+  it('a block from a call passes the partner nickname shown in it, also after the call ended', async () => {
+    const f = setup();
+    named(f);
+    const { a } = await f.pair(A, B);
+    await a.send({ type: 'block' });
+    expect(f.service.block).toHaveBeenLastCalledWith(A, B, 'name-2');
+  });
+
+  it('a hidden name is passed as null: the list takes the current one, as before', async () => {
+    const f = setup();
+    f.service.connection.mockResolvedValue({
+      allowed: true,
+      prefs: undefined,
+      publicProfile: { ...PROFILE, nickname: null },
+    });
+    const { a } = await f.pair(A, B);
+    await a.send({ type: 'block' });
+    expect(f.service.block).toHaveBeenLastCalledWith(A, B, null);
+  });
+});
+
+describe('a block whose person is gone (A3)', () => {
+  it('is neither retried nor logged as an error, and the two stay apart', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const logger = (f.gateway as unknown as { logger: { error: (m: string) => void } }).logger;
+    const logged = vi.spyOn(logger, 'error');
+    f.service.block.mockRejectedValue(new NotFoundException('Member not found'));
+    await a.send({ type: 'block' });
+    expect(f.service.block).toHaveBeenCalledTimes(1);
+    expect(logged).not.toHaveBeenCalled();
+    expect(a.count('error')).toBe(0);
+    expect(a.count('blocked')).toBe(1);
+    expect(b.count('partner-left')).toBe(1);
   });
 });

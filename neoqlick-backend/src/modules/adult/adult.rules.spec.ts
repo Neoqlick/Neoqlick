@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   banExpiry,
   blockRef,
+  oldRowTellsName,
   emailHash,
   endsLater,
   isActiveSuspension,
   isSeriousCategory,
+  keptName,
   mostSerious,
+  nameAtBlock,
+  NAME_AT_BLOCK_MAX,
   nameStillHeld,
   normalizeEmail,
   PERMANENT_BAN_MS,
@@ -114,5 +118,40 @@ describe('blocks and verification', () => {
     expect(nameStillHeld('old_name', names)).toBe(false);
     expect(nameStillHeld('ana_l', { username: null, cruising: null })).toBe(false);
     expect(nameStillHeld(null, names)).toBe(true);
+  });
+});
+
+describe('the name a block keeps (flash-v3 section 15)', () => {
+  it('keeps the name its maker saw, or nothing', () => {
+    expect(nameAtBlock('carl')).toBe('carl');
+    expect(nameAtBlock(null)).toBe('');
+    expect(nameAtBlock(undefined)).toBe('');
+    expect(nameAtBlock('')).toBe('');
+  });
+
+  it('never keeps more than the column holds', () => {
+    expect(nameAtBlock('x'.repeat(40))).toBe('x'.repeat(NAME_AT_BLOCK_MAX));
+    expect(Array.from(nameAtBlock('é'.repeat(40)))).toHaveLength(NAME_AT_BLOCK_MAX);
+  });
+
+  it('lists the kept name; empty is nobody; a row from before shows the current name only where allowed', () => {
+    expect(keptName('bob', 'carl', true)).toBe('bob');
+    expect(keptName('bob', 'carl', false)).toBe('bob');
+    expect(keptName('', 'carl', true)).toBeNull();
+    expect(keptName(null, 'carl', true)).toBe('carl');
+    expect(keptName(undefined, 'carl', true)).toBe('carl');
+    expect(keptName(null, 'carl', false)).toBeNull();
+    expect(keptName(undefined, 'carl', false)).toBeNull();
+    expect(keptName(null, undefined, true)).toBeNull();
+  });
+
+  it('a row from before tells the current name only where the block was made, never in Videochat', () => {
+    expect(oldRowTellsName(null, 'VIDEOCHAT')).toBe(false);
+    expect(oldRowTellsName('VIDEOCHAT', 'VIDEOCHAT')).toBe(false);
+    expect(oldRowTellsName('SWIPE', 'SWIPE')).toBe(true);
+    expect(oldRowTellsName(null, 'CRUISING')).toBe(true);
+    expect(oldRowTellsName('CRUISING', 'CRUISING')).toBe(true);
+    expect(oldRowTellsName('SWIPE', 'CRUISING')).toBe(false);
+    expect(oldRowTellsName('VIDEOCHAT', 'CRUISING')).toBe(false);
   });
 });
