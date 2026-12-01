@@ -943,6 +943,19 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
       expect(counts.reactions).toBeGreaterThanOrEqual(3);
     });
 
+    it('takes the reactions of a LIVE Flash past its time by that alone, whatever the other phases did', async () => {
+      const author = await h.member();
+      const viewer = await h.member();
+      const flash = await h.flash(author, { file: false, expiresAt: past() });
+      await h.prisma.swipeFlashReaction.create({
+        data: { flashId: flash.id, userId: viewer.id, kind: 'CLAP' },
+      });
+      expect(await h.app.get(SwipeFlashLifeRepository).deleteEndedReactions(new Date(), 10)).toBe(
+        1,
+      );
+      expect(await h.reactionRow(flash.id, viewer.id)).toBeNull();
+    });
+
     it('skips a reaction somebody holds, waits for nobody, and takes it on the next run', async () => {
       const author = await h.member();
       const viewer = await h.member();
