@@ -53,21 +53,6 @@ export async function PublicProfileSection({
         {ts('publicTitle')}
       </h2>
       <p className={styles.muted}>{ts('sharedLead')}</p>
-      <div className={styles.form}>
-        <h3>{t('avatar.title')}</h3>
-        <p className={styles.muted}>{t('avatar.lead')}</p>
-        <div className={styles.actions}>
-          <Avatar file={user.avatar} name={user.name} size="lg" />
-          <AvatarUpload action={uploadAvatarAction.bind(null, locale)} hasPhoto={!!user.avatar} />
-          {user.avatar ? (
-            <ActionForm action={removeAvatarAction.bind(null, locale)}>
-              <SubmitButton variant="ghost" size="sm" pendingLabel={t('avatar.removing')}>
-                {t('avatar.remove')}
-              </SubmitButton>
-            </ActionForm>
-          ) : null}
-        </div>
-      </div>
       <ActionForm
         action={updateUsernameAction.bind(null, locale)}
         className={`${styles.form} ${styles.formNarrow}`}
@@ -122,7 +107,7 @@ export async function PublicProfileSection({
   );
 }
 
-/** The real name and the language of the emails: only the person (and the team) see them. */
+/** The photo, the real name and the language of the emails: no other member sees them. */
 export async function PrivateProfileSection({ locale, user }: SectionProps) {
   const t = await getTranslations({ locale, namespace: 'Account' });
   const ts = await getTranslations({ locale, namespace: 'AccountSite.profile' });
@@ -134,6 +119,21 @@ export async function PrivateProfileSection({ locale, user }: SectionProps) {
         {ts('privateTitle')}
       </h2>
       <p className={styles.muted}>{ts('privateLead')}</p>
+      <div className={styles.form}>
+        <h3>{t('avatar.title')}</h3>
+        <p className={styles.muted}>{t('avatar.lead')}</p>
+        <div className={styles.actions}>
+          <Avatar file={user.avatar} name={user.name} size="lg" />
+          <AvatarUpload action={uploadAvatarAction.bind(null, locale)} hasPhoto={!!user.avatar} />
+          {user.avatar ? (
+            <ActionForm action={removeAvatarAction.bind(null, locale)}>
+              <SubmitButton variant="ghost" size="sm" pendingLabel={t('avatar.removing')}>
+                {t('avatar.remove')}
+              </SubmitButton>
+            </ActionForm>
+          ) : null}
+        </div>
+      </div>
       <ActionForm
         action={updateNameAction.bind(null, locale)}
         className={`${styles.form} ${styles.formNarrow}`}

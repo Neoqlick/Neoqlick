@@ -48,8 +48,20 @@ describe('the account’s profile texts', () => {
   it('say what to do when Now is on: stop it in Swipe first', () => {
     for (const [locale, messages] of Object.entries(six)) {
       const text = messages.AccountSite.profile.nowActive;
-      expect(text, locale).toContain('Now');
+      // Swipe speaks English and Spanish: in the others its tab reads in English.
+      expect(text, locale).toContain(locale === 'es' ? es.SwipeTabs.now : en.SwipeTabs.now);
       expect(text, locale).toContain('Swipe');
+    }
+  });
+
+  it('promise nothing the apps do not do: the year is never shown, the age only where it is', () => {
+    const always =
+      /see your age, never|ven tu edad, nunca|voient ton âge, jamais|sehen dein alter, nie|vedono la tua età, mai|veem a tua idade, nunca/i;
+    const onlyName =
+      /only your username|solo (se muestra|se ve) tu nombre|que (votre|ton) nom d|nur dein benutzername|solo il tuo nome utente|só o teu nome/i;
+    for (const [locale, messages] of Object.entries(six)) {
+      expect(messages.AccountSite.profile.birthYear, locale).not.toMatch(always);
+      expect(messages.AccountSite.profile.lead, locale).not.toMatch(onlyName);
     }
   });
 });
