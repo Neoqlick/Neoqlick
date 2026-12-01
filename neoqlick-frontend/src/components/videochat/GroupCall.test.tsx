@@ -1,0 +1,118 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next-intl', () => ({
+  useTranslations: () => (key: string) => key,
+  useLocale: () => 'en',
+}));
+
+import { GroupCall, type GroupEvent, type GroupPress } from './GroupCall';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root;
+let host: HTMLDivElement;
+let handler: ((event: GroupEvent) => void) | null;
+const send = vi.fn<(message: object) => boolean>();
+const onPress = vi.fn<(press: GroupPress) => boolean>();
+
+const noTranslation = {
+  supported: false,
+  on: false,
+  setOn: () => undefined,
+  translate: async () => null,
+};
+
+async function open() {
+  await act(async () => {
+    root.render(
+      <GroupCall
+        group={{ groupId: 'g', self: 's', members: [] }}
+        send={send}
+        onPress={onPress}
+        subscribe={(next) => {
+          handler = next;
+          return () => {
+            handler = null;
+          };
+        }}
+        stream={null}
+        iceServers={[]}
+        translation={noTranslation}
+        micOn
+        camOn
+        onToggleMic={() => undefined}
+        onToggleCam={() => undefined}
+        onLeave={() => undefined}
+        mirror={false}
+      />,
+    );
+  });
+  await act(async () =>
+    handler?.({
+      type: 'group-joined',
+      member: {
+        memberId: 'm1',
+        profile: { nickname: 'Ana', gender: null, country: null, language: null },
+      },
+    }),
+  );
+}
+
+const press = (label: string) =>
+  act(async () => {
+    [...host.querySelectorAll('button')].find((b) => b.textContent === label)?.click();
+  });
+
+const submit = () =>
+  act(async () => {
+    host
+      .querySelector('dialog form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+
+const text = () => host.querySelector('dialog')?.textContent ?? '';
+
+beforeEach(() => {
+  send.mockReset();
+  onPress.mockReset();
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+});
+
+describe('the group screen hands blocks and reports to the room', () => {
+  it('Block of a member is handed over by their member id', async () => {
+    onPress.mockReturnValue(true);
+    await open();
+    await press('block');
+    expect(onPress).toHaveBeenCalledWith({ kind: 'block', memberId: 'm1' });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('a report is handed over with its reason, and says nothing more when it went out', async () => {
+    onPress.mockReturnValue(true);
+    await open();
+    await press('report');
+    await submit();
+    expect(onPress).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'report', memberId: 'm1', reason: 'MINOR' }),
+    );
+    expect(text()).not.toContain('reportNotSent');
+  });
+
+  it('a report that did not go out stays in its dialog, with the reason, and says so', async () => {
+    onPress.mockReturnValue(false);
+    await open();
+    await press('report');
+    await submit();
+    expect(text()).toContain('reportNotSent');
+  });
+});

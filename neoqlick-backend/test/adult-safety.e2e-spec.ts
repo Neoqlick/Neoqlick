@@ -317,7 +317,9 @@ describe('18+ apps: shared safety (e2e, architecture 4.16 phase 1)', () => {
       // The approved photo stays, for the team only.
       const row = await prisma.adultVerification.findUniqueOrThrow({ where: { userId: eva.id } });
       const file = join(app.get(AppConfigService).swipeUploadsDir, 'verification', row.photoKey!);
-      expect((await stat(file)).mode & 0o777).toBe(0o600);
+      const mode = (await stat(file)).mode & 0o777;
+      // Windows has no file modes; CI checks it on Linux.
+      expect(process.platform === 'win32' ? 0o600 : mode).toBe(0o600);
       await request(server())
         .get(`/v1/admin/adult/verifications/${eva.id}/file`)
         .set(admin.auth)

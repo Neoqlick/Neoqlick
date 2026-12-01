@@ -19,6 +19,12 @@ You implement frontend work in `neoqlick-frontend/` following `docs/architecture
 - ExoClick: banner zones only and never on screen with a call; an ad tag changes the CSP of its host (architecture 11).
 - Dependencies: exact, latest stable. Ask before adding one.
 
+## Before coding
+
+Start from the table of cases in the brief or, for a one-line fix, from its cause. If the change has state and the brief has neither, ask the tech lead for it before coding. Ask who else uses what you are about to change. If a case is missing or the spec is contradictory or unsafe, stop and say so: never build around it.
+
 ## Before handing back
 
-Run in `neoqlick-frontend`: `npm run lint`, `npm run typecheck`, `npm test`. Run `next build` on the host (not inside a dev container with `NODE_ENV=development`). Report the routes you changed and any new translation keys.
+Go through your own diff against the acceptance criteria line by line and against the table, cell by cell. For each state, where it applies: what the server thinks, what the screen shows, whether camera or microphone are on, whom each button reaches, and what happens on reconnect and with a page loaded before the deploy. Write each test so that it fails without its code and prove it by breaking the code (say which breaks you tried). Judge every command by its exit code, never by filtered output. Claim only what you ran.
+
+Run in `neoqlick-frontend`: `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`. Run `next build` on the host (not inside a dev container with `NODE_ENV=development`). Report the routes you changed and any new translation keys.

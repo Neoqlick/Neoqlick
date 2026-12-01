@@ -95,4 +95,20 @@ describe('watermark', () => {
     expect(hashDistance(await dHash(marked), await dHash(clean))).toBeLessThanOrEqual(6);
     expect(watermarkText(null, 'K7QM2XPA')).toBe('K7QM2XPA · swipe.neoqlick.com');
   });
+
+  it('draws a Flash reference with no nickname: the text is the reference and the host, nothing else', async () => {
+    const ref = 'FK7QM2XPAB';
+    expect(watermarkText(undefined, ref)).toBe('FK7QM2XPAB · swipe.neoqlick.com');
+    expect(watermarkText('', ref)).toBe('FK7QM2XPAB · swipe.neoqlick.com');
+    expect(watermarkText('ana', ref)).toBe('@ana · FK7QM2XPAB · swipe.neoqlick.com');
+    const clean = await sharp({
+      create: { width: 400, height: 300, channels: 3, background: { r: 90, g: 90, b: 90 } },
+    })
+      .webp()
+      .toBuffer();
+    const marked = await watermark(clean, watermarkText(undefined, ref));
+    const info = await sharp(marked).metadata();
+    expect([info.width, info.height, info.format]).toEqual([400, 300, 'webp']);
+    expect(marked.equals(clean)).toBe(false);
+  });
 });
