@@ -137,6 +137,18 @@
   flex: none;
 }
 
+@media (pointer: coarse) {
+  .consent {
+    padding-block: 0.6rem;
+  }
+
+  .consent input {
+    margin-top: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
 /* Deck */
 
 .deck {

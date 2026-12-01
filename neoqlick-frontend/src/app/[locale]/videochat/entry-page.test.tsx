@@ -135,6 +135,18 @@ describe.each(['en', 'es'] as const)('the entry page, before accepting (%s)', (l
     expect(hidden).toContain('href="/videochat/me/privacy"');
   });
 
+  it('says to a member that the rules changed, and only to a new one that it is once', async () => {
+    const once = locale === 'en' ? 'Only once' : 'Solo una vez';
+    const again = locale === 'en' ? 'The rules have changed' : 'Las normas han cambiado';
+    state.profile = null;
+    const first = await entry(locale);
+    expect(first).not.toContain(again);
+    state.profile = { nickname: null, interests: [] };
+    const back = await entry(locale);
+    expect(back).toContain(again);
+    expect(back).not.toContain(once);
+  });
+
   it('accepts the version this website shows, never the API’s', async () => {
     state.apiVersion = '2099-01-01.1';
     const out = await entry(locale);

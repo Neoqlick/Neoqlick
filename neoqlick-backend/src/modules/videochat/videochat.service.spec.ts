@@ -177,6 +177,8 @@ describe('VideochatService', () => {
       {} as AdultAdminService,
     );
     expect(await strict.status('u1')).toMatchObject({ onboarded: true, allowed: false });
+    // The status never tells which version can be accepted: a page from before a change copied it.
+    expect((await strict.status('u1')).termsVersion).toBe('');
     await expect(strict.issueTicket('u1')).rejects.toMatchObject({ status: 403 });
   });
 

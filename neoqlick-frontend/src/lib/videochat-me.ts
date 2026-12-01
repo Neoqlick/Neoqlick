@@ -23,14 +23,9 @@ export function videochatMeHref(section?: VideochatMeSection, anchor?: string): 
 
 /** Where the anchors of the old `/settings` page lead (the ids its sections had). */
 export const VIDEOCHAT_ME_FRAGMENTS: MeFragmentMap = {
-  'videochat-profile': { section: 'profile' },
-  'videochat-search': { section: 'search' },
-  'videochat-privacy': { section: 'privacy' },
   'videochat-push': { section: 'notifications', anchor: 'videochat-push' },
-  'videochat-notifications': { section: 'notifications' },
   'videochat-verification': { section: 'verification' },
   'videochat-blocks': { section: 'blocked' },
-  'videochat-blocked': { section: 'blocked' },
 };
 
 /** Something my profile misses, and the anchor of Edit profile where it is added. */

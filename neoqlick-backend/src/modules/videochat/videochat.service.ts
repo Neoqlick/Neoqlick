@@ -302,7 +302,9 @@ export class VideochatService {
     }
     return {
       onboarded,
-      termsVersion: VIDEOCHAT_TERMS_VERSION,
+      // Not told: only a page that shows the rules knows their version, so one from before a change
+      // (which copied it from here) cannot accept rules it did not show (6.1).
+      termsVersion: '',
       acceptedTermsVersion: profile?.termsVersion ?? null,
       suspended,
       suspension,

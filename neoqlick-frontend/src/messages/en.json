@@ -561,7 +561,7 @@
       "safety1": "Video goes straight from browser to browser: we don't record it.",
       "safety2": "Block anyone and you'll never be paired again.",
       "safety3": "Report anything that breaks the rules: the team reviews it.",
-      "safety4": "Nobody sees your real name or email. The person you talk to sees your username, which you can hide.",
+      "safety4": "Nobody sees your real name or email. The person you talk to sees your username, unless you hide it.",
       "online": "{count, plural, one {# person online now} other {# people online now}}",
       "featuresTitle": "Why this video chat",
       "features": [
@@ -624,6 +624,7 @@
     },
     "onboarding": {
       "title": "Before you start",
+      "leadAgain": "The rules have changed: read them and accept them again.",
       "lead": "Just once: accept the rules and give your consent.",
       "accept": "I am 18 or older, I have read and accept the rules, and I understand I may see explicit sexual content.",
       "readRules": "Read the rules",
@@ -956,7 +957,7 @@
       "privacy": {
         "title": "Your username",
         "showName": "Show my username",
-        "showNameHint": "The people you talk to, whom you don't know, and your contacts see “{username}”. It is the same name you have in Cruising and Swipe, so they could look for you there. If you turn it off, they see no name. We never show your real name or email.",
+        "showNameHint": "If it is on, the people you talk to, whom you don't know, and your contacts see “{username}”. It is the same name you have in Cruising and Swipe, so they could look for you there. If it is off, they see no name. We never show your real name or email.",
         "noUsername": "First choose your username in <link>your account’s profile</link>.",
         "openCall": "It counts from the next time you enter the room. It does not change a call that is open: the people in it keep seeing what they saw.",
         "beforeEntering": "When you enter the video chat, the people you talk to see your username, the same one you have in Cruising and Swipe. This is where you hide it, as soon as you have entered and before your first call.",
