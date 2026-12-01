@@ -1,15 +1,10 @@
 import { getTranslations } from 'next-intl/server';
-import {
-  ActionForm,
-  FormCheckbox,
-  FormCheckboxGroup,
-  FormSelect,
-  FormTextarea,
-} from '@/components/app/ActionForm';
+import { ActionForm, FormCheckbox, FormSelect, FormTextarea } from '@/components/app/ActionForm';
 import adult from '@/components/adult/adult.module.css';
 import me from '@/components/app/MeSections.module.css';
 import card from '@/components/cruising/CruisingCard.module.css';
 import styles from '@/components/cruising/CruisingProfile.module.css';
+import { ChipGroup } from '@/components/app/ChipGroup';
 import { LeaveGuard } from '@/components/app/LeaveGuard';
 import { MemberContributions } from '@/components/cruising/MemberContributions';
 import { SubmitButton } from '@/components/ui/SubmitButton';
@@ -55,6 +50,41 @@ export default async function CruisingMeProfilePage({
       title={t('sections.profile')}
       lead={t('sectionLeads.profile')}
     >
+      <section className={panel} aria-labelledby="me-details">
+        <h2 id="me-details" className={card.title}>
+          {t('detailsTitle')}
+        </h2>
+        <ActionForm action={profileAction.bind(null, locale)} className={adult.form}>
+          <LeaveGuard message={t('leave')} />
+          <FormTextarea
+            id="me-bio"
+            name="bio"
+            label={t('bio')}
+            hint={t('bioHint')}
+            optionalLabel={t('optional')}
+            rows={3}
+            maxLength={LIMITS.bio}
+            defaultValue={profile?.bio ?? ''}
+          />
+          <ChipGroup
+            name="lookingFor"
+            legend={t('lookingFor')}
+            options={LOOKING_FOR.map((value) => ({ value, label: tl(value) }))}
+            defaultValues={[...(profile?.lookingFor ?? [])]}
+            max={LOOKING_FOR.length}
+            counterText={t.raw('lookingForCount')}
+          />
+          <FormCheckbox
+            id="me-show-age"
+            name="showAge"
+            label={t('showAge')}
+            hint={t('showAgeHint')}
+            defaultChecked={profile?.showAge ?? true}
+          />
+          <SubmitButton pendingLabel={t('saving')}>{t('save')}</SubmitButton>
+        </ActionForm>
+      </section>
+
       <section className={panel} aria-labelledby="me-shared">
         <h2 id="me-shared" className={card.title}>
           {t('shared.title')}
@@ -87,40 +117,6 @@ export default async function CruisingMeProfilePage({
             {t('shared.link')} →
           </a>
         </p>
-      </section>
-
-      <section className={panel} aria-labelledby="me-details">
-        <h2 id="me-details" className={card.title}>
-          {t('detailsTitle')}
-        </h2>
-        <ActionForm action={profileAction.bind(null, locale)} className={adult.form}>
-          <LeaveGuard message={t('leave')} />
-          <FormTextarea
-            id="me-bio"
-            name="bio"
-            label={t('bio')}
-            hint={t('bioHint')}
-            optionalLabel={t('optional')}
-            rows={3}
-            maxLength={LIMITS.bio}
-            defaultValue={profile?.bio ?? ''}
-          />
-          <FormCheckboxGroup
-            name="lookingFor"
-            idPrefix="me-looking"
-            legend={t('lookingFor')}
-            options={LOOKING_FOR.map((value) => ({ value, label: tl(value) }))}
-            defaultValues={profile?.lookingFor ?? []}
-          />
-          <FormCheckbox
-            id="me-show-age"
-            name="showAge"
-            label={t('showAge')}
-            hint={t('showAgeHint')}
-            defaultChecked={profile?.showAge ?? true}
-          />
-          <SubmitButton pendingLabel={t('saving')}>{t('save')}</SubmitButton>
-        </ActionForm>
       </section>
 
       {profile ? (

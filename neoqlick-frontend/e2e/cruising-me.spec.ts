@@ -18,7 +18,7 @@ test.afterAll(async () => {
 });
 
 const SECTIONS = [
-  ['profile', 'Perfil'],
+  ['profile', 'Editar perfil'],
   ['media', 'Fotos y vídeos'],
   ['verification', 'Verificación'],
   ['notifications', 'Notificaciones'],
@@ -87,7 +87,7 @@ test('the overview, a page per section, the old anchors and the forms', async ({
   await expect(timer).toContainText('Tu temporizador termina');
   await expect(timer.getByRole('button', { name: /Estoy bien/ })).toBeVisible();
   // Every section is a visible link there: the fallback for the old anchors.
-  const sectionList = plain.getByRole('region', { name: 'Tus secciones' });
+  const sectionList = plain.getByRole('region', { name: 'Tus ajustes' });
   for (const [section, label] of SECTIONS) {
     await expect(sectionList.getByRole('link', { name: label })).toHaveAttribute(
       'href',
@@ -112,7 +112,7 @@ test('the overview, a page per section, the old anchors and the forms', async ({
     '/es/me/profile',
   );
   await expect(card.getByRole('link', { name: 'Ver mi perfil' })).toBeVisible();
-  const complete = page.getByRole('region', { name: 'Perfil completado' });
+  const complete = page.getByRole('region', { name: 'Completa tu perfil' });
   await expect(complete.getByRole('link', { name: 'Una foto' })).toHaveAttribute(
     'href',
     '/es/me/media',
