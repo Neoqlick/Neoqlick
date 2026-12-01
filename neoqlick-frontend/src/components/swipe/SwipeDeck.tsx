@@ -79,6 +79,8 @@ export function SwipeDeck({
   const deck = useRef<HTMLDivElement>(null);
   // Bumped by a report: a vote still in flight must not offer an undo afterwards.
   const undoEpoch = useRef(0);
+  // Whether the vote that can be undone was a love: undoing it gives it back.
+  const lastWasLove = useRef(false);
   const card = cards[0];
   const photos = card ? cardPhotos(card) : [];
   const photoIndex = card && shown.card === card.id ? Math.min(shown.index, photos.length - 1) : 0;
@@ -158,6 +160,7 @@ export function SwipeDeck({
           return;
         }
         setCanUndo(!result.match && epoch === undoEpoch.current);
+        lastWasLove.current = superLike;
         if (result.match) setMatch(result.match);
       });
     },
@@ -173,6 +176,8 @@ export function SwipeDeck({
         return;
       }
       setNotice(null);
+      if (lastWasLove.current) setLoves((left) => left + 1);
+      lastWasLove.current = false;
       for (const id of cardPhotoIds(result.card)) seen.current.delete(id);
       setExhausted(false);
       setCards((current) => restoreCard(current, result.card));
@@ -208,7 +213,9 @@ export function SwipeDeck({
   }, [decide, reporting, photos.length, photoIndex, showPhoto]);
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if ((event.target as HTMLElement).closest('button')) return;
+    // A drag starts on the card, never on its controls: capturing the pointer takes the mouse's
+    // click away from them (the reasons of a report could not be chosen).
+    if ((event.target as HTMLElement).closest('button, a, label, input, textarea, select')) return;
     drag.current = { x: event.clientX, id: event.pointerId };
     event.currentTarget.setPointerCapture(event.pointerId);
   }

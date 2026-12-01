@@ -336,6 +336,39 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
     expect(shown()).toBe('b1');
   });
 
+  it('a drag never starts on a control: the mouse can choose the reason of a report', async () => {
+    await render();
+    const card = container.querySelector('img')!.closest('div')!.parentElement!;
+    const capture = vi.fn();
+    card.setPointerCapture = capture;
+    for (const tag of ['label', 'input', 'textarea', 'select', 'a', 'button']) {
+      const control = document.createElement(tag);
+      card.append(control);
+      await act(async () => {
+        control.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }));
+      });
+      control.remove();
+    }
+    expect(capture).not.toHaveBeenCalled();
+    await act(async () => {
+      card.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }));
+    });
+    expect(capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('undoing a love gives it back; undoing a like gives nothing', async () => {
+    undoAction.mockResolvedValueOnce({ ok: true, card: person('Ana', 'a1', 'a2', 'a3') });
+    await render();
+    await click(byLabel('Swipe.deck.love'));
+    expect(loves()).toContain('"count":2');
+    await click(byLabel('Swipe.deck.undo'));
+    expect(loves()).toContain('"count":3');
+    await click(byLabel('Swipe.deck.like'));
+    undoAction.mockResolvedValueOnce({ ok: true, card: person('Ana', 'a1', 'a2', 'a3') });
+    await click(byLabel('Swipe.deck.undo'));
+    expect(loves()).toContain('"count":3');
+  });
+
   it('any other failure still says so', async () => {
     voteAction.mockResolvedValueOnce({ ok: false });
     await render();
