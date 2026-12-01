@@ -119,6 +119,7 @@ export class AccountRepository {
       appeals,
       swipe,
       swipePhotos,
+      swipeKeptPhotos,
       swipeLikesGiven,
       swipeMessages,
       swipeReportsMade,
@@ -246,10 +247,17 @@ export class AccountRepository {
           createdAt: true,
         },
       }),
+      // Photos the person deleted and the team keeps are not in this list: they are named below.
       p.swipePhoto.findMany({
-        where: { ownerId: userId },
+        where: { ownerId: userId, deletedAt: null },
         orderBy: { createdAt: 'asc' },
         select: { ref: true, status: true, rejectReason: true, createdAt: true },
+      }),
+      // Kept for the team until a case about them is decided, and at most 30 days (architecture 6.2).
+      p.swipePhoto.findMany({
+        where: { ownerId: userId, deletedAt: { not: null } },
+        orderBy: { createdAt: 'asc' },
+        select: { ref: true, deletedAt: true },
       }),
       // The people liked (a vote is about a person, not a photo); rows made for a report or a match are no like.
       p.swipePersonVote.count({ where: { voterId: userId, like: true, synthetic: false } }),
@@ -554,6 +562,7 @@ export class AccountRepository {
           ? {
               profile: swipe,
               photos: swipePhotos,
+              photosKeptAfterDeletion: swipeKeptPhotos,
               likesGiven: swipeLikesGiven,
               messagesSent: swipeMessages,
               reportsMade: swipeReportsMade,

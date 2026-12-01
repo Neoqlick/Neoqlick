@@ -172,6 +172,10 @@ export type AdminPhoto = {
   createdAt: string;
   reviewedAt: string | null;
   reviewedBy: { id: string; name: string } | null;
+  /** Its owner deleted it and the team keeps it until decided (absent from an old API). */
+  deletedAt?: string | null;
+  /** The team hid it (or a case closed with an action): only the team brings it back. */
+  hiddenByTeam?: boolean;
   owner: Person & {
     memberSince: string;
     nickname: string | null;
@@ -179,6 +183,15 @@ export type AdminPhoto = {
     hasVerificationPhoto: boolean;
     reports: number;
   };
+};
+
+export type AdminPhotoCopy = {
+  id: string;
+  ref: string;
+  status: PhotoStatus;
+  owner: { id: string; nickname: string | null };
+  /** Its owner deleted it and the team keeps it (absent from an old API). */
+  deletedAt?: string | null;
 };
 
 export type AdminReport = {
@@ -190,13 +203,17 @@ export type AdminReport = {
   createdAt: string;
   reviewedAt: string | null;
   reviewedBy: { id: string; name: string } | null;
-  photo: { id: string; ref: string; status: PhotoStatus } | null;
+  photo: { id: string; ref: string; status: PhotoStatus; deletedAt?: string | null } | null;
+  /** Other people's photos of the same image, for the team to look at (absent from an old API). */
+  copies?: AdminPhotoCopy[];
   /** `null` once the reporter's account is deleted (architecture O12). */
   reporter: (Person & { nickname: string | null }) | null;
   reported: Person & {
     nickname: string | null;
     suspended: boolean;
     reports: number;
+    /** The kept verification photo, to compare with the reported one (absent from an old API). */
+    hasVerificationPhoto?: boolean;
     /** Reported in other 18+ apps too (architecture 4.16). */
     alsoReported?: AlsoReportedData;
   };
@@ -218,8 +235,10 @@ export type AdminTakedown = {
     id: string;
     ref: string;
     status: PhotoStatus;
-    owner: Person & { nickname: string | null };
+    owner: Person & { nickname: string | null; hasVerificationPhoto?: boolean };
   } | null;
+  /** Other people's photos of the same image (absent from an old API). */
+  copies?: AdminPhotoCopy[];
 };
 
 export type AdminSuspension = {
