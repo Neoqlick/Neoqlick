@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { AdultBlocksList } from '@/components/adult/AdultBlocksList';
 import { ActionForm } from '@/components/app/ActionForm';
-import styles from '@/components/swipe/SwipeMe.module.css';
+import styles from '@/components/app/MeSections.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { listAdultBlocks } from '@/lib/api/adult';
 import { formatDate } from '@/lib/format';
@@ -14,13 +14,13 @@ export const generateMetadata = ({ params }: PageProps) => videochatMeMetadata(p
 
 /** The people I blocked, in the three 18+ apps. */
 export default async function VideochatMeBlockedPage({ params }: PageProps) {
-  const { locale } = await loadVideochatMe(params, 'blocked');
+  const { locale, status } = await loadVideochatMe(params, 'blocked');
   const tb = await getTranslations({ locale, namespace: 'Videochat.blocks' });
   const t = await getTranslations({ locale, namespace: 'Videochat.me' });
   const blocks = await listAdultBlocks('VIDEOCHAT').catch(() => null);
 
   return (
-    <VideochatMeFrame locale={locale} section="blocked">
+    <VideochatMeFrame locale={locale} section="blocked" accepted={status.onboarded}>
       <section className={styles.panel} aria-labelledby="videochat-blocks">
         <h2 id="videochat-blocks" className={styles.panelTitle}>
           {tb('title')}

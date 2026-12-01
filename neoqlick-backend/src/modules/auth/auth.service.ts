@@ -11,6 +11,7 @@ import { createHash, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
 import { AppConfigService } from '../../config/app-config.service.js';
 import {
   siteLocale,
+  toAccountLocale,
   toApiLocale,
   toDbLocale,
   type ApiLocale,
@@ -293,7 +294,8 @@ export class AuthService {
   async me(userId: string): Promise<AuthUser> {
     const user = await this.repository.findUserById(userId);
     if (!user || !user.isActive) throw new UnauthorizedException('Account not available');
-    return toAuthUser(user);
+    // The language the account's emails are written in, so a form can show what is saved.
+    return { ...toAuthUser(user), locale: toAccountLocale(user.locale) };
   }
 
   /**

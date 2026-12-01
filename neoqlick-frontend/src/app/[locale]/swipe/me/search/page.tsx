@@ -2,7 +2,8 @@ import { getTranslations } from 'next-intl/server';
 import { ActionForm, FormCheckbox, FormInput } from '@/components/app/ActionForm';
 import { ChipGroup } from '@/components/app/ChipGroup';
 import { LeaveGuard } from '@/components/app/LeaveGuard';
-import styles from '@/components/swipe/SwipeMe.module.css';
+import styles from '@/components/app/MeSections.module.css';
+import swipeStyles from '@/components/swipe/SwipeMe.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { accountUrl } from '@/lib/account-links';
 import { MAX_AGE_FILTER, MIN_AGE_FILTER, SWIPE_GENDERS } from '@/lib/api/swipe';
@@ -43,9 +44,9 @@ export default async function SwipeMeSearchPage({
             max={SWIPE_GENDERS.length}
             counterText={t('search.seekingCount')}
           />
-          <fieldset className={styles.ages}>
+          <fieldset className={swipeStyles.ages}>
             <legend>{t('search.ages')}</legend>
-            <div className={styles.ageRange}>
+            <div className={swipeStyles.ageRange}>
               <FormInput
                 name="ageMin"
                 type="number"

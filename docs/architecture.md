@@ -920,7 +920,7 @@ Base URL: `https://api.neoqlick.com/v1`. JSON in and out. Dates are ISO 8601. Er
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/auth/logout` | `{ refreshToken }` → 204 |
-| GET | `/auth/me` | `AuthUser` (`id`, `email`, `name`, `role`, `username?`, `avatar?`, `sessionId?`) |
+| GET | `/auth/me` | `AuthUser` (`id`, `email`, `name`, `role`, `username?`, `avatar?`, `sessionId?`; **additive:** `locale?`, the account's language as stored, all six, so a form shows what is saved; `PATCH /auth/me` changes it) |
 | PATCH | `/auth/me` | `{ name?, locale? }` |
 | GET · PATCH | `/auth/me/profile` | Shared profile (**additive, built in B9:** 409 `NOW_ACTIVE` when a changed `gender`, `country` or `birthDate` is sent while the person's Now is on for them, 6.2.1.1): `{ username, birthYear, adultConfirmedAt, gender, country, missing: ("birthDate" or "username")[] }`; PATCH `{ gender?, country?, birthDate? }` (null clears gender and country; `birthDate` is checked, 403 under 18, only its year kept) |
 | PUT | `/auth/me/completion` | `{ birthDate?, username? }`: only what is missing (409 on a value already set; 409 `NOW_ACTIVE` as above for a different year); 403 under 18 → the shared profile |

@@ -162,4 +162,67 @@ describe('LeaveGuard: ask only when there are changes nobody saved', () => {
     expect(input().value).toBe('typed again');
     expect(unload()).toBe(true);
   });
+  describe('a page with two forms (Cruising’s sections), each with a guard', () => {
+    async function renderTwo() {
+      await act(async () => {
+        root.render(
+          <>
+            <ActionForm action={async () => ({ status: 'success' })}>
+              <LeaveGuard message="Unsaved changes. Leave?" />
+              <FormInput name="bio" label="Bio" defaultValue="hello" />
+            </ActionForm>
+            <ActionForm action={async () => ({ status: 'success' })}>
+              <LeaveGuard message="Unsaved changes. Leave?" />
+              <FormInput name="language" label="Language" defaultValue="es" />
+            </ActionForm>
+            <a href="http://localhost:3000/elsewhere">Elsewhere</a>
+          </>,
+        );
+      });
+    }
+    const second = () => container.querySelector<HTMLInputElement>('input[name="language"]')!;
+    async function typeBoth() {
+      await act(async () => {
+        input().value = 'changed';
+        second().value = 'fr';
+      });
+    }
+
+    it('asks once for one click, though both forms have changes', async () => {
+      await renderTwo();
+      await typeBoth();
+      confirm.mockReturnValue(true);
+      expect(clickLink()).toBe(true);
+      expect(confirm).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not ask again, on the tab or on the next link, once the person agreed to leave', async () => {
+      await renderTwo();
+      await typeBoth();
+      confirm.mockReturnValue(true);
+      clickLink();
+      expect(unload()).toBe(false);
+      expect(clickLink()).toBe(true);
+      expect(confirm).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays, asking once, when the person refuses', async () => {
+      await renderTwo();
+      await typeBoth();
+      confirm.mockReturnValue(false);
+      expect(clickLink()).toBe(false);
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(unload()).toBe(true);
+    });
+
+    it('asks when only the second form changed', async () => {
+      await renderTwo();
+      await act(async () => {
+        second().value = 'fr';
+      });
+      confirm.mockReturnValue(false);
+      expect(clickLink()).toBe(false);
+      expect(confirm).toHaveBeenCalledTimes(1);
+    });
+  });
 });

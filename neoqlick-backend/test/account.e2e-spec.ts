@@ -83,6 +83,28 @@ describe('Own account: name, email, export, deletion (e2e)', () => {
     expect(user.locale).toBe('ES');
   });
 
+  it('says in GET /auth/me the language of the emails that was saved', async () => {
+    const server = app.getHttpServer();
+    // A new account writes in English until the person chooses.
+    const before = await request(server).get('/v1/auth/me').set(auth('owner')).expect(200);
+    expect((before.body as { locale: string }).locale).toBe('en');
+    // Cruising's languages are kept as they are: German is not folded into English here.
+    await request(server)
+      .patch('/v1/auth/me')
+      .set(auth('owner'))
+      .send({ locale: 'de' })
+      .expect(200);
+    const after = await request(server).get('/v1/auth/me').set(auth('owner')).expect(200);
+    expect((after.body as { locale: string }).locale).toBe('de');
+    await request(server)
+      .patch('/v1/auth/me')
+      .set(auth('owner'))
+      .send({ locale: 'en' })
+      .expect(200);
+    const english = await request(server).get('/v1/auth/me').set(auth('owner')).expect(200);
+    expect((english.body as { locale: string }).locale).toBe('en');
+  });
+
   it('changes the email only once the new address confirms it', async () => {
     const server = app.getHttpServer();
     const newEmail = `e2e-acc-ana2-${tag}@neoqlick.test`;

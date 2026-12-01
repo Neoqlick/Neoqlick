@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { MeShell } from '@/components/app/MeShell';
+import { Alert } from '@/components/ui/Alert';
 import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import type { SiteLocale } from '@/i18n/routing';
@@ -58,6 +59,27 @@ export async function loadVideochatMe(
   return { locale, user, status: { ...status, profile: status.profile } };
 }
 
+/**
+ * For a member who entered but has not accepted the rules as they are now: the video chat's pages
+ * open without it (settings can be read and changed), but the room, the alerts and the pushes
+ * start only after accepting. The entry is the room.
+ */
+export async function RulesNotice({ locale, accepted }: { locale: SiteLocale; accepted: boolean }) {
+  if (accepted) return null;
+  const t = await getTranslations({ locale, namespace: 'Videochat.me' });
+  return (
+    <Alert tone="warning">
+      {t.rich('rulesNotice', {
+        link: (chunks) => (
+          <Link href="/videochat/room" prefetch={false}>
+            {chunks}
+          </Link>
+        ),
+      })}
+    </Alert>
+  );
+}
+
 /** The way back to the room, at the foot of the home and of every section. */
 export async function BackToRoom({ locale }: { locale: SiteLocale }) {
   const t = await getTranslations({ locale, namespace: 'Videochat.me' });
@@ -72,10 +94,13 @@ export async function BackToRoom({ locale }: { locale: SiteLocale }) {
 export async function VideochatMeFrame({
   locale,
   section,
+  accepted = true,
   children,
 }: {
   locale: SiteLocale;
   section: VideochatMeSection;
+  /** Whether the person accepted the current rules; if not, a notice with the way to the entry. */
+  accepted?: boolean;
   children: ReactNode;
 }) {
   const t = await getTranslations({ locale, namespace: 'Videochat.me' });
@@ -93,6 +118,7 @@ export async function VideochatMeFrame({
       lead={t(`sections.${section}.lead`)}
       nav={{ label: t('navLabel'), items }}
     >
+      <RulesNotice locale={locale} accepted={accepted} />
       {children}
       <BackToRoom locale={locale} />
     </MeShell>

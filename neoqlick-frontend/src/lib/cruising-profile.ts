@@ -1,3 +1,5 @@
+import type { MeFragmentMap } from './me-fragments';
+
 /**
  * Cruising's profile pages (architecture 4.15, "Profile pages"): the sections of a member's
  * profile and of `/me`, the initials shown without a cover photo and what my profile still misses.
@@ -25,10 +27,10 @@ export function meHref(section?: MeSection, anchor?: string): string {
 
 /**
  * Where the anchors of the old single `/me` page lead now. Fragments never reach the server, so
- * the overview moves people with a script and links to every section as the fallback. Anchors
- * the overview has itself (`timer` while one runs) are not moved.
+ * the overview moves people with a script (`MeFragmentRedirect`, with this map) and links to every
+ * section as the fallback. Anchors the overview has itself (`timer` while one runs) are not moved.
  */
-export const ME_FRAGMENTS: Record<string, { section: MeSection; anchor?: string }> = {
+export const ME_FRAGMENTS = {
   profile: { section: 'profile' },
   'me-profile': { section: 'profile' },
   'me-language': { section: 'profile', anchor: 'me-language' },
@@ -56,43 +58,7 @@ export const ME_FRAGMENTS: Record<string, { section: MeSection; anchor?: string 
   health: { section: 'privacy', anchor: 'health' },
   'me-blocks': { section: 'privacy', anchor: 'me-blocks' },
   'me-data': { section: 'privacy', anchor: 'me-data' },
-};
-
-/**
- * The page of `/me` an old fragment leads to, as a path under `/me` (`/safety#timer`), or null
- * when the fragment is unknown, the page already has that element (`onPage`) or the member
- * cannot open that section (`available`: no username yet, which would bounce them back here).
- */
-export function meFragmentTarget(
-  hash: string,
-  onPage: (id: string) => boolean,
-  available: readonly MeSection[] = ME_SECTIONS,
-): string | null {
-  let id: string;
-  try {
-    id = decodeURIComponent(hash.replace(/^#/, ''));
-  } catch {
-    return null;
-  }
-  if (!id || onPage(id)) return null;
-  const target = Object.hasOwn(ME_FRAGMENTS, id) ? ME_FRAGMENTS[id] : undefined;
-  // A section the member cannot open (no username yet) would send them straight back here.
-  if (!target || !available.includes(target.section)) return null;
-  return `/${target.section}${target.anchor ? `#${target.anchor}` : ''}`;
-}
-
-/**
- * Where the browser goes from the overview (`/es/me` on Cruising's host, `/es/cruising/me` on any
- * other) for the fragment it carries, or null to stay.
- */
-export function meFragmentUrl(
-  place: { pathname: string; hash: string },
-  onPage: (id: string) => boolean,
-  available: readonly MeSection[] = ME_SECTIONS,
-): string | null {
-  const target = meFragmentTarget(place.hash, onPage, available);
-  return target ? `${place.pathname.replace(/\/+$/, '')}${target}` : null;
-}
+} as const satisfies MeFragmentMap;
 
 /** The sections of `/me` that need a nickname first (the API refuses them without one). */
 const NEED_NICKNAME: readonly MeSection[] = ['media', 'verification'];
@@ -113,15 +79,17 @@ export function initials(nickname: string): string {
   return letters.toUpperCase() || '?';
 }
 
-/** Something my profile misses, and the section of `/me` where it is added. */
+/**
+ * Something my profile misses, and where it is added: a section of `/me`, or the account (the
+ * username and the country are the account's, shared with Swipe and Videochat).
+ */
 export const PROFILE_GAPS = {
-  nickname: 'profile',
+  nickname: 'account',
   photo: 'media',
   bio: 'profile',
   lookingFor: 'profile',
-  country: 'profile',
-  verification: 'verification',
-} as const satisfies Record<string, MeSection>;
+  country: 'account',
+} as const satisfies Record<string, MeSection | 'account'>;
 export type ProfileGap = keyof typeof PROFILE_GAPS;
 
 export type Completeness = {
@@ -135,8 +103,8 @@ export type Completeness = {
 };
 
 /**
- * How complete my profile is: a nickname, a photo, a bio, what I'm looking for, my country and
- * verification (a pending verification counts as done: there's nothing left for me to do).
+ * How complete my profile is: a username, a photo, a bio, what I'm looking for and my country.
+ * The Verified badge is optional, so it never counts here (see `verificationOffer`).
  */
 export function profileCompleteness(input: {
   profile: {
@@ -147,8 +115,6 @@ export function profileCompleteness(input: {
     lookingFor: readonly string[];
   } | null;
   hasPhoto: boolean;
-  verification: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED' | string;
-  verified: boolean;
 }): Completeness {
   const { profile } = input;
   const steps: [ProfileGap, boolean][] = [
@@ -157,10 +123,17 @@ export function profileCompleteness(input: {
     ['bio', Boolean(profile?.bio.trim())],
     ['lookingFor', (profile?.lookingFor.length ?? 0) > 0],
     ['country', Boolean(profile?.country)],
-    ['verification', input.verified || input.verification === 'PENDING'],
   ];
   const missing = steps.filter(([, ok]) => !ok).map(([gap]) => gap);
   const total = steps.length;
   const done = total - missing.length;
   return { done, total, percent: Math.round((done / total) * 100), missing };
+}
+
+/**
+ * Whether to offer the Verified badge, apart from the completeness: only to someone who has no
+ * badge and nothing waiting for review (a pending request has nothing left for them to do).
+ */
+export function offersVerification(input: { verified: boolean; status: string }): boolean {
+  return !input.verified && input.status !== 'PENDING';
 }

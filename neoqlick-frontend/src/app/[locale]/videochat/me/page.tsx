@@ -3,7 +3,7 @@ import { AccountSettingsLink } from '@/components/account/AccountSettingsLink';
 import { MeFragmentRedirect } from '@/components/app/MeFragmentRedirect';
 import { MeShell } from '@/components/app/MeShell';
 import { WeekStats } from '@/components/app/WeekStats';
-import styles from '@/components/swipe/SwipeMe.module.css';
+import styles from '@/components/app/MeSections.module.css';
 import { Button } from '@/components/ui/Button';
 import { InstallApp } from '@/components/videochat/InstallApp';
 import { PublicCard } from '@/components/videochat/PublicCard';
@@ -21,7 +21,7 @@ import {
   type VideochatGap,
 } from '@/lib/videochat-me';
 import { languageName } from '@/lib/videochat-options';
-import { BackToRoom, loadVideochatMe, videochatMeMetadata } from './shell';
+import { BackToRoom, loadVideochatMe, RulesNotice, videochatMeMetadata } from './shell';
 
 type PageProps = { params: Promise<{ locale: string }> };
 
@@ -117,6 +117,7 @@ export default async function VideochatMePage({ params }: PageProps) {
       }
     >
       <MeFragmentRedirect map={VIDEOCHAT_ME_FRAGMENTS} sections={VIDEOCHAT_ME_SECTIONS} />
+      <RulesNotice locale={locale} accepted={status.onboarded} />
 
       {completeness.missing.length > 0 ? (
         <section className={styles.panel} aria-labelledby="videochat-me-complete">

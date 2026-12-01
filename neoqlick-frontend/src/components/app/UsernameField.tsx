@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import { FormInput } from '@/components/app/ActionForm';
+import { FormInput, useFormState } from '@/components/app/ActionForm';
 import type { UsernameCheck } from '@/lib/api/auth';
 
 type UsernameFieldProps = {
@@ -19,6 +19,10 @@ export function UsernameField({ current, checkAction }: UsernameFieldProps) {
   const [result, setResult] = useState<UsernameCheck | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latest = useRef('');
+  // The refusal the last submit answered with, for the name it was sent with.
+  const state = useFormState();
+  const refused = state.fieldErrors?.username;
+  const refusedName = state.values?.username;
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -41,6 +45,9 @@ export function UsernameField({ current, checkAction }: UsernameFieldProps) {
   else if (typed && !result) hint = t('checking');
   else if (result?.available) hint = t('available', { username: result.username });
   else if (result?.reason) hint = t(result.reason);
+  // A name the save refused says why once, under the field (as an alert): the live answer for the
+  // very same name would say it twice, so the hint goes back to its general words.
+  if (refused && typed === refusedName) hint = t('hint');
 
   return (
     <FormInput
@@ -54,6 +61,7 @@ export function UsernameField({ current, checkAction }: UsernameFieldProps) {
       spellCheck={false}
       maxLength={21}
       aria-live="polite"
+      errorRole="alert"
     />
   );
 }

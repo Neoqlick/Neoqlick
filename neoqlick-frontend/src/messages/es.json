@@ -966,7 +966,8 @@
       "notifications": {
         "peakTitle": "Hora punta",
         "peakDevices": "Llega a los dispositivos en los que hayas activado los avisos.",
-        "unavailable": "Los avisos no están disponibles ahora mismo."
+        "unavailable": "Los avisos no están disponibles ahora mismo.",
+        "afterAccepting": "Esto empieza cuando aceptes las normas actuales."
       },
       "blocked": {
         "loadError": "No hemos podido cargar la lista. Recarga la página en un momento."
@@ -986,7 +987,8 @@
           "sameLanguageOnly": "Antes elige tu idioma en Editar perfil y luego activa esto.",
           "showName": "Antes elige tu nombre de usuario en tu cuenta y luego activa esto."
         }
-      }
+      },
+      "rulesNotice": "Todavía no has aceptado las normas actuales del videochat. Aquí puedes cambiar tus ajustes, pero no podrás usar el videochat, y los avisos push y de hora punta no te llegarán, hasta que las aceptes. <link>Acéptalas en la sala</link>."
     },
     "install": {
       "title": "Llévalo en el móvil",
@@ -2482,7 +2484,6 @@
       "save": "Guardar",
       "saving": "Guardando…",
       "saved": "Guardado.",
-      "viewProfile": "Ver cómo ven mi perfil los demás",
       "checkInTitle": "Mi registro de presencia",
       "checkInActive": "Estás registrado hasta el {time} en",
       "checkInAnonymous": "anónimo",
@@ -2501,7 +2502,6 @@
       "unblocked": "Desbloqueado.",
       "blockedDone": "Bloqueado. Ya no os veis y la conversación se ha borrado.",
       "bioLong": "Usa 160 caracteres o menos.",
-      "countryInvalid": "Elige un país de la lista.",
       "notAllowed": "Necesitas haber entrado en Cruising y no estar suspendido para cambiar tu perfil.",
       "error": "No hemos podido guardarlo. Inténtalo de nuevo.",
       "bioContact": "Sin teléfonos, correos, enlaces ni usuarios de redes en tu bio.",
@@ -2527,33 +2527,64 @@
       "previewTitle": "Cómo te ven los demás",
       "completeTitle": "Perfil completado",
       "completeValue": "{done} de {total} hechos",
-      "completeDone": "Tu perfil está completo.",
       "missingLead": "Falta:",
       "gaps": {
         "nickname": "Un nombre de usuario",
         "photo": "Una foto",
         "bio": "Una descripción",
         "lookingFor": "Qué buscas",
-        "country": "Tu país",
-        "verification": "La verificación"
+        "country": "Tu país"
       },
       "dataTitle": "Tus datos y tu cuenta",
       "dataLead": "Descarga lo que Neoqlick guarda sobre ti, Cruising incluido, o cambia tu correo, tu contraseña y cómo inicias sesión.",
       "dataExport": "Descargar mis datos",
       "accountSettings": "Ajustes de la cuenta",
-      "yourName": "Tu nombre de usuario: @{nickname}. Es el mismo en las tres apps; cámbialo en <link>el perfil de tu cuenta</link>.",
-      "countryShared": "Compartido con Swipe y Videochat: se guarda en tu cuenta.",
       "needUsername": "Necesitas un nombre de usuario para marcar que estás aquí, valorar sitios y escribir a otros miembros: elígelo en <link>el perfil de tu cuenta</link>.",
       "overview": "Resumen",
       "sectionsTitle": "Tus secciones",
       "detailsTitle": "Tus datos",
       "sectionLeads": {
-        "profile": "Tu bio, tu país, lo que buscas y el idioma de tus correos.",
+        "profile": "Tu bio, lo que buscas, si se ve tu edad y el idioma de tus correos.",
         "media": "Tus fotos y vídeos, y quién puede ver tu álbum privado.",
         "verification": "La insignia que muestra que eres quien dicen tus fotos.",
         "notifications": "Avisos en este dispositivo, correos, sitios favoritos y visitas.",
         "safety": "Tu registro de presencia, «Avisa si no vuelvo» y tus contactos de confianza.",
         "privacy": "Salud sexual, miembros bloqueados, tus datos y tu cuenta."
+      },
+      "edit": "Editar",
+      "seeIt": "Ver mi perfil",
+      "leave": "Tienes cambios sin guardar. ¿Quieres salir de esta página igualmente?",
+      "states": {
+        "profileEmpty": "Todavía no has añadido nada",
+        "bio": "Descripción escrita",
+        "lookingFor": "{count, plural, one {# cosa que buscas} other {# cosas que buscas}}",
+        "media": "{count, plural, =0 {Nada subido} one {# foto o vídeo} other {# fotos y vídeos}}",
+        "verification": {
+          "NONE": "Sin verificar",
+          "PENDING": "Esperando al equipo",
+          "APPROVED": "Verificado",
+          "REJECTED": "No aprobada: puedes enviar otra"
+        },
+        "emailOn": "Correos activados",
+        "emailOff": "Correos desactivados",
+        "timerOn": "Hay un temporizador en marcha",
+        "timerOff": "Ningún temporizador en marcha",
+        "blockedUnknown": "No hemos podido leer la lista",
+        "blockedNone": "Nadie bloqueado",
+        "blocked": "{count, plural, one {# miembro bloqueado} other {# miembros bloqueados}}"
+      },
+      "badgeTitle": "Insignia de verificado (opcional)",
+      "badgeOffer": "Demuestra que eres quien aparece en tus fotos con la <link>insignia de verificado</link>. Es opcional y no cuenta para completar tu perfil.",
+      "shared": {
+        "title": "De tu cuenta",
+        "lead": "Son los mismos en Cruising, Swipe y Videochat, así que se cambian en tu cuenta.",
+        "username": "Nombre de usuario",
+        "country": "País",
+        "age": "Edad",
+        "years": "{age} años",
+        "gender": "Género",
+        "none": "Sin indicar",
+        "link": "Cámbialos en tu cuenta"
       }
     },
     "presence": {

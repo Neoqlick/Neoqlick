@@ -1,9 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
-import adult from '@/components/adult/adult.module.css';
-import styles from '@/components/cruising/CruisingProfile.module.css';
-import { MeNav } from '@/components/cruising/MeNav';
+import { MeShell } from '@/components/app/MeShell';
 import { redirect } from 'next/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
@@ -48,13 +46,18 @@ export async function loadMe(
   return { ok: true, locale, status };
 }
 
-/** The frame of `/me`'s pages: the title, the sub-navigation and the page's content. */
+/**
+ * The frame of `/me`'s pages, on the shell the three apps share (design "My profile", version 3):
+ * the title, a fixed column at the left (the card on the overview, the sections' list on a
+ * section's page) and the page's content. Phones show only the way back to the overview.
+ */
 export async function MeFrame({
   locale,
   status,
   section,
   title,
   lead,
+  aside,
   children,
 }: {
   locale: AppLocale;
@@ -63,11 +66,13 @@ export async function MeFrame({
   section?: MeSection;
   title: string;
   lead?: string;
+  /** The overview's card, as others see it. */
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   const t = await getTranslations({ locale, namespace: 'Cruising.me' });
   const items = [
-    { href: meHref(), label: t('overview'), current: section === undefined },
+    { href: meHref(), label: t('overview'), current: false },
     ...meSections(Boolean(status.profile?.nickname)).map((id) => ({
       href: meHref(id),
       label: t(`sections.${id}`),
@@ -75,15 +80,13 @@ export async function MeFrame({
     })),
   ];
   return (
-    <div className={styles.page}>
-      <div className={styles.pageHead}>
-        <h1 className={adult.pageTitle}>{title}</h1>
-        {lead ? <p className={styles.muted}>{lead}</p> : null}
-      </div>
-      <div className={styles.layout}>
-        <MeNav label={t('sectionsLabel')} items={items} />
-        <div className={styles.meSections}>{children}</div>
-      </div>
-    </div>
+    <MeShell
+      title={title}
+      lead={lead}
+      aside={aside}
+      nav={section ? { label: t('sectionsLabel'), items } : undefined}
+    >
+      {children}
+    </MeShell>
   );
 }

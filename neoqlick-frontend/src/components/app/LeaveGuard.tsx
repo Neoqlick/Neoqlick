@@ -4,10 +4,15 @@ import { useEffect, useRef } from 'react';
 import { formSnapshot, isDirty, leavesPage } from '@/lib/form-dirty';
 import { useFormState } from './ActionForm';
 
+/** The guards on the page, so that one answer is the answer of all. */
+const guards = new Set<() => void>();
+
 /**
  * Put inside an `ActionForm`: asks before the person leaves with changes nobody saved (closing or
  * reloading the tab, or following a link), and never when nothing changed. A successful save is
- * the new "nothing changed"; a refusal keeps the changes, so it keeps the question too.
+ * the new "nothing changed"; a refusal keeps the changes, so it keeps the question too. A page with
+ * several forms (Cruising's sections) has a guard in each: one click asks once, and leaving after
+ * a yes is not asked again by the others, nor by the browser.
  */
 export function LeaveGuard({ message }: { message: string }) {
   const marker = useRef<HTMLSpanElement>(null);
@@ -37,6 +42,11 @@ export function LeaveGuard({ message }: { message: string }) {
     const form = marker.current?.closest('form');
     if (!form) return;
     const dirty = () => clean.current !== null && isDirty(form, clean.current);
+    const leave = () => {
+      // They chose to leave: the page is left as it is, so the browser must not ask again.
+      clean.current = formSnapshot(form);
+    };
+    guards.add(leave);
     const onUnload = (event: BeforeUnloadEvent) => {
       if (!dirty()) return;
       event.preventDefault();
@@ -53,13 +63,13 @@ export function LeaveGuard({ message }: { message: string }) {
         event.preventDefault();
         event.stopPropagation();
       } else {
-        // They chose to leave: the page is left as it is, so the browser must not ask again.
-        clean.current = formSnapshot(form);
+        for (const guard of guards) guard();
       }
     };
     window.addEventListener('beforeunload', onUnload);
     document.addEventListener('click', onClick, true);
     return () => {
+      guards.delete(leave);
       window.removeEventListener('beforeunload', onUnload);
       document.removeEventListener('click', onClick, true);
     };

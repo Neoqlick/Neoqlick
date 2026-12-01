@@ -9,6 +9,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import type { AppLocale } from '@/i18n/routing';
 import { getTwoFactorStatus, type AccountProfile } from '@/lib/api/auth';
+import { emailLanguage } from '@/lib/account-profile';
 import { countryOptions } from '@/lib/videochat-options';
 import { SWIPE_GENDERS } from '@/lib/api/swipe';
 import type { AuthUser } from '@/lib/api/types';
@@ -158,7 +159,7 @@ export async function PrivateProfileSection({ locale, user }: SectionProps) {
         <FormSelect
           name="emailLocale"
           label={tl('profile.languageLabel')}
-          defaultValue={locale === 'es' ? 'es' : 'en'}
+          defaultValue={emailLanguage(user.locale, locale)}
           options={[
             { value: 'en', label: 'English' },
             { value: 'es', label: 'Español' },

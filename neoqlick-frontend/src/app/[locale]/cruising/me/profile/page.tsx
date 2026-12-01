@@ -7,15 +7,17 @@ import {
   FormTextarea,
 } from '@/components/app/ActionForm';
 import adult from '@/components/adult/adult.module.css';
+import me from '@/components/app/MeSections.module.css';
 import card from '@/components/cruising/CruisingCard.module.css';
 import styles from '@/components/cruising/CruisingProfile.module.css';
+import { LeaveGuard } from '@/components/app/LeaveGuard';
 import { MemberContributions } from '@/components/cruising/MemberContributions';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { CRUISING_LOCALES } from '@/i18n/routing';
 import { accountUrl } from '@/lib/account-links';
-import { LIMITS, LOOKING_FOR } from '@/lib/cruising';
+import { getAccountProfile } from '@/lib/api/auth';
+import { countryName, LIMITS, LOOKING_FOR } from '@/lib/cruising';
 import { LOCALE_NAMES } from '@/lib/locales';
-import { countryOptions } from '@/lib/videochat-options';
 import { profileAction } from '../../actions';
 import { accountLanguageAction, reopenTourAction } from '../../onboarding-actions';
 import { loadMe, MeFrame, meMetadata } from '../shell';
@@ -23,7 +25,10 @@ import { loadMe, MeFrame, meMetadata } from '../shell';
 export const generateMetadata = ({ params }: { params: Promise<{ locale: string }> }) =>
   meMetadata(params, 'profile');
 
-/** My profile: bio, country, what I look for, my age's visibility, the language and the tour. */
+/**
+ * My profile: the bio, what I look for, whether my age shows, the language and the tour. The
+ * username, country, age and gender are the account's: shown here with the link to change them.
+ */
 export default async function CruisingMeProfilePage({
   params,
 }: {
@@ -34,10 +39,13 @@ export default async function CruisingMeProfilePage({
   const { locale, status } = context;
   const t = await getTranslations({ locale, namespace: 'Cruising.me' });
   const tl = await getTranslations({ locale, namespace: 'Cruising.lookingFor' });
+  const tg = await getTranslations({ locale, namespace: 'AccountSite.profile.genders' });
   const profile = status.profile;
   const panel = `${card.card} ${card.panel}`;
-  // As the people in Cruising see it: sent only when changed here.
-  const country = profile?.country ?? null;
+  // The account's facts, read-only here; without them (an error) the rows say nothing wrong.
+  const account = await getAccountProfile().catch(() => null);
+  const none = t('shared.none');
+  const age = account?.birthYear ? new Date().getUTCFullYear() - account.birthYear : null;
 
   return (
     <MeFrame
@@ -47,20 +55,46 @@ export default async function CruisingMeProfilePage({
       title={t('sections.profile')}
       lead={t('sectionLeads.profile')}
     >
+      <section className={panel} aria-labelledby="me-shared">
+        <h2 id="me-shared" className={card.title}>
+          {t('shared.title')}
+        </h2>
+        <p className={styles.muted}>{t('shared.lead')}</p>
+        <dl className={me.shared}>
+          <div>
+            <dt>{t('shared.username')}</dt>
+            <dd>{profile?.nickname ?? none}</dd>
+          </div>
+          <div>
+            <dt>{t('shared.country')}</dt>
+            <dd>{profile?.country ? countryName(profile.country, locale) : none}</dd>
+          </div>
+          {account ? (
+            <>
+              <div>
+                <dt>{t('shared.age')}</dt>
+                <dd>{age ? t('shared.years', { age }) : none}</dd>
+              </div>
+              <div>
+                <dt>{t('shared.gender')}</dt>
+                <dd>{account.gender ? tg(account.gender) : none}</dd>
+              </div>
+            </>
+          ) : null}
+        </dl>
+        <p>
+          <a href={accountUrl(locale, '/profile')} className={styles.link}>
+            {t('shared.link')} →
+          </a>
+        </p>
+      </section>
+
       <section className={panel} aria-labelledby="me-details">
         <h2 id="me-details" className={card.title}>
           {t('detailsTitle')}
         </h2>
         <ActionForm action={profileAction.bind(null, locale)} className={adult.form}>
-          {profile?.nickname ? (
-            // The name is the account's username (architecture 5.5): changed there.
-            <p className={styles.yourName}>
-              {t.rich('yourName', {
-                nickname: profile.nickname,
-                link: (chunks) => <a href={accountUrl(locale, '/profile')}>{chunks}</a>,
-              })}
-            </p>
-          ) : null}
+          <LeaveGuard message={t('leave')} />
           <FormTextarea
             id="me-bio"
             name="bio"
@@ -70,17 +104,6 @@ export default async function CruisingMeProfilePage({
             rows={3}
             maxLength={LIMITS.bio}
             defaultValue={profile?.bio ?? ''}
-          />
-          <input type="hidden" name="countryWas" value={country ?? ''} />
-          <FormSelect
-            id="me-country"
-            name="country"
-            label={t('country')}
-            optionalLabel={t('optional')}
-            hint={t('countryShared')}
-            placeholder={t('countryNone')}
-            options={countryOptions(locale)}
-            defaultValue={country ?? ''}
           />
           <FormCheckboxGroup
             name="lookingFor"
@@ -118,6 +141,7 @@ export default async function CruisingMeProfilePage({
         </h2>
         <p className={styles.muted}>{t('languageLead')}</p>
         <ActionForm action={accountLanguageAction.bind(null, locale)} className={adult.form}>
+          <LeaveGuard message={t('leave')} />
           <FormSelect
             id="me-language-select"
             name="language"

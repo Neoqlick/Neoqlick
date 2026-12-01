@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { PhotoUpload } from '@/components/swipe/PhotoUpload';
-import styles from '@/components/swipe/SwipeMe.module.css';
+import styles from '@/components/app/MeSections.module.css';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { accountUrl } from '@/lib/account-links';
 import { uploadVerificationAction } from '../../me-actions';
@@ -20,7 +20,7 @@ export default async function VideochatMeVerificationPage({ params }: PageProps)
   const tu = await getTranslations({ locale, namespace: 'Swipe.upload' });
 
   return (
-    <VideochatMeFrame locale={locale} section="verification">
+    <VideochatMeFrame locale={locale} section="verification" accepted={status.onboarded}>
       <section className={styles.panel} aria-labelledby="videochat-verification">
         <h2 id="videochat-verification" className={styles.panelTitle}>
           {t('verification.title')}

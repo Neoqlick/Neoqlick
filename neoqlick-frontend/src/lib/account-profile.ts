@@ -16,6 +16,16 @@ export function normalizeUsername(value: string | null | undefined): string {
     .replace(/^@/, '');
 }
 
+/**
+ * The language the select of "language of our emails" shows: the one saved on the account.
+ * Emails outside Cruising come in English or Spanish, so a saved French, German, Italian or
+ * Portuguese (Cruising's) reads as English there. An API that does not say (an older one) leaves
+ * the page's language as the best guess.
+ */
+export function emailLanguage(saved: string | undefined, page: string): 'en' | 'es' {
+  return (saved ?? page) === 'es' ? 'es' : 'en';
+}
+
 export const MIN_AGE = 18;
 export const MAX_AGE = 120;
 
