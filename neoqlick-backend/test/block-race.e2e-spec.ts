@@ -25,7 +25,7 @@ const tag = randomUUID().slice(0, 6);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const HOUR = 60 * 60 * 1000;
 /** How long a barrier of the tests waits before it fails with the state of the locks. */
-const BARRIER_MS = 15_000;
+const BARRIER_MS = 4_000;
 
 /** What an attempt threw, or its value when it was not refused (the tests assert on it). */
 const refusal = (result: PromiseSettledResult<unknown>) =>
@@ -203,7 +203,7 @@ describe('a block and a match at the same instant (e2e)', () => {
    * Runs `blocks` (each a call of the shared safety's `block`) and keeps their transactions, and so
    * the pair locks, open until every one of `attempts` is waiting for a pair lock or already over;
    * only then do the blocks commit. What the attempts meet is therefore the committed block, in
-   * every run and on any machine: there is no clock in it. A barrier that cannot be met fails with
+   * every run: the only clock is the limit after which the barrier gives up. A barrier that cannot be met fails with
    * what it waited for and the state of the locks.
    */
   async function duringBlocks(
@@ -224,6 +224,7 @@ describe('a block and a match at the same instant (e2e)', () => {
         await released;
       });
     let blocksFailed: unknown;
+    let pending: Promise<unknown> = Promise.resolve();
     const blocking = Promise.all(blocks.map((start) => start()));
     blocking.catch((error: unknown) => (blocksFailed = error));
     const deadline = Date.now() + BARRIER_MS;
@@ -245,6 +246,7 @@ describe('a block and a match at the same instant (e2e)', () => {
       // A supertest request starts when something awaits it: await every attempt right here.
       const running = attempts.map((attempt) => (async () => attempt())());
       const settled = Promise.allSettled(running);
+      pending = settled;
       for (const run of running) {
         void run.then(
           () => (over += 1),
@@ -262,6 +264,8 @@ describe('a block and a match at the same instant (e2e)', () => {
     } finally {
       release();
       spy.mockRestore();
+      // Nothing of this barrier is left open for the next one, also when it gave up.
+      await Promise.allSettled([blocking, pending]);
     }
   }
 
