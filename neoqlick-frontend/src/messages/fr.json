@@ -100,7 +100,7 @@
       },
       "swipe": {
         "name": "Swipe",
-        "body": "Fais défiler des photos et matche"
+        "body": "Fais défiler et matche"
       },
       "cruising": {
         "name": "Cruising",
@@ -1654,7 +1654,6 @@
       "languageTitle": "Langue de nos e-mails",
       "languageBody": "Les e-mails que nous t’envoyons sont rédigés dans cette langue.",
       "languageLabel": "Langue",
-      "sharedTitle": "Partagé par les trois applis",
       "sharedLead": "Ton nom d’utilisateur, ton genre, ton pays et ton âge sont les mêmes dans Cruising, Swipe et Videochat : tu les donnes une fois et tu les modifies ici, dans ton compte.",
       "gender": "Genre",
       "genderNone": "Je préfère ne pas le dire",
@@ -1665,12 +1664,11 @@
       },
       "country": "Pays",
       "countryNone": "Je préfère ne pas le dire",
-      "birthYear": "Année de naissance : {year}",
+      "birthYear": "Année de naissance : {year}. Les autres voient ton âge, jamais l’année.",
       "birthYearNone": "Nous n’avons pas encore ton année de naissance.",
       "birthDate": "Corriger ta date de naissance",
       "birthDateHint": "Laisse vide pour ne rien changer. Nous ne gardons que l’année, et elle change ton âge dans les trois applis.",
       "publicTitle": "Ce que voient les autres",
-      "publicLead": "C’est ainsi que tu apparais dans Cruising, Swipe et Videochat. Modifie-le ici, une seule fois.",
       "privateTitle": "Rien que pour toi",
       "privateLead": "Personne d’autre ne voit cela.",
       "profilesTitle": "Tes profils",

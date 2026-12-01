@@ -52,7 +52,7 @@ export async function PublicProfileSection({
       <h2 id="account-public-title" className={styles.panelTitle}>
         {ts('publicTitle')}
       </h2>
-      <p className={styles.muted}>{ts('publicLead')}</p>
+      <p className={styles.muted}>{ts('sharedLead')}</p>
       <div className={styles.form}>
         <h3>{t('avatar.title')}</h3>
         <p className={styles.muted}>{t('avatar.lead')}</p>
@@ -68,7 +68,10 @@ export async function PublicProfileSection({
           ) : null}
         </div>
       </div>
-      <ActionForm action={updateUsernameAction.bind(null, locale)} className={styles.form}>
+      <ActionForm
+        action={updateUsernameAction.bind(null, locale)}
+        className={`${styles.form} ${styles.formNarrow}`}
+      >
         <UsernameField current={user.username ?? null} checkAction={checkUsernameAction} />
         <div className={styles.actions}>
           <SubmitButton variant="outline" pendingLabel={tc('saving')}>
@@ -76,9 +79,10 @@ export async function PublicProfileSection({
           </SubmitButton>
         </div>
       </ActionForm>
-      <ActionForm action={sharedProfileAction.bind(null, locale)} className={styles.form}>
-        <h3>{ts('sharedTitle')}</h3>
-        <p className={styles.muted}>{ts('sharedLead')}</p>
+      <ActionForm
+        action={sharedProfileAction.bind(null, locale)}
+        className={`${styles.form} ${styles.formNarrow}`}
+      >
         <input type="hidden" name="genderWas" value={profile.gender ?? ''} />
         <input type="hidden" name="countryWas" value={profile.country ?? ''} />
         <FormSelect
@@ -130,7 +134,10 @@ export async function PrivateProfileSection({ locale, user }: SectionProps) {
         {ts('privateTitle')}
       </h2>
       <p className={styles.muted}>{ts('privateLead')}</p>
-      <ActionForm action={updateNameAction.bind(null, locale)} className={styles.form}>
+      <ActionForm
+        action={updateNameAction.bind(null, locale)}
+        className={`${styles.form} ${styles.formNarrow}`}
+      >
         <FormInput
           name="name"
           label={t('name')}
