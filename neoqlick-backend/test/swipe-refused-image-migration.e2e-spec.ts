@@ -9,7 +9,7 @@ import { bootHidden, imagePool, jpeg, type Hidden, type Image } from './hidden-h
 const sql = readFileSync(
   join(
     import.meta.dirname,
-    '../prisma/migrations/20261201220000_swipe_photos_deleted_live/migration.sql',
+    '../prisma/migrations/20261202110000_swipe_photos_deleted_live/migration.sql',
   ),
   'utf8',
 );
