@@ -647,7 +647,7 @@ export class VideochatRepository implements AdultAppStore {
 
   readonly app = 'VIDEOCHAT' as const;
 
-  /** A block (shared in the three 18+ apps); it ends a contact (both likes go). */
+  /** The name the person has in this app, for a block whose maker saw that one. */
   async nameIn(db: Db, userId: string): Promise<string | null> {
     const profile = await db.videochatProfile.findUnique({
       where: { userId },
@@ -656,6 +656,7 @@ export class VideochatRepository implements AdultAppStore {
     return profile?.nickname ?? null;
   }
 
+  /** A block (shared in the three 18+ apps); it ends a contact (both likes go). */
   async applyBlock(
     db: Db,
     blockerId: string,

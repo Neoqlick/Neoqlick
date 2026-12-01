@@ -29,7 +29,7 @@ import {
   ADULT_APPS,
   banExpiry,
   blockRef,
-  currentNameMayLift,
+  oldRowTellsName,
   emailHash,
   endsLater,
   isActiveSuspension,
@@ -50,7 +50,7 @@ const SYSTEM: ActivityActor = { id: null, name: 'Neoqlick' };
 
 export interface AdultBlockView {
   ref: string;
-  /** The person's name in the asking app; null: no name there ("A member of another 18+ app"). */
+  /** The name the blocker saw; null: none ("Someone with no visible name"). */
   name: string | null;
   sourceApp: AdultApp | null;
   createdAt: string;
@@ -199,11 +199,11 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
   /**
    * My blocks in the three apps, newest first, each person named in the asking app by the name
    * its row kept (the one its maker saw; empty: nobody). A row from before shows the current name
-   * only when it was made in the asking app or has no source app.
+   * only where `oldRowTellsName`.
    */
   async blocks(userId: string, app: AdultApp): Promise<{ items: AdultBlockView[] }> {
     const byPerson = await this.blocksMade(userId);
-    const mayShow = (row: { sourceApp: AdultApp | null }) => currentNameMayLift(row.sourceApp, app);
+    const mayShow = (row: { sourceApp: AdultApp | null }) => oldRowTellsName(row.sourceApp, app);
     const unnamed = [...byPerson.entries()]
       .filter(([, row]) => (row.namesAtBlock.get(app) ?? null) === null && mayShow(row))
       .map(([blockedId]) => blockedId);
@@ -232,7 +232,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
   ): Promise<boolean> {
     const row = (await this.blocksMade(userId)).get(blockedId);
     if (!row || (row.namesAtBlock.get(asking) ?? null) !== null) return false;
-    if (!currentNameMayLift(row.sourceApp, asking)) return false;
+    if (!oldRowTellsName(row.sourceApp, asking)) return false;
     return this.unblock(userId, blockedId);
   }
 

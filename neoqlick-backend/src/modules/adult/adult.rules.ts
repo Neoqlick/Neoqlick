@@ -117,8 +117,7 @@ export function nameAtBlock(seen: string | null | undefined): string {
 /**
  * The name a list of blocks shows for a row. A kept name is shown, and an empty one is nobody. A
  * row from before (nothing kept, or no row in the asking app) shows the current name only when
- * the block was made in the asking app or has no source app: anywhere else the person's name
- * there would tell in which other app they are.
+ * `oldRowTellsName`: anywhere else the person's name would tell in which other app they are.
  */
 export function keptName(
   kept: string | null | undefined,
@@ -129,9 +128,13 @@ export function keptName(
   return kept === '' ? null : kept;
 }
 
-/** Whether a name typed against Cruising's DELETE may find a row that kept none. */
-export function currentNameMayLift(sourceApp: AdultApp | null, asking: AdultApp): boolean {
-  return sourceApp === null || sourceApp === asking;
+/**
+ * Whether a row from before, which kept no name, may be listed and lifted by the person's current
+ * one: in the app where the block was made (or with no source app), except the video chat, where
+ * the name may have been hidden from whoever blocked.
+ */
+export function oldRowTellsName(sourceApp: AdultApp | null, asking: AdultApp): boolean {
+  return asking !== 'VIDEOCHAT' && (sourceApp === null || sourceApp === asking);
 }
 
 /** The daily allowance of verification photos: the new count and window, or null when used up. */

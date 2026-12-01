@@ -988,10 +988,7 @@ export class CruisingRepository implements AdultAppStore {
 
   readonly app = 'CRUISING' as const;
 
-  /**
-   * Blocks `blockedId` for `blockerId` and deletes the conversation between them and the private
-   * albums they shared with each other (decision 99), inside the shared block's transaction.
-   */
+  /** The name the person has in this app, for a block whose maker saw that one. */
   async nameIn(db: Db, userId: string): Promise<string | null> {
     const profile = await db.cruisingProfile.findUnique({
       where: { userId },
@@ -1000,6 +997,10 @@ export class CruisingRepository implements AdultAppStore {
     return profile?.nickname ?? null;
   }
 
+  /**
+   * Blocks `blockedId` for `blockerId` and deletes the conversation between them and the private
+   * albums they shared with each other (decision 99), inside the shared block's transaction.
+   */
   async applyBlock(
     db: Db,
     blockerId: string,
