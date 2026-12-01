@@ -709,6 +709,10 @@ model SwipePhoto {
   reviewedById String?          @map("reviewed_by_id") @db.Uuid
   reviewedAt   DateTime?        @map("reviewed_at") @db.Timestamptz(3)
   createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The owner deleted it while it was HIDDEN, REJECTED or had an open case: only the team still sees it (6.2).
+  deletedAt    DateTime?        @map("deleted_at") @db.Timestamptz(3)
+  /// The team hid it, or closed a case on it with an action and no removal: no closing restores it by itself.
+  hiddenByTeam Boolean          @default(false) @map("hidden_by_team")
 
   owner      User            @relation("SwipePhotoOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   reviewedBy User?           @relation("SwipePhotoReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)

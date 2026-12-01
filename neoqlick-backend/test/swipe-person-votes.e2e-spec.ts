@@ -913,13 +913,16 @@ describe('Swipe person votes (e2e)', () => {
       const bea = await owner('Bea');
       const photo = await h.photo(bea.id);
       await h.prisma.swipePhoto.delete({ where: { id: photo.id } });
-      const made = await h.repository.reportPhoto({
-        reporterId: viewer.id,
-        reportedId: bea.id,
-        photoId: photo.id,
-        reason: 'SPAM',
-        createdAt: new Date(),
-      });
+      const made = await h.photoStore.reportPhoto(
+        {
+          reporterId: viewer.id,
+          reportedId: bea.id,
+          photoId: photo.id,
+          reason: 'SPAM',
+          createdAt: new Date(),
+        },
+        false,
+      );
       expect(made).toBeNull();
       expect(await h.row(viewer.id, bea.id)).toBeNull();
       expect(await h.prisma.swipeReport.count({ where: { reporterId: viewer.id } })).toBe(0);

@@ -8,7 +8,6 @@ import type {
   SwipePhoto,
   SwipePhotoStatus,
   SwipeProfile,
-  SwipeReportReason,
   SwipeReportStatus,
   SwipeTakedownStatus,
 } from '../../generated/prisma/client.js';
@@ -64,6 +63,11 @@ const cardProfileSelect = {
   gender: true,
   interests: true,
   bio: true,
+} as const;
+
+/** Whether the account's verification photo is kept: the panel shows it next to a case (6.2). */
+const keptVerification = {
+  adultVerification: { select: { photoKey: true } },
 } as const;
 
 const verifiedSelect = { adultVerification: { select: { status: true } } } as const;
@@ -153,10 +157,6 @@ export class SwipeRepository implements AdultAppStore {
 
   // ---- Photos ------------------------------------------------------------------------------------
 
-  createPhoto(data: Prisma.SwipePhotoUncheckedCreateInput): Promise<SwipePhoto> {
-    return this.prisma.swipePhoto.create({ data });
-  }
-
   findPhoto(id: string) {
     return this.prisma.swipePhoto.findUnique({
       where: { id },
@@ -168,14 +168,11 @@ export class SwipeRepository implements AdultAppStore {
     return this.prisma.swipePhoto.findUnique({ where: { ref } });
   }
 
+  /** The owner's photos; one they deleted and the team keeps is not theirs to see. */
   photosOf(ownerId: string): Promise<SwipePhoto[]> {
-    return this.prisma.swipePhoto.findMany({ where: { ownerId }, orderBy: { createdAt: 'desc' } });
-  }
-
-  /** Photos that count towards a limit (public or album): pending or live. */
-  countActivePhotos(ownerId: string, inAlbum = false): Promise<number> {
-    return this.prisma.swipePhoto.count({
-      where: { ownerId, inAlbum, status: { in: ['PENDING', 'LIVE'] } },
+    return this.prisma.swipePhoto.findMany({
+      where: { ownerId, deletedAt: null },
+      orderBy: { createdAt: 'desc' },
     });
   }
 
@@ -198,71 +195,8 @@ export class SwipeRepository implements AdultAppStore {
     return new Map(rows.map((row) => [row.ownerId, row._count._all]));
   }
 
-  countPhotosSince(ownerId: string, since: Date): Promise<number> {
-    return this.prisma.swipePhoto.count({ where: { ownerId, createdAt: { gte: since } } });
-  }
-
   updatePhoto(id: string, data: Prisma.SwipePhotoUncheckedUpdateInput): Promise<SwipePhoto> {
     return this.prisma.swipePhoto.update({ where: { id }, data });
-  }
-
-  /**
-   * Hides a photo only if it is still in one of `from`: one conditional update, so a photo that was
-   * rejected, deleted or published in the meantime is left as it is. True when it was hidden.
-   */
-  async hidePhotoIf(
-    id: string,
-    from: SwipePhotoStatus[],
-    review?: { byId: string; at: Date },
-  ): Promise<boolean> {
-    const { count } = await this.prisma.swipePhoto.updateMany({
-      where: { id, status: { in: from } },
-      data: {
-        status: 'HIDDEN',
-        ...(review ? { reviewedById: review.byId, reviewedAt: review.at } : {}),
-      },
-    });
-    return count > 0;
-  }
-
-  /**
-   * A person approves a photo that is PENDING or HIDDEN, once: the update only applies while it is
-   * still in the status and review state they looked at. True when it was published.
-   */
-  async publishPhoto(
-    photo: { id: string; status: SwipePhotoStatus; reviewedAt: Date | null },
-    reviewedById: string,
-    now: Date,
-  ): Promise<boolean> {
-    const { count } = await this.prisma.swipePhoto.updateMany({
-      where: { id: photo.id, status: photo.status, reviewedAt: photo.reviewedAt },
-      data: { status: 'LIVE', rejectReason: null, reviewedById, reviewedAt: now },
-    });
-    return count > 0;
-  }
-
-  /**
-   * The one place a hidden photo comes back (a report dismissed, a removal request closed): only
-   * when no report and no removal request about it is open, and to the status it had earned. LIVE
-   * only if a person approved it before (`reviewedAt`); otherwise PENDING, back in the review
-   * queue, because HIDDEN does not remember it was never reviewed (architecture 6.2). One
-   * statement, so two closings at once, an approval or a deletion in between cannot slip through.
-   * Returns the new status, or null when nothing changed.
-   */
-  async restoreHiddenPhoto(id: string): Promise<SwipePhotoStatus | null> {
-    const rows = await this.prisma.$queryRaw<{ status: SwipePhotoStatus }[]>`
-      UPDATE swipe_photos AS p
-      SET status = CASE WHEN p.reviewed_at IS NOT NULL THEN 'LIVE' ELSE 'PENDING' END::"SwipePhotoStatus"
-      WHERE p.id = ${id}::uuid
-        AND p.status = 'HIDDEN'
-        AND NOT EXISTS (SELECT 1 FROM swipe_reports r WHERE r.photo_id = p.id AND r.status = 'OPEN')
-        AND NOT EXISTS (SELECT 1 FROM swipe_takedowns t WHERE t.photo_id = p.id AND t.status = 'OPEN')
-      RETURNING p.status::text AS status`;
-    return rows[0]?.status ?? null;
-  }
-
-  deletePhoto(id: string): Promise<SwipePhoto> {
-    return this.prisma.swipePhoto.delete({ where: { id } });
   }
 
   photosByStatus(status: SwipePhotoStatus) {
@@ -286,10 +220,16 @@ export class SwipeRepository implements AdultAppStore {
     });
   }
 
-  /** Every storage key still in use (photos and verification photos). */
+  /**
+   * Every storage key still in use (photos and verification photos). A rejected photo has no file:
+   * one it still has (its removal failed after the commit) is an orphan like any other.
+   */
   async storageKeys(): Promise<Set<string>> {
     const [photos, profiles] = await Promise.all([
-      this.prisma.swipePhoto.findMany({ select: { storageKey: true } }),
+      this.prisma.swipePhoto.findMany({
+        where: { status: { not: 'REJECTED' } },
+        select: { storageKey: true },
+      }),
       this.prisma.swipeProfile.findMany({
         where: { verificationKey: { not: null } },
         select: { verificationKey: true },
@@ -980,35 +920,6 @@ export class SwipeRepository implements AdultAppStore {
     return this.prisma.swipeReport.create({ data });
   }
 
-  /**
-   * The report of a card, in one transaction in the order of `castVote`: the report and, on the
-   * pair's row, `reportedAt` (a row made for it if there is none: a pass that counts, no vote).
-   * Nothing else of the row moves, so the reported person's numbers, "loves you" and the love limit
-   * stay as they were. Null when one of the accounts or the photo is gone.
-   */
-  reportPhoto(data: Prisma.SwipeReportUncheckedCreateInput) {
-    const { reporterId: voterId, reportedId: ownerId } = data;
-    const now = data.createdAt instanceof Date ? data.createdAt : new Date();
-    return this.prisma.$transaction(async (tx) => {
-      await lockPair(tx, voterId, ownerId);
-      if (!(await lockAccounts(tx, voterId, ownerId))) return null;
-      // The photo may have been deleted since the caller looked: a 404, not a foreign-key error.
-      if (data.photoId && (await tx.swipePhoto.count({ where: { id: data.photoId } })) === 0) {
-        return null;
-      }
-      const report = await tx.swipeReport.create({ data });
-      await tx.swipePersonVote.createMany({
-        data: [{ voterId, ownerId, like: false, synthetic: true, createdAt: now }],
-        skipDuplicates: true,
-      });
-      await tx.swipePersonVote.updateMany({
-        where: { voterId, ownerId, reportedAt: null },
-        data: { reportedAt: now },
-      });
-      return report;
-    });
-  }
-
   findReport(id: string) {
     return this.prisma.swipeReport.findUnique({ where: { id }, include: { photo: true } });
   }
@@ -1020,7 +931,7 @@ export class SwipeRepository implements AdultAppStore {
       take: 200,
       include: {
         reporter: { select: { ...personSelect, swipeProfile: { select: { nickname: true } } } },
-        reported: { select: { ...personSelect, swipeProfile: true } },
+        reported: { select: { ...personSelect, swipeProfile: true, ...keptVerification } },
         reviewedBy: { select: { id: true, name: true } },
         photo: { select: { id: true, ref: true, status: true } },
       },
@@ -1038,17 +949,6 @@ export class SwipeRepository implements AdultAppStore {
     return new Map(rows.map((row) => [row.reportedId, row._count._all]));
   }
 
-  closeReport(id: string, status: SwipeReportStatus, reviewedById: string, now: Date) {
-    return this.prisma.swipeReport.update({
-      where: { id },
-      data: { status, reviewedById, reviewedAt: now },
-    });
-  }
-
-  createTakedown(data: Prisma.SwipeTakedownUncheckedCreateInput) {
-    return this.prisma.swipeTakedown.create({ data });
-  }
-
   findTakedown(id: string) {
     return this.prisma.swipeTakedown.findUnique({ where: { id }, include: { photo: true } });
   }
@@ -1064,7 +964,13 @@ export class SwipeRepository implements AdultAppStore {
             id: true,
             ref: true,
             status: true,
-            owner: { select: { ...personSelect, swipeProfile: { select: { nickname: true } } } },
+            owner: {
+              select: {
+                ...personSelect,
+                swipeProfile: { select: { nickname: true } },
+                ...keptVerification,
+              },
+            },
           },
         },
         reviewedBy: { select: { id: true, name: true } },
@@ -1072,30 +978,9 @@ export class SwipeRepository implements AdultAppStore {
     });
   }
 
-  closeTakedown(
-    id: string,
-    status: SwipeTakedownStatus,
-    response: string | null,
-    reviewedById: string,
-    now: Date,
-  ) {
-    return this.prisma.swipeTakedown.update({
-      where: { id },
-      data: { status, response, reviewedById, reviewedAt: now },
-    });
-  }
-
   async blockedHashes(): Promise<string[]> {
     const rows = await this.prisma.swipeBlockedHash.findMany({ select: { hash: true } });
     return rows.map((row) => row.hash);
-  }
-
-  async blockHash(hash: string, reason: SwipeReportReason): Promise<void> {
-    await this.prisma.swipeBlockedHash.upsert({
-      where: { hash },
-      create: { hash, reason },
-      update: {},
-    });
   }
 
   // ---- Admin -------------------------------------------------------------------------------------

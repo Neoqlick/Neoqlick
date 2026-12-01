@@ -11,6 +11,7 @@ import type { SwipePhotoStatus } from '../src/generated/prisma/client.js';
 import { lockPair } from '../src/modules/adult/pair-lock.js';
 import { AdultSafetyService } from '../src/modules/adult/adult-safety.service.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
+import { SwipePhotoRepository } from '../src/modules/swipe/swipe-photo.repository.js';
 import { SwipePushService } from '../src/modules/swipe/swipe-push.service.js';
 import { SwipeRepository } from '../src/modules/swipe/swipe.repository.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
@@ -215,6 +216,7 @@ export async function boot() {
     storage: app.get(SwipeStorage),
     swipe,
     repository,
+    photoStore: app.get(SwipePhotoRepository),
     safety,
     sent,
     pushed,
