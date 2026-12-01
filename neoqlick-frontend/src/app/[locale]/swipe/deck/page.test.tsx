@@ -21,6 +21,7 @@ vi.mock('@/lib/api/swipe', () => ({
 }));
 vi.mock('../Gate', () => ({ SwipeGate: async () => null }));
 vi.mock('../actions', () => ({
+  blockPersonAction: vi.fn(),
   deckAction: vi.fn(),
   reportAction: vi.fn(),
   undoAction: vi.fn(),

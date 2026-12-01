@@ -21,6 +21,16 @@ function sources(dir: string): string[] {
   });
 }
 
+/** A person's profile, whole page or dialog: no ad, ever (a profile is not a feed). */
+const PROFILE_FILES = [
+  'app/[locale]/swipe/people/[nickname]/page.tsx',
+  'components/swipe/PersonPage.tsx',
+  'components/swipe/ProfileDialog.tsx',
+  'components/swipe/ProfileSafety.tsx',
+  'components/swipe/ProfileView.tsx',
+  'components/swipe/SwipeDeck.tsx',
+];
+
 describe('ad placement', () => {
   it('places ad zones only on landing and feed pages, never on settings or profile pages', () => {
     const placing = sources(SRC)
@@ -28,5 +38,16 @@ describe('ad placement', () => {
       .map((file) => relative(SRC, file).split('\\').join('/'))
       .sort();
     expect(placing).toEqual(ALLOWED);
+  });
+
+  it('keeps every ad out of a person’s profile, the page of the address and the dialog on the deck', () => {
+    for (const file of PROFILE_FILES) {
+      const source = readFileSync(join(SRC, file), 'utf8');
+      expect(source, file).not.toMatch(/AdZone|exoclick/i);
+    }
+    // The deck's page keeps its zone, below the deck and outside the dialog.
+    expect(readFileSync(join(SRC, 'app/[locale]/swipe/deck/page.tsx'), 'utf8')).toContain(
+      '<AdZone',
+    );
   });
 });

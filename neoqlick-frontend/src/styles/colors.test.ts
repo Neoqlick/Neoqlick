@@ -22,6 +22,7 @@ const LITERAL_ALLOWED = [
   'app/[locale]/videochat/videochat.module.css', // presence dots
   'components/cruising/CruisingMedia.module.css', // scrim over a photo
   'components/neoqlick/neoqlick.module.css', // glass over the night band
+  'components/swipe/ProfileView.module.css', // buttons and badges over a photo
   'components/swipe/Swipe.module.css', // stamps and buttons over a photo
   'components/videochat/GroupCall.module.css', // over video
   'components/videochat/VideochatRoom.module.css', // over video
@@ -38,6 +39,7 @@ const FIXED_BRAND = [
   'components/layout/AppMenu.module.css: color: var(--color-ink);',
   'components/neoqlick/neoqlick.module.css: color: var(--color-ink);',
   'components/neoqlick/neoqlick.module.css: color: var(--color-blush);',
+  'components/swipe/ProfileView.module.css: color: var(--color-ink);', // the reveal button, on a white scrim
   'components/swipe/Swipe.module.css: color: var(--color-ink);',
   'components/swipe/Swipe.module.css: color: var(--color-brand);', // stamps on a white scrim
   'components/swipe/Swipe.module.css: color: var(--color-slate);',

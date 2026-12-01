@@ -1,0 +1,43 @@
+/* The profile over the deck: a native modal dialog, brand tokens only. */
+
+.dialog {
+  box-sizing: border-box;
+  width: min(32rem, calc(100% - 2 * var(--space-4)));
+  max-height: calc(100dvh - 2 * var(--space-4));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+  overflow: auto;
+  overscroll-behavior: contain;
+  --profile-photo-max: min(50dvh, 30rem);
+}
+
+.dialog::backdrop {
+  background: var(--overlay);
+}
+
+.body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.close {
+  justify-self: end;
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.close:hover {
+  border-color: var(--link);
+}

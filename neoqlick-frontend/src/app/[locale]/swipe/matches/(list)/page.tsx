@@ -9,6 +9,7 @@ import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { getSwipeStatus, listMySwipePhotos, listSwipeMatches } from '@/lib/api/swipe';
 import { hasLivePhoto } from '@/lib/swipe-photos';
+import { swipeProfileHref } from '@/lib/swipe-profile';
 import { requireUser } from '@/lib/auth/session';
 import adult from '@/components/adult/adult.module.css';
 import { SwipeGate } from '../../Gate';
@@ -27,6 +28,7 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
   if (gate) return gate;
   const t = await getTranslations({ locale, namespace: 'Swipe.matches' });
   const tv = await getTranslations({ locale, namespace: 'Swipe' });
+  const tp = await getTranslations({ locale, namespace: 'Swipe.profileView' });
   const [matches, photos] = await Promise.all([
     listSwipeMatches(),
     listMySwipePhotos().catch(() => null),
@@ -47,7 +49,7 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
       ) : (
         <ul className={styles.matchList}>
           {matches.map((match) => (
-            <li key={match.id}>
+            <li key={match.id} className={match.partner.nickname ? styles.matchRow : undefined}>
               <Link href={`/swipe/matches/${match.id}`} className={styles.matchItem}>
                 {match.partner.photoId ? (
                   // oxlint-disable-next-line nextjs/no-img-element -- private image through the BFF route
@@ -81,6 +83,16 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
                   </span>
                 ) : null}
               </Link>
+              {match.partner.nickname ? (
+                // A plain link, never prefetched: opening a profile is the person's own act.
+                <a
+                  href={swipeProfileHref(locale, match.partner.nickname)}
+                  className={styles.matchProfile}
+                  aria-label={tp('viewProfileOf', { nickname: match.partner.nickname })}
+                >
+                  {tp('profile')}
+                </a>
+              ) : null}
             </li>
           ))}
         </ul>
