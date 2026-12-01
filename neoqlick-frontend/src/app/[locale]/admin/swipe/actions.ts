@@ -31,7 +31,7 @@ async function run(
   } catch (error) {
     if (conflicts && isApiError(error) && error.status === 409) {
       const t = await getTranslations({ locale, namespace: 'AdminSwipe.conflicts' });
-      return { status: 'error', message: t(photoConflict(error.detail)) };
+      return { status: 'error', message: t(photoConflict(error.code)) };
     }
     return failedState(error, locale, formData);
   }
