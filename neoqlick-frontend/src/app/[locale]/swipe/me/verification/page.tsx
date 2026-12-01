@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { PhotoUpload } from '@/components/swipe/PhotoUpload';
-import styles from '@/components/swipe/SwipeMe.module.css';
+import styles from '@/components/app/MeSections.module.css';
+import swipeStyles from '@/components/swipe/SwipeMe.module.css';
 import { accountUrl } from '@/lib/account-links';
 import { uploadVerificationAction } from '../../actions';
 import { loadSwipeMe, SwipeMeFrame, swipeMeMetadata } from '../shell';
@@ -30,7 +31,7 @@ export default async function SwipeMeVerificationPage({
         <p>{t(`verification.status.${verification.status}`)}</p>
         <p className={styles.muted}>{t('verification.gives')}</p>
         <p className={styles.muted}>{t('verification.shared')}</p>
-        {verification.note ? <p className={styles.ok}>{verification.note}</p> : null}
+        {verification.note ? <p className={swipeStyles.ok}>{verification.note}</p> : null}
         {verification.hasPhoto ? (
           // oxlint-disable-next-line nextjs/no-img-element -- private image through the BFF route
           <img

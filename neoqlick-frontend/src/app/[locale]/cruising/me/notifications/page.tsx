@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { ActionForm, FormCheckbox } from '@/components/app/ActionForm';
 import adult from '@/components/adult/adult.module.css';
+import { LeaveGuard } from '@/components/app/LeaveGuard';
 import card from '@/components/cruising/CruisingCard.module.css';
 import styles from '@/components/cruising/CruisingProfile.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
@@ -68,6 +69,7 @@ export default async function CruisingMeNotificationsPage({
           {tf('title')}
         </h2>
         <ActionForm action={favoriteSettingsAction.bind(null, locale)} className={adult.form}>
+          <LeaveGuard message={t('leave')} />
           <FormCheckbox
             id="me-favorite-alerts"
             name="favoriteAlerts"
@@ -93,6 +95,7 @@ export default async function CruisingMeNotificationsPage({
           {t('alertsTitle')}
         </h2>
         <ActionForm action={emailAlertsAction.bind(null, locale)} className={adult.form}>
+          <LeaveGuard message={t('leave')} />
           <FormCheckbox
             id="me-email-alerts"
             name="emailAlerts"
@@ -112,6 +115,7 @@ export default async function CruisingMeNotificationsPage({
             {tvs('settingsTitle')}
           </h2>
           <ActionForm action={visitsSettingsAction.bind(null, locale)} className={adult.form}>
+            <LeaveGuard message={t('leave')} />
             <FormCheckbox
               id="me-show-visits"
               name="showVisits"

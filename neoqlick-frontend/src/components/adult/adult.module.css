@@ -7,12 +7,6 @@
   color: var(--link-strong);
 }
 
-/* Landing */
-.landing {
-  display: grid;
-  gap: var(--space-12);
-}
-
 .warning {
   border: 1.5px solid var(--link);
   background: var(--surface-soft);

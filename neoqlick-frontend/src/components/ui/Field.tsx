@@ -11,6 +11,7 @@ type FieldBaseProps = {
   label: ReactNode;
   /** Error message shown under the control; also sets aria-invalid. */
   error?: string;
+
   hint?: ReactNode;
   /** Shows "(optional)" next to the label, using this translated word. */
   optionalLabel?: string;
@@ -31,11 +32,17 @@ function FieldShell({
   id,
   label,
   error,
+  errorRole,
   hint,
   optionalLabel,
   className,
   children,
-}: FieldBaseProps & { id: string; children: ReactNode }) {
+}: FieldBaseProps & {
+  id: string;
+  /** `alert`: the error is announced as soon as it appears (a refusal after a submit). */
+  errorRole?: 'alert';
+  children: ReactNode;
+}) {
   return (
     <div className={[styles.field, className ?? ''].filter(Boolean).join(' ')}>
       <label htmlFor={id} className={styles.label}>
@@ -49,7 +56,7 @@ function FieldShell({
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} className={styles.error}>
+        <p id={`${id}-error`} className={styles.error} role={errorRole}>
           {error}
         </p>
       ) : null}
@@ -62,11 +69,14 @@ export type InputProps = FieldBaseProps &
     mono?: boolean;
     /** A control shown inside the input's right edge (e.g. a show-password button). */
     addon?: ReactNode;
+    /** `alert`: the error is announced as soon as it appears, as `role="alert"`. */
+    errorRole?: 'alert';
   };
 
 export function Input({
   label,
   error,
+  errorRole,
   hint,
   optionalLabel,
   className,
@@ -92,6 +102,7 @@ export function Input({
       id={fieldId}
       label={label}
       error={error}
+      errorRole={errorRole}
       hint={hint}
       optionalLabel={optionalLabel}
       className={className}

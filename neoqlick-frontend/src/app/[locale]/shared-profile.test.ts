@@ -49,22 +49,31 @@ describe('gender and country belong to the account', () => {
     expect(sent).not.toHaveProperty('country');
   });
 
-  it('Cruising’s profile sends no country when only the bio changed', async () => {
-    await cruisingProfile('es', idle, form({ bio: 'Sunsets', country: 'AL', countryWas: 'AL' }));
+  it('Cruising’s profile sends only its own fields, whatever the form carries', async () => {
+    // A form that still had the old country input, or a forged one, must not reach the account.
+    const state = await cruisingProfile(
+      'es',
+      idle,
+      form({
+        bio: 'Sunsets',
+        country: 'AL',
+        countryWas: 'ES',
+        gender: 'MAN',
+        genderWas: '',
+        lookingFor: 'CHAT',
+        showAge: 'on',
+      }),
+    );
+    expect(state.status).toBe('success');
+    expect(api.updateCruisingProfile).toHaveBeenCalledTimes(1);
     const sent = api.updateCruisingProfile.mock.calls[0]![0] as Record<string, unknown>;
-    expect(sent.bio).toBe('Sunsets');
+    expect(sent).toEqual({ bio: 'Sunsets', lookingFor: ['CHAT'], showAge: true });
     expect(sent).not.toHaveProperty('country');
+    expect(sent).not.toHaveProperty('gender');
   });
 
-  it('Cruising’s profile sends a country outside the old list when it was changed', async () => {
-    await cruisingProfile('es', idle, form({ bio: '', country: 'AL', countryWas: 'ES' }));
-    expect(api.updateCruisingProfile.mock.calls[0]![0]).toMatchObject({ country: 'AL' });
-    await cruisingProfile('es', idle, form({ bio: '', country: '', countryWas: 'AL' }));
-    expect(api.updateCruisingProfile.mock.calls[1]![0]).toMatchObject({ country: null });
-  });
-
-  it('Cruising’s profile does not send what the form does not show', async () => {
-    await cruisingProfile('es', idle, form({ bio: 'x' }));
-    expect(api.updateCruisingProfile.mock.calls[0]![0]).not.toHaveProperty('country');
+  it('Cruising’s profile does not say the country is invalid: it no longer reads it', async () => {
+    const state = await cruisingProfile('es', idle, form({ bio: 'x', country: 'ZZ' }));
+    expect(state.status).toBe('success');
   });
 });

@@ -61,8 +61,6 @@ import {
 } from '@/lib/cruising-media';
 import { isRoomMessageId, ROOM_REPORT_REASONS } from '@/lib/cruising-rooms';
 import type { FormState } from '@/lib/forms';
-import { sharedChange } from '@/lib/shared-profile';
-import { isCountry } from '@/lib/videochat-options';
 import { appPath } from '@/lib/webapp-request';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -397,8 +395,8 @@ export async function takedownAction(_previous: FormState, formData: FormData): 
 // ---- Phase 2: profile, check-ins, blocks and messages ------------------------------------------
 
 /**
- * Saves my profile (PATCH /cruising/profile). The name is the account's username (architecture
- * 5.5) and the country the account's too: the API writes it there as well.
+ * Saves my profile's own fields (PATCH /cruising/profile): the bio, what I look for and whether my age
+ * shows. The name, the country, the gender and the age are the account's (architecture 5.5).
  */
 export async function profileAction(
   locale: AppLocale,
@@ -407,12 +405,10 @@ export async function profileAction(
 ): Promise<FormState> {
   const t = await getTranslations({ locale, namespace: 'Cruising.me' });
   const bio = String(formData.get('bio') ?? '').trim();
-  const countryValue = String(formData.get('country') ?? '');
   const lookingFor: CruisingLookingFor[] = formData.getAll('lookingFor').filter(isLookingFor);
   const showAge = formData.get('showAge') === 'on';
   const values: Record<string, string> = {
     bio,
-    country: countryValue,
     lookingFor: lookingFor.join('\n'),
     ...(showAge ? { showAge: 'on' } : {}),
   };
@@ -420,18 +416,10 @@ export async function profileAction(
   if (bio.length > LIMITS.bio) {
     return { status: 'error', fieldErrors: { bio: t('bioLong') }, values };
   }
-  // The account's country: sent only when changed here (editing the bio must never wipe it).
-  const country = sharedChange(formData, 'country', isCountry);
-  if (countryValue && !isCountry(countryValue)) {
-    return { status: 'error', fieldErrors: { country: t('countryInvalid') }, values };
-  }
   try {
-    await updateCruisingProfile({
-      bio,
-      ...(country !== undefined ? { country } : {}),
-      lookingFor,
-      showAge,
-    });
+    // Only what this section holds: the country, the gender, the username and the age are the
+    // account's and are never sent from here.
+    await updateCruisingProfile({ bio, lookingFor, showAge });
   } catch (error) {
     const status = isApiError(error) ? error.status : 0;
     // A refused bio (contact details) is a 400 too: the API's message says which.
