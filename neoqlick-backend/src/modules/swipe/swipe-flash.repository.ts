@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma, SwipeFlash, SwipeProfile } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { activeWhere } from '../adult/adult.repository.js';
 import { FLASH_LIFETIME_MS, MINOR_BLOCK_MS } from './swipe-flash.rules.js';
 import type { FlashLimitReached, FlashLimits } from './swipe-flash.rules.js';
 
@@ -40,25 +41,30 @@ export type CreateResult<R> =
 export class SwipeFlashRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The author's standing, read with `db` (the pool, or the transaction that holds the lock). */
+  /**
+   * The author's standing, read with `db` (the pool, or the transaction that holds the lock). One
+   * query after another: a transaction has a single connection, so asking together gains nothing.
+   */
   private async authorStateWith(db: Db, userId: string, now: Date): Promise<AuthorState> {
-    const [user, profile, shared, verification, photo, minor] = await Promise.all([
-      db.user.findUnique({ where: { id: userId }, select: { isActive: true } }),
-      db.swipeProfile.findUnique({ where: { userId } }),
-      db.adultSuspension.count({
-        where: { userId, liftedAt: null, OR: [{ until: null }, { until: { gt: now } }] },
-      }),
-      db.adultVerification.findUnique({ where: { userId }, select: { status: true } }),
-      db.swipePhoto.count({ where: { ownerId: userId, status: 'LIVE', inAlbum: false }, take: 1 }),
-      db.swipeReport.count({
-        where: {
-          reportedId: userId,
-          reason: 'MINOR',
-          status: 'OPEN',
-          createdAt: { gt: new Date(now.getTime() - MINOR_BLOCK_MS) },
-        },
-      }),
-    ]);
+    const user = await db.user.findUnique({ where: { id: userId }, select: { isActive: true } });
+    const profile = await db.swipeProfile.findUnique({ where: { userId } });
+    const shared = await db.adultSuspension.count({ where: { userId, ...activeWhere(now) } });
+    const verification = await db.adultVerification.findUnique({
+      where: { userId },
+      select: { status: true },
+    });
+    const photo = await db.swipePhoto.count({
+      where: { ownerId: userId, status: 'LIVE', inAlbum: false },
+      take: 1,
+    });
+    const minor = await db.swipeReport.count({
+      where: {
+        reportedId: userId,
+        reason: 'MINOR',
+        status: 'OPEN',
+        createdAt: { gt: new Date(now.getTime() - MINOR_BLOCK_MS) },
+      },
+    });
     return {
       exists: !!user,
       active: user?.isActive === true,
