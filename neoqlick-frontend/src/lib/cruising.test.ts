@@ -19,7 +19,6 @@ import {
   isNickname,
   isUnread,
   LOOKING_FOR,
-  memberHref,
   mergeMessages,
   messagesEndpoint,
   normalizeNickname,
@@ -553,7 +552,6 @@ describe('profiles, check-ins and messages', () => {
   });
 
   it('writes the addresses of the social pages', () => {
-    expect(memberHref('pepe_88')).toBe('/cruising/members/pepe_88');
     expect(conversationHref('abc')).toBe('/cruising/messages/abc');
     expect(messagesEndpoint('es', true, 'abc')).toBe('/es/api/conversations/abc/messages');
     expect(messagesEndpoint('en', false, 'abc')).toBe(

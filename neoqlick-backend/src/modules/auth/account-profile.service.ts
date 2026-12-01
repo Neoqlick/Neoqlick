@@ -200,7 +200,7 @@ export class AccountProfileService {
   ): Promise<void> {
     const user = await this.assertAdminBirthYear(userId, birthYear, now);
     if (user.birthYear === birthYear) return;
-    await this.repository.updateShared(userId, { birthYear, stampAge: false }, now);
+    await this.repository.updateShared(userId, { birthYear, byTeam: true }, now);
     await this.activity.record(actor, {
       action: 'user.birth_year_changed',
       targetId: userId,

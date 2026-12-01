@@ -50,7 +50,11 @@ const LIMIT_MESSAGES: Record<FlashLimitReached, [HttpStatus, string]> = {
  * report counts for 24 hours (O7); once the team can confirm one (B4), the confirmed ones must
  * keep blocking after that.
  */
-export function publishingProblem(state: AuthorState, now: Date): HttpException | null {
+export function publishingProblem(
+  state: AuthorState,
+  now: Date,
+  what = 'publish a Flash',
+): HttpException | null {
   if (!state.exists) return new ForbiddenException('Publishing is not available');
   try {
     assertAllowedProfile(state.profile, now);
@@ -63,7 +67,7 @@ export function publishingProblem(state: AuthorState, now: Date): HttpException 
     return new ForbiddenException('Your verification photo must be approved first');
   }
   if (!state.livePublicPhoto) {
-    return new ForbiddenException('You need a live photo on your profile to publish a Flash');
+    return new ForbiddenException(`You need a live photo on your profile to ${what}`);
   }
   // Generic on purpose: it names no report.
   if (state.openMinorReport) return new ForbiddenException('Publishing is not available');
