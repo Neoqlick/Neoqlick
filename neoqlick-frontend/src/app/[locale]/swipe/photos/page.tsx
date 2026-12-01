@@ -55,7 +55,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 type PageProps = { params: Promise<{ locale: string }> };
 
-/** My profile, my verification photo and my photos (with their review status and likes). */
+/** My profile, my verification photo and my photos (with their review status). */
 export default async function SwipePhotosPage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   const user = await requireUser(locale, `/${locale}/swipe/photos`);
@@ -93,7 +93,6 @@ export default async function SwipePhotosPage({ params }: PageProps) {
           </span>
           {photo.rejectReason ? <span className={styles.hint}>{photo.rejectReason}</span> : null}
           <span className={styles.hint}>
-            {photo.inAlbum ? null : <>{t('photos.likes', { count: photo.likes })} · </>}
             <code>{photo.ref}</code> · {formatDate(photo.createdAt, locale)}
           </span>
           {photo.status === 'REJECTED' ? null : (

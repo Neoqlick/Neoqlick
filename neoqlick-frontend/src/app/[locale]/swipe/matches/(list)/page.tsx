@@ -17,7 +17,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 type PageProps = { params: Promise<{ locale: string }> };
 
-/** People who liked a photo of mine and whose photo I liked, newest conversation first. */
+/** People who liked me and whom I liked, newest conversation first. */
 export default async function SwipeMatchesPage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   await requireUser(locale, `/${locale}/swipe/matches`);

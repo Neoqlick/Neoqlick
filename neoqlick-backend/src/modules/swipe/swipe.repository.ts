@@ -22,7 +22,19 @@ import type {
   Db,
   ProfileSuspension,
 } from '../adult/adult-app-store.js';
-import { lockPair } from '../adult/pair-lock.js';
+import { lockAccounts, lockPair } from '../adult/pair-lock.js';
+import { isSuspended } from './swipe-allowed.js';
+import {
+  countsAsVote,
+  countsAsVoteRow,
+  type CastVote,
+  type PersonCard,
+  type UndoVote,
+  type VoteDone,
+} from './swipe-vote.rules.js';
+import { CARD_PHOTOS, PASS_RETURNS_MS, SWIPE_TERMS_VERSION } from './swipe.schemas.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const personSelect = { id: true, name: true, email: true } as const;
 
@@ -289,37 +301,83 @@ export class SwipeRepository implements AdultAppStore {
     ]);
   }
 
-  /** The cards for `viewerId`: live photos they haven't voted on, of people they can see. */
   /**
-   * Live photos for the deck: not mine, not voted, no block either way, owner not suspended and
-   * within the filter. With `lovedBy`, only photos of people who loved one of mine.
+   * The people for the deck, newest live public photo first (grouped, so a person with many photos
+   * is one row; the tie goes by id): not me, no vote of mine that counts, nobody who reported me,
+   * no block either way, no match, an active account, not suspended,
+   * and within the filter. With `lovedBy`, only people who gave me a love.
    */
-  deck(viewerId: string, filter: DeckFilter, now: Date, take: number, lovedBy: boolean) {
+  async deckPeople(
+    viewerId: string,
+    filter: DeckFilter,
+    now: Date,
+    take: number,
+    lovedBy: boolean,
+  ): Promise<string[]> {
+    // The owner's terms are not asked: a new version must not empty the deck.
     const profile: Prisma.SwipeProfileWhereInput[] = [notSuspended(now)];
     if (filter.seeking.length > 0) profile.push({ gender: { in: filter.seeking } });
     if (filter.birthYears) {
       profile.push({ birthYear: { gte: filter.birthYears.from, lte: filter.birthYears.to } });
     }
     if (filter.country) profile.push({ country: filter.country });
-    return this.prisma.swipePhoto.findMany({
+    const rows = await this.prisma.swipePhoto.groupBy({
+      by: ['ownerId'],
       where: {
         status: 'LIVE',
         inAlbum: false,
         ownerId: { not: viewerId },
-        votes: { none: { voterId: viewerId } },
         owner: {
+          isActive: true,
+          swipePersonVotesGot: { none: { voterId: viewerId, ...countsAsVote(now) } },
+          AND: [
+            // Nobody who reported me: its disappearing would look like an undo or a suspension.
+            { swipePersonVotesMade: { none: { ownerId: viewerId, reportedAt: { not: null } } } },
+            ...(lovedBy
+              ? [{ swipePersonVotesMade: { some: { ownerId: viewerId, superLike: true } } }]
+              : []),
+          ],
           swipeBlocksMade: { none: { blockedId: viewerId } },
           swipeBlocksGot: { none: { blockerId: viewerId } },
+          swipeMatchesA: { none: { userBId: viewerId } },
+          swipeMatchesB: { none: { userAId: viewerId } },
           swipeProfile: { is: { AND: profile } },
-          ...(lovedBy ? { swipeVotes: { some: { ownerId: viewerId, superLike: true } } } : {}),
         },
       },
-      orderBy: { createdAt: 'desc' },
+      _max: { createdAt: true },
+      orderBy: [{ _max: { createdAt: 'desc' } }, { ownerId: 'asc' }],
       take,
-      include: {
-        owner: { select: { swipeProfile: { select: cardProfileSelect }, ...verifiedSelect } },
-      },
     });
+    return rows.map((row) => row.ownerId);
+  }
+
+  /** The cards of these people, in this order: their live public photos (newest first, at most 10). */
+  async cardsOf(ownerIds: string[]): Promise<PersonCard[]> {
+    if (ownerIds.length === 0) return [];
+    const [photos, owners] = await Promise.all([
+      this.prisma.swipePhoto.findMany({
+        where: { ownerId: { in: ownerIds }, status: 'LIVE', inAlbum: false },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        select: { id: true, ref: true, width: true, height: true, ownerId: true },
+      }),
+      this.prisma.user.findMany({
+        where: { id: { in: ownerIds } },
+        select: { id: true, swipeProfile: { select: cardProfileSelect }, ...verifiedSelect },
+      }),
+    ]);
+    const byOwner = new Map<string, PersonCard['photos']>();
+    for (const { ownerId, ...photo } of photos) {
+      const list = byOwner.get(ownerId) ?? [];
+      if (list.length < CARD_PHOTOS) list.push(photo);
+      byOwner.set(ownerId, list);
+    }
+    const cards: PersonCard[] = [];
+    for (const id of ownerIds) {
+      const owner = owners.find((candidate) => candidate.id === id);
+      const list = byOwner.get(id);
+      if (owner && list?.length) cards.push({ ...owner, photos: list });
+    }
+    return cards;
   }
 
   /** Whether either blocked the other; inside a transaction when `db` is given. */
@@ -337,47 +395,152 @@ export class SwipeRepository implements AdultAppStore {
 
   // ---- Votes and matches -------------------------------------------------------------------------
 
-  /** Records a vote once; returns false when this person had already voted on the photo. */
-  async vote(
-    voterId: string,
-    photo: SwipePhoto,
-    like: boolean,
-    superLike = false,
-    now = new Date(),
-  ): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.swipeVote.findUnique({
-        where: { voterId_photoId: { voterId, photoId: photo.id } },
+  /**
+   * One vote, in one transaction, in the order of architecture 6.2.1.5: the pair's lock, the two
+   * accounts (`FOR KEY SHARE`), the voter's profile (`FOR UPDATE`, for a love: the daily limit is
+   * counted under it), then the rows. Everything it decides on is read again inside: the blocks, the
+   * owner's standing, the photo, the match, the existing vote (before the limit, so a repeat with
+   * no loves left is `recorded: false` and never a refusal) and the other person's like. The match
+   * is made in the same transaction. Nothing it refuses has written anything.
+   */
+  castVote(input: {
+    voterId: string;
+    photoId: string;
+    like: boolean;
+    love: boolean;
+    now: Date;
+    lovesPerDay: number;
+  }): Promise<CastVote> {
+    const { voterId, like, love, now } = input;
+    return this.prisma.$transaction(async (tx): Promise<CastVote> => {
+      // The owner is the photo's: read before the locks, and the photo again under them.
+      const found = await tx.swipePhoto.findUnique({
+        where: { id: input.photoId },
+        select: { ownerId: true },
       });
-      if (existing) return false;
-      await tx.swipeVote.create({
-        data: {
-          voterId,
-          photoId: photo.id,
-          ownerId: photo.ownerId,
-          like,
-          superLike: like && superLike,
-          createdAt: now,
-        },
-      });
-      if (like) {
-        await tx.swipePhoto.update({ where: { id: photo.id }, data: { likes: { increment: 1 } } });
+      if (!found || found.ownerId === voterId) return { kind: 'gone' };
+      const ownerId = found.ownerId;
+      await lockPair(tx, voterId, ownerId);
+      if (!(await lockAccounts(tx, voterId, ownerId))) return { kind: 'gone' };
+      if (love) {
+        await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${voterId}::uuid FOR UPDATE`;
       }
-      return true;
+      const voter = await tx.swipeProfile.findUnique({ where: { userId: voterId } });
+      if (!voter || voter.termsVersion !== SWIPE_TERMS_VERSION || isSuspended(voter, now)) {
+        return { kind: 'not-allowed', profile: voter };
+      }
+      if (await this.isBlockedEitherWay(voterId, ownerId, tx)) return { kind: 'gone' };
+      const other = await tx.swipePersonVote.findUnique({
+        where: { voterId_ownerId: { voterId: ownerId, ownerId: voterId } },
+      });
+      // They reported me: exactly as if they were gone, so that nothing tells me (architecture 6.2).
+      if (other?.reportedAt) return { kind: 'gone' };
+      const owner = await tx.swipeProfile.findUnique({ where: { userId: ownerId } });
+      const active = await tx.user.findUnique({
+        where: { id: ownerId },
+        select: { isActive: true },
+      });
+      if (!active?.isActive || !owner || isSuspended(owner, now)) return { kind: 'gone' };
+      // Any live public photo of the person addresses them; one that was moved or removed does not.
+      const photo = await tx.swipePhoto.findUnique({ where: { id: input.photoId } });
+      if (!photo || photo.ownerId !== ownerId || photo.status !== 'LIVE' || photo.inAlbum) {
+        return { kind: 'gone' };
+      }
+      const [userAId, userBId] = voterId < ownerId ? [voterId, ownerId] : [ownerId, voterId];
+      if ((await tx.swipeMatch.count({ where: { userAId, userBId } })) > 0) return { kind: 'gone' };
+
+      const done = (recorded: boolean, extra: Partial<VoteDone> = {}): CastVote => ({
+        kind: 'done',
+        recorded,
+        match: null,
+        ownerId,
+        ownerNickname: owner.nickname,
+        tellOwner: false,
+        ...extra,
+      });
+      const existing = await tx.swipePersonVote.findUnique({
+        where: { voterId_ownerId: { voterId, ownerId } },
+      });
+      if (existing && countsAsVoteRow(existing, now)) return done(false);
+      if (
+        love &&
+        like &&
+        (await tx.swipePersonVote.count({
+          where: { voterId, superLike: true, createdAt: { gt: new Date(now.getTime() - DAY_MS) } },
+        })) >= input.lovesPerDay
+      ) {
+        return { kind: 'limit' };
+      }
+      const data = {
+        like,
+        superLike: like && love,
+        returnsAt: like ? null : new Date(now.getTime() + PASS_RETURNS_MS),
+        createdAt: now,
+      };
+      if (existing) {
+        // A pass that came back: the new vote replaces it, once.
+        const { count } = await tx.swipePersonVote.updateMany({
+          where: {
+            voterId,
+            ownerId,
+            like: false,
+            reportedAt: null,
+            matchedAt: null,
+            returnsAt: { lte: now },
+          },
+          data,
+        });
+        if (count === 0) return done(false);
+      } else {
+        const { count } = await tx.swipePersonVote.createMany({
+          data: [{ voterId, ownerId, ...data }],
+          skipDuplicates: true,
+        });
+        if (count === 0) return done(false);
+      }
+      if (!like) return done(true);
+      // Liked back (neither reported the other: both were checked above).
+      if (other?.like === true) {
+        const match = await this.insertMatch(tx, voterId, ownerId, now);
+        return done(true, { match });
+      }
+      return done(true, { tellOwner: love });
     });
   }
 
-  /** What happened to a person's photos in [from, to): views (any vote), likes, loves, matches. */
+  /**
+   * The match of two people and `matchedAt` on both directions (rows made if missing, synthetic: no
+   * real vote, left out of the numbers). Inside the pair's lock; `matchedAt` is never undone.
+   */
+  private async insertMatch(tx: Db, a: string, b: string, now: Date): Promise<SwipeMatch> {
+    const [userAId, userBId] = a < b ? [a, b] : [b, a];
+    const match = await tx.swipeMatch.create({ data: { userAId, userBId, createdAt: now } });
+    for (const [voterId, ownerId] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      await tx.swipePersonVote.upsert({
+        where: { voterId_ownerId: { voterId, ownerId } },
+        create: { voterId, ownerId, like: false, synthetic: true, matchedAt: now, createdAt: now },
+        update: { matchedAt: now },
+      });
+    }
+    return match;
+  }
+
+  /** What happened to a person in [from, to): people who voted on them (any vote), likes, loves, matches. */
   async activityBetween(
     userId: string,
     from: Date,
     to: Date,
   ): Promise<{ views: number; likes: number; loves: number; matches: number }> {
+    // Rows made only for a report or a match are no vote.
     const createdAt = { gte: from, lt: to };
+    const real = { ownerId: userId, synthetic: false, createdAt };
     const [views, likes, loves, matches] = await this.prisma.$transaction([
-      this.prisma.swipeVote.count({ where: { ownerId: userId, createdAt } }),
-      this.prisma.swipeVote.count({ where: { ownerId: userId, like: true, createdAt } }),
-      this.prisma.swipeVote.count({ where: { ownerId: userId, superLike: true, createdAt } }),
+      this.prisma.swipePersonVote.count({ where: real }),
+      this.prisma.swipePersonVote.count({ where: { ...real, like: true } }),
+      this.prisma.swipePersonVote.count({ where: { ...real, superLike: true } }),
       this.prisma.swipeMatch.count({
         where: { OR: [{ userAId: userId }, { userBId: userId }], createdAt },
       }),
@@ -385,32 +548,84 @@ export class SwipeRepository implements AdultAppStore {
     return { views, likes, loves, matches };
   }
 
+  /** Loves given since `since`: to people, not to photos. */
   countSuperLikesSince(voterId: string, since: Date): Promise<number> {
-    return this.prisma.swipeVote.count({
-      where: { voterId, superLike: true, createdAt: { gte: since } },
+    return this.prisma.swipePersonVote.count({
+      where: { voterId, superLike: true, createdAt: { gt: since } },
     });
   }
 
-  lastVote(voterId: string) {
-    return this.prisma.swipeVote.findFirst({
-      where: { voterId },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        photo: {
-          include: { owner: { select: partnerSelect } },
-        },
-      },
+  /** My last real vote: never a row made for a report or a match. */
+  lastRealVote(voterId: string) {
+    return this.prisma.swipePersonVote.findFirst({
+      where: { voterId, synthetic: false },
+      orderBy: [{ createdAt: 'desc' }, { ownerId: 'asc' }],
     });
   }
 
-  /** Removes a vote (and its like from the photo's count). */
-  async undoVote(voterId: string, photoId: string, like: boolean): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.swipeVote.deleteMany({ where: { voterId, photoId } });
-      if (count > 0 && like) {
-        await tx.swipePhoto.update({ where: { id: photoId }, data: { likes: { decrement: 1 } } });
+  /**
+   * Takes back my last real vote, in one transaction in the same order as `castVote`, if it is still
+   * the one the caller saw (`seen`). The row is read again under the locks: a report keeps it
+   * (404), a match, ended or not, too (409); a gone, blocked, suspended or photoless person, or one
+   * past the window, is 404.
+   */
+  undoVote(
+    voterId: string,
+    seen: { ownerId: string; createdAt: Date },
+    now: Date,
+    windowMs: number,
+  ): Promise<UndoVote> {
+    const { ownerId } = seen;
+    return this.prisma.$transaction(async (tx): Promise<UndoVote> => {
+      await lockPair(tx, voterId, ownerId);
+      if (!(await lockAccounts(tx, voterId, ownerId))) return { kind: 'gone' };
+      const last = await tx.swipePersonVote.findFirst({
+        where: { voterId, synthetic: false },
+        orderBy: [{ createdAt: 'desc' }, { ownerId: 'asc' }],
+      });
+      if (
+        !last ||
+        last.ownerId !== ownerId ||
+        last.createdAt.getTime() !== seen.createdAt.getTime()
+      ) {
+        return { kind: 'changed' };
       }
+      if (last.reportedAt) return { kind: 'gone' };
+      const [userAId, userBId] = voterId < ownerId ? [voterId, ownerId] : [ownerId, voterId];
+      if (last.matchedAt || (await tx.swipeMatch.count({ where: { userAId, userBId } })) > 0) {
+        return { kind: 'matched' };
+      }
+      if (now.getTime() - last.createdAt.getTime() > windowMs) return { kind: 'gone' };
+      if (await this.isBlockedEitherWay(voterId, ownerId, tx)) return { kind: 'gone' };
+      // They reported me: their card does not come back, as if they were gone.
+      const reported = await tx.swipePersonVote.count({
+        where: { voterId: ownerId, ownerId: voterId, reportedAt: { not: null } },
+      });
+      if (reported > 0) return { kind: 'gone' };
+      const owner = await tx.swipeProfile.findUnique({ where: { userId: ownerId } });
+      const active = await tx.user.findUnique({
+        where: { id: ownerId },
+        select: { isActive: true },
+      });
+      const photos = await tx.swipePhoto.count({
+        where: { ownerId, status: 'LIVE', inAlbum: false },
+      });
+      if (!active?.isActive || !owner || isSuspended(owner, now) || photos === 0) {
+        return { kind: 'gone' };
+      }
+      const { count } = await tx.swipePersonVote.deleteMany({
+        where: { voterId, ownerId, synthetic: false, reportedAt: null, matchedAt: null },
+      });
+      return count > 0 ? { kind: 'done' } : { kind: 'gone' };
     });
+  }
+
+  /** `reporterId` reported `viewerId` from a card and they have no living match. */
+  async isHiddenByReport(reporterId: string, viewerId: string): Promise<boolean> {
+    const reported = await this.prisma.swipePersonVote.count({
+      where: { voterId: reporterId, ownerId: viewerId, reportedAt: { not: null } },
+    });
+    return reported > 0 && !(await this.hasMatch(reporterId, viewerId));
   }
 
   hasMatch(a: string, b: string): Promise<boolean> {
@@ -418,34 +633,31 @@ export class SwipeRepository implements AdultAppStore {
     return this.prisma.swipeMatch.count({ where: { userAId, userBId } }).then((count) => count > 0);
   }
 
-  lovesSomePhotoOf(voterId: string, ownerId: string): Promise<boolean> {
-    return this.prisma.swipeVote
-      .count({ where: { voterId, ownerId, superLike: true } })
-      .then((count) => count > 0);
-  }
-
-  hasLikedSomePhotoOf(voterId: string, ownerId: string): Promise<boolean> {
-    return this.prisma.swipeVote
-      .count({ where: { voterId, ownerId, like: true } })
+  /** Whether `giverId` gave `receiverId` a love. */
+  lovesPerson(giverId: string, receiverId: string): Promise<boolean> {
+    return this.prisma.swipePersonVote
+      .count({ where: { voterId: giverId, ownerId: receiverId, superLike: true } })
       .then((count) => count > 0);
   }
 
   /**
-   * Creates the match of two people; returns null when they already had one or one blocked the
-   * other. It excludes a block of the same two (the pair's lock, architecture 7) and re-reads the
-   * block inside, so a match never outlives a block, in any order of events.
+   * Creates the match of two people; returns null when they already had one, one blocked the other
+   * or one of the accounts is gone. The pair's lock, then the accounts, and the block is read again
+   * inside, so a match never outlives a block, in any order of events. It does not look at
+   * `matchedAt`: the swipe vote does (an ended match is not made again by a vote), a later Now may.
    */
-  async createMatch(a: string, b: string): Promise<SwipeMatch | null> {
+  async createMatch(a: string, b: string, now = new Date()): Promise<SwipeMatch | null> {
     const [userAId, userBId] = a < b ? [a, b] : [b, a];
     try {
       return await this.prisma.$transaction(async (tx) => {
         await lockPair(tx, a, b);
+        if (!(await lockAccounts(tx, a, b))) return null;
         if (await this.isBlockedEitherWay(a, b, tx)) return null;
         const existing = await tx.swipeMatch.findUnique({
           where: { userAId_userBId: { userAId, userBId } },
         });
         if (existing) return null;
-        return tx.swipeMatch.create({ data: { userAId, userBId } });
+        return this.insertMatch(tx, a, b, now);
       });
     } catch (error) {
       // Only the unique violation (the same match made at the same moment) is not an error.
@@ -766,6 +978,35 @@ export class SwipeRepository implements AdultAppStore {
 
   createReport(data: Prisma.SwipeReportUncheckedCreateInput) {
     return this.prisma.swipeReport.create({ data });
+  }
+
+  /**
+   * The report of a card, in one transaction in the order of `castVote`: the report and, on the
+   * pair's row, `reportedAt` (a row made for it if there is none: a pass that counts, no vote).
+   * Nothing else of the row moves, so the reported person's numbers, "loves you" and the love limit
+   * stay as they were. Null when one of the accounts or the photo is gone.
+   */
+  reportPhoto(data: Prisma.SwipeReportUncheckedCreateInput) {
+    const { reporterId: voterId, reportedId: ownerId } = data;
+    const now = data.createdAt instanceof Date ? data.createdAt : new Date();
+    return this.prisma.$transaction(async (tx) => {
+      await lockPair(tx, voterId, ownerId);
+      if (!(await lockAccounts(tx, voterId, ownerId))) return null;
+      // The photo may have been deleted since the caller looked: a 404, not a foreign-key error.
+      if (data.photoId && (await tx.swipePhoto.count({ where: { id: data.photoId } })) === 0) {
+        return null;
+      }
+      const report = await tx.swipeReport.create({ data });
+      await tx.swipePersonVote.createMany({
+        data: [{ voterId, ownerId, like: false, synthetic: true, createdAt: now }],
+        skipDuplicates: true,
+      });
+      await tx.swipePersonVote.updateMany({
+        where: { voterId, ownerId, reportedAt: null },
+        data: { reportedAt: now },
+      });
+      return report;
+    });
   }
 
   findReport(id: string) {

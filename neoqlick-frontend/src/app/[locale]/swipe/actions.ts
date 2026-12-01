@@ -296,8 +296,18 @@ export async function deckAction(): Promise<SwipeCard[]> {
 }
 
 export type VoteResult =
-  | { ok: true; match: { id: string; nickname: string } | null }
-  | { ok: false; noLovesLeft?: boolean };
+  | {
+      ok: true;
+      match: { id: string; nickname: string } | null;
+      /** False: the vote did not count (already voted on); absent in an old API. */
+      recorded?: boolean;
+    }
+  | {
+      ok: false;
+      noLovesLeft?: boolean;
+      /** 404: the photo or the person is gone; the card is dropped and the deck goes on. */
+      gone?: boolean;
+    };
 
 export async function voteAction(
   photoId: string,
@@ -306,10 +316,18 @@ export async function voteAction(
 ): Promise<VoteResult> {
   if (!UUID.test(photoId)) return { ok: false };
   try {
-    const { match } = await voteSwipe(photoId, like === true, like === true && superLike === true);
-    return { ok: true, match };
+    const { match, recorded } = await voteSwipe(
+      photoId,
+      like === true,
+      like === true && superLike === true,
+    );
+    return { ok: true, match, recorded };
   } catch (error) {
-    return { ok: false, noLovesLeft: isApiError(error) && error.status === 429 };
+    return {
+      ok: false,
+      noLovesLeft: isApiError(error) && error.status === 429,
+      gone: isApiError(error) && error.status === 404,
+    };
   }
 }
 

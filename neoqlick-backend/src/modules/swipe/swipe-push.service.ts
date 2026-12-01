@@ -11,12 +11,12 @@ const TEXT = {
   es: {
     match: 'Tienes un match nuevo',
     message: 'Tienes un mensaje nuevo',
-    loved: 'A alguien le encanta una de tus fotos',
+    loved: 'A alguien le encantas',
   },
   en: {
     match: 'You have a new match',
     message: 'You have a new message',
-    loved: 'Someone loves one of your photos',
+    loved: 'Someone loves you',
   },
 } as const;
 

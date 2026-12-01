@@ -1265,10 +1265,10 @@
   },
   "Swipe": {
     "metaTitle": "Swipe +18",
-    "metaDescription": "Fotos íntimas de adultos que las comparten por voluntad propia. Desliza, da like y haz match. Solo para mayores de 18.",
+    "metaDescription": "Personas adultas que comparten fotos íntimas por voluntad propia. Desliza, da like y haz match. Solo para mayores de 18.",
     "metaSuffix": "Neoqlick Swipe",
     "ogEyebrow": "Swipe · solo +18",
-    "ogTitle": "Desliza fotos de adultos, da like y haz match",
+    "ogTitle": "Desliza entre adultos, da like y haz match",
     "brand": "swipe",
     "homeLabel": "Swipe, inicio",
     "adultBadge": "+18",
@@ -1288,7 +1288,7 @@
     "landing": {
       "eyebrow": "Solo para mayores de 18",
       "title": "Desliza, da like y haz match",
-      "lead": "Fotos íntimas de personas adultas que deciden compartirlas. Desliza a la derecha si te gusta y a la izquierda si no. Si os gustáis los dos, podéis hablar.",
+      "lead": "Personas adultas que deciden compartir fotos íntimas. Desliza a la derecha si te gusta la persona y a la izquierda si no. Si os gustáis los dos, podéis hablar.",
       "warningTitle": "Contenido para adultos",
       "warning": "Aquí hay desnudos y contenido sexual explícito. Solo puedes entrar si tienes 18 años o más y si ver este contenido es legal donde estás.",
       "enter": "Entrar",
@@ -1299,7 +1299,7 @@
       "how1Title": "Acepta las normas",
       "how1": "Acepta las normas y da tu consentimiento.",
       "how2Title": "Desliza",
-      "how2": "Derecha o ♥ para dar like, izquierda o ✕ para pasar. En el ordenador, con las flechas.",
+      "how2": "Derecha o ♥ para dar like a la persona, izquierda o ✕ para pasar; en el ordenador, con las flechas. Cada carta enseña todas sus fotos: usa ‹ y › para verlas.",
       "how3Title": "Comparte las tuyas, si quieres",
       "how3": "Envía una foto de verificación con un papel con tu nombre de usuario. Cuando la aprobemos, podrás subir hasta 10 fotos. Revisamos cada una antes de publicarla.",
       "safetyTitle": "Seguridad",
@@ -1324,7 +1324,7 @@
         },
         {
           "title": "Filtros",
-          "body": "Elige qué fotos ves por género, rango de edad y país."
+          "body": "Elige a quién ves por género, rango de edad y país."
         },
         {
           "title": "Matches y chat",
@@ -1344,6 +1344,10 @@
         {
           "q": "¿Quién puede usar Swipe?",
           "a": "Solo personas adultas, de 18 años o más, con una cuenta de Neoqlick y el correo confirmado, que aceptan las normas. La fecha de nacimiento se pide una sola vez, al crear la cuenta: no la guardamos, solo el año, para el filtro de edad."
+        },
+        {
+          "q": "¿Qué estoy valorando al deslizar?",
+          "a": "A la persona. Cada carta enseña todas sus fotos, y un like o un pasar es sobre ella, no sobre una foto. Si os gustáis los dos, hay match. Un reporte, en cambio, es sobre la foto que ves."
         },
         {
           "q": "¿Tengo que subir fotos?",
@@ -1397,17 +1401,21 @@
       "skip": "Pasar",
       "report": "Denunciar",
       "ref": "Ref.",
-      "photoAlt": "Foto de {nickname}",
-      "emptyTitle": "No hay más fotos por ahora",
+      "photoAlt": "Foto {number} de {nickname}",
+      "photoCounter": "Foto {number} de {count}",
+      "photoPrev": "Foto anterior",
+      "photoNext": "Foto siguiente",
+      "photoKeysHint": "Re Pág / Av Pág fotos",
+      "emptyTitle": "No hay más personas por ahora",
       "emptyBody": "Vuelve más tarde.",
-      "loading": "Cargando fotos…",
+      "loading": "Cargando personas…",
       "shareYours": "¿Quieres compartir las tuyas?",
       "keysHint": "En el ordenador: ← pasar · → me gusta · ↑ me encanta",
       "voteError": "No hemos podido guardar tu voto.",
       "reported": "Gracias. La revisaremos y no volverás a verla.",
       "reportError": "No hemos podido enviar la denuncia. Inténtalo de nuevo.",
       "matchTitle": "¡Match con {nickname}!",
-      "matchBody": "Os gustan vuestras fotos. Ya podéis hablar.",
+      "matchBody": "Os gustáis. Ya podéis hablar.",
       "matchChat": "Escribir",
       "matchKeep": "Seguir deslizando",
       "undo": "Deshacer",
@@ -1440,7 +1448,7 @@
       "lead": "Así te ven los demás en tus fotos. Nunca mostramos tu nombre ni tu correo.",
       "gender": "Género",
       "genderNone": "Prefiero no decirlo",
-      "seeking": "Quiero ver fotos de",
+      "seeking": "Quiero ver a",
       "seekingHint": "Si no marcas nada, verás a todo el mundo.",
       "interests": "Intereses",
       "interestsHint": "Hasta {max}.",
@@ -1496,7 +1504,6 @@
       "verifyFirst": "Podrás subir fotos cuando aprobemos tu foto de verificación.",
       "rules": "Solo puedes aparecer tú, nadie más. Nada de menores, personas dormidas o que no sepan que les hacen la foto, violencia, datos de contacto ni publicidad. Si tenemos dudas, la rechazamos.",
       "empty": "Aún no has subido ninguna foto.",
-      "likes": "{count, plural, =0 {Sin likes} one {# like} other {# likes}}",
       "delete": "Borrar",
       "deleting": "Borrando…",
       "deleted": "Foto borrada.",
@@ -1525,8 +1532,8 @@
     },
     "matches": {
       "title": "Matches",
-      "lead": "Personas que han dado like a una foto tuya y a las que tú también.",
-      "leadNoPhotos": "Hay match cuando alguien da like a una foto tuya y tú a una suya. Para eso, sube tus fotos en «Mis fotos».",
+      "lead": "Personas que te han dado like y a las que tú también.",
+      "leadNoPhotos": "Hay match cuando os dais like las dos personas. Para que te vean, sube tus fotos en «Mis fotos».",
       "noMessages": "Aún no os habéis escrito",
       "you": "Tú",
       "unread": "{count, plural, one {# mensaje nuevo} other {# mensajes nuevos}}",
@@ -1616,7 +1623,7 @@
     "verified": "Perfil verificado por el equipo",
     "stats": {
       "title": "Tu semana",
-      "lead": "Lo que ha pasado con tus fotos en los últimos 7 días.",
+      "lead": "Cómo han reaccionado las personas contigo en los últimos 7 días.",
       "views": "Vistas",
       "likes": "Likes",
       "loves": "«Me encanta»",
@@ -1635,7 +1642,7 @@
       "toPublic": "Hacer pública",
       "moving": "Moviendo…",
       "moved": "Foto movida al álbum privado.",
-      "madePublic": "La foto ya sale en las cartas.",
+      "madePublic": "La foto ya sale en tu carta.",
       "moveError": "No hemos podido moverla.",
       "badge": "Álbum",
       "of": "Álbum privado de {nickname}",

@@ -136,12 +136,10 @@ describe('a block and a match at the same instant (e2e)', () => {
   async function voters() {
     const a = await member('Ana');
     const b = await member('Bea');
-    const photoA = await livePhoto(a.id);
+    await livePhoto(a.id);
     const photoB = await livePhoto(b.id);
     // B already liked A's photo: A liking B's photo makes the match.
-    await prisma.swipeVote.create({
-      data: { voterId: b.id, photoId: photoA.id, ownerId: a.id, like: true },
-    });
+    await prisma.swipePersonVote.create({ data: { voterId: b.id, ownerId: a.id, like: true } });
     return { a, b, photoB };
   }
 

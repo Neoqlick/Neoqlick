@@ -88,7 +88,6 @@ export type MyPhoto = {
   ref: string;
   status: PhotoStatus;
   rejectReason: string | null;
-  likes: number;
   width: number;
   height: number;
   /** In the private album: only matches see it. */
@@ -102,11 +101,20 @@ export const MAX_ALBUM_PHOTOS = 5;
 /** A photo of a match's private album. */
 export type SwipeAlbumPhoto = { id: string; ref: string; width: number; height: number };
 
+/** One photo of a card (the API sends at most 10, newest first). */
+export type SwipeCardPhoto = { id: string; ref: string; width: number; height: number };
+
+/**
+ * A card is a person (architecture 6.2). `id`, `ref`, `width` and `height` are their first photo's;
+ * `photos` lists all of them. An API from before the change sends no `photos`: the card is then one
+ * photo (`photos ?? [the card]`, see `cardPhotos`).
+ */
 export type SwipeCard = {
   id: string;
   ref: string;
   width: number;
   height: number;
+  photos?: SwipeCardPhoto[];
   nickname: string;
   gender: SwipeGender | null;
   interests: Interest[];
@@ -158,7 +166,6 @@ export type AdminPhoto = {
   ref: string;
   status: PhotoStatus;
   rejectReason: string | null;
-  likes: number;
   width: number;
   height: number;
   inAlbum: boolean;
@@ -294,11 +301,15 @@ export async function getSwipeDeck(): Promise<SwipeCard[]> {
 }
 
 export function voteSwipe(photoId: string, like: boolean, superLike = false) {
-  return apiFetch<{ match: { id: string; nickname: string } | null }>('/swipe/votes', {
-    method: 'POST',
-    body: { photoId, like, superLike },
-    auth: 'required',
-  });
+  // `recorded` is false when the vote did not count (already voted on): absent in an old API.
+  return apiFetch<{ match: { id: string; nickname: string } | null; recorded?: boolean }>(
+    '/swipe/votes',
+    {
+      method: 'POST',
+      body: { photoId, like, superLike },
+      auth: 'required',
+    },
+  );
 }
 
 /** Undoes my last vote (recent, without a match) and returns its card. */
