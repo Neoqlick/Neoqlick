@@ -110,7 +110,8 @@ describe.each(['en', 'es'] as const)('Swipe texts in %s', (language) => {
         : {
             before: /nada se mira antes de publicarse/i,
             person: /se denuncia lo mira una persona/i,
-            hidden: /menor de edad, falta de consentimiento o robo se ocultan? al momento/i,
+            hidden:
+              /(menor de edad, falta de consentimiento o robo|como menor, sin consentimiento o robadas) se ocultan? al momento/i,
             age: /edad la declara cada persona/i,
             badge: /sin la insignia de .{0,3}verificado.{0,3} no ha sido comprobado por el equipo/i,
           };
@@ -123,8 +124,8 @@ describe.each(['en', 'es'] as const)('Swipe texts in %s', (language) => {
     // So do the landing's safety point and the form where photos are uploaded.
     expect(swipe.landing.safety1).toMatch(facts.before);
     expect(swipe.landing.safety1).toMatch(facts.person);
-    expect(swipe.photos.rules).toMatch(facts.before);
-    expect(swipe.photos.rules).toMatch(facts.hidden);
+    expect(swipe.me.photos.rules).toMatch(facts.before);
+    expect(swipe.me.photos.rules).toMatch(facts.hidden);
     expect(swipe.landing.faq.some((item) => facts.badge.test(item.a))).toBe(true);
   });
 

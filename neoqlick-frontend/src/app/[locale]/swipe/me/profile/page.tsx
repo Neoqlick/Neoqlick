@@ -27,10 +27,9 @@ export default async function SwipeMeProfilePage({
   const t = await getTranslations({ locale, namespace: 'Swipe.me' });
   const ti = await getTranslations({ locale, namespace: 'Videochat.interests' });
   const tg = await getTranslations({ locale, namespace: 'Swipe.genders' });
-  // The age is on the card only; without it the line says nothing.
-  const age = await getSwipeCard()
-    .then((card) => card.age)
-    .catch(() => null);
+  // The age is on the card only: when the card cannot be read the row is left out, and "not
+  // given" is kept for a card that has no age.
+  const card = await getSwipeCard().catch(() => null);
   const none = t('shared.none');
 
   return (
@@ -75,10 +74,12 @@ export default async function SwipeMeProfilePage({
             <dt>{t('shared.username')}</dt>
             <dd>{profile.nickname ?? none}</dd>
           </div>
-          <div>
-            <dt>{t('shared.age')}</dt>
-            <dd>{age ? t('shared.years', { age }) : none}</dd>
-          </div>
+          {card ? (
+            <div>
+              <dt>{t('shared.age')}</dt>
+              <dd>{card.age ? t('shared.years', { age: card.age }) : none}</dd>
+            </div>
+          ) : null}
           <div>
             <dt>{t('shared.gender')}</dt>
             <dd>{profile.gender ? tg(profile.gender) : none}</dd>

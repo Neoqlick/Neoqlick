@@ -37,7 +37,7 @@ import {
   type SwipeProfilePatch,
   type SwipeReportReason,
 } from '@/lib/api/swipe';
-import { formValues, type FormState } from '@/lib/forms';
+import { formText, formValues, type FormState } from '@/lib/forms';
 import { SWIPE_TERMS_VERSION } from '@/lib/swipe-terms';
 import { isNowActive, sectionFieldErrors } from '@/lib/swipe-me-save';
 import { INTERESTS, MAX_INTERESTS, type Interest } from '@/lib/videochat-interests';
@@ -89,8 +89,6 @@ export async function onboardAction(_previous: FormState, formData: FormData): P
   return { status: 'success' };
 }
 
-type SectionResult = FormState;
-
 /**
  * Saves one section of "My profile" (PATCH /swipe/profile): the form sends every field of its own
  * section and nothing of another's. What the person typed always comes back on a refusal, so they
@@ -101,7 +99,7 @@ async function saveSection(
   locale: AppLocale,
   formData: FormData,
   body: SwipeProfilePatch,
-): Promise<SectionResult> {
+): Promise<FormState> {
   const t = await getTranslations({ locale, namespace: 'Swipe.me.save' });
   const values = formValues(formData, ['locale']);
   try {
@@ -131,7 +129,8 @@ export async function profileSectionAction(
   const locale = localeOrDefault(formData.get('locale'));
   const t = await getTranslations({ locale, namespace: 'Swipe.me.save' });
   const values = formValues(formData, ['locale']);
-  const bio = String(formData.get('bio') ?? '').trim();
+  // A line break counts one (the browser counts it so): CRLF is never stored.
+  const bio = formText(formData, 'bio').trim();
   const interests = [
     ...new Set(
       formData

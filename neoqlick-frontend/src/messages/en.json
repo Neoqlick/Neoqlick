@@ -1464,7 +1464,7 @@
     },
     "me": {
       "title": "My profile",
-      "lead": "How you look to others in Swipe, and everything you can change.",
+      "lead": "How you look to others in Swipe, and everything you can change. We never show your name or email.",
       "overview": "My profile",
       "navLabel": "My profile sections",
       "edit": "Edit",
@@ -1491,7 +1491,7 @@
         },
         "privacy": {
           "title": "Privacy",
-          "lead": "What stays hidden until you decide."
+          "lead": "The photos you see stay blurred until you decide."
         },
         "notifications": {
           "title": "Notifications",
@@ -1512,8 +1512,8 @@
         "profileEmpty": "Nothing added yet",
         "everyone": "Everyone",
         "ages": "{min} to {max} years",
-        "blurOn": "Photos start blurred",
-        "blurOff": "Photos show at once",
+        "blurOn": "The photos you see start blurred",
+        "blurOff": "The photos you see show at once",
         "emailOn": "Emails on",
         "emailOff": "Emails off",
         "verification": {
@@ -1532,7 +1532,7 @@
         "tabPhotos": "Photos",
         "tabAlbum": "Album",
         "lead": "{count} of {max} public photos. They are live as soon as you upload them.",
-        "albumLead": "{count} of {max} photos in your private album. Only the people you match with see them; they never show up as cards.",
+        "albumLead": "{count} of {max} photos in your private album. Only the people you match with see them; they never show up as cards. They are live as soon as you upload them, like the public ones.",
         "rules": "Only you may appear, nobody else. No minors, no one asleep or unaware of the photo, no violence, no contact details or ads. Nothing is looked at before it is published: what is reported is looked at by a person, and photos reported as a minor, without consent or stolen are hidden at once.",
         "loadError": "We couldn't load your photos. Reload the page in a moment.",
         "cannotAdd": "You can't add photos right now.",
@@ -1567,7 +1567,9 @@
         "deleteConfirm": "Delete this photo? It can't be brought back.",
         "deleteYes": "Yes, delete",
         "deleting": "Deleting…",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "deleted": "Photo deleted.",
+        "moved": "Photo moved."
       },
       "profile": {
         "title": "What others read",
@@ -1654,30 +1656,12 @@
       "gives": "What it gives: the “Verified” badge next to your username in Cruising, Swipe and Videochat. A profile without the badge has not been checked by the team."
     },
     "photos": {
-      "title": "My photos",
-      "lead": "{count} of {max} public photos. They are live as soon as you upload them.",
-      "pick": "Choose a photo",
-      "consent": "Only I appear in it, I am 18 or over, I took it or let it be taken, and I want to publish it here.",
-      "send": "Upload",
-      "full": "You have 10 photos already. Delete one to upload another.",
-      "rules": "Only you may appear, nobody else. No minors, no one asleep or unaware of the photo, no violence, no contact details or ads. Nothing is looked at before it is published: what is reported is looked at by a person, and photos reported as a minor, without consent or stolen are hidden at once.",
-      "empty": "You haven't uploaded any photo yet.",
-      "delete": "Delete",
-      "deleting": "Deleting…",
       "deleted": "Photo deleted.",
-      "error": "We couldn't delete it.",
-      "status": {
-        "PENDING": "In review",
-        "LIVE": "Live",
-        "REJECTED": "Rejected",
-        "HIDDEN": "Hidden"
-      },
-      "nicknameFirst": "First choose your username in <link>your account’s profile</link>."
+      "error": "We couldn't delete it."
     },
     "upload": {
       "preview": "Preview",
       "sending": "Sending…",
-      "sent": "Done: your photo is live.",
       "sentToTeam": "Sent. The team will look at it soon.",
       "noFile": "Choose a photo.",
       "tooBig": "The photo is too large.",
@@ -1792,25 +1776,15 @@
       "previous": "{count} the week before"
     },
     "album": {
-      "title": "Private album",
-      "lead": "{count} of {max} photos. Only the people you match with see them; they never show up as cards. They are live as soon as you upload them, like the public ones.",
-      "pick": "Choose a photo for the album",
-      "send": "Send to the album",
       "full": "Your private album already has 5 photos.",
       "publicFull": "You already have 10 public photos.",
-      "empty": "Your album is empty.",
-      "toAlbum": "Move to the album",
-      "toPublic": "Make public",
-      "moving": "Moving…",
       "moved": "Photo moved to the private album.",
       "madePublic": "The photo now shows on your card.",
       "moveError": "We couldn't move it.",
-      "badge": "Album",
       "of": "{nickname}'s private album",
       "count": "{count, plural, one {# photo} other {# photos}}",
       "matchHint": "Private album: {count, plural, one {# photo} other {# photos}}",
-      "alt": "Photo from {nickname}'s private album",
-      "open": "See the album"
+      "alt": "Photo from {nickname}'s private album"
     },
     "blocks": {
       "title": "Blocked members",

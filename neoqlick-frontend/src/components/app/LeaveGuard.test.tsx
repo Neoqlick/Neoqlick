@@ -93,6 +93,17 @@ describe('LeaveGuard: ask only when there are changes nobody saved', () => {
     expect(clickLink()).toBe(true);
   });
 
+  it('does not ask again, on the tab or on a second link, once the person agreed to leave', async () => {
+    await render();
+    await type('changed');
+    confirm.mockReturnValue(true);
+    expect(clickLink()).toBe(true);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(unload()).toBe(false);
+    expect(clickLink()).toBe(true);
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
   it('stops closing or reloading the tab only with changes', async () => {
     await render();
     expect(unload()).toBe(false);

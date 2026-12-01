@@ -88,7 +88,7 @@
   }
 
   .navList li:first-child .navLink::before {
-    content: '‹';
+    content: '‹' / '';
     margin-right: var(--space-2);
   }
 }

@@ -36,7 +36,7 @@ describe('the account’s “Your profiles” cards', () => {
     const { entered } = cards(['cruising', 'swipe', 'videochat'], 'ana_88');
     expect(entered.map((card) => card.editHref)).toEqual([
       'https://cruising.neoqlick.com/es/me',
-      'https://swipe.neoqlick.com/es/photos',
+      'https://swipe.neoqlick.com/es/me',
       'https://videochat.neoqlick.com/es/settings',
     ]);
   });
@@ -46,7 +46,7 @@ describe('the account’s “Your profiles” cards', () => {
       const { entered, others } = cards(['cruising', 'swipe', 'videochat'], 'ana_88', locale);
       expect(entered.map((card) => card.editHref)).toEqual([
         `https://cruising.neoqlick.com/${locale}/me`,
-        'https://swipe.neoqlick.com/en/photos',
+        'https://swipe.neoqlick.com/en/me',
         'https://videochat.neoqlick.com/en/settings',
       ]);
       expect(others).toEqual([]);

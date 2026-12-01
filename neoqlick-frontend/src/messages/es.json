@@ -1464,7 +1464,7 @@
     },
     "me": {
       "title": "Mi perfil",
-      "lead": "Cómo te ven los demás en Swipe, y todo lo que puedes cambiar.",
+      "lead": "Cómo te ven los demás en Swipe, y todo lo que puedes cambiar. Nunca mostramos tu nombre ni tu correo.",
       "overview": "Mi perfil",
       "navLabel": "Apartados de mi perfil",
       "edit": "Editar",
@@ -1491,7 +1491,7 @@
         },
         "privacy": {
           "title": "Privacidad",
-          "lead": "Lo que sigue oculto hasta que tú decidas."
+          "lead": "Las fotos que ves siguen borrosas hasta que tú decidas."
         },
         "notifications": {
           "title": "Notificaciones",
@@ -1512,8 +1512,8 @@
         "profileEmpty": "Todavía no has añadido nada",
         "everyone": "Todo el mundo",
         "ages": "de {min} a {max} años",
-        "blurOn": "Las fotos empiezan borrosas",
-        "blurOff": "Las fotos se ven al momento",
+        "blurOn": "Las fotos que ves empiezan borrosas",
+        "blurOff": "Las fotos que ves se ven al momento",
         "emailOn": "Correos activados",
         "emailOff": "Correos desactivados",
         "verification": {
@@ -1532,7 +1532,7 @@
         "tabPhotos": "Fotos",
         "tabAlbum": "Álbum",
         "lead": "{count} de {max} fotos públicas. Se publican en cuanto las subes.",
-        "albumLead": "{count} de {max} fotos en tu álbum privado. Solo las ven las personas con las que haces match; nunca salen como tarjetas.",
+        "albumLead": "{count} de {max} fotos en tu álbum privado. Solo las ven las personas con las que haces match; nunca salen como tarjetas. Se publican en cuanto las subes, como las públicas.",
         "rules": "Solo puedes salir tú, nadie más. Sin menores, sin nadie dormido o que no sepa de la foto, sin violencia, sin datos de contacto ni anuncios. Nada se mira antes de publicarse: lo que se denuncia lo mira una persona, y las fotos denunciadas como menor, sin consentimiento o robadas se ocultan al momento.",
         "loadError": "No hemos podido cargar tus fotos. Recarga la página en un momento.",
         "cannotAdd": "Ahora mismo no puedes añadir fotos.",
@@ -1567,7 +1567,9 @@
         "deleteConfirm": "¿Borrar esta foto? No se puede recuperar.",
         "deleteYes": "Sí, borrar",
         "deleting": "Borrando…",
-        "cancel": "Cancelar"
+        "cancel": "Cancelar",
+        "deleted": "Foto borrada.",
+        "moved": "Foto movida."
       },
       "profile": {
         "title": "Lo que leen los demás",
@@ -1622,7 +1624,7 @@
         "saved": "Guardado.",
         "error": "No hemos podido guardar. Inténtalo de nuevo.",
         "tryLater": "Ahora mismo no podemos guardar esto. Inténtalo de nuevo en unos minutos.",
-        "nowActive": "Ahora está activado, así que estas opciones no se pueden cambiar. Desactiva Ahora primero y vuelve a guardar. Lo que escribiste sigue aquí.",
+        "nowActive": "Tienes Ahora activado, así que estas opciones no se pueden cambiar. Desactiva Ahora primero y vuelve a guardar. Lo que escribiste sigue aquí.",
         "errors": {
           "bio": "Escribe como máximo 160 caracteres.",
           "interests": "Elige como máximo {max} intereses.",
@@ -1654,30 +1656,12 @@
       "gives": "Qué te da: la insignia de «Verificado» junto a tu nombre de usuario en Cruising, Swipe y Videochat. Un perfil sin la insignia no ha sido comprobado por el equipo."
     },
     "photos": {
-      "title": "Mis fotos",
-      "lead": "{count} de {max} fotos públicas. Se publican en cuanto las subes.",
-      "pick": "Elige una foto",
-      "consent": "Solo aparezco yo, soy mayor de 18 años, la he hecho yo o he dejado que me la hagan, y quiero publicarla aquí.",
-      "send": "Subir",
-      "full": "Ya tienes 10 fotos. Borra una para subir otra.",
-      "rules": "Solo puedes aparecer tú, nadie más. Nada de menores, personas dormidas o que no sepan que les hacen la foto, violencia, datos de contacto ni publicidad. Nada se mira antes de publicarse: lo que se denuncia lo mira una persona, y las fotos denunciadas por menor de edad, falta de consentimiento o robo se ocultan al momento.",
-      "empty": "Aún no has subido ninguna foto.",
-      "delete": "Borrar",
-      "deleting": "Borrando…",
       "deleted": "Foto borrada.",
-      "error": "No hemos podido borrarla.",
-      "status": {
-        "PENDING": "En revisión",
-        "LIVE": "Publicada",
-        "REJECTED": "Rechazada",
-        "HIDDEN": "Oculta"
-      },
-      "nicknameFirst": "Primero elige tu nombre de usuario en <link>el perfil de tu cuenta</link>."
+      "error": "No hemos podido borrarla."
     },
     "upload": {
       "preview": "Vista previa",
       "sending": "Enviando…",
-      "sent": "Hecho: tu foto ya está publicada.",
       "sentToTeam": "Enviada. El equipo la mirará pronto.",
       "noFile": "Elige una foto.",
       "tooBig": "La foto es demasiado grande.",
@@ -1792,25 +1776,15 @@
       "previous": "{count} la semana anterior"
     },
     "album": {
-      "title": "Álbum privado",
-      "lead": "{count} de {max} fotos. Solo las ven las personas con las que haces match, nunca salen en las cartas. Se publican en cuanto las subes, como las públicas.",
-      "pick": "Elige una foto para el álbum",
-      "send": "Enviar al álbum",
       "full": "Tu álbum privado ya tiene 5 fotos.",
       "publicFull": "Ya tienes 10 fotos públicas.",
-      "empty": "Tu álbum está vacío.",
-      "toAlbum": "Pasar al álbum",
-      "toPublic": "Hacer pública",
-      "moving": "Moviendo…",
       "moved": "Foto movida al álbum privado.",
       "madePublic": "La foto ya sale en tu carta.",
       "moveError": "No hemos podido moverla.",
-      "badge": "Álbum",
       "of": "Álbum privado de {nickname}",
       "count": "{count, plural, one {# foto} other {# fotos}}",
       "matchHint": "Álbum privado: {count, plural, one {# foto} other {# fotos}}",
-      "alt": "Foto del álbum privado de {nickname}",
-      "open": "Ver el álbum"
+      "alt": "Foto del álbum privado de {nickname}"
     },
     "blocks": {
       "title": "Miembros bloqueados",

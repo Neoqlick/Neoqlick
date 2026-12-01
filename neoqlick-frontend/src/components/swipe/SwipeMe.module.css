@@ -229,6 +229,15 @@
   justify-self: start;
 }
 
+/* On touch the box itself is a 44 px target (the label already is one along its whole line). */
+@media (pointer: coarse) {
+  .check input[type='checkbox'] {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-top: 0;
+  }
+}
+
 .ages {
   display: grid;
   gap: var(--space-2);

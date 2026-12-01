@@ -405,27 +405,6 @@
   background: var(--surface-app);
 }
 
-.status {
-  font-family: var(--font-family-mono);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: 0.1rem 0.5rem;
-  border-radius: var(--radius-pill);
-  justify-self: start;
-  background: var(--surface-app);
-  color: var(--text-muted);
-}
-
-.statusLIVE {
-  background: var(--color-brand);
-  color: var(--color-white);
-}
-
-.statusPENDING {
-  background: var(--surface-soft);
-  color: var(--link-strong);
-}
-
 .matchList {
   display: grid;
   gap: var(--space-2);

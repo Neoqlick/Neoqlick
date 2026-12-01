@@ -29,7 +29,10 @@ function swipeUrl(baseURL: string | undefined): string {
 
 const open: BrowserContext[] = [];
 
-/** Picks a generated image in a Swipe upload, confirms consent, sends it and waits for `sent`. */
+/**
+ * Picks a generated image in a Swipe upload that is already on screen (the photos' one is in the
+ * dialog the plus tile opens: the caller opens it), confirms consent, sends it and waits for `sent`.
+ */
 async function upload(
   page: Page,
   pick: string,
@@ -38,8 +41,6 @@ async function upload(
   sent: string,
   send: string,
 ) {
-  // Photos are added from the plus tile, which opens the upload in a dialog.
-  await page.getByRole('button', { name: 'Añadir una foto' }).click();
   const input = page.getByLabel(pick, { exact: true });
   // The upload's own box: the photos page has two (public photos and the private album).
   const box = input.locator('..');
@@ -85,12 +86,14 @@ async function member(
   // The name is the account's: shown on the profile section, not asked.
   await page.goto('/es/me/profile');
   await expect(page.getByLabel('Nombre de usuario')).toHaveCount(0);
-  await expect(page.getByText(nickname)).toBeVisible();
+  // In the list of the account's facts, not the card beside it.
+  await expect(page.locator('dl').getByText(nickname)).toBeVisible();
   await page.getByLabel('Una frase sobre ti').fill('Hola desde las pruebas');
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Guardado.')).toBeVisible();
   await page.goto('/es/me');
   // No verification asked first: the photo form is there and the photo is published at once.
+  await page.getByRole('button', { name: 'Añadir una foto' }).click();
   await upload(
     page,
     'Elige una foto',
@@ -128,7 +131,9 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     const ben = await member(browser, base, benUser, benUser.nickname, 2);
 
     // Ana also sends the optional verification photo; the admin approves it from the panel (admin
-    // host) and only then does her card get the badge. Ben does not verify.
+    // host) and only then does her card get the badge. Ben does not verify. Her photos' dialog is
+    // still open on /es/me: the verification's form is on its own page, with no plus tile.
+    await ana.goto('/es/me/verification');
     await upload(
       ana,
       'Elige la foto',

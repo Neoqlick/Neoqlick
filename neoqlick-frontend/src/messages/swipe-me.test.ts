@@ -85,7 +85,7 @@ describe('Swipe’s “My profile” texts, English and Spanish', () => {
   it('says what NOW_ACTIVE means in plain words, in the person’s language', () => {
     expect(en.Swipe.me.save.nowActive).toMatch(/Now is on/);
     expect(en.Swipe.me.save.nowActive).not.toMatch(/NOW_ACTIVE|409|error code/i);
-    expect(es.Swipe.me.save.nowActive).toMatch(/Ahora está activado/);
+    expect(es.Swipe.me.save.nowActive).toMatch(/Tienes Ahora activado/);
     expect(es.Swipe.me.save.nowActive).not.toMatch(/NOW_ACTIVE|409/);
   });
 
@@ -104,5 +104,27 @@ describe('Swipe’s “My profile” texts, English and Spanish', () => {
   it('points the matches’ empty text to My profile, not to the old page', () => {
     expect(en.Swipe.matches.leadNoPhotos).toContain('My profile');
     expect(es.Swipe.matches.leadNoPhotos).toContain('Mi perfil');
+  });
+});
+
+describe('the sentences the old pages said and the new ones must not lose', () => {
+  it('says that the name and email are never shown, and that album photos are live at once', () => {
+    expect(en.Swipe.me.lead).toContain('We never show your name or email.');
+    expect(es.Swipe.me.lead).toContain('Nunca mostramos tu nombre ni tu correo.');
+    expect(en.Swipe.me.photos.albumLead).toContain(
+      'live as soon as you upload them, like the public ones',
+    );
+    expect(es.Swipe.me.photos.albumLead).toContain(
+      'Se publican en cuanto las subes, como las públicas',
+    );
+  });
+
+  it('speaks of the photos I see where the blur is about the photos of others', () => {
+    expect(en.Swipe.me.states.blurOn).toBe('The photos you see start blurred');
+    expect(es.Swipe.me.states.blurOn).toBe('Las fotos que ves empiezan borrosas');
+    expect(en.Swipe.me.sections.privacy.lead).toContain('The photos you see');
+    expect(es.Swipe.me.sections.privacy.lead).toContain('Las fotos que ves');
+    expect(en.Swipe.me.states.blurOff).toContain('The photos you see');
+    expect(es.Swipe.me.states.blurOff).toContain('Las fotos que ves');
   });
 });
