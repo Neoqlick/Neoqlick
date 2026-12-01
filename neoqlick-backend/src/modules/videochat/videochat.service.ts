@@ -82,6 +82,7 @@ function knownInterests(stored: string[] | undefined): Interest[] {
 export interface VideochatStatus {
   /** 18+ confirmed and the current terms accepted. */
   onboarded: boolean;
+  /** Always '' (6.1): only a page that shows the rules knows their version. */
   termsVersion: string;
   acceptedTermsVersion: string | null;
   suspended: boolean;
