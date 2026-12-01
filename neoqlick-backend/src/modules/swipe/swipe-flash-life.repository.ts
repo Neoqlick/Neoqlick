@@ -179,7 +179,9 @@ export class SwipeFlashLifeRepository {
         expiresAt: true,
         endedAt: true,
         hiddenCause: true,
-        _count: { select: { views: { where: listedViewerWhere(ownerId, now) } } },
+        _count: {
+          select: { views: { where: { flash: { ownerId }, ...listedViewerWhere(ownerId, now) } } },
+        },
       },
     });
   }
@@ -189,8 +191,8 @@ export class SwipeFlashLifeRepository {
    * with no shared suspension in force, with a Swipe profile that has a username and is not
    * suspended. The terms and the verification are not asked: the list is theirs on old terms too.
    */
-  async authorInStanding(userId: string, now: Date): Promise<boolean> {
-    const user = await this.prisma.user.findUnique({
+  async authorInStanding(userId: string, now: Date, db: Db = this.prisma): Promise<boolean> {
+    const user = await db.user.findUnique({
       where: { id: userId },
       select: {
         isActive: true,
@@ -218,35 +220,40 @@ export class SwipeFlashLifeRepository {
     total: number;
     items: { ref: string; nickname: string; reaction: ReactionKind | null }[];
   } | null> {
-    const flash = await this.prisma.swipeFlash.findFirst({
-      where: { id: flashId, ownerId, status: 'LIVE', expiresAt: { gt: now } },
-      select: { id: true },
-    });
-    if (!flash || !(await this.authorInStanding(ownerId, now))) return null;
-    const where = { flashId, ...listedViewerWhere(ownerId, now) };
-    const [total, page] = await Promise.all([
-      this.prisma.swipeFlashView.count({ where }),
-      this.prisma.swipeFlashView.findMany({
-        where,
-        orderBy: [{ viewerName: 'asc' }, { viewerId: 'asc' }],
-        skip,
-        take,
-        select: { viewerId: true, viewerName: true },
-      }),
-    ]);
-    const reactions = await this.prisma.swipeFlashReaction.findMany({
-      where: { flashId, userId: { in: page.map((row) => row.viewerId) } },
-      select: { userId: true, kind: true },
-    });
-    const kinds = new Map(reactions.map((row) => [row.userId, row.kind]));
-    return {
-      total,
-      items: page.map((row) => ({
-        ref: viewerRef(flashId, row.viewerId),
-        nickname: row.viewerName ?? '',
-        reaction: kinds.get(row.viewerId) ?? null,
-      })),
-    };
+    // One snapshot for the whole page: the Flash, the author's standing, the number, the page and the
+    // reactions are read together, so the number is the length of the list that is shown.
+    return this.prisma.$transaction(
+      async (tx) => {
+        const flash = await tx.swipeFlash.findFirst({
+          where: { id: flashId, ownerId, status: 'LIVE', expiresAt: { gt: now } },
+          select: { id: true },
+        });
+        if (!flash || !(await this.authorInStanding(ownerId, now, tx))) return null;
+        const where = { flashId: flash.id, ...listedViewerWhere(ownerId, now) };
+        const total = await tx.swipeFlashView.count({ where });
+        const page = await tx.swipeFlashView.findMany({
+          where,
+          orderBy: [{ viewerName: 'asc' }, { viewerId: 'asc' }],
+          skip,
+          take,
+          select: { viewerId: true, viewerName: true },
+        });
+        const reactions = await tx.swipeFlashReaction.findMany({
+          where: { flashId: flash.id, userId: { in: page.map((row) => row.viewerId) } },
+          select: { userId: true, kind: true },
+        });
+        const kinds = new Map(reactions.map((row) => [row.userId, row.kind]));
+        return {
+          total,
+          items: page.map((row) => ({
+            ref: viewerRef(flash.id, row.viewerId),
+            nickname: row.viewerName ?? '',
+            reaction: kinds.get(row.viewerId) ?? null,
+          })),
+        };
+      },
+      { isolationLevel: 'RepeatableRead', maxWait: 10_000, timeout: 15_000 },
+    );
   }
 
   // ---- Candidates for the jobs -------------------------------------------------------------------

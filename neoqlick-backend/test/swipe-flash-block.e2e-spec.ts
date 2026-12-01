@@ -261,6 +261,60 @@ describe('Flash: blocks (e2e)', () => {
       expect(res.status).toBe(204);
     });
 
+    it('keeps the name of the author the viewer saw when the author blocked them and then changed their name, also after an unblock', async () => {
+      const { author, flash, viewer } = await pair();
+      const seen = author.nickname!;
+      expect((await view(flash, viewer))?.authorName).toBe(seen);
+      await safety().block(author.id, viewer.id, 'SWIPE');
+      await h.prisma.swipeProfile.update({
+        where: { userId: author.id },
+        data: { nickname: `${seen}_new` },
+      });
+      expect((await h.blockBy(viewer, { flashId: flash.id })).status).toBe(204);
+      expect(await keptNames(viewer, author)).toEqual({
+        swipe: seen,
+        cruising: seen,
+        videochat: seen,
+      });
+      // Lifted and made again: the same name, nothing was served since.
+      await safety().unblock(viewer.id, author.id);
+      expect((await h.blockBy(viewer, { flashId: flash.id })).status).toBe(204);
+      expect(await keptNames(viewer, author)).toEqual({
+        swipe: seen,
+        cruising: seen,
+        videochat: seen,
+      });
+    });
+
+    it('takes the name of the latest serve: a new opening after the author changed their name', async () => {
+      const { author, flash, viewer } = await pair();
+      await h.prisma.swipeProfile.update({
+        where: { userId: author.id },
+        data: { nickname: `${author.nickname}_new` },
+      });
+      await h.serve(viewer, flash.id);
+      expect((await view(flash, viewer))?.authorName).toBe(`${author.nickname}_new`);
+      await h.blockBy(viewer, { flashId: flash.id });
+      const now = `${author.nickname}_new`;
+      expect(await keptNames(viewer, author)).toEqual({
+        swipe: now,
+        cruising: now,
+        videochat: now,
+      });
+    });
+
+    it('a row served before the column existed falls back to the name the author has now, and the author own row has none', async () => {
+      const { author, flash, viewer } = await pair();
+      await h.serve(author, flash.id);
+      expect((await view(flash, author))?.authorName).toBeNull();
+      await h.prisma.swipeFlashView.update({
+        where: { flashId_viewerId: { flashId: flash.id, viewerId: viewer.id } },
+        data: { authorName: null },
+      });
+      await h.blockBy(viewer, { flashId: flash.id });
+      expect((await keptNames(viewer, author)).swipe).toBe(author.nickname);
+    });
+
     it('answers the same 404 to everything else, and blocks nobody', async () => {
       const { author, flash, viewer } = await pair();
       const lurker = await h.member();
@@ -620,16 +674,55 @@ describe('Flash: blocks (e2e)', () => {
       expect(await view(flash, viewer)).toBeNull();
     });
 
-    it('a reaction and its removal at once: never an error, and the last word stands', async () => {
+    it('the removal first, while the reaction waits for its row: the removal finds nothing and the reaction stands', async () => {
       const { flash, viewer } = await pair();
       const held = await h.holdView(flash.id, viewer.id);
       const reacting = start(h.react(viewer, flash.id, { kind: 'FIRE' }));
       await h.waiting(1);
-      const removing = start(h.unreact(viewer, flash.id));
+      expect((await h.unreact(viewer, flash.id)).status).toBe(204);
+      expect(await h.reactionRow(flash.id, viewer.id)).toBeNull();
       held.release();
       await held.finished;
-      expect([(await reacting).status, (await removing).status]).toEqual([204, 204]);
-      expect([null, 'FIRE']).toContain((await h.reactionRow(flash.id, viewer.id))?.kind ?? null);
+      expect((await reacting).status).toBe(204);
+      expect((await h.reactionRow(flash.id, viewer.id))?.kind).toBe('FIRE');
+    });
+
+    it('the reaction first, then its removal: the removal wins', async () => {
+      const { flash, viewer } = await pair();
+      const held = await h.holdView(flash.id, viewer.id);
+      const reacting = start(h.react(viewer, flash.id, { kind: 'FIRE' }));
+      await h.waiting(1);
+      held.release();
+      await held.finished;
+      expect((await reacting).status).toBe(204);
+      expect((await h.reactionRow(flash.id, viewer.id))?.kind).toBe('FIRE');
+      expect((await h.unreact(viewer, flash.id)).status).toBe(204);
+      expect(await h.reactionRow(flash.id, viewer.id)).toBeNull();
+    });
+
+    it('a block and the job that takes the rows of an ended Flash: the job leaves the row a block holds, the block waits for it, and nothing is left', async () => {
+      const { author, flash, viewer } = await pair();
+      await h.react(viewer, flash.id, { kind: 'FIRE' });
+      await h.prisma.swipeFlash.update({
+        where: { id: flash.id },
+        data: { status: 'EXPIRED', endReason: 'AUTHOR', endedAt: new Date() },
+      });
+      // A reaction row somebody holds is retained by the job (SKIP LOCKED); a block that comes then waits for it.
+      const held = await h.hold(async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM swipe_flash_reactions
+          WHERE flash_id = ${flash.id}::uuid AND user_id = ${viewer.id}::uuid FOR UPDATE`;
+      });
+      const counts = await h.app.get(SwipeFlashLifeService).expireFlashes();
+      expect(counts.reactions ?? 0).toBe(0);
+      expect(await h.prisma.swipeFlashReaction.count({ where: { flashId: flash.id } })).toBe(1);
+      const blocking = safety().block(author.id, viewer.id, 'SWIPE');
+      await h.waiting(1);
+      held.release();
+      await held.finished;
+      await blocking;
+      expect(await h.reactionRow(flash.id, viewer.id)).toBeNull();
+      await h.app.get(SwipeFlashLifeService).expireFlashes();
+      expect(await view(flash, viewer)).toBeNull();
     });
 
     it('the pair lock held, a reaction, an opening and a block wait together, in that order, and none ends in an error', async () => {

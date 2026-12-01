@@ -961,6 +961,12 @@ export class SwipeRepository implements AdultAppStore {
       { viewerId: a, flash: { ownerId: b } },
       { viewerId: b, flash: { ownerId: a } },
     ];
+    // Views first, then reactions: the order a reaction takes its own rows in.
+    await db.swipeFlashView.deleteMany({ where: { servedAt: null, OR: pair } });
+    await db.swipeFlashView.updateMany({
+      where: { servedAt: { not: null }, OR: pair },
+      data: { listed: false, tokenHash: null, tokenExpiresAt: null },
+    });
     await db.swipeFlashReaction.deleteMany({
       where: {
         OR: [
@@ -969,23 +975,21 @@ export class SwipeRepository implements AdultAppStore {
         ],
       },
     });
-    await db.swipeFlashView.deleteMany({ where: { servedAt: null, OR: pair } });
-    await db.swipeFlashView.updateMany({
-      where: { servedAt: { not: null }, OR: pair },
-      data: { listed: false, tokenHash: null, tokenExpiresAt: null },
-    });
   }
 
   /**
    * The author of a Flash whose file was served to the person (the one they may block from it):
    * null for a Flash that is not served to them, one of their own, or one that is gone.
    */
-  async flashAuthorServedTo(viewerId: string, flashId: string): Promise<string | null> {
+  async flashAuthorServedTo(
+    viewerId: string,
+    flashId: string,
+  ): Promise<{ authorId: string; name: string | null } | null> {
     const view = await this.prisma.swipeFlashView.findFirst({
       where: { flashId, viewerId, servedAt: { not: null }, flash: { ownerId: { not: viewerId } } },
-      select: { flash: { select: { ownerId: true } } },
+      select: { authorName: true, flash: { select: { ownerId: true } } },
     });
-    return view?.flash.ownerId ?? null;
+    return view ? { authorId: view.flash.ownerId, name: view.authorName } : null;
   }
 
   /**
