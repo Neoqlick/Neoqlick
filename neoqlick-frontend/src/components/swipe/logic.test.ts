@@ -145,7 +145,7 @@ describe('photo compression', () => {
 });
 
 describe('a tap on the photo', () => {
-  const press = { button: 0, primary: true, onPhoto: true, dx: 0, dy: 0 };
+  const press = { button: 0, primary: true, onPhoto: true, moved: false, dx: 0, dy: 0 };
 
   it('is a primary press on the photo that moved under ten pixels, either way', () => {
     expect(TAP_SLOP).toBe(10);
@@ -163,6 +163,7 @@ describe('a tap on the photo', () => {
     ['the right button', { button: 2 }],
     ['a second pointer', { primary: false }],
     ['a press off the photo', { onPhoto: false }],
+    ['a drag that came back', { moved: true }],
   ])('is not one for %s', (_, change) => {
     expect(isProfileTap({ ...press, ...change })).toBe(false);
   });

@@ -263,7 +263,7 @@
       "apps": "{count, plural, =0 {Todavía no usas ninguna app.} one {Usas # app de Neoqlick.} other {Usas # apps de Neoqlick.}}"
     },
     "profile": {
-      "lead": "Cómo apareces en Neoqlick: en las apps solo se muestra tu nombre de usuario.",
+      "lead": "Cómo apareces en Neoqlick: en las apps se muestra tu nombre de usuario; tu nombre real y tu correo, nunca. Swipe muestra también tu edad, género y país.",
       "languageTitle": "Idioma de nuestros correos",
       "languageBody": "Los correos que te enviamos van en este idioma.",
       "languageLabel": "Idioma",
@@ -1689,15 +1689,15 @@
       "mineLead": "Así ven tu perfil las demás personas.",
       "report": "Denunciar",
       "block": "Bloquear",
-      "blockLead": "¿Bloquear a {nickname}? Dejaréis de veros en Cruising, Swipe y Videochat, y el match con esa persona termina.",
+      "blockLead": "¿Bloquear a {nickname}? Dejaréis de veros en Cruising, Swipe y Videochat, y, si hay match, termina.",
       "blockConfirm": "Sí, bloquear",
       "blocking": "Bloqueando…",
       "cancel": "Cancelar",
       "blockError": "No hemos podido bloquear. Inténtalo de nuevo.",
       "reportError": "No hemos podido enviar la denuncia. Inténtalo de nuevo.",
       "blocked": "Hecho. Dejaréis de veros.",
-      "tooManyTitle": "Demasiados nombres por hoy",
-      "tooManyBody": "Hoy has buscado muchos nombres. Inténtalo de nuevo mañana.",
+      "tooManyTitle": "Demasiados nombres",
+      "tooManyBody": "Has buscado muchos nombres. Inténtalo de nuevo más tarde.",
       "backToDeck": "Volver a las tarjetas"
     }
   },

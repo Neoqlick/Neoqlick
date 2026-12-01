@@ -263,7 +263,7 @@
       "apps": "{count, plural, =0 {You don't use any app yet.} one {You use # Neoqlick app.} other {You use # Neoqlick apps.}}"
     },
     "profile": {
-      "lead": "How you appear across Neoqlick: in the apps only your username shows.",
+      "lead": "How you appear across Neoqlick: your username shows in the apps, your real name and your email never do. Swipe also shows your age, gender and country.",
       "languageTitle": "Language of our emails",
       "languageBody": "The emails we send you are written in this language.",
       "languageLabel": "Language",
@@ -1689,15 +1689,15 @@
       "mineLead": "This is how other people see your profile.",
       "report": "Report",
       "block": "Block",
-      "blockLead": "Block {nickname}? You will not see each other any more in Cruising, Swipe or Videochat, and a match with them ends.",
+      "blockLead": "Block {nickname}? You will not see each other any more in Cruising, Swipe or Videochat, and if you matched, the match ends.",
       "blockConfirm": "Yes, block",
       "blocking": "Blocking…",
       "cancel": "Cancel",
       "blockError": "We couldn't block them. Try again.",
       "reportError": "We couldn't send the report. Try again.",
       "blocked": "Blocked. You won't see each other any more.",
-      "tooManyTitle": "Too many names for today",
-      "tooManyBody": "You have looked up a lot of names today. Try again tomorrow.",
+      "tooManyTitle": "Too many names",
+      "tooManyBody": "You have looked up a lot of names. Try again later.",
       "backToDeck": "Back to the deck"
     }
   },
