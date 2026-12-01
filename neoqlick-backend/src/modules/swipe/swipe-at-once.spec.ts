@@ -35,14 +35,35 @@ function state(over: Partial<AuthorState> = {}): AuthorState {
 const forNow = (over: Partial<AuthorState>) => publishingProblem(state(over), NOW, NOW_PUBLISHING);
 
 describe('publishingProblem: the rule is a parameter (decision 37)', () => {
-  it('Flash keeps asking for the verification until N11', () => {
+  it('Flash asks for no verification and no photo: it is open to everybody who entered', () => {
     expect(publishingProblem(state(), NOW, FLASH_PUBLISHING)).toBeNull();
-    expect(publishingProblem(state({ verified: false }), NOW, FLASH_PUBLISHING)?.getStatus()).toBe(
-      403,
-    );
-    expect(publishingProblem(state({ verified: false }), NOW)?.message).toBe(
-      'Your verification photo must be approved first',
-    );
+    expect(publishingProblem(state({ verified: false }), NOW, FLASH_PUBLISHING)).toBeNull();
+    expect(publishingProblem(state({ livePublicPhoto: false }), NOW, FLASH_PUBLISHING)).toBeNull();
+    expect(publishingProblem(state({ verified: false, livePublicPhoto: false }), NOW)).toBeNull();
+  });
+
+  it('Flash still asks for good standing, the current terms and no open MINOR report', () => {
+    const flash = (over: Partial<AuthorState>) => publishingProblem(state(over), NOW);
+    expect(flash({ exists: false })?.getStatus()).toBe(403);
+    expect(flash({ active: false })?.getStatus()).toBe(403);
+    expect(flash({ sharedSuspension: true })?.getStatus()).toBe(403);
+    expect(flash({ openMinorReport: true })?.getStatus()).toBe(403);
+    expect(flash({ openMinorReport: true })?.message).toBe('Publishing is not available');
+    expect(flash({ profile: null })?.getStatus()).toBe(409);
+    expect(flash({ profile: { ...profile('nick'), termsVersion: 'old' } })?.getStatus()).toBe(409);
+    expect(
+      flash({
+        profile: { ...profile('nick'), suspendedAt: NOW, suspendedUntil: null },
+      })?.getStatus(),
+    ).toBe(403);
+  });
+
+  it('Flash with no nickname answers 409 ACCOUNT_INCOMPLETE; Now keeps its generic 403', () => {
+    const problem = publishingProblem(state({ profile: profile(null) }), NOW, FLASH_PUBLISHING);
+    expect(problem?.getStatus()).toBe(409);
+    expect(problem?.getResponse()).toMatchObject({ code: 'ACCOUNT_INCOMPLETE' });
+    expect(forNow({ profile: profile(null) })?.getStatus()).toBe(403);
+    expect(forNow({ profile: profile(null) })?.message).toBe('Publishing is not available');
   });
 
   it('Now never asks for it', () => {
