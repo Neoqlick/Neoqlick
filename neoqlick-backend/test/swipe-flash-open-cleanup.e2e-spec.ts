@@ -113,6 +113,16 @@ describe('Flash: the views of what ended (e2e)', () => {
         data: { status: 'HELD', hiddenCause: 'REPORT', expiresAt: past(), endReason: 'TIME' },
         gone: true,
       },
+      {
+        name: 'HELD by the team, in time',
+        data: { status: 'HELD', hiddenCause: 'TEAM', expiresAt: future(), endReason: 'TEAM' },
+        gone: false,
+      },
+      {
+        name: 'REMOVED by the team, in time',
+        data: { status: 'REMOVED', expiresAt: future(), endReason: 'TEAM', endedAt: new Date() },
+        gone: false,
+      },
       { name: 'REMOVED, in time', data: { status: 'REMOVED', expiresAt: future() }, gone: false },
       {
         name: 'REMOVED, past its time',
