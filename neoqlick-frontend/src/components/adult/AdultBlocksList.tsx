@@ -16,9 +16,10 @@ type Props = {
 };
 
 /**
- * The blocks list the three 18+ apps share (architecture 4.16): every block with the
- * app where it was made, naming the person by their name in the current app. Lifting one lifts it
- * in all three, which the caller's lead text says.
+ * The blocks list the three 18+ apps share (architecture 4.16): every block with the app where
+ * it was made, naming the person by the name they had in the current app when it was made (the
+ * current name for an older block). Lifting one lifts it in all three, which the caller's lead
+ * text says.
  */
 export function AdultBlocksList({ blocks, otherApp, blockedOn, blockedIn, date, action }: Props) {
   return (

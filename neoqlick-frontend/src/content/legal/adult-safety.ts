@@ -24,7 +24,7 @@ Neoqlick runs three 18+ apps on the same account: Cruising, Swipe and Videochat.
 
 Neoqlick runs three 18+ apps (Cruising, Swipe and Videochat) on the same account, and shares only safety measures between them:
 
-- **Blocks:** who blocked whom, and in which app the block was made, so it applies in the three.
+- **Blocks:** who blocked whom and in which app the block was made, so that it applies in the three; and the name the blocked person had in each app at that moment (so your list still says who it was if they change their name).
 - **Verification:** its status and dates, the name written on the paper and the photo, which is **kept privately while the verification stands** (only the team sees it) and deleted when the verification is withdrawn or lost, when you replace it or when you delete your account. A rejected photo is deleted at once. In Cruising and Videochat this changes what we said before: an approved photo used to be deleted once reviewed.
 - **Serious suspensions** (minors, non-consensual content, illegal content): who, why, the category, the app where it started and its dates. If you delete your account while one applies, we keep **only a keyed hash (HMAC) of your email**, the category and the end date, with no name, account or reports, for the length of the suspension or **2 years** if permanent. It is used only to refuse entering the 18+ apps with that email, and it is deleted when it expires or if we accept an appeal sent to ${mail}.
 - **The team's view:** moderators see a person's reports and suspensions in the three apps.
@@ -46,7 +46,7 @@ Neoqlick tiene tres apps +18 con la misma cuenta: Cruising, Swipe y Videochat. P
 
 Neoqlick tiene tres apps +18 (Cruising, Swipe y Videochat) con la misma cuenta, y entre ellas solo comparte medidas de seguridad:
 
-- **Bloqueos:** quién bloqueó a quién y en qué app se hizo el bloqueo, para que valga en las tres.
+- **Bloqueos:** quién bloqueó a quién y en qué app se hizo el bloqueo, para que valga en las tres; y el nombre que tenía la persona bloqueada en cada app en ese momento (para que tu lista siga diciendo quién era aunque cambie de nombre).
 - **Verificación:** su estado y sus fechas, el nombre escrito en el papel y la foto, que se **guarda en privado mientras la verificación siga vigente** (solo la ve el equipo) y se borra cuando se retira o se pierde la verificación, cuando la sustituyes o cuando borras tu cuenta. Una foto rechazada se borra al momento. En Cruising y Videochat esto cambia lo que decíamos antes: la foto aprobada se borraba al revisarla.
 - **Suspensiones graves** (menores, contenido sin consentimiento, contenido ilegal): a quién, por qué, la categoría, la app donde empezó y sus fechas. Si borras tu cuenta mientras hay una vigente, guardamos **solo un hash con clave (HMAC) de tu correo**, la categoría y la fecha de fin, sin nombre, cuenta ni denuncias, durante lo que dure la suspensión o **2 años** si era permanente. Solo sirve para negar la entrada a las apps +18 con ese correo, y se borra al caducar o si aceptamos una apelación enviada a ${mail}.
 - **La vista del equipo:** los moderadores ven las denuncias y las suspensiones de una persona en las tres apps.
@@ -68,7 +68,7 @@ Neoqlick propose trois applications 18+ avec le même compte : Cruising, Swipe e
 
 Neoqlick propose trois applications 18+ (Cruising, Swipe et Videochat) avec le même compte, et ne partage entre elles que des mesures de sécurité :
 
-- **Blocages :** qui a bloqué qui et dans quelle application le blocage a été fait, pour qu'il s'applique dans les trois.
+- **Blocages :** qui a bloqué qui et dans quelle application le blocage a été fait, pour qu'il s'applique dans les trois ; et le nom que la personne bloquée avait dans chaque application à ce moment-là (pour que ta liste indique toujours qui c'était, même si elle change de nom).
 - **Vérification :** son statut et ses dates, le nom écrit sur le papier et la photo, qui est **conservée en privé tant que la vérification est valable** (seule l'équipe la voit) et supprimée quand la vérification est retirée ou perdue, quand tu la remplaces ou quand tu supprimes ton compte. Une photo refusée est supprimée immédiatement. Dans Cruising et Videochat, cela change ce que nous disions avant : une photo approuvée était supprimée une fois examinée.
 - **Suspensions graves** (mineurs, contenu non consenti, contenu illégal) : qui, pourquoi, la catégorie, l'application où elle a commencé et ses dates. Si tu supprimes ton compte alors qu'une suspension de ce type s'applique, nous conservons **uniquement un hachage à clé (HMAC) de ton e-mail**, la catégorie et la date de fin, sans nom, compte ni signalements, pendant la durée de la suspension ou **2 ans** si elle était définitive. Il ne sert qu'à refuser l'entrée aux applications 18+ avec cet e-mail, et il est supprimé à son expiration ou si nous acceptons un recours envoyé à ${mail}.
 - **La vue de l'équipe :** les modérateurs voient les signalements et les suspensions d'une personne dans les trois applications.
@@ -90,7 +90,7 @@ Neoqlick betreibt drei 18+-Apps mit demselben Konto: Cruising, Swipe und Videoch
 
 Neoqlick betreibt drei 18+-Apps (Cruising, Swipe und Videochat) mit demselben Konto und teilt zwischen ihnen nur Sicherheitsmaßnahmen:
 
-- **Sperren:** wer wen gesperrt hat und in welcher App die Sperre erfolgte, damit sie in allen dreien gilt.
+- **Sperren:** wer wen gesperrt hat und in welcher App die Sperre erfolgte, damit sie in allen dreien gilt; und welchen Namen die gesperrte Person in jeder App in diesem Moment hatte (damit deine Liste weiterhin zeigt, wer es war, auch wenn sie ihren Namen ändert).
 - **Verifizierung:** ihr Status und ihre Daten, der auf den Zettel geschriebene Name und das Foto, das **privat aufbewahrt wird, solange die Verifizierung besteht** (nur das Team sieht es) und gelöscht wird, wenn die Verifizierung zurückgezogen wird oder verloren geht, wenn du sie ersetzt oder wenn du dein Konto löschst. Ein abgelehntes Foto wird sofort gelöscht. In Cruising und Videochat ändert das, was wir früher sagten: Ein genehmigtes Foto wurde nach der Prüfung gelöscht.
 - **Schwere Sperrungen** (Minderjährige, nicht einvernehmliche Inhalte, illegale Inhalte): wer, warum, die Kategorie, die App, in der sie begann, und ihre Daten. Wenn du dein Konto löschst, während eine gilt, speichern wir **nur einen Hash mit Schlüssel (HMAC) deiner E-Mail-Adresse**, die Kategorie und das Enddatum, ohne Namen, Konto oder Meldungen, für die Dauer der Sperrung oder **2 Jahre**, wenn sie dauerhaft war. Er dient nur dazu, den Zugang zu den 18+-Apps mit dieser Adresse zu verweigern, und wird bei Ablauf gelöscht oder wenn wir einen an ${mail} gesendeten Einspruch annehmen.
 - **Die Sicht des Teams:** Moderatoren sehen die Meldungen und Sperrungen einer Person in allen drei Apps.
@@ -112,7 +112,7 @@ Neoqlick gestisce tre app 18+ con lo stesso account: Cruising, Swipe e Videochat
 
 Neoqlick gestisce tre app 18+ (Cruising, Swipe e Videochat) con lo stesso account e tra di esse condivide solo misure di sicurezza:
 
-- **Blocchi:** chi ha bloccato chi e in quale app è stato fatto il blocco, perché valga in tutte e tre.
+- **Blocchi:** chi ha bloccato chi e in quale app è stato fatto il blocco, perché valga in tutte e tre; e il nome che la persona bloccata aveva in ciascuna app in quel momento (perché il tuo elenco dica sempre chi era, anche se cambia nome).
 - **Verifica:** il suo stato e le sue date, il nome scritto sul foglio e la foto, che viene **conservata in privato finché la verifica è valida** (solo il team la vede) ed eliminata quando la verifica è ritirata o persa, quando la sostituisci o quando elimini il tuo account. Una foto rifiutata viene eliminata subito. In Cruising e Videochat questo cambia ciò che dicevamo prima: una foto approvata veniva eliminata una volta esaminata.
 - **Sospensioni gravi** (minori, contenuti non consensuali, contenuti illegali): chi, perché, la categoria, l'app in cui è iniziata e le sue date. Se elimini il tuo account mentre ne vale una, conserviamo **solo un hash con chiave (HMAC) della tua e-mail**, la categoria e la data di fine, senza nome, account né segnalazioni, per la durata della sospensione o **2 anni** se era permanente. Serve solo a negare l'ingresso alle app 18+ con quell'e-mail, ed è eliminato alla scadenza o se accettiamo un ricorso inviato a ${mail}.
 - **La vista del team:** i moderatori vedono le segnalazioni e le sospensioni di una persona nelle tre app.
@@ -134,7 +134,7 @@ A Neoqlick tem três apps 18+ com a mesma conta: Cruising, Swipe e Videochat. Pa
 
 A Neoqlick tem três apps 18+ (Cruising, Swipe e Videochat) com a mesma conta e partilha entre elas apenas medidas de segurança:
 
-- **Bloqueios:** quem bloqueou quem e em que app foi feito o bloqueio, para que valha nas três.
+- **Bloqueios:** quem bloqueou quem e em que app foi feito o bloqueio, para que valha nas três; e o nome que a pessoa bloqueada tinha em cada app nesse momento (para que a tua lista continue a dizer quem era, mesmo que mude de nome).
 - **Verificação:** o seu estado e as suas datas, o nome escrito no papel e a foto, que é **guardada em privado enquanto a verificação se mantiver** (só a equipa a vê) e eliminada quando a verificação é retirada ou perdida, quando a substituis ou quando eliminas a tua conta. Uma foto rejeitada é eliminada de imediato. No Cruising e no Videochat isto muda o que dizíamos antes: uma foto aprovada era eliminada depois de revista.
 - **Suspensões graves** (menores, conteúdo sem consentimento, conteúdo ilegal): a quem, porquê, a categoria, a app onde começou e as suas datas. Se eliminares a tua conta enquanto houver uma em vigor, guardamos **apenas um hash com chave (HMAC) do teu e-mail**, a categoria e a data de fim, sem nome, conta nem denúncias, durante o tempo da suspensão ou **2 anos** se era permanente. Serve apenas para recusar a entrada nas apps 18+ com esse e-mail, e é eliminado ao caducar ou se aceitarmos um recurso enviado para ${mail}.
 - **A vista da equipa:** os moderadores veem as denúncias e as suspensões de uma pessoa nas três apps.

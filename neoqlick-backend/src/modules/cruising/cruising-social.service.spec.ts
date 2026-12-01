@@ -66,6 +66,8 @@ function build() {
   const repo = {
     findProfile: vi.fn().mockResolvedValue(profile()),
     findProfileByNickname: vi.fn().mockResolvedValue(other()),
+    blockedByKeptName: vi.fn().mockResolvedValue(null),
+    blockKeptName: vi.fn().mockResolvedValue(false),
     hiddenIds: vi.fn().mockResolvedValue([]),
     isBlockedBetween: vi.fn().mockResolvedValue(false),
     liveReviewsBy: vi.fn().mockResolvedValue([]),
@@ -734,8 +736,12 @@ describe('CruisingSocialService', () => {
       t.repo.isBlockedBetween.mockResolvedValue(true);
       await t.service.deleteConversation(ME, CONVERSATION);
       expect(t.repo.deleteConversation).toHaveBeenCalledWith(CONVERSATION);
+      t.repo.findProfile.mockImplementation(async (id: string) =>
+        id === OTHER ? other() : profile(),
+      );
       await t.service.blockConversation(ME, CONVERSATION);
-      expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING');
+      // The partner's nickname, as the conversation showed it, is the name the list keeps.
+      expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING', SECRET_NICKNAME);
     });
 
     it('a message the store refuses (blocked or gone since it was opened) is a 404', async () => {
@@ -808,13 +814,17 @@ describe('CruisingSocialService', () => {
 
     it('blocking from a conversation blocks the other person', async () => {
       t.repo.findConversation.mockResolvedValue(conversation({ userAId: OTHER, userBId: ME }));
+      t.repo.findProfile.mockImplementation(async (id: string) =>
+        id === OTHER ? other() : profile(),
+      );
       await t.service.blockConversation(ME, CONVERSATION);
-      expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING');
+      // The partner's nickname, as the conversation showed it, is the name the list keeps.
+      expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING', SECRET_NICKNAME);
     });
 
-    it('blocks a person by nickname', async () => {
+    it('blocks a person by nickname, keeping the nickname they were looking at', async () => {
       await t.service.block(ME, SECRET_NICKNAME);
-      expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING');
+      expect(t.safety.block).toHaveBeenCalledWith(ME, OTHER, 'CRUISING', SECRET_NICKNAME);
     });
 
     it('does not block an unknown person or myself', async () => {
@@ -846,6 +856,23 @@ describe('CruisingSocialService', () => {
       );
       t.repo.findProfileByNickname.mockResolvedValue(null);
       await expect(t.service.unblock(ME, 'nobody')).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('lifts by the name the block kept, before any current name', async () => {
+      t.repo.blockedByKeptName.mockResolvedValue('kept-person');
+      await t.service.unblock(ME, 'old_name');
+      expect(t.repo.blockedByKeptName).toHaveBeenCalledWith(ME, 'old_name');
+      expect(t.safety.unblock).toHaveBeenCalledWith(ME, 'kept-person');
+      expect(t.repo.findProfileByNickname).not.toHaveBeenCalled();
+    });
+
+    it('lifts by the current name only a block that kept none', async () => {
+      t.repo.blockKeptName.mockResolvedValue(true);
+      await expect(t.service.unblock(ME, SECRET_NICKNAME)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(t.repo.blockKeptName).toHaveBeenCalledWith(ME, OTHER);
+      expect(t.safety.unblock).not.toHaveBeenCalled();
     });
   });
 

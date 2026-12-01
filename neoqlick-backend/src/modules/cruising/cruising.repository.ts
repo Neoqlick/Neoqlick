@@ -21,6 +21,7 @@ import type {
   ProfileSuspension,
 } from '../adult/adult-app-store.js';
 import { lockPair } from '../adult/pair-lock.js';
+import { nameAtBlock } from '../adult/adult.rules.js';
 import { conversationPair, roundRating, type Bbox } from './cruising.rules.js';
 import type { SpotTag } from './cruising-insights.rules.js';
 import { ADMIN_LIST_LIMIT, MAX_LIST_ROWS, MESSAGES_PAGE } from './cruising.schemas.js';
@@ -992,10 +993,25 @@ export class CruisingRepository implements AdultAppStore {
    * Blocks `blockedId` for `blockerId` and deletes the conversation between them and the private
    * albums they shared with each other (decision 99), inside the shared block's transaction.
    */
-  async applyBlock(db: Db, blockerId: string, blockedId: string, sourceApp: AdultApp) {
+  async applyBlock(
+    db: Db,
+    blockerId: string,
+    blockedId: string,
+    sourceApp: AdultApp,
+    shownName?: string | null,
+  ) {
+    const profile = await db.cruisingProfile.findUnique({
+      where: { userId: blockedId },
+      select: { nickname: true },
+    });
     await db.cruisingBlock.upsert({
       where: { blockerId_blockedId: { blockerId, blockedId } },
-      create: { blockerId, blockedId, sourceApp },
+      create: {
+        blockerId,
+        blockedId,
+        sourceApp,
+        nameAtBlock: nameAtBlock(profile?.nickname, shownName),
+      },
       update: {},
     });
     await this.clearBetween(db, blockerId, blockedId);
@@ -1007,6 +1023,27 @@ export class CruisingRepository implements AdultAppStore {
     await db.cruisingAlbumGrant.deleteMany({
       where: { ownerId: { in: [userAId, userBId] }, granteeId: { in: [userAId, userBId] } },
     });
+  }
+
+  /** Who `blockerId` blocked while they were named `name` here: the latest such block. */
+  async blockedByKeptName(blockerId: string, name: string): Promise<string | null> {
+    const row = await this.prisma.cruisingBlock.findFirst({
+      where: { blockerId, nameAtBlock: name },
+      orderBy: [{ createdAt: 'desc' }, { blockedId: 'desc' }],
+      select: { blockedId: true },
+    });
+    return row?.blockedId ?? null;
+  }
+
+  /**
+   * Whether my Cruising row of the block of `blockedId` kept a name (then only that name lifts it).
+   * An older row, or no row here at all, kept none: the current name lifts it.
+   */
+  async blockKeptName(blockerId: string, blockedId: string): Promise<boolean> {
+    const count = await this.prisma.cruisingBlock.count({
+      where: { blockerId, blockedId, nameAtBlock: { not: null } },
+    });
+    return count > 0;
   }
 
   async removeBlock(db: Db, blockerId: string, blockedId: string): Promise<boolean> {
@@ -1136,7 +1173,7 @@ export class CruisingRepository implements AdultAppStore {
     return this.prisma.cruisingBlock.findMany({
       where: { blockerId: userId },
       orderBy: { createdAt: 'desc' },
-      select: { blockedId: true, sourceApp: true, createdAt: true },
+      select: { blockedId: true, sourceApp: true, createdAt: true, nameAtBlock: true },
     });
   }
 
