@@ -13,11 +13,12 @@ import {
   type CruisingSpotPublic,
   type CruisingStatus,
 } from '@/lib/api/cruising';
-import { CHECK_IN_HOURS, memberHref } from '@/lib/cruising';
+import { CHECK_IN_HOURS } from '@/lib/cruising';
 import { formatDateTime } from '@/lib/format';
 import styles from './Cruising.module.css';
 import { MemberName } from './MemberName';
 import { TimerPanel } from './TimerPanel';
+import { MemberLink } from '@/components/cruising/MemberLink';
 
 type SpotPresenceProps = { locale: AppLocale; spot: CruisingSpotPublic; status: CruisingStatus };
 
@@ -60,9 +61,9 @@ export async function SpotPresence({ locale, spot, status }: SpotPresenceProps) 
                 {presence.members.map((member) => (
                   <li key={member.nickname}>
                     <MemberName locale={locale} member={member}>
-                      <Link href={memberHref(member.nickname)} className={adult.inlineLink}>
+                      <MemberLink nickname={member.nickname} className={adult.inlineLink}>
                         {member.nickname}
-                      </Link>
+                      </MemberLink>
                     </MemberName>
                   </li>
                 ))}

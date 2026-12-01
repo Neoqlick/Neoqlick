@@ -216,3 +216,166 @@ describe('proxy: Content Security Policy (architecture 6.4)', () => {
     expect(nonces[0]).not.toBe(nonces[1]);
   });
 });
+
+describe("proxy: a member's profile is at <app host>/<username> (architecture 4.2)", () => {
+  const cruising = 'cruising.neoqlick.com';
+  const rewrite = (response: Response) => response.headers.get('x-middleware-rewrite');
+
+  /** A session that needs no refresh: the access token's `exp` is far away. */
+  const token = `x.${Buffer.from(JSON.stringify({ exp: 4_000_000_000 })).toString('base64url')}.x`;
+
+  /** A visit by someone signed in (or not), with a language, as a browser sends it. */
+  function visitAs(
+    path: string,
+    { language = 'en', cookie = '', signedIn = true, dest = 'document' } = {},
+    host = cruising,
+  ) {
+    const cookies = [signedIn ? `cq_at=${token}` : '', cookie].filter(Boolean).join('; ');
+    return proxy(
+      new NextRequest(`http://${host}${path}`, {
+        headers: {
+          host,
+          'accept-language': language,
+          ...(dest ? { 'sec-fetch-dest': dest } : {}),
+          cookie: cookies,
+        },
+      }),
+    );
+  }
+
+  it('serves /username as the profile route, in the language the host chooses', async () => {
+    expect(rewrite(await visitAs('/pepe_88'))).toContain('/en/cruising/members/pepe_88');
+    // Accept-Language, as the host's other addresses decide it ...
+    const french = await visitAs('/pepe_88', { language: 'fr-FR,fr;q=0.9' });
+    expect(rewrite(french)).toContain('/fr/cruising/members/pepe_88');
+    // ... and the language cookie wins over it.
+    const cookie = await visitAs('/pepe_88', {
+      language: 'fr-FR,fr;q=0.9',
+      cookie: 'NEXT_LOCALE=pt',
+    });
+    expect(rewrite(cookie)).toContain('/pt/cruising/members/pepe_88');
+  });
+
+  it('keeps the query on the rewrite and answers no redirect', async () => {
+    const response = await visitAs('/pepe_88?from=wink');
+    expect(response.headers.get('location')).toBeNull();
+    expect(rewrite(response)).toContain('/en/cruising/members/pepe_88?from=wink');
+  });
+
+  it('sends a signed-out visitor to sign in, as the members page always did', async () => {
+    const response = await visitAs('/pepe_88', { signedIn: false });
+    const location = new URL(response.headers.get('location')!);
+    expect(location.pathname).toBe('/en/login');
+    // The way back is the route's address, which the old-address rule sends on to /pepe_88.
+    expect(location.searchParams.get('next')).toBe('/en/cruising/members/pepe_88');
+    const back = await visitAs('/en/cruising/members/pepe_88');
+    expect(back.status).toBe(308);
+    expect(back.headers.get('location')).toBe(`http://${cruising}/pepe_88`);
+  });
+
+  it('sends the old addresses to the short one for every language, query kept (308)', async () => {
+    for (const path of [
+      '/en/members/pepe_88',
+      '/es/members/pepe_88/',
+      '/fr/cruising/members/pepe_88',
+      '/pt/cruising/members/PEPE_88',
+    ]) {
+      const response = await visitAs(`${path}?x=1`);
+      expect(response.status, path).toBe(308);
+      expect(response.headers.get('location'), path).toBe(`http://${cruising}/pepe_88?x=1`);
+    }
+  });
+
+  it('sends upper case and a trailing slash to the one lower-case address (308)', async () => {
+    for (const path of ['/Pepe_88', '/PEPE_88/', '/pepe_88/']) {
+      const response = await visitAs(`${path}?x=1`);
+      expect(response.status, path).toBe(308);
+      expect(response.headers.get('location'), path).toBe(`http://${cruising}/pepe_88?x=1`);
+    }
+  });
+
+  it('answers a name nobody has like any other: the page decides, the proxy knows nothing', async () => {
+    const taken = await visitAs('/pepe_88');
+    const nobody = await visitAs('/nobody_9');
+    expect(nobody.status).toBe(taken.status);
+    expect(rewrite(nobody)).toContain('/en/cruising/members/nobody_9');
+  });
+
+  it('keeps the page when the name is a page address, and the old address of such a profile', async () => {
+    for (const page of ['/map', '/spots', '/login', '/notifications', '/members', '/robots']) {
+      expect(rewrite(await visitAs(page)) ?? '', page).not.toContain('/members/');
+    }
+    // /map is the page: its address is the language redirect it has always had.
+    expect((await visitAs('/map')).headers.get('location')).toBe(`http://${cruising}/en/map`);
+    // An account that has such a name keeps its profile at the old address: no redirect.
+    const old = await visitAs('/es/members/map');
+    expect(old.headers.get('location')).toBeNull();
+    expect(rewrite(old)).toContain('/es/cruising/members/map');
+  });
+
+  it('turns the language switcher’s /{locale}/name into the language cookie and /name (307)', async () => {
+    const response = await visitAs('/fr/pepe_88?x=1');
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(`http://${cruising}/pepe_88?x=1`);
+    expect(response.headers.get('set-cookie')).toMatch(/^NEXT_LOCALE=fr;/);
+    // A page of the app is not a name.
+    const page = await visitAs('/fr/map');
+    expect(page.headers.get('location')).toBeNull();
+    expect(rewrite(page)).toContain('/fr/cruising/map');
+  });
+
+  it('keeps the language of an address only for a person opening it, never for a prefetch', async () => {
+    for (const path of ['/fr/pepe_88', '/es/members/pepe_88']) {
+      const document = await visitAs(path);
+      expect(document.headers.get('set-cookie'), path).toMatch(/^NEXT_LOCALE=(fr|es);/);
+      expect(document.headers.get('set-cookie'), path).not.toMatch(/Max-Age|Expires/i);
+      const direct = await visitAs(path, { dest: '' });
+      expect(direct.headers.get('set-cookie'), path).toMatch(/^NEXT_LOCALE=/);
+      const fetched = await visitAs(path, { dest: 'empty' });
+      expect(fetched.status, path).toBeGreaterThanOrEqual(300);
+      expect(fetched.headers.get('set-cookie'), path).toBeNull();
+    }
+  });
+
+  it('never lets a redirect of the feature be cached, and keeps profiles out of search', async () => {
+    for (const path of ['/fr/pepe_88', '/es/members/pepe_88', '/Pepe_88']) {
+      const response = await visitAs(path);
+      expect(response.headers.get('cache-control'), path).toBe('no-store');
+      expect(response.headers.get('x-robots-tag'), path).toBe('noindex, nofollow');
+    }
+    expect((await visitAs('/pepe_88')).headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    expect((await visitAs('/pepe_88', { signedIn: false })).headers.get('x-robots-tag')).toBe(
+      'noindex, nofollow',
+    );
+    expect((await visitAs('/en/map')).headers.get('x-robots-tag')).toBeNull();
+  });
+
+  it('leaves what is not a name alone: other characters, lengths and deeper paths', async () => {
+    for (const path of ['/pe', '/a-b-c', '/pepe%2088', `/${'a'.repeat(21)}`, '/pepe_88/photos']) {
+      const response = await visitAs(path);
+      expect(`${response.headers.get('location')} ${rewrite(response)}`, path).not.toContain(
+        '/members/',
+      );
+    }
+  });
+
+  it('is the app host only: the portal, the account host and the other apps have no such address', async () => {
+    for (const host of ['neoqlick.com', 'account.neoqlick.com', 'swipe.neoqlick.com']) {
+      const response = await visitAs('/pepe_88', {}, host);
+      expect(response.headers.get('location'), host).toMatch(/\/en\/pepe_88$/);
+    }
+  });
+
+  it('does not loop, and the matcher lets names through', async () => {
+    const target = new URL((await visitAs('/en/members/pepe_88')).headers.get('location')!);
+    const served = await visitAs(target.pathname);
+    expect(served.headers.get('location')).toBeNull();
+    const { config } = await import('./proxy');
+    const matcher = new RegExp(`^${config.matcher[0]}$`);
+    for (const path of ['/pepe_88', '/apiary', '/nextdoor', '/en/members/ana', '/map']) {
+      expect(matcher.test(path), path).toBe(true);
+    }
+    const out = ['/api/stats', '/api', '/_next/static/x', '/robots.txt', '/en/cruising/api/media'];
+    for (const path of out) expect(matcher.test(path), path).toBe(false);
+  });
+});

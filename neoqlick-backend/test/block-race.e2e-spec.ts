@@ -6,7 +6,6 @@ import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { AdultSafetyService } from '../src/modules/adult/adult-safety.service.js';
@@ -25,6 +24,12 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 const tag = randomUUID().slice(0, 6);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const HOUR = 60 * 60 * 1000;
+/** How long a barrier of the tests waits before it fails with the state of the locks. */
+const BARRIER_MS = 4_000;
+
+/** What an attempt threw, or its value when it was not refused (the tests assert on it). */
+const refusal = (result: PromiseSettledResult<unknown>) =>
+  result.status === 'rejected' ? result.reason : `fulfilled: ${JSON.stringify(result.value)}`;
 
 type Person = {
   id: string;
@@ -52,6 +57,8 @@ describe('a block and a match at the same instant (e2e)', () => {
   let album: CruisingAlbumService;
   let cruisingVersion: string;
   let made = 0;
+  /** Marks this file's database sessions, so other runs on the same server never count. */
+  const appName = `block-race-${tag}`;
   const sent: MailMessage[] = [];
 
   const server = () => app.getHttpServer();
@@ -170,29 +177,104 @@ describe('a block and a match at the same instant (e2e)', () => {
     });
   }
 
+  /** Tells which pair locks are held or awaited, for the messages of a barrier that gave up. */
+  async function lockState(): Promise<string> {
+    const rows = await prisma.$queryRaw<
+      Array<{ pid: number; granted: boolean; application_name: string; state: string | null }>
+    >`
+      SELECT l.pid, l.granted, a.application_name, a.state
+      FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+      WHERE l.locktype = 'advisory'
+        AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())
+      ORDER BY l.granted DESC, l.pid`;
+    return JSON.stringify(rows.map((r) => ({ ...r, own: r.application_name === appName })));
+  }
+
+  /** Advisory locks (the pair locks) that sessions of THIS test file wait for right now. */
+  async function ownLockWaiters(): Promise<number> {
+    const rows = await prisma.$queryRaw<Array<{ n: bigint }>>`
+      SELECT count(*) AS n FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+      WHERE l.locktype = 'advisory' AND NOT l.granted AND a.application_name = ${appName}
+        AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())`;
+    return Number(rows[0]?.n ?? 0);
+  }
+
   /**
-   * Holds `blocks` blocks' transactions open for `ms`, after every app applied them (so the lock is
-   * held). `held` resolves once all of them hold it: what happens after that waits for the commit.
+   * Runs `blocks` (each a call of the shared safety's `block`) and keeps their transactions, and so
+   * the pair locks, open until every one of `attempts` is waiting for a pair lock or already over;
+   * only then do the blocks commit. What the attempts meet is therefore the committed block, in
+   * every run: the only clock is the limit after which the barrier gives up. A barrier that cannot be met fails with
+   * what it waited for and the state of the locks.
    */
-  function slowBlock(ms: number, blocks = 1) {
-    // The store the shared safety itself holds (the module may build its own repository instances).
+  async function duringBlocks(
+    blocks: Array<() => Promise<unknown>>,
+    attempts: Array<() => PromiseLike<unknown>>,
+  ): Promise<PromiseSettledResult<unknown>[]> {
     const store = safety.stores.VIDEOCHAT;
     const original = store.applyBlock.bind(store);
     let open = 0;
-    const waiting: Array<() => void> = [];
-    const held = new Promise<void>((resolve) => waiting.push(resolve));
+    let over = 0;
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
     const spy = vi
       .spyOn(store, 'applyBlock')
       .mockImplementation(async (...args: Parameters<typeof original>) => {
         await original(...args);
         open += 1;
-        if (open >= blocks) for (const resolve of waiting) resolve();
-        await sleep(ms);
+        await released;
       });
-    return { held, restore: () => spy.mockRestore() };
+    let blocksFailed: unknown;
+    let pending: Promise<unknown> = Promise.resolve();
+    const blocking = Promise.all(blocks.map((start) => start()));
+    blocking.catch((error: unknown) => (blocksFailed = error));
+    const deadline = Date.now() + BARRIER_MS;
+    const giveUp = async (waitingFor: string): Promise<never> => {
+      throw new Error(
+        `block-race barrier: waited ${BARRIER_MS} ms for ${waitingFor}; ` +
+          `blocks holding their lock: ${open}/${blocks.length}; ` +
+          `attempts over: ${over}/${attempts.length}; ` +
+          `own sessions waiting for a pair lock: ${await ownLockWaiters()}; ` +
+          `advisory locks (whole database): ${await lockState()}`,
+      );
+    };
+    try {
+      while (open < blocks.length) {
+        if (blocksFailed) throw blocksFailed;
+        if (Date.now() > deadline) await giveUp('the blocks to hold their pair locks');
+        await sleep(5);
+      }
+      // A supertest request starts when something awaits it: await every attempt right here.
+      const running = attempts.map((attempt) => (async () => attempt())());
+      const settled = Promise.allSettled(running);
+      pending = settled;
+      for (const run of running) {
+        void run.then(
+          () => (over += 1),
+          () => (over += 1),
+        );
+      }
+      while (over < running.length && (await ownLockWaiters()) < running.length - over) {
+        if (Date.now() > deadline) await giveUp('every attempt to wait for a pair lock or end');
+        await sleep(5);
+      }
+      release();
+      const results = await settled;
+      await blocking;
+      return results;
+    } finally {
+      release();
+      spy.mockRestore();
+      // Nothing of this barrier is left open for the next one, also when it gave up.
+      await Promise.allSettled([blocking, pending]);
+    }
   }
 
   beforeAll(async () => {
+    const url = new URL(process.env.DATABASE_URL ?? '');
+    url.searchParams.set('application_name', appName);
+    process.env.DATABASE_URL = url.toString();
+    // Imported now, not above: the module reads the environment when it is loaded.
+    const { AppModule } = await import('../src/app.module.js');
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);
@@ -229,13 +311,11 @@ describe('a block and a match at the same instant (e2e)', () => {
       const d = await member('Dan');
       expect(await swipeRepository.createMatch(c.id, d.id)).not.toBeNull();
 
-      const slow = slowBlock(500);
-      const blocking = safety.block(a.id, b.id, 'SWIPE');
-      await slow.held;
-      const created = await swipeRepository.createMatch(a.id, b.id);
-      await blocking;
-      slow.restore();
-      expect(created).toBeNull();
+      const [created] = await duringBlocks(
+        [() => safety.block(a.id, b.id, 'SWIPE')],
+        [() => swipeRepository.createMatch(a.id, b.id)],
+      );
+      expect(created).toEqual({ status: 'fulfilled', value: null });
       expect((await tiesBetween(a, b)).matches).toBe(0);
     });
 
@@ -255,16 +335,19 @@ describe('a block and a match at the same instant (e2e)', () => {
         .send({ text: 'hola' })
         .expect(201);
 
-      const slow = slowBlock(500);
-      const blocking = safety.block(b.id, a.id, 'SWIPE');
-      await slow.held;
-      const res = await request(server())
-        .post(`/v1/swipe/matches/${match.id}/messages`)
-        .set(a.auth)
-        .send({ text: 'hola' });
-      await blocking;
-      slow.restore();
-      expect(res.status).toBe(404);
+      const [sent404] = await duringBlocks(
+        [() => safety.block(b.id, a.id, 'SWIPE')],
+        [
+          () =>
+            request(server())
+              .post(`/v1/swipe/matches/${match.id}/messages`)
+              .set(a.auth)
+              .send({ text: 'hola' }),
+        ],
+      );
+      expect(sent404?.status === 'fulfilled' && (sent404.value as { status: number }).status).toBe(
+        404,
+      );
       expect(await prisma.swipeMessage.count({ where: { matchId: match.id } })).toBe(0);
     });
 
@@ -273,13 +356,13 @@ describe('a block and a match at the same instant (e2e)', () => {
       const b = await member('Bea');
       const [userAId, userBId] = pair(a, b);
       const match = await prisma.swipeMatch.create({ data: { userAId, userBId } });
-      const slow = slowBlock(300);
-      const blocking = safety.block(b.id, a.id, 'SWIPE');
-      await slow.held;
-      const res = await request(server()).delete(`/v1/swipe/matches/${match.id}`).set(a.auth);
-      await blocking;
-      slow.restore();
-      expect([204, 404]).toContain(res.status);
+      const [left] = await duringBlocks(
+        [() => safety.block(b.id, a.id, 'SWIPE')],
+        [() => request(server()).delete(`/v1/swipe/matches/${match.id}`).set(a.auth)],
+      );
+      expect([204, 404]).toContain(
+        left?.status === 'fulfilled' ? (left.value as { status: number }).status : 0,
+      );
       expect((await tiesBetween(a, b)).matches).toBe(0);
     });
 
@@ -300,23 +383,18 @@ describe('a block and a match at the same instant (e2e)', () => {
         created: true,
       });
 
-      const slow = slowBlock(500, 2);
-      const blocking = Promise.all([
-        safety.block(a.id, b.id, 'CRUISING'),
-        safety.block(c.id, d.id, 'CRUISING'),
-      ]);
-      await slow.held;
-      const attempts = await Promise.allSettled([
-        album.share(b.id, a.name),
-        album.share(a.id, b.name),
-        cruising.openConversation(d.id, c.name),
-        cruising.openConversation(c.id, d.name),
-      ]);
-      await blocking;
-      slow.restore();
+      const attempts = await duringBlocks(
+        [() => safety.block(a.id, b.id, 'CRUISING'), () => safety.block(c.id, d.id, 'CRUISING')],
+        [
+          () => album.share(b.id, a.name),
+          () => album.share(a.id, b.name),
+          () => cruising.openConversation(d.id, c.name),
+          () => cruising.openConversation(c.id, d.name),
+        ],
+      );
       for (const attempt of attempts) {
         expect(attempt.status).toBe('rejected');
-        expect((attempt as PromiseRejectedResult).reason).toBeInstanceOf(NotFoundException);
+        expect(refusal(attempt)).toBeInstanceOf(NotFoundException);
       }
       expect(await tiesBetween(a, b)).toMatchObject({ conversations: 0, grants: 0 });
       expect(await tiesBetween(c, d)).toMatchObject({ conversations: 0, grants: 0 });
@@ -336,18 +414,13 @@ describe('a block and a match at the same instant (e2e)', () => {
       await expect(winks.wink(c.id, d.name)).resolves.toBeUndefined();
       expect(await prisma.cruisingWink.count({ where: { senderId: c.id } })).toBe(1);
 
-      const slow = slowBlock(500);
-      const blocking = safety.block(a.id, b.id, 'CRUISING');
-      await slow.held;
-      const attempts = await Promise.allSettled([
-        cruising.sendMessage(b.id, conversation.id, 'hola'),
-        winks.wink(b.id, a.name),
-      ]);
-      await blocking;
-      slow.restore();
+      const attempts = await duringBlocks(
+        [() => safety.block(a.id, b.id, 'CRUISING')],
+        [() => cruising.sendMessage(b.id, conversation.id, 'hola'), () => winks.wink(b.id, a.name)],
+      );
       for (const attempt of attempts) {
         expect(attempt.status).toBe('rejected');
-        expect((attempt as PromiseRejectedResult).reason).toBeInstanceOf(NotFoundException);
+        expect(refusal(attempt)).toBeInstanceOf(NotFoundException);
       }
       expect(
         await prisma.cruisingMessage.count({ where: { conversationId: conversation.id } }),
@@ -365,13 +438,11 @@ describe('a block and a match at the same instant (e2e)', () => {
       await prisma.videochatLike.create({ data: { fromId: c.id, toId: d.id } });
       expect(await videochatRepository.like(d.id, c.id)).toBe(true);
 
-      const slow = slowBlock(500);
-      const blocking = safety.block(a.id, b.id, 'VIDEOCHAT');
-      await slow.held;
-      const mutual = await videochatRepository.like(b.id, a.id);
-      await blocking;
-      slow.restore();
-      expect(mutual).toBe(false);
+      const [mutual] = await duringBlocks(
+        [() => safety.block(a.id, b.id, 'VIDEOCHAT')],
+        [() => videochatRepository.like(b.id, a.id)],
+      );
+      expect(mutual).toEqual({ status: 'fulfilled', value: false });
       expect((await tiesBetween(a, b)).likes).toBe(0);
     });
   });
