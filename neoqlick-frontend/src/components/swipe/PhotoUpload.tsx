@@ -57,8 +57,9 @@ export function PhotoUpload({
       form.set('consent', consent ? 'on' : '');
       const result = await action(form);
       if (result.ok) {
-        setMessage({ ok: true, text: sentLabel });
+        // Emptying the form clears the message: the answer is written after it.
         pick(undefined);
+        setMessage({ ok: true, text: sentLabel });
         setConsent(false);
         if (input.current) input.current.value = '';
         router.refresh();

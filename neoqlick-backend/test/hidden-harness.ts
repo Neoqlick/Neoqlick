@@ -237,6 +237,8 @@ export async function bootHidden() {
     uploader,
     close: async () => {
       await h.prisma.swipeTakedown.deleteMany({ where: { email: victim } });
+      // Images blocked by this run would refuse other specs' images.
+      await h.prisma.swipeBlockedHash.deleteMany({ where: { createdAt: { gte: startedAt } } });
       // The people of this run go with their photos: PENDING ones left behind would fill the team's queue.
       await h.prisma.user.deleteMany({
         where: { email: { startsWith: 'e2e-votes-' }, createdAt: { gte: startedAt } },

@@ -15,6 +15,8 @@ const GENERIC = 'You cannot add photos right now';
  * only gives the badge, content is looked at when it is reported. One test per row of the cases
  * table and per point B1 to B8 of the design; the races are in `swipe-at-once-race`.
  */
+const batch = (live: number) => ({ live, hidden: 0, storageKeys: [], rejectedOwners: [] });
+
 describe('Swipe: photos published at once (e2e)', () => {
   let h: Hidden;
   let pool: Image[] = [];
@@ -260,7 +262,6 @@ describe('Swipe: photos published at once (e2e)', () => {
     });
 
     it('goes on batch after batch until none is left, and stops when a batch settles nothing', async () => {
-      const batch = (live: number) => ({ live, hidden: 0, storageKeys: [], rejectedOwners: [] });
       const spy = vi
         .spyOn(h.photoStore, 'settlePending')
         .mockResolvedValueOnce(batch(200))

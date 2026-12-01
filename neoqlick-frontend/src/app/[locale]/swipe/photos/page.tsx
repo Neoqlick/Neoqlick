@@ -56,6 +56,9 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 type PageProps = { params: Promise<{ locale: string }> };
 
+/** The API's own reason (the team writes the rest): said in the person's language. */
+const REFUSED_IMAGE = 'This image was removed from Swipe and cannot be uploaded';
+
 /** My profile, my photos (published at once) and the optional Verified badge. */
 export default async function SwipePhotosPage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
@@ -92,7 +95,11 @@ export default async function SwipePhotosPage({ params }: PageProps) {
           <span className={`${styles.status} ${styles[`status${photo.status}`] ?? ''}`}>
             {t(`photos.status.${photo.status}`)}
           </span>
-          {photo.rejectReason ? <span className={styles.hint}>{photo.rejectReason}</span> : null}
+          {photo.rejectReason ? (
+            <span className={styles.hint}>
+              {photo.rejectReason === REFUSED_IMAGE ? t('upload.blocked') : photo.rejectReason}
+            </span>
+          ) : null}
           <span className={styles.hint}>
             <code>{photo.ref}</code> · {formatDate(photo.createdAt, locale)}
           </span>
