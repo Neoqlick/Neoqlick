@@ -710,6 +710,7 @@
       "optional": "optional",
       "country": "Land",
       "countryNone": "Nicht angezeigt",
+      "lookingForCount": "{count} von {max} ausgewählt",
       "lookingFor": "Sucht",
       "showAge": "Mein Alter anzeigen",
       "showAgeHint": "Mitglieder, die dein Profil öffnen, sehen dein Alter. Nur dein Geburtsjahr wird gespeichert, für den Altersfilter. Dein vollständiges Geburtsdatum wird nie gespeichert oder angezeigt.",
@@ -749,7 +750,7 @@
       "blockOtherApp": "Ein Mitglied einer anderen 18+-App",
       "sectionsLabel": "Profilbereiche",
       "sections": {
-        "profile": "Profil",
+        "profile": "Profil bearbeiten",
         "verification": "Verifizierung",
         "notifications": "Benachrichtigungen",
         "safety": "Sicherheit",
@@ -757,7 +758,7 @@
         "media": "Fotos und Videos"
       },
       "previewTitle": "So sehen dich andere",
-      "completeTitle": "Profil-Vollständigkeit",
+      "completeTitle": "Vervollständige dein Profil",
       "completeValue": "{done} von {total} erledigt",
       "missingLead": "Es fehlt:",
       "gaps": {
@@ -773,7 +774,7 @@
       "accountSettings": "Kontoeinstellungen",
       "needUsername": "Du brauchst einen Benutzernamen, um einzuchecken, Orte zu bewerten und anderen Mitgliedern zu schreiben: Wähle ihn im <link>Profil deines Kontos</link>.",
       "overview": "Übersicht",
-      "sectionsTitle": "Deine Bereiche",
+      "sectionsTitle": "Deine Einstellungen",
       "detailsTitle": "Deine Angaben",
       "sectionLeads": {
         "profile": "Deine Bio, wonach du suchst, ob dein Alter sichtbar ist und die Sprache deiner E-Mails.",

@@ -710,6 +710,7 @@
       "optional": "facultatif",
       "country": "Pays",
       "countryNone": "Non affiché",
+      "lookingForCount": "{count} sur {max} choisis",
       "lookingFor": "Je cherche",
       "showAge": "Afficher mon âge",
       "showAgeHint": "Les membres qui ouvrent ton profil voient ton âge. Seule ton année de naissance est conservée, pour le filtre d’âge. Ta date de naissance complète n’est jamais enregistrée ni affichée.",
@@ -749,7 +750,7 @@
       "blockOtherApp": "Un membre d’une autre application 18+",
       "sectionsLabel": "Sections du profil",
       "sections": {
-        "profile": "Profil",
+        "profile": "Modifier le profil",
         "verification": "Vérification",
         "notifications": "Notifications",
         "safety": "Sécurité",
@@ -757,7 +758,7 @@
         "media": "Photos et vidéos"
       },
       "previewTitle": "Comment les autres te voient",
-      "completeTitle": "Profil complété",
+      "completeTitle": "Complète ton profil",
       "completeValue": "{done} sur {total} faits",
       "missingLead": "Il manque :",
       "gaps": {
@@ -773,7 +774,7 @@
       "accountSettings": "Paramètres du compte",
       "needUsername": "Il te faut un nom d’utilisateur pour signaler ta présence, donner ton avis sur des lieux et écrire à d’autres membres : choisis-le dans <link>le profil de ton compte</link>.",
       "overview": "Aperçu",
-      "sectionsTitle": "Tes sections",
+      "sectionsTitle": "Tes réglages",
       "detailsTitle": "Tes informations",
       "sectionLeads": {
         "profile": "Ta bio, ce que tu cherches, si ton âge s’affiche et la langue de tes e-mails.",

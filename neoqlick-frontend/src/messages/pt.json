@@ -710,6 +710,7 @@
       "optional": "opcional",
       "country": "País",
       "countryNone": "Não mostrado",
+      "lookingForCount": "{count} de {max} escolhidos",
       "lookingFor": "À procura de",
       "showAge": "Mostrar a minha idade",
       "showAgeHint": "Os membros que abrem o teu perfil veem a tua idade. Só se guarda o teu ano de nascimento, para o filtro de idade. A data de nascimento completa nunca é guardada nem mostrada.",
@@ -749,7 +750,7 @@
       "blockOtherApp": "Um membro de outra app 18+",
       "sectionsLabel": "Secções do perfil",
       "sections": {
-        "profile": "Perfil",
+        "profile": "Editar perfil",
         "verification": "Verificação",
         "notifications": "Notificações",
         "safety": "Segurança",
@@ -757,7 +758,7 @@
         "media": "Fotos e vídeos"
       },
       "previewTitle": "Como os outros te veem",
-      "completeTitle": "Perfil completo",
+      "completeTitle": "Completa o teu perfil",
       "completeValue": "{done} de {total} feitos",
       "missingLead": "Falta:",
       "gaps": {
@@ -773,7 +774,7 @@
       "accountSettings": "Definições da conta",
       "needUsername": "Precisas de um nome de utilizador para fazer check-in, avaliar locais e escrever a outros membros: escolhe-o no <link>perfil da tua conta</link>.",
       "overview": "Resumo",
-      "sectionsTitle": "As tuas secções",
+      "sectionsTitle": "As tuas definições",
       "detailsTitle": "Os teus dados",
       "sectionLeads": {
         "profile": "A tua bio, o que procuras, se a tua idade se vê e o idioma dos teus e-mails.",

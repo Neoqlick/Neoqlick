@@ -10,7 +10,7 @@ vi.mock('next-intl/server', () => ({
     Object.assign(
       (key: string, values?: Record<string, unknown>) =>
         `${namespace}.${key}${values ? `~${JSON.stringify(values)}` : ''}`,
-      { rich: (key: string) => `${namespace}.${key}` },
+      { rich: (key: string) => `${namespace}.${key}`, raw: (key: string) => `${namespace}.${key}` },
     ),
 }));
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
@@ -38,7 +38,11 @@ vi.mock('@/components/app/ActionForm', () => ({
   FormTextarea: ({ name }: { name: string }) => <textarea name={name} />,
   FormSelect: ({ name }: { name: string }) => <select name={name} aria-label={name} />,
   FormCheckbox: ({ name }: { name: string }) => <input type="checkbox" name={name} />,
-  FormCheckboxGroup: ({ name }: { name: string }) => <fieldset data-group={name} />,
+}));
+vi.mock('@/components/app/ChipGroup', () => ({
+  ChipGroup: ({ name, max }: { name: string; max: number }) => (
+    <fieldset data-group={name} data-max={max} />
+  ),
 }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children }: { href: string; children: ReactNode }) => (

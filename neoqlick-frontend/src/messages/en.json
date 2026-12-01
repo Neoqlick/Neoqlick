@@ -2478,6 +2478,7 @@
       "optional": "optional",
       "country": "Country",
       "countryNone": "Not shown",
+      "lookingForCount": "{count} of {max} chosen",
       "lookingFor": "Looking for",
       "showAge": "Show my age",
       "showAgeHint": "Members who open your profile see your age. Only the year of your birth is kept, for the age filter. Your date of birth is never stored or shown.",
@@ -2517,7 +2518,7 @@
       "blockOtherApp": "A member of another 18+ app",
       "sectionsLabel": "Profile sections",
       "sections": {
-        "profile": "Profile",
+        "profile": "Edit profile",
         "verification": "Verification",
         "notifications": "Notifications",
         "safety": "Safety",
@@ -2525,7 +2526,7 @@
         "media": "Photos & videos"
       },
       "previewTitle": "How others see you",
-      "completeTitle": "Profile completeness",
+      "completeTitle": "Complete your profile",
       "completeValue": "{done} of {total} done",
       "missingLead": "Missing:",
       "gaps": {
@@ -2541,7 +2542,7 @@
       "accountSettings": "Account settings",
       "needUsername": "You need a username to check in, review spots and message members: choose it in <link>your account’s profile</link>.",
       "overview": "Overview",
-      "sectionsTitle": "Your sections",
+      "sectionsTitle": "Your settings",
       "detailsTitle": "Your details",
       "sectionLeads": {
         "profile": "Your bio, what you look for, whether your age shows and the language of your emails.",
