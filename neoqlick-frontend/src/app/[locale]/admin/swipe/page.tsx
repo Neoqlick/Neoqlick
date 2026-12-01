@@ -30,10 +30,13 @@ type PageProps = {
   searchParams: Promise<{ tab?: string | string[] }>;
 };
 
-const TABS = ['queue', 'reports', 'takedowns', 'live', 'suspended', 'history'] as const;
+const TABS = ['queue', 'reports', 'takedowns', 'live', 'suspended', 'history', 'rejected'] as const;
 type Tab = (typeof TABS)[number];
 
-/** Swipe's moderation: nothing goes live before the team approves it. */
+/**
+ * Swipe's moderation: photos are live at once; the team looks at what is reported and at the
+ * verification photos (the badge).
+ */
 export default async function AdminSwipePage({ params, searchParams }: PageProps) {
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
@@ -50,7 +53,6 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
 
   const cards = [
     { label: t('stats.pendingVerifications'), value: overview.pendingVerifications },
-    { label: t('stats.pendingPhotos'), value: overview.pendingPhotos },
     { label: t('stats.openReports'), value: overview.openReports },
     { label: t('stats.openTakedowns'), value: overview.openTakedowns },
     { label: t('stats.livePhotos'), value: overview.livePhotos },
@@ -83,49 +85,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
         }))}
       />
 
-      {tab === 'queue' ? (
-        <>
-          <AdultVerificationQueue locale={locale} />
-
-          <section className={styles.panel}>
-            <h2 className={styles.panelTitle}>{t('photos.title')}</h2>
-            <p className={styles.muted}>{t('photos.lead')}</p>
-            {(await listAdminSwipePhotos('PENDING')).map((photo) => (
-              <article key={photo.id} className={swipe.item}>
-                <div className={swipe.pair}>
-                  {/* oxlint-disable-next-line nextjs/no-img-element -- private image through the BFF route */}
-                  <img
-                    src={img('photo', photo.id)}
-                    alt={t('photos.alt', { ref: photo.ref })}
-                    className={swipe.image}
-                  />
-                  {photo.owner.hasVerificationPhoto ? (
-                    // oxlint-disable-next-line nextjs/no-img-element -- private image through the BFF route
-                    <img
-                      src={img('verification', photo.owner.id)}
-                      alt={t('verifications.alt')}
-                      className={swipe.reference}
-                    />
-                  ) : null}
-                </div>
-                <div className={swipe.body}>
-                  <p>
-                    <strong>{photo.owner.nickname}</strong> · {photo.owner.email} ·{' '}
-                    <code>{photo.ref}</code>
-                  </p>
-                  {photo.inAlbum ? <p className={styles.muted}>🔒 {t('albumTag')}</p> : null}
-                  <PhotoMarks photo={photo} />
-                  <p className={styles.muted}>
-                    {t('sent', { date: formatDateTime(photo.createdAt, locale) })} ·{' '}
-                    {t('reportsAgainst', { count: photo.owner.reports })}
-                  </p>
-                  <PhotoDecision locale={locale} photo={photo} withReason />
-                </div>
-              </article>
-            ))}
-          </section>
-        </>
-      ) : null}
+      {tab === 'queue' ? <AdultVerificationQueue locale={locale} /> : null}
 
       {tab === 'reports' ? (
         <section className={styles.panel}>
@@ -295,8 +255,33 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                     </SubmitButton>
                   </ActionForm>
                 ) : (
-                  <PhotoDecision locale={locale} photo={photo} withReason={false} />
+                  <PhotoDecision locale={locale} photo={photo} />
                 )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {tab === 'rejected' ? (
+        <section className={styles.panel}>
+          <h2 className={styles.panelTitle}>{t('tabs.rejected')}</h2>
+          <p className={styles.muted}>{t('rejected.lead')}</p>
+          <ul className={swipe.grid}>
+            {/* A removed photo has no file any more: no image, no link to a 404. */}
+            {(await listAdminSwipePhotos('REJECTED')).map((photo) => (
+              <li key={photo.id} className={swipe.cell}>
+                <span>
+                  <strong>{photo.owner.nickname ?? photo.owner.email}</strong> ·{' '}
+                  <code>{photo.ref}</code>
+                  {photo.inAlbum ? ` · 🔒 ${t('albumTag')}` : null}
+                </span>
+                {photo.rejectReason ? (
+                  <span className={styles.muted}>{photo.rejectReason}</span>
+                ) : null}
+                <span className={styles.muted}>
+                  {photo.reviewedAt ? formatDateTime(photo.reviewedAt, locale) : '—'}
+                </span>
               </li>
             ))}
           </ul>

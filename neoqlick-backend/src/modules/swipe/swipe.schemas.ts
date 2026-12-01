@@ -20,9 +20,9 @@ export {
 } from '../videochat/videochat.schemas.js';
 
 /** Version of Swipe's rules; bump it to ask everyone to accept them again. */
-export const SWIPE_TERMS_VERSION = '2026-11-30.1';
+export const SWIPE_TERMS_VERSION = '2026-12-01.1';
 
-/** Photos a person can have that aren't rejected or removed (pending or live). */
+/** Photos a person can have that aren't rejected or removed (live, or old ones still pending). */
 export const MAX_PHOTOS = 10;
 /** Photos in the private album (only matches see them), on top of `MAX_PHOTOS`. */
 export const MAX_ALBUM_PHOTOS = 5;
@@ -164,7 +164,7 @@ export type TakedownInput = z.infer<typeof takedownSchema>;
 // ---- Admin ---------------------------------------------------------------------------------------
 
 export const photosQuerySchema = z.object({
-  status: z.enum(['PENDING', 'LIVE', 'REJECTED', 'HIDDEN']).default('PENDING'),
+  status: z.enum(['PENDING', 'LIVE', 'REJECTED', 'HIDDEN']).default('LIVE'),
 });
 export type PhotosQuery = z.infer<typeof photosQuerySchema>;
 

@@ -244,6 +244,8 @@ export class AccountRepository {
           suspensionReason: true,
           nowStartedToday: true,
           nowCountSince: true,
+          uploadsToday: true,
+          uploadsSince: true,
           createdAt: true,
         },
       }),

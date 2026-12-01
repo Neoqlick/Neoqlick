@@ -45,17 +45,13 @@ describe('PhotoMarks', () => {
 describe('PhotoDecision', () => {
   const photo = { id: 'p1', status: 'HIDDEN' as const };
   it('offers publish and remove on a hidden photo', () => {
-    const out = html(<PhotoDecision locale="en" photo={photo} withReason={false} />);
+    const out = html(<PhotoDecision locale="en" photo={photo} />);
     expect(out).toContain('value="approve"');
     expect(out).toContain('value="reject"');
   });
   it('offers no publish where the API would refuse (deleted by its owner), but still removing', () => {
     const out = html(
-      <PhotoDecision
-        locale="en"
-        photo={{ ...photo, deletedAt: '2026-12-01T00:00:00Z' }}
-        withReason={false}
-      />,
+      <PhotoDecision locale="en" photo={{ ...photo, deletedAt: '2026-12-01T00:00:00Z' }} />,
     );
     expect(out).not.toContain('value="approve"');
     expect(out).toContain('value="reject"');

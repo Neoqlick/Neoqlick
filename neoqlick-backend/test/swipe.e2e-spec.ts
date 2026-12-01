@@ -107,13 +107,10 @@ describe('Swipe (e2e)', () => {
       .expect(204);
   }
 
-  /** Uploads a photo and publishes it; returns its id and reference. */
+  /** Uploads a photo: it is live at once, nobody approves it (decision 37); returns its id and reference. */
   async function livePhoto(who: Person, seed: number): Promise<{ id: string; ref: string }> {
     const res = await upload(who, '/v1/swipe/photos', seed, 201);
-    await request(server())
-      .post(`/v1/admin/swipe/photos/${res.body.id}/approve`)
-      .set(admin.auth)
-      .expect(204);
+    expect(res.body.status).toBe('LIVE');
     return { id: res.body.id, ref: res.body.ref };
   }
 
@@ -196,13 +193,18 @@ describe('Swipe (e2e)', () => {
     });
     expect(old.status).toBe(409);
     const ok = await onboard(carla).expect(200);
-    expect(ok.body).toMatchObject({ onboarded: true, allowed: true, canUpload: false });
+    // No verification is needed to upload: an account with a name can (decision 37).
+    expect(ok.body).toMatchObject({ onboarded: true, allowed: true, canUpload: true });
+    expect(ok.body.verification.status).toBe('NONE');
     // The profile starts from the account: its name and its year.
     expect(ok.body.profile).toMatchObject({ nickname: nick('Carla'), birthYear: 1990 });
   });
 
-  it('only lets verified people upload, and re-encodes without metadata', async () => {
-    await upload(carla, '/v1/swipe/photos', 9, 403);
+  it('lets anybody who entered upload, live at once, and re-encodes without metadata', async () => {
+    // Carla has not sent a verification photo: it is no reason (decision 37).
+    const first = await upload(carla, '/v1/swipe/photos', 9, 201);
+    expect(first.body).toMatchObject({ status: 'LIVE', likes: 0 });
+    await request(server()).delete(`/v1/swipe/photos/${first.body.id}`).set(carla.auth).expect(204);
     // A file that isn't an image.
     await request(server())
       .put('/v1/swipe/profile')
@@ -217,7 +219,7 @@ describe('Swipe (e2e)', () => {
       .expect(400);
 
     const res = await upload(ana, '/v1/swipe/photos', 3, 201);
-    expect(res.body).toMatchObject({ status: 'PENDING', likes: 0 });
+    expect(res.body).toMatchObject({ status: 'LIVE', likes: 0 });
     expect(res.body.ref).toMatch(/^[A-Z2-9]{8}$/);
 
     const file = await request(server())
@@ -236,8 +238,12 @@ describe('Swipe (e2e)', () => {
     expect(meta.format).toBe('webp');
     expect(meta.exif).toBeUndefined();
 
-    // Pending: nobody else sees it.
-    await request(server()).get(`/v1/swipe/photos/${res.body.id}/file`).set(bea.auth).expect(404);
+    // Live at once: a person who may see the deck sees it, one who has not entered does not.
+    await request(server()).get(`/v1/swipe/photos/${res.body.id}/file`).set(bea.auth).expect(200);
+    await request(server())
+      .get(`/v1/swipe/photos/${res.body.id}/file`)
+      .set((await person('Stranger')).auth)
+      .expect(404);
     await request(server()).delete(`/v1/swipe/photos/${res.body.id}`).set(ana.auth).expect(204);
   });
 
@@ -249,7 +255,7 @@ describe('Swipe (e2e)', () => {
     expect(deck.body.items.map((card: { id: string }) => card.id)).toContain(anaPhoto.id);
     expect(deck.body.items.map((card: { id: string }) => card.id)).not.toContain(beaPhoto.id);
     expect(deck.body.items[0]).not.toHaveProperty('ownerId');
-    // Only verified people can upload, so every card carries the badge.
+    // Ana has the badge, so her card carries it (the badge is the verification, never a condition).
     expect(deck.body.items.find((card: { id: string }) => card.id === anaPhoto.id)).toMatchObject({
       verified: true,
     });
@@ -274,7 +280,7 @@ describe('Swipe (e2e)', () => {
     expect(second.body.match).toMatchObject({ nickname: nick('Bea') });
     const matchId = second.body.match.id as string;
 
-    // Ana's private album: reviewed like any photo, never a card, only her matches see it.
+    // Ana's private album: live at once like any photo, never a card, only her matches see it.
     const albumUpload = await request(server())
       .post('/v1/swipe/photos')
       .set(ana.auth)
@@ -282,22 +288,18 @@ describe('Swipe (e2e)', () => {
       .field('album', 'true')
       .attach('file', await jpeg(40), 'photo.jpg')
       .expect(201);
-    expect(albumUpload.body).toMatchObject({ status: 'PENDING', inAlbum: true });
+    expect(albumUpload.body).toMatchObject({ status: 'LIVE', inAlbum: true });
     const albumPhoto = albumUpload.body.id as string;
-    let album = await request(server())
-      .get(`/v1/swipe/matches/${matchId}/album`)
-      .set(bea.auth)
-      .expect(200);
-    expect(album.body.items).toEqual([]);
-    await request(server())
-      .post(`/v1/admin/swipe/photos/${albumPhoto}/approve`)
-      .set(admin.auth)
-      .expect(204);
-    album = await request(server())
+    const album = await request(server())
       .get(`/v1/swipe/matches/${matchId}/album`)
       .set(bea.auth)
       .expect(200);
     expect(album.body.items).toEqual([expect.objectContaining({ id: albumPhoto })]);
+    // Nobody approves it: approving a photo that is not hidden is a 409.
+    await request(server())
+      .post(`/v1/admin/swipe/photos/${albumPhoto}/approve`)
+      .set(admin.auth)
+      .expect(409);
     await request(server()).get(`/v1/swipe/photos/${albumPhoto}/file`).set(bea.auth).expect(200);
     await request(server()).get(`/v1/swipe/photos/${albumPhoto}/file`).set(carla.auth).expect(404);
     await request(server())
@@ -452,13 +454,12 @@ describe('Swipe (e2e)', () => {
       .expect(200);
   });
 
-  describe('a hidden photo comes back to what it earned (architecture 6.2)', () => {
+  describe('a hidden photo comes back LIVE (architecture 6.2, decision 37)', () => {
     let gina: Person;
     let dani: Person;
-    /** A photo nobody has looked at yet. */
-    async function pendingPhoto(seed: number): Promise<{ id: string; ref: string }> {
-      const res = await upload(gina, '/v1/swipe/photos', seed, 201);
-      return { id: res.body.id, ref: res.body.ref };
+    /** A photo nobody has looked at, and nobody will: it is live as soon as it is uploaded. */
+    async function freshPhoto(seed: number): Promise<{ id: string; ref: string }> {
+      return livePhoto(gina, seed);
     }
 
     beforeAll(async () => {
@@ -468,43 +469,28 @@ describe('Swipe (e2e)', () => {
       await onboard(dani).expect(200);
     });
 
-    it('closing a removal request about a photo nobody approved sends it back to review', async () => {
-      const photo = await pendingPhoto(21);
+    it('closing a removal request about a photo nobody looked at brings it back LIVE, with no queue and no mail', async () => {
+      const photo = await freshPhoto(21);
       const id = await removalRequest(photo.ref);
       expect(await photoStatus(photo.id)).toBe('HIDDEN');
       await closeRequest(id).expect(204);
-      expect(await photoStatus(photo.id)).toBe('PENDING');
-      expect(liveMails()).toBe(0);
+      expect(await photoStatus(photo.id)).toBe('LIVE');
       const queue = await request(server())
         .get('/v1/admin/swipe/photos?status=PENDING')
         .set(admin.auth)
         .expect(200);
-      expect(queue.body.items.map((item: { id: string }) => item.id)).toContain(photo.id);
-      await request(server()).get(`/v1/swipe/photos/${photo.id}/file`).set(bea.auth).expect(404);
-
-      // Its first approval is the news, as before.
-      await request(server())
-        .post(`/v1/admin/swipe/photos/${photo.id}/approve`)
+      expect(queue.body.items.map((item: { id: string }) => item.id)).not.toContain(photo.id);
+      // The default list is LIVE, the one tab that has the photos people see.
+      const live = await request(server())
+        .get('/v1/admin/swipe/photos')
         .set(admin.auth)
-        .expect(204);
-      expect(await photoStatus(photo.id)).toBe('LIVE');
-      await vi.waitFor(() => expect(liveMails()).toBe(1));
-    });
-
-    it('a photo a person approved comes back LIVE, without the mail', async () => {
-      const photo = await livePhoto(gina, 22);
-      // The mail of its first approval goes out in the background: wait for it, then start clean.
-      await vi.waitFor(() => expect(liveMails()).toBeGreaterThan(0));
-      sent.length = 0;
-      const id = await removalRequest(photo.ref);
-      expect(await photoStatus(photo.id)).toBe('HIDDEN');
-      await closeRequest(id).expect(204);
-      expect(await photoStatus(photo.id)).toBe('LIVE');
+        .expect(200);
+      expect(live.body.items.map((item: { id: string }) => item.id)).toContain(photo.id);
       expect(liveMails()).toBe(0);
     });
 
-    it('approving a hidden photo nobody approved is its first approval', async () => {
-      const photo = await pendingPhoto(23);
+    it('publishing a hidden photo is the team putting it back, and it mails nobody about a photo going live', async () => {
+      const photo = await freshPhoto(23);
       await removalRequest(photo.ref);
       // While the request is open the team cannot publish it (architecture 6.2): 409.
       await request(server())
@@ -521,31 +507,35 @@ describe('Swipe (e2e)', () => {
         .set(admin.auth)
         .expect(204);
       expect(await photoStatus(photo.id)).toBe('LIVE');
-      await vi.waitFor(() => expect(liveMails()).toBe(1));
+      // The notice was sent in the background: let the pool answer twice before looking.
+      await prisma.$queryRaw`SELECT 1`;
+      await prisma.$queryRaw`SELECT 1`;
+      expect(liveMails()).toBe(0);
     });
 
-    it('stays hidden while another case is open, then goes where it belongs', async () => {
-      const photo = await pendingPhoto(24);
+    it('stays hidden while another case is open, then goes LIVE', async () => {
+      const photo = await freshPhoto(24);
       const first = await removalRequest(photo.ref);
       const second = await removalRequest(photo.ref, 'STOLEN');
       await closeRequest(first).expect(204);
       expect(await photoStatus(photo.id)).toBe('HIDDEN');
       await closeRequest(second).expect(204);
-      expect(await photoStatus(photo.id)).toBe('PENDING');
+      expect(await photoStatus(photo.id)).toBe('LIVE');
     });
 
-    it('two requests closed at once never publish an unreviewed photo', async () => {
-      const photo = await pendingPhoto(25);
+    it('two requests closed at once leave the photo LIVE, never LIVE with a case open', async () => {
+      const photo = await freshPhoto(25);
       const first = await removalRequest(photo.ref);
       const second = await removalRequest(photo.ref, 'STOLEN');
       await Promise.all([closeRequest(first).expect(204), closeRequest(second).expect(204)]);
-      expect(await photoStatus(photo.id)).toBe('PENDING');
+      expect(await photoStatus(photo.id)).toBe('LIVE');
+      expect(
+        await prisma.swipeTakedown.count({ where: { photoId: photo.id, status: 'OPEN' } }),
+      ).toBe(0);
     });
 
-    it('a photo that went live without review (before this fix) is never trusted by a report', async () => {
-      const photo = await pendingPhoto(26);
-      // Live with no review: what the old code could leave behind.
-      await prisma.swipePhoto.update({ where: { id: photo.id }, data: { status: 'LIVE' } });
+    it('a photo is reported, dismissed and comes back LIVE; a team hide records who hid it', async () => {
+      const photo = await freshPhoto(26);
       await request(server())
         .post('/v1/swipe/reports')
         .set(dani.auth)
@@ -557,17 +547,18 @@ describe('Swipe (e2e)', () => {
         .post(`/v1/admin/swipe/reports/${report.id}/dismiss`)
         .set(admin.auth)
         .expect(204);
-      expect(await photoStatus(photo.id)).toBe('PENDING');
+      expect(await photoStatus(photo.id)).toBe('LIVE');
 
-      // A team hide of a live photo nobody approved does not count as an approval either.
-      await prisma.swipePhoto.update({ where: { id: photo.id }, data: { status: 'LIVE' } });
       await request(server())
         .post(`/v1/admin/swipe/photos/${photo.id}/hide`)
         .set(admin.auth)
         .expect(204);
       const hidden = await prisma.swipePhoto.findUnique({ where: { id: photo.id } });
-      expect(hidden?.status).toBe('HIDDEN');
-      expect(hidden?.reviewedAt).toBeNull();
+      expect(hidden).toMatchObject({
+        status: 'HIDDEN',
+        hiddenByTeam: true,
+        reviewedById: admin.id,
+      });
     });
 
     it('closing a case never revives a photo the team already rejected', async () => {
@@ -594,12 +585,12 @@ describe('Swipe (e2e)', () => {
 
     it('does not trip over a photo deleted, rejected or published in the meantime', async () => {
       const repository = app.get(SwipePhotoRepository);
-      const gone = await pendingPhoto(27);
+      const gone = await freshPhoto(27);
       await prisma.swipePhoto.delete({ where: { id: gone.id } });
       expect(await repository.hidePhoto(gone.id, null)).toBe(false);
 
       // Someone looked at a HIDDEN photo; another team member published it before they clicked.
-      const photo = await pendingPhoto(28);
+      const photo = await freshPhoto(28);
       await removalRequest(photo.ref);
       await prisma.swipeTakedown.updateMany({
         where: { photoId: photo.id },
@@ -697,7 +688,8 @@ describe('Swipe (e2e)', () => {
     sent.length = 0;
     const evaPhoto = await livePhoto(eva, 13);
     const franPhoto = await livePhoto(fran, 14);
-    expect(sent.map((mail) => mail.subject)).toContain('Your photo is live — Swipe');
+    // Nobody approves a photo, so no mail says it went live (decision 37).
+    expect(liveMails()).toBe(0);
 
     // Eva is 31: outside Fran's 18–30.
     const narrow = await request(server()).get('/v1/swipe/deck').set(fran.auth).expect(200);

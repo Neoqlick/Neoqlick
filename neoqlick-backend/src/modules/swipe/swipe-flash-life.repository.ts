@@ -291,9 +291,7 @@ export class SwipeFlashLifeRepository {
                   { swipeProfile: { is: null } },
                   {
                     swipeProfile: {
-                      is: {
-                        OR: [{ termsVersion: { not: SWIPE_TERMS_VERSION } }, { nickname: null }],
-                      },
+                      is: { nickname: null },
                     },
                   },
                   { adultVerification: { is: null } },
@@ -426,7 +424,8 @@ export class SwipeFlashLifeRepository {
     }
     const user = await db.user.findUnique({ where: { id: ownerId }, select: { isActive: true } });
     if (!user?.isActive) return true;
-    if (!profile || profile.termsVersion !== SWIPE_TERMS_VERSION || !profile.nickname) return true;
+    // A new version of the terms ends no Flash (decision 37).
+    if (!profile || !profile.nickname) return true;
     const verification = await db.adultVerification.findUnique({
       where: { userId: ownerId },
       select: { status: true },

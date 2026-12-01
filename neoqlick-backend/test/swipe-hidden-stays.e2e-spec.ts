@@ -138,11 +138,14 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
       });
     }
 
-    it('a photo nobody approved comes back PENDING, one a person approved comes back LIVE', async () => {
+    it('a photo nobody approved comes back LIVE, like one a person approved (decision 37)', async () => {
       const { owner, reporter } = await h.people('dr');
       const never = await h.build('HIDDEN_CASE', owner, reporter, { reviewed: false });
+      const approved = await h.build('HIDDEN_CASE', owner, reporter, { reviewed: true });
       await h.adm(`reports/${(await h.openCase(never.id)).id}/dismiss`).expect(204);
-      expect((await h.look(never.id))?.status).toBe('PENDING');
+      await h.adm(`reports/${(await h.openCase(approved.id)).id}/dismiss`).expect(204);
+      expect((await h.look(never.id))?.status).toBe('LIVE');
+      expect((await h.look(approved.id))?.status).toBe('LIVE');
     });
 
     it('KEPT after a team hide: nothing would have restored it, so nothing deletes it', async () => {
@@ -314,14 +317,14 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
       expect((await h.look(photo.id))?.status).toBe('LIVE');
     });
 
-    it('a PENDING photo with an open report of the previous API is not published', async () => {
+    it('an old PENDING photo is not published by approve, with a report open or not (only a HIDDEN one is)', async () => {
       const { owner, reporter } = await h.people('ck4');
       const photo = await h.mk(owner.id, { status: 'PENDING', reviewed: false });
       await h.prisma.swipeReport.create({
         data: { reporterId: reporter.id, reportedId: owner.id, photoId: photo.id, reason: 'MINOR' },
       });
       const res = await h.adm(`photos/${photo.id}/approve`).expect(409);
-      expect(res.body.code).toBe('PHOTO_CASE_OPEN');
+      expect(res.body.code).toBe('PHOTO_CHANGED');
       expect((await h.look(photo.id))?.status).toBe('PENDING');
     });
   });
@@ -491,6 +494,57 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
       });
     }
 
+    for (const reason of ['MINOR', 'NON_CONSENSUAL'] as const) {
+      it(`${reason}: removing always blocks the image, ticked or not, from the case or from the photos tab`, async () => {
+        const { owner, reporter } = await h.people('ag');
+        const hashes = ['4444cccc4444dddd', '9b9bcccc5555aaaa', '16e6cccc0666dddd'];
+        const [first, second, third] = hashes;
+        // Whatever a failed run left.
+        await h.prisma.swipeBlockedHash.deleteMany({ where: { hash: { in: hashes } } });
+        const a = await h.mk(owner.id, { hash: first });
+        await h.report(reporter, a.id, reason).expect(204);
+        await h
+          .adm(`reports/${(await h.openCase(a.id)).id}/action`, { removePhoto: true })
+          .expect(204);
+        const b = await h.mk(owner.id, { hash: second });
+        await h.report(reporter, b.id, reason).expect(204);
+        await h.adm(`photos/${b.id}/reject`, { reason: 'No' }).expect(204);
+        // The SPAM report is the one decided; the grave one is still open.
+        const c = await h.mk(owner.id, { hash: third });
+        await h.report(await h.member('agb'), c.id, 'SPAM').expect(204);
+        await h.report(reporter, c.id, reason).expect(204);
+        await h
+          .adm(`reports/${(await h.openCase(c.id)).id}/action`, { removePhoto: true })
+          .expect(204);
+        const blocked = await h.prisma.swipeBlockedHash.findMany({
+          where: { hash: { in: hashes } },
+        });
+        expect(blocked.map((one) => one.reason)).toEqual([reason, reason, reason]);
+        await h.prisma.swipeBlockedHash.deleteMany({
+          where: { hash: { in: hashes } },
+        });
+      });
+    }
+
+    it('a grave case closed without removing, or dismissed: removing later blocks only after the first', async () => {
+      const { owner, reporter } = await h.people('ah');
+      const hashes = ['7a7a0000cccc1111', '0c0cffff1e1e2222'];
+      await h.prisma.swipeBlockedHash.deleteMany({ where: { hash: { in: hashes } } });
+      const kept = await h.mk(owner.id, { hash: hashes[0] });
+      await h.report(reporter, kept.id, 'MINOR').expect(204);
+      await h
+        .adm(`reports/${(await h.openCase(kept.id)).id}/action`, { removePhoto: false })
+        .expect(204);
+      await h.adm(`photos/${kept.id}/reject`, { reason: 'No' }).expect(204);
+      const fine = await h.mk(owner.id, { hash: hashes[1] });
+      await h.report(reporter, fine.id, 'MINOR').expect(204);
+      await h.adm(`reports/${(await h.openCase(fine.id)).id}/dismiss`).expect(204);
+      await h.adm(`photos/${fine.id}/reject`, { reason: 'No' }).expect(204);
+      const blocked = await h.prisma.swipeBlockedHash.findMany({ where: { hash: { in: hashes } } });
+      expect(blocked.map((one) => one.hash)).toEqual([hashes[0]]);
+      await h.prisma.swipeBlockedHash.deleteMany({ where: { hash: { in: hashes } } });
+    });
+
     it('without blocking the image, nothing is blocked', async () => {
       const { owner, reporter } = await h.people('an');
       const photo = await h.build('LIVE', owner, reporter, {
@@ -574,7 +628,7 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
 
   describe('the team publishes', () => {
     const expected: Record<State, { http: number; look: object; code?: string }> = {
-      PENDING: { http: 204, look: { status: 'LIVE', hiddenByTeam: false } },
+      PENDING: { http: 409, look: { status: 'PENDING' }, code: 'PHOTO_CHANGED' },
       LIVE: { http: 409, look: { status: 'LIVE' }, code: 'PHOTO_CHANGED' },
       HIDDEN_CASE: { http: 409, look: { status: 'HIDDEN' }, code: 'PHOTO_CASE_OPEN' },
       HIDDEN_TEAM: { http: 204, look: { status: 'LIVE', hiddenByTeam: false } },

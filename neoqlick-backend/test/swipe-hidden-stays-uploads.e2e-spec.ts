@@ -69,6 +69,13 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
 
   const files = async () => (await h.storage.list()).length;
 
+  /** The day's counter of 6.2: what the upload counts, written the way the upload writes it. */
+  const counted = (ownerId: string, count: number, since = new Date()) =>
+    h.prisma.swipeProfile.update({
+      where: { userId: ownerId },
+      data: { uploadsToday: count, uploadsSince: since },
+    });
+
   const raw = (ownerId: string, now = new Date()) =>
     h.photoStore.createPhoto(
       {
@@ -152,7 +159,7 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
     it('a different image is accepted', async () => {
       const owner = await h.uploader('ow2');
       await h.mk(owner.id, { status: 'HIDDEN', hash: A.hash });
-      await expect(upload(owner, B.seed)).resolves.toMatchObject({ status: 'PENDING' });
+      await expect(upload(owner, B.seed)).resolves.toMatchObject({ status: 'LIVE' });
     });
   });
 
@@ -162,13 +169,13 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
         const { photo, other } = await hiddenBy(reason);
         await expect(upload(other, A.seed)).rejects.toBeInstanceOf(BadRequestException);
         await h.adm(`reports/${(await h.openCase(photo.id)).id}/dismiss`).expect(204);
-        await expect(upload(other, A.seed)).resolves.toMatchObject({ status: 'PENDING' });
+        await expect(upload(other, A.seed)).resolves.toMatchObject({ status: 'LIVE' });
       });
     }
 
     it('hidden by an open STOLEN report: the victim is accepted, the reported uploader is refused', async () => {
       const { other } = await hiddenBy('STOLEN');
-      await expect(upload(other, A.seed)).resolves.toMatchObject({ status: 'PENDING' });
+      await expect(upload(other, A.seed)).resolves.toMatchObject({ status: 'LIVE' });
       const uploader = await h.uploader('ao2');
       await h.mk(uploader.id, { status: 'HIDDEN', hash: A.hash });
       await expect(upload(uploader, A.seed)).rejects.toBeInstanceOf(BadRequestException);
@@ -181,10 +188,10 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
       const id = await h.takedown(photo.ref, 'MINOR');
       await expect(upload(other, A.seed)).rejects.toBeInstanceOf(BadRequestException);
       await h.adm(`takedowns/${id}`, { remove: false }).expect(204);
-      await expect(upload(other, A.seed)).resolves.toMatchObject({ status: 'PENDING' });
+      await expect(upload(other, A.seed)).resolves.toMatchObject({ status: 'LIVE' });
       const second = await h.mk(owner.id, { hash: B.hash });
       await h.takedown(second.ref, 'OTHER');
-      await expect(upload(other, B.seed)).resolves.toMatchObject({ status: 'PENDING' });
+      await expect(upload(other, B.seed)).resolves.toMatchObject({ status: 'LIVE' });
     });
 
     it('also when its owner deleted it (kept), until the case is decided', async () => {
@@ -192,7 +199,7 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
       await h.ownerDelete(owner, photo.id).expect(204);
       await expect(upload(other, A.seed)).rejects.toBeInstanceOf(BadRequestException);
       await h.adm(`reports/${(await h.openCase(photo.id)).id}/dismiss`).expect(204);
-      await expect(upload(other, A.seed)).resolves.toMatchObject({ status: 'PENDING' });
+      await expect(upload(other, A.seed)).resolves.toMatchObject({ status: 'LIVE' });
     });
 
     it('after "remove and block" it is refused for ever, for everybody', async () => {
@@ -212,7 +219,7 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
       await h.mk(owner.id, { status: 'REJECTED', hash: A.hash, file: false });
       await h.mk(owner.id, { status: 'LIVE', hash: A.hash });
       await expect(upload(await h.uploader('axu'), A.seed)).resolves.toMatchObject({
-        status: 'PENDING',
+        status: 'LIVE',
       });
     });
   });
@@ -234,7 +241,7 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
       await expect(
         upload(who, A.seed, new Date(now.getTime() + DAY + HOUR)),
       ).resolves.toMatchObject({
-        status: 'PENDING',
+        status: 'LIVE',
       });
     });
 
@@ -244,7 +251,7 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
       await h.prisma.swipeReport.create({
         data: { reporterId: reporter.id, reportedId: who.id, reason: 'MINOR', status: 'DISMISSED' },
       });
-      await expect(upload(who, A.seed)).resolves.toMatchObject({ status: 'PENDING' });
+      await expect(upload(who, A.seed)).resolves.toMatchObject({ status: 'LIVE' });
     });
 
     it('an inactive account, a shared suspension and a full disk answer the same text', async () => {
@@ -278,7 +285,43 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
       expect(await h.prisma.swipePhoto.count({ where: { ownerId: full.id } })).toBe(0);
     });
 
-    it('own suspension, old terms and no verification keep their own answers', async () => {
+    it('none of them can be told from the others by what is sent: a file that is no image gets the same 403', async () => {
+      const junk = Buffer.from('not an image');
+      const answer = (who: Person) =>
+        h.swipe.uploadPhoto(who.id, junk).then(
+          () => 'taken',
+          (error: { message: string; getStatus(): number }) => [error.getStatus(), error.message],
+        );
+      const inactive = await h.uploader('ji');
+      await h.prisma.user.update({ where: { id: inactive.id }, data: { isActive: false } });
+      const shared = await h.uploader('js');
+      await h.prisma.adultSuspension.create({
+        data: {
+          userId: shared.id,
+          category: 'MINOR',
+          sourceApp: 'SWIPE',
+          reason: 'x',
+          until: null,
+        },
+      });
+      const minor = await h.uploader('jm');
+      const reporter = await h.member('jr');
+      await h.prisma.swipeReport.create({
+        data: { reporterId: reporter.id, reportedId: minor.id, reason: 'MINOR' },
+      });
+      const fine = await h.uploader('jf');
+      expect((await answer(fine))[0]).toBe(400);
+      for (const who of [inactive, shared, minor]) {
+        expect(await answer(who)).toEqual([403, 'You cannot add photos right now']);
+      }
+      vi.spyOn(h.app.get(AppConfigService), 'disk', 'get').mockReturnValue({
+        lowBytes: Number.MAX_SAFE_INTEGER,
+        minBytes: Number.MAX_SAFE_INTEGER,
+      });
+      expect(await answer(fine)).toEqual([403, 'You cannot add photos right now']);
+    });
+
+    it('own suspension and old terms keep their own answers; no verification is no reason', async () => {
       const suspended = await h.uploader('su');
       await h.prisma.swipeProfile.update({
         where: { userId: suspended.id },
@@ -287,10 +330,19 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
       await expect(upload(suspended, A.seed)).rejects.toMatchObject({
         message: 'Your account is suspended',
       });
-      const unverified = await h.member('uv');
-      await expect(upload(unverified, A.seed)).rejects.toMatchObject({
-        message: 'Your verification photo must be approved first',
+      const old = await h.uploader('ot');
+      await h.prisma.swipeProfile.update({
+        where: { userId: old.id },
+        data: { termsVersion: '2000-01-01' },
       });
+      const early = upload(old, A.seed);
+      await expect(early).rejects.toBeInstanceOf(ConflictException);
+      await expect(early).rejects.toMatchObject({
+        message: 'Confirm your age and accept the rules first',
+      });
+      // Decision 37: no verification, a waiting one and a rejected one upload like anybody.
+      const unverified = await h.member('uv');
+      await expect(upload(unverified, A.seed)).resolves.toMatchObject({ status: 'LIVE' });
     });
 
     it('the room: the eleventh public photo is refused, hidden ones take none', async () => {
@@ -300,26 +352,26 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
         await h.mk(who.id, { status: i % 2 ? 'PENDING' : 'LIVE', createdAt: old });
       }
       for (let i = 0; i < 3; i += 1) await h.mk(who.id, { status: 'HIDDEN', createdAt: old });
-      await expect(upload(who, A.seed)).resolves.toMatchObject({ status: 'PENDING' });
+      await expect(upload(who, A.seed)).resolves.toMatchObject({ status: 'LIVE' });
       await expect(upload(who, B.seed)).rejects.toBeInstanceOf(ConflictException);
     });
 
-    it('the day: eleven uploads in a day are refused, whatever became of them', async () => {
+    it('the day: the eleventh upload in a day is refused, whatever became of the others', async () => {
       const who = await h.uploader('da');
-      // Ten kept photos of today, hidden or rejected: deleting them gave nothing back.
-      for (let i = 0; i < 10; i += 1) {
-        await h.mk(
-          who.id,
-          i % 2
-            ? { status: 'REJECTED', file: false, deletedAt: new Date() }
-            : { status: 'HIDDEN', deletedAt: new Date() },
-        );
-      }
+      await counted(who.id, 10);
       await expect(upload(who, A.seed)).rejects.toMatchObject({ status: 429 });
       // A day later they no longer count.
       await expect(upload(who, A.seed, new Date(Date.now() + DAY + HOUR))).resolves.toMatchObject({
-        status: 'PENDING',
+        status: 'LIVE',
       });
+    });
+
+    it('the day is the counter, not the rows: ten photos of today with no counter do not refuse', async () => {
+      const who = await h.uploader('dr');
+      for (let i = 0; i < 10; i += 1) {
+        await h.mk(who.id, { status: i % 2 ? 'HIDDEN' : 'REJECTED', file: false });
+      }
+      await expect(upload(who, A.seed)).resolves.toMatchObject({ status: 'LIVE' });
     });
 
     describe('the transaction decides, whatever the early read said', () => {
@@ -329,9 +381,7 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
         for (let i = 0; i < 10; i += 1) await h.mk(full.id, { createdAt: old });
         expect(await raw(full.id)).toMatchObject({ kind: 'full', limit: 10 });
         const busy = await h.uploader('tb');
-        for (let i = 0; i < 10; i += 1) {
-          await h.mk(busy.id, { status: 'HIDDEN', deletedAt: new Date() });
-        }
+        await counted(busy.id, 10);
         expect(await raw(busy.id)).toMatchObject({ kind: 'limit' });
         const minor = await h.uploader('tm');
         await h.prisma.swipeReport.create({
@@ -359,9 +409,7 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
         h.swipe.uploadPhoto(minor.id, Buffer.from('<svg/>'), new Date()),
       ).rejects.toBeInstanceOf(ForbiddenException);
       const busy = await h.uploader('pd');
-      for (let i = 0; i < 10; i += 1) {
-        await h.mk(busy.id, { status: 'REJECTED', file: false, deletedAt: new Date() });
-      }
+      await counted(busy.id, 10);
       await expect(
         h.swipe.uploadPhoto(busy.id, Buffer.from('<svg/>'), new Date()),
       ).rejects.toMatchObject({

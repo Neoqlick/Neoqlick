@@ -20,17 +20,17 @@ ${neoqlickOwnerLines(owner, locale)}
 
 ## Solo para mayores de 18 años
 
-Swipe contiene desnudos y contenido sexual explícito. Para entrar declaras que tienes al menos 18 años (y la mayoría de edad de tu país, si es mayor) y que quieres ver este contenido. Si no es así, no entres. Cerramos cualquier cuenta que creamos de un menor y retiramos sus fotos.
+Swipe contiene desnudos y contenido sexual explícito. Para entrar declaras que tienes al menos 18 años (y la mayoría de edad de tu país, si es mayor) y que quieres ver este contenido. Si no es así, no entres. La edad la declara cada persona: no la comprobamos antes de que entres. Cerramos cualquier cuenta que creamos de un menor y retiramos sus fotos.
 
 ## Tu cuenta
 
-Necesitas una cuenta verificada por correo. Eres responsable de lo que hagas con ella. Antes de subir fotos nos envías una foto tuya con un papel con tu nombre de usuario, «Neoqlick» y la fecha; el equipo la revisa y solo la ve el equipo. Es una sola verificación para las tres apps +18 de Neoqlick y la foto se guarda en privado mientras siga vigente.
+Necesitas una cuenta verificada por correo. Eres responsable de lo que hagas con ella. Verificarte es opcional y no hace falta para subir fotos. Si quieres la insignia de «Verificado», nos envías una foto tuya con un papel con tu nombre de usuario, «Neoqlick» y la fecha; el equipo la mira y solo la ve el equipo. Es una sola verificación para las tres apps +18 de Neoqlick y la foto se guarda en privado mientras siga vigente. Un perfil sin la insignia no ha sido comprobado por el equipo.
 
 ## Lo que subes
 
 - Solo fotos **tuyas**, en las que apareces **solo tú**, tomadas por ti o con tu permiso, y solo si eres mayor de edad.
 - Nada de terceros, menores, violencia, actos no consentidos, contenido ilegal, datos de contacto ni publicidad.
-- Cada foto pasa por la revisión del equipo antes de publicarse, y la guardamos con tu nombre de usuario, su referencia y swipe.neoqlick.com como marca de agua.
+- Las fotos se publican en cuanto las subes: el equipo no mira nada antes. Guardamos cada una con tu nombre de usuario, su referencia y swipe.neoqlick.com como marca de agua.
 - Sigues siendo dueño de tus fotos. Nos das permiso, no exclusivo y gratuito, para guardarlas, marcarlas y mostrarlas a otros miembros dentro de Swipe mientras no las borres. Puedes borrarlas cuando quieras.
 
 ## Cómo te comportas
@@ -41,11 +41,11 @@ Respeta a los demás: nada de acoso, amenazas, insistencia tras un «no», chant
 
 ## Moderación, denuncias y retirada
 
-Puedes denunciar cualquier foto o chat. Cualquiera, aunque no tenga cuenta, puede pedir que retiremos una foto en [swipe.neoqlick.com/${locale}/takedown](/${locale}/swipe/takedown); la ocultamos al momento si da su referencia y respondemos en 24 horas. Si retiramos algo tuyo o suspendemos tu cuenta, te decimos el motivo por correo y puedes contestarnos para pedir que lo revisemos (Reglamento de Servicios Digitales).
+Puedes denunciar cualquier foto o chat. Lo que se denuncia lo mira una persona del equipo; una foto denunciada por menor de edad, falta de consentimiento o robo se oculta al momento, hasta que se decide. Cualquiera, aunque no tenga cuenta, puede pedir que retiremos una foto en [swipe.neoqlick.com/${locale}/takedown](/${locale}/swipe/takedown); la ocultamos al momento si da su referencia y respondemos en 24 horas. Si retiramos algo tuyo o suspendemos tu cuenta, te decimos el motivo por correo y puedes contestarnos para pedir que lo revisemos (Reglamento de Servicios Digitales).
 
 ## Lo que no garantizamos
 
-Swipe es gratuito y se ofrece tal cual. Hacemos lo posible por que funcione y por revisar todo lo que se publica, pero no podemos garantizar que nadie haga capturas de pantalla ni responder de lo que otros miembros hagan fuera de Swipe. No respondemos de lo que no dependa de nosotros, salvo en lo que la ley no permita excluir.
+Swipe es gratuito y se ofrece tal cual. Hacemos lo posible por que funcione y por actuar sobre lo que se denuncia, pero no podemos garantizar que nadie haga capturas de pantalla ni responder de lo que otros miembros hagan fuera de Swipe. No respondemos de lo que no dependa de nosotros, salvo en lo que la ley no permita excluir.
 
 ## Cambios y baja
 
@@ -63,17 +63,17 @@ ${neoqlickOwnerLines(owner, locale)}
 
 ## Adults only (18+)
 
-Swipe contains nudity and explicit sexual content. By entering you declare that you are at least 18 (and of legal age in your country, if higher) and want to see this content. If not, do not enter. We close any account we believe belongs to a minor and remove its photos.
+Swipe contains nudity and explicit sexual content. By entering you declare that you are at least 18 (and of legal age in your country, if higher) and want to see this content. If not, do not enter. The age is declared by each person: we do not check it before you enter. We close any account we believe belongs to a minor and remove its photos.
 
 ## Your account
 
-You need an account with a verified email. You are responsible for what you do with it. Before uploading photos you send us a photo of yourself holding a paper with your username, "Neoqlick" and the date; the team reviews it and only the team sees it. It is one verification for all three of Neoqlick's 18+ apps and the photo is kept privately while it stands.
+You need an account with a verified email. You are responsible for what you do with it. Verifying is optional and not needed to upload photos. If you want the "Verified" badge, you send us a photo of yourself holding a paper with your username, "Neoqlick" and the date; the team looks at it and only the team sees it. It is one verification for all three of Neoqlick's 18+ apps and the photo is kept privately while it stands. A profile without the badge has not been checked by the team.
 
 ## What you upload
 
 - Only photos **of yourself**, where **only you** appear, taken by you or with your permission, and only if you are an adult.
 - No third parties, minors, violence, non-consensual acts, illegal content, contact details or advertising.
-- Every photo is reviewed by the team before it is published, and we store it with your username, its reference and swipe.neoqlick.com as a watermark.
+- Photos are published as soon as you upload them: the team looks at nothing beforehand. We store each one with your username, its reference and swipe.neoqlick.com as a watermark.
 - You still own your photos. You give us a free, non-exclusive permission to store, mark and show them to other members inside Swipe until you delete them. You can delete them whenever you like.
 
 ## How you behave
@@ -84,11 +84,11 @@ Respect others: no harassment, threats, pushing after a "no", blackmail or askin
 
 ## Moderation, reports and removal
 
-You can report any photo or chat. Anyone, even without an account, can ask us to remove a photo at [swipe.neoqlick.com/${locale}/takedown](/${locale}/swipe/takedown); we hide it at once when they give its reference and answer within 24 hours. If we remove something of yours or suspend your account, we email you the reason and you can reply to ask us to review it (Digital Services Act).
+You can report any photo or chat. What is reported is looked at by a person on the team; a photo reported as a minor, without consent or stolen is hidden at once, until it is decided. Anyone, even without an account, can ask us to remove a photo at [swipe.neoqlick.com/${locale}/takedown](/${locale}/swipe/takedown); we hide it at once when they give its reference and answer within 24 hours. If we remove something of yours or suspend your account, we email you the reason and you can reply to ask us to review it (Digital Services Act).
 
 ## What we don't guarantee
 
-Swipe is free and offered as is. We do our best to keep it working and to review everything published, but we can't guarantee that nobody takes screenshots, nor answer for what other members do outside Swipe. We are not liable for what is beyond our control, except where the law does not allow it to be excluded.
+Swipe is free and offered as is. We do our best to keep it working and to act on what is reported, but we can't guarantee that nobody takes screenshots, nor answer for what other members do outside Swipe. We are not liable for what is beyond our control, except where the law does not allow it to be excluded.
 
 ## Changes and leaving
 
@@ -114,7 +114,7 @@ Las fotos íntimas y lo que indicas sobre a quién quieres ver revelan aspectos 
 - **Cuenta:** nombre, correo, contraseña (cifrada) e idioma, para darte acceso (artículo 6.1.b).
 - **Edad:** das tu fecha de nacimiento una sola vez, al crear tu cuenta de Neoqlick (y puedes corregirla en el perfil de tu cuenta), pero **solo guardamos el año**, para el filtro de edad. Las cuentas anteriores a este cambio la dan una vez, en la página para completar la cuenta.
 - **Perfil:** nombre de usuario, género y país (opcional), que pertenecen a tu cuenta de Neoqlick y son los mismos en Cruising, Swipe y Videochat; y, en Swipe, a quién quieres ver, intereses, una frase y tus filtros y preferencias.
-- **Foto de verificación:** solo para comprobar que eres tú y que eres adulto; solo la ve el equipo. Si se aprueba, se guarda en privado mientras la verificación siga vigente (y la usamos para comparar las fotos nuevas que subes y las denunciadas) y se borra cuando se retira o se pierde, se sustituye o borras tu cuenta; la verificación se comparte con las otras apps +18 de Neoqlick.
+- **Foto de verificación (opcional):** solo si quieres la insignia de «Verificado», para comprobar que eres tú y que eres adulto; solo la ve el equipo. Si se aprueba, se guarda en privado mientras la verificación siga vigente (y la usamos para comparar las fotos denunciadas) y se borra cuando se retira o se pierde, se sustituye o borras tu cuenta; la verificación se comparte con las otras apps +18 de Neoqlick.
 - **Fotos:** las guardamos sin metadatos (sin datos de la cámara ni ubicación), con una marca de agua, y una huella para impedir que una foto retirada se vuelva a subir.
 - **Actividad:** a qué personas das «me gusta» o «me encanta» y a cuáles pasas, los matches, los mensajes, las denuncias y las solicitudes de retirada.
 - **Avisos:** si los activas, la suscripción de tu dispositivo para las notificaciones.
@@ -122,11 +122,11 @@ Las fotos íntimas y lo que indicas sobre a quién quieres ver revelan aspectos 
 
 ## Correos y notificaciones
 
-Te escribimos cuando el equipo revisa tu verificación o una foto, cuando tienes un match, un «me encanta» o mensajes sin leer. Los correos nunca incluyen fotos, nombres de usuario ni mensajes. Puedes desactivar los de matches, «me encanta» y mensajes en tu perfil; las decisiones del equipo te las enviamos siempre.
+Te escribimos cuando el equipo decide sobre tu verificación o retira una foto tuya, cuando tienes un match, un «me encanta» o mensajes sin leer. Los correos nunca incluyen fotos, nombres de usuario ni mensajes. Puedes desactivar los de matches, «me encanta» y mensajes en tu perfil; las decisiones del equipo te las enviamos siempre.
 
 ## Quién ve tus datos
 
-Tus fotos publicadas las ven otros miembros adultos de Swipe, con tu nombre de usuario, género, intereses y frase; nunca tu nombre ni tu correo. Las pendientes y la verificación solo las ve el equipo. No vendemos ni cedemos datos a nadie, salvo obligación legal (por ejemplo, ante una orden judicial o para denunciar contenido de menores). El único encargado del tratamiento es **OVHcloud**, que aloja el servicio, la base de datos y el correo en servidores de la Unión Europea.
+Tus fotos publicadas las ven otros miembros adultos de Swipe, con tu nombre de usuario, género, intereses y frase; nunca tu nombre ni tu correo. La foto de verificación solo la ve el equipo, y las fotos ocultas solo el equipo y quien las subió. El equipo también ve lo que se denuncia. No vendemos ni cedemos datos a nadie, salvo obligación legal (por ejemplo, ante una orden judicial o para denunciar contenido de menores). El único encargado del tratamiento es **OVHcloud**, que aloja el servicio, la base de datos y el correo en servidores de la Unión Europea.
 
 ## Cuánto tiempo los guardamos
 
@@ -153,7 +153,7 @@ Intimate photos and what you say about whom you want to see reveal your **sex li
 - **Account:** name, email, password (hashed) and language, to give you access (article 6.1.b).
 - **Age:** you give your date of birth once, when you create your Neoqlick account (and can correct it in your account’s profile), but **we only keep the year**, for the age filter. Accounts created before this change give it once, on the account’s completion page.
 - **Profile:** username, gender and country (optional), which belong to your Neoqlick account and are the same in Cruising, Swipe and Videochat; and, in Swipe, whom you want to see, interests, a sentence and your filters and preferences.
-- **Verification photo:** only to check that it is you and that you are an adult; only the team sees it. If approved, it is kept privately while the verification stands (and we use it to compare the new photos you upload and reported ones) and deleted when it is withdrawn or lost, replaced or when you delete your account; the verification is shared with Neoqlick's other 18+ apps.
+- **Verification photo (optional):** only if you want the "Verified" badge, to check that it is you and that you are an adult; only the team sees it. If approved, it is kept privately while the verification stands (and we use it to compare reported photos) and deleted when it is withdrawn or lost, replaced or when you delete your account; the verification is shared with Neoqlick's other 18+ apps.
 - **Photos:** stored without metadata (no camera data or location), with a watermark, and a fingerprint so a removed photo can't be uploaded again.
 - **Activity:** the people you like, love or pass, matches, messages, reports and removal requests.
 - **Notifications:** if you turn them on, your device's subscription.
@@ -161,11 +161,11 @@ Intimate photos and what you say about whom you want to see reveal your **sex li
 
 ## Emails and notifications
 
-We write when the team reviews your verification or a photo, and when you have a match, a «me encanta» or unread messages. Emails never include photos, usernames or messages. You can turn off the match, «me encanta» and message emails in your profile; the team's decisions are always sent.
+We write when the team decides on your verification or removes a photo of yours, and when you have a match, a «me encanta» or unread messages. Emails never include photos, usernames or messages. You can turn off the match, «me encanta» and message emails in your profile; the team's decisions are always sent.
 
 ## Who sees your data
 
-Your published photos are seen by other adult Swipe members, with your username, gender, interests and sentence; never your name or email. Pending photos and the verification are only seen by the team. We don't sell or hand over data to anyone, unless the law requires it (for example, a court order or reporting content involving minors). The only data processor is **OVHcloud**, which hosts the service, the database and the email on servers in the European Union.
+Your published photos are seen by other adult Swipe members, with your username, gender, interests and sentence; never your name or email. The verification photo is only seen by the team, and hidden photos only by the team and whoever uploaded them. The team also sees what is reported. We don't sell or hand over data to anyone, unless the law requires it (for example, a court order or reporting content involving minors). The only data processor is **OVHcloud**, which hosts the service, the database and the email on servers in the European Union.
 
 ## How long we keep it
 

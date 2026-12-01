@@ -2,7 +2,7 @@ import type { CruisingLegalTexts } from '../cruising';
 
 /** Cruising's terms of use and privacy policy in French. */
 export const fr: CruisingLegalTexts = {
-  updated: '30 novembre 2026',
+  updated: '1 décembre 2026',
   owner: {
     owner: 'Titulaire',
     taxId: 'Numéro fiscal (NIF)',
@@ -22,7 +22,7 @@ ${c.ownerLines}
 
 ## De quoi il s’agit
 
-Un annuaire de lieux de rencontre entre hommes, avec une carte et des avis rédigés par des adultes. Ce n’est ni un guide touristique ni un service de rencontres : il rassemble uniquement ce que les membres apportent, que nous vérifions avant de le publier.
+Un annuaire de lieux de rencontre entre hommes, avec une carte et des avis rédigés par des adultes. Ce n’est ni un guide touristique ni un service de rencontres : il rassemble uniquement ce que les membres apportent. Nous vérifions chaque lieu proposé avant de le publier ; les avis, photos et vidéos sont publiés aussitôt.
 
 ## Réservé aux adultes (18 ans et plus)
 

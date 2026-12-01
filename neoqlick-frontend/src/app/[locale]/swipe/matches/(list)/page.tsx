@@ -7,7 +7,8 @@ import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { AdZone } from '@/components/videochat/AdZone';
 import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
-import { getSwipeStatus, listSwipeMatches } from '@/lib/api/swipe';
+import { getSwipeStatus, listMySwipePhotos, listSwipeMatches } from '@/lib/api/swipe';
+import { hasLivePhoto } from '@/lib/swipe-photos';
 import { requireUser } from '@/lib/auth/session';
 import adult from '@/components/adult/adult.module.css';
 import { SwipeGate } from '../../Gate';
@@ -26,12 +27,17 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
   if (gate) return gate;
   const t = await getTranslations({ locale, namespace: 'Swipe.matches' });
   const tv = await getTranslations({ locale, namespace: 'Swipe' });
-  const matches = await listSwipeMatches();
+  const [matches, photos] = await Promise.all([
+    listSwipeMatches(),
+    listMySwipePhotos().catch(() => null),
+  ]);
 
   return (
     <section className={styles.chat}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
-      <p className={adult.muted}>{status.canUpload ? t('lead') : t('leadNoPhotos')}</p>
+      <p className={adult.muted}>
+        {photos === null || hasLivePhoto(photos) ? t('lead') : t('leadNoPhotos')}
+      </p>
       {matches.length === 0 ? (
         <EmptyState
           title={t('emptyTitle')}

@@ -40,7 +40,7 @@ import {
 } from './swipe.schemas.js';
 import { SwipeService } from './swipe.service.js';
 
-/** Swipe's moderation: verification photos, the photo queue, reports and removal requests. */
+/** Swipe's moderation: verification photos, the photos (live, hidden, rejected), reports and removal requests. */
 @ApiTags('admin: swipe')
 @ApiBearerAuth()
 @Roles('ADMIN')

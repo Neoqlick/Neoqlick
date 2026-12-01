@@ -450,7 +450,6 @@
       "openTakedowns": "Solicitudes de retirada abiertas",
       "suspended": "Suspendidos",
       "swipe": "Swipe",
-      "pendingPhotos": "Fotos por revisar",
       "videochat": "Videochat",
       "online": "Conectados ahora",
       "waiting": "Esperando pareja"
@@ -1301,12 +1300,12 @@
       "how2Title": "Desliza",
       "how2": "Derecha o ♥ para dar like a la persona, izquierda o ✕ para pasar; en el ordenador, con las flechas. Cada carta enseña todas sus fotos: usa ‹ y › para verlas.",
       "how3Title": "Comparte las tuyas, si quieres",
-      "how3": "Envía una foto de verificación con un papel con tu nombre de usuario. Cuando la aprobemos, podrás subir hasta 10 fotos. Revisamos cada una antes de publicarla.",
+      "how3": "Sube hasta 10 fotos: se publican en cuanto las subes. Si quieres, también puedes enviar una foto de verificación con un papel con tu nombre de usuario para conseguir la insignia de «Verificado».",
       "safetyTitle": "Seguridad",
-      "safety1": "Revisamos cada foto antes de publicarla. Solo puede aparecer quien la sube, y tiene que ser claramente adulto.",
-      "safety2": "Cualquier foto se puede denunciar. Si se denuncia por menor de edad o falta de consentimiento, se oculta al momento.",
+      "safety1": "Nada se mira antes de publicarse. Lo que se denuncia lo mira una persona. Solo puede aparecer quien sube la foto, y tiene que ser claramente adulto.",
+      "safety2": "Cualquier foto se puede denunciar. Una foto denunciada por menor de edad, falta de consentimiento o robo se oculta al momento, y una persona la mira.",
       "safety3": "Las fotos no se pueden descargar y llevan una marca de agua. Quitamos los datos de la cámara y la ubicación al subirlas.",
-      "safety4": "Una imagen que hayamos retirado no se puede volver a subir.",
+      "safety4": "Una imagen que hayamos bloqueado no se puede volver a subir.",
       "takedownLink": "¿Hay una foto tuya sin tu permiso? Pide que la retiremos",
       "featuresTitle": "Por qué Swipe",
       "features": [
@@ -1315,12 +1314,12 @@
           "body": "Deslizar, hacer match y chatear es gratis: sin monedas ni suscripciones. Swipe se paga con anuncios discretos."
         },
         {
-          "title": "Personas reales y verificadas",
-          "body": "Antes de subir fotos, cada persona envía una foto de verificación sujetando un papel con su nombre de usuario, y el equipo la aprueba."
+          "title": "Una insignia, si quieres",
+          "body": "Cualquiera puede conseguir la insignia de «Verificado» enviando una foto con un papel con su nombre de usuario; esa foto la mira el equipo. Un perfil sin la insignia no ha sido comprobado por el equipo: la edad la declara cada persona."
         },
         {
-          "title": "Cada foto, revisada",
-          "body": "Ninguna foto se publica hasta que una persona del equipo la ha revisado. Solo puede aparecer quien la sube."
+          "title": "Denuncias miradas por una persona",
+          "body": "Nada se mira antes de publicarse. Lo que se denuncia lo mira una persona, y las fotos denunciadas por menor de edad, falta de consentimiento o robo se ocultan al momento."
         },
         {
           "title": "Filtros",
@@ -1343,7 +1342,7 @@
         },
         {
           "q": "¿Quién puede usar Swipe?",
-          "a": "Solo personas adultas, de 18 años o más, con una cuenta de Neoqlick y el correo confirmado, que aceptan las normas. La fecha de nacimiento se pide una sola vez, al crear la cuenta: no la guardamos, solo el año, para el filtro de edad."
+          "a": "Solo personas adultas, de 18 años o más, con una cuenta de Neoqlick y el correo confirmado, que aceptan las normas. La edad la declara cada persona. La fecha de nacimiento se pide una sola vez, al crear la cuenta: no la guardamos, solo el año, para el filtro de edad."
         },
         {
           "q": "¿Qué estoy valorando al deslizar?",
@@ -1351,11 +1350,15 @@
         },
         {
           "q": "¿Tengo que subir fotos?",
-          "a": "No. Puedes solo deslizar. Si quieres compartir las tuyas, primero envías una foto de verificación; cuando la aprobamos puedes subir hasta 10 fotos, y revisamos cada una antes de publicarla."
+          "a": "No. Puedes solo deslizar. Si quieres compartir las tuyas, sube hasta 10 fotos: se publican en cuanto las subes. La insignia de Verificado es opcional."
         },
         {
           "q": "¿Qué fotos se permiten?",
           "a": "Fotos tuyas, como persona adulta, que decides compartir. No se permiten fotos de otras personas, de nadie que pueda ser menor de 18 años ni sin consentimiento: se eliminan. Las normas lo detallan todo."
+        },
+        {
+          "q": "¿Se mira algo antes de publicarlo?",
+          "a": "No. Nada se mira antes de publicarse: lo que se denuncia lo mira una persona. Una foto denunciada por menor de edad, falta de consentimiento o robo se oculta al momento. Un perfil sin la insignia de «Verificado» no ha sido comprobado por el equipo."
         },
         {
           "q": "¿Alguien puede ver o descargar mis fotos?",
@@ -1363,7 +1366,7 @@
         },
         {
           "q": "¿Qué hago si veo algo que incumple las normas?",
-          "a": "Repórtalo desde la foto. Un reporte por menores o falta de consentimiento la oculta al momento mientras el equipo lo revisa. También puedes bloquear a cualquiera."
+          "a": "Repórtalo desde la foto. Un reporte por menores, falta de consentimiento o foto robada la oculta al momento, y una persona del equipo la mira. También puedes bloquear a cualquiera."
         },
         {
           "q": "Hay una foto mía que no he autorizado. ¿Qué hago?",
@@ -1385,7 +1388,9 @@
       "consent": "Consiento que Neoqlick trate datos que pueden revelar mi orientación sexual o mi vida sexual, para usar Swipe, y que las medidas de seguridad (bloqueos, suspensiones graves, verificación) valen en todas las apps +18 de Neoqlick",
       "consentHint": "Datos de categoría especial (RGPD art. 9.2.a). Puedes retirar tu consentimiento cuando quieras borrando tu cuenta.",
       "mustConsent": "Necesitamos tu consentimiento explícito para entrar.",
-      "notAllowed": "Esta cuenta no puede usar las apps +18 de Neoqlick; escribe a hello@neoqlick.com"
+      "notAllowed": "Esta cuenta no puede usar las apps +18 de Neoqlick; escribe a hello@neoqlick.com",
+      "reportWithout": "Para denunciar algo sin aceptar, usa <link>el formulario de retirada</link> o escribe a <email>hello@neoqlick.com</email>.",
+      "tryAgain": "Estamos actualizando Swipe. Inténtalo de nuevo dentro de unos minutos."
     },
     "suspended": {
       "title": "Tu cuenta está suspendida en Swipe",
@@ -1429,7 +1434,7 @@
       "title": "¿Por qué la denuncias?",
       "reason": "Motivo",
       "details": "Detalles (opcional)",
-      "hint": "Si es por menor de edad o falta de consentimiento, se oculta al momento hasta que la revisemos.",
+      "hint": "Si es por menor de edad, falta de consentimiento o foto robada, se oculta al momento, hasta que decida una persona.",
       "send": "Enviar denuncia",
       "sending": "Enviando…",
       "cancel": "Cancelar",
@@ -1470,39 +1475,39 @@
       "blurPhotos": "Fotos borrosas hasta que las toque",
       "blurPhotosHint": "Útil si usas Swipe en sitios con gente alrededor.",
       "emailAlerts": "Avisarme por correo de matches, «me encanta» y mensajes",
-      "emailAlertsHint": "Los correos nunca muestran fotos, nombres de usuario ni mensajes. Los avisos del equipo (verificación, fotos) te llegan siempre.",
+      "emailAlertsHint": "Los correos nunca muestran fotos, nombres de usuario ni mensajes. Los avisos del equipo (verificación, fotos retiradas) te llegan siempre.",
       "account": "Tu nombre de usuario es @{username}, el mismo en las tres apps. Cámbialo, y tu edad, en <link>el perfil de tu cuenta</link>.",
       "sharedNote": "El género y el país se comparten con Cruising y Videochat: al guardarlos aquí también cambian allí."
     },
     "verification": {
-      "title": "Foto de verificación",
+      "title": "Consigue la insignia de Verificado (opcional)",
       "status": {
-        "NONE": "Para subir fotos, primero envía una foto de verificación.",
-        "PENDING": "Estamos revisando tu foto de verificación. Te avisaremos aquí.",
-        "APPROVED": "Verificada en todas las apps +18 de Neoqlick. Ya puedes subir fotos.",
-        "REJECTED": "No hemos aprobado tu foto de verificación. Envía otra siguiendo las instrucciones."
+        "NONE": "No te has verificado. Es opcional: puedes subir fotos sin ello.",
+        "PENDING": "El equipo está mirando tu foto de verificación. Mientras tanto, tus fotos siguen publicadas. Verás la respuesta aquí.",
+        "APPROVED": "Verificado: la insignia aparece en todas las apps +18 de Neoqlick.",
+        "REJECTED": "No hemos aprobado tu foto de verificación. Puedes enviar otra siguiendo las instrucciones; tus fotos siguen publicadas."
       },
       "lead": "Hazte una foto sujetando un papel en el que se lea «{nickname}», «Neoqlick» y la fecha de hoy. Tiene que verse bien tu cara o una marca que luego se vea en tus fotos (un tatuaje, por ejemplo). Solo la ve el equipo.",
       "nicknameFirst": "Primero elige tu nombre de usuario en <link>el perfil de tu cuenta</link>.",
       "pick": "Elige la foto",
       "consent": "Soy yo, soy mayor de 18 años y la envío para verificar mi cuenta.",
-      "send": "Enviar para revisar",
+      "send": "Enviar la foto",
       "alt": "Tu foto de verificación",
       "shared": "Una sola verificación para todas las apps +18 de Neoqlick (Cruising, Swipe y Videochat): la insignia aparece en las tres. Guardamos la foto en privado mientras siga vigente (solo la ve el equipo) y la borramos si se retira o se pierde la verificación, si la sustituyes o si borras tu cuenta.",
       "errors": {
         "notAllowed": "No puedes enviarla ahora mismo.",
         "conflict": "Ya tienes una foto pendiente o aprobada."
-      }
+      },
+      "gives": "Qué te da: la insignia de «Verificado» junto a tu nombre de usuario en Cruising, Swipe y Videochat. Un perfil sin la insignia no ha sido comprobado por el equipo."
     },
     "photos": {
       "title": "Mis fotos",
-      "lead": "{count} de {max} fotos públicas. Revisamos cada una antes de publicarla.",
+      "lead": "{count} de {max} fotos públicas. Se publican en cuanto las subes.",
       "pick": "Elige una foto",
       "consent": "Solo aparezco yo, soy mayor de 18 años, la he hecho yo o he dejado que me la hagan, y quiero publicarla aquí.",
-      "send": "Enviar para revisar",
+      "send": "Subir",
       "full": "Ya tienes 10 fotos. Borra una para subir otra.",
-      "verifyFirst": "Podrás subir fotos cuando aprobemos tu foto de verificación.",
-      "rules": "Solo puedes aparecer tú, nadie más. Nada de menores, personas dormidas o que no sepan que les hacen la foto, violencia, datos de contacto ni publicidad. Si tenemos dudas, la rechazamos.",
+      "rules": "Solo puedes aparecer tú, nadie más. Nada de menores, personas dormidas o que no sepan que les hacen la foto, violencia, datos de contacto ni publicidad. Nada se mira antes de publicarse: lo que se denuncia lo mira una persona, y las fotos denunciadas por menor de edad, falta de consentimiento o robo se ocultan al momento.",
       "empty": "Aún no has subido ninguna foto.",
       "delete": "Borrar",
       "deleting": "Borrando…",
@@ -1513,23 +1518,25 @@
         "LIVE": "Publicada",
         "REJECTED": "Rechazada",
         "HIDDEN": "Oculta"
-      }
+      },
+      "nicknameFirst": "Primero elige tu nombre de usuario en <link>el perfil de tu cuenta</link>."
     },
     "upload": {
       "preview": "Vista previa",
       "sending": "Enviando…",
-      "sent": "Enviada. La revisaremos pronto.",
+      "sent": "Hecho: tu foto ya está publicada.",
+      "sentToTeam": "Enviada. El equipo la mirará pronto.",
       "noFile": "Elige una foto.",
       "tooBig": "La foto es demasiado grande.",
       "mustConsent": "Marca la casilla para confirmarlo.",
       "notImage": "Solo aceptamos fotos JPEG, PNG o WebP.",
       "blocked": "Esta imagen fue retirada de Swipe y no se puede volver a subir.",
-      "notVerified": "Tu foto de verificación tiene que estar aprobada primero.",
       "cannotAdd": "Ahora mismo no puedes añadir fotos.",
       "tooMany": "Ya tienes el máximo de fotos.",
       "tooManyToday": "Has subido demasiadas fotos hoy. Vuelve mañana.",
       "error": "No hemos podido enviarla. Inténtalo de nuevo.",
-      "albumFull": "Tu álbum privado ya tiene 5 fotos. Borra o saca una para subir otra."
+      "albumFull": "Tu álbum privado ya tiene 5 fotos. Borra o saca una para subir otra.",
+      "rulesChanged": "Las normas han cambiado: recarga la página y acéptalas."
     },
     "matches": {
       "title": "Matches",
@@ -1563,7 +1570,7 @@
       "title": "Normas de Swipe",
       "lead": "Al entrar aceptas estas normas. Si no las cumples, retiramos tus fotos y suspendemos tu cuenta.",
       "rule1Title": "Solo mayores de 18",
-      "rule1": "Tienes que tener 18 años o más para entrar, y todas las personas de las fotos también. Si alguien parece menor, la foto se rechaza.",
+      "rule1": "Tienes que tener 18 años o más para entrar, y todas las personas de las fotos también. Si alguien parece menor, la foto se retira.",
       "rule2Title": "Solo tú",
       "rule2": "En tus fotos solo puedes aparecer tú. Nada de fotos de otras personas, aunque te hayan dado permiso.",
       "rule3Title": "Consentimiento",
@@ -1574,8 +1581,8 @@
       "rule5": "No pongas teléfonos, redes, enlaces ni publicidad en tus fotos ni en los mensajes.",
       "rule6Title": "Respeto",
       "rule6": "Nada de acoso, insultos, amenazas ni presiones en el chat.",
-      "rule7Title": "Revisión",
-      "rule7": "Revisamos cada foto antes de publicarla y podemos rechazarla sin dar explicaciones.",
+      "rule7Title": "Qué miramos",
+      "rule7": "Nada se mira antes de publicarse. Lo que se denuncia lo mira una persona, y las fotos denunciadas por menor de edad, falta de consentimiento o robo se ocultan al momento. La edad la declara cada persona, y un perfil sin la insignia de «Verificado» no ha sido comprobado por el equipo.",
       "rule8Title": "No copies",
       "rule8": "No hagas capturas ni compartas fotos de otras personas fuera de Swipe.",
       "privacyTitle": "Tus datos",
@@ -1633,7 +1640,7 @@
     },
     "album": {
       "title": "Álbum privado",
-      "lead": "{count} de {max} fotos. Solo las ven las personas con las que haces match, nunca salen en las cartas. También las revisamos antes.",
+      "lead": "{count} de {max} fotos. Solo las ven las personas con las que haces match, nunca salen en las cartas. Se publican en cuanto las subes, como las públicas.",
       "pick": "Elige una foto para el álbum",
       "send": "Enviar al álbum",
       "full": "Tu álbum privado ya tiene 5 fotos.",
@@ -1667,13 +1674,12 @@
   },
   "AdminSwipe": {
     "title": "Swipe",
-    "lead": "Moderación de swipe.neoqlick.com: nada se publica sin que lo apruebes.",
+    "lead": "Moderación de swipe.neoqlick.com: las fotos se publican al momento. Tú miras lo que se denuncia y las fotos de verificación.",
     "done": "Hecho.",
-    "ruleTitle": "Ante la duda, rechaza.",
-    "rule": "La edad solo se declara: tu revisión es lo que protege. Rechaza cualquier foto en la que alguien no parezca claramente adulto, aparezca otra persona o no coincida con la foto de verificación.",
+    "ruleTitle": "Ante la duda, oculta.",
+    "rule": "La edad solo se declara y nada se mira antes de publicarse: lo que decides en las denuncias es lo que protege. Una foto denunciada por menor de edad, falta de consentimiento o robo ya está oculta: decide la denuncia. Retira del todo cualquier foto en la que alguien no parezca claramente adulto, aparezca otra persona o no sea suya. Una foto de verificación solo da la insignia.",
     "stats": {
       "pendingVerifications": "Verificaciones por revisar",
-      "pendingPhotos": "Fotos por revisar",
       "openReports": "Denuncias abiertas",
       "openTakedowns": "Solicitudes de retirada",
       "livePhotos": "Fotos publicadas",
@@ -1695,12 +1701,13 @@
       "noNickname": "sin apodo"
     },
     "tabs": {
-      "queue": "Por revisar",
+      "queue": "Verificaciones",
       "reports": "Denuncias",
       "takedowns": "Retiradas",
       "live": "Publicadas",
       "suspended": "Suspendidos",
-      "history": "Ocultas"
+      "history": "Ocultas",
+      "rejected": "Rechazadas"
     },
     "verifications": {
       "title": "Fotos de verificación",
@@ -1710,21 +1717,15 @@
       "note": "Nota para la persona (opcional)"
     },
     "photos": {
-      "title": "Fotos por revisar",
-      "lead": "Compárala con la foto de verificación (a la derecha): tiene que ser la misma persona, sola y claramente adulta.",
       "alt": "Foto {ref}",
-      "reason": "Motivo si la rechazas",
       "block": "Bloquear la imagen (no se podrá volver a subir)"
     },
-    "approve": "Aprobar",
-    "reject": "Rechazar",
     "publish": "Publicar",
     "hide": "Ocultar",
     "removeForGood": "Retirar del todo",
     "lift": "Levantar la suspensión",
     "defaultRejectReason": "No cumple las normas",
     "memberSince": "Miembro desde {date}",
-    "sent": "Enviada el {date}",
     "reportsAgainst": "{count, plural, =0 {sin denuncias} one {# denuncia} other {# denuncias}}",
     "reported": "Denunciado",
     "reporter": "Denunciante",
@@ -1758,7 +1759,10 @@
       "remove": "Retirar la foto y bloquearla",
       "close": "Cerrar sin retirar"
     },
-    "albumTag": "Álbum privado: solo lo ven sus matches"
+    "albumTag": "Álbum privado: solo lo ven sus matches",
+    "rejected": {
+      "lead": "Fotos retiradas del todo: el archivo ya no existe; solo se conservan la referencia y de quién era."
+    }
   },
   "Cruising": {
     "metaTitle": "Cruising +18: mapa de lugares de ligue, con opiniones",

@@ -20,7 +20,6 @@ import {
   type NowIntention,
 } from './swipe-now.rules.js';
 import { notSuspended } from './swipe.repository.js';
-import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -46,6 +45,8 @@ export interface PersonOn {
   intention: NowIntention;
   line: string | null;
   nickname: string;
+  /** The person's real badge (an approved verification), shown on their card. */
+  verified: boolean;
   filters: NowFilters;
 }
 
@@ -245,7 +246,6 @@ export class SwipeNowRepository {
         userId: { not: viewerId },
         user: {
           isActive: true,
-          adultVerification: { is: { status: 'APPROVED' } },
           adultSuspensions: { none: activeWhere(now) },
           swipeBlocksMade: { none: { blockedId: viewerId } },
           swipeBlocksGot: { none: { blockerId: viewerId } },
@@ -254,7 +254,6 @@ export class SwipeNowRepository {
           swipeReportsGot: { none: minorOpenWhere(now) },
           swipeProfile: {
             is: {
-              termsVersion: SWIPE_TERMS_VERSION,
               nickname: { not: null },
               ...notSuspended(now),
             },
@@ -270,6 +269,7 @@ export class SwipeNowRepository {
         line: true,
         user: {
           select: {
+            adultVerification: { select: { status: true } },
             swipeProfile: {
               select: {
                 nickname: true,
@@ -296,6 +296,7 @@ export class SwipeNowRepository {
           intention: row.intention,
           line: row.line,
           nickname: profile.nickname,
+          verified: row.user.adultVerification?.status === 'APPROVED',
           filters: this.toFilters(profile),
         },
       ];
@@ -343,8 +344,8 @@ export class SwipeNowRepository {
 
   /**
    * Deletes the availabilities of people who have lost good standing (6.2.1.1 rule 3): an inactive
-   * account, terms not accepted or no nickname, no approved verification, or a suspension in
-   * force, Swipe's or shared. One statement, so a start that commits after it is not touched. A
+   * account, no profile or nickname, or a suspension in force, Swipe's or shared. Neither a lost
+   * verification nor a new version of the terms ends one (decision 37). One statement, so a start that commits after it is not touched. A
    * row the team hid is left alone (it stops a restart until its end).
    */
   async deleteLostStanding(now: Date): Promise<number> {
@@ -354,15 +355,12 @@ export class SwipeNowRepository {
         user: {
           OR: [
             { isActive: false },
-            { adultVerification: { is: null } },
-            { adultVerification: { is: { status: { not: 'APPROVED' } } } },
             { adultSuspensions: { some: activeWhere(now) } },
             { swipeProfile: { is: null } },
             {
               swipeProfile: {
                 is: {
                   OR: [
-                    { termsVersion: { not: SWIPE_TERMS_VERSION } },
                     { nickname: null },
                     // Not `NOT: notSuspended`: with no end date that is NULL in SQL, never true.
                     {

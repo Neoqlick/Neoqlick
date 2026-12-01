@@ -482,7 +482,6 @@ describe('Now: availability and list (e2e)', () => {
 
     it('answers 403, 409 for those who may not, and writes nothing', async () => {
       const cases: [Options, number][] = [
-        [{ verified: false }, 403],
         [{ photo: 'NONE' }, 403],
         [{ photo: 'ALBUM' }, 403],
         [{ nickname: false }, 403],
@@ -504,6 +503,20 @@ describe('Now: availability and list (e2e)', () => {
         data: { termsVersion: 'old' },
       });
       expect((await start(old)).status).toBe(409);
+    });
+
+    it('starts for someone with no verification, a waiting one or a withdrawn one (decision 37)', async () => {
+      for (const status of [null, 'PENDING', 'REJECTED'] as const) {
+        const who = await person({ verified: false });
+        if (status) {
+          await prisma.adultVerification.create({
+            data: { userId: who.id, status, sourceApp: 'SWIPE' },
+          });
+        }
+        const res = await start(who);
+        expect([status, res.status]).toEqual([status, 200]);
+        expect(await prisma.swipeAvailability.count({ where: { userId: who.id } })).toBe(1);
+      }
     });
 
     it('answers 403 while a MINOR report about the person is open, with a generic answer', async () => {
@@ -709,21 +722,17 @@ describe('Now: availability and list (e2e)', () => {
       ).toBeNull();
     });
 
-    it('refuses when the badge is withdrawn or the account is deleted in the meantime', async () => {
+    it('refuses when the account is deleted in the meantime, and the badge withdrawn in the meantime refuses nothing', async () => {
       const badge = await person();
       const gone = await person();
-      const answers = [
-        await refusedAfter(badge, 403, 'Your verification photo must be approved first', () =>
-          prisma.adultVerification.update({
-            where: { userId: badge.id },
-            data: { status: 'NONE' },
-          }),
-        ),
-        await refusedAfter(gone, 403, 'Publishing is not available', () =>
-          prisma.user.delete({ where: { id: gone.id } }),
-        ),
-      ];
-      expect(answers.map((res) => res.status)).toEqual([403, 403]);
+      beforeInsert(() =>
+        prisma.adultVerification.update({ where: { userId: badge.id }, data: { status: 'NONE' } }),
+      );
+      expect((await start(badge)).status).toBe(200);
+      const refused = await refusedAfter(gone, 403, 'Publishing is not available', () =>
+        prisma.user.delete({ where: { id: gone.id } }),
+      );
+      expect(refused.status).toBe(403);
     });
 
     it('does not wait on an account deletion in the opposite order: a clean refusal', async () => {
@@ -753,7 +762,8 @@ describe('Now: availability and list (e2e)', () => {
 
     it('answers the entry and standing statuses before anything else', async () => {
       expect((await list(await person({ entered: false }))).status).toBe(409);
-      expect((await list(await person({ verified: false }))).status).toBe(403);
+      // Decision 37: no badge is no reason; a person who is not on gets the empty list.
+      expect((await list(await person({ verified: false }))).status).toBe(200);
       expect((await list(await person({ suspended: true }))).status).toBe(403);
     });
 
@@ -834,7 +844,6 @@ describe('Now: availability and list (e2e)', () => {
       const left: Promise<unknown>[] = [
         on(await person(), { city: otherCityId }),
         on(await person(), { hiddenAt: new Date() }),
-        on(await person({ verified: false })),
         on(await person({ photo: 'NONE' })),
         on(await person({ photo: 'ALBUM' })),
         on(await person({ suspended: true })),
@@ -842,12 +851,6 @@ describe('Now: availability and list (e2e)', () => {
         on(await person({ nickname: false })),
       ];
       await Promise.all(left);
-      const old = await person();
-      await on(old);
-      await prisma.swipeProfile.update({
-        where: { userId: old.id },
-        data: { termsVersion: 'old' },
-      });
       const shared = await person();
       await on(shared);
       await prisma.adultSuspension.create({
@@ -855,6 +858,37 @@ describe('Now: availability and list (e2e)', () => {
       });
       expect((await list(viewer)).body).toMatchObject({ waiting: true, items: [] });
       await on(await person());
+      expect((await list(viewer)).body.items).toHaveLength(5);
+    });
+
+    it('lists a person with no badge, with `verified: false`, and the others with `true` (decision 37)', async () => {
+      const viewer = await person();
+      await on(viewer);
+      for (let i = 0; i < 4; i += 1) await on(await person());
+      expect((await list(viewer)).body.waiting).toBe(true);
+      const bare = await person({ verified: false });
+      await on(bare);
+      const res = await list(viewer);
+      expect(res.body.items).toHaveLength(5);
+      const mine = await prisma.swipeAvailability.findUniqueOrThrow({ where: { userId: bare.id } });
+      const marks = Object.fromEntries(
+        res.body.items.map((item: { id: string; verified: boolean }) => [item.id, item.verified]),
+      );
+      expect(marks[mine.id]).toBe(false);
+      expect(Object.values(marks).filter(Boolean)).toHaveLength(4);
+    });
+
+    it('lists a person who has not accepted the new version of the terms (decision 37)', async () => {
+      const viewer = await person();
+      await on(viewer);
+      for (let i = 0; i < 4; i += 1) await on(await person());
+      expect((await list(viewer)).body.waiting).toBe(true);
+      const old = await person();
+      await on(old);
+      await prisma.swipeProfile.update({
+        where: { userId: old.id },
+        data: { termsVersion: 'old' },
+      });
       expect((await list(viewer)).body.items).toHaveLength(5);
     });
 
@@ -1276,13 +1310,12 @@ describe('Now: availability and list (e2e)', () => {
       const left = await Promise.all(
         [kept, badge, gone, inactive, terms, shared, hidden, forever, until, over].map(rowsOf),
       );
-      expect(left).toEqual([1, 0, 0, 0, 0, 0, 1, 0, 0, 1]);
+      // A lost badge (withdrawn or never there) and a new version of the terms end nothing: 6.2.1.1.
+      expect(left).toEqual([1, 1, 1, 0, 1, 0, 1, 0, 0, 1]);
       // Standing back restores nothing.
-      await prisma.adultVerification.create({
-        data: { userId: gone.id, status: 'APPROVED', sourceApp: 'SWIPE', decidedAt: new Date() },
-      });
+      await prisma.user.update({ where: { id: inactive.id }, data: { isActive: true } });
       await app.get(SwipeNowService).tidy();
-      expect(await rowsOf(gone)).toBe(0);
+      expect(await rowsOf(inactive)).toBe(0);
     });
 
     it('B3: a suspension that has ended or been lifted is not one: nothing ends, and they are listed', async () => {
