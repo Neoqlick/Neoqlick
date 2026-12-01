@@ -61,3 +61,22 @@ export class OpenCounter {
     }
   }
 }
+
+/** The six reactions of a Flash (design flash-v3, 3.3), stored as the enum, drawn by the website. */
+export const REACTION_KINDS = ['HEART', 'FIRE', 'EYES', 'WOW', 'LAUGH', 'CLAP'] as const;
+export type ReactionKind = (typeof REACTION_KINDS)[number];
+
+/**
+ * The reference of a person in an author's list (never their id): 24 hex characters of the SHA-256
+ * of the Flash and the person. It means something only for that Flash, so two Flashes never show
+ * the same person under the same reference.
+ */
+export function viewerRef(flashId: string, viewerId: string): string {
+  return createHash('sha256')
+    .update(`flash-viewer:${flashId}:${viewerId}`)
+    .digest('hex')
+    .slice(0, 24);
+}
+
+/** What a reference looks like: anything else is not one. */
+export const isViewerRefShaped = (value: string): boolean => /^[0-9a-f]{24}$/.test(value);

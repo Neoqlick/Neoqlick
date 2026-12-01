@@ -946,6 +946,69 @@ export class SwipeRepository implements AdultAppStore {
       update: {},
     });
     await this.clearBetween(db, blockerId, blockedId);
+    await this.clearFlashTies(db, blockerId, blockedId);
+  }
+
+  /**
+   * What a block ends of the Flashes between two people, in both directions (design flash-v3,
+   * 3.5): their reactions and the openings whose file was never served go; the ones that were
+   * served stay, out of the list and without a token (the row stays to the end of the Flash, so
+   * an `ONCE` one stays seen). It lives in the block of every app: a block made in Cruising or
+   * in the video chat takes a person off a Flash's list as well, whether or not Flash is on.
+   */
+  private async clearFlashTies(db: Db, a: string, b: string): Promise<void> {
+    const pair = [
+      { viewerId: a, flash: { ownerId: b } },
+      { viewerId: b, flash: { ownerId: a } },
+    ];
+    await db.swipeFlashReaction.deleteMany({
+      where: {
+        OR: [
+          { userId: a, flash: { ownerId: b } },
+          { userId: b, flash: { ownerId: a } },
+        ],
+      },
+    });
+    await db.swipeFlashView.deleteMany({ where: { servedAt: null, OR: pair } });
+    await db.swipeFlashView.updateMany({
+      where: { servedAt: { not: null }, OR: pair },
+      data: { listed: false, tokenHash: null, tokenExpiresAt: null },
+    });
+  }
+
+  /**
+   * The author of a Flash whose file was served to the person (the one they may block from it):
+   * null for a Flash that is not served to them, one of their own, or one that is gone.
+   */
+  async flashAuthorServedTo(viewerId: string, flashId: string): Promise<string | null> {
+    const view = await this.prisma.swipeFlashView.findFirst({
+      where: { flashId, viewerId, servedAt: { not: null }, flash: { ownerId: { not: viewerId } } },
+      select: { flash: { select: { ownerId: true } } },
+    });
+    return view?.flash.ownerId ?? null;
+  }
+
+  /**
+   * A person of the author's list by their reference, among every row of their own Flash whose file
+   * was served (the ones taken off the list included, so repeating a block finds them again), with
+   * the name they opened it with. Null when the Flash is not the caller's or no row has that
+   * reference. The reference is hashed in the database, so the whole list is never loaded.
+   */
+  async flashViewerByRef(
+    ownerId: string,
+    flashId: string,
+    ref: string,
+  ): Promise<{ viewerId: string; name: string | null } | null> {
+    const rows = await this.prisma.$queryRaw<{ viewer_id: string; viewer_name: string | null }[]>`
+      SELECT v.viewer_id, v.viewer_name
+      FROM swipe_flash_views v
+      JOIN swipe_flashes f ON f.id = v.flash_id
+      WHERE v.flash_id = ${flashId}::uuid AND f.owner_id = ${ownerId}::uuid
+        AND v.served_at IS NOT NULL AND v.viewer_id <> f.owner_id
+        AND left(encode(sha256(convert_to('flash-viewer:' || v.flash_id::text || ':' || v.viewer_id::text, 'UTF8')), 'hex'), 24) = ${ref}
+      LIMIT 1`;
+    const row = rows[0];
+    return row ? { viewerId: row.viewer_id, name: row.viewer_name } : null;
   }
 
   /** The match between two people goes, with its chat. */

@@ -26,3 +26,9 @@ export type FlashTokenParam = z.infer<typeof flashTokenParamSchema>;
  * order of the answers puts the 409 and the 403 before a 400 on the body.
  */
 export const openFlashBodySchema = z.unknown();
+
+/**
+ * The body of a reaction is read by the service too (`kind`, one of six): the 409 and the 403 of
+ * the entry come before a 400.
+ */
+export const reactionBodySchema = z.unknown();
