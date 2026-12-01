@@ -122,6 +122,19 @@ export class SwipeRepository implements AdultAppStore {
     return this.prisma.swipeProfile.update({ where: { userId }, data });
   }
 
+  /**
+   * Swipe's own suspension starts: the profile is written and the person's availability ends in
+   * the same transaction (Now, 6.2.1.4). One the team hid is left as it is.
+   */
+  suspendProfile(userId: string, data: Prisma.SwipeProfileUpdateInput): Promise<void> {
+    return this.prisma.$transaction(async (tx) => {
+      // The account first, as every transaction of 6.2.1.5: its deletion takes the same rows.
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR KEY SHARE`;
+      await tx.swipeProfile.update({ where: { userId }, data });
+      await tx.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
+    });
+  }
+
   findUser(id: string) {
     return this.prisma.user.findUnique({ where: { id }, select: personSelect });
   }
@@ -608,6 +621,9 @@ export class SwipeRepository implements AdultAppStore {
         suspensionCategory: suspension.category,
       },
     });
+    // A suspension, shared or Swipe's, ends the availability with it, in the same transaction;
+    // lifting it restores nothing. One the team hid is left as it is (6.2.1.4).
+    await db.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
   }
 
   async clearSuspensionAt(db: Db, userId: string, at: Date): Promise<void> {
