@@ -29,11 +29,13 @@ import {
   ADULT_APPS,
   banExpiry,
   blockRef,
+  oldRowTellsName,
   emailHash,
   endsLater,
   isActiveSuspension,
   isSeriousCategory,
   keptName,
+  nameAtBlock,
 } from './adult.rules.js';
 import { AdultVerificationService } from './adult-verification.service.js';
 import { lockAccounts, lockPair } from './pair-lock.js';
@@ -48,7 +50,7 @@ const SYSTEM: ActivityActor = { id: null, name: 'Neoqlick' };
 
 export interface AdultBlockView {
   ref: string;
-  /** The person's name in the asking app; null: no name there ("A member of another 18+ app"). */
+  /** The name the blocker saw; null: none ("Someone with no visible name"). */
   name: string | null;
   sourceApp: AdultApp | null;
   createdAt: string;
@@ -119,10 +121,10 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
 
   /**
    * Blocks `blockedId` for `blockerId` in the three apps at once, with each app's side effects, in
-   * one transaction; then the video chat ends anything live between them. Each row keeps the
-   * person's name in its own app when the block is made; `shownName` is the name the blocker was
-   * looking at, written in the row of every app where the person has a name (so two lists never
-   * show two names of one person); an app where they have none keeps empty.
+   * one transaction; then the video chat ends anything live between them. The block keeps the name
+   * its maker saw, the same in the three rows: `shownName` when the caller gives it (null: they
+   * saw none, a hidden name for one), otherwise the person's name in `sourceApp`, read under the
+   * locks. Nothing is kept of the name in the other apps, so no list tells where else they are.
    */
   async block(
     blockerId: string,
@@ -135,14 +137,17 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     await this.repository.transaction(async (db) => {
       // Excludes whatever creates a tie between the two at this instant (architecture 7).
       await lockPair(db, blockerId, blockedId);
-      // The accounts' rows: a username change or a deletion in flight is over before the names are
+      // The accounts' rows: a username change or a deletion in flight is over before the name is
       // read, and none starts until the block is written (the one lock order of architecture 6.2.1.5).
       if (!(await lockAccounts(db, blockerId, blockedId))) {
         gone = true;
         return;
       }
+      const seen = nameAtBlock(
+        shownName === undefined ? await this.stores[sourceApp].nameIn(db, blockedId) : shownName,
+      );
       for (const app of ADULT_APPS) {
-        await this.stores[app].applyBlock(db, blockerId, blockedId, sourceApp, shownName);
+        await this.stores[app].applyBlock(db, blockerId, blockedId, sourceApp, seen);
       }
     });
     // Also when an account is gone: a call or a chat in progress between them still ends.
@@ -193,13 +198,14 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
 
   /**
    * My blocks in the three apps, newest first, each person named in the asking app by the name
-   * that app's row kept when the block was made (the current name only on a row with none kept;
-   * an empty one: no name there). Never another app's name.
+   * its row kept (the one its maker saw; empty: nobody). A row from before shows the current name
+   * only where `oldRowTellsName`.
    */
   async blocks(userId: string, app: AdultApp): Promise<{ items: AdultBlockView[] }> {
     const byPerson = await this.blocksMade(userId);
+    const mayShow = (row: { sourceApp: AdultApp | null }) => oldRowTellsName(row.sourceApp, app);
     const unnamed = [...byPerson.entries()]
-      .filter(([, row]) => (row.namesAtBlock.get(app) ?? null) === null)
+      .filter(([, row]) => (row.namesAtBlock.get(app) ?? null) === null && mayShow(row))
       .map(([blockedId]) => blockedId);
     const current = await this.stores[app].namesOf(unnamed);
     return {
@@ -207,11 +213,27 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
         .toSorted(([, a], [, b]) => b.createdAt.getTime() - a.createdAt.getTime())
         .map(([blockedId, row]) => ({
           ref: blockRef(userId, blockedId),
-          name: keptName(row.namesAtBlock.get(app), current.get(blockedId)),
+          name: keptName(row.namesAtBlock.get(app), current.get(blockedId), mayShow(row)),
           sourceApp: row.sourceApp,
           createdAt: row.createdAt.toISOString(),
         })),
     };
+  }
+
+  /**
+   * Lifts my block of `blockedId` for a name typed in `asking`'s list, only when that app's row
+   * kept none and the block was made there (or has no source app): the current name must never
+   * try a name against a block that hides it. False: nothing was lifted.
+   */
+  async unblockByCurrentName(
+    userId: string,
+    blockedId: string,
+    asking: AdultApp,
+  ): Promise<boolean> {
+    const row = (await this.blocksMade(userId)).get(blockedId);
+    if (!row || (row.namesAtBlock.get(asking) ?? null) !== null) return false;
+    if (!oldRowTellsName(row.sourceApp, asking)) return false;
+    return this.unblock(userId, blockedId);
   }
 
   /** Lifts one of my blocks by its reference, in the three apps. */

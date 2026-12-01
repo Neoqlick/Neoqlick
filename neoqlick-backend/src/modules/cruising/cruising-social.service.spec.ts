@@ -67,7 +67,6 @@ function build() {
     findProfile: vi.fn().mockResolvedValue(profile()),
     findProfileByNickname: vi.fn().mockResolvedValue(other()),
     blockedByKeptName: vi.fn().mockResolvedValue(null),
-    blockKeptName: vi.fn().mockResolvedValue(false),
     hiddenIds: vi.fn().mockResolvedValue([]),
     isBlockedBetween: vi.fn().mockResolvedValue(false),
     liveReviewsBy: vi.fn().mockResolvedValue([]),
@@ -163,6 +162,7 @@ function build() {
   const safety = {
     block: vi.fn().mockResolvedValue(undefined),
     unblock: vi.fn().mockResolvedValue(true),
+    unblockByCurrentName: vi.fn().mockResolvedValue(true),
     blocks: vi.fn().mockResolvedValue({ items: [] }),
   };
   const service = new CruisingSocialService(
@@ -849,8 +849,8 @@ describe('CruisingSocialService', () => {
 
     it('lifts a block, and answers 404 when there was none', async () => {
       await t.service.unblock(ME, SECRET_NICKNAME);
-      expect(t.safety.unblock).toHaveBeenCalledWith(ME, OTHER);
-      t.safety.unblock.mockResolvedValue(false);
+      expect(t.safety.unblockByCurrentName).toHaveBeenCalledWith(ME, OTHER, 'CRUISING');
+      t.safety.unblockByCurrentName.mockResolvedValue(false);
       await expect(t.service.unblock(ME, SECRET_NICKNAME)).rejects.toBeInstanceOf(
         NotFoundException,
       );
@@ -864,14 +864,17 @@ describe('CruisingSocialService', () => {
       expect(t.repo.blockedByKeptName).toHaveBeenCalledWith(ME, 'old_name');
       expect(t.safety.unblock).toHaveBeenCalledWith(ME, 'kept-person');
       expect(t.repo.findProfileByNickname).not.toHaveBeenCalled();
+      expect(t.safety.unblockByCurrentName).not.toHaveBeenCalled();
+      t.safety.unblock.mockResolvedValue(false);
+      await expect(t.service.unblock(ME, 'old_name')).rejects.toBeInstanceOf(NotFoundException);
     });
 
-    it('lifts by the current name only a block that kept none', async () => {
-      t.repo.blockKeptName.mockResolvedValue(true);
+    it('a name nobody kept goes to the safety service, which decides by the row', async () => {
+      t.safety.unblockByCurrentName.mockResolvedValue(false);
       await expect(t.service.unblock(ME, SECRET_NICKNAME)).rejects.toBeInstanceOf(
         NotFoundException,
       );
-      expect(t.repo.blockKeptName).toHaveBeenCalledWith(ME, OTHER);
+      expect(t.safety.unblockByCurrentName).toHaveBeenCalledWith(ME, OTHER, 'CRUISING');
       expect(t.safety.unblock).not.toHaveBeenCalled();
     });
   });

@@ -4,7 +4,7 @@ import { AdultBlocksList } from '@/components/adult/AdultBlocksList';
 import styles from '@/components/app/MeSections.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { listAdultBlocks } from '@/lib/api/adult';
-import { formatDate } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import { unblockAction } from '../../actions';
 import { loadSwipeMe, SwipeMeFrame, swipeMeMetadata } from '../shell';
 
@@ -42,7 +42,7 @@ export default async function SwipeMeBlockedPage({
               otherApp={tb('otherApp')}
               blockedOn={(date) => tb('blockedOn', { date })}
               blockedIn={(app, date) => tb('blockedOnIn', { app, date })}
-              date={(iso) => formatDate(iso, locale)}
+              date={(iso) => formatDateTime(iso, locale)}
               action={(block) => (
                 <ActionForm action={unblockAction.bind(null, locale, block.ref)}>
                   <SubmitButton variant="ghost" size="sm" pendingLabel={tb('unblocking')}>

@@ -83,8 +83,8 @@ export type BlockedMember = {
 };
 
 /**
- * How a block's person is named: their name in the app asked from, or "A member of another 18+
- * app" when they have none there. Never another app's name.
+ * How a block's person is named: the name the blocker saw, or "Someone with no visible name" when
+ * they saw none.
  */
 export function blockLabel(block: Pick<BlockedMember, 'name'>, otherApp: string): string {
   const name = block.name?.trim();

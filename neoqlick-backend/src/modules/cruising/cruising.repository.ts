@@ -21,7 +21,6 @@ import type {
   ProfileSuspension,
 } from '../adult/adult-app-store.js';
 import { lockPair } from '../adult/pair-lock.js';
-import { nameAtBlock } from '../adult/adult.rules.js';
 import { conversationPair, roundRating, type Bbox } from './cruising.rules.js';
 import type { SpotTag } from './cruising-insights.rules.js';
 import { ADMIN_LIST_LIMIT, MAX_LIST_ROWS, MESSAGES_PAGE } from './cruising.schemas.js';
@@ -989,6 +988,15 @@ export class CruisingRepository implements AdultAppStore {
 
   readonly app = 'CRUISING' as const;
 
+  /** The name the person has in this app, for a block whose maker saw that one. */
+  async nameIn(db: Db, userId: string): Promise<string | null> {
+    const profile = await db.cruisingProfile.findUnique({
+      where: { userId },
+      select: { nickname: true },
+    });
+    return profile?.nickname ?? null;
+  }
+
   /**
    * Blocks `blockedId` for `blockerId` and deletes the conversation between them and the private
    * albums they shared with each other (decision 99), inside the shared block's transaction.
@@ -998,20 +1006,11 @@ export class CruisingRepository implements AdultAppStore {
     blockerId: string,
     blockedId: string,
     sourceApp: AdultApp,
-    shownName?: string | null,
+    nameAtBlock: string,
   ) {
-    const profile = await db.cruisingProfile.findUnique({
-      where: { userId: blockedId },
-      select: { nickname: true },
-    });
     await db.cruisingBlock.upsert({
       where: { blockerId_blockedId: { blockerId, blockedId } },
-      create: {
-        blockerId,
-        blockedId,
-        sourceApp,
-        nameAtBlock: nameAtBlock(profile?.nickname, shownName),
-      },
+      create: { blockerId, blockedId, sourceApp, nameAtBlock },
       update: {},
     });
     await this.clearBetween(db, blockerId, blockedId);
@@ -1033,17 +1032,6 @@ export class CruisingRepository implements AdultAppStore {
       select: { blockedId: true },
     });
     return row?.blockedId ?? null;
-  }
-
-  /**
-   * Whether my Cruising row of the block of `blockedId` kept a name (then only that name lifts it).
-   * An older row, or no row here at all, kept none: the current name lifts it.
-   */
-  async blockKeptName(blockerId: string, blockedId: string): Promise<boolean> {
-    const count = await this.prisma.cruisingBlock.count({
-      where: { blockerId, blockedId, nameAtBlock: { not: null } },
-    });
-    return count > 0;
   }
 
   async removeBlock(db: Db, blockerId: string, blockedId: string): Promise<boolean> {

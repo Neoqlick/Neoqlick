@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   banExpiry,
   blockRef,
+  oldRowTellsName,
   emailHash,
   endsLater,
   isActiveSuspension,
@@ -120,28 +121,37 @@ describe('blocks and verification', () => {
   });
 });
 
-describe('the name a block keeps (flash-v3 A3)', () => {
-  it('keeps the current name, or the one the blocker was looking at, or nothing', () => {
-    expect(nameAtBlock('carl', undefined)).toBe('carl');
-    expect(nameAtBlock('carl', null)).toBe('carl');
-    expect(nameAtBlock('carl', 'bob')).toBe('bob');
-    // No name in the app: empty, whatever name was shown.
-    expect(nameAtBlock(null, 'bob')).toBe('');
+describe('the name a block keeps (flash-v3 section 15)', () => {
+  it('keeps the name its maker saw, or nothing', () => {
+    expect(nameAtBlock('carl')).toBe('carl');
+    expect(nameAtBlock(null)).toBe('');
     expect(nameAtBlock(undefined)).toBe('');
-    expect(nameAtBlock('', 'bob')).toBe('');
+    expect(nameAtBlock('')).toBe('');
   });
 
   it('never keeps more than the column holds', () => {
-    const long = 'x'.repeat(40);
-    expect(nameAtBlock(long)).toBe('x'.repeat(NAME_AT_BLOCK_MAX));
-    expect(Array.from(nameAtBlock('\u00e9'.repeat(40)))).toHaveLength(NAME_AT_BLOCK_MAX);
+    expect(nameAtBlock('x'.repeat(40))).toBe('x'.repeat(NAME_AT_BLOCK_MAX));
+    expect(Array.from(nameAtBlock('é'.repeat(40)))).toHaveLength(NAME_AT_BLOCK_MAX);
   });
 
-  it('lists the kept name; the current one only where none was kept; empty is no name', () => {
-    expect(keptName('bob', 'carl')).toBe('bob');
-    expect(keptName(null, 'carl')).toBe('carl');
-    expect(keptName(undefined, 'carl')).toBe('carl');
-    expect(keptName(null, undefined)).toBeNull();
-    expect(keptName('', 'carl')).toBeNull();
+  it('lists the kept name; empty is nobody; a row from before shows the current name only where allowed', () => {
+    expect(keptName('bob', 'carl', true)).toBe('bob');
+    expect(keptName('bob', 'carl', false)).toBe('bob');
+    expect(keptName('', 'carl', true)).toBeNull();
+    expect(keptName(null, 'carl', true)).toBe('carl');
+    expect(keptName(undefined, 'carl', true)).toBe('carl');
+    expect(keptName(null, 'carl', false)).toBeNull();
+    expect(keptName(undefined, 'carl', false)).toBeNull();
+    expect(keptName(null, undefined, true)).toBeNull();
+  });
+
+  it('a row from before tells the current name only where the block was made, never in Videochat', () => {
+    expect(oldRowTellsName(null, 'VIDEOCHAT')).toBe(false);
+    expect(oldRowTellsName('VIDEOCHAT', 'VIDEOCHAT')).toBe(false);
+    expect(oldRowTellsName('SWIPE', 'SWIPE')).toBe(true);
+    expect(oldRowTellsName(null, 'CRUISING')).toBe(true);
+    expect(oldRowTellsName('CRUISING', 'CRUISING')).toBe(true);
+    expect(oldRowTellsName('SWIPE', 'CRUISING')).toBe(false);
+    expect(oldRowTellsName('VIDEOCHAT', 'CRUISING')).toBe(false);
   });
 });

@@ -779,20 +779,20 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
   }
 
   /**
-   * Lifts my block, in the three 18+ apps, of the person I blocked under this name: the name each
-   * block kept (two with the same one: the latest), and, for a block that kept none (or has no
-   * row in Cruising), the name the person has now.
+   * Lifts my block, in the three 18+ apps, of the person I blocked under this name: the name the
+   * block kept (two with the same one: the latest). The name they have now lifts only a block from
+   * before that kept none and was made in Cruising (or has no source app): anything else is the
+   * same 404, so a name cannot be tried against a block that hides it.
    */
   async unblock(userId: string, nickname: string): Promise<void> {
     await this.entered(userId);
-    let blockedId = await this.repository.blockedByKeptName(userId, nickname);
-    if (!blockedId) {
-      const current = await this.repository.findProfileByNickname(nickname);
-      if (current && !(await this.repository.blockKeptName(userId, current.userId))) {
-        blockedId = current.userId;
-      }
+    const kept = await this.repository.blockedByKeptName(userId, nickname);
+    if (kept) {
+      if (await this.safety.unblock(userId, kept)) return;
+      throw new NotFoundException('No such block');
     }
-    if (!blockedId || !(await this.safety.unblock(userId, blockedId))) {
+    const current = await this.repository.findProfileByNickname(nickname);
+    if (!current || !(await this.safety.unblockByCurrentName(userId, current.userId, 'CRUISING'))) {
       throw new NotFoundException('No such block');
     }
   }
