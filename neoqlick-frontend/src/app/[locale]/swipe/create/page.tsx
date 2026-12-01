@@ -6,11 +6,17 @@ import meStyles from '@/components/app/MeSections.module.css';
 import { FlashForm } from '@/components/swipe/FlashForm';
 import { MyFlashes, type FlashRow } from '@/components/swipe/MyFlashes';
 import styles from '@/components/swipe/Flash.module.css';
+import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { accountUrl } from '@/lib/account-links';
 import { socialFlags } from '@/lib/app-menus';
 import { getSwipeStatus } from '@/lib/api/swipe';
-import { listFlashViewers, listMyFlashes } from '@/lib/api/swipe-social';
+import {
+  listFlashViewers,
+  listMyFlashes,
+  VIEWERS_MAX_PAGES,
+  type MyFlash,
+} from '@/lib/api/swipe-social';
 import { requireUser } from '@/lib/auth/session';
 import { isLive, nextEnd } from '@/lib/swipe-flash';
 import { SwipeGate } from '../Gate';
@@ -27,34 +33,88 @@ export async function generateMetadata({
   return { title: t('title'), robots: { index: false, follow: false } };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The list the person asked to see more of (`?more=<id>&pages=<n>`), or nothing. */
+function moreOf(search: Record<string, string | string[] | undefined>) {
+  const id = typeof search.more === 'string' && UUID.test(search.more) ? search.more : null;
+  const pages = typeof search.pages === 'string' ? Number(search.pages) : NaN;
+  if (!id || !Number.isInteger(pages) || pages < 2) return null;
+  return { id, pages: Math.min(pages, VIEWERS_MAX_PAGES) };
+}
+
+/** Why a person who cannot publish now still sees their Flashes. */
+type Restriction = 'closed' | 'suspended' | 'terms';
+
 /**
- * Create a Flash and My Flashes (architecture 10.8). With Flash closed to the person (the switch,
- * the team's stage, the kill) the page does not exist for them: it answers 404 like any page of
- * Swipe that is off, and asks the API for nothing about Flash.
+ * Create a Flash and My Flashes (architecture 10.8).
+ *
+ * With Flash open to the person and past the entry step: the form and My Flashes, each live one
+ * with who opened it. Otherwise (Flash closed to them by the switch, the team's stage or the kill;
+ * a suspension; rules to accept again) what they already published stays theirs to see and end, as
+ * the API allows (`mine` and the delete are never off): the page is My Flashes alone, without the
+ * form and without the lists of people. Only when they have none is it what any page of Swipe is
+ * then: a 404 when Flash is closed, or the entry step.
  */
-export default async function SwipeCreatePage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function SwipeCreatePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const locale = resolveLocale((await params).locale);
   await requireUser(locale, `/${locale}/swipe/create`);
   const status = await getSwipeStatus();
-  if (!socialFlags(status.social).flash) notFound();
-  const gate = await SwipeGate({ locale, status });
-  if (gate) return gate;
-
+  const open = socialFlags(status.social).flash;
+  const gate = open ? await SwipeGate({ locale, status }) : null;
   const t = await getTranslations({ locale, namespace: 'Swipe.flash' });
+  const now = Date.now();
+
+  if (!open || gate) {
+    const mine = await listMyFlashes().catch(() => null);
+    if (!mine || mine.length === 0) {
+      if (!open) notFound();
+      return gate;
+    }
+    const restriction: Restriction = status.suspended ? 'suspended' : !open ? 'closed' : 'terms';
+    const rows = mine.map((flash) => ({ ...flash, live: isLive(flash, now), viewers: null }));
+    return (
+      <MeShell title={t('mine.title')}>
+        <p className={styles.notice} role="note">
+          {t.rich(`restricted.${restriction}`, {
+            link: (chunks) => (
+              <Link href="/swipe/deck" prefetch={false}>
+                {chunks}
+              </Link>
+            ),
+          })}
+        </p>
+        <section className={meStyles.panel} aria-label={t('mine.title')}>
+          <MyFlashes
+            locale={locale}
+            flashes={rows}
+            endsAt={nextEnd(rows, now)}
+            withViewers={false}
+          />
+        </section>
+      </MeShell>
+    );
+  }
+
   const nickname = status.profile?.nickname ?? null;
+  const more = moreOf((await searchParams) ?? {});
 
   // What the author is told about each Flash; the list of a live one is read at the same moment.
-  const now = Date.now();
   const mine = await listMyFlashes().catch(() => null);
-  const rows: FlashRow[] | null =
-    mine &&
-    (await Promise.all(
-      mine.map(async (flash) => {
-        const live = isLive(flash, now);
-        const viewers = live ? await listFlashViewers(flash.id).catch(() => null) : null;
-        return { ...flash, live, viewers };
-      }),
-    ));
+  const rows: FlashRow[] | null = mine && (await Promise.all(mine.map(withViewers)));
+
+  async function withViewers(flash: MyFlash): Promise<FlashRow> {
+    const live = isLive(flash, now);
+    const pages = more?.id === flash.id ? more.pages : 1;
+    const viewers = live ? await listFlashViewers(flash.id, pages).catch(() => null) : null;
+    return { ...flash, live, viewers };
+  }
 
   return (
     <MeShell title={t('title')} lead={t('lead')}>

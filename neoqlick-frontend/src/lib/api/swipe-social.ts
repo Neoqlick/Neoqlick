@@ -1,5 +1,12 @@
 import 'server-only';
-import type { FlashAudience, FlashMode, FlashStatus, ReactionKind } from '../swipe-flash';
+import {
+  VIEWERS_MAX_PAGES,
+  VIEWERS_PAGE_SIZE,
+  type FlashAudience,
+  type FlashMode,
+  type FlashStatus,
+  type ReactionKind,
+} from '../swipe-flash';
 import { apiFetch } from './client';
 
 /**
@@ -49,22 +56,35 @@ export async function listMyFlashes(): Promise<MyFlash[]> {
   ).items;
 }
 
-/** The most the API sends in one page of a list. */
-export const VIEWERS_PAGE_SIZE = 100;
+export { VIEWERS_MAX_PAGES, VIEWERS_PAGE_SIZE };
 
-/** Who opened one of my live Flashes, by name, with their reaction (the first page of 100). */
-export async function listFlashViewers(
-  id: string,
-): Promise<{ items: FlashViewer[]; total: number }> {
-  const page = await apiFetch<{ items: FlashViewer[]; total: number }>(
-    `/swipe/flashes/${encodeURIComponent(id)}/viewers`,
-    {
+type ViewersPage = { items: FlashViewer[]; total: number; totalPages: number };
+
+/** The people of a live Flash as the page shows them: `pages` is how many pages of 100 it read. */
+export type FlashViewers = { items: FlashViewer[]; total: number; pages: number };
+
+/**
+ * Who opened one of my live Flashes, by name, with their reaction: the first `pages` pages of 100
+ * (one unless the person asked to see more), in the API's order (by name, then by id). Each page
+ * is its own snapshot, so a person who moved between two reads is shown once.
+ */
+export async function listFlashViewers(id: string, pages = 1): Promise<FlashViewers> {
+  const read = (page: number) =>
+    apiFetch<ViewersPage>(`/swipe/flashes/${encodeURIComponent(id)}/viewers`, {
       auth: 'required',
       forwardClientIp: true,
-      query: { page: 1, pageSize: VIEWERS_PAGE_SIZE },
-    },
+      query: { page, pageSize: VIEWERS_PAGE_SIZE },
+    });
+  const first = await read(1);
+  const wanted = Math.min(Math.max(1, Math.trunc(pages)), VIEWERS_MAX_PAGES, first.totalPages);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, wanted - 1) }, (_, index) => read(index + 2)),
   );
-  return { items: page.items, total: page.total };
+  const seen = new Set<string>();
+  const items = [first, ...rest]
+    .flatMap((page) => page.items)
+    .filter((viewer) => !seen.has(viewer.ref) && Boolean(seen.add(viewer.ref)));
+  return { items, total: rest.at(-1)?.total ?? first.total, pages: Math.max(1, wanted) };
 }
 
 /** Ends a Flash of mine, in any state: 204. Never off on the API. */

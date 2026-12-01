@@ -132,6 +132,24 @@ describe('the form of a new Flash', () => {
     expect(markup).not.toMatch(/checked[^>]*name="(consent|ackScreenshots)"/);
   });
 
+  it('uses an own localised file button instead of the browser’s native text and shows the chosen name', async () => {
+    await render();
+    const input = field('file');
+    expect(input.className).toContain('visually-hidden');
+    const label = container.querySelector<HTMLLabelElement>(`label[for="${input.id}"]`)!;
+    expect(label.textContent).toBe('Swipe.flash.form.choosePhoto');
+
+    await choose(photo());
+    expect(label.textContent).toBe('Swipe.flash.form.changePhoto');
+    expect(text()).toContain('big.png');
+
+    await tick('consent');
+    await tick('ackScreenshots');
+    await send();
+    expect(label.textContent).toBe('Swipe.flash.form.choosePhoto');
+    expect(text()).not.toContain('big.png');
+  });
+
   it('shows a preview of the chosen photo', async () => {
     await render();
     await choose(photo());

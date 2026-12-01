@@ -98,3 +98,8 @@ export function nextEnd(
 
 /** The longest a timer may wait (a larger delay fires at once). */
 export const MAX_TIMER_MS = 2_147_483_647;
+
+/** The most people the API sends in one page of the list of a Flash. */
+export const VIEWERS_PAGE_SIZE = 100;
+/** The most pages of one list the page reads at once: "See more" stops at 2,000 people. */
+export const VIEWERS_MAX_PAGES = 20;

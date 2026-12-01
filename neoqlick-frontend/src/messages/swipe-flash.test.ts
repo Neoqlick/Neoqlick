@@ -122,7 +122,7 @@ describe('the texts of Flash, create and My Flashes, in Swipe’s two languages'
         expect(has(tree as Tree, path), `${code} ${path}`).toMatch(pattern);
       };
       said('form.facts.ends', /24/);
-      said('form.facts.unseen', en ? /Nothing is looked at before/ : /Nada se mira antes/);
+      said('form.facts.unseen', en ? /Nothing is looked at before/ : /No se revisa nada antes/);
       said('form.facts.capture', en ? /screenshot/i : /captura/i);
       said('form.facts.names', en ? /by name/i : /por su nombre/i);
       said('form.consent', /18/);
@@ -131,6 +131,10 @@ describe('the texts of Flash, create and My Flashes, in Swipe’s two languages'
       said('viewers.lead', en ? /list is gone/i : /lista desaparece/i);
       said('mine.stateText.HIDDEN', /provisional/i);
       said('mine.stateText.HIDDEN', en ? /person reviews/i : /persona (lo )?revisa/i);
+      // Hidden can also come from the team or a suspension, never claim it was automatic.
+      expect(has(tree as Tree, 'mine.stateText.HIDDEN'), `${code} HIDDEN`).not.toMatch(
+        /autom[aá]tic/i,
+      );
     },
   );
 
