@@ -285,6 +285,12 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       data: a.id < b.id ? { userAId: a.id, userBId: b.id } : { userAId: b.id, userBId: a.id },
     });
 
+  /** A card report: `voter` reported `owner` from the deck. */
+  const card = (voter: Person, owner: Person) =>
+    prisma.swipePersonVote.create({
+      data: { voterId: voter.id, ownerId: owner.id, like: false, reportedAt: new Date() },
+    });
+
   const circles = (who: Person, target: NestExpressApplication = app) =>
     request(target.getHttpServer()).get('/v1/swipe/flashes').set(who.auth);
   const mine = (who: Person, target: NestExpressApplication = app) =>
@@ -473,7 +479,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       for (const id of Object.values(hidden)) expect(ids).not.toContain(id);
     });
 
-    it('hides the Flash of an owner who is blocked either way, suspended, off, unverified, without a nickname, on old terms or without a LIVE photo', async () => {
+    it('hides the Flash of an owner who is blocked either way, suspended, off or without a nickname', async () => {
       await setStage('FLASH', 'EVERYONE');
       const viewer = await member();
       const wanted = await flash(await member());
@@ -494,14 +500,71 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       });
       await add('shared suspension', shared);
       await add('inactive', await member({ active: false }));
-      await add('unverified', await member({ verified: false }));
       await add('no nickname', await member({ nickname: false }));
-      await add('old terms', await member({ terms: 'old' }));
-      await add('no live photo', await member({ photo: false }));
       const ids = await circleIds(viewer);
       expect(ids).toContain(wanted.id);
       for (const [name, id] of Object.entries(cases))
         expect([name, ids.includes(id)]).toEqual([name, false]);
+    });
+
+    it('shows the Flash of an owner with no verification, on old terms or with no photo, and `verified` is the real badge (R2, R4)', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const viewer = await member();
+      const owners = {
+        unverified: await member({ verified: false }),
+        'old terms': await member({ terms: 'old' }),
+        'no photo': await member({ photo: false }),
+        verified: await member(),
+      };
+      const rows: Record<string, string> = {};
+      for (const [name, who] of Object.entries(owners)) rows[name] = (await flash(who)).id;
+      const res = await circles(viewer);
+      expect([res.status, res.body.detail]).toEqual([200, undefined]);
+      const items = res.body.items as { id: string; verified: boolean }[];
+      const badge = (name: string) => [
+        name,
+        items.find((item) => item.id === rows[name])?.verified,
+      ];
+      expect([
+        badge('unverified'),
+        badge('old terms'),
+        badge('no photo'),
+        badge('verified'),
+      ]).toEqual([
+        ['unverified', false],
+        ['old terms', true],
+        ['no photo', true],
+        ['verified', true],
+      ]);
+    });
+
+    it('takes a reported pair out of DECK in both directions, but a match beats the report (R5)', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const viewer = await member();
+      const iReported = await member();
+      const reportedMe = await member();
+      const matched = await member();
+      const clean = await member();
+      const rows = {
+        iReported: await flash(iReported),
+        reportedMe: await flash(reportedMe),
+        matched: await flash(matched),
+        clean: await flash(clean),
+      };
+      await card(viewer, iReported);
+      await card(reportedMe, viewer);
+      await match(viewer, matched);
+      await card(viewer, matched);
+      const ids = await circleIds(viewer);
+      expect(ids).toContain(rows.clean.id);
+      expect(ids).toContain(rows.matched.id);
+      expect(ids).not.toContain(rows.iReported.id);
+      expect(ids).not.toContain(rows.reportedMe.id);
+      // The other way round: the author who reported the viewer sees none of the viewer's either.
+      const mineFlash = await flash(viewer);
+      expect(await circleIds(iReported)).not.toContain(mineFlash.id);
+      expect(await circleIds(reportedMe)).not.toContain(mineFlash.id);
+      expect(await circleIds(clean)).toContain(mineFlash.id);
     });
 
     it('lets go of a suspension that has ended or was lifted', async () => {
@@ -580,7 +643,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       expect(await circleIds(friend)).not.toContain(row.id);
     });
 
-    it('needs the LIVE public photo of the author for DECK, not for MATCHES', async () => {
+    it('needs no photo of the author, for DECK or for MATCHES, and the photos coming and going change nothing', async () => {
       await setStage('FLASH', 'EVERYONE');
       const author = await member();
       const friend = await member();
@@ -592,9 +655,9 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
         where: { ownerId: author.id },
         data: { inAlbum: true },
       });
-      const after = await circleIds(friend);
-      expect(after).not.toContain(deck.id);
-      expect(after).toContain(matches.id);
+      expect(await circleIds(friend)).toEqual(expect.arrayContaining([deck.id, matches.id]));
+      await prisma.swipePhoto.deleteMany({ where: { ownerId: author.id } });
+      expect(await circleIds(friend)).toEqual(expect.arrayContaining([deck.id, matches.id]));
     });
 
     it('puts matches first and marks them, then the rest, newest first', async () => {
@@ -1081,13 +1144,14 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
 
     it('ends the Flash of an owner who lost standing, but not one who is merely suspended', async () => {
       const cases = {
-        'no verification': await member({ verified: false }),
         inactive: await member({ active: false }),
         'no nickname': await member({ nickname: false }),
         'no profile': await member({ entered: false }),
       };
       const rows: Record<string, Awaited<ReturnType<typeof flash>>> = {};
       for (const [name, who] of Object.entries(cases)) rows[name] = await flash(who);
+      // Losing the badge ends nothing (R4): never had one, or withdrawn after the Flash.
+      const unverified = await flash(await member({ verified: false }));
       const withdrawn = await member();
       const lateBadge = await flash(withdrawn);
       await prisma.adultVerification.update({
@@ -1099,7 +1163,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       // A new version of the terms ends no Flash (decision 37): the person accepts it when they come back.
       const oldTerms = await flash(await member({ terms: 'old' }));
       const reporter = await member();
-      const reportedOwner = await member({ verified: false });
+      const reportedOwner = await member({ nickname: false });
       const withCase = await flash(reportedOwner);
       await openReport(withCase, reporter, reportedOwner);
 
@@ -1112,13 +1176,9 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
         ]);
         expect(await gone(row.storageKey)).toBe(true);
       }
-      expect(await reload(lateBadge.id)).toMatchObject({
-        status: 'EXPIRED',
-        endReason: 'STANDING',
-      });
       expect(await reload(withCase.id)).toMatchObject({ status: 'HELD', endReason: 'STANDING' });
       expect(await gone(withCase.storageKey)).toBe(false);
-      for (const row of [suspended, good, oldTerms]) {
+      for (const row of [suspended, good, oldTerms, unverified, lateBadge]) {
         expect(await reload(row.id)).toMatchObject({ status: 'LIVE', storageKey: row.storageKey });
         expect(await gone(row.storageKey)).toBe(false);
       }
@@ -1134,13 +1194,31 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       expect(await reload(row.id)).toMatchObject({ status: 'LIVE', storageKey: row.storageKey });
     });
 
+    it('a missing or withdrawn verification is no lost standing, in the candidates or under the lock (R4)', async () => {
+      const never = await member({ verified: false });
+      const withdrawn = await member();
+      await prisma.adultVerification.update({
+        where: { userId: withdrawn.id },
+        data: { status: 'NONE' },
+      });
+      const repository = app.get(SwipeFlashLifeRepository);
+      for (const who of [never, withdrawn]) {
+        const row = await flash(who);
+        expect(await repository.lostStanding(new Date(), 1000, [])).not.toContain(row.id);
+        const settled = await repository.settle(row.id, { kind: 'LOST_STANDING' });
+        expect(settled).toMatchObject({ found: true, changed: false, status: 'LIVE' });
+        expect(await reload(row.id)).toMatchObject({ status: 'LIVE', storageKey: row.storageKey });
+      }
+    });
+
     it('does not end by standing when the owner has got it back before the lock is taken', async () => {
-      const ana = await member({ verified: false });
+      const ana = await member({ nickname: false });
       const row = await flash(ana);
       const repository = app.get(SwipeFlashLifeRepository);
       expect(await repository.lostStanding(new Date(), 1000, [])).toContain(row.id);
-      await prisma.adultVerification.create({
-        data: { userId: ana.id, status: 'APPROVED', sourceApp: 'SWIPE', decidedAt: new Date() },
+      await prisma.swipeProfile.update({
+        where: { userId: ana.id },
+        data: { nickname: `back_${tag}` },
       });
       const settled = await repository.settle(row.id, { kind: 'LOST_STANDING' });
       expect(settled).toMatchObject({ found: true, changed: false, status: 'LIVE' });
@@ -1567,7 +1645,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       for (const row of [young, tooOld, tooYoung]) expect(ids).not.toContain(row.id);
     });
 
-    it('does not count a photo that is not LIVE, public and the owner own', async () => {
+    it('counts no photo at all: an owner whose photos are pending, hidden or rejected is listed', async () => {
       await setStage('FLASH', 'EVERYONE');
       const viewer = await member();
       const owners = [
@@ -1592,7 +1670,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
         rows.push(await flash(owner));
       }
       const ids = await circleIds(viewer);
-      for (const row of rows) expect(ids).not.toContain(row.id);
+      for (const row of rows) expect(ids).toContain(row.id);
     });
 
     it('lists a Flash up to its last instant and not at it', async () => {
@@ -1708,8 +1786,19 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       }
     });
 
-    it('ends it by standing once the suspension is over and the verification did not come back', async () => {
-      const owner = await member({ verified: false });
+    it('ends it by standing once the suspension is over and the nickname did not come back; the badge never mattered', async () => {
+      const unverified = await member({ verified: false });
+      const kept = await flash(unverified);
+      await prisma.adultSuspension.create({
+        data: {
+          userId: unverified.id,
+          category: 'MINOR',
+          sourceApp: 'SWIPE',
+          reason: 'test',
+          until: new Date(Date.now() - HOUR),
+        },
+      });
+      const owner = await member({ nickname: false });
       await prisma.adultSuspension.create({
         data: {
           userId: owner.id,
@@ -1726,6 +1815,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
         endReason: 'STANDING',
         storageKey: null,
       });
+      expect(await reload(kept.id)).toMatchObject({ status: 'LIVE', storageKey: kept.storageKey });
     });
   });
 
