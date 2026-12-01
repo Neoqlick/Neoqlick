@@ -406,6 +406,7 @@ describe('SwipeDeck: a person’s profile in a dialog, from the card', () => {
     await render();
     await click(link());
     expect(dialog()!.querySelector('button')!.textContent).toBe('Swipe.profileView.close');
+    expect(document.activeElement).toBe(dialog()!.querySelector('button'));
     const escape = new Event('cancel', { cancelable: true });
     await act(async () => {
       dialog()!.dispatchEvent(escape);
