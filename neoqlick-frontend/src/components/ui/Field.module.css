@@ -142,6 +142,21 @@
   flex-shrink: 0;
 }
 
+/* Touch: the line of a box is 44 px high and its label is the target, along the whole line; the
+   box stays the size of a box. */
+@media (pointer: coarse) {
+  .checkboxRow > .label {
+    flex: 1;
+    padding-block: 0.65rem;
+  }
+
+  .checkboxRow > .checkbox {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-top: 0.65rem;
+  }
+}
+
 /* Input with a button inside its right edge (show password). */
 .addonWrap {
   position: relative;

@@ -42,7 +42,6 @@ export default async function VideochatMeSearchPage({ params }: PageProps) {
             counterText={t.raw('search.seekingCount')}
           />
           <FormCheckbox
-            className={styles.check}
             name="sameCountryOnly"
             label={t('search.sameCountryOnly')}
             hint={
@@ -55,7 +54,6 @@ export default async function VideochatMeSearchPage({ params }: PageProps) {
             defaultChecked={profile.sameCountryOnly}
           />
           <FormCheckbox
-            className={styles.check}
             name="sameLanguageOnly"
             label={t('search.sameLanguageOnly')}
             hint={

@@ -452,14 +452,6 @@ describe('Videochat, My profile: the sections', () => {
     },
   );
 
-  it('gives every checkbox the 44 px class', async () => {
-    for (const Component of [SearchPage, PrivacyPage, NotificationsPage]) {
-      const out = await page(Component as Page);
-      const boxes = out.match(/<input type="checkbox"/g)!.length;
-      expect(out.match(/<div class="[^"]*check[^"]*"><input type="checkbox"/g)).toHaveLength(boxes);
-    }
-  });
-
   it('Edit profile: what is saved, both groups of interests under one limit, and the language', async () => {
     const out = await page(ProfilePage as Page);
     expect(out).toContain('data-value="es"');
