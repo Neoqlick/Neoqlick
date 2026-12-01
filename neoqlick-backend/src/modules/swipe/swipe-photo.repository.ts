@@ -257,6 +257,37 @@ async function holdGroup(
   }
 }
 
+/**
+ * The team removes a photo its owner deleted while it was LIVE (`deletedLive`) without blocking the
+ * image: the owner's own live copies of it, photos and Flashes within the group's distance, are
+ * hidden and held for the team to decide, as the group's are with a block. Never other people's.
+ * The Flashes are taken by id under the owner's profile lock, which the Flash transactions take too
+ * (as `FOR SHARE` or `FOR UPDATE`), so they never cross this one.
+ */
+async function holdOwnCopies(tx: Db, photo: SwipePhoto): Promise<void> {
+  const copies = (await copiesOf(tx, photo))
+    .filter((one) => !one.deletedAt && (one.status === 'LIVE' || one.status === 'PENDING'))
+    .map((one) => one.id);
+  if (copies.length > 0) {
+    await tx.swipePhoto.updateMany({
+      where: { id: { in: copies } },
+      data: { status: 'HIDDEN', hiddenByTeam: true },
+    });
+  }
+  const live = await tx.swipeFlash.findMany({
+    where: { ownerId: photo.ownerId, status: 'LIVE' },
+    select: { id: true, hash: true },
+    orderBy: { id: 'asc' },
+  });
+  const ids = live.filter((flash) => isSameImage(flash.hash, photo.hash)).map((flash) => flash.id);
+  if (ids.length === 0) return;
+  await tx.$queryRaw`SELECT id FROM swipe_flashes WHERE id = ANY(${ids}::uuid[]) ORDER BY id FOR UPDATE`;
+  await tx.swipeFlash.updateMany({
+    where: { id: { in: ids }, status: 'LIVE' },
+    data: { status: 'HIDDEN', hiddenCause: 'TEAM' },
+  });
+}
+
 async function settle(
   tx: Db,
   photo: SwipePhoto | null,
@@ -292,6 +323,9 @@ async function settle(
     self: outcome.kind === 'keep' && !photo.deletedAt,
     hideCopies: blockReason !== null,
   });
+  if (outcome.kind === 'remove' && photo.deletedLive && blockReason === null) {
+    await holdOwnCopies(tx, photo);
+  }
   return settled;
 }
 

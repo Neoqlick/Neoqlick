@@ -26,7 +26,8 @@ const near = <T extends { hash: string }>(hash: string, others: readonly T[]): T
  * - b: the uploader's own photo `HIDDEN` or `REJECTED`, or their own Flash `HIDDEN`, `REMOVED` or
  *   `HELD` with a cause their list shows (they were told, or can see it);
  * - c: the uploader's own, in any status, with an open MINOR or NON_CONSENSUAL case;
- * - d: anybody's photo `HIDDEN`, or Flash in any status, with an open MINOR or NON_CONSENSUAL case;
+ * - d: anybody's photo `HIDDEN` (or `REJECTED` by the retention of the 30 days, undecided), or Flash in
+ *   any status, with an open MINOR or NON_CONSENSUAL case;
  * - e: instead of b, a photo its owner deleted and the team keeps is accepted only when the owner
  *   deleted it while it was LIVE (`deletedLive`) and it is still just that: the team does not hold
  *   it, nobody decided against it, no case that hides is open about it, and none of the group's
@@ -40,15 +41,15 @@ export async function refusedImage(db: Db, uploaderId: string, hash: string): Pr
   if (near(hash, blocked).length > 0) return true;
 
   // c and d, photos: a case of the group's kind about a photo of the uploader (any status) or about a
-  // hidden photo of anybody.
-  const casePhotos = await db.swipePhoto.findMany({
-    where: { ...OPEN_MN },
-    select: { hash: true, ownerId: true, status: true },
+  // hidden photo of anybody (`REJECTED` by the retention keeps its case: nobody decided it). The
+  // filter is in the query: only these rows are read.
+  const refusing = await db.swipePhoto.findMany({
+    where: {
+      AND: [OPEN_MN, { OR: [{ ownerId: uploaderId }, { status: { in: ['HIDDEN', 'REJECTED'] } }] }],
+    },
+    select: { hash: true, ownerId: true },
   });
-  const ownCasePhotos = casePhotos.filter((photo) => photo.ownerId === uploaderId);
-  const refusing = casePhotos.filter(
-    (photo) => photo.ownerId === uploaderId || photo.status === 'HIDDEN',
-  );
+  const ownCasePhotos = refusing.filter((photo) => photo.ownerId === uploaderId);
   if (near(hash, refusing).length > 0) return true;
   // c and d, Flashes: any status, anybody's.
   const caseFlashes = await db.swipeFlash.findMany({

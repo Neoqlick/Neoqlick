@@ -127,8 +127,10 @@ export class SwipeFlashRepository {
       const now = new Date();
       const refusal = judge(await this.authorStateWith(tx, data.ownerId, now), now);
       if (refusal !== null) return { refusal };
-      // Read again under the locks: a report that landed since the early check is seen here, and
-      // one that comes after waits for this transaction (it takes the profile lock too).
+      // Read again under the locks: a report about the author's own images that landed since the
+      // early check is seen here, and one that comes after waits for this transaction (it takes the
+      // author's profile lock too). A case about somebody else's image has no such order: it is read
+      // as committed at this moment.
       if (await refusedImage(tx, data.ownerId, data.hash)) return { image: true as const };
       const dayStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
       const live = await tx.swipeFlash.count({
