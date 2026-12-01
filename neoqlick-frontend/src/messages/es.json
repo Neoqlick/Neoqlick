@@ -1525,6 +1525,7 @@
       "notImage": "Solo aceptamos fotos JPEG, PNG o WebP.",
       "blocked": "Esta imagen fue retirada de Swipe y no se puede volver a subir.",
       "notVerified": "Tu foto de verificación tiene que estar aprobada primero.",
+      "cannotAdd": "Ahora mismo no puedes añadir fotos.",
       "tooMany": "Ya tienes el máximo de fotos.",
       "tooManyToday": "Has subido demasiadas fotos hoy. Vuelve mañana.",
       "error": "No hemos podido enviarla. Inténtalo de nuevo.",
@@ -1679,6 +1680,19 @@
       "members": "Miembros",
       "uploaders": "Verificados",
       "matches": "Matches"
+    },
+    "marks": {
+      "deleted": "Borrada por su dueño, conservada hasta decidir",
+      "team": "Oculta por el equipo"
+    },
+    "conflicts": {
+      "deleted": "Su dueño borró esta foto y solo se conserva hasta decidir, así que no se puede publicar. Recházala para cerrarla.",
+      "case": "Sigue abierta una denuncia o solicitud de retirada sobre esta foto, o sobre una copia suya. Decídela primero.",
+      "changed": "La foto cambió mientras tanto. Recarga la página y vuélvela a mirar."
+    },
+    "copies": {
+      "lead": "La misma imagen en fotos de otras personas:",
+      "noNickname": "sin apodo"
     },
     "tabs": {
       "queue": "Por revisar",

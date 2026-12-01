@@ -1525,6 +1525,7 @@
       "notImage": "Only JPEG, PNG or WebP photos are accepted.",
       "blocked": "This image was removed from Swipe and can't be uploaded again.",
       "notVerified": "Your verification photo must be approved first.",
+      "cannotAdd": "You can't add photos right now.",
       "tooMany": "You have the most photos allowed already.",
       "tooManyToday": "You uploaded too many photos today. Come back tomorrow.",
       "error": "We couldn't send it. Try again.",
@@ -1679,6 +1680,19 @@
       "members": "Members",
       "uploaders": "Verified",
       "matches": "Matches"
+    },
+    "marks": {
+      "deleted": "Deleted by its owner, kept until decided",
+      "team": "Hidden by the team"
+    },
+    "conflicts": {
+      "deleted": "Its owner deleted this photo and it is kept only until decided, so it can't be published. Reject it to close it.",
+      "case": "A report or removal request about this photo, or about a copy of it, is still open. Decide it first.",
+      "changed": "The photo changed in the meantime. Reload the page and look at it again."
+    },
+    "copies": {
+      "lead": "Same image in other people's photos:",
+      "noNickname": "no nickname"
     },
     "tabs": {
       "queue": "To review",

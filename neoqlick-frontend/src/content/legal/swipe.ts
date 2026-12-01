@@ -130,7 +130,7 @@ Tus fotos publicadas las ven otros miembros adultos de Swipe, con tu nombre de u
 
 ## Cuánto tiempo los guardamos
 
-Mientras tengas la cuenta. Las fotos que borras y las rechazadas se eliminan del servidor en menos de 6 horas; la verificación rechazada, al momento, y la aprobada, cuando se retira o se pierde, se sustituye o borras tu cuenta. Al terminar un match se borra su chat. Al borrar tu cuenta se borra todo (los archivos, en menos de 6 horas), salvo la huella de las fotos retiradas por infringir las normas, que guardamos para que no vuelvan a subirse. Las copias de seguridad se eliminan a los 14 días.
+Mientras tengas la cuenta. Las fotos que borras y las rechazadas se eliminan del servidor en menos de 6 horas, salvo una foto oculta o con una denuncia o solicitud de retirada abierta: solo la ve el equipo hasta que se decide, y 30 días como máximo; la verificación rechazada, al momento, y la aprobada, cuando se retira o se pierde, se sustituye o borras tu cuenta. Al terminar un match se borra su chat. Al borrar tu cuenta se borra todo (los archivos, en menos de 6 horas), salvo la huella de las fotos retiradas por infringir las normas, que guardamos para que no vuelvan a subirse. Las copias de seguridad se eliminan a los 14 días.
 
 ## Tus derechos
 
@@ -169,7 +169,7 @@ Your published photos are seen by other adult Swipe members, with your username,
 
 ## How long we keep it
 
-While you have the account. Photos you delete and rejected ones are erased from the server within 6 hours; a rejected verification, at once, and an approved one when it is withdrawn or lost, replaced or when you delete your account. Ending a match deletes its chat. Deleting your account deletes everything (files within 6 hours), except the fingerprint of photos removed for breaking the rules, kept so they can't be uploaded again. Backups are deleted after 14 days.
+While you have the account. Photos you delete and rejected ones are erased from the server within 6 hours, except a photo that is hidden or has an open report or removal request: only the team sees it until that is decided, and for 30 days at most; a rejected verification, at once, and an approved one when it is withdrawn or lost, replaced or when you delete your account. Ending a match deletes its chat. Deleting your account deletes everything (files within 6 hours), except the fingerprint of photos removed for breaking the rules, kept so they can't be uploaded again. Backups are deleted after 14 days.
 
 ## Your rights
 

@@ -189,7 +189,12 @@ async function upload(
     }
     if (verification && status === 403) return { ok: false, message: tv('notAllowed') };
     if (verification && status === 409) return { ok: false, message: tv('conflict') };
-    if (status === 403) return { ok: false, message: t('notVerified') };
+    if (status === 403) {
+      // One neutral text for "you cannot add photos right now": it never says why (a report, an
+      // inactive account, no disk). The verification still required says its own.
+      const neutral = isApiError(error) && /cannot add photos/i.test(error.detail ?? '');
+      return { ok: false, message: t(neutral ? 'cannotAdd' : 'notVerified') };
+    }
     if (status === 409) return { ok: false, message: t(fullMessage) };
     if (status === 429) return { ok: false, message: t('tooManyToday') };
     return { ok: false, message: t('error') };

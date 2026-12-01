@@ -41,6 +41,18 @@ describe("the 'Safety across Neoqlick's 18+ apps' section", () => {
     }
   });
 
+  it.each([
+    ['en', 'except a photo that is hidden or has an open report or removal request'],
+    ['es', 'salvo una foto oculta o con una denuncia o solicitud de retirada abierta'],
+  ] as const)(
+    'says in %s that a hidden or reported photo is kept for the team, at most 30 days',
+    (locale, except) => {
+      const privacy = swipeLegalDocument('swipe-privacy', OWNER, locale).markdown;
+      expect(privacy).toContain(except);
+      expect(privacy).toContain('30');
+    },
+  );
+
   it("says Cruising's approved verification photo is now kept, in every language", () => {
     const text = cruisingLegalDocument('cruising-privacy', OWNER, 'en').markdown;
     expect(text).not.toContain('deleted as soon as it is reviewed');
