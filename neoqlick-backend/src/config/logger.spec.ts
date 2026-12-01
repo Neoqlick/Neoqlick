@@ -103,3 +103,57 @@ describe('the name of a person page', () => {
     expect(redactPeopleName('/v1/swipe/people/%00')).toBe('/v1/swipe/people/[redacted]');
   });
 });
+
+describe('the member routes of Flash', () => {
+  const id = '3f8a2b1c-0d4e-4f5a-8b6c-7d8e9f0a1b2c';
+
+  it('never reach the log with an id, a token, a param or a query', () => {
+    const view = serializeRequest(request(`/v1/swipe/flashes/${id}/view?x=${id}`, { id }));
+    expect(view.url).toBe('/v1/swipe/flashes/[redacted]/view');
+    expect(view.params).toEqual({});
+    expect(view.query).toEqual({});
+    const file = serializeRequest(
+      request('/V1/Swipe/Flash-Files/Zk3Q9xAbCd', { token: 'Zk3Q9xAbCd' }),
+    );
+    expect(file.url).toBe('/v1/swipe/flash-files/[redacted]');
+    expect(file.params).toEqual({});
+    expect(JSON.stringify([view, file])).not.toMatch(/3f8a2b1c|Zk3Q9x/);
+  });
+
+  it('keep the query and params of every other route', () => {
+    expect(serializeRequest(request('/v1/swipe/photos/abc/file?x=1', { id: 'abc' }))).toMatchObject(
+      {
+        url: '/v1/swipe/photos/abc/file?x=1',
+        query: { page: '2' },
+        params: { id: 'abc' },
+      },
+    );
+  });
+
+  it('are not logged as requests at all, in any case, and the others are', () => {
+    const config = { logLevel: 'info', isDevelopment: false } as AppConfigService;
+    const { pinoHttp } = buildLoggerParams(config) as {
+      pinoHttp: { autoLogging: { ignore: (req: { url?: string }) => boolean } };
+    };
+    const ignore = pinoHttp.autoLogging.ignore;
+    for (const url of [
+      '/v1/swipe/flashes',
+      `/v1/swipe/flashes/${id}`,
+      `/v1/swipe/flashes/${id}/view`,
+      '/v1/swipe/flash-files/token',
+      '/V1/SWIPE/FLASHES/mine',
+      '/v1/swipe/Flash-Files/t?x=1',
+      '/v1/health',
+    ]) {
+      expect(ignore({ url })).toBe(true);
+    }
+    for (const url of [
+      '/v1/swipe/photos/abc/file',
+      '/v1/swipe/deck',
+      '/v1/auth/login',
+      undefined,
+    ]) {
+      expect(ignore({ url })).toBe(false);
+    }
+  });
+});

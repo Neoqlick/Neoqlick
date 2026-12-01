@@ -25,7 +25,7 @@ import {
   ORPHAN_MAX_PER_RUN,
 } from './swipe-flash.rules.js';
 import type { MyFlashView } from './swipe-flash.service.js';
-import { birthYearsFor } from './swipe.service.js';
+import { circleViewerOf } from './swipe-flash.viewable.js';
 import { SwipeRepository } from './swipe.repository.js';
 import { FlashStorage } from './swipe.storage.js';
 
@@ -50,7 +50,7 @@ export interface CircleView {
   verified: boolean;
   fromMatch: boolean;
   once: boolean;
-  /** Always false until opening exists (B3). */
+  /** The file was served to the caller (a `WINDOW` Flash: an `ONCE` one is then gone from the list). */
   seen: boolean;
 }
 
@@ -115,12 +115,7 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
       throw new ForbiddenException('Your account is suspended');
     }
     const found = await this.repository.circles(
-      {
-        id: userId,
-        seeking: profile.seeking,
-        birthYears: birthYearsFor(profile.ageMin, profile.ageMax, now),
-        country: profile.sameCountry && profile.country ? profile.country : undefined,
-      },
+      circleViewerOf(userId, profile, now),
       now,
       CIRCLES_MAX,
     );
@@ -131,7 +126,7 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
         verified: row.verified,
         fromMatch,
         once: row.viewMode === 'ONCE',
-        seen: false,
+        seen: row.seen,
       })),
     };
   }
@@ -287,7 +282,21 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
           'cleared',
         ),
       );
+      await this.phase('views', () => this.deleteEndedViews(at, counts));
     });
+  }
+
+  /**
+   * Deletes the views of Flashes that ended (R9: nothing is left to show), in batches, each one
+   * statement that skips the rows somebody holds. A failing batch is the phase's to log; it never
+   * reaches the other phases.
+   */
+  private async deleteEndedViews(at: Date | undefined, counts: JobCounts): Promise<void> {
+    for (let batch = 0; batch < JOB_MAX_BATCHES; batch += 1) {
+      const deleted = await this.repository.deleteEndedViews(clock(at), JOB_BATCH);
+      if (deleted > 0) counts.views = (counts.views ?? 0) + deleted;
+      if (deleted < JOB_BATCH) return;
+    }
   }
 
   /**

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma, SwipeFlash, SwipeGender } from '../../generated/prisma/client.js';
+import type { Prisma, SwipeFlash } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { activeWhere } from '../adult/adult.repository.js';
 import { isSuspended } from './swipe-allowed.js';
@@ -17,6 +17,7 @@ import {
   type FlashFacts,
 } from './swipe-flash.rules.js';
 import { notSuspended } from './swipe.repository.js';
+import { matchedBranch, restBranch, type CircleViewer } from './swipe-flash.viewable.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -51,19 +52,16 @@ export interface CircleRow {
   viewMode: 'WINDOW' | 'ONCE';
   nickname: string | null;
   verified: boolean;
+  /** The file was served to the viewer at least once (a `WINDOW` Flash; an `ONCE` one is then gone). */
+  seen: boolean;
 }
 
-/** The viewer's own filters, the ones the deck applies. */
-export interface CircleViewer {
-  id: string;
-  seeking: SwipeGender[];
-  birthYears?: { from: number; to: number };
-  country?: string;
-}
+export type { CircleViewer };
 
 type CircleSelected = {
   id: string;
   viewMode: 'WINDOW' | 'ONCE';
+  views: { servedAt: Date | null }[];
   owner: {
     swipeProfile: { nickname: string | null } | null;
     adultVerification: { status: string } | null;
@@ -89,57 +87,13 @@ export class SwipeFlashLifeRepository {
 
   // ---- Reads -------------------------------------------------------------------------------------
 
-  /**
-   * What an owner needs to be seen at all (R4 of the design), as a filter on the owner: an active
-   * account that entered Swipe (any version of the terms: a new one hides nothing), a nickname,
-   * not suspended in Swipe or by a shared suspension, and no block either way with the viewer. A
-   * suspension hides the Flash on the next read, whatever a job has done. The verification is a
-   * badge: nothing here reads it.
-   */
-  private visibleOwner(viewerId: string, now: Date): Prisma.UserWhereInput {
-    return {
-      isActive: true,
-      adultSuspensions: { none: activeWhere(now) },
-      swipeBlocksMade: { none: { blockedId: viewerId } },
-      swipeBlocksGot: { none: { blockerId: viewerId } },
-      swipeProfile: { is: { AND: [{ nickname: { not: null } }, notSuspended(now)] } },
-    };
-  }
-
-  /** Neither of the two reported the other from a card (`reportedAt`): the pair of R5 is clear. */
-  private reportedPairWith(viewerId: string): Prisma.UserWhereInput {
-    return {
-      swipePersonVotesMade: { none: { ownerId: viewerId, reportedAt: { not: null } } },
-      swipePersonVotesGot: { none: { voterId: viewerId, reportedAt: { not: null } } },
-    };
-  }
-
-  private matchedWith(viewerId: string): Prisma.UserWhereInput {
-    return {
-      OR: [
-        { swipeMatchesA: { some: { userBId: viewerId } } },
-        { swipeMatchesB: { some: { userAId: viewerId } } },
-      ],
-    };
-  }
-
-  /** The `DECK` rule: the viewer's own filters fit the owner, whether or not they have photos. */
-  private deckOwner(viewer: CircleViewer): Prisma.UserWhereInput {
-    const profile: Prisma.SwipeProfileWhereInput[] = [];
-    if (viewer.seeking.length > 0) profile.push({ gender: { in: viewer.seeking } });
-    if (viewer.birthYears) {
-      profile.push({ birthYear: { gte: viewer.birthYears.from, lte: viewer.birthYears.to } });
-    }
-    if (viewer.country) profile.push({ country: viewer.country });
-    return profile.length > 0 ? { swipeProfile: { is: { AND: profile } } } : {};
-  }
-
   private shape(rows: CircleSelected[]): CircleRow[] {
     return rows.map((row) => ({
       id: row.id,
       viewMode: row.viewMode,
       nickname: row.owner.swipeProfile?.nickname ?? null,
       verified: row.owner.adultVerification?.status === 'APPROVED',
+      seen: row.views.some((view) => view.servedAt !== null),
     }));
   }
 
@@ -154,14 +108,10 @@ export class SwipeFlashLifeRepository {
     now: Date,
     take: number,
   ): Promise<{ fromMatch: boolean; row: CircleRow }[]> {
-    const live: Prisma.SwipeFlashWhereInput = {
-      status: 'LIVE',
-      expiresAt: { gt: now },
-      ownerId: { not: viewer.id },
-    };
     const select = {
       id: true,
       viewMode: true,
+      views: { where: { viewerId: viewer.id }, select: { servedAt: true } },
       owner: {
         select: {
           swipeProfile: { select: { nickname: true } },
@@ -170,15 +120,10 @@ export class SwipeFlashLifeRepository {
       },
     } as const;
     const order = [{ createdAt: 'desc' }, { id: 'asc' }] as const;
+    // The two branches of the predicate the opening reads (swipe-flash.viewable.ts): what is
+    // listed here is what can be opened, an ONCE one already seen being neither.
     const matched = await this.prisma.swipeFlash.findMany({
-      where: {
-        ...live,
-        AND: [
-          { owner: this.visibleOwner(viewer.id, now) },
-          { owner: this.matchedWith(viewer.id) },
-          { OR: [{ audience: 'MATCHES' }, { audience: 'DECK', owner: this.deckOwner(viewer) }] },
-        ],
-      },
+      where: matchedBranch(viewer, now, 'EXCLUDE'),
       orderBy: [...order],
       take,
       select,
@@ -187,17 +132,7 @@ export class SwipeFlashLifeRepository {
       matched.length >= take
         ? []
         : await this.prisma.swipeFlash.findMany({
-            where: {
-              ...live,
-              audience: 'DECK',
-              AND: [
-                { owner: this.visibleOwner(viewer.id, now) },
-                { owner: { NOT: this.matchedWith(viewer.id) } },
-                { owner: this.deckOwner(viewer) },
-                // R5: with no match, a card report in either direction takes the author out.
-                { owner: this.reportedPairWith(viewer.id) },
-              ],
-            },
+            where: restBranch(viewer, now, 'EXCLUDE'),
             orderBy: [...order],
             take: take - matched.length,
             select,
@@ -365,6 +300,30 @@ export class SwipeFlashLifeRepository {
         select: { id: true },
       }),
     );
+  }
+
+  /**
+   * Deletes up to `take` views of Flashes that ended: `EXPIRED`, past their time, or ended by their
+   * author or by a lost standing (3.2, last row; a reported one goes too). One statement that locks
+   * only the view rows and skips the ones somebody holds (a serve in flight keeps its row; the next
+   * run takes it), and waits for nobody. Returns how many it deleted.
+   */
+  async deleteEndedViews(now: Date, take: number): Promise<number> {
+    return this.prisma.$executeRaw`
+      WITH due AS (
+        SELECT v.flash_id, v.viewer_id
+        FROM swipe_flash_views v
+        JOIN swipe_flashes f ON f.id = v.flash_id
+        WHERE f.status = 'EXPIRED'
+           OR f.expires_at <= ${now}::timestamptz
+           OR f.end_reason IN ('AUTHOR', 'STANDING')
+        ORDER BY v.flash_id, v.viewer_id
+        LIMIT ${take}
+        FOR UPDATE OF v SKIP LOCKED
+      )
+      DELETE FROM swipe_flash_views v
+      USING due
+      WHERE v.flash_id = due.flash_id AND v.viewer_id = due.viewer_id`;
   }
 
   /** Which of these keys a Flash row still points to. */

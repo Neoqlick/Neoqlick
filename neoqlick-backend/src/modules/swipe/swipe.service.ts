@@ -54,11 +54,9 @@ import {
   type UploadResult,
 } from './swipe-photo.repository.js';
 import { SwipePushService, type SwipePushKind } from './swipe-push.service.js';
-import { planProfilePatch } from './swipe-profile.rules.js';
+import { birthYearsFor, planProfilePatch } from './swipe-profile.rules.js';
 import { SwipeRepository, type DeckFilter } from './swipe.repository.js';
 import {
-  MAX_AGE_FILTER,
-  MIN_AGE_FILTER,
   PROFILE_MISSES_PER_DAY,
   type BlockPersonInput,
   SAFE_CHAT_MESSAGES,
@@ -120,17 +118,6 @@ const REPORT_ALERTS: Partial<Record<ReportReason, SwipeAlertKind>> = {
   NON_CONSENSUAL: 'non-consensual-report',
   STOLEN: 'stolen-report',
 };
-
-/** The deck's birth years for an age range, or undefined for the full range (anyone). */
-export function birthYearsFor(
-  ageMin: number,
-  ageMax: number,
-  now: Date,
-): { from: number; to: number } | undefined {
-  if (ageMin <= MIN_AGE_FILTER && ageMax >= MAX_AGE_FILTER) return undefined;
-  const year = now.getUTCFullYear();
-  return { from: year - ageMax, to: year - ageMin };
-}
 
 /** Age from a birth year (the year only: at most one year off). */
 export function ageFromYear(birthYear: number | null | undefined, now: Date): number | null {
