@@ -146,13 +146,13 @@ const NOTICE_COPY: Record<
     },
     match: {
       subject: 'Tienes un match nuevo',
-      body: 'Os han gustado las fotos el uno del otro: ya podéis hablar.',
+      body: 'Os habéis gustado el uno al otro: ya podéis hablar.',
       button: 'Ver mis matches',
       path: '/matches',
     },
     loved: {
-      subject: 'A alguien le encanta una de tus fotos',
-      body: 'Alguien ha marcado «me encanta» en una de tus fotos. Sus fotos te saldrán las primeras.',
+      subject: 'A alguien le encantas',
+      body: 'Alguien te ha marcado «me encanta». Esa persona te saldrá la primera.',
       button: 'Ver quién es',
       path: '/deck',
     },
@@ -193,13 +193,13 @@ const NOTICE_COPY: Record<
     },
     match: {
       subject: 'You have a new match',
-      body: "You and someone else liked each other's photos: you can talk now.",
+      body: 'You and someone else liked each other: you can talk now.',
       button: 'See my matches',
       path: '/matches',
     },
     loved: {
-      subject: 'Someone loves one of your photos',
-      body: 'Someone gave one of your photos a «love». Their photos will come first for you.',
+      subject: 'Someone loves you',
+      body: 'Someone gave you a «love». They will come first for you.',
       button: 'See who it is',
       path: '/deck',
     },

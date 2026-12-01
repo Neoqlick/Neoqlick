@@ -694,9 +694,7 @@ describe('Swipe (e2e)', () => {
       .expect(200);
     expect(loved.body.match).toBeNull();
     await vi.waitFor(() =>
-      expect(sent.map((mail) => mail.subject)).toContain(
-        'Someone loves one of your photos — Swipe',
-      ),
+      expect(sent.map((mail) => mail.subject)).toContain('Someone loves you — Swipe'),
     );
     const me = await request(server()).get('/v1/swipe/me').set(eva.auth).expect(200);
     expect(me.body.superLikesLeft).toBe(2);
