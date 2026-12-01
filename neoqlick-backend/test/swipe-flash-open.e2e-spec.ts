@@ -336,6 +336,29 @@ describe('Flash: opening and serving (e2e)', () => {
       expect(openable || (row?.tokenHash ?? null) === null).toBe(true);
     });
 
+    it('lists a matched Flash once, marked as from the match, and shows it closed as such', async () => {
+      const viewer = await h.member();
+      const owner = await h.member();
+      const stranger = await h.member();
+      await h.match(viewer, owner);
+      const matched = await h.flash(owner);
+      const others = await h.flash(stranger);
+      const items = (await h.circles(viewer)).body.items as { id: string; fromMatch: boolean }[];
+      expect(items.filter((item) => item.id === matched.id)).toEqual([
+        {
+          id: matched.id,
+          fromMatch: true,
+          nickname: owner.nickname,
+          verified: false,
+          once: false,
+          seen: false,
+        },
+      ]);
+      expect(items.find((item) => item.id === others.id)?.fromMatch).toBe(false);
+      expect((await h.closed(viewer, matched.id)).body).toMatchObject({ fromMatch: true });
+      expect((await h.closed(viewer, others.id)).body).toMatchObject({ fromMatch: false });
+    });
+
     it('lets the author open their own Flash although it is not in their circles', async () => {
       const owner = await h.member();
       const flash = await h.flash(owner, { viewMode: 'ONCE' });

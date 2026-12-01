@@ -335,6 +335,21 @@ describe('Flash: opening and serving under the locks (e2e)', () => {
       expect((await h.file(viewer, opened.body.token)).status).toBe(200);
     });
 
+    it('the author own serve waits for their own new opening, which takes no pair lock: the old token is dead', async () => {
+      const { author, flash } = await trio();
+      const old = await h.tokenOf(author, flash.id);
+      const held = await h.holdView(flash.id, author.id);
+      const opening = start(h.open(author, flash.id));
+      await h.waiting(1);
+      const serving = start(h.file(author, old));
+      await h.waiting(2);
+      held.release();
+      await held.finished;
+      const [opened, served] = [await opening, await serving];
+      expect([opened.status, served.status]).toEqual([200, 404]);
+      expect((await h.viewRow(flash.id, author.id))?.servedAt).toBeNull();
+    });
+
     it('the file is gone from the Flash between the read of its bytes and the transaction: nothing is spent', async () => {
       const { viewer, flash } = await trio();
       const token = await h.tokenOf(viewer, flash.id);
