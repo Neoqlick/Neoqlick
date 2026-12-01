@@ -30,6 +30,7 @@ function store(
   return {
     app,
     applyBlock: vi.fn().mockResolvedValue(undefined),
+    nameIn: vi.fn().mockResolvedValue(null),
     clearBetween: vi.fn().mockResolvedValue(undefined),
     removeBlock: vi.fn().mockResolvedValue(true),
     suspensionState: vi.fn().mockResolvedValue(state),
@@ -115,6 +116,9 @@ const row = (blockedId: string, nameAtBlock: string | null, createdAt = NOW) => 
   createdAt,
   nameAtBlock,
 });
+const oldRows = (sourceApp: 'CRUISING' | 'SWIPE' | null, nameAtBlock: string | null) => [
+  { blockedId: 'b', sourceApp, createdAt: NOW, nameAtBlock },
+];
 const day = (n: number) => new Date(NOW.getTime() - n * HOUR);
 
 describe('AdultSafetyService', () => {
@@ -143,17 +147,46 @@ describe('AdultSafetyService', () => {
         t.cruising.applyBlock.mock.invocationCallOrder[0]!,
       );
       for (const app of [t.cruising, t.swipe, t.videochat]) {
-        expect(app.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'SWIPE', undefined);
+        expect(app.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'SWIPE', '');
       }
       // The video chat hears it after the commit (it ends a live call between them).
       expect(seen).toEqual([{ a: 'a', b: 'b', sourceApp: 'SWIPE' }]);
     });
 
-    it('gives the name the blocker was looking at to every app', async () => {
+    it('keeps the name the blocker saw, the same in the three rows, and reads no other', async () => {
       await t.service.block('a', 'b', 'CRUISING', 'bob');
-      expect(t.cruising.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'CRUISING', 'bob');
-      expect(t.swipe.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'CRUISING', 'bob');
-      expect(t.videochat.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'CRUISING', 'bob');
+      for (const app of [t.cruising, t.swipe, t.videochat]) {
+        expect(app.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'CRUISING', 'bob');
+        expect(app.nameIn).not.toHaveBeenCalled();
+      }
+    });
+
+    it('keeps nothing when they saw none (a hidden name): empty in the three rows', async () => {
+      for (const app of [t.cruising, t.swipe, t.videochat]) app.nameIn.mockResolvedValue('has_one');
+      await t.service.block('a', 'b', 'VIDEOCHAT', null);
+      for (const app of [t.cruising, t.swipe, t.videochat]) {
+        expect(app.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'VIDEOCHAT', '');
+      }
+    });
+
+    it('without a shown name reads the name in the source app only, under the locks', async () => {
+      t.swipe.nameIn.mockResolvedValue('swipe_b');
+      t.cruising.nameIn.mockResolvedValue('cruise_b');
+      await t.service.block('a', 'b', 'SWIPE');
+      expect(t.swipe.nameIn).toHaveBeenCalledWith(t.db, 'b');
+      expect(t.cruising.nameIn).not.toHaveBeenCalled();
+      expect(t.videochat.nameIn).not.toHaveBeenCalled();
+      expect(t.db.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        t.swipe.nameIn.mock.invocationCallOrder[0]!,
+      );
+      for (const app of [t.cruising, t.swipe, t.videochat]) {
+        expect(app.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'SWIPE', 'swipe_b');
+      }
+    });
+
+    it('cuts the name to the column', async () => {
+      await t.service.block('a', 'b', 'CRUISING', 'x'.repeat(40));
+      expect(t.swipe.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'CRUISING', 'x'.repeat(30));
     });
 
     it('writes nothing when an account is gone', async () => {
@@ -181,55 +214,69 @@ describe('AdultSafetyService', () => {
       }
     });
 
-    it('lists each person once, named in the asking app or not at all', async () => {
+    it('lists each person once; a row from before shows the current name only where it may', async () => {
       const older = new Date(NOW.getTime() - HOUR);
       t.cruising.blocksMadeBy.mockResolvedValue([
         { blockedId: 'b', sourceApp: null, createdAt: older, nameAtBlock: null },
         { blockedId: 'c', sourceApp: 'CRUISING', createdAt: NOW, nameAtBlock: null },
+        { blockedId: 'd', sourceApp: 'SWIPE', createdAt: day(2), nameAtBlock: null },
       ]);
       t.swipe.blocksMadeBy.mockResolvedValue([
-        { blockedId: 'b', sourceApp: 'SWIPE', createdAt: NOW, nameAtBlock: 'swipe_b' },
+        { blockedId: 'b', sourceApp: null, createdAt: NOW, nameAtBlock: null },
       ]);
-      t.cruising.namesOf.mockResolvedValue(new Map([['c', 'pier_fan']]));
+      t.cruising.namesOf.mockResolvedValue(
+        new Map([
+          ['b', 'now_b'],
+          ['c', 'pier_fan'],
+          ['d', 'now_d'],
+        ]),
+      );
       const { items } = await t.service.blocks('a', 'CRUISING');
-      expect(items).toEqual([
-        expect.objectContaining({ name: 'pier_fan', sourceApp: 'CRUISING' }),
-        expect.objectContaining({ name: null, sourceApp: 'SWIPE', createdAt: older.toISOString() }),
-      ]);
-      expect(JSON.stringify(items)).not.toContain('"b"');
+      // b: no source app (the earlier row's), c: made in Cruising; d: made in Swipe, so nothing.
+      expect(items.map((item) => item.name)).toEqual(['pier_fan', 'now_b', null]);
+      expect(t.cruising.namesOf).toHaveBeenCalledWith(['b', 'c']);
+      expect(JSON.stringify(items)).not.toContain('now_d');
     });
 
-    it('names a person by the name their row in the asking app kept', async () => {
+    it('shows what the row kept, whatever the app: a name, or nobody for an empty one', async () => {
       t.cruising.blocksMadeBy.mockResolvedValue([
-        row('kept', 'then_name', day(1)),
-        row('old', null, day(2)),
-        row('none', '', day(3)),
+        row('kept', 'seen_name', day(1)),
+        row('hidden', '', day(2)),
       ]);
       t.swipe.blocksMadeBy.mockResolvedValue([
-        row('kept', 'swipe_name', day(1)),
-        row('old', 'swipe_old', day(2)),
-        row('none', 'swipe_none', day(3)),
-        row('only_swipe', 'swipe_only', day(4)),
+        row('kept', 'seen_name', day(1)),
+        row('hidden', '', day(2)),
       ]);
       t.cruising.namesOf.mockResolvedValue(
         new Map([
           ['kept', 'now_name'],
-          ['old', 'old_now'],
-          ['none', 'now_none'],
-          ['only_swipe', 'now_only'],
+          ['hidden', 'now_hidden'],
         ]),
       );
-      const { items } = await t.service.blocks('a', 'CRUISING');
-      expect(items.map((item) => item.name)).toEqual(['then_name', 'old_now', null, 'now_only']);
-      // The current name is asked only for the rows that kept none (null or no row there).
-      expect(t.cruising.namesOf).toHaveBeenCalledWith(['old', 'only_swipe']);
-      const swipe = await t.service.blocks('a', 'SWIPE');
-      expect(swipe.items.map((item) => item.name)).toEqual([
-        'swipe_name',
-        'swipe_old',
-        'swipe_none',
-        'swipe_only',
-      ]);
+      for (const app of ['CRUISING', 'SWIPE'] as const) {
+        const { items } = await t.service.blocks('a', app);
+        expect(items.map((item) => item.name)).toEqual(['seen_name', null]);
+      }
+      expect(t.cruising.namesOf).toHaveBeenCalledWith([]);
+    });
+
+    it('lifts by the current name only a row that kept none, made in the asking app or nowhere', async () => {
+      t.cruising.blocksMadeBy.mockResolvedValue(oldRows('CRUISING', null));
+      expect(await t.service.unblockByCurrentName('a', 'b', 'CRUISING')).toBe(true);
+      t.cruising.blocksMadeBy.mockResolvedValue(oldRows(null, null));
+      expect(await t.service.unblockByCurrentName('a', 'b', 'CRUISING')).toBe(true);
+      for (const refused of [
+        oldRows('SWIPE', null),
+        oldRows('CRUISING', 'seen'),
+        oldRows('CRUISING', ''),
+      ]) {
+        t.cruising.removeBlock.mockClear();
+        t.cruising.blocksMadeBy.mockResolvedValue(refused);
+        expect(await t.service.unblockByCurrentName('a', 'b', 'CRUISING')).toBe(false);
+        expect(t.cruising.removeBlock).not.toHaveBeenCalled();
+      }
+      t.cruising.blocksMadeBy.mockResolvedValue([]);
+      expect(await t.service.unblockByCurrentName('a', 'b', 'CRUISING')).toBe(false);
     });
   });
 
