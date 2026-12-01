@@ -194,16 +194,19 @@ describe('the form of a new Flash', () => {
     answer = async () => ({
       status: 'error',
       message: 'Swipe.flash.errors.liveFull',
-      values: { audience: 'MATCHES', viewMode: 'ONCE', consent: 'on', ackScreenshots: 'on' },
     });
     await render();
     await choose(photo());
     await tick('consent');
+    await act(async () =>
+      container.querySelector<HTMLInputElement>('input[name="audience"][value="MATCHES"]')!.click(),
+    );
     await send();
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
       'Swipe.flash.errors.liveFull',
     );
     expect(field('consent').checked).toBe(true);
+    expect(checked('audience')).toBe('MATCHES');
     expect(container.querySelector('img')).not.toBeNull();
   });
 

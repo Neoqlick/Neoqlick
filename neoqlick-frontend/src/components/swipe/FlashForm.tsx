@@ -27,8 +27,8 @@ type FlashFormProps = {
  * The form of a new Flash: the photo (shrunk in the browser as Swipe's photos are), who may open
  * it, how, and the two ticks. It is a plain `<form>` posting to a Server Action, so it also works
  * without JavaScript (the photo is then sent as it is, and the server refuses a big one); with
- * JavaScript the photo is shrunk first and the answer is read in place. What the person chose is
- * kept after a refusal, the photo too.
+ * JavaScript the photo is shrunk first and the answer is read in place, with everything the person
+ * chose and the photo kept after a refusal. The two ticks are asked again each time: nothing keeps them.
  */
 export function FlashForm({ action }: FlashFormProps) {
   const t = useTranslations('Swipe.flash.form');
@@ -42,7 +42,6 @@ export function FlashForm({ action }: FlashFormProps) {
   const [local, setLocal] = useState<string | null>(null);
   const busy = preparing || sending;
   const errors = state.fieldErrors ?? {};
-  const chosen = (name: string, fallback: string) => state.values?.[name] ?? fallback;
 
   // A published Flash empties the form and the preview of its photo.
   const [seen, setSeen] = useState(state);
@@ -147,7 +146,7 @@ export function FlashForm({ action }: FlashFormProps) {
           label: t(`audience.${value}.label`),
           hint: t(`audience.${value}.hint`),
         }))}
-        value={chosen('audience', 'DECK')}
+        value="DECK"
         error={errors.audience}
       />
       <Choice
@@ -159,24 +158,17 @@ export function FlashForm({ action }: FlashFormProps) {
           label: t(`mode.${value}.label`),
           hint: t(`mode.${value}.hint`),
         }))}
-        value={chosen('viewMode', 'WINDOW')}
+        value="WINDOW"
         error={errors.viewMode}
       />
 
       <fieldset className={styles.ticks}>
         <legend>{t('ticks')}</legend>
-        <Checkbox
-          name="consent"
-          id={`${id}-consent`}
-          label={t('consent')}
-          defaultChecked={state.values?.consent === 'on'}
-          error={errors.consent}
-        />
+        <Checkbox name="consent" id={`${id}-consent`} label={t('consent')} error={errors.consent} />
         <Checkbox
           name="ackScreenshots"
           id={`${id}-screenshots`}
           label={t('screenshots')}
-          defaultChecked={state.values?.ackScreenshots === 'on'}
           error={errors.ackScreenshots}
         />
       </fieldset>
@@ -198,7 +190,7 @@ export function FlashForm({ action }: FlashFormProps) {
   );
 }
 
-/** Radio buttons with a plain explanation each; the choice comes back after a refusal. */
+/** Radio buttons with a plain explanation each; `value` is the one chosen to start with. */
 function Choice({
   id,
   name,
