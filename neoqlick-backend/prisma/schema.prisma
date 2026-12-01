@@ -988,6 +988,8 @@ model SwipeFlashView {
   listed         Boolean   @default(false)
   /// The name the viewer opened it with: the one the author sees.
   viewerName     String?   @map("viewer_name") @db.VarChar(30)
+  /// The name the viewer saw on the author when the file was last served (a block they make from the Flash keeps it).
+  authorName     String?   @map("author_name") @db.VarChar(30)
   /// The viewer reported this Flash (a report of their own hides it for them, never the list).
   reportedAt     DateTime? @map("reported_at") @db.Timestamptz(3)
 

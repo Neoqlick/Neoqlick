@@ -329,9 +329,17 @@ export class SwipeFlashViewRepository {
       if (!flash || flash.storageKey !== storageKey) return false;
       const profile = await this.allowed(tx, viewerId, head.flashId, locked.own, now);
       if (!profile) return false;
+      // The name the person sees on the author now, read under the locks: the last one they saw.
+      const author = locked.own
+        ? null
+        : await tx.swipeProfile.findUnique({
+            where: { userId: locked.ownerId },
+            select: { nickname: true },
+          });
       await tx.swipeFlashView.update({
         where: { flashId_viewerId: { flashId: head.flashId, viewerId } },
         data: {
+          authorName: author?.nickname ?? null,
           servedAt: view.servedAt ?? now,
           tokenHash: null,
           tokenExpiresAt: null,

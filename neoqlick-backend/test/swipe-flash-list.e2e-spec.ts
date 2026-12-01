@@ -127,6 +127,13 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
       expect(text).not.toMatch(/servedAt|tokenHash|createdAt|viewerId|reportedAt/);
     });
 
+    it('gives the same references for the id of the Flash in capitals', async () => {
+      const { author, flash, people } = await crowd(1);
+      const upper = await h.viewers(author, flash.id.toUpperCase());
+      expect(upper.status).toBe(200);
+      expect(upper.body.items[0].ref).toBe(viewerRef(flash.id, people[0]!.id));
+    });
+
     it('orders by the name they opened it with, then by id, whatever order they came in', async () => {
       const author = await h.member();
       const flash = await h.flash(author);
@@ -996,6 +1003,36 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
   // ---- N+1 --------------------------------------------------------------------------------------------
 
   describe('the number of queries', () => {
+    it("the count of my Flashes is limited to my own Flashes in the SQL, so other people's views are never scanned", async () => {
+      const author = await h.member();
+      await h.flash(author);
+      await h.mine(author);
+      const spy = vi.spyOn(Client.prototype, 'query');
+      try {
+        await h.mine(author);
+        const texts = spy.mock.calls.map((call) =>
+          typeof call[0] === 'string' ? call[0] : (call[0] as { text: string }).text,
+        );
+        const counting = texts.filter((text) => text.includes('_aggr_count_views'));
+        expect(counting).toHaveLength(1);
+        expect(counting[0]).toMatch(/LEFT JOIN \(SELECT[\s\S]*?"owner_id" = \$\d[\s\S]*?GROUP BY/);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('the list is read in one repeatable-read snapshot', async () => {
+      const { author, flash } = await crowd(1);
+      const spy = vi.spyOn(h.prisma, '$transaction');
+      try {
+        expect((await h.viewers(author, flash.id)).status).toBe(200);
+        const options = spy.mock.calls.map((call) => call[1] as { isolationLevel?: string });
+        expect(options.map((option) => option?.isolationLevel)).toContain('RepeatableRead');
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
     it('the list asks the same however many people are in it', async () => {
       const author = await h.member();
       const flash = await h.flash(author);
