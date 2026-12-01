@@ -10,7 +10,6 @@ const six = { en, es, fr, de, it: it_, pt };
 const KEYS = [
   'sharedLead',
   'publicTitle',
-  'publicLead',
   'privateTitle',
   'privateLead',
   'profilesTitle',
