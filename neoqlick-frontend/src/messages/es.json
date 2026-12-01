@@ -1491,7 +1491,7 @@
         },
         "privacy": {
           "title": "Privacidad",
-          "lead": "Las fotos que ves siguen borrosas hasta que tú decidas."
+          "lead": "Si las fotos que ves empiezan borrosas, y tu álbum privado."
         },
         "notifications": {
           "title": "Notificaciones",
@@ -1533,7 +1533,7 @@
         "tabAlbum": "Álbum",
         "lead": "{count} de {max} fotos públicas. Se publican en cuanto las subes.",
         "albumLead": "{count} de {max} fotos en tu álbum privado. Solo las ven las personas con las que haces match; nunca salen como tarjetas. Se publican en cuanto las subes, como las públicas.",
-        "rules": "Solo puedes salir tú, nadie más. Sin menores, sin nadie dormido o que no sepa de la foto, sin violencia, sin datos de contacto ni anuncios. Nada se mira antes de publicarse: lo que se denuncia lo mira una persona, y las fotos denunciadas como menor, sin consentimiento o robadas se ocultan al momento.",
+        "rules": "Solo puedes aparecer tú, nadie más. Nada de menores, personas dormidas o que no sepan que les hacen la foto, violencia, datos de contacto ni publicidad. Nada se mira antes de publicarse: lo que se denuncia lo mira una persona, y las fotos denunciadas por menor de edad, falta de consentimiento o robo se ocultan al momento.",
         "loadError": "No hemos podido cargar tus fotos. Recarga la página en un momento.",
         "cannotAdd": "Ahora mismo no puedes añadir fotos.",
         "nicknameFirst": "Antes elige tu nombre de usuario en <link>el perfil de tu cuenta</link>.",

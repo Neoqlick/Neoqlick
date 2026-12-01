@@ -110,8 +110,7 @@ describe.each(['en', 'es'] as const)('Swipe texts in %s', (language) => {
         : {
             before: /nada se mira antes de publicarse/i,
             person: /se denuncia lo mira una persona/i,
-            hidden:
-              /(menor de edad, falta de consentimiento o robo|como menor, sin consentimiento o robadas) se ocultan? al momento/i,
+            hidden: /menor de edad, falta de consentimiento o robo se ocultan? al momento/i,
             age: /edad la declara cada persona/i,
             badge: /sin la insignia de .{0,3}verificado.{0,3} no ha sido comprobado por el equipo/i,
           };
