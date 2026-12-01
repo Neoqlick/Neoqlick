@@ -10,6 +10,7 @@ import {
   type FlashStatus,
 } from '../swipe/swipe-flash.rules.js';
 import { maskEmail } from '../../common/mask-email.js';
+import { KEPT_REJECT_REASON } from '../swipe/swipe-photo.rules.js';
 
 export type EmailChangeResult =
   { status: 'done'; user: User; oldEmail: string } | { status: 'invalid' } | { status: 'taken' };
@@ -264,7 +265,11 @@ export class AccountRepository {
         where: {
           ownerId: userId,
           deletedAt: { not: null },
-          OR: [{ deletedLive: false }, { status: 'REJECTED' }],
+          // Decided: the team rejected it. One that the retention of the 30 days alone rejected is not.
+          OR: [
+            { deletedLive: false },
+            { status: 'REJECTED', rejectReason: { not: KEPT_REJECT_REASON } },
+          ],
         },
         orderBy: { createdAt: 'asc' },
         select: { ref: true, deletedAt: true },

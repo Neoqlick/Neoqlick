@@ -812,7 +812,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       if (result.kind !== 'done') throw this.uploadRefusal(result, inAlbum, now);
       return this.myPhotoView(result.photo);
     } catch (error) {
-      await this.storage.remove(storageKey);
+      // A refused upload answers its own error: a file that cannot be removed is logged (the orphan
+      // sweep takes it) and never turns that answer into a 500.
+      await this.storage.remove(storageKey).catch((removeError: unknown) => {
+        this.logger.error(`Could not remove ${storageKey}: ${String(removeError)}`);
+      });
       throw error;
     }
   }

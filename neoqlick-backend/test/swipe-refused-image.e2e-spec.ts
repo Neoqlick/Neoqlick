@@ -1,8 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { SwipePhoto, SwipeReportReason } from '../src/generated/prisma/client.js';
+import { KEPT_REJECT_REASON } from '../src/modules/swipe/swipe-photo.rules.js';
 import { hashDistance } from '../src/modules/swipe/swipe-image.js';
 import { SwipeFlashService } from '../src/modules/swipe/swipe-flash.service.js';
 import { FlashStorage } from '../src/modules/swipe/swipe.storage.js';
@@ -228,6 +229,39 @@ describe('Swipe: the one rule of the refused image (e2e)', () => {
     });
   /** 6 bits from the kept photo and 9 from the upload: only the group of the kept row reaches it. */
   const groupMember = () => flipAt(flip(A.hash, 3), 40, 6);
+
+  /** The owner's deleted photo (a SPAM case open) with the copies around it, the removal still to come. */
+  async function scene() {
+    const c = await cast();
+    const photo = await deletedWith(c, 'SPAM');
+    const stranger = await h.uploader('ri-st');
+    return {
+      c,
+      photo,
+      ownCopy: await h.mk(c.me.id, { hash: flip(A.hash, 5) }),
+      ownFar: await h.mk(c.me.id, { hash: flip(A.hash, 20) }),
+      ownFlash: await flashRow(c.me, { status: 'LIVE', hash: flip(A.hash, 4) }),
+      ownFlashFar: await flashRow(c.me, { status: 'LIVE', hash: flip(A.hash, 20) }),
+      theirCopy: await h.mk(stranger.id, { hash: A.hash }),
+      theirFlash: await flashRow(stranger, { status: 'LIVE', hash: A.hash }),
+    };
+  }
+  type Scene = Awaited<ReturnType<typeof scene>>;
+
+  const flashStatus = async (id: string) =>
+    (await h.prisma.swipeFlash.findUniqueOrThrow({ where: { id } })).status;
+
+  const decide = async (s: Scene, body: object) =>
+    h.adm(`reports/${(await h.openCase(s.photo.id)).id}/action`, body).expect(204);
+  const state = async (s: Scene) => ({
+    ownCopy: (await h.look(s.ownCopy.id))?.status,
+    ownCopyHeld: (await h.look(s.ownCopy.id))?.hiddenByTeam,
+    ownFar: (await h.look(s.ownFar.id))?.status,
+    ownFlash: await flashStatus(s.ownFlash.id),
+    ownFlashFar: await flashStatus(s.ownFlashFar.id),
+    theirCopy: (await h.look(s.theirCopy.id))?.status,
+    theirFlash: await flashStatus(s.theirFlash.id),
+  });
 
   // ---- a: a blocked image -------------------------------------------------------------------------
 
@@ -710,6 +744,112 @@ describe('Swipe: the one rule of the refused image (e2e)', () => {
         .adm(`reports/${(await h.openCase(live.id)).id}/action`, { removePhoto: true })
         .expect(204);
       expect((await kept()).toSorted()).toEqual([hidden.ref, live.ref].toSorted());
+    });
+
+    it('a row that the retention of the 30 days alone rejected is not decided: it stays out', async () => {
+      const c = await cast();
+      const photo = await deletedWith(c, 'SPAM');
+      const kept = async () =>
+        (
+          (await request(h.server()).get('/v1/auth/me/export').set(c.me.auth).expect(200)).body
+            .swipe.photosKeptAfterDeletion as { ref: string }[]
+        ).map((one) => one.ref);
+      await h.prisma.swipePhoto.update({
+        where: { id: photo.id },
+        data: { deletedAt: new Date(Date.now() - 31 * 86_400_000) },
+      });
+      await h.photoStore.purgeKept(new Date(Date.now() - 30 * 86_400_000), new Date());
+      expect(
+        (await h.prisma.swipePhoto.findUniqueOrThrow({ where: { id: photo.id } })).rejectReason,
+      ).toBe(KEPT_REJECT_REASON);
+      expect(await kept()).toEqual([]);
+      // Then the team decides: it is listed.
+      await h
+        .adm(`reports/${(await h.openCase(photo.id)).id}/action`, { removePhoto: true })
+        .expect(204);
+      expect(await kept()).toEqual([photo.ref]);
+    });
+  });
+
+  describe('a MINOR or NON_CONSENSUAL case on a photo that the retention rejected, undecided', () => {
+    it('keeps refusing everybody', async () => {
+      expect(
+        await bothDoors(async (c) => {
+          const photo = await deletedWith(c, 'NON_CONSENSUAL');
+          await h.prisma.swipePhoto.update({
+            where: { id: photo.id },
+            data: { deletedAt: new Date(Date.now() - 31 * 86_400_000) },
+          });
+          await h.photoStore.purgeKept(new Date(Date.now() - 30 * 86_400_000), new Date());
+          const row = await h.prisma.swipePhoto.findUniqueOrThrow({ where: { id: photo.id } });
+          expect(row.status).toBe('REJECTED');
+          expect(
+            await h.prisma.swipeReport.count({ where: { photoId: photo.id, status: 'OPEN' } }),
+          ).toBe(1);
+        }, 'other'),
+      ).toEqual(both('refused'));
+    });
+  });
+
+  describe('the team removes a photo its owner deleted while LIVE, without blocking the image', () => {
+    it('hides and holds the owner own copies, photos and Flashes within 6 bits, and nobody else', async () => {
+      const s = await scene();
+      await decide(s, { removePhoto: true });
+      expect(await state(s)).toEqual({
+        ownCopy: 'HIDDEN',
+        ownCopyHeld: true,
+        ownFar: 'LIVE',
+        ownFlash: 'HIDDEN',
+        ownFlashFar: 'LIVE',
+        theirCopy: 'LIVE',
+        theirFlash: 'LIVE',
+      });
+      expect(
+        (await h.prisma.swipeFlash.findUniqueOrThrow({ where: { id: s.ownFlash.id } })).hiddenCause,
+      ).toBe('TEAM');
+    });
+
+    it('a decision with no removal, or a dismissal, touches no copy', async () => {
+      const kept = await scene();
+      await decide(kept, { removePhoto: false });
+      const dismissed = await scene();
+      await h.adm(`reports/${(await h.openCase(dismissed.photo.id)).id}/dismiss`).expect(204);
+      for (const s of [kept, dismissed]) {
+        expect(await state(s)).toEqual({
+          ownCopy: 'LIVE',
+          ownCopyHeld: false,
+          ownFar: 'LIVE',
+          ownFlash: 'LIVE',
+          ownFlashFar: 'LIVE',
+          theirCopy: 'LIVE',
+          theirFlash: 'LIVE',
+        });
+      }
+    });
+
+    it('a photo that was not LIVE when it was deleted holds no copy when it is removed', async () => {
+      const c = await cast();
+      const photo = await h.mk(c.me.id, { status: 'HIDDEN', hash: A.hash, deletedAt: new Date() });
+      const copy = await h.mk(c.me.id, { hash: flip(A.hash, 5) });
+      await reportRow(c.reporter, c.me, { photo }, 'SPAM');
+      await h
+        .adm(`reports/${(await h.openCase(photo.id)).id}/action`, { removePhoto: true })
+        .expect(204);
+      expect((await h.look(copy.id))?.status).toBe('LIVE');
+    });
+  });
+
+  describe('a refused upload whose file cannot be removed', () => {
+    it('answers the same 400: the failure is logged, not turned into a 500', async () => {
+      const c = await cast();
+      await h.mk(c.me.id, { status: 'HIDDEN', hash: A.hash });
+      const spy = vi.spyOn(h.storage, 'remove').mockRejectedValue(new Error('disk gone'));
+      try {
+        expect(await attempt('photo', c.me)).toBe('refused');
+        expect(spy).toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 });

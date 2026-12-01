@@ -28,11 +28,27 @@ describe('Swipe: the migration of deleted_live (e2e)', () => {
     await h.close();
   });
 
-  it('adds one column and nothing else: no UPDATE, no INSERT, no DELETE, no other table', () => {
-    const statements = sql.replace(/^--.*$/gm, '').trim();
-    expect(statements).toBe(
-      'ALTER TABLE "swipe_photos" ADD COLUMN "deleted_live" BOOLEAN NOT NULL DEFAULT false;',
-    );
+  it('adds one column and two indexes, and nothing else: no UPDATE, no INSERT, no DELETE', () => {
+    const statements = sql
+      .replace(/^--.*$/gm, '')
+      .split(';')
+      .map((statement) => statement.trim())
+      .filter(Boolean);
+    expect(statements).toEqual([
+      'ALTER TABLE "swipe_photos" ADD COLUMN "deleted_live" BOOLEAN NOT NULL DEFAULT false',
+      'CREATE INDEX "swipe_reports_photo_id_idx" ON "swipe_reports"("photo_id")',
+      'CREATE INDEX "swipe_takedowns_photo_id_idx" ON "swipe_takedowns"("photo_id")',
+    ]);
+  });
+
+  it('the indexes by photo exist', async () => {
+    const rows = await h.prisma.$queryRaw<{ indexname: string }[]>`SELECT indexname FROM pg_indexes
+      WHERE indexname IN ('swipe_reports_photo_id_idx', 'swipe_takedowns_photo_id_idx')
+      ORDER BY indexname`;
+    expect(rows.map((row) => row.indexname)).toEqual([
+      'swipe_reports_photo_id_idx',
+      'swipe_takedowns_photo_id_idx',
+    ]);
   });
 
   it('is a boolean, NOT NULL, false by default', async () => {

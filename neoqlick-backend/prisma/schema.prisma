@@ -847,6 +847,7 @@ model SwipeReport {
   @@index([status, createdAt])
   @@index([reportedId])
   @@index([flashId])
+  @@index([photoId])
   @@map("swipe_reports")
 }
 
@@ -890,6 +891,7 @@ model SwipeTakedown {
 
   @@index([status, createdAt])
   @@index([flashId])
+  @@index([photoId])
   @@map("swipe_takedowns")
 }
 
