@@ -923,7 +923,7 @@ export class SwipeRepository implements AdultAppStore {
 
   readonly app = 'SWIPE' as const;
 
-  /** A block (shared in the three 18+ apps), which also ends any match between them. */
+  /** The name the person has in this app, for a block whose maker saw that one. */
   async nameIn(db: Db, userId: string): Promise<string | null> {
     const profile = await db.swipeProfile.findUnique({
       where: { userId },
@@ -932,6 +932,7 @@ export class SwipeRepository implements AdultAppStore {
     return profile?.nickname ?? null;
   }
 
+  /** A block (shared in the three 18+ apps), which also ends any match between them. */
   async applyBlock(
     db: Db,
     blockerId: string,

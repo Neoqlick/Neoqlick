@@ -53,13 +53,13 @@ describe('categories', () => {
 });
 
 describe('the blocks list naming rule', () => {
-  const fallback = 'A member of another 18+ app';
+  const fallback = 'Someone with no visible name';
 
   it('names the person by their name in the asking app', () => {
     expect(blockLabel({ name: 'ana_cruz' }, fallback)).toBe('ana_cruz');
   });
 
-  it('says "a member of another 18+ app" when they have no name here', () => {
+  it('says "someone with no visible name" when there is none to show', () => {
     expect(blockLabel({ name: null }, fallback)).toBe(fallback);
     expect(blockLabel({ name: '   ' }, fallback)).toBe(fallback);
   });

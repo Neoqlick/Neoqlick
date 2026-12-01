@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   banExpiry,
   blockRef,
-  currentNameMayLift,
+  oldRowTellsName,
   emailHash,
   endsLater,
   isActiveSuspension,
@@ -145,10 +145,13 @@ describe('the name a block keeps (flash-v3 section 15)', () => {
     expect(keptName(null, undefined, true)).toBeNull();
   });
 
-  it('lets the current name lift only a block made in that app or with no source app', () => {
-    expect(currentNameMayLift(null, 'CRUISING')).toBe(true);
-    expect(currentNameMayLift('CRUISING', 'CRUISING')).toBe(true);
-    expect(currentNameMayLift('SWIPE', 'CRUISING')).toBe(false);
-    expect(currentNameMayLift('VIDEOCHAT', 'CRUISING')).toBe(false);
+  it('a row from before tells the current name only where the block was made, never in Videochat', () => {
+    expect(oldRowTellsName(null, 'VIDEOCHAT')).toBe(false);
+    expect(oldRowTellsName('VIDEOCHAT', 'VIDEOCHAT')).toBe(false);
+    expect(oldRowTellsName('SWIPE', 'SWIPE')).toBe(true);
+    expect(oldRowTellsName(null, 'CRUISING')).toBe(true);
+    expect(oldRowTellsName('CRUISING', 'CRUISING')).toBe(true);
+    expect(oldRowTellsName('SWIPE', 'CRUISING')).toBe(false);
+    expect(oldRowTellsName('VIDEOCHAT', 'CRUISING')).toBe(false);
   });
 });

@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { JwtService } from '@nestjs/jwt';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -428,7 +430,72 @@ describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
     });
 
     it.each(['CRUISING', 'SWIPE', 'VIDEOCHAT', null] as const)(
-      'a row from before (made in %s): the current name only where it was made, or with no app',
+      'the migration: rows that kept each app its own name (made in %s) keep the source app name',
+      async (source) => {
+        const blocker = await member('Nil');
+        const target = await member('Oto');
+        const other = await member('Pau');
+        await oldInsert(blocker, target, source);
+        await oldInsert(blocker, other, source);
+        const where = { blockerId: blocker.id, blockedId: target.id };
+        await prisma.cruisingBlock.updateMany({ where, data: { nameAtBlock: 'cru' } });
+        await prisma.swipeBlock.updateMany({ where, data: { nameAtBlock: 'swi' } });
+        await prisma.videochatBlock.updateMany({ where, data: { nameAtBlock: '' } });
+        // A row from before among new ones: it stays null, and gives nothing to the others.
+        const mixedRows = { cruising: 'mix', swipe: 'mix', videochat: 'mix' } as Record<
+          string,
+          string | null
+        >;
+        mixedRows[(source ?? 'SWIPE').toLowerCase()] = null;
+        mixedRows[source === 'CRUISING' ? 'swipe' : 'cruising'] = source ? 'own' : 'mix';
+        const mixed = { blockerId: blocker.id, blockedId: other.id };
+        await prisma.cruisingBlock.updateMany({
+          where: mixed,
+          data: { nameAtBlock: mixedRows.cruising },
+        });
+        await prisma.swipeBlock.updateMany({
+          where: mixed,
+          data: { nameAtBlock: mixedRows.swipe },
+        });
+        await prisma.videochatBlock.updateMany({
+          where: mixed,
+          data: { nameAtBlock: mixedRows.videochat },
+        });
+        const late = await member('Quo');
+        await oldInsert(blocker, late, source);
+        const lateWhere = { blockerId: blocker.id, blockedId: late.id };
+        if (source === 'CRUISING') {
+          await prisma.cruisingBlock.updateMany({ where: lateWhere, data: { nameAtBlock: 'x' } });
+        } else if (source === 'SWIPE') {
+          await prisma.swipeBlock.updateMany({ where: lateWhere, data: { nameAtBlock: 'x' } });
+        } else {
+          await prisma.videochatBlock.updateMany({ where: lateWhere, data: { nameAtBlock: 'x' } });
+        }
+        const lateRows = await kept(blocker, late);
+        const sql = readFileSync(
+          join(
+            import.meta.dirname,
+            '../prisma/migrations/20261202100000_block_seen_name/migration.sql',
+          ),
+          'utf8',
+        );
+        const own = { cruising: 'cru', swipe: 'swi', videochat: '' };
+        const seen = source && { CRUISING: 'cru', SWIPE: 'swi', VIDEOCHAT: '' }[source];
+        for (let time = 0; time < 2; time += 1) {
+          for (const statement of sql.split(';').filter((part) => part.includes('UPDATE'))) {
+            await prisma.$executeRawUnsafe(statement);
+          }
+          expect(await kept(blocker, target)).toEqual(
+            seen === null ? own : { cruising: seen, swipe: seen, videochat: seen },
+          );
+          expect(await kept(blocker, other)).toEqual(mixedRows);
+          expect(await kept(blocker, late)).toEqual(lateRows);
+        }
+      },
+    );
+
+    it.each(['CRUISING', 'SWIPE', 'VIDEOCHAT', null] as const)(
+      'a row from before (made in %s): the current name only where it was made, or with no app, never in Videochat',
       async (source) => {
         const blocker = await member('Kim');
         const target = await member('Lia');
@@ -439,7 +506,9 @@ describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
           videochat: null,
         });
         for (const asking of APPS) {
-          const shown = source === null || source === asking ? target.name : null;
+          // Never in the video chat: the name may have been hidden there.
+          const told = asking !== 'VIDEOCHAT' && (source === null || source === asking);
+          const shown = told ? target.name : null;
           expect(await listed(blocker, asking)).toEqual([shown]);
         }
         expect(await cruisingList(blocker)).toEqual(
