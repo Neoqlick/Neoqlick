@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isBlockedImage } from './swipe-image.js';
 import {
   COPY_REASONS,
   hidesCopies,
@@ -17,6 +18,13 @@ describe('isSameImage', () => {
     expect(isSameImage(A, A)).toBe(true);
     expect(isSameImage(A, SIX)).toBe(true);
     expect(isSameImage(A, SEVEN)).toBe(false);
+  });
+});
+
+describe('isBlockedImage', () => {
+  it('uses the same distance: 6 bits blocked, 7 not', () => {
+    expect(isBlockedImage(A, [SIX])).toBe(true);
+    expect(isBlockedImage(A, [SEVEN])).toBe(false);
   });
 });
 

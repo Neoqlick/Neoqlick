@@ -1,6 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { newRef } from '../src/modules/swipe/swipe.service.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { hashDistance } from '../src/modules/swipe/swipe-image.js';
 import {
@@ -66,6 +68,24 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
     h.swipe.uploadPhoto(who.id, await jpeg(seed), now);
 
   const files = async () => (await h.storage.list()).length;
+
+  const raw = (ownerId: string, now = new Date()) =>
+    h.photoStore.createPhoto(
+      {
+        ownerId,
+        hash: 'abcdef0123456789',
+        inAlbum: false,
+        data: {
+          ref: newRef(),
+          storageKey: `e2e-hidden/${randomUUID()}`,
+          width: 1,
+          height: 1,
+          hash: 'abcdef0123456789',
+          createdAt: now,
+        },
+      },
+      now,
+    );
 
   /** Someone's photo of image A is hidden by a case of this reason; a second person uploads A. */
   async function hiddenBy(reason: string) {
@@ -302,6 +322,53 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
       });
     });
 
+    describe('the transaction decides, whatever the early read said', () => {
+      it('the room, the day and an open MINOR report each refuse', async () => {
+        const old = new Date(Date.now() - 3 * DAY);
+        const full = await h.uploader('tf');
+        for (let i = 0; i < 10; i += 1) await h.mk(full.id, { createdAt: old });
+        expect(await raw(full.id)).toMatchObject({ kind: 'full', limit: 10 });
+        const busy = await h.uploader('tb');
+        for (let i = 0; i < 10; i += 1) {
+          await h.mk(busy.id, { status: 'HIDDEN', deletedAt: new Date() });
+        }
+        expect(await raw(busy.id)).toMatchObject({ kind: 'limit' });
+        const minor = await h.uploader('tm');
+        await h.prisma.swipeReport.create({
+          data: { reporterId: full.id, reportedId: minor.id, reason: 'MINOR' },
+        });
+        expect(await raw(minor.id)).toMatchObject({ kind: 'blocked' });
+        const fine = await h.uploader('tg');
+        expect(await raw(fine.id)).toMatchObject({ kind: 'done' });
+      });
+    });
+
+    it('what refuses an upload is read before the image is processed', async () => {
+      const full = await h.uploader('pf');
+      const old = new Date(Date.now() - 3 * DAY);
+      for (let i = 0; i < 10; i += 1) await h.mk(full.id, { createdAt: old });
+      // Not an image, yet the answer is the room's: nothing was decoded.
+      await expect(
+        h.swipe.uploadPhoto(full.id, Buffer.from('<svg/>'), new Date()),
+      ).rejects.toBeInstanceOf(ConflictException);
+      const minor = await h.uploader('pm');
+      await h.prisma.swipeReport.create({
+        data: { reporterId: full.id, reportedId: minor.id, reason: 'MINOR' },
+      });
+      await expect(
+        h.swipe.uploadPhoto(minor.id, Buffer.from('<svg/>'), new Date()),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      const busy = await h.uploader('pd');
+      for (let i = 0; i < 10; i += 1) {
+        await h.mk(busy.id, { status: 'REJECTED', file: false, deletedAt: new Date() });
+      }
+      await expect(
+        h.swipe.uploadPhoto(busy.id, Buffer.from('<svg/>'), new Date()),
+      ).rejects.toMatchObject({
+        status: 429,
+      });
+    });
+
     it('a failure of the transaction removes the file it wrote', async () => {
       const who = await h.uploader('fa');
       const before = await files();
@@ -376,6 +443,30 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
       expect(item.reported.hasVerificationPhoto).toBe(true);
     });
 
+    it('the copies of a case are at most 20, with their deletedAt', async () => {
+      const owner = await h.member('cm');
+      const x = await h.mk(owner.id, { hash: A.hash });
+      const other = await h.member('cm2');
+      for (let i = 0; i < 24; i += 1) await h.mk(other.id, { hash: A.hash });
+      const kept = await h.mk(other.id, {
+        hash: A.hash,
+        status: 'HIDDEN',
+        deletedAt: new Date(),
+        createdAt: new Date(Date.now() + 60_000),
+      });
+      await h.report(await h.member('cm3'), x.id, 'MINOR').expect(204);
+      const list = await request(h.server())
+        .get('/v1/admin/swipe/reports?status=OPEN')
+        .set(h.admin.auth)
+        .expect(200);
+      const item = list.body.items.find(
+        (entry: { photo: { id: string } | null }) => entry.photo?.id === x.id,
+      );
+      expect(item.copies).toHaveLength(20);
+      expect(item.copies[0]).toMatchObject({ id: kept.id, deletedAt: expect.any(String) });
+      expect(item.photo.deletedAt).toBeNull();
+    });
+
     it('a removal request lists them too, with the kept verification photo of the owner', async () => {
       const owner = await h.member('cl');
       const x = await h.mk(owner.id, { hash: A.hash });
@@ -404,9 +495,20 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
       await h.report(reporter, x.id, 'MINOR').expect(204);
       const second = await h.member('cp2');
       await h.report(second, y.id, 'SPAM').expect(204);
-      await h.adm(`reports/${(await h.openCase(x.id)).id}/dismiss`).expect(204);
+      await h.adm(`reports/${(await h.openCase(x.id, 'MINOR')).id}/dismiss`).expect(204);
+      // A case that never hid does not hold the copy.
       expect((await h.look(x.id))?.status).toBe('LIVE');
-      expect((await h.look(y.id))?.status).toBe('HIDDEN');
+      expect((await h.look(y.id))?.status).toBe('LIVE');
+    });
+
+    it('a SPAM dismissed on the photo or on a copy brings nothing back when its author went', async () => {
+      const { x, y, reporter } = await trio('MINOR');
+      await h.prisma.user.delete({ where: { id: reporter.id } });
+      for (const photo of [x, y]) {
+        await h.report(await h.member('cs'), photo.id, 'SPAM').expect(204);
+        await h.adm(`reports/${(await h.openCase(photo.id)).id}/dismiss`).expect(204);
+        expect((await h.look(photo.id))?.status).toBe('HIDDEN');
+      }
     });
 
     it('a MINOR case on a copy keeps the original hidden', async () => {
@@ -525,9 +627,58 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
       await h.swipe.purgeKeptPhotos(new Date(Date.now() + 31 * DAY));
       expect(await h.look(photo.id)).toMatchObject({ status: 'REJECTED', kept: true, file: false });
       expect((await h.openCase(photo.id)).photoId).toBe(photo.id);
-      // Decided later, with no action: nothing comes back.
+      // Decided later with no action: the row goes, so its hash no longer refuses its owner.
       await h.adm(`reports/${(await h.openCase(photo.id)).id}/dismiss`).expect(204);
-      expect((await h.look(photo.id))?.status).toBe('REJECTED');
+      expect(await h.look(photo.id)).toBeNull();
+      const data = await request(h.server()).get('/v1/auth/me/export').set(owner.auth).expect(200);
+      expect(data.body.swipe.photosKeptAfterDeletion).toEqual([]);
+    });
+
+    it('a row a team action rejected is not deleted by a later dismissal', async () => {
+      const owner = await h.member('jk');
+      const photo = await h.build('KEPT', owner, await h.member('jkr'), { withCase: true });
+      await h.report(await h.member('jkb'), photo.id, 'SPAM').expect(404);
+      const first = await h.openCase(photo.id);
+      const second = await h.prisma.swipeReport.create({
+        data: {
+          reporterId: (await h.member('jkc')).id,
+          reportedId: owner.id,
+          photoId: photo.id,
+          reason: 'MINOR',
+        },
+      });
+      await h.adm(`reports/${first.id}/action`, { suspend: '24h' }).expect(204);
+      await h.adm(`reports/${second.id}/dismiss`).expect(204);
+      expect(await h.look(photo.id)).toMatchObject({ status: 'REJECTED', kept: true });
+    });
+
+    it('the rows are ended in order, and one that fails does not stop the others', async () => {
+      const owner = await h.member('jo');
+      const oldest = new Date(Date.now() - 50 * DAY);
+      // The newer one is made first, so the order of the rows is not the order they are ended in.
+      const second = await h.mk(owner.id, {
+        status: 'HIDDEN',
+        deletedAt: new Date(Date.now() - 40 * DAY),
+        createdAt: oldest,
+      });
+      const first = await h.mk(owner.id, {
+        status: 'HIDDEN',
+        deletedAt: oldest,
+        createdAt: oldest,
+      });
+      // Rewriting the older row moves it after the other in the table: only the order asked for puts it first.
+      await h.prisma.swipePhoto.update({ where: { id: first.id }, data: { width: 11 } });
+      const transaction = vi.spyOn(
+        h.prisma as unknown as { $transaction: (...args: unknown[]) => unknown },
+        '$transaction',
+      );
+      transaction.mockRejectedValueOnce(new Error('database gone'));
+      await h.swipe.purgeKeptPhotos(new Date());
+      expect((await h.look(first.id))?.status).toBe('HIDDEN');
+      expect((await h.look(second.id))?.status).toBe('REJECTED');
+      // The next run takes the one that failed.
+      await h.swipe.purgeKeptPhotos(new Date());
+      expect((await h.look(first.id))?.status).toBe('REJECTED');
     });
 
     it('a file that cannot be removed leaves a row that is REJECTED, and the sweep takes the file', async () => {

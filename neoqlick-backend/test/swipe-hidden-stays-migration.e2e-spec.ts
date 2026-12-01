@@ -20,14 +20,18 @@ const migration = readFileSync(
   ),
   'utf8',
 );
-const backfill = migration
-  .slice(
-    migration.indexOf('-- backfill:begin') + '-- backfill:begin'.length,
-    migration.indexOf('-- backfill:end'),
-  )
-  .split('\n')
-  .filter((line) => !line.trim().startsWith('--'))
-  .join('\n');
+/** The real text between the two markers, comments removed. */
+const block = (name: string) =>
+  migration
+    .slice(
+      migration.indexOf(`-- ${name}:begin`) + `-- ${name}:begin`.length,
+      migration.indexOf(`-- ${name}:end`),
+    )
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n');
+const backfill = block('backfill');
+const hide = block('hide');
 
 class Rollback extends Error {}
 
@@ -60,6 +64,36 @@ describe('Swipe: the migration of what is hidden stays hidden (e2e)', () => {
         data: { reporterId: reporter.id, reportedId: owner.id, photoId, reason: 'SPAM', status },
       });
     await report(withReport.id, 'OPEN');
+    // LIVE photos with a case the previous publish did not look at.
+    const liveMinor = await row('LIVE');
+    const liveNonConsensual = await row('LIVE');
+    const liveRequest = await row('LIVE');
+    const liveSpam = await row('LIVE');
+    const liveStolen = await row('LIVE');
+    const liveClosed = await row('LIVE');
+    const pendingMinor = await row('PENDING');
+    const caseOf = (
+      photoId: string,
+      reason: 'MINOR' | 'NON_CONSENSUAL' | 'SPAM' | 'STOLEN',
+      status: 'OPEN' | 'DISMISSED',
+    ) =>
+      h.prisma.swipeReport.create({
+        data: { reporterId: reporter.id, reportedId: owner.id, photoId, reason, status },
+      });
+    await caseOf(liveMinor.id, 'MINOR', 'OPEN');
+    await caseOf(liveNonConsensual.id, 'NON_CONSENSUAL', 'OPEN');
+    await caseOf(liveSpam.id, 'SPAM', 'OPEN');
+    await caseOf(liveStolen.id, 'STOLEN', 'OPEN');
+    await caseOf(liveClosed.id, 'MINOR', 'DISMISSED');
+    await caseOf(pendingMinor.id, 'MINOR', 'OPEN');
+    await h.prisma.swipeTakedown.create({
+      data: {
+        email: 'y@example.com',
+        photoId: liveRequest.id,
+        reason: 'OTHER',
+        details: 'a removal request',
+      },
+    });
     await h.prisma.swipeTakedown.create({
       data: {
         email: 'x@example.com',
@@ -72,34 +106,42 @@ describe('Swipe: the migration of what is hidden stays hidden (e2e)', () => {
     await report(bothClosedAndOpen.id, 'DISMISSED');
     await report(bothClosedAndOpen.id, 'OPEN');
 
-    const held = async () => {
-      const ids = [
-        bare,
-        withReport,
-        withRequest,
-        closedOnly,
-        bothClosedAndOpen,
-        live,
-        pending,
-        rejected,
-      ];
-      return Object.fromEntries(
-        (await h.prisma.swipePhoto.findMany({ where: { id: { in: ids.map((p) => p.id) } } })).map(
-          (photo) => [photo.id, photo.hiddenByTeam],
-        ),
+    const everyone = [
+      bare,
+      withReport,
+      withRequest,
+      closedOnly,
+      bothClosedAndOpen,
+      live,
+      pending,
+      rejected,
+      liveMinor,
+      liveNonConsensual,
+      liveRequest,
+      liveSpam,
+      liveStolen,
+      liveClosed,
+      pendingMinor,
+    ];
+    const held = async () =>
+      Object.fromEntries(
+        (
+          await h.prisma.swipePhoto.findMany({ where: { id: { in: everyone.map((p) => p.id) } } })
+        ).map((photo) => [photo.id, [photo.status, photo.hiddenByTeam]]),
       );
-    };
-    const run = async () => {
-      let seen: Record<string, boolean> = {};
+    const migrate = async () => {
+      let seen: Record<string, [string, boolean]> = {};
       await h.prisma
         .$transaction(async (tx) => {
           // Twice: the second run changes nothing (the statement is not a toggle).
-          await tx.$executeRawUnsafe(backfill);
-          await tx.$executeRawUnsafe(backfill);
+          for (let run = 0; run < 2; run += 1) {
+            await tx.$executeRawUnsafe(backfill);
+            await tx.$executeRawUnsafe(hide);
+          }
           seen = Object.fromEntries(
             (await tx.swipePhoto.findMany({ where: { ownerId: owner.id } })).map((photo) => [
               photo.id,
-              photo.hiddenByTeam,
+              [photo.status, photo.hiddenByTeam],
             ]),
           );
           throw new Rollback();
@@ -110,17 +152,26 @@ describe('Swipe: the migration of what is hidden stays hidden (e2e)', () => {
       return seen;
     };
 
-    expect(Object.values(await held()).every((value) => value === false)).toBe(true);
-    const after = await run();
-    expect(after[bare.id]).toBe(true);
-    expect(after[closedOnly.id]).toBe(true);
-    expect(after[withReport.id]).toBe(false);
-    expect(after[withRequest.id]).toBe(false);
-    expect(after[bothClosedAndOpen.id]).toBe(false);
-    expect(after[live.id]).toBe(false);
-    expect(after[pending.id]).toBe(false);
-    expect(after[rejected.id]).toBe(false);
+    const before = await held();
+    const after = await migrate();
+    // Hidden with no case: held by the team. Held by a case: left to it.
+    expect(after[bare.id]).toEqual(['HIDDEN', true]);
+    expect(after[closedOnly.id]).toEqual(['HIDDEN', true]);
+    for (const photo of [withReport, withRequest, bothClosedAndOpen]) {
+      expect(after[photo.id]).toEqual(['HIDDEN', false]);
+    }
+    // LIVE with a case of MINOR, NON_CONSENSUAL or a request: hidden again, by the case.
+    for (const photo of [liveMinor, liveNonConsensual, liveRequest]) {
+      expect(after[photo.id]).toEqual(['HIDDEN', false]);
+    }
+    // Not those: a case that never hid, a closed one, a photo that was not LIVE.
+    for (const photo of [liveSpam, liveStolen, liveClosed, live]) {
+      expect(after[photo.id]).toEqual(['LIVE', false]);
+    }
+    expect(after[pending.id]).toEqual(['PENDING', false]);
+    expect(after[pendingMinor.id]).toEqual(['PENDING', false]);
+    expect(after[rejected.id]).toEqual(['REJECTED', false]);
     // Rolled back: the rows of this test are as they were.
-    expect(Object.values(await held()).every((value) => value === false)).toBe(true);
+    expect(await held()).toEqual(before);
   });
 });

@@ -146,8 +146,11 @@ export async function bootHidden() {
     };
   }
 
-  const openCase = (photoId: string) =>
-    h.prisma.swipeReport.findFirstOrThrow({ where: { photoId, status: 'OPEN' } });
+  const openCase = (photoId: string, reason?: 'MINOR') =>
+    h.prisma.swipeReport.findFirstOrThrow({
+      where: { photoId, status: 'OPEN', ...(reason ? { reason } : {}) },
+      orderBy: { createdAt: 'asc' },
+    });
 
   /**
    * A photo in the state, owned by `owner`, with a case open about it when `withCase` (a photo
