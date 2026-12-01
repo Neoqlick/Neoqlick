@@ -526,6 +526,25 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
       });
     }
 
+    it('a grave case closed without removing, or dismissed: removing later blocks only after the first', async () => {
+      const { owner, reporter } = await h.people('ah');
+      const hashes = ['7a7a0000cccc1111', '0c0cffff1e1e2222'];
+      await h.prisma.swipeBlockedHash.deleteMany({ where: { hash: { in: hashes } } });
+      const kept = await h.mk(owner.id, { hash: hashes[0] });
+      await h.report(reporter, kept.id, 'MINOR').expect(204);
+      await h
+        .adm(`reports/${(await h.openCase(kept.id)).id}/action`, { removePhoto: false })
+        .expect(204);
+      await h.adm(`photos/${kept.id}/reject`, { reason: 'No' }).expect(204);
+      const fine = await h.mk(owner.id, { hash: hashes[1] });
+      await h.report(reporter, fine.id, 'MINOR').expect(204);
+      await h.adm(`reports/${(await h.openCase(fine.id)).id}/dismiss`).expect(204);
+      await h.adm(`photos/${fine.id}/reject`, { reason: 'No' }).expect(204);
+      const blocked = await h.prisma.swipeBlockedHash.findMany({ where: { hash: { in: hashes } } });
+      expect(blocked.map((one) => one.hash)).toEqual([hashes[0]]);
+      await h.prisma.swipeBlockedHash.deleteMany({ where: { hash: { in: hashes } } });
+    });
+
     it('without blocking the image, nothing is blocked', async () => {
       const { owner, reporter } = await h.people('an');
       const photo = await h.build('LIVE', owner, reporter, {

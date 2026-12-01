@@ -148,14 +148,21 @@ async function hasOpenCase(
 }
 
 /**
- * The reason of an open MINOR or NON_CONSENSUAL case about the photo. Removing such a photo always
+ * The reason of a MINOR or NON_CONSENSUAL case about the photo, open or acted on (a dismissed one is
+ * none). Removing such a photo always
  * blocks its image: nothing is looked at before it is published, so another account could put it up.
  */
-async function openGraveReason(tx: Db, photoId: string): Promise<SwipeReportReason | null> {
-  const where = { photoId, status: 'OPEN' as const, reason: { in: [...COPY_REASONS] } };
-  const report = await tx.swipeReport.findFirst({ where, select: { reason: true } });
+async function graveReason(tx: Db, photoId: string): Promise<SwipeReportReason | null> {
+  const where = { photoId, reason: { in: [...COPY_REASONS] } };
+  const report = await tx.swipeReport.findFirst({
+    where: { ...where, status: { in: ['OPEN', 'ACTIONED'] } },
+    select: { reason: true },
+  });
   if (report) return report.reason;
-  const request = await tx.swipeTakedown.findFirst({ where, select: { reason: true } });
+  const request = await tx.swipeTakedown.findFirst({
+    where: { ...where, status: { in: ['OPEN', 'REMOVED'] } },
+    select: { reason: true },
+  });
   return request?.reason ?? null;
 }
 
@@ -292,9 +299,7 @@ async function settle(
     return settled;
   }
   const blockReason =
-    outcome.kind === 'remove'
-      ? (outcome.blockReason ?? (await openGraveReason(tx, photo.id)))
-      : null;
+    outcome.kind === 'remove' ? (outcome.blockReason ?? (await graveReason(tx, photo.id))) : null;
   if (outcome.kind === 'remove' || photo.deletedAt) {
     // Removed by the decision, or deleted by its owner while a decision was waiting: it goes.
     const reason = outcome.kind === 'remove' ? outcome.reason : 'Deleted by its owner';
@@ -752,7 +757,7 @@ export class SwipePhotoRepository {
   ): Promise<Settled | null> {
     return this.underLock<Settled | null>(photoId, null, async (tx, photo) => {
       const settled: Settled = { storageKeys: [], rejected: false };
-      const block = blockReason ?? (await openGraveReason(tx, photo.id));
+      const block = blockReason ?? (await graveReason(tx, photo.id));
       const key = await rejectRow(tx, photo, reason, byId, now);
       if (key) {
         settled.storageKeys.push(key);
