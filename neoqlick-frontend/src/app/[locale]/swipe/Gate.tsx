@@ -5,6 +5,7 @@ import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import type { SwipeStatus } from '@/lib/api/swipe';
 import { formatDateTime } from '@/lib/format';
+import { SWIPE_TERMS_VERSION } from '@/lib/swipe-terms';
 import adult from '@/components/adult/adult.module.css';
 import { onboardAction } from './actions';
 
@@ -39,7 +40,7 @@ export async function SwipeGate({ locale, status }: { locale: AppLocale; status:
       </div>
       <ActionForm action={onboardAction} className={adult.form}>
         <input type="hidden" name="locale" value={locale} />
-        <input type="hidden" name="termsVersion" value={status.termsVersion} />
+        <input type="hidden" name="termsVersion" value={SWIPE_TERMS_VERSION} />
         <FormCheckbox name="acceptTerms" label={t('onboarding.accept')} required />
         <FormCheckbox
           name="consentSpecialData"

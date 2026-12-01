@@ -450,7 +450,6 @@
       "openTakedowns": "Open takedown requests",
       "suspended": "Suspended",
       "swipe": "Swipe",
-      "pendingPhotos": "Photos to review",
       "videochat": "Video chat",
       "online": "Online now",
       "waiting": "Waiting for a partner"
@@ -1301,10 +1300,10 @@
       "how2Title": "Swipe",
       "how2": "Right or ♥ to like the person, left or ✕ to skip; on a computer, with the arrow keys. Each card shows all their photos: use ‹ and › to see them.",
       "how3Title": "Share yours, if you want",
-      "how3": "Send a verification photo holding a paper with your username. Once we approve it you can upload up to 10 photos. We review each one before it goes live.",
+      "how3": "Upload up to 10 photos: they are live as soon as you upload them. If you want, you can also send a verification photo holding a paper with your username to get the “Verified” badge.",
       "safetyTitle": "Safety",
-      "safety1": "We review every photo before it goes live. Only the person who uploads it may appear, and they must clearly be an adult.",
-      "safety2": "Any photo can be reported. A report for a minor or missing consent hides it at once.",
+      "safety1": "Nothing is looked at before it is published. What is reported is looked at by a person. Only the person who uploads a photo may appear in it, and they must clearly be an adult.",
+      "safety2": "Any photo can be reported. A photo reported as a minor, without consent or stolen is hidden at once, and a person looks at it.",
       "safety3": "Photos can't be downloaded and carry a watermark. Camera data and location are removed on upload.",
       "safety4": "An image we removed can't be uploaded again.",
       "takedownLink": "Is there a photo of you here without your consent? Ask us to remove it",
@@ -1315,12 +1314,12 @@
           "body": "Swiping, matching and chatting are free: no coins and no subscriptions. Swipe is paid for by discreet ads."
         },
         {
-          "title": "Real, verified people",
-          "body": "Before anyone can upload photos they send a verification photo holding a paper with their username, and the team approves it."
+          "title": "A badge, if you want it",
+          "body": "Anyone can get the “Verified” badge by sending a photo holding a paper with their username; the team looks at that photo. A profile without the badge has not been checked by the team: the age is declared by each person."
         },
         {
-          "title": "Every photo reviewed",
-          "body": "No photo goes live until a person on the team has checked it. Only the person who uploads it may appear in it."
+          "title": "Reports looked at by a person",
+          "body": "Nothing is looked at before it is published. What is reported is looked at by a person, and photos reported as a minor, without consent or stolen are hidden at once."
         },
         {
           "title": "Filters",
@@ -1343,7 +1342,7 @@
         },
         {
           "q": "Who can use Swipe?",
-          "a": "Only adults aged 18 or over, with a Neoqlick account and a confirmed email, who accept the rules. Your date of birth is asked once, when you create your account: we don’t keep it, only the year, for the age filter."
+          "a": "Only adults aged 18 or over, with a Neoqlick account and a confirmed email, who accept the rules. The age is declared by each person. Your date of birth is asked once, when you create your account: we don’t keep it, only the year, for the age filter."
         },
         {
           "q": "What am I liking when I swipe?",
@@ -1351,11 +1350,15 @@
         },
         {
           "q": "Do I have to upload photos?",
-          "a": "No. You can just swipe. If you want to share yours, you first send a verification photo; once approved you can upload up to 10 photos, and each one is reviewed before it goes live."
+          "a": "No. You can just swipe. If you want to share yours, upload up to 10 photos: they are live as soon as you upload them. The Verified badge is optional."
         },
         {
           "q": "What photos are allowed?",
           "a": "Photos of yourself, as an adult, that you choose to share. Photos of other people, of anyone who may be under 18, or taken without consent are not allowed and are removed. The rules list everything."
+        },
+        {
+          "q": "Is anything looked at before it is published?",
+          "a": "No. Nothing is looked at before it is published: what is reported is looked at by a person. A photo reported as a minor, without consent or stolen is hidden at once. A profile without the “Verified” badge has not been checked by the team."
         },
         {
           "q": "Can anyone see or download my photos?",
@@ -1363,7 +1366,7 @@
         },
         {
           "q": "What if I see something that breaks the rules?",
-          "a": "Report it from the photo. A report about a minor or missing consent hides the photo at once while the team reviews it. You can also block anyone."
+          "a": "Report it from the photo. A report about a minor or missing consent hides the photo at once, and a person on the team looks at it. You can also block anyone."
         },
         {
           "q": "There is a photo of me I didn't agree to. What can I do?",
@@ -1385,7 +1388,8 @@
       "consent": "I consent to Neoqlick handling data that may reveal my sexual orientation or sex life, for using Swipe, and that safety measures (blocks, serious suspensions, verification) apply across Neoqlick's 18+ apps",
       "consentHint": "Special category data (GDPR art. 9.2.a). You can withdraw your consent whenever you like by deleting your account.",
       "mustConsent": "We need your explicit consent to enter.",
-      "notAllowed": "This account can't use Neoqlick's 18+ apps; contact hello@neoqlick.com"
+      "notAllowed": "This account can't use Neoqlick's 18+ apps; contact hello@neoqlick.com",
+      "tryAgain": "Swipe is being updated. Try again in a few minutes."
     },
     "suspended": {
       "title": "Your Swipe account is suspended",
@@ -1470,39 +1474,39 @@
       "blurPhotos": "Blur photos until I tap them",
       "blurPhotosHint": "Handy if you use Swipe with people around.",
       "emailAlerts": "Email me about matches, «me encanta» and messages",
-      "emailAlertsHint": "Emails never show photos, usernames or messages. The team's notices (verification, photos) always reach you.",
+      "emailAlertsHint": "Emails never show photos, usernames or messages. The team's notices (verification, removed photos) always reach you.",
       "account": "Your username is @{username}, the same in the three apps. Change it, and your age, in <link>your account’s profile</link>.",
       "sharedNote": "Gender and country are shared with Cruising and Videochat: saving them here changes them there too."
     },
     "verification": {
-      "title": "Verification photo",
+      "title": "Get the Verified badge (optional)",
       "status": {
-        "NONE": "To upload photos, first send a verification photo.",
-        "PENDING": "We are reviewing your verification photo. You'll see the answer here.",
-        "APPROVED": "Verified in all of Neoqlick's 18+ apps. You can upload photos now.",
-        "REJECTED": "We didn't approve your verification photo. Send another one following the steps."
+        "NONE": "You haven't verified. It's optional: you can upload photos without it.",
+        "PENDING": "The team is looking at your verification photo. Your photos stay published meanwhile. You'll see the answer here.",
+        "APPROVED": "Verified: the badge shows in all of Neoqlick's 18+ apps.",
+        "REJECTED": "We didn't approve your verification photo. You can send another one following the steps; your photos stay published."
       },
       "lead": "Take a photo holding a paper that reads “{nickname}”, “Neoqlick” and today's date. Your face must be clear, or a mark that also shows on your photos (a tattoo, for example). Only the team sees it.",
       "nicknameFirst": "First choose your username in <link>your account’s profile</link>.",
       "pick": "Choose the photo",
       "consent": "It's me, I am 18 or over, and I send it to verify my account.",
-      "send": "Send for review",
+      "send": "Send the photo",
       "alt": "Your verification photo",
       "shared": "One verification for all of Neoqlick's 18+ apps (Cruising, Swipe and Videochat): the badge shows in the three. We keep the photo privately while it stands (only the team sees it) and delete it if the verification is withdrawn or lost, if you replace it or if you delete your account.",
       "errors": {
         "notAllowed": "You can't send it right now.",
         "conflict": "You already have a photo waiting or approved."
-      }
+      },
+      "gives": "What it gives: the “Verified” badge next to your username in Cruising, Swipe and Videochat. A profile without the badge has not been checked by the team."
     },
     "photos": {
       "title": "My photos",
-      "lead": "{count} of {max} public photos. We review each one before it goes live.",
+      "lead": "{count} of {max} public photos. They are live as soon as you upload them.",
       "pick": "Choose a photo",
       "consent": "Only I appear in it, I am 18 or over, I took it or let it be taken, and I want to publish it here.",
-      "send": "Send for review",
+      "send": "Upload",
       "full": "You have 10 photos already. Delete one to upload another.",
-      "verifyFirst": "You can upload photos once we approve your verification photo.",
-      "rules": "Only you may appear, nobody else. No minors, no one asleep or unaware of the photo, no violence, no contact details or ads. When in doubt, we reject it.",
+      "rules": "Only you may appear, nobody else. No minors, no one asleep or unaware of the photo, no violence, no contact details or ads. Nothing is looked at before it is published: what is reported is looked at by a person, and photos reported as a minor, without consent or stolen are hidden at once.",
       "empty": "You haven't uploaded any photo yet.",
       "delete": "Delete",
       "deleting": "Deleting…",
@@ -1513,23 +1517,25 @@
         "LIVE": "Live",
         "REJECTED": "Rejected",
         "HIDDEN": "Hidden"
-      }
+      },
+      "nicknameFirst": "First choose your username in <link>your account’s profile</link>."
     },
     "upload": {
       "preview": "Preview",
       "sending": "Sending…",
-      "sent": "Sent. We'll review it soon.",
+      "sent": "Done: your photo is live.",
+      "sentToTeam": "Sent. The team will look at it soon.",
       "noFile": "Choose a photo.",
       "tooBig": "The photo is too large.",
       "mustConsent": "Tick the box to confirm.",
       "notImage": "Only JPEG, PNG or WebP photos are accepted.",
       "blocked": "This image was removed from Swipe and can't be uploaded again.",
-      "notVerified": "Your verification photo must be approved first.",
       "cannotAdd": "You can't add photos right now.",
       "tooMany": "You have the most photos allowed already.",
       "tooManyToday": "You uploaded too many photos today. Come back tomorrow.",
       "error": "We couldn't send it. Try again.",
-      "albumFull": "Your private album already has 5 photos. Delete or move one out to upload another."
+      "albumFull": "Your private album already has 5 photos. Delete or move one out to upload another.",
+      "rulesChanged": "The rules changed: reload the page and accept them."
     },
     "matches": {
       "title": "Matches",
@@ -1563,7 +1569,7 @@
       "title": "Swipe's rules",
       "lead": "By entering you accept these rules. If you break them, we remove your photos and suspend your account.",
       "rule1Title": "Adults only",
-      "rule1": "You must be 18 or over to enter, and so must everyone in the photos. Anyone who may look under 18 gets the photo rejected.",
+      "rule1": "You must be 18 or over to enter, and so must everyone in the photos. A photo of anyone who may look under 18 is removed.",
       "rule2Title": "Only you",
       "rule2": "Only you may appear in your photos. No photos of other people, even with their permission.",
       "rule3Title": "Consent",
@@ -1574,8 +1580,8 @@
       "rule5": "No phone numbers, social accounts, links or ads in your photos or messages.",
       "rule6Title": "Respect",
       "rule6": "No harassment, insults, threats or pressure in the chat.",
-      "rule7Title": "Review",
-      "rule7": "We review every photo before it goes live and may reject it without giving a reason.",
+      "rule7Title": "What we look at",
+      "rule7": "Nothing is looked at before it is published. What is reported is looked at by a person, and photos reported as a minor, without consent or stolen are hidden at once. The age is declared by each person, and a profile without the “Verified” badge has not been checked by the team.",
       "rule8Title": "Don't copy",
       "rule8": "Don't take screenshots of or share other people's photos outside Swipe.",
       "privacyTitle": "Your data",
@@ -1633,7 +1639,7 @@
     },
     "album": {
       "title": "Private album",
-      "lead": "{count} of {max} photos. Only the people you match with see them; they never show up as cards. We review them first too.",
+      "lead": "{count} of {max} photos. Only the people you match with see them; they never show up as cards. They are live as soon as you upload them, like the public ones.",
       "pick": "Choose a photo for the album",
       "send": "Send to the album",
       "full": "Your private album already has 5 photos.",
@@ -1667,13 +1673,12 @@
   },
   "AdminSwipe": {
     "title": "Swipe",
-    "lead": "Moderation of swipe.neoqlick.com: nothing goes live until you approve it.",
+    "lead": "Moderation of swipe.neoqlick.com: photos are live at once. You look at what is reported and at the verification photos.",
     "done": "Done.",
-    "ruleTitle": "When in doubt, reject.",
-    "rule": "Age is only declared: your review is what protects. Reject any photo where someone doesn't clearly look adult, someone else appears, or it doesn't match the verification photo.",
+    "ruleTitle": "When in doubt, hide it.",
+    "rule": "The age is only declared and nothing is looked at before it is published: what you decide on reports is what protects. A photo reported as a minor, without consent or stolen is already hidden: decide the report. Remove for good any photo where someone doesn't clearly look adult, someone else appears or it isn't theirs. A verification photo only gives the badge.",
     "stats": {
       "pendingVerifications": "Verifications to review",
-      "pendingPhotos": "Photos to review",
       "openReports": "Open reports",
       "openTakedowns": "Removal requests",
       "livePhotos": "Live photos",
@@ -1695,12 +1700,13 @@
       "noNickname": "no nickname"
     },
     "tabs": {
-      "queue": "To review",
+      "queue": "Verifications",
       "reports": "Reports",
       "takedowns": "Removals",
       "live": "Live",
       "suspended": "Suspended",
-      "history": "Hidden"
+      "history": "Hidden",
+      "rejected": "Rejected"
     },
     "verifications": {
       "title": "Verification photos",
@@ -1710,21 +1716,15 @@
       "note": "Note for the person (optional)"
     },
     "photos": {
-      "title": "Photos to review",
-      "lead": "Compare it with the verification photo (right): the same person, alone and clearly adult.",
       "alt": "Photo {ref}",
-      "reason": "Reason if you reject it",
       "block": "Block the image (it can't be uploaded again)"
     },
-    "approve": "Approve",
-    "reject": "Reject",
     "publish": "Publish",
     "hide": "Hide",
     "removeForGood": "Remove for good",
     "lift": "Lift the suspension",
     "defaultRejectReason": "Breaks the rules",
     "memberSince": "Member since {date}",
-    "sent": "Sent {date}",
     "reportsAgainst": "{count, plural, =0 {no reports} one {# report} other {# reports}}",
     "reported": "Reported",
     "reporter": "Reporter",
@@ -1758,7 +1758,10 @@
       "remove": "Remove the photo and block it",
       "close": "Close without removing"
     },
-    "albumTag": "Private album: only their matches see it"
+    "albumTag": "Private album: only their matches see it",
+    "rejected": {
+      "lead": "Photos removed for good: the file is gone; only the reference and whose it was are kept."
+    }
   },
   "Cruising": {
     "metaTitle": "Cruising +18: a map of cruising spots, with reviews",

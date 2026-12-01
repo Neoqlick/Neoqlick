@@ -14,9 +14,10 @@ import {
 import { testPng } from './images';
 
 /*
- * Swipe on its own host (swipe.neoqlick.localhost): two people get in (rules and consent, verification
- * photo, a photo), the admin approves them from the moderation page, they like each other's
- * photos, match and talk.
+ * Swipe on its own host (swipe.neoqlick.localhost): two people get in (rules and consent) and
+ * upload a photo, which is live at once with no review; one of them also sends the optional
+ * verification photo and the admin approves it from the moderation page (the Verified badge).
+ * They like each other, match and talk.
  */
 test.use({
   launchOptions: { executablePath: process.env.E2E_CHROMIUM_PATH || undefined },
@@ -29,7 +30,14 @@ function swipeUrl(baseURL: string | undefined): string {
 const open: BrowserContext[] = [];
 
 /** Picks a generated image in a Swipe upload, confirms consent, sends it and waits for `sent`. */
-async function upload(page: Page, pick: string, consent: RegExp, seed: number, sent: string) {
+async function upload(
+  page: Page,
+  pick: string,
+  consent: RegExp,
+  seed: number,
+  sent: string,
+  send: string,
+) {
   const input = page.getByLabel(pick, { exact: true });
   // The upload's own box: the photos page has two (public photos and the private album).
   const box = input.locator('..');
@@ -39,14 +47,14 @@ async function upload(page: Page, pick: string, consent: RegExp, seed: number, s
     buffer: testPng(seed),
   });
   await box.getByLabel(consent).check();
-  await box.getByRole('button', { name: 'Enviar para revisar' }).click();
+  await box.getByRole('button', { name: send, exact: true }).click();
   // The page reloads with the new state once the upload is through.
   await expect(page.getByText(sent).first()).toBeVisible({ timeout: 20_000 });
 }
 
 /**
  * Signs in on Swipe's host, passes the entry (the rules and the consent: no date of birth, no name,
- * the account has them) and sends the verification.
+ * the account has them) and uploads a photo: nothing to wait for, it is live at once.
  */
 async function member(
   browser: Browser,
@@ -76,17 +84,23 @@ async function member(
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Perfil guardado.')).toBeVisible();
   await page.reload();
+  // No verification asked first: the photo form is there and the photo is published at once.
   await upload(
     page,
-    'Elige la foto',
-    /Soy yo, soy mayor de 18 años/,
+    'Elige una foto',
+    /Solo aparezco yo/,
     seed,
-    'Estamos revisando tu foto de verificación',
+    'Hecho: tu foto ya está publicada',
+    'Subir',
   );
   return page;
 }
 
-test('two people get approved, match on Swipe and talk', async ({ browser, request, baseURL }) => {
+test('two people upload at once, one verifies, they match on Swipe and talk', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
   test.setTimeout(180_000);
   const tag = runTag();
   const base = swipeUrl(baseURL);
@@ -107,48 +121,35 @@ test('two people get approved, match on Swipe and talk', async ({ browser, reque
     const ana = await member(browser, base, anaUser, anaUser.nickname, 1);
     const ben = await member(browser, base, benUser, benUser.nickname, 2);
 
-    // The admin approves both verifications from the moderation page (admin host).
+    // Ana also sends the optional verification photo; the admin approves it from the panel (admin
+    // host) and only then does her card get the badge. Ben does not verify.
+    await upload(
+      ana,
+      'Elige la foto',
+      /Soy yo, soy mayor de 18 años/,
+      21,
+      'Enviada. El equipo la mirará pronto',
+      'Enviar la foto',
+    );
     const adminContext = await browser.newContext({ baseURL: adminUrl() });
     open.push(adminContext);
     await asAdmin(adminContext);
     const admin = await adminContext.newPage();
     await admin.goto('/es/swipe');
-    for (const user of users) {
-      const item = admin.locator('article').filter({ hasText: user.nickname });
-      await item.getByRole('button', { name: 'Aprobar' }).click();
-      await expect(item).toBeHidden();
-    }
-
-    // Verified, each sends a photo; the admin publishes Ana's from the page, Ben's through the API.
-    for (const [page, seed] of [
-      [ana, 11],
-      [ben, 12],
-    ] as const) {
-      await page.reload();
-      await expect(page.getByText(/Ya puedes subir fotos/)).toBeVisible();
-      await upload(page, 'Elige una foto', /Solo aparezco yo/, seed, 'En revisión');
-    }
-    await admin.reload();
-    const anaPhoto = admin.locator('article').filter({ hasText: anaUser.nickname });
-    await anaPhoto.getByRole('button', { name: 'Publicar' }).click();
-    await expect(anaPhoto).toBeHidden();
-    const pending = await request.get(`${API_URL}/admin/swipe/photos?status=PENDING`, {
+    const item = admin.locator('article').filter({ hasText: anaUser.nickname });
+    await item.getByRole('button', { name: 'Aprobar' }).click();
+    await expect(item).toBeHidden();
+    // Their photos are live with no panel step: nothing waits in a queue of photos.
+    const pending = await request.get(`${API_URL}/admin/swipe/photos?status=LIVE`, {
       headers: adminHeaders(),
     });
-    const { items } = (await pending.json()) as {
-      items: Array<{ id: string; owner: { id: string } }>;
-    };
-    const benPhoto = items.find((photo) => photo.owner.id === ids[1]);
-    expect(benPhoto).toBeTruthy();
-    const approved = await request.post(`${API_URL}/admin/swipe/photos/${benPhoto!.id}/approve`, {
-      headers: adminHeaders(),
-    });
-    expect(approved.ok()).toBeTruthy();
+    const { items } = (await pending.json()) as { items: Array<{ owner: { id: string } }> };
+    expect(items.map((photo) => photo.owner.id)).toEqual(expect.arrayContaining(ids));
 
     // Ben likes Ana's photo; then Ana likes his: a match.
     await ben.goto('/es/deck');
     await expect(ben.getByAltText(`Foto de ${anaUser.nickname}`)).toBeVisible();
-    // Everyone who posts photos was verified: the card shows the badge.
+    // Ana verified: her card shows the badge. Ben has not, and uploads all the same.
     await expect(ben.getByTitle('Perfil verificado por el equipo')).toBeVisible();
     await ben.getByRole('button', { name: 'Me gusta', exact: true }).click();
     await ana.goto('/es/deck');
