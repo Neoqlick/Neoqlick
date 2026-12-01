@@ -442,12 +442,18 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
    */
   async settlePendingPhotos(now = new Date()): Promise<number> {
     try {
-      const done = await this.photoStore.settlePending(now);
-      await this.dropFiles(done.storageKeys);
-      for (const ownerId of done.rejectedOwners) {
-        this.tellRejected(ownerId, true, REFUSED_PENDING_REASON, now);
+      // In batches until none is left (or a whole batch could not be settled: the next hour's).
+      let settled = 0;
+      for (;;) {
+        const done = await this.photoStore.settlePending(now);
+        await this.dropFiles(done.storageKeys);
+        for (const ownerId of done.rejectedOwners) {
+          this.tellRejected(ownerId, true, REFUSED_PENDING_REASON, now);
+        }
+        const batch = done.live + done.hidden + done.rejectedOwners.length;
+        settled += batch;
+        if (batch === 0) return settled;
       }
-      return done.live + done.hidden + done.rejectedOwners.length;
     } catch (error) {
       this.logger.error(`Swipe pending photos not settled: ${String(error)}`);
       return 0;
@@ -684,10 +690,13 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     const profile = await this.allowedProfile(userId, now);
     if (!profile.nickname) throw new ForbiddenException(CANNOT_ADD_PHOTOS);
     // What can refuse it is read first, cheaply: nothing is processed for an upload that cannot go on.
-    const early = await this.photoStore.refusalBefore(userId, inAlbum, now);
+    const [full, early] = await Promise.all([
+      this.diskFull(),
+      this.photoStore.refusalBefore(userId, inAlbum, now),
+    ]);
+    if (full) throw new ForbiddenException(CANNOT_ADD_PHOTOS);
     if (early) throw this.uploadRefusal(early, inAlbum, now);
     const image = await this.processUpload(data);
-    if (await this.diskFull()) throw new ForbiddenException(CANNOT_ADD_PHOTOS);
     const ref = newRef();
     // The hash is the clean image's; the stored file carries the watermark.
     const storageKey = await this.storage.write(
@@ -1371,11 +1380,14 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   ): Promise<void> {
     const report = await this.openReport(reportId);
     const reason = `Report: ${report.reason}`;
+    // A MINOR or NON_CONSENSUAL photo is never removed without blocking its image: nothing is looked
+    // at before it is published, so another account could put it up at once.
+    const block = input.blockImage || hidesCopies(report.reason);
     // Without a removal the photo stays as it is, and a hidden one stays hidden for good (only the
     // team brings it back): a closing never restores it.
     const outcome: CaseOutcome =
       input.removePhoto && report.photo
-        ? { kind: 'remove', reason, blockReason: input.blockImage ? report.reason : null }
+        ? { kind: 'remove', reason, blockReason: block ? report.reason : null }
         : { kind: 'keep' };
     // The case is closed first: whoever lost a race for it suspends nobody.
     await this.settle(
@@ -1388,7 +1400,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         action: 'swipe.photo_rejected',
         targetId: report.photo.id,
         targetLabel: report.photo.ref,
-        details: { reason, blocked: input.blockImage },
+        details: { reason, blocked: block },
       });
     }
     if (input.suspend) {

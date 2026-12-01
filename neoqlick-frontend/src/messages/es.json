@@ -1305,7 +1305,7 @@
       "safety1": "Nada se mira antes de publicarse. Lo que se denuncia lo mira una persona. Solo puede aparecer quien sube la foto, y tiene que ser claramente adulto.",
       "safety2": "Cualquier foto se puede denunciar. Una foto denunciada por menor de edad, falta de consentimiento o robo se oculta al momento, y una persona la mira.",
       "safety3": "Las fotos no se pueden descargar y llevan una marca de agua. Quitamos los datos de la cámara y la ubicación al subirlas.",
-      "safety4": "Una imagen que hayamos retirado no se puede volver a subir.",
+      "safety4": "Una imagen que hayamos bloqueado no se puede volver a subir.",
       "takedownLink": "¿Hay una foto tuya sin tu permiso? Pide que la retiremos",
       "featuresTitle": "Por qué Swipe",
       "features": [
@@ -1366,7 +1366,7 @@
         },
         {
           "q": "¿Qué hago si veo algo que incumple las normas?",
-          "a": "Repórtalo desde la foto. Un reporte por menores o falta de consentimiento oculta la foto al momento, y una persona del equipo la mira. También puedes bloquear a cualquiera."
+          "a": "Repórtalo desde la foto. Un reporte por menores, falta de consentimiento o foto robada la oculta al momento, y una persona del equipo la mira. También puedes bloquear a cualquiera."
         },
         {
           "q": "Hay una foto mía que no he autorizado. ¿Qué hago?",
@@ -1389,6 +1389,7 @@
       "consentHint": "Datos de categoría especial (RGPD art. 9.2.a). Puedes retirar tu consentimiento cuando quieras borrando tu cuenta.",
       "mustConsent": "Necesitamos tu consentimiento explícito para entrar.",
       "notAllowed": "Esta cuenta no puede usar las apps +18 de Neoqlick; escribe a hello@neoqlick.com",
+      "reportWithout": "Para denunciar algo sin aceptar, usa <link>el formulario de retirada</link> o escribe a <email>hello@neoqlick.com</email>.",
       "tryAgain": "Estamos actualizando Swipe. Inténtalo de nuevo dentro de unos minutos."
     },
     "suspended": {
@@ -1433,7 +1434,7 @@
       "title": "¿Por qué la denuncias?",
       "reason": "Motivo",
       "details": "Detalles (opcional)",
-      "hint": "Si es por menor de edad o falta de consentimiento, se oculta al momento hasta que la revisemos.",
+      "hint": "Si es por menor de edad, falta de consentimiento o foto robada, se oculta al momento, hasta que decida una persona.",
       "send": "Enviar denuncia",
       "sending": "Enviando…",
       "cancel": "Cancelar",

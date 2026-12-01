@@ -126,7 +126,7 @@ Te escribimos cuando el equipo decide sobre tu verificación o retira una foto t
 
 ## Quién ve tus datos
 
-Tus fotos publicadas las ven otros miembros adultos de Swipe, con tu nombre de usuario, género, intereses y frase; nunca tu nombre ni tu correo. La foto de verificación solo la ve el equipo, y también las fotos ocultas o denunciadas hasta que se deciden. No vendemos ni cedemos datos a nadie, salvo obligación legal (por ejemplo, ante una orden judicial o para denunciar contenido de menores). El único encargado del tratamiento es **OVHcloud**, que aloja el servicio, la base de datos y el correo en servidores de la Unión Europea.
+Tus fotos publicadas las ven otros miembros adultos de Swipe, con tu nombre de usuario, género, intereses y frase; nunca tu nombre ni tu correo. La foto de verificación solo la ve el equipo, y las fotos ocultas solo el equipo y quien las subió. El equipo también ve lo que se denuncia. No vendemos ni cedemos datos a nadie, salvo obligación legal (por ejemplo, ante una orden judicial o para denunciar contenido de menores). El único encargado del tratamiento es **OVHcloud**, que aloja el servicio, la base de datos y el correo en servidores de la Unión Europea.
 
 ## Cuánto tiempo los guardamos
 
@@ -165,7 +165,7 @@ We write when the team decides on your verification or removes a photo of yours,
 
 ## Who sees your data
 
-Your published photos are seen by other adult Swipe members, with your username, gender, interests and sentence; never your name or email. The verification photo is only seen by the team, and so are hidden or reported photos until they are decided. We don't sell or hand over data to anyone, unless the law requires it (for example, a court order or reporting content involving minors). The only data processor is **OVHcloud**, which hosts the service, the database and the email on servers in the European Union.
+Your published photos are seen by other adult Swipe members, with your username, gender, interests and sentence; never your name or email. The verification photo is only seen by the team, and hidden photos only by the team and whoever uploaded them. The team also sees what is reported. We don't sell or hand over data to anyone, unless the law requires it (for example, a court order or reporting content involving minors). The only data processor is **OVHcloud**, which hosts the service, the database and the email on servers in the European Union.
 
 ## How long we keep it
 

@@ -4,6 +4,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import type { SwipeStatus } from '@/lib/api/swipe';
+import { CONTACT_EMAIL } from '@/lib/brand';
 import { formatDateTime } from '@/lib/format';
 import { SWIPE_TERMS_VERSION } from '@/lib/swipe-terms';
 import adult from '@/components/adult/adult.module.css';
@@ -65,6 +66,21 @@ export async function SwipeGate({ locale, status }: { locale: AppLocale; status:
           {t('onboarding.submit')}
         </SubmitButton>
       </ActionForm>
+      {/* Nobody has to accept anything to report. */}
+      <p className={adult.muted}>
+        {t.rich('onboarding.reportWithout', {
+          link: (chunks) => (
+            <Link href="/swipe/takedown" className={adult.inlineLink}>
+              {chunks}
+            </Link>
+          ),
+          email: (chunks) => (
+            <a href={`mailto:${CONTACT_EMAIL}`} className={adult.inlineLink}>
+              {chunks}
+            </a>
+          ),
+        })}
+      </p>
     </section>
   );
 }

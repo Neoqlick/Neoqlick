@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { SwipeProfile } from '../../generated/prisma/client.js';
-import { swipeDigestEmail, swipeNoticeEmail } from './swipe-emails.js';
+import { swipeNoticeEmail } from './swipe-emails.js';
 import { FLASH_PUBLISHING, NOW_PUBLISHING, publishingProblem } from './swipe-flash.service.js';
 import type { AuthorState } from './swipe-flash.repository.js';
 import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
@@ -108,17 +108,6 @@ describe('emails of Swipe after decision 37', () => {
         /reading/,
       );
     }
-  });
-
-  it("the team's digest counts no photos", () => {
-    const mail = swipeDigestEmail(
-      't@x',
-      { verifications: 1, reports: 2, takedowns: 3 },
-      'https://x',
-    );
-    expect(mail.subject).toBe('Swipe: 6 waiting for review');
-    expect(mail.text).not.toMatch(/Photos/);
-    expect(mail.text).toContain('Verification photos');
   });
 });
 

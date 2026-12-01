@@ -494,6 +494,38 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
       });
     }
 
+    for (const reason of ['MINOR', 'NON_CONSENSUAL'] as const) {
+      it(`${reason}: removing always blocks the image, ticked or not, from the case or from the photos tab`, async () => {
+        const { owner, reporter } = await h.people('ag');
+        const hashes = ['4444cccc4444dddd', '9b9bcccc5555aaaa', '16e6cccc0666dddd'];
+        const [first, second, third] = hashes;
+        // Whatever a failed run left.
+        await h.prisma.swipeBlockedHash.deleteMany({ where: { hash: { in: hashes } } });
+        const a = await h.mk(owner.id, { hash: first });
+        await h.report(reporter, a.id, reason).expect(204);
+        await h
+          .adm(`reports/${(await h.openCase(a.id)).id}/action`, { removePhoto: true })
+          .expect(204);
+        const b = await h.mk(owner.id, { hash: second });
+        await h.report(reporter, b.id, reason).expect(204);
+        await h.adm(`photos/${b.id}/reject`, { reason: 'No' }).expect(204);
+        // The SPAM report is the one decided; the grave one is still open.
+        const c = await h.mk(owner.id, { hash: third });
+        await h.report(await h.member('agb'), c.id, 'SPAM').expect(204);
+        await h.report(reporter, c.id, reason).expect(204);
+        await h
+          .adm(`reports/${(await h.openCase(c.id)).id}/action`, { removePhoto: true })
+          .expect(204);
+        const blocked = await h.prisma.swipeBlockedHash.findMany({
+          where: { hash: { in: hashes } },
+        });
+        expect(blocked.map((one) => one.reason)).toEqual([reason, reason, reason]);
+        await h.prisma.swipeBlockedHash.deleteMany({
+          where: { hash: { in: hashes } },
+        });
+      });
+    }
+
     it('without blocking the image, nothing is blocked', async () => {
       const { owner, reporter } = await h.people('an');
       const photo = await h.build('LIVE', owner, reporter, {
