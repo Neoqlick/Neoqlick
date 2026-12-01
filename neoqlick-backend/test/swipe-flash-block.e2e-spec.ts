@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { AdultSafetyService } from '../src/modules/adult/adult-safety.service.js';
-import { lockAccounts, lockPair } from '../src/modules/adult/pair-lock.js';
 import { SwipeFlashLifeService } from '../src/modules/swipe/swipe-flash-life.service.js';
 import { viewerRef } from '../src/modules/swipe/swipe-flash-view.rules.js';
 import { bootFlash, same, type FlashHarness, type Person } from './flash-harness.js';
@@ -266,6 +265,8 @@ describe('Flash: blocks (e2e)', () => {
       const { author, flash, viewer } = await pair();
       const lurker = await h.member();
       await h.tokenOf(lurker, flash.id);
+      // The author opened their own Flash too: a row of theirs, served, that no way in may take.
+      await h.serve(author, flash.id);
       const other = await h.flash(await h.member());
       const reference = viewerRef(flash.id, viewer.id);
       const stranger = await h.member();
@@ -652,23 +653,21 @@ describe('Flash: blocks (e2e)', () => {
       });
     });
 
-    it('takes the locks in the one order: the pair, the accounts, then the rows (a held account row stops the block before it touches a view)', async () => {
-      const { author, flash, viewer } = await pair();
-      const held = await h.hold(async (tx) => {
-        await lockPair(tx, author.id, viewer.id);
-        await lockAccounts(tx, author.id, viewer.id);
-        await tx.swipeFlashView.update({
-          where: { flashId_viewerId: { flashId: flash.id, viewerId: viewer.id } },
-          data: { viewerName: 'during' },
-        });
-      });
-      const blocking = safety().block(author.id, viewer.id, 'SWIPE');
+    it('takes the pair first and the accounts after: a deletion is not held up by a block that is waiting for the pair', async () => {
+      const { author, viewer } = await pair();
+      const held = await h.holdPair(author.id, viewer.id);
+      const outcome = safety()
+        .block(author.id, viewer.id, 'SWIPE')
+        .then(
+          () => 'blocked',
+          (error: { status?: number }) => error.status,
+        );
       await h.waiting(1);
+      // If the block already held the account row, this would wait for it, and it for the pair: no end.
+      await h.prisma.user.delete({ where: { id: viewer.id } });
       held.release();
       await held.finished;
-      await blocking;
-      expect(await view(flash, viewer)).toMatchObject({ viewerName: 'during', listed: false });
-      expect((await keptNames(author, viewer)).swipe).toBe(viewer.nickname);
+      expect(await outcome).toBe(404);
     });
   });
 });

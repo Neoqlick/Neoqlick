@@ -204,6 +204,33 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
       expect(res.body.total).toBe(1);
     });
 
+    it('never lists the author, whatever a row of theirs says', async () => {
+      const author = await h.member();
+      const flash = await h.flash(author);
+      await h.prisma.swipeFlashView.create({
+        data: {
+          flashId: flash.id,
+          viewerId: author.id,
+          servedAt: new Date(),
+          listed: true,
+          viewerName: 'self',
+        },
+      });
+      expect((await h.viewers(author, flash.id)).body.total).toBe(0);
+      expect((await h.mine(author)).body.items[0].views).toBe(0);
+    });
+
+    it.each(['the author blocked them', 'they blocked the author'])(
+      'leaves a person out as soon as a block row says so, before anything has unlisted them: %s',
+      async (who) => {
+        const { author, flash, people } = await crowd(2);
+        if (who === 'the author blocked them') await h.block(author, people[0]!);
+        else await h.block(people[0]!, author);
+        expect(names((await h.viewers(author, flash.id)).body)).toEqual([people[1]!.nickname]);
+        expect((await h.mine(author)).body.items[0].views).toBe(1);
+      },
+    );
+
     it('lists a person who reported the Flash, and an ONCE one they saw', async () => {
       const author = await h.member();
       const flash = await h.flash(author, { viewMode: 'ONCE' });
@@ -365,6 +392,36 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
       expect((await h.viewers(author, flash.id)).body.total).toBe(1);
     });
 
+    it('counts null for a LIVE Flash past its time even beside one that is alive', async () => {
+      const { author, flash } = await crowd(1);
+      const late = await h.flash(author, { expiresAt: past() });
+      await h.prisma.swipeFlashView.create({
+        data: {
+          flashId: late.id,
+          viewerId: (await h.member()).id,
+          servedAt: new Date(),
+          listed: true,
+        },
+      });
+      const items = (await h.mine(author)).body.items as { id: string; views: number | null }[];
+      expect(items.find((item) => item.id === flash.id)?.views).toBe(1);
+      expect(items.find((item) => item.id === late.id)?.views).toBeNull();
+    });
+
+    it('counts for an author whose suspension ended and for none whose account is inactive', async () => {
+      const { author, flash } = await crowd(1);
+      const service = h.app.get(SwipeFlashLifeService);
+      const views = async () =>
+        (await service.mine(author.id)).items.find((item) => item.id === flash.id)?.views;
+      await h.prisma.swipeProfile.update({
+        where: { userId: author.id },
+        data: { suspendedAt: past(), suspendedUntil: new Date(Date.now() - 1000) },
+      });
+      expect(await views()).toBe(1);
+      await h.prisma.user.update({ where: { id: author.id }, data: { isActive: false } });
+      expect(await views()).toBeNull();
+    });
+
     it('counts 0 for a Flash nobody opened, and null for one that is not alive', async () => {
       const author = await h.member();
       const live = await h.flash(author);
@@ -516,12 +573,31 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
       ).toBe(401);
     });
 
+    it('removing mine from one Flash leaves the ones I gave to the others', async () => {
+      const { flash, people } = await crowd(1);
+      const second = await h.flash(await h.member());
+      await h.serve(people[0]!, second.id);
+      await h.react(people[0]!, flash.id, { kind: 'FIRE' });
+      await h.react(people[0]!, second.id, { kind: 'FIRE' });
+      await h.unreact(people[0]!, flash.id);
+      expect(await h.reactionRow(flash.id, people[0]!.id)).toBeNull();
+      expect(await h.reactionRow(second.id, people[0]!.id)).not.toBeNull();
+    });
+
     it('removing one does not touch anybody else`s', async () => {
       const { flash, people } = await crowd(2);
       await h.react(people[0]!, flash.id, { kind: 'FIRE' });
       await h.react(people[1]!, flash.id, { kind: 'FIRE' });
       await h.unreact(people[0]!, flash.id);
       expect(await h.prisma.swipeFlashReaction.count({ where: { flashId: flash.id } })).toBe(1);
+    });
+
+    it('are never told to the author who opens their own Flash, whatever a row says', async () => {
+      const { author, flash } = await crowd(0);
+      await h.prisma.swipeFlashReaction.create({
+        data: { flashId: flash.id, userId: author.id, kind: 'FIRE' },
+      });
+      expect((await h.open(author, flash.id)).body.myReaction).toBeNull();
     });
 
     it('are told to the viewer when they open it again, and gone from it when removed', async () => {
@@ -682,6 +758,43 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
         },
       },
       {
+        name: 'the person never opened it: no row at all',
+        build: async () => {
+          const author = await h.member();
+          const flash = await h.flash(author);
+          return { viewer: await h.member(), flash };
+        },
+      },
+      {
+        name: 'a row marked listed whose file was never served',
+        build: async () => {
+          const author = await h.member();
+          const flash = await h.flash(author);
+          const viewer = await h.member();
+          await h.prisma.swipeFlashView.create({
+            data: { flashId: flash.id, viewerId: viewer.id, listed: true, viewerName: 'x' },
+          });
+          return { viewer, flash };
+        },
+      },
+      {
+        name: 'the author, with a row of their own marked served and listed',
+        build: async () => {
+          const author = await h.member();
+          const flash = await h.flash(author);
+          await h.prisma.swipeFlashView.create({
+            data: {
+              flashId: flash.id,
+              viewerId: author.id,
+              servedAt: new Date(),
+              listed: true,
+              viewerName: 'self',
+            },
+          });
+          return { viewer: author, flash };
+        },
+      },
+      {
         name: 'the Flash does not exist',
         build: async () => {
           const viewer = await h.member();
@@ -779,6 +892,27 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
         { data: { status: 'LIVE' as const }, gone: false },
         { data: { status: 'HIDDEN' as const, hiddenCause: 'REPORT' as const }, gone: false },
         { data: { status: 'LIVE' as const, expiresAt: past() }, gone: true },
+        {
+          data: { status: 'EXPIRED' as const, endReason: 'TEAM' as const, endedAt: new Date() },
+          gone: true,
+        },
+        {
+          data: {
+            status: 'HELD' as const,
+            endReason: 'AUTHOR' as const,
+            hiddenCause: 'REPORT' as const,
+          },
+          gone: true,
+        },
+        {
+          data: {
+            status: 'HELD' as const,
+            endReason: 'STANDING' as const,
+            hiddenCause: 'REPORT' as const,
+          },
+          gone: true,
+        },
+        { data: { status: 'HELD' as const, hiddenCause: 'REPORT' as const }, gone: false },
         {
           data: { status: 'EXPIRED' as const, endReason: 'AUTHOR' as const, endedAt: new Date() },
           gone: true,
