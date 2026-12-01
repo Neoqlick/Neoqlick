@@ -11,11 +11,11 @@ import { PROFILE_ROUTES, profileName } from '@/lib/profile-address';
 export const PROFILE_APPS = ['cruising', 'swipe', 'videochat'] as const;
 export type ProfileApp = (typeof PROFILE_APPS)[number];
 
-/** Where each app edits a profile today (later pull requests move them; this is the one place). */
+/** Where each app edits a profile (this is the one place). */
 export const EDIT_PATHS: Readonly<Record<ProfileApp, string>> = {
   cruising: '/me',
   swipe: '/me',
-  videochat: '/settings',
+  videochat: '/me',
 };
 
 export type ProfileCard = {

@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
+import { videochatMeHref } from '@/lib/videochat-me';
 import { webappAlternates, webappPath } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
 
 type PageProps = { params: Promise<{ locale: string }> };
-type Section = { title: string; body: string };
+/** `link`: the words of a link to Privacy, after the section that says what others see. */
+type Section = { title: string; body: string; link?: string };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveLocale((await params).locale);
@@ -35,6 +38,13 @@ export default async function VideochatRulesPage({ params }: PageProps) {
         <section key={section.title}>
           <h2 className={adult.sectionTitle}>{section.title}</h2>
           <p>{section.body}</p>
+          {section.link ? (
+            <p>
+              <Link href={videochatMeHref('privacy')} prefetch={false} className={adult.inlineLink}>
+                {section.link}
+              </Link>
+            </p>
+          ) : null}
         </section>
       ))}
     </article>

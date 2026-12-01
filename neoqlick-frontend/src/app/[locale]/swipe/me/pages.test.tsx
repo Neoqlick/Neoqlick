@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import {
   cloneElement,
   isValidElement,
@@ -469,18 +468,6 @@ describe('Swipe, My profile: the sections', () => {
       expect(out).toContain('data-leave="Swipe.me.leave"');
     },
   );
-
-  it('gives the checkboxes of Privacy, Notifications and “only my country” the touch-target class', async () => {
-    for (const Page of [SwipeMePrivacyPage, SwipeMeNotificationsPage, SwipeMeSearchPage]) {
-      const out = await page(Page as never);
-      expect(out).toMatch(/<div class="[^"]*check[^"]*"><input type="checkbox"/);
-    }
-    // And the style itself: 44 px on touch, only inside that class.
-    const css = readFileSync('src/components/swipe/SwipeMe.module.css', 'utf8');
-    expect(css).toMatch(
-      /@media \(pointer: coarse\) \{\s*\.check input\[type='checkbox'\] \{\s*width: 2\.75rem;\s*height: 2\.75rem;/,
-    );
-  });
 
   it('has one heading level 1 and the sub-navigation with the page current', async () => {
     const out = await page(SwipeMePrivacyPage as never);

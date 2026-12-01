@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
 import { SWIPE_TERMS_VERSION } from '@/lib/swipe-terms';
+import { VIDEOCHAT_TERMS_VERSION } from '@/lib/videochat-terms';
 import { onboardAction as cruisingEntry } from './cruising/actions';
 import { onboardAction as swipeEntry } from './swipe/actions';
 import { onboardAction as videochatEntry } from './videochat/room/actions';
@@ -67,7 +68,7 @@ const entries = [
     version: 'v1',
     conflict: 'rulesChanged',
   },
-  // Swipe sends its own constant, and a 409 means the API is on another version: try again.
+  // Swipe and Videochat send their own constant, and a 409 means the API is on another version: try again.
   {
     app: 'swipe',
     run: swipeEntry,
@@ -81,8 +82,8 @@ const entries = [
     run: videochatEntry,
     call: api.onboardVideochat,
     ns: 'Videochat.onboarding',
-    version: 'v1',
-    conflict: 'rulesChanged',
+    version: VIDEOCHAT_TERMS_VERSION,
+    conflict: 'tryAgain',
   },
 ] as const;
 
@@ -123,5 +124,18 @@ describe.each(entries)('the $app entry', ({ app, run, call, ns, version, conflic
     expect((await run(idle, form({}, version))).message).toBe(`${ns}.${conflict}`);
     call.mockRejectedValueOnce(new ApiError(500, {}));
     expect((await run(idle, form({}, version))).message).toBe(`${ns}.error`);
+  });
+});
+
+describe('a Videochat entry page loaded before the rules changed', () => {
+  it('cannot accept the new ones: it is told to read them, and nothing is sent', async () => {
+    api.onboardVideochat.mockReset();
+    for (const version of ['2026-11-17.1', '', '2026-12-01.2']) {
+      expect(await videochatEntry(idle, form({}, version)), version).toEqual({
+        status: 'error',
+        message: 'Videochat.onboarding.rulesChanged',
+      });
+    }
+    expect(api.onboardVideochat).not.toHaveBeenCalled();
   });
 });

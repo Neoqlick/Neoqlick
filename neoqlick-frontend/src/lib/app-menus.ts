@@ -268,9 +268,9 @@ export function videochatMenu(locale: string, state: MenuState): AppMenuConfig {
         when: signedIn,
       },
       {
-        id: 'settings',
-        href: '/videochat/settings',
-        label: 'Videochat.settingsLink',
+        id: 'me',
+        href: '/videochat/me',
+        label: 'Videochat.meLink',
         when: signedIn,
       },
     ),
@@ -278,12 +278,12 @@ export function videochatMenu(locale: string, state: MenuState): AppMenuConfig {
   return {
     sections: list,
     // A visitor has no header links; signed in, Home until the person has entered.
-    main: signedIn ? mainLinks(list, entered ? ['room', 'contacts', 'settings'] : ['home']) : [],
+    main: signedIn ? mainLinks(list, entered ? ['room', 'contacts', 'me'] : ['home']) : [],
     footer: [{ id: 'rules', href: '/videochat/rules', label: 'Videochat.rulesLink' }],
     signInHref: signIn(locale, '/videochat/room'),
     registerHref: register(locale, '/videochat/room'),
     // The room shows the entry step (18+ and rules) and the profile until they are done.
-    profile: adultProfile(state, '/videochat/settings', '/videochat/room'),
+    profile: adultProfile(state, '/videochat/me', '/videochat/room'),
   };
 }
 

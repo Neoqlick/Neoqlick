@@ -5,10 +5,14 @@ import fieldStyles from '@/components/ui/Field.module.css';
 import { useFormState } from './ActionForm';
 import styles from './ChipGroup.module.css';
 
+type Option = { value: string; label: string };
+
 type ChipGroupProps = {
   name: string;
   legend: string;
-  options: { value: string; label: string }[];
+  options: Option[];
+  /** More choices under their own title, with the same name, limit and counter. */
+  more?: { title: string; hint?: string; options: Option[] };
   defaultValues?: string[];
   /** At most this many can be chosen: the rest are disabled until one is unchosen. */
   max: number;
@@ -28,6 +32,7 @@ export function ChipGroup({
   name,
   legend,
   options,
+  more,
   defaultValues = [],
   max,
   counterText,
@@ -52,6 +57,36 @@ export function ChipGroup({
   const full = chosen.length >= max;
   const error = state.fieldErrors?.[name];
 
+  const chips = (list: Option[]) => (
+    <ul className={styles.chips}>
+      {list.map((option) => {
+        const checked = chosen.includes(option.value);
+        return (
+          <li key={option.value}>
+            <label className={styles.chip}>
+              <input
+                type="checkbox"
+                name={name}
+                value={option.value}
+                className={styles.input}
+                defaultChecked={initial.includes(option.value)}
+                disabled={!checked && full}
+                onChange={(event) =>
+                  setChosen((now) =>
+                    event.target.checked
+                      ? [...now, option.value]
+                      : now.filter((value) => value !== option.value),
+                  )
+                }
+              />
+              <span className={styles.face}>{option.label}</span>
+            </label>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
   return (
     <fieldset
       className={className ?? fieldStyles.fieldset}
@@ -65,33 +100,21 @@ export function ChipGroup({
           {hint}
         </p>
       ) : null}
-      <ul className={styles.chips}>
-        {options.map((option) => {
-          const checked = chosen.includes(option.value);
-          return (
-            <li key={option.value}>
-              <label className={styles.chip}>
-                <input
-                  type="checkbox"
-                  name={name}
-                  value={option.value}
-                  className={styles.input}
-                  defaultChecked={initial.includes(option.value)}
-                  disabled={!checked && full}
-                  onChange={(event) =>
-                    setChosen((now) =>
-                      event.target.checked
-                        ? [...now, option.value]
-                        : now.filter((value) => value !== option.value),
-                    )
-                  }
-                />
-                <span className={styles.face}>{option.label}</span>
-              </label>
-            </li>
-          );
-        })}
-      </ul>
+      {chips(options)}
+      {more ? (
+        <fieldset
+          aria-describedby={more.hint ? `${id}-more-hint` : undefined}
+          className={styles.more}
+        >
+          <legend className={styles.moreTitle}>{more.title}</legend>
+          {more.hint ? (
+            <p id={`${id}-more-hint`} className={styles.hint}>
+              {more.hint}
+            </p>
+          ) : null}
+          {chips(more.options)}
+        </fieldset>
+      ) : null}
       <p id={`${id}-count`} className={styles.counter} aria-live="polite">
         {counterText.replace('{count}', String(chosen.length)).replace('{max}', String(max))}
       </p>
