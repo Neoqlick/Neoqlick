@@ -27,6 +27,8 @@ type MyPhotosProps = {
   canAdd: boolean;
   /** Why not, in words (full, or no username yet): shown where the tile would be. */
   addNote: ReactNode;
+  /** What may be uploaded: read in the dialog that uploads it. */
+  rules: string;
   /** Sends a photo (the public or the album's action, bound to the language). */
   uploadAction: (formData: FormData) => Promise<UploadResult>;
 };
@@ -39,7 +41,15 @@ type Open = { kind: 'photo'; id: string } | { kind: 'add' } | null;
  * one. Focus goes back to the tile that opened a dialog, and to the next photo when that one is
  * gone (deleted or moved).
  */
-export function MyPhotos({ locale, photos, album, canAdd, addNote, uploadAction }: MyPhotosProps) {
+export function MyPhotos({
+  locale,
+  photos,
+  album,
+  canAdd,
+  addNote,
+  rules,
+  uploadAction,
+}: MyPhotosProps) {
   const t = useTranslations('Swipe.me.photos');
   const [open, setOpen] = useState<Open>(null);
   const tiles = useRef(new Map<string, HTMLButtonElement>());
@@ -75,7 +85,7 @@ export function MyPhotos({ locale, photos, album, canAdd, addNote, uploadAction 
 
   return (
     <div>
-      <p ref={heading} tabIndex={-1} className={styles.note}>
+      <p ref={heading} tabIndex={-1} className="visually-hidden">
         {t('count', { count: photos.length })}
       </p>
       <ul className={styles.grid}>
@@ -103,7 +113,8 @@ export function MyPhotos({ locale, photos, album, canAdd, addNote, uploadAction 
                   {t('photoAlt', { number: index + 1, status: t(`status.${photo.status}`) })}
                 </span>
               )}
-              {photo.status === 'LIVE' ? null : (
+              {/* Without the image the tile says its state itself. */}
+              {photo.status === 'LIVE' || !showsImage(photo) ? null : (
                 <span className={`${styles.badge} ${styles[`badge${photo.status}`] ?? ''}`}>
                   {t(`status.${photo.status}`)}
                 </span>
@@ -148,6 +159,7 @@ export function MyPhotos({ locale, photos, album, canAdd, addNote, uploadAction 
           <h2 id="my-photo-add" className={styles.dialogTitle}>
             {album ? t('addToAlbum') : t('add')}
           </h2>
+          <p className={styles.note}>{rules}</p>
           <PhotoUpload
             action={uploadAction}
             label={t(album ? 'pickAlbum' : 'pick')}

@@ -80,6 +80,19 @@
   outline-offset: 2px;
 }
 
+/* Phones: only the way back to the profile's home, which lists the sections; a page of a section
+   starts with its own content. */
+@media (max-width: 63.99rem) {
+  .navList li:not(:first-child) {
+    display: none;
+  }
+
+  .navList li:first-child .navLink::before {
+    content: '‹';
+    margin-right: var(--space-2);
+  }
+}
+
 @media (min-width: 64rem) {
   .layout {
     grid-template-columns: 17rem minmax(0, 1fr);
@@ -105,6 +118,7 @@
   }
 
   .navLink {
+    display: flex;
     border-radius: var(--radius-md);
   }
 }
