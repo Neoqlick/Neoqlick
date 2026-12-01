@@ -369,6 +369,19 @@ describe('Swipe person votes: races (e2e)', () => {
       expect(await h.row(a.id, b.id)).toBeNull();
     });
 
+    it('the reporter is deleted during their own report: a 404, never a 409 or a 500', async () => {
+      const { a, photoB } = await couple();
+      const deletion = await deleting(a.id);
+      const report = h.swipe.report(a.id, { photoId: photoB.id, reason: 'SPAM' }).then(
+        () => 'taken',
+        (error: unknown) => error,
+      );
+      await h.waiting(1);
+      deletion.release();
+      await deletion.finished;
+      expect(await report).toBeInstanceOf(NotFoundException);
+    });
+
     it('the voter is deleted during their own vote: a 404 and nothing left behind', async () => {
       const { a, b, photoB } = await couple();
       const deletion = await deleting(a.id);

@@ -430,6 +430,11 @@ export class SwipeRepository implements AdultAppStore {
         return { kind: 'not-allowed', profile: voter };
       }
       if (await this.isBlockedEitherWay(voterId, ownerId, tx)) return { kind: 'gone' };
+      const other = await tx.swipePersonVote.findUnique({
+        where: { voterId_ownerId: { voterId: ownerId, ownerId: voterId } },
+      });
+      // They reported me: exactly as if they were gone, so that nothing tells me (architecture 6.2).
+      if (other?.reportedAt) return { kind: 'gone' };
       const owner = await tx.swipeProfile.findUnique({ where: { userId: ownerId } });
       const active = await tx.user.findUnique({
         where: { id: ownerId },
@@ -494,15 +499,12 @@ export class SwipeRepository implements AdultAppStore {
         if (count === 0) return done(false);
       }
       if (!like) return done(true);
-      // Liked back, and neither reported the other.
-      const other = await tx.swipePersonVote.findUnique({
-        where: { voterId_ownerId: { voterId: ownerId, ownerId: voterId } },
-      });
-      if (other?.like === true && other.reportedAt === null) {
+      // Liked back (neither reported the other: both were checked above).
+      if (other?.like === true) {
         const match = await this.insertMatch(tx, voterId, ownerId, now);
         return done(true, { match });
       }
-      return done(true, { tellOwner: love && !other?.reportedAt });
+      return done(true, { tellOwner: love });
     });
   }
 
@@ -553,11 +555,6 @@ export class SwipeRepository implements AdultAppStore {
     });
   }
 
-  /** The people this person liked (the export). */
-  countLikesGiven(voterId: string): Promise<number> {
-    return this.prisma.swipePersonVote.count({ where: { voterId, like: true, synthetic: false } });
-  }
-
   /** My last real vote: never a row made for a report or a match. */
   lastRealVote(voterId: string) {
     return this.prisma.swipePersonVote.findFirst({
@@ -600,6 +597,11 @@ export class SwipeRepository implements AdultAppStore {
       }
       if (now.getTime() - last.createdAt.getTime() > windowMs) return { kind: 'gone' };
       if (await this.isBlockedEitherWay(voterId, ownerId, tx)) return { kind: 'gone' };
+      // They reported me: their card does not come back, as if they were gone.
+      const reported = await tx.swipePersonVote.count({
+        where: { voterId: ownerId, ownerId: voterId, reportedAt: { not: null } },
+      });
+      if (reported > 0) return { kind: 'gone' };
       const owner = await tx.swipeProfile.findUnique({ where: { userId: ownerId } });
       const active = await tx.user.findUnique({
         where: { id: ownerId },

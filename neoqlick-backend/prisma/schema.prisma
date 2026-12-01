@@ -27,42 +27,42 @@ enum Locale {
 }
 
 model User {
-  id                 String         @id @default(uuid()) @db.Uuid
-  email              String         @unique
-  passwordHash       String         @map("password_hash")
+  id                 String    @id @default(uuid()) @db.Uuid
+  email              String    @unique
+  passwordHash       String    @map("password_hash")
   name               String
   /// Optional unique username (lower-cased, shown as @name); freed when changed or deleted.
-  username           String?        @unique
+  username           String?   @unique
   /// Year of birth, asked once at sign-up (the date is never stored); the apps read it from here.
-  birthYear          Int?           @map("birth_year")
+  birthYear          Int?      @map("birth_year")
   /// When the age was confirmed at sign-up (or corrected later).
-  adultConfirmedAt   DateTime?      @map("adult_confirmed_at") @db.Timestamptz(3)
+  adultConfirmedAt   DateTime? @map("adult_confirmed_at") @db.Timestamptz(3)
   /// Shared by the three apps; optional.
   gender             AccountGender?
   /// ISO 3166-1 alpha-2, shared by the three apps; optional.
-  country            String?        @db.VarChar(2)
+  country            String?   @db.VarChar(2)
   /// Profile photo (file name under UPLOADS_DIR/avatars); never shown in the 18+ apps.
-  avatarKey          String?        @map("avatar_key")
-  role               Role           @default(CLIENT)
-  isActive           Boolean        @default(true) @map("is_active")
+  avatarKey          String?   @map("avatar_key")
+  role               Role      @default(CLIENT)
+  isActive           Boolean   @default(true) @map("is_active")
   /// Language of the emails the platform sends this user (welcome, project updates).
-  locale             Locale         @default(EN)
+  locale             Locale    @default(EN)
   /// Two-step verification: the authenticator secret, encrypted (see secret-box.ts). Set while
   /// setting it up; it only counts once `totpEnabledAt` is set.
-  totpSecret         String?        @map("totp_secret")
-  totpEnabledAt      DateTime?      @map("totp_enabled_at") @db.Timestamptz(3)
+  totpSecret         String?   @map("totp_secret")
+  totpEnabledAt      DateTime? @map("totp_enabled_at") @db.Timestamptz(3)
   /// Last accepted time step, so a code can't be used twice.
-  totpLastStep       Int?           @map("totp_last_step")
+  totpLastStep       Int?      @map("totp_last_step")
   /// SHA-256 of each unused recovery code.
-  totpRecoveryHashes String[]       @default([]) @map("totp_recovery_hashes")
+  totpRecoveryHashes String[]  @default([]) @map("totp_recovery_hashes")
   /// The Neoqlick app the person signed up from (`videochat`, `swipe`, `cruising`; see webapps.ts).
   /// Null: signed up on the account host.
-  signupApp          String?        @map("signup_app")
+  signupApp          String?   @map("signup_app")
   /// The version of the account terms accepted at sign-up, and when.
-  termsVersion       String?        @map("terms_version")
-  termsAcceptedAt    DateTime?      @map("terms_accepted_at") @db.Timestamptz(3)
-  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  termsVersion       String?   @map("terms_version")
+  termsAcceptedAt    DateTime? @map("terms_accepted_at") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sessions                   Session[]
   passkeys                   Passkey[]
@@ -909,33 +909,33 @@ model SwipeBlockedHash {
 
 /// A Flash (6.2.1): one photo that ends 24 hours after it is published.
 model SwipeFlash {
-  id            String                 @id @default(uuid()) @db.Uuid
+  id            String                @id @default(uuid()) @db.Uuid
   /// `F` and 9 characters: 10 long, so it never equals a photo's 8.
-  ref           String                 @unique @db.VarChar(12)
-  ownerId       String                 @map("owner_id") @db.Uuid
+  ref           String                @unique @db.VarChar(12)
+  ownerId       String                @map("owner_id") @db.Uuid
   /// Null once the file is deleted.
-  storageKey    String?                @unique @map("storage_key")
+  storageKey    String?               @unique @map("storage_key")
   width         Int
   height        Int
   /// dHash of the clean image, kept for the row's 30 days (O4).
-  hash          String                 @db.VarChar(16)
-  viewMode      SwipeFlashViewMode     @map("view_mode")
+  hash          String                @db.VarChar(16)
+  viewMode      SwipeFlashViewMode    @map("view_mode")
   audience      SwipeFlashAudience
-  status        SwipeFlashStatus       @default(LIVE)
+  status        SwipeFlashStatus      @default(LIVE)
   hiddenCause   SwipeFlashHiddenCause? @map("hidden_cause")
-  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
-  expiresAt     DateTime               @map("expires_at") @db.Timestamptz(3)
-  endedAt       DateTime?              @map("ended_at") @db.Timestamptz(3)
-  endReason     SwipeFlashEndReason?   @map("end_reason")
-  reviewedAt    DateTime?              @map("reviewed_at") @db.Timestamptz(3)
-  reviewedById  String?                @map("reviewed_by_id") @db.Uuid
-  restoredAt    DateTime?              @map("restored_at") @db.Timestamptz(3)
-  fileKeepUntil DateTime?              @map("file_keep_until") @db.Timestamptz(3)
-  preserve      Boolean                @default(false)
-  preserveNote  String?                @map("preserve_note") @db.VarChar(1000)
-  preservedById String?                @map("preserved_by_id") @db.Uuid
-  viewCount     Int                    @default(0) @map("view_count")
-  watermarked   Boolean                @default(true)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt     DateTime              @map("expires_at") @db.Timestamptz(3)
+  endedAt       DateTime?             @map("ended_at") @db.Timestamptz(3)
+  endReason     SwipeFlashEndReason?  @map("end_reason")
+  reviewedAt    DateTime?             @map("reviewed_at") @db.Timestamptz(3)
+  reviewedById  String?               @map("reviewed_by_id") @db.Uuid
+  restoredAt    DateTime?             @map("restored_at") @db.Timestamptz(3)
+  fileKeepUntil DateTime?             @map("file_keep_until") @db.Timestamptz(3)
+  preserve      Boolean               @default(false)
+  preserveNote  String?               @map("preserve_note") @db.VarChar(1000)
+  preservedById String?               @map("preserved_by_id") @db.Uuid
+  viewCount     Int                   @default(0) @map("view_count")
+  watermarked   Boolean               @default(true)
 
   owner       User            @relation("SwipeFlashOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   reviewedBy  User?           @relation("SwipeFlashReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
