@@ -100,7 +100,7 @@
       },
       "swipe": {
         "name": "Swipe",
-        "body": "Desliza fotos e faz match"
+        "body": "Desliza e faz match"
       },
       "cruising": {
         "name": "Cruising",
@@ -1614,7 +1614,7 @@
     },
     "avatar": {
       "title": "Foto de perfil",
-      "lead": "Aparece na tua conta e nas apps.",
+      "lead": "Aparece na tua conta e no teu menu das apps. Os outros não a veem.",
       "pick": "Escolher uma foto",
       "change": "Alterar foto",
       "remove": "Remover foto",
@@ -1650,12 +1650,11 @@
       "apps": "{count, plural, =0 {Ainda não usas nenhuma aplicação.} one {Usas # aplicação da Neoqlick.} other {Usas # aplicações da Neoqlick.}}"
     },
     "profile": {
-      "lead": "Como apareces na Neoqlick: nas aplicações só se vê o teu nome de utilizador.",
+      "lead": "O teu nome verdadeiro e o teu email nunca são mostrados. O nome de utilizador, a idade, o género e o país, conforme a app.",
       "languageTitle": "Idioma dos nossos emails",
       "languageBody": "Os emails que te enviamos são escritos neste idioma.",
       "languageLabel": "Idioma",
-      "sharedTitle": "Partilhado pelas três apps",
-      "sharedLead": "O teu nome de utilizador, género, país e idade são os mesmos no Cruising, no Swipe e no Videochat: dás uma vez e alteras aqui ou nas definições de qualquer app.",
+      "sharedLead": "O teu nome de utilizador, género, país e idade são os mesmos no Cruising, no Swipe e no Videochat: dás uma vez e alteras aqui, na tua conta.",
       "gender": "Género",
       "genderNone": "Prefiro não dizer",
       "genders": {
@@ -1665,10 +1664,21 @@
       },
       "country": "País",
       "countryNone": "Prefiro não dizer",
-      "birthYear": "Ano de nascimento: {year}",
+      "birthYear": "Ano de nascimento: {year}. Os outros nunca veem o ano; no máximo, a tua idade, nas apps que a mostram.",
       "birthYearNone": "Ainda não temos o teu ano de nascimento.",
       "birthDate": "Corrigir a tua data de nascimento",
-      "birthDateHint": "Deixa vazio para ficar como está. Só guardamos o ano, e ele altera a tua idade nas três apps."
+      "birthDateHint": "Deixa vazio para ficar como está. Só guardamos o ano, e ele altera a tua idade nas três apps.",
+      "publicTitle": "O que os outros veem",
+      "privateTitle": "Só para ti",
+      "privateLead": "Os outros membros não veem isto.",
+      "profilesTitle": "Os teus perfis",
+      "profilesLead": "Um perfil por app, com as suas próprias fotos e dados. Edita cada um na sua app.",
+      "profilesNone": "Ainda não entraste em nenhuma app.",
+      "edit": "Editar o meu perfil em {app}",
+      "see": "Ver",
+      "otherTitle": "Ainda sem entrar",
+      "otherLead": "Apps em que não entraste. Não se cria nada até entrares.",
+      "nowActive": "Termina primeiro o Now no Swipe e tenta de novo. O que escreveste continua aqui."
     },
     "security": {
       "lead": "A tua palavra-passe, email, verificação em dois passos, chaves de acesso e onde tens sessão iniciada.",

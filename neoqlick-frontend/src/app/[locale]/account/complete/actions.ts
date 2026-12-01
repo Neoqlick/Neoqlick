@@ -9,7 +9,7 @@ import { completionDestination, completionTarget } from '@/lib/account-complete'
 import { accountUrl } from '@/lib/account-links';
 import { birthDateRefusal, isAlreadySet, usernameRefusal } from '@/lib/account-profile';
 import { completeAccount, getAccountProfile } from '@/lib/api/auth';
-import { isApiError } from '@/lib/api/errors';
+import { isApiError, isNowActive } from '@/lib/api/errors';
 import { formString, isValidationKey, type FormState } from '@/lib/forms';
 import { birthDateSchema, usernameSchema } from '@/lib/schemas/auth';
 
@@ -51,6 +51,10 @@ export async function completeAction(_previous: FormState, formData: FormData): 
     await completeAccount(input);
   } catch (error) {
     if (isApiError(error) && error.status === 401) redirect(`/${locale}/login`);
+    if (isNowActive(error)) {
+      const tp = await getTranslations({ locale, namespace: 'AccountSite.profile' });
+      return { status: 'error', message: tp('nowActive'), values };
+    }
     const birth = birthDateRefusal(error);
     if (birth) {
       return {

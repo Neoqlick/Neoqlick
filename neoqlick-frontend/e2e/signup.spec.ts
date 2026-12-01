@@ -51,7 +51,7 @@ test('a visitor signs up on the account host, confirms their email and uses an a
 
   // The age, gender and country the three apps share: the year is shown, a date corrects it (under 18 is refused).
   await expect(page.getByText('Año de nacimiento: 1990')).toBeVisible();
-  const shared = page.getByRole('region', { name: 'Compartido por las tres apps' });
+  const shared = page.getByRole('region', { name: 'Lo que ven los demás' });
   await shared.getByLabel(/Corregir tu fecha de nacimiento/).fill('2015-01-01');
   await shared.getByRole('button', { name: 'Guardar cambios' }).click();
   await expect(shared.getByText('Debes tener 18 años o más.')).toBeVisible();
