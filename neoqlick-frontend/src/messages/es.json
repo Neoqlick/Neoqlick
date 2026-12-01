@@ -1943,6 +1943,137 @@
       "tooManyTitle": "Demasiados nombres",
       "tooManyBody": "Has buscado muchos nombres. Inténtalo de nuevo más tarde.",
       "backToDeck": "Volver a las tarjetas"
+    },
+    "flash": {
+      "title": "Flash",
+      "lead": "Una foto para parte de la gente de Swipe. Termina 24 horas después de publicarla.",
+      "form": {
+        "title": "Publicar un Flash",
+        "facts": {
+          "ends": "Termina 24 horas después de publicarlo. Nada lo hace durar más.",
+          "audience": "Tú eliges quién puede abrirlo y si cada persona puede abrirlo una sola vez o todas las que quiera.",
+          "unseen": "Nada se mira antes de publicarse.",
+          "capture": "Cualquiera que lo abra puede hacer una captura de pantalla o una foto de la pantalla. No podemos impedirlo.",
+          "names": "Todas las personas que lo abran te aparecen por su nombre (su @usuario), en directo, mientras dure."
+        },
+        "pick": "Foto",
+        "pickHint": "JPEG, PNG o WebP. Se reduce en tu dispositivo antes de enviarla.",
+        "preview": "Vista previa de tu Flash",
+        "audience": {
+          "legend": "Quién puede abrirlo",
+          "DECK": {
+            "label": "Miembros de Swipe cuyos filtros encajan contigo",
+            "hint": "Gente de Swipe cuyos filtros de búsqueda (edad, género, país) encajan con tu perfil, también tus matches cuando encajan."
+          },
+          "MATCHES": {
+            "label": "Solo mis matches",
+            "hint": "Solo las personas con las que has hecho match."
+          }
+        },
+        "mode": {
+          "legend": "Cómo se abre",
+          "WINDOW": {
+            "label": "Las veces que quieran",
+            "hint": "Cada persona puede volver a abrirlo hasta que termine."
+          },
+          "ONCE": {
+            "label": "Una vez cada persona",
+            "hint": "Cada persona puede abrirlo una sola vez. No se vuelve a abrir, ni siquiera si se corta su conexión a medias."
+          }
+        },
+        "ticks": "Antes de publicar",
+        "consent": "Solo aparezco yo, soy mayor de 18 años, he hecho la foto yo o he dejado que me la hagan, y quiero publicarla aquí.",
+        "screenshots": "Sé que cualquiera que lo abra puede hacer una captura de pantalla.",
+        "teamNote": "El equipo solo ve un Flash si se denuncia, o mientras está oculto, en espera, retirado o guardado para una revisión.",
+        "submit": "Publicar Flash",
+        "sending": "Enviando…",
+        "preparing": "Preparando la foto…",
+        "published": "Publicado. Ya está activo y termina en 24 horas. Lo verás abajo.",
+        "nicknameFirst": "Antes de publicar, elige tu nombre de usuario en <link>el perfil de tu cuenta</link>."
+      },
+      "errors": {
+        "noFile": "Elige una foto.",
+        "tooBig": "La foto es demasiado grande.",
+        "mustConsent": "Marca la casilla para confirmarlo.",
+        "mustAcknowledge": "Marca la casilla para confirmar que lo sabes.",
+        "chooseOne": "Elige una opción.",
+        "notImage": "Solo aceptamos fotos JPEG, PNG o WebP.",
+        "removedImage": "Esta imagen fue retirada de Swipe y no se puede volver a subir.",
+        "cannotPublish": "Ahora mismo no puedes publicar un Flash.",
+        "suspended": "Tu cuenta está suspendida, así que no puedes publicar un Flash.",
+        "liveFull": "Ya tienes el máximo de Flashes activos a la vez. Espera a que termine uno o borra uno, y vuelve a intentarlo.",
+        "rulesChanged": "Las normas han cambiado: recarga la página y acéptalas.",
+        "dayFull": "Has publicado el máximo de Flashes de hoy. Vuelve a intentarlo mañana.",
+        "busy": "Flash tiene mucha actividad ahora mismo. Inténtalo más tarde.",
+        "slowDown": "Demasiados intentos. Espera un minuto y vuelve a intentarlo.",
+        "diskFull": "Ahora mismo no podemos aceptar Flashes nuevos. Inténtalo más tarde.",
+        "error": "No hemos podido publicarlo. Inténtalo de nuevo."
+      },
+      "mine": {
+        "title": "Mis Flashes",
+        "empty": "Aún no has publicado ningún Flash. Los que publiques aparecerán aquí.",
+        "loadError": "No hemos podido cargar tus Flashes. Recarga la página en un momento.",
+        "item": "Flash {ref}",
+        "status": {
+          "LIVE": "Activo",
+          "HIDDEN": "Oculto",
+          "HELD": "En espera",
+          "REMOVED": "Retirado",
+          "EXPIRED": "Terminado"
+        },
+        "audienceLabel": "Quién puede abrirlo",
+        "modeLabel": "Cómo",
+        "endsLabel": "Termina",
+        "audience": {
+          "DECK": "Miembros de Swipe cuyos filtros encajan contigo",
+          "MATCHES": "Solo mis matches"
+        },
+        "mode": {
+          "WINDOW": "Las veces que quieran",
+          "ONCE": "Una vez cada persona"
+        },
+        "stateText": {
+          "LIVE": "Está activo: la gente puede abrirlo.",
+          "HIDDEN": "Oculto por ahora. Se ocultó automáticamente como medida provisional y una persona lo revisa. Nadie puede abrirlo mientras tanto y no podemos dar un motivo antes de esa revisión. Si crees que es un error, escribe a {email}.",
+          "HELD": "En espera. El equipo guarda el archivo por ahora mientras se revisa algo. Nadie puede abrirlo. Lo revisa una persona y no podemos decir más antes de eso. Si tienes dudas, escribe a {email}.",
+          "REMOVED": "Retirado por el equipo tras una revisión. Nadie puede abrirlo. Si crees que es un error, escribe a {email}.",
+          "EXPIRED": "Terminado. Nadie puede abrirlo ya. La lista de quién lo abrió y sus reacciones se fueron con él."
+        },
+        "delete": "Borrar",
+        "deleteLabel": "Borrar el Flash {ref}",
+        "deleteQuestion": "¿Borrar este Flash? Termina para siempre. No se pueden deshacer las capturas que ya hayan hecho. Si se denunció, el equipo puede guardar una copia mientras lo revisa.",
+        "deleteQuestionLive": "¿Borrar este Flash? Termina ahora y la lista de quién lo abrió se va con él. No se pueden deshacer las capturas que ya hayan hecho. Si se denunció, el equipo puede guardar una copia mientras lo revisa.",
+        "deleteYes": "Sí, borrar",
+        "deleting": "Borrando…",
+        "cancel": "Cancelar",
+        "deleted": "Flash borrado.",
+        "deleteError": "No hemos podido borrarlo. Inténtalo de nuevo."
+      },
+      "viewers": {
+        "title": "Quién lo ha abierto",
+        "lead": "En directo y por nombre, solo mientras dure el Flash. Cuando termina, la lista desaparece. El nombre es el que tenía cada persona al abrirlo.",
+        "count": "{count, plural, one {# persona lo ha abierto} other {# personas lo han abierto}}",
+        "empty": "Todavía no lo ha abierto nadie.",
+        "reaction": "Reacción: {kind}",
+        "reactions": {
+          "HEART": "Corazón",
+          "FIRE": "Fuego",
+          "EYES": "Ojos",
+          "WOW": "Guau",
+          "LAUGH": "Risa",
+          "CLAP": "Aplauso"
+        },
+        "block": "Bloquear",
+        "blockLabel": "Bloquear a @{name}",
+        "blockQuestion": "¿Bloquear a @{name}? Sale de tu lista, no os veréis en Cruising, Swipe ni Videochat y, si hicisteis match, el match termina. Podrás desbloquear a esa persona en Mi perfil.",
+        "blockYes": "Sí, bloquear",
+        "blocking": "Bloqueando…",
+        "blocked": "Has bloqueado a @{name}.",
+        "blockError": "No hemos podido bloquear a esa persona. Inténtalo de nuevo.",
+        "more": "Se muestran {shown} de {total}.",
+        "loadError": "No hemos podido cargar la lista. Recarga la página en un momento.",
+        "cancel": "Cancelar"
+      }
     }
   },
   "AdminSwipe": {
