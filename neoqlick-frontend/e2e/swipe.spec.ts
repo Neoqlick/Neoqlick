@@ -29,7 +29,10 @@ function swipeUrl(baseURL: string | undefined): string {
 
 const open: BrowserContext[] = [];
 
-/** Picks a generated image in a Swipe upload, confirms consent, sends it and waits for `sent`. */
+/**
+ * Picks a generated image in a Swipe upload that is already on screen (the photos' one is in the
+ * dialog the plus tile opens: the caller opens it), confirms consent, sends it and waits for `sent`.
+ */
 async function upload(
   page: Page,
   pick: string,
@@ -74,17 +77,23 @@ async function member(
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByLabel(/Tengo 18 años o más/)).toBeHidden();
 
-  await page.goto('/es/photos');
+  await page.goto('/es/me');
   // The page's title heads it, outside the profile's card (architecture 6.6).
   await expect(page.getByRole('heading', { level: 1, name: 'Mi perfil' })).toBeVisible();
-  // The name is the account's: shown, not asked (and no year of birth either).
-  await expect(page.getByText(`Tu nombre de usuario es @${nickname}`)).toBeVisible();
+  // The old address leads here (307), and its anchors to the page that holds them now.
+  await page.goto('/es/photos');
+  await expect(page).toHaveURL(new RegExp('/es/me$'));
+  // The name is the account's: shown on the profile section, not asked.
+  await page.goto('/es/me/profile');
   await expect(page.getByLabel('Nombre de usuario')).toHaveCount(0);
-  await expect(page.getByLabel('Año de nacimiento')).toHaveCount(0);
+  // In the list of the account's facts, not the card beside it.
+  await expect(page.locator('dl').getByText(nickname)).toBeVisible();
+  await page.getByLabel('Una frase sobre ti').fill('Hola desde las pruebas');
   await page.getByRole('button', { name: 'Guardar' }).click();
-  await expect(page.getByText('Perfil guardado.')).toBeVisible();
-  await page.reload();
+  await expect(page.getByText('Guardado.')).toBeVisible();
+  await page.goto('/es/me');
   // No verification asked first: the photo form is there and the photo is published at once.
+  await page.getByRole('button', { name: 'Añadir una foto' }).click();
   await upload(
     page,
     'Elige una foto',
@@ -122,7 +131,9 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     const ben = await member(browser, base, benUser, benUser.nickname, 2);
 
     // Ana also sends the optional verification photo; the admin approves it from the panel (admin
-    // host) and only then does her card get the badge. Ben does not verify.
+    // host) and only then does her card get the badge. Ben does not verify. Her photos' dialog is
+    // still open on /es/me: the verification's form is on its own page, with no plus tile.
+    await ana.goto('/es/me/verification');
     await upload(
       ana,
       'Elige la foto',
@@ -166,7 +177,7 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     await expect(ben.getByText('¡Hola, Ben!')).toBeVisible({ timeout: 15_000 });
 
     // Ana's week: Ben saw and liked her photo, and they matched.
-    await ana.goto('/es/photos');
+    await ana.goto('/es/me');
     const week = ana.getByRole('region', { name: 'Tu semana' });
     await expect(week.getByText('Matches')).toBeVisible();
     // Each figure is a counter: its number first, then its label.

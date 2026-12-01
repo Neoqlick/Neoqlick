@@ -306,7 +306,7 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
   it('offers to share yours on the empty deck to someone with no photo on view', async () => {
     moreAction.mockResolvedValue([]);
     await render({ initial: [], hasPhotos: false });
-    expect(container.querySelector('a[href="/swipe/photos"]')?.textContent).toBe(
+    expect(container.querySelector('a[href="/swipe/me"]')?.textContent).toBe(
       'Swipe.deck.shareYours',
     );
   });
@@ -315,7 +315,7 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
     moreAction.mockResolvedValue([]);
     await render({ initial: [], hasPhotos: true });
     expect(container.textContent).toContain('emptyTitle');
-    expect(container.querySelector('a[href="/swipe/photos"]')).toBeNull();
+    expect(container.querySelector('a[href="/swipe/me"]')).toBeNull();
   });
 
   it('with something to undo, still offers sharing only to someone with no photo on view', async () => {
@@ -327,7 +327,7 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
       await render({ initial: [person('Ana', 'a1')], hasPhotos });
       await click(byLabel('Swipe.deck.like'));
       expect(container.textContent).toContain('Swipe.deck.undo');
-      expect(!!container.querySelector('a[href="/swipe/photos"]')).toBe(!hasPhotos);
+      expect(!!container.querySelector('a[href="/swipe/me"]')).toBe(!hasPhotos);
     }
   });
 

@@ -35,7 +35,7 @@
   "NotFound": {
     "metaTitle": "Seite nicht gefunden",
     "eyebrow": "Fehler 404",
-    "title": "Diese Seite hat es nicht in die Produktion geschafft.",
+    "title": "Diese Seite gibt es nicht.",
     "body": "Der Link ist vielleicht kaputt oder die Seite wurde verschoben.",
     "cta": "Zur Startseite"
   },

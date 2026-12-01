@@ -13,7 +13,7 @@ function today(state: MenuState) {
   const items = [
     { id: 'deck', href: '/swipe/deck', label: 'Swipe.nav.deck' },
     { id: 'matches', href: '/swipe/matches', label: 'Swipe.nav.matches' },
-    { id: 'photos', href: '/swipe/photos', label: 'Swipe.nav.photos' },
+    { id: 'me', href: '/swipe/me', label: 'Swipe.nav.me' },
   ];
   return {
     sections: state.signedIn ? [{ id: 'swipe', heading: 'Swipe.brand', items }] : [],
@@ -48,8 +48,8 @@ describe('swipeMenu with the social features', () => {
     const both = swipeMenu('en', { ...entered, social: { flash: true, now: true } });
     expect(ids(both.tabs ?? [])).toEqual(['deck', 'now', 'create', 'matches']);
     expect(ids(both.main)).toEqual(['deck', 'now', 'create', 'matches']);
-    // "My photos" stays in the drawer, which keeps every link.
-    expect(drawer(both)).toEqual(['deck', 'now', 'create', 'matches', 'photos']);
+    // "My profile" stays in the drawer, which keeps every link.
+    expect(drawer(both)).toEqual(['deck', 'now', 'create', 'matches', 'me']);
 
     const flash = swipeMenu('en', { ...entered, social: { flash: true } });
     expect(ids(flash.tabs ?? [])).toEqual(['deck', 'create', 'matches']);
@@ -57,8 +57,8 @@ describe('swipeMenu with the social features', () => {
 
     const now = swipeMenu('en', { ...entered, social: { now: true } });
     expect(ids(now.tabs ?? [])).toEqual(['deck', 'now', 'matches']);
-    // Create is hidden, so "My photos" stays in the header.
-    expect(ids(now.main)).toEqual(['deck', 'now', 'matches', 'photos']);
+    // Create is hidden, so "My profile" stays in the header.
+    expect(ids(now.main)).toEqual(['deck', 'now', 'matches', 'me']);
   });
 
   it('has no Live tab', () => {
@@ -78,7 +78,7 @@ describe('swipeMenu with the social features', () => {
     const before = swipeMenu('en', { signedIn: true, social });
     expect(ids(before.main)).toEqual(['deck']);
     expect(before.tabs).toEqual([]);
-    expect(drawer(before)).toEqual(['deck', 'matches', 'photos']);
+    expect(drawer(before)).toEqual(['deck', 'matches', 'me']);
   });
 
   it('has every label in English and Spanish', () => {
@@ -96,5 +96,20 @@ describe('swipeMenu with the social features', () => {
     }
     expect(Object.keys(en.SwipeTabs).toSorted()).toEqual(Object.keys(es.SwipeTabs).toSorted());
     expect(Object.keys(en.Swipe.nav).toSorted()).toEqual(Object.keys(es.Swipe.nav).toSorted());
+  });
+});
+
+describe('Swipe’s menu has one entry for My profile, at the new address', () => {
+  const states: MenuState[] = [
+    { signedIn: true, entered: true },
+    { signedIn: true, entered: true, social: { flash: true, now: true } },
+    { signedIn: true, entered: false },
+  ];
+  it.each(states)('for %j', (state) => {
+    const config = swipeMenu('en', state);
+    const items = config.sections.flatMap((section) => section.items);
+    expect(items.filter((item) => item.href === '/swipe/me')).toHaveLength(1);
+    expect(items.find((item) => item.href === '/swipe/me')?.label).toBe('Swipe.nav.me');
+    expect(JSON.stringify(config)).not.toContain('/swipe/photos');
   });
 });

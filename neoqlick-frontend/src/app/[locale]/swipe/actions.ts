@@ -18,7 +18,7 @@ import {
   onboardSwipe,
   reportSwipe,
   requestSwipeTakedown,
-  saveSwipeProfile,
+  patchSwipeProfile,
   MAX_AGE_FILTER,
   MIN_AGE_FILTER,
   sendSwipeMessage,
@@ -34,12 +34,12 @@ import {
   type SwipeCard,
   type SwipeGender,
   type SwipeMessage,
+  type SwipeProfilePatch,
   type SwipeReportReason,
 } from '@/lib/api/swipe';
-import type { FormState } from '@/lib/forms';
-import { sharedChange } from '@/lib/shared-profile';
+import { formText, formValues, type FormState } from '@/lib/forms';
 import { SWIPE_TERMS_VERSION } from '@/lib/swipe-terms';
-import { isCountry } from '@/lib/videochat-options';
+import { isNowActive, sectionFieldErrors } from '@/lib/swipe-me-save';
 import { INTERESTS, MAX_INTERESTS, type Interest } from '@/lib/videochat-interests';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,21 +47,17 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** The browser shrinks photos before sending them; anything bigger didn't come from our page. */
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-const isGender = (value: string) => SWIPE_GENDERS.some((g) => g === value);
-
 function gender(value: FormDataEntryValue | null): SwipeGender | null {
   return SWIPE_GENDERS.find((g) => g === value) ?? null;
 }
 
-/** A whole number in [min, max] from a form field, or `fallback`. */
-function wholeNumber(value: FormDataEntryValue | null, min: number, max: number, fallback: number) {
-  const number = Number(String(value ?? '').trim());
-  if (!Number.isInteger(number)) return fallback;
-  return Math.min(max, Math.max(min, number));
-}
-
 function refresh(locale: AppLocale, page: string): void {
   revalidatePath(`/${locale}/swipe/${page}`);
+}
+
+/** Everything under "My profile" (the home, its sections and the card they share). */
+function refreshMe(locale: AppLocale): void {
+  revalidatePath(`/${locale}/swipe/me`, 'layout');
 }
 
 /** Confirms the rules and the consent (PUT /swipe/me); the page then shows the cards. */
@@ -93,14 +89,48 @@ export async function onboardAction(_previous: FormState, formData: FormData): P
   return { status: 'success' };
 }
 
-/** Saves the public profile and whose photos to show (PUT /swipe/profile). */
-export async function profileAction(_previous: FormState, formData: FormData): Promise<FormState> {
+/**
+ * Saves one section of "My profile" (PATCH /swipe/profile): the form sends every field of its own
+ * section and nothing of another's. What the person typed always comes back on a refusal, so they
+ * fix it instead of typing it again. An API from before the change has no PATCH (404, 405): it
+ * says to try again in a few minutes, and the whole profile is never sent with PUT instead.
+ */
+async function saveSection(
+  locale: AppLocale,
+  formData: FormData,
+  body: SwipeProfilePatch,
+): Promise<FormState> {
+  const t = await getTranslations({ locale, namespace: 'Swipe.me.save' });
+  const values = formValues(formData, ['locale']);
+  try {
+    await patchSwipeProfile(body);
+  } catch (error) {
+    if (isNowActive(error)) return { status: 'error', message: t('nowActive'), values };
+    if (isApiError(error) && (error.status === 404 || error.status === 405)) {
+      return { status: 'error', message: t('tryLater'), values };
+    }
+    if (isApiError(error) && error.status === 400) {
+      const fieldErrors = sectionFieldErrors(error.fieldErrors, (key, count) =>
+        t(`errors.${key}`, { max: count }),
+      );
+      if (Object.keys(fieldErrors).length > 0) return { status: 'error', fieldErrors, values };
+    }
+    return { status: 'error', message: t('error'), values };
+  }
+  refreshMe(locale);
+  return { status: 'success', message: t('saved') };
+}
+
+/** Edit profile: the sentence and the interests. */
+export async function profileSectionAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const locale = localeOrDefault(formData.get('locale'));
-  const t = await getTranslations({ locale, namespace: 'Swipe.profile' });
-  const seeking = formData
-    .getAll('seeking')
-    .map(gender)
-    .filter((g): g is SwipeGender => g !== null);
+  const t = await getTranslations({ locale, namespace: 'Swipe.me.save' });
+  const values = formValues(formData, ['locale']);
+  // A line break counts one (the browser counts it so): CRLF is never stored.
+  const bio = formText(formData, 'bio').trim();
   const interests = [
     ...new Set(
       formData
@@ -110,62 +140,68 @@ export async function profileAction(_previous: FormState, formData: FormData): P
         ),
     ),
   ];
-  const bio = String(formData.get('bio') ?? '')
-    .trim()
-    .slice(0, 160);
-  // Gender and country are the account's: sent only when changed here.
-  const genderChange = sharedChange<SwipeGender>(formData, 'gender', isGender);
-  const countryChange = sharedChange(formData, 'country', isCountry);
-  const ageMin = wholeNumber(
-    formData.get('ageMin'),
-    MIN_AGE_FILTER,
-    MAX_AGE_FILTER,
-    MIN_AGE_FILTER,
-  );
-  const ageMax = wholeNumber(
-    formData.get('ageMax'),
-    MIN_AGE_FILTER,
-    MAX_AGE_FILTER,
-    MAX_AGE_FILTER,
-  );
-  const ticked = (name: string) => formData.get(name) === 'on';
-  const values: Record<string, string> = {
-    gender: String(formData.get('gender') ?? ''),
-    seeking: seeking.join('\n'),
-    interests: interests.join('\n'),
-    bio,
-    country: String(formData.get('country') ?? ''),
-    ageMin: String(ageMin),
-    ageMax: String(ageMax),
-  };
-  for (const name of ['sameCountry', 'emailAlerts', 'blurPhotos']) {
-    if (ticked(name)) values[name] = 'on';
-  }
+  const fieldErrors: Record<string, string> = {};
+  if (bio.length > 160) fieldErrors.bio = t('errors.bio');
   if (interests.length > MAX_INTERESTS) {
-    return {
-      status: 'error',
-      fieldErrors: { interests: t('interestsTooMany', { max: MAX_INTERESTS }) },
-      values,
-    };
+    fieldErrors.interests = t('errors.interests', { max: MAX_INTERESTS });
   }
-  try {
-    await saveSwipeProfile({
-      ...(genderChange !== undefined ? { gender: genderChange } : {}),
-      seeking,
-      interests,
-      bio: bio || null,
-      ...(countryChange !== undefined ? { country: countryChange } : {}),
-      ageMin: Math.min(ageMin, ageMax),
-      ageMax: Math.max(ageMin, ageMax),
-      sameCountry: ticked('sameCountry'),
-      emailAlerts: ticked('emailAlerts'),
-      blurPhotos: ticked('blurPhotos'),
-    });
-  } catch {
-    return { status: 'error', message: t('error'), values };
-  }
-  refresh(locale, 'photos');
-  return { status: 'success', message: t('saved') };
+  if (Object.keys(fieldErrors).length > 0) return { status: 'error', fieldErrors, values };
+  return saveSection(locale, formData, { bio: bio || null, interests });
+}
+
+/** What I look for: who, the ages and "only my country" (the filters Now locks). */
+export async function searchSectionAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const locale = localeOrDefault(formData.get('locale'));
+  const t = await getTranslations({ locale, namespace: 'Swipe.me.save' });
+  const values = formValues(formData, ['locale']);
+  const seeking = [
+    ...new Set(
+      formData
+        .getAll('seeking')
+        .map(gender)
+        .filter((g): g is SwipeGender => g !== null),
+    ),
+  ];
+  const age = (name: string) => {
+    const text = String(formData.get(name) ?? '').trim();
+    const number = Number(text);
+    const ok = /^\d{1,3}$/.test(text) && number >= MIN_AGE_FILTER && number <= MAX_AGE_FILTER;
+    return ok ? number : null;
+  };
+  const ageMin = age('ageMin');
+  const ageMax = age('ageMax');
+  const fieldErrors: Record<string, string> = {};
+  if (ageMin === null) fieldErrors.ageMin = t('errors.ages');
+  if (ageMax === null) fieldErrors.ageMax = t('errors.ages');
+  if (ageMin !== null && ageMax !== null && ageMin > ageMax) fieldErrors.ageMin = t('errors.ages');
+  if (Object.keys(fieldErrors).length > 0) return { status: 'error', fieldErrors, values };
+  return saveSection(locale, formData, {
+    seeking,
+    ageMin: ageMin as number,
+    ageMax: ageMax as number,
+    sameCountry: formData.get('sameCountry') === 'on',
+  });
+}
+
+/** Privacy: whether photos start blurred. */
+export async function privacySectionAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const locale = localeOrDefault(formData.get('locale'));
+  return saveSection(locale, formData, { blurPhotos: formData.get('blurPhotos') === 'on' });
+}
+
+/** Notifications: the emails (this device's push is its own switch). */
+export async function notificationsSectionAction(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const locale = localeOrDefault(formData.get('locale'));
+  return saveSection(locale, formData, { emailAlerts: formData.get('emailAlerts') === 'on' });
 }
 
 export type UploadResult = { ok: true } | { ok: false; message: string };
@@ -206,7 +242,7 @@ async function upload(
     if (status === 429) return { ok: false, message: t('tooManyToday') };
     return { ok: false, message: t('error') };
   }
-  refresh(locale, 'photos');
+  refreshMe(locale);
   return { ok: true };
 }
 
@@ -241,7 +277,7 @@ export async function unblockAction(
   } catch {
     return { status: 'error', message: t('error') };
   }
-  refresh(locale, 'photos');
+  refreshMe(locale);
   return { status: 'success', message: t('unblocked') };
 }
 
@@ -277,7 +313,7 @@ export async function movePhotoAction(
     const full = isApiError(error) && error.status === 409;
     return { status: 'error', message: full ? t(album ? 'full' : 'publicFull') : t('moveError') };
   }
-  refresh(locale, 'photos');
+  refreshMe(locale);
   return { status: 'success', message: t(album ? 'moved' : 'madePublic') };
 }
 
@@ -294,7 +330,7 @@ export async function deletePhotoAction(
   } catch {
     return { status: 'error', message: t('error') };
   }
-  refresh(locale, 'photos');
+  refreshMe(locale);
   return { status: 'success', message: t('deleted') };
 }
 

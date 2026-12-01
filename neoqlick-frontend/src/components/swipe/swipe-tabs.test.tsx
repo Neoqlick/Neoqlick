@@ -106,7 +106,7 @@ describe('the current tab', () => {
       const marked = tabs.filter((tab) => isCurrentPath(path, tab.href, 'swipe')).map((t) => t.id);
       expect(marked, path).toEqual([current]);
     }
-    expect(tabs.map((tab) => isCurrentPath('/swipe/photos', tab.href, 'swipe'))).toEqual([
+    expect(tabs.map((tab) => isCurrentPath('/swipe/me', tab.href, 'swipe'))).toEqual([
       false,
       false,
       false,
@@ -126,7 +126,7 @@ describe('prefetch in the drawer', () => {
       ['now', false],
       ['create', false],
       ['matches', undefined],
-      ['photos', undefined],
+      ['me', undefined],
     ]);
   });
 

@@ -24,7 +24,7 @@ describe('the “Your profiles” block', () => {
       username: 'ana_88',
       apps: [{ app: 'swipe' }, { app: 'videochat' }],
     });
-    expect(html).toContain('href="https://swipe.neoqlick.test/en/photos"');
+    expect(html).toContain('href="https://swipe.neoqlick.test/en/me"');
     expect(html).toContain('href="https://videochat.neoqlick.test/en/settings"');
     expect(html).toContain('edit:apps.swipe.name');
     expect(html).toContain('href="https://swipe.neoqlick.test/ana_88"');

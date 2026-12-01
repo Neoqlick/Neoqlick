@@ -14,7 +14,7 @@ export type ProfileApp = (typeof PROFILE_APPS)[number];
 /** Where each app edits a profile today (later pull requests move them; this is the one place). */
 export const EDIT_PATHS: Readonly<Record<ProfileApp, string>> = {
   cruising: '/me',
-  swipe: '/photos',
+  swipe: '/me',
   videochat: '/settings',
 };
 

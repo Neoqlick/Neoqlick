@@ -123,8 +123,8 @@ describe.each(['en', 'es'] as const)('Swipe texts in %s', (language) => {
     // So do the landing's safety point and the form where photos are uploaded.
     expect(swipe.landing.safety1).toMatch(facts.before);
     expect(swipe.landing.safety1).toMatch(facts.person);
-    expect(swipe.photos.rules).toMatch(facts.before);
-    expect(swipe.photos.rules).toMatch(facts.hidden);
+    expect(swipe.me.photos.rules).toMatch(facts.before);
+    expect(swipe.me.photos.rules).toMatch(facts.hidden);
     expect(swipe.landing.faq.some((item) => facts.badge.test(item.a))).toBe(true);
   });
 
