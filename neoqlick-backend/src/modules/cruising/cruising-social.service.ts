@@ -765,7 +765,8 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     const target = await this.repository.findProfileByNickname(nickname);
     if (!target) throw new NotFoundException('Member not found');
     if (target.userId === userId) throw new BadRequestException('You cannot block yourself');
-    await this.safety.block(userId, target.userId, 'CRUISING');
+    // The name they were looking at is the one the list keeps, whatever the person is called next.
+    await this.safety.block(userId, target.userId, 'CRUISING', target.nickname);
   }
 
   /** Blocks the other person of a conversation: it is deleted and neither sees the other again. */
@@ -775,11 +776,21 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     await this.safety.block(userId, partnerId, 'CRUISING');
   }
 
-  /** Lifts my block, in the three 18+ apps. */
+  /**
+   * Lifts my block, in the three 18+ apps, of the person I blocked under this name: the name each
+   * block kept (two with the same one: the latest), and only for a block that kept none, the
+   * name the person has now.
+   */
   async unblock(userId: string, nickname: string): Promise<void> {
     await this.entered(userId);
-    const target = await this.repository.findProfileByNickname(nickname);
-    if (!target || !(await this.safety.unblock(userId, target.userId))) {
+    let blockedId = await this.repository.blockedByKeptName(userId, nickname);
+    if (!blockedId) {
+      const current = await this.repository.findProfileByNickname(nickname);
+      if (current && (await this.repository.blockKeptNoName(userId, current.userId))) {
+        blockedId = current.userId;
+      }
+    }
+    if (!blockedId || !(await this.safety.unblock(userId, blockedId))) {
       throw new NotFoundException('No such block');
     }
   }
