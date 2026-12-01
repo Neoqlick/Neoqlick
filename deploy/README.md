@@ -222,13 +222,11 @@ docker compose -f docker-compose.prod.yml start api web
 `swipe_now_choices`, `swipe_flash_views` and `swipe_flash_reactions` (Swipe's Flash and Now: rows that
 are deleted when they end must not survive in a dump). `swipe_held_cases` stays in on purpose (held
 evidence, architecture 6.2.1.14). A table that does not exist yet is not an error. The script is
-bind-mounted: a running `backup` container keeps the old one until it is recreated. So check the
-script the container has loaded, which is the only check that means something before the tables exist (as `nqadmin`, who can read `.env`):
+baked into `deploy/backup/Dockerfile`, so `deploy/deploy.sh` recreates the `backup` container
+automatically whenever `backup.sh` changes (and dumps at once). To verify what the container has
+loaded:
 
 ```bash
-sudo -iu nqadmin
-cd /srv/neoqlick
-docker compose -f docker-compose.prod.yml up -d --force-recreate backup    # picks up the new script; dumps at once
 docker compose -f docker-compose.prod.yml exec backup sh -c 'grep -o exclude-table-data /usr/local/bin/backup.sh | wc -l'   # 4
 ```
 
