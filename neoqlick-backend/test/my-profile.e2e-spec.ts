@@ -1249,7 +1249,8 @@ describe('My profile: the API (e2e)', () => {
     });
 
     it('PATCH in flight against a username change: the name shown is the one the account ends with', async () => {
-      const who = await person({ videochat: { nickname: 'shown' } });
+      // Hidden before: the rename alone would not write it.
+      const who = await person({ videochat: { nickname: null } });
       const first = stopPatch('videochat');
       const a = patchVideo(who, { showName: true });
       await first.inside;

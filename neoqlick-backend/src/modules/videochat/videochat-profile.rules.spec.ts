@@ -57,6 +57,11 @@ describe('PATCH /videochat/profile: the plan on the stored row', () => {
     expect(plan({ sameCountryOnly: true })).toEqual({ data: { sameCountryOnly: true } });
   });
 
+  it('a body that speaks of neither writes neither, whatever was stored', () => {
+    const odd = { ...stored, language: null, sameLanguageOnly: true };
+    expect(plan({}, odd)).toEqual({ data: {} });
+  });
+
   it('sameLanguageOnly true needs the language the person ends with', () => {
     const none = { ...stored, language: null };
     expect(plan({ sameLanguageOnly: true }, none)).toMatchObject({

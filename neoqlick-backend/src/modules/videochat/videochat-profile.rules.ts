@@ -45,9 +45,10 @@ export function planSettingsPatch(
   if (input.sameLanguageOnly === true && language === null) {
     return { problem: { path: 'sameLanguageOnly', message: 'Choose a language first' } };
   }
-  // Without a language "only my language" would never match: clearing it turns it off.
+  // Without a language "only my language" would never match: clearing it turns it off. What was
+  // stored before is left alone by a body that does not speak of it.
   const sameLanguageOnly =
-    language === null ? false : (input.sameLanguageOnly ?? current.sameLanguageOnly);
+    input.language === null ? false : (input.sameLanguageOnly ?? current.sameLanguageOnly);
   if (input.showName === true && username === null) return { noUsername: true };
   const nickname = input.showName === undefined ? undefined : input.showName ? username : null;
   const data: SettingsPatchData = {};
