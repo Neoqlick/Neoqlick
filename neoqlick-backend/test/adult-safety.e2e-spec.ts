@@ -230,13 +230,13 @@ describe('18+ apps: shared safety (e2e, architecture 4.16 phase 1)', () => {
         .send({ nickname: dan.name })
         .expect(204);
       expect((await blockRows(cai.id, dan.id)).swipe?.sourceApp).toBe('CRUISING');
-      // Swipe names nobody (Dan has no Swipe name): "A member of another 18+ app".
+      // The name Cai saw is the one every list shows, also in the app where Dan has no profile.
       const list = await request(server())
         .get('/v1/adult/blocks?app=SWIPE')
         .set(cai.auth)
         .expect(200);
       expect(list.body.items).toEqual([
-        expect.objectContaining({ name: null, sourceApp: 'CRUISING' }),
+        expect.objectContaining({ name: dan.name, sourceApp: 'CRUISING' }),
       ]);
       await request(server())
         .delete(`/v1/adult/blocks/${list.body.items[0].ref}`)

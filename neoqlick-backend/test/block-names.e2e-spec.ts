@@ -135,8 +135,9 @@ describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
       .expect(204);
   }
 
-  const blockFromVideochat = (blocker: Person, blocked: Person) =>
-    app.get(VideochatService).block(blocker.id, blocked.id);
+  /** From a call: `shown` is what the gateway passes (null: the name was hidden); absent: not given. */
+  const blockFromVideochat = (blocker: Person, blocked: Person, ...shown: [] | [string | null]) =>
+    app.get(VideochatService).block(blocker.id, blocked.id, ...shown);
 
   // ---- Reading ------------------------------------------------------------------------------------
 
@@ -183,7 +184,7 @@ describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
     request(server()).put('/v1/auth/me/username').set(who.auth).send({ username });
 
   /** The previous API's insert: the three tables without the new column. */
-  async function oldInsert(blocker: Person, blocked: Person, sourceApp: App) {
+  async function oldInsert(blocker: Person, blocked: Person, sourceApp: App | null) {
     for (const table of ['cruising_blocks', 'swipe_blocks', 'videochat_blocks']) {
       await prisma.$executeRawUnsafe(
         `INSERT INTO ${table} (blocker_id, blocked_id, created_at, source_app)
@@ -307,82 +308,151 @@ describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
 
   // ---- The three apps -----------------------------------------------------------------------------
 
-  describe('the name in each app', () => {
+  describe('the name its maker saw', () => {
     it.each(APPS)(
-      'a block made from %s keeps each app its own name, and each list shows its own',
+      'blocked from %s: the name seen there, the same in the three rows and in every list',
       async (source) => {
         const blocker = await member('Ana');
-        const target = await member('Bob', APPS, {
-          cruising: `cr_${tag}_${source.slice(0, 2).toLowerCase()}`,
-          swipe: `sw_${tag}_${source.slice(0, 2).toLowerCase()}`,
-          videochat: `vc_${tag}_${source.slice(0, 2).toLowerCase()}`,
-        });
+        const sfx = source.slice(0, 2).toLowerCase();
         const names = {
-          cruising: `cr_${tag}_${source.slice(0, 2).toLowerCase()}`,
-          swipe: `sw_${tag}_${source.slice(0, 2).toLowerCase()}`,
-          videochat: `vc_${tag}_${source.slice(0, 2).toLowerCase()}`,
+          cruising: `cr_${tag}_${sfx}`,
+          swipe: `sw_${tag}_${sfx}`,
+          videochat: `vc_${tag}_${sfx}`,
         };
+        const target = await member('Bob', APPS, names);
         if (source === 'CRUISING') await blockFromCruising(blocker, names.cruising).expect(204);
         if (source === 'SWIPE') await blockFromSwipe(blocker, target);
         if (source === 'VIDEOCHAT') await blockFromVideochat(blocker, target);
-        // Blocking from Cruising's list by the name it shows: every app's row keeps that one.
-        const expected =
-          source === 'CRUISING'
-            ? { cruising: names.cruising, swipe: names.cruising, videochat: names.cruising }
-            : names;
-        expect(await kept(blocker, target)).toEqual(expected);
-        expect(await listed(blocker, 'CRUISING')).toEqual([expected.cruising]);
-        expect(await listed(blocker, 'SWIPE')).toEqual([expected.swipe]);
-        expect(await listed(blocker, 'VIDEOCHAT')).toEqual([expected.videochat]);
-        expect(await cruisingList(blocker)).toEqual([expected.cruising]);
+        const seen = names[source.toLowerCase() as keyof typeof names];
+        expect(await kept(blocker, target)).toEqual({
+          cruising: seen,
+          swipe: seen,
+          videochat: seen,
+        });
+        // Nothing of the person's name in the other two apps is kept.
+        for (const other of Object.values(names).filter((name) => name !== seen)) {
+          expect(JSON.stringify(await kept(blocker, target))).not.toContain(other);
+        }
+        for (const asking of APPS) expect(await listed(blocker, asking)).toEqual([seen]);
+        expect(await cruisingList(blocker)).toEqual([seen]);
       },
     );
 
-    it('a person with a name in one app only: the others keep none, whatever they choose later', async () => {
-      const blocker = await member('Cai');
-      const onlyCruising = await member('Dan', ['CRUISING']);
+    it('shown in a call: that nickname is kept and lifts the block from Cruising', async () => {
+      const blocker = await member('Cy');
+      const target = await member('Dee', APPS, { cruising: `cr_${tag}_sh` });
+      await blockFromVideochat(blocker, target, `shown_${tag}`);
+      expect(await kept(blocker, target)).toEqual({
+        cruising: `shown_${tag}`,
+        swipe: `shown_${tag}`,
+        videochat: `shown_${tag}`,
+      });
+      for (const asking of APPS) expect(await listed(blocker, asking)).toEqual([`shown_${tag}`]);
+      await request(server())
+        .delete(`/v1/cruising/blocks/cr_${tag}_sh`)
+        .set(blocker.auth)
+        .expect(404);
+      await request(server())
+        .delete(`/v1/cruising/blocks/shown_${tag}`)
+        .set(blocker.auth)
+        .expect(204);
+      expect(await exists(blocker, target)).toBe(false);
+    });
+
+    it.each([
+      ['the gateway says it was hidden', [null]],
+      ['not given, and the person has none in the video chat', []],
+    ] as const)(
+      'hidden in a call (%s): nothing in any list, no name to guess, only the reference lifts it',
+      async (_label, shown) => {
+        const blocker = await member('Eve');
+        const crName = `cr_${tag}_hd${shown.length}`;
+        const swName = `sw_${tag}_hd${shown.length}`;
+        const target = await member('Fay', APPS, { cruising: crName, swipe: swName });
+        await prisma.videochatProfile.update({
+          where: { userId: target.id },
+          data: { nickname: null },
+        });
+        await blockFromVideochat(blocker, target, ...(shown as [] | [null]));
+        expect(await kept(blocker, target)).toEqual({ cruising: '', swipe: '', videochat: '' });
+        for (const asking of APPS) expect(await listed(blocker, asking)).toEqual([null]);
+        expect(await cruisingList(blocker)).toEqual([]);
+        // Neither of the names the person has can be tried against the block.
+        for (const guess of [crName, swName]) {
+          await request(server())
+            .delete(`/v1/cruising/blocks/${guess}`)
+            .set(blocker.auth)
+            .expect(404);
+        }
+        expect(await exists(blocker, target)).toBe(true);
+        const list = await request(server())
+          .get('/v1/adult/blocks?app=VIDEOCHAT')
+          .set(blocker.auth)
+          .expect(200);
+        await request(server())
+          .delete(`/v1/adult/blocks/${list.body.items[0].ref}`)
+          .set(blocker.auth)
+          .expect(204);
+        expect(await exists(blocker, target)).toBe(false);
+      },
+    );
+
+    it('they saw none (null given) although the person has a name in the source app: nothing is kept', async () => {
+      const blocker = await member('Una');
+      const target = await member('Val');
+      await safety.block(blocker.id, target.id, 'CRUISING', null);
+      expect(await kept(blocker, target)).toEqual({ cruising: '', swipe: '', videochat: '' });
+      for (const asking of APPS) expect(await listed(blocker, asking)).toEqual([null]);
+    });
+
+    it('a person with a name in one app only: that name, in the three rows', async () => {
+      const blocker = await member('Gil');
+      const onlyCruising = await member('Hal', ['CRUISING']);
       await blockFromCruising(blocker, onlyCruising.name).expect(204);
       expect(await kept(blocker, onlyCruising)).toEqual({
         cruising: onlyCruising.name,
-        swipe: '',
-        videochat: '',
+        swipe: onlyCruising.name,
+        videochat: onlyCruising.name,
       });
-      expect(await listed(blocker, 'SWIPE')).toEqual([null]);
-      // They enter Swipe and the video chat afterwards: the block still says they had no name there.
-      const now = new Date();
-      await prisma.swipeProfile.create({
-        data: {
-          userId: onlyCruising.id,
-          adultConfirmedAt: now,
-          termsVersion: SWIPE_TERMS_VERSION,
-          termsAcceptedAt: now,
-          nickname: onlyCruising.name,
-        },
-      });
-      await prisma.videochatProfile.create({
-        data: {
-          userId: onlyCruising.id,
-          adultConfirmedAt: now,
-          termsVersion: VIDEOCHAT_TERMS_VERSION,
-          termsAcceptedAt: now,
-          nickname: onlyCruising.name,
-        },
-      });
-      expect(await listed(blocker, 'SWIPE')).toEqual([null]);
-      expect(await listed(blocker, 'VIDEOCHAT')).toEqual([null]);
-      expect(await listed(blocker, 'CRUISING')).toEqual([onlyCruising.name]);
-
-      // The other way: a name in the video chat only, blocked from there.
-      const onlyVideo = await member('Eli', ['VIDEOCHAT']);
+      const onlyVideo = await member('Ida', ['VIDEOCHAT']);
       await blockFromVideochat(blocker, onlyVideo);
       expect(await kept(blocker, onlyVideo)).toEqual({
-        cruising: '',
-        swipe: '',
+        cruising: onlyVideo.name,
+        swipe: onlyVideo.name,
         videochat: onlyVideo.name,
       });
-      expect(await listed(blocker, 'CRUISING')).toContain(null);
-      expect(await cruisingList(blocker)).toEqual([onlyCruising.name]);
+      // One who has a name in the source app only is not a name in any other app of theirs.
+      const onlySwipe = await member('Jo', ['SWIPE']);
+      await blockFromSwipe(blocker, onlySwipe);
+      expect(await listed(blocker, 'VIDEOCHAT')).toContain(onlySwipe.name);
     });
+
+    it.each(['CRUISING', 'SWIPE', 'VIDEOCHAT', null] as const)(
+      'a row from before (made in %s): the current name only where it was made, or with no app',
+      async (source) => {
+        const blocker = await member('Kim');
+        const target = await member('Lia');
+        await oldInsert(blocker, target, source);
+        expect(await kept(blocker, target)).toEqual({
+          cruising: null,
+          swipe: null,
+          videochat: null,
+        });
+        for (const asking of APPS) {
+          const shown = source === null || source === asking ? target.name : null;
+          expect(await listed(blocker, asking)).toEqual([shown]);
+        }
+        expect(await cruisingList(blocker)).toEqual(
+          source === null || source === 'CRUISING' ? [target.name] : [],
+        );
+        const lifted = source === null || source === 'CRUISING';
+        await request(server())
+          .delete(`/v1/cruising/blocks/${target.name}`)
+          .set(blocker.auth)
+          .expect(lifted ? 204 : 404);
+        expect(await exists(blocker, target)).toBe(!lifted);
+      },
+    );
   });
 
   // ---- A name that changes ------------------------------------------------------------------------
@@ -407,27 +477,23 @@ describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
       });
     });
 
-    it('the name the blocker was looking at is kept in every app where the person has a name', async () => {
+    it('the name the blocker was looking at is kept in the three rows', async () => {
       const blocker = await member('Zoe');
       const target = await member('Ada');
       const seen = `${target.name.slice(0, 13)}_seen`;
       // They looked at `seen`; by the time the block is made the person is called `target.name`.
       await safety.block(blocker.id, target.id, 'CRUISING', seen);
-      expect(await kept(blocker, target)).toEqual({
-        cruising: seen,
-        swipe: seen,
-        videochat: seen,
-      });
+      expect(await kept(blocker, target)).toEqual({ cruising: seen, swipe: seen, videochat: seen });
       expect(await cruisingList(blocker)).toEqual([seen]);
       // Never two names of one person in two lists.
       expect(await listed(blocker, 'SWIPE')).toEqual([seen]);
-      // An app where they have no name keeps empty: there is nothing to attach the name to.
+      // Also where they have no profile in the other apps.
       const other = await member('Bea', ['SWIPE']);
       await safety.block(blocker.id, other.id, 'CRUISING', 'someone_else');
       expect(await kept(blocker, other)).toEqual({
-        cruising: '',
+        cruising: 'someone_else',
         swipe: 'someone_else',
-        videochat: '',
+        videochat: 'someone_else',
       });
     });
 
@@ -473,24 +539,6 @@ describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
       await request(server()).delete(`/v1/cruising/blocks/${before}`).set(blocker.auth).expect(204);
       expect(await exists(blocker, target)).toBe(false);
       await request(server()).delete(`/v1/cruising/blocks/${before}`).set(blocker.auth).expect(404);
-    });
-
-    it('a block with no stored name (the previous API) is listed and lifted by the current one', async () => {
-      const blocker = await member('Lea');
-      const target = await member('Max');
-      await oldInsert(blocker, target, 'SWIPE');
-      expect(await kept(blocker, target)).toEqual({ cruising: null, swipe: null, videochat: null });
-      expect(await listed(blocker, 'CRUISING')).toEqual([target.name]);
-      const after = `${target.name.slice(0, 15)}_now`;
-      await rename(target, after).expect(200);
-      for (const asking of APPS) expect(await listed(blocker, asking)).toEqual([after]);
-      expect(await cruisingList(blocker)).toEqual([after]);
-      await request(server())
-        .delete(`/v1/cruising/blocks/${target.name}`)
-        .set(blocker.auth)
-        .expect(404);
-      await request(server()).delete(`/v1/cruising/blocks/${after}`).set(blocker.auth).expect(204);
-      expect(await exists(blocker, target)).toBe(false);
     });
 
     it('by reference, whatever the names', async () => {
@@ -816,7 +864,7 @@ describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
   });
 
   describe('a block with no row in Cruising', () => {
-    it('is lifted by the current name, 204 as before', async () => {
+    it('with no source app is lifted by the current name; made elsewhere it is a 404', async () => {
       const blocker = await member('Mia');
       const target = await member('Ned');
       for (const table of [prisma.swipeBlock, prisma.videochatBlock] as const) {
@@ -827,10 +875,23 @@ describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
       await request(server())
         .delete(`/v1/cruising/blocks/${target.name}`)
         .set(blocker.auth)
+        .expect(404);
+      expect(await prisma.swipeBlock.count({ where: { blockerId: blocker.id } })).toBe(1);
+      await prisma.swipeBlock.updateMany({
+        data: { sourceApp: null },
+        where: { blockerId: blocker.id },
+      });
+      await prisma.videochatBlock.updateMany({
+        data: { sourceApp: null },
+        where: { blockerId: blocker.id },
+      });
+      await request(server())
+        .delete(`/v1/cruising/blocks/${target.name}`)
+        .set(blocker.auth)
         .expect(204);
       expect(await prisma.swipeBlock.count({ where: { blockerId: blocker.id } })).toBe(0);
       expect(await prisma.videochatBlock.count({ where: { blockerId: blocker.id } })).toBe(0);
-      // Nothing to lift: still a 404.
+      // Nothing left to lift: still a 404.
       await request(server())
         .delete(`/v1/cruising/blocks/${target.name}`)
         .set(blocker.auth)
@@ -839,13 +900,17 @@ describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
   });
 
   describe('a long name', () => {
-    it('a 40-character Videochat name is kept at 30 and the block is made', async () => {
+    it('a 40-character Videochat name seen is kept at 30 in the three rows and the block is made', async () => {
       const blocker = await member('Oli');
       const long = 'v'.repeat(40);
       const target = await member('Pat', APPS, { videochat: long });
-      await blockFromSwipe(blocker, target);
-      expect((await kept(blocker, target)).videochat).toBe('v'.repeat(30));
-      expect(await listed(blocker, 'VIDEOCHAT')).toEqual(['v'.repeat(30)]);
+      await blockFromVideochat(blocker, target);
+      expect(await kept(blocker, target)).toEqual({
+        cruising: 'v'.repeat(30),
+        swipe: 'v'.repeat(30),
+        videochat: 'v'.repeat(30),
+      });
+      expect(await listed(blocker, 'CRUISING')).toEqual(['v'.repeat(30)]);
     });
   });
 });

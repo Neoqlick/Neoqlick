@@ -45,17 +45,18 @@ export interface AppPersonOverview {
 export interface AdultAppStore {
   readonly app: AdultApp;
   /**
-   * Writes the block row (`sourceApp` and the person's name in this app only on a new row) and
-   * runs the app's block side effects. `shownName`: the name the blocker was looking at, written
-   * when the person has a name in this app (empty otherwise).
+   * Writes the block row (`sourceApp` and `nameAtBlock` only on a new row) and runs the app's
+   * block side effects. `nameAtBlock` is the name its maker saw, the same in the three rows.
    */
   applyBlock(
     db: Db,
     blockerId: string,
     blockedId: string,
     sourceApp: AdultApp,
-    shownName?: string | null,
+    nameAtBlock: string,
   ): Promise<void>;
+  /** The person's name in this app, read inside the block's transaction; null: none. */
+  nameIn(db: Db, userId: string): Promise<string | null>;
   /** Deletes what a block ends between two people (both ways). */
   clearBetween(db: Db, a: string, b: string): Promise<void>;
   /** Lifts `blockerId`'s block of `blockedId`; true when there was one. */

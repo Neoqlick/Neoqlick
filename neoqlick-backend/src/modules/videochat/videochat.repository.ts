@@ -10,7 +10,6 @@ import type {
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { lockPair } from '../adult/pair-lock.js';
-import { nameAtBlock } from '../adult/adult.rules.js';
 import type { EntryData } from '../auth/account-profile.service.js';
 import type {
   AdultAppStore,
@@ -649,25 +648,24 @@ export class VideochatRepository implements AdultAppStore {
   readonly app = 'VIDEOCHAT' as const;
 
   /** A block (shared in the three 18+ apps); it ends a contact (both likes go). */
+  async nameIn(db: Db, userId: string): Promise<string | null> {
+    const profile = await db.videochatProfile.findUnique({
+      where: { userId },
+      select: { nickname: true },
+    });
+    return profile?.nickname ?? null;
+  }
+
   async applyBlock(
     db: Db,
     blockerId: string,
     blockedId: string,
     sourceApp: AdultApp,
-    shownName?: string | null,
+    nameAtBlock: string,
   ) {
-    const profile = await db.videochatProfile.findUnique({
-      where: { userId: blockedId },
-      select: { nickname: true },
-    });
     await db.videochatBlock.upsert({
       where: { blockerId_blockedId: { blockerId, blockedId } },
-      create: {
-        blockerId,
-        blockedId,
-        sourceApp,
-        nameAtBlock: nameAtBlock(profile?.nickname, shownName),
-      },
+      create: { blockerId, blockedId, sourceApp, nameAtBlock },
       update: {},
     });
     await this.clearBetween(db, blockerId, blockedId);
