@@ -37,9 +37,13 @@ export async function usernameTaken(
 export interface SharedChanges {
   gender?: AccountGender | null;
   country?: string | null;
-  /** Set together with `adultConfirmedAt` unless `stampAge` is false (the team's correction). */
+  /** Set together with `adultConfirmedAt` unless `byTeam` is set (the team's correction). */
   birthYear?: number;
-  stampAge?: boolean;
+  /**
+   * The team's correction of an age: the year is written without confirming adulthood, and the
+   * lock of the filters lets it through (ending what it makes stale) instead of refusing it.
+   */
+  byTeam?: boolean;
 }
 
 /** Writes the username and the three apps' nicknames; holds the names that were left. */
@@ -95,17 +99,17 @@ async function applyShared(
   userId: string,
   changes: SharedChanges,
   now: Date,
-  locks?: ProfileLocks,
+  locks: ProfileLocks,
 ): Promise<User> {
   // Before anything is written: a change of a filter while Now is on is refused (6.2.1.1).
-  await locks?.assertUnlocked(tx, userId, { ...changes, byTeam: changes.stampAge === false });
+  await locks.assertUnlocked(tx, userId, changes);
   const user = await tx.user.update({
     where: { id: userId },
     data: {
       ...(changes.gender !== undefined ? { gender: changes.gender } : {}),
       ...(changes.country !== undefined ? { country: changes.country } : {}),
       ...(changes.birthYear !== undefined ? { birthYear: changes.birthYear } : {}),
-      ...(changes.birthYear !== undefined && changes.stampAge !== false
+      ...(changes.birthYear !== undefined && changes.byTeam !== true
         ? { adultConfirmedAt: now }
         : {}),
     },

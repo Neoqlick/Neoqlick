@@ -222,7 +222,7 @@ export class SwipeSocialService {
   }
 
   /** The ids of the Now cities that let this caller in: the lower of the ceiling and the city's stage. */
-  async openNowCities(user: AuthUser): Promise<string[]> {
+  async openNowCities(user: Pick<AuthUser, 'id' | 'role'>): Promise<string[]> {
     if (this.isDisabled('NOW')) return [];
     const snapshot = await this.snapshot();
     const ceiling = this.effective('NOW', snapshot.stages.NOW);
@@ -240,8 +240,16 @@ export class SwipeSocialService {
       .map((city) => city.id);
   }
 
+  /**
+   * Whether Now is off for everybody: not ready, killed or its ceiling `OFF`. Answered from the
+   * cached switch, so asking costs no query while everything is off (6.2.1.1 rule 10).
+   */
+  async nowOff(): Promise<boolean> {
+    return (await this.stageOf('NOW')) === 'OFF';
+  }
+
   /** Whether Now is on in this city for this caller; a city that is off answers as if it did not exist. */
-  async nowCityOn(cityId: string, user: AuthUser): Promise<boolean> {
+  async nowCityOn(cityId: string, user: Pick<AuthUser, 'id' | 'role'>): Promise<boolean> {
     return (await this.openNowCities(user)).includes(cityId);
   }
 

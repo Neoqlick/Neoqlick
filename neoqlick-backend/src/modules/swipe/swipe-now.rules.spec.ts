@@ -3,6 +3,7 @@ import {
   NOW_LIST_MAX,
   NOW_MIN_PEOPLE,
   NOW_STARTS_PER_DAY,
+  changesFilters,
   fitsBothWays,
   filtersAccept,
   startsToday,
@@ -131,5 +132,78 @@ describe('the body of a start', () => {
     ]) {
       expect(startNowSchema.safeParse({ ...ok, ...extra }).success).toBe(false);
     }
+  });
+});
+
+describe('changesFilters: a change of the value of a filter (rule 10)', () => {
+  const mirrored = {
+    user: { gender: 'MAN', country: 'ES', birthYear: 1990 },
+    profile: {
+      gender: 'MAN',
+      country: 'ES',
+      birthYear: 1990,
+      seeking: ['WOMAN'],
+      ageMin: 25,
+      ageMax: 40,
+      sameCountry: true,
+    },
+  };
+
+  it('lets the same values and the omitted ones pass', () => {
+    expect(changesFilters({}, mirrored)).toBe(false);
+    expect(
+      changesFilters(
+        {
+          gender: 'MAN',
+          country: 'ES',
+          birthYear: 1990,
+          seeking: ['WOMAN'],
+          ageMin: 25,
+          ageMax: 40,
+          sameCountry: true,
+        },
+        mirrored,
+      ),
+    ).toBe(false);
+  });
+
+  it('flags every filter that changes, and the order of seeking is not a change', () => {
+    const changed = [
+      { gender: 'WOMAN' },
+      { country: 'MX' },
+      { country: null },
+      { birthYear: 1985 },
+      { seeking: [] },
+      { ageMin: 26 },
+      { ageMax: 41 },
+      { sameCountry: false },
+    ];
+    for (const change of changed) {
+      expect([JSON.stringify(change), changesFilters(change, mirrored)]).toEqual([
+        JSON.stringify(change),
+        true,
+      ]);
+    }
+    const two = { ...mirrored, profile: { ...mirrored.profile, seeking: ['WOMAN', 'MAN'] } };
+    expect(changesFilters({ seeking: ['MAN', 'WOMAN'] }, two)).toBe(false);
+  });
+
+  it('compares with the account and with the mirror the list reads: both must already hold it', () => {
+    const drifted = {
+      user: mirrored.user,
+      profile: { ...mirrored.profile, gender: 'WOMAN', country: 'MX', birthYear: 1985 },
+    };
+    // The account's own value is a change as far as the list is concerned.
+    expect(changesFilters({ gender: 'MAN' }, drifted)).toBe(true);
+    expect(changesFilters({ country: 'ES' }, drifted)).toBe(true);
+    expect(changesFilters({ birthYear: 1990 }, drifted)).toBe(true);
+    // And the mirror's value is a change of the account.
+    expect(changesFilters({ gender: 'WOMAN' }, drifted)).toBe(true);
+  });
+
+  it('has no mirror to compare with when there is no Swipe profile', () => {
+    const none = { user: mirrored.user, profile: null };
+    expect(changesFilters({ gender: 'MAN' }, none)).toBe(false);
+    expect(changesFilters({ gender: 'WOMAN' }, none)).toBe(true);
   });
 });

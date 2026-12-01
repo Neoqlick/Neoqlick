@@ -241,6 +241,8 @@ export class AccountRepository {
           verifiedAt: true,
           suspendedUntil: true,
           suspensionReason: true,
+          nowStartedToday: true,
+          nowCountSince: true,
           createdAt: true,
         },
       }),
@@ -481,8 +483,10 @@ export class AccountRepository {
         },
       }),
       // The person's own availability, if one is on: never the choices, never the team's marks.
+      // Only one that is still on: expiry is enforced on every read, and a row the job has not
+      // deleted yet is not the person's availability any more.
       p.swipeAvailability.findUnique({
-        where: { userId },
+        where: { userId, expiresAt: { gt: new Date() } },
         select: { cityId: true, intention: true, line: true, startedAt: true, expiresAt: true },
       }),
     ]);

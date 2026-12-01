@@ -9,10 +9,14 @@ import {
   NotFoundException,
   type OnApplicationBootstrap,
   type OnModuleDestroy,
+  type OnModuleInit,
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { AppConfigService } from '../../config/app-config.service.js';
-import type { SwipeAvailability } from '../../generated/prisma/client.js';
+import type { Prisma, SwipeAvailability } from '../../generated/prisma/client.js';
+import type { ProfileChanges, ProfileLock } from '../auth/profile-lock.js';
+import { ProfileLocks } from '../auth/profile-lock.js';
+import { assertAllowedProfile } from './swipe-allowed.js';
 import { sharesContact } from './swipe-chat-guard.js';
 import { SwipeFlashRepository } from './swipe-flash.repository.js';
 import { publishingProblem } from './swipe-flash.service.js';
@@ -21,6 +25,7 @@ import {
   NOW_LIST_MAX,
   NOW_MIN_PEOPLE,
   NOW_STARTS_PER_DAY,
+  changesFilters,
   fitsBothWays,
   type NowIntention,
 } from './swipe-now.rules.js';
@@ -48,7 +53,7 @@ export interface NowCardView {
   gender: string | null;
   intention: NowIntention;
   line: string | null;
-  photoId: string | null;
+  photoId: string;
 }
 
 export interface NowListView {
@@ -67,7 +72,9 @@ const toMine = (row: SwipeAvailability): MyNowView => ({
 
 /** Now (architecture 6.2.1): availability in a city, and the list of people who fit both ways. */
 @Injectable()
-export class SwipeNowService implements OnApplicationBootstrap, OnModuleDestroy {
+export class SwipeNowService
+  implements OnApplicationBootstrap, OnModuleDestroy, OnModuleInit, ProfileLock
+{
   private readonly logger = new Logger(SwipeNowService.name);
   private readonly timers: NodeJS.Timeout[] = [];
 
@@ -76,14 +83,66 @@ export class SwipeNowService implements OnApplicationBootstrap, OnModuleDestroy 
     private readonly flash: SwipeFlashRepository,
     private readonly social: SwipeSocialService,
     private readonly config: AppConfigService,
+    private readonly locks: ProfileLocks,
   ) {}
+
+  onModuleInit(): void {
+    this.locks.register(this);
+  }
+
+  // ---- The lock of the filters (Now rule 10) ----------------------------------------------------
+
+  /**
+   * Refuses (409 `NOW_ACTIVE`) a change of the person's gender, `seeking`, age range, country or
+   * "only my country" while their availability is on, in the transaction that writes it; the same
+   * value passes. It applies only while Now is on **for them**: with Now off (not ready, killed,
+   * its ceiling `OFF`) it does nothing and costs no query, and with their city off or not open to
+   * them the change passes. The team's correction of an age (`byTeam`) is never refused and ends
+   * the availability instead. The locks are taken in the one order of 6.2.1.5 (see `lockOn`).
+   */
+  async assertUnlocked(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    changes: ProfileChanges,
+  ): Promise<void> {
+    if (await this.social.nowOff()) return;
+    const held = await this.repository.lockOn(tx, userId);
+    if (!held || !changesFilters(changes, held)) return;
+    if (changes.byTeam) {
+      // What the member shows has changed, so the availability ends with it (a hidden row stays).
+      await this.repository.endMine(tx, userId);
+      return;
+    }
+    if (!(await this.social.nowCityOn(held.cityId, { id: userId, role: held.role }))) return;
+    throw new ConflictException({
+      detail: 'Stop Now first: your filters cannot change while it is on',
+      code: 'NOW_ACTIVE',
+    });
+  }
+
+  /** `PUT /swipe/profile`: the profile's own fields, under the same lock while Now can be on. */
+  async updateProfileGuarded(userId: string, data: Prisma.SwipeProfileUncheckedUpdateInput) {
+    const changes: ProfileChanges = {
+      seeking: Array.isArray(data.seeking) ? (data.seeking as string[]) : undefined,
+      ageMin: typeof data.ageMin === 'number' ? data.ageMin : undefined,
+      ageMax: typeof data.ageMax === 'number' ? data.ageMax : undefined,
+      sameCountry: typeof data.sameCountry === 'boolean' ? data.sameCountry : undefined,
+    };
+    // With Now off for everybody there is nothing to lock: the one update it always was.
+    if (await this.social.nowOff()) return this.repository.updateProfile(userId, data);
+    return this.repository.updateProfile(userId, data, (tx) =>
+      this.assertUnlocked(tx, userId, changes),
+    );
+  }
 
   // ---- Jobs: they only tidy; expiry is enforced on every read ------------------------------------
 
   onApplicationBootstrap(): void {
     if (this.config.isTest) return;
     this.every(EXPIRE_EVERY_MS, async () => {
-      await this.repository.deleteEnded(new Date());
+      const now = new Date();
+      await this.repository.deleteEnded(now);
+      await this.repository.deleteLostStanding(now);
     });
     this.every(COUNTERS_EVERY_MS, async () => {
       await this.repository.clearOldCounters(new Date(Date.now() - DAY_MS));
@@ -102,9 +161,10 @@ export class SwipeNowService implements OnApplicationBootstrap, OnModuleDestroy 
     this.timers.push(timer);
   }
 
-  /** The job's work, for the tests: ended availabilities and old counters. */
+  /** The jobs' work, for the tests: ended availabilities, lost standing and old counters. */
   async tidy(now = new Date()): Promise<void> {
     await this.repository.deleteEnded(now);
+    await this.repository.deleteLostStanding(now);
     await this.repository.clearOldCounters(new Date(now.getTime() - DAY_MS));
   }
 
@@ -113,6 +173,8 @@ export class SwipeNowService implements OnApplicationBootstrap, OnModuleDestroy 
   async cities(
     user: AuthUser,
   ): Promise<{ items: { id: string; name: string; countryCode: string }[] }> {
+    // The entry gate of every route of the feature (6.2.1.4): 409 not entered, 403 suspended.
+    assertAllowedProfile(await this.repository.profile(user.id), new Date());
     return { items: await this.repository.cities(await this.social.openNowCities(user)) };
   }
 
@@ -123,7 +185,7 @@ export class SwipeNowService implements OnApplicationBootstrap, OnModuleDestroy 
 
   async start(user: AuthUser, input: StartNowInput, now = new Date()): Promise<MyNowView> {
     await this.assertCityOn(input.cityId, user);
-    const problem = publishingProblem(await this.flash.authorState(user.id, now), now);
+    const problem = publishingProblem(await this.flash.authorState(user.id, now), now, 'use Now');
     if (problem) throw problem;
     if (input.line && sharesContact(input.line)) {
       throw new BadRequestException({
@@ -139,7 +201,7 @@ export class SwipeNowService implements OnApplicationBootstrap, OnModuleDestroy 
         minutes: input.minutes,
       },
       NOW_STARTS_PER_DAY,
-      publishingProblem,
+      (state, at) => publishingProblem(state, at, 'use Now'),
     );
     if ('gone' in result) throw new ForbiddenException('Publishing is not available');
     if ('refusal' in result) throw result.refusal;
@@ -165,7 +227,7 @@ export class SwipeNowService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   async list(user: AuthUser, now = new Date()): Promise<NowListView> {
-    const problem = publishingProblem(await this.flash.authorState(user.id, now), now);
+    const problem = publishingProblem(await this.flash.authorState(user.id, now), now, 'use Now');
     if (problem) throw problem;
     const mine = await this.repository.mine(user.id, now);
     // A hidden one is not on: it sees nothing (6.2.1.2).
@@ -185,18 +247,27 @@ export class SwipeNowService implements OnApplicationBootstrap, OnModuleDestroy 
       this.repository.answeredBy(mine.id),
       this.repository.matchedWith(user.id),
     ]);
-    const items = fitting
+    // The 30 are chosen first and only then are their photos read.
+    const chosen = fitting
       .filter((person) => !answered.has(person.availabilityId) && !matched.has(person.userId))
-      .slice(0, NOW_LIST_MAX)
-      .map((person): NowCardView => ({
-        id: person.availabilityId,
-        nickname: person.nickname,
-        verified: true,
-        gender: person.filters.gender,
-        intention: person.intention,
-        line: person.line,
-        photoId: person.photoId,
-      }));
+      .slice(0, NOW_LIST_MAX);
+    const photos = await this.repository.photosOf(chosen.map((person) => person.userId));
+    // A card whose photo went in between is left out: a card never shows without a photo.
+    const items = chosen.flatMap((person): NowCardView[] => {
+      const photoId = photos.get(person.userId);
+      if (!photoId) return [];
+      return [
+        {
+          id: person.availabilityId,
+          nickname: person.nickname,
+          verified: true,
+          gender: person.filters.gender,
+          intention: person.intention,
+          line: person.line,
+          photoId,
+        },
+      ];
+    });
     return { mine: view, waiting: false, items };
   }
 }
