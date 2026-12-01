@@ -84,9 +84,11 @@ export function FlashForm({ action }: FlashFormProps) {
       setPreparing(true);
       try {
         data.set('file', await compressPhoto(file));
-      } catch {
+      } catch (error) {
         setPreparing(false);
-        setLocal(te('notImage'));
+        setLocal(
+          error instanceof Error && error.message === 'Too big' ? te('tooBig') : te('notImage'),
+        );
         return;
       }
       setPreparing(false);

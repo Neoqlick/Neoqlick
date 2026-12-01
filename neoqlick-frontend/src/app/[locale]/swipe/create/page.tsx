@@ -90,7 +90,10 @@ export default async function SwipeCreatePage({
             ),
           })}
         </p>
-        <section className={meStyles.panel} aria-label={t('mine.title')}>
+        <section className={meStyles.panel} aria-labelledby="flash-mine">
+          <h2 id="flash-mine" className="visually-hidden">
+            {t('mine.title')}
+          </h2>
           <MyFlashes
             locale={locale}
             flashes={rows}

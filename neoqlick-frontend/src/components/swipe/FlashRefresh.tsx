@@ -13,7 +13,15 @@ import { MAX_TIMER_MS, REFRESH_EVERY_MS } from '@/lib/swipe-flash';
  * numbers and names of a Flash that is over change at its end and not up to 15 seconds later, also
  * for a tab that was hidden at that moment.
  */
-export function FlashRefresh({ active, endsAt }: { active: boolean; endsAt: number | null }) {
+export function FlashRefresh({
+  active,
+  endsAt,
+  everyMs = REFRESH_EVERY_MS,
+}: {
+  active: boolean;
+  endsAt: number | null;
+  everyMs?: number;
+}) {
   const router = useRouter();
 
   useEffect(() => {
@@ -22,7 +30,7 @@ export function FlashRefresh({ active, endsAt }: { active: boolean; endsAt: numb
     const every = active
       ? window.setInterval(() => {
           if (visible()) router.refresh();
-        }, REFRESH_EVERY_MS)
+        }, everyMs)
       : undefined;
     let atEnd: number | undefined;
     if (endsAt !== null) {
@@ -41,7 +49,7 @@ export function FlashRefresh({ active, endsAt }: { active: boolean; endsAt: numb
       if (atEnd !== undefined) window.clearTimeout(atEnd);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [active, endsAt, router]);
+  }, [active, endsAt, everyMs, router]);
 
   return null;
 }

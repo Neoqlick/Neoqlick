@@ -405,6 +405,12 @@
 }
 
 /* The question before something that cannot be undone: a native details, so it needs no script. */
+.confirmWrap {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
 .confirm {
   min-width: 0;
 }

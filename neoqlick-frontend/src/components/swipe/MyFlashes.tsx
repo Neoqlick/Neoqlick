@@ -7,7 +7,12 @@ import type { FlashViewers, MyFlash } from '@/lib/api/swipe-social';
 import { CONTACT_EMAIL } from '@/lib/brand';
 import { formatDateTime } from '@/lib/format';
 import type { SiteLocale } from '@/i18n/routing';
-import { canDelete, VIEWERS_MAX_PAGES, VIEWERS_PAGE_SIZE } from '@/lib/swipe-flash';
+import {
+  canDelete,
+  REFRESH_EVERY_MS,
+  VIEWERS_MAX_PAGES,
+  VIEWERS_PAGE_SIZE,
+} from '@/lib/swipe-flash';
 import { FlashConfirm } from './FlashConfirm';
 import { FlashRefresh } from './FlashRefresh';
 import styles from './Flash.module.css';
@@ -39,9 +44,15 @@ type MyFlashesProps = {
  */
 export function MyFlashes({ locale, flashes, endsAt, withViewers = true }: MyFlashesProps) {
   const [announcement, setAnnouncement] = useState('');
+  // Space out auto-refresh when a list is expanded past page 1 so polling stays well under the API's 30/min limit.
+  const maxPages = Math.max(1, ...flashes.map((flash) => flash.viewers?.pages ?? 1));
   return (
     <>
-      <FlashRefresh active={withViewers && flashes.some((flash) => flash.live)} endsAt={endsAt} />
+      <FlashRefresh
+        active={withViewers && flashes.some((flash) => flash.live)}
+        endsAt={endsAt}
+        everyMs={REFRESH_EVERY_MS * maxPages}
+      />
       <ul className={styles.list}>
         {flashes.map((flash) => (
           <li key={flash.id}>
@@ -156,23 +167,22 @@ function Viewers({
 }) {
   const t = useTranslations('Swipe.flash.viewers');
   const heading = useRef<HTMLHeadingElement>(null);
-  const items = flash.viewers?.items ?? [];
+  const viewerItems = flash.viewers?.items;
+  const items = viewerItems ?? [];
   const pages = flash.viewers?.pages ?? 1;
-  // The person being blocked, until the list no longer has them.
-  const [blocking, setBlocking] = useState<string | null>(null);
-  const count = useRef(items.length);
+  // The person being blocked, until their ref leaves the list (works even when page 1 refills to 100).
+  const blocking = useRef<{ ref: string; nickname: string } | null>(null);
   // Where the people of the last page asked for start (the first of them takes the anchor).
   const firstOfLast = pages > 1 ? Math.min((pages - 1) * VIEWERS_PAGE_SIZE, items.length - 1) : -1;
 
   useEffect(() => {
-    const was = count.current;
-    count.current = items.length;
-    if (blocking === null || items.length >= was) return;
+    const target = blocking.current;
+    if (!target || viewerItems?.some((viewer) => viewer.ref === target.ref)) return;
     // The row went with the block: the focus has nowhere to be, so it goes to the heading.
-    setBlocking(null);
+    blocking.current = null;
     heading.current?.focus();
-    announce(t('blocked', { name: blocking }));
-  }, [items.length, blocking, announce, t]);
+    announce(t('blocked', { name: target.nickname }));
+  }, [viewerItems, announce, t]);
 
   const total = flash.viewers?.total ?? 0;
   const moreHref = `?more=${encodeURIComponent(flash.id)}&pages=${pages + 1}#${moreAnchor(flash.id)}`;
@@ -214,8 +224,12 @@ function Viewers({
                   pending={t('blocking')}
                   cancel={t('cancel')}
                   action={blockViewerAction.bind(null, locale, flash.id, viewer.ref)}
-                  onSubmit={() => setBlocking(viewer.nickname)}
-                  onError={() => setBlocking(null)}
+                  onSubmit={() => {
+                    blocking.current = { ref: viewer.ref, nickname: viewer.nickname };
+                  }}
+                  onError={() => {
+                    blocking.current = null;
+                  }}
                 />
               </li>
             ))}

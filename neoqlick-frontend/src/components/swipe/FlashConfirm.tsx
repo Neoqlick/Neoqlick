@@ -80,45 +80,48 @@ export function FlashConfirm({
   }, []);
 
   return (
-    <details
-      ref={details}
-      className={styles.confirm}
-      onToggle={(event) => {
-        if (event.currentTarget.open) text.current?.focus();
-      }}
-    >
-      <summary
-        ref={summary}
-        className={buttonClassName({ variant: danger ? 'outline' : 'ghost', size: 'sm' })}
-        aria-label={triggerLabel}
+    <div className={styles.confirmWrap}>
+      <details
+        ref={details}
+        className={styles.confirm}
+        onToggle={(event) => {
+          if (event.currentTarget.open) text.current?.focus();
+        }}
       >
-        {trigger}
-      </summary>
-      <form action={run} onSubmit={onSubmit} className={styles.confirmPanel}>
-        <p ref={text} tabIndex={-1} className={styles.confirmText}>
-          {question}
-        </p>
-        {state.status === 'error' && state.message ? (
-          <Alert tone="error">{state.message}</Alert>
-        ) : null}
-        <div className={styles.row}>
-          <button
-            type="submit"
-            className={buttonClassName({ variant: danger ? 'danger' : 'primary', size: 'sm' })}
-            disabled={isPending}
-            aria-disabled={isPending}
-          >
-            {isPending ? pending : confirm}
-          </button>
-          <button
-            type="button"
-            className={buttonClassName({ variant: 'ghost', size: 'sm' })}
-            onClick={close}
-          >
-            {cancel}
-          </button>
-        </div>
-      </form>
-    </details>
+        <summary
+          ref={summary}
+          className={buttonClassName({ variant: danger ? 'outline' : 'ghost', size: 'sm' })}
+          aria-label={triggerLabel}
+        >
+          {trigger}
+        </summary>
+        <form action={run} onSubmit={onSubmit} className={styles.confirmPanel}>
+          <p ref={text} tabIndex={-1} className={styles.confirmText}>
+            {question}
+          </p>
+          <div className={styles.row}>
+            <button
+              type="submit"
+              className={buttonClassName({ variant: danger ? 'danger' : 'primary', size: 'sm' })}
+              disabled={isPending}
+              aria-disabled={isPending}
+            >
+              {isPending ? pending : confirm}
+            </button>
+            <button
+              type="button"
+              className={buttonClassName({ variant: 'ghost', size: 'sm' })}
+              onClick={close}
+            >
+              {cancel}
+            </button>
+          </div>
+        </form>
+      </details>
+      {/* Rendered outside <details> so an error is visible even without JavaScript. */}
+      {state.status === 'error' && state.message ? (
+        <Alert tone="error">{state.message}</Alert>
+      ) : null}
+    </div>
   );
 }
