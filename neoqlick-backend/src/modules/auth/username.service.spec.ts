@@ -61,6 +61,12 @@ describe('UsernameService', () => {
       expect(await service.problem(ME, 'neoqlick', NOW)).toBeNull();
     });
 
+    it('refuses the address of a page at the root of an app host: a profile is <app host>/<name>', async () => {
+      for (const word of ['map', 'login', 'spots', 'notifications', 'robots', '_next', 'sp_ots']) {
+        expect(await service.problem(null, word, NOW)).toBe('reserved');
+      }
+    });
+
     it('is taken when another account, a Cruising nickname or the 14-day hold has it', async () => {
       repository.taken.mockResolvedValue(true);
       expect(await service.problem(ME, 'pier_fan', NOW)).toBe('taken');
