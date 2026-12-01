@@ -143,10 +143,15 @@ describe('Now: availability and list (e2e)', () => {
       change().then(() => original(...args))) as typeof original);
   };
 
-  async function refusedAfter(who: Person, status: number, change: () => Promise<unknown>) {
+  async function refusedAfter(
+    who: Person,
+    status: number,
+    detail: string,
+    change: () => Promise<unknown>,
+  ) {
     beforeInsert(change);
     const res = await start(who);
-    expect([res.status, res.body.detail]).toEqual([status, res.body.detail]);
+    expect([res.status, res.body.detail]).toEqual([status, detail]);
     expect(await prisma.swipeAvailability.count({ where: { userId: who.id } })).toBe(0);
     return res;
   }
@@ -194,6 +199,33 @@ describe('Now: availability and list (e2e)', () => {
     api(app).patch(`/v1/admin/users/${who.id}`).set(admin.auth).send({ birthYear });
   const yearOf = async (who: Person) =>
     (await prisma.user.findUniqueOrThrow({ where: { id: who.id } })).birthYear;
+
+  const stamp = async (who: Person) =>
+    (
+      await prisma.$queryRaw<
+        { at: Date }[]
+      >`SELECT updated_at AS at FROM swipe_profiles WHERE user_id = ${who.id}::uuid`
+    )[0]!.at.getTime();
+  const suspend = (who: Person, category: string) =>
+    api(app)
+      .post(`/v1/admin/swipe/users/${who.id}/suspend`)
+      .set(admin.auth)
+      .send({ reason: 'Test', duration: '24h', category });
+  const lift = (who: Person) =>
+    api(app).delete(`/v1/admin/swipe/users/${who.id}/suspension`).set(admin.auth);
+  const rowsOf = (who: Person) => prisma.swipeAvailability.count({ where: { userId: who.id } });
+  /** What `PUT /auth/me/username` does: the account row first, the app profiles after a pause. */
+  const naming = (who: Person) =>
+    prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM users WHERE id = ${who.id}::uuid FOR NO KEY UPDATE`;
+        await wait(1800);
+        await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${who.id}::uuid FOR UPDATE`;
+      },
+      { timeout: 20_000 },
+    );
+
+  const cities = (who: Person) => api(app).get('/v1/swipe/now/cities').set(who.auth);
 
   /** A viewer who is on, with `count` people on beside them who fit both ways. */
   async function crowd(count: number, options: Options = {}) {
@@ -330,8 +362,7 @@ describe('Now: availability and list (e2e)', () => {
       const member = await person();
       const invited = await person();
       await prisma.swipeSocialInvite.create({ data: { userId: invited.id, feature: 'NOW' } });
-      const open = (who: Person) =>
-        social.openNowCities({ id: who.id, email: who.email, name: 'x', role: 'CLIENT' });
+      const open = (who: Person) => social.openNowCities({ id: who.id, role: 'CLIENT' });
       const cases: [string, string, boolean, boolean][] = [
         // ceiling, city, member sees it, invited sees it
         ['EVERYONE', 'EVERYONE', true, true],
@@ -654,7 +685,7 @@ describe('Now: availability and list (e2e)', () => {
   describe('what lands while a start is under way', () => {
     it('refuses when the person is suspended in the meantime', async () => {
       const ana = await person();
-      const res = await refusedAfter(ana, 403, () =>
+      const res = await refusedAfter(ana, 403, 'Your account is suspended', () =>
         prisma.swipeProfile.update({
           where: { userId: ana.id },
           data: { suspendedAt: new Date(), suspensionReason: 'test' },
@@ -666,7 +697,7 @@ describe('Now: availability and list (e2e)', () => {
     it('refuses with the generic answer when a MINOR report lands in the meantime', async () => {
       const ana = await person();
       const other = await person();
-      const res = await refusedAfter(ana, 403, () =>
+      const res = await refusedAfter(ana, 403, 'Publishing is not available', () =>
         prisma.swipeReport.create({
           data: { reporterId: other.id, reportedId: ana.id, reason: 'MINOR' },
         }),
@@ -682,13 +713,15 @@ describe('Now: availability and list (e2e)', () => {
       const badge = await person();
       const gone = await person();
       const answers = [
-        await refusedAfter(badge, 403, () =>
+        await refusedAfter(badge, 403, 'Your verification photo must be approved first', () =>
           prisma.adultVerification.update({
             where: { userId: badge.id },
             data: { status: 'NONE' },
           }),
         ),
-        await refusedAfter(gone, 403, () => prisma.user.delete({ where: { id: gone.id } })),
+        await refusedAfter(gone, 403, 'Publishing is not available', () =>
+          prisma.user.delete({ where: { id: gone.id } }),
+        ),
       ];
       expect(answers.map((res) => res.status)).toEqual([403, 403]);
     });
@@ -1071,6 +1104,351 @@ describe('Now: availability and list (e2e)', () => {
         (await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ana.id } })).seeking,
       ).toEqual(['WOMAN']);
     }, 30_000);
+  });
+
+  describe('the review of B9', () => {
+    it('B1: a write of the account row that comes first does not deadlock a change of the filters', async () => {
+      const ana = await person();
+      const writer = naming(ana);
+      await wait(300);
+      const change = api(app).patch('/v1/auth/me/profile').set(ana.auth).send({ gender: 'MAN' });
+      const [done, res] = await Promise.all([writer.then(() => 'done'), change]);
+      expect([done, res.status]).toEqual(['done', 200]);
+    }, 30_000);
+
+    it('B1: the same for the profile of Swipe and for a start meeting the writer', async () => {
+      const ana = await person();
+      const writer = naming(ana);
+      await wait(300);
+      const [done, saved, started] = await Promise.all([
+        writer.then(() => 'done'),
+        profile(ana, { bio: 'hello' }),
+        start(ana),
+      ]);
+      expect([done, saved.status, started.status]).toEqual(['done', 200, 200]);
+    }, 30_000);
+
+    it('B2: leaves updated_at alone when Now starts, stops and the counter job runs', async () => {
+      const ana = await person();
+      const fixed = new Date('2026-01-01T00:00:00.000Z');
+      await prisma.$executeRaw`UPDATE swipe_profiles SET updated_at = ${fixed}::timestamptz WHERE user_id = ${ana.id}::uuid`;
+      expect((await start(ana)).status).toBe(200);
+      const counted = await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ana.id } });
+      expect([counted.nowStartedToday, counted.nowCountSince === null]).toEqual([1, false]);
+      expect(await stamp(ana)).toBe(fixed.getTime());
+      expect((await stop(ana)).status).toBe(204);
+      expect(await stamp(ana)).toBe(fixed.getTime());
+      const old = new Date(Date.now() - 25 * HOUR);
+      await prisma.$executeRaw`UPDATE swipe_profiles SET now_count_since = ${old}::timestamptz WHERE user_id = ${ana.id}::uuid`;
+      await app.get(SwipeNowService).tidy();
+      const cleared = await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ana.id } });
+      expect([cleared.nowStartedToday, cleared.nowCountSince]).toEqual([null, null]);
+      expect(await stamp(ana)).toBe(fixed.getTime());
+    });
+
+    it('B2: a counter job that meets a start that is counting leaves the fresh count', async () => {
+      const ana = await person();
+      await prisma.swipeProfile.update({
+        where: { userId: ana.id },
+        data: { nowStartedToday: 3, nowCountSince: new Date(Date.now() - 25 * HOUR) },
+      });
+      const counting = prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${ana.id}::uuid FOR UPDATE`;
+          await wait(1200);
+          await tx.$executeRaw`UPDATE swipe_profiles SET now_started_today = 1, now_count_since = now() WHERE user_id = ${ana.id}::uuid`;
+        },
+        { timeout: 20_000 },
+      );
+      await wait(300);
+      await Promise.all([counting, app.get(SwipeNowService).tidy()]);
+      const kept = await prisma.swipeProfile.findUniqueOrThrow({ where: { userId: ana.id } });
+      expect([kept.nowStartedToday, kept.nowCountSince === null]).toEqual([1, false]);
+    }, 30_000);
+
+    it('a start waits for the writer of the profile and judges it again: a suspension that commits first refuses', async () => {
+      const ana = await person();
+      const suspending = prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${ana.id}::uuid FOR UPDATE`;
+          await wait(1200);
+          await tx.swipeProfile.update({
+            where: { userId: ana.id },
+            data: { suspendedAt: new Date(), suspensionReason: 'test' },
+          });
+        },
+        { timeout: 20_000 },
+      );
+      await wait(300);
+      const [, res] = await Promise.all([suspending, start(ana)]);
+      expect([res.status, res.body.detail]).toEqual([403, 'Your account is suspended']);
+      expect(await rowsOf(ana)).toBe(0);
+    }, 30_000);
+
+    it('a start and the expiry job meet on the stale row the start is replacing: one live row', async () => {
+      const ana = await person();
+      await prisma.swipeAvailability.create({
+        data: { userId: ana.id, cityId, intention: 'CHAT', expiresAt: new Date(Date.now() - 1000) },
+      });
+      const replacing = prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${ana.id}::uuid FOR UPDATE`;
+          await tx.swipeAvailability.deleteMany({ where: { userId: ana.id } });
+          await wait(1200);
+          await tx.swipeAvailability.create({
+            data: {
+              userId: ana.id,
+              cityId,
+              intention: 'CHAT',
+              expiresAt: new Date(Date.now() + HOUR),
+            },
+          });
+        },
+        { timeout: 20_000 },
+      );
+      await wait(300);
+      await Promise.all([replacing, app.get(SwipeNowService).tidy()]);
+      const left = await prisma.swipeAvailability.findMany({ where: { userId: ana.id } });
+      expect(left.map((row) => row.expiresAt.getTime() > Date.now())).toEqual([true]);
+    }, 30_000);
+
+    it('B3: a suspension of Swipe ends the availability, and lifting it restores nothing', async () => {
+      const ana = await person();
+      const hidden = await person();
+      expect((await start(ana)).status).toBe(200);
+      await on(hidden, { hiddenAt: new Date(), line: 'kept' });
+      expect((await suspend(ana, 'SPAM')).status).toBe(204);
+      expect(await rowsOf(ana)).toBe(0);
+      expect((await suspend(hidden, 'SPAM')).status).toBe(204);
+      expect(await rowsOf(hidden)).toBe(1);
+      expect((await lift(ana)).status).toBe(204);
+      expect(await rowsOf(ana)).toBe(0);
+      expect((await list(ana)).body).toEqual({ mine: null, waiting: false, items: [] });
+    });
+
+    it('B3: a shared suspension ends it too, and lifting it restores nothing', async () => {
+      const ana = await person();
+      expect((await start(ana)).status).toBe(200);
+      expect((await suspend(ana, 'MINOR')).status).toBe(204);
+      expect(await rowsOf(ana)).toBe(0);
+      expect((await lift(ana)).status).toBe(204);
+      expect(await rowsOf(ana)).toBe(0);
+    });
+
+    it('B3: the job deletes the availability of whoever lost standing, and only theirs', async () => {
+      const kept = await person();
+      const badge = await person();
+      const gone = await person();
+      const inactive = await person();
+      const terms = await person();
+      const shared = await person();
+      const hidden = await person({ verified: false });
+      for (const who of [kept, badge, gone, inactive, terms, shared]) await on(who);
+      await on(hidden, { hiddenAt: new Date(), line: 'kept' });
+      await prisma.adultVerification.update({
+        where: { userId: badge.id },
+        data: { status: 'NONE' },
+      });
+      await prisma.adultVerification.delete({ where: { userId: gone.id } });
+      await prisma.user.update({ where: { id: inactive.id }, data: { isActive: false } });
+      await prisma.swipeProfile.update({
+        where: { userId: terms.id },
+        data: { termsVersion: 'old' },
+      });
+      await prisma.adultSuspension.create({
+        data: { userId: shared.id, category: 'MINOR', sourceApp: 'SWIPE', reason: 'test' },
+      });
+      await app.get(SwipeNowService).tidy();
+      const left = await Promise.all(
+        [kept, badge, gone, inactive, terms, shared, hidden].map(rowsOf),
+      );
+      expect(left).toEqual([1, 0, 0, 0, 0, 0, 1]);
+      // Standing back restores nothing.
+      await prisma.adultVerification.create({
+        data: { userId: gone.id, status: 'APPROVED', sourceApp: 'SWIPE', decidedAt: new Date() },
+      });
+      await app.get(SwipeNowService).tidy();
+      expect(await rowsOf(gone)).toBe(0);
+    });
+
+    it('B3: a suspension that has ended or been lifted is not one: nothing ends, and they are listed', async () => {
+      const { viewer, others } = await crowd(5);
+      const ended = new Date(Date.now() - HOUR);
+      await prisma.adultSuspension.create({
+        data: {
+          userId: others[0]!.id,
+          category: 'MINOR',
+          sourceApp: 'SWIPE',
+          reason: 'test',
+          until: ended,
+        },
+      });
+      await prisma.adultSuspension.create({
+        data: {
+          userId: others[1]!.id,
+          category: 'MINOR',
+          sourceApp: 'SWIPE',
+          reason: 'test',
+          liftedAt: new Date(),
+        },
+      });
+      await prisma.swipeProfile.update({
+        where: { userId: others[2]!.id },
+        data: { suspendedAt: new Date(Date.now() - 2 * HOUR), suspendedUntil: ended },
+      });
+      await app.get(SwipeNowService).tidy();
+      expect(await prisma.swipeAvailability.count({ where: { cityId } })).toBe(6);
+      const res = await list(viewer);
+      expect([res.body.waiting, res.body.items.length]).toEqual([false, 5]);
+    });
+
+    it('B4: exports only an availability that is still on, and the two counters', async () => {
+      const ana = await person();
+      await prisma.swipeAvailability.create({
+        data: { userId: ana.id, cityId, intention: 'CHAT', expiresAt: new Date(Date.now() - 1000) },
+      });
+      const since = new Date(Date.now() - HOUR);
+      await prisma.swipeProfile.update({
+        where: { userId: ana.id },
+        data: { nowStartedToday: 2, nowCountSince: since },
+      });
+      const res = await api(app).get('/v1/auth/me/export').set(ana.auth);
+      expect(res.status).toBe(200);
+      expect(res.body.swipe.availability).toBeNull();
+      expect(res.body.swipe.profile).toMatchObject({
+        nowStartedToday: 2,
+        nowCountSince: since.toISOString(),
+      });
+    });
+
+    it('S3: a person with a MINOR report open is not listed to others, or counted', async () => {
+      const { viewer, others } = await crowd(5);
+      expect((await list(viewer)).body.items).toHaveLength(5);
+      await prisma.swipeReport.create({
+        data: { reporterId: viewer.id, reportedId: others[0]!.id, reason: 'MINOR' },
+      });
+      const res = await list(viewer);
+      expect([res.body.waiting, res.body.items]).toEqual([true, []]);
+      // After the 24 hours of the precaution the report no longer hides them (O7).
+      await prisma.swipeReport.updateMany({
+        where: { reportedId: others[0]!.id },
+        data: { createdAt: new Date(Date.now() - 25 * HOUR) },
+      });
+      expect((await list(viewer)).body.items).toHaveLength(5);
+    });
+
+    it('S4: says Now, not Flash, to a person without a live photo', async () => {
+      const res = await start(await person({ photo: 'NONE' }));
+      expect([res.status, res.body.detail]).toEqual([
+        403,
+        'You need a live photo on your profile to use Now',
+      ]);
+    });
+
+    it('S5: the cities answer the entry gate: 409 not entered, 403 suspended, 200 otherwise', async () => {
+      expect((await cities(await person({ entered: false }))).status).toBe(409);
+      expect((await cities(await person({ suspended: true }))).status).toBe(403);
+      expect((await cities(await person())).status).toBe(200);
+    });
+
+    it('S6: with the city, the ceiling or the feature off, nobody gets NOW_ACTIVE', async () => {
+      const ana = await person();
+      await on(ana);
+      const seek = (value: string[]) => profile(ana, { seeking: value });
+      expect((await seek(['WOMAN'])).status).toBe(409);
+      await setStages('EVERYONE', 'OFF');
+      expect((await seek(['WOMAN'])).status).toBe(200);
+      await setStages('OFF', 'EVERYONE');
+      expect((await seek([])).status).toBe(200);
+      await setStages('TEAM', 'EVERYONE');
+      expect((await seek(['WOMAN'])).status).toBe(200);
+      await setStages('EVERYONE', 'EVERYONE');
+      expect((await seek([])).status).toBe(409);
+      // As shipped (Now not ready): the row is there and the lock does nothing.
+      const shipped = await api(off)
+        .put('/v1/swipe/profile')
+        .set(ana.auth)
+        .send({
+          gender: 'MAN',
+          seeking: ['MAN'],
+          interests: [],
+          ageMin: 18,
+          ageMax: 99,
+          sameCountry: false,
+          country: 'ES',
+        });
+      expect(shipped.status).toBe(200);
+      const account = await api(off)
+        .patch('/v1/auth/me/profile')
+        .set(ana.auth)
+        .send({ gender: 'WOMAN' });
+      expect(account.status).toBe(200);
+    });
+
+    it('S6: with Now off the profile writes take no lock and cost no query more than before', async () => {
+      const ana = await person();
+      const repository = off.get(SwipeNowRepository);
+      const locked = vi.spyOn(repository, 'lockOn');
+      const written = vi.spyOn(repository, 'updateProfile');
+      const account = await api(off)
+        .patch('/v1/auth/me/profile')
+        .set(ana.auth)
+        .send({ gender: 'WOMAN' });
+      const shared = await api(off)
+        .put('/v1/swipe/profile')
+        .set(ana.auth)
+        .send({ gender: 'WOMAN', seeking: [], interests: [], ageMin: 18, ageMax: 99 });
+      expect([account.status, shared.status]).toEqual([200, 200]);
+      expect(locked).not.toHaveBeenCalled();
+      // The profile's own write has no guard: the single update it was before Now.
+      expect(written.mock.calls.map((call) => call.length)).toEqual([2]);
+    });
+
+    it('S8: sending the account value is a change when Swipe mirrors another one', async () => {
+      const ana = await person();
+      await on(ana);
+      await prisma.swipeProfile.update({ where: { userId: ana.id }, data: { gender: 'WOMAN' } });
+      const res = await api(app).patch('/v1/auth/me/profile').set(ana.auth).send({ gender: 'MAN' });
+      expect([res.status, res.body.code]).toEqual([409, 'NOW_ACTIVE']);
+    });
+
+    it('S14: the completion page is under the lock too, for a member who is on without a confirmed age', async () => {
+      const ana = await person();
+      await prisma.user.update({ where: { id: ana.id }, data: { adultConfirmedAt: null } });
+      await on(ana);
+      const year = new Date().getUTCFullYear() - 40;
+      const res = await api(app)
+        .put('/v1/auth/me/completion')
+        .set(ana.auth)
+        .send({ birthDate: `${year}-06-15` });
+      expect([res.status, res.body.code]).toEqual([409, 'NOW_ACTIVE']);
+      expect((await prisma.user.findUniqueOrThrow({ where: { id: ana.id } })).birthYear).toBe(1990);
+    });
+
+    it('S11: reads the photos of the cards it keeps, not of everyone it counted', async () => {
+      const { viewer } = await crowd(34);
+      const photos = vi.spyOn(app.get(SwipeNowRepository), 'photosOf');
+      const res = await list(viewer);
+      expect(res.body.items).toHaveLength(30);
+      expect(photos).toHaveBeenCalledTimes(1);
+      expect(photos.mock.calls[0]![0]).toHaveLength(30);
+      expect(
+        res.body.items.every((card: { photoId: unknown }) => typeof card.photoId === 'string'),
+      ).toBe(true);
+    }, 60_000);
+
+    it('S12: leaves out a card whose photo went in between, and never shows one without', async () => {
+      const { viewer } = await crowd(6);
+      const repository = app.get(SwipeNowRepository);
+      const original = repository.photosOf.bind(repository);
+      vi.spyOn(repository, 'photosOf').mockImplementationOnce(async (ids) => {
+        const found = await original(ids);
+        found.delete(ids[0]!);
+        return found;
+      });
+      const res = await list(viewer);
+      expect([res.body.waiting, res.body.items.length]).toEqual([false, 5]);
+    });
   });
 
   describe('the account', () => {

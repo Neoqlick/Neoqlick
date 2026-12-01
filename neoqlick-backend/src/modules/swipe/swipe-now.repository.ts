@@ -1,16 +1,28 @@
-import { ConflictException, Injectable, type OnModuleInit } from '@nestjs/common';
-import type { Prisma, SwipeAvailability } from '../../generated/prisma/client.js';
+import { Injectable } from '@nestjs/common';
+import type {
+  Prisma,
+  Role,
+  SwipeAvailability,
+  SwipeProfile,
+} from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import type { ProfileChanges, ProfileLock } from '../auth/profile-lock.js';
-import { ProfileLocks } from '../auth/profile-lock.js';
-import { SwipeFlashRepository, type AuthorState } from './swipe-flash.repository.js';
+import { activeWhere } from '../adult/adult.repository.js';
+import {
+  SwipeFlashRepository,
+  minorOpenWhere,
+  type AuthorState,
+} from './swipe-flash.repository.js';
 import {
   NOW_CITY_READ_MAX,
   startsToday,
+  type LockedFilters,
   type NowFilters,
   type NowIntention,
 } from './swipe-now.rules.js';
+import { notSuspended } from './swipe.repository.js';
 import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
+
+type Db = PrismaService | Prisma.TransactionClient;
 
 export interface NewAvailability {
   userId: string;
@@ -27,7 +39,7 @@ export type StartResult<R> =
   | { blocked: 'ON' | 'HIDDEN' }
   | { limit: true };
 
-/** A person who is on in a city, with what the list needs to judge and show them. */
+/** A person who is on in a city, with what the list needs to judge them (no photo yet). */
 export interface PersonOn {
   availabilityId: string;
   userId: string;
@@ -35,90 +47,70 @@ export interface PersonOn {
   line: string | null;
   nickname: string;
   filters: NowFilters;
-  photoId: string | null;
 }
 
-const asList = (value: unknown): string[] | undefined =>
-  Array.isArray(value) ? (value as string[]) : undefined;
+/** What the lock of the filters found: the account's role, filters and the availability that is on. */
+export interface LockedOn extends LockedFilters {
+  role: Role;
+  cityId: string;
+}
 
-const sameSet = (a: readonly string[], b: readonly string[]) =>
-  a.length === b.length && a.every((item) => b.includes(item));
-
-/** Now's tables, and the lock that stops filters changing while a person is on. */
+/** Now's tables. The rule of the filters' lock is the service's; this takes the locks and reads. */
 @Injectable()
-export class SwipeNowRepository implements ProfileLock, OnModuleInit {
+export class SwipeNowRepository {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly locks: ProfileLocks,
     private readonly flash: SwipeFlashRepository,
   ) {}
-
-  onModuleInit(): void {
-    this.locks.register(this);
-  }
 
   // ---- The lock of the filters (Now rule 10) ----------------------------------------------------
 
   /**
-   * Refuses (409 `NOW_ACTIVE`) a change of the person's gender, `seeking`, age range, country or
-   * "only my country" while their availability is on; the same value passes. The account row is
-   * locked first, then the profile row, then the availability is read: the order of a start. The
-   * team's correction of an age (`byTeam`) passes instead and ends the availability.
+   * Takes the locks of a change of the person's filters in the one order of 6.2.1.5, with the
+   * strength every writer of the account row has: `users` `FOR NO KEY UPDATE` from the first touch
+   * (the write that follows needs that strength, so nothing upgrades while it holds the profile),
+   * then `swipe_profiles` `FOR UPDATE`, then reads the availability that is on. Null when the
+   * person is not on: no account, no profile, none, ended, or hidden by the team.
    */
-  async assertUnlocked(
-    tx: Prisma.TransactionClient,
-    userId: string,
-    changes: ProfileChanges,
-  ): Promise<void> {
-    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR KEY SHARE`;
+  async lockOn(tx: Prisma.TransactionClient, userId: string): Promise<LockedOn | null> {
+    const account = await tx.$queryRaw<
+      { role: Role }[]
+    >`SELECT role::text AS role FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
+    if (account.length === 0) return null;
     const locked = await tx.$queryRaw<
       { user_id: string }[]
     >`SELECT user_id FROM swipe_profiles WHERE user_id = ${userId}::uuid FOR UPDATE`;
-    if (locked.length === 0) return;
-    const now = new Date();
+    if (locked.length === 0) return null;
     const on = await tx.swipeAvailability.findFirst({
-      where: { userId, expiresAt: { gt: now }, hiddenAt: null },
-      select: { id: true },
+      where: { userId, expiresAt: { gt: new Date() }, hiddenAt: null },
+      select: { cityId: true },
     });
-    if (!on) return;
-    const [user, profile] = await Promise.all([
-      tx.user.findUnique({
-        where: { id: userId },
-        select: { gender: true, country: true, birthYear: true },
-      }),
-      tx.swipeProfile.findUnique({ where: { userId } }),
-    ]);
-    const differs =
-      (changes.gender !== undefined && changes.gender !== (user?.gender ?? null)) ||
-      (changes.country !== undefined && changes.country !== (user?.country ?? null)) ||
-      (changes.birthYear !== undefined && changes.birthYear !== (user?.birthYear ?? null)) ||
-      (changes.seeking !== undefined && !sameSet(changes.seeking, profile?.seeking ?? [])) ||
-      (changes.ageMin !== undefined && changes.ageMin !== profile?.ageMin) ||
-      (changes.ageMax !== undefined && changes.ageMax !== profile?.ageMax) ||
-      (changes.sameCountry !== undefined && changes.sameCountry !== profile?.sameCountry);
-    if (differs && changes.byTeam) {
-      // The team's correction is not the member's probing: it goes through, and what the member
-      // shows changed, so the availability ends with it (a row the team hid is not read here).
-      await tx.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
-      return;
-    }
-    if (differs) {
-      throw new ConflictException({
-        detail: 'Stop Now first: your filters cannot change while it is on',
-        code: 'NOW_ACTIVE',
-      });
-    }
+    if (!on) return null;
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: { gender: true, country: true, birthYear: true },
+    });
+    const profile = await tx.swipeProfile.findUnique({ where: { userId } });
+    return { role: account[0]!.role, cityId: on.cityId, user, profile };
   }
 
-  /** `PUT /swipe/profile`: the profile's own fields, written under the same lock. */
-  updateProfileGuarded(userId: string, data: Prisma.SwipeProfileUncheckedUpdateInput) {
+  /** Ends the availability that is on; one the team hid is left as it is. */
+  async endMine(db: Db, userId: string): Promise<void> {
+    await db.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
+  }
+
+  /**
+   * The profile's own write. With a `guard` it runs in one transaction after the guard has taken
+   * the locks; without one (Now is off) it is the single update it was before Now existed.
+   */
+  updateProfile(
+    userId: string,
+    data: Prisma.SwipeProfileUncheckedUpdateInput,
+    guard?: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<SwipeProfile> {
+    if (!guard) return this.prisma.swipeProfile.update({ where: { userId }, data });
     return this.prisma.$transaction(async (tx) => {
-      await this.assertUnlocked(tx, userId, {
-        seeking: asList(data.seeking),
-        ageMin: typeof data.ageMin === 'number' ? data.ageMin : undefined,
-        ageMax: typeof data.ageMax === 'number' ? data.ageMax : undefined,
-        sameCountry: typeof data.sameCountry === 'boolean' ? data.sameCountry : undefined,
-      });
+      await guard(tx);
       return tx.swipeProfile.update({ where: { userId }, data });
     });
   }
@@ -128,6 +120,7 @@ export class SwipeNowRepository implements ProfileLock, OnModuleInit {
   /**
    * Starts Now in one transaction (6.2.1.5): the account row, then the profile row, then the
    * checks again with the time of the lock, the stale row deleted, the day's count and the insert.
+   * The account row is only read (`FOR KEY SHARE`): a start never writes it.
    */
   async start<R>(
     input: NewAvailability,
@@ -155,10 +148,12 @@ export class SwipeNowRepository implements ProfileLock, OnModuleInit {
         now,
       );
       if (today.count >= perDay) return { limit: true as const };
-      await tx.swipeProfile.update({
-        where: { userId: input.userId },
-        data: { nowStartedToday: today.count + 1, nowCountSince: today.since ?? now },
-      });
+      // Raw on purpose: the ORM would also write `updated_at`, and a profile nobody edits would
+      // keep, for good, a time that says when Now was last used (6.2.1.1 rule 3).
+      await tx.$executeRaw`UPDATE swipe_profiles
+        SET now_started_today = ${today.count + 1},
+            now_count_since = ${today.since ?? now}::timestamptz
+        WHERE user_id = ${input.userId}::uuid`;
       const availability = await tx.swipeAvailability.create({
         data: {
           userId: input.userId,
@@ -176,7 +171,8 @@ export class SwipeNowRepository implements ProfileLock, OnModuleInit {
   /**
    * Stops Now: the row goes, unless the team hid it: then only the line is blanked. Each statement
    * decides on the row as it stands when it runs (a row the job deleted or the team hid in
-   * between is judged again), so any interleaving ends right and it never throws.
+   * between is judged again). Today the row has no choices of its own to cascade; B10 must
+   * delete them in a fixed order or retry on a deadlock (note in 6.2.1.16).
    */
   async stop(userId: string): Promise<void> {
     await this.prisma.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
@@ -193,6 +189,11 @@ export class SwipeNowRepository implements ProfileLock, OnModuleInit {
     return this.prisma.swipeAvailability.findFirst({
       where: { userId, expiresAt: { gt: now } },
     });
+  }
+
+  /** The person's Swipe profile, for the entry gate. */
+  profile(userId: string): Promise<SwipeProfile | null> {
+    return this.prisma.swipeProfile.findUnique({ where: { userId } });
   }
 
   async cities(ids: string[]) {
@@ -229,9 +230,11 @@ export class SwipeNowRepository implements ProfileLock, OnModuleInit {
   }
 
   /**
-   * The people on in a city, in good standing and not blocked either way with the viewer, with
-   * their filters. Whether they fit is decided by the caller. An availability that has ended
-   * is never read, whether or not the job has deleted it.
+   * The people on in a city, in good standing, with no open MINOR report about them and not
+   * blocked either way with the viewer, with their filters. Whether they fit is decided by the
+   * caller. An availability that has ended is never read, whether or not the job has deleted it.
+   * At most `NOW_CITY_READ_MAX` rows, by id; no photo is read here (the caller asks for the cards
+   * it keeps) and only the columns of the filters.
    */
   async peopleOn(cityId: string, viewerId: string, now: Date): Promise<PersonOn[]> {
     const rows = await this.prisma.swipeAvailability.findMany({
@@ -243,17 +246,17 @@ export class SwipeNowRepository implements ProfileLock, OnModuleInit {
         user: {
           isActive: true,
           adultVerification: { is: { status: 'APPROVED' } },
-          adultSuspensions: {
-            none: { liftedAt: null, OR: [{ until: null }, { until: { gt: now } }] },
-          },
+          adultSuspensions: { none: activeWhere(now) },
           swipeBlocksMade: { none: { blockedId: viewerId } },
           swipeBlocksGot: { none: { blockerId: viewerId } },
           swipePhotos: { some: { status: 'LIVE', inAlbum: false } },
+          // The open MINOR report that also stops them starting or reading the list (O7).
+          swipeReportsGot: { none: minorOpenWhere(now) },
           swipeProfile: {
             is: {
               termsVersion: SWIPE_TERMS_VERSION,
               nickname: { not: null },
-              OR: [{ suspendedAt: null }, { suspendedUntil: { lt: now } }],
+              ...notSuspended(now),
             },
           },
         },
@@ -267,12 +270,17 @@ export class SwipeNowRepository implements ProfileLock, OnModuleInit {
         line: true,
         user: {
           select: {
-            swipeProfile: true,
-            swipePhotos: {
-              where: { status: 'LIVE', inAlbum: false },
-              orderBy: { createdAt: 'asc' },
-              take: 1,
-              select: { id: true },
+            swipeProfile: {
+              select: {
+                nickname: true,
+                gender: true,
+                seeking: true,
+                ageMin: true,
+                ageMax: true,
+                sameCountry: true,
+                country: true,
+                birthYear: true,
+              },
             },
           },
         },
@@ -289,10 +297,21 @@ export class SwipeNowRepository implements ProfileLock, OnModuleInit {
           line: row.line,
           nickname: profile.nickname,
           filters: this.toFilters(profile),
-          photoId: row.user.swipePhotos[0]?.id ?? null,
         },
       ];
     });
+  }
+
+  /** The first LIVE public photo of each of these people, by owner (a person without one is absent). */
+  async photosOf(userIds: string[]): Promise<Map<string, string>> {
+    if (userIds.length === 0) return new Map();
+    const rows = await this.prisma.swipePhoto.findMany({
+      where: { ownerId: { in: userIds }, status: 'LIVE', inAlbum: false },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      distinct: ['ownerId'],
+      select: { id: true, ownerId: true },
+    });
+    return new Map(rows.map((row) => [row.ownerId, row.id]));
   }
 
   /** The cards the viewer already answered in this activation. */
@@ -322,12 +341,46 @@ export class SwipeNowRepository implements ProfileLock, OnModuleInit {
     return count;
   }
 
-  /** Nulls the start counters that are over 24 hours old: a counter, not a history. */
-  async clearOldCounters(before: Date): Promise<number> {
-    const { count } = await this.prisma.swipeProfile.updateMany({
-      where: { nowCountSince: { lt: before } },
-      data: { nowStartedToday: null, nowCountSince: null },
+  /**
+   * Deletes the availabilities of people who have lost good standing (6.2.1.1 rule 3): an inactive
+   * account, terms not accepted or no nickname, no approved verification, or a suspension in
+   * force, Swipe's or shared. One statement, so a start that commits after it is not touched. A
+   * row the team hid is left alone (it stops a restart until its end).
+   */
+  async deleteLostStanding(now: Date): Promise<number> {
+    const { count } = await this.prisma.swipeAvailability.deleteMany({
+      where: {
+        hiddenAt: null,
+        user: {
+          OR: [
+            { isActive: false },
+            { adultVerification: { is: null } },
+            { adultVerification: { is: { status: { not: 'APPROVED' } } } },
+            { adultSuspensions: { some: activeWhere(now) } },
+            { swipeProfile: { is: null } },
+            {
+              swipeProfile: {
+                is: {
+                  OR: [
+                    { termsVersion: { not: SWIPE_TERMS_VERSION } },
+                    { nickname: null },
+                    { NOT: notSuspended(now) },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      },
     });
     return count;
+  }
+
+  /** Nulls the start counters that are over 24 hours old: a counter, not a history. */
+  async clearOldCounters(before: Date): Promise<number> {
+    // Raw for the same reason as the count: `updated_at` must not say that Now was used.
+    return this.prisma.$executeRaw`UPDATE swipe_profiles
+      SET now_started_today = NULL, now_count_since = NULL
+      WHERE now_count_since < ${before}::timestamptz`;
   }
 }

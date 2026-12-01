@@ -8,17 +8,27 @@ describe('Now: the timers', () => {
   const start = new Date('2026-12-01T10:00:00.000Z');
   let repository: {
     deleteEnded: ReturnType<typeof vi.fn>;
+    deleteLostStanding: ReturnType<typeof vi.fn>;
     clearOldCounters: ReturnType<typeof vi.fn>;
   };
 
   const build = (isTest: boolean) =>
-    new SwipeNowService(repository as never, {} as never, {} as never, { isTest } as never);
+    new SwipeNowService(
+      repository as never,
+      {} as never,
+      {} as never,
+      { isTest } as never,
+      {
+        register: vi.fn(),
+      } as never,
+    );
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(start);
     repository = {
       deleteEnded: vi.fn().mockResolvedValue(0),
+      deleteLostStanding: vi.fn().mockResolvedValue(0),
       clearOldCounters: vi.fn().mockResolvedValue(0),
     };
   });
@@ -46,6 +56,17 @@ describe('Now: the timers', () => {
     expect(repository.deleteEnded).toHaveBeenLastCalledWith(new Date(start.getTime() + MINUTE));
     await vi.advanceTimersByTimeAsync(2 * MINUTE);
     expect(repository.deleteEnded).toHaveBeenCalledTimes(3);
+    service.onModuleDestroy();
+  });
+
+  it('deletes the availabilities of people who lost standing in the same run, with its time', async () => {
+    const service = build(false);
+    service.onApplicationBootstrap();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(repository.deleteLostStanding).toHaveBeenCalledTimes(1);
+    expect(repository.deleteLostStanding).toHaveBeenLastCalledWith(
+      new Date(start.getTime() + MINUTE),
+    );
     service.onModuleDestroy();
   });
 
