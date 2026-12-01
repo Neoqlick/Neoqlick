@@ -5,8 +5,8 @@ import { SWIPE_TERMS_VERSION } from './swipe-terms';
 const OWNER = { name: 'Owner Name', taxId: 'X1234567Z', address: 'Calle 1, Madrid' };
 
 describe('Swipe terms version', () => {
-  it("is the API's new version, the one of the rules without a prior review", () => {
-    expect(SWIPE_TERMS_VERSION).toBe('2026-12-01.1');
+  it("is the API's new version, the one of the age and the country on a profile", () => {
+    expect(SWIPE_TERMS_VERSION).toBe('2026-12-01.2');
   });
 
   it('is dated the same day the legal texts show as their last update', () => {

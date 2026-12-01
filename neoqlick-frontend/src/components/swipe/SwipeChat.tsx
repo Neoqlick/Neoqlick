@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import type { SwipeMessage } from '@/lib/api/swipe';
+import { swipeProfileHref } from '@/lib/swipe-profile';
 import { mergeMessages, POLL_MS, SAFE_CHAT_MESSAGES } from './logic';
 import { ReportForm } from './ReportForm';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
@@ -121,7 +122,12 @@ export function SwipeChat({
       <div className={styles.chatHeader}>
         <div>
           <h1 className={styles.chatTitle}>
-            {nickname}
+            {nickname ? (
+              // A plain link, never prefetched: opening a profile is the person's own act.
+              <a href={swipeProfileHref(locale, nickname)} className={styles.nameLink}>
+                {nickname}
+              </a>
+            ) : null}
             {verified ? <VerifiedBadge label={tv('verified')} /> : null}
           </h1>
           {bio ? <p className={styles.hint}>{bio}</p> : null}

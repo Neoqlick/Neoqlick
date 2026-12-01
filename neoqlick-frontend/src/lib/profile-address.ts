@@ -8,7 +8,10 @@
 import { localeOf } from './locales';
 
 /** The apps that have a profile address, and the route (under `/{locale}/<app>/`) that shows it. */
-export const PROFILE_ROUTES: Readonly<Record<string, string | undefined>> = { cruising: 'members' };
+export const PROFILE_ROUTES: Readonly<Record<string, string | undefined>> = {
+  cruising: 'members',
+  swipe: 'people',
+};
 
 /** The names a profile address can have: Cruising's pattern, in either case (it is lower-cased). */
 export const PROFILE_NAME = /^[A-Za-z0-9_]{3,20}$/;
