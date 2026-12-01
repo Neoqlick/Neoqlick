@@ -816,11 +816,17 @@ model SwipeMessage {
   senderId  String   @map("sender_id") @db.Uuid
   text      String   @db.VarChar(1000)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The Flash this message answers (design flash-v3, 3.3); null once that row is gone.
+  flashId    String? @map("flash_id") @db.Uuid
+  /// Stays true after the Flash row is gone: the chat still says "Reply to a Flash".
+  flashReply Boolean @default(false) @map("flash_reply")
 
-  match  SwipeMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  sender User       @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  match  SwipeMatch  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender User        @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  flash  SwipeFlash? @relation(fields: [flashId], references: [id], onDelete: SetNull)
 
   @@index([matchId, createdAt])
+  @@index([flashId])
   @@map("swipe_messages")
 }
 
@@ -964,6 +970,7 @@ model SwipeFlash {
   takedowns   SwipeTakedown[]
   views       SwipeFlashView[]
   reactions   SwipeFlashReaction[]
+  replies     SwipeMessage[]
 
   @@index([status, expiresAt])
   @@index([status, fileKeepUntil])

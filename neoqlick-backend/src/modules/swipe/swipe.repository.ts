@@ -5,6 +5,7 @@ import type {
   Prisma,
   SwipeGender,
   SwipeMatch,
+  SwipeMessage,
   SwipePhoto,
   SwipePhotoStatus,
   SwipeProfile,
@@ -36,6 +37,9 @@ import {
 import { CARD_PHOTOS, PASS_RETURNS_MS, SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** What the Flash half of a reply found under the locks (`SwipeFlashViewRepository.replyVerdict`). */
+export type FlashVerdict = 'OK' | 'GONE' | 'UNAVAILABLE';
 
 const personSelect = { id: true, name: true, email: true } as const;
 
@@ -866,22 +870,42 @@ export class SwipeRepository implements AdultAppStore {
    * Adds a message; null when the match is gone or one of the two blocked the other, checked under
    * the pair's lock so a message never lands after a block (architecture 7).
    */
-  async addMessage(match: SwipeMatch, senderId: string, text: string, now: Date) {
+  async addMessage(
+    match: SwipeMatch,
+    senderId: string,
+    text: string,
+    now: Date,
+    reply?: { flashId: string; check: (tx: Prisma.TransactionClient) => Promise<FlashVerdict> },
+  ): Promise<SwipeMessage | null | 'FLASH_UNAVAILABLE'> {
     const readField = match.userAId === senderId ? { readAAt: now } : { readBAt: now };
-    return this.prisma.$transaction(async (tx) => {
-      await lockPair(tx, match.userAId, match.userBId);
-      if (await this.isBlockedEitherWay(match.userAId, match.userBId, tx)) return null;
-      const alive = await tx.swipeMatch.count({ where: { id: match.id } });
-      if (alive === 0) return null;
-      const message = await tx.swipeMessage.create({
-        data: { matchId: match.id, senderId, text, createdAt: now },
-      });
-      await tx.swipeMatch.update({
-        where: { id: match.id },
-        data: { lastMessageAt: now, ...readField },
-      });
-      return message;
-    });
+    return this.prisma.$transaction(
+      async (tx) => {
+        await lockPair(tx, match.userAId, match.userBId);
+        // A reply to a Flash takes the rest of its locks (the accounts, the Flash) right after the
+        // pair's, and everything below is read under them (architecture 6.2.1.5).
+        const verdict = reply ? await reply.check(tx) : 'OK';
+        if (verdict === 'GONE') return null;
+        if (await this.isBlockedEitherWay(match.userAId, match.userBId, tx)) return null;
+        const alive = await tx.swipeMatch.count({ where: { id: match.id } });
+        if (alive === 0) return null;
+        if (verdict === 'UNAVAILABLE') return 'FLASH_UNAVAILABLE';
+        const message = await tx.swipeMessage.create({
+          data: {
+            matchId: match.id,
+            senderId,
+            text,
+            createdAt: now,
+            ...(reply ? { flashId: reply.flashId, flashReply: true } : {}),
+          },
+        });
+        await tx.swipeMatch.update({
+          where: { id: match.id },
+          data: { lastMessageAt: now, ...readField },
+        });
+        return message;
+      },
+      { maxWait: 10_000, timeout: 15_000 },
+    );
   }
 
   /** Messages each person has sent in a match. */

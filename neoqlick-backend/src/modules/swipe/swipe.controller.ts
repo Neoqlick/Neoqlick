@@ -521,12 +521,16 @@ export class SwipeController {
 
   @Post('matches/:id/messages')
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  sendMessage(
+  async sendMessage(
     @CurrentUser() user: AuthUser,
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: messageSchema }) body: MessageInput,
   ): Promise<MessageView> {
-    return this.swipe.sendMessage(user.id, params.id, body.text);
+    // Flash closed to this person: a reply to one is the one 409 of every Flash reply (the service).
+    const reply = body.flashId
+      ? { flashId: body.flashId, flashOn: await this.social.isOn('FLASH', user) }
+      : undefined;
+    return this.swipe.sendMessage(user.id, params.id, body.text, new Date(), reply);
   }
 
   @Delete('matches/:id')

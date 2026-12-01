@@ -191,7 +191,11 @@ export const voteSchema = z.object({
 });
 export type VoteInput = z.infer<typeof voteSchema>;
 
-export const messageSchema = z.object({ text: z.string().trim().min(1).max(1000) });
+/** `flashId`: the partner's Flash this message answers (design flash-v3, 3.3); absent for any other. */
+export const messageSchema = z.object({
+  text: z.string().trim().min(1).max(1000),
+  flashId: z.uuid().optional(),
+});
 export type MessageInput = z.infer<typeof messageSchema>;
 
 export const messagesQuerySchema = z.object({ after: z.iso.datetime({ offset: true }).optional() });
