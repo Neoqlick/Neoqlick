@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { configureApp } from '../src/app.setup.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
+import { AdultEvents } from '../src/modules/adult/adult-events.js';
 import { AdultSafetyService } from '../src/modules/adult/adult-safety.service.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
@@ -779,5 +780,72 @@ describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
         ).toBe(0);
       },
     );
+  });
+
+  describe('a person who went while a block was being made', () => {
+    it('Swipe answers the own 404 of its page, and a call or chat in progress still ends', async () => {
+      const blocker = await member('Kai');
+      const target = await member('Lou');
+      const [userAId, userBId] =
+        blocker.id < target.id ? [blocker.id, target.id] : [target.id, blocker.id];
+      const match = await prisma.swipeMatch.create({ data: { userAId, userBId } });
+      const heard: Array<{ a: string; b: string }> = [];
+      const subscription = app.get(AdultEvents).blocked.subscribe((event) => heard.push(event));
+      // The account is being deleted: its rows are locked, not yet gone.
+      const deletion = heldTransaction(async (tx) => {
+        await tx.user.delete({ where: { id: target.id } });
+      });
+      await deletion.written;
+      const asking = request(server())
+        .post('/v1/swipe/people/block')
+        .set(blocker.auth)
+        .send({ matchId: match.id })
+        .then((res) => res);
+      const answered = Promise.allSettled([asking]);
+      await until(async () => (await waiting()) >= 1, 'the block to wait for the deletion');
+      deletion.commit();
+      await deletion.run;
+      const [settled] = await answered;
+      subscription.unsubscribe();
+      expect(settled).toMatchObject({ status: 'fulfilled', value: { status: 404 } });
+      expect((settled as PromiseFulfilledResult<request.Response>).value.body.detail).toBe(
+        'Person not found',
+      );
+      expect(heard).toEqual([{ a: blocker.id, b: target.id, sourceApp: 'SWIPE' }]);
+    });
+  });
+
+  describe('a block with no row in Cruising', () => {
+    it('is lifted by the current name, 204 as before', async () => {
+      const blocker = await member('Mia');
+      const target = await member('Ned');
+      for (const table of [prisma.swipeBlock, prisma.videochatBlock] as const) {
+        await (table as typeof prisma.swipeBlock).create({
+          data: { blockerId: blocker.id, blockedId: target.id, sourceApp: 'SWIPE' },
+        });
+      }
+      await request(server())
+        .delete(`/v1/cruising/blocks/${target.name}`)
+        .set(blocker.auth)
+        .expect(204);
+      expect(await prisma.swipeBlock.count({ where: { blockerId: blocker.id } })).toBe(0);
+      expect(await prisma.videochatBlock.count({ where: { blockerId: blocker.id } })).toBe(0);
+      // Nothing to lift: still a 404.
+      await request(server())
+        .delete(`/v1/cruising/blocks/${target.name}`)
+        .set(blocker.auth)
+        .expect(404);
+    });
+  });
+
+  describe('a long name', () => {
+    it('a 40-character Videochat name is kept at 30 and the block is made', async () => {
+      const blocker = await member('Oli');
+      const long = 'v'.repeat(40);
+      const target = await member('Pat', APPS, { videochat: long });
+      await blockFromSwipe(blocker, target);
+      expect((await kept(blocker, target)).videochat).toBe('v'.repeat(30));
+      expect(await listed(blocker, 'VIDEOCHAT')).toEqual(['v'.repeat(30)]);
+    });
   });
 });

@@ -1035,10 +1035,13 @@ export class CruisingRepository implements AdultAppStore {
     return row?.blockedId ?? null;
   }
 
-  /** Whether my block of `blockedId` kept no name (an older row: it answers to the current one). */
-  async blockKeptNoName(blockerId: string, blockedId: string): Promise<boolean> {
+  /**
+   * Whether my Cruising row of the block of `blockedId` kept a name (then only that name lifts it).
+   * An older row, or no row here at all, kept none: the current name lifts it.
+   */
+  async blockKeptName(blockerId: string, blockedId: string): Promise<boolean> {
     const count = await this.prisma.cruisingBlock.count({
-      where: { blockerId, blockedId, nameAtBlock: null },
+      where: { blockerId, blockedId, nameAtBlock: { not: null } },
     });
     return count > 0;
   }

@@ -489,8 +489,8 @@ export class VideochatService {
   }
 
   /** A block from a call: shared in the three 18+ apps (decision 112). */
-  block(blockerId: string, blockedId: string): Promise<void> {
-    return this.safety.block(blockerId, blockedId, 'VIDEOCHAT');
+  block(blockerId: string, blockedId: string, shownName: string | null = null): Promise<void> {
+    return this.safety.block(blockerId, blockedId, 'VIDEOCHAT', shownName);
   }
 
   /** "I like them"; true when they had liked me too (we are contacts now). */

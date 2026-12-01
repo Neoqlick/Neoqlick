@@ -131,19 +131,23 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     shownName?: string | null,
   ): Promise<void> {
     if (blockerId === blockedId) throw new BadRequestException('You cannot block yourself');
+    let gone = false;
     await this.repository.transaction(async (db) => {
       // Excludes whatever creates a tie between the two at this instant (architecture 7).
       await lockPair(db, blockerId, blockedId);
       // The accounts' rows: a username change or a deletion in flight is over before the names are
       // read, and none starts until the block is written (the one lock order of architecture 6.2.1.5).
       if (!(await lockAccounts(db, blockerId, blockedId))) {
-        throw new NotFoundException('Member not found');
+        gone = true;
+        return;
       }
       for (const app of ADULT_APPS) {
         await this.stores[app].applyBlock(db, blockerId, blockedId, sourceApp, shownName);
       }
     });
+    // Also when an account is gone: a call or a chat in progress between them still ends.
     this.events.blocked.next({ a: blockerId, b: blockedId, sourceApp });
+    if (gone) throw new NotFoundException('Member not found');
   }
 
   /** Lifts my block of a person in the three apps (one transaction); false when there was none. */

@@ -773,20 +773,22 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
   async blockConversation(userId: string, conversationId: string): Promise<void> {
     await this.entered(userId);
     const { partnerId } = await this.mine(userId, conversationId, true);
-    await this.safety.block(userId, partnerId, 'CRUISING');
+    // The name the conversation showed is the one the list keeps.
+    const partner = await this.repository.findProfile(partnerId);
+    await this.safety.block(userId, partnerId, 'CRUISING', partner?.nickname ?? null);
   }
 
   /**
    * Lifts my block, in the three 18+ apps, of the person I blocked under this name: the name each
-   * block kept (two with the same one: the latest), and only for a block that kept none, the
-   * name the person has now.
+   * block kept (two with the same one: the latest), and, for a block that kept none (or has no
+   * row in Cruising), the name the person has now.
    */
   async unblock(userId: string, nickname: string): Promise<void> {
     await this.entered(userId);
     let blockedId = await this.repository.blockedByKeptName(userId, nickname);
     if (!blockedId) {
       const current = await this.repository.findProfileByNickname(nickname);
-      if (current && (await this.repository.blockKeptNoName(userId, current.userId))) {
+      if (current && !(await this.repository.blockKeptName(userId, current.userId))) {
         blockedId = current.userId;
       }
     }
