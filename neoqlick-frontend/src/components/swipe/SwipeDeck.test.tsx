@@ -1,0 +1,311 @@
+// @vitest-environment happy-dom
+import { act, type ComponentProps } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { VoteResult } from '@/app/[locale]/swipe/actions';
+import type { SwipeCard } from '@/lib/api/swipe';
+import { SwipeDeck } from './SwipeDeck';
+
+// next-intl and the app's navigation need Next.js: the keys stand in for the texts.
+vi.mock('next-intl', () => ({
+  useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) =>
+    `${namespace}.${key}${values ? ` ${JSON.stringify(values)}` : ''}`,
+}));
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children, ...props }: ComponentProps<'a'> & { href: string }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+// The form is not what is tested here: a button sends a report with the first reason.
+vi.mock('./ReportForm', () => ({
+  ReportForm: ({ onSend }: { onSend: (reason: string, details: string) => Promise<void> }) => (
+    <button type="button" data-testid="send-report" onClick={() => void onSend('SPAM', '')}>
+      send
+    </button>
+  ),
+}));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+function photo(id: string) {
+  return { id, ref: id.toUpperCase(), width: 600, height: 800 };
+}
+
+/** A card of a person with these photo ids (the first is the card's own). */
+function person(name: string, ...ids: string[]): SwipeCard {
+  const [first, ...rest] = ids;
+  return {
+    ...photo(first!),
+    photos: [photo(first!), ...rest.map(photo)],
+    nickname: name,
+    gender: null,
+    interests: [],
+    bio: null,
+    verified: false,
+    lovesYou: false,
+  };
+}
+
+/** The same person as an API from before the change sends it: no `photos`. */
+function oldPerson(name: string, id: string): SwipeCard {
+  const { photos: _photos, ...card } = person(name, id);
+  return card;
+}
+
+const OK: VoteResult = { ok: true, match: null, recorded: true };
+
+type Props = Partial<ComponentProps<typeof SwipeDeck>>;
+
+describe('SwipeDeck: a card is a person with all their photos', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  const voteAction = vi.fn<ComponentProps<typeof SwipeDeck>['voteAction']>();
+  const undoAction = vi.fn<ComponentProps<typeof SwipeDeck>['undoAction']>();
+  const moreAction = vi.fn<ComponentProps<typeof SwipeDeck>['moreAction']>();
+  const reportAction = vi.fn<ComponentProps<typeof SwipeDeck>['reportAction']>();
+
+  /** Three cards, so the deck does not ask for more by itself. */
+  const three = () => [
+    person('Ana', 'a1', 'a2', 'a3'),
+    person('Bea', 'b1', 'b2'),
+    person('Cora', 'c1'),
+  ];
+
+  async function render(props: Props = {}) {
+    await act(async () => {
+      root.render(
+        <SwipeDeck
+          locale="en"
+          initial={three()}
+          voteAction={voteAction}
+          undoAction={undoAction}
+          moreAction={moreAction}
+          reportAction={reportAction}
+          canUpload
+          superLikesLeft={3}
+          blur={false}
+          {...props}
+        />,
+      );
+    });
+  }
+
+  async function click(element: Element | null) {
+    await act(async () => {
+      (element as HTMLElement).click();
+    });
+  }
+
+  async function press(key: string) {
+    await act(async () => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true }),
+      );
+    });
+  }
+
+  const byLabel = (label: string) => container.querySelector(`button[aria-label^="${label}"]`);
+  const byText = (text: string) =>
+    [...container.querySelectorAll('button')].find((b) => b.textContent === text) ?? null;
+  const shown = () =>
+    container
+      .querySelector('img[src*="/swipe/img/"]:not([aria-hidden])')
+      ?.getAttribute('src')
+      ?.split('/')
+      .pop();
+  const preloaded = () =>
+    [...container.querySelectorAll('img[aria-hidden="true"]')].map((img) =>
+      img.getAttribute('src')?.split('/').pop(),
+    );
+  const counter = () => container.querySelector('output')?.textContent;
+  const undoDisabled = () => (byLabel('Swipe.deck.undo') as HTMLButtonElement).disabled;
+  const loves = () => byLabel('Swipe.deck.love')?.getAttribute('aria-label');
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    voteAction.mockReset().mockResolvedValue(OK);
+    undoAction.mockReset();
+    moreAction.mockReset().mockResolvedValue([]);
+    reportAction.mockReset().mockResolvedValue({ ok: true });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it('shows all the photos of the person, with 44px-target buttons, a counter and one live region', async () => {
+    await render();
+    expect(shown()).toBe('a1');
+    expect(counter()).toContain('"number":1,"count":3');
+    expect(container.querySelectorAll('output')).toHaveLength(1);
+    await click(byLabel('Swipe.deck.photoNext'));
+    expect(shown()).toBe('a2');
+    expect(counter()).toContain('"number":2,"count":3');
+    await click(byLabel('Swipe.deck.photoPrev'));
+    await click(byLabel('Swipe.deck.photoPrev'));
+    // It goes round, so no button is ever disabled (a focused one would lose focus).
+    expect(shown()).toBe('a3');
+    expect(container.querySelectorAll('button[disabled]')).toHaveLength(1); // only the undo
+  });
+
+  it('has its own keys for the photos; the arrows still vote', async () => {
+    await render();
+    await press('PageDown');
+    expect(shown()).toBe('a2');
+    await press('PageUp');
+    expect(shown()).toBe('a1');
+    expect(voteAction).not.toHaveBeenCalled();
+    await press('ArrowRight');
+    expect(voteAction).toHaveBeenCalledWith('a1', true, false);
+  });
+
+  it('votes with the photo on screen and starts the next person at their first photo', async () => {
+    await render();
+    await click(byLabel('Swipe.deck.photoNext'));
+    await click(byLabel('Swipe.deck.like'));
+    expect(voteAction).toHaveBeenCalledWith('a2', true, false);
+    expect(shown()).toBe('b1');
+    expect(counter()).toContain('"number":1,"count":2');
+  });
+
+  it('loads only the next photo ahead, and none when there is just one', async () => {
+    await render();
+    expect(preloaded()).toEqual(['a2']);
+    await click(byLabel('Swipe.deck.photoNext'));
+    expect(preloaded()).toEqual(['a3']);
+    await click(byLabel('Swipe.deck.skip'));
+    await click(byLabel('Swipe.deck.skip'));
+    expect(shown()).toBe('c1');
+    expect(preloaded()).toEqual([]);
+    expect(container.querySelectorAll('output')).toHaveLength(0);
+    expect(byLabel('Swipe.deck.photoNext')).toBeNull();
+  });
+
+  it('works without `photos` (an old API): the card is its one photo', async () => {
+    await render({
+      initial: [oldPerson('Ana', 'a1'), oldPerson('Bea', 'b1'), oldPerson('Cora', 'c1')],
+    });
+    expect(shown()).toBe('a1');
+    expect(byLabel('Swipe.deck.photoNext')).toBeNull();
+    await click(byLabel('Swipe.deck.like'));
+    expect(voteAction).toHaveBeenCalledWith('a1', true, false);
+    expect(shown()).toBe('b1');
+  });
+
+  it('blurs the one photo of a card from an old API too', async () => {
+    await render({
+      blur: true,
+      initial: [oldPerson('Ana', 'a1'), oldPerson('Bea', 'b1'), oldPerson('Cora', 'c1')],
+    });
+    expect(container.querySelector('img')?.className).toMatch(/blurred/);
+    await click(byText('Swipe.deck.reveal'));
+    expect(container.querySelector('img')?.className).not.toMatch(/blurred/);
+  });
+
+  it('blurs per photo: the reveal does not carry over to another photo', async () => {
+    await render({ blur: true });
+    const blurred = () => /blurred/.test(container.querySelector('img')?.className ?? '');
+    expect(blurred()).toBe(true);
+    await click(byText('Swipe.deck.reveal'));
+    expect(blurred()).toBe(false);
+    await click(byLabel('Swipe.deck.photoNext'));
+    expect(shown()).toBe('a2');
+    expect(blurred()).toBe(true);
+    await click(byLabel('Swipe.deck.photoPrev'));
+    expect(blurred()).toBe(true);
+  });
+
+  it('reports the photo on screen, and the undo is turned off once a report is sent', async () => {
+    await render();
+    await click(byLabel('Swipe.deck.like'));
+    expect(undoDisabled()).toBe(false);
+    await click(byLabel('Swipe.deck.photoNext'));
+    await click(byText('Swipe.deck.report'));
+    await click(container.querySelector('[data-testid="send-report"]'));
+    expect(reportAction).toHaveBeenCalledWith({ photoId: 'b2', reason: 'SPAM', details: '' });
+    expect(undoDisabled()).toBe(true);
+  });
+
+  it('a vote still in flight does not offer the undo after a report', async () => {
+    let finish: (result: VoteResult) => void = () => {};
+    voteAction.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await render();
+    await click(byLabel('Swipe.deck.like'));
+    await click(byText('Swipe.deck.report'));
+    await click(container.querySelector('[data-testid="send-report"]'));
+    await act(async () => finish(OK));
+    expect(undoDisabled()).toBe(true);
+  });
+
+  it('offers the undo when `recorded` is true or missing (an old API), not when it is false', async () => {
+    await render({
+      initial: [...three(), person('Dina', 'd1'), person('Eva', 'e1')],
+    });
+    await click(byLabel('Swipe.deck.like'));
+    expect(undoDisabled()).toBe(false);
+    voteAction.mockResolvedValueOnce({ ok: true, match: null });
+    await click(byLabel('Swipe.deck.skip'));
+    expect(undoDisabled()).toBe(false);
+    voteAction.mockResolvedValueOnce({ ok: true, match: null, recorded: false });
+    await click(byLabel('Swipe.deck.skip'));
+    expect(undoDisabled()).toBe(true);
+  });
+
+  it('`recorded: false` goes on quietly: next card, no love spent, no undo, no message', async () => {
+    voteAction.mockResolvedValueOnce({ ok: true, match: null, recorded: false });
+    await render();
+    expect(loves()).toContain('"count":3');
+    await click(byLabel('Swipe.deck.love'));
+    expect(voteAction).toHaveBeenCalledWith('a1', true, true);
+    expect(shown()).toBe('b1');
+    expect(loves()).toContain('"count":3');
+    expect(undoDisabled()).toBe(true);
+    expect(container.querySelectorAll('output')).toHaveLength(1); // the counter only
+    expect(container.textContent).not.toContain('voteError');
+  });
+
+  it('a stale photo (404) drops the card and goes on: no message, no love spent', async () => {
+    voteAction.mockResolvedValueOnce({ ok: false, gone: true });
+    await render();
+    await click(byLabel('Swipe.deck.love'));
+    expect(shown()).toBe('b1');
+    expect(loves()).toContain('"count":3');
+    expect(undoDisabled()).toBe(true);
+    expect(container.textContent).not.toContain('voteError');
+    expect(container.textContent).not.toContain('noLovesLeft');
+  });
+
+  it('any other failure still says so', async () => {
+    voteAction.mockResolvedValueOnce({ ok: false });
+    await render();
+    await click(byLabel('Swipe.deck.like'));
+    expect(container.textContent).toContain('Swipe.deck.voteError');
+  });
+
+  it('does not bring a person back through another of their photos', async () => {
+    // A person is told apart by any photo in common: `a2` is not the card's first photo.
+    moreAction.mockResolvedValue([person('Ana', 'a9', 'a2'), person('Dina', 'd1')]);
+    await render();
+    await click(byLabel('Swipe.deck.like'));
+    await click(byLabel('Swipe.deck.skip'));
+    await click(byLabel('Swipe.deck.skip'));
+    expect(shown()).toBe('d1');
+    expect(moreAction).toHaveBeenCalled();
+  });
+
+  it('puts an undone card back once, whatever its first photo is now', async () => {
+    undoAction.mockResolvedValueOnce({ ok: true, card: person('Ana', 'a9', 'a1', 'a2', 'a3') });
+    await render();
+    await click(byLabel('Swipe.deck.like'));
+    expect(shown()).toBe('b1');
+    await click(byLabel('Swipe.deck.undo'));
+    expect(shown()).toBe('a9');
+    expect(counter()).toContain('"number":1,"count":4');
+  });
+});

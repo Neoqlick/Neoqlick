@@ -293,8 +293,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                   className={swipe.thumb}
                 />
                 <span>
-                  <strong>{photo.owner.nickname}</strong> · <code>{photo.ref}</code> · ♥{' '}
-                  {photo.likes}
+                  <strong>{photo.owner.nickname}</strong> · <code>{photo.ref}</code>
                   {photo.inAlbum ? ` · 🔒 ${t('albumTag')}` : null}
                 </span>
                 <ActionForm
