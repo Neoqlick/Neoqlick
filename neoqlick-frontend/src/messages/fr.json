@@ -1655,7 +1655,7 @@
       "languageBody": "Les e-mails que nous t’envoyons sont rédigés dans cette langue.",
       "languageLabel": "Langue",
       "sharedTitle": "Partagé par les trois applis",
-      "sharedLead": "Ton nom d’utilisateur, ton genre, ton pays et ton âge sont les mêmes dans Cruising, Swipe et Videochat : tu les donnes une fois et tu les modifies ici ou dans les réglages de n’importe quelle appli.",
+      "sharedLead": "Ton nom d’utilisateur, ton genre, ton pays et ton âge sont les mêmes dans Cruising, Swipe et Videochat : tu les donnes une fois et tu les modifies ici, dans ton compte.",
       "gender": "Genre",
       "genderNone": "Je préfère ne pas le dire",
       "genders": {
@@ -1668,7 +1668,19 @@
       "birthYear": "Année de naissance : {year}",
       "birthYearNone": "Nous n’avons pas encore ton année de naissance.",
       "birthDate": "Corriger ta date de naissance",
-      "birthDateHint": "Laisse vide pour ne rien changer. Nous ne gardons que l’année, et elle change ton âge dans les trois applis."
+      "birthDateHint": "Laisse vide pour ne rien changer. Nous ne gardons que l’année, et elle change ton âge dans les trois applis.",
+      "publicTitle": "Ce que voient les autres",
+      "publicLead": "C’est ainsi que tu apparais dans Cruising, Swipe et Videochat. Modifie-le ici, une seule fois.",
+      "privateTitle": "Rien que pour toi",
+      "privateLead": "Personne d’autre ne voit cela.",
+      "profilesTitle": "Tes profils",
+      "profilesLead": "Un profil par appli, avec ses propres photos et informations. Modifie chacun dans son appli.",
+      "profilesNone": "Tu n’es encore entré dans aucune appli.",
+      "edit": "Modifier mon profil dans {app}",
+      "see": "Le voir",
+      "otherTitle": "Pas encore rejointes",
+      "otherLead": "Applis que tu n’as pas rejointes. Rien n’est créé tant que tu n’y entres pas.",
+      "nowActive": "Arrête d’abord Now dans Swipe, puis réessaie. Ce que tu as saisi est conservé."
     },
     "security": {
       "lead": "Ton mot de passe, ton e-mail, la validation en deux étapes, les clés d’accès et les appareils où tu es connecté.",

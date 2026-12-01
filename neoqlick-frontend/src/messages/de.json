@@ -1655,7 +1655,7 @@
       "languageBody": "Die E-Mails, die wir dir schicken, sind in dieser Sprache geschrieben.",
       "languageLabel": "Sprache",
       "sharedTitle": "Von den drei Apps geteilt",
-      "sharedLead": "Dein Benutzername, Geschlecht, Land und Alter sind in Cruising, Swipe und Videochat dieselben: Du gibst sie einmal an und änderst sie hier oder in den Einstellungen jeder App.",
+      "sharedLead": "Dein Benutzername, Geschlecht, Land und Alter sind in Cruising, Swipe und Videochat dieselben: Du gibst sie einmal an und änderst sie hier, in Deinem Konto.",
       "gender": "Geschlecht",
       "genderNone": "Möchte ich nicht angeben",
       "genders": {
@@ -1668,7 +1668,19 @@
       "birthYear": "Geburtsjahr: {year}",
       "birthYearNone": "Dein Geburtsjahr haben wir noch nicht.",
       "birthDate": "Geburtsdatum korrigieren",
-      "birthDateHint": "Lass das Feld leer, um alles zu belassen. Wir speichern nur das Jahr, und es ändert dein Alter in den drei Apps."
+      "birthDateHint": "Lass das Feld leer, um alles zu belassen. Wir speichern nur das Jahr, und es ändert dein Alter in den drei Apps.",
+      "publicTitle": "Das sehen andere",
+      "publicLead": "So erscheinst Du in Cruising, Swipe und Videochat. Ändere es hier, nur einmal.",
+      "privateTitle": "Nur für Dich",
+      "privateLead": "Das sieht sonst niemand.",
+      "profilesTitle": "Deine Profile",
+      "profilesLead": "Ein Profil pro App, mit eigenen Fotos und Angaben. Bearbeite jedes in seiner App.",
+      "profilesNone": "Du hast noch keine App betreten.",
+      "edit": "Mein Profil in {app} bearbeiten",
+      "see": "Ansehen",
+      "otherTitle": "Noch nicht betreten",
+      "otherLead": "Apps, die Du noch nicht betreten hast. Es wird nichts angelegt, bis Du eine betrittst.",
+      "nowActive": "Beende zuerst Now in Swipe und versuche es dann erneut. Deine Eingabe bleibt erhalten."
     },
     "security": {
       "lead": "Dein Passwort, deine E-Mail, die Zwei-Faktor-Authentifizierung, Passkeys und wo du angemeldet bist.",
