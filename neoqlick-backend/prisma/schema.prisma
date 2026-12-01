@@ -682,6 +682,9 @@ model SwipeProfile {
   /// Photo uploads counted since `uploadsSince` (the 10 a day, 6.2); both are nulled after 24 hours.
   uploadsToday       Int?                    @map("uploads_today")
   uploadsSince       DateTime?               @map("uploads_since") @db.Timestamptz(3)
+  /// Profile lookups by name that found nobody, since `profileMissesSince` (the 20 a day, 6.2); both are nulled after 24 hours.
+  profileMisses      Int?                    @map("profile_misses")
+  profileMissesSince DateTime?               @map("profile_misses_since") @db.Timestamptz(3)
   createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
 

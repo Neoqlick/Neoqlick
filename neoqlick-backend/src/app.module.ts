@@ -7,6 +7,7 @@ import { AdultModule } from './modules/adult/adult.module.js';
 import { ErrorsModule } from './modules/errors/errors.module.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { MemberThrottlerGuard } from './common/guards/member-throttler.guard.js';
+import { THROTTLERS } from './common/throttlers.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 import { AppConfigService } from './config/app-config.service.js';
 import { AppConfigModule } from './config/config.module.js';
@@ -27,7 +28,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
       inject: [AppConfigService],
       useFactory: (config: AppConfigService) => buildLoggerParams(config),
     }),
-    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 100 }]),
+    ThrottlerModule.forRoot(THROTTLERS),
     PrismaModule,
     MailModule,
     ActivityModule,
