@@ -285,6 +285,42 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
       expect(await h.prisma.swipePhoto.count({ where: { ownerId: full.id } })).toBe(0);
     });
 
+    it('none of them can be told from the others by what is sent: a file that is no image gets the same 403', async () => {
+      const junk = Buffer.from('not an image');
+      const answer = (who: Person) =>
+        h.swipe.uploadPhoto(who.id, junk).then(
+          () => 'taken',
+          (error: { message: string; getStatus(): number }) => [error.getStatus(), error.message],
+        );
+      const inactive = await h.uploader('ji');
+      await h.prisma.user.update({ where: { id: inactive.id }, data: { isActive: false } });
+      const shared = await h.uploader('js');
+      await h.prisma.adultSuspension.create({
+        data: {
+          userId: shared.id,
+          category: 'MINOR',
+          sourceApp: 'SWIPE',
+          reason: 'x',
+          until: null,
+        },
+      });
+      const minor = await h.uploader('jm');
+      const reporter = await h.member('jr');
+      await h.prisma.swipeReport.create({
+        data: { reporterId: reporter.id, reportedId: minor.id, reason: 'MINOR' },
+      });
+      const fine = await h.uploader('jf');
+      expect((await answer(fine))[0]).toBe(400);
+      for (const who of [inactive, shared, minor]) {
+        expect(await answer(who)).toEqual([403, 'You cannot add photos right now']);
+      }
+      vi.spyOn(h.app.get(AppConfigService), 'disk', 'get').mockReturnValue({
+        lowBytes: Number.MAX_SAFE_INTEGER,
+        minBytes: Number.MAX_SAFE_INTEGER,
+      });
+      expect(await answer(fine)).toEqual([403, 'You cannot add photos right now']);
+    });
+
     it('own suspension and old terms keep their own answers; no verification is no reason', async () => {
       const suspended = await h.uploader('su');
       await h.prisma.swipeProfile.update({

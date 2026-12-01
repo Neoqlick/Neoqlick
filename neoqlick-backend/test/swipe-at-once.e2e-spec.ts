@@ -258,6 +258,18 @@ describe('Swipe: photos published at once (e2e)', () => {
       await h.swipe.settlePendingPhotos();
       expect((await h.look(photo.id))?.status).toBe('HIDDEN');
     });
+
+    it('goes on batch after batch until none is left, and stops when a batch settles nothing', async () => {
+      const batch = (live: number) => ({ live, hidden: 0, storageKeys: [], rejectedOwners: [] });
+      const spy = vi
+        .spyOn(h.photoStore, 'settlePending')
+        .mockResolvedValueOnce(batch(200))
+        .mockResolvedValueOnce(batch(3))
+        .mockResolvedValueOnce(batch(0));
+      expect(await h.swipe.settlePendingPhotos()).toBe(203);
+      expect(spy).toHaveBeenCalledTimes(3);
+      spy.mockRestore();
+    });
   });
 
   describe('B1: LIVE is the default and the explicit value', () => {

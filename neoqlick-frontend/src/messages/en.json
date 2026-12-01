@@ -1305,7 +1305,7 @@
       "safety1": "Nothing is looked at before it is published. What is reported is looked at by a person. Only the person who uploads a photo may appear in it, and they must clearly be an adult.",
       "safety2": "Any photo can be reported. A photo reported as a minor, without consent or stolen is hidden at once, and a person looks at it.",
       "safety3": "Photos can't be downloaded and carry a watermark. Camera data and location are removed on upload.",
-      "safety4": "An image we removed can't be uploaded again.",
+      "safety4": "An image we blocked can't be uploaded again.",
       "takedownLink": "Is there a photo of you here without your consent? Ask us to remove it",
       "featuresTitle": "Why Swipe",
       "features": [
@@ -1366,7 +1366,7 @@
         },
         {
           "q": "What if I see something that breaks the rules?",
-          "a": "Report it from the photo. A report about a minor or missing consent hides the photo at once, and a person on the team looks at it. You can also block anyone."
+          "a": "Report it from the photo. A report about a minor, missing consent or a stolen photo hides it at once, and a person on the team looks at it. You can also block anyone."
         },
         {
           "q": "There is a photo of me I didn't agree to. What can I do?",
@@ -1389,6 +1389,7 @@
       "consentHint": "Special category data (GDPR art. 9.2.a). You can withdraw your consent whenever you like by deleting your account.",
       "mustConsent": "We need your explicit consent to enter.",
       "notAllowed": "This account can't use Neoqlick's 18+ apps; contact hello@neoqlick.com",
+      "reportWithout": "To report something without accepting, use <link>the removal form</link> or write to <email>hello@neoqlick.com</email>.",
       "tryAgain": "Swipe is being updated. Try again in a few minutes."
     },
     "suspended": {
@@ -1433,7 +1434,7 @@
       "title": "Why are you reporting it?",
       "reason": "Reason",
       "details": "Details (optional)",
-      "hint": "A report for a minor or missing consent hides it at once until we review it.",
+      "hint": "A report for a minor, missing consent or a stolen photo hides it at once, until a person decides.",
       "send": "Send report",
       "sending": "Sending…",
       "cancel": "Cancel",

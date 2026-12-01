@@ -251,32 +251,3 @@ export function swipeNoticeEmail(
     ),
   };
 }
-
-/** The team's digest: what is waiting in Swipe's moderation. */
-export function swipeDigestEmail(
-  to: string,
-  counts: { verifications: number; reports: number; takedowns: number },
-  siteUrl: string,
-): MailMessage {
-  const total = counts.verifications + counts.reports + counts.takedowns;
-  return {
-    to,
-    subject: `Swipe: ${total} waiting for review`,
-    ...renderEmail(
-      {
-        locale: 'en',
-        preheader: 'New things are waiting in Swipe moderation.',
-        title: 'Waiting in Swipe moderation',
-        intro: ['New things arrived since the last digest. People wait for them to go live.'],
-        details: [
-          ['Verification photos', String(counts.verifications)],
-          ['Reports', String(counts.reports)],
-          ['Removal requests', String(counts.takedowns)],
-        ],
-        button: { label: 'Open Swipe moderation', url: `${siteUrl}/es/admin/swipe` },
-        signoff: [],
-      },
-      siteUrl,
-    ),
-  };
-}

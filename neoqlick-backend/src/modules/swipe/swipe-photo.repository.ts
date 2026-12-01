@@ -147,6 +147,18 @@ async function hasOpenCase(
   return reports + takedowns > 0;
 }
 
+/**
+ * The reason of an open MINOR or NON_CONSENSUAL case about the photo. Removing such a photo always
+ * blocks its image: nothing is looked at before it is published, so another account could put it up.
+ */
+async function openGraveReason(tx: Db, photoId: string): Promise<SwipeReportReason | null> {
+  const where = { photoId, status: 'OPEN' as const, reason: { in: [...COPY_REASONS] } };
+  const report = await tx.swipeReport.findFirst({ where, select: { reason: true } });
+  if (report) return report.reason;
+  const request = await tx.swipeTakedown.findFirst({ where, select: { reason: true } });
+  return request?.reason ?? null;
+}
+
 /** The owner's other photos that show the same image (deleted ones too). */
 async function copiesOf(tx: Db, photo: SwipePhoto): Promise<SwipePhoto[]> {
   const others = await tx.swipePhoto.findMany({
@@ -279,6 +291,10 @@ async function settle(
     await restore(tx, photo, settled, outcome);
     return settled;
   }
+  const blockReason =
+    outcome.kind === 'remove'
+      ? (outcome.blockReason ?? (await openGraveReason(tx, photo.id)))
+      : null;
   if (outcome.kind === 'remove' || photo.deletedAt) {
     // Removed by the decision, or deleted by its owner while a decision was waiting: it goes.
     const reason = outcome.kind === 'remove' ? outcome.reason : 'Deleted by its owner';
@@ -287,17 +303,17 @@ async function settle(
       settled.storageKeys.push(key);
       settled.rejected = outcome.kind === 'remove';
     }
-    if (outcome.kind === 'remove' && outcome.blockReason) {
+    if (blockReason) {
       await tx.swipeBlockedHash.upsert({
         where: { hash: photo.hash },
-        create: { hash: photo.hash, reason: outcome.blockReason },
+        create: { hash: photo.hash, reason: blockReason },
         update: {},
       });
     }
   }
   await holdGroup(tx, photo, {
     self: outcome.kind === 'keep' && !photo.deletedAt,
-    hideCopies: outcome.kind === 'remove' && !!outcome.blockReason,
+    hideCopies: blockReason !== null,
   });
   return settled;
 }
@@ -311,19 +327,23 @@ export class SwipePhotoRepository {
   // ---- Upload, move, delete (the owner) ----------------------------------------------------------
 
   /**
-   * A cheap read of what can refuse an upload (an open MINOR report, no room, the day's limit), so
-   * that nothing is processed or written for one that will be refused. The decisive read is the
-   * transaction's.
+   * A cheap read of what can refuse an upload (an inactive account, a shared suspension, an open
+   * MINOR report, no room, the day's limit), so that nothing is processed or written for one that
+   * will be refused. The first three are read together and before the image is looked at: they
+   * answer the same, at the same point, so that none can be told from the others. The decisive read
+   * is the transaction's.
    */
   async refusalBefore(
     ownerId: string,
     inAlbum: boolean,
     now: Date,
   ): Promise<Extract<UploadResult, { kind: 'blocked' | 'full' | 'limit' }> | null> {
-    const minor = await this.prisma.swipeReport.count({
-      where: { reportedId: ownerId, ...minorOpenWhere(now) },
-    });
-    if (minor > 0) return { kind: 'blocked' };
+    const [user, shared, minor] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: ownerId }, select: { isActive: true } }),
+      this.prisma.adultSuspension.count({ where: { userId: ownerId, ...activeWhere(now) } }),
+      this.prisma.swipeReport.count({ where: { reportedId: ownerId, ...minorOpenWhere(now) } }),
+    ]);
+    if (!user?.isActive || shared > 0 || minor > 0) return { kind: 'blocked' };
     const limit = inAlbum ? MAX_ALBUM_PHOTOS : MAX_PHOTOS;
     const active = await this.prisma.swipePhoto.count({
       where: { ownerId, inAlbum, status: { in: ['PENDING', 'LIVE'] } },
@@ -732,19 +752,20 @@ export class SwipePhotoRepository {
   ): Promise<Settled | null> {
     return this.underLock<Settled | null>(photoId, null, async (tx, photo) => {
       const settled: Settled = { storageKeys: [], rejected: false };
+      const block = blockReason ?? (await openGraveReason(tx, photo.id));
       const key = await rejectRow(tx, photo, reason, byId, now);
       if (key) {
         settled.storageKeys.push(key);
         settled.rejected = true;
       }
-      if (blockReason) {
+      if (block) {
         await tx.swipeBlockedHash.upsert({
           where: { hash: photo.hash },
-          create: { hash: photo.hash, reason: blockReason },
+          create: { hash: photo.hash, reason: block },
           update: {},
         });
       }
-      await holdGroup(tx, photo, { self: false, hideCopies: blockReason !== null });
+      await holdGroup(tx, photo, { self: false, hideCopies: block !== null });
       return settled;
     });
   }

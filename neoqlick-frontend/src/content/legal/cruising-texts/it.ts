@@ -2,7 +2,7 @@ import type { CruisingLegalTexts } from '../cruising';
 
 /** Cruising's terms of use and privacy policy in Italian. */
 export const it: CruisingLegalTexts = {
-  updated: '30 novembre 2026',
+  updated: '1 dicembre 2026',
   owner: {
     owner: 'Titolare',
     taxId: 'Codice fiscale (NIF)',
@@ -21,7 +21,7 @@ ${c.ownerLines}
 
 ## Che cos’è
 
-Una guida di luoghi d’incontro tra uomini, con una mappa e recensioni di persone maggiorenni. Non è una guida turistica né un servizio di incontri: raccoglie soltanto ciò che contribuiscono i membri, che esaminiamo prima di pubblicarlo.
+Una guida di luoghi d’incontro tra uomini, con una mappa e recensioni di persone maggiorenni. Non è una guida turistica né un servizio di incontri: raccoglie soltanto ciò che contribuiscono i membri. Esaminiamo ogni luogo proposto prima di pubblicarlo; recensioni, foto e video vengono pubblicati subito.
 
 ## Solo per maggiorenni (18+)
 

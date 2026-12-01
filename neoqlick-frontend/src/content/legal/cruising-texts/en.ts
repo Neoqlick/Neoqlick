@@ -2,7 +2,7 @@ import type { CruisingLegalTexts } from '../cruising';
 
 /** Cruising's terms of use and privacy policy in English (the source of the other languages). */
 export const en: CruisingLegalTexts = {
-  updated: '30 November 2026',
+  updated: '1 December 2026',
   owner: {
     owner: 'Owner',
     taxId: 'Tax ID',
@@ -21,7 +21,7 @@ ${c.ownerLines}
 
 ## What it is
 
-A directory of meeting places between men, with a map and reviews by adults. It is not a travel guide or a dating service: it only gathers what members contribute, which we review before publishing.
+A directory of meeting places between men, with a map and reviews by adults. It is not a travel guide or a dating service: it only gathers what members contribute. We review each proposed place before publishing it; reviews, photos and videos are published at once.
 
 ## Adults only (18+)
 
