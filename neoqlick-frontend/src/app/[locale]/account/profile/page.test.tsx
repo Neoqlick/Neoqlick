@@ -29,7 +29,9 @@ const render = async () =>
   renderToStaticMarkup(await AccountProfilePage({ params: Promise.resolve({ locale: 'es' }) }));
 
 describe("the account's profile page", () => {
-  beforeEach(() => api.apps.mockReset());
+  beforeEach(() => {
+    api.apps.mockReset();
+  });
 
   it('shows the profiles of the apps the person entered', async () => {
     api.apps.mockResolvedValue({ items: [{ app: 'swipe' }] });
