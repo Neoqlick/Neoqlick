@@ -1,11 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import {
-  ActionForm,
-  FormCheckbox,
-  FormInput,
-  FormSelect,
-  FormTextarea,
-} from '@/components/app/ActionForm';
+import { ActionForm, FormCheckbox, FormSelect, FormTextarea } from '@/components/app/ActionForm';
 import styles from '@/components/app/app.module.css';
 import { AdultVerificationQueue } from '@/components/adult/AdultVerificationQueue';
 import { AlsoReported } from '@/components/adult/AlsoReported';
@@ -26,6 +20,7 @@ import {
 } from '@/lib/api/swipe';
 import { firstParam, formatDateTime } from '@/lib/format';
 import { liftAction, photoAction, reportAction, takedownAction } from './actions';
+import { CaseCopies, CaseImages, PhotoDecision, PhotoMarks } from './parts';
 import { reporterLine } from '@/lib/swipe-reporter';
 import swipe from './swipe-admin.module.css';
 
@@ -118,25 +113,12 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                     <code>{photo.ref}</code>
                   </p>
                   {photo.inAlbum ? <p className={styles.muted}>🔒 {t('albumTag')}</p> : null}
+                  <PhotoMarks photo={photo} />
                   <p className={styles.muted}>
                     {t('sent', { date: formatDateTime(photo.createdAt, locale) })} ·{' '}
                     {t('reportsAgainst', { count: photo.owner.reports })}
                   </p>
-                  <ActionForm
-                    action={photoAction.bind(null, locale, photo.id)}
-                    className={styles.form}
-                  >
-                    <FormInput name="reason" label={t('photos.reason')} maxLength={300} />
-                    <FormCheckbox name="block" label={t('photos.block')} />
-                    <div className={styles.actions}>
-                      <SubmitButton size="sm" name="decision" value="approve">
-                        {t('publish')}
-                      </SubmitButton>
-                      <SubmitButton size="sm" variant="outline" name="decision" value="reject">
-                        {t('reject')}
-                      </SubmitButton>
-                    </div>
-                  </ActionForm>
+                  <PhotoDecision locale={locale} photo={photo} withReason />
                 </div>
               </article>
             ))}
@@ -150,11 +132,11 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
           {(await listAdminSwipeReports('OPEN')).map((report) => (
             <article key={report.id} className={swipe.item}>
               {report.photo ? (
-                // oxlint-disable-next-line nextjs/no-img-element -- private image through the BFF route
-                <img
-                  src={img('photo', report.photo.id)}
-                  alt={t('photos.alt', { ref: report.photo.ref })}
-                  className={swipe.image}
+                <CaseImages
+                  locale={locale}
+                  photo={report.photo}
+                  ownerId={report.reported.id}
+                  hasVerificationPhoto={report.reported.hasVerificationPhoto}
                 />
               ) : null}
               <div className={swipe.body}>
@@ -177,6 +159,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                   {report.reported.suspended ? ` · ${t('suspendedNow')}` : ''}{' '}
                   <AlsoReported data={report.reported.alsoReported} />
                 </p>
+                <CaseCopies locale={locale} copies={report.copies} />
                 <p className={styles.muted}>
                   {t('reporter')}: {reporterLine(report.reporter) ?? t('reporterDeleted')}
                 </p>
@@ -229,11 +212,11 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
           {(await listAdminSwipeTakedowns('OPEN')).map((request) => (
             <article key={request.id} className={swipe.item}>
               {request.photo && request.photo.status !== 'REJECTED' ? (
-                // oxlint-disable-next-line nextjs/no-img-element -- private image through the BFF route
-                <img
-                  src={img('photo', request.photo.id)}
-                  alt={t('photos.alt', { ref: request.photo.ref })}
-                  className={swipe.image}
+                <CaseImages
+                  locale={locale}
+                  photo={request.photo}
+                  ownerId={request.photo.owner.id}
+                  hasVerificationPhoto={request.photo.owner.hasVerificationPhoto}
                 />
               ) : null}
               <div className={swipe.body}>
@@ -250,6 +233,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                     : t('takedowns.unmatched', { ref: request.photoRef ?? '—' })}
                 </p>
                 <p className={styles.prewrap}>{request.details}</p>
+                <CaseCopies locale={locale} copies={request.copies} />
                 <ActionForm
                   action={takedownAction.bind(null, locale, request.id)}
                   className={styles.form}
@@ -296,28 +280,19 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                   <strong>{photo.owner.nickname}</strong> · <code>{photo.ref}</code>
                   {photo.inAlbum ? ` · 🔒 ${t('albumTag')}` : null}
                 </span>
-                <ActionForm
-                  action={photoAction.bind(null, locale, photo.id)}
-                  className={styles.form}
-                >
-                  {tab === 'live' ? (
+                <PhotoMarks photo={photo} />
+                {tab === 'live' ? (
+                  <ActionForm
+                    action={photoAction.bind(null, locale, photo.id)}
+                    className={styles.form}
+                  >
                     <SubmitButton size="sm" variant="outline" name="decision" value="hide">
                       {t('hide')}
                     </SubmitButton>
-                  ) : (
-                    <>
-                      <FormCheckbox name="block" label={t('photos.block')} />
-                      <div className={styles.actions}>
-                        <SubmitButton size="sm" name="decision" value="approve">
-                          {t('publish')}
-                        </SubmitButton>
-                        <SubmitButton size="sm" variant="outline" name="decision" value="reject">
-                          {t('removeForGood')}
-                        </SubmitButton>
-                      </div>
-                    </>
-                  )}
-                </ActionForm>
+                  </ActionForm>
+                ) : (
+                  <PhotoDecision locale={locale} photo={photo} withReason={false} />
+                )}
               </li>
             ))}
           </ul>
