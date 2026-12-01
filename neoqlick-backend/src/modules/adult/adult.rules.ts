@@ -101,6 +101,33 @@ export function blockRef(blockerId: string, blockedId: string): string {
     .slice(0, 24);
 }
 
+/** How long a name kept in a block row can be (`name_at_block`). */
+export const NAME_AT_BLOCK_MAX = 30;
+
+/**
+ * The name a block row keeps (flash-v3 A3): the person's name in that app when the block was made,
+ * or `shown`, the name the blocker was looking at, when it is given and the person has a name in
+ * that app. Empty: they have no name in the app. Never another app's name.
+ */
+export function nameAtBlock(current: string | null | undefined, shown?: string | null): string {
+  if (!current) return '';
+  return Array.from(shown || current)
+    .slice(0, NAME_AT_BLOCK_MAX)
+    .join('');
+}
+
+/**
+ * The name a list of blocks shows: the one the row kept; the current one only when the row kept
+ * none (null, an older row, or no row in the asking app); null when the row kept an empty one.
+ */
+export function keptName(
+  kept: string | null | undefined,
+  current: string | null | undefined,
+): string | null {
+  if (kept === null || kept === undefined) return current ?? null;
+  return kept === '' ? null : kept;
+}
+
 /** The daily allowance of verification photos: the new count and window, or null when used up. */
 export function useVerificationTry(
   tries: number,
