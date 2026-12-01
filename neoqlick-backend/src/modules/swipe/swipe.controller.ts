@@ -456,7 +456,11 @@ export class SwipeController {
     return this.swipe.person(user.id, params.username);
   }
 
-  /** Blocks the person of a photo or a match, in the three apps; again: 204. */
+  /**
+   * Blocks the person of a photo, a match or a Flash, in the three apps; again: 204. From a Flash
+   * (no switch: it is the block's and works with Flash off) `{ flashId }` blocks its author when
+   * the file was served to me, and `{ flashId, viewerRef }` a person of my own Flash's list.
+   */
   @Post('people/block')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Throttle(personLimits)
