@@ -12,7 +12,7 @@ import type { Db } from './adult-app-store.js';
 const personSelect = { id: true, name: true, email: true } as const;
 
 /** Active at `now`: not lifted, and permanent or not over yet. */
-function activeWhere(now: Date): Prisma.AdultSuspensionWhereInput {
+export function activeWhere(now: Date): Prisma.AdultSuspensionWhereInput {
   return { liftedAt: null, OR: [{ until: null }, { until: { gt: now } }] };
 }
 

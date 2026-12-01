@@ -92,13 +92,17 @@ export abstract class PrivateFileStorage {
     await rm(this.path(key), { force: true });
   }
 
-  /** Keys of every stored file with its age, for the orphan cleanup. */
-  async list(): Promise<{ key: string; modifiedAt: Date }[]> {
+  /**
+   * Keys of every stored file with its age, for a cleanup that must know when the folder cannot be
+   * read: a missing folder is empty, any other error is thrown.
+   */
+  async listStrict(): Promise<{ key: string; modifiedAt: Date }[]> {
     let names: string[];
     try {
       names = await readdir(this.dir());
-    } catch {
-      return [];
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw error;
     }
     const files = await Promise.all(
       names
@@ -112,5 +116,14 @@ export abstract class PrivateFileStorage {
         }),
     );
     return files.filter((file) => file !== undefined);
+  }
+
+  /** Keys of every stored file with its age, for the orphan cleanup; an unreadable folder is empty. */
+  async list(): Promise<{ key: string; modifiedAt: Date }[]> {
+    try {
+      return await this.listStrict();
+    } catch {
+      return [];
+    }
   }
 }
