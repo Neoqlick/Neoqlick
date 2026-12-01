@@ -109,6 +109,35 @@ export const settingsSchema = z.object({
     .default([]),
 });
 export type VideochatSettings = z.infer<typeof settingsSchema>;
+
+/**
+ * `PATCH /videochat/profile` (6.1): one section, additive. Every field is optional and has no
+ * default: absent is unchanged, `null` only clears the language. Gender, country, username and age
+ * are the account's, so they are not here: an unknown field is a 400.
+ */
+export const settingsPatchSchema = z.strictObject({
+  seeking: z
+    .array(genderSchema)
+    .max(3)
+    .transform((list) => [...new Set(list)])
+    .optional(),
+  interests: z
+    .array(z.enum(INTERESTS))
+    .transform((list) => [...new Set(list)])
+    .pipe(z.array(z.enum(INTERESTS)).max(MAX_INTERESTS))
+    .optional(),
+  language: z
+    .string()
+    .regex(/^[a-z]{2}$/)
+    .nullable()
+    .optional(),
+  sameCountryOnly: z.boolean().optional(),
+  sameLanguageOnly: z.boolean().optional(),
+  /** True shows the account's username to partners, false hides it. */
+  showName: z.boolean().optional(),
+  peakAlerts: z.boolean().optional(),
+});
+export type VideochatSettingsPatch = z.infer<typeof settingsPatchSchema>;
 /** The settings as saved: nickname, gender and country are always there (null: none). */
 export type VideochatSettingsView = Omit<VideochatSettings, 'nickname' | 'gender' | 'country'> & {
   nickname: string | null;
