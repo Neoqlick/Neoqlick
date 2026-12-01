@@ -10,6 +10,7 @@ import {
   type FlashStatus,
 } from '../swipe/swipe-flash.rules.js';
 import { maskEmail } from '../../common/mask-email.js';
+import { circleViewerOf, viewableFlashWhere } from '../swipe/swipe-flash.viewable.js';
 import { KEPT_REJECT_REASON } from '../swipe/swipe-photo.rules.js';
 
 export type EmailChangeResult =
@@ -106,7 +107,7 @@ export class AccountRepository {
    * What the platform keeps about the person (GDPR access and portability): their own records in
    * the three apps.
    */
-  async export(userId: string) {
+  async export(userId: string, options: { flashOpen?: boolean } = {}) {
     const p = this.prisma;
     const [
       user,
@@ -514,6 +515,10 @@ export class AccountRepository {
         select: { cityId: true, intention: true, line: true, startedAt: true, expiresAt: true },
       }),
     ]);
+    // The Flashes the person opened that they could open now (never who opened theirs, never a time).
+    // Only while Flash is open to the person, as everything else of Flash.
+    const swipeFlashesOpened =
+      swipe && options.flashOpen ? await this.openedFlashes(userId, swipe) : [];
     // Architecture 4.16: what the three 18+ apps share (never the verification photo).
     const blockSelect = {
       where: { blockerId: userId },
@@ -573,7 +578,11 @@ export class AccountRepository {
           }
         : null,
       swipe:
-        swipe || swipeSocialInvites.length > 0 || swipeFlashes.length > 0 || swipeAvailability
+        swipe ||
+        swipeSocialInvites.length > 0 ||
+        swipeFlashes.length > 0 ||
+        swipeFlashesOpened.length > 0 ||
+        swipeAvailability
           ? {
               profile: swipe,
               photos: swipePhotos,
@@ -583,6 +592,7 @@ export class AccountRepository {
               reportsMade: swipeReportsMade,
               socialInvites: swipeSocialInvites,
               flashes: exportedFlashes(swipeFlashes),
+              flashesOpened: swipeFlashesOpened,
               availability: swipeAvailability,
             }
           : null,
@@ -625,6 +635,46 @@ export class AccountRepository {
             }
           : null,
     };
+  }
+
+  /**
+   * What the person opened: the other people's Flashes whose file was served to them and that the
+   * predicate of opening still lets them open (an `ONCE` one they saw included). A hidden, held,
+   * blocked or ended one is not here, and looks like any other that is missing; there is no time,
+   * and nothing about who opened theirs.
+   */
+  private async openedFlashes(
+    userId: string,
+    profile: Parameters<typeof circleViewerOf>[1],
+    now = new Date(),
+  ) {
+    const viewer = circleViewerOf(userId, profile, now);
+    const rows = await this.prisma.swipeFlashView.findMany({
+      where: {
+        viewerId: userId,
+        servedAt: { not: null },
+        flash: viewableFlashWhere(viewer, now, 'INCLUDE'),
+      },
+      orderBy: [{ flash: { createdAt: 'asc' } }, { flashId: 'asc' }],
+      select: {
+        viewerName: true,
+        flash: {
+          select: {
+            ref: true,
+            viewMode: true,
+            audience: true,
+            owner: { select: { swipeProfile: { select: { nickname: true } } } },
+          },
+        },
+      },
+    });
+    return rows.map((row) => ({
+      ref: row.flash.ref,
+      author: row.flash.owner.swipeProfile?.nickname ?? null,
+      viewMode: row.flash.viewMode,
+      audience: row.flash.audience,
+      openedAs: row.viewerName,
+    }));
   }
 
   /** The caller's own account activity (`account.*`), newest first. */

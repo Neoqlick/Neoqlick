@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http';
 import type { Params } from 'nestjs-pino';
+import { isFlashUrl, reduceFlashUrl } from '../common/flash-paths.js';
 import type { AppConfigService } from './app-config.service.js';
 
 const REQUEST_ID_HEADER = 'x-request-id';
@@ -55,12 +56,15 @@ export function redactPeopleName(url: string): string {
 export function serializeRequest(request: LoggedRequest) {
   const raw: LoggedRequest = request.raw ?? request;
   const { username: _username, ...params } = request.params ?? raw.params ?? {};
+  const url = raw.originalUrl ?? raw.url ?? '';
+  // Flash's member routes (design flash-v3, 9): no id, token or query of theirs is ever logged.
+  const flash = isFlashUrl(url);
   return {
     id: request.id ?? raw.id,
     method: raw.method,
-    url: redactPeopleName(redactUrlTokens(raw.originalUrl ?? raw.url ?? '')),
-    query: raw.query,
-    params,
+    url: flash ? reduceFlashUrl(url) : redactPeopleName(redactUrlTokens(url)),
+    query: flash ? {} : raw.query,
+    params: flash ? {} : params,
     headers: raw.headers,
     remoteAddress: raw.socket?.remoteAddress,
     remotePort: raw.socket?.remotePort,
@@ -90,7 +94,9 @@ export function buildLoggerParams(config: AppConfigService): Params {
         censor: '[redacted]',
       },
       autoLogging: {
-        ignore: (req: IncomingMessage) => (req.url ?? '').startsWith('/v1/health'),
+        // No request line of Flash's member routes is written at all, in any case of letters.
+        ignore: (req: IncomingMessage) =>
+          (req.url ?? '').startsWith('/v1/health') || isFlashUrl(req.url),
       },
       transport: config.isDevelopment
         ? { target: 'pino-pretty', options: { singleLine: true, colorize: true } }

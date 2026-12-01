@@ -107,6 +107,7 @@ model User {
   swipeFlashes               SwipeFlash[]                @relation("SwipeFlashOwner")
   swipeFlashesReviewed       SwipeFlash[]                @relation("SwipeFlashReviewer")
   swipeFlashesPreserved      SwipeFlash[]                @relation("SwipeFlashPreserver")
+  swipeFlashViews            SwipeFlashView[]
   swipeAvailability          SwipeAvailability?
   cruisingProfile            CruisingProfile?
   cruisingSpots              CruisingSpot[]
@@ -960,6 +961,7 @@ model SwipeFlash {
   preservedBy User?           @relation("SwipeFlashPreserver", fields: [preservedById], references: [id], onDelete: SetNull)
   reports     SwipeReport[]
   takedowns   SwipeTakedown[]
+  views       SwipeFlashView[]
 
   @@index([status, expiresAt])
   @@index([status, fileKeepUntil])
@@ -969,6 +971,30 @@ model SwipeFlash {
   @@index([reviewedById])
   @@index([preservedById])
   @@map("swipe_flashes")
+}
+
+/// One person's opening of one Flash (design flash-v3, 3.2). Deleted when the Flash ends; no
+/// creation time on purpose, and no route returns a time of it. `tokenHash` is the SHA-256 of the
+/// 60-second token that serves the file once; it is null once served.
+model SwipeFlashView {
+  flashId        String    @map("flash_id") @db.Uuid
+  viewerId       String    @map("viewer_id") @db.Uuid
+  tokenHash      String?   @unique @map("token_hash") @db.VarChar(64)
+  tokenExpiresAt DateTime? @map("token_expires_at") @db.Timestamptz(3)
+  servedAt       DateTime? @map("served_at") @db.Timestamptz(3)
+  /// In the author's list: the file was served to a person other than the author, and nothing took them out.
+  listed         Boolean   @default(false)
+  /// The name the viewer opened it with: the one the author sees.
+  viewerName     String?   @map("viewer_name") @db.VarChar(30)
+  /// The viewer reported this Flash (a report of their own hides it for them, never the list).
+  reportedAt     DateTime? @map("reported_at") @db.Timestamptz(3)
+
+  flash  SwipeFlash @relation(fields: [flashId], references: [id], onDelete: Cascade)
+  viewer User       @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+
+  @@id([flashId, viewerId])
+  @@index([viewerId])
+  @@map("swipe_flash_views")
 }
 
 enum SwipeFlashStatus {

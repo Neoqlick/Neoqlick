@@ -10,3 +10,19 @@ export const publishFlashSchema = z.object({
   audience: z.enum(['DECK', 'MATCHES']),
 });
 export type PublishFlashInput = z.infer<typeof publishFlashSchema>;
+
+/**
+ * The id and the token of the member routes are any string here: whether they are well formed is
+ * the service's to answer with the one 404, never a 400 that would tell a garbage id from a missing
+ * Flash.
+ */
+export const flashIdParamSchema = z.object({ id: z.string() });
+export type FlashIdParam = z.infer<typeof flashIdParamSchema>;
+export const flashTokenParamSchema = z.object({ token: z.string() });
+export type FlashTokenParam = z.infer<typeof flashTokenParamSchema>;
+
+/**
+ * The body of an opening is read by the service (`ackListed` must be `true`), after the gate: the
+ * order of the answers puts the 409 and the 403 before a 400 on the body.
+ */
+export const openFlashBodySchema = z.unknown();

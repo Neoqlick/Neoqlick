@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { STATUS_CODES } from 'node:http';
 import type { Response } from 'express';
+import { isFlashUrl, reduceFlashUrl, scrubFlashText } from '../flash-paths.js';
 import type { AppRequest } from '../types/request.js';
 
 /** Keeps the API's unexpected errors for Admin → Errors (ErrorsService; architecture 4.11). */
@@ -65,9 +66,15 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
     if (problem.status >= 500) {
       const err = exception instanceof Error ? exception : new Error(String(exception));
+      // Flash's member routes (design flash-v3, 9): the line, the error group and the mail say the
+      // reduced path, and a database error says its name and code, never the values of its query.
+      const url = request.originalUrl ?? request.url;
+      const flash = isFlashUrl(url);
+      const shown = flash ? reduceFlashUrl(url) : problem.instance;
+      const message = flash ? flashSafeMessage(err) : err.message;
       this.logger.error(
-        `Unhandled error on ${request.method} ${problem.instance} (requestId=${requestId ?? 'n/a'}): ${err.message}`,
-        err.stack,
+        `Unhandled error on ${request.method} ${shown} (requestId=${requestId ?? 'n/a'}): ${message}`,
+        flash ? framesOf(err.stack) : err.stack,
       );
       // Only errors nobody meant: an HttpException with a 5xx (e.g. a service not set up) is a
       // known state, not a bug.
@@ -75,10 +82,10 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         const userAgent = request.headers['user-agent'];
         void this.recorder.record({
           source: 'API',
-          message: `${err.name}: ${err.message}`,
-          stack: err.stack,
+          message: `${err.name}: ${message}`,
+          stack: flash ? framesOf(err.stack) : err.stack,
           method: request.method,
-          path: (request.originalUrl ?? request.url).replace(/[?#].*$/, ''),
+          path: flash ? shown : url.replace(/[?#].*$/, ''),
           reference: requestId,
           userAgent: typeof userAgent === 'string' ? userAgent : undefined,
         });
@@ -228,4 +235,23 @@ function getExposedClientError(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+/**
+ * An error's message as a log may say it on a Flash route: a database error is its name and code
+ * only (its message carries the values of the query), any other keeps its message with every id,
+ * token and reference taken out.
+ */
+function flashSafeMessage(err: Error): string {
+  if (!err.name.startsWith('PrismaClient')) return scrubFlashText(err.message);
+  const code = (err as { code?: unknown }).code;
+  return typeof code === 'string' ? `database error ${code}` : 'database error';
+}
+
+/** The frames of a stack, without the first lines (they repeat the message). */
+function framesOf(stack: string | undefined): string | undefined {
+  return stack
+    ?.split('\n')
+    .filter((line) => line.trimStart().startsWith('at '))
+    .join('\n');
 }

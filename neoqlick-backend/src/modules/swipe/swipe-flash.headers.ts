@@ -1,12 +1,16 @@
-import { applyDecorators, Header } from '@nestjs/common';
+import type { NextFunction, Request, Response } from 'express';
+import { isFlashUrl } from '../../common/flash-paths.js';
 
 /**
- * What the handlers of Flash answer with (architecture 6.2.1.14). B3a replaces it with a
- * middleware that also covers the guards' answers (401, 404, 429).
+ * What every answer of Flash's member routes carries (architecture 6.2.1.14): never stored, never
+ * sent on as a referrer, never indexed. A middleware, not a decorator on the handlers, so the
+ * answers of the guards (401, 404 of the switch, 429) carry them too.
  */
-export const FlashPrivateHeaders = () =>
-  applyDecorators(
-    Header('Cache-Control', 'no-store, private'),
-    Header('X-Robots-Tag', 'noindex'),
-    Header('Referrer-Policy', 'no-referrer'),
-  );
+export function flashPrivateHeaders(req: Request, res: Response, next: NextFunction): void {
+  if (isFlashUrl(req.originalUrl)) {
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('X-Robots-Tag', 'noindex');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+  }
+  next();
+}
