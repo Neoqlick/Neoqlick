@@ -1,0 +1,186 @@
+/* A person's profile (the dialog on the deck and the page of their address): brand tokens only. */
+
+.view {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.frame {
+  position: relative;
+  width: 100%;
+  /* The dialog asks for a lower photo, so its buttons stay in reach. */
+  max-height: var(--profile-photo-max, min(70dvh, 40rem));
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-ink);
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-touch-callout: none;
+}
+
+.blurred {
+  filter: blur(28px);
+  transform: scale(1.08);
+}
+
+.preload {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reveal {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: rgb(255 255 255 / 92%);
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.counter {
+  position: absolute;
+  top: var(--space-2);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.2rem 0.7rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-white);
+  font-family: var(--font-family-mono);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.step {
+  position: absolute;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border: 2px solid var(--color-white);
+  border-radius: 50%;
+  background: var(--color-ink);
+  color: var(--color-white);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.step:hover {
+  background: var(--color-grape);
+}
+
+.step:focus-visible,
+.reveal:focus-visible {
+  outline: 3px solid var(--color-white);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--color-ink);
+}
+
+.prev {
+  left: var(--space-2);
+}
+
+.next {
+  right: var(--space-2);
+}
+
+.lovesYou,
+.lovesYouInline {
+  padding: 0.2rem 0.7rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand);
+  color: var(--color-white);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.lovesYou {
+  position: absolute;
+  left: var(--space-2);
+  bottom: var(--space-2);
+  pointer-events: none;
+}
+
+/* A person with no photo to show (a match whose photos are gone, or my own page before I add one). */
+.noPhotos {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.noPhotos p {
+  margin: 0;
+}
+
+.info {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.name {
+  font-family: var(--font-family-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.bio {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  font-size: var(--text-meta);
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+  color: var(--link-strong);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .blurred {
+    transition: filter 0.2s ease;
+  }
+}

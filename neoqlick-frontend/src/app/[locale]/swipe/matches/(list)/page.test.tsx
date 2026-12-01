@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   canUpload: true,
   photos: [] as Array<{ status: string; inAlbum: boolean }> | null,
+  matches: [] as unknown[],
 }));
 
 vi.mock('next-intl/server', () => ({
@@ -15,7 +16,7 @@ vi.mock('next-intl/server', () => ({
 vi.mock('@/lib/auth/session', () => ({ requireUser: vi.fn() }));
 vi.mock('@/lib/api/swipe', () => ({
   getSwipeStatus: async () => ({ canUpload: state.canUpload, profile: {} }),
-  listSwipeMatches: async () => [],
+  listSwipeMatches: async () => state.matches,
   listMySwipePhotos: async () => {
     if (state.photos === null) throw new Error('down');
     return state.photos;
@@ -45,6 +46,7 @@ const lead = async () => {
 beforeEach(() => {
   state.canUpload = true;
   state.photos = [];
+  state.matches = [];
 });
 
 describe('Swipe matches: the lead for someone with no photo on view', () => {
@@ -65,5 +67,33 @@ describe('Swipe matches: the lead for someone with no photo on view', () => {
   it('does not nag when the list of photos cannot be read', async () => {
     state.photos = null;
     expect(await lead()).toBe('lead');
+  });
+});
+
+describe('Swipe matches: a link to each person’s profile', () => {
+  const match = (nickname: string) => ({
+    id: `m-${nickname}`,
+    partner: { nickname, verified: false, photoId: null, albumPhotos: 0 },
+    lastMessage: null,
+    unread: 0,
+  });
+  const html = async () =>
+    renderToStaticMarkup(
+      await SwipeMatchesPage({ params: Promise.resolve({ locale: 'en' }) } as never),
+    );
+
+  it('links to the short address with a plain link, beside the chat link and never inside it', async () => {
+    state.matches = [match('ana_88')];
+    const out = await html();
+    expect(out).toContain('<a href="/ana_88"');
+    expect(out).toContain('aria-label="Swipe.profileView.viewProfileOf"');
+    // The chat link is its own: a link inside a link is not valid.
+    expect(out).toContain('<a href="/swipe/matches/m-ana_88"');
+    expect(out.indexOf('</a>')).toBeLessThan(out.indexOf('<a href="/ana_88"'));
+  });
+
+  it('uses the app’s own route, with the language, for a name that is a page of the host', async () => {
+    state.matches = [match('deck')];
+    expect(await html()).toContain('<a href="/en/swipe/people/deck"');
   });
 });

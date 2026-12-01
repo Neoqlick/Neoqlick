@@ -66,6 +66,7 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
   const undoAction = vi.fn<ComponentProps<typeof SwipeDeck>['undoAction']>();
   const moreAction = vi.fn<ComponentProps<typeof SwipeDeck>['moreAction']>();
   const reportAction = vi.fn<ComponentProps<typeof SwipeDeck>['reportAction']>();
+  const blockAction = vi.fn<ComponentProps<typeof SwipeDeck>['blockAction']>();
 
   /** Three cards, so the deck does not ask for more by itself. */
   const three = () => [
@@ -84,6 +85,7 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
           undoAction={undoAction}
           moreAction={moreAction}
           reportAction={reportAction}
+          blockAction={blockAction}
           hasPhotos
           superLikesLeft={3}
           blur={false}

@@ -360,7 +360,7 @@ describe("proxy: a member's profile is at <app host>/<username> (architecture 4.
   });
 
   it('is the app host only: the portal, the account host and the other apps have no such address', async () => {
-    for (const host of ['neoqlick.com', 'account.neoqlick.com', 'swipe.neoqlick.com']) {
+    for (const host of ['neoqlick.com', 'account.neoqlick.com', 'videochat.neoqlick.com']) {
       const response = await visitAs('/pepe_88', {}, host);
       expect(response.headers.get('location'), host).toMatch(/\/en\/pepe_88$/);
     }
@@ -377,5 +377,56 @@ describe("proxy: a member's profile is at <app host>/<username> (architecture 4.
     }
     const out = ['/api/stats', '/api', '/_next/static/x', '/robots.txt', '/en/cruising/api/media'];
     for (const path of out) expect(matcher.test(path), path).toBe(false);
+  });
+});
+
+describe("proxy: a person's profile on Swipe is at swipe.neoqlick.com/<username>", () => {
+  const swipe = 'swipe.neoqlick.com';
+  const rewrite = (response: Response) => response.headers.get('x-middleware-rewrite');
+  const token = `x.${Buffer.from(JSON.stringify({ exp: 4_000_000_000 })).toString('base64url')}.x`;
+
+  function visitSwipe(path: string, { language = 'en', signedIn = true, dest = 'document' } = {}) {
+    return proxy(
+      new NextRequest(`http://${swipe}${path}`, {
+        headers: {
+          host: swipe,
+          'accept-language': language,
+          'sec-fetch-dest': dest,
+          cookie: signedIn ? `cq_at=${token}` : '',
+        },
+      }),
+    );
+  }
+
+  it('serves /username as the people route of Swipe, in English or Spanish only', async () => {
+    expect(rewrite(await visitSwipe('/pepe_88'))).toContain('/en/swipe/people/pepe_88');
+    const spanish = await visitSwipe('/pepe_88', { language: 'es-ES,es;q=0.9' });
+    expect(rewrite(spanish)).toContain('/es/swipe/people/pepe_88');
+    // Swipe does not speak French: English.
+    const french = await visitSwipe('/pepe_88', { language: 'fr-FR,fr;q=0.9' });
+    expect(rewrite(french)).toContain('/en/swipe/people/pepe_88');
+  });
+
+  it('keeps the profile out of search, and sends a signed-out visitor to sign in first', async () => {
+    expect((await visitSwipe('/pepe_88')).headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    const response = await visitSwipe('/pepe_88', { signedIn: false });
+    const location = new URL(response.headers.get('location')!);
+    expect(location.pathname).toBe('/en/login');
+    expect(location.searchParams.get('next')).toBe('/en/swipe/people/pepe_88');
+  });
+
+  it('sends the long address and upper case to the short one (308)', async () => {
+    for (const path of ['/en/people/Pepe_88', '/es/swipe/people/pepe_88/', '/Pepe_88']) {
+      const response = await visitSwipe(path);
+      expect(response.status, path).toBe(308);
+      expect(response.headers.get('location'), path).toBe(`http://${swipe}/pepe_88`);
+    }
+  });
+
+  it("keeps Swipe's own pages, which no profile can take", async () => {
+    for (const page of ['/deck', '/matches', '/photos', '/img', '/people', '/rules', '/takedown']) {
+      expect(rewrite(await visitSwipe(page)) ?? '', page).not.toContain('/people/');
+    }
+    expect(rewrite(await visitSwipe('/en/deck'))).toContain('/en/swipe/deck');
   });
 });

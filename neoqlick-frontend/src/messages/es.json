@@ -263,7 +263,7 @@
       "apps": "{count, plural, =0 {Todavía no usas ninguna app.} one {Usas # app de Neoqlick.} other {Usas # apps de Neoqlick.}}"
     },
     "profile": {
-      "lead": "Cómo apareces en Neoqlick: en las apps solo se muestra tu nombre de usuario.",
+      "lead": "Cómo apareces en Neoqlick: en las apps se muestra tu nombre de usuario; tu nombre real y tu correo, nunca. Swipe muestra también tu edad, género y país.",
       "languageTitle": "Idioma de nuestros correos",
       "languageBody": "Los correos que te enviamos van en este idioma.",
       "languageLabel": "Idioma",
@@ -1342,7 +1342,11 @@
         },
         {
           "q": "¿Quién puede usar Swipe?",
-          "a": "Solo personas adultas, de 18 años o más, con una cuenta de Neoqlick y el correo confirmado, que aceptan las normas. La edad la declara cada persona. La fecha de nacimiento se pide una sola vez, al crear la cuenta: no la guardamos, solo el año, para el filtro de edad."
+          "a": "Solo personas adultas, de 18 años o más, con una cuenta de Neoqlick y el correo confirmado, que aceptan las normas. La edad la declara cada persona. La fecha de nacimiento se pide una sola vez, al crear la cuenta: no la guardamos, solo el año, para el filtro de edad y para mostrar tu edad."
+        },
+        {
+          "q": "¿Qué ven los demás de mí?",
+          "a": "En tu tarjeta y en tu página de perfil: tu nombre de usuario, la insignia de «Verificado» si la tienes, tus fotos, tu edad, género y país, tus intereses y tu frase. Tu edad se calcula con el año de tu fecha de nacimiento, que guardamos para eso y para el filtro de edad: el año en sí nunca se muestra. Lo que buscas tampoco se muestra, y a nadie se le avisa de que has abierto su perfil."
         },
         {
           "q": "¿Qué estoy valorando al deslizar?",
@@ -1586,7 +1590,7 @@
       "rule8Title": "No copies",
       "rule8": "No hagas capturas ni compartas fotos de otras personas fuera de Swipe.",
       "privacyTitle": "Tus datos",
-      "privacy": "De tu fecha de nacimiento solo guardamos el año, para el filtro de edad. Tus fotos se guardan sin los datos de la cámara ni la ubicación, con tu nombre de usuario como marca de agua, y solo se ven dentro de Swipe. Puedes borrar cualquier foto cuando quieras, y si borras tu cuenta se borran todas.",
+      "privacy": "De tu fecha de nacimiento solo guardamos el año, para el filtro de edad y para mostrar tu edad (nunca el año) en tu tarjeta y en tu perfil. Tus fotos se guardan sin los datos de la cámara ni la ubicación, con tu nombre de usuario como marca de agua, y solo se ven dentro de Swipe. Puedes borrar cualquier foto cuando quieras, y si borras tu cuenta se borran todas.",
       "takedownTitle": "Retirada de fotos",
       "takedown": "Si encuentras una foto tuya que no has subido tú, o una foto que no debería estar aquí, cualquiera puede pedir que la retiremos, sin cuenta. Se oculta al momento si indicas su referencia, y respondemos en 24 horas.",
       "takedownLink": "Pedir la retirada de una foto",
@@ -1670,6 +1674,31 @@
       "unblocking": "Desbloqueando…",
       "unblocked": "Desbloqueado en las tres apps +18.",
       "error": "No hemos podido desbloquear. Inténtalo de nuevo."
+    },
+    "profileView": {
+      "pageTitle": "Perfil",
+      "viewProfile": "Ver perfil",
+      "viewProfileOf": "Ver el perfil de {nickname}",
+      "profile": "Perfil",
+      "close": "Cerrar",
+      "age": "{age} años",
+      "noPhotos": "No hay fotos que mostrar.",
+      "pass": "Pasar",
+      "message": "Escribir",
+      "edit": "Editar mi perfil",
+      "mineLead": "Así ven tu perfil las demás personas.",
+      "report": "Denunciar",
+      "block": "Bloquear",
+      "blockLead": "¿Bloquear a {nickname}? Dejaréis de veros en Cruising, Swipe y Videochat, y, si hay match, termina.",
+      "blockConfirm": "Sí, bloquear",
+      "blocking": "Bloqueando…",
+      "cancel": "Cancelar",
+      "blockError": "No hemos podido bloquear. Inténtalo de nuevo.",
+      "reportError": "No hemos podido enviar la denuncia. Inténtalo de nuevo.",
+      "blocked": "Hecho. Dejaréis de veros.",
+      "tooManyTitle": "Demasiados nombres",
+      "tooManyBody": "Has buscado muchos nombres. Inténtalo de nuevo más tarde.",
+      "backToDeck": "Volver a las tarjetas"
     }
   },
   "AdminSwipe": {

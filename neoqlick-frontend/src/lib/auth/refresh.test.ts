@@ -52,6 +52,9 @@ describe('session refresh helpers', () => {
       expect(protectedPathLocale('/de/cruising/me' + page)).toBe('de');
     }
     expect(protectedPathLocale('/de/cruising/members/ana')).toBe('de');
+    // A person's page on Swipe is for members: signed out, the visitor signs in first.
+    expect(protectedPathLocale('/es/swipe/people/ana_88')).toBe('es');
+    expect(protectedPathLocale('/es/swipe/peoplex')).toBeNull();
     expect(protectedPathLocale('/de/cruising/measure')).toBeNull();
     expect(protectedPathLocale('/en/portal')).toBeNull();
     expect(protectedPathLocale('/es/blog/admin')).toBeNull();

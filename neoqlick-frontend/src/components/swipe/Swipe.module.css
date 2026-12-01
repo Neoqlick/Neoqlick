@@ -757,3 +757,74 @@
 .photoNext {
   right: var(--space-2);
 }
+
+/* ---- A person's profile: the link on the card, the safety row, the page of the address ---- */
+
+.viewProfile {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--link-strong);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.safety {
+  display: grid;
+  gap: var(--space-2);
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2);
+}
+
+.profilePage {
+  max-width: 32rem;
+  margin: 0 auto;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.profileActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.matchRow {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.matchRow > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.matchProfile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--link-strong);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.matchProfile:hover {
+  border-color: var(--link);
+}
+
+.nameLink {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}

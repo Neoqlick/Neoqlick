@@ -5,17 +5,25 @@ import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { Link } from '@/i18n/navigation';
 import type { VoteResult } from '@/app/[locale]/swipe/actions';
 import type { SwipeCard } from '@/lib/api/swipe';
+import { countryName } from '@/lib/cruising';
+import { profileFacts, swipeProfileHref } from '@/lib/swipe-profile';
 import {
   cardPhotoIds,
   cardPhotos,
+  cardProfile,
   dragVote,
+  isProfileTap,
   mergeCards,
   photoKeyStep,
   restoreCard,
   sameCard,
   stepPhoto,
+  TAP_SLOP,
   voteOutcome,
 } from './logic';
+import { ProfileDialog } from './ProfileDialog';
+import { ProfileSafety } from './ProfileSafety';
+import { ProfileView } from './ProfileView';
 import { ReportForm } from './ReportForm';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -33,6 +41,8 @@ type SwipeDeckProps = {
     reason: string;
     details?: string;
   }) => Promise<{ ok: boolean }>;
+  /** Blocks the person of the photo on screen, in the three apps. */
+  blockAction: (input: { photoId: string }) => Promise<{ ok: boolean }>;
   /** They have a photo of their own on view; without one the empty deck offers to share. */
   hasPhotos: boolean;
   /** "Love" left today. */
@@ -44,8 +54,10 @@ type SwipeDeckProps = {
 /**
  * The stack of people (a card is a person with all their photos): drag, the buttons or the arrow
  * keys like (→) or skip (←); ↑ gives a "love" and the undo button brings the last card back
- * (architecture 4.10, 6.2). The photo buttons and PageUp / PageDown only change the photo shown;
- * they are apart from the card itself, which will open the profile on tap.
+ * (architecture 4.10, 6.2). The photo buttons and PageUp / PageDown only change the photo shown.
+ * "View profile", or a tap on the photo, opens the person's profile in a dialog made of the
+ * card's own data (no request, no navigation: the deck's state survives it); a vote, a report or a
+ * block from it is the deck's own, about the photo on screen.
  */
 export function SwipeDeck({
   locale,
@@ -54,11 +66,13 @@ export function SwipeDeck({
   undoAction,
   moreAction,
   reportAction,
+  blockAction,
   hasPhotos,
   superLikesLeft,
   blur,
 }: SwipeDeckProps) {
   const t = useTranslations('Swipe.deck');
+  const tp = useTranslations('Swipe.profileView');
   const tg = useTranslations('Swipe.genders');
   const ts = useTranslations('Swipe');
   const ti = useTranslations('Videochat.interests');
@@ -75,7 +89,25 @@ export function SwipeDeck({
   const [shown, setShown] = useState<{ card: string; index: number }>({ card: '', index: 0 });
   const [, startTransition] = useTransition();
   const seen = useRef(new Set<string>());
-  const drag = useRef<{ x: number; id: number } | null>(null);
+  // The press on the card: where it started, and whether it can still be a tap on the photo.
+  const drag = useRef<{
+    x: number;
+    y: number;
+    id: number;
+    button: number;
+    primary: boolean;
+    onPhoto: boolean;
+    moved: boolean;
+  } | null>(null);
+  // The press that ended was a tap on the photo: its click, which comes after it, does what a tap
+  // does. Doing it on the release would let a touch's click fall on whatever opened under the finger.
+  const tapped = useRef(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  // Whether the dialog pushed a history entry that is still on top (the phone's back button pops it).
+  const profileEntry = useRef(false);
+  // The card the dialog was opened for: what happens to another one does not close it.
+  const profileCard = useRef<string | null>(null);
+  const profileLink = useRef<HTMLAnchorElement>(null);
   const loading = useRef(false);
   const deck = useRef<HTMLDivElement>(null);
   // Bumped by a report: a vote still in flight must not offer an undo afterwards.
@@ -125,12 +157,51 @@ export function SwipeDeck({
     });
   }, []);
 
+  /** Opens the profile from the card's data: a history entry (so back closes it), no navigation. */
+  const openProfile = useCallback(() => {
+    if (!card || profileOpen) return;
+    window.history.pushState(
+      { ...(window.history.state as object | null), swipeProfile: true },
+      '',
+    );
+    profileEntry.current = true;
+    profileCard.current = card.id;
+    setReporting(false);
+    setProfileOpen(true);
+  }, [card, profileOpen]);
+
+  /** Closes it (Escape, Close, the backdrop, a vote): its history entry goes with it. */
+  const closeProfile = useCallback(() => {
+    setProfileOpen(false);
+    if (profileEntry.current) {
+      profileEntry.current = false;
+      window.history.back();
+    }
+  }, []);
+
+  // The phone's back button (or the browser's) closes it and stays on the deck.
+  useEffect(() => {
+    function onPopState() {
+      profileEntry.current = false;
+      setProfileOpen(false);
+    }
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Focus goes back to the link of the card on screen when it closes (the dialog is gone by then).
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !profileOpen) profileLink.current?.focus();
+    wasOpen.current = profileOpen;
+  }, [profileOpen]);
+
   const decide = useCallback(
-    (like: boolean, superLike = false) => {
-      if (!card) return;
+    (like: boolean, superLike = false): boolean => {
+      if (!card) return false;
       if (superLike && loves <= 0) {
         setNotice(t('noLovesLeft'));
-        return;
+        return false;
       }
       // The photo on screen addresses the person (any of their live photos does).
       const id = photo?.id ?? card.id;
@@ -164,6 +235,7 @@ export function SwipeDeck({
         lastWasLove.current = superLike;
         if (result.match) setMatch(result.match);
       });
+      return true;
     },
     [card, photo, loves, next, voteAction, t],
   );
@@ -181,14 +253,17 @@ export function SwipeDeck({
       lastWasLove.current = false;
       for (const id of cardPhotoIds(result.card)) seen.current.delete(id);
       setExhausted(false);
+      // Another person comes to the front: a profile open meanwhile was not theirs.
+      closeProfile();
       setCards((current) => restoreCard(current, result.card));
     });
-  }, [undoAction, t]);
+  }, [undoAction, closeProfile, t]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
-      if (reporting || target?.closest('input, textarea, select')) return;
+      // The profile is open: its own buttons decide, and no key votes behind it.
+      if (profileOpen || reporting || target?.closest('input, textarea, select')) return;
       // Alt+Left and the like are the browser's.
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const step = photoKeyStep(event.key);
@@ -211,46 +286,106 @@ export function SwipeDeck({
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [decide, reporting, photos.length, photoIndex, showPhoto]);
+  }, [decide, profileOpen, reporting, photos.length, photoIndex, showPhoto]);
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+    tapped.current = false;
     // A drag starts on the card, never on its controls: capturing the pointer takes the mouse's
     // click away from them (the reasons of a report could not be chosen).
-    if ((event.target as HTMLElement).closest('button, a, label, input, textarea, select')) return;
-    drag.current = { x: event.clientX, id: event.pointerId };
+    if (target.closest('button, a, label, input, textarea, select')) return;
+    drag.current = {
+      x: event.clientX,
+      y: event.clientY,
+      id: event.pointerId,
+      button: event.button,
+      primary: event.isPrimary,
+      onPhoto: target.closest('[data-profile-tap]') !== null,
+      moved: false,
+    };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function onPointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (drag.current?.id === event.pointerId) setDx(event.clientX - drag.current.x);
+    const press = drag.current;
+    if (press?.id !== event.pointerId) return;
+    // A drag that comes back to where it started is still a drag.
+    if (
+      Math.abs(event.clientX - press.x) >= TAP_SLOP ||
+      Math.abs(event.clientY - press.y) >= TAP_SLOP
+    )
+      press.moved = true;
+    setDx(event.clientX - press.x);
   }
   function onPointerUp(event: React.PointerEvent<HTMLDivElement>) {
-    if (drag.current?.id !== event.pointerId) return;
+    const press = drag.current;
+    if (press?.id !== event.pointerId) return;
     drag.current = null;
     const verdict = dragVote(dx);
-    if (verdict) decide(verdict === 'like');
-    else setDx(0);
+    if (verdict) {
+      decide(verdict === 'like');
+      return;
+    }
+    setDx(0);
+    tapped.current = isProfileTap({
+      button: press.button,
+      primary: press.primary,
+      onPhoto: press.onPhoto,
+      moved: press.moved,
+      dx: event.clientX - press.x,
+      dy: event.clientY - press.y,
+    });
+  }
+  /** A tap on the photo: the first one on a blurred photo reveals it, the next opens the profile. */
+  function onCardClick() {
+    if (!tapped.current) return;
+    tapped.current = false;
+    if (blurred && photo) setRevealed(photo.id);
+    else openProfile();
   }
 
-  async function sendReport(reason: string, details: string) {
-    if (!card) return;
-    const reported = card;
+  /** A report or a block is final: its card goes, wherever it is, and no vote can be undone now. */
+  function dropCard(dropped: SwipeCard, notice: string) {
+    undoEpoch.current += 1;
+    setCanUndo(false);
+    setNotice(notice);
+    setDx(0);
+    setReporting(false);
+    // A vote meanwhile may have moved on: the card is dropped wherever it is.
+    for (const id of cardPhotoIds(dropped)) seen.current.add(id);
+    setCards((current) => current.filter((other) => !sameCard(other, dropped)));
+    if (profileCard.current === dropped.id) closeProfile();
+  }
+
+  async function sendReport(reason: string, details: string): Promise<boolean> {
+    if (!card) return false;
     // The report is about the photo on screen.
     const result = await reportAction({ photoId: photo?.id ?? card.id, reason, details });
-    if (result.ok) {
-      // A report is never undone: the last vote can't be taken back any more.
-      undoEpoch.current += 1;
-      setCanUndo(false);
-      setNotice(t('reported'));
-      setDx(0);
-      setReporting(false);
-      // The reported card, wherever it is: a vote meanwhile may have moved on.
-      for (const id of cardPhotoIds(reported)) seen.current.add(id);
-      setCards((current) => current.filter((other) => !sameCard(other, reported)));
-    } else {
-      setNotice(t('reportError'));
-    }
+    if (result.ok) dropCard(card, t('reported'));
+    else setNotice(t('reportError'));
+    return result.ok;
   }
 
+  /** Blocks the person of the photo on screen (the dialog confirmed it first). */
+  async function sendBlock(): Promise<boolean> {
+    if (!card) return false;
+    const result = await blockAction({ photoId: photo?.id ?? card.id });
+    if (result.ok) dropCard(card, tp('blocked'));
+    return result.ok;
+  }
+
+  /** A vote from the dialog is the deck's own: the photo on screen, `recorded`, `gone`, the undo. */
+  function voteFromProfile(like: boolean, superLike = false) {
+    if (decide(like, superLike)) closeProfile();
+  }
+
+  // Age, gender and country, as on the profile (an old API sends no age or country).
+  const facts = card
+    ? profileFacts({
+        age: card.age == null ? null : tp('age', { age: card.age }),
+        gender: card.gender ? tg(card.gender) : null,
+        country: card.country ? countryName(card.country, locale) : null,
+      })
+    : [];
   const verdict = dragVote(dx);
   const blurred = blur && photo !== undefined && revealed !== photo.id;
 
@@ -289,6 +424,8 @@ export function SwipeDeck({
       ) : null}
 
       {card ? (
+        // A pointer's shortcut only: the keyboard has the "View profile" link.
+        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
         <div
           key={card.id}
           className={styles.card}
@@ -296,6 +433,7 @@ export function SwipeDeck({
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
+          onClick={onCardClick}
           onPointerCancel={() => {
             drag.current = null;
             setDx(0);
@@ -306,6 +444,7 @@ export function SwipeDeck({
           <div
             className={styles.photoFrame}
             style={{ aspectRatio: `${card.width} / ${card.height}` }}
+            data-profile-tap
           >
             {/* Private image through this site's route (BFF): next/image can't fetch it. */}
             {/* oxlint-disable-next-line nextjs/no-img-element */}
@@ -374,7 +513,9 @@ export function SwipeDeck({
             <p className={styles.nickname}>
               {card.nickname}
               {card.verified ? <VerifiedBadge label={ts('verified')} /> : null}
-              {card.gender ? <span className={styles.gender}> · {tg(card.gender)}</span> : null}
+              {facts.length > 0 ? (
+                <span className={styles.gender}> · {facts.join(' · ')}</span>
+              ) : null}
             </p>
             {card.bio ? <p className={styles.bio}>{card.bio}</p> : null}
             {card.interests.length > 0 ? (
@@ -387,6 +528,19 @@ export function SwipeDeck({
             <p className={styles.ref}>
               {t('ref')} <code>{photo?.ref ?? card.ref}</code>
             </p>
+            {/* A real address (the middle button and "open in a new tab" work); a plain click opens the dialog. */}
+            <a
+              ref={profileLink}
+              href={swipeProfileHref(locale, card.nickname)}
+              className={styles.viewProfile}
+              onClick={(event) => {
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                event.preventDefault();
+                openProfile();
+              }}
+            >
+              {tp('viewProfile')}
+            </a>
           </div>
           <div className={styles.buttons}>
             <button
@@ -434,7 +588,12 @@ export function SwipeDeck({
             {t('report')}
           </button>
           {reporting ? (
-            <ReportForm onSend={sendReport} onCancel={() => setReporting(false)} />
+            <ReportForm
+              onSend={async (reason, details) => {
+                await sendReport(reason, details);
+              }}
+              onCancel={() => setReporting(false)}
+            />
           ) : null}
         </div>
       ) : (
@@ -449,6 +608,47 @@ export function SwipeDeck({
           )}
         </div>
       )}
+      {profileOpen && card ? (
+        <ProfileDialog
+          key={`profile-${card.id}`}
+          labelledBy="deck-profile-name"
+          onClose={closeProfile}
+        >
+          <ProfileView
+            locale={locale}
+            person={cardProfile(card)}
+            headingId="deck-profile-name"
+            headingLevel={2}
+            blur={blur}
+            index={photoIndex}
+            onIndexChange={showPhoto}
+            revealed={revealed}
+            onReveal={setRevealed}
+          >
+            <div className={styles.profileActions}>
+              <button type="button" className={styles.ghost} onClick={() => voteFromProfile(false)}>
+                {tp('pass')}
+              </button>
+              <button
+                type="button"
+                className={styles.ghost}
+                onClick={() => voteFromProfile(true, true)}
+                disabled={loves <= 0}
+              >
+                {t('love', { count: loves })}
+              </button>
+              <button
+                type="button"
+                className={styles.primary}
+                onClick={() => voteFromProfile(true)}
+              >
+                {t('like')}
+              </button>
+            </div>
+            <ProfileSafety nickname={card.nickname} onReport={sendReport} onBlock={sendBlock} />
+          </ProfileView>
+        </ProfileDialog>
+      ) : null}
       {notice ? <output className={styles.notice}>{notice}</output> : null}
       {/* The keys only help while there is a card to decide on. */}
       {card ? (

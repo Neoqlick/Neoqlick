@@ -18,18 +18,24 @@ const root = process.cwd();
 const pass = { action: 'pass' };
 
 describe('routeProfile', () => {
-  it('serves /name on Cruising only, in its own route', () => {
+  it('serves /name on the apps that have a profile, each in its own route', () => {
     expect(routeProfile('cruising', '/pepe_88', true)).toEqual({
       action: 'profile',
       app: 'cruising',
       route: 'members',
       name: 'pepe_88',
     });
+    expect(routeProfile('swipe', '/pepe_88', true)).toEqual({
+      action: 'profile',
+      app: 'swipe',
+      route: 'people',
+      name: 'pepe_88',
+    });
     // The other apps and hosts have no profile address (yet): adding one is a PROFILE_ROUTES entry.
-    for (const app of ['swipe', 'videochat', null]) {
+    for (const app of ['videochat', null]) {
       expect(routeProfile(app, '/pepe_88', true), String(app)).toEqual(pass);
     }
-    expect(Object.keys(PROFILE_ROUTES)).toEqual(['cruising']);
+    expect(Object.keys(PROFILE_ROUTES)).toEqual(['cruising', 'swipe']);
   });
 
   it('answers the lower-case address for upper case and a trailing slash, on navigations', () => {
@@ -88,6 +94,32 @@ describe('routeProfile', () => {
     ]) {
       expect(routeProfile('cruising', path, true), path).toEqual(pass);
     }
+  });
+});
+
+describe("a person's address on Swipe", () => {
+  it('sends the old routes to /name and keeps the pages of the host', () => {
+    expect(routeProfile('swipe', '/en/people/Pepe_88', true)).toEqual({
+      action: 'redirect',
+      to: '/pepe_88',
+      locale: 'en',
+    });
+    expect(routeProfile('swipe', '/es/swipe/people/pepe_88', true)).toEqual({
+      action: 'redirect',
+      to: '/pepe_88',
+      locale: 'es',
+    });
+    // A page is never a person: /deck, /matches, /photos and /people are Swipe's own.
+    for (const page of ['/deck', '/matches', '/photos', '/people', '/img', '/rules']) {
+      expect(routeProfile('swipe', page, true), page).toEqual(pass);
+    }
+    // /en/members/x is Cruising's address, not Swipe's.
+    expect(routeProfile('swipe', '/en/members/pepe_88', true)).toEqual(pass);
+  });
+
+  it('links to /name, or to the long route with the language for a name that is a page', () => {
+    expect(profileHref('swipe', 'pepe_88')).toEqual({ href: '/pepe_88', short: true });
+    expect(profileHref('swipe', 'deck')).toEqual({ href: '/swipe/people/deck', short: false });
   });
 });
 

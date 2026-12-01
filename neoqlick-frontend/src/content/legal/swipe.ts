@@ -31,6 +31,7 @@ Necesitas una cuenta verificada por correo. Eres responsable de lo que hagas con
 - Solo fotos **tuyas**, en las que apareces **solo tú**, tomadas por ti o con tu permiso, y solo si eres mayor de edad.
 - Nada de terceros, menores, violencia, actos no consentidos, contenido ilegal, datos de contacto ni publicidad.
 - Las fotos se publican en cuanto las subes: el equipo no mira nada antes. Guardamos cada una con tu nombre de usuario, su referencia y swipe.neoqlick.com como marca de agua.
+- Otros miembros de Swipe ven en tu tarjeta y en tu perfil (swipe.neoqlick.com/tu-usuario) tu nombre de usuario, la insignia, tus fotos, tu edad, género y país, intereses y frase; nunca el año en que naciste ni lo que buscas. Puedes bloquear a cualquier persona desde su perfil.
 - Sigues siendo dueño de tus fotos. Nos das permiso, no exclusivo y gratuito, para guardarlas, marcarlas y mostrarlas a otros miembros dentro de Swipe mientras no las borres. Puedes borrarlas cuando quieras.
 
 ## Cómo te comportas
@@ -74,6 +75,7 @@ You need an account with a verified email. You are responsible for what you do w
 - Only photos **of yourself**, where **only you** appear, taken by you or with your permission, and only if you are an adult.
 - No third parties, minors, violence, non-consensual acts, illegal content, contact details or advertising.
 - Photos are published as soon as you upload them: the team looks at nothing beforehand. We store each one with your username, its reference and swipe.neoqlick.com as a watermark.
+- Other Swipe members see on your card and on your profile (swipe.neoqlick.com/your-username) your username, the badge, your photos, your age, gender and country, interests and sentence; never the year you were born or whom you look for. You can block anyone from their profile.
 - You still own your photos. You give us a free, non-exclusive permission to store, mark and show them to other members inside Swipe until you delete them. You can delete them whenever you like.
 
 ## How you behave
@@ -112,8 +114,8 @@ Las fotos íntimas y lo que indicas sobre a quién quieres ver revelan aspectos 
 ## Qué datos tratamos y para qué
 
 - **Cuenta:** nombre, correo, contraseña (cifrada) e idioma, para darte acceso (artículo 6.1.b).
-- **Edad:** das tu fecha de nacimiento una sola vez, al crear tu cuenta de Neoqlick (y puedes corregirla en el perfil de tu cuenta), pero **solo guardamos el año**, para el filtro de edad. Las cuentas anteriores a este cambio la dan una vez, en la página para completar la cuenta.
-- **Perfil:** nombre de usuario, género y país (opcional), que pertenecen a tu cuenta de Neoqlick y son los mismos en Cruising, Swipe y Videochat; y, en Swipe, a quién quieres ver, intereses, una frase y tus filtros y preferencias.
+- **Edad:** das tu fecha de nacimiento una sola vez, al crear tu cuenta de Neoqlick (y puedes corregirla en el perfil de tu cuenta), pero **solo guardamos el año**, para el filtro de edad y para mostrar tu edad (nunca el año) a otros miembros de Swipe, en tu tarjeta y en tu perfil. Las cuentas anteriores a este cambio la dan una vez, en la página para completar la cuenta.
+- **Perfil:** nombre de usuario, género y país (opcional), que pertenecen a tu cuenta de Neoqlick y son los mismos en Cruising, Swipe y Videochat (otros miembros de Swipe ven tu país, género y edad en tu tarjeta y en tu perfil); y, en Swipe, a quién quieres ver, intereses, una frase y tus filtros y preferencias.
 - **Foto de verificación (opcional):** solo si quieres la insignia de «Verificado», para comprobar que eres tú y que eres adulto; solo la ve el equipo. Si se aprueba, se guarda en privado mientras la verificación siga vigente (y la usamos para comparar las fotos denunciadas) y se borra cuando se retira o se pierde, se sustituye o borras tu cuenta; la verificación se comparte con las otras apps +18 de Neoqlick.
 - **Fotos:** las guardamos sin metadatos (sin datos de la cámara ni ubicación), con una marca de agua, y una huella para impedir que una foto retirada se vuelva a subir.
 - **Actividad:** a qué personas das «me gusta» o «me encanta» y a cuáles pasas, los matches, los mensajes, las denuncias y las solicitudes de retirada.
@@ -151,8 +153,8 @@ Intimate photos and what you say about whom you want to see reveal your **sex li
 ## What data we process and why
 
 - **Account:** name, email, password (hashed) and language, to give you access (article 6.1.b).
-- **Age:** you give your date of birth once, when you create your Neoqlick account (and can correct it in your account’s profile), but **we only keep the year**, for the age filter. Accounts created before this change give it once, on the account’s completion page.
-- **Profile:** username, gender and country (optional), which belong to your Neoqlick account and are the same in Cruising, Swipe and Videochat; and, in Swipe, whom you want to see, interests, a sentence and your filters and preferences.
+- **Age:** you give your date of birth once, when you create your Neoqlick account (and can correct it in your account’s profile), but **we only keep the year**, for the age filter and to show your age (never the year) to other Swipe members, on your card and on your profile. Accounts created before this change give it once, on the account’s completion page.
+- **Profile:** username, gender and country (optional), which belong to your Neoqlick account and are the same in Cruising, Swipe and Videochat (other Swipe members see your country, gender and age on your card and on your profile); and, in Swipe, whom you want to see, interests, a sentence and your filters and preferences.
 - **Verification photo (optional):** only if you want the "Verified" badge, to check that it is you and that you are an adult; only the team sees it. If approved, it is kept privately while the verification stands (and we use it to compare reported photos) and deleted when it is withdrawn or lost, replaced or when you delete your account; the verification is shared with Neoqlick's other 18+ apps.
 - **Photos:** stored without metadata (no camera data or location), with a watermark, and a fingerprint so a removed photo can't be uploaded again.
 - **Activity:** the people you like, love or pass, matches, messages, reports and removal requests.

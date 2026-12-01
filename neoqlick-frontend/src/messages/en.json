@@ -263,7 +263,7 @@
       "apps": "{count, plural, =0 {You don't use any app yet.} one {You use # Neoqlick app.} other {You use # Neoqlick apps.}}"
     },
     "profile": {
-      "lead": "How you appear across Neoqlick: in the apps only your username shows.",
+      "lead": "How you appear across Neoqlick: your username shows in the apps, your real name and your email never do. Swipe also shows your age, gender and country.",
       "languageTitle": "Language of our emails",
       "languageBody": "The emails we send you are written in this language.",
       "languageLabel": "Language",
@@ -1342,7 +1342,11 @@
         },
         {
           "q": "Who can use Swipe?",
-          "a": "Only adults aged 18 or over, with a Neoqlick account and a confirmed email, who accept the rules. The age is declared by each person. Your date of birth is asked once, when you create your account: we don’t keep it, only the year, for the age filter."
+          "a": "Only adults aged 18 or over, with a Neoqlick account and a confirmed email, who accept the rules. The age is declared by each person. Your date of birth is asked once, when you create your account: we don’t keep it, only the year, for the age filter and to show your age."
+        },
+        {
+          "q": "What do other people see of me?",
+          "a": "On your card and on your profile page: your username, the Verified badge if you have it, your photos, your age, gender and country, your interests and your sentence. Your age is worked out from the year of your date of birth, which we keep for that and for the age filter: the year itself is never shown. What you look for is never shown either, and nobody is told that you opened their profile."
         },
         {
           "q": "What am I liking when I swipe?",
@@ -1586,7 +1590,7 @@
       "rule8Title": "Don't copy",
       "rule8": "Don't take screenshots of or share other people's photos outside Swipe.",
       "privacyTitle": "Your data",
-      "privacy": "Of your date of birth we only keep the year, for the age filter. Your photos are stored without camera data or location, with your username as a watermark, and are only seen inside Swipe. You can delete any photo whenever you like, and deleting your account deletes them all.",
+      "privacy": "Of your date of birth we only keep the year, for the age filter and to show your age (never the year) on your card and profile. Your photos are stored without camera data or location, with your username as a watermark, and are only seen inside Swipe. You can delete any photo whenever you like, and deleting your account deletes them all.",
       "takedownTitle": "Removing photos",
       "takedown": "If you find a photo of you that you didn't upload, or a photo that shouldn't be here, anyone can ask us to remove it, without an account. It is hidden at once when you give its reference, and we answer within 24 hours.",
       "takedownLink": "Ask for a photo to be removed",
@@ -1670,6 +1674,31 @@
       "unblocking": "Unblocking…",
       "unblocked": "Unblocked in the three 18+ apps.",
       "error": "We couldn't unblock them. Try again."
+    },
+    "profileView": {
+      "pageTitle": "Profile",
+      "viewProfile": "View profile",
+      "viewProfileOf": "View {nickname}'s profile",
+      "profile": "Profile",
+      "close": "Close",
+      "age": "{age} years old",
+      "noPhotos": "No photos to show.",
+      "pass": "Pass",
+      "message": "Message",
+      "edit": "Edit my profile",
+      "mineLead": "This is how other people see your profile.",
+      "report": "Report",
+      "block": "Block",
+      "blockLead": "Block {nickname}? You will not see each other any more in Cruising, Swipe or Videochat, and if you matched, the match ends.",
+      "blockConfirm": "Yes, block",
+      "blocking": "Blocking…",
+      "cancel": "Cancel",
+      "blockError": "We couldn't block them. Try again.",
+      "reportError": "We couldn't send the report. Try again.",
+      "blocked": "Blocked. You won't see each other any more.",
+      "tooManyTitle": "Too many names",
+      "tooManyBody": "You have looked up a lot of names. Try again later.",
+      "backToDeck": "Back to the deck"
     }
   },
   "AdminSwipe": {
