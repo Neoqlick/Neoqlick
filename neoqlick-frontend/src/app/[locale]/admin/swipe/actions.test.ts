@@ -39,11 +39,12 @@ beforeEach(() => {
 
 describe('a photo decision the API refuses with 409', () => {
   it.each([
-    ['Its owner deleted this photo', 'deleted'],
-    ['Decide the reports and removal requests about it first', 'case'],
-    ['The photo changed meanwhile: look at it again', 'changed'],
-  ])('publishing says its own plain text for "%s"', async (detail, key) => {
-    api.state.fail = new ApiError(409, { detail });
+    ['PHOTO_DELETED', 'deleted'],
+    ['PHOTO_CASE_OPEN', 'case'],
+    ['PHOTO_CHANGED', 'changed'],
+    [undefined, 'changed'],
+  ])('publishing says its own plain text for %s, whatever the detail says', async (code, key) => {
+    api.state.fail = new ApiError(409, { detail: 'deleted reports', code });
     expect(await photoAction('en', PHOTO, init, form('approve'))).toEqual({
       status: 'error',
       message: `AdminSwipe.conflicts.${key}`,

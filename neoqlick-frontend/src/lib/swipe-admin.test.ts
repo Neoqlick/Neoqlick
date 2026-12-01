@@ -21,13 +21,13 @@ describe('canPublishPhoto', () => {
 
 describe('photoConflict: the API 409s of a photo decision', () => {
   it.each([
-    ['Its owner deleted this photo', 'deleted'],
-    ['Decide the reports and removal requests about it first', 'case'],
-    ['The photo changed meanwhile: look at it again', 'changed'],
-    ['Only live photos can be hidden', 'changed'],
+    ['PHOTO_DELETED', 'deleted'],
+    ['PHOTO_CASE_OPEN', 'case'],
+    ['PHOTO_CHANGED', 'changed'],
+    ['ANOTHER', 'changed'],
     [undefined, 'changed'],
-  ])('%s is %s', (detail, expected) => {
-    expect(photoConflict(detail)).toBe(expected);
+  ])('%s is %s', (code, expected) => {
+    expect(photoConflict(code)).toBe(expected);
   });
 
   it('has its own plain text in English and Spanish', () => {
