@@ -291,7 +291,9 @@ export class SwipeFlashViewRepository {
           tokenHash: null,
           tokenExpiresAt: null,
           listed: !locked.own,
-          viewerName: locked.own ? null : profile.nickname,
+          // A person already listed keeps the name they were listed with; one who was taken off the list
+          // (a block) is listed again with the name they have now.
+          viewerName: locked.own ? null : view.listed ? view.viewerName : profile.nickname,
         },
       });
       return true;

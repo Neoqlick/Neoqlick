@@ -232,7 +232,7 @@ docker compose -f docker-compose.prod.yml up -d --force-recreate backup    # pic
 docker compose -f docker-compose.prod.yml exec backup sh -c 'grep -o exclude-table-data /usr/local/bin/backup.sh | wc -l'   # 4
 ```
 
-Repeat the dump check after the pull requests that create those tables (B3 and B9), **on a dump made
+Repeat the dump check after the pull requests that create those tables (A4, A5 and B9), **on a dump made
 after the recreation** (an older dump has their data), with the newest file:
 
 ```bash

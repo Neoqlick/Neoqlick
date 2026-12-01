@@ -1,12 +1,21 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
+import { mkdir, rm } from 'node:fs/promises';
+import { Logger } from '@nestjs/common';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AppConfigService } from '../src/config/app-config.service.js';
+import { SwipeSocialService } from '../src/modules/swipe/swipe-social.service.js';
 import { OPENS_PER_HOUR } from '../src/modules/swipe/swipe-flash-view.rules.js';
 import { SwipeFlashViewService } from '../src/modules/swipe/swipe-flash-view.service.js';
 import { bootFlash, HOUR, same, times, type FlashHarness, type Person } from './flash-harness.js';
 
 type Made = Awaited<ReturnType<FlashHarness['flash']>>;
+
+const bodyOf = (body: unknown) =>
+  Buffer.isBuffer(body)
+    ? (JSON.parse(body.toString()) as Record<string, unknown>)
+    : (body as Record<string, unknown>);
 
 interface Case {
   name: string;
@@ -646,6 +655,23 @@ describe('Flash: opening and serving (e2e)', () => {
       expect((await h.file(viewer, third)).status).toBe(200);
     });
 
+    it('answers a very long id and a very long token with the one 404, not a 400', async () => {
+      const viewer = await h.member();
+      const long = 'a'.repeat(200);
+      const longer = 'b'.repeat(2000);
+      const answers = [
+        await h.open(viewer, randomUUID()),
+        await h.open(viewer, long),
+        await h.closed(viewer, long),
+        await h.open(viewer, longer),
+        await h.file(viewer, long),
+        await h.file(viewer, longer),
+      ];
+      expect(answers.map((res) => res.status)).toEqual([404, 404, 404, 404, 404, 404]);
+      for (const res of answers)
+        expect(same(bodyOf(res.body))).toEqual(same(bodyOf(answers[0]!.body)));
+    });
+
     it('answers a Flash that does not exist, a garbage id and one not allowed with one body', async () => {
       const viewer = await h.member();
       const owner = await h.member();
@@ -763,6 +789,29 @@ describe('Flash: opening and serving (e2e)', () => {
       await h.prisma.swipeFlash.update({ where: { id: keyless.id }, data: { storageKey: null } });
       expect((await h.file(viewer, keylessToken)).status).toBe(404);
       expect((await h.viewRow(keyless.id, viewer.id))?.servedAt).toBeNull();
+    });
+
+    it('answers the same 404 for a file that cannot be read, logs it with no id or token, and spends nothing', async () => {
+      const viewer = await h.member();
+      const owner = await h.member();
+      const flash = await h.flash(owner);
+      const token = await h.tokenOf(viewer, flash.id);
+      // A directory where the file was: reading it fails with EISDIR, as EIO or EACCES would.
+      const path = h.storage.path(flash.storageKey!);
+      await rm(path, { force: true });
+      await mkdir(path);
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const res = await h.file(viewer, token);
+      await rm(path, { recursive: true, force: true });
+      expect(res.status).toBe(404);
+      expect(same(res.body)).toEqual(same((await h.file(viewer, 'garbage')).body));
+      expect(warn).toHaveBeenCalledTimes(1);
+      const said = JSON.stringify(warn.mock.calls);
+      for (const secret of [token, flash.id, flash.ref, flash.storageKey!, viewer.nickname!]) {
+        expect(said).not.toContain(secret);
+      }
+      expect((await h.viewRow(flash.id, viewer.id))?.servedAt).toBeNull();
+      warn.mockRestore();
     });
 
     it('answers 404 once the token has run out, and the row keeps it for the next opening', async () => {
@@ -946,7 +995,7 @@ describe('Flash: opening and serving (e2e)', () => {
   // ---- The name the viewer opens it with -------------------------------------------------------------
 
   describe('the name and the list', () => {
-    it('keeps the name they opened it with when they rename, and takes the new one on a new opening', async () => {
+    it('keeps the name they were listed with when they rename, also on a new opening', async () => {
       const viewer = await h.member();
       const owner = await h.member();
       const flash = await h.flash(owner);
@@ -957,8 +1006,33 @@ describe('Flash: opening and serving (e2e)', () => {
         data: { nickname: `${first}x` },
       });
       expect((await h.viewRow(flash.id, viewer.id))?.viewerName).toBe(first);
+      // Still listed: a new opening of a WINDOW Flash changes nothing of the list.
       await h.file(viewer, await h.tokenOf(viewer, flash.id));
-      expect((await h.viewRow(flash.id, viewer.id))?.viewerName).toBe(`${first}x`);
+      expect(await h.viewRow(flash.id, viewer.id)).toMatchObject({
+        viewerName: first,
+        listed: true,
+      });
+    });
+
+    it('takes the name they have now when they were taken off the list, and are listed again', async () => {
+      const viewer = await h.member();
+      const owner = await h.member();
+      const flash = await h.flash(owner);
+      await h.file(viewer, await h.tokenOf(viewer, flash.id));
+      const first = viewer.nickname;
+      await h.prisma.swipeProfile.update({
+        where: { userId: viewer.id },
+        data: { nickname: `${first}x` },
+      });
+      await h.prisma.swipeFlashView.update({
+        where: { flashId_viewerId: { flashId: flash.id, viewerId: viewer.id } },
+        data: { listed: false },
+      });
+      await h.file(viewer, await h.tokenOf(viewer, flash.id));
+      expect(await h.viewRow(flash.id, viewer.id)).toMatchObject({
+        viewerName: `${first}x`,
+        listed: true,
+      });
     });
 
     it('keeps the time of the first serve when the same person is served again', async () => {
@@ -1125,6 +1199,37 @@ describe('Flash: opening and serving (e2e)', () => {
       // Their own is in "flashes", not in what they opened.
       expect(opened.map((row) => row.ref)).not.toContain(own.ref);
       expect(text).not.toContain('tokenHash');
+    });
+
+    it('is empty while Flash is closed to the person, in every stage, and whole when it is open', async () => {
+      const author = await h.member();
+      const flash = await h.flash(author);
+      const invalidate = () =>
+        (h.app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
+      // The export is limited per person: each stage has its own viewer, who opened it while it was open.
+      const exportAt = async (stage: 'OFF' | 'TEAM' | 'EVERYONE', killed = false) => {
+        await h.setStage('FLASH', 'EVERYONE');
+        const viewer = await h.member();
+        await h.file(viewer, await h.tokenOf(viewer, flash.id));
+        await h.setStage('FLASH', stage);
+        const kill = killed
+          ? vi.spyOn(h.app.get(AppConfigService), 'socialKill', 'get').mockReturnValue(['flash'])
+          : undefined;
+        try {
+          invalidate();
+          const res = await request(h.server()).get('/v1/auth/me/export').set(viewer.auth);
+          return (res.body.swipe.flashesOpened as unknown[]).length;
+        } finally {
+          kill?.mockRestore();
+          invalidate();
+        }
+      };
+      expect({
+        OFF: await exportAt('OFF'),
+        TEAM: await exportAt('TEAM'),
+        KILLED: await exportAt('EVERYONE', true),
+        EVERYONE: await exportAt('EVERYONE'),
+      }).toEqual({ OFF: 0, TEAM: 0, KILLED: 0, EVERYONE: 1 });
     });
 
     it('never says who opened the Flashes of the person', async () => {

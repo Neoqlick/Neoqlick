@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { SwipeProfile } from '../../generated/prisma/client.js';
 import type { SwipeFlashLifeRepository } from './swipe-flash-life.repository.js';
@@ -223,9 +224,15 @@ describe('SwipeFlashViewService.file: nothing is served without its check', () =
   });
 
   it('answers 404 and spends nothing when the file is gone from the disk or the row has no key', async () => {
+    // An unreadable file is the same 404, and the line it logs names neither the token nor the file.
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const missing = build({ head, bytes: undefined });
     expect((await rejects(missing.service.file(ME, token, 'GET'))).status).toBe(404);
     expect(missing.views.serve).not.toHaveBeenCalled();
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(token);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(head.storageKey);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
     const keyless = build({ head: { viewerId: ME, storageKey: null } });
     expect((await rejects(keyless.service.file(ME, token, 'GET'))).status).toBe(404);
     expect(keyless.storage.readAll).not.toHaveBeenCalled();
