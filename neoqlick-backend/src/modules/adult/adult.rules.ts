@@ -106,8 +106,8 @@ export const NAME_AT_BLOCK_MAX = 30;
 
 /**
  * The name a block row keeps (flash-v3 A3): the person's name in that app when the block was made,
- * or `shown`, the name the blocker was looking at, when it is given and the person still has a name
- * there. Empty: they have no name in the app. Never another app's name.
+ * or `shown`, the name the blocker was looking at, when it is given and the person has a name in
+ * that app. Empty: they have no name in the app. Never another app's name.
  */
 export function nameAtBlock(current: string | null | undefined, shown?: string | null): string {
   if (!current) return '';

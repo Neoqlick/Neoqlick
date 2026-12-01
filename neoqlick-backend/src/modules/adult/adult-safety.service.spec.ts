@@ -149,11 +149,11 @@ describe('AdultSafetyService', () => {
       expect(seen).toEqual([{ a: 'a', b: 'b', sourceApp: 'SWIPE' }]);
     });
 
-    it('gives the name the blocker was looking at to the app they were looking in, only', async () => {
+    it('gives the name the blocker was looking at to every app', async () => {
       await t.service.block('a', 'b', 'CRUISING', 'bob');
       expect(t.cruising.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'CRUISING', 'bob');
-      expect(t.swipe.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'CRUISING', undefined);
-      expect(t.videochat.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'CRUISING', undefined);
+      expect(t.swipe.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'CRUISING', 'bob');
+      expect(t.videochat.applyBlock).toHaveBeenCalledWith(t.db, 'a', 'b', 'CRUISING', 'bob');
     });
 
     it('writes nothing when an account is gone', async () => {
