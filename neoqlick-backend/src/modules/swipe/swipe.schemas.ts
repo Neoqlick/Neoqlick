@@ -22,6 +22,13 @@ export {
 /** Version of Swipe's rules; bump it to ask everyone to accept them again. */
 export const SWIPE_TERMS_VERSION = '2026-12-01.2';
 
+/**
+ * The first version of the rules that say the age and the country are shown on cards and profile
+ * pages (6.2). A person who accepted an older one never agreed to it: both are hidden for them. A
+ * constant of its own: a later version of the rules does not move it.
+ */
+export const AGE_SHOWN_SINCE = '2026-12-01.2';
+
 /** Photos a person can have that aren't rejected or removed (live, or old ones still pending). */
 export const MAX_PHOTOS = 10;
 /** Photos in the private album (only matches see them), on top of `MAX_PHOTOS`. */

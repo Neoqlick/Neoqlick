@@ -41,17 +41,24 @@ export function redactUrlTokens(url: string): string {
   return url.replace(TOKEN_PARAM, '$1[redacted]');
 }
 
+const PEOPLE_NAME = /(\/swipe\/people\/)(?!block(?:[/?#]|$))[^/?#]*/gi;
+
+/** The name of a person page never reaches the logs (6.2: nothing says whom a member looked up). */
+export function redactPeopleName(url: string): string {
+  return url.replace(PEOPLE_NAME, '$1[redacted]');
+}
+
 /**
  * The request as the log shows it, in pino's standard shape, but the value of every `token` query
  * parameter is hidden.
  */
 export function serializeRequest(request: LoggedRequest) {
   const raw: LoggedRequest = request.raw ?? request;
-  const params = request.params ?? raw.params;
+  const { username: _username, ...params } = request.params ?? raw.params ?? {};
   return {
     id: request.id ?? raw.id,
     method: raw.method,
-    url: redactUrlTokens(raw.originalUrl ?? raw.url ?? ''),
+    url: redactPeopleName(redactUrlTokens(raw.originalUrl ?? raw.url ?? '')),
     query: raw.query,
     params,
     headers: raw.headers,

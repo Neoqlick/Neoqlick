@@ -2,7 +2,12 @@ import { Writable } from 'node:stream';
 import { pino } from 'pino';
 import { describe, expect, it } from 'vitest';
 import type { AppConfigService } from './app-config.service.js';
-import { buildLoggerParams, redactUrlTokens, serializeRequest } from './logger.js';
+import {
+  buildLoggerParams,
+  redactPeopleName,
+  redactUrlTokens,
+  serializeRequest,
+} from './logger.js';
 
 function request(url: string, params: Record<string, string> = {}) {
   return {
@@ -81,5 +86,20 @@ describe('log redaction', () => {
     }
     expect(output).toContain('[redacted]');
     expect(output).toContain('api.neoqlick.com');
+  });
+});
+
+describe('the name of a person page', () => {
+  it('never reaches the log: not in the url, not in the params', () => {
+    const logged = serializeRequest(request('/v1/swipe/people/ana_88?x=1', { username: 'ana_88' }));
+    expect(logged.url).toBe('/v1/swipe/people/[redacted]?x=1');
+    expect(logged.params).toEqual({});
+    expect(JSON.stringify(logged)).not.toContain('ana_88');
+  });
+
+  it('keeps the other addresses, the block included', () => {
+    expect(redactPeopleName('/v1/swipe/people/block')).toBe('/v1/swipe/people/block');
+    expect(redactPeopleName('/v1/swipe/deck')).toBe('/v1/swipe/deck');
+    expect(redactPeopleName('/v1/swipe/people/%00')).toBe('/v1/swipe/people/[redacted]');
   });
 });

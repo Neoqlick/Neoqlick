@@ -28,7 +28,15 @@ import { assertAllowedProfile, isSuspended } from './swipe-allowed.js';
 import type { PersonCard } from './swipe-vote.rules.js';
 import { REF_ALPHABET } from './swipe-ref.js';
 import { SwipeNowService } from './swipe-now.service.js';
-import { missesToday, personShown, type PersonFacts } from './swipe-people.rules.js';
+import {
+  canVoteOn,
+  lovesYouOn,
+  missesToday,
+  personShown,
+  showsAgeAndCountry,
+  type PersonFacts,
+  type PersonShown,
+} from './swipe-people.rules.js';
 import { sharesContact } from './swipe-chat-guard.js';
 import {
   swipeAlertEmail,
@@ -133,6 +141,11 @@ export function newRef(): string {
   const bytes = randomBytes(8);
   return Array.from(bytes, (byte) => REF_ALPHABET[byte % REF_ALPHABET.length]).join('');
 }
+
+/** What a username can be, old ones with a dot included; anything else is no name. */
+const USERNAME = /^[a-z0-9_.]{1,100}$/;
+/** A name nobody has (not a valid one: usernames are 3 to 20 characters). */
+const NO_USERNAME = '!';
 
 /** Over the day's lookups of names that found nobody: the same answer for any name. */
 function tooManyMisses(): HttpException {
@@ -901,8 +914,13 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       bio: person.swipeProfile?.bio ?? null,
       verified: person.adultVerification?.status === 'APPROVED',
       lovesYou,
-      age: ageFromYear(person.swipeProfile?.birthYear, now),
-      country: (person.swipeProfile?.country as Country | null | undefined) ?? null,
+      // Only for a person who accepted the rules that say it is shown (6.2).
+      age: showsAgeAndCountry(person.swipeProfile?.termsVersion)
+        ? ageFromYear(person.swipeProfile?.birthYear, now)
+        : null,
+      country: showsAgeAndCountry(person.swipeProfile?.termsVersion)
+        ? ((person.swipeProfile?.country as Country | null | undefined) ?? null)
+        : null,
     };
   }
 
@@ -916,14 +934,17 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
    */
   async person(userId: string, username: string, now = new Date()): Promise<PersonView> {
     const viewer = await this.allowedProfile(userId, now);
-    const spent = missesToday(viewer.profileMisses, viewer.profileMissesSince, now);
-    if (spent.count >= PROFILE_MISSES_PER_DAY) throw tooManyMisses();
+    // A name that cannot be a username is an unknown name: the same reads, with one nobody has.
     const facts = await this.repository.personFacts(
       userId,
-      { username: username.toLowerCase() },
+      { username: USERNAME.test(username.toLowerCase()) ? username.toLowerCase() : NO_USERNAME },
       now,
     );
     const shown = personShown(facts, userId, now);
+    // My own page and a living match's are not a search: they are neither counted nor cut.
+    if (shown === 'mine' || shown === 'match') return this.personView(facts, shown, now);
+    const spent = missesToday(viewer.profileMisses, viewer.profileMissesSince, now);
+    if (spent.count >= PROFILE_MISSES_PER_DAY) throw tooManyMisses();
     if (!shown) {
       if (!(await this.repository.countMiss(userId, now, PROFILE_MISSES_PER_DAY))) {
         throw tooManyMisses();
@@ -933,18 +954,20 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     return this.personView(facts, shown, now);
   }
 
-  private personView(facts: PersonFacts, shown: 'mine' | 'match' | 'page', now: Date): PersonView {
+  private personView(facts: PersonFacts, shown: PersonShown, now: Date): PersonView {
     const profile = facts.owner!.profile!;
     const view: PersonView = {
       nickname: profile.nickname!,
       verified: facts.owner!.verified,
-      age: ageFromYear(profile.birthYear, now),
+      age: showsAgeAndCountry(profile.termsVersion) ? ageFromYear(profile.birthYear, now) : null,
       gender: profile.gender,
-      country: (profile.country as Country | null) ?? null,
+      country: showsAgeAndCountry(profile.termsVersion)
+        ? ((profile.country as Country | null) ?? null)
+        : null,
       interests: knownInterests(profile.interests),
       bio: profile.bio,
-      lovesYou: shown === 'mine' ? false : facts.loves,
-      canVote: shown === 'page',
+      lovesYou: lovesYouOn(facts, shown),
+      canVote: canVoteOn(facts, shown, now),
       matchId: shown === 'match' ? facts.matchId : null,
       photos: facts.photos.map(({ id, ref, width, height }) => ({ id, ref, width, height })),
     };
@@ -975,7 +998,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     const photo = await this.repository.photoOwner(input.photoId as string);
     if (!photo || photo.ownerId === userId) throw new NotFoundException('Person not found');
     const facts = await this.repository.personFacts(userId, { id: photo.ownerId }, now);
-    if (!photo.publicLive || !personShown(facts, userId, now)) {
+    if (!photo.publicLive || !personShown(facts, userId, now, true)) {
       // Read after the page's facts, so a block that made them say "not visible" is seen here:
       // repeating a block, also at the same moment, is 204.
       if (await this.repository.hasBlocked(userId, photo.ownerId)) return;
