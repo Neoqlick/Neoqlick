@@ -6,8 +6,6 @@ const HOUR_MS = 60 * 60 * 1000;
 
 /** A Flash ends this long after it is published. */
 export const FLASH_LIFETIME_MS = 24 * HOUR_MS;
-/** Publishing pauses when the oldest unreviewed LIVE Flash is older than this (O5). */
-export const FLASH_QUEUE_PAUSE_MS = 12 * HOUR_MS;
 /**
  * An open MINOR report blocks publishing for this long (O7). The team's confirmation (`confirmedAt`,
  * built with B4) must extend the check in `publishingProblem` and `authorStateWith`: a confirmed
@@ -40,11 +38,6 @@ export function newFlashRef(): string {
 
 /** Which limit a publish ran into. */
 export type FlashLimitReached = 'LIVE' | 'DAY' | 'SERVER';
-
-/** The stages at which a stale review queue pauses publishing (O5). */
-export function queuePauses(stage: string): boolean {
-  return stage === 'INVITED' || stage === 'EVERYONE';
-}
 
 // ---- Life of a Flash after it is published (6.2.1.2, 6.2.1.5 and 6.2.1.6) -------------------------
 

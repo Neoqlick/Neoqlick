@@ -16,7 +16,6 @@ import {
   type FlashChange,
   type FlashFacts,
 } from './swipe-flash.rules.js';
-import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 import { notSuspended } from './swipe.repository.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -65,7 +64,10 @@ export interface CircleViewer {
 type CircleSelected = {
   id: string;
   viewMode: 'WINDOW' | 'ONCE';
-  owner: { swipeProfile: { nickname: string | null } | null };
+  owner: {
+    swipeProfile: { nickname: string | null } | null;
+    adultVerification: { status: string } | null;
+  };
 };
 
 const asFacts = (flash: SwipeFlash): FlashFacts => flash;
@@ -88,23 +90,27 @@ export class SwipeFlashLifeRepository {
   // ---- Reads -------------------------------------------------------------------------------------
 
   /**
-   * What an owner needs to be seen at all (6.2.1.1 rule 3), as a filter on the owner: an active
-   * account, entered with the current terms, a nickname, an approved verification, not suspended in
-   * Swipe or by a shared suspension, and no block either way with the viewer. A suspension or a
-   * lost verification hides the Flash on the next read, whatever a job has done.
+   * What an owner needs to be seen at all (R4 of the design), as a filter on the owner: an active
+   * account that entered Swipe (any version of the terms: a new one hides nothing), a nickname,
+   * not suspended in Swipe or by a shared suspension, and no block either way with the viewer. A
+   * suspension hides the Flash on the next read, whatever a job has done. The verification is a
+   * badge: nothing here reads it.
    */
   private visibleOwner(viewerId: string, now: Date): Prisma.UserWhereInput {
     return {
       isActive: true,
-      adultVerification: { is: { status: 'APPROVED' } },
       adultSuspensions: { none: activeWhere(now) },
       swipeBlocksMade: { none: { blockedId: viewerId } },
       swipeBlocksGot: { none: { blockerId: viewerId } },
-      swipeProfile: {
-        is: {
-          AND: [{ termsVersion: SWIPE_TERMS_VERSION, nickname: { not: null } }, notSuspended(now)],
-        },
-      },
+      swipeProfile: { is: { AND: [{ nickname: { not: null } }, notSuspended(now)] } },
+    };
+  }
+
+  /** Neither of the two reported the other from a card (`reportedAt`): the pair of R5 is clear. */
+  private reportedPairWith(viewerId: string): Prisma.UserWhereInput {
+    return {
+      swipePersonVotesMade: { none: { ownerId: viewerId, reportedAt: { not: null } } },
+      swipePersonVotesGot: { none: { voterId: viewerId, reportedAt: { not: null } } },
     };
   }
 
@@ -117,7 +123,7 @@ export class SwipeFlashLifeRepository {
     };
   }
 
-  /** The `DECK` rule: the viewer's own filters fit the owner, who still has a LIVE public photo. */
+  /** The `DECK` rule: the viewer's own filters fit the owner, whether or not they have photos. */
   private deckOwner(viewer: CircleViewer): Prisma.UserWhereInput {
     const profile: Prisma.SwipeProfileWhereInput[] = [];
     if (viewer.seeking.length > 0) profile.push({ gender: { in: viewer.seeking } });
@@ -125,10 +131,7 @@ export class SwipeFlashLifeRepository {
       profile.push({ birthYear: { gte: viewer.birthYears.from, lte: viewer.birthYears.to } });
     }
     if (viewer.country) profile.push({ country: viewer.country });
-    return {
-      swipePhotos: { some: { status: 'LIVE', inAlbum: false } },
-      ...(profile.length > 0 ? { swipeProfile: { is: { AND: profile } } } : {}),
-    };
+    return profile.length > 0 ? { swipeProfile: { is: { AND: profile } } } : {};
   }
 
   private shape(rows: CircleSelected[]): CircleRow[] {
@@ -136,8 +139,7 @@ export class SwipeFlashLifeRepository {
       id: row.id,
       viewMode: row.viewMode,
       nickname: row.owner.swipeProfile?.nickname ?? null,
-      // Standing includes an approved verification, so everyone listed is verified.
-      verified: true,
+      verified: row.owner.adultVerification?.status === 'APPROVED',
     }));
   }
 
@@ -160,7 +162,12 @@ export class SwipeFlashLifeRepository {
     const select = {
       id: true,
       viewMode: true,
-      owner: { select: { swipeProfile: { select: { nickname: true } } } },
+      owner: {
+        select: {
+          swipeProfile: { select: { nickname: true } },
+          adultVerification: { select: { status: true } },
+        },
+      },
     } as const;
     const order = [{ createdAt: 'desc' }, { id: 'asc' }] as const;
     const matched = await this.prisma.swipeFlash.findMany({
@@ -187,6 +194,8 @@ export class SwipeFlashLifeRepository {
                 { owner: this.visibleOwner(viewer.id, now) },
                 { owner: { NOT: this.matchedWith(viewer.id) } },
                 { owner: this.deckOwner(viewer) },
+                // R5: with no match, a card report in either direction takes the author out.
+                { owner: this.reportedPairWith(viewer.id) },
               ],
             },
             orderBy: [...order],
@@ -271,7 +280,7 @@ export class SwipeFlashLifeRepository {
     );
   }
 
-  /** `LIVE` Flashes whose owner has lost standing (an inactive account, no verification, ...). */
+  /** `LIVE` Flashes whose owner has lost standing (an inactive account, no nickname, ...). */
   async lostStanding(now: Date, take: number, exclude: string[]): Promise<string[]> {
     return this.ids(
       await this.prisma.swipeFlash.findMany({
@@ -281,7 +290,7 @@ export class SwipeFlashLifeRepository {
           id: { notIn: exclude },
           owner: {
             // A suspension in force, Swipe's or shared, is not a standing end: it holds or hides on
-            // its own path, and a serious one also withdraws the verification.
+            // its own path.
             adultSuspensions: { none: activeWhere(now) },
             AND: [
               { OR: [{ swipeProfile: { is: null } }, { swipeProfile: { is: notSuspended(now) } }] },
@@ -289,13 +298,7 @@ export class SwipeFlashLifeRepository {
                 OR: [
                   { isActive: false },
                   { swipeProfile: { is: null } },
-                  {
-                    swipeProfile: {
-                      is: { nickname: null },
-                    },
-                  },
-                  { adultVerification: { is: null } },
-                  { adultVerification: { is: { status: { not: 'APPROVED' } } } },
+                  { swipeProfile: { is: { nickname: null } } },
                 ],
               },
             ],
@@ -412,9 +415,9 @@ export class SwipeFlashLifeRepository {
   }
 
   /**
-   * Lost standing (6.2.1.1 rule 3), judged only when no suspension is in force, Swipe's or shared:
-   * a suspension hides or holds on its own path (6.2.1.8), a serious one also withdraws the
-   * verification, and ending the Flash here would delete what it must keep.
+   * Lost standing (R4 of the design), judged only when no suspension is in force, Swipe's or
+   * shared: a suspension hides or holds on its own path (6.2.1.8), and ending the Flash here would
+   * delete what it must keep. The verification is a badge and a lost one ends nothing.
    */
   private async standingLost(db: Db, ownerId: string, now: Date): Promise<boolean> {
     const profile = await db.swipeProfile.findUnique({ where: { userId: ownerId } });
@@ -424,13 +427,8 @@ export class SwipeFlashLifeRepository {
     }
     const user = await db.user.findUnique({ where: { id: ownerId }, select: { isActive: true } });
     if (!user?.isActive) return true;
-    // A new version of the terms ends no Flash (decision 37).
-    if (!profile || !profile.nickname) return true;
-    const verification = await db.adultVerification.findUnique({
-      where: { userId: ownerId },
-      select: { status: true },
-    });
-    return verification?.status !== 'APPROVED';
+    // A new version of the terms ends no Flash (decision 37), nor does a lost verification.
+    return !profile || !profile.nickname;
   }
 
   private write(tx: Prisma.TransactionClient, id: string, change: FlashChange) {

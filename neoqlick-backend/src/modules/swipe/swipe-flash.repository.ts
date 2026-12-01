@@ -84,16 +84,6 @@ export class SwipeFlashRepository {
     return this.authorStateWith(this.prisma, userId, now);
   }
 
-  /** When the oldest LIVE Flash that nobody has reviewed was published. */
-  async oldestUnreviewedLive(now: Date): Promise<Date | null> {
-    const row = await this.prisma.swipeFlash.findFirst({
-      where: { status: 'LIVE', reviewedAt: null, expiresAt: { gt: now } },
-      orderBy: { createdAt: 'asc' },
-      select: { createdAt: true },
-    });
-    return row?.createdAt ?? null;
-  }
-
   /** The dHash of every Flash that is hidden, held or removed while its row exists (O4). */
   async unavailableFlashHashes(): Promise<string[]> {
     const rows = await this.prisma.swipeFlash.findMany({
