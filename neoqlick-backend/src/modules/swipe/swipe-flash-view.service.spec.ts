@@ -38,6 +38,7 @@ function build(
     head?: { viewerId: string; storageKey: string | null } | null;
     bytes?: Buffer | undefined;
     serve?: boolean | Error;
+    react?: boolean;
   } = {},
 ) {
   const calls: string[] = [];
@@ -51,6 +52,13 @@ function build(
     tokenHead: vi.fn(async () => {
       calls.push('head');
       return options.head === undefined ? null : options.head;
+    }),
+    react: vi.fn(async () => {
+      calls.push('react');
+      return options.react ?? true;
+    }),
+    unreact: vi.fn(async () => {
+      calls.push('unreact');
     }),
     serve: vi.fn(async () => {
       calls.push('serve');
@@ -145,16 +153,71 @@ describe('SwipeFlashViewService.open: the order of the answers', () => {
     expect((await rejects(service.open('u-2', id, true, NOW))).status).toBe(404);
   });
 
-  it('answers a token, the sizes and `once`, and no reaction yet', async () => {
-    const { service } = build({ open: { token: 'tok', width: 3, height: 4, once: true } });
+  it('answers a token, the sizes, `once` and the reaction the person already gave', async () => {
+    const { service } = build({
+      open: { token: 'tok', width: 3, height: 4, once: true, myReaction: 'FIRE' },
+    });
     expect(await service.open(ME, id, true, NOW)).toEqual({
       token: 'tok',
       expiresIn: 60,
       width: 3,
       height: 4,
       once: true,
-      myReaction: null,
+      myReaction: 'FIRE',
     });
+  });
+});
+
+describe('SwipeFlashViewService.react and unreact', () => {
+  const id = randomUUID();
+
+  it('answers 409 and 403 of the entry before a body that is wrong, and 400 before any 404', async () => {
+    const off = build({ profile: null });
+    expect((await rejects(off.service.react(ME, id, { kind: 'nope' }, NOW))).status).toBe(409);
+    const old = build({ profile: profile({ termsVersion: 'old' }) });
+    expect((await rejects(old.service.react(ME, id, { kind: 'FIRE' }, NOW))).status).toBe(409);
+    const suspended = build({ allowed: false });
+    expect((await rejects(suspended.service.react(ME, id, { kind: 'nope' }, NOW))).status).toBe(
+      403,
+    );
+    const unnamed = build({ profile: profile({ nickname: null }) });
+    expect((await rejects(unnamed.service.react(ME, id, { kind: 'FIRE' }, NOW))).status).toBe(409);
+    for (const body of [
+      undefined,
+      null,
+      {},
+      { kind: 'fire' },
+      { kind: 'LOVE' },
+      { kind: 3 },
+      'FIRE',
+    ]) {
+      const { service, views } = build();
+      expect([body, (await rejects(service.react(ME, id, body, NOW))).status]).toEqual([body, 400]);
+      expect(views.react).not.toHaveBeenCalled();
+    }
+  });
+
+  it('takes each of the six kinds, 404 for an id that is none or a Flash that cannot be reacted to', async () => {
+    for (const kind of ['HEART', 'FIRE', 'EYES', 'WOW', 'LAUGH', 'CLAP']) {
+      const { service, views } = build();
+      await service.react(ME, id, { kind }, NOW);
+      expect(views.react).toHaveBeenCalledWith(ME, id, kind);
+    }
+    const garbage = build();
+    expect((await rejects(garbage.service.react(ME, 'x', { kind: 'FIRE' }, NOW))).status).toBe(404);
+    expect(garbage.views.react).not.toHaveBeenCalled();
+    const refused = build({ react: false });
+    expect((await rejects(refused.service.react(ME, id, { kind: 'FIRE' }, NOW))).status).toBe(404);
+  });
+
+  it('takes the reaction away with no gate at all, and touches nothing for an id that is none', async () => {
+    const { service, views, swipe, life } = build({ profile: null, allowed: false });
+    await service.unreact(ME, id);
+    expect(views.unreact).toHaveBeenCalledWith(ME, id);
+    await service.unreact(ME, 'x');
+    expect(views.unreact).toHaveBeenCalledTimes(1);
+    expect(swipe.findProfile).not.toHaveBeenCalled();
+    expect(life.viewerAllowed).not.toHaveBeenCalled();
   });
 });
 

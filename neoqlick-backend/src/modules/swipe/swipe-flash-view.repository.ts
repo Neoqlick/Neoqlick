@@ -11,7 +11,7 @@ import {
   restBranch,
   viewableFlashWhere,
 } from './swipe-flash.viewable.js';
-import { newFlashToken, TOKEN_TTL_MS } from './swipe-flash-view.rules.js';
+import { newFlashToken, TOKEN_TTL_MS, type ReactionKind } from './swipe-flash-view.rules.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -34,6 +34,8 @@ export interface OpenedFlash {
   width: number;
   height: number;
   once: boolean;
+  /** The reaction the person gave this Flash, if any (never the author's own). */
+  myReaction: ReactionKind | null;
 }
 
 function shapeClosed(
@@ -206,10 +208,53 @@ export class SwipeFlashViewRepository {
       });
       const once = flash.viewMode === 'ONCE' && !locked.own;
       const token = await this.issue(tx, flashId, viewerId, once, now);
-      return token === null
-        ? null
-        : { token, width: flash.width, height: flash.height, once: flash.viewMode === 'ONCE' };
+      if (token === null) return null;
+      const reaction = await tx.swipeFlashReaction.findUnique({
+        where: { flashId_userId: { flashId, userId: viewerId } },
+        select: { kind: true },
+      });
+      return {
+        token,
+        width: flash.width,
+        height: flash.height,
+        once: flash.viewMode === 'ONCE',
+        myReaction: locked.own ? null : (reaction?.kind ?? null),
+      };
     }, TX_OPTIONS);
+  }
+
+  /**
+   * `PUT /swipe/flashes/:id/reaction`: the person's one reaction, set or changed. Under the locks
+   * of an opening (the pair, the accounts, the Flash `FOR SHARE`, then their own view row) and with
+   * every condition read again there: the file was served to them and they are still in the list,
+   * and the Flash is one they may still open; the author never reacts to their own. Nothing is
+   * written otherwise, so a block or an end between the request and its transaction leaves no row.
+   */
+  async react(viewerId: string, flashId: string, kind: ReactionKind, at?: Date): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await this.lockFlash(tx, viewerId, flashId);
+      if (!locked || locked.own) return false;
+      await tx.$queryRaw`SELECT 1 FROM swipe_flash_views
+        WHERE flash_id = ${flashId}::uuid AND viewer_id = ${viewerId}::uuid FOR UPDATE`;
+      const now = at ?? new Date();
+      const view = await tx.swipeFlashView.findUnique({
+        where: { flashId_viewerId: { flashId, viewerId } },
+        select: { servedAt: true, listed: true },
+      });
+      if (!view?.servedAt || !view.listed) return false;
+      if (!(await this.allowed(tx, viewerId, flashId, false, now))) return false;
+      await tx.swipeFlashReaction.upsert({
+        where: { flashId_userId: { flashId, userId: viewerId } },
+        create: { flashId, userId: viewerId, kind },
+        update: { kind },
+      });
+      return true;
+    }, TX_OPTIONS);
+  }
+
+  /** `DELETE /swipe/flashes/:id/reaction`: takes the person's own reaction away, whatever else is true. */
+  async unreact(userId: string, flashId: string): Promise<void> {
+    await this.prisma.swipeFlashReaction.deleteMany({ where: { flashId, userId } });
   }
 
   private async issue(
@@ -284,9 +329,17 @@ export class SwipeFlashViewRepository {
       if (!flash || flash.storageKey !== storageKey) return false;
       const profile = await this.allowed(tx, viewerId, head.flashId, locked.own, now);
       if (!profile) return false;
+      // The name the person sees on the author now, read under the locks: the last one they saw.
+      const author = locked.own
+        ? null
+        : await tx.swipeProfile.findUnique({
+            where: { userId: locked.ownerId },
+            select: { nickname: true },
+          });
       await tx.swipeFlashView.update({
         where: { flashId_viewerId: { flashId: head.flashId, viewerId } },
         data: {
+          authorName: author?.nickname ?? null,
           servedAt: view.servedAt ?? now,
           tokenHash: null,
           tokenExpiresAt: null,

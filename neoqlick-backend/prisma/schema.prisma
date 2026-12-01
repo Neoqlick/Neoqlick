@@ -108,6 +108,7 @@ model User {
   swipeFlashesReviewed       SwipeFlash[]                @relation("SwipeFlashReviewer")
   swipeFlashesPreserved      SwipeFlash[]                @relation("SwipeFlashPreserver")
   swipeFlashViews            SwipeFlashView[]
+  swipeFlashReactions        SwipeFlashReaction[]
   swipeAvailability          SwipeAvailability?
   cruisingProfile            CruisingProfile?
   cruisingSpots              CruisingSpot[]
@@ -962,6 +963,7 @@ model SwipeFlash {
   reports     SwipeReport[]
   takedowns   SwipeTakedown[]
   views       SwipeFlashView[]
+  reactions   SwipeFlashReaction[]
 
   @@index([status, expiresAt])
   @@index([status, fileKeepUntil])
@@ -986,6 +988,8 @@ model SwipeFlashView {
   listed         Boolean   @default(false)
   /// The name the viewer opened it with: the one the author sees.
   viewerName     String?   @map("viewer_name") @db.VarChar(30)
+  /// The name the viewer saw on the author when the file was last served (a block they make from the Flash keeps it).
+  authorName     String?   @map("author_name") @db.VarChar(30)
   /// The viewer reported this Flash (a report of their own hides it for them, never the list).
   reportedAt     DateTime? @map("reported_at") @db.Timestamptz(3)
 
@@ -995,6 +999,32 @@ model SwipeFlashView {
   @@id([flashId, viewerId])
   @@index([viewerId])
   @@map("swipe_flash_views")
+}
+
+/// The six reactions of a Flash (design flash-v3, 3.3); the website draws them as emoji.
+enum SwipeFlashReactionKind {
+  HEART
+  FIRE
+  EYES
+  WOW
+  LAUGH
+  CLAP
+}
+
+/// One person's reaction to one Flash they opened: one per person, changed or removed by them.
+/// No creation time on purpose. Deleted when the Flash ends or the pair is blocked; both foreign
+/// keys cascade.
+model SwipeFlashReaction {
+  flashId String                 @map("flash_id") @db.Uuid
+  userId  String                 @map("user_id") @db.Uuid
+  kind    SwipeFlashReactionKind
+
+  flash SwipeFlash @relation(fields: [flashId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([flashId, userId])
+  @@index([userId])
+  @@map("swipe_flash_reactions")
 }
 
 enum SwipeFlashStatus {

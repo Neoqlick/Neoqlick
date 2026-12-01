@@ -157,3 +157,23 @@ export function viewableFlashWhere(
 export function ownLiveFlashWhere(viewerId: string, now: Date): Prisma.SwipeFlashWhereInput {
   return { ownerId: viewerId, status: 'LIVE', expiresAt: { gt: now } };
 }
+
+/**
+ * The people in an author's list (design flash-v3, 3.2): the file was served to them (`listed`,
+ * which a block clears), and now their account is active, not suspended (Swipe's or shared) and in
+ * no block with the author, either way. `views` and the list both read this one filter, so the
+ * number is the length of the list. The author's own openings are never `listed`.
+ */
+export function listedViewerWhere(authorId: string, now: Date): Prisma.SwipeFlashViewWhereInput {
+  return {
+    listed: true,
+    viewerId: { not: authorId },
+    viewer: {
+      isActive: true,
+      adultSuspensions: { none: activeWhere(now) },
+      swipeBlocksMade: { none: { blockedId: authorId } },
+      swipeBlocksGot: { none: { blockerId: authorId } },
+      swipeProfile: { is: notSuspended(now) },
+    },
+  };
+}

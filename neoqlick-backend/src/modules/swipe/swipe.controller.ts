@@ -22,7 +22,13 @@ import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
-import { idParamSchema, type IdParam } from '../../common/schemas/common.schemas.js';
+import {
+  idParamSchema,
+  paginationSchema,
+  type IdParam,
+  type PaginationQuery,
+} from '../../common/schemas/common.schemas.js';
+import type { Paginated } from '../../common/types/paginated.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import {
   blockPersonSchema,
@@ -61,6 +67,7 @@ import {
   SwipeFlashLifeService,
   type CircleView,
   type MineView,
+  type ViewerView,
 } from './swipe-flash-life.service.js';
 import { SwipeFlashViewService, type OpenView } from './swipe-flash-view.service.js';
 import type { ClosedFlash } from './swipe-flash-view.repository.js';
@@ -70,6 +77,7 @@ import {
   flashTokenParamSchema,
   openFlashBodySchema,
   publishFlashSchema,
+  reactionBodySchema,
   type FlashIdParam,
   type FlashTokenParam,
   type PublishFlashInput,
@@ -325,6 +333,49 @@ export class SwipeController {
   }
 
   /**
+   * The author's own list for one Flash, live and by name: who it was served to, with their
+   * reaction, a page of 20 (at most 100). 404 for everything that is not their own `LIVE` Flash in
+   * time. No entry gate (it works on old terms too), the switch applies.
+   */
+  @Get('flashes/:id/viewers')
+  @SocialFeatureGate('FLASH')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  flashViewers(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: flashIdParamSchema }) params: FlashIdParam,
+    @Query({ schema: paginationSchema }) query: PaginationQuery,
+  ): Promise<Paginated<ViewerView>> {
+    return this.flashLife.viewers(user.id, params.id, query.page, query.pageSize);
+  }
+
+  /** My one reaction to a Flash I opened: set or changed (`{ kind }`, one of six). 204. */
+  @Put('flashes/:id/reaction')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @SocialFeatureGate('FLASH')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  reactToFlash(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: flashIdParamSchema }) params: FlashIdParam,
+    @Body({ schema: reactionBodySchema }) body: unknown,
+  ): Promise<void> {
+    return this.flashViews.react(user.id, params.id, body);
+  }
+
+  /**
+   * Takes my reaction away: 204 always, never off and with no entry gate (6.2.1.9), so a person is
+   * never stuck with one.
+   */
+  @Delete('flashes/:id/reaction')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  unreactToFlash(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: flashIdParamSchema }) params: FlashIdParam,
+  ): Promise<void> {
+    return this.flashViews.unreact(user.id, params.id);
+  }
+
+  /**
    * The file of an opening, whole and once: the URL has only the token, and the route needs the
    * caller's own session. 404 for everything that is not a success (a `HEAD` included).
    */
@@ -405,7 +456,11 @@ export class SwipeController {
     return this.swipe.person(user.id, params.username);
   }
 
-  /** Blocks the person of a photo or a match, in the three apps; again: 204. */
+  /**
+   * Blocks the person of a photo, a match or a Flash, in the three apps; again: 204. From a Flash
+   * (no switch: it is the block's and works with Flash off) `{ flashId }` blocks its author when
+   * the file was served to me, and `{ flashId, viewerRef }` a person of my own Flash's list.
+   */
   @Post('people/block')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Throttle(personLimits)

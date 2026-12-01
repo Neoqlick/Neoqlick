@@ -17,19 +17,21 @@ import {
   isTokenShaped,
   isUuid,
   OpenCounter,
+  REACTION_KINDS,
   TOKEN_EXPIRES_IN,
+  type ReactionKind,
 } from './swipe-flash-view.rules.js';
 import { SwipeRepository } from './swipe.repository.js';
 import { FlashStorage } from './swipe.storage.js';
 
-/** What `POST /swipe/flashes/:id/view` answers (reactions come with their own pull request). */
+/** What `POST /swipe/flashes/:id/view` answers. */
 export interface OpenView {
   token: string;
   expiresIn: number;
   width: number;
   height: number;
   once: boolean;
-  myReaction: string | null;
+  myReaction: ReactionKind | null;
 }
 
 /**
@@ -113,8 +115,29 @@ export class SwipeFlashViewService {
       width: opened.width,
       height: opened.height,
       once: opened.once,
-      myReaction: null,
+      myReaction: opened.myReaction,
     };
+  }
+
+  /**
+   * `PUT /swipe/flashes/:id/reaction`: 409 and 403 of the entry first, then 400 for a kind that is
+   * not one of the six, then the one 404 for everything else (not served or not in the list, a
+   * block, a hide, an end, a report of theirs, the author's own Flash, an id that is not one).
+   */
+  async react(userId: string, id: string, body: unknown, now = new Date()): Promise<void> {
+    const profile = await this.gate(userId, now);
+    await this.needsName(profile, userId, id, now);
+    const kind = (body as { kind?: unknown } | null | undefined)?.kind;
+    if (typeof kind !== 'string' || !(REACTION_KINDS as readonly string[]).includes(kind)) {
+      throw new BadRequestException('Unknown reaction');
+    }
+    if (!isUuid(id)) throw new NotFoundException();
+    if (!(await this.views.react(userId, id, kind as ReactionKind))) throw new NotFoundException();
+  }
+
+  /** `DELETE /swipe/flashes/:id/reaction`: 204 always, never off, no gate; a stranger's id deletes nothing. */
+  async unreact(userId: string, id: string): Promise<void> {
+    if (isUuid(id)) await this.views.unreact(userId, id);
   }
 
   /**
