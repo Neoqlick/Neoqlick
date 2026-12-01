@@ -25,8 +25,9 @@ type FlashFormProps = {
 
 /**
  * The form of a new Flash: the photo (shrunk in the browser as Swipe's photos are), who may open
- * it, how, and the two ticks. It is a plain `<form>` posting to a Server Action, so it also works
- * without JavaScript (the photo is then sent as it is, and the server refuses a big one); with
+ * it, how, and the two ticks, alongside the plain explanation of how Flash works. It is a plain
+ * `<form>` posting to a Server Action, so it also works without JavaScript (the photo is then sent
+ * as it is, and the server refuses a big one; what the person chose comes back on a refusal); with
  * JavaScript the photo is shrunk first and the answer is read in place, with everything the person
  * chose and the photo kept after a refusal. The two ticks are asked again each time: nothing keeps them.
  */
@@ -38,16 +39,22 @@ export function FlashForm({ action }: FlashFormProps) {
   const [state, run, sending] = useActionState(action, initialFormState);
   const [, startTransition] = useTransition();
   const [preview, setPreview] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [local, setLocal] = useState<string | null>(null);
   const busy = preparing || sending;
   const errors = state.fieldErrors ?? {};
+  const audience = FLASH_AUDIENCES.find((one) => one === state.values?.audience) ?? 'DECK';
+  const viewMode = FLASH_MODES.find((one) => one === state.values?.viewMode) ?? 'WINDOW';
 
-  // A published Flash empties the form and the preview of its photo.
+  // A published Flash empties the form, the chosen file name and the preview of its photo.
   const [seen, setSeen] = useState(state);
   if (seen !== state) {
     setSeen(state);
-    if (state.status === 'success') setPreview(null);
+    if (state.status === 'success') {
+      setPreview(null);
+      setFileName(null);
+    }
   }
   useEffect(() => {
     if (state.status === 'success') form.current?.reset();
@@ -62,6 +69,7 @@ export function FlashForm({ action }: FlashFormProps) {
 
   function pick(file: File | undefined) {
     setLocal(null);
+    setFileName(file ? file.name : null);
     setPreview(file ? URL.createObjectURL(file) : null);
   }
 
@@ -89,104 +97,123 @@ export function FlashForm({ action }: FlashFormProps) {
   const note = local ?? (state.status === 'error' ? state.message : undefined);
 
   return (
-    <form
-      ref={form}
-      action={run}
-      onSubmit={submit}
-      className={styles.form}
-      aria-busy={busy || undefined}
-      noValidate
-    >
-      {state.status === 'success' && state.message ? (
-        <Alert tone="success">{state.message}</Alert>
-      ) : null}
-      {note ? <Alert tone="error">{note}</Alert> : null}
+    <div className={styles.createLayout}>
+      <aside className={styles.explain} aria-labelledby={`${id}-explain`}>
+        <h3 id={`${id}-explain`} className={styles.explainTitle}>
+          {t('explainTitle')}
+        </h3>
+        <ul className={styles.facts}>
+          {(['ends', 'audience', 'unseen', 'capture', 'names'] as const).map((key) => (
+            <li key={key}>{t(`facts.${key}`)}</li>
+          ))}
+        </ul>
+      </aside>
 
-      <ul className={styles.facts}>
-        {(['ends', 'audience', 'unseen', 'capture', 'names'] as const).map((key) => (
-          <li key={key}>{t(`facts.${key}`)}</li>
-        ))}
-      </ul>
-
-      <div className={styles.field}>
-        <label htmlFor={`${id}-file`} className={styles.label}>
-          {t('pick')}
-        </label>
-        <input
-          id={`${id}-file`}
-          name="file"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className={styles.file}
-          aria-invalid={errors.file ? true : undefined}
-          aria-describedby={`${id}-file-hint${errors.file ? ` ${id}-file-error` : ''}`}
-          onChange={(event) => pick(event.target.files?.[0])}
-        />
-        <p id={`${id}-file-hint`} className={styles.hint}>
-          {t('pickHint')}
-        </p>
-        {errors.file ? (
-          <p id={`${id}-file-error`} role="alert" className={styles.error}>
-            {errors.file}
-          </p>
-        ) : null}
-        {preview ? (
-          // A local preview (blob: URL): next/image can't optimise it.
-          // oxlint-disable-next-line nextjs/no-img-element
-          <img src={preview} alt={t('preview')} className={styles.preview} />
-        ) : null}
-      </div>
-
-      <Choice
-        id={`${id}-audience`}
-        name="audience"
-        legend={t('audience.legend')}
-        options={FLASH_AUDIENCES.map((value) => ({
-          value,
-          label: t(`audience.${value}.label`),
-          hint: t(`audience.${value}.hint`),
-        }))}
-        value="DECK"
-        error={errors.audience}
-      />
-      <Choice
-        id={`${id}-mode`}
-        name="viewMode"
-        legend={t('mode.legend')}
-        options={FLASH_MODES.map((value) => ({
-          value,
-          label: t(`mode.${value}.label`),
-          hint: t(`mode.${value}.hint`),
-        }))}
-        value="WINDOW"
-        error={errors.viewMode}
-      />
-
-      <fieldset className={styles.ticks}>
-        <legend>{t('ticks')}</legend>
-        <Checkbox name="consent" id={`${id}-consent`} label={t('consent')} error={errors.consent} />
-        <Checkbox
-          name="ackScreenshots"
-          id={`${id}-screenshots`}
-          label={t('screenshots')}
-          error={errors.ackScreenshots}
-        />
-      </fieldset>
-
-      <p className={styles.hint}>{t('teamNote')}</p>
-
-      <button
-        type="submit"
-        className={buttonClassName({ variant: 'primary', block: true })}
-        disabled={busy}
-        aria-disabled={busy}
+      <form
+        ref={form}
+        action={run}
+        onSubmit={submit}
+        className={styles.form}
+        aria-busy={busy || undefined}
+        noValidate
       >
-        {busy ? t('sending') : t('submit')}
-      </button>
-      <output className="visually-hidden" aria-live="polite">
-        {preparing ? t('preparing') : sending ? t('sending') : ''}
-      </output>
-    </form>
+        {state.status === 'success' && state.message ? (
+          <Alert tone="success">{state.message}</Alert>
+        ) : null}
+        {note ? <Alert tone="error">{note}</Alert> : null}
+
+        <div className={styles.field}>
+          <span className={styles.label}>{t('pick')}</span>
+          <div className={styles.fileRow}>
+            <input
+              id={`${id}-file`}
+              name="file"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className={`visually-hidden ${styles.fileInput}`}
+              aria-invalid={errors.file ? true : undefined}
+              aria-describedby={`${id}-file-hint${errors.file ? ` ${id}-file-error` : ''}`}
+              onChange={(event) => pick(event.target.files?.[0])}
+            />
+            <label
+              htmlFor={`${id}-file`}
+              className={`${buttonClassName({ variant: 'outline' })} ${styles.fileButton}`}
+            >
+              {fileName ? t('changePhoto') : t('choosePhoto')}
+            </label>
+            {fileName ? <span className={styles.fileName}>{fileName}</span> : null}
+          </div>
+          <p id={`${id}-file-hint`} className={styles.hint}>
+            {t('pickHint')}
+          </p>
+          {errors.file ? (
+            <p id={`${id}-file-error`} role="alert" className={styles.error}>
+              {errors.file}
+            </p>
+          ) : null}
+          {preview ? (
+            // A local preview (blob: URL): next/image can't optimise it.
+            // oxlint-disable-next-line nextjs/no-img-element
+            <img src={preview} alt={t('preview')} className={styles.preview} />
+          ) : null}
+        </div>
+
+        <Choice
+          id={`${id}-audience`}
+          name="audience"
+          legend={t('audience.legend')}
+          options={FLASH_AUDIENCES.map((value) => ({
+            value,
+            label: t(`audience.${value}.label`),
+            hint: t(`audience.${value}.hint`),
+          }))}
+          value={audience}
+          error={errors.audience}
+        />
+        <Choice
+          id={`${id}-mode`}
+          name="viewMode"
+          legend={t('mode.legend')}
+          options={FLASH_MODES.map((value) => ({
+            value,
+            label: t(`mode.${value}.label`),
+            hint: t(`mode.${value}.hint`),
+          }))}
+          value={viewMode}
+          error={errors.viewMode}
+        />
+
+        <fieldset className={styles.ticks}>
+          <legend>{t('ticks')}</legend>
+          <Checkbox
+            name="consent"
+            id={`${id}-consent`}
+            label={t('consent')}
+            error={errors.consent}
+          />
+          <Checkbox
+            name="ackScreenshots"
+            id={`${id}-screenshots`}
+            label={t('screenshots')}
+            error={errors.ackScreenshots}
+          />
+        </fieldset>
+
+        <p className={styles.hint}>{t('teamNote')}</p>
+
+        <button
+          type="submit"
+          className={buttonClassName({ variant: 'primary', block: true })}
+          disabled={busy}
+          aria-disabled={busy}
+        >
+          {busy ? t('sending') : t('submit')}
+        </button>
+        <output className="visually-hidden" aria-live="polite">
+          {preparing ? t('preparing') : sending ? t('sending') : ''}
+        </output>
+      </form>
+    </div>
   );
 }
 

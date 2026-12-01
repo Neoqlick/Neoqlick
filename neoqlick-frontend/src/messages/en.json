@@ -1946,24 +1946,32 @@
     },
     "flash": {
       "title": "Flash",
-      "lead": "A photo for some of the people in Swipe. It ends 24 hours after you publish it.",
+      "lead": "A temporary photo on Swipe. It ends 24 hours after you publish it.",
+      "restricted": {
+        "closed": "Flash isn’t available right now, so you can’t publish a new one. You can still see and delete the ones you already published here.",
+        "suspended": "Your account is suspended, so you can’t publish new Flashes. You can still see and delete the ones you already published here.",
+        "terms": "To publish new Flashes, you need to <link>accept Swipe’s rules</link>. Meanwhile, you can still see and delete the ones you already published here."
+      },
       "form": {
         "title": "Publish a Flash",
+        "explainTitle": "How it works",
         "facts": {
-          "ends": "It ends 24 hours after you publish it. Nothing makes it last longer.",
+          "ends": "It ends 24 hours after you publish it and can’t be extended.",
           "audience": "You choose who can open it, and whether each person can open it once or as many times as they like.",
           "unseen": "Nothing is looked at before it is published.",
-          "capture": "Anyone who opens it can take a screenshot or a photo of the screen. We can’t stop that.",
-          "names": "Everyone who opens it appears to you by name (their @username), live, while it lasts."
+          "capture": "Anyone who opens it can take a screenshot or photograph the screen. We can’t stop that.",
+          "names": "While it lasts, you see everyone who opens it by name (their @username), live."
         },
         "pick": "Photo",
-        "pickHint": "JPEG, PNG or WebP. It is shrunk on your device before it is sent.",
+        "choosePhoto": "Choose photo",
+        "changePhoto": "Change photo",
+        "pickHint": "JPEG, PNG or WebP. It is resized on your device before it is sent.",
         "preview": "Preview of your Flash",
         "audience": {
           "legend": "Who can open it",
           "DECK": {
-            "label": "Swipe members whose filters fit you",
-            "hint": "People in Swipe whose search filters (age, gender, country) fit your profile, matches included when they fit too."
+            "label": "Swipe members whose filters match you",
+            "hint": "People on Swipe whose search filters (age, gender, country) match your profile, including your matches when they match too."
           },
           "MATCHES": {
             "label": "Only my matches",
@@ -1971,49 +1979,49 @@
           }
         },
         "mode": {
-          "legend": "How it is opened",
+          "legend": "How it opens",
           "WINDOW": {
             "label": "As many times as they like",
             "hint": "Each person can open it again until it ends."
           },
           "ONCE": {
-            "label": "One time each",
-            "hint": "Each person can open it once. It does not open again, even if their connection fails halfway."
+            "label": "Once per person",
+            "hint": "Each person can open it once. It can’t be opened again, even if their connection drops halfway."
           }
         },
         "ticks": "Before you publish",
-        "consent": "Only I appear in it, I am over 18, I took the photo or let someone take it, and I want to publish it here.",
+        "consent": "Only I appear in it, I am over 18, I took the photo or consented to it being taken, and I want to publish it here.",
         "screenshots": "I know that anyone who opens it can take a screenshot.",
         "teamNote": "The team only sees a Flash if it is reported, or while it is hidden, on hold, removed or kept for a review.",
         "submit": "Publish Flash",
         "sending": "Sending…",
         "preparing": "Preparing the photo…",
         "published": "Published. It is live now and ends in 24 hours. You will find it below.",
-        "nicknameFirst": "Before you publish, choose your username in <link>your account’s profile</link>."
+        "nicknameFirst": "Before you publish, choose a username in <link>your account’s profile</link>."
       },
       "errors": {
         "noFile": "Choose a photo.",
         "tooBig": "The photo is too large.",
-        "mustConsent": "Tick the box to confirm.",
-        "mustAcknowledge": "Tick the box to confirm that you know.",
-        "chooseOne": "Choose one.",
+        "mustConsent": "Tick this box to confirm.",
+        "mustAcknowledge": "Tick this box to confirm that you know.",
+        "chooseOne": "Choose an option.",
         "notImage": "Only JPEG, PNG or WebP photos are accepted.",
         "removedImage": "This image was removed from Swipe and can’t be uploaded again.",
         "cannotPublish": "You can’t publish a Flash right now.",
         "suspended": "Your account is suspended, so you can’t publish a Flash.",
-        "liveFull": "You already have the most Flashes you can have live at once. Wait for one to end or delete one, then try again.",
-        "rulesChanged": "The rules changed: reload the page and accept them.",
-        "dayFull": "You have published the most Flashes allowed today. Try again tomorrow.",
+        "liveFull": "You already have the maximum number of live Flashes at once. Wait for one to end or delete one, then try again.",
+        "rulesChanged": "The rules have changed. Reload the page to accept them.",
+        "dayFull": "You’ve reached today’s limit for Flashes. Try again tomorrow.",
         "busy": "Flash is very busy right now. Try again later.",
         "slowDown": "Too many attempts. Wait a minute and try again.",
-        "diskFull": "We can’t take new Flashes right now. Try again later.",
+        "diskFull": "We can’t accept new Flashes right now. Try again later.",
         "error": "We couldn’t publish it. Try again."
       },
       "mine": {
         "title": "My Flashes",
-        "empty": "You haven’t published a Flash yet. The ones you publish appear here.",
+        "empty": "You haven’t published a Flash yet. The ones you publish will appear here.",
         "loadError": "We couldn’t load your Flashes. Reload the page in a moment.",
-        "item": "Flash {ref}",
+        "item": "Flash until <time>{when}</time>",
         "status": {
           "LIVE": "Live",
           "HIDDEN": "Hidden",
@@ -2022,27 +2030,27 @@
           "EXPIRED": "Ended"
         },
         "audienceLabel": "Who can open it",
-        "modeLabel": "How",
-        "endsLabel": "Ends",
+        "modeLabel": "How it opens",
+        "refLabel": "Reference",
         "audience": {
-          "DECK": "Swipe members whose filters fit you",
+          "DECK": "Swipe members whose filters match you",
           "MATCHES": "Only my matches"
         },
         "mode": {
           "WINDOW": "As many times as they like",
-          "ONCE": "One time each"
+          "ONCE": "Once per person"
         },
         "stateText": {
-          "LIVE": "It is live: people can open it.",
-          "HIDDEN": "Hidden for now. It was hidden automatically as a provisional measure, and a person reviews it. Nobody can open it meanwhile, and we can’t give a reason before that review. If you think it is a mistake, write to {email}.",
-          "HELD": "On hold. The team keeps the file for now while something is reviewed. Nobody can open it. A person reviews it, and we can’t say more before that. If you have questions, write to {email}.",
-          "REMOVED": "Removed by the team after a review. Nobody can open it. If you think it is a mistake, write to {email}.",
-          "EXPIRED": "Ended. Nobody can open it any more. The list of who opened it and their reactions went with it."
+          "LIVE": "It is live and can be opened.",
+          "HIDDEN": "Hidden provisionally while a person reviews it. Nobody can open it meanwhile, and we can’t give a reason before that review. If you think this is a mistake, write to {email}.",
+          "HELD": "On hold. The team is keeping the file privately while a review is underway. Nobody can open it, and we can’t share more before a person reviews it. If you have questions, write to {email}.",
+          "REMOVED": "Removed by the team after a review. Nobody can open it. If you think this is a mistake, write to {email}.",
+          "EXPIRED": "Ended. Nobody can open it any more, and the list of who opened it and their reactions are gone."
         },
         "delete": "Delete",
-        "deleteLabel": "Delete Flash {ref}",
-        "deleteQuestion": "Delete this Flash? It ends for good. Captures people already took can’t be undone. If it was reported, the team may keep a copy while they review it.",
-        "deleteQuestionLive": "Delete this Flash? It ends now, and the list of who opened it goes with it. Captures people already took can’t be undone. If it was reported, the team may keep a copy while they review it.",
+        "deleteLabel": "Delete Flash until {when}",
+        "deleteQuestion": "Delete this Flash? It ends for good. Screenshots people already took can’t be undone. If it was reported, the team may keep a copy while they review it.",
+        "deleteQuestionLive": "Delete this Flash? It ends now, and the list of who opened it disappears with it. Screenshots people already took can’t be undone. If it was reported, the team may keep a copy while they review it.",
         "deleteYes": "Yes, delete",
         "deleting": "Deleting…",
         "cancel": "Cancel",
@@ -2051,7 +2059,7 @@
       },
       "viewers": {
         "title": "Who has opened it",
-        "lead": "Live and by name, only while the Flash lasts. When it ends, the list is gone. The name is the one each person had when they opened it.",
+        "lead": "Live and by name, only while the Flash lasts. When it ends, the list is gone. Each name is the one that person had when they opened it.",
         "count": "{count, plural, one {# person has opened it} other {# people have opened it}}",
         "empty": "Nobody has opened it yet.",
         "reaction": "Reaction: {kind}",
@@ -2070,7 +2078,9 @@
         "blocking": "Blocking…",
         "blocked": "Blocked @{name}.",
         "blockError": "We couldn’t block them. Try again.",
-        "more": "Showing {shown} of {total}.",
+        "shown": "Showing {shown} of {total}.",
+        "more": "See more",
+        "moreLabel": "See more people in the list",
         "loadError": "We couldn’t load the list. Reload the page in a moment.",
         "cancel": "Cancel"
       }

@@ -1,21 +1,82 @@
 /* Create a Flash and My Flashes. Brand tokens only; 44 px targets; nothing moves by itself. */
 
+/*
+ * Phones: explanation first, then the form. Wide screens: the form at the left and the explanation
+ * beside it, so the panel is balanced instead of half empty.
+ */
+.createLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
 .form {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+  min-width: 0;
   max-width: var(--form);
+}
+
+.explain {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.explainTitle {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: var(--text-ui);
+  font-weight: 700;
+  color: var(--text);
 }
 
 .facts {
   display: grid;
   gap: var(--space-2);
   margin: 0;
-  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-8);
+  padding: 0 0 0 var(--space-5);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+@media (min-width: 56rem) {
+  .createLayout {
+    grid-template-columns: minmax(0, var(--form)) minmax(15rem, 1fr);
+    gap: var(--space-6);
+  }
+
+  .form {
+    grid-column: 1;
+    grid-row: 1;
+    max-width: none;
+  }
+
+  .explain {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+.notice {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
   background: var(--surface-soft);
   color: var(--text);
   font-size: var(--text-sm);
+}
+
+.notice a {
+  color: var(--link-strong);
+  font-weight: 600;
 }
 
 .field {
@@ -31,25 +92,38 @@
   color: var(--text);
 }
 
-.file {
-  width: 100%;
-  min-height: 44px;
-  padding: var(--space-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--field);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-ui);
+/* Own file button in the page's language; the hidden input stays focusable for keyboard and no-JS. */
+.fileRow {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }
 
-.file:focus-visible {
+.fileInput {
+  /* Marker class for :has() below; visually-hidden hides it without removing keyboard focus. */
+  inset-inline-start: 0;
+}
+
+.fileButton {
+  flex: none;
+}
+
+.fileRow:has(.fileInput:focus-visible) .fileButton {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
-.file[aria-invalid='true'] {
+.fileRow:has(.fileInput[aria-invalid='true']) .fileButton {
   border-color: var(--danger);
+}
+
+.fileName {
+  min-width: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 
 .hint {
@@ -220,6 +294,12 @@
   color: var(--text);
 }
 
+.ref {
+  font-family: var(--font-family-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
 .state {
   margin: 0;
   color: var(--text);
@@ -272,6 +352,15 @@
   border-bottom: 1px solid var(--line);
 }
 
+.person:focus {
+  outline: none;
+}
+
+.person:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .personName {
   display: grid;
   min-width: 0;
@@ -285,6 +374,34 @@
 .reaction {
   color: var(--text-muted);
   font-size: var(--text-sm);
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-1) 0 0;
+}
+
+.moreLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--link-strong);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.moreLink:hover {
+  color: var(--text);
+}
+
+.moreLink:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 /* The question before something that cannot be undone: a native details, so it needs no script. */

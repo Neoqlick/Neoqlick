@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, useState } from 'react';
+import { act, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FormState } from '@/lib/forms';
@@ -16,8 +16,23 @@ const spy = vi.hoisted(() => ({
 }));
 
 vi.mock('next-intl', () => ({
-  useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) =>
-    `${namespace}.${key}${values ? ` ${JSON.stringify(values)}` : ''}`,
+  useTranslations: (namespace: string) =>
+    Object.assign(
+      (key: string, values?: Record<string, unknown>) =>
+        `${namespace}.${key}${values ? ` ${JSON.stringify(values)}` : ''}`,
+      {
+        rich: (key: string, values?: Record<string, unknown | ((chunks: string) => unknown)>) => {
+          const when = values?.when ? String(values.when) : '';
+          const time = typeof values?.time === 'function' ? values.time(when) : when;
+          return (
+            <>
+              {`${namespace}.${key} `}
+              {time as ReactNode}
+            </>
+          );
+        },
+      },
+    ),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: spy.refresh }) }));
 vi.mock('@/app/[locale]/swipe/create/actions', () => ({
@@ -65,7 +80,7 @@ const live = (id: string, people: ReturnType<typeof person>[], extra: Partial<Fl
   row(id, 'LIVE', {
     live: true,
     views: people.length,
-    viewers: { items: people, total: people.length },
+    viewers: { items: people, total: people.length, pages: 1 },
     ...extra,
   });
 
@@ -88,11 +103,11 @@ describe('My Flashes', () => {
     });
   };
 
-  async function render(initial: FlashRow[], endsAt: number | null = null) {
+  async function render(initial: FlashRow[], endsAt: number | null = null, withViewers = true) {
     function Harness() {
       const [rows, setRows] = useState(initial);
       set = setRows;
-      return <MyFlashes locale="en" flashes={rows} endsAt={endsAt} />;
+      return <MyFlashes locale="en" flashes={rows} endsAt={endsAt} withViewers={withViewers} />;
     }
     await act(async () => root.render(<Harness />));
   }
@@ -115,13 +130,16 @@ describe('My Flashes', () => {
   });
 
   describe('each state the author is told', () => {
-    it('LIVE: when it ends, who opened it, and the way to delete it', async () => {
+    it('LIVE: named by when it ends, reference as metadata, who opened it, and the way to delete it', async () => {
       await render([live('a', [person('ana_88')])]);
       const a = item('a');
+      const heading = a.querySelector('h3')!;
+      expect(heading.querySelector('time')?.getAttribute('datetime')).toBe(FAR);
+      expect(text(heading)).not.toContain('REFa');
+      expect(text(a)).toContain('mine.refLabel');
+      expect(text(a)).toContain('REFa');
       expect(text(a)).toContain('mine.status.LIVE');
       expect(text(a)).toContain('mine.stateText.LIVE');
-      expect(text(a)).toContain('mine.endsLabel');
-      expect(a.querySelector('time')?.getAttribute('datetime')).toBe(FAR);
       expect(text(a)).toContain('viewers.title');
       expect(button(a, 'mine.delete')).toBeDefined();
     });
@@ -134,7 +152,6 @@ describe('My Flashes', () => {
       expect(text(h)).toContain('hello@neoqlick.com');
       expect(h.querySelector('section')).toBeNull();
       expect(text(h)).not.toContain('viewers.count');
-      expect(text(h)).not.toContain('mine.endsLabel');
       expect(button(h, 'mine.delete')).toBeDefined();
     });
 
@@ -147,11 +164,18 @@ describe('My Flashes', () => {
         expect(text(x)).toContain(`mine.stateText.${status}`);
         expect(x.querySelector('section')).toBeNull();
         expect(text(x)).not.toContain('viewers.');
-        expect(text(x)).not.toContain('mine.endsLabel');
         expect(button(x, 'mine.delete')).toBeUndefined();
         expect(x.querySelector('details')).toBeNull();
       },
     );
+
+    it('hides the viewers list when withViewers is false, while keeping delete available', async () => {
+      await render([live('a', [person('ana_88')])], null, false);
+      const a = item('a');
+      expect(a.querySelector('section')).toBeNull();
+      expect(text(a)).not.toContain('ana_88');
+      expect(button(a, 'mine.delete')).toBeDefined();
+    });
 
     it('shows one that says LIVE but is over as ended: nothing is left after the end', async () => {
       await render([
@@ -199,15 +223,31 @@ describe('My Flashes', () => {
       expect(button(item('a'), 'mine.delete')).toBeDefined();
     });
 
-    it('says how many it shows of how many when the page is cut', async () => {
+    it('says how many it shows and offers a "See more" link when the list has over 100 people', async () => {
       await render([
         live('a', [person('ana_88')], {
-          viewers: { items: [person('ana_88')], total: 140 },
+          viewers: { items: [person('ana_88')], total: 140, pages: 1 },
           views: 140,
         }),
       ]);
-      expect(text(item('a'))).toContain('viewers.more {"shown":1,"total":140}');
-      expect(text(item('a'))).toContain('viewers.count {"count":140}');
+      const a = item('a');
+      expect(text(a)).toContain('viewers.shown {"shown":1,"total":140}');
+      expect(text(a)).toContain('viewers.count {"count":140}');
+      const more = a.querySelector<HTMLAnchorElement>('a[href*="more=a"]');
+      expect(more?.getAttribute('href')).toBe('?more=a&pages=2#more-a');
+      expect(more?.textContent).toBe('Swipe.flash.viewers.more');
+    });
+
+    it('drops the "See more" link at the maximum page limit and anchors the new page when pages > 1', async () => {
+      await render([
+        live('a', [person('ana_88'), person('luis')], {
+          viewers: { items: [person('ana_88'), person('luis')], total: 2500, pages: 20 },
+          views: 2500,
+        }),
+      ]);
+      const a = item('a');
+      expect(a.querySelector('a[href*="more=a"]')).toBeNull();
+      expect(a.querySelector('#more-a')).not.toBeNull();
     });
   });
 
@@ -386,6 +426,16 @@ describe('My Flashes', () => {
       await act(async () => {
         document.dispatchEvent(new Event('visibilitychange'));
       });
+      expect(spy.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes once at the end even without the 15-second interval (restricted My Flashes)', async () => {
+      await mount({ active: false, endsAt: Date.now() + 5_000 });
+      await act(async () => vi.advanceTimersByTime(5_999));
+      expect(spy.refresh).not.toHaveBeenCalled();
+      await act(async () => vi.advanceTimersByTime(1));
+      expect(spy.refresh).toHaveBeenCalledTimes(1);
+      await act(async () => vi.advanceTimersByTime(60_000));
       expect(spy.refresh).toHaveBeenCalledTimes(1);
     });
 
