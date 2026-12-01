@@ -417,7 +417,7 @@
   "NotFound": {
     "metaTitle": "Page not found",
     "eyebrow": "Error 404",
-    "title": "This page didn't make it to production.",
+    "title": "This page does not exist.",
     "body": "The link may be broken or the page may have moved.",
     "cta": "Back to home"
   },
@@ -1286,7 +1286,7 @@
     "nav": {
       "deck": "Swipe",
       "matches": "Matches",
-      "photos": "My photos",
+      "me": "My profile",
       "rules": "Rules"
     },
     "genders": {
@@ -1462,36 +1462,177 @@
         "OTHER": "Something else"
       }
     },
-    "profile": {
+    "me": {
       "title": "My profile",
-      "lead": "How others see you on your photos. We never show your name or email.",
-      "gender": "Gender",
-      "genderNone": "Prefer not to say",
-      "seeking": "Show me",
-      "seekingHint": "Leave all unticked to see everyone.",
-      "interests": "Interests",
-      "interestsHint": "Up to {max}.",
-      "interestsTooMany": "Choose at most {max} interests.",
-      "save": "Save",
-      "saving": "Saving…",
-      "saved": "Profile saved.",
-      "error": "We couldn't save your profile.",
-      "bio": "A sentence about you",
-      "bioHint": "Optional, up to 160 characters. Shown under your photos. No phone numbers, emails or links.",
-      "country": "Country",
-      "countryNone": "I'd rather not say",
-      "ages": "Age of the people I want to see",
-      "ageMin": "From",
-      "ageMax": "To",
-      "agesHint": "Between 18 and 99. People who haven't given their year only appear if you keep 18 to 99.",
-      "sameCountry": "Only people from my country",
-      "sameCountryHint": "You need to have chosen your country.",
-      "blurPhotos": "Blur photos until I tap them",
-      "blurPhotosHint": "Handy if you use Swipe with people around.",
-      "emailAlerts": "Email me about matches, «me encanta» and messages",
-      "emailAlertsHint": "Emails never show photos, usernames or messages. The team's notices (verification, removed photos) always reach you.",
-      "account": "Your username is @{username}, the same in the three apps. Change it, and your age, in <link>your account’s profile</link>.",
-      "sharedNote": "Gender and country are shared with Cruising and Videochat: saving them here changes them there too."
+      "lead": "How you look to others in Swipe, and everything you can change. We never show your name or email.",
+      "overview": "My profile",
+      "navLabel": "My profile sections",
+      "edit": "Edit",
+      "seeIt": "See it as others do",
+      "leave": "You have changes that are not saved. Leave this page anyway?",
+      "completeTitle": "Complete your profile",
+      "completeValue": "{done} of {total} done",
+      "missingLabel": "What is missing",
+      "gaps": {
+        "photo": "Add a photo",
+        "bio": "Write a sentence about you",
+        "interests": "Choose your interests",
+        "gender": "Choose your gender (in your account)"
+      },
+      "sectionsTitle": "Your settings",
+      "sections": {
+        "profile": {
+          "title": "Edit profile",
+          "lead": "The sentence and the interests others see on your card."
+        },
+        "search": {
+          "title": "What I look for",
+          "lead": "Who you want to see, and their ages."
+        },
+        "privacy": {
+          "title": "Privacy",
+          "lead": "Whether the photos you see start blurred, and your private album."
+        },
+        "notifications": {
+          "title": "Notifications",
+          "lead": "How we let you know about matches and messages."
+        },
+        "verification": {
+          "title": "Verification",
+          "lead": "The Verified badge. It is optional."
+        },
+        "blocked": {
+          "title": "Blocked people",
+          "lead": "The people you blocked, in the three 18+ apps."
+        }
+      },
+      "states": {
+        "bio": "Sentence written",
+        "interests": "{count, plural, one {# interest} other {# interests}}",
+        "profileEmpty": "Nothing added yet",
+        "everyone": "Everyone",
+        "ages": "{min} to {max} years",
+        "blurOn": "The photos you see start blurred",
+        "blurOff": "The photos you see show at once",
+        "emailOn": "Emails on",
+        "emailOff": "Emails off",
+        "verification": {
+          "NONE": "Not verified",
+          "PENDING": "Waiting for the team",
+          "APPROVED": "Verified",
+          "REJECTED": "Not approved: you can send another"
+        },
+        "blockedUnknown": "We couldn't read the list",
+        "blockedNone": "Nobody blocked",
+        "blocked": "{count, plural, one {# person} other {# people}}"
+      },
+      "photos": {
+        "title": "My photos",
+        "tabsLabel": "Kinds of photos",
+        "tabPhotos": "Photos",
+        "tabAlbum": "Album",
+        "lead": "{count} of {max} public photos. They are live as soon as you upload them.",
+        "albumLead": "{count} of {max} photos in your private album. Only the people you match with see them; they never show up as cards. They are live as soon as you upload them, like the public ones.",
+        "rules": "Only you may appear, nobody else. No minors, no one asleep or unaware of the photo, no violence, no contact details or ads. Nothing is looked at before it is published: what is reported is looked at by a person, and photos reported as a minor, without consent or stolen are hidden at once.",
+        "loadError": "We couldn't load your photos. Reload the page in a moment.",
+        "cannotAdd": "You can't add photos right now.",
+        "nicknameFirst": "First choose your username in <link>your account’s profile</link>.",
+        "full": "You have 10 photos already. Delete one to add another.",
+        "albumFull": "Your private album already has 5 photos. Delete or move one out to add another.",
+        "count": "{count, plural, =0 {No photos here yet} one {# photo} other {# photos}}",
+        "photoAlt": "Photo {number}, {status}",
+        "status": {
+          "PENDING": "in review",
+          "LIVE": "live",
+          "REJECTED": "rejected",
+          "HIDDEN": "hidden"
+        },
+        "add": "Add a photo",
+        "addToAlbum": "Add to the album",
+        "pick": "Choose a photo",
+        "pickAlbum": "Choose a photo for the album",
+        "consent": "Only I appear in it, I am 18 or over, I took it or let it be taken, and I want to publish it here.",
+        "send": "Upload",
+        "sendAlbum": "Send to the album",
+        "sent": "Done: your photo is live.",
+        "dialogTitle": "Photo {number}",
+        "state": "State",
+        "reason": "Reason",
+        "reference": "Reference",
+        "date": "Uploaded on",
+        "toAlbum": "Move to the album",
+        "toPublic": "Make public",
+        "moving": "Moving…",
+        "delete": "Delete",
+        "deleteConfirm": "Delete this photo? It can't be brought back.",
+        "deleteYes": "Yes, delete",
+        "deleting": "Deleting…",
+        "cancel": "Cancel",
+        "deleted": "Photo deleted.",
+        "moved": "Photo moved."
+      },
+      "profile": {
+        "title": "What others read",
+        "bio": "A sentence about you",
+        "bioHint": "Optional, up to 160 characters. Shown under your photos. No phone numbers, emails or links.",
+        "interests": "Interests",
+        "interestsCount": "{count} of {max} chosen"
+      },
+      "shared": {
+        "title": "From your account",
+        "lead": "These are the same in all of Neoqlick's apps, so they are changed in your account.",
+        "username": "Username",
+        "age": "Age",
+        "years": "{age} years old",
+        "gender": "Gender",
+        "country": "Country",
+        "none": "Not set",
+        "link": "Change them in your account"
+      },
+      "search": {
+        "title": "Who you see",
+        "seeking": "Show me",
+        "seekingHint": "Choose none to see everyone.",
+        "seekingCount": "{count} of {max} chosen",
+        "ages": "Age of the people I want to see",
+        "ageMin": "From",
+        "ageMax": "To",
+        "agesHint": "Between 18 and 99. People who haven't given their year only appear if you keep 18 to 99.",
+        "sameCountry": "Only people from my country",
+        "sameCountryHint": "Uses the country in your account.",
+        "needCountry": "First choose your country in your account."
+      },
+      "privacy": {
+        "title": "Photos",
+        "blurPhotos": "Blur photos until I tap them",
+        "blurPhotosHint": "Handy if you use Swipe with people around.",
+        "albumTitle": "Private album",
+        "albumBody": "Only the people you match with see the photos of your album. Move a photo there from your photos.",
+        "albumLink": "Go to my album"
+      },
+      "notifications": {
+        "emailTitle": "Email",
+        "emailAlerts": "Email me about matches, «me encanta» and messages",
+        "emailAlertsHint": "Emails never show photos, usernames or messages. The team's notices (verification, removed photos) always reach you."
+      },
+      "blocked": {
+        "loadError": "We couldn't load the list. Reload the page in a moment."
+      },
+      "save": {
+        "button": "Save",
+        "saving": "Saving…",
+        "saved": "Saved.",
+        "error": "We couldn't save. Try again.",
+        "tryLater": "We can't save this right now. Try again in a few minutes.",
+        "nowActive": "Now is on, so these choices can't change. Turn Now off first, then save again. What you wrote is still here.",
+        "errors": {
+          "bio": "Write at most 160 characters.",
+          "interests": "Choose at most {max} interests.",
+          "seeking": "Choose from the list.",
+          "ages": "Use ages from 18 to 99, and the first can't be above the second.",
+          "sameCountry": "First choose your country in your account, then turn this on."
+        }
+      }
     },
     "verification": {
       "title": "Get the Verified badge (optional)",
@@ -1515,30 +1656,12 @@
       "gives": "What it gives: the “Verified” badge next to your username in Cruising, Swipe and Videochat. A profile without the badge has not been checked by the team."
     },
     "photos": {
-      "title": "My photos",
-      "lead": "{count} of {max} public photos. They are live as soon as you upload them.",
-      "pick": "Choose a photo",
-      "consent": "Only I appear in it, I am 18 or over, I took it or let it be taken, and I want to publish it here.",
-      "send": "Upload",
-      "full": "You have 10 photos already. Delete one to upload another.",
-      "rules": "Only you may appear, nobody else. No minors, no one asleep or unaware of the photo, no violence, no contact details or ads. Nothing is looked at before it is published: what is reported is looked at by a person, and photos reported as a minor, without consent or stolen are hidden at once.",
-      "empty": "You haven't uploaded any photo yet.",
-      "delete": "Delete",
-      "deleting": "Deleting…",
       "deleted": "Photo deleted.",
-      "error": "We couldn't delete it.",
-      "status": {
-        "PENDING": "In review",
-        "LIVE": "Live",
-        "REJECTED": "Rejected",
-        "HIDDEN": "Hidden"
-      },
-      "nicknameFirst": "First choose your username in <link>your account’s profile</link>."
+      "error": "We couldn't delete it."
     },
     "upload": {
       "preview": "Preview",
       "sending": "Sending…",
-      "sent": "Done: your photo is live.",
       "sentToTeam": "Sent. The team will look at it soon.",
       "noFile": "Choose a photo.",
       "tooBig": "The photo is too large.",
@@ -1555,7 +1678,7 @@
     "matches": {
       "title": "Matches",
       "lead": "People who liked you and whom you liked.",
-      "leadNoPhotos": "A match happens when two people like each other. To be seen by others, upload your photos in “My photos”.",
+      "leadNoPhotos": "A match happens when two people like each other. To be seen by others, add your photos in “My profile”.",
       "noMessages": "You haven't written yet",
       "you": "You",
       "unread": "{count, plural, one {# new message} other {# new messages}}",
@@ -1653,25 +1776,15 @@
       "previous": "{count} the week before"
     },
     "album": {
-      "title": "Private album",
-      "lead": "{count} of {max} photos. Only the people you match with see them; they never show up as cards. They are live as soon as you upload them, like the public ones.",
-      "pick": "Choose a photo for the album",
-      "send": "Send to the album",
       "full": "Your private album already has 5 photos.",
       "publicFull": "You already have 10 public photos.",
-      "empty": "Your album is empty.",
-      "toAlbum": "Move to the album",
-      "toPublic": "Make public",
-      "moving": "Moving…",
       "moved": "Photo moved to the private album.",
       "madePublic": "The photo now shows on your card.",
       "moveError": "We couldn't move it.",
-      "badge": "Album",
       "of": "{nickname}'s private album",
       "count": "{count, plural, one {# photo} other {# photos}}",
       "matchHint": "Private album: {count, plural, one {# photo} other {# photos}}",
-      "alt": "Photo from {nickname}'s private album",
-      "open": "See the album"
+      "alt": "Photo from {nickname}'s private album"
     },
     "blocks": {
       "title": "Blocked members",

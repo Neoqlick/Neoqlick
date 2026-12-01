@@ -106,7 +106,7 @@ export function PersonPage({
       >
         {person.mine ? (
           <div className={styles.profileActions}>
-            <Link href="/swipe/photos" className={styles.primary}>
+            <Link href="/swipe/me/profile" className={styles.primary}>
               {tp('edit')}
             </Link>
           </div>

@@ -220,7 +220,7 @@ describe("PersonPage: a person's address", () => {
     expect(container.querySelector('[role="note"]')?.textContent).toBe(
       'Swipe.profileView.mineLead',
     );
-    expect(container.querySelector('a[href="/swipe/photos"]')?.textContent).toBe(
+    expect(container.querySelector('a[href="/swipe/me/profile"]')?.textContent).toBe(
       'Swipe.profileView.edit',
     );
     expect(container.textContent).toContain('Swipe.profileView.noPhotos');

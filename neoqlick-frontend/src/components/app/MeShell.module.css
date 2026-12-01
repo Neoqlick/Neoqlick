@@ -1,0 +1,124 @@
+/*
+ * "My profile" (design "My profile", version 3): one column on phones in the order of the page
+ * (card, then content), two from 64 rem with the left column fixed while the content scrolls.
+ * Brand tokens only; nothing here moves when the content loads.
+ */
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  max-width: 64rem;
+  margin: 0 auto;
+}
+
+.page > * {
+  min-width: 0;
+}
+
+.layout,
+.single {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.side {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  min-width: 0;
+}
+
+.content {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+  min-width: 0;
+}
+
+.nav {
+  min-width: 0;
+}
+
+.navList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.navLink:hover {
+  border-color: var(--link);
+  background: var(--surface-soft);
+}
+
+.navLink[aria-current='page'] {
+  border-color: var(--link);
+  background: var(--surface-soft);
+  color: var(--link-strong);
+}
+
+.navLink:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Phones: only the way back to the profile's home, which lists the sections; a page of a section
+   starts with its own content. */
+@media (max-width: 63.99rem) {
+  .navList li:not(:first-child) {
+    display: none;
+  }
+
+  .navList li:first-child .navLink::before {
+    content: '‹' / '';
+    margin-right: var(--space-2);
+  }
+}
+
+@media (min-width: 64rem) {
+  .layout {
+    grid-template-columns: 17rem minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-8);
+  }
+
+  /* Fixed under the app's header; never taller than the screen, so nothing is out of reach. */
+  .side {
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-4));
+    max-height: calc(100dvh - var(--header-height) - var(--space-8));
+    overflow-y: auto;
+    /* Room for the focus ring of what is at the edges. */
+    padding: 3px;
+    margin: -3px;
+    --profile-photo-max: 50dvh;
+  }
+
+  .navList {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .navLink {
+    display: flex;
+    border-radius: var(--radius-md);
+  }
+}

@@ -226,25 +226,25 @@ export function swipeMenu(locale: string, state: MenuState): AppMenuConfig {
         when: signedIn && entered && flash,
       },
       { id: 'matches', href: '/swipe/matches', label: 'Swipe.nav.matches', when: signedIn },
-      { id: 'photos', href: '/swipe/photos', label: 'Swipe.nav.photos', when: signedIn },
+      { id: 'me', href: '/swipe/me', label: 'Swipe.nav.me', when: signedIn },
     ),
   });
   return {
     sections: list,
-    // Matches and photos need a profile: before entering, only the deck (its entry step). "My
-    // photos" leaves the header for the drawer once Create takes its place; with both features
+    // Matches and my profile need a profile: before entering, only the deck (its entry step). "My
+    // profile" leaves the header for the drawer once Create takes its place; with both features
     // off the list is today's.
     main: mainLinks(
       list,
-      entered ? ['deck', 'now', 'create', 'matches', ...(flash ? [] : ['photos'])] : ['deck'],
+      entered ? ['deck', 'now', 'create', 'matches', ...(flash ? [] : ['me'])] : ['deck'],
     ),
     // The bottom bar exists only while a feature is on.
     tabs: entered && (flash || now) ? mainLinks(list, ['deck', 'now', 'create', 'matches']) : [],
     footer: [{ id: 'rules', href: '/swipe/rules', label: 'Swipe.nav.rules' }],
     signInHref: signIn(locale, '/swipe/deck'),
     registerHref: register(locale, '/swipe/deck'),
-    // The profile lives on My photos; the deck shows the entry step and the profile's creation.
-    profile: adultProfile(state, '/swipe/photos', '/swipe/deck'),
+    // The profile is My profile (photos, filters and settings); the deck is the entry step.
+    profile: adultProfile(state, '/swipe/me', '/swipe/deck'),
   };
 }
 

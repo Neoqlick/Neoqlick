@@ -85,10 +85,10 @@ describe('cruisingMenu', () => {
 });
 
 describe('the other apps', () => {
-  it('Swipe: the deck, matches and photos only when signed in', () => {
+  it('Swipe: the deck, matches and my profile only when signed in', () => {
     expect(shape(swipeMenu('es', { signedIn: false }))).toEqual({});
     expect(shape(swipeMenu('es', { signedIn: true }))).toEqual({
-      swipe: ['deck', 'matches', 'photos'],
+      swipe: ['deck', 'matches', 'me'],
     });
     expect(swipeMenu('es', { signedIn: false }).signInHref).toBe(
       '/login?next=%2Fes%2Fswipe%2Fdeck',
@@ -138,7 +138,7 @@ describe('the header links (from 64rem)', () => {
     expect(ids(swipeMenu('en', { signedIn: true, entered: true }))).toEqual([
       'deck',
       'matches',
-      'photos',
+      'me',
     ]);
   });
 
@@ -208,7 +208,7 @@ describe('the user card', () => {
       '/swipe/deck',
       'AppMenu.card.completeProfile',
     ]);
-    expect(profile(swipeMenu('es', after))).toEqual(['/swipe/photos', 'AppMenu.card.profile']);
+    expect(profile(swipeMenu('es', after))).toEqual(['/swipe/me', 'AppMenu.card.profile']);
     expect(profile(videochatMenu('es', before))).toEqual([
       '/videochat/room',
       'AppMenu.card.completeProfile',
