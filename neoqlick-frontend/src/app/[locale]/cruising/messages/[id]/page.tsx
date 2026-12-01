@@ -21,12 +21,13 @@ import {
 } from '@/lib/api/cruising';
 import { getCruisingAlbumGrants } from '@/lib/api/cruising-rooms';
 import { requireUser } from '@/lib/auth/session';
-import { memberHref, messagesEndpoint } from '@/lib/cruising';
+import { messagesEndpoint } from '@/lib/cruising';
 import { hasGiven, hasReceived, NO_GRANTS } from '@/lib/cruising-rooms';
 import { appPath, requestWebapp } from '@/lib/webapp-request';
 import adult from '@/components/adult/adult.module.css';
 import { blockConversationAction, leaveConversationAction, sendMessageAction } from '../../actions';
 import { CruisingGate } from '../../Gate';
+import { MemberLink } from '@/components/cruising/MemberLink';
 
 /** Private: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -75,9 +76,9 @@ export default async function CruisingChatPage({ params }: PageProps) {
       </p>
       <h1 className={adult.pageTitle}>
         <MemberName locale={locale} member={conversation.partner}>
-          <Link href={memberHref(partner)} className={styles.convName}>
+          <MemberLink nickname={partner} className={styles.convName}>
             {partner}
-          </Link>
+          </MemberLink>
         </MemberName>
       </h1>
       <CruisingChat
