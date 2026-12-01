@@ -56,6 +56,7 @@ export default async function VideochatSettingsPage({ params }: PageProps) {
   // As the people in the video chat see them: sent only when changed here.
   const genders = GENDERS.map((value) => ({ value, label: tg(value) }));
   const tv = await getTranslations({ locale, namespace: 'Videochat' });
+  const tu = await getTranslations({ locale, namespace: 'Swipe.upload' });
   const verification = status.verification;
   const tb = await getTranslations({ locale, namespace: 'Videochat.blocks' });
   const stats = await getVideochatWeekStats().catch(() => null);
@@ -188,6 +189,7 @@ export default async function VideochatSettingsPage({ params }: PageProps) {
                   label={tv('verification.pick')}
                   consentLabel={tv('verification.consent')}
                   submitLabel={tv('verification.send')}
+                  sentLabel={tu('sentToTeam')}
                 />
               </>
             ) : (

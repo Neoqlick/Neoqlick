@@ -75,11 +75,6 @@ export default async function AdminHomePage({ params }: PageProps) {
         </h2>
         <StatGrid label={t('swipe')}>
           <Stat
-            label={t('pendingPhotos')}
-            value={swipe?.pendingPhotos ?? '–'}
-            href="/admin/swipe"
-          />
-          <Stat
             label={t('openReports')}
             value={swipe?.openReports ?? '–'}
             href="/admin/swipe?tab=reports"
