@@ -11,6 +11,7 @@ import {
   Post,
   Put,
   Query,
+  Req,
   StreamableFile,
   UploadedFile,
   UseInterceptors,
@@ -61,9 +62,18 @@ import {
   type CircleView,
   type MineView,
 } from './swipe-flash-life.service.js';
-import { FlashPrivateHeaders } from './swipe-flash.headers.js';
+import { SwipeFlashViewService, type OpenView } from './swipe-flash-view.service.js';
+import type { ClosedFlash } from './swipe-flash-view.repository.js';
 import { SwipeFlashService, type MyFlashView } from './swipe-flash.service.js';
-import { publishFlashSchema, type PublishFlashInput } from './swipe-flash.schemas.js';
+import {
+  flashIdParamSchema,
+  flashTokenParamSchema,
+  openFlashBodySchema,
+  publishFlashSchema,
+  type FlashIdParam,
+  type FlashTokenParam,
+  type PublishFlashInput,
+} from './swipe-flash.schemas.js';
 import { SocialFeatureGate } from './swipe-social.gate.js';
 import { SwipePushService } from './swipe-push.service.js';
 import { SwipeSocialService, type SocialStatus } from './swipe-social.service.js';
@@ -125,6 +135,7 @@ export class SwipeController {
     private readonly social: SwipeSocialService,
     private readonly flashes: SwipeFlashService,
     private readonly flashLife: SwipeFlashLifeService,
+    private readonly flashViews: SwipeFlashViewService,
   ) {}
 
   /** The VAPID key this browser subscribes with; null while notifications are off. */
@@ -264,7 +275,6 @@ export class SwipeController {
    * file. 404 while Flash is off for the caller; 409 or 403 without the entry (the same as the deck).
    */
   @Get('flashes')
-  @FlashPrivateHeaders()
   @SocialFeatureGate('FLASH')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   flashCircles(@CurrentUser() user: AuthUser): Promise<{ items: CircleView[] }> {
@@ -276,10 +286,58 @@ export class SwipeController {
    * work while Flash is off, while suspended and on old terms. Declared before the routes with an id.
    */
   @Get('flashes/mine')
-  @FlashPrivateHeaders()
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   myFlashes(@CurrentUser() user: AuthUser): Promise<{ items: MineView[] }> {
     return this.flashLife.mine(user.id);
+  }
+
+  /**
+   * What the closed viewer shows about a Flash the caller may open (design flash-v3, 6): the
+   * nickname, the badge, whether it is `ONCE`, whether the file was served to the caller and
+   * whether it is theirs. Writes nothing and makes no entry in anybody's list. 404 for everything
+   * else, whatever the cause; 409 or 403 without the entry (as the circles).
+   */
+  @Get('flashes/:id')
+  @SocialFeatureGate('FLASH')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  flashClosed(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: flashIdParamSchema }) params: FlashIdParam,
+  ): Promise<ClosedFlash> {
+    return this.flashViews.closed(user.id, params.id);
+  }
+
+  /**
+   * Opens a Flash: the one place a view starts. `{ ackListed: true }` says the person was told that
+   * the author will see their name. Answers a token that serves the file once within 60 seconds.
+   */
+  @Post('flashes/:id/view')
+  @HttpCode(HttpStatus.OK)
+  @SocialFeatureGate('FLASH')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  openFlash(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: flashIdParamSchema }) params: FlashIdParam,
+    @Body({ schema: openFlashBodySchema }) body: unknown,
+  ): Promise<OpenView> {
+    const ack = typeof body === 'object' && body !== null ? (body as { ackListed?: unknown }) : {};
+    return this.flashViews.open(user.id, params.id, ack.ackListed);
+  }
+
+  /**
+   * The file of an opening, whole and once: the URL has only the token, and the route needs the
+   * caller's own session. 404 for everything that is not a success (a `HEAD` included).
+   */
+  @Get('flash-files/:token')
+  @SocialFeatureGate('FLASH')
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  async flashFile(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: flashTokenParamSchema }) params: FlashTokenParam,
+    @Req() req: { method: string },
+  ): Promise<StreamableFile> {
+    const bytes = await this.flashViews.file(user.id, params.token, req.method);
+    return new StreamableFile(bytes, { type: 'image/webp', length: bytes.length });
   }
 
   /**
