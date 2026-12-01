@@ -246,6 +246,8 @@ export class AccountRepository {
           nowCountSince: true,
           uploadsToday: true,
           uploadsSince: true,
+          profileMisses: true,
+          profileMissesSince: true,
           createdAt: true,
         },
       }),

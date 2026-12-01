@@ -7,7 +7,7 @@ import { resolveLocale } from '@/i18n/locale';
 import { getSwipeDeck, getSwipeStatus, listMySwipePhotos } from '@/lib/api/swipe';
 import { hasLivePhoto } from '@/lib/swipe-photos';
 import { requireUser } from '@/lib/auth/session';
-import { deckAction, reportAction, undoAction, voteAction } from '../actions';
+import { blockPersonAction, deckAction, reportAction, undoAction, voteAction } from '../actions';
 import { SwipeGate } from '../Gate';
 
 /** Behind the account: kept out of search results. */
@@ -39,6 +39,7 @@ export default async function SwipeDeckPage({ params }: PageProps) {
         undoAction={undoAction}
         moreAction={deckAction}
         reportAction={reportAction}
+        blockAction={blockPersonAction}
         hasPhotos={photos === null || hasLivePhoto(photos)}
         superLikesLeft={status.superLikesLeft}
         blur={status.profile?.blurPhotos ?? false}

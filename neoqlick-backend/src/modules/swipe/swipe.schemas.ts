@@ -20,7 +20,14 @@ export {
 } from '../videochat/videochat.schemas.js';
 
 /** Version of Swipe's rules; bump it to ask everyone to accept them again. */
-export const SWIPE_TERMS_VERSION = '2026-12-01.1';
+export const SWIPE_TERMS_VERSION = '2026-12-01.2';
+
+/**
+ * The first version of the rules that say the age and the country are shown on cards and profile
+ * pages (6.2). A person who accepted an older one never agreed to it: both are hidden for them. A
+ * constant of its own: a later version of the rules does not move it.
+ */
+export const AGE_SHOWN_SINCE = '2026-12-01.2';
 
 /** Photos a person can have that aren't rejected or removed (live, or old ones still pending). */
 export const MAX_PHOTOS = 10;
@@ -30,6 +37,11 @@ export const MAX_ALBUM_PHOTOS = 5;
 export const UPLOADS_PER_DAY = 10;
 /** Reports per account and day. */
 export const REPORTS_PER_DAY = 20;
+/** Profile pages a member may open per minute and per day (6.2: against going through names). */
+export const PEOPLE_PER_MINUTE = 30;
+export const PEOPLE_PER_DAY = 300;
+/** Names a member may look up that find nobody, per day: the one count that is kept (6.2). */
+export const PROFILE_MISSES_PER_DAY = 20;
 /** Largest upload accepted, in bytes. The website sends them smaller (about 1 MB). */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 /** Cards sent at once. */
@@ -144,6 +156,19 @@ export const reportSchema = z
     message: 'Report a photo or a match, one of them',
   });
 export type ReportInput = z.infer<typeof reportSchema>;
+
+/** `:username` of a profile page: any text of a sane size; what is no name is a 404 like any other. */
+export const usernameParamSchema = z.object({ username: z.string().min(1).max(100) });
+export type UsernameParam = z.infer<typeof usernameParamSchema>;
+
+/** Block from a profile or a card: the photo on screen or the match, one of them. */
+export const blockPersonSchema = z
+  .object({ photoId: z.uuid().optional(), matchId: z.uuid().optional() })
+  .strict()
+  .refine((value) => (value.photoId ? 1 : 0) + (value.matchId ? 1 : 0) === 1, {
+    message: 'Block by a photo or a match, one of them',
+  });
+export type BlockPersonInput = z.infer<typeof blockPersonSchema>;
 
 /** "ABC-123", "#abc123", "abc 123" → "ABC123". */
 export function normalizeRef(value: string): string {
