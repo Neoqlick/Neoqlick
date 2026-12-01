@@ -20,10 +20,13 @@ type ProfileDialogProps = {
 export function ProfileDialog({ labelledBy, onClose, children }: ProfileDialogProps) {
   const t = useTranslations('Swipe.profileView');
   const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
+    // Opened by a touch, some browsers leave the focus on the dialog itself.
+    closeButton.current?.focus();
     return () => {
       if (element?.open) element.close();
     };
@@ -57,7 +60,7 @@ export function ProfileDialog({ labelledBy, onClose, children }: ProfileDialogPr
     >
       <div className={styles.body}>
         {/* First in the order, so the focus goes to it. */}
-        <button type="button" className={styles.close} onClick={onClose}>
+        <button ref={closeButton} type="button" className={styles.close} onClick={onClose}>
           {t('close')}
         </button>
         {children}
