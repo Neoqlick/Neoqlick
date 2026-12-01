@@ -227,7 +227,7 @@
     },
     "avatar": {
       "title": "Foto de perfil",
-      "lead": "Se muestra en tu cuenta y en las apps.",
+      "lead": "Se muestra en tu cuenta y en tu menú de las apps. Los demás no la ven.",
       "pick": "Elegir foto",
       "change": "Cambiar foto",
       "remove": "Quitar foto",
@@ -263,7 +263,7 @@
       "apps": "{count, plural, =0 {Todavía no usas ninguna app.} one {Usas # app de Neoqlick.} other {Usas # apps de Neoqlick.}}"
     },
     "profile": {
-      "lead": "Cómo apareces en Neoqlick: en las apps se muestra tu nombre de usuario; tu nombre real y tu correo, nunca. Swipe muestra también tu edad, género y país.",
+      "lead": "Tu nombre real y tu correo nunca se muestran. Tu nombre de usuario, edad, género y país, según la app.",
       "languageTitle": "Idioma de nuestros correos",
       "languageBody": "Los correos que te enviamos van en este idioma.",
       "languageLabel": "Idioma",
@@ -277,21 +277,21 @@
       },
       "country": "País",
       "countryNone": "Prefiero no decirlo",
-      "birthYear": "Año de nacimiento: {year}. Los demás ven tu edad, nunca el año.",
+      "birthYear": "Año de nacimiento: {year}. Los demás nunca ven el año; como mucho, tu edad, en las apps que la muestran.",
       "birthYearNone": "Todavía no tenemos tu año de nacimiento.",
       "birthDate": "Corregir tu fecha de nacimiento",
       "birthDateHint": "Déjalo vacío para dejarlo como está. Solo guardamos el año, y cambia tu edad en las tres apps.",
       "publicTitle": "Lo que ven los demás",
       "privateTitle": "Solo para ti",
-      "privateLead": "Nadie más ve esto.",
+      "privateLead": "Los demás miembros no ven esto.",
       "profilesTitle": "Tus perfiles",
       "profilesLead": "Un perfil por app, con sus propias fotos y datos. Edita cada uno en su app.",
       "profilesNone": "Aún no has entrado en ninguna app.",
       "edit": "Editar mi perfil en {app}",
       "see": "Verlo",
-      "otherTitle": "Aún sin entrar",
+      "otherTitle": "Donde aún no has entrado",
       "otherLead": "Apps en las que no has entrado. No se crea nada hasta que entres.",
-      "nowActive": "Detén antes Now en Swipe y vuelve a intentarlo. Lo que escribiste sigue aquí."
+      "nowActive": "Detén antes Ahora en Swipe y vuelve a intentarlo. Lo que escribiste sigue aquí."
     },
     "security": {
       "lead": "Tu contraseña, correo, verificación en dos pasos, llaves de acceso y dónde tienes la sesión abierta.",

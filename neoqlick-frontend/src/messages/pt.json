@@ -1614,7 +1614,7 @@
     },
     "avatar": {
       "title": "Foto de perfil",
-      "lead": "Aparece na tua conta e nas apps.",
+      "lead": "Aparece na tua conta e no teu menu das apps. Os outros não a veem.",
       "pick": "Escolher uma foto",
       "change": "Alterar foto",
       "remove": "Remover foto",
@@ -1650,7 +1650,7 @@
       "apps": "{count, plural, =0 {Ainda não usas nenhuma aplicação.} one {Usas # aplicação da Neoqlick.} other {Usas # aplicações da Neoqlick.}}"
     },
     "profile": {
-      "lead": "Como apareces na Neoqlick: nas aplicações só se vê o teu nome de utilizador.",
+      "lead": "O teu nome verdadeiro e o teu e-mail nunca são mostrados. O nome de utilizador, a idade, o género e o país, conforme a app.",
       "languageTitle": "Idioma dos nossos emails",
       "languageBody": "Os emails que te enviamos são escritos neste idioma.",
       "languageLabel": "Idioma",
@@ -1664,13 +1664,13 @@
       },
       "country": "País",
       "countryNone": "Prefiro não dizer",
-      "birthYear": "Ano de nascimento: {year}. Os outros veem a tua idade, nunca o ano.",
+      "birthYear": "Ano de nascimento: {year}. Os outros nunca veem o ano; no máximo, a tua idade, nas apps que a mostram.",
       "birthYearNone": "Ainda não temos o teu ano de nascimento.",
       "birthDate": "Corrigir a tua data de nascimento",
       "birthDateHint": "Deixa vazio para ficar como está. Só guardamos o ano, e ele altera a tua idade nas três apps.",
       "publicTitle": "O que os outros veem",
       "privateTitle": "Só para ti",
-      "privateLead": "Mais ninguém vê isto.",
+      "privateLead": "Os outros membros não veem isto.",
       "profilesTitle": "Os teus perfis",
       "profilesLead": "Um perfil por app, com as suas próprias fotos e dados. Edita cada um na sua app.",
       "profilesNone": "Ainda não entraste em nenhuma app.",

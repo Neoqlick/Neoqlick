@@ -9,8 +9,8 @@ import { accountApps, getAccountProfile } from '@/lib/api/auth';
 import { requireUser } from '@/lib/auth/session';
 
 /**
- * What others see first (photo, username, gender, country, age), the person's profile in each app,
- * then what is private (real name, language of the emails, theme). Each form saves on its own.
+ * What others see first (username, gender, country, age), the person's profile in each app, then
+ * what is private (photo, real name, language of the emails, theme). Each form saves on its own.
  */
 export default async function AccountProfilePage({
   params,
@@ -21,13 +21,21 @@ export default async function AccountProfilePage({
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: 'AccountSite' });
   const tt = await getTranslations({ locale, namespace: 'Theme' });
-  const [profile, { items: apps }] = await Promise.all([getAccountProfile(), accountApps()]);
+  // The list of apps is an extra: without it the rest of the page still works.
+  const [profile, apps] = await Promise.all([
+    getAccountProfile(),
+    accountApps()
+      .then(({ items }) => items)
+      .catch(() => null),
+  ]);
 
   return (
     <div className={styles.stack}>
       <PageHeader title={t('nav.profile')} lead={t('profile.lead')} />
       <PublicProfileSection locale={locale} user={user} profile={profile} />
-      <YourProfilesSection locale={locale} username={profile.username} apps={apps} />
+      {apps ? (
+        <YourProfilesSection locale={locale} username={profile.username} apps={apps} />
+      ) : null}
       <PrivateProfileSection locale={locale} user={user} />
       <section className={styles.panel}>
         <h2 className={styles.panelTitle}>{tt('title')}</h2>
