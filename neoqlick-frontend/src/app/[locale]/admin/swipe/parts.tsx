@@ -22,7 +22,7 @@ export function PhotoMarks({
   const t = useTranslations('AdminSwipe.marks');
   if (!photo.deletedAt && !photo.hiddenByTeam) return null;
   return (
-    <p className={styles.muted}>
+    <p className={`${styles.muted} ${swipe.marks}`}>
       {photo.deletedAt ? <Badge tone="warning">{t('deleted')}</Badge> : null}{' '}
       {photo.hiddenByTeam ? <Badge tone="info">{t('team')}</Badge> : null}
     </p>
