@@ -15,6 +15,7 @@ import { SwipePushService } from '../src/modules/swipe/swipe-push.service.js';
 import { SwipeRepository } from '../src/modules/swipe/swipe.repository.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { SwipeService } from '../src/modules/swipe/swipe.service.js';
+import { SwipeStorage } from '../src/modules/swipe/swipe.storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 export type Person = {
@@ -211,6 +212,7 @@ export async function boot() {
   return {
     app,
     prisma,
+    storage: app.get(SwipeStorage),
     swipe,
     repository,
     safety,

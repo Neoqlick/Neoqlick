@@ -620,6 +620,14 @@ export class SwipeRepository implements AdultAppStore {
     });
   }
 
+  /** `reporterId` reported `viewerId` from a card and they have no living match. */
+  async isHiddenByReport(reporterId: string, viewerId: string): Promise<boolean> {
+    const reported = await this.prisma.swipePersonVote.count({
+      where: { voterId: reporterId, ownerId: viewerId, reportedAt: { not: null } },
+    });
+    return reported > 0 && !(await this.hasMatch(reporterId, viewerId));
+  }
+
   hasMatch(a: string, b: string): Promise<boolean> {
     const [userAId, userBId] = a < b ? [a, b] : [b, a];
     return this.prisma.swipeMatch.count({ where: { userAId, userBId } }).then((count) => count > 0);

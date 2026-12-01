@@ -7,7 +7,7 @@ import { neoqlickOwnerLines } from './neoqlick';
 /** Swipe's own terms of use and privacy policy (architecture 4.10). */
 export type SwipeLegalPage = 'swipe-terms' | 'swipe-privacy';
 
-const UPDATED = { es: '30 de noviembre de 2026', en: '30 November 2026' } as const;
+const UPDATED = { es: '1 de diciembre de 2026', en: '1 December 2026' } as const;
 const MAIL = `[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})`;
 
 function terms(owner: LegalOwner, locale: SiteLocale): string {
@@ -35,7 +35,7 @@ Necesitas una cuenta verificada por correo. Eres responsable de lo que hagas con
 
 ## Cómo te comportas
 
-Un «me gusta» o un «pasar» es sobre la persona, no sobre una foto: vale para todas sus fotos y sigue valiendo aunque la persona añada o borre fotos. Una denuncia, en cambio, es sobre la foto que ves.
+Un «me gusta» o un «pasar» es sobre la persona, no sobre una foto: vale para todas sus fotos y sigue valiendo aunque la persona añada o borre fotos. A quien pasas puede volver a salirte a los 30 días. Una denuncia, en cambio, es sobre la foto que ves, y esa persona no te vuelve a salir.
 
 Respeta a los demás: nada de acoso, amenazas, insistencia tras un «no», chantaje ni pedir dinero. No guardes, captures ni difundas las fotos de otros: es ilegal y supone el cierre de tu cuenta, además de las acciones legales que procedan. En el chat no se pueden compartir teléfonos, correos, enlaces ni otras apps hasta que cada uno haya enviado unos cuantos mensajes.
 
@@ -78,7 +78,7 @@ You need an account with a verified email. You are responsible for what you do w
 
 ## How you behave
 
-A like or a pass is about the person, not about one photo: it counts for all of their photos and stays whether they add or delete photos. A report, in contrast, is about the photo you are looking at.
+A like or a pass is about the person, not about one photo: it counts for all of their photos and stays whether they add or delete photos. Someone you pass may come up again after 30 days. A report, in contrast, is about the photo you are looking at, and that person does not come up again.
 
 Respect others: no harassment, threats, pushing after a "no", blackmail or asking for money. Do not save, capture or share other people's photos: it is illegal and gets your account closed, besides any legal action. In the chat, phone numbers, emails, links and other apps can't be shared until each of you has sent a few messages.
 

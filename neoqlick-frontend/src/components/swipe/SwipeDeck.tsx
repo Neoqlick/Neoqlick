@@ -12,6 +12,7 @@ import {
   mergeCards,
   photoKeyStep,
   restoreCard,
+  sameCard,
   stepPhoto,
   voteOutcome,
 } from './logic';
@@ -75,6 +76,7 @@ export function SwipeDeck({
   const seen = useRef(new Set<string>());
   const drag = useRef<{ x: number; id: number } | null>(null);
   const loading = useRef(false);
+  const deck = useRef<HTMLDivElement>(null);
   // Bumped by a report: a vote still in flight must not offer an undo afterwards.
   const undoEpoch = useRef(0);
   const card = cards[0];
@@ -129,6 +131,7 @@ export function SwipeDeck({
       }
       // The photo on screen addresses the person (any of their live photos does).
       const id = photo?.id ?? card.id;
+      const voted = card;
       const epoch = undoEpoch.current;
       next();
       setNotice(null);
@@ -141,6 +144,11 @@ export function SwipeDeck({
           // quietly, no love spent and nothing to undo.
           setCanUndo(false);
           if (superLike) setLoves((left) => left + 1);
+          if (outcome === 'gone') {
+            // Perhaps only that photo is gone: the person may come in the next deck with the rest.
+            for (const other of cardPhotoIds(voted)) if (other !== id) seen.current.delete(other);
+            setExhausted(false);
+          }
           return;
         }
         if (!result.ok) {
@@ -175,12 +183,19 @@ export function SwipeDeck({
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       if (reporting || target?.closest('input, textarea, select')) return;
+      // Alt+Left and the like are the browser's.
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const step = photoKeyStep(event.key);
-      if (step !== 0 && photos.length > 1) {
+      if (step !== 0) {
+        // Outside the deck, or with one photo, these keys scroll the page as always.
+        if (photos.length < 2 || (target !== document.body && !deck.current?.contains(target)))
+          return;
         event.preventDefault();
         showPhoto(stepPhoto(photoIndex, step, photos.length));
         return;
       }
+      // On a photo's button the arrows do not vote: they read as "next photo" there.
+      if (target?.closest('[data-photo-step]')) return;
       if (event.key === 'ArrowRight') decide(true);
       if (event.key === 'ArrowLeft') decide(false);
       if (event.key === 'ArrowUp') {
@@ -210,6 +225,7 @@ export function SwipeDeck({
 
   async function sendReport(reason: string, details: string) {
     if (!card) return;
+    const reported = card;
     // The report is about the photo on screen.
     const result = await reportAction({ photoId: photo?.id ?? card.id, reason, details });
     if (result.ok) {
@@ -217,7 +233,11 @@ export function SwipeDeck({
       undoEpoch.current += 1;
       setCanUndo(false);
       setNotice(t('reported'));
-      next();
+      setDx(0);
+      setReporting(false);
+      // The reported card, wherever it is: a vote meanwhile may have moved on.
+      for (const id of cardPhotoIds(reported)) seen.current.add(id);
+      setCards((current) => current.filter((other) => !sameCard(other, reported)));
     } else {
       setNotice(t('reportError'));
     }
@@ -244,7 +264,7 @@ export function SwipeDeck({
     ) : null;
 
   return (
-    <div className={styles.deck}>
+    <div className={styles.deck} ref={deck}>
       {match ? (
         <output className={styles.match}>
           <strong>{t('matchTitle', { nickname: match.nickname })}</strong>
@@ -314,6 +334,7 @@ export function SwipeDeck({
                 </output>
                 <button
                   type="button"
+                  data-photo-step
                   className={`${styles.photoStep} ${styles.photoPrev}`}
                   onClick={() => showPhoto(stepPhoto(photoIndex, -1, photos.length))}
                   aria-label={t('photoPrev')}
@@ -322,6 +343,7 @@ export function SwipeDeck({
                 </button>
                 <button
                   type="button"
+                  data-photo-step
                   className={`${styles.photoStep} ${styles.photoNext}`}
                   onClick={() => showPhoto(stepPhoto(photoIndex, 1, photos.length))}
                   aria-label={t('photoNext')}
@@ -355,7 +377,7 @@ export function SwipeDeck({
               </ul>
             ) : null}
             <p className={styles.ref}>
-              {t('ref')} <code>{card.ref}</code>
+              {t('ref')} <code>{photo?.ref ?? card.ref}</code>
             </p>
           </div>
           <div className={styles.buttons}>

@@ -99,10 +99,14 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
     });
   }
 
-  async function press(key: string) {
+  async function press(
+    key: string,
+    target: Element = document.body,
+    modifiers: KeyboardEventInit = {},
+  ) {
     await act(async () => {
-      document.body.dispatchEvent(
-        new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true }),
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true, ...modifiers }),
       );
     });
   }
@@ -279,6 +283,57 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
     expect(undoDisabled()).toBe(true);
     expect(container.textContent).not.toContain('voteError');
     expect(container.textContent).not.toContain('noLovesLeft');
+  });
+
+  it('shows the reference of the photo on screen (a removal request hides that one)', async () => {
+    await render();
+    expect(container.querySelector('code')?.textContent).toBe('A1');
+    await click(byLabel('Swipe.deck.photoNext'));
+    expect(container.querySelector('code')?.textContent).toBe('A2');
+  });
+
+  it('after a stale photo the person comes in the next deck with their other photos', async () => {
+    voteAction.mockResolvedValueOnce({ ok: false, gone: true });
+    moreAction.mockResolvedValue([person('Ana', 'a2', 'a3')]);
+    await render({ initial: [person('Ana', 'a1', 'a2', 'a3')] });
+    await click(byLabel('Swipe.deck.like'));
+    expect(shown()).toBe('a2');
+    expect(container.textContent).not.toContain('emptyTitle');
+  });
+
+  it('after a 404 of somebody who is really gone, the deck ends and does not ask for ever', async () => {
+    voteAction.mockResolvedValueOnce({ ok: false, gone: true });
+    moreAction.mockResolvedValue([person('Ana', 'a1', 'a2')]);
+    await render({ initial: [person('Ana', 'a1', 'a2')] });
+    await click(byLabel('Swipe.deck.like'));
+    expect(container.textContent).toContain('emptyTitle');
+    expect(moreAction.mock.calls.length).toBeLessThan(5);
+  });
+
+  it('keys: the browser keeps its own, and on a photo button the arrows do not vote', async () => {
+    await render();
+    await press('ArrowLeft', document.body, { altKey: true });
+    await press('ArrowRight', byLabel('Swipe.deck.photoNext')!);
+    expect(voteAction).not.toHaveBeenCalled();
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    await press('PageDown', outside);
+    expect(shown()).toBe('a1');
+    await press('PageDown', byLabel('Swipe.deck.photoNext')!);
+    expect(shown()).toBe('a2');
+    outside.remove();
+  });
+
+  it('a vote while the report is being sent does not lose the next person', async () => {
+    let finish: (result: { ok: boolean }) => void = () => {};
+    reportAction.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await render();
+    await click(byText('Swipe.deck.report'));
+    await click(container.querySelector('[data-testid="send-report"]'));
+    await click(byLabel('Swipe.deck.skip'));
+    expect(shown()).toBe('b1');
+    await act(async () => finish({ ok: true }));
+    expect(shown()).toBe('b1');
   });
 
   it('any other failure still says so', async () => {
