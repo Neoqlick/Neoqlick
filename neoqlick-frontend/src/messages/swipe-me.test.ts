@@ -122,8 +122,8 @@ describe('the sentences the old pages said and the new ones must not lose', () =
   it('speaks of the photos I see where the blur is about the photos of others', () => {
     expect(en.Swipe.me.states.blurOn).toBe('The photos you see start blurred');
     expect(es.Swipe.me.states.blurOn).toBe('Las fotos que ves empiezan borrosas');
-    expect(en.Swipe.me.sections.privacy.lead).toContain('The photos you see');
-    expect(es.Swipe.me.sections.privacy.lead).toContain('Las fotos que ves');
+    expect(en.Swipe.me.sections.privacy.lead).toContain('the photos you see');
+    expect(es.Swipe.me.sections.privacy.lead).toContain('las fotos que ves');
     expect(en.Swipe.me.states.blurOff).toContain('The photos you see');
     expect(es.Swipe.me.states.blurOff).toContain('Las fotos que ves');
   });

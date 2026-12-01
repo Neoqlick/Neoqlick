@@ -63,7 +63,7 @@ export function MyPhotos({
   const addTile = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLParagraphElement>(null);
   // What the person asked for, so it can be said once the photo is gone.
-  const [intent, setIntent] = useState<'deleted' | 'moved'>('moved');
+  const [intent, setIntent] = useState<'deleted' | 'moved' | null>(null);
   const focused = useRef<Open>(null);
   const [announcement, setAnnouncement] = useState('');
   const opened = open?.kind === 'photo' ? photos.find((photo) => photo.id === open.id) : undefined;
@@ -75,7 +75,8 @@ export function MyPhotos({
   // the add tile.
   if (stale) {
     setOpen({ kind: 'gone', index: focusAfterRemoval(open.index, photos.length) });
-    setAnnouncement(t(intent));
+    // Gone for another reason (another tab, the team): nothing the person did is announced.
+    setAnnouncement(intent ? t(intent) : '');
   }
   useEffect(() => {
     if (open?.kind !== 'gone' || focused.current === open) return;
@@ -109,7 +110,10 @@ export function MyPhotos({
                 else tiles.current.delete(photo.id);
               }}
               className={styles.tile}
-              onClick={() => setOpen({ kind: 'photo', id: photo.id, index })}
+              onClick={() => {
+                setIntent(null);
+                setOpen({ kind: 'photo', id: photo.id, index });
+              }}
             >
               {showsImage(photo) ? (
                 // oxlint-disable-next-line nextjs/no-img-element -- private image through the BFF route
@@ -169,7 +173,7 @@ export function MyPhotos({
               setAnnouncement('');
             }}
             onGone={() => {
-              setAnnouncement(t(intent));
+              setAnnouncement(intent ? t(intent) : '');
               close(() => tiles.current.get(opened.id));
             }}
           />

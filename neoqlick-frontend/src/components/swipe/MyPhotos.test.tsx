@@ -234,6 +234,14 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
     expect(text(tiles()[0]!)).toContain('photos.add');
   });
 
+  it('announces nothing when the open photo goes for another reason (another tab, the team)', async () => {
+    await render([photo('a'), photo('b')]);
+    await act(async () => tiles()[0]!.click());
+    await act(async () => actions.remove?.('es', 'a'));
+    expect(container.querySelector('dialog')).toBeNull();
+    expect(container.querySelector('[aria-live="polite"]')?.textContent ?? '').toBe('');
+  });
+
   it('opens the upload from the plus tile, in the right tab’s words', async () => {
     await render([], { album: true });
     expect(text(container)).not.toContain('What may be uploaded');
