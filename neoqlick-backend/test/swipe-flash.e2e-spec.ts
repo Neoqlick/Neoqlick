@@ -538,7 +538,7 @@ describe('Flash: publishing (e2e)', () => {
   });
 
   describe('the image checks', () => {
-    it('refuse a blocked hash, a Flash taken down, and the own photos pending, hidden or rejected, all with one answer', async () => {
+    it('refuse a blocked hash and the own photos hidden or rejected, all with one answer; the rest is the one rule of A2', async () => {
       await setStage('FLASH', 'EVERYONE');
       const file = await jpeg(9);
       const { hash } = (await processImage(file))!;
@@ -549,29 +549,29 @@ describe('Flash: publishing (e2e)', () => {
         answers.push((await expectRefused(blocked, 400, file)).body.detail);
         await prisma.swipeBlockedHash.delete({ where: { hash } });
 
+        // Somebody else's hidden, held or removed Flash with no case refuses nobody (1.1 of the design).
         const owner = await member();
         for (const status of ['HIDDEN', 'HELD', 'REMOVED'] as const) {
-          const taken = await prisma.swipeFlash.create({
+          await prisma.swipeFlash.create({
             data: {
               ref: `FX${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
               ownerId: owner.id,
-              storageKey: `${randomUUID()}.webp`,
               width: 1,
               height: 1,
               hash,
               viewMode: 'WINDOW',
               audience: 'DECK',
               status,
+              hiddenCause: 'REPORT',
               createdAt: new Date(Date.now() - 2 * HOUR),
               expiresAt: new Date(Date.now() + HOUR),
             },
           });
-          const who = await member();
-          answers.push((await expectRefused(who, 400, file)).body.detail);
-          await prisma.swipeFlash.delete({ where: { id: taken.id } });
+          expect((await publish(await member(), { file })).status).toBe(201);
         }
+        await prisma.swipeFlash.deleteMany({ where: { ref: { startsWith: 'FX' } } });
 
-        for (const status of ['PENDING', 'HIDDEN', 'REJECTED'] as const) {
+        const ownPhoto = async (status: 'PENDING' | 'HIDDEN' | 'REJECTED') => {
           const who = await member({ photo: 'NONE' });
           await prisma.swipePhoto.create({
             data: {
@@ -584,23 +584,18 @@ describe('Flash: publishing (e2e)', () => {
               status,
             },
           });
-          await prisma.swipePhoto.create({
-            data: {
-              ref: `L${counter}${tag}`.slice(0, 8).toUpperCase(),
-              ownerId: who.id,
-              storageKey: `${randomUUID()}.webp`,
-              width: 1,
-              height: 1,
-              hash: 'f0f0f0f00f0f0f0f',
-              status: 'LIVE',
-            },
-          });
-          answers.push((await expectRefused(who, 400, file)).body.detail);
+          return who;
+        };
+        // Nothing was told about a photo nobody looked at: accepted.
+        expect((await publish(await ownPhoto('PENDING'), { file })).status).toBe(201);
+        for (const status of ['HIDDEN', 'REJECTED'] as const) {
+          answers.push((await expectRefused(await ownPhoto(status), 400, file)).body.detail);
         }
       } finally {
         await prisma.swipeBlockedHash.deleteMany({ where: { hash } });
         await prisma.swipeFlash.deleteMany({ where: { ref: { startsWith: 'FX' } } });
       }
+      expect(answers).toHaveLength(3);
       expect(new Set(answers).size).toBe(1);
     });
 
@@ -625,7 +620,7 @@ describe('Flash: publishing (e2e)', () => {
       expect((await publish(other, { file })).status).toBe(201);
     });
 
-    it('does not refuse an image whose Flash is EXPIRED or LIVE: only HIDDEN, HELD and REMOVED ones count', async () => {
+    it('does not refuse an image whose Flash is EXPIRED or LIVE', async () => {
       await setStage('FLASH', 'EVERYONE');
       const file = await jpeg(37);
       const { hash } = (await processImage(file))!;
@@ -642,7 +637,6 @@ describe('Flash: publishing (e2e)', () => {
         expiresAt: new Date(Date.now() + HOUR),
       }));
       await prisma.swipeFlash.createMany({ data: rows });
-      expect(await app.get(SwipeFlashRepository).unavailableFlashHashes()).not.toContain(hash);
       expect((await publish(await member(), { file })).status).toBe(201);
     });
   });
