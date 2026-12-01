@@ -114,27 +114,25 @@ describe('the texts of Flash, create and My Flashes, in Swipe’s two languages'
     },
   );
 
-  it.each(Object.entries(LANGUAGES))('%s says the facts of the design, section 7', (code, tree) => {
-    const all = leaves(tree as Tree)
-      .map(([, message]) => message)
-      .join('\n');
-    const say = (pattern: RegExp, what: string) => expect(all, `${code}: ${what}`).toMatch(pattern);
-    // 24 hours, anyone can capture it, everyone who opens it appears by name, only I, 18+.
-    say(/24/, 'it lasts 24 hours');
-    say(code === 'en' ? /screenshot/i : /captura/i, 'a screenshot can be taken');
-    say(code === 'en' ? /by name/i : /por su nombre/i, 'the author sees who opened it by name');
-    say(/18/, 'adults only');
-    say(
-      code === 'en' ? /Nothing is looked at before/ : /Nada se mira antes/,
-      'nothing is looked at before it is published',
-    );
-    say(
-      code === 'en' ? /team only sees/i : /equipo solo ve/i,
-      'the team sees it only when reported, hidden, held, removed or kept',
-    );
-    say(code === 'en' ? /list is gone/i : /lista desaparece/i, 'the list goes at the end');
-    say(/provisional/i, 'a hide is automatic, provisional and reviewed by a person');
-  });
+  it.each(Object.entries(LANGUAGES))(
+    '%s says each fact of the design, section 7, where it belongs',
+    (code, tree) => {
+      const en = code === 'en';
+      const said = (path: string, pattern: RegExp) => {
+        expect(has(tree as Tree, path), `${code} ${path}`).toMatch(pattern);
+      };
+      said('form.facts.ends', /24/);
+      said('form.facts.unseen', en ? /Nothing is looked at before/ : /Nada se mira antes/);
+      said('form.facts.capture', en ? /screenshot/i : /captura/i);
+      said('form.facts.names', en ? /by name/i : /por su nombre/i);
+      said('form.consent', /18/);
+      said('form.screenshots', en ? /screenshot/i : /captura/i);
+      said('form.teamNote', en ? /only sees/i : /solo ve/i);
+      said('viewers.lead', en ? /list is gone/i : /lista desaparece/i);
+      said('mine.stateText.HIDDEN', /provisional/i);
+      said('mine.stateText.HIDDEN', en ? /person reviews/i : /persona (lo )?revisa/i);
+    },
+  );
 
   it.each(Object.entries(LANGUAGES))(
     '%s promises nothing it cannot keep and names nothing else',

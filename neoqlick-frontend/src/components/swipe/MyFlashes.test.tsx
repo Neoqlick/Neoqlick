@@ -221,6 +221,8 @@ describe('My Flashes', () => {
         'Swipe.flash.viewers.blockLabel {"name":"ana_88"}',
       );
       await open(details);
+      // The focus is on the question itself, not on the page around it.
+      expect(document.activeElement?.tagName).toBe('P');
       expect(document.activeElement?.textContent).toContain(
         'viewers.blockQuestion {"name":"ana_88"}',
       );
