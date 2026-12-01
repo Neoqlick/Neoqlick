@@ -792,22 +792,39 @@ describe('Swipe: the one rule of the refused image (e2e)', () => {
   });
 
   describe('the team removes a photo its owner deleted while LIVE, without blocking the image', () => {
-    it('hides and holds the owner own copies, photos and Flashes within 6 bits, and nobody else', async () => {
-      const s = await scene();
-      await decide(s, { removePhoto: true });
-      expect(await state(s)).toEqual({
-        ownCopy: 'HIDDEN',
-        ownCopyHeld: true,
-        ownFar: 'LIVE',
-        ownFlash: 'HIDDEN',
-        ownFlashFar: 'LIVE',
-        theirCopy: 'LIVE',
-        theirFlash: 'LIVE',
-      });
-      expect(
-        (await h.prisma.swipeFlash.findUniqueOrThrow({ where: { id: s.ownFlash.id } })).hiddenCause,
-      ).toBe('TEAM');
-    });
+    it.each([
+      ['in its case', (s: Scene) => decide(s, { removePhoto: true })],
+      [
+        'by rejecting it',
+        (s: Scene) => h.adm(`photos/${s.photo.id}/reject`, { reason: 'No' }).expect(204),
+      ],
+    ])(
+      '%s: hides and holds the owner own copies, within 6 bits, and nobody else',
+      async (_, go) => {
+        const s = await scene();
+        const over = await flashRow(s.c.me, { status: 'LIVE', hash: A.hash });
+        await h.prisma.swipeFlash.update({
+          where: { id: over.id },
+          data: { expiresAt: new Date(Date.now() - 1_000) },
+        });
+        await go(s);
+        // One whose time is over ends by the job: it is never held.
+        expect(await flashStatus(over.id)).toBe('LIVE');
+        expect(await state(s)).toEqual({
+          ownCopy: 'HIDDEN',
+          ownCopyHeld: true,
+          ownFar: 'LIVE',
+          ownFlash: 'HIDDEN',
+          ownFlashFar: 'LIVE',
+          theirCopy: 'LIVE',
+          theirFlash: 'LIVE',
+        });
+        expect(
+          (await h.prisma.swipeFlash.findUniqueOrThrow({ where: { id: s.ownFlash.id } }))
+            .hiddenCause,
+        ).toBe('TEAM');
+      },
+    );
 
     it('a decision with no removal, or a dismissal, touches no copy', async () => {
       const kept = await scene();
