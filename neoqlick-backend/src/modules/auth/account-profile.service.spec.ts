@@ -257,7 +257,7 @@ describe('AccountProfileService', () => {
       await service.setBirthYearAsAdmin(actor, ME, 1985, NOW);
       expect(repository.updateShared).toHaveBeenCalledWith(
         ME,
-        { birthYear: 1985, stampAge: false },
+        { birthYear: 1985, byTeam: true },
         NOW,
       );
       expect(activity.record).toHaveBeenCalledWith(

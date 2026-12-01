@@ -763,11 +763,7 @@ export function mergeMessages(
   );
 }
 
-/** A member's profile page, and the messages' pages. */
-export function memberHref(nickname: string): string {
-  return `/cruising/members/${nickname}`;
-}
-
+/** The messages' pages. A member's profile has its own address (`profileHref`, architecture 4.2). */
 export function conversationHref(id: string): string {
   return `/cruising/messages/${id}`;
 }

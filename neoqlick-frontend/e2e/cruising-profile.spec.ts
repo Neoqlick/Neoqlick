@@ -145,6 +145,8 @@ test('a member profile and my profile, with their sections', async ({
 
   // The host's profile, as the viewer sees it.
   await page.goto(`/es/members/${host.nickname}`);
+  // The old address redirects to /name and keeps its language (a cookie set by the redirect).
+  await expect(page).toHaveURL(new RegExp(`/${host.nickname}$`));
   await expect(page.getByRole('heading', { level: 1, name: host.nickname })).toBeVisible();
   await expect(page.getByText('Long walks on the beach.')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Qué busca' })).toContainText('Citas');

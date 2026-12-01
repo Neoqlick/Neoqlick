@@ -3,13 +3,12 @@ import { albumGrantAction } from '@/app/[locale]/cruising/room-actions';
 import adult from '@/components/adult/adult.module.css';
 import { ActionForm } from '@/components/app/ActionForm';
 import { SubmitButton } from '@/components/ui/SubmitButton';
-import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import { memberHref } from '@/lib/cruising';
 import { formatDate } from '@/lib/format';
 import type { AlbumGrants } from '@/lib/cruising-rooms';
 import cruising from './Cruising.module.css';
 import styles from './CruisingMedia.module.css';
+import { MemberLink } from '@/components/cruising/MemberLink';
 
 type AlbumShareProps = {
   locale: AppLocale;
@@ -63,9 +62,9 @@ export async function AlbumGrantsPanel({
           {grants.given.map((grant) => (
             <li key={grant.nickname} className={styles.grantItem}>
               <span>
-                <Link href={memberHref(grant.nickname)} className={adult.inlineLink}>
+                <MemberLink nickname={grant.nickname} className={adult.inlineLink}>
                   {grant.nickname}
-                </Link>{' '}
+                </MemberLink>{' '}
                 <span className={adult.muted}>
                   {t('since', { date: formatDate(grant.at, locale) })}
                 </span>
@@ -86,9 +85,9 @@ export async function AlbumGrantsPanel({
             {grants.received.map((grant) => (
               <li key={grant.nickname} className={styles.grantItem}>
                 <span>
-                  <Link href={memberHref(grant.nickname)} className={adult.inlineLink}>
+                  <MemberLink nickname={grant.nickname} className={adult.inlineLink}>
                     {grant.nickname}
-                  </Link>{' '}
+                  </MemberLink>{' '}
                   <span className={adult.muted}>
                     {t('since', { date: formatDate(grant.at, locale) })}
                   </span>

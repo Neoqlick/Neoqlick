@@ -107,6 +107,7 @@ model User {
   swipeFlashes               SwipeFlash[]                @relation("SwipeFlashOwner")
   swipeFlashesReviewed       SwipeFlash[]                @relation("SwipeFlashReviewer")
   swipeFlashesPreserved      SwipeFlash[]                @relation("SwipeFlashPreserver")
+  swipeAvailability          SwipeAvailability?
   cruisingProfile            CruisingProfile?
   cruisingSpots              CruisingSpot[]
   cruisingReviews            CruisingReview[]
@@ -675,6 +676,9 @@ model SwipeProfile {
   suspensionReason   String?                 @map("suspension_reason")
   /// Architecture 4.16 (decision 114): the category the team chose; null when older.
   suspensionCategory String?                 @map("suspension_category") @db.VarChar(20)
+  /// Now (6.2.1.1): starts counted since `nowCountSince`; both are nulled after 24 hours.
+  nowStartedToday    Int?                    @map("now_started_today")
+  nowCountSince      DateTime?               @map("now_count_since") @db.Timestamptz(3)
   createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -1019,6 +1023,51 @@ model SwipeSocialInvite {
   @@id([userId, feature])
   @@index([byId])
   @@map("swipe_social_invites")
+}
+
+enum SwipeNowIntention {
+  CHAT
+  DRINK
+  WALK
+  DATE
+  FUN
+}
+
+/// A person who is on in Now (6.2.1): one at a time, gone when it ends. `id` is a fresh handle per
+/// activation; cards, reports and interests use it, never the user id.
+model SwipeAvailability {
+  userId     String              @id @map("user_id") @db.Uuid
+  id         String              @unique @default(uuid()) @db.Uuid
+  cityId     String              @map("city_id") @db.VarChar(90)
+  intention  SwipeNowIntention
+  line       String?             @db.VarChar(80)
+  startedAt  DateTime            @default(now()) @map("started_at") @db.Timestamptz(3)
+  expiresAt  DateTime            @map("expires_at") @db.Timestamptz(3)
+  hiddenAt   DateTime?           @map("hidden_at") @db.Timestamptz(3)
+  reviewedAt DateTime?           @map("reviewed_at") @db.Timestamptz(3)
+
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  choicesMade  SwipeNowChoice[] @relation("NowViewer")
+  choicesGot   SwipeNowChoice[] @relation("NowTarget")
+
+  @@index([cityId, expiresAt])
+  @@index([expiresAt])
+  @@map("swipe_availabilities")
+}
+
+/// An answer to a card, private to the two availabilities: it goes when either one ends.
+model SwipeNowChoice {
+  viewerAvailabilityId String   @map("viewer_availability_id") @db.Uuid
+  targetAvailabilityId String   @map("target_availability_id") @db.Uuid
+  interested           Boolean
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  viewer SwipeAvailability @relation("NowViewer", fields: [viewerAvailabilityId], references: [id], onDelete: Cascade)
+  target SwipeAvailability @relation("NowTarget", fields: [targetAvailabilityId], references: [id], onDelete: Cascade)
+
+  @@id([viewerAvailabilityId, targetAvailabilityId])
+  @@index([targetAvailabilityId])
+  @@map("swipe_now_choices")
 }
 
 /// The team's list of cities where Now can open: `<countryCode>-<slug>`.

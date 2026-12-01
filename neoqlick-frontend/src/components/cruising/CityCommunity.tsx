@@ -13,7 +13,6 @@ import {
   type CruisingMeetup,
   type CruisingVisitor,
 } from '@/lib/api/cruising-community';
-import { memberHref } from '@/lib/cruising';
 import {
   formatTripDay,
   shiftDay,
@@ -24,6 +23,7 @@ import {
 import styles from './CruisingCommunity.module.css';
 import { MeetupCard } from './MeetupCard';
 import { MemberName } from './MemberName';
+import { MemberLink } from '@/components/cruising/MemberLink';
 
 type CityCommunityProps = {
   locale: AppLocale;
@@ -88,9 +88,9 @@ export async function CityCommunity({
             {visitors.map((visitor) => (
               <li key={`${visitor.nickname}-${visitor.from}`} className={styles.visitor}>
                 <MemberName locale={locale} member={{ ...visitor, coverId: null }}>
-                  <Link href={memberHref(visitor.nickname)} className={adult.inlineLink}>
+                  <MemberLink nickname={visitor.nickname} className={adult.inlineLink}>
                     {visitor.nickname}
-                  </Link>
+                  </MemberLink>
                 </MemberName>
                 <span className={styles.meta}>
                   {t('dates', {
