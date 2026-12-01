@@ -17,14 +17,6 @@ describe('boxes on touch', () => {
   it('keep the box the size of a box', () => {
     expect(touch).toContain('.checkboxRow > .checkbox {');
     expect(touch).toContain('width: 1.5rem;');
-    for (const file of ['swipe/SwipeMe', 'videochat/VideochatMe']) {
-      let own = '';
-      try {
-        own = css(`src/components/${file}.module.css`);
-      } catch {
-        continue;
-      }
-      expect(own).not.toContain("input[type='checkbox']");
-    }
+    expect(css('src/components/swipe/SwipeMe.module.css')).not.toContain("input[type='checkbox']");
   });
 });

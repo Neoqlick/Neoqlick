@@ -561,7 +561,7 @@
       "safety1": "El vídeo va directamente de navegador a navegador: no lo grabamos.",
       "safety2": "Bloquea a quien quieras y no volveréis a coincidir.",
       "safety3": "Reporta lo que incumpla las normas: el equipo lo revisa.",
-      "safety4": "Nadie ve tu nombre real ni tu correo. La persona con la que hablas ve tu nombre de usuario, que puedes ocultar.",
+      "safety4": "Nadie ve tu nombre real ni tu correo. La persona con la que hablas ve tu nombre de usuario, salvo que lo ocultes.",
       "online": "{count, plural, one {# persona conectada ahora} other {# personas conectadas ahora}}",
       "featuresTitle": "Por qué este videochat",
       "features": [
@@ -624,6 +624,7 @@
     },
     "onboarding": {
       "title": "Antes de empezar",
+      "leadAgain": "Las normas han cambiado: léelas y acéptalas de nuevo.",
       "lead": "Solo una vez: acepta las normas y da tu consentimiento.",
       "accept": "Tengo 18 años o más, he leído las normas y las acepto, y entiendo que puedo ver contenido sexual explícito.",
       "readRules": "Leer las normas",
@@ -956,7 +957,7 @@
       "privacy": {
         "title": "Tu nombre de usuario",
         "showName": "Mostrar mi nombre de usuario",
-        "showNameHint": "Las personas con las que hablas, que no conoces, y tus contactos ven «{username}». Es el mismo nombre que tienes en Cruising y Swipe, así que podrían buscarte allí. Si lo desactivas, no ven ningún nombre. Nunca mostramos tu nombre real ni tu correo.",
+        "showNameHint": "Si está activado, las personas con las que hablas, que no conoces, y tus contactos ven «{username}». Es el mismo nombre que tienes en Cruising y Swipe, así que podrían buscarte allí. Si está desactivado, no ven ningún nombre. Nunca mostramos tu nombre real ni tu correo.",
         "noUsername": "Primero elige tu nombre de usuario en <link>el perfil de tu cuenta</link>.",
         "openCall": "Se aplica la próxima vez que entres en la sala. No cambia una llamada abierta: quien está en ella sigue viendo lo que veía.",
         "beforeEntering": "Al entrar en el videochat, las personas con las que hablas ven tu nombre de usuario, el mismo que tienes en Cruising y Swipe. Aquí podrás ocultarlo en cuanto hayas entrado, antes de tu primera llamada.",

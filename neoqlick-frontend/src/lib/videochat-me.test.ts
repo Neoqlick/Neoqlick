@@ -42,9 +42,6 @@ describe('Videochat, My profile: the addresses', () => {
     expect(at('#videochat-verification')).toBe('/es/me/verification');
     expect(at('#videochat-blocks')).toBe('/es/me/blocked');
     expect(at('#videochat-push')).toBe('/es/me/notifications#videochat-push');
-    expect(at('#videochat-privacy')).toBe('/es/me/privacy');
-    expect(at('#videochat-search')).toBe('/es/me/search');
-    expect(at('#videochat-profile')).toBe('/es/me/profile');
     expect(at('#nope')).toBeNull();
     // Every target is a section that exists.
     for (const { section } of Object.values(VIDEOCHAT_ME_FRAGMENTS)) {

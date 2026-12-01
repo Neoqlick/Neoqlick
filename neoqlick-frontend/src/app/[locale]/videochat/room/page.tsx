@@ -95,7 +95,9 @@ export default async function VideochatRoomPage({ params, searchParams }: PagePr
     return (
       <section className={adult.panel}>
         <h1 className={adult.pageTitle}>{t('onboarding.title')}</h1>
-        <p className={adult.muted}>{t('onboarding.lead')}</p>
+        <p className={adult.muted}>
+          {t(status.profile ? 'onboarding.leadAgain' : 'onboarding.lead')}
+        </p>
         <div className={adult.warning} role="note">
           <strong>{t('landing.warningTitle')}.</strong> {t('landing.warning')}
         </div>
