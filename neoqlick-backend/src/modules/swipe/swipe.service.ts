@@ -24,6 +24,7 @@ import { AdultSafetyService } from '../adult/adult-safety.service.js';
 import { AdultVerificationService } from '../adult/adult-verification.service.js';
 import { isSeriousCategory, type SuspensionCategory } from '../adult/adult.rules.js';
 import { assertAllowedProfile, isSuspended } from './swipe-allowed.js';
+import type { PersonCard } from './swipe-vote.rules.js';
 import { REF_ALPHABET } from './swipe-ref.js';
 import { sharesContact } from './swipe-chat-guard.js';
 import {
@@ -168,24 +169,38 @@ export interface AlbumPhotoView {
   height: number;
 }
 
+/** A photo on a card. */
+export interface CardPhoto {
+  id: string;
+  ref: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * A card is a person with all their live public photos, newest first (at most 10). `id`, `ref`,
+ * `width` and `height` are the first photo's, as before, for pages that do not know `photos`; a
+ * card never carries the person's id.
+ */
 export interface CardView {
   id: string;
   ref: string;
   width: number;
   height: number;
+  photos: CardPhoto[];
   nickname: string;
   gender: Gender | null;
   interests: Interest[];
   bio: string | null;
   /** Their verification photo was approved by the team. */
   verified: boolean;
-  /** They gave one of my photos a "love". */
+  /** They gave me a "love". */
   lovesYou: boolean;
 }
 
-/** One week of what happened to a person's photos. */
+/** One week of what happened to a person. */
 export interface SwipeWeek {
-  /** Times someone swiped one of their photos (either way). */
+  /** People who voted on them (either way). */
   views: number;
   likes: number;
   loves: number;
@@ -582,7 +597,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       ref: photo.ref,
       status: photo.status,
       rejectReason: photo.rejectReason,
-      likes: photo.likes,
+      // Likes are about people now: the field stays, as 0, for pages that still read it.
+      likes: 0,
       width: photo.width,
       height: photo.height,
       inAlbum: photo.inAlbum,
@@ -675,49 +691,40 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       birthYears: birthYearsFor(profile.ageMin, profile.ageMax, now),
       country: profile.sameCountry && profile.country ? profile.country : undefined,
     };
-    // Whoever loved one of my photos comes first.
-    const loved = await this.repository.deck(userId, filter, now, DECK_SIZE, true);
+    // Whoever gave me a love comes first.
+    const loved = await this.repository.deckPeople(userId, filter, now, DECK_SIZE, true);
     const rest =
       loved.length < DECK_SIZE
-        ? await this.repository.deck(userId, filter, now, DECK_SIZE + loved.length, false)
+        ? await this.repository.deckPeople(userId, filter, now, DECK_SIZE + loved.length, false)
         : [];
-    const lovedIds = new Set(loved.map((photo) => photo.id));
-    return [...loved, ...rest.filter((photo) => !lovedIds.has(photo.id))]
-      .slice(0, DECK_SIZE)
-      .map((photo) => this.cardView(photo, lovedIds.has(photo.id)));
+    const lovedIds = new Set(loved);
+    const people = [...loved, ...rest.filter((id) => !lovedIds.has(id))].slice(0, DECK_SIZE);
+    return (await this.repository.cardsOf(people)).map((person) =>
+      this.cardView(person, lovedIds.has(person.id)),
+    );
   }
 
-  private cardView(
-    photo: Pick<SwipePhoto, 'id' | 'ref' | 'width' | 'height'> & {
-      owner: {
-        swipeProfile: {
-          nickname: string | null;
-          gender: Gender | null;
-          interests: string[];
-          bio: string | null;
-        } | null;
-        adultVerification: { status: string } | null;
-      };
-    },
-    lovesYou: boolean,
-  ): CardView {
+  private cardView(person: PersonCard, lovesYou: boolean): CardView {
+    const first = person.photos[0]!;
     return {
-      id: photo.id,
-      ref: photo.ref,
-      width: photo.width,
-      height: photo.height,
-      nickname: photo.owner.swipeProfile?.nickname ?? '—',
-      gender: photo.owner.swipeProfile?.gender ?? null,
-      interests: knownInterests(photo.owner.swipeProfile?.interests),
-      bio: photo.owner.swipeProfile?.bio ?? null,
-      verified: photo.owner.adultVerification?.status === 'APPROVED',
+      id: first.id,
+      ref: first.ref,
+      width: first.width,
+      height: first.height,
+      photos: person.photos.map(({ id, ref, width, height }) => ({ id, ref, width, height })),
+      nickname: person.swipeProfile?.nickname ?? '—',
+      gender: person.swipeProfile?.gender ?? null,
+      interests: knownInterests(person.swipeProfile?.interests),
+      bio: person.swipeProfile?.bio ?? null,
+      verified: person.adultVerification?.status === 'APPROVED',
       lovesYou,
     };
   }
 
   /**
-   * A like or a skip. Liking someone who already liked one of my photos makes a match, returned
-   * once (the first time).
+   * A like or a pass about the person whose photo is on screen (any of their live public photos
+   * addresses them). Liking someone who already liked me makes a match, returned once. A vote that
+   * already counted changes nothing (`recorded: false`, no love spent).
    */
   async vote(
     userId: string,
@@ -725,55 +732,60 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     like: boolean,
     superLike = false,
     now = new Date(),
-  ): Promise<{ match: { id: string; nickname: string } | null }> {
+  ): Promise<{ match: { id: string; nickname: string } | null; recorded: boolean }> {
     await this.allowedProfile(userId, now);
-    const photo = await this.repository.findPhoto(photoId);
-    if (!photo || photo.status !== 'LIVE' || photo.inAlbum || photo.ownerId === userId) {
+    const result = await this.repository.castVote({
+      voterId: userId,
+      photoId,
+      like,
+      love: like && superLike,
+      now,
+      lovesPerDay: SUPER_LIKES_PER_DAY,
+    });
+    if (result.kind === 'not-allowed') {
+      assertAllowedProfile(result.profile, now);
       throw new NotFoundException('Photo not found');
     }
-    if (await this.repository.isBlockedEitherWay(userId, photo.ownerId)) {
-      throw new NotFoundException('Photo not found');
-    }
-    const loves = like && superLike;
-    if (loves && (await this.superLikesLeft(userId, now)) <= 0) {
+    if (result.kind === 'gone') throw new NotFoundException('Photo not found');
+    if (result.kind === 'limit') {
       throw new HttpException(
         `You can give ${SUPER_LIKES_PER_DAY} «me encanta» a day: try again tomorrow`,
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-    const recorded = await this.repository.vote(userId, photo, like, loves, now);
-    if (!recorded || !like) return { match: null };
-    const match = (await this.repository.hasLikedSomePhotoOf(photo.ownerId, userId))
-      ? await this.repository.createMatch(userId, photo.ownerId)
-      : null;
-    if (match) {
-      void this.notifyUser(photo.ownerId, 'match', null, now);
-      return { match: { id: match.id, nickname: photo.owner.swipeProfile?.nickname ?? '—' } };
+    // After the commit: the mail and the push never decide anything.
+    if (result.match) {
+      void this.notifyUser(result.ownerId, 'match', null, now);
+      return {
+        match: { id: result.match.id, nickname: result.ownerNickname ?? '—' },
+        recorded: true,
+      };
     }
-    if (
-      loves &&
-      !(await this.repository.hasMatch(userId, photo.ownerId)) &&
-      !(await this.repository.isBlockedEitherWay(userId, photo.ownerId))
-    ) {
-      void this.notifyUser(photo.ownerId, 'loved', null, now);
+    if (result.tellOwner && !(await this.repository.isBlockedEitherWay(userId, result.ownerId))) {
+      void this.notifyUser(result.ownerId, 'loved', null, now);
     }
-    return { match: null };
+    return { match: null, recorded: result.recorded };
   }
 
-  /** Undoes my last vote when it is under 10 minutes old and the two of us have no match. */
+  /** Undoes my last real vote when it is under 10 minutes old and made no match. */
   async undoVote(userId: string, now = new Date()): Promise<{ card: CardView }> {
     await this.allowedProfile(userId, now);
-    const vote = await this.repository.lastVote(userId);
-    if (!vote || now.getTime() - vote.createdAt.getTime() > UNDO_WINDOW_MS) {
-      throw new NotFoundException('There is no recent swipe to undo');
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const vote = await this.repository.lastRealVote(userId);
+      if (!vote || now.getTime() - vote.createdAt.getTime() > UNDO_WINDOW_MS) {
+        throw new NotFoundException('There is no recent swipe to undo');
+      }
+      const result = await this.repository.undoVote(userId, vote, now, UNDO_WINDOW_MS);
+      if (result.kind === 'changed') continue;
+      if (result.kind === 'matched') {
+        throw new ConflictException('That swipe made a match: end the match from the chat instead');
+      }
+      if (result.kind === 'gone') throw new NotFoundException('There is no recent swipe to undo');
+      const [card] = await this.repository.cardsOf([vote.ownerId]);
+      if (!card) throw new NotFoundException('That person is gone');
+      return { card: this.cardView(card, await this.repository.lovesPerson(vote.ownerId, userId)) };
     }
-    if (vote.photo.status !== 'LIVE') throw new NotFoundException('That photo is gone');
-    if (await this.repository.hasMatch(userId, vote.ownerId)) {
-      throw new ConflictException('That swipe made a match: end the match from the chat instead');
-    }
-    await this.repository.undoVote(userId, vote.photoId, vote.like);
-    const lovesYou = await this.repository.lovesSomePhotoOf(vote.ownerId, userId);
-    return { card: this.cardView(vote.photo, lovesYou) };
+    throw new NotFoundException('There is no recent swipe to undo');
   }
 
   /** The person's own figures for the last 7 days and the 7 before. */
@@ -924,7 +936,6 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     let reportedId: string;
     let photoId: string | null = null;
     let hide = false;
-    let reported: Awaited<ReturnType<SwipeRepository['findPhoto']>> = null;
     let transcript: { from: 'reporter' | 'reported'; text: string; at: string }[] = [];
 
     if (input.photoId) {
@@ -935,7 +946,6 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       reportedId = photo.ownerId;
       photoId = photo.id;
       hide = HIDE_AT_ONCE.includes(input.reason);
-      reported = photo;
     } else {
       const { match, partnerId } = await this.myMatch(userId, input.matchId as string, true);
       reportedId = partnerId;
@@ -949,7 +959,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       await this.safety.block(userId, partnerId, 'SWIPE');
     }
 
-    const report = await this.repository.createReport({
+    const data = {
       reporterId: userId,
       reportedId,
       photoId,
@@ -957,12 +967,16 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       details: input.details || null,
       transcript,
       createdAt: now,
-    });
+    };
+    // A card's report also marks the person as reported, in one transaction: they never come up
+    // again and nothing else of the pair's row moves (architecture 6.2).
+    const report = photoId
+      ? await this.repository.reportPhoto(data)
+      : await this.repository.createReport(data);
+    if (!report) throw new NotFoundException('Photo not found');
     // After the case exists, so that closing another one at this moment sees it and keeps it hidden.
     if (input.reason === 'MINOR') this.alert('minor-report', report.id);
     if (hide && photoId) await this.repository.hidePhotoIf(photoId, ['LIVE']);
-    // The reporter doesn't see it again. Last: if it fails, the report is already kept.
-    if (reported) await this.repository.vote(userId, reported, false);
   }
 
   /** A removal request from anyone. A photo it names by reference is hidden at once. */
@@ -1014,7 +1028,6 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       ref: photo.ref,
       status: photo.status,
       rejectReason: photo.rejectReason,
-      likes: photo.likes,
       width: photo.width,
       height: photo.height,
       inAlbum: photo.inAlbum,
