@@ -1180,11 +1180,6 @@ export class SwipeRepository implements AdultAppStore {
     });
   }
 
-  async blockedHashes(): Promise<string[]> {
-    const rows = await this.prisma.swipeBlockedHash.findMany({ select: { hash: true } });
-    return rows.map((row) => row.hash);
-  }
-
   // ---- Admin -------------------------------------------------------------------------------------
 
   suspendedProfiles(now: Date) {

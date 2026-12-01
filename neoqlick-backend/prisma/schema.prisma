@@ -721,6 +721,8 @@ model SwipePhoto {
   deletedAt    DateTime?        @map("deleted_at") @db.Timestamptz(3)
   /// The team hid it, or closed a case on it with an action and no removal: no closing restores it by itself.
   hiddenByTeam Boolean          @default(false) @map("hidden_by_team")
+  /// The owner deleted it while it was LIVE and the team keeps it (an open case): the one refused-image rule accepts the image again while only a case that never hid is about it. False on every older row, which keeps refusing.
+  deletedLive  Boolean          @default(false) @map("deleted_live")
 
   owner      User            @relation("SwipePhotoOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   reviewedBy User?           @relation("SwipePhotoReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
@@ -847,6 +849,7 @@ model SwipeReport {
   @@index([status, createdAt])
   @@index([reportedId])
   @@index([flashId])
+  @@index([photoId])
   @@map("swipe_reports")
 }
 
@@ -892,6 +895,7 @@ model SwipeTakedown {
 
   @@index([status, createdAt])
   @@index([flashId])
+  @@index([photoId])
   @@map("swipe_takedowns")
 }
 

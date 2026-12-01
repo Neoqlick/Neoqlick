@@ -16,10 +16,10 @@ import { lockAccounts, lockPair } from '../adult/pair-lock.js';
 import { isSuspended } from './swipe-allowed.js';
 import { SAME_IMAGE_DISTANCE } from './swipe-image.js';
 import { minorOpenWhere } from './swipe-flash.repository.js';
+import { refusedImage } from './swipe-refused-image.js';
 import {
   COPY_REASONS,
   hidesCopies,
-  isRefusedImage,
   isSameImage,
   KEPT_REJECT_REASON,
   REFUSED_PENDING_REASON,
@@ -77,34 +77,6 @@ export interface PendingSettled {
   storageKeys: string[];
   /** The owners of the rows it rejected (to tell). */
   rejectedOwners: string[];
-}
-
-/**
- * Whether the image is refused for this uploader: within the hash distance of one of their own
- * HIDDEN or REJECTED photos (deleted ones too), of a HIDDEN photo of anybody with an open MINOR or
- * NON_CONSENSUAL report or removal request, or of a blocked image (6.2).
- */
-async function refusedImage(tx: Db, ownerId: string, hash: string): Promise<boolean> {
-  const own = await tx.swipePhoto.findMany({
-    where: { ownerId, status: { in: ['HIDDEN', 'REJECTED'] } },
-    select: { hash: true },
-  });
-  const withCases = await tx.swipePhoto.findMany({
-    where: {
-      status: 'HIDDEN',
-      OR: [
-        { reports: { some: { status: 'OPEN', reason: { in: [...COPY_REASONS] } } } },
-        { takedowns: { some: { status: 'OPEN', reason: { in: [...COPY_REASONS] } } } },
-      ],
-    },
-    select: { hash: true },
-  });
-  const blocked = await tx.swipeBlockedHash.findMany({ select: { hash: true } });
-  return isRefusedImage(hash, {
-    own: own.map((row) => row.hash),
-    openCases: withCases.map((row) => row.hash),
-    blocked: blocked.map((row) => row.hash),
-  });
 }
 
 /** The owner's account rows and profile, then the photo: steps 2 to 4 of 6.2's lock order. */
@@ -260,12 +232,13 @@ async function restore(
 /**
  * A decision against an image covers its group, whoever deleted what: the copies that are HIDDEN
  * are held by the team (no closing brings them back) and, with the image blocked, the PENDING and
- * LIVE ones are hidden and held too. `self` holds the photo itself.
+ * LIVE ones are hidden and held too. `self` holds the photo itself. `removedAt`: the team removes
+ * the photo, so without a block the owner's own copies of one deleted while LIVE are held.
  */
 async function holdGroup(
   tx: Db,
   photo: SwipePhoto,
-  options: { self: boolean; hideCopies: boolean },
+  options: { self: boolean; hideCopies: boolean; removedAt: Date | null },
 ): Promise<void> {
   const copies = await copiesOf(tx, photo);
   const held = [...(options.self ? [photo] : []), ...copies]
@@ -283,6 +256,40 @@ async function holdGroup(
       data: { status: 'HIDDEN', hiddenByTeam: true },
     });
   }
+  if (options.removedAt && !options.hideCopies && photo.deletedLive) {
+    await holdOwnCopies(tx, photo, options.removedAt);
+  }
+}
+
+/**
+ * The team removes a photo its owner deleted while it was LIVE (`deletedLive`) without blocking the
+ * image: the owner's own live copies of it, photos and Flashes within the group's distance, are
+ * hidden and held for the team to decide, as the group's are with a block. Never other people's.
+ * The Flashes are taken by id under the owner's profile lock, which the Flash transactions take too
+ * (as `FOR SHARE` or `FOR UPDATE`), so they never cross this one.
+ */
+async function holdOwnCopies(tx: Db, photo: SwipePhoto, now: Date): Promise<void> {
+  const copies = (await copiesOf(tx, photo))
+    .filter((one) => !one.deletedAt && (one.status === 'LIVE' || one.status === 'PENDING'))
+    .map((one) => one.id);
+  if (copies.length > 0) {
+    await tx.swipePhoto.updateMany({
+      where: { id: { in: copies } },
+      data: { status: 'HIDDEN', hiddenByTeam: true },
+    });
+  }
+  const live = await tx.swipeFlash.findMany({
+    where: { ownerId: photo.ownerId, status: 'LIVE', expiresAt: { gt: now } },
+    select: { id: true, hash: true },
+    orderBy: { id: 'asc' },
+  });
+  const ids = live.filter((flash) => isSameImage(flash.hash, photo.hash)).map((flash) => flash.id);
+  if (ids.length === 0) return;
+  await tx.$queryRaw`SELECT id FROM swipe_flashes WHERE id = ANY(${ids}::uuid[]) ORDER BY id FOR UPDATE`;
+  await tx.swipeFlash.updateMany({
+    where: { id: { in: ids }, status: 'LIVE', expiresAt: { gt: now } },
+    data: { status: 'HIDDEN', hiddenCause: 'TEAM' },
+  });
 }
 
 async function settle(
@@ -319,6 +326,7 @@ async function settle(
   await holdGroup(tx, photo, {
     self: outcome.kind === 'keep' && !photo.deletedAt,
     hideCopies: blockReason !== null,
+    removedAt: outcome.kind === 'remove' ? now : null,
   });
   return settled;
 }
@@ -520,7 +528,12 @@ export class SwipePhotoRepository {
       }
       await tx.swipePhoto.update({
         where: { id: photo.id },
-        data: { deletedAt: now, ...(photo.status === 'REJECTED' ? {} : { status: 'HIDDEN' }) },
+        data: {
+          deletedAt: now,
+          ...(photo.status === 'REJECTED' ? {} : { status: 'HIDDEN' }),
+          // Read under the lock: a report that hid it first makes this false, and it keeps refusing.
+          deletedLive: photo.status === 'LIVE',
+        },
       });
       return { kind: 'kept' };
     });
@@ -770,7 +783,7 @@ export class SwipePhotoRepository {
           update: {},
         });
       }
-      await holdGroup(tx, photo, { self: false, hideCopies: block !== null });
+      await holdGroup(tx, photo, { self: false, hideCopies: block !== null, removedAt: now });
       return settled;
     });
   }

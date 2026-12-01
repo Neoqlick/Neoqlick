@@ -19,8 +19,7 @@ import {
   type FlashLimits,
 } from './swipe-flash.rules.js';
 import type { PublishFlashInput } from './swipe-flash.schemas.js';
-import { isBlockedImage, processImage, watermark, watermarkText } from './swipe-image.js';
-import { SwipeRepository } from './swipe.repository.js';
+import { processImage, watermark, watermarkText } from './swipe-image.js';
 import { FlashStorage } from './swipe.storage.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -98,6 +97,10 @@ export function publishingProblem(
   return null;
 }
 
+/** The one answer of every refused image, whatever the cause (it names none). */
+const refusedImageError = () =>
+  new BadRequestException('This image was removed from Swipe and cannot be uploaded');
+
 /** Publishing a Flash (architecture 6.2.1). Everything else about Flash comes in later pull requests. */
 @Injectable()
 export class SwipeFlashService {
@@ -105,7 +108,6 @@ export class SwipeFlashService {
 
   constructor(
     private readonly repository: SwipeFlashRepository,
-    private readonly swipe: SwipeRepository,
     private readonly storage: FlashStorage,
     private readonly config: AppConfigService,
     @Inject(FLASH_LIMITS) private readonly limits: FlashLimits,
@@ -122,16 +124,6 @@ export class SwipeFlashService {
   private limitError(reached: FlashLimitReached): HttpException {
     const [status, message] = LIMIT_MESSAGES[reached];
     return new HttpException(message, status);
-  }
-
-  /** The image is refused for any of the causes of rule 9, and the answer does not say which. */
-  private async refusedImage(ownerId: string, hash: string): Promise<boolean> {
-    const [blocked, flashes, own] = await Promise.all([
-      this.swipe.blockedHashes(),
-      this.repository.unavailableFlashHashes(),
-      this.repository.ownPhotoHashes(ownerId),
-    ]);
-    return isBlockedImage(hash, [...blocked, ...flashes, ...own]);
   }
 
   async publish(
@@ -162,9 +154,8 @@ export class SwipeFlashService {
 
     const image = await processImage(data);
     if (!image) throw new BadRequestException('Only PNG, JPEG and WebP photos are accepted');
-    if (await this.refusedImage(userId, image.hash)) {
-      throw new BadRequestException('This image was removed from Swipe and cannot be uploaded');
-    }
+    // The early read; the insert reads the same rule again under the author's locks.
+    if (await this.repository.refusedImage(userId, image.hash)) throw refusedImageError();
 
     const ref = newFlashRef();
     // The hash is the clean image's; the stored file carries the watermark.
@@ -188,6 +179,7 @@ export class SwipeFlashService {
       );
       if ('gone' in result) throw new ForbiddenException('Publishing is not available');
       if ('refusal' in result) throw result.refusal;
+      if ('image' in result) throw refusedImageError();
       if ('reached' in result) throw this.limitError(result.reached);
       return {
         id: result.flash.id,

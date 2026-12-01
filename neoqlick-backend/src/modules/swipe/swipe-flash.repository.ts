@@ -3,6 +3,7 @@ import type { Prisma, SwipeFlash, SwipeProfile } from '../../generated/prisma/cl
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { activeWhere } from '../adult/adult.repository.js';
 import { FLASH_LIFETIME_MS, MINOR_BLOCK_MS } from './swipe-flash.rules.js';
+import { refusedImage } from './swipe-refused-image.js';
 import type { FlashLimitReached, FlashLimits } from './swipe-flash.rules.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -43,7 +44,12 @@ export interface AuthorState {
 
 /** `refusal` is what the caller's `judge` said about the author's state inside the lock. */
 export type CreateResult<R> =
-  { flash: SwipeFlash } | { reached: FlashLimitReached } | { refusal: R } | { gone: true };
+  | { flash: SwipeFlash }
+  | { reached: FlashLimitReached }
+  | { refusal: R }
+  /** The image is refused by the one rule, read again under the author's locks. */
+  | { image: true }
+  | { gone: true };
 
 /** Flash's table and what publishing reads around it. */
 @Injectable()
@@ -84,22 +90,9 @@ export class SwipeFlashRepository {
     return this.authorStateWith(this.prisma, userId, now);
   }
 
-  /** The dHash of every Flash that is hidden, held or removed while its row exists (O4). */
-  async unavailableFlashHashes(): Promise<string[]> {
-    const rows = await this.prisma.swipeFlash.findMany({
-      where: { status: { in: ['HIDDEN', 'HELD', 'REMOVED'] } },
-      select: { hash: true },
-    });
-    return rows.map((row) => row.hash);
-  }
-
-  /** The hashes of the person's own photos that are pending, hidden or rejected. */
-  async ownPhotoHashes(ownerId: string): Promise<string[]> {
-    const rows = await this.prisma.swipePhoto.findMany({
-      where: { ownerId, status: { in: ['PENDING', 'HIDDEN', 'REJECTED'] } },
-      select: { hash: true },
-    });
-    return rows.map((row) => row.hash);
+  /** The one rule of the refused image (1.1 of the design), read with the pool for an early refusal. */
+  refusedImage(ownerId: string, hash: string): Promise<boolean> {
+    return refusedImage(this.prisma, ownerId, hash);
   }
 
   /** The limits' counters, read outside the lock to refuse early; the insert counts again. */
@@ -134,6 +127,11 @@ export class SwipeFlashRepository {
       const now = new Date();
       const refusal = judge(await this.authorStateWith(tx, data.ownerId, now), now);
       if (refusal !== null) return { refusal };
+      // Read again under the locks: a report about the author's own images that landed since the
+      // early check is seen here, and one that comes after waits for this transaction (it takes the
+      // author's profile lock too). A case about somebody else's image has no such order: it is read
+      // as committed at this moment.
+      if (await refusedImage(tx, data.ownerId, data.hash)) return { image: true as const };
       const dayStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
       const live = await tx.swipeFlash.count({
         where: { ownerId: data.ownerId, status: 'LIVE', expiresAt: { gt: now } },

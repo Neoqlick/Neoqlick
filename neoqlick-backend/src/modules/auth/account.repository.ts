@@ -10,6 +10,7 @@ import {
   type FlashStatus,
 } from '../swipe/swipe-flash.rules.js';
 import { maskEmail } from '../../common/mask-email.js';
+import { KEPT_REJECT_REASON } from '../swipe/swipe-photo.rules.js';
 
 export type EmailChangeResult =
   { status: 'done'; user: User; oldEmail: string } | { status: 'invalid' } | { status: 'taken' };
@@ -258,8 +259,18 @@ export class AccountRepository {
         select: { ref: true, status: true, rejectReason: true, createdAt: true },
       }),
       // Kept for the team until a case about them is decided, and at most 30 days (architecture 6.2).
+      // One the owner deleted while it was LIVE (`deletedLive`) is left out until it is decided
+      // (REJECTED): listing it would tell them that a case is open about it.
       p.swipePhoto.findMany({
-        where: { ownerId: userId, deletedAt: { not: null } },
+        where: {
+          ownerId: userId,
+          deletedAt: { not: null },
+          // Decided: the team rejected it. One that the retention of the 30 days alone rejected is not.
+          OR: [
+            { deletedLive: false },
+            { status: 'REJECTED', rejectReason: { not: KEPT_REJECT_REASON } },
+          ],
+        },
         orderBy: { createdAt: 'asc' },
         select: { ref: true, deletedAt: true },
       }),

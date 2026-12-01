@@ -91,6 +91,11 @@ export type EndTrigger = 'TIME' | 'AUTHOR' | 'STANDING';
 /** The causes of a hide that the author is told about (6.2.1.8): their `HELD` Flash is shown as it is. */
 const TOLD_CAUSES: readonly (FlashHiddenCause | null)[] = ['REPORT', 'TAKEDOWN', 'TEAM'];
 
+/** Whether a `HELD` Flash with this cause is shown to its author as `HELD` (they were told). */
+export function isToldHeld(cause: FlashHiddenCause | null): boolean {
+  return TOLD_CAUSES.includes(cause);
+}
+
 /**
  * The status the author is told, one rule for `GET /swipe/flashes/mine` and the export. A `LIVE`
  * Flash past its time is `EXPIRED`, job or no job. A `HELD` one is `EXPIRED` unless its cause is
@@ -103,7 +108,7 @@ export function authorStatus(
   now: Date,
 ): FlashStatus {
   if (flash.status === 'LIVE' && flash.expiresAt <= now) return 'EXPIRED';
-  if (flash.status === 'HELD' && !TOLD_CAUSES.includes(flash.hiddenCause)) return 'EXPIRED';
+  if (flash.status === 'HELD' && !isToldHeld(flash.hiddenCause)) return 'EXPIRED';
   return flash.status;
 }
 
