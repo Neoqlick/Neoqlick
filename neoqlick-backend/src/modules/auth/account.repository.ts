@@ -280,7 +280,7 @@ export class AccountRepository {
       p.swipeMessage.findMany({
         where: { senderId: userId },
         orderBy: { createdAt: 'asc' },
-        select: { text: true, createdAt: true },
+        select: { text: true, createdAt: true, flashReply: true },
       }),
       p.swipeReport.findMany({
         where: { reporterId: userId },
