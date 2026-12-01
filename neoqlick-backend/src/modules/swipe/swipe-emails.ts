@@ -146,14 +146,7 @@ export function takedownEmail(
 }
 
 /** Things a person is told about. The emails never carry a photo, a nickname or a message. */
-export type SwipeNotice =
-  | 'verification-approved'
-  | 'verification-rejected'
-  | 'photo-live'
-  | 'photo-rejected'
-  | 'match'
-  | 'loved'
-  | 'unread';
+export type SwipeNotice = 'photo-rejected' | 'match' | 'loved' | 'unread';
 
 const NOTICE_COPY: Record<
   ApiLocale,
@@ -164,27 +157,9 @@ const NOTICE_COPY: Record<
   }
 > = {
   es: {
-    'verification-approved': {
-      subject: 'Ya puedes subir tus fotos',
-      body: 'Hemos revisado tu foto de verificación y está todo bien: ya puedes subir tus fotos. Las revisamos antes de publicarlas.',
-      button: 'Subir mis fotos',
-      path: '/photos',
-    },
-    'verification-rejected': {
-      subject: 'Tu foto de verificación no es válida',
-      body: 'Hemos revisado tu foto de verificación y no podemos aceptarla. Puedes enviar otra cuando quieras.',
-      button: 'Enviar otra foto',
-      path: '/photos',
-    },
-    'photo-live': {
-      subject: 'Tu foto ya está publicada',
-      body: 'Hemos revisado una de tus fotos y ya está publicada: otras personas ya pueden verla.',
-      button: 'Ver mis fotos',
-      path: '/photos',
-    },
     'photo-rejected': {
       subject: 'Hemos retirado una de tus fotos',
-      body: 'Hemos revisado una de tus fotos y no la hemos publicado, o la hemos retirado. Este es el motivo:',
+      body: 'Hemos retirado una de tus fotos. Este es el motivo:',
       button: 'Ver mis fotos',
       path: '/photos',
     },
@@ -211,27 +186,9 @@ const NOTICE_COPY: Record<
     settings: 'Puedes dejar de recibir estos avisos en tu perfil de Swipe.',
   },
   en: {
-    'verification-approved': {
-      subject: 'You can upload your photos now',
-      body: 'We reviewed your verification photo and all is well: you can upload your photos now. We review them before they go live.',
-      button: 'Upload my photos',
-      path: '/photos',
-    },
-    'verification-rejected': {
-      subject: 'Your verification photo is not valid',
-      body: "We reviewed your verification photo and can't accept it. You can send another one whenever you like.",
-      button: 'Send another photo',
-      path: '/photos',
-    },
-    'photo-live': {
-      subject: 'Your photo is live',
-      body: 'We reviewed one of your photos and it is live: other people can see it now.',
-      button: 'See my photos',
-      path: '/photos',
-    },
     'photo-rejected': {
       subject: 'We removed one of your photos',
-      body: "We reviewed one of your photos and didn't publish it, or removed it. This is why:",
+      body: 'We removed one of your photos. This is why:',
       button: 'See my photos',
       path: '/photos',
     },
@@ -298,10 +255,10 @@ export function swipeNoticeEmail(
 /** The team's digest: what is waiting in Swipe's moderation. */
 export function swipeDigestEmail(
   to: string,
-  counts: { verifications: number; photos: number; reports: number; takedowns: number },
+  counts: { verifications: number; reports: number; takedowns: number },
   siteUrl: string,
 ): MailMessage {
-  const total = counts.verifications + counts.photos + counts.reports + counts.takedowns;
+  const total = counts.verifications + counts.reports + counts.takedowns;
   return {
     to,
     subject: `Swipe: ${total} waiting for review`,
@@ -313,7 +270,6 @@ export function swipeDigestEmail(
         intro: ['New things arrived since the last digest. People wait for them to go live.'],
         details: [
           ['Verification photos', String(counts.verifications)],
-          ['Photos', String(counts.photos)],
           ['Reports', String(counts.reports)],
           ['Removal requests', String(counts.takedowns)],
         ],

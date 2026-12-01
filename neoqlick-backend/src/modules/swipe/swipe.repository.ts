@@ -202,7 +202,7 @@ export class SwipeRepository implements AdultAppStore {
   photosByStatus(status: SwipePhotoStatus) {
     return this.prisma.swipePhoto.findMany({
       where: { status },
-      // Oldest first while waiting, newest first otherwise.
+      // Oldest first while waiting (old photos only), newest first otherwise.
       orderBy: { createdAt: status === 'PENDING' ? 'asc' : 'desc' },
       take: 200,
       include: {
@@ -891,7 +891,6 @@ export class SwipeRepository implements AdultAppStore {
   async digestCounts(): Promise<Array<[string, number]>> {
     const overview = await this.overview(new Date());
     return [
-      ['Photos', overview.pendingPhotos],
       ['Reports', overview.openReports],
       ['Removal requests', overview.openTakedowns],
     ];
@@ -1010,12 +1009,7 @@ export class SwipeRepository implements AdultAppStore {
 
   /** When the newest thing waiting for the team arrived (null: nothing waiting). */
   async newestPendingAt(): Promise<Date | null> {
-    const [photo, report, takedown] = await Promise.all([
-      this.prisma.swipePhoto.findFirst({
-        where: { status: 'PENDING' },
-        orderBy: { createdAt: 'desc' },
-        select: { createdAt: true },
-      }),
+    const [report, takedown] = await Promise.all([
       this.prisma.swipeReport.findFirst({
         where: { status: 'OPEN' },
         orderBy: { createdAt: 'desc' },
@@ -1027,9 +1021,7 @@ export class SwipeRepository implements AdultAppStore {
         select: { createdAt: true },
       }),
     ]);
-    const times = [photo?.createdAt, report?.createdAt, takedown?.createdAt].filter(
-      (time): time is Date => !!time,
-    );
+    const times = [report?.createdAt, takedown?.createdAt].filter((time): time is Date => !!time);
     return times.length ? new Date(Math.max(...times.map((time) => time.getTime()))) : null;
   }
 
@@ -1071,7 +1063,6 @@ export class SwipeRepository implements AdultAppStore {
       members,
       uploaders,
       pendingVerifications,
-      pendingPhotos,
       livePhotos,
       openReports,
       openTakedowns,
@@ -1084,7 +1075,6 @@ export class SwipeRepository implements AdultAppStore {
       }),
       // …and the one queue of the 18+ apps.
       this.prisma.adultVerification.count({ where: { status: 'PENDING' } }),
-      this.prisma.swipePhoto.count({ where: { status: 'PENDING' } }),
       this.prisma.swipePhoto.count({ where: { status: 'LIVE' } }),
       this.prisma.swipeReport.count({ where: { status: 'OPEN' } }),
       this.prisma.swipeTakedown.count({ where: { status: 'OPEN' } }),
@@ -1100,7 +1090,8 @@ export class SwipeRepository implements AdultAppStore {
       members,
       uploaders,
       pendingVerifications,
-      pendingPhotos,
+      // Nothing waits for a photo's approval any more; an old panel still reads the field (6.2).
+      pendingPhotos: 0,
       livePhotos,
       openReports,
       openTakedowns,

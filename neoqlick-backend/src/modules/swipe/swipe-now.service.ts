@@ -19,7 +19,7 @@ import { ProfileLocks } from '../auth/profile-lock.js';
 import { assertAllowedProfile } from './swipe-allowed.js';
 import { sharesContact } from './swipe-chat-guard.js';
 import { SwipeFlashRepository } from './swipe-flash.repository.js';
-import { publishingProblem } from './swipe-flash.service.js';
+import { NOW_PUBLISHING, publishingProblem } from './swipe-flash.service.js';
 import { SwipeNowRepository } from './swipe-now.repository.js';
 import {
   NOW_LIST_MAX,
@@ -49,7 +49,8 @@ export interface MyNowView {
 export interface NowCardView {
   id: string;
   nickname: string;
-  verified: true;
+  /** The person's real badge: the verification is not asked of anyone to be on. */
+  verified: boolean;
   gender: string | null;
   intention: NowIntention;
   line: string | null;
@@ -185,7 +186,11 @@ export class SwipeNowService
 
   async start(user: AuthUser, input: StartNowInput, now = new Date()): Promise<MyNowView> {
     await this.assertCityOn(input.cityId, user);
-    const problem = publishingProblem(await this.flash.authorState(user.id, now), now, 'use Now');
+    const problem = publishingProblem(
+      await this.flash.authorState(user.id, now),
+      now,
+      NOW_PUBLISHING,
+    );
     if (problem) throw problem;
     if (input.line && sharesContact(input.line)) {
       throw new BadRequestException({
@@ -201,7 +206,7 @@ export class SwipeNowService
         minutes: input.minutes,
       },
       NOW_STARTS_PER_DAY,
-      (state, at) => publishingProblem(state, at, 'use Now'),
+      (state, at) => publishingProblem(state, at, NOW_PUBLISHING),
     );
     if ('gone' in result) throw new ForbiddenException('Publishing is not available');
     if ('refusal' in result) throw result.refusal;
@@ -227,7 +232,11 @@ export class SwipeNowService
   }
 
   async list(user: AuthUser, now = new Date()): Promise<NowListView> {
-    const problem = publishingProblem(await this.flash.authorState(user.id, now), now, 'use Now');
+    const problem = publishingProblem(
+      await this.flash.authorState(user.id, now),
+      now,
+      NOW_PUBLISHING,
+    );
     if (problem) throw problem;
     const mine = await this.repository.mine(user.id, now);
     // A hidden one is not on: it sees nothing (6.2.1.2).
@@ -260,7 +269,7 @@ export class SwipeNowService
         {
           id: person.availabilityId,
           nickname: person.nickname,
-          verified: true,
+          verified: person.verified,
           gender: person.filters.gender,
           intention: person.intention,
           line: person.line,

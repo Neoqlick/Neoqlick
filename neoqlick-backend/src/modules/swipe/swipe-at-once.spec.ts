@@ -1,0 +1,142 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { SwipeProfile } from '../../generated/prisma/client.js';
+import { swipeDigestEmail, swipeNoticeEmail } from './swipe-emails.js';
+import { FLASH_PUBLISHING, NOW_PUBLISHING, publishingProblem } from './swipe-flash.service.js';
+import type { AuthorState } from './swipe-flash.repository.js';
+import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
+
+const NOW = new Date('2026-12-01T12:00:00Z');
+
+function profile(nickname: string | null): SwipeProfile {
+  return {
+    termsVersion: SWIPE_TERMS_VERSION,
+    nickname,
+    suspendedAt: null,
+    suspendedUntil: null,
+  } as SwipeProfile;
+}
+
+function state(over: Partial<AuthorState> = {}): AuthorState {
+  return {
+    exists: true,
+    active: true,
+    profile: profile('nick'),
+    sharedSuspension: false,
+    verified: true,
+    livePublicPhoto: true,
+    openMinorReport: false,
+    ...over,
+  };
+}
+
+const forNow = (over: Partial<AuthorState>) => publishingProblem(state(over), NOW, NOW_PUBLISHING);
+
+describe('publishingProblem: the rule is a parameter (decision 37)', () => {
+  it('Flash keeps asking for the verification until N11', () => {
+    expect(publishingProblem(state(), NOW, FLASH_PUBLISHING)).toBeNull();
+    expect(publishingProblem(state({ verified: false }), NOW, FLASH_PUBLISHING)?.getStatus()).toBe(
+      403,
+    );
+    expect(publishingProblem(state({ verified: false }), NOW)?.message).toBe(
+      'Your verification photo must be approved first',
+    );
+  });
+
+  it('Now never asks for it', () => {
+    expect(publishingProblem(state({ verified: false }), NOW, NOW_PUBLISHING)).toBeNull();
+    expect(publishingProblem(state({ verified: true }), NOW, NOW_PUBLISHING)).toBeNull();
+  });
+
+  it('Now still asks for a nickname, a live photo, good standing and no open MINOR report', () => {
+    expect(forNow({ profile: profile(null) })?.getStatus()).toBe(403);
+    expect(forNow({ livePublicPhoto: false })?.message).toBe(
+      'You need a live photo on your profile to use Now',
+    );
+    expect(forNow({ openMinorReport: true })?.getStatus()).toBe(403);
+    expect(forNow({ sharedSuspension: true })?.getStatus()).toBe(403);
+    expect(forNow({ active: false })?.getStatus()).toBe(403);
+  });
+});
+
+describe('emails of Swipe after decision 37', () => {
+  const NOTICES = ['photo-rejected', 'match', 'loved', 'unread'] as const;
+
+  it('the removed photo says it was removed, in English and Spanish, and never that it was reviewed first', () => {
+    const en = swipeNoticeEmail(
+      'a@b.c',
+      'en',
+      'photo-rejected',
+      'Not allowed',
+      'https://swipe.x',
+      'https://x',
+    );
+    const es = swipeNoticeEmail(
+      'a@b.c',
+      'es',
+      'photo-rejected',
+      'No permitido',
+      'https://swipe.x',
+      'https://x',
+    );
+    expect(en.text).toContain('We removed one of your photos');
+    expect(en.text).not.toMatch(/reviewed|didn't publish/i);
+    expect(es.text).toContain('Hemos retirado una de tus fotos');
+    expect(es.text).not.toMatch(/revisado|no la hemos publicado/i);
+  });
+
+  it('has no email for a photo going live and none that promises a review', () => {
+    for (const locale of ['en', 'es'] as const) {
+      for (const notice of NOTICES) {
+        const mail = swipeNoticeEmail(
+          'a@b.c',
+          locale,
+          notice,
+          null,
+          'https://swipe.x',
+          'https://x',
+        );
+        expect(`${mail.subject} ${mail.text}`).not.toMatch(
+          /before they go live|antes de publicarlas|is live|ya está publicada/i,
+        );
+      }
+    }
+    // The copy of a notice that no longer exists is gone: asking for it fails, it never sends a stale text.
+    for (const dead of ['photo-live', 'verification-approved', 'verification-rejected']) {
+      expect(() => swipeNoticeEmail('a@b.c', 'en', dead as never, null, 'u', 'u')).toThrow(
+        /reading/,
+      );
+    }
+  });
+
+  it("the team's digest counts no photos", () => {
+    const mail = swipeDigestEmail(
+      't@x',
+      { verifications: 1, reports: 2, takedowns: 3 },
+      'https://x',
+    );
+    expect(mail.subject).toBe('Swipe: 6 waiting for review');
+    expect(mail.text).not.toMatch(/Photos/);
+    expect(mail.text).toContain('Verification photos');
+  });
+});
+
+describe('the migration of decision 37', () => {
+  const sql = readFileSync(
+    join(
+      import.meta.dirname,
+      '../../../prisma/migrations/20261201180000_swipe_photos_at_once/migration.sql',
+    ),
+    'utf8',
+  );
+
+  it('changes no row: only the default and two nullable columns', () => {
+    const statements = sql.replace(/^--.*$/gm, '');
+    expect(statements).not.toMatch(/\b(UPDATE|INSERT|DELETE)\b/i);
+    expect(statements).toMatch(/ALTER COLUMN "status" SET DEFAULT 'LIVE'/);
+    expect(statements).toMatch(/ADD COLUMN\s+"uploads_since" TIMESTAMPTZ\(3\)/);
+    expect(statements).toMatch(/ADD COLUMN\s+"uploads_today" INTEGER/);
+    expect(statements).not.toMatch(/NOT NULL/);
+  });
+});
