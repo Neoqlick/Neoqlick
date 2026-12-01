@@ -366,6 +366,31 @@ describe('AuthService', () => {
     });
   });
 
+  describe('me', () => {
+    it('carries the language of the account, all six as stored', async () => {
+      for (const [stored, expected] of [
+        ['EN', 'en'],
+        ['ES', 'es'],
+        ['FR', 'fr'],
+        ['DE', 'de'],
+        ['IT', 'it'],
+        ['PT', 'pt'],
+      ] as const) {
+        repository.findUserById.mockResolvedValue(makeUser({ locale: stored }));
+        const me = await service.me('7d3c3c1e-3c9b-4a43-9a43-2f0f2f8f1a01');
+        expect(`${stored}:${me.locale}`).toBe(`${stored}:${expected}`);
+        expect(me).toMatchObject({ id: expect.any(String), email: 'ada@neoqlick.com' });
+      }
+    });
+
+    it('is refused for an account that is gone or disabled', async () => {
+      repository.findUserById.mockResolvedValue(null);
+      await expect(service.me('x')).rejects.toBeInstanceOf(UnauthorizedException);
+      repository.findUserById.mockResolvedValue(makeUser({ isActive: false }));
+      await expect(service.me('x')).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+  });
+
   describe('changePassword', () => {
     it('stores the new hash and keeps only the calling session', async () => {
       const user = makeUser();

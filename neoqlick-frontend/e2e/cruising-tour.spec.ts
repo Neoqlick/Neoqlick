@@ -4,7 +4,8 @@ import { API_URL, createNeoqlickUser, neoqlickUrl, runTag } from './helpers';
 /*
  * Cruising's onboarding tour on the map, on Cruising's own host (cruising.neoqlick.localhost):
  * a compact panel over the map that leaves the map in view on a desktop and on a phone, one primary
- * action per step ("Guardar y seguir" saves the country and moves on), folds down to its header,
+ * action per step ("Siguiente"; the username and the country are the account's, so no step has a
+ * form), folds down to its header,
  * and "Saltar" ends it for good.
  */
 test.use({ launchOptions: { executablePath: process.env.E2E_CHROMIUM_PATH || undefined } });
@@ -94,12 +95,18 @@ test('one action per step, foldable, and "Saltar" ends it', async ({
   await expect(favourites).toBeVisible();
   await tour.getByRole('button', { name: 'Atrás' }).click();
 
-  // Step 1: no name to type (it is the account's); the form has no button of its own, and
-  // "Guardar y seguir" saves the country and moves on.
+  // Step 1: nothing to type (the username and the country are the account's): the text, the link
+  // to the account's profile and "Siguiente" like any other step.
   await expect(tour.getByRole('heading', { name: 'Tu nombre de usuario' })).toBeVisible();
   await expect(tour.getByLabel('Nombre de usuario')).toHaveCount(0);
-  await expect(tour.getByRole('button', { name: 'Siguiente' })).toHaveCount(0);
-  await tour.getByRole('button', { name: 'Guardar y seguir' }).click();
+  await expect(tour.getByLabel('País')).toHaveCount(0);
+  await expect(tour.getByRole('combobox')).toHaveCount(0);
+  await expect(tour.getByRole('button', { name: 'Guardar y seguir' })).toHaveCount(0);
+  await expect(tour.getByRole('link', { name: 'Abrir el perfil de tu cuenta' })).toHaveAttribute(
+    'href',
+    /^https?:\/\/account\.[^/]+\/es\/profile$/,
+  );
+  await tour.getByRole('button', { name: 'Siguiente' }).click();
   await expect(favourites).toBeFocused();
   await expect(tour.getByText('2/4')).toBeVisible();
 
@@ -111,7 +118,7 @@ test('one action per step, foldable, and "Saltar" ends it', async ({
   await fold.click();
   await expect(favourites).toBeVisible();
 
-  // Steps without a form: "Siguiente" and "Atrás".
+  // The next steps: "Siguiente" and "Atrás".
   await tour.getByRole('button', { name: 'Siguiente' }).click();
   await expect(tour.getByRole('heading', { name: 'Activa las notificaciones' })).toBeFocused();
   await tour.getByRole('button', { name: 'Atrás' }).click();

@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { ActionForm, FormCheckbox } from '@/components/app/ActionForm';
 import { LeaveGuard } from '@/components/app/LeaveGuard';
-import styles from '@/components/swipe/SwipeMe.module.css';
+import styles from '@/components/app/MeSections.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { PushToggle } from '@/components/videochat/PushToggle';
 import { notificationsSectionAction } from '../../me-actions';
@@ -19,7 +19,7 @@ export default async function VideochatMeNotificationsPage({ params }: PageProps
   const tp = await getTranslations({ locale, namespace: 'Videochat.push' });
 
   return (
-    <VideochatMeFrame locale={locale} section="notifications">
+    <VideochatMeFrame locale={locale} section="notifications" accepted={status.onboarded}>
       {status.pushPublicKey ? (
         <>
           <section id="videochat-push" className={styles.panel} aria-labelledby="videochat-me-push">
@@ -27,6 +27,9 @@ export default async function VideochatMeNotificationsPage({ params }: PageProps
               {tp('title')}
             </h2>
             <p className={styles.muted}>{tp('lead')}</p>
+            {status.onboarded ? null : (
+              <p className={styles.hint}>{t('notifications.afterAccepting')}</p>
+            )}
             <PushToggle publicKey={status.pushPublicKey} locale={locale} />
           </section>
           <section className={styles.panel} aria-labelledby="videochat-me-peak">
@@ -36,6 +39,9 @@ export default async function VideochatMeNotificationsPage({ params }: PageProps
             <ActionForm action={notificationsSectionAction} className={styles.form}>
               <input type="hidden" name="locale" value={locale} />
               <LeaveGuard message={t('leave')} />
+              {status.onboarded ? null : (
+                <p className={styles.hint}>{t('notifications.afterAccepting')}</p>
+              )}
               <FormCheckbox
                 name="peakAlerts"
                 label={tp('peak')}

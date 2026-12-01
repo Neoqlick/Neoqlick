@@ -5,6 +5,7 @@ import {
   birthDateRefusal,
   isAlreadySet,
   normalizeUsername,
+  emailLanguage,
   USERNAME,
   usernameRefusal,
 } from './account-profile';
@@ -66,5 +67,22 @@ describe('the API refusals', () => {
       usernameRefusal(new ApiError(400, { errors: [{ path: 'username', message: 'x' }] })),
     ).toBe('reserved');
     expect(usernameRefusal(new ApiError(500, {}))).toBeNull();
+  });
+});
+
+describe('the language the emails select shows', () => {
+  it('is the saved one, whatever language the page is in', () => {
+    expect(emailLanguage('es', 'en')).toBe('es');
+    expect(emailLanguage('en', 'es')).toBe('en');
+  });
+
+  it('reads Cruising’s other languages as English: the rest of Neoqlick writes in English then', () => {
+    for (const saved of ['fr', 'de', 'it', 'pt']) expect(emailLanguage(saved, 'es')).toBe('en');
+  });
+
+  it('falls back to the page’s language when the API does not say (an older one)', () => {
+    expect(emailLanguage(undefined, 'es')).toBe('es');
+    expect(emailLanguage(undefined, 'en')).toBe('en');
+    expect(emailLanguage(undefined, 'de')).toBe('en');
   });
 });

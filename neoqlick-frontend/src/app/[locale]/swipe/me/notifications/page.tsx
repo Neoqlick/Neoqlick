@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { ActionForm, FormCheckbox } from '@/components/app/ActionForm';
 import { LeaveGuard } from '@/components/app/LeaveGuard';
-import styles from '@/components/swipe/SwipeMe.module.css';
+import styles from '@/components/app/MeSections.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { PushToggle } from '@/components/videochat/PushToggle';
 import { getSwipePushKey } from '@/lib/api/swipe';

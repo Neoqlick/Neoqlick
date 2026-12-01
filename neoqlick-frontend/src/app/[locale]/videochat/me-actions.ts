@@ -18,8 +18,8 @@ import {
   type PushSubscriptionInput,
   type VideochatProfilePatch,
 } from '@/lib/api/videochat';
+import { fieldErrorsFor } from '@/lib/field-errors';
 import { formString, formValues, type FormState } from '@/lib/forms';
-import { fieldErrorsFor } from '@/lib/swipe-me-save';
 import { VIDEOCHAT_FIELD_TEXT } from '@/lib/videochat-me';
 import { isLanguage } from '@/lib/videochat-options';
 

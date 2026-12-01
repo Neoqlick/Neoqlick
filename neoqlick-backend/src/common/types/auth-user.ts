@@ -1,3 +1,5 @@
+import type { AccountLocale } from '../schemas/common.schemas.js';
+
 export type UserRole = 'ADMIN' | 'CLIENT';
 
 /** The authenticated caller, attached to `request.user` by JwtAuthGuard. */
@@ -10,6 +12,11 @@ export interface AuthUser {
   username?: string | null;
   /** Profile photo's file name (`/avatar/<file>` on the website); same sources as `username`. */
   avatar?: string | null;
+  /**
+   * The account's language (the emails and, in Cruising, the notifications): all six, as the
+   * account stores it. `GET /auth/me` only, like `username`; not in the token.
+   */
+  locale?: AccountLocale;
   /** Session (refresh-token family) the access token was issued for; absent in older tokens. */
   sessionId?: string;
 }

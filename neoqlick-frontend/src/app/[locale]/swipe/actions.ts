@@ -6,7 +6,7 @@ import { localeOrDefault } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
 import { entryRefusal } from '@/lib/adult-entry';
 import { uploadAdultVerification, unblockAdult } from '@/lib/api/adult';
-import { isAccountIncomplete, isApiError } from '@/lib/api/errors';
+import { isAccountIncomplete, isApiError, isNowActive } from '@/lib/api/errors';
 import { redirectToCompletion } from '@/lib/account-complete';
 import {
   blockSwipeMatch,
@@ -39,7 +39,7 @@ import {
 } from '@/lib/api/swipe';
 import { formText, formValues, type FormState } from '@/lib/forms';
 import { SWIPE_TERMS_VERSION } from '@/lib/swipe-terms';
-import { isNowActive, sectionFieldErrors } from '@/lib/swipe-me-save';
+import { sectionFieldErrors } from '@/lib/swipe-me-save';
 import { INTERESTS, MAX_INTERESTS, type Interest } from '@/lib/videochat-interests';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

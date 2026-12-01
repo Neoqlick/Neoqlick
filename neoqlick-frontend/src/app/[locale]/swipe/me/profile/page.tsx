@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { ActionForm, FormTextarea } from '@/components/app/ActionForm';
 import { ChipGroup } from '@/components/app/ChipGroup';
 import { LeaveGuard } from '@/components/app/LeaveGuard';
-import styles from '@/components/swipe/SwipeMe.module.css';
+import styles from '@/components/app/MeSections.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { accountUrl } from '@/lib/account-links';
 import { getSwipeCard } from '@/lib/api/swipe';

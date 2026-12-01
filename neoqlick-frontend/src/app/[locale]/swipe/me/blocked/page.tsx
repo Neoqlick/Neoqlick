@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { ActionForm } from '@/components/app/ActionForm';
 import { AdultBlocksList } from '@/components/adult/AdultBlocksList';
-import styles from '@/components/swipe/SwipeMe.module.css';
+import styles from '@/components/app/MeSections.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { listAdultBlocks } from '@/lib/api/adult';
 import { formatDate } from '@/lib/format';

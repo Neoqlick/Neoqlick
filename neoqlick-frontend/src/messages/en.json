@@ -966,7 +966,8 @@
       "notifications": {
         "peakTitle": "Peak time",
         "peakDevices": "It reaches the devices where you turned notifications on.",
-        "unavailable": "Notifications are not available right now."
+        "unavailable": "Notifications are not available right now.",
+        "afterAccepting": "This starts once you accept the current rules."
       },
       "blocked": {
         "loadError": "We couldn't load the list. Reload the page in a moment."
@@ -986,7 +987,8 @@
           "sameLanguageOnly": "First choose your language in Edit profile, then turn this on.",
           "showName": "First choose your username in your account, then turn this on."
         }
-      }
+      },
+      "rulesNotice": "You have not accepted the current rules of the video chat yet. You can change your settings here, but you cannot use the video chat, and push and peak time alerts do not reach you, until you do. <link>Accept them in the room</link>."
     },
     "install": {
       "title": "Take it on your phone",
@@ -2474,15 +2476,13 @@
       "bio": "About you",
       "bioHint": "Up to 160 characters. Text only: no photos, phone numbers, emails or links.",
       "optional": "optional",
-      "country": "Country",
-      "countryNone": "Not shown",
+      "lookingForCount": "{count} of {max} chosen",
       "lookingFor": "Looking for",
       "showAge": "Show my age",
       "showAgeHint": "Members who open your profile see your age. Only the year of your birth is kept, for the age filter. Your date of birth is never stored or shown.",
       "save": "Save",
       "saving": "Saving…",
       "saved": "Saved.",
-      "viewProfile": "See how others see my profile",
       "checkInTitle": "My check-in",
       "checkInActive": "You are checked in until {time} at",
       "checkInAnonymous": "anonymous",
@@ -2501,7 +2501,6 @@
       "unblocked": "Unblocked.",
       "blockedDone": "Blocked. You can't see each other any more and the conversation was deleted.",
       "bioLong": "Use 160 characters or fewer.",
-      "countryInvalid": "Choose a country from the list.",
       "notAllowed": "You need to enter Cruising and not be suspended to change your profile.",
       "error": "We couldn't save it. Try again.",
       "bioContact": "No phone numbers, emails, links or social handles in your bio.",
@@ -2517,7 +2516,7 @@
       "blockOtherApp": "A member of another 18+ app",
       "sectionsLabel": "Profile sections",
       "sections": {
-        "profile": "Profile",
+        "profile": "Edit profile",
         "verification": "Verification",
         "notifications": "Notifications",
         "safety": "Safety",
@@ -2525,35 +2524,68 @@
         "media": "Photos & videos"
       },
       "previewTitle": "How others see you",
-      "completeTitle": "Profile completeness",
+      "completeTitle": "Complete your profile",
       "completeValue": "{done} of {total} done",
-      "completeDone": "Your profile is complete.",
       "missingLead": "Missing:",
       "gaps": {
         "nickname": "A username",
         "photo": "A photo",
         "bio": "A bio",
         "lookingFor": "What you're looking for",
-        "country": "Your country",
-        "verification": "Verification"
+        "country": "Your country"
       },
       "dataTitle": "Your data and account",
       "dataLead": "Download what Neoqlick keeps about you, Cruising included, or change your email, password and sign-in options.",
       "dataExport": "Download my data",
       "accountSettings": "Account settings",
-      "yourName": "Your username: @{nickname}. It is the same in the three apps; change it in <link>your account’s profile</link>.",
-      "countryShared": "Shared with Swipe and Videochat: it is saved to your account.",
       "needUsername": "You need a username to check in, review spots and message members: choose it in <link>your account’s profile</link>.",
       "overview": "Overview",
-      "sectionsTitle": "Your sections",
+      "sectionsTitle": "Your settings",
       "detailsTitle": "Your details",
       "sectionLeads": {
-        "profile": "Your bio, country, what you look for and the language of your emails.",
+        "profile": "Your bio, what you look for, whether your age shows and the language of your emails.",
+        "profileNoName": "Your bio, what you look for, whether your age shows and the language of your emails. Others see them once you have a username.",
         "media": "Your photos and videos, and who can see your private album.",
         "verification": "The badge that shows you are the person in your photos.",
         "notifications": "Alerts on this device, emails, favourite spots and visits.",
         "safety": "Your check-in, “Check on me” and your trusted contacts.",
         "privacy": "Sexual health, blocked members, your data and your account."
+      },
+      "edit": "Edit",
+      "seeIt": "See my profile",
+      "leave": "You have changes that are not saved. Leave this page anyway?",
+      "states": {
+        "profileEmpty": "Nothing added yet",
+        "profileNoName": "Others see it once you have a username",
+        "bio": "Bio written",
+        "lookingFor": "{count, plural, one {# thing you look for} other {# things you look for}}",
+        "media": "{count, plural, =0 {Nothing uploaded} one {# photo or video} other {# photos and videos}}",
+        "verification": {
+          "NONE": "Not verified",
+          "PENDING": "Waiting for the team",
+          "APPROVED": "Verified",
+          "REJECTED": "Not approved: you can send another"
+        },
+        "emailOn": "Emails on",
+        "emailOff": "Emails off",
+        "timerOn": "A timer is running",
+        "timerOff": "No timer running",
+        "blockedUnknown": "We couldn't read the list",
+        "blockedNone": "Nobody blocked",
+        "blocked": "{count, plural, one {# member blocked} other {# members blocked}}"
+      },
+      "badgeTitle": "Verified badge (optional)",
+      "badgeOffer": "Show you are the person in your photos with the <link>Verified badge</link>. It is optional and does not count towards your profile.",
+      "shared": {
+        "title": "From your account",
+        "lead": "These are the same in Cruising, Swipe and Videochat, so they are changed in your account.",
+        "username": "Username",
+        "country": "Country",
+        "age": "Age",
+        "years": "{age} years old",
+        "gender": "Gender",
+        "none": "Not set",
+        "link": "Change them in your account"
       }
     },
     "presence": {
@@ -3091,7 +3123,6 @@
       "progress": "Step {step} of {total}",
       "back": "Back",
       "next": "Next",
-      "saveAndContinue": "Save and continue",
       "skip": "Skip",
       "done": "Done",
       "toggle": "Tour steps",
@@ -3100,7 +3131,7 @@
       "nicknameTitle": "Your username",
       "nicknameLead": "Your username is how others see you, in all three apps. Never use your real name.",
       "nicknameDone": "You are {nickname}, in all three apps. You can change it in your account’s profile.",
-      "countryHint": "We suggest spots in your country. It is saved to your account.",
+      "nicknameLink": "Open your account’s profile",
       "favoritesTitle": "Save your favourite spots",
       "favoritesLead": "The best-rated and busiest spots in your country. Save the ones you like: we let you know when someone is there, without saying who.",
       "favoritesLeadNear": "The best-rated and busiest spots near the map. Save the ones you like: we let you know when someone is there, without saying who.",

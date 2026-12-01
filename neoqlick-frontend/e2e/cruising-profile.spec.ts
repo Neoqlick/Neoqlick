@@ -186,16 +186,33 @@ test('a member profile and my profile, with their sections', async ({
   await expect(page.getByRole('heading', { level: 1, name: 'Mi perfil' })).toBeVisible();
   const preview = page.getByRole('region', { name: 'Cómo te ven los demás' });
   await expect(preview.getByRole('heading', { name: viewer.nickname })).toBeVisible();
-  const complete = page.getByRole('region', { name: 'Perfil completado' });
-  await expect(complete.getByText('1 de 6 hechos')).toBeVisible();
+  const complete = page.getByRole('region', { name: 'Completa tu perfil' });
+  await expect(complete.getByText('1 de 5 hechos')).toBeVisible();
   await expect(complete.getByRole('link', { name: 'Una foto' })).toHaveAttribute(
     'href',
     '/es/me/media',
   );
+  // The home has no sub-navigation: the sections are its list, each with a link.
+  await expect(page.getByRole('navigation', { name: 'Secciones del perfil' })).toHaveCount(0);
+  const settings = page.getByRole('region', { name: 'Tus ajustes' });
+  for (const name of [
+    'Editar perfil',
+    'Fotos y vídeos',
+    'Verificación',
+    'Notificaciones',
+    'Seguridad',
+    'Privacidad',
+  ]) {
+    await expect(settings.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+
+  // A section's page has the list of sections at the left, with the way back first.
+  await settings.getByRole('link', { name: 'Editar perfil', exact: true }).click();
+  await expect(page).toHaveURL(/\/es\/me\/profile$/);
   const sections = page.getByRole('navigation', { name: 'Secciones del perfil' });
   for (const name of [
     'Resumen',
-    'Perfil',
+    'Editar perfil',
     'Fotos y vídeos',
     'Verificación',
     'Notificaciones',
@@ -205,11 +222,10 @@ test('a member profile and my profile, with their sections', async ({
     await expect(sections.getByRole('link', { name, exact: true })).toBeVisible();
   }
 
-  // The name is the account's username: shown with a link to its profile, never asked here.
-  await sections.getByRole('link', { name: 'Perfil', exact: true }).click();
-  await expect(page).toHaveURL(/\/es\/me\/profile$/);
-  await expect(page.getByText(`Tu nombre de usuario: @${viewer.nickname}`)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'el perfil de tu cuenta' })).toBeVisible();
+  // The name is the account's username: shown as text with a link to the account, never asked here.
+  const account = page.getByRole('region', { name: 'De tu cuenta' });
+  await expect(account.getByText(viewer.nickname)).toBeVisible();
+  await expect(account.getByRole('link', { name: /Cámbialos en tu cuenta/ })).toBeVisible();
   await expect(page.getByLabel('Nombre de usuario', { exact: true })).toHaveCount(0);
 
   // The profile form still saves, and the overview's preview follows.
@@ -218,5 +234,5 @@ test('a member profile and my profile, with their sections', async ({
   await expect(page.getByText('Guardado.').first()).toBeVisible();
   await page.goto('/es/me');
   await expect(preview.getByText('Here for the sunsets.')).toBeVisible();
-  await expect(complete.getByText('2 de 6 hechos')).toBeVisible();
+  await expect(complete.getByText('2 de 5 hechos')).toBeVisible();
 });

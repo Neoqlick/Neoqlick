@@ -5,7 +5,8 @@ import { WeekStats } from '@/components/app/WeekStats';
 import { AccountSettingsLink } from '@/components/account/AccountSettingsLink';
 import { MyPhotos } from '@/components/swipe/MyPhotos';
 import { ProfileView } from '@/components/swipe/ProfileView';
-import styles from '@/components/swipe/SwipeMe.module.css';
+import styles from '@/components/app/MeSections.module.css';
+import swipeStyles from '@/components/swipe/SwipeMe.module.css';
 import { Button } from '@/components/ui/Button';
 import { Tabs } from '@/components/ui/Tabs';
 import { Link } from '@/i18n/navigation';
@@ -198,7 +199,7 @@ export default async function SwipeMePage({ params, searchParams }: PageProps) {
         </h2>
         <Tabs
           label={t('photos.tabsLabel')}
-          className={styles.tabs}
+          className={swipeStyles.tabs}
           items={[
             { href: '/swipe/me', label: t('photos.tabPhotos'), current: !album },
             { href: '/swipe/me?tab=album', label: t('photos.tabAlbum'), current: album },

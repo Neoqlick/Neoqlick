@@ -14,12 +14,11 @@ vi.mock('@/i18n/navigation', () => ({
 
 const finish = () => Promise.resolve({ status: 'success' as const });
 
-function render(stepCount: number, formId?: string, start?: number) {
+function render(stepCount: number, start?: number) {
   const steps = Array.from({ length: stepCount }, (_, index) => ({
     id: `step-${index}`,
     title: `Step title ${index + 1}`,
     content: <p>Content {index + 1}</p>,
-    formId: index === 0 ? formId : undefined,
   }));
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={{ Cruising: en.Cruising }}>
@@ -43,7 +42,6 @@ describe('TourSteps', () => {
     expect(html).toContain('>Skip<');
     expect(html).not.toContain('>Back<');
     expect(html).not.toContain('>Done<');
-    expect(html).not.toContain('Save and continue');
   });
 
   it('folds down to its header with a disclosure button', () => {
@@ -53,19 +51,19 @@ describe('TourSteps', () => {
     expect(html).toContain('id="cruising-tour-step"');
   });
 
-  it('on a step with a form, its one action is "Save and continue" submitting that form', () => {
-    const html = render(4, 'tour-form');
-    expect(html).toMatch(/<button[^>]*type="submit"[^>]*form="tour-form"[^>]*>Save and continue</);
-    expect(html).not.toContain('>Next<');
-  });
-
   it('opens after the name step for a member who already has a name, with Back', () => {
-    const html = render(4, 'tour-form', 1);
+    const html = render(4, 1);
     expect(html).toContain('2/4');
     expect(html).toContain('Content 2');
     expect(html).not.toContain('Content 1');
     expect(html).toContain('>Back<');
+  });
+
+  it('has one primary action per step and no form step: every step moves on with Next', () => {
+    const html = render(4);
+    expect(html).not.toMatch(/<button[^>]*type="submit"[^>]*form=/);
     expect(html).not.toContain('Save and continue');
+    expect(html).toContain('>Next<');
   });
 
   it('offers Done (and no Skip) when there is only one step', () => {
