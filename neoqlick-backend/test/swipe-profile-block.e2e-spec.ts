@@ -195,6 +195,25 @@ describe('Swipe: block a person from their page (e2e)', () => {
     });
   });
 
+  describe('a report', () => {
+    it('somebody I reported can be blocked (it tells nothing); whoever reported me is a 404', async () => {
+      const me = await member('me');
+      const { person, photo } = await shown('a');
+      const report = { like: false, synthetic: true, reportedAt: new Date() };
+      await h.prisma.swipePersonVote.create({
+        data: { voterId: me.id, ownerId: person.id, ...report },
+      });
+      expect((await block(me, { photoId: photo.id })).status).toBe(204);
+      expect(await blocks(me, person)).toEqual([true, true, true]);
+      const other = await shown('b');
+      await h.prisma.swipePersonVote.create({
+        data: { voterId: other.person.id, ownerId: me.id, ...report },
+      });
+      expect((await block(me, { photoId: other.photo.id })).status).toBe(404);
+      expect(await anyBlock(me, other.person)).toBe(0);
+    });
+  });
+
   describe('the body', () => {
     it('one of photoId and matchId, and never an account id', async () => {
       const me = await member('me');
@@ -242,16 +261,6 @@ describe('Swipe: block a person from their page (e2e)', () => {
       await h.prisma.swipeBlock.create({
         data: { blockerId: blockedMe.person.id, blockedId: me.id },
       });
-      const iReported = await shown('irp');
-      await h.prisma.swipePersonVote.create({
-        data: {
-          voterId: me.id,
-          ownerId: iReported.person.id,
-          like: false,
-          synthetic: true,
-          reportedAt: new Date(),
-        },
-      });
       const theyReported = await shown('trp');
       await h.prisma.swipePersonVote.create({
         data: {
@@ -284,7 +293,6 @@ describe('Swipe: block a person from their page (e2e)', () => {
         { photoId: inactive.photo.id },
         { photoId: shared.photo.id },
         { photoId: blockedMe.photo.id },
-        { photoId: iReported.photo.id },
         { photoId: theyReported.photo.id },
         { photoId: richAlbum.id },
         { photoId: richHidden.id },

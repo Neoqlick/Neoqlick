@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { missesToday, personShown, type PersonFacts } from './swipe-people.rules.js';
+import {
+  canVoteOn,
+  lovesYouOn,
+  missesToday,
+  personShown,
+  showsAgeAndCountry,
+  termsAtLeast,
+  type PersonFacts,
+} from './swipe-people.rules.js';
 
 const NOW = new Date('2026-12-01T12:00:00Z');
 const ME = 'me';
@@ -12,6 +20,7 @@ const profile: NonNullable<NonNullable<PersonFacts['owner']>['profile']> = {
   bio: null,
   birthYear: 1990,
   country: null,
+  termsVersion: '2026-12-01.2',
   suspendedAt: null,
   suspendedUntil: null,
 };
@@ -29,6 +38,8 @@ function facts(
     iReported: false,
     theyReported: false,
     loves: false,
+    myVote: null,
+    matched: false,
     photos: [photo],
   };
   return { ...base, ...change, owner: change.owner === null ? null : { ...base.owner!, ...owner } };
@@ -107,5 +118,69 @@ describe('missesToday (the 20 a day counter)', () => {
     expect(missesToday(9, hoursAgo(30), NOW)).toEqual({ count: 0, since: null });
     expect(missesToday(null, null, NOW)).toEqual({ count: 0, since: null });
     expect(missesToday(3, null, NOW)).toEqual({ count: 0, since: null });
+  });
+});
+
+describe('blocking is not looking', () => {
+  it('somebody I reported can be blocked; whoever reported me cannot', () => {
+    expect(personShown(facts({ iReported: true }), ME, NOW, true)).toBe('page');
+    expect(personShown(facts({ iReported: true }), ME, NOW, false)).toBeNull();
+    expect(personShown(facts({ theyReported: true }), ME, NOW, true)).toBeNull();
+  });
+});
+
+describe('canVoteOn (a vote from the page would be recorded)', () => {
+  const row = { like: false, returnsAt: null, reportedAt: null, matchedAt: null };
+
+  it('a page with no row of mine, or a pass that came back', () => {
+    expect(canVoteOn(facts(), 'page', NOW)).toBe(true);
+    const back = { ...row, returnsAt: new Date(NOW.getTime() - 1000) };
+    expect(canVoteOn(facts({ myVote: back }), 'page', NOW)).toBe(true);
+  });
+
+  it('not for my page, a match, or a row that counts', () => {
+    expect(canVoteOn(facts(), 'mine', NOW)).toBe(false);
+    expect(canVoteOn(facts(), 'match', NOW)).toBe(false);
+    const counts = [
+      { ...row, like: true },
+      { ...row, returnsAt: new Date(NOW.getTime() + 1000) },
+      { ...row, returnsAt: null },
+      { ...row, reportedAt: NOW },
+      { ...row, returnsAt: new Date(NOW.getTime() - 1000), matchedAt: NOW },
+    ];
+    for (const myVote of counts) expect(canVoteOn(facts({ myVote }), 'page', NOW)).toBe(false);
+  });
+});
+
+describe('lovesYouOn', () => {
+  it('only on a page, and not once they matched', () => {
+    expect(lovesYouOn(facts({ loves: true }), 'page')).toBe(true);
+    expect(lovesYouOn(facts({ loves: true, matched: true }), 'page')).toBe(false);
+    expect(lovesYouOn(facts({ loves: true }), 'match')).toBe(false);
+    expect(lovesYouOn(facts({ loves: true }), 'mine')).toBe(false);
+    expect(lovesYouOn(facts({ loves: false }), 'page')).toBe(false);
+  });
+});
+
+describe('the version that shows age and country', () => {
+  it('compares the date, then the number after the dot as a number', () => {
+    expect(termsAtLeast('2026-12-01.2', '2026-12-01.2')).toBe(true);
+    expect(termsAtLeast('2026-12-01.10', '2026-12-01.2')).toBe(true);
+    expect(termsAtLeast('2026-12-02.1', '2026-12-01.2')).toBe(true);
+    expect(termsAtLeast('2026-12-01.1', '2026-12-01.2')).toBe(false);
+    expect(termsAtLeast('2026-11-30.9', '2026-12-01.2')).toBe(false);
+    expect(termsAtLeast('2027-01-01.1', '2026-12-01.2')).toBe(true);
+  });
+
+  it('what is no version is older', () => {
+    for (const bad of [null, undefined, '', 'old', '2026-12-01', 'v']) {
+      expect(termsAtLeast(bad, '2026-12-01.2')).toBe(false);
+    }
+  });
+
+  it('is shown from the version of its own, not from the current one', () => {
+    expect(showsAgeAndCountry('2026-12-01.2')).toBe(true);
+    expect(showsAgeAndCountry('2026-12-01.1')).toBe(false);
+    expect(showsAgeAndCountry(null)).toBe(false);
   });
 });

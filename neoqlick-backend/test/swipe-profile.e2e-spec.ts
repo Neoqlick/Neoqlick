@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Client } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { boot, type Harness, type Person } from './votes-harness.js';
@@ -16,6 +17,27 @@ function answer(res: request.Response) {
     ),
   );
   return { status: res.status, body, headers };
+}
+
+/** Every SQL statement the driver is given, as text (what a request really costs). */
+function recordSql() {
+  let seen: string[] = [];
+  const original = Client.prototype.query as unknown as (...args: unknown[]) => unknown;
+  const spy = vi.spyOn(Client.prototype, 'query').mockImplementation(function (
+    this: unknown,
+    ...args: unknown[]
+  ) {
+    const first = args[0] as string | { text?: string };
+    seen.push((typeof first === 'string' ? first : (first.text ?? '')).trim());
+    return original.apply(this, args);
+  } as never);
+  return {
+    clear: () => {
+      seen = [];
+    },
+    statements: () => seen.toSorted(),
+    restore: () => spy.mockRestore(),
+  };
 }
 
 /**
@@ -185,6 +207,93 @@ describe('Swipe: a person page (e2e)', () => {
       expect((await page(viewer, person.nickname).expect(200)).body.lovesYou).toBe(true);
       const other = await member('v2');
       expect((await page(other, person.nickname).expect(200)).body.lovesYou).toBe(false);
+    });
+
+    it('canVote is true only where a vote would be recorded', async () => {
+      const viewer = await member('v');
+      const fresh = (await shown('cv1')).person;
+      const liked = (await shown('cv2')).person;
+      const waiting = (await shown('cv3')).person;
+      const back = (await shown('cv4')).person;
+      const ended = (await shown('cv5')).person;
+      const reportedByMe = (await shown('cv6')).person;
+      const now = Date.now();
+      await h.prisma.swipePersonVote.createMany({
+        data: [
+          { voterId: viewer.id, ownerId: liked.id, like: true },
+          { voterId: viewer.id, ownerId: waiting.id, like: false, returnsAt: new Date(now + DAY) },
+          { voterId: viewer.id, ownerId: back.id, like: false, returnsAt: new Date(now - HOUR) },
+          {
+            voterId: viewer.id,
+            ownerId: ended.id,
+            like: false,
+            returnsAt: new Date(now - HOUR),
+            synthetic: true,
+            matchedAt: new Date(now - HOUR),
+          },
+          {
+            voterId: viewer.id,
+            ownerId: reportedByMe.id,
+            like: false,
+            synthetic: true,
+            reportedAt: new Date(now - HOUR),
+          },
+        ],
+      });
+      const can = async (who: Person) =>
+        (await request(h.server()).get(`/v1/swipe/people/${who.nickname}`).set(viewer.auth)).body
+          .canVote;
+      expect([
+        await can(fresh),
+        await can(liked),
+        await can(waiting),
+        await can(back),
+        await can(ended),
+      ]).toEqual([true, false, false, true, false]);
+      expect((await page(viewer, reportedByMe.nickname)).status).toBe(404);
+    });
+
+    it('"loves you" is gone once the two matched, living or ended', async () => {
+      const viewer = await member('v');
+      const ended = (await shown('lm1')).person;
+      const living = (await shown('lm2')).person;
+      const at = new Date();
+      await h.prisma.swipePersonVote.createMany({
+        data: [
+          { voterId: ended.id, ownerId: viewer.id, like: true, superLike: true, matchedAt: at },
+          { voterId: viewer.id, ownerId: ended.id, like: false, synthetic: true, matchedAt: at },
+          { voterId: living.id, ownerId: viewer.id, like: true, superLike: true, matchedAt: at },
+        ],
+      });
+      await matchOf(viewer, living);
+      expect((await page(viewer, ended.nickname).expect(200)).body.lovesYou).toBe(false);
+      expect((await page(viewer, living.nickname).expect(200)).body.lovesYou).toBe(false);
+    });
+
+    it('age and country only for a person who accepted the rules that show them', async () => {
+      const country = await h.newCountry();
+      const viewer = await member('v', { country, onlyCountry: true });
+      const old = await shown('ag1', { country });
+      const newer = await shown('ag2', { country });
+      await h.prisma.swipeProfile.update({
+        where: { userId: old.person.id },
+        data: { termsVersion: '2026-12-01.1' },
+      });
+      const seen = async (who: Person) => (await page(viewer, who.nickname).expect(200)).body;
+      expect(await seen(old.person)).toMatchObject({ age: null, country: null });
+      expect(await seen(newer.person)).toMatchObject({ age: YEAR - 1990, country });
+      // The card of the deck, and the undo's card, say the same.
+      const cards = await h.deck(viewer);
+      const byName = (who: Person) => cards.find((card) => card.nickname === who.nickname)!;
+      expect(byName(old.person)).toMatchObject({ age: null, country: null });
+      expect(byName(newer.person)).toMatchObject({ age: YEAR - 1990, country });
+      await h.vote(viewer, old.photo.id, false).expect(200);
+      const undone = await request(h.server()).post('/v1/swipe/votes/undo').set(viewer.auth);
+      expect(undone.body.card).toMatchObject({
+        nickname: old.person.nickname,
+        age: null,
+        country: null,
+      });
     });
 
     it('my own page, also with no photo: mine, and no vote', async () => {
@@ -386,6 +495,8 @@ describe('Swipe: a person page (e2e)', () => {
           return person.nickname;
         },
       ],
+      ['a name with a null byte', async () => `nobody ${randomUUID().slice(0, 4)}`],
+      ['a name with characters no username has', async () => 'ñandú pérez/..'],
       [
         'a person I reported (no match)',
         async (viewer) => {
@@ -431,6 +542,8 @@ describe('Swipe: a person page (e2e)', () => {
       const spies = (
         [
           ['user', 'findUnique'],
+          ['swipeProfile', 'findUnique'],
+          ['adultVerification', 'findUnique'],
           ['swipeBlock', 'count'],
           ['adultSuspension', 'count'],
           ['swipeMatch', 'findUnique'],
@@ -443,16 +556,24 @@ describe('Swipe: a person page (e2e)', () => {
           method,
         ),
       );
-      const answers: Array<{ label: string; out: ReturnType<typeof answer>; reads: number[] }> = [];
+      const sql = recordSql();
+      const answers: Array<{
+        label: string;
+        out: ReturnType<typeof answer>;
+        reads: number[];
+        statements: string[];
+      }> = [];
       for (const [label, make] of rows) {
         const viewer = await member('v');
         const name = await make(viewer);
         for (const spy of spies) spy.mockClear();
+        sql.clear();
         const res = await page(viewer, name);
         answers.push({
           label,
           out: answer(res),
           reads: spies.map((spy) => spy.mock.calls.length),
+          statements: sql.statements(),
         });
         // Each one was counted, once, against the member's day.
         expect({ label, misses: (await missesOf(viewer)).profileMisses }).toEqual({
@@ -463,18 +584,30 @@ describe('Swipe: a person page (e2e)', () => {
       const [first] = answers;
       expect(first!.out.status).toBe(404);
       for (const next of answers) {
-        expect({ label: next.label, out: next.out, reads: next.reads }).toEqual({
+        expect({
+          label: next.label,
+          out: next.out,
+          reads: next.reads,
+          statements: next.statements,
+        }).toEqual({
           label: next.label,
           out: first!.out,
           reads: first!.reads,
+          statements: first!.statements,
         });
       }
       // A yes is the same reads, and no count.
       const viewer = await member('v');
       const { person } = await shown('yes');
       for (const spy of spies) spy.mockClear();
+      sql.clear();
       expect((await page(viewer, person.nickname)).status).toBe(200);
       expect(spies.map((spy) => spy.mock.calls.length)).toEqual(first!.reads);
+      // The same statements, but the one that counts a miss.
+      expect(sql.statements().filter((text) => !text.startsWith('UPDATE swipe_profiles'))).toEqual(
+        first!.statements.filter((text) => !text.startsWith('UPDATE swipe_profiles')),
+      );
+      sql.restore();
       expect((await missesOf(viewer)).profileMisses).toBeNull();
       vi.restoreAllMocks();
     });
@@ -542,24 +675,52 @@ describe('Swipe: a person page (e2e)', () => {
       expect((await missesOf(viewer)).profileMisses).toBeNull();
     });
 
-    it('20 names a day that find nobody; then 429 for any name, a real one and my own included', async () => {
+    it('20 names a day that find nobody; then 429 for any other name, a real one included, after the same reads', async () => {
       const viewer = await member('v');
       const { person } = await shown('real');
       for (let index = 0; index < 20; index += 1) {
         expect((await page(viewer, `nobody_${index}`)).status).toBe(404);
       }
-      const spent = await missesOf(viewer);
-      expect(spent.profileMisses).toBe(20);
+      expect((await missesOf(viewer)).profileMisses).toBe(20);
+      const sql = recordSql();
       const bodies = [];
-      for (const name of ['nobody_x', person.nickname, viewer.nickname]) {
+      const reads = [];
+      for (const name of ['nobody_x', person.nickname, 'a b\u0000c']) {
+        sql.clear();
         const res = await page(viewer, name).expect(429);
         bodies.push(answer(res).body);
+        reads.push(sql.statements());
       }
+      sql.restore();
       expect(bodies[1]).toEqual(bodies[0]);
       expect(bodies[2]).toEqual(bodies[0]);
+      expect(reads[1]).toEqual(reads[0]);
+      expect(reads[2]).toEqual(reads[0]);
+      expect(reads[0]!.length).toBeGreaterThan(5);
       expect((await missesOf(viewer)).profileMisses).toBe(20);
       // Another member is not touched.
       expect((await page(await member('v2'), person.nickname)).status).toBe(200);
+    });
+
+    it('my own page and a living match are neither counted nor cut by the 20', async () => {
+      const viewer = await member('v');
+      const mate = await member('mate');
+      await matchOf(viewer, mate);
+      const { person } = await shown('pg');
+      await h.prisma.swipeProfile.update({
+        where: { userId: viewer.id },
+        data: { profileMisses: 20, profileMissesSince: new Date(Date.now() - HOUR) },
+      });
+      expect((await page(viewer, viewer.nickname)).status).toBe(200);
+      expect((await page(viewer, mate.nickname)).status).toBe(200);
+      expect((await page(viewer, person.nickname)).status).toBe(429);
+      expect((await missesOf(viewer)).profileMisses).toBe(20);
+      // And with misses left they cost none.
+      const fresh = await member('v3');
+      await matchOf(fresh, mate);
+      expect((await page(fresh, fresh.nickname)).status).toBe(200);
+      expect((await page(fresh, mate.nickname)).status).toBe(200);
+      expect((await missesOf(fresh)).profileMisses).toBeNull();
     });
 
     it('in parallel: exactly 20 names are counted, the rest are 429', async () => {

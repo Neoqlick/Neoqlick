@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { Controller, Get, type ExecutionContext, type INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
-import { Throttle, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { Throttle, ThrottlerGuard, ThrottlerModule, ThrottlerStorage } from '@nestjs/throttler';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SwipeController } from '../modules/swipe/swipe.controller.js';
@@ -53,6 +53,23 @@ describe('the day throttler', () => {
   it('stops a route that sets it after its own limit, however slowly the minute goes', async () => {
     for (let index = 0; index < 3; index += 1) expect((await get('daily')).status).toBe(200);
     expect((await get('daily')).status).toBe(429);
+  });
+
+  it('lets a member in as the window slides: no block beyond it', async () => {
+    const storage = app.get(ThrottlerStorage) as unknown as {
+      storage: Map<
+        string,
+        { isBlocked: boolean; blockExpiresAt: number; totalHits: Map<string, number> }
+      >;
+    };
+    for (let index = 0; index < 5; index += 1) await get('daily');
+    const records = [...storage.storage.values()].filter((record) =>
+      record.totalHits.has(DAY_THROTTLER),
+    );
+    expect(records.length).toBeGreaterThan(0);
+    for (const record of records) {
+      expect(record).toMatchObject({ isBlocked: false, blockExpiresAt: 0 });
+    }
   });
 
   it('is not counted on a route that does not set it (the minute alone decides)', async () => {

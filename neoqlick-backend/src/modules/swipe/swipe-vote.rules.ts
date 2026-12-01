@@ -46,6 +46,7 @@ export interface PersonCard {
     bio: string | null;
     birthYear: number | null;
     country: string | null;
+    termsVersion: string | null;
   } | null;
   adultVerification: { status: string } | null;
   photos: { id: string; ref: string; width: number; height: number }[];

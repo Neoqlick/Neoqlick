@@ -20,6 +20,8 @@ export const THROTTLERS: ThrottlerOptions[] = [
     ttl: 24 * 60 * 60_000,
     // A ceiling no route reaches: each route that uses the window says its own limit.
     limit: 100_000,
+    // No extra block: the window slides, and a member is let in again as the oldest hit leaves it.
+    blockDuration: 0,
     skipIf: (context) => !throttlesByDay(context),
   },
 ];

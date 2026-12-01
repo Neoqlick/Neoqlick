@@ -60,6 +60,7 @@ export interface PartnerProfile {
   bio: string | null;
   birthYear: number | null;
   country: string | null;
+  termsVersion: string | null;
 }
 
 const cardProfileSelect = {
@@ -69,6 +70,7 @@ const cardProfileSelect = {
   bio: true,
   birthYear: true,
   country: true,
+  termsVersion: true,
 } as const;
 
 /** No account has this id: the queries of a lookup that found nobody still run, on this. */
@@ -355,34 +357,48 @@ export class SwipeRepository implements AdultAppStore {
     who: { username: string } | { id: string },
     now: Date,
   ): Promise<PersonFacts> {
+    // Only the account first; everything else asks about its id (or about one that does not exist),
+    // so each answer runs the same statements.
     const found = await this.prisma.user.findUnique({
       where: 'username' in who ? { username: who.username } : { id: who.id },
-      select: {
-        id: true,
-        isActive: true,
-        swipeProfile: {
-          select: { ...cardProfileSelect, suspendedAt: true, suspendedUntil: true },
-        },
-        ...verifiedSelect,
-      },
+      select: { id: true, isActive: true },
     });
     const ownerId = found?.id ?? NO_ACCOUNT;
-    const [blocked, shared, match, votes, photos] = await Promise.all([
+    const [profile, verification, blocked, shared, match, votes, photos] = await Promise.all([
+      this.prisma.swipeProfile.findUnique({
+        where: { userId: ownerId },
+        select: { ...cardProfileSelect, suspendedAt: true, suspendedUntil: true },
+      }),
+      this.prisma.adultVerification.findUnique({
+        where: { userId: ownerId },
+        select: { status: true },
+      }),
       this.isBlockedEitherWay(viewerId, ownerId),
       this.prisma.adultSuspension.count({ where: { userId: ownerId, ...activeWhere(now) } }),
       this.findPairMatch(viewerId, ownerId),
       this.prisma.swipePersonVote.findMany({
         where: {
           OR: [
-            { voterId: viewerId, ownerId, reportedAt: { not: null } },
+            { voterId: viewerId, ownerId },
             {
               voterId: ownerId,
               ownerId: viewerId,
-              OR: [{ reportedAt: { not: null } }, { superLike: true }],
+              OR: [
+                { reportedAt: { not: null } },
+                { superLike: true },
+                { matchedAt: { not: null } },
+              ],
             },
           ],
         },
-        select: { voterId: true, reportedAt: true, superLike: true },
+        select: {
+          voterId: true,
+          like: true,
+          returnsAt: true,
+          reportedAt: true,
+          matchedAt: true,
+          superLike: true,
+        },
       }),
       this.prisma.swipePhoto.findMany({
         where: { ownerId, status: 'LIVE', inAlbum: false, deletedAt: null },
@@ -391,21 +407,32 @@ export class SwipeRepository implements AdultAppStore {
         select: { id: true, ref: true, width: true, height: true },
       }),
     ]);
+    const mine = votes.find((vote) => vote.voterId === viewerId) ?? null;
+    const theirs = votes.find((vote) => vote.voterId === ownerId) ?? null;
     return {
       owner: found
         ? {
             id: found.id,
             isActive: found.isActive,
-            profile: found.swipeProfile,
-            verified: found.adultVerification?.status === 'APPROVED',
+            profile,
+            verified: verification?.status === 'APPROVED',
           }
         : null,
       sharedSuspension: shared > 0,
       blocked,
       matchId: match?.id ?? null,
-      iReported: votes.some((vote) => vote.voterId === viewerId && vote.reportedAt !== null),
-      theyReported: votes.some((vote) => vote.voterId === ownerId && vote.reportedAt !== null),
-      loves: votes.some((vote) => vote.voterId === ownerId && vote.superLike),
+      iReported: mine?.reportedAt != null,
+      theyReported: theirs?.reportedAt != null,
+      loves: theirs?.superLike === true,
+      myVote: mine
+        ? {
+            like: mine.like,
+            returnsAt: mine.returnsAt,
+            reportedAt: mine.reportedAt,
+            matchedAt: mine.matchedAt,
+          }
+        : null,
+      matched: votes.some((vote) => vote.matchedAt !== null),
       photos,
     };
   }
