@@ -178,6 +178,19 @@ describe('the form of a new Flash', () => {
     expect(data.get('viewMode')).toBe('ONCE');
   });
 
+  it('shows tooBig when compression fails because the photo is too large', async () => {
+    state.compress = async () => {
+      throw new Error('Too big');
+    };
+    await render();
+    await choose(photo());
+    await send();
+    expect(sent).toEqual([]);
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      'Swipe.flash.errors.tooBig',
+    );
+  });
+
   it('does not send a photo it could not read, and says so', async () => {
     state.compress = async () => {
       throw new Error('not an image');

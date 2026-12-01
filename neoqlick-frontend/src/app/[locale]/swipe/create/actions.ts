@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
+import { localeOrDefault } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
 import { redirectToCompletion } from '@/lib/account-complete';
 import { isApiError } from '@/lib/api/errors';
@@ -29,7 +30,8 @@ export async function publishFlashAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const t = await getTranslations({ locale, namespace: 'Swipe.flash.errors' });
+  const safeLocale = localeOrDefault(locale);
+  const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.errors' });
   const values = formValues(formData, ['locale']);
   const file = formData.get('file');
   const mode = FLASH_MODES.find((one) => one === formData.get('viewMode'));
@@ -50,11 +52,11 @@ export async function publishFlashAction(
     const refusal = isApiError(error)
       ? publishRefusal(error.status, error.detail, error.code)
       : publishRefusal(0, undefined, undefined);
-    if (refusal === 'accountIncomplete') redirectToCompletion(locale, 'swipe');
+    if (refusal === 'accountIncomplete') redirectToCompletion(safeLocale, 'swipe');
     return { status: 'error', message: t(refusal), values };
   }
-  refresh(locale);
-  const done = await getTranslations({ locale, namespace: 'Swipe.flash.form' });
+  refresh(safeLocale);
+  const done = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.form' });
   return { status: 'success', message: done('published') };
 }
 
@@ -68,14 +70,15 @@ export async function deleteFlashAction(
   _previous: FormState,
   _formData: FormData,
 ): Promise<FormState> {
-  const t = await getTranslations({ locale, namespace: 'Swipe.flash.mine' });
+  const safeLocale = localeOrDefault(locale);
+  const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.mine' });
   if (!UUID.test(id)) return { status: 'error', message: t('deleteError') };
   try {
     await deleteFlash(id);
   } catch {
     return { status: 'error', message: t('deleteError') };
   }
-  refresh(locale);
+  refresh(safeLocale);
   return { status: 'success', message: t('deleted') };
 }
 
@@ -87,7 +90,8 @@ export async function blockViewerAction(
   _previous: FormState,
   _formData: FormData,
 ): Promise<FormState> {
-  const t = await getTranslations({ locale, namespace: 'Swipe.flash.viewers' });
+  const safeLocale = localeOrDefault(locale);
+  const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewers' });
   if (!UUID.test(flashId) || !VIEWER_REF.test(viewerRef)) {
     return { status: 'error', message: t('blockError') };
   }
@@ -96,6 +100,6 @@ export async function blockViewerAction(
   } catch {
     return { status: 'error', message: t('blockError') };
   }
-  refresh(locale);
-  return { status: 'success', message: t('blocked') };
+  refresh(safeLocale);
+  return { status: 'success' };
 }

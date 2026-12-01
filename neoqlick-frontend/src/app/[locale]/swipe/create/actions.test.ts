@@ -180,9 +180,22 @@ describe('blocking a person of the list', () => {
     blockViewerAction('en', flash, viewer, { status: 'idle' }, new FormData());
 
   it('sends the Flash and the reference of the person, never a name or an account', async () => {
-    expect(await block()).toEqual({ status: 'success', message: 'Swipe.flash.viewers.blocked' });
+    expect(await block()).toEqual({ status: 'success' });
     expect(api.calls).toEqual([['block', FLASH, VIEWER]]);
     expect(api.revalidated).toEqual(['/en/swipe/create']);
+  });
+
+  it('normalises a tampered locale before revalidating or redirecting', async () => {
+    const evil = '//evil.test?' as 'en';
+    await deleteFlashAction(evil, FLASH, { status: 'idle' }, new FormData());
+    await blockViewerAction(evil, FLASH, VIEWER, { status: 'idle' }, new FormData());
+    expect(api.revalidated).toEqual(['/en/swipe/create', '/en/swipe/create']);
+
+    fail(409, 'Complete your account first', 'ACCOUNT_INCOMPLETE');
+    await expect(publishFlashAction(evil, { status: 'idle' }, form())).rejects.toBeInstanceOf(
+      Redirected,
+    );
+    expect(api.completion).toEqual(['en swipe']);
   });
 
   it.each([

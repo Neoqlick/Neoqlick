@@ -309,15 +309,28 @@ describe('My Flashes', () => {
       );
     });
 
-    it('keeps the row, says it failed, and announces nothing when it is refused', async () => {
+    it('also focuses and announces when the list length stays the same (another viewer slides in)', async () => {
+      await render([live('a', [person('ana_88'), person('luis')])]);
+      spy.onBlock = () => set([live('a', [person('luis'), person('zoe')])]);
+      const details = container.querySelector<HTMLDetailsElement>('li li details')!;
+      await open(details);
+      await act(async () => button(details, 'viewers.blockYes')!.click());
+      expect(container.querySelectorAll('section li')).toHaveLength(2);
+      expect(document.activeElement?.id).toBe('viewers-a');
+      expect(text(container.querySelector('output'))).toBe(
+        'Swipe.flash.viewers.blocked {"name":"ana_88"}',
+      );
+    });
+
+    it('keeps the row, says it failed outside <details>, and announces nothing when it is refused', async () => {
       await render([live('a', [person('ana_88')])]);
       spy.fail = true;
       const details = container.querySelector<HTMLDetailsElement>('li li details')!;
       await open(details);
       await act(async () => button(details, 'viewers.blockYes')!.click());
-      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
-        'Swipe.flash.viewers.blockError',
-      );
+      const alert = container.querySelector('[role="alert"]');
+      expect(alert?.textContent).toBe('Swipe.flash.viewers.blockError');
+      expect(details.contains(alert)).toBe(false);
       expect(container.querySelectorAll('section li')).toHaveLength(1);
       expect(text(container.querySelector('output'))).toBe('');
     });
@@ -335,7 +348,7 @@ describe('My Flashes', () => {
     it('ends only the Flash asked about, then says so and puts the focus on it', async () => {
       await render([live('a', [person('ana_88')]), live('b', [])]);
       spy.onDelete = (id) => set([row(id, 'EXPIRED'), live('b', [])]);
-      const details = item('a').querySelector<HTMLDetailsElement>(':scope > details')!;
+      const details = item('a').querySelector<HTMLDetailsElement>(':scope > div > details')!;
       await open(details);
       await act(async () => button(details, 'mine.deleteYes')!.click());
       expect(spy.deleted).toEqual(['a']);
@@ -348,15 +361,15 @@ describe('My Flashes', () => {
       expect(text(item('b'))).toContain('mine.status.LIVE');
     });
 
-    it('stays as it is and says why when the API refuses', async () => {
+    it('stays as it is and says why outside <details> when the API refuses', async () => {
       await render([live('a', [])]);
       spy.fail = true;
-      const details = item('a').querySelector<HTMLDetailsElement>(':scope > details')!;
+      const details = item('a').querySelector<HTMLDetailsElement>(':scope > div > details')!;
       await open(details);
       await act(async () => button(details, 'mine.deleteYes')!.click());
-      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
-        'Swipe.flash.mine.deleteError',
-      );
+      const alert = container.querySelector('[role="alert"]');
+      expect(alert?.textContent).toBe('Swipe.flash.mine.deleteError');
+      expect(details.contains(alert)).toBe(false);
       expect(text(item('a'))).toContain('mine.status.LIVE');
       expect(text(container.querySelector('output'))).toBe('');
     });
