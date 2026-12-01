@@ -476,12 +476,35 @@ describe('Flash: publishing (e2e)', () => {
       await setStage('FLASH', 'EVERYONE');
       expect((await expectRefused(await member({ entered: false }), 409)).status).toBe(409);
       await expectRefused(await member({ suspended: true }), 403);
-      await expectRefused(await member({ verified: false }), 403);
-      await expectRefused(await member({ nickname: false }), 403);
-      await expectRefused(await member({ photo: 'NONE' }), 403);
-      await expectRefused(await member({ photo: 'ALBUM' }), 403);
-      await expectRefused(await member({ photo: 'PENDING' }), 403);
+      const noNickname = await expectRefused(await member({ nickname: false }), 409);
+      expect(noNickname.body.code).toBe('ACCOUNT_INCOMPLETE');
       await expectRefused(await member({ active: false }), 403);
+    });
+
+    it('publishes with no verification and no photo at all, whatever the photos are (R2)', async () => {
+      await setStage('FLASH', 'EVERYONE');
+      const unverified = await member({ verified: false, photo: 'NONE' });
+      const options = [
+        { verified: false },
+        { photo: 'NONE' as const },
+        { photo: 'ALBUM' as const },
+        { photo: 'PENDING' as const },
+      ];
+      let seed = 70;
+      const people = [unverified];
+      for (const o of options) people.push(await member(o));
+      for (const who of people) {
+        seed += 1;
+        const res = await publish(who, { file: await jpeg(seed) });
+        expect([res.status, res.body.detail]).toEqual([201, undefined]);
+        expect(await rowsOf(who)).toHaveLength(1);
+      }
+      // The other half: the Flash of a person with no badge and no photo is on the viewers' circles.
+      const published = (await rowsOf(unverified))[0]!;
+      const viewer = await member();
+      const res = await request(server()).get('/v1/swipe/flashes').set(viewer.auth);
+      const items = res.body.items as { id: string; verified: boolean }[];
+      expect(items.find((item) => item.id === published.id)).toMatchObject({ verified: false });
     });
 
     it('refuses while a MINOR report is open, in a generic words, and lets go after 24 hours', async () => {
@@ -727,50 +750,20 @@ describe('Flash: publishing (e2e)', () => {
     });
   });
 
-  describe('the review queue pause (O5)', () => {
-    it('answers 503 FLASH_PAUSED at EVERYONE and INVITED while the oldest unreviewed is over 12 hours', async () => {
+  describe('no review queue pause (O5 is out)', () => {
+    it('lets everybody publish at every stage while an unreviewed Flash is 13 hours old', async () => {
       await clean();
       try {
         await stale(13);
-        for (const stage of ['EVERYONE', 'INVITED']) {
+        let seed = 20;
+        for (const stage of ['EVERYONE', 'INVITED', 'TEAM']) {
           await setStage('FLASH', stage);
-          const ana = await member();
+          const ana = stage === 'TEAM' ? admin : await member();
           await prisma.swipeSocialInvite.create({ data: { userId: ana.id, feature: 'FLASH' } });
-          const res = await expectRefused(ana, 503);
-          expect(res.body.code).toBe('FLASH_PAUSED');
+          seed += 1;
+          const res = await publish(ana, { file: await jpeg(seed) });
+          expect([res.status, res.body.code]).toEqual([201, undefined]);
         }
-      } finally {
-        await clean();
-      }
-    });
-
-    it('does not count a Flash that is not LIVE or whose time has passed', async () => {
-      await clean();
-      try {
-        await setStage('FLASH', 'EVERYONE');
-        await stale(13, false, 'EXPIRED');
-        await stale(13, false, 'HIDDEN');
-        const lapsed = await stale(13);
-        await prisma.swipeFlash.update({
-          where: { id: lapsed.id },
-          data: { expiresAt: new Date(Date.now() - HOUR) },
-        });
-        expect((await publish(await member(), { file: await jpeg(25) })).status).toBe(201);
-      } finally {
-        await clean();
-      }
-    });
-
-    it('does not pause under 12 hours, when the old one was reviewed, or at TEAM', async () => {
-      await clean();
-      try {
-        await setStage('FLASH', 'EVERYONE');
-        await stale(11);
-        await stale(20, true);
-        expect((await publish(await member(), { file: await jpeg(21) })).status).toBe(201);
-        await stale(13);
-        await setStage('FLASH', 'TEAM');
-        expect((await publish(admin, { file: await jpeg(22) })).status).toBe(201);
       } finally {
         await clean();
       }
@@ -914,17 +907,18 @@ describe('Flash: publishing (e2e)', () => {
       expect(res.body.detail).toBe('Your account is suspended');
     });
 
-    it('refuses, and keeps no file, when the only LIVE photo is removed in the meantime', async () => {
+    it('publishes all the same when the only photo is removed or moved in the meantime: no photo is asked', async () => {
+      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
-      const res = await refusedAfter(ana, 403, () =>
+      beforeInsert(() =>
         prisma.swipePhoto.updateMany({ where: { ownerId: ana.id }, data: { status: 'REJECTED' } }),
       );
-      expect(res.body.detail).toMatch(/live photo/);
-      // A photo moved to the private album counts no more than a removed one.
+      expect((await publish(ana, { file: await jpeg(61) })).status).toBe(201);
       const bea = await member();
-      await refusedAfter(bea, 403, () =>
+      beforeInsert(() =>
         prisma.swipePhoto.updateMany({ where: { ownerId: bea.id }, data: { inAlbum: true } }),
       );
+      expect((await publish(bea, { file: await jpeg(62) })).status).toBe(201);
     });
 
     it('refuses with the generic answer when a MINOR report lands in the meantime', async () => {
@@ -938,11 +932,11 @@ describe('Flash: publishing (e2e)', () => {
       expect(res.body.detail).toBe('Publishing is not available');
     });
 
-    it('refuses when the terms changed, the profile went, the account was switched off or the badge withdrawn', async () => {
+    it('refuses when the terms changed, the profile went, the account was switched off or the nickname went; not when the badge is withdrawn', async () => {
       const terms = await member();
       const noProfile = await member();
       const inactive = await member();
-      const badge = await member();
+      const nickname = await member();
       const answers = [
         await refusedAfter(terms, 409, () =>
           prisma.swipeProfile.update({
@@ -956,14 +950,19 @@ describe('Flash: publishing (e2e)', () => {
         await refusedAfter(inactive, 403, () =>
           prisma.user.update({ where: { id: inactive.id }, data: { isActive: false } }),
         ),
-        await refusedAfter(badge, 403, () =>
-          prisma.adultVerification.update({
-            where: { userId: badge.id },
-            data: { status: 'NONE' },
-          }),
+        await refusedAfter(nickname, 409, () =>
+          prisma.swipeProfile.update({ where: { userId: nickname.id }, data: { nickname: null } }),
         ),
       ];
-      expect(answers.map((res) => res.status)).toEqual([409, 409, 403, 403]);
+      expect(answers.map((res) => res.status)).toEqual([409, 409, 403, 409]);
+      expect(answers[3]!.body.code).toBe('ACCOUNT_INCOMPLETE');
+      // The badge is no rule: withdrawn in the meantime, the Flash is published.
+      await setStage('FLASH', 'EVERYONE');
+      const badge = await member();
+      beforeInsert(() =>
+        prisma.adultVerification.update({ where: { userId: badge.id }, data: { status: 'NONE' } }),
+      );
+      expect((await publish(badge, { file: await jpeg(63) })).status).toBe(201);
     });
 
     it('refuses cleanly when the account is deleted in the meantime', async () => {

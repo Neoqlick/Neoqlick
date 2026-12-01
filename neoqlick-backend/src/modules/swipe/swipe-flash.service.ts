@@ -1,12 +1,12 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   HttpException,
   HttpStatus,
   Inject,
   Injectable,
   Logger,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { readDiskSpace } from '../../common/disk-space.js';
@@ -14,15 +14,12 @@ import { assertAllowedProfile } from './swipe-allowed.js';
 import { SwipeFlashRepository, type AuthorState } from './swipe-flash.repository.js';
 import {
   FLASH_LIMITS,
-  FLASH_QUEUE_PAUSE_MS,
   newFlashRef,
-  queuePauses,
   type FlashLimitReached,
   type FlashLimits,
 } from './swipe-flash.rules.js';
 import type { PublishFlashInput } from './swipe-flash.schemas.js';
 import { isBlockedImage, processImage, watermark, watermarkText } from './swipe-image.js';
-import { SwipeSocialService } from './swipe-social.service.js';
 import { SwipeRepository } from './swipe.repository.js';
 import { FlashStorage } from './swipe.storage.js';
 
@@ -44,25 +41,33 @@ const LIMIT_MESSAGES: Record<FlashLimitReached, [HttpStatus, string]> = {
   SERVER: [HttpStatus.TOO_MANY_REQUESTS, 'Flash is busy right now: try again later'],
 };
 
-/** What a publishing rule asks of the author beyond good standing and a LIVE public photo. */
+/** What a publishing rule asks of the author beyond good standing and no open MINOR report. */
 export interface PublishingRule {
   /** The sentence of the missing photo: "You need a live photo on your profile to ...". */
   what: string;
-  /** The approved verification (Flash keeps asking for it until N11; Now never does, 6.2.1.1). */
-  needsVerification: boolean;
+  /** A LIVE public photo (Now asks for it; Flash asks for nothing, R2 of the design). */
+  needsPhoto: boolean;
+  /** What a profile with no nickname gets: the account's own 409 for Flash, the generic 403 for Now. */
+  noNickname: 'ACCOUNT_INCOMPLETE' | 'GENERIC';
 }
 
+/** Flash is open to everybody who entered Swipe: no verification, no photo (decision 39). */
 export const FLASH_PUBLISHING: PublishingRule = {
   what: 'publish a Flash',
-  needsVerification: true,
+  needsPhoto: false,
+  noNickname: 'ACCOUNT_INCOMPLETE',
 };
-export const NOW_PUBLISHING: PublishingRule = { what: 'use Now', needsVerification: false };
+export const NOW_PUBLISHING: PublishingRule = {
+  what: 'use Now',
+  needsPhoto: true,
+  noNickname: 'GENERIC',
+};
 
 /**
  * Whether the person may publish, from what was read at one moment (6.2.1.1 rule 3 and 6.2.1.4):
  * the same judgement before the image work and again inside the lock of the insert. A MINOR
  * report counts for 24 hours (O7); once the team can confirm one (B4), the confirmed ones must
- * keep blocking after that.
+ * keep blocking after that. The verification is a badge and no rule reads it.
  */
 export function publishingProblem(
   state: AuthorState,
@@ -77,14 +82,15 @@ export function publishingProblem(
   }
   if (state.sharedSuspension) return new ForbiddenException('Your account is suspended');
   if (!state.active) return new ForbiddenException('Publishing is not available');
-  if (rule.needsVerification) {
-    if (!state.verified || !state.profile?.nickname) {
-      return new ForbiddenException('Your verification photo must be approved first');
-    }
-  } else if (!state.profile?.nickname) {
-    return new ForbiddenException('Publishing is not available');
+  if (!state.profile?.nickname) {
+    return rule.noNickname === 'ACCOUNT_INCOMPLETE'
+      ? new ConflictException({
+          message: 'Complete your account first: your username',
+          code: 'ACCOUNT_INCOMPLETE',
+        })
+      : new ForbiddenException('Publishing is not available');
   }
-  if (!state.livePublicPhoto) {
+  if (rule.needsPhoto && !state.livePublicPhoto) {
     return new ForbiddenException(`You need a live photo on your profile to ${rule.what}`);
   }
   // Generic on purpose: it names no report.
@@ -102,7 +108,6 @@ export class SwipeFlashService {
     private readonly swipe: SwipeRepository,
     private readonly storage: FlashStorage,
     private readonly config: AppConfigService,
-    private readonly social: SwipeSocialService,
     @Inject(FLASH_LIMITS) private readonly limits: FlashLimits,
   ) {}
 
@@ -148,15 +153,6 @@ export class SwipeFlashService {
         'Uploads are paused for a while: try again later',
         HttpStatus.INSUFFICIENT_STORAGE,
       );
-    }
-    if (queuePauses(await this.social.stageOf('FLASH'))) {
-      const oldest = await this.repository.oldestUnreviewedLive(now);
-      if (oldest && now.getTime() - oldest.getTime() > FLASH_QUEUE_PAUSE_MS) {
-        throw new ServiceUnavailableException({
-          detail: 'Publishing is paused for a while: try again later',
-          code: 'FLASH_PAUSED',
-        });
-      }
     }
     // An early refusal, before any image work; the insert counts again under the lock.
     const counts = await this.repository.counts(userId, now, new Date(now.getTime() - DAY_MS));

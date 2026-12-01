@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_FLASH_LIMITS,
-  FLASH_LIFETIME_MS,
-  FLASH_QUEUE_PAUSE_MS,
-  newFlashRef,
-  queuePauses,
-} from './swipe-flash.rules.js';
+import { DEFAULT_FLASH_LIMITS, FLASH_LIFETIME_MS, newFlashRef } from './swipe-flash.rules.js';
 import { publishFlashSchema } from './swipe-flash.schemas.js';
 
 describe('Flash references', () => {
@@ -17,17 +11,9 @@ describe('Flash references', () => {
 });
 
 describe('Flash constants', () => {
-  it('are the spec: 3 live, 5 a day, 10,000 on the server, 24 hours, a pause at 12', () => {
+  it('are the spec: 3 live, 5 a day, 10,000 on the server, 24 hours', () => {
     expect(DEFAULT_FLASH_LIMITS).toEqual({ live: 3, perDay: 5, serverCap: 10_000 });
     expect(FLASH_LIFETIME_MS).toBe(24 * 3600_000);
-    expect(FLASH_QUEUE_PAUSE_MS).toBe(12 * 3600_000);
-  });
-
-  it('pause the queue only at INVITED and EVERYONE', () => {
-    expect(['OFF', 'TEAM', 'INVITED', 'EVERYONE'].filter(queuePauses)).toEqual([
-      'INVITED',
-      'EVERYONE',
-    ]);
   });
 });
 
