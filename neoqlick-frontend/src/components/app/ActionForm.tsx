@@ -33,12 +33,15 @@ export function ActionForm({
   action,
   id,
   className,
+  leavesPage,
   children,
 }: {
   action: FormAction;
   /** For fields outside the form that join it with `form={id}`. */
   id?: string;
   className?: string;
+  /** Submitting it takes the person to another page: a `LeaveGuard` asks first about unsaved changes. */
+  leavesPage?: boolean;
   children: ReactNode;
 }) {
   const [state, formAction] = useActionState(
@@ -50,7 +53,13 @@ export function ActionForm({
   );
 
   return (
-    <form id={id} action={formAction} className={className} noValidate>
+    <form
+      id={id}
+      action={formAction}
+      className={className}
+      data-leaves-page={leavesPage ? '' : undefined}
+      noValidate
+    >
       {state.message ? (
         <Alert tone={state.status === 'success' ? 'success' : 'error'}>{state.message}</Alert>
       ) : null}

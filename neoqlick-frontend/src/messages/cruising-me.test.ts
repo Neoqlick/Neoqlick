@@ -68,6 +68,7 @@ describe('Cruising’s “My profile” texts, in the six languages', () => {
       const { states } = Cruising.me;
       for (const key of [
         'profileEmpty',
+        'profileNoName',
         'bio',
         'lookingFor',
         'media',
@@ -100,10 +101,52 @@ describe('Cruising’s “My profile” texts, in the six languages', () => {
 
   it('has no text left for the country field, the old completeness or the old overview button', () => {
     for (const [language, { Cruising }] of Object.entries(LANGUAGES)) {
-      for (const key of ['countryShared', 'countryInvalid', 'yourName', 'viewProfile']) {
+      for (const key of [
+        'country',
+        'countryNone',
+        'countryShared',
+        'countryInvalid',
+        'yourName',
+        'viewProfile',
+      ]) {
         expect(Cruising.me, `${language} ${key}`).not.toHaveProperty(key);
       }
       expect(Cruising.me.gaps, language).not.toHaveProperty('verification');
+    }
+  });
+
+  it('has a lead and a state for a member with no name yet, apart from "nothing added"', () => {
+    for (const [language, { Cruising }] of Object.entries(LANGUAGES)) {
+      expect(Cruising.me.sectionLeads.profileNoName, language).not.toBe(
+        Cruising.me.sectionLeads.profile,
+      );
+      expect(Cruising.me.states.profileNoName, language).not.toBe(Cruising.me.states.profileEmpty);
+    }
+  });
+
+  it('writes the rejected photo as a photo, in the languages that gender it', () => {
+    for (const [language, pattern] of [
+      ['es', /^Foto no aprobada: /],
+      ['fr', /^Photo non approuvée : /],
+      ['it', /^Foto non approvata: /],
+      ['pt', /^Foto não aprovada: /],
+    ] as const) {
+      const { Cruising } = LANGUAGES[language];
+      expect(Cruising.me.states.verification.REJECTED, language).toMatch(pattern);
+    }
+  });
+
+  it('says "from your account" in French, and starts the German lead with a noun', () => {
+    expect(fr.Cruising.me.shared.title).toBe('De ton compte');
+    expect(de.Cruising.me.shared.lead).toMatch(/^Diese Angaben sind /);
+  });
+
+  it('has no tour text left for a country field or a form step', () => {
+    for (const [language, { Cruising }] of Object.entries(LANGUAGES)) {
+      for (const key of ['countryHint', 'saveAndContinue']) {
+        expect(Cruising.tour, `${language} ${key}`).not.toHaveProperty(key);
+      }
+      expect(Cruising.tour.nicknameLink, language).toBeTruthy();
     }
   });
 });

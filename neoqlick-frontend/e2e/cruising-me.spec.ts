@@ -117,9 +117,10 @@ test('the overview, a page per section, the old anchors and the forms', async ({
     'href',
     '/es/me/media',
   );
+  // The country is the account's: its link leaves for the account's host.
   await expect(complete.getByRole('link', { name: 'Tu país' })).toHaveAttribute(
     'href',
-    /\/profile$/,
+    /^https?:\/\/account\.[^/]+\/es\/profile$/,
   );
   await expect(complete.getByText('La verificación')).toHaveCount(0);
   await expect(

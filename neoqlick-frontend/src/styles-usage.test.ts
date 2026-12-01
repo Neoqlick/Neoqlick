@@ -25,14 +25,17 @@ function classesOf(sheet: string): string[] {
   return [...new Set([...css.matchAll(/\.([a-zA-Z_][\w-]*)/g)].map((match) => match[1]!))];
 }
 
+/** The import of a sheet by its file name, whatever it is bound to (every dot is a dot). */
+function importOf(sheet: string): RegExp {
+  const base = sheet.split('/').pop()!.replaceAll('.', '\\.');
+  return new RegExp(`import\\s+(\\w+)\\s+from\\s+'[^']*${base}'`, 'g');
+}
+
 /** The classes the sources use from a sheet, whatever name each file imports it as. */
 function usedFrom(sheet: string): Set<string> {
-  const base = sheet.split('/').pop()!.replace('.', '\\.');
   const found = new Set<string>();
   for (const text of sources) {
-    for (const match of text.matchAll(
-      new RegExp(`import\\s+(\\w+)\\s+from\\s+'[^']*${base}'`, 'g'),
-    )) {
+    for (const match of text.matchAll(importOf(sheet))) {
       const name = match[1]!;
       // `adult.module.css` in a comment is the file's name, not a class.
       const property = `\\b${name}\\.(?!module\\.css)([a-zA-Z_][\\w-]*)`;
@@ -72,5 +75,17 @@ describe('the two sheets of "My profile"', () => {
     expect(classesOf('components/swipe/SwipeMe.module.css').filter((n) => shared.has(n))).toEqual(
       [],
     );
+  });
+});
+
+describe('the import a sheet is found by', () => {
+  it('matches the sheet’s own file name and none with a letter where a dot is', () => {
+    const sheet = 'components/adult/adult.module.css';
+    const own = "import adult from '@/components/adult/adult.module.css';";
+    const second = "import adult from '@/components/adult/adult.moduleXcss';";
+    const first = "import adult from '@/components/adult/adultXmodule.css';";
+    expect(own.match(importOf(sheet))).toHaveLength(1);
+    expect(second.match(importOf(sheet))).toBeNull();
+    expect(first.match(importOf(sheet))).toBeNull();
   });
 });

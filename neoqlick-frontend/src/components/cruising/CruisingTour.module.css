@@ -159,25 +159,6 @@
   margin: 0;
 }
 
-/* The nickname step: nickname and country side by side, stacked on phones. */
-.fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  align-items: start;
-}
-
-.fields > [role='alert'],
-.fields > [role='status'] {
-  grid-column: 1 / -1;
-}
-
-@media (max-width: 40rem) {
-  .fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* The step's actions stay in view at the panel's foot while a long step scrolls inside it. */
 .nav {
   position: sticky;

@@ -31,6 +31,8 @@ export function meHref(section?: MeSection, anchor?: string): string {
  * section as the fallback. Anchors the overview has itself (`timer` while one runs) are not moved.
  */
 export const ME_FRAGMENTS = {
+  // What the old page's list of gaps was called: the overview's own (a stay when it has none).
+  'me-missing': { section: '', anchor: 'me-complete' },
   profile: { section: 'profile' },
   'me-profile': { section: 'profile' },
   'me-language': { section: 'profile', anchor: 'me-language' },
@@ -53,9 +55,11 @@ export const ME_FRAGMENTS = {
   'me-checkin': { section: 'safety', anchor: 'me-checkin' },
   timer: { section: 'safety', anchor: 'timer' },
   'safety-contacts': { section: 'safety', anchor: 'safety-contacts' },
+  'me-contacts': { section: 'safety', anchor: 'me-contacts' },
   privacy: { section: 'privacy' },
   'me-privacy': { section: 'privacy' },
   health: { section: 'privacy', anchor: 'health' },
+  'me-health': { section: 'privacy', anchor: 'me-health' },
   'me-blocks': { section: 'privacy', anchor: 'me-blocks' },
   'me-data': { section: 'privacy', anchor: 'me-data' },
 } as const satisfies MeFragmentMap;
@@ -104,12 +108,11 @@ export type Completeness = {
 
 /**
  * How complete my profile is: a username, a photo, a bio, what I'm looking for and my country.
- * The Verified badge is optional, so it never counts here (see `verificationOffer`).
+ * The Verified badge is optional, so it never counts here (see `offersVerification`).
  */
 export function profileCompleteness(input: {
+  /** Null: the account has no name in Cruising yet (the API gives no profile at all). */
   profile: {
-    /** Null or empty: the account has no name in Cruising yet. */
-    nickname?: string | null;
     bio: string;
     country: string | null;
     lookingFor: readonly string[];
@@ -118,7 +121,7 @@ export function profileCompleteness(input: {
 }): Completeness {
   const { profile } = input;
   const steps: [ProfileGap, boolean][] = [
-    ['nickname', profile !== null && (profile.nickname === undefined || Boolean(profile.nickname))],
+    ['nickname', profile !== null],
     ['photo', input.hasPhoto],
     ['bio', Boolean(profile?.bio.trim())],
     ['lookingFor', (profile?.lookingFor.length ?? 0) > 0],

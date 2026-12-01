@@ -68,6 +68,17 @@ describe("Cruising's profile pages", () => {
       expect(target('#me-verification', none)).toBe('/verification#me-verification');
       expect(target('#photos', none)).toBe('/media');
       expect(target('#privacy', none)).toBe('/privacy');
+      // The ids of the safety and health panels' headings, which people bookmarked.
+      expect(target('#me-health', none)).toBe('/privacy#me-health');
+      expect(target('#me-contacts', none)).toBe('/safety#me-contacts');
+    });
+
+    it('leads the old list of gaps to the overview’s own, and stays when it has none', () => {
+      expect(target('#me-missing', none)).toBe('#me-complete');
+      expect(url({ pathname: '/es/me', hash: '#me-missing' }, none)).toBe('/es/me#me-complete');
+      // Once there, the element exists: the redirect does not go round again.
+      expect(target('#me-complete', (id) => id === 'me-complete')).toBeNull();
+      expect(target('#me-complete', none)).toBeNull();
     });
 
     it('keeps people where they are when the page has the element (a running timer)', () => {
@@ -105,18 +116,21 @@ describe("Cruising's profile pages", () => {
     });
 
     it('only leads to sections that exist', () => {
-      for (const { section } of Object.values(ME_FRAGMENTS)) expect(ME_SECTIONS).toContain(section);
+      for (const { section } of Object.values(ME_FRAGMENTS)) {
+        // An empty section is the overview itself.
+        expect(['', ...ME_SECTIONS]).toContain(section);
+      }
     });
   });
 
-  it('counts a member without a Cruising name yet as missing the username', () => {
-    const profile = { bio: 'x', country: 'ES', lookingFor: ['CHAT'] };
-    expect(
-      profileCompleteness({ hasPhoto: true, profile: { ...profile, nickname: null } }).missing,
-    ).toEqual(['nickname']);
-    expect(
-      profileCompleteness({ hasPhoto: true, profile: { ...profile, nickname: 'neo_q' } }).missing,
-    ).toEqual([]);
+  it('counts a member without a Cruising name yet (no profile at all) as missing everything', () => {
+    expect(profileCompleteness({ hasPhoto: false, profile: null })).toEqual({
+      done: 0,
+      total: 5,
+      percent: 0,
+      missing: ['nickname', 'photo', 'bio', 'lookingFor', 'country'],
+    });
+    expect(profileCompleteness({ hasPhoto: true, profile: full }).missing).toEqual([]);
   });
 
   it('counts a complete profile', () => {

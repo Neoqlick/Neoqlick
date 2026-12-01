@@ -94,13 +94,13 @@ export async function BackToRoom({ locale }: { locale: SiteLocale }) {
 export async function VideochatMeFrame({
   locale,
   section,
-  accepted = true,
+  accepted,
   children,
 }: {
   locale: SiteLocale;
   section: VideochatMeSection;
   /** Whether the person accepted the current rules; if not, a notice with the way to the entry. */
-  accepted?: boolean;
+  accepted: boolean;
   children: ReactNode;
 }) {
   const t = await getTranslations({ locale, namespace: 'Videochat.me' });

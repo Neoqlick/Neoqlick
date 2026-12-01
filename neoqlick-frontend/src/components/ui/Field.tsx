@@ -11,7 +11,6 @@ type FieldBaseProps = {
   label: ReactNode;
   /** Error message shown under the control; also sets aria-invalid. */
   error?: string;
-
   hint?: ReactNode;
   /** Shows "(optional)" next to the label, using this translated word. */
   optionalLabel?: string;

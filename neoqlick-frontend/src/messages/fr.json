@@ -708,8 +708,6 @@
       "bio": "À propos de toi",
       "bioHint": "Jusqu’à 160 caractères. Texte uniquement : pas de photos, de numéros de téléphone, d’e-mails ni de liens.",
       "optional": "facultatif",
-      "country": "Pays",
-      "countryNone": "Non affiché",
       "lookingForCount": "{count} sur {max} choisis",
       "lookingFor": "Je cherche",
       "showAge": "Afficher mon âge",
@@ -778,6 +776,7 @@
       "detailsTitle": "Tes informations",
       "sectionLeads": {
         "profile": "Ta bio, ce que tu cherches, si ton âge s’affiche et la langue de tes e-mails.",
+        "profileNoName": "Ta bio, ce que tu cherches, si ton âge s’affiche et la langue de tes e-mails. Les autres les voient quand tu as un nom d’utilisateur.",
         "media": "Tes photos et vidéos, et qui peut voir ton album privé.",
         "verification": "Le badge qui montre que tu es bien la personne de tes photos.",
         "notifications": "Alertes sur cet appareil, e-mails, lieux favoris et visites.",
@@ -789,6 +788,7 @@
       "leave": "Tu as des modifications non enregistrées. Quitter cette page quand même ?",
       "states": {
         "profileEmpty": "Rien d’ajouté pour l’instant",
+        "profileNoName": "Les autres le voient quand tu as un nom d’utilisateur",
         "bio": "Bio écrite",
         "lookingFor": "{count, plural, one {# chose recherchée} other {# choses recherchées}}",
         "media": "{count, plural, =0 {Rien d’envoyé} one {# photo ou vidéo} other {# photos et vidéos}}",
@@ -796,7 +796,7 @@
           "NONE": "Non vérifié",
           "PENDING": "En attente de l’équipe",
           "APPROVED": "Vérifié",
-          "REJECTED": "Non approuvée : tu peux en envoyer une autre"
+          "REJECTED": "Photo non approuvée : tu peux en envoyer une autre"
         },
         "emailOn": "E-mails activés",
         "emailOff": "E-mails désactivés",
@@ -809,7 +809,7 @@
       "badgeTitle": "Badge Vérifié (facultatif)",
       "badgeOffer": "Montre que tu es bien la personne de tes photos avec le <link>badge Vérifié</link>. Il est facultatif et ne compte pas pour compléter ton profil.",
       "shared": {
-        "title": "Depuis ton compte",
+        "title": "De ton compte",
         "lead": "Ils sont les mêmes dans Cruising, Swipe et Videochat : ils se changent donc dans ton compte.",
         "username": "Nom d’utilisateur",
         "country": "Pays",
@@ -1355,7 +1355,6 @@
       "progress": "Étape {step} sur {total}",
       "back": "Retour",
       "next": "Suivant",
-      "saveAndContinue": "Enregistrer et continuer",
       "skip": "Passer",
       "done": "Terminé",
       "toggle": "Étapes de la visite",
@@ -1364,7 +1363,7 @@
       "nicknameTitle": "Ton nom d’utilisateur",
       "nicknameLead": "Ton nom d’utilisateur, c’est comme ça que les autres te voient, dans les trois applis. N’utilise jamais ton vrai nom.",
       "nicknameDone": "Tu es {nickname}, dans les trois applis. Tu peux le changer dans le profil de ton compte.",
-      "countryHint": "Nous te suggérons des lieux dans ton pays. Il est enregistré sur ton compte.",
+      "nicknameLink": "Ouvrir le profil de ton compte",
       "favoritesTitle": "Enregistre tes lieux favoris",
       "favoritesLead": "Les lieux les mieux notés et les plus fréquentés de ton pays. Enregistre ceux qui te plaisent : nous te prévenons quand quelqu’un y est, sans dire qui.",
       "favoritesLeadNear": "Les lieux les mieux notés et les plus fréquentés près de la carte. Enregistre ceux qui te plaisent : nous te prévenons quand quelqu’un y est, sans dire qui.",

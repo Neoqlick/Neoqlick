@@ -123,7 +123,7 @@ describe('Cruising /me, the overview', () => {
 
   it('offers only the sections that need no username before there is one', async () => {
     getMyTimer.mockResolvedValue(null);
-    getCruisingStatus.mockResolvedValue(status({ profile: { ...profile, nickname: null } }));
+    getCruisingStatus.mockResolvedValue(status({ profile: null }));
     const out = await render();
     expect(out).not.toContain('href="/cruising/me/media"');
     expect(out).toContain('href="/cruising/me/safety"');
@@ -169,7 +169,7 @@ describe('Cruising /me, the overview', () => {
 
   it('tells the fragment redirect only the sections the member can open', async () => {
     getMyTimer.mockResolvedValue(null);
-    getCruisingStatus.mockResolvedValue(status({ profile: { ...profile, nickname: null } }));
+    getCruisingStatus.mockResolvedValue(status({ profile: null }));
     expect(await render()).toContain('data-sections="profile,notifications,safety,privacy"');
   });
 
@@ -184,7 +184,7 @@ describe('Cruising /me, the overview', () => {
   });
 
   it('shows no card without a username, and says what to do', async () => {
-    getCruisingStatus.mockResolvedValue(status({ profile: { ...profile, nickname: null } }));
+    getCruisingStatus.mockResolvedValue(status({ profile: null }));
     const out = await render();
     expect(out).not.toContain('data-card');
     expect(out).toContain('needUsername');
@@ -202,14 +202,23 @@ describe('Cruising /me, the overview', () => {
     expect(list).not.toContain('gaps.verification');
   });
 
-  it('sends a missing username to the account, and offers no gap of a closed section', async () => {
-    getCruisingStatus.mockResolvedValue(status({ profile: { ...profile, nickname: null } }));
+  it('shows no meter and no gaps without a name in Cruising: only the notice, with the account’s link', async () => {
+    getCruisingStatus.mockResolvedValue(status({ profile: null }));
     const out = await render();
-    const list = out.slice(out.indexOf('id="me-complete"'), out.indexOf('id="me-sections"'));
-    expect(list).toMatch(/<a href="https:\/\/account\.example\/es\/profile"[^>]*>gaps\.nickname</);
-    // The photo's section (media) needs a username: its gap would loop back to this page.
-    expect(list).not.toContain('/cruising/me/media');
-    expect(list).not.toContain('gaps.photo');
+    expect(out).not.toContain('id="me-complete"');
+    expect(out).not.toContain('<progress');
+    expect(out).not.toContain('gaps.');
+    expect(out).toContain('needUsername');
+    // The sections it can open are still listed, and the profile's state does not say "nothing yet".
+    expect(out).toContain('id="me-sections"');
+    expect(out).toContain('states.profileNoName');
+    expect(out).not.toContain('states.profileEmpty');
+  });
+
+  it('says "nothing yet" only for a member who has a name and has added nothing', async () => {
+    const out = await render();
+    expect(out).toContain('states.profileEmpty');
+    expect(out).not.toContain('states.profileNoName');
   });
 
   it('counts the profile as complete with no badge, and then shows no completeness at all', async () => {
@@ -258,6 +267,32 @@ describe('Cruising /me, the overview', () => {
     expect(out).toContain('states.verification.PENDING');
     expect(out).toContain('states.timerOn');
     expect(out).toContain('states.blocked');
+  });
+
+  it('says emails are on when either the alerts or the favourites’ daily email is', async () => {
+    for (const [emailAlerts, favoriteEmails, text] of [
+      [false, false, 'states.emailOff'],
+      [true, false, 'states.emailOn'],
+      [false, true, 'states.emailOn'],
+    ] as const) {
+      getCruisingStatus.mockResolvedValue(status({ emailAlerts, favoriteEmails }));
+      expect(await render(), `${emailAlerts} ${favoriteEmails}`).toContain(text);
+    }
+  });
+
+  it('puts a running timer, or the note that it cannot be read, first in the content', async () => {
+    getMyTimer.mockResolvedValue({ endsAt: '2026-11-30T10:00:00Z' });
+    getCruisingStatus.mockResolvedValue(status({ profile: null }));
+    const none = await render();
+    expect(none.indexOf('id="timer"')).toBeGreaterThan(-1);
+    expect(none.indexOf('id="timer"')).toBeLessThan(none.indexOf('needUsername'));
+    getCruisingStatus.mockResolvedValue(status());
+    const running = await render();
+    expect(running.indexOf('id="timer"')).toBeLessThan(running.indexOf('id="me-complete"'));
+    expect(running.indexOf('id="timer"')).toBeLessThan(running.indexOf('id="me-badge"'));
+    getMyTimer.mockRejectedValue(new Error('503'));
+    const broken = await render();
+    expect(broken.indexOf('id="timer"')).toBeLessThan(broken.indexOf('id="me-complete"'));
   });
 
   it('says it could not read the blocked list instead of saying nobody is blocked', async () => {

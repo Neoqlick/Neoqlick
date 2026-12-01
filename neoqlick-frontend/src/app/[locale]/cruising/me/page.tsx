@@ -70,13 +70,14 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
     publicItems.find((item) => item.cover && item.kind === 'PHOTO') ??
     publicItems.find((item) => item.kind === 'PHOTO');
   const sections = meSections(Boolean(profile?.nickname));
-  const completeness = profileCompleteness({
-    profile,
-    hasPhoto: publicItems.some((item) => item.kind === 'PHOTO'),
-  });
+  // Without a name in Cruising the API gives no profile at all: there is nothing to measure, and
+  // the one thing to do is the notice's (a meter of "0 of 5" would only repeat it).
+  const completeness = profile
+    ? profileCompleteness({ profile, hasPhoto: publicItems.some((item) => item.kind === 'PHOTO') })
+    : null;
   // A section that needs a username is not open without one: its gap would only send the person
   // back here. The username and the country are the account's and always open.
-  const missing = completeness.missing.filter(
+  const missing = (completeness?.missing ?? []).filter(
     (gap) => PROFILE_GAPS[gap] === 'account' || sections.includes(PROFILE_GAPS[gap]),
   );
   const offerBadge =
@@ -86,20 +87,25 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
 
   // The state of each section, in a few words (the lead of the section is on its own page).
   const states: Record<MeSection, string> = {
-    profile:
-      [
-        profile?.bio.trim() ? t('states.bio') : null,
-        profile && profile.lookingFor.length > 0
-          ? t('states.lookingFor', { count: profile.lookingFor.length })
-          : null,
-      ]
-        .filter(Boolean)
-        .join(' · ') || t('states.profileEmpty'),
+    profile: profile
+      ? [
+          profile.bio.trim() ? t('states.bio') : null,
+          profile.lookingFor.length > 0
+            ? t('states.lookingFor', { count: profile.lookingFor.length })
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · ') || t('states.profileEmpty')
+      : // Nothing is known of a bio the API does not give: only when it shows is true.
+        t('states.profileNoName'),
     media: media ? t('states.media', { count: media.items.length }) : t('sectionLeads.media'),
     verification: status.verified
       ? t('states.verification.APPROVED')
       : t(`states.verification.${status.verification.status}`),
-    notifications: t(status.emailAlerts ? 'states.emailOn' : 'states.emailOff'),
+    // Either email (the alerts or the favourites' daily one) is "emails on".
+    notifications: t(
+      status.emailAlerts || status.favoriteEmails ? 'states.emailOn' : 'states.emailOff',
+    ),
     safety: !timerResult.ok
       ? t('sectionLeads.safety')
       : timer
@@ -163,6 +169,30 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
   return (
     <MeFrame locale={locale} status={status} title={t('title')} lead={t('lead')} aside={aside}>
       <MeFragmentRedirect map={ME_FRAGMENTS} sections={sections} />
+      {!timerResult.ok ? (
+        <section id="timer" className={panel} aria-labelledby="me-timer">
+          <h2 id="me-timer" className={card.title}>
+            {tt('title')}
+          </h2>
+          <p className={me.muted}>{tt('loadError')}</p>
+          <p>
+            <Link href={meHref('safety', 'timer')}>{t('sections.safety')}</Link>
+          </p>
+        </section>
+      ) : timer ? (
+        <section id="timer" className={panel} aria-labelledby="me-timer">
+          <h2 id="me-timer" className={card.title}>
+            {tt('title')}
+          </h2>
+          <RunningTimer
+            locale={locale}
+            timer={timer}
+            idPrefix="me-timer"
+            endAction={endTimerFromOverviewAction.bind(null, locale)}
+          />
+        </section>
+      ) : null}
+
       {timerEnded ? (
         <FocusOnMount>
           <Alert tone="success">{tt('ended')}</Alert>
@@ -176,7 +206,7 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
         </Alert>
       )}
 
-      {missing.length > 0 ? (
+      {completeness && missing.length > 0 ? (
         <section className={panel} aria-labelledby="me-complete">
           <h2 id="me-complete" className={card.title}>
             {t('completeTitle')}
@@ -209,30 +239,6 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
               link: (chunks) => <Link href={meHref('verification')}>{chunks}</Link>,
             })}
           </p>
-        </section>
-      ) : null}
-
-      {!timerResult.ok ? (
-        <section id="timer" className={panel} aria-labelledby="me-timer">
-          <h2 id="me-timer" className={card.title}>
-            {tt('title')}
-          </h2>
-          <p className={me.muted}>{tt('loadError')}</p>
-          <p>
-            <Link href={meHref('safety', 'timer')}>{t('sections.safety')}</Link>
-          </p>
-        </section>
-      ) : timer ? (
-        <section id="timer" className={panel} aria-labelledby="me-timer">
-          <h2 id="me-timer" className={card.title}>
-            {tt('title')}
-          </h2>
-          <RunningTimer
-            locale={locale}
-            timer={timer}
-            idPrefix="me-timer"
-            endAction={endTimerFromOverviewAction.bind(null, locale)}
-          />
         </section>
       ) : null}
 

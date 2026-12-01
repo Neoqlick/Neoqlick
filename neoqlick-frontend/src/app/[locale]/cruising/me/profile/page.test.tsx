@@ -32,8 +32,18 @@ vi.mock('@/components/app/LeaveGuard', () => ({
   LeaveGuard: ({ message }: { message: string }) => <i data-leave={message} />,
 }));
 vi.mock('@/components/app/ActionForm', () => ({
-  ActionForm: ({ action, children }: { action: string; children: ReactNode }) => (
-    <form data-action={action}>{children}</form>
+  ActionForm: ({
+    action,
+    leavesPage,
+    children,
+  }: {
+    action: string;
+    leavesPage?: boolean;
+    children: ReactNode;
+  }) => (
+    <form data-action={action} data-leaves-page={leavesPage ? '' : undefined}>
+      {children}
+    </form>
   ),
   FormTextarea: ({ name }: { name: string }) => <textarea name={name} />,
   FormSelect: ({ name }: { name: string }) => <select name={name} aria-label={name} />,
@@ -74,7 +84,12 @@ describe('Cruising /me/profile', () => {
     getCruisingStatus.mockReset();
     getCruisingStatus.mockResolvedValue({ allowed: true, suspended: false, profile });
     getAccountProfile.mockReset();
-    getAccountProfile.mockResolvedValue({ birthYear: 1990, gender: 'MAN', country: 'ES' });
+    getAccountProfile.mockResolvedValue({
+      username: 'ana',
+      birthYear: 1990,
+      gender: 'MAN',
+      country: 'ES',
+    });
   });
 
   it('shows the username, country, age and gender as text, with the account’s link', async () => {
@@ -108,7 +123,12 @@ describe('Cruising /me/profile', () => {
   });
 
   it('says "not set" for what the account does not have, and nothing wrong when it cannot be read', async () => {
-    getAccountProfile.mockResolvedValue({ birthYear: null, gender: null, country: null });
+    getAccountProfile.mockResolvedValue({
+      username: null,
+      birthYear: null,
+      gender: null,
+      country: null,
+    });
     getCruisingStatus.mockResolvedValue({
       allowed: true,
       suspended: false,
@@ -123,5 +143,52 @@ describe('Cruising /me/profile', () => {
     expect(without).toContain('<dd>ana</dd>');
     expect(without).not.toContain('shared.age');
     expect(without).not.toContain('shared.gender');
+  });
+
+  it('takes the username and the country from the account, whatever Cruising’s copy says', async () => {
+    getAccountProfile.mockResolvedValue({
+      username: 'ana_new',
+      birthYear: 1990,
+      gender: null,
+      country: 'FR',
+    });
+    const out = await render();
+    expect(out).toContain('<dd>ana_new</dd>');
+    expect(out).toContain('<dd>Francia</dd>');
+    expect(out).not.toContain('<dd>ana</dd>');
+    expect(out).not.toContain('<dd>España</dd>');
+
+    // The account has no country: Cruising’s copy (España) is not shown in its place.
+    getAccountProfile.mockResolvedValue({
+      username: 'ana',
+      birthYear: 1990,
+      gender: null,
+      country: null,
+    });
+    expect(await render()).not.toContain('<dd>España</dd>');
+  });
+
+  it('with no profile at all (no name in Cruising) shows the account’s username, and a lead that is true', async () => {
+    getCruisingStatus.mockResolvedValue({ allowed: true, suspended: false, profile: null });
+    const out = await render();
+    expect(out).toContain('<dd>ana</dd>');
+    expect(out).toContain('Cruising.me.sectionLeads.profileNoName');
+    expect(out).not.toMatch(/Cruising\.me\.sectionLeads\.profile(?!NoName)/);
+    // The bio form is still there: a member without a name can write it.
+    expect(out).toContain('name="bio"');
+  });
+
+  it('with a profile, leads with the section’s own lead', async () => {
+    const out = await render();
+    expect(out).toContain('Cruising.me.sectionLeads.profile');
+    expect(out).not.toContain('profileNoName');
+  });
+
+  it('marks the tour’s form as one that leaves the page, so the guards ask first', async () => {
+    const out = await render();
+    const tour = out.split('<form').find((form) => form.includes('tour-action'))!;
+    expect(tour).toContain('data-leaves-page');
+    const others = out.split('<form').filter((form) => !form.includes('tour-action'));
+    expect(others.some((form) => form.includes('data-leaves-page'))).toBe(false);
   });
 });

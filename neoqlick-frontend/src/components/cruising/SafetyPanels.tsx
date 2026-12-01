@@ -194,6 +194,7 @@ export async function SafetyPanels({
             )}
             {active < MAX_TRUSTED_CONTACTS ? (
               <ActionForm action={addContactAction.bind(null, locale)} className={adult.form}>
+                <LeaveGuard message={tm('leave')} />
                 <FormInput
                   id="contact-email"
                   name="email"
