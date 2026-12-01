@@ -1243,7 +1243,21 @@ describe('Now: availability and list (e2e)', () => {
       const terms = await person();
       const shared = await person();
       const hidden = await person({ verified: false });
-      for (const who of [kept, badge, gone, inactive, terms, shared]) await on(who);
+      // Swipe's own suspension: with no end, until later, and one that is over.
+      const forever = await person();
+      const until = await person();
+      const over = await person();
+      for (const who of [kept, badge, gone, inactive, terms, shared, forever, until, over])
+        await on(who);
+      for (const [who, suspendedUntil] of [
+        [forever, null],
+        [until, new Date(Date.now() + HOUR)],
+        [over, new Date(Date.now() - HOUR)],
+      ] as const)
+        await prisma.swipeProfile.update({
+          where: { userId: who.id },
+          data: { suspendedAt: new Date(Date.now() - 2 * HOUR), suspendedUntil },
+        });
       await on(hidden, { hiddenAt: new Date(), line: 'kept' });
       await prisma.adultVerification.update({
         where: { userId: badge.id },
@@ -1260,9 +1274,9 @@ describe('Now: availability and list (e2e)', () => {
       });
       await app.get(SwipeNowService).tidy();
       const left = await Promise.all(
-        [kept, badge, gone, inactive, terms, shared, hidden].map(rowsOf),
+        [kept, badge, gone, inactive, terms, shared, hidden, forever, until, over].map(rowsOf),
       );
-      expect(left).toEqual([1, 0, 0, 0, 0, 0, 1]);
+      expect(left).toEqual([1, 0, 0, 0, 0, 0, 1, 0, 0, 1]);
       // Standing back restores nothing.
       await prisma.adultVerification.create({
         data: { userId: gone.id, status: 'APPROVED', sourceApp: 'SWIPE', decidedAt: new Date() },

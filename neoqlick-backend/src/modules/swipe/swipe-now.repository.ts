@@ -364,7 +364,11 @@ export class SwipeNowRepository {
                   OR: [
                     { termsVersion: { not: SWIPE_TERMS_VERSION } },
                     { nickname: null },
-                    { NOT: notSuspended(now) },
+                    // Not `NOT: notSuspended`: with no end date that is NULL in SQL, never true.
+                    {
+                      suspendedAt: { not: null },
+                      OR: [{ suspendedUntil: null }, { suspendedUntil: { gt: now } }],
+                    },
                   ],
                 },
               },

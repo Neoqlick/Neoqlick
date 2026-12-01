@@ -128,6 +128,8 @@ export class SwipeRepository implements AdultAppStore {
    */
   suspendProfile(userId: string, data: Prisma.SwipeProfileUpdateInput): Promise<void> {
     return this.prisma.$transaction(async (tx) => {
+      // The account first, as every transaction of 6.2.1.5: its deletion takes the same rows.
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR KEY SHARE`;
       await tx.swipeProfile.update({ where: { userId }, data });
       await tx.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
     });
