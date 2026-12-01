@@ -158,7 +158,11 @@ describe('AdultSafetyService', () => {
 
     it('writes nothing when an account is gone', async () => {
       t.db.$queryRaw.mockResolvedValue([{ id: 'a' }]);
+      const seen: unknown[] = [];
+      t.events.blocked.subscribe((event) => seen.push(event));
       await expect(t.service.block('a', 'b', 'SWIPE')).rejects.toMatchObject({ status: 404 });
+      // A call or a chat in progress between them still ends.
+      expect(seen).toEqual([{ a: 'a', b: 'b', sourceApp: 'SWIPE' }]);
       for (const app of [t.cruising, t.swipe, t.videochat]) {
         expect(app.applyBlock).not.toHaveBeenCalled();
       }

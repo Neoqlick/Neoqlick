@@ -70,13 +70,16 @@ describe("the 'Safety across Neoqlick's 18+ apps' section", () => {
   });
 
   it.each([
-    ['en', 'the name the blocked person had in each app at that moment'],
-    ['es', 'el nombre que ten\u00eda la persona bloqueada en cada app en ese momento'],
-    ['fr', 'le nom que la personne bloqu\u00e9e avait dans chaque application'],
-    ['de', 'welchen Namen die gesperrte Person in jeder App'],
-    ['it', 'il nome che la persona bloccata aveva in ciascuna app'],
-    ['pt', 'o nome que a pessoa bloqueada tinha em cada app'],
-  ] as const)('says in %s that a block keeps the name the person had', (locale, phrase) => {
-    expect(adultSafetySection('privacy', locale, MAIL)).toContain(phrase);
-  });
+    ['en', 'so that it applies in the three; and the name the blocked person'],
+    ['es', 'para que valga en las tres; y el nombre que tenía la persona bloqueada'],
+    ['fr', "pour qu'il s'applique dans les trois ; et le nom que la personne bloquée"],
+    ['de', 'damit sie in allen dreien gilt; und welchen Namen die gesperrte Person'],
+    ['it', 'perché valga in tutte e tre; e il nome che la persona bloccata'],
+    ['pt', 'para que valha nas três; e o nome que a pessoa bloqueada'],
+  ] as const)(
+    'says in %s that a block applies in the three, and then that it keeps the name',
+    (locale, phrase) => {
+      expect(adultSafetySection('privacy', locale, MAIL)).toContain(phrase);
+    },
+  );
 });

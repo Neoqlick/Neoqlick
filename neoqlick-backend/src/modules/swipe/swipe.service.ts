@@ -1026,7 +1026,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
             : error;
         },
       );
-      await this.safety.block(userId, partnerId, 'SWIPE');
+      await this.blockOrGone(userId, partnerId);
       return;
     }
     const photo = await this.repository.photoOwner(input.photoId as string);
@@ -1038,7 +1038,16 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       if (await this.repository.hasBlocked(userId, photo.ownerId)) return;
       throw new NotFoundException('Person not found');
     }
-    await this.safety.block(userId, photo.ownerId, 'SWIPE');
+    await this.blockOrGone(userId, photo.ownerId);
+  }
+
+  /** The shared block; an account that went meanwhile is the page's own 404, never "Member". */
+  private async blockOrGone(userId: string, otherId: string): Promise<void> {
+    try {
+      await this.safety.block(userId, otherId, 'SWIPE');
+    } catch (error) {
+      throw error instanceof NotFoundException ? new NotFoundException('Person not found') : error;
+    }
   }
 
   /**
