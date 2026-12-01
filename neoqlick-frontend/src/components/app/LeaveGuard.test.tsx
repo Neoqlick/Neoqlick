@@ -162,4 +162,121 @@ describe('LeaveGuard: ask only when there are changes nobody saved', () => {
     expect(input().value).toBe('typed again');
     expect(unload()).toBe(true);
   });
+  describe('a page with two forms (Cruising’s sections), each with a guard', () => {
+    async function renderTwo() {
+      await act(async () => {
+        root.render(
+          <>
+            <ActionForm action={async () => ({ status: 'success' })}>
+              <LeaveGuard message="Unsaved changes. Leave?" />
+              <FormInput name="bio" label="Bio" defaultValue="hello" />
+            </ActionForm>
+            <ActionForm action={async () => ({ status: 'success' })}>
+              <LeaveGuard message="Unsaved changes. Leave?" />
+              <FormInput name="language" label="Language" defaultValue="es" />
+            </ActionForm>
+            <a href="http://localhost:3000/elsewhere">Elsewhere</a>
+          </>,
+        );
+      });
+    }
+    const second = () => container.querySelector<HTMLInputElement>('input[name="language"]')!;
+    async function typeBoth() {
+      await act(async () => {
+        input().value = 'changed';
+        second().value = 'fr';
+      });
+    }
+
+    it('asks once for one click, though both forms have changes', async () => {
+      await renderTwo();
+      await typeBoth();
+      confirm.mockReturnValue(true);
+      expect(clickLink()).toBe(true);
+      expect(confirm).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not ask again, on the tab or on the next link, once the person agreed to leave', async () => {
+      await renderTwo();
+      await typeBoth();
+      confirm.mockReturnValue(true);
+      clickLink();
+      expect(unload()).toBe(false);
+      expect(clickLink()).toBe(true);
+      expect(confirm).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays, asking once, when the person refuses', async () => {
+      await renderTwo();
+      await typeBoth();
+      confirm.mockReturnValue(false);
+      expect(clickLink()).toBe(false);
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(unload()).toBe(true);
+    });
+
+    it('asks when only the second form changed', async () => {
+      await renderTwo();
+      await act(async () => {
+        second().value = 'fr';
+      });
+      confirm.mockReturnValue(false);
+      expect(clickLink()).toBe(false);
+      expect(confirm).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('a form that takes the person to another page (the tour’s "show it again")', () => {
+    async function renderLeaving(leavesPage = true) {
+      await act(async () => {
+        root.render(
+          <>
+            <ActionForm action={async () => ({ status: 'success' })}>
+              <LeaveGuard message="Unsaved changes. Leave?" />
+              <FormInput name="bio" label="Bio" defaultValue="hello" />
+            </ActionForm>
+            <ActionForm action={async () => ({ status: 'success' })} leavesPage={leavesPage}>
+              <button type="submit">Again</button>
+            </ActionForm>
+          </>,
+        );
+      });
+    }
+    const again = () =>
+      [...container.querySelectorAll('button')].find((button) => button.textContent === 'Again')!;
+    /** A click on its button; true when the form would have been sent. */
+    function clickAgain(): boolean {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+      again().dispatchEvent(event);
+      return !event.defaultPrevented;
+    }
+
+    it('does not ask when nothing changed', async () => {
+      await renderLeaving();
+      expect(clickAgain()).toBe(true);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('asks with changes, stops the form if refused and sends it if the person agrees', async () => {
+      await renderLeaving();
+      await type('changed');
+      confirm.mockReturnValue(false);
+      expect(clickAgain()).toBe(false);
+      expect(confirm).toHaveBeenCalledWith('Unsaved changes. Leave?');
+      confirm.mockReturnValue(true);
+      expect(clickAgain()).toBe(true);
+      expect(confirm).toHaveBeenCalledTimes(2);
+      // After a yes the page is as good as left: no second question, not even on the tab.
+      expect(clickAgain()).toBe(true);
+      expect(confirm).toHaveBeenCalledTimes(2);
+      expect(unload()).toBe(false);
+    });
+
+    it('does not ask for a form that stays on the page', async () => {
+      await renderLeaving(false);
+      await type('changed');
+      expect(clickAgain()).toBe(true);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -20,6 +20,11 @@ export type AuthUser = {
   username?: string | null;
   /** Profile photo's file name (`/avatar/<file>`); same sources as `username`. */
   avatar?: string | null;
+  /**
+   * The account's language, as the API stores it (all six); only from `GET /auth/me`. An API
+   * without it leaves it out: the page's language is the best guess then.
+   */
+  locale?: AccountLocale;
 };
 
 export type AuthTokens = {

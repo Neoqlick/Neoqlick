@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { ActionForm, FormCheckbox } from '@/components/app/ActionForm';
 import { LeaveGuard } from '@/components/app/LeaveGuard';
 import { MeShell } from '@/components/app/MeShell';
-import styles from '@/components/swipe/SwipeMe.module.css';
+import styles from '@/components/app/MeSections.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Button } from '@/components/ui/Button';
 import { accountUrl } from '@/lib/account-links';
@@ -38,7 +38,7 @@ export default async function VideochatMePrivacyPage({ params }: PageProps) {
   }
 
   return (
-    <VideochatMeFrame locale={locale} section="privacy">
+    <VideochatMeFrame locale={locale} section="privacy" accepted={status.onboarded}>
       <section className={styles.panel} aria-labelledby="videochat-me-privacy">
         <h2 id="videochat-me-privacy" className={styles.panelTitle}>
           {t('privacy.title')}

@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { ActionForm, FormCheckbox } from '@/components/app/ActionForm';
 import { ChipGroup } from '@/components/app/ChipGroup';
 import { LeaveGuard } from '@/components/app/LeaveGuard';
-import styles from '@/components/swipe/SwipeMe.module.css';
+import styles from '@/components/app/MeSections.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import { accountUrl } from '@/lib/account-links';
@@ -23,7 +23,7 @@ export default async function VideochatMeSearchPage({ params }: PageProps) {
   const tg = await getTranslations({ locale, namespace: 'Videochat.genders' });
 
   return (
-    <VideochatMeFrame locale={locale} section="search">
+    <VideochatMeFrame locale={locale} section="search" accepted={status.onboarded}>
       <section className={styles.panel} aria-labelledby="videochat-me-search">
         <h2 id="videochat-me-search" className={styles.panelTitle}>
           {t('search.title')}

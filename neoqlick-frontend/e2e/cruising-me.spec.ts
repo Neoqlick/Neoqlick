@@ -18,7 +18,7 @@ test.afterAll(async () => {
 });
 
 const SECTIONS = [
-  ['profile', 'Perfil'],
+  ['profile', 'Editar perfil'],
   ['media', 'Fotos y vídeos'],
   ['verification', 'Verificación'],
   ['notifications', 'Notificaciones'],
@@ -87,7 +87,7 @@ test('the overview, a page per section, the old anchors and the forms', async ({
   await expect(timer).toContainText('Tu temporizador termina');
   await expect(timer.getByRole('button', { name: /Estoy bien/ })).toBeVisible();
   // Every section is a visible link there: the fallback for the old anchors.
-  const sectionList = plain.getByRole('region', { name: 'Tus secciones' });
+  const sectionList = plain.getByRole('region', { name: 'Tus ajustes' });
   for (const [section, label] of SECTIONS) {
     await expect(sectionList.getByRole('link', { name: label })).toHaveAttribute(
       'href',
@@ -101,18 +101,41 @@ test('the overview, a page per section, the old anchors and the forms', async ({
   await expect(page.locator('section#timer')).toBeVisible();
   await expect(page).toHaveURL(/\/es\/me#timer$/);
 
-  // The overview: how others see me, what's missing, the sub-navigation.
+  // The overview (the shell of the other apps): my card with Edit and "See my profile", what is
+  // missing (the country is the account's: its link goes there), the badge offered apart, and the
+  // sections with the state of each. It has no sub-navigation of its own.
   await expect(page.getByRole('heading', { level: 1, name: 'Mi perfil' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Cómo te ven los demás' })).toBeVisible();
-  const complete = page.getByRole('region', { name: 'Perfil completado' });
+  const card = page.getByRole('region', { name: 'Cómo te ven los demás' });
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('link', { name: 'Editar' })).toHaveAttribute(
+    'href',
+    '/es/me/profile',
+  );
+  await expect(card.getByRole('link', { name: 'Ver mi perfil' })).toBeVisible();
+  const complete = page.getByRole('region', { name: 'Completa tu perfil' });
   await expect(complete.getByRole('link', { name: 'Una foto' })).toHaveAttribute(
     'href',
     '/es/me/media',
   );
-  const nav = page.getByRole('navigation', { name: 'Secciones del perfil' });
-  await expect(nav.getByRole('link', { name: 'Resumen' })).toHaveAttribute('aria-current', 'page');
+  // The country is the account's: its link leaves for the account's host.
+  await expect(complete.getByRole('link', { name: 'Tu país' })).toHaveAttribute(
+    'href',
+    /^https?:\/\/account\.[^/]+\/es\/profile$/,
+  );
+  await expect(complete.getByText('La verificación')).toHaveCount(0);
+  await expect(
+    page.getByRole('region', { name: 'Insignia de verificado (opcional)' }),
+  ).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Secciones del perfil' })).toHaveCount(0);
 
-  // One page per section: its own title, the same sub-navigation, the page marked.
+  // One page per section: its own title, the sections' list at the left (the way home first and
+  // not current), the page marked.
+  await page.goto('/es/me/profile');
+  const nav = page.getByRole('navigation', { name: 'Secciones del perfil' });
+  await expect(nav.getByRole('link', { name: 'Resumen' })).not.toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   for (const [section, label] of SECTIONS) {
     await nav.getByRole('link', { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/es/me/${section}$`));
@@ -123,6 +146,14 @@ test('the overview, a page per section, the old anchors and the forms', async ({
     );
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
   }
+
+  // Profile: the account's facts are text with a link, and the country is not a field.
+  await page.goto('/es/me/profile');
+  await expect(
+    page.getByRole('region', { name: 'De tu cuenta' }).getByText(nickname),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: /Cámbialos en tu cuenta/ })).toBeVisible();
+  await expect(page.getByLabel('País')).toHaveCount(0);
 
   // The anchors of the old single page lead to their content.
   await page.goto('/es/me/privacy');

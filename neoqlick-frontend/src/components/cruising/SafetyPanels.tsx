@@ -6,6 +6,7 @@ import {
 } from '@/app/[locale]/cruising/safety-actions';
 import adult from '@/components/adult/adult.module.css';
 import { ActionForm, FormCheckbox, FormInput, FormSelect } from '@/components/app/ActionForm';
+import { LeaveGuard } from '@/components/app/LeaveGuard';
 import { Alert } from '@/components/ui/Alert';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
@@ -45,6 +46,7 @@ export async function SafetyPanels({
   const tc = await getTranslations({ locale, namespace: 'CruisingSafety.contacts' });
   const tt = await getTranslations({ locale, namespace: 'CruisingSafety.timer' });
   const th = await getTranslations({ locale, namespace: 'CruisingHealth' });
+  const tm = await getTranslations({ locale, namespace: 'Cruising.me' });
   const [contacts, health] = await Promise.all([
     part === 'safety'
       ? listTrustedContacts().catch((): TrustedContact[] | null => null)
@@ -69,6 +71,7 @@ export async function SafetyPanels({
             action={saveHealthAction.bind(null, locale, health.enabled)}
             className={adult.form}
           >
+            <LeaveGuard message={tm('leave')} />
             <FormCheckbox
               id="health-enabled"
               name="enabled"
@@ -191,6 +194,7 @@ export async function SafetyPanels({
             )}
             {active < MAX_TRUSTED_CONTACTS ? (
               <ActionForm action={addContactAction.bind(null, locale)} className={adult.form}>
+                <LeaveGuard message={tm('leave')} />
                 <FormInput
                   id="contact-email"
                   name="email"

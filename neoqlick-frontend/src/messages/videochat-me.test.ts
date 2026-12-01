@@ -85,6 +85,17 @@ describe('Videochat’s “My profile” texts, English and Spanish', () => {
     expect(es.Videochat.me.save.tryLater).toMatch(/unos minutos/);
   });
 
+  it('tells a member who has not accepted the current rules, with the way to the entry', () => {
+    for (const { me } of [en.Videochat, es.Videochat]) {
+      expect(needs(me.rulesNotice)).toContain(`${TYPE.tag}:link`);
+      expect(me.notifications.afterAccepting.trim()).not.toBe('');
+    }
+    expect(en.Videochat.me.rulesNotice).toMatch(/not accepted the current rules/);
+    expect(es.Videochat.me.rulesNotice).toMatch(/aceptado las normas actuales/);
+    expect(en.Videochat.me.notifications.afterAccepting).toMatch(/starts once you accept/);
+    expect(es.Videochat.me.notifications.afterAccepting).toMatch(/empieza cuando aceptes/);
+  });
+
   it('calls the menu entry “My profile”, and has no text of the old page left', () => {
     expect(en.Videochat.meLink).toBe('My profile');
     expect(es.Videochat.meLink).toBe('Mi perfil');

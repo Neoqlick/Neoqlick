@@ -87,18 +87,19 @@ describe('the pages of /me', () => {
 });
 
 describe('the frame of /me', () => {
-  const frame = async (nickname: string | null, section?: 'safety') =>
+  const frame = async (nickname: string | null, section?: 'safety', aside?: React.ReactNode) =>
     renderToStaticMarkup(
       await MeFrame({
         locale: 'es',
         status: status(nickname),
         section,
         title: 'Title',
+        aside,
         children: <p>content</p>,
       }),
     );
 
-  it('links the overview and every section, marking the page the person is on', async () => {
+  it('links the way home first and then every section, marking the page the person is on', async () => {
     const out = await frame('ana', 'safety');
     for (const path of [
       '/cruising/me',
@@ -106,17 +107,32 @@ describe('the frame of /me', () => {
     ]) {
       expect(out).toContain(`href="${path}"`);
     }
+    // The way home is the first link (phones show only that one) and is not "current".
+    expect(out.indexOf('href="/cruising/me"')).toBeLessThan(
+      out.indexOf('href="/cruising/me/profile"'),
+    );
     expect(out.match(/aria-current="page"/g)).toHaveLength(1);
     expect(out).toMatch(/<a href="\/cruising\/me\/safety" [^>]*aria-current="page"/);
     expect(out).toContain('<h1');
   });
 
-  it('marks the overview on its own page', async () => {
-    expect(await frame('ana')).toMatch(/<a href="\/cruising\/me" [^>]*aria-current="page"/);
+  it('has no sections list on the overview: it lists them itself, beside the card', async () => {
+    const out = await frame('ana', undefined, <p>the card</p>);
+    expect(out).not.toContain('<nav');
+    expect(out).toContain('the card');
+    // The card comes before the content, as on phones.
+    expect(out.indexOf('the card')).toBeLessThan(out.indexOf('content'));
+  });
+
+  it('is the shell the other apps use: the page, the side column and the content', async () => {
+    const out = await frame('ana', 'safety');
+    expect(out).toMatch(/_layout_/);
+    expect(out).toMatch(/_side_/);
+    expect(out).toMatch(/_content_/);
   });
 
   it('leaves out the sections that need a username before there is one', async () => {
-    const out = await frame(null);
+    const out = await frame(null, 'safety');
     expect(out).not.toContain('/cruising/me/media');
     expect(out).not.toContain('/cruising/me/verification');
     expect(out).toContain('/cruising/me/safety');

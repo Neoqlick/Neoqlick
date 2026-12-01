@@ -399,6 +399,20 @@ describe('Videochat, My profile: the home', () => {
     expect(await page(PrivacyPage as Page)).toContain('data-action="privacy"');
   });
 
+  it('tells a member who has not accepted the current rules, with the way to the entry', async () => {
+    state.onboarded = false;
+    const out = await home();
+    expect(out).toContain('Videochat.me.rulesNotice');
+    expect(out).toMatch(/Videochat\.me\.rulesNotice <a href="\/videochat\/room"[^>]*>link</);
+    // The notice is a polite status, not an error: the page works.
+    expect(out).toMatch(/role="status">Videochat\.me\.rulesNotice/);
+  });
+
+  it('says nothing of the rules to a member who accepted them', async () => {
+    state.onboarded = true;
+    expect(await home()).not.toContain('Videochat.me.rulesNotice');
+  });
+
   it('never carries an ad', async () => {
     expect(await home()).not.toMatch(/exoclick|data-zone|adzone/i);
   });
@@ -543,6 +557,34 @@ describe('Videochat, My profile: the sections', () => {
     expect(out).toContain('Videochat.me.notifications.unavailable');
     expect(out).not.toContain('data-push');
     expect(out).not.toContain('<form');
+  });
+
+  it.each([
+    ['profile', ProfilePage],
+    ['search', SearchPage],
+    ['privacy', PrivacyPage],
+    ['notifications', NotificationsPage],
+    ['verification', VerificationPage],
+    ['blocked', BlockedPage],
+  ] as const)(
+    '%s: the notice of the rules only for who has not accepted them',
+    async (_id, Component) => {
+      state.onboarded = false;
+      expect(await page(Component as Page)).toMatch(
+        /Videochat\.me\.rulesNotice <a href="\/videochat\/room"/,
+      );
+      state.onboarded = true;
+      expect(await page(Component as Page)).not.toContain('Videochat.me.rulesNotice');
+    },
+  );
+
+  it('Notifications: push and peak alerts say that they start after accepting the rules', async () => {
+    state.onboarded = false;
+    let out = await page(NotificationsPage as Page);
+    expect(out.match(/Videochat\.me\.notifications\.afterAccepting/g)).toHaveLength(2);
+    state.onboarded = true;
+    out = await page(NotificationsPage as Page);
+    expect(out).not.toContain('Videochat.me.notifications.afterAccepting');
   });
 
   it('Verification: the state, the note only when rejected, and the form only for none or rejected', async () => {

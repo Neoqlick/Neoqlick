@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { ActionForm, FormSelect } from '@/components/app/ActionForm';
 import { ChipGroup } from '@/components/app/ChipGroup';
 import { LeaveGuard } from '@/components/app/LeaveGuard';
-import styles from '@/components/swipe/SwipeMe.module.css';
+import styles from '@/components/app/MeSections.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { accountUrl } from '@/lib/account-links';
 import { getAccountProfile } from '@/lib/api/auth';
@@ -32,7 +32,7 @@ export default async function VideochatMeProfilePage({ params }: PageProps) {
   const option = (value: Interest) => ({ value, label: ti(value) });
 
   return (
-    <VideochatMeFrame locale={locale} section="profile">
+    <VideochatMeFrame locale={locale} section="profile" accepted={status.onboarded}>
       <section className={styles.panel} aria-labelledby="videochat-me-details">
         <h2 id="videochat-me-details" className={styles.panelTitle}>
           {t('profile.title')}
