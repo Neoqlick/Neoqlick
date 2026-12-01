@@ -93,6 +93,21 @@ describe('CaseCopies', () => {
     expect(out).toContain('REF2');
     expect(out).toContain('AdminSwipe.copies.noNickname');
   });
+  it('marks a copy its owner deleted, and does not link to one that has no file', () => {
+    const out = html(
+      <CaseCopies
+        locale="en"
+        copies={[
+          { ...copies[0]!, deletedAt: '2026-12-01T00:00:00Z' },
+          { ...copies[1]!, status: 'REJECTED' },
+        ]}
+      />,
+    );
+    expect(out).toContain('AdminSwipe.marks.deleted');
+    expect(out).toContain('img/photo/c1');
+    expect(out).not.toContain('img/photo/c2');
+    expect(out).toContain('REF2');
+  });
   it('shows nothing without copies or from an old API', () => {
     expect(html(<CaseCopies locale="en" copies={[]} />)).toBe('');
     expect(html(<CaseCopies locale="en" copies={undefined} />)).toBe('');

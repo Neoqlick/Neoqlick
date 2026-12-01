@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import en from '@/messages/en.json';
 import es from '@/messages/es.json';
-import { canPublishPhoto, photoConflict } from './swipe-admin';
+import { canPublishPhoto, comparesWithVerification, photoConflict } from './swipe-admin';
+
+describe('comparesWithVerification', () => {
+  it('only where seeing whether it is the same person helps', () => {
+    for (const reason of ['MINOR', 'NON_CONSENSUAL', 'STOLEN'])
+      expect(comparesWithVerification(reason)).toBe(true);
+    for (const reason of ['ILLEGAL', 'HARASSMENT', 'SPAM', 'OTHER'])
+      expect(comparesWithVerification(reason)).toBe(false);
+  });
+});
 
 describe('canPublishPhoto', () => {
   it('offers Publish on a hidden or pending photo', () => {

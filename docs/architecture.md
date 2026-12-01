@@ -338,8 +338,8 @@ Adults share intimate photos of themselves; others swipe them (right likes, left
   | Report MINOR · NON_CONSENSUAL · STOLEN | HIDDEN + case (group too, not for STOLEN) | case added | case added | 404 | 404 |
   | Report of another reason | case added | case added | case added | 404 | 404 |
   | Removal request by reference | HIDDEN + case (group too for MINOR · NON_CONSENSUAL) | case added | case added | linked only | linked only |
-  | Dismiss a case that hides, or close a request, nothing else holds it | nothing | LIVE (PENDING if never approved), group too when of the group's kind | stays | stays | row and file deleted if it would have been restored, else stays; a row the job rejected is deleted |
-  | Dismiss a case that never hid (SPAM, HARASSMENT, ILLEGAL, OTHER) | nothing | stays | stays | stays | stays |
+  | Dismiss a case that hides, or close a request, nothing else holds it | nothing | LIVE (PENDING if never approved), group too when of the group's kind | stays | stays | row and file (or the row the job rejected) deleted if the team does not hold it and no case of any kind is left open about it, else stays |
+  | Dismiss a case that never hid (SPAM, HARASSMENT, ILLEGAL, OTHER) | nothing | stays | stays | stays | same as above, the photo itself only (also when a MINOR report went with its author) |
   | Same, another case that hides open (or one of the group's kind on a copy) | nothing | stays | stays | stays | stays |
   | Action with removal (block: the image too) | REJECTED, file gone, owner told; its HIDDEN copies become `hiddenByTeam`, and with block its PENDING and LIVE copies are hidden and held too | same | same | stays | REJECTED kept, file gone |
   | Action without removal | stays | stays, `hiddenByTeam` true, group too | stays | stays | REJECTED kept, file gone |
@@ -351,7 +351,7 @@ Adults share intimate photos of themselves; others swipe them (right likes, left
   | Same image uploaded by its owner | accepted | refused (as a blocked image) | refused | refused | refused |
   | Same image uploaded by another | accepted | refused while the case is MINOR · NON_CONSENSUAL; STOLEN: accepted | accepted | accepted | as its status |
   | Owner's account deleted | everything goes (cascade; files within 6 h) | | | | |
-  | Reporter's account deleted | its reports go; a photo they hid stays HIDDEN until the team publishes it (a later SPAM dismissed does not bring it back) | | | | waits for the job |
+  | Reporter's account deleted | its reports go; a photo they hid stays HIDDEN until the team publishes it (a later SPAM dismissed does not bring it back; a later STOLEN dismissed or a request closed does, because a person looked at it) | | | | waits for the job |
   | Job, every 6 h | | | | | over 30 days: the file goes (the case open or not) and the row becomes REJECTED with its hash; if a case that hides is then dismissed, the row is deleted |
 
   A deleted photo kept is seen by the team only (never by the owner, the deck, the album, the file route, the export's list) and never restored or published; it is the file that is kept at most 30 days. Its copies by other people are listed in the case (`copies`, up to 20, with their `deletedAt`).

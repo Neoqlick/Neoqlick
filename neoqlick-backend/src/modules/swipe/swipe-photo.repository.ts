@@ -135,7 +135,16 @@ async function rejectRow(
   byId: string | null,
   now: Date,
 ): Promise<string | null> {
-  if (photo.status === 'REJECTED') return null;
+  if (photo.status === 'REJECTED') {
+    // The job ended its file already: a person's decision makes the row one that stays.
+    if (byId && photo.rejectReason === KEPT_REJECT_REASON) {
+      await tx.swipePhoto.update({
+        where: { id: photo.id },
+        data: { rejectReason: reason, reviewedById: byId, reviewedAt: now },
+      });
+    }
+    return null;
+  }
   await tx.swipePhoto.update({
     where: { id: photo.id },
     data: {
@@ -147,9 +156,12 @@ async function rejectRow(
   return photo.storageKey;
 }
 
-/** A case that hides is open about the photo, or the group's kind is about one of its copies. */
+/**
+ * A case is open about the photo (one that hides; `any` kind for a photo its owner deleted, which is
+ * only kept for them), or the group's kind is about one of its copies.
+ */
 async function heldByCase(tx: Db, photo: SwipePhoto): Promise<boolean> {
-  if (await hasOpenCase(tx, [photo.id], 'hiding')) return true;
+  if (await hasOpenCase(tx, [photo.id], photo.deletedAt ? 'any' : 'hiding')) return true;
   const copies = await copiesOf(tx, photo);
   return hasOpenCase(
     tx,
@@ -163,7 +175,8 @@ async function heldByCase(tx: Db, photo: SwipePhoto): Promise<boolean> {
  * the group's kind, its copies) comes back to what it earned, LIVE if a person approved it and
  * PENDING otherwise, unless the team holds it or another case that hides still does. A photo its
  * owner deleted goes for good instead, and so does the row a rejection left after its 30 days.
- * A case that never hid (SPAM, HARASSMENT, ILLEGAL, OTHER) brings nothing back.
+ * A case that never hid (SPAM, HARASSMENT, ILLEGAL, OTHER) brings nothing back, and lets go of the
+ * photo itself when its owner deleted it and nothing else is left to decide.
  */
 async function restore(
   tx: Db,
@@ -171,9 +184,9 @@ async function restore(
   settled: Settled,
   closed: { hiding: boolean; group: boolean },
 ): Promise<void> {
-  if (!closed.hiding) return;
-  const people = closed.group ? [photo, ...(await copiesOf(tx, photo))] : [photo];
+  const people = closed.hiding && closed.group ? [photo, ...(await copiesOf(tx, photo))] : [photo];
   for (const one of people) {
+    if (!closed.hiding && !one.deletedAt) continue;
     const kept30 =
       one.status === 'REJECTED' && !!one.deletedAt && one.rejectReason === KEPT_REJECT_REASON;
     const comesBack = one.status === 'HIDDEN' && !one.hiddenByTeam;
