@@ -37,7 +37,6 @@ export default async function VideochatMeNotificationsPage({ params }: PageProps
               <input type="hidden" name="locale" value={locale} />
               <LeaveGuard message={t('leave')} />
               <FormCheckbox
-                className={styles.check}
                 name="peakAlerts"
                 label={tp('peak')}
                 hint={`${tp('peakHint')} ${t('notifications.peakDevices')}`}

@@ -47,7 +47,6 @@ export default async function VideochatMePrivacyPage({ params }: PageProps) {
           <input type="hidden" name="locale" value={locale} />
           <LeaveGuard message={t('leave')} />
           <FormCheckbox
-            className={styles.check}
             name="showName"
             label={t('privacy.showName')}
             hint={
