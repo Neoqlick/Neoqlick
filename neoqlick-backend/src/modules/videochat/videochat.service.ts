@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   HttpException,
@@ -7,6 +8,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import type { VideochatProfile } from '../../generated/prisma/client.js';
@@ -24,6 +26,7 @@ import { isSeriousCategory, mostSerious, type SuspensionCategory } from '../adul
 import { WindowLimiter, type MatchPrefs } from './matchmaker.js';
 import { addDays, madridDay } from './videochat-stats.service.js';
 import { appealResolvedEmail, minorReportEmail } from './videochat-emails.js';
+import { planSettingsPatch } from './videochat-profile.rules.js';
 import { VideochatRepository, type ReportHistory } from './videochat.repository.js';
 import {
   suspensionEnd,
@@ -35,6 +38,7 @@ import {
   type ReportReason,
   type SuspensionDuration,
   type VideochatSettings,
+  type VideochatSettingsPatch,
   type VideochatSettingsView,
 } from './videochat.schemas.js';
 
@@ -356,6 +360,26 @@ export class VideochatService {
       }),
     );
     return saved;
+  }
+
+  /**
+   * `PATCH /videochat/profile` (6.1): one section, additive. The rules between fields and the
+   * username (for `showName`) are read in the transaction that writes only what changes. The gate
+   * is the profile's existence, as `PUT`'s; no field here is a filter of Now.
+   */
+  async patchSettings(
+    userId: string,
+    input: VideochatSettingsPatch,
+  ): Promise<VideochatSettingsView> {
+    const saved = await this.repository.patchSettings(userId, async (row, username) => {
+      if (!row) throw new ConflictException('Confirm your age and accept the rules first');
+      const plan = planSettingsPatch(row, input, username);
+      if ('problem' in plan) throw new BadRequestException({ errors: [plan.problem] });
+      if ('noUsername' in plan) throw new ConflictException('Your account has no username yet');
+      return plan.data;
+    });
+    if ('gone' in saved) throw new UnauthorizedException('Account not available');
+    return settingsOf(saved.profile);
   }
 
   /** A suspended person asks the team to lift it; one appeal per suspension. */

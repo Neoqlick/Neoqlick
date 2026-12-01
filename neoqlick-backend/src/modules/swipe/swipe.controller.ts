@@ -32,6 +32,7 @@ import {
   PEOPLE_PER_DAY,
   PEOPLE_PER_MINUTE,
   photoUpdateSchema,
+  profilePatchSchema,
   profileSchema,
   pushSubscriptionSchema,
   pushUnsubscribeSchema,
@@ -49,6 +50,7 @@ import {
   type PushUnsubscribeInput,
   type ReportInput,
   type SwipeProfileInput,
+  type SwipeProfilePatch,
   type TakedownInput,
   type UploadFields,
   type UsernameParam,
@@ -160,6 +162,16 @@ export class SwipeController {
     return { ...status, social };
   }
 
+  /**
+   * My own page as others see it (6.2): what the home draws its card from. It has no limits of
+   * the people's route and never counts a miss; an error leaves the home without the card.
+   */
+  @Get('me/card')
+  @Header('Cache-Control', 'no-store, private')
+  myCard(@CurrentUser() user: AuthUser): Promise<PersonView> {
+    return this.swipe.myCard(user.id);
+  }
+
   /** Confirms 18+ (the date of birth is checked, not stored) and accepts the rules. */
   @Put('me')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -177,6 +189,16 @@ export class SwipeController {
     @Body({ schema: profileSchema }) body: SwipeProfileInput,
   ): Promise<SwipeStatus> {
     return this.swipe.saveProfile(user.id, body);
+  }
+
+  /** One section of the profile, additive: absent is unchanged (6.2). */
+  @Patch('profile')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  patchProfile(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: profilePatchSchema }) body: SwipeProfilePatch,
+  ): Promise<SwipeStatus> {
+    return this.swipe.patchProfile(user.id, body);
   }
 
   /** The verification photo (holding a paper with the nickname and the date). */
