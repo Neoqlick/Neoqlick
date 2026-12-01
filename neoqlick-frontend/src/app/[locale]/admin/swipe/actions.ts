@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import { failedState } from '@/lib/actions';
+import { isApiError } from '@/lib/api/errors';
 import {
   actOnSwipeReport,
   approveSwipePhoto,
@@ -16,15 +17,22 @@ import {
   type SwipeSuspension,
 } from '@/lib/api/swipe';
 import type { FormState } from '@/lib/forms';
+import { photoConflict } from '@/lib/swipe-admin';
 
 async function run(
   locale: AppLocale,
   formData: FormData,
   call: () => Promise<unknown>,
+  /** A 409 is one of the photo decisions' own refusals: each has its plain text. */
+  conflicts = false,
 ): Promise<FormState> {
   try {
     await call();
   } catch (error) {
+    if (conflicts && isApiError(error) && error.status === 409) {
+      const t = await getTranslations({ locale, namespace: 'AdminSwipe.conflicts' });
+      return { status: 'error', message: t(photoConflict(error.code)) };
+    }
     return failedState(error, locale, formData);
   }
   revalidatePath(`/${locale}/admin/swipe`);
@@ -48,12 +56,15 @@ export async function photoAction(
   formData: FormData,
 ): Promise<FormState> {
   const decision = formData.get('decision');
-  if (decision === 'approve') return run(locale, formData, () => approveSwipePhoto(photoId));
-  if (decision === 'hide') return run(locale, formData, () => hideSwipePhoto(photoId));
+  if (decision === 'approve') return run(locale, formData, () => approveSwipePhoto(photoId), true);
+  if (decision === 'hide') return run(locale, formData, () => hideSwipePhoto(photoId), true);
   const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
   const reason = text(formData, 'reason') ?? t('defaultRejectReason');
-  return run(locale, formData, () =>
-    rejectSwipePhoto(photoId, reason.slice(0, 300), formData.get('block') === 'on'),
+  return run(
+    locale,
+    formData,
+    () => rejectSwipePhoto(photoId, reason.slice(0, 300), formData.get('block') === 'on'),
+    true,
   );
 }
 

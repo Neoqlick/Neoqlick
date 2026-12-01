@@ -114,7 +114,7 @@ Las fotos íntimas y lo que indicas sobre a quién quieres ver revelan aspectos 
 - **Cuenta:** nombre, correo, contraseña (cifrada) e idioma, para darte acceso (artículo 6.1.b).
 - **Edad:** das tu fecha de nacimiento una sola vez, al crear tu cuenta de Neoqlick (y puedes corregirla en el perfil de tu cuenta), pero **solo guardamos el año**, para el filtro de edad. Las cuentas anteriores a este cambio la dan una vez, en la página para completar la cuenta.
 - **Perfil:** nombre de usuario, género y país (opcional), que pertenecen a tu cuenta de Neoqlick y son los mismos en Cruising, Swipe y Videochat; y, en Swipe, a quién quieres ver, intereses, una frase y tus filtros y preferencias.
-- **Foto de verificación:** solo para comprobar que eres tú y que eres adulto; solo la ve el equipo. Si se aprueba, se guarda en privado mientras la verificación siga vigente (y la usamos para comparar las fotos nuevas que subes) y se borra cuando se retira o se pierde, se sustituye o borras tu cuenta; la verificación se comparte con las otras apps +18 de Neoqlick.
+- **Foto de verificación:** solo para comprobar que eres tú y que eres adulto; solo la ve el equipo. Si se aprueba, se guarda en privado mientras la verificación siga vigente (y la usamos para comparar las fotos nuevas que subes y las denunciadas) y se borra cuando se retira o se pierde, se sustituye o borras tu cuenta; la verificación se comparte con las otras apps +18 de Neoqlick.
 - **Fotos:** las guardamos sin metadatos (sin datos de la cámara ni ubicación), con una marca de agua, y una huella para impedir que una foto retirada se vuelva a subir.
 - **Actividad:** a qué personas das «me gusta» o «me encanta» y a cuáles pasas, los matches, los mensajes, las denuncias y las solicitudes de retirada.
 - **Avisos:** si los activas, la suscripción de tu dispositivo para las notificaciones.
@@ -130,7 +130,7 @@ Tus fotos publicadas las ven otros miembros adultos de Swipe, con tu nombre de u
 
 ## Cuánto tiempo los guardamos
 
-Mientras tengas la cuenta. Las fotos que borras y las rechazadas se eliminan del servidor en menos de 6 horas; la verificación rechazada, al momento, y la aprobada, cuando se retira o se pierde, se sustituye o borras tu cuenta. Al terminar un match se borra su chat. Al borrar tu cuenta se borra todo (los archivos, en menos de 6 horas), salvo la huella de las fotos retiradas por infringir las normas, que guardamos para que no vuelvan a subirse. Las copias de seguridad se eliminan a los 14 días.
+Mientras tengas la cuenta. Las fotos que borras y las rechazadas se eliminan del servidor en menos de 6 horas, salvo una foto oculta o con una denuncia o solicitud de retirada abierta: solo la ve el equipo hasta que se decide, y 30 días como máximo; si a los 30 días no se ha decidido, o se decide retirarla, queda su huella (no la foto) mientras tengas la cuenta; la verificación rechazada, al momento, y la aprobada, cuando se retira o se pierde, se sustituye o borras tu cuenta. Al terminar un match se borra su chat. Al borrar tu cuenta se borra todo (los archivos, en menos de 6 horas), salvo la huella de las fotos retiradas por infringir las normas, que guardamos para que no vuelvan a subirse. Las copias de seguridad se eliminan a los 14 días.
 
 ## Tus derechos
 
@@ -153,7 +153,7 @@ Intimate photos and what you say about whom you want to see reveal your **sex li
 - **Account:** name, email, password (hashed) and language, to give you access (article 6.1.b).
 - **Age:** you give your date of birth once, when you create your Neoqlick account (and can correct it in your account’s profile), but **we only keep the year**, for the age filter. Accounts created before this change give it once, on the account’s completion page.
 - **Profile:** username, gender and country (optional), which belong to your Neoqlick account and are the same in Cruising, Swipe and Videochat; and, in Swipe, whom you want to see, interests, a sentence and your filters and preferences.
-- **Verification photo:** only to check that it is you and that you are an adult; only the team sees it. If approved, it is kept privately while the verification stands (and we use it to compare the new photos you upload) and deleted when it is withdrawn or lost, replaced or when you delete your account; the verification is shared with Neoqlick's other 18+ apps.
+- **Verification photo:** only to check that it is you and that you are an adult; only the team sees it. If approved, it is kept privately while the verification stands (and we use it to compare the new photos you upload and reported ones) and deleted when it is withdrawn or lost, replaced or when you delete your account; the verification is shared with Neoqlick's other 18+ apps.
 - **Photos:** stored without metadata (no camera data or location), with a watermark, and a fingerprint so a removed photo can't be uploaded again.
 - **Activity:** the people you like, love or pass, matches, messages, reports and removal requests.
 - **Notifications:** if you turn them on, your device's subscription.
@@ -169,7 +169,7 @@ Your published photos are seen by other adult Swipe members, with your username,
 
 ## How long we keep it
 
-While you have the account. Photos you delete and rejected ones are erased from the server within 6 hours; a rejected verification, at once, and an approved one when it is withdrawn or lost, replaced or when you delete your account. Ending a match deletes its chat. Deleting your account deletes everything (files within 6 hours), except the fingerprint of photos removed for breaking the rules, kept so they can't be uploaded again. Backups are deleted after 14 days.
+While you have the account. Photos you delete and rejected ones are erased from the server within 6 hours, except a photo that is hidden or has an open report or removal request: only the team sees it until that is decided, and for 30 days at most; if it is not decided in 30 days, or it is decided to remove it, its fingerprint (not the photo) stays while you have the account; a rejected verification, at once, and an approved one when it is withdrawn or lost, replaced or when you delete your account. Ending a match deletes its chat. Deleting your account deletes everything (files within 6 hours), except the fingerprint of photos removed for breaking the rules, kept so they can't be uploaded again. Backups are deleted after 14 days.
 
 ## Your rights
 

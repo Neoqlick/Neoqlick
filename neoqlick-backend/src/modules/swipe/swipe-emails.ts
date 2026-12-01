@@ -2,35 +2,79 @@ import type { ApiLocale } from '../../common/schemas/common.schemas.js';
 import { renderEmail } from '../mail/email-layout.js';
 import type { MailMessage } from '../mail/mail.service.js';
 
+/** What the team is told first, by kind: a photo reported for a reason that hides it at once, or a removal request. */
+export type SwipeAlertKind =
+  'minor-report' | 'non-consensual-report' | 'stolen-report' | 'takedown';
+
+const ALERT_COPY: Record<
+  SwipeAlertKind,
+  { title: string; preheader: string; intro: string[]; chatIntro?: string[] }
+> = {
+  'minor-report': {
+    title: 'Swipe: possible minor reported',
+    preheader: 'Review it first: a photo was reported as showing someone who may be under 18.',
+    intro: [
+      'A photo in Swipe was reported as showing someone who may be under 18. It is hidden already.',
+      'Review the report and remove the photo and suspend the account if it is confirmed.',
+    ],
+    chatIntro: [
+      'A chat in Swipe was reported as involving someone who may be under 18. No photo is hidden: the chat is in the report.',
+      'Review the report and suspend the account if it is confirmed.',
+    ],
+  },
+  'non-consensual-report': {
+    title: 'Swipe: photo reported as non-consensual',
+    preheader: 'Review it first: a photo was reported as shared without consent.',
+    intro: [
+      'A photo in Swipe was reported as shared without the consent of the person in it. It is hidden already.',
+      'Review the report and remove the photo, block its image and suspend the account if it is confirmed.',
+    ],
+    chatIntro: [
+      'A chat in Swipe was reported as involving content shared without consent. No photo is hidden: the chat is in the report.',
+      'Review the report and suspend the account if it is confirmed.',
+    ],
+  },
+  'stolen-report': {
+    title: 'Swipe: photo reported as stolen',
+    preheader: 'Review it first: a photo was reported as belonging to someone else.',
+    intro: [
+      "A photo in Swipe was reported as not being the uploader's own. It is hidden already.",
+      'Compare it with the verification photo shown next to the report and act if it is confirmed.',
+    ],
+    chatIntro: [
+      "A chat in Swipe was reported for using someone else's photos. No photo is hidden: the chat is in the report.",
+      'Review the report and act if it is confirmed.',
+    ],
+  },
+  takedown: {
+    title: 'Swipe: removal request',
+    preheader: 'Someone asked to remove a photo. It is hidden until you review it.',
+    intro: [
+      'Someone asked to remove a photo from Swipe. When the reference matched a photo, it is hidden already.',
+      'Answer within 24 hours.',
+    ],
+  },
+};
+
 /** Alert for the team: a report or removal request that needs a look first. No personal data. */
 export function swipeAlertEmail(
   to: string,
-  kind: 'minor-report' | 'takedown',
+  kind: SwipeAlertKind,
   id: string,
   siteUrl: string,
+  about: 'photo' | 'chat' = 'photo',
 ): MailMessage {
-  const minor = kind === 'minor-report';
-  const title = minor ? 'Swipe: possible minor reported' : 'Swipe: removal request';
+  const copy = ALERT_COPY[kind];
   return {
     to,
-    subject: title,
+    subject: copy.title,
     ...renderEmail(
       {
         locale: 'en',
-        preheader: minor
-          ? 'Review it first: a photo was reported as showing someone who may be under 18.'
-          : 'Someone asked to remove a photo. It is hidden until you review it.',
-        title,
-        intro: minor
-          ? [
-              'A photo in Swipe was reported as showing someone who may be under 18. It is hidden already.',
-              'Review the report and remove the photo and suspend the account if it is confirmed.',
-            ]
-          : [
-              'Someone asked to remove a photo from Swipe. When the reference matched a photo, it is hidden already.',
-              'Answer within 24 hours.',
-            ],
-        details: [[minor ? 'Report id' : 'Request id', id]],
+        preheader: copy.preheader,
+        title: copy.title,
+        intro: about === 'chat' && copy.chatIntro ? copy.chatIntro : copy.intro,
+        details: [[kind === 'takedown' ? 'Request id' : 'Report id', id]],
         button: { label: 'Open Swipe moderation', url: `${siteUrl}/es/admin/swipe` },
         signoff: [],
       },
