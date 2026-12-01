@@ -92,3 +92,59 @@ export function mergeMessages(current: SwipeMessage[], more: SwipeMessage[]): Sw
     a.createdAt.localeCompare(b.createdAt),
   );
 }
+
+/** Pixels a press may move and still be a tap: the same finger that did not drag the card. */
+export const TAP_SLOP = 10;
+
+/**
+ * Whether a press on the card's photo opens the profile: the primary button of the primary pointer
+ * (a right or middle click, a second finger, is not a tap), pressed on the photo and not on one of
+ * its controls, and moved under `TAP_SLOP` pixels in both directions. The press is judged from
+ * where it started to where it ended, so a drag that comes back to its start is still a drag.
+ */
+export function isProfileTap(press: {
+  button: number;
+  primary: boolean;
+  onPhoto: boolean;
+  dx: number;
+  dy: number;
+}): boolean {
+  return (
+    press.button === 0 &&
+    press.primary &&
+    press.onPhoto &&
+    Math.abs(press.dx) < TAP_SLOP &&
+    Math.abs(press.dy) < TAP_SLOP
+  );
+}
+
+/**
+ * What a person's profile shows, the same for the deck's dialog (from the card: no request, and an
+ * API from before the change sends no age or country) and for the page of their address.
+ */
+export type ProfileData = {
+  nickname: string;
+  verified: boolean;
+  age: number | null;
+  gender: SwipeCard['gender'];
+  country: string | null;
+  interests: SwipeCard['interests'];
+  bio: string | null;
+  lovesYou: boolean;
+  photos: SwipeCardPhoto[];
+};
+
+/** The card's own data as a profile: nothing is asked of the API. */
+export function cardProfile(card: SwipeCard): ProfileData {
+  return {
+    nickname: card.nickname,
+    verified: card.verified,
+    age: card.age ?? null,
+    gender: card.gender,
+    country: card.country ?? null,
+    interests: card.interests,
+    bio: card.bio,
+    lovesYou: card.lovesYou,
+    photos: cardPhotos(card),
+  };
+}

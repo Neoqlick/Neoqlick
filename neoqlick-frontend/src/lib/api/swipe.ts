@@ -117,12 +117,38 @@ export type SwipeCard = {
   photos?: SwipeCardPhoto[];
   nickname: string;
   gender: SwipeGender | null;
+  /**
+   * Their age and country, shown to members (the age comes from the birth year, which is never
+   * shown). An API from before the change sends neither.
+   */
+  age?: number | null;
+  country?: string | null;
   interests: Interest[];
   bio: string | null;
   /** Their verification photo was approved by the team. */
   verified: boolean;
   /** They gave one of my photos a "love". */
   lovesYou: boolean;
+};
+
+/**
+ * A person's page (architecture 6.2): what the deck's card shows, with all their live public
+ * photos. Never what they look for (`seeking`). `canVote`: a vote from it would count (a live
+ * photo and no match); `matchId`: a living match, to talk in; `mine`: the caller's own page.
+ */
+export type SwipePerson = {
+  nickname: string;
+  verified: boolean;
+  age: number | null;
+  gender: SwipeGender | null;
+  country: string | null;
+  interests: Interest[];
+  bio: string | null;
+  lovesYou: boolean;
+  canVote: boolean;
+  matchId: string | null;
+  photos: SwipeCardPhoto[];
+  mine?: true;
 };
 
 export type SwipeWeek = { views: number; likes: number; loves: number; matches: number };
@@ -316,6 +342,18 @@ export function deleteSwipePhoto(id: string) {
 
 export async function getSwipeDeck(): Promise<SwipeCard[]> {
   return (await apiFetch<{ items: SwipeCard[] }>('/swipe/deck', { auth: 'required' })).items;
+}
+
+/** A person's page by username: 404 is one answer for every no, 429 once the day's names are spent. */
+export function getSwipePerson(username: string) {
+  return apiFetch<SwipePerson>(`/swipe/people/${encodeURIComponent(username)}`, {
+    auth: 'required',
+  });
+}
+
+/** Blocks the person of a photo or a match, in the three apps (an account id is never sent). */
+export function blockSwipePerson(target: { photoId: string } | { matchId: string }) {
+  return apiFetch<void>('/swipe/people/block', { method: 'POST', body: target, auth: 'required' });
 }
 
 export function voteSwipe(photoId: string, like: boolean, superLike = false) {

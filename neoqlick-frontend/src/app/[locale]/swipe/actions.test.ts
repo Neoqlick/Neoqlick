@@ -1,13 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
 import { SWIPE_TERMS_VERSION } from '@/lib/swipe-terms';
-import { onboardAction, uploadPhotoAction, voteAction } from './actions';
+import { blockPersonAction, onboardAction, uploadPhotoAction, voteAction } from './actions';
 
 // A plain function, not `vi.fn`: Vitest would report the rejections it records as unhandled.
 const api = vi.hoisted(() => ({
   answer: (async () => ({})) as () => Promise<unknown>,
   voteSwipe: async () => api.answer(),
   uploadSwipePhoto: async () => api.answer(),
+  blockSwipePerson: async (body: unknown) => {
+    api.blocked.push(body);
+    return api.answer();
+  },
+  blocked: [] as unknown[],
   onboardSwipe: async (input: unknown) => {
     api.onboarded.push(input);
     return api.answer();
@@ -18,6 +23,7 @@ vi.mock('@/lib/api/swipe', async (original) => ({
   ...(await original<object>()),
   voteSwipe: api.voteSwipe,
   uploadSwipePhoto: api.uploadSwipePhoto,
+  blockSwipePerson: api.blockSwipePerson,
   onboardSwipe: api.onboardSwipe,
 }));
 vi.mock('@/lib/auth/session', () => ({ getCurrentUser: async () => ({ id: 'u1' }) }));
@@ -137,5 +143,38 @@ describe('accepting the rules', () => {
       status: 'error',
       message: 'Swipe.onboarding.tryAgain',
     });
+  });
+});
+
+describe('blocking the person of a photo or a match', () => {
+  const MATCH = '6a1f5c2e-3a4d-4e6f-8a9b-0c1d2e3f4a5b';
+
+  it('sends the photo or the match, one of them, and never an account id', async () => {
+    api.blocked.length = 0;
+    api.answer = async () => undefined;
+    expect(await blockPersonAction({ photoId: PHOTO })).toEqual({ ok: true });
+    expect(await blockPersonAction({ matchId: MATCH })).toEqual({ ok: true });
+    expect(api.blocked).toEqual([{ photoId: PHOTO }, { matchId: MATCH }]);
+  });
+
+  it('sends nothing for both, for neither or for a text that is not an id', async () => {
+    api.blocked.length = 0;
+    for (const input of [
+      { photoId: PHOTO, matchId: MATCH },
+      {},
+      { photoId: 'not-an-id' },
+      { matchId: '../../x' },
+      { photoId: '' },
+    ]) {
+      expect(await blockPersonAction(input), JSON.stringify(input)).toEqual({ ok: false });
+    }
+    expect(api.blocked).toEqual([]);
+  });
+
+  it('says it did not work for any answer of the API but success (404 included)', async () => {
+    for (const status of [404, 403, 429, 500]) {
+      fail(status);
+      expect(await blockPersonAction({ photoId: PHOTO }), String(status)).toEqual({ ok: false });
+    }
   });
 });

@@ -5,7 +5,9 @@ import type { VoteResult } from '@/app/[locale]/swipe/actions';
 import {
   cardPhotoIds,
   cardPhotos,
+  cardProfile,
   dragVote,
+  isProfileTap,
   mergeCards,
   mergeMessages,
   photoKeyStep,
@@ -13,6 +15,7 @@ import {
   sameCard,
   stepPhoto,
   SWIPE_THRESHOLD,
+  TAP_SLOP,
   voteOutcome,
 } from './logic';
 
@@ -138,5 +141,52 @@ describe('photo compression', () => {
     expect(fitWithin(4000, 3000, 1600)).toEqual({ width: 1600, height: 1200 });
     expect(fitWithin(1080, 1920, 1600)).toEqual({ width: 900, height: 1600 });
     expect(fitWithin(800, 600, 1600)).toEqual({ width: 800, height: 600 });
+  });
+});
+
+describe('a tap on the photo', () => {
+  const press = { button: 0, primary: true, onPhoto: true, dx: 0, dy: 0 };
+
+  it('is a primary press on the photo that moved under ten pixels, either way', () => {
+    expect(TAP_SLOP).toBe(10);
+    expect(isProfileTap(press)).toBe(true);
+    expect(isProfileTap({ ...press, dx: 9, dy: -9 })).toBe(true);
+    expect(isProfileTap({ ...press, dx: -9.9 })).toBe(true);
+  });
+
+  it.each([
+    ['ten pixels across', { dx: 10 }],
+    ['ten pixels back', { dx: -10 }],
+    ['ten pixels down', { dy: 10 }],
+    ['ten pixels up', { dy: -10 }],
+    ['the middle button', { button: 1 }],
+    ['the right button', { button: 2 }],
+    ['a second pointer', { primary: false }],
+    ['a press off the photo', { onPhoto: false }],
+  ])('is not one for %s', (_, change) => {
+    expect(isProfileTap({ ...press, ...change })).toBe(false);
+  });
+});
+
+describe('the card as a profile', () => {
+  it('is the card’s own data, the photos included', () => {
+    const own = { ...card('a1'), age: 34, country: 'ES', bio: 'Hola' };
+    expect(cardProfile(own)).toEqual({
+      nickname: 'Ana',
+      verified: true,
+      age: 34,
+      gender: null,
+      country: 'ES',
+      interests: [],
+      bio: 'Hola',
+      lovesYou: false,
+      photos: [{ id: 'a1', ref: 'A1', width: 600, height: 800 }],
+    });
+  });
+
+  it('has no age and no country for a card from an API from before the change', () => {
+    const profile = cardProfile(card('a1'));
+    expect(profile.age).toBeNull();
+    expect(profile.country).toBeNull();
   });
 });
