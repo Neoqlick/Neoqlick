@@ -6,6 +6,7 @@ import {
   FLASH_ROW_KEEP_MS,
   authorSees,
   authorStatus,
+  isToldHeld,
   planEnd,
   planRelease,
   rowMayGo,
@@ -186,6 +187,14 @@ describe('what the author is told', () => {
     // A case that opened on a LIVE or EXPIRED Flash, or a suspension's hold, are not told.
     for (const hiddenCause of ['SUSPENSION', null] as const) {
       expect(authorStatus(facts({ status: 'HELD', hiddenCause }), NOW)).toBe('EXPIRED');
+    }
+  });
+
+  it('isToldHeld is the one answer the image rule and the status share', () => {
+    for (const cause of ['REPORT', 'TAKEDOWN', 'TEAM', 'SUSPENSION', null] as const) {
+      expect(isToldHeld(cause)).toBe(
+        authorStatus(facts({ status: 'HELD', hiddenCause: cause }), NOW) === 'HELD',
+      );
     }
   });
 

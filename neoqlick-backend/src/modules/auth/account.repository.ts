@@ -258,8 +258,14 @@ export class AccountRepository {
         select: { ref: true, status: true, rejectReason: true, createdAt: true },
       }),
       // Kept for the team until a case about them is decided, and at most 30 days (architecture 6.2).
+      // One the owner deleted while it was LIVE (`deletedLive`) is left out until it is decided
+      // (REJECTED): listing it would tell them that a case is open about it.
       p.swipePhoto.findMany({
-        where: { ownerId: userId, deletedAt: { not: null } },
+        where: {
+          ownerId: userId,
+          deletedAt: { not: null },
+          OR: [{ deletedLive: false }, { status: 'REJECTED' }],
+        },
         orderBy: { createdAt: 'asc' },
         select: { ref: true, deletedAt: true },
       }),
