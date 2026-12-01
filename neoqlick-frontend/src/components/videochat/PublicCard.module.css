@@ -1,0 +1,63 @@
+/* My card as the people I talk to see it (the home of "My profile"). Brand tokens only. */
+
+.card {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.name {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+  color: var(--link-strong);
+  font-size: var(--text-meta);
+}
+
+.install {
+  justify-items: start;
+}
+
+.install h2,
+.install p {
+  margin: 0;
+}
+
+.install h2 {
+  font-family: var(--font-family-display);
+  font-size: var(--text-h3);
+}

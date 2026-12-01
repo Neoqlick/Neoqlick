@@ -214,7 +214,7 @@
     "emailDisposable": "No aceptamos correos temporales. Usa tu correo de siempre.",
     "username": {
       "label": "Nombre de usuario",
-      "hint": "Entre 3 y 20 caracteres: letras sin acentos, números y guion bajo. Es tu nombre en Cruising, Swipe y Videochat (en Videochat no se ve hasta que tú lo muestres). Puedes cambiarlo cuando quieras; el anterior sigue siendo tuyo durante 14 días. Si lo cambias, se retira tu insignia de Verificado hasta que te verifiques de nuevo.",
+      "hint": "Entre 3 y 20 caracteres: letras sin acentos, números y guion bajo. Es tu nombre en Cruising, Swipe y Videochat (en Videochat puedes ocultarlo). Puedes cambiarlo cuando quieras; el anterior sigue siendo tuyo durante 14 días. Si lo cambias, se retira tu insignia de Verificado hasta que te verifiques de nuevo.",
       "checking": "Comprobando…",
       "available": "@{username} está libre.",
       "yours": "@{username} es tu nombre de usuario.",
@@ -561,7 +561,7 @@
       "safety1": "El vídeo va directamente de navegador a navegador: no lo grabamos.",
       "safety2": "Bloquea a quien quieras y no volveréis a coincidir.",
       "safety3": "Reporta lo que incumpla las normas: el equipo lo revisa.",
-      "safety4": "Nadie ve tu nombre ni tu email.",
+      "safety4": "Nadie ve tu nombre real ni tu correo. La persona con la que hablas ve tu nombre de usuario, que puedes ocultar.",
       "online": "{count, plural, one {# persona conectada ahora} other {# personas conectadas ahora}}",
       "featuresTitle": "Por qué este videochat",
       "features": [
@@ -605,8 +605,8 @@
           "a": "Para que cada persona responda de lo que hace: los bloqueos y los reportes apuntan a una cuenta real, y quien incumple las normas se queda fuera. Crearla es gratis y solo pide confirmar tu email."
         },
         {
-          "q": "¿Quién ve mi nombre o mi email?",
-          "a": "Nadie. La otra persona solo ve tu vídeo y, si los añades, tu apodo, tu país, tu idioma y tus intereses."
+          "q": "¿Quién ve mi nombre o mi correo?",
+          "a": "Tu nombre real y tu correo, nadie. La otra persona ve tu vídeo, tu nombre de usuario (el mismo que tienes en Cruising y Swipe) salvo que lo ocultes en Privacidad, dentro de Mi perfil, y tu género, país, idioma e intereses si los indicas."
         },
         {
           "q": "¿Se graban las videollamadas?",
@@ -631,12 +631,15 @@
       "submitting": "Comprobando…",
       "underage": "El videochat es solo para mayores de 18 años.",
       "mustAccept": "Tienes que aceptar las normas para entrar.",
-      "rulesChanged": "Las normas han cambiado: léelas y acéptalas de nuevo.",
+      "rulesChanged": "Las normas han cambiado: vuelve a cargar la página y léelas.",
       "error": "No hemos podido guardarlo. Inténtalo de nuevo.",
       "consent": "Consiento que Neoqlick trate datos que pueden revelar mi orientación sexual o mi vida sexual, para usar el videochat, y que las medidas de seguridad (bloqueos, suspensiones graves, verificación) valen en todas las apps +18 de Neoqlick",
       "consentHint": "Datos de categoría especial (RGPD art. 9.2.a). Puedes retirar tu consentimiento cuando quieras borrando tu cuenta.",
       "mustConsent": "Necesitamos tu consentimiento explícito para entrar.",
-      "notAllowed": "Esta cuenta no puede usar las apps +18 de Neoqlick; escribe a hello@neoqlick.com"
+      "notAllowed": "Esta cuenta no puede usar las apps +18 de Neoqlick; escribe a hello@neoqlick.com",
+      "usernameShown": "Las personas con las que hablas, que no conoces, ven tu nombre de usuario. Es el mismo que tienes en Cruising y Swipe, así que podrían buscarte allí. Puedes ocultarlo en <link>Privacidad</link>, dentro de Mi perfil, antes de tu primera llamada o cuando quieras.",
+      "usernameHidden": "Los miembros nuevos muestran su nombre de usuario a las personas con las que hablan. El tuyo sigue oculto, como lo tienes: aceptar las normas no lo cambia. Puedes mostrarlo en <link>Privacidad</link>, dentro de Mi perfil.",
+      "tryAgain": "Estamos actualizando el videochat. Inténtalo de nuevo dentro de unos minutos."
     },
     "suspended": {
       "title": "Tu acceso está suspendido",
@@ -794,7 +797,7 @@
     },
     "rules": {
       "title": "Normas del videochat",
-      "updated": "Versión del 17 de noviembre de 2026",
+      "updated": "Versión del 1 de diciembre de 2026",
       "intro": "El videochat de Neoqlick es un servicio para adultos. Al entrar aceptas estas normas. Si las incumples, suspendemos tu acceso.",
       "sections": [
         {
@@ -815,7 +818,8 @@
         },
         {
           "title": "5. Privacidad",
-          "body": "El vídeo y el audio van directamente entre los dos navegadores (o a través de nuestro servidor de retransmisión, cifrados) y no se graban. Nadie ve tu nombre ni tu email. Guardamos tu cuenta, cuándo confirmaste tu edad y aceptaste estas normas, tus bloqueos y los reportes, que incluyen los últimos mensajes de texto de esa llamada. La fecha de nacimiento no se guarda: en tu cuenta solo queda su año."
+          "body": "El vídeo y el audio van directamente entre los dos navegadores (o a través de nuestro servidor de retransmisión, cifrados) y no se graban. Nadie ve tu nombre real ni tu correo. Las personas con las que hablas, que no conoces, y tus contactos ven tu nombre de usuario, el mismo que tienes en Cruising y Swipe, así que podrían buscarte allí. Puedes ocultarlo cuando quieras en Privacidad, dentro de Mi perfil: se aplica la próxima vez que entres en la sala. Si ya habías entrado antes de esta versión de las normas, tu nombre de usuario sigue oculto o visible, como lo tenías. También ven tu género, país, idioma e intereses si los indicas, y tu insignia de Verificado. Guardamos tu cuenta, cuándo confirmaste tu edad y aceptaste estas normas, tus bloqueos y los reportes, que incluyen los últimos mensajes de texto de esa llamada. La fecha de nacimiento no se guarda: en tu cuenta solo queda su año.",
+          "link": "Mostrar u ocultar mi nombre de usuario en Privacidad"
         },
         {
           "title": "6. Ten cuidado",
@@ -837,41 +841,151 @@
       "metaTitle": "Normas del videochat para adultos",
       "metaDescription": "Las normas del videochat aleatorio de Neoqlick: solo mayores de 18 años, consentimiento siempre, nada de grabar sin permiso, reportes y suspensiones."
     },
-    "settingsLink": "Tu perfil",
+    "meLink": "Mi perfil",
     "genders": {
       "WOMAN": "Mujer",
       "MAN": "Hombre",
       "NONBINARY": "No binario"
     },
-    "settings": {
-      "title": "Tu perfil y filtros",
-      "lead": "Lo que ve la otra persona durante la llamada y con quién quieres coincidir. Todo es gratis.",
-      "gender": "Género",
-      "genderNone": "Prefiero no decirlo",
-      "seeking": "Quiero conocer a",
-      "seekingHint": "Sin marcar ninguna, cualquiera. Si filtras, solo coincidirás con quien haya indicado su género.",
-      "country": "País",
-      "notSaid": "Sin indicar",
-      "sameCountryOnly": "Solo personas de mi país",
-      "language": "Idioma",
-      "sameLanguageOnly": "Solo personas que hablen mi idioma",
-      "filtersHint": "Los filtros funcionan en los dos sentidos: solo coincides con quien también te busca. Cuantos más pongas, más puedes esperar.",
-      "countryNeeded": "Elige tu país para filtrar por país.",
-      "languageNeeded": "Elige tu idioma para filtrar por idioma.",
-      "save": "Guardar",
-      "saving": "Guardando…",
-      "saved": "Guardado. Se aplica en tu próxima conexión a la sala.",
-      "error": "No se ha podido guardar. Inténtalo de nuevo.",
+    "me": {
+      "title": "Mi perfil",
+      "lead": "Lo que ven las personas con las que hablas y a quién quieres conocer. Todo es gratis. Nunca mostramos tu nombre real ni tu correo.",
+      "overview": "Mi perfil",
+      "navLabel": "Apartados de mi perfil",
+      "edit": "Editar",
+      "leave": "Tienes cambios sin guardar. ¿Quieres salir de esta página igualmente?",
       "backToRoom": "Volver a la sala",
-      "interests": "Tus intereses",
-      "interestsHint": "Elige hasta {max}. No dejan fuera a nadie: sirven para que conozcas antes a gente con gustos en común, y la otra persona los verá.",
-      "interestsTooMany": "Elige como mucho {max} intereses.",
-      "adultInterests": "Intereses +18",
-      "adultInterestsHint": "Solo entre personas adultas que consienten. Cuentan para el máximo de {max}.",
-      "account": "Tu nombre de usuario es @{username}, el mismo en las tres apps. Cámbialo, y tu edad, en <link>el perfil de tu cuenta</link>.",
-      "showName": "Mostrar mi nombre de usuario en las videollamadas",
-      "showNameHint": "Desactivado al principio: las personas con quienes hablas no ven ningún nombre hasta que lo marques. Nunca mostramos tu nombre real ni tu correo.",
-      "sharedNote": "El género y el país se comparten con Cruising y Swipe: al guardarlos aquí también cambian allí."
+      "card": {
+        "label": "Lo que ve la otra persona",
+        "noName": "Sin nombre",
+        "noNameHint": "Tu nombre de usuario está oculto: las personas con las que hablas no ven ningún nombre.",
+        "nothing": "Todavía nada más: ni género, ni país, ni idioma, ni intereses."
+      },
+      "completeTitle": "Completa tu perfil",
+      "completeValue": "{done} de {total} hechos",
+      "missingLabel": "Lo que falta",
+      "gaps": {
+        "gender": "Elige tu género (en tu cuenta)",
+        "interests": "Elige tus intereses",
+        "language": "Elige tu idioma"
+      },
+      "sectionsTitle": "Tus ajustes",
+      "sections": {
+        "profile": {
+          "title": "Editar perfil",
+          "lead": "El idioma y los intereses que ve la otra persona."
+        },
+        "search": {
+          "title": "Lo que busco",
+          "lead": "Con quién coincides en la sala."
+        },
+        "privacy": {
+          "title": "Privacidad",
+          "lead": "Si las personas con las que hablas ven tu nombre de usuario."
+        },
+        "notifications": {
+          "title": "Notificaciones",
+          "lead": "Cuándo te avisamos de que hay alguien."
+        },
+        "verification": {
+          "title": "Verificación",
+          "lead": "La insignia de Verificado. Es opcional."
+        },
+        "blocked": {
+          "title": "Personas bloqueadas",
+          "lead": "Las personas que has bloqueado, en las tres apps 18+."
+        }
+      },
+      "states": {
+        "language": "Idioma: {language}",
+        "interests": "{count, plural, one {# interés} other {# intereses}}",
+        "profileEmpty": "Todavía no has añadido nada",
+        "everyone": "Todo el mundo",
+        "sameCountry": "Solo mi país",
+        "sameLanguage": "Solo mi idioma",
+        "nameShown": "Tu nombre de usuario se ve",
+        "nameHidden": "Tu nombre de usuario está oculto",
+        "peakOn": "Avisos de hora punta activados",
+        "peakOff": "Avisos de hora punta desactivados",
+        "pushUnavailable": "No disponibles ahora mismo",
+        "verification": {
+          "NONE": "Sin verificar",
+          "PENDING": "Esperando al equipo",
+          "APPROVED": "Verificado",
+          "REJECTED": "No aprobada: puedes enviar otra"
+        },
+        "blockedUnknown": "No hemos podido leer la lista",
+        "blockedNone": "No has bloqueado a nadie",
+        "blocked": "{count, plural, one {# persona} other {# personas}}"
+      },
+      "profile": {
+        "title": "Lo que ve la otra persona",
+        "language": "Idioma",
+        "notSaid": "Sin indicar",
+        "languageHint": "Si lo quitas, también se desactiva «Solo personas que hablen mi idioma».",
+        "interests": "Tus intereses",
+        "interestsHint": "No dejan fuera a nadie: sirven para que conozcas antes a gente con gustos en común, y la persona con la que hablas los ve.",
+        "interestsCount": "{count} de {max} elegidos",
+        "adultInterests": "Intereses +18",
+        "adultInterestsHint": "Solo entre personas adultas que consienten. Cuentan para el mismo máximo."
+      },
+      "shared": {
+        "title": "De tu cuenta",
+        "lead": "Son los mismos en todas las apps de Neoqlick, así que se cambian en tu cuenta. En el videochat los demás ven tu género y tu país, nunca tu edad.",
+        "username": "Nombre de usuario",
+        "age": "Edad",
+        "years": "{age} años",
+        "gender": "Género",
+        "country": "País",
+        "none": "Sin indicar",
+        "link": "Cámbialos en tu cuenta"
+      },
+      "search": {
+        "title": "Con quién coincides",
+        "seeking": "Quiero conocer a",
+        "seekingHint": "No elijas ninguno para conocer a cualquiera. Si filtras, solo coincides con quien haya indicado su género.",
+        "seekingCount": "{count} de {max} elegidos",
+        "sameCountryOnly": "Solo personas de mi país",
+        "sameCountryHint": "Usa el país de tu cuenta.",
+        "needCountry": "Antes elige tu país en <link>tu cuenta</link>.",
+        "sameLanguageOnly": "Solo personas que hablen mi idioma",
+        "sameLanguageHint": "Usa el idioma de Editar perfil.",
+        "needLanguage": "Antes elige tu idioma en <link>Editar perfil</link>.",
+        "filtersHint": "Los filtros funcionan en los dos sentidos: solo coincides con quien también te busca. Cuantos más pongas, más puedes esperar."
+      },
+      "privacy": {
+        "title": "Tu nombre de usuario",
+        "showName": "Mostrar mi nombre de usuario",
+        "showNameHint": "Las personas con las que hablas, que no conoces, y tus contactos ven «{username}». Es el mismo nombre que tienes en Cruising y Swipe, así que podrían buscarte allí. Si lo desactivas, no ven ningún nombre. Nunca mostramos tu nombre real ni tu correo.",
+        "noUsername": "Primero elige tu nombre de usuario en <link>el perfil de tu cuenta</link>.",
+        "openCall": "Se aplica la próxima vez que entres en la sala. No cambia una llamada abierta: quien está en ella sigue viendo lo que veía.",
+        "beforeEntering": "Al entrar en el videochat, las personas con las que hablas ven tu nombre de usuario, el mismo que tienes en Cruising y Swipe. Aquí podrás ocultarlo en cuanto hayas entrado, antes de tu primera llamada.",
+        "enter": "Ir al videochat"
+      },
+      "notifications": {
+        "peakTitle": "Hora punta",
+        "peakDevices": "Llega a los dispositivos en los que hayas activado los avisos.",
+        "unavailable": "Los avisos no están disponibles ahora mismo."
+      },
+      "blocked": {
+        "loadError": "No hemos podido cargar la lista. Recarga la página en un momento."
+      },
+      "save": {
+        "button": "Guardar",
+        "saving": "Guardando…",
+        "saved": "Guardado.",
+        "savedRoom": "Guardado. Se aplica la próxima vez que entres en la sala.",
+        "error": "No hemos podido guardar. Inténtalo de nuevo.",
+        "tryLater": "Ahora mismo no podemos guardar esto. Inténtalo de nuevo en unos minutos.",
+        "errors": {
+          "interests": "Elige como máximo {max} intereses.",
+          "language": "Elige un idioma de la lista.",
+          "seeking": "Elige de la lista.",
+          "sameCountryOnly": "Antes elige tu país en tu cuenta y luego activa esto.",
+          "sameLanguageOnly": "Antes elige tu idioma en Editar perfil y luego activa esto.",
+          "showName": "Antes elige tu nombre de usuario en tu cuenta y luego activa esto."
+        }
+      }
     },
     "install": {
       "title": "Llévalo en el móvil",
@@ -989,7 +1103,11 @@
       "send": "Enviar para revisar",
       "alt": "Tu foto de verificación",
       "shared": "Una sola verificación para todas las apps +18 de Neoqlick (Cruising, Swipe y Videochat): la insignia aparece en las tres. Guardamos la foto en privado mientras siga vigente (solo la ve el equipo) y la borramos si se retira o se pierde la verificación, si la sustituyes o si borras tu cuenta.",
-      "notAllowed": "No puedes enviarla ahora mismo."
+      "errors": {
+        "notAllowed": "No puedes enviarla ahora mismo.",
+        "conflict": "Ya tienes una foto pendiente o aprobada.",
+        "rulesFirst": "Las normas han cambiado: entra en la sala, acéptalas y luego envía la foto."
+      }
     },
     "stats": {
       "title": "Tu semana",

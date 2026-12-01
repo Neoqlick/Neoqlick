@@ -67,25 +67,35 @@ export class VideochatRepository implements AdultAppStore {
     });
   }
 
-  /** Records the 18+ confirmation and the accepted terms (again, for a new version). */
+  /**
+   * Records the 18+ confirmation and the accepted terms (again, for a new version). A new member
+   * starts with the account's username shown (5.5): it is read under the same lock as `PATCH`'s
+   * `showName`, so a rename is ordered before or after and no old name is left behind. `update`
+   * never touches the name: who is in keeps it hidden or shown.
+   */
   saveOnboarding(
     userId: string,
     termsVersion: string,
     now: Date,
     account: Pick<EntryData, 'gender' | 'country'>,
   ): Promise<VideochatProfile> {
-    return this.prisma.videochatProfile.upsert({
-      where: { userId },
-      // Gender and country come from the account; the name stays hidden until they show it.
-      create: {
-        userId,
-        adultConfirmedAt: now,
-        termsVersion,
-        termsAcceptedAt: now,
-        gender: account.gender,
-        country: account.country,
-      },
-      update: { adultConfirmedAt: now, termsVersion, termsAcceptedAt: now },
+    return this.prisma.$transaction(async (tx) => {
+      const [user] = await tx.$queryRaw<
+        { username: string | null }[]
+      >`SELECT username FROM users WHERE id = ${userId}::uuid FOR KEY SHARE`;
+      return tx.videochatProfile.upsert({
+        where: { userId },
+        create: {
+          userId,
+          adultConfirmedAt: now,
+          termsVersion,
+          termsAcceptedAt: now,
+          nickname: user?.username ?? null,
+          gender: account.gender,
+          country: account.country,
+        },
+        update: { adultConfirmedAt: now, termsVersion, termsAcceptedAt: now },
+      });
     });
   }
 

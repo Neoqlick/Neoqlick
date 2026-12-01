@@ -10,7 +10,7 @@ const ACCOUNT_PAGES = ['/*/admin', '/*/login', '/*/forgot-password', '/*/reset-p
 
 /** Account-only pages of each web app. */
 const APP_PRIVATE_PAGES = {
-  videochat: ['/*/room', '/*/contacts', '/*/settings', '/*/videochat/'],
+  videochat: ['/*/room', '/*/contacts', '/*/me', '/*/settings', '/*/videochat/'],
   swipe: [
     '/*/deck',
     '/*/photos',

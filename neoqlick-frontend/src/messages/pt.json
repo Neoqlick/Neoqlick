@@ -1601,7 +1601,7 @@
     "emailDisposable": "Não aceitamos endereços de email temporários. Usa o teu email habitual.",
     "username": {
       "label": "Nome de utilizador",
-      "hint": "3 a 20 caracteres: letras sem acentos, números e sublinhados. É o teu nome no Cruising, no Swipe e no Videochat (oculto no Videochat até o mostrares). Podes alterá-lo quando quiseres; o antigo continua a ser teu durante 14 dias. Se o mudares, o teu selo de Verificado é retirado até voltares a verificar.",
+      "hint": "3 a 20 caracteres: letras sem acentos, números e sublinhados. É o teu nome no Cruising, no Swipe e no Videochat (no Videochat podes ocultá-lo). Podes alterá-lo quando quiseres; o antigo continua a ser teu durante 14 dias. Se o mudares, o teu selo de Verificado é retirado até voltares a verificar.",
       "checking": "A verificar…",
       "available": "@{username} está livre.",
       "yours": "@{username} é o teu nome de utilizador.",

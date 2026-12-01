@@ -13,6 +13,7 @@ import {
   type VideochatTicket,
 } from '@/lib/api/videochat';
 import type { FormState } from '@/lib/forms';
+import { VIDEOCHAT_TERMS_VERSION } from '@/lib/videochat-terms';
 
 /** Confirms the rules and the consent (PUT /videochat/me); the page then shows the room. */
 export async function onboardAction(_previous: FormState, formData: FormData): Promise<FormState> {
@@ -26,7 +27,10 @@ export async function onboardAction(_previous: FormState, formData: FormData): P
   if (formData.get('consentSpecialData') !== 'on') {
     return { status: 'error', fieldErrors: { consentSpecialData: t('mustConsent') } };
   }
-
+  // A page loaded before the rules changed shows the old ones: it cannot accept the new.
+  if (termsVersion !== VIDEOCHAT_TERMS_VERSION) {
+    return { status: 'error', message: t('rulesChanged') };
+  }
   try {
     await onboardVideochat({ acceptTerms: true, consentSpecialData: true, termsVersion });
   } catch (error) {
@@ -34,7 +38,8 @@ export async function onboardAction(_previous: FormState, formData: FormData): P
     if (isAccountIncomplete(error)) redirectToCompletion(locale, 'videochat');
     const status = isApiError(error) ? error.status : 0;
     if (status === 403) return { status: 'error', message: entryRefusal(error, t) };
-    if (status === 409) return { status: 'error', message: t('rulesChanged') };
+    // The API still has the other version (a deploy in between): nothing for the person to read.
+    if (status === 409) return { status: 'error', message: t('tryAgain') };
     return { status: 'error', message: t('error') };
   }
   revalidatePath(`/${locale}/videochat/room`);

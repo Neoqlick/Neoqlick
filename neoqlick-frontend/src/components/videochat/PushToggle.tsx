@@ -4,11 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
-import {
-  peakAlertsAction,
-  pushSubscribeAction,
-  pushUnsubscribeAction,
-} from '@/app/[locale]/videochat/settings/actions';
+import { pushSubscribeAction, pushUnsubscribeAction } from '@/app/[locale]/videochat/me-actions';
 import { isIosNotInstalled } from './pwa';
 
 type Subscription = {
@@ -34,42 +30,6 @@ function supported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 
-/** The video chat's peak time switch (its texts are only loaded where it shows). */
-function PeakSwitch({ initial }: { initial: boolean }) {
-  const tv = useTranslations('Videochat.push');
-  const [peak, setPeak] = useState(initial);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-
-  async function toggle(on: boolean) {
-    setBusy(true);
-    setError(false);
-    const result = await peakAlertsAction(on).catch(() => ({ ok: false }));
-    if (result.ok) setPeak(on);
-    else setError(true);
-    setBusy(false);
-  }
-
-  return (
-    <>
-      {error ? <Alert tone="error">{tv('error')}</Alert> : null}
-      <p>
-        <label>
-          <input
-            type="checkbox"
-            checked={peak}
-            disabled={busy}
-            onChange={(event) => void toggle(event.target.checked)}
-          />{' '}
-          {tv('peak')}
-        </label>
-        <br />
-        <small>{tv('peakHint')}</small>
-      </p>
-    </>
-  );
-}
-
 /**
  * Notifications on this device (Web Push): registers the app's service worker, subscribes with
  * the server's key and stores the subscription. The video chat's by default ("someone is there",
@@ -82,7 +42,6 @@ export function PushToggle({
   namespace = 'Videochat.push',
   subscribeAction = pushSubscribeAction,
   unsubscribeAction = pushUnsubscribeAction,
-  peakAlerts,
 }: {
   publicKey: string;
   locale: 'en' | 'es';
@@ -90,8 +49,6 @@ export function PushToggle({
   namespace?: 'Videochat.push' | 'Swipe.push' | 'Cruising.push';
   subscribeAction?: (input: Subscription) => Promise<{ ok: boolean }>;
   unsubscribeAction?: (endpoint: string) => Promise<{ ok: boolean }>;
-  /** Video chat only: the account asked for peak time alerts (the switch shows when given). */
-  peakAlerts?: boolean;
 }) {
   const t = useTranslations(namespace);
   const [state, setState] = useState<State>('loading');
@@ -185,7 +142,6 @@ export function PushToggle({
           {busy ? t('working') : t('enable')}
         </Button>
       ) : null}
-      {state === 'on' && peakAlerts !== undefined ? <PeakSwitch initial={peakAlerts} /> : null}
       {state === 'on' ? (
         <Button type="button" variant="outline" onClick={disable} disabled={busy}>
           {busy ? t('working') : t('disable')}

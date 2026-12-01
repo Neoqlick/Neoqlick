@@ -190,13 +190,22 @@ export function onboardVideochat(input: {
   });
 }
 
-/** Gender and country are the account's: left out, they stay as they are (architecture 5.5). */
-export function saveVideochatSettings(
-  input: Omit<VideochatSettings, 'gender' | 'country'> &
-    Partial<Pick<VideochatSettings, 'gender' | 'country'>>,
-) {
+/** What a section of "My profile" saves; a field left out stays as it is (architecture 6.1). */
+export type VideochatProfilePatch = Partial<
+  Pick<
+    VideochatSettings,
+    'seeking' | 'language' | 'sameCountryOnly' | 'sameLanguageOnly' | 'interests'
+  >
+> & {
+  /** True shows the account's username to the people I talk to, false hides it. */
+  showName?: boolean;
+  peakAlerts?: boolean;
+};
+
+/** One section of my profile; the API answers 404 when it is older than this page. */
+export function patchVideochatProfile(input: VideochatProfilePatch) {
   return apiFetch<VideochatSettings>('/videochat/profile', {
-    method: 'PUT',
+    method: 'PATCH',
     body: input,
     auth: 'required',
   });

@@ -1601,7 +1601,7 @@
     "emailDisposable": "Wir akzeptieren keine Wegwerf-E-Mail-Adressen. Bitte nutze deine übliche E-Mail.",
     "username": {
       "label": "Benutzername",
-      "hint": "3 bis 20 Zeichen: Buchstaben ohne Akzente, Zahlen und Unterstriche. Es ist dein Name in Cruising, Swipe und Videochat (in Videochat verborgen, bis du ihn zeigst). Du kannst ihn jederzeit ändern; der alte bleibt 14 Tage lang deiner. Wenn du ihn änderst, wird dein Abzeichen „Verifiziert“ entfernt, bis du dich erneut verifizierst.",
+      "hint": "3 bis 20 Zeichen: Buchstaben ohne Akzente, Zahlen und Unterstriche. Es ist dein Name in Cruising, Swipe und Videochat (in Videochat kannst du ihn verbergen). Du kannst ihn jederzeit ändern; der alte bleibt 14 Tage lang deiner. Wenn du ihn änderst, wird dein Abzeichen „Verifiziert“ entfernt, bis du dich erneut verifizierst.",
       "checking": "Wird geprüft…",
       "available": "@{username} ist frei.",
       "yours": "@{username} ist dein Benutzername.",
