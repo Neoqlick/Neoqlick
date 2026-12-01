@@ -121,7 +121,8 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
    * Blocks `blockedId` for `blockerId` in the three apps at once, with each app's side effects, in
    * one transaction; then the video chat ends anything live between them. Each row keeps the
    * person's name in its own app when the block is made; `shownName` is the name the blocker was
-   * looking at in `sourceApp`, written in that app's row only.
+   * looking at, written in the row of every app where the person has a name (so two lists never
+   * show two names of one person); an app where they have none keeps empty.
    */
   async block(
     blockerId: string,
@@ -139,13 +140,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
         throw new NotFoundException('Member not found');
       }
       for (const app of ADULT_APPS) {
-        await this.stores[app].applyBlock(
-          db,
-          blockerId,
-          blockedId,
-          sourceApp,
-          app === sourceApp ? shownName : undefined,
-        );
+        await this.stores[app].applyBlock(db, blockerId, blockedId, sourceApp, shownName);
       }
     });
     this.events.blocked.next({ a: blockerId, b: blockedId, sourceApp });

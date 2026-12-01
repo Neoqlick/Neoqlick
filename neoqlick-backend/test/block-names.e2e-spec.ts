@@ -324,11 +324,16 @@ describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
         if (source === 'CRUISING') await blockFromCruising(blocker, names.cruising).expect(204);
         if (source === 'SWIPE') await blockFromSwipe(blocker, target);
         if (source === 'VIDEOCHAT') await blockFromVideochat(blocker, target);
-        expect(await kept(blocker, target)).toEqual(names);
-        expect(await listed(blocker, 'CRUISING')).toEqual([names.cruising]);
-        expect(await listed(blocker, 'SWIPE')).toEqual([names.swipe]);
-        expect(await listed(blocker, 'VIDEOCHAT')).toEqual([names.videochat]);
-        expect(await cruisingList(blocker)).toEqual([names.cruising]);
+        // Blocking from Cruising's list by the name it shows: every app's row keeps that one.
+        const expected =
+          source === 'CRUISING'
+            ? { cruising: names.cruising, swipe: names.cruising, videochat: names.cruising }
+            : names;
+        expect(await kept(blocker, target)).toEqual(expected);
+        expect(await listed(blocker, 'CRUISING')).toEqual([expected.cruising]);
+        expect(await listed(blocker, 'SWIPE')).toEqual([expected.swipe]);
+        expect(await listed(blocker, 'VIDEOCHAT')).toEqual([expected.videochat]);
+        expect(await cruisingList(blocker)).toEqual([expected.cruising]);
       },
     );
 
@@ -401,7 +406,7 @@ describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
       });
     });
 
-    it('the name the blocker was looking at is kept in the app they blocked from, and only there', async () => {
+    it('the name the blocker was looking at is kept in every app where the person has a name', async () => {
       const blocker = await member('Zoe');
       const target = await member('Ada');
       const seen = `${target.name.slice(0, 13)}_seen`;
@@ -409,17 +414,18 @@ describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
       await safety.block(blocker.id, target.id, 'CRUISING', seen);
       expect(await kept(blocker, target)).toEqual({
         cruising: seen,
-        swipe: target.name,
-        videochat: target.name,
+        swipe: seen,
+        videochat: seen,
       });
       expect(await cruisingList(blocker)).toEqual([seen]);
-      expect(await listed(blocker, 'SWIPE')).toEqual([target.name]);
-      // Without a name in that app there is nothing to attach the shown name to.
+      // Never two names of one person in two lists.
+      expect(await listed(blocker, 'SWIPE')).toEqual([seen]);
+      // An app where they have no name keeps empty: there is nothing to attach the name to.
       const other = await member('Bea', ['SWIPE']);
       await safety.block(blocker.id, other.id, 'CRUISING', 'someone_else');
       expect(await kept(blocker, other)).toEqual({
         cruising: '',
-        swipe: other.name,
+        swipe: 'someone_else',
         videochat: '',
       });
     });

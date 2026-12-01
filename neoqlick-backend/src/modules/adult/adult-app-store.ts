@@ -46,8 +46,8 @@ export interface AdultAppStore {
   readonly app: AdultApp;
   /**
    * Writes the block row (`sourceApp` and the person's name in this app only on a new row) and
-   * runs the app's block side effects. `shownName`: the name the blocker was looking at, given
-   * only to the app where they were looking at it.
+   * runs the app's block side effects. `shownName`: the name the blocker was looking at, written
+   * when the person has a name in this app (empty otherwise).
    */
   applyBlock(
     db: Db,
