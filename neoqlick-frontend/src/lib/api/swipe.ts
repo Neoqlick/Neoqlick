@@ -190,6 +190,8 @@ export type AdminPhotoCopy = {
   ref: string;
   status: PhotoStatus;
   owner: { id: string; nickname: string | null };
+  /** Its owner deleted it and the team keeps it (absent from an old API). */
+  deletedAt?: string | null;
 };
 
 export type AdminReport = {
@@ -201,7 +203,7 @@ export type AdminReport = {
   createdAt: string;
   reviewedAt: string | null;
   reviewedBy: { id: string; name: string } | null;
-  photo: { id: string; ref: string; status: PhotoStatus } | null;
+  photo: { id: string; ref: string; status: PhotoStatus; deletedAt?: string | null } | null;
   /** Other people's photos of the same image, for the team to look at (absent from an old API). */
   copies?: AdminPhotoCopy[];
   /** `null` once the reporter's account is deleted (architecture O12). */

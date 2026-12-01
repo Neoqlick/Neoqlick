@@ -14,7 +14,11 @@ export const imageHref = (locale: string, kind: 'photo' | 'verification', id: st
   `/${locale}/admin/swipe/img/${kind}/${id}`;
 
 /** "Deleted by its owner, kept until decided" and "Hidden by the team". */
-export function PhotoMarks({ photo }: { photo: Pick<AdminPhoto, 'deletedAt' | 'hiddenByTeam'> }) {
+export function PhotoMarks({
+  photo,
+}: {
+  photo: { deletedAt?: string | null; hiddenByTeam?: boolean };
+}) {
   const t = useTranslations('AdminSwipe.marks');
   if (!photo.deletedAt && !photo.hiddenByTeam) return null;
   return (
@@ -74,13 +78,19 @@ export function CaseCopies({
       <ul>
         {copies.map((copy) => (
           <li key={copy.id}>
-            <a href={imageHref(locale, 'photo', copy.id)}>
+            {/* A removed photo has no file any more: no link to a 404. */}
+            {copy.status === 'REJECTED' ? (
               <code>{copy.ref}</code>
-            </a>{' '}
+            ) : (
+              <a href={imageHref(locale, 'photo', copy.id)}>
+                <code>{copy.ref}</code>
+              </a>
+            )}{' '}
             ({t(`photoStatus.${copy.status}`)}) ·{' '}
             <Link href={`/admin/adult/users/${copy.owner.id}`}>
               <strong>{copy.owner.nickname ?? t('copies.noNickname')}</strong>
             </Link>
+            <PhotoMarks photo={copy} />
           </li>
         ))}
       </ul>

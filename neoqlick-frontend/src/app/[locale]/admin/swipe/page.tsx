@@ -21,6 +21,7 @@ import {
 import { firstParam, formatDateTime } from '@/lib/format';
 import { liftAction, photoAction, reportAction, takedownAction } from './actions';
 import { CaseCopies, CaseImages, PhotoDecision, PhotoMarks } from './parts';
+import { comparesWithVerification } from '@/lib/swipe-admin';
 import { reporterLine } from '@/lib/swipe-reporter';
 import swipe from './swipe-admin.module.css';
 
@@ -131,12 +132,14 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
           <h2 className={styles.panelTitle}>{t('tabs.reports')}</h2>
           {(await listAdminSwipeReports('OPEN')).map((report) => (
             <article key={report.id} className={swipe.item}>
-              {report.photo ? (
+              {report.photo && report.photo.status !== 'REJECTED' ? (
                 <CaseImages
                   locale={locale}
                   photo={report.photo}
                   ownerId={report.reported.id}
-                  hasVerificationPhoto={report.reported.hasVerificationPhoto}
+                  hasVerificationPhoto={
+                    report.reported.hasVerificationPhoto && comparesWithVerification(report.reason)
+                  }
                 />
               ) : null}
               <div className={swipe.body}>
@@ -159,6 +162,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                   {report.reported.suspended ? ` · ${t('suspendedNow')}` : ''}{' '}
                   <AlsoReported data={report.reported.alsoReported} />
                 </p>
+                {report.photo ? <PhotoMarks photo={report.photo} /> : null}
                 <CaseCopies locale={locale} copies={report.copies} />
                 <p className={styles.muted}>
                   {t('reporter')}: {reporterLine(report.reporter) ?? t('reporterDeleted')}

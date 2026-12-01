@@ -218,6 +218,53 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
       });
     }
 
+    for (const reason of ['SPAM', 'HARASSMENT', 'ILLEGAL', 'OTHER'] as const) {
+      it(`a LIVE photo with ${reason} open that its owner deletes is let go when it is dismissed`, async () => {
+        const { owner, reporter } = await h.people('cl');
+        const photo = await h.mk(owner.id, { hash: '0f0f0f0f12121212' });
+        const copy = await h.mk(owner.id, { hash: '0f0f0f0f12121212' });
+        await h.report(reporter, photo.id, reason).expect(204);
+        await h.ownerDelete(owner, photo.id).expect(204);
+        expect(await h.look(photo.id)).toMatchObject({ status: 'HIDDEN', kept: true, file: true });
+        await h.adm(`reports/${(await h.openCase(photo.id)).id}/dismiss`).expect(204);
+        expect(await h.look(photo.id)).toBeNull();
+        expect((await h.look(copy.id))?.status).toBe('LIVE');
+      });
+    }
+
+    it('a deleted photo is kept while any other case is open, and while the team holds it', async () => {
+      const { owner, reporter } = await h.people('cm');
+      const photo = await h.mk(owner.id);
+      await h.report(reporter, photo.id, 'MINOR').expect(204);
+      await h.report(await h.member('cmb'), photo.id, 'SPAM').expect(204);
+      await h.ownerDelete(owner, photo.id).expect(204);
+      await h.adm(`reports/${(await h.openCase(photo.id, 'MINOR')).id}/dismiss`).expect(204);
+      expect(await h.look(photo.id)).toMatchObject({ status: 'HIDDEN', kept: true, file: true });
+      await h.adm(`reports/${(await h.openCase(photo.id)).id}/dismiss`).expect(204);
+      expect(await h.look(photo.id)).toBeNull();
+
+      const held = await h.build('HIDDEN_TEAM', owner, reporter, { withCase: true });
+      await h.ownerDelete(owner, held.id).expect(204);
+      await h.adm(`reports/${(await h.openCase(held.id)).id}/dismiss`).expect(204);
+      expect(await h.look(held.id)).toMatchObject({ status: 'HIDDEN', kept: true });
+    });
+
+    it('a decision after the job makes the row one that stays', async () => {
+      const { owner, reporter } = await h.people('cn');
+      const photo = await h.mk(owner.id);
+      await h.report(reporter, photo.id, 'MINOR').expect(204);
+      await h.report(await h.member('cnb'), photo.id, 'MINOR').expect(204);
+      await h.ownerDelete(owner, photo.id).expect(204);
+      await h.swipe.purgeKeptPhotos(new Date(Date.now() + 31 * 24 * 60 * 60 * 1000));
+      const [first, second] = await h.prisma.swipeReport.findMany({
+        where: { photoId: photo.id },
+        orderBy: { createdAt: 'asc' },
+      });
+      await h.adm(`reports/${first!.id}/action`, { removePhoto: true }).expect(204);
+      await h.adm(`reports/${second!.id}/dismiss`).expect(204);
+      expect((await h.look(photo.id))?.status).toBe('REJECTED');
+    });
+
     it('STOLEN dismissed does restore: it is a case that hides', async () => {
       const { owner, reporter } = await h.people('ck2');
       const photo = await h.build('HIDDEN_CASE', owner, reporter, { reason: 'STOLEN' });

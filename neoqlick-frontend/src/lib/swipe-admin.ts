@@ -11,6 +11,11 @@ export function canPublishPhoto(photo: Publishable): boolean {
   return (photo.status === 'HIDDEN' || photo.status === 'PENDING') && !photo.deletedAt;
 }
 
+/** Reports where seeing whether it is the same person helps; not SPAM, HARASSMENT and the like. */
+export function comparesWithVerification(reason: string): boolean {
+  return reason === 'MINOR' || reason === 'NON_CONSENSUAL' || reason === 'STOLEN';
+}
+
 export type PhotoConflict = 'deleted' | 'case' | 'changed';
 
 /** Which of the API's 409s on a photo decision this is, by its `code` (an old API sends none). */
