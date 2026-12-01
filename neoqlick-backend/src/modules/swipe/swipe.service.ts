@@ -667,6 +667,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         !isSuspended(profile, now) &&
         !isSuspended(photo.owner.swipeProfile, now) &&
         !(await this.repository.isBlockedEitherWay(viewer.id, photo.ownerId)) &&
+        // Someone who reported the viewer is as gone for their photos as for their card.
+        !(await this.repository.isHiddenByReport(photo.ownerId, viewer.id)) &&
         // Album photos: only for the people the owner matched with.
         (!photo.inAlbum || (await this.repository.hasMatch(viewer.id, photo.ownerId)));
       if (!visible) throw new NotFoundException('Photo not found');

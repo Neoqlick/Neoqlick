@@ -1218,7 +1218,7 @@
       },
       "swipe": {
         "name": "Swipe",
-        "body": "Swipe photos and match"
+        "body": "Swipe people and match"
       },
       "cruising": {
         "name": "Cruising",
@@ -1299,7 +1299,7 @@
       "how1Title": "Accept the rules",
       "how1": "Accept the rules and give your consent.",
       "how2Title": "Swipe",
-      "how2": "Right or ♥ to like the person, left or ✕ to skip. Each card shows all their photos: use ‹ and › to see them. On a computer, with the arrow keys.",
+      "how2": "Right or ♥ to like the person, left or ✕ to skip; on a computer, with the arrow keys. Each card shows all their photos: use ‹ and › to see them.",
       "how3Title": "Share yours, if you want",
       "how3": "Send a verification photo holding a paper with your username. Once we approve it you can upload up to 10 photos. We review each one before it goes live.",
       "safetyTitle": "Safety",
@@ -1642,7 +1642,7 @@
       "toPublic": "Make public",
       "moving": "Moving…",
       "moved": "Photo moved to the private album.",
-      "madePublic": "The photo now shows up as a card.",
+      "madePublic": "The photo now shows on your card.",
       "moveError": "We couldn't move it.",
       "badge": "Album",
       "of": "{nickname}'s private album",

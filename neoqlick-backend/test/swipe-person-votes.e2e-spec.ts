@@ -754,6 +754,31 @@ describe('Swipe person votes (e2e)', () => {
       expect({ ...suspended.body, requestId: '' }).toEqual({ ...answer.body, requestId: '' });
     });
 
+    it('the files of their photos answer 404 too, except to a living match; the reporter keeps theirs', async () => {
+      const { viewer, owner } = await scene();
+      const bea = await owner('Bea');
+      const mine = await h.photo(viewer.id);
+      const photo = await h.photo(bea.id);
+      // A real file behind both photos: without one every answer would be 404.
+      for (const each of [mine, photo]) {
+        const storageKey = await h.storage.write(Buffer.from('RIFF0000WEBP'));
+        await h.prisma.swipePhoto.update({ where: { id: each.id }, data: { storageKey } });
+      }
+      const status = async (who: Person, id: string) =>
+        (await request(h.server()).get(`/v1/swipe/photos/${id}/file`).set(who.auth)).status;
+      expect(await status(bea, mine.id)).toBe(200);
+      await request(h.server())
+        .post('/v1/swipe/reports')
+        .set(viewer.auth)
+        .send({ photoId: photo.id, reason: 'SPAM' })
+        .expect(204);
+      expect(await status(bea, mine.id)).toBe(404);
+      expect(await status(viewer, photo.id)).toBe(200);
+      expect(await status(admin, mine.id)).toBe(200);
+      await h.repository.createMatch(viewer.id, bea.id);
+      expect(await status(bea, mine.id)).toBe(200);
+    });
+
     it('a love given before the report cannot be accepted: gone, never a like with no match', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
