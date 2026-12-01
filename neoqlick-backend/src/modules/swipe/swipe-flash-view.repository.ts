@@ -180,7 +180,9 @@ export class SwipeFlashViewRepository {
     if (!profile.nickname) return null;
     const viewer = circleViewerOf(viewerId, profile, now);
     const found = await tx.swipeFlash.count({
-      where: { id: flashId, ...viewableFlashWhere(viewer, now, 'EXCLUDE') },
+      // An ONCE one already served is not left out here: the statement of the opening decides it,
+      // and a serve never meets one (the token of a served view is gone).
+      where: { id: flashId, ...viewableFlashWhere(viewer, now, 'INCLUDE') },
       take: 1,
     });
     return found > 0 ? profile : null;
