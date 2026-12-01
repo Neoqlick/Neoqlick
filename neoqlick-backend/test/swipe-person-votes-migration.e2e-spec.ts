@@ -413,6 +413,57 @@ describe('Swipe person votes: the migration copy (e2e)', () => {
     expect(find(world.m2, world.m1)?.matchedAt).toEqual(at('05-01T10:00'));
   });
 
+  it('a like given in the old release after a rollback wins over an older pass, never over a newer one', async () => {
+    const world = await legacy();
+    const ids = idsOf(world);
+    const { p, people } = world;
+    let rows: Awaited<ReturnType<typeof snapshot>> = [];
+    try {
+      await h.prisma.$transaction(async (tx) => {
+        await tx.swipePersonVote.deleteMany({
+          where: { OR: [{ voterId: { in: ids } }, { ownerId: { in: ids } }] },
+        });
+        // Passes of the new release: v3's before the like of the old one, v2's after it.
+        for (const [voter, when] of [
+          [people.v3!, '08-02T10:00'],
+          [people.v2!, '09-20T10:00'],
+        ] as const) {
+          await tx.swipePersonVote.create({
+            data: {
+              voterId: voter.id,
+              ownerId: p.id,
+              like: false,
+              createdAt: at(when),
+              returnsAt: at('12-01T10:00'),
+            },
+          });
+          await tx.swipeVote.updateMany({
+            where: { voterId: voter.id, ownerId: p.id },
+            data: { like: true, createdAt: at('09-10T10:00') },
+          });
+        }
+        for (const statement of statements(at('08-01T00:00')))
+          await tx.$executeRawUnsafe(statement);
+        rows = await snapshot(tx, ids);
+        throw new Rollback();
+      });
+    } catch (error) {
+      if (!(error instanceof Rollback)) throw error;
+    }
+    const of = (voter: Person) =>
+      rows.find((row) => row.voterId === voter.id && row.ownerId === p.id);
+    expect(of(people.v3!)).toMatchObject({
+      like: true,
+      returnsAt: null,
+      createdAt: at('09-10T10:00'),
+    });
+    expect(of(people.v2!)).toMatchObject({
+      like: false,
+      returnsAt: at('12-01T10:00'),
+      createdAt: at('09-20T10:00'),
+    });
+  });
+
   it('with a date, only what was made since is copied', async () => {
     const world = await legacy();
     const [rows] = await run(idsOf(world), { since: at('04-15T00:00') });
