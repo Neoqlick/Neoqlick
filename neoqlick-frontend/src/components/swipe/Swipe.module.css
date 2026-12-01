@@ -698,3 +698,68 @@
 .album[open] summary {
   margin-bottom: var(--space-3);
 }
+
+/* ---- A card is a person: their photos, with their own buttons ---- */
+
+/* The next photo, loaded ahead and never shown. */
+.preload {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The counter is the one live region of the photos. */
+.photoCounter {
+  position: absolute;
+  top: var(--space-2);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.2rem 0.7rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-white);
+  font-family: var(--font-family-mono);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
+
+.photoStep {
+  position: absolute;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border: 2px solid var(--color-white);
+  border-radius: 50%;
+  background: var(--color-ink);
+  color: var(--color-white);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.photoStep:hover {
+  background: var(--color-grape);
+}
+
+.photoStep:focus-visible {
+  outline: 3px solid var(--color-white);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--color-ink);
+}
+
+.photoPrev {
+  left: var(--space-2);
+}
+
+.photoNext {
+  right: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photoStep {
+    transition: none;
+  }
+}

@@ -35,6 +35,8 @@ Necesitas una cuenta verificada por correo. Eres responsable de lo que hagas con
 
 ## Cómo te comportas
 
+Un «me gusta» o un «pasar» es sobre la persona, no sobre una foto: vale para todas sus fotos y sigue valiendo aunque la persona añada o borre fotos. Una denuncia, en cambio, es sobre la foto que ves.
+
 Respeta a los demás: nada de acoso, amenazas, insistencia tras un «no», chantaje ni pedir dinero. No guardes, captures ni difundas las fotos de otros: es ilegal y supone el cierre de tu cuenta, además de las acciones legales que procedan. En el chat no se pueden compartir teléfonos, correos, enlaces ni otras apps hasta que cada uno haya enviado unos cuantos mensajes.
 
 ## Moderación, denuncias y retirada
@@ -76,6 +78,8 @@ You need an account with a verified email. You are responsible for what you do w
 
 ## How you behave
 
+A like or a pass is about the person, not about one photo: it counts for all of their photos and stays whether they add or delete photos. A report, in contrast, is about the photo you are looking at.
+
 Respect others: no harassment, threats, pushing after a "no", blackmail or asking for money. Do not save, capture or share other people's photos: it is illegal and gets your account closed, besides any legal action. In the chat, phone numbers, emails, links and other apps can't be shared until each of you has sent a few messages.
 
 ## Moderation, reports and removal
@@ -112,7 +116,7 @@ Las fotos íntimas y lo que indicas sobre a quién quieres ver revelan aspectos 
 - **Perfil:** nombre de usuario, género y país (opcional), que pertenecen a tu cuenta de Neoqlick y son los mismos en Cruising, Swipe y Videochat; y, en Swipe, a quién quieres ver, intereses, una frase y tus filtros y preferencias.
 - **Foto de verificación:** solo para comprobar que eres tú y que eres adulto; solo la ve el equipo. Si se aprueba, se guarda en privado mientras la verificación siga vigente (y la usamos para comparar las fotos nuevas que subes) y se borra cuando se retira o se pierde, se sustituye o borras tu cuenta; la verificación se comparte con las otras apps +18 de Neoqlick.
 - **Fotos:** las guardamos sin metadatos (sin datos de la cámara ni ubicación), con una marca de agua, y una huella para impedir que una foto retirada se vuelva a subir.
-- **Actividad:** los «me gusta» y «me encanta», los matches, los mensajes, las denuncias y las solicitudes de retirada.
+- **Actividad:** a qué personas das «me gusta» o «me encanta» y a cuáles pasas, los matches, los mensajes, las denuncias y las solicitudes de retirada.
 - **Avisos:** si los activas, la suscripción de tu dispositivo para las notificaciones.
 - **Seguridad:** la dirección IP y el navegador de cada sesión (interés legítimo, artículo 6.1.f).
 
@@ -151,7 +155,7 @@ Intimate photos and what you say about whom you want to see reveal your **sex li
 - **Profile:** username, gender and country (optional), which belong to your Neoqlick account and are the same in Cruising, Swipe and Videochat; and, in Swipe, whom you want to see, interests, a sentence and your filters and preferences.
 - **Verification photo:** only to check that it is you and that you are an adult; only the team sees it. If approved, it is kept privately while the verification stands (and we use it to compare the new photos you upload) and deleted when it is withdrawn or lost, replaced or when you delete your account; the verification is shared with Neoqlick's other 18+ apps.
 - **Photos:** stored without metadata (no camera data or location), with a watermark, and a fingerprint so a removed photo can't be uploaded again.
-- **Activity:** likes and «me encanta», matches, messages, reports and removal requests.
+- **Activity:** the people you like, love or pass, matches, messages, reports and removal requests.
 - **Notifications:** if you turn them on, your device's subscription.
 - **Security:** the IP address and browser of each session (legitimate interest, article 6.1.f).
 
