@@ -22,24 +22,6 @@ export function hidesCopies(reason: SwipeReportReason): boolean {
   return COPY_REASONS.includes(reason);
 }
 
-/**
- * The hashes an upload is compared with: the uploader's own HIDDEN or REJECTED photos (deleted ones
- * included), the HIDDEN photos of anybody with an open MINOR or NON_CONSENSUAL case, and the
- * blocked images. A STOLEN case only refuses the person who was reported: it is in the first list
- * and never in the second, so the victim's own photo is accepted.
- */
-export interface RefusedHashes {
-  own: readonly string[];
-  openCases: readonly string[];
-  blocked: readonly string[];
-}
-
-export function isRefusedImage(hash: string, refused: RefusedHashes): boolean {
-  return [...refused.own, ...refused.openCases, ...refused.blocked].some((other) =>
-    isSameImage(hash, other),
-  );
-}
-
 /** What the old PENDING photos are told when the job rejects one whose image is refused. */
 export const REFUSED_PENDING_REASON = 'This image was removed from Swipe and cannot be uploaded';
 

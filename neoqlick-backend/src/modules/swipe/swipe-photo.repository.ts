@@ -16,10 +16,10 @@ import { lockAccounts, lockPair } from '../adult/pair-lock.js';
 import { isSuspended } from './swipe-allowed.js';
 import { SAME_IMAGE_DISTANCE } from './swipe-image.js';
 import { minorOpenWhere } from './swipe-flash.repository.js';
+import { refusedImage } from './swipe-refused-image.js';
 import {
   COPY_REASONS,
   hidesCopies,
-  isRefusedImage,
   isSameImage,
   KEPT_REJECT_REASON,
   REFUSED_PENDING_REASON,
@@ -77,34 +77,6 @@ export interface PendingSettled {
   storageKeys: string[];
   /** The owners of the rows it rejected (to tell). */
   rejectedOwners: string[];
-}
-
-/**
- * Whether the image is refused for this uploader: within the hash distance of one of their own
- * HIDDEN or REJECTED photos (deleted ones too), of a HIDDEN photo of anybody with an open MINOR or
- * NON_CONSENSUAL report or removal request, or of a blocked image (6.2).
- */
-async function refusedImage(tx: Db, ownerId: string, hash: string): Promise<boolean> {
-  const own = await tx.swipePhoto.findMany({
-    where: { ownerId, status: { in: ['HIDDEN', 'REJECTED'] } },
-    select: { hash: true },
-  });
-  const withCases = await tx.swipePhoto.findMany({
-    where: {
-      status: 'HIDDEN',
-      OR: [
-        { reports: { some: { status: 'OPEN', reason: { in: [...COPY_REASONS] } } } },
-        { takedowns: { some: { status: 'OPEN', reason: { in: [...COPY_REASONS] } } } },
-      ],
-    },
-    select: { hash: true },
-  });
-  const blocked = await tx.swipeBlockedHash.findMany({ select: { hash: true } });
-  return isRefusedImage(hash, {
-    own: own.map((row) => row.hash),
-    openCases: withCases.map((row) => row.hash),
-    blocked: blocked.map((row) => row.hash),
-  });
 }
 
 /** The owner's account rows and profile, then the photo: steps 2 to 4 of 6.2's lock order. */
@@ -520,7 +492,12 @@ export class SwipePhotoRepository {
       }
       await tx.swipePhoto.update({
         where: { id: photo.id },
-        data: { deletedAt: now, ...(photo.status === 'REJECTED' ? {} : { status: 'HIDDEN' }) },
+        data: {
+          deletedAt: now,
+          ...(photo.status === 'REJECTED' ? {} : { status: 'HIDDEN' }),
+          // Read under the lock: a report that hid it first makes this false, and it keeps refusing.
+          deletedLive: photo.status === 'LIVE',
+        },
       });
       return { kind: 'kept' };
     });

@@ -85,6 +85,8 @@ export async function bootHidden() {
       inAlbum?: boolean;
       hiddenByTeam?: boolean;
       deletedAt?: Date;
+      /** The owner deleted it while it was LIVE (the column of the one refused-image rule). */
+      deletedLive?: boolean;
       createdAt?: Date;
     } = {},
   ): Promise<SwipePhoto> {
@@ -105,6 +107,7 @@ export async function bootHidden() {
         inAlbum: options.inAlbum ?? false,
         hiddenByTeam: options.hiddenByTeam ?? false,
         deletedAt: options.deletedAt ?? null,
+        deletedLive: options.deletedLive ?? false,
         ...(options.createdAt ? { createdAt: options.createdAt } : {}),
       },
     });

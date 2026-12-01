@@ -3,7 +3,6 @@ import { isBlockedImage } from './swipe-image.js';
 import {
   COPY_REASONS,
   hidesCopies,
-  isRefusedImage,
   isSameImage,
   KEPT_PHOTO_MS,
   uploadsToday,
@@ -37,18 +36,6 @@ describe('hidesCopies', () => {
     for (const reason of ['STOLEN', 'ILLEGAL', 'HARASSMENT', 'SPAM', 'OTHER'] as const) {
       expect(hidesCopies(reason)).toBe(false);
     }
-  });
-});
-
-describe('isRefusedImage', () => {
-  const none = { own: [], openCases: [], blocked: [] };
-
-  it('refuses an image near any of the three lists, and only near them', () => {
-    expect(isRefusedImage(A, none)).toBe(false);
-    expect(isRefusedImage(A, { ...none, own: [SIX] })).toBe(true);
-    expect(isRefusedImage(A, { ...none, openCases: [SIX] })).toBe(true);
-    expect(isRefusedImage(A, { ...none, blocked: [SIX] })).toBe(true);
-    expect(isRefusedImage(A, { own: [SEVEN], openCases: [SEVEN], blocked: [SEVEN] })).toBe(false);
   });
 });
 
