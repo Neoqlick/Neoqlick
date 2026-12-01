@@ -6,6 +6,7 @@ generator client {
   moduleFormat        = "esm"
   importFileExtension = "js"
 }
+
 datasource db {
   provider = "postgresql"
 }
@@ -89,6 +90,8 @@ model User {
   swipePhotos                SwipePhoto[]                @relation("SwipePhotoOwner")
   swipePhotosReviewed        SwipePhoto[]                @relation("SwipePhotoReviewer")
   swipeVotes                 SwipeVote[]
+  swipePersonVotesMade       SwipePersonVote[]           @relation("SwipePersonVoter")
+  swipePersonVotesGot        SwipePersonVote[]           @relation("SwipePersonVoted")
   swipeMatchesA              SwipeMatch[]                @relation("SwipeMatchA")
   swipeMatchesB              SwipeMatch[]                @relation("SwipeMatchB")
   swipeMessages              SwipeMessage[]
@@ -310,7 +313,6 @@ model SignupToken {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([email])
-
   @@map("signup_tokens")
 }
 
@@ -719,6 +721,8 @@ model SwipePhoto {
   @@map("swipe_photos")
 }
 
+/// Legacy (one row per voter and photo): no longer read or written since people are voted on, not photos
+/// (architecture 6.2). Dropped in a later migration, after one month.
 /// A like or a skip. `ownerId` is the photo's owner, kept here to find matches quickly.
 model SwipeVote {
   voterId   String   @map("voter_id") @db.Uuid
@@ -738,7 +742,36 @@ model SwipeVote {
   @@map("swipe_votes")
 }
 
-/// Two people who liked a photo of each other. `userAId` < `userBId`.
+/// A vote about a person, once (architecture 6.2). A row counts as a vote (the person is not in the
+/// voter's deck and a new vote changes nothing) when `like`, or `returnsAt` is null or in the future,
+/// or `reportedAt` or `matchedAt` is set. `synthetic` rows were made only for a report or a match
+/// and are left out of every number. A partial index on swipe_photos is made in the migration.
+model SwipePersonVote {
+  voterId    String    @map("voter_id") @db.Uuid
+  ownerId    String    @map("owner_id") @db.Uuid
+  like       Boolean
+  /// A "love": the person is told and the voter's people come first in their deck.
+  superLike  Boolean   @default(false) @map("super_like")
+  /// A pass comes back to the deck at this date; null for a like.
+  returnsAt  DateTime? @map("returns_at") @db.Timestamptz(3)
+  /// The voter reported the person: never shown again, never undone, nothing else moves.
+  reportedAt DateTime? @map("reported_at") @db.Timestamptz(3)
+  /// The two matched (also when it has ended): a vote cannot make the match again.
+  matchedAt  DateTime? @map("matched_at") @db.Timestamptz(3)
+  synthetic  Boolean   @default(false)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  voter User @relation("SwipePersonVoter", fields: [voterId], references: [id], onDelete: Cascade)
+  owner User @relation("SwipePersonVoted", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@id([voterId, ownerId])
+  @@index([ownerId, createdAt])
+  @@index([ownerId, superLike])
+  @@index([voterId, createdAt])
+  @@map("swipe_person_votes")
+}
+
+/// Two people who liked each other. `userAId` < `userBId`.
 model SwipeMatch {
   id            String    @id @default(uuid()) @db.Uuid
   userAId       String    @map("user_a_id") @db.Uuid

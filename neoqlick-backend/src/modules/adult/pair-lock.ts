@@ -11,3 +11,16 @@ export async function lockPair(db: Db, a: string, b: string): Promise<void> {
   const [first, second] = a < b ? [a, b] : [b, a];
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`neoqlick:pair:${first}:${second}`}, 0))`;
 }
+
+/**
+ * The second step of the one lock order of architecture 6.2.1.5, for a transaction about two
+ * people: their account rows in id order, `FOR KEY SHARE` (the lock the foreign keys take anyway),
+ * so an account's deletion waits for the transaction and never the other way round. False when one
+ * of them no longer exists: the caller answers "not found" and writes nothing.
+ */
+export async function lockAccounts(db: Db, a: string, b: string): Promise<boolean> {
+  const rows = await db.$queryRaw<
+    { id: string }[]
+  >`SELECT id FROM users WHERE id IN (${a}::uuid, ${b}::uuid) ORDER BY id FOR KEY SHARE`;
+  return rows.length === (a === b ? 1 : 2);
+}

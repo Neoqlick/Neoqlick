@@ -1218,7 +1218,7 @@
       },
       "swipe": {
         "name": "Swipe",
-        "body": "Swipe photos and match"
+        "body": "Swipe people and match"
       },
       "cruising": {
         "name": "Cruising",
@@ -1265,10 +1265,10 @@
   },
   "Swipe": {
     "metaTitle": "Swipe +18",
-    "metaDescription": "Intimate photos of adults who choose to share them. Swipe, like and match. Adults only.",
+    "metaDescription": "Adults who choose to share intimate photos. Swipe, like and match. Adults only.",
     "metaSuffix": "Neoqlick Swipe",
     "ogEyebrow": "Swipe · 18+ only",
-    "ogTitle": "Swipe adults' photos, like and match",
+    "ogTitle": "Swipe through adults, like and match",
     "brand": "swipe",
     "homeLabel": "Swipe, home",
     "adultBadge": "18+",
@@ -1288,7 +1288,7 @@
     "landing": {
       "eyebrow": "Adults only (18+)",
       "title": "Swipe, like and match",
-      "lead": "Intimate photos of adults who choose to share them. Swipe right if you like one and left if you don't. If you both like each other, you can talk.",
+      "lead": "Adults who choose to share intimate photos. Swipe right if you like the person and left if you don't. If you both like each other, you can talk.",
       "warningTitle": "Adult content",
       "warning": "There is nudity and explicit sexual content here. Only enter if you are 18 or over and seeing this content is legal where you are.",
       "enter": "Enter",
@@ -1299,7 +1299,7 @@
       "how1Title": "Accept the rules",
       "how1": "Accept the rules and give your consent.",
       "how2Title": "Swipe",
-      "how2": "Right or ♥ to like, left or ✕ to skip. On a computer, with the arrow keys.",
+      "how2": "Right or ♥ to like the person, left or ✕ to skip; on a computer, with the arrow keys. Each card shows all their photos: use ‹ and › to see them.",
       "how3Title": "Share yours, if you want",
       "how3": "Send a verification photo holding a paper with your username. Once we approve it you can upload up to 10 photos. We review each one before it goes live.",
       "safetyTitle": "Safety",
@@ -1324,11 +1324,11 @@
         },
         {
           "title": "Filters",
-          "body": "Choose whose photos you see by gender, age range and country."
+          "body": "Choose who you see by gender, age range and country."
         },
         {
           "title": "Matches and chat",
-          "body": "When two people like each other's photos it's a match, and only then can you send each other messages."
+          "body": "When two people like each other it's a match, and only then can you send each other messages."
         },
         {
           "title": "Privacy first",
@@ -1344,6 +1344,10 @@
         {
           "q": "Who can use Swipe?",
           "a": "Only adults aged 18 or over, with a Neoqlick account and a confirmed email, who accept the rules. Your date of birth is asked once, when you create your account: we don’t keep it, only the year, for the age filter."
+        },
+        {
+          "q": "What am I liking when I swipe?",
+          "a": "The person. Each card shows all their photos, and a like or a skip is about them, not about one photo. If you both like each other, it's a match. A report, in contrast, is about the photo on screen."
         },
         {
           "q": "Do I have to upload photos?",
@@ -1397,17 +1401,21 @@
       "skip": "Skip",
       "report": "Report",
       "ref": "Ref.",
-      "photoAlt": "Photo by {nickname}",
-      "emptyTitle": "No more photos for now",
+      "photoAlt": "Photo {number} by {nickname}",
+      "photoCounter": "Photo {number} of {count}",
+      "photoPrev": "Previous photo",
+      "photoNext": "Next photo",
+      "photoKeysHint": "Page Up / Page Down photos",
+      "emptyTitle": "No more people for now",
       "emptyBody": "Come back later.",
-      "loading": "Loading photos…",
+      "loading": "Loading people…",
       "shareYours": "Want to share yours?",
       "keysHint": "On a computer: ← skip · → like · ↑ love",
       "voteError": "We couldn't save your vote.",
       "reported": "Thanks. We'll review it and you won't see it again.",
       "reportError": "We couldn't send the report. Try again.",
       "matchTitle": "It's a match with {nickname}!",
-      "matchBody": "You like each other's photos. You can talk now.",
+      "matchBody": "You like each other. You can talk now.",
       "matchChat": "Write",
       "matchKeep": "Keep swiping",
       "undo": "Undo",
@@ -1440,7 +1448,7 @@
       "lead": "How others see you on your photos. We never show your name or email.",
       "gender": "Gender",
       "genderNone": "Prefer not to say",
-      "seeking": "Show me photos of",
+      "seeking": "Show me",
       "seekingHint": "Leave all unticked to see everyone.",
       "interests": "Interests",
       "interestsHint": "Up to {max}.",
@@ -1496,7 +1504,6 @@
       "verifyFirst": "You can upload photos once we approve your verification photo.",
       "rules": "Only you may appear, nobody else. No minors, no one asleep or unaware of the photo, no violence, no contact details or ads. When in doubt, we reject it.",
       "empty": "You haven't uploaded any photo yet.",
-      "likes": "{count, plural, =0 {No likes} one {# like} other {# likes}}",
       "delete": "Delete",
       "deleting": "Deleting…",
       "deleted": "Photo deleted.",
@@ -1525,8 +1532,8 @@
     },
     "matches": {
       "title": "Matches",
-      "lead": "People who liked one of your photos and whose photo you liked.",
-      "leadNoPhotos": "A match happens when someone likes one of your photos and you like one of theirs. Upload yours in “My photos”.",
+      "lead": "People who liked you and whom you liked.",
+      "leadNoPhotos": "A match happens when two people like each other. To be seen by others, upload your photos in “My photos”.",
       "noMessages": "You haven't written yet",
       "you": "You",
       "unread": "{count, plural, one {# new message} other {# new messages}}",
@@ -1616,7 +1623,7 @@
     "verified": "Profile verified by the team",
     "stats": {
       "title": "Your week",
-      "lead": "What happened to your photos in the last 7 days.",
+      "lead": "How people reacted to you in the last 7 days.",
       "views": "Views",
       "likes": "Likes",
       "loves": "Loves",
@@ -1635,7 +1642,7 @@
       "toPublic": "Make public",
       "moving": "Moving…",
       "moved": "Photo moved to the private album.",
-      "madePublic": "The photo now shows up as a card.",
+      "madePublic": "The photo now shows on your card.",
       "moveError": "We couldn't move it.",
       "badge": "Album",
       "of": "{nickname}'s private album",

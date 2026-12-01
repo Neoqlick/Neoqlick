@@ -5,7 +5,17 @@ import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { Link } from '@/i18n/navigation';
 import type { VoteResult } from '@/app/[locale]/swipe/actions';
 import type { SwipeCard } from '@/lib/api/swipe';
-import { dragVote, mergeCards } from './logic';
+import {
+  cardPhotoIds,
+  cardPhotos,
+  dragVote,
+  mergeCards,
+  photoKeyStep,
+  restoreCard,
+  sameCard,
+  stepPhoto,
+  voteOutcome,
+} from './logic';
 import { ReportForm } from './ReportForm';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -31,8 +41,10 @@ type SwipeDeckProps = {
 };
 
 /**
- * The stack of photos: drag, the buttons or the arrow keys like (→) or skip (←); ↑ gives a
- * "love" and the undo button brings the last card back (architecture 4.10).
+ * The stack of people (a card is a person with all their photos): drag, the buttons or the arrow
+ * keys like (→) or skip (←); ↑ gives a "love" and the undo button brings the last card back
+ * (architecture 4.10, 6.2). The photo buttons and PageUp / PageDown only change the photo shown;
+ * they are apart from the card itself, which will open the profile on tap.
  */
 export function SwipeDeck({
   locale,
@@ -58,11 +70,33 @@ export function SwipeDeck({
   const [loves, setLoves] = useState(superLikesLeft);
   const [canUndo, setCanUndo] = useState(false);
   const [revealed, setRevealed] = useState<string | null>(null);
+  // The photo shown, kept with the card it belongs to: another card starts at its first photo.
+  const [shown, setShown] = useState<{ card: string; index: number }>({ card: '', index: 0 });
   const [, startTransition] = useTransition();
   const seen = useRef(new Set<string>());
   const drag = useRef<{ x: number; id: number } | null>(null);
   const loading = useRef(false);
+  const deck = useRef<HTMLDivElement>(null);
+  // Bumped by a report: a vote still in flight must not offer an undo afterwards.
+  const undoEpoch = useRef(0);
+  // Whether the vote that can be undone was a love: undoing it gives it back.
+  const lastWasLove = useRef(false);
   const card = cards[0];
+  const photos = card ? cardPhotos(card) : [];
+  const photoIndex = card && shown.card === card.id ? Math.min(shown.index, photos.length - 1) : 0;
+  const photo = photos[photoIndex];
+  // Only the next photo is loaded ahead.
+  const preload = photos.length > 1 ? photos[(photoIndex + 1) % photos.length] : undefined;
+
+  /** Another photo of the same person: a "show photo" tap only counts for the photo it was on. */
+  const cardId = card?.id ?? '';
+  const showPhoto = useCallback(
+    (index: number) => {
+      setRevealed(null);
+      setShown({ card: cardId, index });
+    },
+    [cardId],
+  );
 
   const refill = useCallback(() => {
     if (loading.current || exhausted) return;
@@ -85,7 +119,7 @@ export function SwipeDeck({
     setDx(0);
     setReporting(false);
     setCards((current) => {
-      if (current[0]) seen.current.add(current[0].id);
+      if (current[0]) for (const id of cardPhotoIds(current[0])) seen.current.add(id);
       return current.slice(1);
     });
   }, []);
@@ -97,23 +131,40 @@ export function SwipeDeck({
         setNotice(t('noLovesLeft'));
         return;
       }
-      const id = card.id;
+      // The photo on screen addresses the person (any of their live photos does).
+      const id = photo?.id ?? card.id;
+      const voted = card;
+      const epoch = undoEpoch.current;
       next();
       setNotice(null);
       if (superLike) setLoves((left) => left - 1);
       startTransition(async () => {
         const result = await voteAction(id, like, superLike);
+        const outcome = voteOutcome(result);
+        if (outcome === 'gone' || outcome === 'ignored') {
+          // Nothing was recorded (the photo is gone, or the vote had counted already): go on
+          // quietly, no love spent and nothing to undo.
+          setCanUndo(false);
+          if (superLike) setLoves((left) => left + 1);
+          if (outcome === 'gone') {
+            // Perhaps only that photo is gone: the person may come in the next deck with the rest.
+            for (const other of cardPhotoIds(voted)) if (other !== id) seen.current.delete(other);
+            setExhausted(false);
+          }
+          return;
+        }
         if (!result.ok) {
           setCanUndo(false);
           if (superLike) setLoves(result.noLovesLeft ? 0 : (left) => left + 1);
           setNotice(result.noLovesLeft ? t('noLovesLeft') : t('voteError'));
           return;
         }
-        setCanUndo(!result.match);
+        setCanUndo(!result.match && epoch === undoEpoch.current);
+        lastWasLove.current = superLike;
         if (result.match) setMatch(result.match);
       });
     },
-    [card, loves, next, voteAction, t],
+    [card, photo, loves, next, voteAction, t],
   );
 
   const takeBack = useCallback(() => {
@@ -125,9 +176,11 @@ export function SwipeDeck({
         return;
       }
       setNotice(null);
-      seen.current.delete(result.card.id);
+      if (lastWasLove.current) setLoves((left) => left + 1);
+      lastWasLove.current = false;
+      for (const id of cardPhotoIds(result.card)) seen.current.delete(id);
       setExhausted(false);
-      setCards((current) => [result.card, ...current.filter((c) => c.id !== result.card.id)]);
+      setCards((current) => restoreCard(current, result.card));
     });
   }, [undoAction, t]);
 
@@ -135,6 +188,19 @@ export function SwipeDeck({
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       if (reporting || target?.closest('input, textarea, select')) return;
+      // Alt+Left and the like are the browser's.
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const step = photoKeyStep(event.key);
+      if (step !== 0) {
+        // Outside the deck, or with one photo, these keys scroll the page as always.
+        if (photos.length < 2 || (target !== document.body && !deck.current?.contains(target)))
+          return;
+        event.preventDefault();
+        showPhoto(stepPhoto(photoIndex, step, photos.length));
+        return;
+      }
+      // On a photo's button the arrows do not vote: they read as "next photo" there.
+      if (target?.closest('[data-photo-step]')) return;
       if (event.key === 'ArrowRight') decide(true);
       if (event.key === 'ArrowLeft') decide(false);
       if (event.key === 'ArrowUp') {
@@ -144,10 +210,12 @@ export function SwipeDeck({
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [decide, reporting]);
+  }, [decide, reporting, photos.length, photoIndex, showPhoto]);
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if ((event.target as HTMLElement).closest('button')) return;
+    // A drag starts on the card, never on its controls: capturing the pointer takes the mouse's
+    // click away from them (the reasons of a report could not be chosen).
+    if ((event.target as HTMLElement).closest('button, a, label, input, textarea, select')) return;
     drag.current = { x: event.clientX, id: event.pointerId };
     event.currentTarget.setPointerCapture(event.pointerId);
   }
@@ -164,17 +232,26 @@ export function SwipeDeck({
 
   async function sendReport(reason: string, details: string) {
     if (!card) return;
-    const result = await reportAction({ photoId: card.id, reason, details });
+    const reported = card;
+    // The report is about the photo on screen.
+    const result = await reportAction({ photoId: photo?.id ?? card.id, reason, details });
     if (result.ok) {
+      // A report is never undone: the last vote can't be taken back any more.
+      undoEpoch.current += 1;
+      setCanUndo(false);
       setNotice(t('reported'));
-      next();
+      setDx(0);
+      setReporting(false);
+      // The reported card, wherever it is: a vote meanwhile may have moved on.
+      for (const id of cardPhotoIds(reported)) seen.current.add(id);
+      setCards((current) => current.filter((other) => !sameCard(other, reported)));
     } else {
       setNotice(t('reportError'));
     }
   }
 
   const verdict = dragVote(dx);
-  const blurred = blur && card !== undefined && revealed !== card.id;
+  const blurred = blur && photo !== undefined && revealed !== photo.id;
 
   // What the empty deck offers: take the last decision back, or share your own photos.
   const actions =
@@ -194,7 +271,7 @@ export function SwipeDeck({
     ) : null;
 
   return (
-    <div className={styles.deck}>
+    <div className={styles.deck} ref={deck}>
       {match ? (
         <output className={styles.match}>
           <strong>{t('matchTitle', { nickname: match.nickname })}</strong>
@@ -224,6 +301,7 @@ export function SwipeDeck({
           }}
           onContextMenu={(event) => event.preventDefault()}
         >
+          {/* The frame keeps the first photo's shape for every photo: nothing moves when it changes. */}
           <div
             className={styles.photoFrame}
             style={{ aspectRatio: `${card.width} / ${card.height}` }}
@@ -231,15 +309,55 @@ export function SwipeDeck({
             {/* Private image through this site's route (BFF): next/image can't fetch it. */}
             {/* oxlint-disable-next-line nextjs/no-img-element */}
             <img
-              src={`/${locale}/swipe/img/${card.id}`}
-              alt={t('photoAlt', { nickname: card.nickname })}
+              key={photo?.id}
+              src={`/${locale}/swipe/img/${photo?.id ?? card.id}`}
+              alt={t('photoAlt', { nickname: card.nickname, number: photoIndex + 1 })}
               className={`${styles.photo} ${blurred ? styles.blurred : ''}`}
               draggable={false}
             />
+            {preload ? (
+              // oxlint-disable-next-line nextjs/no-img-element -- the next photo, loaded ahead
+              <img
+                src={`/${locale}/swipe/img/${preload.id}`}
+                alt=""
+                className={styles.preload}
+                aria-hidden="true"
+                draggable={false}
+              />
+            ) : null}
             {blurred ? (
-              <button type="button" className={styles.reveal} onClick={() => setRevealed(card.id)}>
+              <button
+                type="button"
+                className={styles.reveal}
+                onClick={() => setRevealed(photo?.id ?? card.id)}
+              >
                 {t('reveal')}
               </button>
+            ) : null}
+            {photos.length > 1 ? (
+              <>
+                <output className={styles.photoCounter}>
+                  {t('photoCounter', { number: photoIndex + 1, count: photos.length })}
+                </output>
+                <button
+                  type="button"
+                  data-photo-step
+                  className={`${styles.photoStep} ${styles.photoPrev}`}
+                  onClick={() => showPhoto(stepPhoto(photoIndex, -1, photos.length))}
+                  aria-label={t('photoPrev')}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  data-photo-step
+                  className={`${styles.photoStep} ${styles.photoNext}`}
+                  onClick={() => showPhoto(stepPhoto(photoIndex, 1, photos.length))}
+                  aria-label={t('photoNext')}
+                >
+                  ›
+                </button>
+              </>
             ) : null}
             {card.lovesYou ? <span className={styles.lovesYou}>{t('lovesYou')}</span> : null}
             {verdict ? (
@@ -266,7 +384,7 @@ export function SwipeDeck({
               </ul>
             ) : null}
             <p className={styles.ref}>
-              {t('ref')} <code>{card.ref}</code>
+              {t('ref')} <code>{photo?.ref ?? card.ref}</code>
             </p>
           </div>
           <div className={styles.buttons}>
@@ -332,7 +450,12 @@ export function SwipeDeck({
       )}
       {notice ? <output className={styles.notice}>{notice}</output> : null}
       {/* The keys only help while there is a card to decide on. */}
-      {card ? <p className={styles.keysHint}>{t('keysHint')}</p> : null}
+      {card ? (
+        <p className={styles.keysHint}>
+          {t('keysHint')}
+          {photos.length > 1 ? ` · ${t('photoKeysHint')}` : ''}
+        </p>
+      ) : null}
     </div>
   );
 }

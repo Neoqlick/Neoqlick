@@ -40,6 +40,10 @@ export const TRANSCRIPT_LINES = 30;
 export const SUPER_LIKES_PER_DAY = 3;
 /** A vote can be undone this long after it was made (and only when it made no match). */
 export const UNDO_WINDOW_MS = 10 * 60 * 1000;
+/** A pass brings the person back to the deck after this long (architecture 6.2). */
+export const PASS_RETURNS_MS = 30 * 24 * 60 * 60 * 1000;
+/** Photos shown on a card: a person never has more public ones (MAX_PHOTOS). */
+export const CARD_PHOTOS = 10;
 /** Contact details are refused in a chat until each person has sent this many messages. */
 export const SAFE_CHAT_MESSAGES = 5;
 export const MIN_AGE_FILTER = 18;
