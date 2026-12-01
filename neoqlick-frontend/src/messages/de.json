@@ -100,7 +100,7 @@
       },
       "swipe": {
         "name": "Swipe",
-        "body": "Fotos swipen und matchen"
+        "body": "Swipen und matchen"
       },
       "cruising": {
         "name": "Cruising",
@@ -1614,7 +1614,7 @@
     },
     "avatar": {
       "title": "Profilfoto",
-      "lead": "Es erscheint in deinem Konto und in den Apps.",
+      "lead": "Wird in deinem Konto und in deinem Menü der Apps angezeigt. Andere sehen es nicht.",
       "pick": "Foto auswählen",
       "change": "Foto ändern",
       "remove": "Foto entfernen",
@@ -1650,12 +1650,11 @@
       "apps": "{count, plural, =0 {Du nutzt noch keine App.} one {Du nutzt # Neoqlick-App.} other {Du nutzt # Neoqlick-Apps.}}"
     },
     "profile": {
-      "lead": "So erscheinst du bei Neoqlick: In den Apps wird nur dein Benutzername angezeigt.",
+      "lead": "Dein echter Name und deine E-Mail werden nie angezeigt. Dein Benutzername, Alter, Geschlecht und Land je nach App.",
       "languageTitle": "Sprache unserer E-Mails",
       "languageBody": "Die E-Mails, die wir dir schicken, sind in dieser Sprache geschrieben.",
       "languageLabel": "Sprache",
-      "sharedTitle": "Von den drei Apps geteilt",
-      "sharedLead": "Dein Benutzername, Geschlecht, Land und Alter sind in Cruising, Swipe und Videochat dieselben: Du gibst sie einmal an und änderst sie hier oder in den Einstellungen jeder App.",
+      "sharedLead": "Dein Benutzername, Geschlecht, Land und Alter sind in Cruising, Swipe und Videochat dieselben: du gibst sie einmal an und änderst sie hier, in deinem Konto.",
       "gender": "Geschlecht",
       "genderNone": "Möchte ich nicht angeben",
       "genders": {
@@ -1665,10 +1664,21 @@
       },
       "country": "Land",
       "countryNone": "Möchte ich nicht angeben",
-      "birthYear": "Geburtsjahr: {year}",
+      "birthYear": "Geburtsjahr: {year}. Andere sehen das Jahr nie, höchstens dein Alter, in den Apps, die es anzeigen.",
       "birthYearNone": "Dein Geburtsjahr haben wir noch nicht.",
       "birthDate": "Geburtsdatum korrigieren",
-      "birthDateHint": "Lass das Feld leer, um alles zu belassen. Wir speichern nur das Jahr, und es ändert dein Alter in den drei Apps."
+      "birthDateHint": "Lass das Feld leer, um alles zu belassen. Wir speichern nur das Jahr, und es ändert dein Alter in den drei Apps.",
+      "publicTitle": "Das sehen andere",
+      "privateTitle": "Nur für dich",
+      "privateLead": "Andere Mitglieder sehen das nicht.",
+      "profilesTitle": "Deine Profile",
+      "profilesLead": "Ein Profil pro App, mit eigenen Fotos und Angaben. Bearbeite jedes in seiner App.",
+      "profilesNone": "Du hast noch keine App betreten.",
+      "edit": "Mein Profil in {app} bearbeiten",
+      "see": "Ansehen",
+      "otherTitle": "Noch nicht betreten",
+      "otherLead": "Apps, die du noch nicht betreten hast. Es wird nichts angelegt, bis du eine betrittst.",
+      "nowActive": "Beende zuerst Now in Swipe und versuche es dann erneut. Deine Eingabe bleibt erhalten."
     },
     "security": {
       "lead": "Dein Passwort, deine E-Mail, die Zwei-Faktor-Authentifizierung, Passkeys und wo du angemeldet bist.",

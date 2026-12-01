@@ -227,7 +227,7 @@
     },
     "avatar": {
       "title": "Profile photo",
-      "lead": "It shows in your account and in the apps.",
+      "lead": "Shown in your account and in your menu of the apps. Others do not see it.",
       "pick": "Choose a photo",
       "change": "Change photo",
       "remove": "Remove photo",
@@ -263,12 +263,11 @@
       "apps": "{count, plural, =0 {You don't use any app yet.} one {You use # Neoqlick app.} other {You use # Neoqlick apps.}}"
     },
     "profile": {
-      "lead": "How you appear across Neoqlick: your username shows in the apps, your real name and your email never do. Swipe also shows your age, gender and country.",
+      "lead": "Your real name and your email never show. Your username, age, gender and country do, depending on the app.",
       "languageTitle": "Language of our emails",
       "languageBody": "The emails we send you are written in this language.",
       "languageLabel": "Language",
-      "sharedTitle": "Shared by the three apps",
-      "sharedLead": "Your username, gender, country and age are the same in Cruising, Swipe and Videochat: you give them once and change them here or in any app’s settings.",
+      "sharedLead": "Your username, gender, country and age are the same in Cruising, Swipe and Videochat: you give them once and change them here, in your account.",
       "gender": "Gender",
       "genderNone": "Prefer not to say",
       "genders": {
@@ -278,10 +277,21 @@
       },
       "country": "Country",
       "countryNone": "I’d rather not say",
-      "birthYear": "Year of birth: {year}",
+      "birthYear": "Year of birth: {year}. Others never see the year; at most your age, in the apps that show it.",
       "birthYearNone": "We don’t have your year of birth yet.",
       "birthDate": "Correct your date of birth",
-      "birthDateHint": "Leave it empty to keep it as it is. We only keep the year, and it changes your age in the three apps."
+      "birthDateHint": "Leave it empty to keep it as it is. We only keep the year, and it changes your age in the three apps.",
+      "publicTitle": "What others see",
+      "privateTitle": "Only for you",
+      "privateLead": "Other members do not see this.",
+      "profilesTitle": "Your profiles",
+      "profilesLead": "One profile per app, with its own photos and details. Edit each one in its app.",
+      "profilesNone": "You haven’t entered any app yet.",
+      "edit": "Edit my profile in {app}",
+      "see": "See it",
+      "otherTitle": "Not entered yet",
+      "otherLead": "Apps you haven’t joined. Nothing is created until you enter one.",
+      "nowActive": "Stop Now in Swipe first, then try again. What you typed is still here."
     },
     "security": {
       "lead": "Your password, email, two-step verification, passkeys and where you're signed in.",
