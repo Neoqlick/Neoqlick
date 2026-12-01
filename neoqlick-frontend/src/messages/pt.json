@@ -745,7 +745,7 @@
       "languageLabel": "Idioma dos emails e das notificações",
       "languageInvalid": "Escolhe um idioma da lista.",
       "blockedOnIn": "bloqueado em {app} a {date}",
-      "blockOtherApp": "Um membro de outra app 18+",
+      "blockOtherApp": "Alguém sem nome visível",
       "sectionsLabel": "Secções do perfil",
       "sections": {
         "profile": "Editar perfil",

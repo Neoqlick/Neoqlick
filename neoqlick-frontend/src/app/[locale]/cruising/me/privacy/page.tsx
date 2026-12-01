@@ -8,7 +8,7 @@ import { Alert } from '@/components/ui/Alert';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { accountUrl } from '@/lib/account-links';
 import { listAdultBlocks } from '@/lib/api/adult';
-import { firstParam, formatDate } from '@/lib/format';
+import { firstParam, formatDateTime } from '@/lib/format';
 import { unblockAction } from '../../actions';
 import { loadMe, MeFrame, meMetadata } from '../shell';
 
@@ -57,7 +57,7 @@ export default async function CruisingMePrivacyPage({ params, searchParams }: Pa
                 otherApp={t('blockOtherApp')}
                 blockedOn={(date) => t('blockedOn', { date })}
                 blockedIn={(app, date) => t('blockedOnIn', { app, date })}
-                date={(iso) => formatDate(iso, locale)}
+                date={(iso) => formatDateTime(iso, locale)}
                 action={(block) => (
                   <ActionForm action={unblockAction.bind(null, locale, block.ref)}>
                     <SubmitButton variant="outline" size="sm" pendingLabel={t('unblocking')}>

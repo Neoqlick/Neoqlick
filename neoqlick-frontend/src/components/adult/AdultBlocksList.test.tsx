@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AdultBlocksList } from './AdultBlocksList';
 
 const props = {
-  otherApp: 'A member of another 18+ app',
+  otherApp: 'Someone with no visible name',
   blockedOn: (date: string) => `blocked on ${date}`,
   blockedIn: (app: string, date: string) => `blocked in ${app} on ${date}`,
   date: (iso: string) => iso.slice(0, 10),
@@ -27,8 +27,8 @@ describe('AdultBlocksList', () => {
     expect(html).toContain('blocked in Swipe on 2026-11-01');
   });
 
-  it('says "a member of another 18+ app" when they have no name here', () => {
-    expect(html).toContain('<strong>A member of another 18+ app</strong>');
+  it('says "someone with no visible name" when there is none to show', () => {
+    expect(html).toContain('<strong>Someone with no visible name</strong>');
     expect(html).toContain('blocked in Videochat on 2026-11-02');
   });
 
