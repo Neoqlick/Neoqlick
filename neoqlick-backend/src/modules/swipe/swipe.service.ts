@@ -9,6 +9,7 @@ import {
   NotFoundException,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { ReadStream } from 'node:fs';
@@ -53,6 +54,7 @@ import {
   type UploadResult,
 } from './swipe-photo.repository.js';
 import { SwipePushService, type SwipePushKind } from './swipe-push.service.js';
+import { planProfilePatch } from './swipe-profile.rules.js';
 import { SwipeRepository, type DeckFilter } from './swipe.repository.js';
 import {
   MAX_AGE_FILTER,
@@ -78,6 +80,7 @@ import {
   type ReportInput,
   type ReportReason,
   type SuspendUserInput,
+  type SwipeProfilePatch,
   type SwipeProfileInput,
   type TakedownDecision,
   type TakedownInput,
@@ -663,6 +666,37 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       blurPhotos: input.blurPhotos,
     });
     return this.statusOf(userId, profile, now);
+  }
+
+  /**
+   * `PATCH /swipe/profile` (6.2): one section, additive. The gate, the rules between fields and
+   * Now's lock (with the values the person ends with, also while Now is off) all run on the row
+   * read under its lock, in the transaction that writes only what changes.
+   */
+  async patchProfile(
+    userId: string,
+    input: SwipeProfilePatch,
+    now = new Date(),
+  ): Promise<SwipeStatus> {
+    const saved = await this.repository.patchProfile(userId, async (row, tx) => {
+      const current = assertAllowedProfile(row, now);
+      const plan = planProfilePatch(current, input);
+      if ('problem' in plan) throw new BadRequestException({ errors: [plan.problem] });
+      // 409 `NOW_ACTIVE` before anything is written; with Now off it does nothing.
+      await this.nowService.assertUnlocked(tx, userId, plan.filters);
+      return plan.data;
+    });
+    if ('gone' in saved) throw new UnauthorizedException('Account not available');
+    return this.statusOf(userId, saved.profile, now);
+  }
+
+  /** `GET /swipe/me/card`: my own page as others see it, without that route's limits or misses. */
+  async myCard(userId: string, now = new Date()): Promise<PersonView> {
+    await this.allowedProfile(userId, now);
+    const facts = await this.repository.personFacts(userId, { id: userId }, now);
+    if (personShown(facts, userId, now) !== 'mine')
+      throw new NotFoundException('Profile not found');
+    return this.personView(facts, 'mine', now);
   }
 
   // ---- Uploads -----------------------------------------------------------------------------------

@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Put,
   StreamableFile,
@@ -32,6 +33,7 @@ import {
   peakAlertsSchema,
   pushSubscriptionSchema,
   pushUnsubscribeSchema,
+  settingsPatchSchema,
   settingsSchema,
   type AppealInput,
   type OnboardingInput,
@@ -39,6 +41,7 @@ import {
   type PushSubscriptionInput,
   type PushUnsubscribeInput,
   type VideochatSettings,
+  type VideochatSettingsPatch,
   type VideochatSettingsView,
 } from './videochat.schemas.js';
 import {
@@ -131,6 +134,16 @@ export class VideochatController {
     @Body({ schema: settingsSchema }) body: VideochatSettings,
   ): Promise<VideochatSettingsView> {
     return this.videochat.saveSettings(user.id, body);
+  }
+
+  /** One section of the settings, additive: absent is unchanged (6.1). */
+  @Patch('profile')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  patchSettings(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: settingsPatchSchema }) body: VideochatSettingsPatch,
+  ): Promise<VideochatSettingsView> {
+    return this.videochat.patchSettings(user.id, body);
   }
 
   /** A suspended person asks the team to lift the suspension (once per suspension). */
