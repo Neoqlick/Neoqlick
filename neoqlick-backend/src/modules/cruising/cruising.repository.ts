@@ -988,14 +988,29 @@ export class CruisingRepository implements AdultAppStore {
 
   readonly app = 'CRUISING' as const;
 
+  /** The name the person has in this app, for a block whose maker saw that one. */
+  async nameIn(db: Db, userId: string): Promise<string | null> {
+    const profile = await db.cruisingProfile.findUnique({
+      where: { userId },
+      select: { nickname: true },
+    });
+    return profile?.nickname ?? null;
+  }
+
   /**
    * Blocks `blockedId` for `blockerId` and deletes the conversation between them and the private
    * albums they shared with each other (decision 99), inside the shared block's transaction.
    */
-  async applyBlock(db: Db, blockerId: string, blockedId: string, sourceApp: AdultApp) {
+  async applyBlock(
+    db: Db,
+    blockerId: string,
+    blockedId: string,
+    sourceApp: AdultApp,
+    nameAtBlock: string,
+  ) {
     await db.cruisingBlock.upsert({
       where: { blockerId_blockedId: { blockerId, blockedId } },
-      create: { blockerId, blockedId, sourceApp },
+      create: { blockerId, blockedId, sourceApp, nameAtBlock },
       update: {},
     });
     await this.clearBetween(db, blockerId, blockedId);
@@ -1007,6 +1022,16 @@ export class CruisingRepository implements AdultAppStore {
     await db.cruisingAlbumGrant.deleteMany({
       where: { ownerId: { in: [userAId, userBId] }, granteeId: { in: [userAId, userBId] } },
     });
+  }
+
+  /** Who `blockerId` blocked while they were named `name` here: the latest such block. */
+  async blockedByKeptName(blockerId: string, name: string): Promise<string | null> {
+    const row = await this.prisma.cruisingBlock.findFirst({
+      where: { blockerId, nameAtBlock: name },
+      orderBy: [{ createdAt: 'desc' }, { blockedId: 'desc' }],
+      select: { blockedId: true },
+    });
+    return row?.blockedId ?? null;
   }
 
   async removeBlock(db: Db, blockerId: string, blockedId: string): Promise<boolean> {
@@ -1136,7 +1161,7 @@ export class CruisingRepository implements AdultAppStore {
     return this.prisma.cruisingBlock.findMany({
       where: { blockerId: userId },
       orderBy: { createdAt: 'desc' },
-      select: { blockedId: true, sourceApp: true, createdAt: true },
+      select: { blockedId: true, sourceApp: true, createdAt: true, nameAtBlock: true },
     });
   }
 
