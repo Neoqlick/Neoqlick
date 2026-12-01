@@ -15,6 +15,7 @@ vi.mock('@/lib/api/cruising', () => ({
 vi.mock('@/lib/api/swipe', () => ({
   getSwipeStatus: async () => ({ canUpload: true, profile: {} }),
   listSwipeMatches: async () => [],
+  listMySwipePhotos: async () => [],
 }));
 vi.mock('@/lib/api/videochat', () => ({
   getVideochatStatus: async () => ({ profile: {} }),

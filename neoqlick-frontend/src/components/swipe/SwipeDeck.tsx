@@ -33,7 +33,8 @@ type SwipeDeckProps = {
     reason: string;
     details?: string;
   }) => Promise<{ ok: boolean }>;
-  canUpload: boolean;
+  /** They have a photo of their own on view; without one the empty deck offers to share. */
+  hasPhotos: boolean;
   /** "Love" left today. */
   superLikesLeft: number;
   /** Photos start blurred until tapped (profile setting). */
@@ -53,7 +54,7 @@ export function SwipeDeck({
   undoAction,
   moreAction,
   reportAction,
-  canUpload,
+  hasPhotos,
   superLikesLeft,
   blur,
 }: SwipeDeckProps) {
@@ -255,14 +256,14 @@ export function SwipeDeck({
 
   // What the empty deck offers: take the last decision back, or share your own photos.
   const actions =
-    canUndo || !canUpload ? (
+    canUndo || !hasPhotos ? (
       <span className={styles.emptyActions}>
         {canUndo ? (
           <button type="button" className={styles.ghost} onClick={takeBack}>
             {t('undo')}
           </button>
         ) : null}
-        {canUpload ? null : (
+        {hasPhotos ? null : (
           <Button href="/swipe/photos" variant="link">
             {t('shareYours')}
           </Button>

@@ -1,5 +1,5 @@
 import { useTranslations } from 'next-intl';
-import { ActionForm, FormCheckbox, FormInput } from '@/components/app/ActionForm';
+import { ActionForm, FormCheckbox } from '@/components/app/ActionForm';
 import styles from '@/components/app/app.module.css';
 import { Badge } from '@/components/ui/Badge';
 import { SubmitButton } from '@/components/ui/SubmitButton';
@@ -98,21 +98,18 @@ export function CaseCopies({
   );
 }
 
-/** The decisions on a photo in the review queue or among the hidden ones. */
+/** The decisions on a hidden photo: publish it again or remove it for good. */
 export function PhotoDecision({
   locale,
   photo,
-  withReason,
 }: {
   locale: AppLocale;
   photo: Pick<AdminPhoto, 'id' | 'status' | 'deletedAt'>;
-  withReason: boolean;
 }) {
   const t = useTranslations('AdminSwipe');
   const bound = photoAction.bind(null, locale, photo.id);
   return (
     <ActionForm action={bound} className={styles.form}>
-      {withReason ? <FormInput name="reason" label={t('photos.reason')} maxLength={300} /> : null}
       <FormCheckbox name="block" label={t('photos.block')} />
       <div className={styles.actions}>
         {canPublishPhoto(photo) ? (
@@ -121,7 +118,7 @@ export function PhotoDecision({
           </SubmitButton>
         ) : null}
         <SubmitButton size="sm" variant="outline" name="decision" value="reject">
-          {withReason ? t('reject') : t('removeForGood')}
+          {t('removeForGood')}
         </SubmitButton>
       </div>
     </ActionForm>
