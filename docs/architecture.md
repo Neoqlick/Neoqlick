@@ -356,11 +356,11 @@ Adults share intimate photos of themselves; others swipe them (right likes, left
   | Dismiss a case that hides, or close a request, nothing else holds it | nothing | LIVE, group too when of the group's kind | stays | stays | row and file (or the row the job rejected) deleted if the team does not hold it and no case of any kind is left open about it, else stays |
   | Dismiss a case that never hid (SPAM, HARASSMENT, ILLEGAL, OTHER) | nothing | stays | stays | stays | same as above, the photo itself only (also when a MINOR report went with its author) |
   | Same, another case that hides open (or one of the group's kind on a copy) | nothing | stays | stays | stays | stays |
-  | Action with removal (block: the image too; always blocked when the case, or another open one, is MINOR or NON_CONSENSUAL) | REJECTED, file gone, owner told; its HIDDEN copies become `hiddenByTeam`, and with block its PENDING and LIVE copies are hidden and held too | same | same | stays | REJECTED kept, file gone |
+  | Action with removal (block: the image too; always blocked when the case, or another one open or acted on, is MINOR or NON_CONSENSUAL) | REJECTED, file gone, owner told; its HIDDEN copies become `hiddenByTeam`, and with block its PENDING and LIVE copies are hidden and held too | same | same | stays | REJECTED kept, file gone |
   | Action without removal | stays | stays, `hiddenByTeam` true, group too | stays | stays | REJECTED kept, file gone |
   | Team hides | LIVE: HIDDEN, `hiddenByTeam` true; PENDING: 409 `PHOTO_CHANGED` | 409 | 409 | 409 | 409 `PHOTO_DELETED` |
   | Team publishes | 409 `PHOTO_CHANGED` (only a HIDDEN photo is published) | no case open about it or MINOR · NON_CONSENSUAL about a copy, else 409 `PHOTO_CASE_OPEN`; LIVE, `hiddenByTeam` false | same check | 409 `PHOTO_CHANGED` | 409 `PHOTO_DELETED` |
-  | Team rejects (block: the image too; always with an open MINOR or NON_CONSENSUAL case) | REJECTED, file gone, owner told; copies as in "action with removal" | same | same | stays | REJECTED kept |
+  | Team rejects (block: the image too; always with a MINOR or NON_CONSENSUAL case open or acted on) | REJECTED, file gone, owner told; copies as in "action with removal" | same | same | stays | REJECTED kept |
   | Owner moves it | moves, room checked | moves | moves | moves | 404 |
   | Owner deletes it | no case: row and file gone; case: HIDDEN, kept | kept | kept | kept | 404 |
   | Same image uploaded by its owner | accepted | refused (as a blocked image) | refused | refused | refused |
