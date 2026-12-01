@@ -6,12 +6,13 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import type { CruisingMeetup } from '@/lib/api/cruising-community';
-import { memberHref, spotHref } from '@/lib/cruising';
+import { spotHref } from '@/lib/cruising';
 import styles from './CruisingCommunity.module.css';
 import { LocalTime } from './LocalTime';
 import { MemberName } from './MemberName';
 import { ReportDetails } from './ReportDetails';
 import card from './CruisingCard.module.css';
+import { MemberLink } from '@/components/cruising/MemberLink';
 
 type MeetupCardProps = {
   locale: AppLocale;
@@ -59,9 +60,9 @@ export async function MeetupCard({
       <p className={styles.meta}>
         {t('hostedBy')}{' '}
         <MemberName locale={locale} member={{ ...meetup.host, coverId: null }}>
-          <Link href={memberHref(meetup.host.nickname)} className={adult.inlineLink}>
+          <MemberLink nickname={meetup.host.nickname} className={adult.inlineLink}>
             {meetup.host.nickname}
-          </Link>
+          </MemberLink>
         </MemberName>
       </p>
       {meetup.description ? <p className={styles.prewrap}>{meetup.description}</p> : null}
@@ -76,9 +77,9 @@ export async function MeetupCard({
           {meetup.attendees.map((attendee) => (
             <li key={attendee.nickname}>
               <MemberName locale={locale} member={{ ...attendee, coverId: null }}>
-                <Link href={memberHref(attendee.nickname)} className={adult.inlineLink}>
+                <MemberLink nickname={attendee.nickname} className={adult.inlineLink}>
                   {attendee.nickname}
-                </Link>
+                </MemberLink>
               </MemberName>
             </li>
           ))}

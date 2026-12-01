@@ -30,17 +30,29 @@ import { getCruisingAlbumGrants } from '@/lib/api/cruising-rooms';
 import { requireUser } from '@/lib/auth/session';
 import { countryName, formatRating, isNickname, normalizeNickname, spotHref } from '@/lib/cruising';
 import { MEMBER_SECTIONS } from '@/lib/cruising-profile';
+import { profileHref } from '@/lib/profile-address';
 import { hasGiven, NO_GRANTS } from '@/lib/cruising-rooms';
 import { formatDate } from '@/lib/format';
+import { webappOrigin } from '@/lib/webapp-seo';
 import { appPath } from '@/lib/webapp-request';
 import { blockMemberAction, startConversationAction } from '../../actions';
 import { CruisingGate } from '../../Gate';
 import { winkAction } from '../../notifications-actions';
 
-/** Members only: kept out of search results. */
-export const metadata: Metadata = { robots: { index: false, follow: false } };
-
 type PageProps = { params: Promise<{ locale: string; nickname: string }> };
+
+/**
+ * Members only: kept out of search results. The canonical is the short address (architecture 4.2),
+ * which has no language and so no `hreflang`; a name that equals a page's address has none.
+ */
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const nickname = normalizeNickname((await params).nickname);
+  const { href, short } = profileHref('cruising', nickname);
+  return {
+    robots: { index: false, follow: false },
+    alternates: short ? { canonical: `${webappOrigin('cruising')}${href}` } : undefined,
+  };
+}
 
 /** `★★★☆☆`, for the eyes only: the number is said in words next to it. */
 function Stars({ rating, label }: { rating: number; label: string }) {
