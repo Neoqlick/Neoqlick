@@ -1650,7 +1650,7 @@
       "apps": "{count, plural, =0 {Ainda não usas nenhuma aplicação.} one {Usas # aplicação da Neoqlick.} other {Usas # aplicações da Neoqlick.}}"
     },
     "profile": {
-      "lead": "O teu nome verdadeiro e o teu e-mail nunca são mostrados. O nome de utilizador, a idade, o género e o país, conforme a app.",
+      "lead": "O teu nome verdadeiro e o teu email nunca são mostrados. O nome de utilizador, a idade, o género e o país, conforme a app.",
       "languageTitle": "Idioma dos nossos emails",
       "languageBody": "Os emails que te enviamos são escritos neste idioma.",
       "languageLabel": "Idioma",
