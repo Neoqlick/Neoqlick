@@ -4,12 +4,12 @@ import styles from './AdultBlocks.module.css';
 
 type Props = {
   blocks: readonly BlockedMember[];
-  /** "A member of another 18+ app": the name of someone who has none in this app. */
+  /** "Someone with no visible name": the name of someone the blocker saw without one. */
   otherApp: string;
   /** "blocked on {date}" and "blocked in {app} on {date}". */
   blockedOn: (date: string) => string;
   blockedIn: (app: string, date: string) => string;
-  /** The date as the page's language writes it. */
+  /** The date and time as the page's language writes them: what tells two without a name apart. */
   date: (iso: string) => string;
   /** The Unblock control of one block (a form posting to the Server Action). */
   action: (block: BlockedMember) => ReactNode;
@@ -17,8 +17,7 @@ type Props = {
 
 /**
  * The blocks list the three 18+ apps share (architecture 4.16): every block with the app where
- * it was made, naming the person by the name they had in the current app when it was made (the
- * current name for an older block). Lifting one lifts it in all three, which the caller's lead
+ * it was made, naming the person by the name the blocker saw. Lifting one lifts it in all three, which the caller's lead
  * text says.
  */
 export function AdultBlocksList({ blocks, otherApp, blockedOn, blockedIn, date, action }: Props) {
