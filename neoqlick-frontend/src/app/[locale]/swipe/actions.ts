@@ -10,6 +10,7 @@ import { isAccountIncomplete, isApiError } from '@/lib/api/errors';
 import { redirectToCompletion } from '@/lib/account-complete';
 import {
   blockSwipeMatch,
+  blockSwipePerson,
   deleteSwipePhoto,
   moveSwipePhoto,
   getSwipeDeck,
@@ -400,6 +401,27 @@ export async function reportAction(input: {
           .trim()
           .slice(0, 1000) || undefined,
     });
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * Blocks the person of a photo or of a match (POST /swipe/people/block), in the three apps. By the
+ * photo on screen or the match, one of them: an account id never travels. The API answers again
+ * with 204, and 404 for a person the caller cannot see: neither says anything more.
+ */
+export async function blockPersonAction(input: {
+  photoId?: string;
+  matchId?: string;
+}): Promise<{ ok: boolean }> {
+  const photoId = input.photoId && UUID.test(input.photoId) ? input.photoId : undefined;
+  const matchId = input.matchId && UUID.test(input.matchId) ? input.matchId : undefined;
+  // One of them: both, or neither, is not a block the API would take.
+  if ((photoId ? 1 : 0) + (matchId ? 1 : 0) !== 1) return { ok: false };
+  try {
+    await blockSwipePerson(photoId ? { photoId } : { matchId: matchId as string });
     return { ok: true };
   } catch {
     return { ok: false };

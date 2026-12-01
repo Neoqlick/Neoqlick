@@ -11,14 +11,14 @@ export const TWO_FACTOR_COOKIE = 'cq_2fa';
 export const TWO_FACTOR_MAX_AGE = 5 * 60;
 
 /**
- * Paths that need a session: /es/admin/users, /es/videochat/room and contacts, Swipe's own pages (its landing,
- * rules and removal form are public), Cruising's proposal, "my spots", profile, members, messages,
+ * Paths that need a session: /es/admin/users, /es/videochat/room and contacts, Swipe's own pages
+ * and a person's page (its landing, rules and removal form are public), Cruising's proposal, "my spots", profile, members, messages,
  * favourites, meetups and trips pages (the map, spots, places and legal pages are public) and the
  * account site's pages (not the data download, which checks the session itself). Single sign-on's
  * `auth/authorize` only refreshes one.
  */
 export const PROTECTED_PATH =
-  /^\/(en|es|fr|de|it|pt)\/(admin|videochat\/(?:room|contacts)|swipe\/(?:deck|photos|matches|img)|cruising\/(?:new|my-spots|me|members|messages|favorites|meetups|trips|rooms|notifications)|account(?!\/export(?:\/|$)))(\/|$)/;
+  /^\/(en|es|fr|de|it|pt)\/(admin|videochat\/(?:room|contacts)|swipe\/(?:deck|photos|matches|img|people)|cruising\/(?:new|my-spots|me|members|messages|favorites|meetups|trips|rooms|notifications)|account(?!\/export(?:\/|$)))(\/|$)/;
 
 /**
  * Paths open to everyone that still show the signed-in person when there is one: the proxy
