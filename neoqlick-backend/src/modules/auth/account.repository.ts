@@ -519,6 +519,8 @@ export class AccountRepository {
     // Only while Flash is open to the person, as everything else of Flash.
     const swipeFlashesOpened =
       swipe && options.flashOpen ? await this.openedFlashes(userId, swipe) : [];
+    const swipeReactionsGiven =
+      swipe && options.flashOpen ? await this.reactionsGiven(userId, swipe) : [];
     // Architecture 4.16: what the three 18+ apps share (never the verification photo).
     const blockSelect = {
       where: { blockerId: userId },
@@ -582,6 +584,7 @@ export class AccountRepository {
         swipeSocialInvites.length > 0 ||
         swipeFlashes.length > 0 ||
         swipeFlashesOpened.length > 0 ||
+        swipeReactionsGiven.length > 0 ||
         swipeAvailability
           ? {
               profile: swipe,
@@ -593,6 +596,7 @@ export class AccountRepository {
               socialInvites: swipeSocialInvites,
               flashes: exportedFlashes(swipeFlashes),
               flashesOpened: swipeFlashesOpened,
+              reactionsGiven: swipeReactionsGiven,
               availability: swipeAvailability,
             }
           : null,
@@ -675,6 +679,26 @@ export class AccountRepository {
       audience: row.flash.audience,
       openedAs: row.viewerName,
     }));
+  }
+
+  /**
+   * The reactions the person gave: the Flash's reference and the kind, only for the Flashes the
+   * predicate of opening still lets them open (as `openedFlashes`): a hidden, held, blocked or
+   * ended one is not here and looks like any other that is missing. No time, nothing about who
+   * reacted to theirs.
+   */
+  private async reactionsGiven(
+    userId: string,
+    profile: Parameters<typeof circleViewerOf>[1],
+    now = new Date(),
+  ) {
+    const viewer = circleViewerOf(userId, profile, now);
+    const rows = await this.prisma.swipeFlashReaction.findMany({
+      where: { userId, flash: viewableFlashWhere(viewer, now, 'INCLUDE') },
+      orderBy: [{ flash: { createdAt: 'asc' } }, { flashId: 'asc' }],
+      select: { kind: true, flash: { select: { ref: true } } },
+    });
+    return rows.map((row) => ({ flashRef: row.flash.ref, kind: row.kind }));
   }
 
   /** The caller's own account activity (`account.*`), newest first. */

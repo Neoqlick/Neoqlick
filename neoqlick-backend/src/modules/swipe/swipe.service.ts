@@ -1020,6 +1020,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       await this.blockOrGone(userId, partnerId);
       return;
     }
+    if (input.flashId) {
+      await this.blockFromFlash(userId, input.flashId, input.viewerRef);
+      return;
+    }
     const photo = await this.repository.photoOwner(input.photoId as string);
     if (!photo || photo.ownerId === userId) throw new NotFoundException('Person not found');
     const facts = await this.repository.personFacts(userId, { id: photo.ownerId }, now);
@@ -1032,10 +1036,34 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     await this.blockOrGone(userId, photo.ownerId);
   }
 
+  /**
+   * The block from a Flash, with no switch (it is a safety route and ends what a block ends, whether
+   * or not Flash is on): its author, when the file was served to me; or, with `viewerRef`, a person
+   * of my own Flash's list, found among every row served (the ones already taken off the list too,
+   * so repeating it is 204). The name kept is the one I saw there: the name the person opened it
+   * with when they are the viewer, and, when they are the author, their name in Swipe read under
+   * the block's locks. One 404 for everything else.
+   */
+  private async blockFromFlash(userId: string, flashId: string, viewerRef?: string): Promise<void> {
+    if (viewerRef) {
+      const viewer = await this.repository.flashViewerByRef(userId, flashId, viewerRef);
+      if (!viewer) throw new NotFoundException('Person not found');
+      await this.blockOrGone(userId, viewer.viewerId, viewer.name);
+      return;
+    }
+    const authorId = await this.repository.flashAuthorServedTo(userId, flashId);
+    if (!authorId) throw new NotFoundException('Person not found');
+    await this.blockOrGone(userId, authorId);
+  }
+
   /** The shared block; an account that went meanwhile is the page's own 404, never "Member". */
-  private async blockOrGone(userId: string, otherId: string): Promise<void> {
+  private async blockOrGone(
+    userId: string,
+    otherId: string,
+    shownName?: string | null,
+  ): Promise<void> {
     try {
-      await this.safety.block(userId, otherId, 'SWIPE');
+      await this.safety.block(userId, otherId, 'SWIPE', shownName);
     } catch (error) {
       throw error instanceof NotFoundException ? new NotFoundException('Person not found') : error;
     }

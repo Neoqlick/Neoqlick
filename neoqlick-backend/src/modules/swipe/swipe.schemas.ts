@@ -213,12 +213,27 @@ export type ReportInput = z.infer<typeof reportSchema>;
 export const usernameParamSchema = z.object({ username: z.string().min(1).max(100) });
 export type UsernameParam = z.infer<typeof usernameParamSchema>;
 
-/** Block from a profile or a card: the photo on screen or the match, one of them. */
+/**
+ * Block from a profile, a card or a Flash: the photo on screen, the match, or the Flash (its author,
+ * when it was served to me; with `viewerRef`, a person of my own Flash's list). One of the three.
+ */
 export const blockPersonSchema = z
-  .object({ photoId: z.uuid().optional(), matchId: z.uuid().optional() })
+  .object({
+    photoId: z.uuid().optional(),
+    matchId: z.uuid().optional(),
+    flashId: z.uuid().optional(),
+    viewerRef: z
+      .string()
+      .regex(/^[0-9a-f]{24}$/)
+      .optional(),
+  })
   .strict()
-  .refine((value) => (value.photoId ? 1 : 0) + (value.matchId ? 1 : 0) === 1, {
-    message: 'Block by a photo or a match, one of them',
+  .refine(
+    (value) => (value.photoId ? 1 : 0) + (value.matchId ? 1 : 0) + (value.flashId ? 1 : 0) === 1,
+    { message: 'Block by a photo, a match or a Flash, one of them' },
+  )
+  .refine((value) => !value.viewerRef || !!value.flashId, {
+    message: 'A viewer reference goes with its Flash',
   });
 export type BlockPersonInput = z.infer<typeof blockPersonSchema>;
 

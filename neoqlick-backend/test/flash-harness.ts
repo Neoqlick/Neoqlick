@@ -244,6 +244,34 @@ export async function bootFlash() {
     return (res.body as { token: string }).token;
   }
 
+  /** A person opens a Flash and the file is served to them: they are in the author's list. */
+  async function serve(who: Person, id: string, target: NestExpressApplication = app) {
+    const res = await open(who, id, { ackListed: true }, target);
+    if (res.status !== 200) throw new Error(`open answered ${res.status}: ${res.text}`);
+    const served = await file(who, (res.body as { token: string }).token, target);
+    if (served.status !== 200) throw new Error(`the file answered ${served.status}`);
+  }
+
+  /** The author's list of a Flash (`query`: the page and its size). */
+  const viewers = (who: Person, id: string, query = '', target: NestExpressApplication = app) =>
+    request(target.getHttpServer()).get(`/v1/swipe/flashes/${id}/viewers${query}`).set(who.auth);
+  const mine = (who: Person, target: NestExpressApplication = app) =>
+    request(target.getHttpServer()).get('/v1/swipe/flashes/mine').set(who.auth);
+  /** A reaction with the body exactly as given (`undefined`: no body at all). */
+  const react = (who: Person, id: string, body: unknown, target: NestExpressApplication = app) => {
+    const call = request(target.getHttpServer())
+      .put(`/v1/swipe/flashes/${id}/reaction`)
+      .set(who.auth);
+    return body === undefined ? call : call.send(body as object);
+  };
+  const unreact = (who: Person, id: string, target: NestExpressApplication = app) =>
+    request(target.getHttpServer()).delete(`/v1/swipe/flashes/${id}/reaction`).set(who.auth);
+  /** `POST /swipe/people/block` with the body exactly as given. */
+  const blockBy = (who: Person, body: object, target: NestExpressApplication = app) =>
+    request(target.getHttpServer()).post('/v1/swipe/people/block').set(who.auth).send(body);
+  const reactionRow = (flashId: string, userId: string) =>
+    prisma.swipeFlashReaction.findUnique({ where: { flashId_userId: { flashId, userId } } });
+
   const viewRow = (flashId: string, viewerId: string) =>
     prisma.swipeFlashView.findUnique({ where: { flashId_viewerId: { flashId, viewerId } } });
 
@@ -372,6 +400,13 @@ export async function bootFlash() {
     file,
     del,
     tokenOf,
+    serve,
+    viewers,
+    mine,
+    react,
+    unreact,
+    blockBy,
+    reactionRow,
     viewRow,
     reload,
     waiting,
