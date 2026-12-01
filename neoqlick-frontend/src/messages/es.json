@@ -1276,7 +1276,7 @@
     "nav": {
       "deck": "Deslizar",
       "matches": "Matches",
-      "photos": "Mis fotos",
+      "me": "Mi perfil",
       "rules": "Normas"
     },
     "genders": {
@@ -1452,36 +1452,175 @@
         "OTHER": "Otro motivo"
       }
     },
-    "profile": {
+    "me": {
       "title": "Mi perfil",
-      "lead": "Así te ven los demás en tus fotos. Nunca mostramos tu nombre ni tu correo.",
-      "gender": "Género",
-      "genderNone": "Prefiero no decirlo",
-      "seeking": "Quiero ver a",
-      "seekingHint": "Si no marcas nada, verás a todo el mundo.",
-      "interests": "Intereses",
-      "interestsHint": "Hasta {max}.",
-      "interestsTooMany": "Elige como máximo {max} intereses.",
-      "save": "Guardar",
-      "saving": "Guardando…",
-      "saved": "Perfil guardado.",
-      "error": "No hemos podido guardar el perfil.",
-      "bio": "Una frase sobre ti",
-      "bioHint": "Opcional, hasta 160 caracteres. Sale bajo tus fotos. Sin teléfonos, correos ni enlaces.",
-      "country": "País",
-      "countryNone": "Prefiero no decirlo",
-      "ages": "Edad de las personas que quiero ver",
-      "ageMin": "Desde",
-      "ageMax": "Hasta",
-      "agesHint": "Entre 18 y 99. Quien no ha indicado su año solo aparece si dejas de 18 a 99.",
-      "sameCountry": "Solo personas de mi país",
-      "sameCountryHint": "Necesitas haber elegido tu país.",
-      "blurPhotos": "Fotos borrosas hasta que las toque",
-      "blurPhotosHint": "Útil si usas Swipe en sitios con gente alrededor.",
-      "emailAlerts": "Avisarme por correo de matches, «me encanta» y mensajes",
-      "emailAlertsHint": "Los correos nunca muestran fotos, nombres de usuario ni mensajes. Los avisos del equipo (verificación, fotos retiradas) te llegan siempre.",
-      "account": "Tu nombre de usuario es @{username}, el mismo en las tres apps. Cámbialo, y tu edad, en <link>el perfil de tu cuenta</link>.",
-      "sharedNote": "El género y el país se comparten con Cruising y Videochat: al guardarlos aquí también cambian allí."
+      "lead": "Cómo te ven los demás en Swipe, y todo lo que puedes cambiar.",
+      "overview": "Mi perfil",
+      "navLabel": "Apartados de mi perfil",
+      "edit": "Editar",
+      "seeIt": "Verlo como lo ven los demás",
+      "leave": "Tienes cambios sin guardar. ¿Quieres salir de esta página igualmente?",
+      "completeTitle": "Completa tu perfil",
+      "completeValue": "{done} de {total} hechos",
+      "missingLabel": "Lo que falta",
+      "gaps": {
+        "photo": "Añade una foto",
+        "bio": "Escribe una frase sobre ti",
+        "interests": "Elige tus intereses",
+        "gender": "Elige tu género (en tu cuenta)"
+      },
+      "sectionsTitle": "Tus ajustes",
+      "sections": {
+        "profile": {
+          "title": "Editar perfil",
+          "lead": "La frase y los intereses que otros ven en tu tarjeta."
+        },
+        "search": {
+          "title": "Lo que busco",
+          "lead": "A quién quieres ver y de qué edades."
+        },
+        "privacy": {
+          "title": "Privacidad",
+          "lead": "Lo que sigue oculto hasta que tú decidas."
+        },
+        "notifications": {
+          "title": "Notificaciones",
+          "lead": "Cómo te avisamos de matches y mensajes."
+        },
+        "verification": {
+          "title": "Verificación",
+          "lead": "La insignia de Verificado. Es opcional."
+        },
+        "blocked": {
+          "title": "Personas bloqueadas",
+          "lead": "Las personas que has bloqueado, en las tres apps 18+."
+        }
+      },
+      "states": {
+        "bio": "Frase escrita",
+        "interests": "{count, plural, one {# interés} other {# intereses}}",
+        "profileEmpty": "Todavía no has añadido nada",
+        "everyone": "Todo el mundo",
+        "ages": "de {min} a {max} años",
+        "blurOn": "Las fotos empiezan borrosas",
+        "blurOff": "Las fotos se ven al momento",
+        "emailOn": "Correos activados",
+        "emailOff": "Correos desactivados",
+        "verification": {
+          "NONE": "Sin verificar",
+          "PENDING": "Esperando al equipo",
+          "APPROVED": "Verificado",
+          "REJECTED": "No aprobada: puedes enviar otra"
+        },
+        "blockedUnknown": "No hemos podido leer la lista",
+        "blockedNone": "No has bloqueado a nadie",
+        "blocked": "{count, plural, one {# persona} other {# personas}}"
+      },
+      "photos": {
+        "title": "Mis fotos",
+        "tabsLabel": "Tipos de fotos",
+        "tabPhotos": "Fotos",
+        "tabAlbum": "Álbum",
+        "lead": "{count} de {max} fotos públicas. Se publican en cuanto las subes.",
+        "albumLead": "{count} de {max} fotos en tu álbum privado. Solo las ven las personas con las que haces match; nunca salen como tarjetas.",
+        "rules": "Solo puedes salir tú, nadie más. Sin menores, sin nadie dormido o que no sepa de la foto, sin violencia, sin datos de contacto ni anuncios. Nada se mira antes de publicarse: lo que se denuncia lo mira una persona, y las fotos denunciadas como menor, sin consentimiento o robadas se ocultan al momento.",
+        "loadError": "No hemos podido cargar tus fotos. Recarga la página en un momento.",
+        "cannotAdd": "Ahora mismo no puedes añadir fotos.",
+        "nicknameFirst": "Antes elige tu nombre de usuario en <link>el perfil de tu cuenta</link>.",
+        "full": "Ya tienes 10 fotos. Borra una para añadir otra.",
+        "albumFull": "Tu álbum privado ya tiene 5 fotos. Borra una o sácala del álbum para añadir otra.",
+        "count": "{count, plural, =0 {Aún no hay fotos aquí} one {# foto} other {# fotos}}",
+        "photoAlt": "Foto {number}, {status}",
+        "status": {
+          "PENDING": "en revisión",
+          "LIVE": "publicada",
+          "REJECTED": "rechazada",
+          "HIDDEN": "oculta"
+        },
+        "add": "Añadir una foto",
+        "addToAlbum": "Añadir al álbum",
+        "pick": "Elige una foto",
+        "pickAlbum": "Elige una foto para el álbum",
+        "consent": "Solo aparezco yo, soy mayor de 18 años, la he hecho yo o he dejado que me la hagan, y quiero publicarla aquí.",
+        "send": "Subir",
+        "sendAlbum": "Enviar al álbum",
+        "sent": "Hecho: tu foto ya está publicada.",
+        "dialogTitle": "Foto {number}",
+        "state": "Estado",
+        "reason": "Motivo",
+        "reference": "Referencia",
+        "date": "Subida el",
+        "toAlbum": "Pasar al álbum",
+        "toPublic": "Hacerla pública",
+        "moving": "Moviendo…",
+        "delete": "Borrar",
+        "deleteConfirm": "¿Borrar esta foto? No se puede recuperar.",
+        "deleteYes": "Sí, borrar",
+        "deleting": "Borrando…",
+        "cancel": "Cancelar"
+      },
+      "profile": {
+        "title": "Lo que leen los demás",
+        "bio": "Una frase sobre ti",
+        "bioHint": "Opcional, hasta 160 caracteres. Se muestra bajo tus fotos. Sin teléfonos, correos ni enlaces.",
+        "interests": "Intereses",
+        "interestsCount": "{count} de {max} elegidos"
+      },
+      "shared": {
+        "title": "De tu cuenta",
+        "lead": "Son los mismos en todas las apps de Neoqlick, así que se cambian en tu cuenta.",
+        "username": "Nombre de usuario",
+        "age": "Edad",
+        "years": "{age} años",
+        "gender": "Género",
+        "country": "País",
+        "none": "Sin indicar",
+        "link": "Cámbialos en tu cuenta"
+      },
+      "search": {
+        "title": "A quién ves",
+        "seeking": "Enséñame",
+        "seekingHint": "No elijas ninguno para ver a todo el mundo.",
+        "seekingCount": "{count} de {max} elegidos",
+        "ages": "Edad de las personas que quiero ver",
+        "ageMin": "Desde",
+        "ageMax": "Hasta",
+        "agesHint": "Entre 18 y 99. Las personas que no han dado su año solo aparecen si dejas de 18 a 99.",
+        "sameCountry": "Solo personas de mi país",
+        "sameCountryHint": "Usa el país de tu cuenta.",
+        "needCountry": "Antes elige tu país en tu cuenta."
+      },
+      "privacy": {
+        "title": "Fotos",
+        "blurPhotos": "Difuminar las fotos hasta que las toque",
+        "blurPhotosHint": "Útil si usas Swipe con gente alrededor.",
+        "albumTitle": "Álbum privado",
+        "albumBody": "Solo las personas con las que haces match ven las fotos de tu álbum. Pasa una foto allí desde tus fotos.",
+        "albumLink": "Ir a mi álbum"
+      },
+      "notifications": {
+        "emailTitle": "Correo",
+        "emailAlerts": "Avisarme por correo de matches, «me encanta» y mensajes",
+        "emailAlertsHint": "Los correos nunca muestran fotos, nombres de usuario ni mensajes. Los avisos del equipo (verificación, fotos retiradas) siempre te llegan."
+      },
+      "blocked": {
+        "loadError": "No hemos podido cargar la lista. Recarga la página en un momento."
+      },
+      "save": {
+        "button": "Guardar",
+        "saving": "Guardando…",
+        "saved": "Guardado.",
+        "error": "No hemos podido guardar. Inténtalo de nuevo.",
+        "tryLater": "Ahora mismo no podemos guardar esto. Inténtalo de nuevo en unos minutos.",
+        "nowActive": "Ahora está activado, así que estas opciones no se pueden cambiar. Desactiva Ahora primero y vuelve a guardar. Lo que escribiste sigue aquí.",
+        "errors": {
+          "bio": "Escribe como máximo 160 caracteres.",
+          "interests": "Elige como máximo {max} intereses.",
+          "seeking": "Elige de la lista.",
+          "ages": "Usa edades de 18 a 99, y la primera no puede ser mayor que la segunda.",
+          "sameCountry": "Antes elige tu país en tu cuenta y luego activa esto."
+        }
+      }
     },
     "verification": {
       "title": "Consigue la insignia de Verificado (opcional)",
@@ -1545,7 +1684,7 @@
     "matches": {
       "title": "Matches",
       "lead": "Personas que te han dado like y a las que tú también.",
-      "leadNoPhotos": "Hay match cuando os dais like las dos personas. Para que te vean, sube tus fotos en «Mis fotos».",
+      "leadNoPhotos": "Hay match cuando os dais like las dos personas. Para que te vean, añade tus fotos en «Mi perfil».",
       "noMessages": "Aún no os habéis escrito",
       "you": "Tú",
       "unread": "{count, plural, one {# mensaje nuevo} other {# mensajes nuevos}}",

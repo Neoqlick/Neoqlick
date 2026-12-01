@@ -1,0 +1,66 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import { formSnapshot, isDirty, leavesPage } from '@/lib/form-dirty';
+import { useFormState } from './ActionForm';
+
+/**
+ * Put inside an `ActionForm`: asks before the person leaves with changes nobody saved (closing or
+ * reloading the tab, or following a link), and never when nothing changed. A successful save is
+ * the new "nothing changed"; a refusal keeps the changes, so it keeps the question too.
+ */
+export function LeaveGuard({ message }: { message: string }) {
+  const marker = useRef<HTMLSpanElement>(null);
+  const clean = useRef<string | null>(null);
+  const state = useFormState();
+  const saved = state.status === 'success';
+
+  // The form is clean when it appears and again after each successful save (once the form has
+  // taken the saved values, which is after this render).
+  useEffect(() => {
+    const form = marker.current?.closest('form');
+    if (!form) return;
+    const take = () => {
+      clean.current = formSnapshot(form);
+    };
+    if (clean.current === null) {
+      take();
+      return;
+    }
+    if (saved) {
+      const timer = window.setTimeout(take, 0);
+      return () => window.clearTimeout(timer);
+    }
+  }, [saved, state]);
+
+  useEffect(() => {
+    const form = marker.current?.closest('form');
+    if (!form) return;
+    const dirty = () => clean.current !== null && isDirty(form, clean.current);
+    const onUnload = (event: BeforeUnloadEvent) => {
+      if (!dirty()) return;
+      event.preventDefault();
+      // Some browsers still ask for a value.
+      event.returnValue = '';
+    };
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = (event.target as Element | null)?.closest?.('a[href]');
+      if (!anchor || !dirty()) return;
+      if (!leavesPage(anchor as HTMLAnchorElement, window.location)) return;
+      if (!window.confirm(message)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener('beforeunload', onUnload);
+    document.addEventListener('click', onClick, true);
+    return () => {
+      window.removeEventListener('beforeunload', onUnload);
+      document.removeEventListener('click', onClick, true);
+    };
+  }, [message]);
+
+  return <span ref={marker} hidden />;
+}

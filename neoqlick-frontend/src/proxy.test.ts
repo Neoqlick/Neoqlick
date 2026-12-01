@@ -424,9 +424,33 @@ describe("proxy: a person's profile on Swipe is at swipe.neoqlick.com/<username>
   });
 
   it("keeps Swipe's own pages, which no profile can take", async () => {
-    for (const page of ['/deck', '/matches', '/photos', '/img', '/people', '/rules', '/takedown']) {
+    for (const page of [
+      '/deck',
+      '/matches',
+      '/photos',
+      '/me',
+      '/img',
+      '/people',
+      '/rules',
+      '/takedown',
+    ]) {
       expect(rewrite(await visitSwipe(page)) ?? '', page).not.toContain('/people/');
     }
     expect(rewrite(await visitSwipe('/en/deck'))).toContain('/en/swipe/deck');
+  });
+
+  it('serves My profile and its sections as pages of Swipe, signed in only', async () => {
+    for (const [path, page] of [
+      ['/en/me', '/en/swipe/me'],
+      ['/es/me/privacy', '/es/swipe/me/privacy'],
+      ['/en/me/blocked', '/en/swipe/me/blocked'],
+      ['/en/photos', '/en/swipe/photos'],
+    ] as const) {
+      expect(rewrite(await visitSwipe(path)), path).toContain(page);
+      const signedOut = await visitSwipe(path, { signedIn: false });
+      const location = new URL(signedOut.headers.get('location')!);
+      expect(location.pathname, path).toBe(`/${path.slice(1, 3)}/login`);
+      expect(location.searchParams.get('next'), path).toBe(page);
+    }
   });
 });

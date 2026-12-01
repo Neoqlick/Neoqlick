@@ -18,7 +18,7 @@ export const TWO_FACTOR_MAX_AGE = 5 * 60;
  * `auth/authorize` only refreshes one.
  */
 export const PROTECTED_PATH =
-  /^\/(en|es|fr|de|it|pt)\/(admin|videochat\/(?:room|contacts)|swipe\/(?:deck|photos|matches|img|people)|cruising\/(?:new|my-spots|me|members|messages|favorites|meetups|trips|rooms|notifications)|account(?!\/export(?:\/|$)))(\/|$)/;
+  /^\/(en|es|fr|de|it|pt)\/(admin|videochat\/(?:room|contacts)|swipe\/(?:deck|photos|me|matches|img|people)|cruising\/(?:new|my-spots|me|members|messages|favorites|meetups|trips|rooms|notifications)|account(?!\/export(?:\/|$)))(\/|$)/;
 
 /**
  * Paths open to everyone that still show the signed-in person when there is one: the proxy

@@ -14,6 +14,7 @@ const APP_PRIVATE_PAGES = {
   swipe: [
     '/*/deck',
     '/*/photos',
+    '/*/me',
     '/*/matches',
     '/*/img/',
     '/*/swipe/',

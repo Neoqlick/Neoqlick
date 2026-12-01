@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { swipeNotificationsAction } from './account/actions';
 import { profileAction as cruisingProfile } from './cruising/actions';
-import { profileAction as swipeProfile } from './swipe/actions';
 
 const api = vi.hoisted(() => ({
   updateCruisingProfile: vi.fn(),
@@ -85,21 +84,5 @@ describe('gender and country belong to the account', () => {
   it('Cruising’s profile does not send what the form does not show', async () => {
     await cruisingProfile('es', idle, form({ bio: 'x' }));
     expect(api.updateCruisingProfile.mock.calls[0]![0]).not.toHaveProperty('country');
-  });
-
-  it('Swipe’s profile sends gender and country only when changed', async () => {
-    await swipeProfile(
-      idle,
-      form({
-        locale: 'es',
-        gender: 'WOMAN',
-        genderWas: 'WOMAN',
-        country: 'AL',
-        countryWas: 'ES',
-      }),
-    );
-    const sent = api.saveSwipeProfile.mock.calls[0]![0] as Record<string, unknown>;
-    expect(sent).not.toHaveProperty('gender');
-    expect(sent.country).toBe('AL');
   });
 });

@@ -399,7 +399,7 @@ export function SwipeDeck({
           </button>
         ) : null}
         {hasPhotos ? null : (
-          <Button href="/swipe/photos" variant="link">
+          <Button href="/swipe/me" variant="link">
             {t('shareYours')}
           </Button>
         )}

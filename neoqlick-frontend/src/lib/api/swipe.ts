@@ -65,6 +65,23 @@ export type SwipeProfileInput = {
   blurPhotos: boolean;
 };
 
+/**
+ * One section of the profile (`PATCH /swipe/profile`): additive, every field optional. Absent is
+ * unchanged; `null` clears only `bio`. A form sends all the fields of its own section and none of
+ * another's. Gender, country, username and age are the account's, not here.
+ */
+export type SwipeProfilePatch = {
+  bio?: string | null;
+  interests?: Interest[];
+  seeking?: SwipeGender[];
+  /** Both or none. */
+  ageMin?: number;
+  ageMax?: number;
+  sameCountry?: boolean;
+  emailAlerts?: boolean;
+  blurPhotos?: boolean;
+};
+
 export type SwipeStatus = {
   onboarded: boolean;
   termsVersion: string;
@@ -291,6 +308,20 @@ export function onboardSwipe(input: {
 
 export function saveSwipeProfile(input: SwipeProfileInput) {
   return apiFetch<SwipeStatus>('/swipe/profile', { method: 'PUT', body: input, auth: 'required' });
+}
+
+/** One section of my profile; the API answers 404 when it is older than this page. */
+export function patchSwipeProfile(input: SwipeProfilePatch) {
+  return apiFetch<SwipeStatus>('/swipe/profile', {
+    method: 'PATCH',
+    body: input,
+    auth: 'required',
+  });
+}
+
+/** My own page as others see it (the home's card); an error leaves the home without it. */
+export function getSwipeCard() {
+  return apiFetch<SwipePerson>('/swipe/me/card', { auth: 'required' });
 }
 
 function imageForm(file: File, album = false): FormData {

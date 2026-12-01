@@ -1,0 +1,90 @@
+/* Choices as chips: a real checkbox hidden behind its face, so the focus ring is the face's. */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  position: relative;
+  display: inline-flex;
+}
+
+.input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.face {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.input:hover + .face {
+  border-color: var(--link);
+}
+
+.input:checked + .face {
+  border-color: var(--link);
+  background: var(--surface-soft);
+  color: var(--link-strong);
+}
+
+/* A mark besides the colour: the state is never only a colour. */
+.input:checked + .face::before {
+  content: '✓';
+  margin-right: var(--space-2);
+}
+
+.input:focus-visible + .face {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.input:disabled {
+  cursor: not-allowed;
+}
+
+.input:disabled + .face {
+  color: var(--text-muted);
+  background: var(--surface-app);
+  border-style: dashed;
+}
+
+.counter {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.hint {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face {
+    transition: none;
+  }
+}
