@@ -146,7 +146,7 @@ export class SwipeFlashLifeRepository {
   /**
    * The Flashes the viewer may open now, at most `take`, never the file: `LIVE` and not past its
    * time, whatever a job has done. The owner's matches come first. `DECK` needs the viewer's
-   * filters and the owner's LIVE photo, `MATCHES` needs a match; both need a block-free pair, an
+   * filters to fit the owner (photos or none), `MATCHES` needs a match; both need a block-free pair, an
    * owner in good standing and not the viewer themselves.
    */
   async circles(
