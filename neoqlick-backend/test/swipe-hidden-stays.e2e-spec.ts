@@ -138,11 +138,14 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
       });
     }
 
-    it('a photo nobody approved comes back PENDING, one a person approved comes back LIVE', async () => {
+    it('a photo nobody approved comes back LIVE, like one a person approved (decision 37)', async () => {
       const { owner, reporter } = await h.people('dr');
       const never = await h.build('HIDDEN_CASE', owner, reporter, { reviewed: false });
+      const approved = await h.build('HIDDEN_CASE', owner, reporter, { reviewed: true });
       await h.adm(`reports/${(await h.openCase(never.id)).id}/dismiss`).expect(204);
-      expect((await h.look(never.id))?.status).toBe('PENDING');
+      await h.adm(`reports/${(await h.openCase(approved.id)).id}/dismiss`).expect(204);
+      expect((await h.look(never.id))?.status).toBe('LIVE');
+      expect((await h.look(approved.id))?.status).toBe('LIVE');
     });
 
     it('KEPT after a team hide: nothing would have restored it, so nothing deletes it', async () => {
@@ -314,14 +317,14 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
       expect((await h.look(photo.id))?.status).toBe('LIVE');
     });
 
-    it('a PENDING photo with an open report of the previous API is not published', async () => {
+    it('an old PENDING photo is not published by approve, with a report open or not (only a HIDDEN one is)', async () => {
       const { owner, reporter } = await h.people('ck4');
       const photo = await h.mk(owner.id, { status: 'PENDING', reviewed: false });
       await h.prisma.swipeReport.create({
         data: { reporterId: reporter.id, reportedId: owner.id, photoId: photo.id, reason: 'MINOR' },
       });
       const res = await h.adm(`photos/${photo.id}/approve`).expect(409);
-      expect(res.body.code).toBe('PHOTO_CASE_OPEN');
+      expect(res.body.code).toBe('PHOTO_CHANGED');
       expect((await h.look(photo.id))?.status).toBe('PENDING');
     });
   });
@@ -574,7 +577,7 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
 
   describe('the team publishes', () => {
     const expected: Record<State, { http: number; look: object; code?: string }> = {
-      PENDING: { http: 204, look: { status: 'LIVE', hiddenByTeam: false } },
+      PENDING: { http: 409, look: { status: 'PENDING' }, code: 'PHOTO_CHANGED' },
       LIVE: { http: 409, look: { status: 'LIVE' }, code: 'PHOTO_CHANGED' },
       HIDDEN_CASE: { http: 409, look: { status: 'HIDDEN' }, code: 'PHOTO_CASE_OPEN' },
       HIDDEN_TEAM: { http: 204, look: { status: 'LIVE', hiddenByTeam: false } },

@@ -191,7 +191,7 @@ export class SwipeController {
     return { items: await this.swipe.myPhotos(user.id) };
   }
 
-  /** A photo for review: `consent` ("true") confirms it shows the uploader, an adult, who agrees. */
+  /** A photo, live at once: `consent` ("true") confirms it shows the uploader, an adult, who agrees. */
   @Post('photos')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiConsumes('multipart/form-data')
