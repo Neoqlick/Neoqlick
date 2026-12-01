@@ -21,8 +21,10 @@ import type {
   Db,
   ProfileSuspension,
 } from '../adult/adult-app-store.js';
+import { activeWhere } from '../adult/adult.repository.js';
 import { lockAccounts, lockPair } from '../adult/pair-lock.js';
 import { isSuspended } from './swipe-allowed.js';
+import type { PersonFacts } from './swipe-people.rules.js';
 import {
   countsAsVote,
   countsAsVoteRow,
@@ -56,6 +58,8 @@ export interface PartnerProfile {
   gender: SwipeGender | null;
   interests: string[];
   bio: string | null;
+  birthYear: number | null;
+  country: string | null;
 }
 
 const cardProfileSelect = {
@@ -63,7 +67,12 @@ const cardProfileSelect = {
   gender: true,
   interests: true,
   bio: true,
+  birthYear: true,
+  country: true,
 } as const;
+
+/** No account has this id: the queries of a lookup that found nobody still run, on this. */
+const NO_ACCOUNT = '00000000-0000-0000-0000-000000000000';
 
 /** Whether the account's verification photo is kept: the panel shows it next to a case (6.2). */
 const keptVerification = {
@@ -331,6 +340,131 @@ export class SwipeRepository implements AdultAppStore {
       },
     });
     return count > 0;
+  }
+
+  // ---- A person's page ---------------------------------------------------------------------------
+
+  /**
+   * What the page of a person is decided on (6.2): found by name, or by id (blocking from a photo).
+   * The same statements run for every answer, a name nobody has included (the queries after the
+   * first ask about an account that does not exist), so a no costs what a yes costs. Reads only:
+   * the page takes no lock.
+   */
+  async personFacts(
+    viewerId: string,
+    who: { username: string } | { id: string },
+    now: Date,
+  ): Promise<PersonFacts> {
+    const found = await this.prisma.user.findUnique({
+      where: 'username' in who ? { username: who.username } : { id: who.id },
+      select: {
+        id: true,
+        isActive: true,
+        swipeProfile: {
+          select: { ...cardProfileSelect, suspendedAt: true, suspendedUntil: true },
+        },
+        ...verifiedSelect,
+      },
+    });
+    const ownerId = found?.id ?? NO_ACCOUNT;
+    const [blocked, shared, match, votes, photos] = await Promise.all([
+      this.isBlockedEitherWay(viewerId, ownerId),
+      this.prisma.adultSuspension.count({ where: { userId: ownerId, ...activeWhere(now) } }),
+      this.findPairMatch(viewerId, ownerId),
+      this.prisma.swipePersonVote.findMany({
+        where: {
+          OR: [
+            { voterId: viewerId, ownerId, reportedAt: { not: null } },
+            {
+              voterId: ownerId,
+              ownerId: viewerId,
+              OR: [{ reportedAt: { not: null } }, { superLike: true }],
+            },
+          ],
+        },
+        select: { voterId: true, reportedAt: true, superLike: true },
+      }),
+      this.prisma.swipePhoto.findMany({
+        where: { ownerId, status: 'LIVE', inAlbum: false, deletedAt: null },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        take: CARD_PHOTOS,
+        select: { id: true, ref: true, width: true, height: true },
+      }),
+    ]);
+    return {
+      owner: found
+        ? {
+            id: found.id,
+            isActive: found.isActive,
+            profile: found.swipeProfile,
+            verified: found.adultVerification?.status === 'APPROVED',
+          }
+        : null,
+      sharedSuspension: shared > 0,
+      blocked,
+      matchId: match?.id ?? null,
+      iReported: votes.some((vote) => vote.voterId === viewerId && vote.reportedAt !== null),
+      theyReported: votes.some((vote) => vote.voterId === ownerId && vote.reportedAt !== null),
+      loves: votes.some((vote) => vote.voterId === ownerId && vote.superLike),
+      photos,
+    };
+  }
+
+  private findPairMatch(a: string, b: string) {
+    const [userAId, userBId] = a < b ? [a, b] : [b, a];
+    return this.prisma.swipeMatch.findUnique({
+      where: { userAId_userBId: { userAId, userBId } },
+      select: { id: true },
+    });
+  }
+
+  /** The account a photo belongs to, and whether it is a live public photo; null: no such photo. */
+  async photoOwner(photoId: string): Promise<{ ownerId: string; publicLive: boolean } | null> {
+    const photo = await this.prisma.swipePhoto.findUnique({
+      where: { id: photoId },
+      select: { ownerId: true, status: true, inAlbum: true, deletedAt: true },
+    });
+    return photo
+      ? {
+          ownerId: photo.ownerId,
+          publicLive: photo.status === 'LIVE' && !photo.inAlbum && photo.deletedAt === null,
+        }
+      : null;
+  }
+
+  /** Whether `blockerId` blocked `blockedId` (their own block, in this direction). */
+  async hasBlocked(blockerId: string, blockedId: string): Promise<boolean> {
+    return (await this.prisma.swipeBlock.count({ where: { blockerId, blockedId } })) > 0;
+  }
+
+  /**
+   * Counts one name that found nobody against the member's day: one conditional statement, so
+   * parallel misses cannot pass the limit, and nothing is written about the name. False: the
+   * day's misses were already spent (nothing was counted). Raw on purpose, as the upload counter:
+   * `updated_at` must not say that someone looked for a name.
+   */
+  async countMiss(userId: string, now: Date, limit: number): Promise<boolean> {
+    const before = new Date(now.getTime() - DAY_MS);
+    const counted = await this.prisma.$executeRaw`UPDATE swipe_profiles
+      SET profile_misses = CASE
+            WHEN profile_misses_since IS NULL OR profile_misses_since <= ${before}::timestamptz THEN 1
+            ELSE COALESCE(profile_misses, 0) + 1 END,
+          profile_misses_since = CASE
+            WHEN profile_misses_since IS NULL OR profile_misses_since <= ${before}::timestamptz
+              THEN ${now}::timestamptz
+            ELSE profile_misses_since END
+      WHERE user_id = ${userId}::uuid
+        AND (profile_misses_since IS NULL
+          OR profile_misses_since <= ${before}::timestamptz
+          OR COALESCE(profile_misses, 0) < ${limit})`;
+    return counted > 0;
+  }
+
+  /** Nulls the miss counters that are over 24 hours old: a counter, not a history. */
+  async clearOldMisses(before: Date): Promise<number> {
+    return this.prisma.$executeRaw`UPDATE swipe_profiles
+      SET profile_misses = NULL, profile_misses_since = NULL
+      WHERE profile_misses_since < ${before}::timestamptz`;
   }
 
   // ---- Votes and matches -------------------------------------------------------------------------

@@ -24,10 +24,13 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { idParamSchema, type IdParam } from '../../common/schemas/common.schemas.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import {
+  blockPersonSchema,
   MAX_UPLOAD_BYTES,
   messageSchema,
   messagesQuerySchema,
   onboardingSchema,
+  PEOPLE_PER_DAY,
+  PEOPLE_PER_MINUTE,
   photoUpdateSchema,
   profileSchema,
   pushSubscriptionSchema,
@@ -35,7 +38,9 @@ import {
   reportSchema,
   takedownSchema,
   uploadFieldsSchema,
+  usernameParamSchema,
   voteSchema,
+  type BlockPersonInput,
   type MessageInput,
   type MessagesQuery,
   type OnboardingInput,
@@ -46,6 +51,7 @@ import {
   type SwipeProfileInput,
   type TakedownInput,
   type UploadFields,
+  type UsernameParam,
   type VoteInput,
 } from './swipe.schemas.js';
 import {
@@ -67,9 +73,17 @@ import {
   type SwipeStats,
   type MessageView,
   type MyPhotoView,
+  type PersonView,
   type PhotoFile,
   type SwipeStatus,
 } from './swipe.service.js';
+
+const DAY_MS = 24 * 60 * 60_000;
+/** The page of a person and the block from it: 30 a minute and 300 a day per member (6.2). */
+const personLimits = {
+  default: { limit: PEOPLE_PER_MINUTE, ttl: 60_000 },
+  day: { limit: PEOPLE_PER_DAY, ttl: DAY_MS },
+} as const;
 
 const flashBody: ApiBodyOptions = {
   schema: {
@@ -295,6 +309,31 @@ export class SwipeController {
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
   async deck(@CurrentUser() user: AuthUser): Promise<{ items: CardView[] }> {
     return { items: await this.swipe.deck(user.id) };
+  }
+
+  /**
+   * A person's page by their username (6.2). One 404 for every no, 429 for any name once the
+   * day's misses are spent; never cached; nothing is recorded about who opened whose page.
+   */
+  @Get('people/:username')
+  @Header('Cache-Control', 'no-store, private')
+  @Throttle(personLimits)
+  person(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: usernameParamSchema }) params: UsernameParam,
+  ): Promise<PersonView> {
+    return this.swipe.person(user.id, params.username);
+  }
+
+  /** Blocks the person of a photo or a match, in the three apps; again: 204. */
+  @Post('people/block')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle(personLimits)
+  blockPerson(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: blockPersonSchema }) body: BlockPersonInput,
+  ): Promise<void> {
+    return this.swipe.blockPerson(user.id, body);
   }
 
   @Post('votes')

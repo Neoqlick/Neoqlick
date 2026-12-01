@@ -28,6 +28,7 @@ import { assertAllowedProfile, isSuspended } from './swipe-allowed.js';
 import type { PersonCard } from './swipe-vote.rules.js';
 import { REF_ALPHABET } from './swipe-ref.js';
 import { SwipeNowService } from './swipe-now.service.js';
+import { missesToday, personShown, type PersonFacts } from './swipe-people.rules.js';
 import { sharesContact } from './swipe-chat-guard.js';
 import {
   swipeAlertEmail,
@@ -48,6 +49,8 @@ import { SwipeRepository, type DeckFilter } from './swipe.repository.js';
 import {
   MAX_AGE_FILTER,
   MIN_AGE_FILTER,
+  PROFILE_MISSES_PER_DAY,
+  type BlockPersonInput,
   SAFE_CHAT_MESSAGES,
   SUPER_LIKES_PER_DAY,
   UNDO_WINDOW_MS,
@@ -129,6 +132,14 @@ export { isSuspended };
 export function newRef(): string {
   const bytes = randomBytes(8);
   return Array.from(bytes, (byte) => REF_ALPHABET[byte % REF_ALPHABET.length]).join('');
+}
+
+/** Over the day's lookups of names that found nobody: the same answer for any name. */
+function tooManyMisses(): HttpException {
+  return new HttpException(
+    'Too many names today: try again tomorrow',
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
 }
 
 function knownInterests(stored: string[] | undefined): Interest[] {
@@ -220,6 +231,31 @@ export interface CardView {
   verified: boolean;
   /** They gave me a "love". */
   lovesYou: boolean;
+  /** Their age from the birth year (at most a year off); null without a year. */
+  age: number | null;
+  /** Their country (ISO code). */
+  country: Country | null;
+}
+
+/**
+ * A person's page (6.2): what the card says plus the match to talk in. Never their id, what they
+ * look for, when they were last seen, a position or anything of the other apps. `mine` only on the
+ * member's own page.
+ */
+export interface PersonView {
+  nickname: string;
+  verified: boolean;
+  age: number | null;
+  gender: Gender | null;
+  country: Country | null;
+  interests: Interest[];
+  bio: string | null;
+  lovesYou: boolean;
+  /** A vote from the page would count: there is a live photo to vote on and no match. */
+  canVote: boolean;
+  matchId: string | null;
+  photos: CardPhoto[];
+  mine?: true;
 }
 
 /** One week of what happened to a person. */
@@ -463,7 +499,12 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   /** Clears the upload counters that are over 24 hours old (a counter, not a history). */
   async clearUploadCounters(now = new Date()): Promise<number> {
     try {
-      return await this.photoStore.clearOldUploadCounters(new Date(now.getTime() - DAY_MS));
+      const before = new Date(now.getTime() - DAY_MS);
+      // The profile lookups that found nobody are a counter of the same kind (6.2).
+      return (
+        (await this.photoStore.clearOldUploadCounters(before)) +
+        (await this.repository.clearOldMisses(before))
+      );
     } catch (error) {
       this.logger.error(`Swipe upload counters not cleared: ${String(error)}`);
       return 0;
@@ -842,11 +883,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     const lovedIds = new Set(loved);
     const people = [...loved, ...rest.filter((id) => !lovedIds.has(id))].slice(0, DECK_SIZE);
     return (await this.repository.cardsOf(people)).map((person) =>
-      this.cardView(person, lovedIds.has(person.id)),
+      this.cardView(person, lovedIds.has(person.id), now),
     );
   }
 
-  private cardView(person: PersonCard, lovesYou: boolean): CardView {
+  private cardView(person: PersonCard, lovesYou: boolean, now: Date): CardView {
     const first = person.photos[0]!;
     return {
       id: first.id,
@@ -860,7 +901,87 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       bio: person.swipeProfile?.bio ?? null,
       verified: person.adultVerification?.status === 'APPROVED',
       lovesYou,
+      age: ageFromYear(person.swipeProfile?.birthYear, now),
+      country: (person.swipeProfile?.country as Country | null | undefined) ?? null,
     };
+  }
+
+  /**
+   * A person's page by their name (6.2). The viewer's gate comes first and the name is not looked
+   * up before it. Every no (no such name, an old or held one, deleted, inactive, suspended, blocked
+   * either way, never entered, nothing live to show and no match, reported either way) is one 404
+   * with one body, after the same reads; each one is counted against the member's 20 a day, and
+   * once they are spent every name is a 429, so neither answer says whether a name exists. Nothing
+   * is written about the name or the page that was opened.
+   */
+  async person(userId: string, username: string, now = new Date()): Promise<PersonView> {
+    const viewer = await this.allowedProfile(userId, now);
+    const spent = missesToday(viewer.profileMisses, viewer.profileMissesSince, now);
+    if (spent.count >= PROFILE_MISSES_PER_DAY) throw tooManyMisses();
+    const facts = await this.repository.personFacts(
+      userId,
+      { username: username.toLowerCase() },
+      now,
+    );
+    const shown = personShown(facts, userId, now);
+    if (!shown) {
+      if (!(await this.repository.countMiss(userId, now, PROFILE_MISSES_PER_DAY))) {
+        throw tooManyMisses();
+      }
+      throw new NotFoundException('Profile not found');
+    }
+    return this.personView(facts, shown, now);
+  }
+
+  private personView(facts: PersonFacts, shown: 'mine' | 'match' | 'page', now: Date): PersonView {
+    const profile = facts.owner!.profile!;
+    const view: PersonView = {
+      nickname: profile.nickname!,
+      verified: facts.owner!.verified,
+      age: ageFromYear(profile.birthYear, now),
+      gender: profile.gender,
+      country: (profile.country as Country | null) ?? null,
+      interests: knownInterests(profile.interests),
+      bio: profile.bio,
+      lovesYou: shown === 'mine' ? false : facts.loves,
+      canVote: shown === 'page',
+      matchId: shown === 'match' ? facts.matchId : null,
+      photos: facts.photos.map(({ id, ref, width, height }) => ({ id, ref, width, height })),
+    };
+    return shown === 'mine' ? { ...view, mine: true } : view;
+  }
+
+  /**
+   * Blocks a person from their page or card, by the photo on screen or by a match (no account id
+   * is ever sent or told). The block itself is the one of the three apps (`AdultSafetyService`:
+   * the pair's lock, then the rows), so a vote or a match in flight is ordered by it. 404 for what
+   * the caller cannot see, the same as the page; a person the caller already blocked: 204 (a match
+   * is gone after the first block, so only a photo can repeat it).
+   */
+  async blockPerson(userId: string, input: BlockPersonInput, now = new Date()): Promise<void> {
+    await this.enteredProfile(userId, now);
+    if (input.matchId) {
+      // One 404 for both ways in, whatever the match was.
+      const { partnerId } = await this.myMatch(userId, input.matchId, true).catch(
+        (error: unknown) => {
+          throw error instanceof NotFoundException
+            ? new NotFoundException('Person not found')
+            : error;
+        },
+      );
+      await this.safety.block(userId, partnerId, 'SWIPE');
+      return;
+    }
+    const photo = await this.repository.photoOwner(input.photoId as string);
+    if (!photo || photo.ownerId === userId) throw new NotFoundException('Person not found');
+    const facts = await this.repository.personFacts(userId, { id: photo.ownerId }, now);
+    if (!photo.publicLive || !personShown(facts, userId, now)) {
+      // Read after the page's facts, so a block that made them say "not visible" is seen here:
+      // repeating a block, also at the same moment, is 204.
+      if (await this.repository.hasBlocked(userId, photo.ownerId)) return;
+      throw new NotFoundException('Person not found');
+    }
+    await this.safety.block(userId, photo.ownerId, 'SWIPE');
   }
 
   /**
@@ -925,7 +1046,9 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       if (result.kind === 'gone') throw new NotFoundException('There is no recent swipe to undo');
       const [card] = await this.repository.cardsOf([vote.ownerId]);
       if (!card) throw new NotFoundException('That person is gone');
-      return { card: this.cardView(card, await this.repository.lovesPerson(vote.ownerId, userId)) };
+      return {
+        card: this.cardView(card, await this.repository.lovesPerson(vote.ownerId, userId), now),
+      };
     }
     throw new NotFoundException('There is no recent swipe to undo');
   }
