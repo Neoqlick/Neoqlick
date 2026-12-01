@@ -101,6 +101,42 @@ export function blockRef(blockerId: string, blockedId: string): string {
     .slice(0, 24);
 }
 
+/** How long a name kept in a block row can be (`name_at_block`). */
+export const NAME_AT_BLOCK_MAX = 30;
+
+/**
+ * The name a block keeps (flash-v3 section 15): the one its maker saw, the same in the three rows,
+ * cut to the column. Empty: they saw none (a hidden name, or no name there).
+ */
+export function nameAtBlock(seen: string | null | undefined): string {
+  return Array.from(seen ?? '')
+    .slice(0, NAME_AT_BLOCK_MAX)
+    .join('');
+}
+
+/**
+ * The name a list of blocks shows for a row. A kept name is shown, and an empty one is nobody. A
+ * row from before (nothing kept, or no row in the asking app) shows the current name only when
+ * `oldRowTellsName`: anywhere else the person's name would tell in which other app they are.
+ */
+export function keptName(
+  kept: string | null | undefined,
+  current: string | null | undefined,
+  oldRowMayShowCurrent: boolean,
+): string | null {
+  if (kept === null || kept === undefined) return oldRowMayShowCurrent ? (current ?? null) : null;
+  return kept === '' ? null : kept;
+}
+
+/**
+ * Whether a row from before, which kept no name, may be listed and lifted by the person's current
+ * one: in the app where the block was made (or with no source app), except the video chat, where
+ * the name may have been hidden from whoever blocked.
+ */
+export function oldRowTellsName(sourceApp: AdultApp | null, asking: AdultApp): boolean {
+  return asking !== 'VIDEOCHAT' && (sourceApp === null || sourceApp === asking);
+}
+
 /** The daily allowance of verification photos: the new count and window, or null when used up. */
 export function useVerificationTry(
   tries: number,

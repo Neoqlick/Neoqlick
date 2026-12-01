@@ -463,11 +463,13 @@ model VideochatReport {
 
 /// Two people who blocked each other are never matched again (either direction).
 model VideochatBlock {
-  blockerId String    @map("blocker_id") @db.Uuid
-  blockedId String    @map("blocked_id") @db.Uuid
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  blockerId   String    @map("blocker_id") @db.Uuid
+  blockedId   String    @map("blocked_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   /// Architecture 4.16 (decision 112): the app where the block was made; null on older rows.
-  sourceApp AdultApp? @map("source_app")
+  sourceApp   AdultApp? @map("source_app")
+  /// Their name in this app when the block was made (architecture 7). Null: an older row, shown by the current name; empty: no name in this app.
+  nameAtBlock String?   @map("name_at_block") @db.VarChar(30)
 
   blocker User @relation("VideochatBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
   blocked User @relation("VideochatBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
@@ -853,11 +855,13 @@ model SwipeReport {
 
 /// Either direction: they never see each other's photos again.
 model SwipeBlock {
-  blockerId String    @map("blocker_id") @db.Uuid
-  blockedId String    @map("blocked_id") @db.Uuid
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  blockerId   String    @map("blocker_id") @db.Uuid
+  blockedId   String    @map("blocked_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   /// Architecture 4.16 (decision 112): the app where the block was made; null on older rows.
-  sourceApp AdultApp? @map("source_app")
+  sourceApp   AdultApp? @map("source_app")
+  /// Their name in this app when the block was made (architecture 7). Null: an older row, shown by the current name; empty: no name in this app.
+  nameAtBlock String?   @map("name_at_block") @db.VarChar(30)
 
   blocker User @relation("SwipeBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
   blocked User @relation("SwipeBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
@@ -1635,11 +1639,13 @@ model CruisingMessage {
 
 /// Either direction: they never see each other again (check-ins, reviews, profiles, conversations).
 model CruisingBlock {
-  blockerId String    @map("blocker_id") @db.Uuid
-  blockedId String    @map("blocked_id") @db.Uuid
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  blockerId   String    @map("blocker_id") @db.Uuid
+  blockedId   String    @map("blocked_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   /// Architecture 4.16 (decision 112): the app where the block was made; null on older rows.
-  sourceApp AdultApp? @map("source_app")
+  sourceApp   AdultApp? @map("source_app")
+  /// Their name in this app when the block was made (architecture 7). Null: an older row, shown by the current name; empty: no name in this app.
+  nameAtBlock String?   @map("name_at_block") @db.VarChar(30)
 
   blocker User @relation("CruisingBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
   blocked User @relation("CruisingBlocked", fields: [blockedId], references: [id], onDelete: Cascade)

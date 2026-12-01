@@ -44,8 +44,19 @@ export interface AppPersonOverview {
  */
 export interface AdultAppStore {
   readonly app: AdultApp;
-  /** Writes the block row (sourceApp only on a new row) and runs the app's block side effects. */
-  applyBlock(db: Db, blockerId: string, blockedId: string, sourceApp: AdultApp): Promise<void>;
+  /**
+   * Writes the block row (`sourceApp` and `nameAtBlock` only on a new row) and runs the app's
+   * block side effects. `nameAtBlock` is the name its maker saw, the same in the three rows.
+   */
+  applyBlock(
+    db: Db,
+    blockerId: string,
+    blockedId: string,
+    sourceApp: AdultApp,
+    nameAtBlock: string,
+  ): Promise<void>;
+  /** The person's name in this app, read inside the block's transaction; null: none. */
+  nameIn(db: Db, userId: string): Promise<string | null>;
   /** Deletes what a block ends between two people (both ways). */
   clearBetween(db: Db, a: string, b: string): Promise<void>;
   /** Lifts `blockerId`'s block of `blockedId`; true when there was one. */
@@ -72,10 +83,18 @@ export interface AdultAppStore {
   overviewOf(userId: string): Promise<AppPersonOverview>;
   /** Open and total reports received per person, among `userIds`. */
   reportCountsOf(userIds: string[]): Promise<Map<string, { open: number; total: number }>>;
-  /** The blocks `userId` made in this table (shared blocks are in the three). */
-  blocksMadeBy(
-    userId: string,
-  ): Promise<Array<{ blockedId: string; sourceApp: AdultApp | null; createdAt: Date }>>;
+  /**
+   * The blocks `userId` made in this table (shared blocks are in the three), with the name the
+   * person had here when blocked: null on an older row, empty when they had none.
+   */
+  blocksMadeBy(userId: string): Promise<
+    Array<{
+      blockedId: string;
+      sourceApp: AdultApp | null;
+      createdAt: Date;
+      nameAtBlock: string | null;
+    }>
+  >;
   /** The people who blocked `userId` in this table. */
   blockersOf(userId: string): Promise<string[]>;
   /** When the newest thing waiting for the team arrived (verification photos left out). */
