@@ -15,6 +15,7 @@ import { SwipeSocialRepository } from './swipe-social.repository.js';
 import { READY, SOCIAL_READY } from './swipe-social.rules.js';
 import { SwipeSocialService } from './swipe-social.service.js';
 import { SwipeAdminController } from './swipe-admin.controller.js';
+import { SwipePhotoRepository } from './swipe-photo.repository.js';
 import { SwipePushService } from './swipe-push.service.js';
 import { SwipeController, SwipePublicController } from './swipe.controller.js';
 import { SwipeRepository } from './swipe.repository.js';
@@ -35,6 +36,7 @@ import { FlashStorage, SwipeStorage } from './swipe.storage.js';
     SwipeService,
     SwipePushService,
     SwipeRepository,
+    SwipePhotoRepository,
     SwipeStorage,
     FlashStorage,
     SwipeFlashService,

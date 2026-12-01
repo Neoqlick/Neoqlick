@@ -11,7 +11,8 @@ import { configureApp } from '../src/app.setup.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
-import { SwipeRepository } from '../src/modules/swipe/swipe.repository.js';
+import { AppConfigService } from '../src/config/app-config.service.js';
+import { SwipePhotoRepository } from '../src/modules/swipe/swipe-photo.repository.js';
 import { SwipeService } from '../src/modules/swipe/swipe.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -146,6 +147,11 @@ describe('Swipe (e2e)', () => {
     configureApp(app);
     await app.init();
     prisma = app.get(PrismaService);
+    // The machine running the tests may be short of disk: the upload's guard has its own test.
+    vi.spyOn(app.get(AppConfigService), 'disk', 'get').mockReturnValue({
+      lowBytes: 0,
+      minBytes: 0,
+    });
     vi.spyOn(app.get(MailService), 'send').mockImplementation(async (message) => {
       sent.push(message);
     });
@@ -500,6 +506,15 @@ describe('Swipe (e2e)', () => {
     it('approving a hidden photo nobody approved is its first approval', async () => {
       const photo = await pendingPhoto(23);
       await removalRequest(photo.ref);
+      // While the request is open the team cannot publish it (architecture 6.2): 409.
+      await request(server())
+        .post(`/v1/admin/swipe/photos/${photo.id}/approve`)
+        .set(admin.auth)
+        .expect(409);
+      await prisma.swipeTakedown.updateMany({
+        where: { photoId: photo.id },
+        data: { status: 'CLOSED' },
+      });
       sent.length = 0;
       await request(server())
         .post(`/v1/admin/swipe/photos/${photo.id}/approve`)
@@ -578,21 +593,24 @@ describe('Swipe (e2e)', () => {
     });
 
     it('does not trip over a photo deleted, rejected or published in the meantime', async () => {
-      const repository = app.get(SwipeRepository);
+      const repository = app.get(SwipePhotoRepository);
       const gone = await pendingPhoto(27);
       await prisma.swipePhoto.delete({ where: { id: gone.id } });
-      expect(await repository.restoreHiddenPhoto(gone.id)).toBeNull();
-      expect(await repository.hidePhotoIf(gone.id, ['LIVE', 'PENDING'])).toBe(false);
+      expect(await repository.hidePhoto(gone.id, null)).toBe(false);
 
       // Someone looked at a HIDDEN photo; another team member published it before they clicked.
       const photo = await pendingPhoto(28);
       await removalRequest(photo.ref);
+      await prisma.swipeTakedown.updateMany({
+        where: { photoId: photo.id },
+        data: { status: 'CLOSED' },
+      });
       const stale = await prisma.swipePhoto.findUniqueOrThrow({ where: { id: photo.id } });
-      expect(await repository.publishPhoto(stale, admin.id, new Date())).toBe(true);
-      expect(await repository.publishPhoto(stale, admin.id, new Date())).toBe(false);
+      expect(await repository.publishPhoto(stale, admin.id, new Date())).toBe('published');
+      expect(await repository.publishPhoto(stale, admin.id, new Date())).toBe('changed');
       // A hide that arrives after a rejection does not bring the photo back as HIDDEN.
       await prisma.swipePhoto.update({ where: { id: photo.id }, data: { status: 'REJECTED' } });
-      expect(await repository.hidePhotoIf(photo.id, ['LIVE', 'PENDING'])).toBe(false);
+      expect(await repository.hidePhoto(photo.id, null)).toBe(false);
       expect(await photoStatus(photo.id)).toBe('REJECTED');
     });
   });

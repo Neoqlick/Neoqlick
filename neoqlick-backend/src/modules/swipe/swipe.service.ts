@@ -14,6 +14,7 @@ import { randomBytes } from 'node:crypto';
 import type { ReadStream } from 'node:fs';
 import type { SwipePhoto, SwipeProfile } from '../../generated/prisma/client.js';
 import { AppConfigService } from '../../config/app-config.service.js';
+import { readDiskSpace } from '../../common/disk-space.js';
 import { toApiLocale, toDbLocale } from '../../common/schemas/common.schemas.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { AccountProfileService } from '../auth/account-profile.service.js';
@@ -32,9 +33,16 @@ import {
   swipeAlertEmail,
   swipeNoticeEmail,
   takedownEmail,
+  type SwipeAlertKind,
   type SwipeNotice,
 } from './swipe-emails.js';
-import { isBlockedImage, processImage, watermark, watermarkText } from './swipe-image.js';
+import { processImage, watermark, watermarkText } from './swipe-image.js';
+import { hidesCopies, KEPT_PHOTO_MS } from './swipe-photo.rules.js';
+import {
+  SwipePhotoRepository,
+  type CaseOutcome,
+  type UploadResult,
+} from './swipe-photo.repository.js';
 import { SwipePushService, type SwipePushKind } from './swipe-push.service.js';
 import { SwipeRepository, type DeckFilter } from './swipe.repository.js';
 import {
@@ -46,14 +54,11 @@ import {
   DECK_SIZE,
   HIDE_AT_ONCE,
   INTERESTS,
-  MAX_ALBUM_PHOTOS,
-  MAX_PHOTOS,
   normalizeRef,
   REPORTS_PER_DAY,
   suspensionEnd,
   SWIPE_TERMS_VERSION,
   TRANSCRIPT_LINES,
-  UPLOADS_PER_DAY,
   type Country,
   type Gender,
   type Interest,
@@ -83,6 +88,14 @@ const UNREAD_LOOKBACK_MS = 7 * DAY_MS;
 const MESSAGE_PUSH_GAP_MS = 2 * 60 * 1000;
 /** Photos watermarked per background run. */
 const WATERMARK_BATCH = 50;
+/** The one answer to an upload that cannot go on, whatever the cause (it never says which). */
+const CANNOT_ADD_PHOTOS = 'You cannot add photos right now';
+/** Which alert the team gets for a photo reported for a reason that hides it at once. */
+const REPORT_ALERTS: Partial<Record<ReportReason, SwipeAlertKind>> = {
+  MINOR: 'minor-report',
+  NON_CONSENSUAL: 'non-consensual-report',
+  STOLEN: 'stolen-report',
+};
 
 /** The deck's birth years for an age range, or undefined for the full range (anyone). */
 export function birthYearsFor(
@@ -261,15 +274,20 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     private readonly verification: AdultVerificationService,
     private readonly adultAdmin: AdultAdminService,
     private readonly nowService: SwipeNowService,
+    private readonly photoStore: SwipePhotoRepository,
   ) {}
 
   onApplicationBootstrap(): void {
     if (this.config.isTest) return;
     const first = setTimeout(() => {
-      void this.cleanupFiles().then(() => this.watermarkStored());
+      void this.purgeKeptPhotos()
+        .then(() => this.cleanupFiles())
+        .then(() => this.watermarkStored());
       this.timers.push(
         setInterval(() => {
-          void this.cleanupFiles().then(() => this.watermarkStored());
+          void this.purgeKeptPhotos()
+            .then(() => this.cleanupFiles())
+            .then(() => this.watermarkStored());
         }, CLEANUP_EVERY_MS).unref(),
       );
     }, CLEANUP_FIRST_MS).unref();
@@ -386,6 +404,32 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     } catch (error) {
       this.logger.error(`Swipe file cleanup failed: ${String(error)}`);
       return 0;
+    }
+  }
+
+  /**
+   * The kept photos whose 30 days are over: their files go and the rows become REJECTED, kept with
+   * their hash (architecture 6.2). Each under its own locks.
+   */
+  async purgeKeptPhotos(now = new Date()): Promise<number> {
+    try {
+      const keys = await this.photoStore.purgeKept(new Date(now.getTime() - KEPT_PHOTO_MS), now);
+      await this.dropFiles(keys);
+      return keys.length;
+    } catch (error) {
+      this.logger.error(`Swipe kept photos not purged: ${String(error)}`);
+      return 0;
+    }
+  }
+
+  /** Deletes files after the commit that no longer needs them; one that stays is an orphan the cleanup sweeps. */
+  private async dropFiles(keys: string[]): Promise<void> {
+    for (const key of keys) {
+      try {
+        await this.storage.remove(key);
+      } catch (error) {
+        this.logger.error(`Swipe file not removed: ${String(error)}`);
+      }
     }
   }
 
@@ -511,25 +555,13 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
   // ---- Uploads -----------------------------------------------------------------------------------
 
-  /** Re-encodes an upload, refusing anything that isn't an image or is a removed image. */
-  private async prepareUpload(ownerId: string, data: Buffer | undefined, now: Date) {
+  /** Re-encodes an upload, refusing anything that isn't an image. */
+  private async processUpload(data: Buffer | undefined) {
     if (!data || data.length === 0) {
       throw new BadRequestException('Send the image in a multipart field called "file"');
     }
-    if (
-      (await this.repository.countPhotosSince(ownerId, new Date(now.getTime() - DAY_MS))) >=
-      UPLOADS_PER_DAY
-    ) {
-      throw new HttpException(
-        'Too many uploads today: try again tomorrow',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
     const image = await processImage(data);
     if (!image) throw new BadRequestException('Only PNG, JPEG and WebP photos are accepted');
-    if (isBlockedImage(image.hash, await this.repository.blockedHashes())) {
-      throw new BadRequestException('This image was removed from Swipe and cannot be uploaded');
-    }
     return image;
   }
 
@@ -546,18 +578,53 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     return this.status(userId, now);
   }
 
-  /** Refuses when the public photos or the album are full. */
-  private async checkRoom(userId: string, inAlbum: boolean): Promise<void> {
-    const limit = inAlbum ? MAX_ALBUM_PHOTOS : MAX_PHOTOS;
-    if ((await this.repository.countActivePhotos(userId, inAlbum)) >= limit) {
-      throw new ConflictException(
-        inAlbum
-          ? `Your private album holds up to ${limit} photos: delete or move one first`
-          : `You can have up to ${limit} photos: delete one first`,
-      );
+  private async diskFull(): Promise<boolean> {
+    try {
+      return (await readDiskSpace(this.config.swipeUploadsDir, this.config.disk)).state === 'full';
+    } catch {
+      return false;
     }
   }
 
+  private roomError(inAlbum: boolean, limit: number): ConflictException {
+    return new ConflictException(
+      inAlbum
+        ? `Your private album holds up to ${limit} photos: delete or move one first`
+        : `You can have up to ${limit} photos: delete one first`,
+    );
+  }
+
+  /** The answer to an upload the transaction refused. */
+  private uploadRefusal(
+    result: Exclude<UploadResult, { kind: 'done' }>,
+    inAlbum: boolean,
+    now: Date,
+  ): HttpException {
+    switch (result.kind) {
+      case 'not-allowed':
+        assertAllowedProfile(result.profile, now);
+        return new ForbiddenException(CANNOT_ADD_PHOTOS);
+      case 'blocked':
+        return new ForbiddenException(CANNOT_ADD_PHOTOS);
+      case 'unverified':
+        return new ForbiddenException('Your verification photo must be approved first');
+      case 'full':
+        return this.roomError(inAlbum, result.limit);
+      case 'limit':
+        return new HttpException(
+          'Too many uploads today: try again tomorrow',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      case 'image':
+        return new BadRequestException('This image was removed from Swipe and cannot be uploaded');
+    }
+  }
+
+  /**
+   * An upload. The early checks only save work; what decides is the transaction of `createPhoto`,
+   * which reads everything again under the owner's locks. The file is written before it, so a
+   * refusal or a failure at any step removes it: nothing stays on disk without a row.
+   */
   async uploadPhoto(
     userId: string,
     data: Buffer | undefined,
@@ -568,26 +635,34 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     if (!(await this.verification.isVerified(userId)) || !profile.nickname) {
       throw new ForbiddenException('Your verification photo must be approved first');
     }
-    await this.checkRoom(userId, inAlbum);
-    const image = await this.prepareUpload(userId, data, now);
+    const image = await this.processUpload(data);
+    if (await this.diskFull()) throw new ForbiddenException(CANNOT_ADD_PHOTOS);
     const ref = newRef();
     // The hash is the clean image's; the stored file carries the watermark.
     const storageKey = await this.storage.write(
       await watermark(image.data, watermarkText(profile.nickname, ref)),
     );
     try {
-      const photo = await this.repository.createPhoto({
-        ref,
-        ownerId: userId,
-        storageKey,
-        width: image.width,
-        height: image.height,
-        hash: image.hash,
-        watermarked: true,
-        inAlbum,
-        createdAt: now,
-      });
-      return this.myPhotoView(photo);
+      const result = await this.photoStore.createPhoto(
+        {
+          ownerId: userId,
+          hash: image.hash,
+          inAlbum,
+          data: {
+            ref,
+            storageKey,
+            width: image.width,
+            height: image.height,
+            hash: image.hash,
+            watermarked: true,
+            inAlbum,
+            createdAt: now,
+          },
+        },
+        now,
+      );
+      if (result.kind !== 'done') throw this.uploadRefusal(result, inAlbum, now);
+      return this.myPhotoView(result.photo);
     } catch (error) {
       await this.storage.remove(storageKey);
       throw error;
@@ -617,13 +692,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     now = new Date(),
   ): Promise<MyPhotoView> {
     await this.allowedProfile(userId, now);
-    const photo = await this.repository.findPhoto(photoId);
-    if (!photo || photo.ownerId !== userId) throw new NotFoundException('Photo not found');
-    if (photo.inAlbum === inAlbum) return this.myPhotoView(photo);
-    if (photo.status === 'PENDING' || photo.status === 'LIVE') {
-      await this.checkRoom(userId, inAlbum);
-    }
-    return this.myPhotoView(await this.repository.updatePhoto(photo.id, { inAlbum }));
+    const result = await this.photoStore.movePhoto(userId, photoId, inAlbum);
+    if (result.kind === 'gone') throw new NotFoundException('Photo not found');
+    if (result.kind === 'full') throw this.roomError(inAlbum, result.limit);
+    return this.myPhotoView(result.photo);
   }
 
   /** The private album of the person I matched with: their live album photos. */
@@ -644,19 +716,24 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     return (await this.repository.photosOf(userId)).map((photo) => this.myPhotoView(photo));
   }
 
-  /** Deletes one of my photos and its file at once. */
-  async deletePhoto(userId: string, photoId: string): Promise<void> {
-    const photo = await this.repository.findPhoto(photoId);
-    if (!photo || photo.ownerId !== userId) throw new NotFoundException('Photo not found');
-    // Reports and removal requests keep their row, without the photo.
-    await this.repository.deletePhoto(photo.id);
-    await this.storage.remove(photo.storageKey);
+  /**
+   * Deletes one of my photos. One with nothing against it goes at once with its file; a hidden or
+   * rejected one, or one with an open case, is kept for the team (never shown again), until the case
+   * is decided and at most 30 days (architecture 6.2).
+   */
+  async deletePhoto(userId: string, photoId: string, now = new Date()): Promise<void> {
+    const result = await this.photoStore.deletePhoto(userId, photoId, now);
+    if (result.kind === 'gone') throw new NotFoundException('Photo not found');
+    if (result.kind === 'deleted') await this.dropFiles([result.key]);
   }
 
   /** A photo's file, for its owner, the team, or someone allowed to see it on a card. */
   async photoFile(viewer: AuthUser, photoId: string, now = new Date()): Promise<PhotoFile> {
     const photo = await this.repository.findPhoto(photoId);
-    if (!photo) throw new NotFoundException('Photo not found');
+    // One its owner deleted is kept for the team: nobody else sees it, not even the owner.
+    if (!photo || (photo.deletedAt && viewer.role !== 'ADMIN')) {
+      throw new NotFoundException('Photo not found');
+    }
     const isOwner = photo.ownerId === viewer.id;
     if (!isOwner && viewer.role !== 'ADMIN') {
       const profile = await this.repository.findProfile(viewer.id);
@@ -945,7 +1022,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
     if (input.photoId) {
       const photo = await this.repository.findPhoto(input.photoId);
-      if (!photo || photo.ownerId === userId || photo.status === 'REJECTED') {
+      if (!photo || photo.ownerId === userId || photo.status === 'REJECTED' || photo.deletedAt) {
         throw new NotFoundException('Photo not found');
       }
       reportedId = photo.ownerId;
@@ -973,15 +1050,16 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       transcript,
       createdAt: now,
     };
-    // A card's report also marks the person as reported, in one transaction: they never come up
-    // again and nothing else of the pair's row moves (architecture 6.2).
+    // A card's report also marks the person as reported, and hides the photo when its reason does,
+    // all in one transaction under the owner's locks: they never come up again and nothing else of
+    // the pair's row moves (architecture 6.2).
     const report = photoId
-      ? await this.repository.reportPhoto(data)
+      ? await this.photoStore.reportPhoto({ ...data, photoId }, hide)
       : await this.repository.createReport(data);
     if (!report) throw new NotFoundException('Photo not found');
-    // After the case exists, so that closing another one at this moment sees it and keeps it hidden.
-    if (input.reason === 'MINOR') this.alert('minor-report', report.id);
-    if (hide && photoId) await this.repository.hidePhotoIf(photoId, ['LIVE']);
+    // After the case exists: the alert never decides anything.
+    const alert = REPORT_ALERTS[input.reason];
+    if (alert) this.alert(alert, report.id);
   }
 
   /** A removal request from anyone. A photo it names by reference is hidden at once. */
@@ -990,25 +1068,27 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     if (input.website) return { id: '00000000-0000-0000-0000-000000000000' };
     const ref = input.photoRef ? normalizeRef(input.photoRef) : '';
     const photo = ref.length >= 6 ? await this.repository.findPhotoByRef(ref) : null;
-    const request = await this.repository.createTakedown({
-      email: input.email,
-      photoRef: input.photoRef || null,
-      photoId: photo?.id ?? null,
-      reason: input.reason,
-      details: input.details,
-      locale: toDbLocale(input.locale),
-      createdAt: now,
-    });
-    // After the request exists, so that closing another one at this moment sees it.
+    // The request and the hide of its photo (and its copies, for MINOR and NON_CONSENSUAL) are one
+    // transaction: closing another request at this moment either sees it or comes first.
+    const request = await this.photoStore.createTakedown(
+      {
+        email: input.email,
+        photoRef: input.photoRef || null,
+        reason: input.reason,
+        details: input.details,
+        locale: toDbLocale(input.locale),
+        createdAt: now,
+      },
+      photo,
+    );
     this.alert('takedown', request.id);
-    if (photo) await this.repository.hidePhotoIf(photo.id, ['LIVE', 'PENDING']);
     this.sendMail(
       takedownEmail(input.email, input.locale, 'received', request.id, null, this.config.siteUrl),
     );
     return { id: request.id };
   }
 
-  private alert(kind: 'minor-report' | 'takedown', id: string): void {
+  private alert(kind: SwipeAlertKind, id: string): void {
     if (!this.config.teamNotifyTo) return;
     this.sendMail(swipeAlertEmail(this.config.teamNotifyTo, kind, id, this.config.siteUrl));
   }
@@ -1039,6 +1119,9 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       createdAt: photo.createdAt.toISOString(),
       reviewedAt: photo.reviewedAt?.toISOString() ?? null,
       reviewedBy: photo.reviewedBy,
+      // Its owner deleted it and the team keeps it (only the team sees it), and the team's own hide.
+      deletedAt: photo.deletedAt?.toISOString() ?? null,
+      hiddenByTeam: photo.hiddenByTeam,
       owner: {
         id: photo.owner.id,
         name: photo.owner.name,
@@ -1067,7 +1150,13 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     if (photo.status !== 'PENDING' && photo.status !== 'HIDDEN') {
       throw new ConflictException('Only pending or hidden photos can be published');
     }
-    if (!(await this.repository.publishPhoto(photo, actor.id, now))) {
+    const result = await this.photoStore.publishPhoto(photo, actor.id, now);
+    if (result === 'gone') throw new NotFoundException('Photo not found');
+    if (result === 'deleted') throw new ConflictException('Its owner deleted this photo');
+    if (result === 'case') {
+      throw new ConflictException('Decide the reports and removal requests about it first');
+    }
+    if (result === 'changed') {
       throw new ConflictException('The photo changed meanwhile: look at it again');
     }
     // Only a first approval is news; one that comes back after a report isn't mailed.
@@ -1089,18 +1178,16 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     now = new Date(),
   ): Promise<void> {
     const photo = await this.reviewablePhoto(photoId);
-    if (block) await this.repository.blockHash(photo.hash, blockReason);
-    await this.repository.updatePhoto(photo.id, {
-      status: 'REJECTED',
-      rejectReason: reason,
-      reviewedById: actor.id,
-      reviewedAt: now,
-    });
-    await this.storage.remove(photo.storageKey);
-    // The owner is told why (EU Digital Services Act, statement of reasons).
-    if (photo.status !== 'REJECTED') {
-      void this.notifyUser(photo.ownerId, 'photo-rejected', reason, now);
-    }
+    const done = await this.photoStore.rejectPhoto(
+      photo.id,
+      reason,
+      block ? blockReason : null,
+      actor.id,
+      now,
+    );
+    if (!done) throw new NotFoundException('Photo not found');
+    await this.dropFiles(done.storageKeys);
+    this.tellRejected(photo.ownerId, done.rejected, reason, now);
     await this.activity.record(actor, {
       action: 'swipe.photo_rejected',
       targetId: photo.id,
@@ -1109,13 +1196,18 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     });
   }
 
-  /** Takes a live photo down for now (it can be published again). */
+  /** The owner is told why (EU Digital Services Act, statement of reasons), once: when it was this decision that rejected it. */
+  private tellRejected(ownerId: string, was: boolean, reason: string, now: Date): void {
+    if (was) void this.notifyUser(ownerId, 'photo-rejected', reason, now);
+  }
+
+  /** Takes a live photo down for now: only the team brings it back (it can be published again). */
   async hidePhoto(actor: AuthUser, photoId: string, now = new Date()): Promise<void> {
     const photo = await this.reviewablePhoto(photoId);
     if (photo.status !== 'LIVE') throw new ConflictException('Only live photos can be hidden');
     // A photo nobody approved stays unreviewed, so it comes back to the queue, not to the deck.
-    const review = photo.reviewedAt ? { byId: actor.id, at: now } : undefined;
-    if (!(await this.repository.hidePhotoIf(photo.id, ['LIVE'], review))) {
+    const review = photo.reviewedAt ? { byId: actor.id, at: now } : null;
+    if (!(await this.photoStore.hidePhoto(photo.id, review))) {
       throw new ConflictException('Only live photos can be hidden');
     }
     await this.activity.record(actor, {
@@ -1128,9 +1220,14 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   async reports(status: 'OPEN' | 'DISMISSED' | 'ACTIONED') {
     const reports = await this.repository.reports(status);
     const people = [...new Set(reports.map((r) => r.reportedId))];
-    const [counts, elsewhere] = await Promise.all([
+    const [counts, elsewhere, copies] = await Promise.all([
       this.repository.reportCounts(people),
       this.adultAdmin.alsoReported('SWIPE', people),
+      this.copiesInCases(
+        status === 'OPEN'
+          ? reports.filter((r) => hidesCopies(r.reason)).map((r) => r.photo?.id)
+          : [],
+      ),
     ]);
     return reports.map((report) => ({
       id: report.id,
@@ -1142,6 +1239,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       reviewedAt: report.reviewedAt?.toISOString() ?? null,
       reviewedBy: report.reviewedBy,
       photo: report.photo,
+      // Other people's photos of the same image: for the team to look at (MINOR, NON_CONSENSUAL).
+      copies: report.photo ? (copies.get(report.photo.id) ?? []) : [],
       reporter: {
         id: report.reporter.id,
         name: report.reporter.name,
@@ -1154,10 +1253,17 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         email: report.reported.email,
         nickname: report.reported.swipeProfile?.nickname ?? null,
         suspended: isSuspended(report.reported.swipeProfile),
+        // The kept verification photo, to compare with the reported one (GET .../verifications/:userId/file).
+        hasVerificationPhoto: !!report.reported.adultVerification?.photoKey,
         reports: counts.get(report.reported.id) ?? 0,
         alsoReported: elsewhere.get(report.reported.id) ?? (null as AlsoReported | null),
       },
     }));
+  }
+
+  /** Other people's photos of the same image as these photos, by photo. */
+  private copiesInCases(photoIds: (string | undefined)[]) {
+    return this.photoStore.copiesByOthers(photoIds.filter((id): id is string => !!id));
   }
 
   private async openReport(reportId: string) {
@@ -1169,14 +1275,27 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   /** Nothing wrong: a photo it hid goes back up, unless something else still holds it. */
   async dismissReport(actor: AuthUser, reportId: string, now = new Date()): Promise<void> {
     const report = await this.openReport(reportId);
-    await this.repository.closeReport(report.id, 'DISMISSED', actor.id, now);
-    if (report.photo) await this.repository.restoreHiddenPhoto(report.photo.id);
+    await this.settle(
+      await this.photoStore.decideReport(report, 'DISMISSED', { kind: 'restore' }, actor.id, now),
+      'No open report',
+    );
     const reported = await this.repository.findUser(report.reportedId);
     await this.activity.record(actor, {
       action: 'swipe.report_dismissed',
       targetId: report.reportedId,
       targetLabel: reported?.email ?? report.reportedId,
     });
+  }
+
+  /** What a decision left to do after its commit: the files, and the owner's notice. */
+  private async settle(
+    done: { storageKeys: string[]; rejected: boolean } | null,
+    missing: string,
+    notice?: { ownerId: string; reason: string; now: Date },
+  ): Promise<void> {
+    if (!done) throw new NotFoundException(missing);
+    await this.dropFiles(done.storageKeys);
+    if (notice) this.tellRejected(notice.ownerId, done.rejected, notice.reason, notice.now);
   }
 
   async actOnReport(
@@ -1186,16 +1305,19 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     now = new Date(),
   ): Promise<void> {
     const report = await this.openReport(reportId);
-    if (input.removePhoto && report.photo) {
-      await this.rejectPhoto(
-        actor,
-        report.photo.id,
-        `Report: ${report.reason}`,
-        input.blockImage,
-        report.reason,
-        now,
-      );
-    }
+    const reason = `Report: ${report.reason}`;
+    // Without a removal the photo stays as it is, and a hidden one stays hidden for good (only the
+    // team brings it back): a closing never restores it.
+    const outcome: CaseOutcome =
+      input.removePhoto && report.photo
+        ? { kind: 'remove', reason, blockReason: input.blockImage ? report.reason : null }
+        : { kind: 'keep' };
+    // The case is closed first: whoever lost a race for it suspends nobody.
+    await this.settle(
+      await this.photoStore.decideReport(report, 'ACTIONED', outcome, actor.id, now),
+      'No open report',
+      { ownerId: report.reportedId, reason, now },
+    );
     if (input.suspend) {
       // The report's reason is the category (or the moderator's choice): MINOR, NON_CONSENSUAL
       // and ILLEGAL are shared in the three 18+ apps (decision 114).
@@ -1204,14 +1326,13 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         report.reportedId,
         {
           duration: input.suspend,
-          reason: `Report: ${report.reason}`,
+          reason,
           category: input.category ?? report.reason,
         },
         now,
         report.id,
       );
     }
-    await this.repository.closeReport(report.id, 'ACTIONED', actor.id, now);
     const reported = await this.repository.findUser(report.reportedId);
     await this.activity.record(actor, {
       action: 'swipe.report_actioned',
@@ -1222,7 +1343,13 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   async takedowns(status: 'OPEN' | 'REMOVED' | 'CLOSED') {
-    return (await this.repository.takedowns(status)).map((request) => ({
+    const requests = await this.repository.takedowns(status);
+    const copies = await this.copiesInCases(
+      status === 'OPEN'
+        ? requests.filter((r) => hidesCopies(r.reason)).map((r) => r.photo?.id)
+        : [],
+    );
+    return requests.map((request) => ({
       id: request.id,
       email: request.email,
       photoRef: request.photoRef,
@@ -1244,9 +1371,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
               name: request.photo.owner.name,
               email: request.photo.owner.email,
               nickname: request.photo.owner.swipeProfile?.nickname ?? null,
+              hasVerificationPhoto: !!request.photo.owner.adultVerification?.photoKey,
             },
           }
         : null,
+      copies: request.photo ? (copies.get(request.photo.id) ?? []) : [],
     }));
   }
 
@@ -1260,20 +1389,25 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     if (!request || request.status !== 'OPEN')
       throw new NotFoundException('No open removal request');
     const photo = request.photo;
-    if (input.remove && photo) {
-      await this.rejectPhoto(
-        actor,
-        photo.id,
-        `Removal request: ${request.reason}`,
-        true,
-        request.reason,
+    const reason = `Removal request: ${request.reason}`;
+    // A removal also blocks the image; a request closed with nothing to remove gives the photo back
+    // (when nothing else holds it).
+    const outcome: CaseOutcome =
+      input.remove && photo
+        ? { kind: 'remove', reason, blockReason: request.reason }
+        : { kind: 'restore' };
+    await this.settle(
+      await this.photoStore.decideTakedown(
+        request,
+        input.remove ? 'REMOVED' : 'CLOSED',
+        input.response || null,
+        outcome,
+        actor.id,
         now,
-      );
-    }
-    const status = input.remove ? 'REMOVED' : 'CLOSED';
-    await this.repository.closeTakedown(request.id, status, input.response || null, actor.id, now);
-    // After closing, so the check sees this request closed (and the other one, if it closed too).
-    if (!input.remove && photo) await this.repository.restoreHiddenPhoto(photo.id);
+      ),
+      'No open removal request',
+      photo ? { ownerId: photo.ownerId, reason, now } : undefined,
+    );
     await this.activity.record(actor, {
       action: input.remove ? 'swipe.takedown_removed' : 'swipe.takedown_closed',
       targetId: request.id,
