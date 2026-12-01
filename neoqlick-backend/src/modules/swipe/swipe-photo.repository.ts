@@ -232,12 +232,13 @@ async function restore(
 /**
  * A decision against an image covers its group, whoever deleted what: the copies that are HIDDEN
  * are held by the team (no closing brings them back) and, with the image blocked, the PENDING and
- * LIVE ones are hidden and held too. `self` holds the photo itself.
+ * LIVE ones are hidden and held too. `self` holds the photo itself. `removedAt`: the team removes
+ * the photo, so without a block the owner's own copies of one deleted while LIVE are held.
  */
 async function holdGroup(
   tx: Db,
   photo: SwipePhoto,
-  options: { self: boolean; hideCopies: boolean },
+  options: { self: boolean; hideCopies: boolean; removedAt: Date | null },
 ): Promise<void> {
   const copies = await copiesOf(tx, photo);
   const held = [...(options.self ? [photo] : []), ...copies]
@@ -255,6 +256,9 @@ async function holdGroup(
       data: { status: 'HIDDEN', hiddenByTeam: true },
     });
   }
+  if (options.removedAt && !options.hideCopies && photo.deletedLive) {
+    await holdOwnCopies(tx, photo, options.removedAt);
+  }
 }
 
 /**
@@ -264,7 +268,7 @@ async function holdGroup(
  * The Flashes are taken by id under the owner's profile lock, which the Flash transactions take too
  * (as `FOR SHARE` or `FOR UPDATE`), so they never cross this one.
  */
-async function holdOwnCopies(tx: Db, photo: SwipePhoto): Promise<void> {
+async function holdOwnCopies(tx: Db, photo: SwipePhoto, now: Date): Promise<void> {
   const copies = (await copiesOf(tx, photo))
     .filter((one) => !one.deletedAt && (one.status === 'LIVE' || one.status === 'PENDING'))
     .map((one) => one.id);
@@ -275,7 +279,7 @@ async function holdOwnCopies(tx: Db, photo: SwipePhoto): Promise<void> {
     });
   }
   const live = await tx.swipeFlash.findMany({
-    where: { ownerId: photo.ownerId, status: 'LIVE' },
+    where: { ownerId: photo.ownerId, status: 'LIVE', expiresAt: { gt: now } },
     select: { id: true, hash: true },
     orderBy: { id: 'asc' },
   });
@@ -283,7 +287,7 @@ async function holdOwnCopies(tx: Db, photo: SwipePhoto): Promise<void> {
   if (ids.length === 0) return;
   await tx.$queryRaw`SELECT id FROM swipe_flashes WHERE id = ANY(${ids}::uuid[]) ORDER BY id FOR UPDATE`;
   await tx.swipeFlash.updateMany({
-    where: { id: { in: ids }, status: 'LIVE' },
+    where: { id: { in: ids }, status: 'LIVE', expiresAt: { gt: now } },
     data: { status: 'HIDDEN', hiddenCause: 'TEAM' },
   });
 }
@@ -322,10 +326,8 @@ async function settle(
   await holdGroup(tx, photo, {
     self: outcome.kind === 'keep' && !photo.deletedAt,
     hideCopies: blockReason !== null,
+    removedAt: outcome.kind === 'remove' ? now : null,
   });
-  if (outcome.kind === 'remove' && photo.deletedLive && blockReason === null) {
-    await holdOwnCopies(tx, photo);
-  }
   return settled;
 }
 
@@ -781,7 +783,7 @@ export class SwipePhotoRepository {
           update: {},
         });
       }
-      await holdGroup(tx, photo, { self: false, hideCopies: block !== null });
+      await holdGroup(tx, photo, { self: false, hideCopies: block !== null, removedAt: now });
       return settled;
     });
   }
