@@ -13,9 +13,10 @@ describe('comparesWithVerification', () => {
 });
 
 describe('canPublishPhoto', () => {
-  it('offers Publish on a hidden or pending photo', () => {
+  it('offers Publish only on a hidden photo: there is no approving a new one', () => {
     expect(canPublishPhoto({ status: 'HIDDEN' })).toBe(true);
-    expect(canPublishPhoto({ status: 'PENDING', deletedAt: null })).toBe(true);
+    // The API answers 409 to an approval of anything but HIDDEN (an old PENDING included).
+    expect(canPublishPhoto({ status: 'PENDING', deletedAt: null })).toBe(false);
   });
   it('offers nothing on a photo its owner deleted (the API refuses it)', () => {
     expect(canPublishPhoto({ status: 'HIDDEN', deletedAt: '2026-12-01T10:00:00.000Z' })).toBe(

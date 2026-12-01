@@ -153,7 +153,6 @@ export type AdminSwipeOverview = {
   members: number;
   uploaders: number;
   pendingVerifications: number;
-  pendingPhotos: number;
   livePhotos: number;
   openReports: number;
   openTakedowns: number;

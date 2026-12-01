@@ -84,7 +84,7 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
           undoAction={undoAction}
           moreAction={moreAction}
           reportAction={reportAction}
-          canUpload
+          hasPhotos
           superLikesLeft={3}
           blur={false}
           {...props}
@@ -299,6 +299,34 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
     await click(byLabel('Swipe.deck.like'));
     expect(shown()).toBe('a2');
     expect(container.textContent).not.toContain('emptyTitle');
+  });
+
+  it('offers to share yours on the empty deck to someone with no photo on view', async () => {
+    moreAction.mockResolvedValue([]);
+    await render({ initial: [], hasPhotos: false });
+    expect(container.querySelector('a[href="/swipe/photos"]')?.textContent).toBe(
+      'Swipe.deck.shareYours',
+    );
+  });
+
+  it('does not nudge someone who has photos on view', async () => {
+    moreAction.mockResolvedValue([]);
+    await render({ initial: [], hasPhotos: true });
+    expect(container.textContent).toContain('emptyTitle');
+    expect(container.querySelector('a[href="/swipe/photos"]')).toBeNull();
+  });
+
+  it('with something to undo, still offers sharing only to someone with no photo on view', async () => {
+    voteAction.mockResolvedValue(OK);
+    moreAction.mockResolvedValue([]);
+    for (const hasPhotos of [true, false]) {
+      await act(async () => root.unmount());
+      root = createRoot(container);
+      await render({ initial: [person('Ana', 'a1')], hasPhotos });
+      await click(byLabel('Swipe.deck.like'));
+      expect(container.textContent).toContain('Swipe.deck.undo');
+      expect(!!container.querySelector('a[href="/swipe/photos"]')).toBe(!hasPhotos);
+    }
   });
 
   it('after a 404 of somebody who is really gone, the deck ends and does not ask for ever', async () => {

@@ -13,10 +13,18 @@ type PhotoUploadProps = {
   label: string;
   consentLabel: string;
   submitLabel: string;
+  /** What a good answer says: a photo is live at once, a verification waits for the team. */
+  sentLabel: string;
 };
 
 /** Picks a photo, shows it, shrinks it in the browser and sends it with the consent box. */
-export function PhotoUpload({ action, label, consentLabel, submitLabel }: PhotoUploadProps) {
+export function PhotoUpload({
+  action,
+  label,
+  consentLabel,
+  submitLabel,
+  sentLabel,
+}: PhotoUploadProps) {
   const t = useTranslations('Swipe.upload');
   const router = useRouter();
   const id = useId();
@@ -49,7 +57,7 @@ export function PhotoUpload({ action, label, consentLabel, submitLabel }: PhotoU
       form.set('consent', consent ? 'on' : '');
       const result = await action(form);
       if (result.ok) {
-        setMessage({ ok: true, text: t('sent') });
+        setMessage({ ok: true, text: sentLabel });
         pick(undefined);
         setConsent(false);
         if (input.current) input.current.value = '';
