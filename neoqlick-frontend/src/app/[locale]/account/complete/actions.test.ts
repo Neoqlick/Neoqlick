@@ -125,4 +125,14 @@ describe('the completion form', () => {
     expect(state.message).toBe('AccountSite.complete.error');
     expect(state.values).toEqual({ username: 'neo_q' });
   });
+
+  it('says “stop Now first” when Now is on and the year would change, keeping what was typed', async () => {
+    api.completeAccount.mockRejectedValueOnce(new ApiError(409, { code: 'NOW_ACTIVE' }));
+    const state = await completeAction(idle, form({ birthDate: '1990-05-17' }));
+    expect(state).toEqual({
+      status: 'error',
+      message: 'AccountSite.profile.nowActive',
+      values: { birthDate: '1990-05-17' },
+    });
+  });
 });

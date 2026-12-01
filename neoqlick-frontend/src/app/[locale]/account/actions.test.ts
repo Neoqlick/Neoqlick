@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
-import { sharedProfileAction } from './actions';
+import { emailLanguageAction, sharedProfileAction, swipeNotificationsAction } from './actions';
 
 const api = vi.hoisted(() => ({
   updateAccountProfile: vi.fn(),
   updateMe: vi.fn(),
 }));
 vi.mock('@/lib/api/auth', () => api);
+const swipe = vi.hoisted(() => ({ getSwipeStatus: vi.fn(), saveSwipeProfile: vi.fn() }));
+vi.mock('@/lib/api/swipe', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/swipe')>()),
+  ...swipe,
+}));
 vi.mock('@/lib/api/cruising', () => ({ updateCruisingProfile: vi.fn() }));
 vi.mock('@/lib/api/cruising-notifications', () => ({ setCruisingVisits: vi.fn() }));
 vi.mock('@/lib/api/videochat', () => ({ setVideochatPeakAlerts: vi.fn() }));
@@ -106,5 +111,38 @@ describe('the account’s shared profile form', () => {
     await expect(sharedProfileAction('es', idle, form())).rejects.toThrow('REDIRECT /es/login');
     api.updateAccountProfile.mockRejectedValueOnce(new ApiError(500, {}));
     expect((await sharedProfileAction('es', idle, form())).message).toBe('Common.genericError');
+  });
+});
+
+describe('a change refused because Now is on (409 NOW_ACTIVE)', () => {
+  const nowActive = () => new ApiError(409, { code: 'NOW_ACTIVE', title: 'Conflict' });
+
+  it('says so in plain words and keeps what was typed, the date too', async () => {
+    api.updateAccountProfile.mockRejectedValueOnce(nowActive());
+    const state = await sharedProfileAction(
+      'es',
+      idle,
+      form({ gender: 'WOMAN', country: 'AL', birthDate: '1985-03-02' }),
+    );
+    expect(state.status).toBe('error');
+    expect(state.message).toBe('AccountSite.profile.nowActive');
+    expect(state.values).toEqual({ gender: 'WOMAN', country: 'AL', birthDate: '1985-03-02' });
+    expect(state.fieldErrors).toBeUndefined();
+  });
+
+  it('is not the generic error, and another 409 still is', async () => {
+    api.updateAccountProfile.mockRejectedValueOnce(new ApiError(409, { code: 'OTHER' }));
+    expect((await sharedProfileAction('es', idle, form())).message).toBe('Common.genericError');
+  });
+
+  it('says it too when the form only sends Swipe’s emails or the language', async () => {
+    swipe.getSwipeStatus.mockResolvedValue({ profile: { seeking: [], interests: [] } });
+    swipe.saveSwipeProfile.mockRejectedValueOnce(nowActive());
+    const state = await swipeNotificationsAction('es', idle, form({ emailAlerts: 'on' }));
+    expect(state).toEqual({ status: 'error', message: 'AccountSite.profile.nowActive' });
+    api.updateMe.mockRejectedValueOnce(nowActive());
+    expect((await emailLanguageAction('es', idle, form({ emailLocale: 'en' }))).message).toBe(
+      'AccountSite.profile.nowActive',
+    );
   });
 });

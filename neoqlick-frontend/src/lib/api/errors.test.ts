@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, isAccountIncomplete, isBreachedPasswordError } from './errors';
+import { ApiError, isAccountIncomplete, isBreachedPasswordError, isNowActive } from './errors';
 
 function refused(path: string, message = 'breached', status = 400): ApiError {
   return new ApiError(status, { errors: [{ path, message }] });
@@ -34,5 +34,18 @@ describe('isAccountIncomplete', () => {
   it('is read from the problem details’ code', () => {
     expect(new ApiError(409, { code: 'ACCOUNT_INCOMPLETE' }).code).toBe('ACCOUNT_INCOMPLETE');
     expect(new ApiError(409, {}).code).toBeUndefined();
+  });
+});
+
+describe('isNowActive', () => {
+  it('recognises the 409 of a locked field while Now runs', () => {
+    expect(isNowActive(new ApiError(409, { code: 'NOW_ACTIVE' }))).toBe(true);
+  });
+
+  it('is not another 409, another status or another error', () => {
+    expect(isNowActive(new ApiError(409, { code: 'ACCOUNT_INCOMPLETE' }))).toBe(false);
+    expect(isNowActive(new ApiError(409, {}))).toBe(false);
+    expect(isNowActive(new ApiError(400, { code: 'NOW_ACTIVE' }))).toBe(false);
+    expect(isNowActive(new Error('NOW_ACTIVE'))).toBe(false);
   });
 });

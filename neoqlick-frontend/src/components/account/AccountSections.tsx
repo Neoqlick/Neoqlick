@@ -27,7 +27,7 @@ import {
   updateUsernameAction,
   uploadAvatarAction,
 } from '@/lib/auth/account-actions';
-import { sharedProfileAction } from '@/app/[locale]/account/actions';
+import { emailLanguageAction, sharedProfileAction } from '@/app/[locale]/account/actions';
 
 /**
  * The account site's sections (architecture 6.5), one component per panel so each
@@ -36,13 +36,23 @@ import { sharedProfileAction } from '@/app/[locale]/account/actions';
 
 type SectionProps = { locale: AppLocale; user: AuthUser };
 
-/** Photo, name and username. */
-export async function ProfileSection({ locale, user }: SectionProps) {
+/** The photo, the username and the shared fields: what the apps show about the person. */
+export async function PublicProfileSection({
+  locale,
+  user,
+  profile,
+}: SectionProps & { profile: AccountProfile }) {
   const t = await getTranslations({ locale, namespace: 'Account' });
+  const ts = await getTranslations({ locale, namespace: 'AccountSite.profile' });
   const tc = await getTranslations({ locale, namespace: 'Common' });
+  const genders = SWIPE_GENDERS.map((value) => ({ value, label: ts(`genders.${value}`) }));
+  const countries = countryOptions(locale);
   return (
-    <section className={styles.panel}>
-      <h2 className={styles.panelTitle}>{t('profile')}</h2>
+    <section className={styles.panel} aria-labelledby="account-public-title">
+      <h2 id="account-public-title" className={styles.panelTitle}>
+        {ts('publicTitle')}
+      </h2>
+      <p className={styles.muted}>{ts('publicLead')}</p>
       <div className={styles.form}>
         <h3>{t('avatar.title')}</h3>
         <p className={styles.muted}>{t('avatar.lead')}</p>
@@ -58,6 +68,68 @@ export async function ProfileSection({ locale, user }: SectionProps) {
           ) : null}
         </div>
       </div>
+      <ActionForm action={updateUsernameAction.bind(null, locale)} className={styles.form}>
+        <UsernameField current={user.username ?? null} checkAction={checkUsernameAction} />
+        <div className={styles.actions}>
+          <SubmitButton variant="outline" pendingLabel={tc('saving')}>
+            {t('username.save')}
+          </SubmitButton>
+        </div>
+      </ActionForm>
+      <ActionForm action={sharedProfileAction.bind(null, locale)} className={styles.form}>
+        <h3>{ts('sharedTitle')}</h3>
+        <p className={styles.muted}>{ts('sharedLead')}</p>
+        <input type="hidden" name="genderWas" value={profile.gender ?? ''} />
+        <input type="hidden" name="countryWas" value={profile.country ?? ''} />
+        <FormSelect
+          name="gender"
+          label={ts('gender')}
+          optionalLabel={tc('optional')}
+          placeholder={ts('genderNone')}
+          options={genders}
+          defaultValue={profile.gender ?? ''}
+        />
+        <FormSelect
+          name="country"
+          label={ts('country')}
+          optionalLabel={tc('optional')}
+          placeholder={ts('countryNone')}
+          options={countries}
+          defaultValue={profile.country ?? ''}
+        />
+        <p>
+          {profile.birthYear === null
+            ? ts('birthYearNone')
+            : ts('birthYear', { year: profile.birthYear })}
+        </p>
+        <FormInput
+          name="birthDate"
+          type="date"
+          label={ts('birthDate')}
+          optionalLabel={tc('optional')}
+          hint={ts('birthDateHint')}
+          autoComplete="bday"
+        />
+        <div className={styles.actions}>
+          <SubmitButton pendingLabel={tc('saving')}>{tc('save')}</SubmitButton>
+        </div>
+      </ActionForm>
+    </section>
+  );
+}
+
+/** The real name and the language of the emails: only the person (and the team) see them. */
+export async function PrivateProfileSection({ locale, user }: SectionProps) {
+  const t = await getTranslations({ locale, namespace: 'Account' });
+  const ts = await getTranslations({ locale, namespace: 'AccountSite.profile' });
+  const tc = await getTranslations({ locale, namespace: 'Common' });
+  const tl = await getTranslations({ locale, namespace: 'AccountSite' });
+  return (
+    <section className={styles.panel} aria-labelledby="account-private-title">
+      <h2 id="account-private-title" className={styles.panelTitle}>
+        {ts('privateTitle')}
+      </h2>
+      <p className={styles.muted}>{ts('privateLead')}</p>
       <ActionForm action={updateNameAction.bind(null, locale)} className={styles.form}>
         <FormInput
           name="name"
@@ -70,70 +142,20 @@ export async function ProfileSection({ locale, user }: SectionProps) {
           <SubmitButton pendingLabel={tc('saving')}>{tc('save')}</SubmitButton>
         </div>
       </ActionForm>
-      <ActionForm action={updateUsernameAction.bind(null, locale)} className={styles.form}>
-        <UsernameField current={user.username ?? null} checkAction={checkUsernameAction} />
-        <div className={styles.actions}>
-          <SubmitButton variant="outline" pendingLabel={tc('saving')}>
-            {t('username.save')}
-          </SubmitButton>
-        </div>
-      </ActionForm>
-    </section>
-  );
-}
-
-/**
- * What the three apps share (architecture 5.5): gender, country and the age. The year of birth is
- * shown; a corrected date of birth is optional and only its year is kept.
- */
-export async function SharedProfileSection({
-  locale,
-  profile,
-}: {
-  locale: AppLocale;
-  profile: AccountProfile;
-}) {
-  const t = await getTranslations({ locale, namespace: 'AccountSite.profile' });
-  const tc = await getTranslations({ locale, namespace: 'Common' });
-  const genders = SWIPE_GENDERS.map((value) => ({ value, label: t(`genders.${value}`) }));
-  const countries = countryOptions(locale);
-  return (
-    <section className={styles.panel} aria-labelledby="account-shared-title">
-      <h2 id="account-shared-title" className={styles.panelTitle}>
-        {t('sharedTitle')}
-      </h2>
-      <ActionForm action={sharedProfileAction.bind(null, locale)} className={styles.form}>
-        <p className={styles.muted}>{t('sharedLead')}</p>
-        <input type="hidden" name="genderWas" value={profile.gender ?? ''} />
-        <input type="hidden" name="countryWas" value={profile.country ?? ''} />
+      <ActionForm
+        action={emailLanguageAction.bind(null, locale)}
+        className={`${styles.form} ${styles.formNarrow}`}
+      >
+        <h3>{tl('profile.languageTitle')}</h3>
+        <p className={styles.muted}>{tl('profile.languageBody')}</p>
         <FormSelect
-          name="gender"
-          label={t('gender')}
-          optionalLabel={tc('optional')}
-          placeholder={t('genderNone')}
-          options={genders}
-          defaultValue={profile.gender ?? ''}
-        />
-        <FormSelect
-          name="country"
-          label={t('country')}
-          optionalLabel={tc('optional')}
-          placeholder={t('countryNone')}
-          options={countries}
-          defaultValue={profile.country ?? ''}
-        />
-        <p>
-          {profile.birthYear === null
-            ? t('birthYearNone')
-            : t('birthYear', { year: profile.birthYear })}
-        </p>
-        <FormInput
-          name="birthDate"
-          type="date"
-          label={t('birthDate')}
-          optionalLabel={tc('optional')}
-          hint={t('birthDateHint')}
-          autoComplete="bday"
+          name="emailLocale"
+          label={tl('profile.languageLabel')}
+          defaultValue={locale === 'es' ? 'es' : 'en'}
+          options={[
+            { value: 'en', label: 'English' },
+            { value: 'es', label: 'Español' },
+          ]}
         />
         <div className={styles.actions}>
           <SubmitButton pendingLabel={tc('saving')}>{tc('save')}</SubmitButton>

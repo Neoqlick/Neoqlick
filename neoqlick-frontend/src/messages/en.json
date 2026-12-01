@@ -268,7 +268,7 @@
       "languageBody": "The emails we send you are written in this language.",
       "languageLabel": "Language",
       "sharedTitle": "Shared by the three apps",
-      "sharedLead": "Your username, gender, country and age are the same in Cruising, Swipe and Videochat: you give them once and change them here or in any app’s settings.",
+      "sharedLead": "Your username, gender, country and age are the same in Cruising, Swipe and Videochat: you give them once and change them here, in your account.",
       "gender": "Gender",
       "genderNone": "Prefer not to say",
       "genders": {
@@ -281,7 +281,19 @@
       "birthYear": "Year of birth: {year}",
       "birthYearNone": "We don’t have your year of birth yet.",
       "birthDate": "Correct your date of birth",
-      "birthDateHint": "Leave it empty to keep it as it is. We only keep the year, and it changes your age in the three apps."
+      "birthDateHint": "Leave it empty to keep it as it is. We only keep the year, and it changes your age in the three apps.",
+      "publicTitle": "What others see",
+      "publicLead": "This is how you show up in Cruising, Swipe and Videochat. Change it here, once.",
+      "privateTitle": "Only for you",
+      "privateLead": "Nobody else sees these.",
+      "profilesTitle": "Your profiles",
+      "profilesLead": "One profile per app, with its own photos and details. Edit each one in its app.",
+      "profilesNone": "You haven’t entered any app yet.",
+      "edit": "Edit my profile in {app}",
+      "see": "See it",
+      "otherTitle": "Not entered yet",
+      "otherLead": "Apps you haven’t joined. Nothing is created until you enter one.",
+      "nowActive": "Stop Now in Swipe first, then try again. What you typed is still here."
     },
     "security": {
       "lead": "Your password, email, two-step verification, passkeys and where you're signed in.",

@@ -268,7 +268,7 @@
       "languageBody": "Los correos que te enviamos van en este idioma.",
       "languageLabel": "Idioma",
       "sharedTitle": "Compartido por las tres apps",
-      "sharedLead": "Tu nombre de usuario, género, país y edad son los mismos en Cruising, Swipe y Videochat: los das una vez y los cambias aquí o en los ajustes de cualquier app.",
+      "sharedLead": "Tu nombre de usuario, género, país y edad son los mismos en Cruising, Swipe y Videochat: los das una vez y los cambias aquí, en tu cuenta.",
       "gender": "Género",
       "genderNone": "Prefiero no decirlo",
       "genders": {
@@ -281,7 +281,19 @@
       "birthYear": "Año de nacimiento: {year}",
       "birthYearNone": "Todavía no tenemos tu año de nacimiento.",
       "birthDate": "Corregir tu fecha de nacimiento",
-      "birthDateHint": "Déjalo vacío para dejarlo como está. Solo guardamos el año, y cambia tu edad en las tres apps."
+      "birthDateHint": "Déjalo vacío para dejarlo como está. Solo guardamos el año, y cambia tu edad en las tres apps.",
+      "publicTitle": "Lo que ven los demás",
+      "publicLead": "Así apareces en Cruising, Swipe y Videochat. Cámbialo aquí, una sola vez.",
+      "privateTitle": "Solo para ti",
+      "privateLead": "Nadie más ve esto.",
+      "profilesTitle": "Tus perfiles",
+      "profilesLead": "Un perfil por app, con sus propias fotos y datos. Edita cada uno en su app.",
+      "profilesNone": "Aún no has entrado en ninguna app.",
+      "edit": "Editar mi perfil en {app}",
+      "see": "Verlo",
+      "otherTitle": "Aún sin entrar",
+      "otherLead": "Apps en las que no has entrado. No se crea nada hasta que entres.",
+      "nowActive": "Detén antes Now en Swipe y vuelve a intentarlo. Lo que escribiste sigue aquí."
     },
     "security": {
       "lead": "Tu contraseña, correo, verificación en dos pasos, llaves de acceso y dónde tienes la sesión abierta.",
