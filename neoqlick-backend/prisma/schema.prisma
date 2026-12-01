@@ -595,7 +595,7 @@ enum SwipeVerificationStatus {
 }
 
 enum SwipePhotoStatus {
-  /// Waiting for the team: nobody else sees it.
+  /// Not made any more (photos are LIVE at once, 6.2): only photos from before, until the job settles them.
   PENDING
   LIVE
   REJECTED
@@ -679,6 +679,9 @@ model SwipeProfile {
   /// Now (6.2.1.1): starts counted since `nowCountSince`; both are nulled after 24 hours.
   nowStartedToday    Int?                    @map("now_started_today")
   nowCountSince      DateTime?               @map("now_count_since") @db.Timestamptz(3)
+  /// Photo uploads counted since `uploadsSince` (the 10 a day, 6.2); both are nulled after 24 hours.
+  uploadsToday       Int?                    @map("uploads_today")
+  uploadsSince       DateTime?               @map("uploads_since") @db.Timestamptz(3)
   createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -699,7 +702,7 @@ model SwipePhoto {
   height       Int
   /// Perceptual hash (dHash, 16 hex digits): re-uploads of a removed image are refused.
   hash         String           @db.VarChar(16)
-  status       SwipePhotoStatus @default(PENDING)
+  status       SwipePhotoStatus @default(LIVE)
   rejectReason String?          @map("reject_reason")
   likes        Int              @default(0)
   /// The stored file carries the burnt-in watermark (nickname · ref · swipe.neoqlick.com).

@@ -28,7 +28,13 @@ describe("the 'Safety across Neoqlick's 18+ apps' section", () => {
       const document = cruisingLegalDocument(page, OWNER, locale);
       const kind = page === 'cruising-terms' ? 'terms' : 'privacy';
       expect(document.markdown.endsWith(adultSafetySection(kind, locale, LINK))).toBe(true);
-      expect(document.updated).toContain('30');
+      expect(document.updated).toMatch(/^1[^0-9].*2026$/);
+      // Only a proposed place is reviewed first: reviews, photos and videos go up at once.
+      if (page === 'cruising-terms') {
+        expect(document.markdown).not.toMatch(
+          /contribute, which we review|que revisamos antes de publicarla|que nous vérifions avant|wir prüfen es vor|che esaminiamo prima|que revemos antes/,
+        );
+      }
     }
   });
 

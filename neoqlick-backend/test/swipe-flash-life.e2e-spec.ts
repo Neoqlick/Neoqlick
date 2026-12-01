@@ -1084,7 +1084,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
         'no verification': await member({ verified: false }),
         inactive: await member({ active: false }),
         'no nickname': await member({ nickname: false }),
-        'old terms': await member({ terms: 'old' }),
         'no profile': await member({ entered: false }),
       };
       const rows: Record<string, Awaited<ReturnType<typeof flash>>> = {};
@@ -1097,6 +1096,8 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       });
       const suspended = await flash(await member({ suspended: true }));
       const good = await flash(await member());
+      // A new version of the terms ends no Flash (decision 37): the person accepts it when they come back.
+      const oldTerms = await flash(await member({ terms: 'old' }));
       const reporter = await member();
       const reportedOwner = await member({ verified: false });
       const withCase = await flash(reportedOwner);
@@ -1117,10 +1118,20 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       });
       expect(await reload(withCase.id)).toMatchObject({ status: 'HELD', endReason: 'STANDING' });
       expect(await gone(withCase.storageKey)).toBe(false);
-      for (const row of [suspended, good]) {
+      for (const row of [suspended, good, oldTerms]) {
         expect(await reload(row.id)).toMatchObject({ status: 'LIVE', storageKey: row.storageKey });
         expect(await gone(row.storageKey)).toBe(false);
       }
+    });
+
+    it('a new version of the terms is no lost standing, in the candidates or under the lock (decision 37)', async () => {
+      const ana = await member({ terms: 'old' });
+      const row = await flash(ana);
+      const repository = app.get(SwipeFlashLifeRepository);
+      expect(await repository.lostStanding(new Date(), 1000, [])).not.toContain(row.id);
+      const settled = await repository.settle(row.id, { kind: 'LOST_STANDING' });
+      expect(settled).toMatchObject({ found: true, changed: false, status: 'LIVE' });
+      expect(await reload(row.id)).toMatchObject({ status: 'LIVE', storageKey: row.storageKey });
     });
 
     it('does not end by standing when the owner has got it back before the lock is taken', async () => {

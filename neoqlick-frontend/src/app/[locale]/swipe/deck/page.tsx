@@ -4,7 +4,8 @@ import styles from '@/components/swipe/Swipe.module.css';
 import { SwipeDeck } from '@/components/swipe/SwipeDeck';
 import { AdZone } from '@/components/videochat/AdZone';
 import { resolveLocale } from '@/i18n/locale';
-import { getSwipeDeck, getSwipeStatus } from '@/lib/api/swipe';
+import { getSwipeDeck, getSwipeStatus, listMySwipePhotos } from '@/lib/api/swipe';
+import { hasLivePhoto } from '@/lib/swipe-photos';
 import { requireUser } from '@/lib/auth/session';
 import { deckAction, reportAction, undoAction, voteAction } from '../actions';
 import { SwipeGate } from '../Gate';
@@ -22,7 +23,11 @@ export default async function SwipeDeckPage({ params }: PageProps) {
   const gate = await SwipeGate({ locale, status });
   if (gate) return gate;
   const t = await getTranslations({ locale, namespace: 'Swipe.deck' });
-  const cards = await getSwipeDeck();
+  const [cards, photos] = await Promise.all([
+    getSwipeDeck(),
+    // If the list fails, no nudge: better silent than telling someone with photos to add some.
+    listMySwipePhotos().catch(() => null),
+  ]);
 
   return (
     <>
@@ -34,7 +39,7 @@ export default async function SwipeDeckPage({ params }: PageProps) {
         undoAction={undoAction}
         moreAction={deckAction}
         reportAction={reportAction}
-        canUpload={status.canUpload}
+        hasPhotos={photos === null || hasLivePhoto(photos)}
         superLikesLeft={status.superLikesLeft}
         blur={status.profile?.blurPhotos ?? false}
       />

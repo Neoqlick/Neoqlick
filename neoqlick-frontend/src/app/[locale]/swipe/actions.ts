@@ -37,6 +37,7 @@ import {
 } from '@/lib/api/swipe';
 import type { FormState } from '@/lib/forms';
 import { sharedChange } from '@/lib/shared-profile';
+import { SWIPE_TERMS_VERSION } from '@/lib/swipe-terms';
 import { isCountry } from '@/lib/videochat-options';
 import { INTERESTS, MAX_INTERESTS, type Interest } from '@/lib/videochat-interests';
 
@@ -74,6 +75,8 @@ export async function onboardAction(_previous: FormState, formData: FormData): P
   if (formData.get('consentSpecialData') !== 'on') {
     return { status: 'error', fieldErrors: { consentSpecialData: t('mustConsent') } };
   }
+  // A page loaded before the rules changed shows the old ones: it cannot accept the new.
+  if (termsVersion !== SWIPE_TERMS_VERSION) return { status: 'error', message: t('rulesChanged') };
   try {
     await onboardSwipe({ acceptTerms: true, consentSpecialData: true, termsVersion });
   } catch (error) {
@@ -81,7 +84,8 @@ export async function onboardAction(_previous: FormState, formData: FormData): P
     if (isAccountIncomplete(error)) redirectToCompletion(locale, 'swipe');
     const status = isApiError(error) ? error.status : 0;
     if (status === 403) return { status: 'error', message: entryRefusal(error, t) };
-    if (status === 409) return { status: 'error', message: t('rulesChanged') };
+    // The API still has the other version (a deploy in between): nothing for the person to read.
+    if (status === 409) return { status: 'error', message: t('tryAgain') };
     return { status: 'error', message: t('error') };
   }
   refresh(locale, 'deck');
@@ -189,13 +193,15 @@ async function upload(
     }
     if (verification && status === 403) return { ok: false, message: tv('notAllowed') };
     if (verification && status === 409) return { ok: false, message: tv('conflict') };
-    if (status === 403) {
-      // One neutral text for "you cannot add photos right now": it never says why (a report, an
-      // inactive account, no disk). The verification still required says its own.
-      const neutral = isApiError(error) && /cannot add photos/i.test(error.detail ?? '');
-      return { ok: false, message: t(neutral ? 'cannotAdd' : 'notVerified') };
+    // One neutral text for "you cannot add photos right now": it never says why (a report, an
+    // inactive account, no disk). An API from before the change also sends it for a person who
+    // is not verified: the same text.
+    if (status === 403) return { ok: false, message: t('cannotAdd') };
+    // A 409 is either the rules that changed since the page was loaded or a full gallery.
+    if (status === 409) {
+      const rules = isApiError(error) && /accept the rules/i.test(error.detail ?? '');
+      return { ok: false, message: t(rules ? 'rulesChanged' : fullMessage) };
     }
-    if (status === 409) return { ok: false, message: t(fullMessage) };
     if (status === 429) return { ok: false, message: t('tooManyToday') };
     return { ok: false, message: t('error') };
   }
@@ -238,7 +244,7 @@ export async function unblockAction(
   return { status: 'success', message: t('unblocked') };
 }
 
-/** Sends a photo for review. */
+/** Uploads a photo: it is published at once. */
 export async function uploadPhotoAction(
   locale: AppLocale,
   formData: FormData,
@@ -246,7 +252,7 @@ export async function uploadPhotoAction(
   return upload(locale, formData, uploadSwipePhoto);
 }
 
-/** Sends a photo for review that goes to the private album (only matches see it). */
+/** Uploads a photo to the private album (only matches see it): published at once too. */
 export async function uploadAlbumPhotoAction(
   locale: AppLocale,
   formData: FormData,

@@ -45,8 +45,9 @@ export function VerificationUpload({ action, submitLabel }: VerificationUploadPr
       form.set('file', small);
       const result = await action(form);
       if (result.ok) {
-        setMessage({ ok: true, text: t('sent') });
+        // Emptying the form clears the message: the answer is written after it.
         pick(undefined);
+        setMessage({ ok: true, text: t('sent') });
         if (input.current) input.current.value = '';
         router.refresh();
       } else {

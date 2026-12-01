@@ -32,6 +32,7 @@ import { listAdultBlocks } from '@/lib/api/adult';
 import { accountUrl } from '@/lib/account-links';
 import { countryOptions } from '@/lib/videochat-options';
 import { requireUser } from '@/lib/auth/session';
+import { hasLivePhoto } from '@/lib/swipe-photos';
 import { formatDate } from '@/lib/format';
 import { INTERESTS, MAX_INTERESTS } from '@/lib/videochat-interests';
 import adult from '@/components/adult/adult.module.css';
@@ -55,7 +56,10 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 type PageProps = { params: Promise<{ locale: string }> };
 
-/** My profile, my verification photo and my photos (with their review status). */
+/** The API's own reason (the team writes the rest): said in the person's language. */
+const REFUSED_IMAGE = 'This image was removed from Swipe and cannot be uploaded';
+
+/** My profile, my photos (published at once) and the optional Verified badge. */
 export default async function SwipePhotosPage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   const user = await requireUser(locale, `/${locale}/swipe/photos`);
@@ -91,7 +95,11 @@ export default async function SwipePhotosPage({ params }: PageProps) {
           <span className={`${styles.status} ${styles[`status${photo.status}`] ?? ''}`}>
             {t(`photos.status.${photo.status}`)}
           </span>
-          {photo.rejectReason ? <span className={styles.hint}>{photo.rejectReason}</span> : null}
+          {photo.rejectReason ? (
+            <span className={styles.hint}>
+              {photo.rejectReason === REFUSED_IMAGE ? t('upload.blocked') : photo.rejectReason}
+            </span>
+          ) : null}
           <span className={styles.hint}>
             <code>{photo.ref}</code> · {formatDate(photo.createdAt, locale)}
           </span>
@@ -111,12 +119,23 @@ export default async function SwipePhotosPage({ params }: PageProps) {
       ))}
     </ul>
   );
+  // Without a username the API refuses (canUpload is false); an API from before the change also
+  // sends false to a person who is not verified yet, and its 403 is as neutral as the new one.
+  const cannotUpload = profile.nickname ? (
+    <p className={styles.hint}>{t('upload.cannotAdd')}</p>
+  ) : (
+    <p className={styles.hint}>
+      {t.rich('photos.nicknameFirst', {
+        link: (chunks) => <a href={accountUrl(locale, '/profile')}>{chunks}</a>,
+      })}
+    </p>
+  );
   const countries = countryOptions(locale);
   // As the people in Swipe see them (they are the account's too): sent only when changed here.
   const gender = profile.gender;
   const country = profile.country;
   // Figures only matter once there are photos for others to see.
-  const stats = status.canUpload ? await getSwipeStats().catch(() => null) : null;
+  const stats = hasLivePhoto(photos) ? await getSwipeStats().catch(() => null) : null;
   const pushKey = await getSwipePushKey()
     .then((result) => result.publicKey)
     .catch(() => null);
@@ -253,44 +272,6 @@ export default async function SwipePhotosPage({ params }: PageProps) {
         </section>
       ) : null}
 
-      <section className={adult.panel} aria-labelledby="swipe-verification">
-        <h2 id="swipe-verification" className={adult.sectionTitle}>
-          {t('verification.title')}
-        </h2>
-        <p>{t(`verification.status.${verification.status}`)}</p>
-        <p className={adult.muted}>{t('verification.shared')}</p>
-        {verification.note ? <p className={styles.ok}>{verification.note}</p> : null}
-        {verification.hasPhoto ? (
-          // oxlint-disable-next-line nextjs/no-img-element -- private image through the BFF route
-          <img
-            src={`/${locale}/swipe/img/verification`}
-            alt={t('verification.alt')}
-            className={styles.preview}
-          />
-        ) : null}
-        {verification.status === 'NONE' || verification.status === 'REJECTED' ? (
-          profile.nickname ? (
-            <>
-              <p className={adult.muted}>
-                {t('verification.lead', { nickname: profile.nickname })}
-              </p>
-              <PhotoUpload
-                action={uploadVerificationAction.bind(null, locale)}
-                label={t('verification.pick')}
-                consentLabel={t('verification.consent')}
-                submitLabel={t('verification.send')}
-              />
-            </>
-          ) : (
-            <p className={adult.muted}>
-              {t.rich('verification.nicknameFirst', {
-                link: (chunks) => <a href={accountUrl(locale, '/profile')}>{chunks}</a>,
-              })}
-            </p>
-          )
-        ) : null}
-      </section>
-
       <section className={adult.panel} aria-labelledby="swipe-photos">
         <h2 id="swipe-photos" className={adult.sectionTitle}>
           {t('photos.title')}
@@ -303,12 +284,13 @@ export default async function SwipePhotosPage({ params }: PageProps) {
               label={t('photos.pick')}
               consentLabel={t('photos.consent')}
               submitLabel={t('photos.send')}
+              sentLabel={t('upload.sent')}
             />
           ) : (
             <p className={styles.hint}>{t('photos.full')}</p>
           )
         ) : (
-          <p className={styles.hint}>{t('photos.verifyFirst')}</p>
+          cannotUpload
         )}
         <div className={adult.warning} role="note">
           {t('photos.rules')}
@@ -334,12 +316,13 @@ export default async function SwipePhotosPage({ params }: PageProps) {
               label={t('album.pick')}
               consentLabel={t('photos.consent')}
               submitLabel={t('album.send')}
+              sentLabel={t('upload.sent')}
             />
           ) : (
             <p className={styles.hint}>{t('album.full')}</p>
           )
         ) : (
-          <p className={styles.hint}>{t('photos.verifyFirst')}</p>
+          cannotUpload
         )}
         {albumPhotos.length === 0 ? (
           <p className={adult.muted}>{t('album.empty')}</p>
@@ -347,6 +330,46 @@ export default async function SwipePhotosPage({ params }: PageProps) {
           photoList(albumPhotos)
         )}
       </section>
+      <section className={adult.panel} aria-labelledby="swipe-verification">
+        <h2 id="swipe-verification" className={adult.sectionTitle}>
+          {t('verification.title')}
+        </h2>
+        <p>{t(`verification.status.${verification.status}`)}</p>
+        <p className={adult.muted}>{t('verification.gives')}</p>
+        <p className={adult.muted}>{t('verification.shared')}</p>
+        {verification.note ? <p className={styles.ok}>{verification.note}</p> : null}
+        {verification.hasPhoto ? (
+          // oxlint-disable-next-line nextjs/no-img-element -- private image through the BFF route
+          <img
+            src={`/${locale}/swipe/img/verification`}
+            alt={t('verification.alt')}
+            className={styles.preview}
+          />
+        ) : null}
+        {verification.status === 'NONE' || verification.status === 'REJECTED' ? (
+          profile.nickname ? (
+            <>
+              <p className={adult.muted}>
+                {t('verification.lead', { nickname: profile.nickname })}
+              </p>
+              <PhotoUpload
+                action={uploadVerificationAction.bind(null, locale)}
+                label={t('verification.pick')}
+                consentLabel={t('verification.consent')}
+                submitLabel={t('verification.send')}
+                sentLabel={t('upload.sentToTeam')}
+              />
+            </>
+          ) : (
+            <p className={adult.muted}>
+              {t.rich('verification.nicknameFirst', {
+                link: (chunks) => <a href={accountUrl(locale, '/profile')}>{chunks}</a>,
+              })}
+            </p>
+          )
+        ) : null}
+      </section>
+
       <AccountSettingsLink locale={locale} />
 
       <section className={adult.panel} aria-labelledby="swipe-blocks">

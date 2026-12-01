@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
+import { SWIPE_TERMS_VERSION } from '@/lib/swipe-terms';
 import { onboardAction as cruisingEntry } from './cruising/actions';
 import { onboardAction as swipeEntry } from './swipe/actions';
 import { onboardAction as videochatEntry } from './videochat/room/actions';
@@ -34,11 +35,11 @@ vi.mock('next-intl/server', () => ({
 }));
 
 /** An app's entry form: the rules, the consent and the terms' version; no date of birth. */
-function form(overrides: Record<string, string> = {}): FormData {
+function form(overrides: Record<string, string> = {}, version = 'v1'): FormData {
   const data = new FormData();
   const fields: Record<string, string> = {
     locale: 'es',
-    termsVersion: 'v1',
+    termsVersion: version,
     acceptTerms: 'on',
     consentSpecialData: 'on',
     ...overrides,
@@ -58,31 +59,53 @@ const incomplete = () =>
   });
 
 const entries = [
-  { app: 'cruising', run: cruisingEntry, call: api.onboardCruising, ns: 'Cruising.onboarding' },
-  { app: 'swipe', run: swipeEntry, call: api.onboardSwipe, ns: 'Swipe.onboarding' },
-  { app: 'videochat', run: videochatEntry, call: api.onboardVideochat, ns: 'Videochat.onboarding' },
+  {
+    app: 'cruising',
+    run: cruisingEntry,
+    call: api.onboardCruising,
+    ns: 'Cruising.onboarding',
+    version: 'v1',
+    conflict: 'rulesChanged',
+  },
+  // Swipe sends its own constant, and a 409 means the API is on another version: try again.
+  {
+    app: 'swipe',
+    run: swipeEntry,
+    call: api.onboardSwipe,
+    ns: 'Swipe.onboarding',
+    version: SWIPE_TERMS_VERSION,
+    conflict: 'tryAgain',
+  },
+  {
+    app: 'videochat',
+    run: videochatEntry,
+    call: api.onboardVideochat,
+    ns: 'Videochat.onboarding',
+    version: 'v1',
+    conflict: 'rulesChanged',
+  },
 ] as const;
 
-describe.each(entries)('the $app entry', ({ app, run, call, ns }) => {
+describe.each(entries)('the $app entry', ({ app, run, call, ns, version, conflict }) => {
   beforeEach(() => {
     call.mockReset();
   });
 
   it('sends the rules and the consent, and no date of birth', async () => {
     call.mockResolvedValue({});
-    expect(await run(idle, form())).toEqual({ status: 'success' });
+    expect(await run(idle, form({}, version))).toEqual({ status: 'success' });
     expect(call).toHaveBeenCalledWith({
       acceptTerms: true,
       consentSpecialData: true,
-      termsVersion: 'v1',
+      termsVersion: version,
     });
   });
 
   it('still asks for the rules and the special category consent', async () => {
-    expect((await run(idle, form({ acceptTerms: '' }))).fieldErrors).toEqual({
+    expect((await run(idle, form({ acceptTerms: '' }, version))).fieldErrors).toEqual({
       acceptTerms: `${ns}.mustAccept`,
     });
-    expect((await run(idle, form({ consentSpecialData: '' }))).fieldErrors).toEqual({
+    expect((await run(idle, form({ consentSpecialData: '' }, version))).fieldErrors).toEqual({
       consentSpecialData: `${ns}.mustConsent`,
     });
     expect(call).not.toHaveBeenCalled();
@@ -90,15 +113,15 @@ describe.each(entries)('the $app entry', ({ app, run, call, ns }) => {
 
   it('sends an incomplete account to the account host’s completion page, naming the app', async () => {
     call.mockRejectedValue(incomplete());
-    await expect(run(idle, form())).rejects.toThrow(
+    await expect(run(idle, form({}, version))).rejects.toThrow(
       `REDIRECT https://account.neoqlick.com/es/complete?app=${app}`,
     );
   });
 
   it('keeps the other refusals on the form', async () => {
     call.mockRejectedValueOnce(new ApiError(409, { title: 'Conflict' }));
-    expect((await run(idle, form())).message).toBe(`${ns}.rulesChanged`);
+    expect((await run(idle, form({}, version))).message).toBe(`${ns}.${conflict}`);
     call.mockRejectedValueOnce(new ApiError(500, {}));
-    expect((await run(idle, form())).message).toBe(`${ns}.error`);
+    expect((await run(idle, form({}, version))).message).toBe(`${ns}.error`);
   });
 });

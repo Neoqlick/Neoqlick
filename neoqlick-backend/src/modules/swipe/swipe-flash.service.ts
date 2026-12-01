@@ -44,6 +44,20 @@ const LIMIT_MESSAGES: Record<FlashLimitReached, [HttpStatus, string]> = {
   SERVER: [HttpStatus.TOO_MANY_REQUESTS, 'Flash is busy right now: try again later'],
 };
 
+/** What a publishing rule asks of the author beyond good standing and a LIVE public photo. */
+export interface PublishingRule {
+  /** The sentence of the missing photo: "You need a live photo on your profile to ...". */
+  what: string;
+  /** The approved verification (Flash keeps asking for it until N11; Now never does, 6.2.1.1). */
+  needsVerification: boolean;
+}
+
+export const FLASH_PUBLISHING: PublishingRule = {
+  what: 'publish a Flash',
+  needsVerification: true,
+};
+export const NOW_PUBLISHING: PublishingRule = { what: 'use Now', needsVerification: false };
+
 /**
  * Whether the person may publish, from what was read at one moment (6.2.1.1 rule 3 and 6.2.1.4):
  * the same judgement before the image work and again inside the lock of the insert. A MINOR
@@ -53,7 +67,7 @@ const LIMIT_MESSAGES: Record<FlashLimitReached, [HttpStatus, string]> = {
 export function publishingProblem(
   state: AuthorState,
   now: Date,
-  what = 'publish a Flash',
+  rule: PublishingRule = FLASH_PUBLISHING,
 ): HttpException | null {
   if (!state.exists) return new ForbiddenException('Publishing is not available');
   try {
@@ -63,11 +77,15 @@ export function publishingProblem(
   }
   if (state.sharedSuspension) return new ForbiddenException('Your account is suspended');
   if (!state.active) return new ForbiddenException('Publishing is not available');
-  if (!state.verified || !state.profile?.nickname) {
-    return new ForbiddenException('Your verification photo must be approved first');
+  if (rule.needsVerification) {
+    if (!state.verified || !state.profile?.nickname) {
+      return new ForbiddenException('Your verification photo must be approved first');
+    }
+  } else if (!state.profile?.nickname) {
+    return new ForbiddenException('Publishing is not available');
   }
   if (!state.livePublicPhoto) {
-    return new ForbiddenException(`You need a live photo on your profile to ${what}`);
+    return new ForbiddenException(`You need a live photo on your profile to ${rule.what}`);
   }
   // Generic on purpose: it names no report.
   if (state.openMinorReport) return new ForbiddenException('Publishing is not available');
