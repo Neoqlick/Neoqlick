@@ -145,7 +145,7 @@ describe('Swipe: what is hidden stays hidden, races (e2e)', () => {
         const second = await h.member('rt2');
         const photo = await h.build('HIDDEN_CASE', owner, reporter);
         const one = await h.openCase(photo.id);
-        await h.report(second, photo.id, 'SPAM').expect(204);
+        await h.report(second, photo.id, 'NON_CONSENSUAL').expect(204);
         const other = await h.prisma.swipeReport.findFirstOrThrow({
           where: { photoId: photo.id, id: { not: one.id } },
         });
@@ -183,6 +183,17 @@ describe('Swipe: what is hidden stays hidden, races (e2e)', () => {
         () => go(h.adm(`takedowns/${id}`, { remove: false })),
       ]);
       expect(statuses).toEqual([204, 404]);
+    });
+
+    it('a publish against its owner deleting the photo: refused, with the code of the deletion', async () => {
+      const { owner, reporter } = await h.people('r7');
+      const photo = await h.build('HIDDEN_TEAM', owner, reporter);
+      const statuses = await raceUnder('profile', owner, photo.id, [
+        () => go(h.ownerDelete(owner, photo.id)),
+        () => go(h.adm(`photos/${photo.id}/approve`)),
+      ]);
+      expect(statuses).toEqual([204, 409]);
+      expect(await h.look(photo.id)).toMatchObject({ status: 'HIDDEN', kept: true });
     });
 
     it('a report against a rejection: the photo is gone for the report, nothing written', async () => {

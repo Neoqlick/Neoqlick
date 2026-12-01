@@ -65,9 +65,14 @@ export function hashDistance(a: string, b: string): number {
   return bits;
 }
 
+/** Whether two hashes are the same image. */
+export function isSameImage(a: string, b: string): boolean {
+  return hashDistance(a, b) <= SAME_IMAGE_DISTANCE;
+}
+
 /** Whether `hash` looks like one of `blocked`. */
 export function isBlockedImage(hash: string, blocked: readonly string[]): boolean {
-  return blocked.some((other) => hashDistance(hash, other) <= SAME_IMAGE_DISTANCE);
+  return blocked.some((other) => isSameImage(hash, other));
 }
 
 function escapeXml(text: string): string {

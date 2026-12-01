@@ -933,7 +933,7 @@ export class SwipeRepository implements AdultAppStore {
         reporter: { select: { ...personSelect, swipeProfile: { select: { nickname: true } } } },
         reported: { select: { ...personSelect, swipeProfile: true, ...keptVerification } },
         reviewedBy: { select: { id: true, name: true } },
-        photo: { select: { id: true, ref: true, status: true } },
+        photo: { select: { id: true, ref: true, status: true, deletedAt: true } },
       },
     });
   }

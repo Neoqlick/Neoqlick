@@ -11,3 +11,18 @@ WHERE p."status" = 'HIDDEN'
   AND NOT EXISTS (SELECT 1 FROM "swipe_reports" r WHERE r."photo_id" = p."id" AND r."status" = 'OPEN')
   AND NOT EXISTS (SELECT 1 FROM "swipe_takedowns" t WHERE t."photo_id" = p."id" AND t."status" = 'OPEN');
 -- backfill:end
+
+-- hide:begin
+-- The publishing of the previous API did not look at cases: a LIVE photo with an open MINOR or
+-- NON_CONSENSUAL report, or an open removal request, is hidden again (by its case, not by the team).
+UPDATE "swipe_photos" AS p
+SET "status" = 'HIDDEN'
+WHERE p."status" = 'LIVE'
+  AND (
+    EXISTS (
+      SELECT 1 FROM "swipe_reports" r
+      WHERE r."photo_id" = p."id" AND r."status" = 'OPEN' AND r."reason" IN ('MINOR', 'NON_CONSENSUAL')
+    )
+    OR EXISTS (SELECT 1 FROM "swipe_takedowns" t WHERE t."photo_id" = p."id" AND t."status" = 'OPEN')
+  );
+-- hide:end

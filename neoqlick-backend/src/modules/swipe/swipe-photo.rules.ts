@@ -1,8 +1,13 @@
 import type { SwipeReportReason } from '../../generated/prisma/client.js';
-import { hashDistance, SAME_IMAGE_DISTANCE } from './swipe-image.js';
+import { isSameImage } from './swipe-image.js';
+
+export { isSameImage };
 
 /** A photo the team keeps after its owner deleted it goes for good this long after (6.2). */
 export const KEPT_PHOTO_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** What a team rejection leaves in a row its owner had deleted, once its 30 days are over. */
+export const KEPT_REJECT_REASON = 'Kept 30 days after its owner deleted it';
 
 /**
  * The reasons whose photo is hidden with its copies, refuses the same image from anybody while the
@@ -13,11 +18,6 @@ export const COPY_REASONS: readonly SwipeReportReason[] = ['MINOR', 'NON_CONSENS
 
 export function hidesCopies(reason: SwipeReportReason): boolean {
   return COPY_REASONS.includes(reason);
-}
-
-/** Whether two photos show the same image (dHash within `SAME_IMAGE_DISTANCE` bits). */
-export function isSameImage(a: string, b: string): boolean {
-  return hashDistance(a, b) <= SAME_IMAGE_DISTANCE;
 }
 
 /**

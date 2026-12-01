@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type {
   Prisma,
   SwipePhoto,
@@ -16,15 +16,24 @@ import { lockAccounts, lockPair } from '../adult/pair-lock.js';
 import { isSuspended } from './swipe-allowed.js';
 import { SAME_IMAGE_DISTANCE } from './swipe-image.js';
 import { minorOpenWhere } from './swipe-flash.repository.js';
-import { COPY_REASONS, hidesCopies, isRefusedImage, isSameImage } from './swipe-photo.rules.js';
+import {
+  COPY_REASONS,
+  hidesCopies,
+  isRefusedImage,
+  isSameImage,
+  KEPT_REJECT_REASON,
+} from './swipe-photo.rules.js';
 import {
   MAX_ALBUM_PHOTOS,
+  HIDE_AT_ONCE,
   MAX_PHOTOS,
   SWIPE_TERMS_VERSION,
   UPLOADS_PER_DAY,
 } from './swipe.schemas.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Other people's copies listed in one case for the team. */
+const COPIES_PER_CASE = 20;
 
 /** What a transaction that decided a case leaves to do after it commits. */
 export interface Settled {
@@ -36,7 +45,11 @@ export interface Settled {
 
 /** What the team's decision does to the photo of a case. */
 export type CaseOutcome =
-  | { kind: 'restore' }
+  /**
+   * Nothing wrong. Only a closed case that hides (`hiding`: a report of a reason that hides at once,
+   * any removal request) brings a photo back, and its copies only when it is of the group's kind.
+   */
+  | { kind: 'restore'; hiding: boolean; group: boolean }
   | { kind: 'keep' }
   | { kind: 'remove'; reason: string; blockReason: SwipeReportReason | null };
 
@@ -70,22 +83,29 @@ async function lockPhoto(tx: Db, photoId: string, ownerId: string): Promise<Swip
   return rows.length > 0 ? tx.swipePhoto.findUnique({ where: { id: photoId } }) : null;
 }
 
-/** A report or a removal request about any of these photos is open (of these reasons, if given). */
+/**
+ * A report or a removal request about any of these photos is open: `any`, one that hides (a report
+ * of MINOR, NON_CONSENSUAL or STOLEN, any request) or one of the group's kind (MINOR,
+ * NON_CONSENSUAL).
+ */
 async function hasOpenCase(
   tx: Db,
   photoIds: string[],
-  reasons?: readonly SwipeReportReason[],
+  scope: 'any' | 'hiding' | 'group' = 'any',
 ): Promise<boolean> {
   if (photoIds.length === 0) return false;
-  const where = {
-    photoId: { in: photoIds },
-    status: 'OPEN' as const,
-    ...(reasons ? { reason: { in: [...reasons] } } : {}),
-  };
-  const [reports, takedowns] = [
-    await tx.swipeReport.count({ where }),
-    await tx.swipeTakedown.count({ where }),
-  ];
+  const open = { photoId: { in: photoIds }, status: 'OPEN' as const };
+  const reports = await tx.swipeReport.count({
+    where: {
+      ...open,
+      ...(scope === 'any'
+        ? {}
+        : { reason: { in: [...(scope === 'hiding' ? HIDE_AT_ONCE : COPY_REASONS)] } }),
+    },
+  });
+  const takedowns = await tx.swipeTakedown.count({
+    where: { ...open, ...(scope === 'group' ? { reason: { in: [...COPY_REASONS] } } : {}) },
+  });
   return reports + takedowns > 0;
 }
 
@@ -127,27 +147,37 @@ async function rejectRow(
   return photo.storageKey;
 }
 
-/** Whether a HIDDEN photo would come back by itself: nobody's hand holds it and no case does. */
-async function restorable(tx: Db, photo: SwipePhoto): Promise<boolean> {
-  if (photo.status !== 'HIDDEN' || photo.hiddenByTeam) return false;
-  if (await hasOpenCase(tx, [photo.id])) return false;
+/** A case that hides is open about the photo, or the group's kind is about one of its copies. */
+async function heldByCase(tx: Db, photo: SwipePhoto): Promise<boolean> {
+  if (await hasOpenCase(tx, [photo.id], 'hiding')) return true;
   const copies = await copiesOf(tx, photo);
-  return !(await hasOpenCase(
+  return hasOpenCase(
     tx,
     copies.map((copy) => copy.id),
-    COPY_REASONS,
-  ));
+    'group',
+  );
 }
 
 /**
- * What a decision with no action does to a photo: it comes back (with its copies) to what it
- * earned, LIVE if a person approved it and PENDING otherwise, or, when its owner deleted it, it
- * goes for good.
+ * What a decision with no action does: if the case it closes hides, the photo (and, for a case of
+ * the group's kind, its copies) comes back to what it earned, LIVE if a person approved it and
+ * PENDING otherwise, unless the team holds it or another case that hides still does. A photo its
+ * owner deleted goes for good instead, and so does the row a rejection left after its 30 days.
+ * A case that never hid (SPAM, HARASSMENT, ILLEGAL, OTHER) brings nothing back.
  */
-async function restore(tx: Db, photo: SwipePhoto, settled: Settled): Promise<void> {
-  const everyone = [photo, ...(await copiesOf(tx, photo))];
-  for (const one of everyone) {
-    if (!(await restorable(tx, one))) continue;
+async function restore(
+  tx: Db,
+  photo: SwipePhoto,
+  settled: Settled,
+  closed: { hiding: boolean; group: boolean },
+): Promise<void> {
+  if (!closed.hiding) return;
+  const people = closed.group ? [photo, ...(await copiesOf(tx, photo))] : [photo];
+  for (const one of people) {
+    const kept30 =
+      one.status === 'REJECTED' && !!one.deletedAt && one.rejectReason === KEPT_REJECT_REASON;
+    const comesBack = one.status === 'HIDDEN' && !one.hiddenByTeam;
+    if ((!kept30 && !comesBack) || (await heldByCase(tx, one))) continue;
     if (one.deletedAt) {
       await tx.swipePhoto.delete({ where: { id: one.id } });
       settled.storageKeys.push(one.storageKey);
@@ -160,13 +190,32 @@ async function restore(tx: Db, photo: SwipePhoto, settled: Settled): Promise<voi
   }
 }
 
-/** Makes the hide final: only the team brings the photo (and its copies) back. */
-async function keepHidden(tx: Db, photo: SwipePhoto, withSelf: boolean): Promise<void> {
-  const ids = [...(withSelf ? [photo] : []), ...(await copiesOf(tx, photo))]
-    .filter((one) => one.status === 'HIDDEN' && !one.deletedAt)
+/**
+ * A decision against an image covers its group, whoever deleted what: the copies that are HIDDEN
+ * are held by the team (no closing brings them back) and, with the image blocked, the PENDING and
+ * LIVE ones are hidden and held too. `self` holds the photo itself.
+ */
+async function holdGroup(
+  tx: Db,
+  photo: SwipePhoto,
+  options: { self: boolean; hideCopies: boolean },
+): Promise<void> {
+  const copies = await copiesOf(tx, photo);
+  const held = [...(options.self ? [photo] : []), ...copies]
+    .filter((one) => one.status === 'HIDDEN')
     .map((one) => one.id);
-  if (ids.length === 0) return;
-  await tx.swipePhoto.updateMany({ where: { id: { in: ids } }, data: { hiddenByTeam: true } });
+  if (held.length > 0) {
+    await tx.swipePhoto.updateMany({ where: { id: { in: held } }, data: { hiddenByTeam: true } });
+  }
+  const shown = copies
+    .filter((one) => !one.deletedAt && (one.status === 'LIVE' || one.status === 'PENDING'))
+    .map((one) => one.id);
+  if (options.hideCopies && shown.length > 0) {
+    await tx.swipePhoto.updateMany({
+      where: { id: { in: shown } },
+      data: { status: 'HIDDEN', hiddenByTeam: true },
+    });
+  }
 }
 
 async function settle(
@@ -179,7 +228,7 @@ async function settle(
   const settled: Settled = { storageKeys: [], rejected: false };
   if (!photo) return settled;
   if (outcome.kind === 'restore') {
-    await restore(tx, photo, settled);
+    await restore(tx, photo, settled, outcome);
     return settled;
   }
   if (outcome.kind === 'remove' || photo.deletedAt) {
@@ -198,21 +247,51 @@ async function settle(
       });
     }
   }
-  if (!photo.deletedAt) await keepHidden(tx, photo, outcome.kind === 'keep');
+  await holdGroup(tx, photo, {
+    self: outcome.kind === 'keep' && !photo.deletedAt,
+    hideCopies: outcome.kind === 'remove' && !!outcome.blockReason,
+  });
   return settled;
 }
 
 @Injectable()
 export class SwipePhotoRepository {
+  private readonly logger = new Logger(SwipePhotoRepository.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   // ---- Upload, move, delete (the owner) ----------------------------------------------------------
 
   /**
+   * A cheap read of what can refuse an upload (an open MINOR report, no room, the day's limit), so
+   * that nothing is processed or written for one that will be refused. The decisive read is the
+   * transaction's.
+   */
+  async refusalBefore(
+    ownerId: string,
+    inAlbum: boolean,
+    now: Date,
+  ): Promise<Extract<UploadResult, { kind: 'blocked' | 'full' | 'limit' }> | null> {
+    const minor = await this.prisma.swipeReport.count({
+      where: { reportedId: ownerId, ...minorOpenWhere(now) },
+    });
+    if (minor > 0) return { kind: 'blocked' };
+    const limit = inAlbum ? MAX_ALBUM_PHOTOS : MAX_PHOTOS;
+    const active = await this.prisma.swipePhoto.count({
+      where: { ownerId, inAlbum, status: { in: ['PENDING', 'LIVE'] } },
+    });
+    if (active >= limit) return { kind: 'full', limit };
+    const today = await this.prisma.swipePhoto.count({
+      where: { ownerId, createdAt: { gte: new Date(now.getTime() - DAY_MS) } },
+    });
+    return today >= UPLOADS_PER_DAY ? { kind: 'limit' } : null;
+  }
+
+  /**
    * One upload, in the order of 6.2: the account's row, the profile (`FOR UPDATE`), and then
    * everything it decides on, read again: active account, terms, suspension (own and shared),
-   * verification, an open MINOR report about the person, room, the day's uploads (deleted rows
-   * count: deleting gives nothing back) and the image against the hashes that refuse it. Nothing it
+   * verification, an open MINOR report about the person, room, the day's uploads (the
+   * kept photos still count: deleting them gives nothing back) and the image against the hashes that refuse it. Nothing it
    * refuses has written anything.
    */
   createPhoto(
@@ -338,18 +417,24 @@ export class SwipePhotoRepository {
   async purgeKept(before: Date, now: Date): Promise<string[]> {
     const due = await this.prisma.swipePhoto.findMany({
       where: { deletedAt: { lte: before }, status: { not: 'REJECTED' } },
+      orderBy: [{ deletedAt: 'asc' }, { id: 'asc' }],
       select: { id: true, ownerId: true },
       take: 200,
     });
     const keys: string[] = [];
     for (const { id, ownerId } of due) {
-      const key = await this.prisma.$transaction(async (tx) => {
-        if (!(await lockOwner(tx, ownerId))) return null;
-        const photo = await lockPhoto(tx, id, ownerId);
-        if (!photo?.deletedAt || photo.deletedAt > before) return null;
-        return rejectRow(tx, photo, 'Deleted by its owner', null, now);
-      });
-      if (key) keys.push(key);
+      try {
+        const key = await this.prisma.$transaction(async (tx) => {
+          if (!(await lockOwner(tx, ownerId))) return null;
+          const photo = await lockPhoto(tx, id, ownerId);
+          if (!photo?.deletedAt || photo.deletedAt > before) return null;
+          return rejectRow(tx, photo, KEPT_REJECT_REASON, null, now);
+        });
+        if (key) keys.push(key);
+      } catch (error) {
+        // One row that fails never stops the others: the next run takes it again.
+        this.logger.error(`Swipe kept photo ${id} not ended: ${String(error)}`);
+      }
     }
     return keys;
   }
@@ -502,17 +587,17 @@ export class SwipePhotoRepository {
       ) {
         return 'changed';
       }
-      if (photo.status === 'HIDDEN') {
-        const copies = await copiesOf(tx, photo);
-        const open =
-          (await hasOpenCase(tx, [photo.id])) ||
-          (await hasOpenCase(
-            tx,
-            copies.map((copy) => copy.id),
-            COPY_REASONS,
-          ));
-        if (open) return 'case';
-      }
+      // Whatever it is now, a photo with a case open about it (or a copy's) is not published: the
+      // API before this one left PENDING photos with open reports.
+      const copies = await copiesOf(tx, photo);
+      const open =
+        (await hasOpenCase(tx, [photo.id])) ||
+        (await hasOpenCase(
+          tx,
+          copies.map((copy) => copy.id),
+          'group',
+        ));
+      if (open) return 'case';
       await tx.swipePhoto.update({
         where: { id: photo.id },
         data: {
@@ -568,6 +653,7 @@ export class SwipePhotoRepository {
           update: {},
         });
       }
+      await holdGroup(tx, photo, { self: false, hideCopies: blockReason !== null });
       return settled;
     });
   }
@@ -581,7 +667,13 @@ export class SwipePhotoRepository {
   async copiesByOthers(photoIds: string[]) {
     const map = new Map<
       string,
-      { id: string; ref: string; status: string; owner: { id: string; nickname: string | null } }[]
+      {
+        id: string;
+        ref: string;
+        status: string;
+        deletedAt: Date | null;
+        owner: { id: string; nickname: string | null };
+      }[]
     >();
     if (photoIds.length === 0) return map;
     const rows = await this.prisma.$queryRaw<
@@ -590,24 +682,30 @@ export class SwipePhotoRepository {
         id: string;
         ref: string;
         status: string;
+        deletedAt: Date | null;
         ownerId: string;
         nickname: string | null;
       }[]
     >`
-      SELECT c.id AS source, p.id, p.ref, p.status::text AS status, p.owner_id AS "ownerId", sp.nickname
-      FROM swipe_photos c
-      JOIN swipe_photos p ON p.owner_id <> c.owner_id
-        AND bit_count(('x' || c.hash)::bit(64) # ('x' || p.hash)::bit(64)) <= ${SAME_IMAGE_DISTANCE}
-      LEFT JOIN swipe_profiles sp ON sp.user_id = p.owner_id
-      WHERE c.id = ANY(${photoIds}::uuid[])
-      ORDER BY p.created_at DESC
-      LIMIT 200`;
+      SELECT * FROM (
+        SELECT c.id AS source, p.id, p.ref, p.status::text AS status, p.deleted_at AS "deletedAt",
+          p.owner_id AS "ownerId", sp.nickname, p.created_at,
+          ROW_NUMBER() OVER (PARTITION BY c.id ORDER BY p.created_at DESC, p.id) AS n
+        FROM swipe_photos c
+        JOIN swipe_photos p ON p.owner_id <> c.owner_id
+          AND bit_count(('x' || c.hash)::bit(64) # ('x' || p.hash)::bit(64)) <= ${SAME_IMAGE_DISTANCE}
+        LEFT JOIN swipe_profiles sp ON sp.user_id = p.owner_id
+        WHERE c.id = ANY(${photoIds}::uuid[])
+      ) found
+      WHERE n <= ${COPIES_PER_CASE}
+      ORDER BY created_at DESC, id`;
     for (const row of rows) {
       const list = map.get(row.source) ?? [];
       list.push({
         id: row.id,
         ref: row.ref,
         status: row.status,
+        deletedAt: row.deletedAt,
         owner: { id: row.ownerId, nickname: row.nickname },
       });
       map.set(row.source, list);
