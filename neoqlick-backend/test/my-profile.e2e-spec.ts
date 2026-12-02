@@ -1116,6 +1116,7 @@ describe('My profile: the API (e2e)', () => {
       'canVote',
       'country',
       'gender',
+      'highlights',
       'interests',
       'lovesYou',
       'matchId',
