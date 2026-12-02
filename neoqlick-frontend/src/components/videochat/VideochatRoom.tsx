@@ -18,6 +18,7 @@ import {
   type GroupMember,
   type GroupState,
 } from './GroupCall';
+import { decideIceRecovery, ICE_RESTART_TIMEOUT_MS } from './ice-recovery';
 import { roomView, type RoomPhase } from './room-view';
 import { TranslatedText } from './TranslatedText';
 import { useChatTranslation } from './translate';
@@ -354,6 +355,7 @@ export function VideochatRoom({
   const [chat, setChat] = useState<ChatLine[]>([]);
   const [draft, setDraft] = useState('');
   const [micOn, setMicOn] = useState(true);
+  const micOnRef = useRef(true);
   const [camOn, setCamOn] = useState(true);
   /** The camera switch the person last chose, for a track that arrives later (a pending switch). */
   const camOnRef = useRef(true);
@@ -371,6 +373,13 @@ export function VideochatRoom({
   /** The device has more than one camera. */
   const [canSwitch, setCanSwitch] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
+  const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
+  const [selectedVideoId, setSelectedVideoId] = useState('');
+  const [selectedAudioId, setSelectedAudioId] = useState('');
+  const [testingDevices, setTestingDevices] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
+  const previewVideo = useRef<HTMLVideoElement>(null);
   /** The call fills the screen. */
   const [immersive, setImmersive] = useState(false);
   /** The call's connection is poor (see QUALITY_EVERY_MS). */
@@ -443,6 +452,10 @@ export function VideochatRoom({
   const lineId = useRef(0);
   /** Gives up on a call that doesn't connect (see CALL_TIMEOUT_MS). */
   const callTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Schedules a one-shot ICE restart after transient disconnect or glare delay. */
+  const iceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const peerInitiator = useRef(false);
+  const iceRestarts = useRef(0);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectAttempt = useRef(0);
   /** The person pressed Stop: a reconnection doesn't start searching again by itself. */
@@ -496,6 +509,9 @@ export function VideochatRoom({
     pendingCandidates.current = [];
     if (callTimer.current) clearTimeout(callTimer.current);
     callTimer.current = null;
+    if (iceTimer.current) clearTimeout(iceTimer.current);
+    iceTimer.current = null;
+    iceRestarts.current = 0;
     setPartner(null);
     if (peer.current) {
       peer.current.ontrack = null;
@@ -512,10 +528,14 @@ export function VideochatRoom({
     for (const track of stream.current?.getTracks() ?? []) track.stop();
     stream.current = null;
     if (localVideo.current) localVideo.current.srcObject = null;
+    if (previewVideo.current) previewVideo.current.srcObject = null;
     setHasCamera(false);
+    setTestingDevices(false);
+    setMicLevel(0);
     setCanSwitch(false);
     setSwitching(false);
     setMicOn(true);
+    micOnRef.current = true;
     setCamOn(true);
     camOnRef.current = true;
     setFacing('user');
@@ -700,6 +720,8 @@ export function VideochatRoom({
       closePeer();
       const connection = new RTCPeerConnection({ iceServers: iceServers.current });
       peer.current = connection;
+      peerInitiator.current = initiator;
+      iceRestarts.current = 0;
       for (const track of stream.current?.getTracks() ?? []) {
         connection.addTrack(track, stream.current as MediaStream);
       }
@@ -718,13 +740,63 @@ export function VideochatRoom({
         setNotice({ key: 'callFailed', tone: 'info' });
         next();
       };
+      const attemptIceRestart = async () => {
+        if (peer.current !== connection) return;
+        iceRestarts.current += 1;
+        setWeak(true);
+        if (callTimer.current) clearTimeout(callTimer.current);
+        callTimer.current = setTimeout(giveUp, ICE_RESTART_TIMEOUT_MS);
+        try {
+          if (typeof connection.restartIce === 'function') connection.restartIce();
+          if (connection.signalingState !== 'stable') return;
+          const offer = await connection.createOffer({ iceRestart: true });
+          if (peer.current !== connection) return;
+          await connection.setLocalDescription(offer);
+          if (peer.current !== connection || !connection.localDescription) return;
+          send({
+            type: 'signal',
+            data: { sdp: { type: 'offer', sdp: connection.localDescription.sdp ?? '' } },
+          });
+        } catch {
+          giveUp();
+        }
+      };
       callTimer.current = setTimeout(giveUp, CALL_TIMEOUT_MS);
       connection.onconnectionstatechange = () => {
-        if (connection.connectionState === 'connected') {
+        if (peer.current !== connection) return;
+        const action = decideIceRecovery(
+          connection.connectionState,
+          iceRestarts.current,
+          initiator,
+        );
+        if (action.kind === 'connected') {
           if (callTimer.current) clearTimeout(callTimer.current);
           callTimer.current = null;
+          if (iceTimer.current) clearTimeout(iceTimer.current);
+          iceTimer.current = null;
+          setWeak(false);
           setPhase('connected');
-        } else if (connection.connectionState === 'failed') {
+        } else if (action.kind === 'restart') {
+          if (iceTimer.current) clearTimeout(iceTimer.current);
+          if (action.delayMs === 0) {
+            void attemptIceRestart();
+          } else {
+            iceTimer.current = setTimeout(() => {
+              iceTimer.current = null;
+              if (peer.current === connection && connection.connectionState !== 'connected') {
+                void attemptIceRestart();
+              }
+            }, action.delayMs);
+          }
+        } else if (action.kind === 'wait') {
+          if (iceTimer.current) clearTimeout(iceTimer.current);
+          iceTimer.current = setTimeout(() => {
+            iceTimer.current = null;
+            if (peer.current === connection && connection.connectionState !== 'connected') {
+              giveUp();
+            }
+          }, action.delayMs);
+        } else if (action.kind === 'give-up') {
           giveUp();
         }
       };
@@ -742,6 +814,10 @@ export function VideochatRoom({
       const connection = peer.current;
       if (!connection) return;
       if ('sdp' in data) {
+        if (data.sdp.type === 'offer' && connection.signalingState !== 'stable') {
+          if (peerInitiator.current) return;
+          await connection.setLocalDescription({ type: 'rollback' }).catch(() => undefined);
+        }
         await connection.setRemoteDescription(data.sdp);
         if (data.sdp.type === 'offer') {
           const answer = await connection.createAnswer();
@@ -1306,12 +1382,82 @@ export function VideochatRoom({
     connectRef.current = connect;
   }, [connect]);
 
+  const refreshDevices = useCallback(async () => {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      if (!mounted.current) return;
+      const cams = devices.filter((device) => device.kind === 'videoinput');
+      const mics = devices.filter((device) => device.kind === 'audioinput');
+      setVideoDevices(cams);
+      setAudioDevices(mics);
+      setCanSwitch(cams.length > 1);
+      const activeCam = stream.current?.getVideoTracks()[0]?.getSettings?.().deviceId ?? '';
+      const activeMic = stream.current?.getAudioTracks()[0]?.getSettings?.().deviceId ?? '';
+      if (activeCam) setSelectedVideoId(activeCam);
+      if (activeMic) setSelectedAudioId(activeMic);
+    } catch {
+      setCanSwitch(false);
+    }
+  }, []);
+
+  const startDeviceTest = useCallback(async () => {
+    if (starting.current) return;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setNotice({ key: 'unsupported', tone: 'error' });
+      return;
+    }
+    starting.current = true;
+    setBooting(true);
+    try {
+      let media = stream.current;
+      if (!media) {
+        media = await navigator.mediaDevices.getUserMedia({
+          video: selectedVideoId ? { deviceId: { ideal: selectedVideoId } } : true,
+          audio: selectedAudioId ? { deviceId: { ideal: selectedAudioId } } : true,
+        });
+        if (!mounted.current) {
+          for (const track of media.getTracks()) track.stop();
+          return;
+        }
+        stream.current = media;
+      }
+      setNotice(null);
+      setTestingDevices(true);
+      await refreshDevices();
+    } catch (error) {
+      const name = error instanceof DOMException ? error.name : '';
+      setNotice({
+        key:
+          name === 'NotFoundError' || name === 'OverconstrainedError'
+            ? 'cameraMissing'
+            : 'cameraDenied',
+        tone: 'error',
+      });
+    } finally {
+      starting.current = false;
+      if (mounted.current) setBooting(false);
+    }
+  }, [refreshDevices, selectedAudioId, selectedVideoId]);
+
+  const closeDeviceTest = useCallback(() => {
+    setTestingDevices(false);
+    setMicLevel(0);
+    if (!hasCamera && stream.current) {
+      for (const track of stream.current.getTracks()) track.stop();
+      stream.current = null;
+      if (previewVideo.current) previewVideo.current.srcObject = null;
+    }
+  }, [hasCamera]);
+
   const begin = useCallback(async () => {
     reconnectAttempt.current = 0;
     try {
       let media = stream.current;
       if (!media) {
-        media = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        media = await navigator.mediaDevices.getUserMedia({
+          video: selectedVideoId ? { deviceId: { ideal: selectedVideoId } } : true,
+          audio: selectedAudioId ? { deviceId: { ideal: selectedAudioId } } : true,
+        });
         // The room was left while the browser asked: nothing may keep the camera.
         if (!mounted.current) {
           for (const track of media.getTracks()) track.stop();
@@ -1330,19 +1476,16 @@ export function VideochatRoom({
       });
       return;
     }
+    setTestingDevices(false);
+    setMicLevel(0);
     if (localVideo.current) localVideo.current.srcObject = stream.current;
     setHasCamera(true);
     // The start panel goes now, not after the device list: one click starts it.
     setPhase('starting');
-    try {
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      setCanSwitch(devices.filter((device) => device.kind === 'videoinput').length > 1);
-    } catch {
-      setCanSwitch(false);
-    }
+    await refreshDevices();
     if (!mounted.current || !stream.current) return;
     await connect();
-  }, [connect]);
+  }, [connect, refreshDevices, selectedAudioId, selectedVideoId]);
 
   const start = useCallback(async () => {
     if (starting.current) return;
@@ -1360,6 +1503,52 @@ export function VideochatRoom({
     }
   }, [begin]);
 
+  // Keep camera and microphone pickers fresh when devices are plugged in or unplugged.
+  useEffect(() => {
+    if (!hasCamera && !testingDevices) return;
+    const devices = navigator.mediaDevices;
+    if (!devices?.addEventListener) return;
+    const onChange = () => void refreshDevices();
+    devices.addEventListener('devicechange', onChange);
+    return () => devices.removeEventListener('devicechange', onChange);
+  }, [hasCamera, refreshDevices, testingDevices]);
+
+  // Pre-call preview video and microphone level meter.
+  useEffect(() => {
+    if (!testingDevices || !stream.current) return;
+    const current = stream.current;
+    if (previewVideo.current) previewVideo.current.srcObject = current;
+    const audioTracks = current.getAudioTracks();
+    if (audioTracks.length === 0 || typeof AudioContext === 'undefined') return;
+    let audio: AudioContext | null = null;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    try {
+      audio = new AudioContext();
+      const source = audio.createMediaStreamSource(new MediaStream(audioTracks));
+      const analyser = audio.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+      const samples = new Uint8Array(analyser.fftSize);
+      timer = setInterval(() => {
+        analyser.getByteTimeDomainData(samples);
+        let sum = 0;
+        for (const value of samples) {
+          const delta = (value - 128) / 128;
+          sum += delta * delta;
+        }
+        const rms = Math.sqrt(sum / samples.length);
+        setMicLevel(Math.min(100, Math.round(rms * 260)));
+      }, 120);
+    } catch {
+      // Browser blocked AudioContext or audio analysis: keep video preview working.
+    }
+    return () => {
+      if (timer) clearInterval(timer);
+      void audio?.close().catch(() => undefined);
+      setMicLevel(0);
+    };
+  }, [selectedAudioId, testingDevices]);
+
   // Leaving the page hangs up and turns the camera off.
   useEffect(() => {
     mounted.current = true;
@@ -1368,6 +1557,7 @@ export function VideochatRoom({
       closingOnPurpose.current = true;
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
       if (callTimer.current) clearTimeout(callTimer.current);
+      if (iceTimer.current) clearTimeout(iceTimer.current);
       peer.current?.close();
       socket.current?.close();
       for (const track of stream.current?.getTracks() ?? []) track.stop();
@@ -1526,6 +1716,50 @@ export function VideochatRoom({
     }
     if (localVideo.current) localVideo.current.srcObject = current;
     setSwitching(false);
+    void refreshDevices();
+  };
+
+  /** Switches camera or microphone by deviceId (during pre-call preview or live call). */
+  const selectDevice = async (kind: 'video' | 'audio', deviceId: string) => {
+    const current = stream.current;
+    if (!current || !deviceId || switching) return;
+    setSwitching(true);
+    try {
+      const fresh = await navigator.mediaDevices.getUserMedia(
+        kind === 'video'
+          ? { video: { deviceId: { exact: deviceId } }, audio: false }
+          : { audio: { deviceId: { exact: deviceId } }, video: false },
+      );
+      const track = kind === 'video' ? fresh.getVideoTracks()[0] : fresh.getAudioTracks()[0];
+      if (!track || !mounted.current || stream.current !== current) {
+        for (const item of fresh.getTracks()) item.stop();
+        return;
+      }
+      track.enabled = kind === 'video' ? camOnRef.current : micOnRef.current;
+      const sender = peer.current?.getSenders().find((item) => item.track?.kind === kind);
+      await sender?.replaceTrack(track).catch(() => undefined);
+      if (!mounted.current || stream.current !== current) {
+        track.stop();
+        return;
+      }
+      const oldTracks = kind === 'video' ? current.getVideoTracks() : current.getAudioTracks();
+      for (const old of oldTracks) {
+        current.removeTrack(old);
+        old.stop();
+      }
+      current.addTrack(track);
+      if (kind === 'video') {
+        setSelectedVideoId(deviceId);
+        if (localVideo.current) localVideo.current.srcObject = current;
+        if (previewVideo.current) previewVideo.current.srcObject = current;
+      } else {
+        setSelectedAudioId(deviceId);
+      }
+    } catch {
+      // Selected device unavailable or disconnected: keep the current track running.
+    } finally {
+      if (mounted.current) setSwitching(false);
+    }
   };
 
   const toggleImmersive = () => {
@@ -1656,6 +1890,7 @@ export function VideochatRoom({
   const toggleMic = () => {
     const enabled = !micOn;
     for (const track of stream.current?.getAudioTracks() ?? []) track.enabled = enabled;
+    micOnRef.current = enabled;
     setMicOn(enabled);
   };
 
@@ -1912,17 +2147,99 @@ export function VideochatRoom({
                 <div className={styles.startBox}>
                   <h1 className={styles.startTitle}>{t('startTitle')}</h1>
                   <p>{t('startLead')}</p>
-                  <button
-                    ref={startButton}
-                    type="button"
-                    className={styles.primary}
-                    onClick={() => void start()}
-                    // Not `disabled`: that would drop keyboard focus while the browser asks for the camera.
-                    aria-disabled={booting}
-                    aria-busy={booting}
-                  >
-                    {phase === 'closed' ? t('retry') : t('start')}
-                  </button>
+                  {testingDevices ? (
+                    <div className={styles.deviceTest}>
+                      <div className={styles.previewWrap}>
+                        <video
+                          ref={previewVideo}
+                          autoPlay
+                          playsInline
+                          muted
+                          className={`${styles.video} ${styles.mirror}`}
+                        />
+                      </div>
+                      <div className={styles.deviceFields}>
+                        {videoDevices.length > 0 ? (
+                          <div className={styles.deviceField}>
+                            <label htmlFor="videochat-pre-camera">{t('cameraSelect')}</label>
+                            <select
+                              id="videochat-pre-camera"
+                              className={styles.select}
+                              value={selectedVideoId}
+                              onChange={(event) => void selectDevice('video', event.target.value)}
+                              disabled={switching}
+                            >
+                              {videoDevices.map((device, index) => (
+                                <option key={device.deviceId || index} value={device.deviceId}>
+                                  {device.label || t('cameraOption', { number: index + 1 })}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : null}
+                        {audioDevices.length > 0 ? (
+                          <div className={styles.deviceField}>
+                            <label htmlFor="videochat-pre-mic">{t('micSelect')}</label>
+                            <select
+                              id="videochat-pre-mic"
+                              className={styles.select}
+                              value={selectedAudioId}
+                              onChange={(event) => void selectDevice('audio', event.target.value)}
+                              disabled={switching}
+                            >
+                              {audioDevices.map((device, index) => (
+                                <option key={device.deviceId || index} value={device.deviceId}>
+                                  {device.label || t('micOption', { number: index + 1 })}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : null}
+                        <div className={styles.deviceField}>
+                          <label htmlFor="videochat-mic-meter">{t('micLevel')}</label>
+                          <meter
+                            id="videochat-mic-meter"
+                            className={styles.meter}
+                            min={0}
+                            max={100}
+                            value={micLevel}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ) : null}
+                  <div className={styles.startActions}>
+                    <button
+                      ref={startButton}
+                      type="button"
+                      className={styles.primary}
+                      onClick={() => void start()}
+                      // Not `disabled`: that would drop keyboard focus while the browser asks for the camera.
+                      aria-disabled={booting}
+                      aria-busy={booting}
+                    >
+                      {phase === 'closed' ? t('retry') : t('start')}
+                    </button>
+                    {testingDevices ? (
+                      <button
+                        type="button"
+                        className={styles.secondary}
+                        onClick={closeDeviceTest}
+                        disabled={booting}
+                      >
+                        {t('closeTest')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.secondary}
+                        onClick={() => void startDeviceTest()}
+                        disabled={booting}
+                      >
+                        {t('testDevices')}
+                      </button>
+                    )}
+                  </div>
                   <Link href="/videochat/me/search" className={styles.startLink}>
                     {t('checkFilters')}
                   </Link>
@@ -2129,6 +2446,47 @@ export function VideochatRoom({
               {t('report')}
             </button>
           </div>
+
+          {videoDevices.length > 1 || audioDevices.length > 1 ? (
+            <div className={styles.deviceBar}>
+              {videoDevices.length > 1 ? (
+                <div className={styles.deviceField}>
+                  <label htmlFor="videochat-live-camera">{t('cameraSelect')}</label>
+                  <select
+                    id="videochat-live-camera"
+                    className={styles.select}
+                    value={selectedVideoId}
+                    onChange={(event) => void selectDevice('video', event.target.value)}
+                    disabled={!hasCamera || switching}
+                  >
+                    {videoDevices.map((device, index) => (
+                      <option key={device.deviceId || index} value={device.deviceId}>
+                        {device.label || t('cameraOption', { number: index + 1 })}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+              {audioDevices.length > 1 ? (
+                <div className={styles.deviceField}>
+                  <label htmlFor="videochat-live-mic">{t('micSelect')}</label>
+                  <select
+                    id="videochat-live-mic"
+                    className={styles.select}
+                    value={selectedAudioId}
+                    onChange={(event) => void selectDevice('audio', event.target.value)}
+                    disabled={!hasCamera || switching}
+                  >
+                    {audioDevices.map((device, index) => (
+                      <option key={device.deviceId || index} value={device.deviceId}>
+                        {device.label || t('micOption', { number: index + 1 })}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
           {/* Ads only while no partner is on screen: never over or beside a call. */}
           {phase === 'searching' ? <AdZone zone="waiting" className={styles.ad} /> : null}

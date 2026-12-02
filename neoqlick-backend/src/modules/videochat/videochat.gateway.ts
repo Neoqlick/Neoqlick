@@ -1149,6 +1149,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const other = this.byUser.get(contactId);
     const callId = randomUUID();
     if (!other?.participant) {
+      void this.push.incomingCall(contactId, 'call').catch(() => undefined);
       return this.send(connection, { type: 'call-ended', callId, reason: 'offline' });
     }
     if (this.isBusy(other)) {
@@ -1294,7 +1295,15 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         reason,
       });
     if (group.invites.has(contactId) || other?.group === group) return;
-    if (!other?.participant) return fail('offline');
+    if (!other?.participant) {
+      const blockedByMember = [...group.members.values()].some((member) =>
+        member.participant?.blocked.has(contactId),
+      );
+      if (!blockedByMember) {
+        void this.push.incomingCall(contactId, 'group').catch(() => undefined);
+      }
+      return fail('offline');
+    }
     if (group.members.size + group.invites.size >= GROUP_MAX) return fail('full');
     if (this.isBusy(other)) return fail('busy');
     // A member blocked them: it looks like an invitation nobody answered (they hear nothing).
