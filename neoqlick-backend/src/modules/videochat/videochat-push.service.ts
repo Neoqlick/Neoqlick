@@ -58,11 +58,32 @@ export function madridHour(date: Date): number {
   return Number(hour) % 24;
 }
 
+/** An account gets at most one incoming contact call push in this time. */
+export const CONTACT_CALL_COOLDOWN_MS = 60_000;
+
 const TEXT = {
   en: { title: 'Neoqlick Videochat', body: 'Someone is waiting in the video chat. Come say hi!' },
   es: {
     title: 'Neoqlick Videochat',
     body: 'Hay alguien esperando en el videochat. ¡Entra a saludar!',
+  },
+} as const;
+
+/** Discrete incoming call alerts: never expose the caller's name or account details. */
+const CONTACT_CALL_TEXT = {
+  call: {
+    en: { title: 'Neoqlick Videochat', body: 'A contact is calling you in Videochat.' },
+    es: { title: 'Neoqlick Videochat', body: 'Un contacto te está llamando en Videochat.' },
+  },
+  group: {
+    en: {
+      title: 'Neoqlick Videochat',
+      body: 'A contact invited you to a group call in Videochat.',
+    },
+    es: {
+      title: 'Neoqlick Videochat',
+      body: 'Un contacto te ha invitado a una llamada de grupo en Videochat.',
+    },
   },
 } as const;
 
@@ -101,6 +122,7 @@ export class VideochatPushService {
   private readonly logger = new Logger(VideochatPushService.name);
   private lastRound = 0;
   private busiest?: { hours: Set<number>; at: number };
+  private readonly lastCallPush = new Map<string, number>();
 
   constructor(
     private readonly repository: VideochatRepository,
@@ -253,5 +275,62 @@ export class VideochatPushService {
         }),
     );
     return recipients.size;
+  }
+
+  /**
+   * Sends a discrete Web Push to an offline mutual contact being called or invited to a group.
+   * Rate-limited per callee so repeated taps cannot spam a device. Returns true when at least
+   * one subscription was targeted.
+   */
+  async incomingCall(
+    calleeId: string,
+    kind: 'call' | 'group',
+    now: Date = new Date(),
+  ): Promise<boolean> {
+    const vapid = this.config.vapid;
+    if (!vapid) return false;
+
+    const nowMs = now.getTime();
+    const prev = this.lastCallPush.get(calleeId) ?? 0;
+    if (nowMs - prev < CONTACT_CALL_COOLDOWN_MS) return false;
+
+    // Reserve cooldown before awaiting DB so concurrent taps don't double-notify.
+    this.lastCallPush.set(calleeId, nowMs);
+    if (this.lastCallPush.size > 500) {
+      for (const [id, at] of this.lastCallPush) {
+        if (nowMs - at >= CONTACT_CALL_COOLDOWN_MS) this.lastCallPush.delete(id);
+      }
+    }
+
+    let rows: Awaited<ReturnType<VideochatRepository['pushSubscriptionsForUser']>>;
+    try {
+      rows = await this.repository.pushSubscriptionsForUser(calleeId, VIDEOCHAT_TERMS_VERSION, now);
+    } catch (error) {
+      this.lastCallPush.delete(calleeId);
+      throw error;
+    }
+    if (rows.length === 0) {
+      this.lastCallPush.delete(calleeId);
+      return false;
+    }
+
+    const options = {
+      vapidDetails: vapid,
+      TTL: 5 * 60,
+      urgency: 'high' as const,
+    };
+    const texts = CONTACT_CALL_TEXT[kind];
+    await Promise.all(
+      rows.map((row) => {
+        const text = row.locale === 'es' ? texts.es : texts.en;
+        const payload = JSON.stringify({
+          ...text,
+          tag: 'videochat-call',
+          url: `/${row.locale}/contacts`,
+        });
+        return this.deliver(row, payload, options);
+      }),
+    );
+    return true;
   }
 }
