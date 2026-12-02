@@ -29,6 +29,8 @@ import { assertAllowedProfile, isSuspended } from './swipe-allowed.js';
 import type { PersonCard } from './swipe-vote.rules.js';
 import { REF_ALPHABET } from './swipe-ref.js';
 import { SwipeNowService } from './swipe-now.service.js';
+import { SwipeFlashModRepository } from './swipe-flash-mod.repository.js';
+import { isFlashRef } from './swipe-flash-mod.rules.js';
 import { SwipeFlashViewRepository } from './swipe-flash-view.repository.js';
 import {
   canVoteOn,
@@ -84,7 +86,7 @@ import {
   type TakedownDecision,
   type TakedownInput,
 } from './swipe.schemas.js';
-import { SwipeStorage } from './swipe.storage.js';
+import { FlashStorage, SwipeStorage } from './swipe.storage.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A 409 of the photo actions with the stable `code` the panel acts on. */
@@ -336,6 +338,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     private readonly nowService: SwipeNowService,
     private readonly photoStore: SwipePhotoRepository,
     private readonly flashViews: SwipeFlashViewRepository,
+    private readonly flashMod: SwipeFlashModRepository,
+    private readonly flashStorage: FlashStorage,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -1319,6 +1323,23 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       throw new HttpException('Too many reports today', HttpStatus.TOO_MANY_REQUESTS);
     }
 
+    if (input.flashId) {
+      const result = await this.flashMod.reportFlash(
+        {
+          reporterId: userId,
+          flashId: input.flashId,
+          reason: input.reason,
+          details: input.details || null,
+        },
+        now,
+      );
+      if (!result) throw new NotFoundException('Flash not found');
+      if (input.block) await this.safety.block(userId, result.ownerId, 'SWIPE');
+      const alert = REPORT_ALERTS[input.reason];
+      if (alert) this.alert(alert, result.report.id, 'photo');
+      return;
+    }
+
     let reportedId: string;
     let photoId: string | null = null;
     let hide = false;
@@ -1366,25 +1387,40 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     if (alert) this.alert(alert, report.id, photoId ? 'photo' : 'chat');
   }
 
-  /** A removal request from anyone. A photo it names by reference is hidden at once. */
+  /** A removal request from anyone. A photo or Flash it names by reference is hidden at once. */
   async takedown(input: TakedownInput, now = new Date()): Promise<{ id: string }> {
     // The honeypot: pretend it worked.
     if (input.website) return { id: '00000000-0000-0000-0000-000000000000' };
     const ref = input.photoRef ? normalizeRef(input.photoRef) : '';
+    const baseData = {
+      email: input.email,
+      photoRef: input.photoRef || null,
+      reason: input.reason,
+      details: input.details,
+      locale: toDbLocale(input.locale),
+      createdAt: now,
+    };
+
+    if (isFlashRef(ref)) {
+      const { takedown } = await this.flashMod.createFlashTakedown(baseData, ref, now);
+      this.alert('takedown', takedown.id);
+      this.sendMail(
+        takedownEmail(
+          input.email,
+          input.locale,
+          'received',
+          takedown.id,
+          null,
+          this.config.siteUrl,
+        ),
+      );
+      return { id: takedown.id };
+    }
+
     const photo = ref.length >= 6 ? await this.repository.findPhotoByRef(ref) : null;
     // The request and the hide of its photo (and its copies, for MINOR and NON_CONSENSUAL) are one
     // transaction: closing another request at this moment either sees it or comes first.
-    const request = await this.photoStore.createTakedown(
-      {
-        email: input.email,
-        photoRef: input.photoRef || null,
-        reason: input.reason,
-        details: input.details,
-        locale: toDbLocale(input.locale),
-        createdAt: now,
-      },
-      photo,
-    );
+    const request = await this.photoStore.createTakedown(baseData, photo);
     this.alert('takedown', request.id);
     this.sendMail(
       takedownEmail(input.email, input.locale, 'received', request.id, null, this.config.siteUrl),
@@ -1524,10 +1560,13 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     });
   }
 
-  async reports(status: 'OPEN' | 'DISMISSED' | 'ACTIONED') {
+  async reports(status: 'OPEN' | 'DISMISSED' | 'ACTIONED' | 'EXPIRED') {
     const reports = await this.repository.reports(status);
     const people = [...new Set(reports.map((r) => r.reportedId))];
-    const [counts, elsewhere, copies] = await Promise.all([
+    const reporterIds = [
+      ...new Set(reports.map((r) => r.reporterId).filter((id): id is string => id !== null)),
+    ];
+    const [counts, elsewhere, copies, records] = await Promise.all([
       this.repository.reportCounts(people),
       this.adultAdmin.alsoReported('SWIPE', people),
       this.copiesInCases(
@@ -1535,37 +1574,58 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
           ? reports.filter((r) => hidesCopies(r.reason)).map((r) => r.photo?.id)
           : [],
       ),
+      this.flashMod.reporterRecords(reporterIds),
     ]);
-    return reports.map((report) => ({
-      id: report.id,
-      reason: report.reason,
-      details: report.details,
-      transcript: report.transcript,
-      status: report.status,
-      createdAt: report.createdAt.toISOString(),
-      reviewedAt: report.reviewedAt?.toISOString() ?? null,
-      reviewedBy: report.reviewedBy,
-      photo: report.photo,
-      // Other people's photos of the same image: for the team to look at (MINOR, NON_CONSENSUAL).
-      copies: report.photo ? (copies.get(report.photo.id) ?? []) : [],
-      reporter: {
-        id: report.reporter.id,
-        name: report.reporter.name,
-        email: report.reporter.email,
-        nickname: report.reporter.swipeProfile?.nickname ?? null,
-      },
-      reported: {
-        id: report.reported.id,
-        name: report.reported.name,
-        email: report.reported.email,
-        nickname: report.reported.swipeProfile?.nickname ?? null,
-        suspended: isSuspended(report.reported.swipeProfile),
-        // The kept verification photo, to compare with the reported one (GET .../verifications/:userId/file).
-        hasVerificationPhoto: !!report.reported.adultVerification?.photoKey,
-        reports: counts.get(report.reported.id) ?? 0,
-        alsoReported: elsewhere.get(report.reported.id) ?? (null as AlsoReported | null),
-      },
-    }));
+    return reports.map((report) => {
+      const record = report.reporterId ? records.get(report.reporterId) : undefined;
+      return {
+        id: report.id,
+        about: report.about,
+        reason: report.reason,
+        details: report.details,
+        transcript: report.transcript,
+        status: report.status,
+        confirmedAt: report.confirmedAt?.toISOString() ?? null,
+        authorityNotifiedAt: report.authorityNotifiedAt?.toISOString() ?? null,
+        createdAt: report.createdAt.toISOString(),
+        reviewedAt: report.reviewedAt?.toISOString() ?? null,
+        reviewedBy: report.reviewedBy,
+        photo: report.photo,
+        flash: report.flash
+          ? {
+              id: report.flash.id,
+              ref: report.flash.ref,
+              status: report.flash.status,
+              hiddenCause: report.flash.hiddenCause,
+              hasFile: report.flash.storageKey !== null,
+              expiresAt: report.flash.expiresAt.toISOString(),
+            }
+          : null,
+        // Other people's photos of the same image: for the team to look at (MINOR, NON_CONSENSUAL).
+        copies: report.photo ? (copies.get(report.photo.id) ?? []) : [],
+        reporter: report.reporter
+          ? {
+              id: report.reporter.id,
+              name: report.reporter.name,
+              email: report.reporter.email,
+              nickname: report.reporter.swipeProfile?.nickname ?? null,
+              dismissed: record?.dismissed ?? 0,
+              decided: record?.decided ?? 0,
+            }
+          : null,
+        reported: {
+          id: report.reported.id,
+          name: report.reported.name,
+          email: report.reported.email,
+          nickname: report.reported.swipeProfile?.nickname ?? null,
+          suspended: isSuspended(report.reported.swipeProfile),
+          // The kept verification photo, to compare with the reported one (GET .../verifications/:userId/file).
+          hasVerificationPhoto: !!report.reported.adultVerification?.photoKey,
+          reports: counts.get(report.reported.id) ?? 0,
+          alsoReported: elsewhere.get(report.reported.id) ?? (null as AlsoReported | null),
+        },
+      };
+    });
   }
 
   /** Other people's photos of the same image as these photos, by photo. */
@@ -1579,23 +1639,47 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     return report;
   }
 
-  /** Nothing wrong: a photo it hid goes back up, unless something else still holds it. */
+  private async dropFlashFile(key: string | null): Promise<void> {
+    if (!key) return;
+    await this.flashStorage.remove(key).catch((error: unknown) => {
+      this.logger.error(`Could not remove Flash file ${key}: ${String(error)}`);
+    });
+  }
+
+  /** Nothing wrong: a photo or Flash it hid goes back up, unless something else still holds it. */
   async dismissReport(actor: AuthUser, reportId: string, now = new Date()): Promise<void> {
     const report = await this.openReport(reportId);
-    await this.settle(
-      await this.photoStore.decideReport(
-        report,
-        'DISMISSED',
+    if (report.flashId) {
+      const done = await this.flashMod.decideFlashReport(
         {
-          kind: 'restore',
-          hiding: HIDE_AT_ONCE.includes(report.reason),
-          group: hidesCopies(report.reason),
+          id: report.id,
+          reporterId: report.reporterId,
+          reportedId: report.reportedId,
+          flashId: report.flashId,
+          reason: report.reason,
         },
+        { kind: 'dismiss' },
         actor.id,
         now,
-      ),
-      'No open report',
-    );
+      );
+      if (!done) throw new NotFoundException('No open report');
+      await this.dropFlashFile(done.removeKey);
+    } else {
+      await this.settle(
+        await this.photoStore.decideReport(
+          report,
+          'DISMISSED',
+          {
+            kind: 'restore',
+            hiding: HIDE_AT_ONCE.includes(report.reason),
+            group: hidesCopies(report.reason),
+          },
+          actor.id,
+          now,
+        ),
+        'No open report',
+      );
+    }
     const reported = await this.repository.findUser(report.reportedId);
     await this.activity.record(actor, {
       action: 'swipe.report_dismissed',
@@ -1623,28 +1707,53 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   ): Promise<void> {
     const report = await this.openReport(reportId);
     const reason = `Report: ${report.reason}`;
-    // A MINOR or NON_CONSENSUAL photo is never removed without blocking its image: nothing is looked
-    // at before it is published, so another account could put it up at once.
+    // A MINOR or NON_CONSENSUAL photo or Flash is never removed without blocking its image.
     const block = input.blockImage || hidesCopies(report.reason);
-    // Without a removal the photo stays as it is, and a hidden one stays hidden for good (only the
-    // team brings it back): a closing never restores it.
-    const outcome: CaseOutcome =
-      input.removePhoto && report.photo
-        ? { kind: 'remove', reason, blockReason: block ? report.reason : null }
-        : { kind: 'keep' };
-    // The case is closed first: whoever lost a race for it suspends nobody.
-    await this.settle(
-      await this.photoStore.decideReport(report, 'ACTIONED', outcome, actor.id, now),
-      'No open report',
-      { ownerId: report.reportedId, reason, now },
-    );
-    if (outcome.kind === 'remove' && report.photo) {
-      await this.activity.record(actor, {
-        action: 'swipe.photo_rejected',
-        targetId: report.photo.id,
-        targetLabel: report.photo.ref,
-        details: { reason, blocked: block },
-      });
+    if (report.flashId) {
+      const removeFlash = Boolean(input.removeFlash || input.removePhoto);
+      const done = await this.flashMod.decideFlashReport(
+        {
+          id: report.id,
+          reporterId: report.reporterId,
+          reportedId: report.reportedId,
+          flashId: report.flashId,
+          reason: report.reason,
+        },
+        { kind: 'action', removeFlash, blockImage: block },
+        actor.id,
+        now,
+      );
+      if (!done) throw new NotFoundException('No open report');
+      await this.dropFlashFile(done.removeKey);
+      if (done.removed && done.flashRef) {
+        await this.activity.record(actor, {
+          action: 'swipe.flash_removed',
+          targetId: report.flashId,
+          targetLabel: done.flashRef,
+          details: { reason, blocked: block },
+        });
+      }
+    } else {
+      // Without a removal the photo stays as it is, and a hidden one stays hidden for good (only the
+      // team brings it back): a closing never restores it.
+      const outcome: CaseOutcome =
+        input.removePhoto && report.photo
+          ? { kind: 'remove', reason, blockReason: block ? report.reason : null }
+          : { kind: 'keep' };
+      // The case is closed first: whoever lost a race for it suspends nobody.
+      await this.settle(
+        await this.photoStore.decideReport(report, 'ACTIONED', outcome, actor.id, now),
+        'No open report',
+        { ownerId: report.reportedId, reason, now },
+      );
+      if (outcome.kind === 'remove' && report.photo) {
+        await this.activity.record(actor, {
+          action: 'swipe.photo_rejected',
+          targetId: report.photo.id,
+          targetLabel: report.photo.ref,
+          details: { reason, blocked: block },
+        });
+      }
     }
     if (input.suspend) {
       // The report's reason is the category (or the moderator's choice): MINOR, NON_CONSENSUAL
@@ -1666,7 +1775,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       action: 'swipe.report_actioned',
       targetId: report.reportedId,
       targetLabel: reported?.email ?? report.reportedId,
-      details: { removePhoto: input.removePhoto, suspend: input.suspend },
+      details: {
+        removePhoto: input.removePhoto,
+        removeFlash: input.removeFlash,
+        suspend: input.suspend,
+      },
     });
   }
 
@@ -1703,6 +1816,23 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
             },
           }
         : null,
+      flash: request.flash
+        ? {
+            id: request.flash.id,
+            ref: request.flash.ref,
+            status: request.flash.status,
+            hiddenCause: request.flash.hiddenCause,
+            hasFile: request.flash.storageKey !== null,
+            expiresAt: request.flash.expiresAt.toISOString(),
+            owner: {
+              id: request.flash.owner.id,
+              name: request.flash.owner.name,
+              email: request.flash.owner.email,
+              nickname: request.flash.owner.swipeProfile?.nickname ?? null,
+              hasVerificationPhoto: !!request.flash.owner.adultVerification?.photoKey,
+            },
+          }
+        : null,
       copies: request.photo ? (copies.get(request.photo.id) ?? []) : [],
     }));
   }
@@ -1716,33 +1846,53 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     const request = await this.repository.findTakedown(takedownId);
     if (!request || request.status !== 'OPEN')
       throw new NotFoundException('No open removal request');
-    const photo = request.photo;
     const reason = `Removal request: ${request.reason}`;
-    // A removal also blocks the image; a request closed with nothing to remove gives the photo back
-    // (when nothing else holds it).
-    const outcome: CaseOutcome =
-      input.remove && photo
-        ? { kind: 'remove', reason, blockReason: request.reason }
-        : { kind: 'restore', hiding: true, group: hidesCopies(request.reason) };
-    await this.settle(
-      await this.photoStore.decideTakedown(
-        request,
-        input.remove ? 'REMOVED' : 'CLOSED',
+    if (request.flashId) {
+      const done = await this.flashMod.decideFlashTakedown(
+        { id: request.id, flashId: request.flashId, reason: request.reason },
+        input.remove,
         input.response || null,
-        outcome,
         actor.id,
         now,
-      ),
-      'No open removal request',
-      photo ? { ownerId: photo.ownerId, reason, now } : undefined,
-    );
-    if (outcome.kind === 'remove' && photo) {
-      await this.activity.record(actor, {
-        action: 'swipe.photo_rejected',
-        targetId: photo.id,
-        targetLabel: photo.ref,
-        details: { reason, blocked: true },
-      });
+      );
+      if (!done) throw new NotFoundException('No open removal request');
+      await this.dropFlashFile(done.removeKey);
+      if (done.removed && done.flashRef) {
+        await this.activity.record(actor, {
+          action: 'swipe.flash_removed',
+          targetId: request.flashId,
+          targetLabel: done.flashRef,
+          details: { reason, blocked: true },
+        });
+      }
+    } else {
+      const photo = request.photo;
+      // A removal also blocks the image; a request closed with nothing to remove gives the photo back
+      // (when nothing else holds it).
+      const outcome: CaseOutcome =
+        input.remove && photo
+          ? { kind: 'remove', reason, blockReason: request.reason }
+          : { kind: 'restore', hiding: true, group: hidesCopies(request.reason) };
+      await this.settle(
+        await this.photoStore.decideTakedown(
+          request,
+          input.remove ? 'REMOVED' : 'CLOSED',
+          input.response || null,
+          outcome,
+          actor.id,
+          now,
+        ),
+        'No open removal request',
+        photo ? { ownerId: photo.ownerId, reason, now } : undefined,
+      );
+      if (outcome.kind === 'remove' && photo) {
+        await this.activity.record(actor, {
+          action: 'swipe.photo_rejected',
+          targetId: photo.id,
+          targetLabel: photo.ref,
+          details: { reason, blocked: true },
+        });
+      }
     }
     await this.activity.record(actor, {
       action: input.remove ? 'swipe.takedown_removed' : 'swipe.takedown_closed',

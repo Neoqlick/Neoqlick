@@ -798,8 +798,8 @@ Every pull request keeps CI green (lint with `--deny-warnings`, format, typechec
 | A4 | Open and serve (`view`, `flash-files`, the views and their cleanup) | built, off |
 | A5 | Live list (`viewers`, `views` in `mine`), reactions, blocks by Flash, the block's cleanup of views and reactions, `swipe_flash_reactions`, the export of the reactions | built, off; the cleanup of a block is live in the three apps |
 | A6 | Reply (`flashId` and `flashReply` on `swipe_messages`, reply checks under the locks in `POST /swipe/matches/:id/messages`, `flashReply` in chat reads and export) | built, off |
-| A7a, A7b | Group by hash, lock order, `ref`; reports, abuse rule, `confirmedAt`, notices | planned |
-| A8 | The team's decisions: hide, restore, remove, release, preserve, 90 days, file logged first | planned |
+| A7a, A7b | Group by hash, lock order, `ref`; reports, abuse rule, `confirmedAt`, takedowns by Flash ref | built, off |
+| A8 | The team's decisions: hide, restore, remove, release, preserve, 90 days, file logged first (`recordRequired`) | built, off |
 | A9, A10 | Notices and decision mails; appeals | planned |
 | A11a, A11b | Suspensions; watchdog, digest, health, counters | planned |
 | A12a, A12b | Highlights; the profile page | planned |

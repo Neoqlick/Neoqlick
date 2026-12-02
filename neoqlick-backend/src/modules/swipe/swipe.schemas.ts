@@ -205,12 +205,16 @@ export const reportSchema = z
   .object({
     photoId: z.uuid().optional(),
     matchId: z.uuid().optional(),
+    flashId: z.uuid().optional(),
     reason: reportReasonSchema,
     details: z.string().trim().max(1000).optional(),
+    /** Optional "Also block this person" for Flash reports (6.2.1.1 rule 11); unticked by default. */
+    block: z.boolean().optional(),
   })
-  .refine((value) => (value.photoId ? 1 : 0) + (value.matchId ? 1 : 0) === 1, {
-    message: 'Report a photo or a match, one of them',
-  });
+  .refine(
+    (value) => (value.photoId ? 1 : 0) + (value.matchId ? 1 : 0) + (value.flashId ? 1 : 0) === 1,
+    { message: 'Report a photo, a match or a Flash, one of them' },
+  );
 export type ReportInput = z.infer<typeof reportSchema>;
 
 /** `:username` of a profile page: any text of a sane size; what is no name is a 404 like any other. */
@@ -278,14 +282,16 @@ export const rejectPhotoSchema = z.object({
 export type RejectPhotoInput = z.infer<typeof rejectPhotoSchema>;
 
 export const reportsQuerySchema = z.object({
-  status: z.enum(['OPEN', 'DISMISSED', 'ACTIONED']).default('OPEN'),
+  status: z.enum(['OPEN', 'DISMISSED', 'ACTIONED', 'EXPIRED']).default('OPEN'),
 });
 export type ReportsQuery = z.infer<typeof reportsQuerySchema>;
 
 export const reportActionSchema = z.object({
   /** Removes the reported photo for good (its file is deleted). */
   removePhoto: z.boolean().default(false),
-  /** With removePhoto: blocks re-uploads of the same image. */
+  /** Removes the reported Flash (serious reasons keep its file privately for 30 days). */
+  removeFlash: z.boolean().optional(),
+  /** With removePhoto or removeFlash: blocks re-uploads of the same image. */
   blockImage: z.boolean().default(false),
   /** Suspends the reported person; null: no suspension. */
   suspend: z.enum(SUSPENSION_DURATIONS).nullable().default(null),
