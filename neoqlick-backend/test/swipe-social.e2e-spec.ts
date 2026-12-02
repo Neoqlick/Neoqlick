@@ -92,10 +92,14 @@ describe('Swipe social switch (e2e)', () => {
       orderBy: { createdAt: 'asc' },
     });
 
+  let citiesBefore: { id: string; stage: 'OFF' | 'TEAM' | 'INVITED' | 'EVERYONE' }[] = [];
+
   beforeAll(async () => {
     shipped = await boot(null);
     ready = await boot({ flash: true, now: true });
     prisma = shipped.get(PrismaService);
+    citiesBefore = await prisma.swipeNowCity.findMany({ select: { id: true, stage: true } });
+    await prisma.swipeNowCity.updateMany({ data: { stage: 'OFF' } });
     await prisma.swipeSocialSwitch.deleteMany({});
     (shipped.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
     (ready.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
@@ -107,10 +111,7 @@ describe('Swipe social switch (e2e)', () => {
   afterEach(async () => {
     vi.restoreAllMocks();
     await prisma.swipeSocialSwitch.updateMany({ data: { stage: 'OFF' } });
-    await prisma.swipeNowCity.updateMany({
-      where: { id: { endsWith: tag } },
-      data: { stage: 'OFF' },
-    });
+    await prisma.swipeNowCity.updateMany({ data: { stage: 'OFF' } });
     (shipped.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
     (ready.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
     await prisma.swipeSocialInvite.deleteMany({
@@ -121,6 +122,12 @@ describe('Swipe social switch (e2e)', () => {
   afterAll(async () => {
     if (prisma) {
       await prisma.swipeNowCity.deleteMany({ where: { id: { endsWith: tag } } });
+      for (const row of citiesBefore) {
+        await prisma.swipeNowCity.updateMany({
+          where: { id: row.id },
+          data: { stage: row.stage },
+        });
+      }
       await prisma.swipeSocialSwitch.deleteMany({});
       await prisma.activityLog.deleteMany({ where: { actorId: admin.id } });
       await prisma.user.deleteMany({ where: { email: { endsWith: `${tag}@neoqlick.test` } } });

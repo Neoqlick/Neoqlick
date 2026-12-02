@@ -31,6 +31,8 @@ import {
 import { SwipeFlashModService } from './swipe-flash-mod.service.js';
 import { SwipeHeldCasesService } from './swipe-held-cases.service.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
+import { endNowAdminSchema, type EndNowAdminInput } from './swipe-now.schemas.js';
+import { SwipeNowService } from './swipe-now.service.js';
 import {
   acceptAppealSchema,
   appealsQuerySchema,
@@ -77,6 +79,7 @@ export class SwipeAdminController {
     private readonly flashMod: SwipeFlashModService,
     private readonly notices: SwipeNoticesService,
     private readonly heldCases: SwipeHeldCasesService,
+    private readonly now: SwipeNowService,
   ) {}
 
   @Get('overview')
@@ -380,5 +383,31 @@ export class SwipeAdminController {
     @Body({ schema: preserveHeldCaseSchema }) body: PreserveHeldCaseInput,
   ): Promise<void> {
     return this.heldCases.preserve(user, params.id, body);
+  }
+
+  // ---- Now live moderation --------------------------------------------
+
+  @Get('now')
+  liveNow() {
+    return this.now.adminListLive();
+  }
+
+  @Post('now/:id/reviewed')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  markNowReviewed(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<void> {
+    return this.now.adminMarkReviewed(user, params.id);
+  }
+
+  @Post('now/:id/end')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  endNow(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @Body({ schema: endNowAdminSchema }) body: EndNowAdminInput,
+  ): Promise<void> {
+    return this.now.adminEnd(user, params.id, body.reason);
   }
 }

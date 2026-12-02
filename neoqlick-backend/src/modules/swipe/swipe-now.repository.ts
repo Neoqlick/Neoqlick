@@ -4,9 +4,12 @@ import type {
   Role,
   SwipeAvailability,
   SwipeProfile,
+  SwipeReport,
+  SwipeReportReason,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { activeWhere } from '../adult/adult.repository.js';
+import { lockAccounts, lockPair } from '../adult/pair-lock.js';
 import {
   SwipeFlashRepository,
   minorOpenWhere,
@@ -56,6 +59,55 @@ export interface LockedOn extends LockedFilters {
   cityId: string;
 }
 
+/** Snapshot stored on a SwipeReport created from a Now card. */
+export interface NowReportSnapshot {
+  availabilityId: string;
+  cityId: string;
+  intention: NowIntention;
+  line: string | null;
+  nickname: string;
+  startedAt: string;
+  expiresAt: string;
+}
+
+/** Admin view of a live Now availability. */
+export interface AdminNowRow {
+  id: string;
+  userId: string;
+  nickname: string;
+  cityId: string;
+  cityName: string;
+  countryCode: string;
+  intention: NowIntention;
+  line: string | null;
+  startedAt: Date;
+  expiresAt: Date;
+  reviewedAt: Date | null;
+}
+
+export type RecordChoiceResult =
+  | { status: 'gone' }
+  | { status: 'limit' }
+  | { status: 'recorded'; newlyCreated: boolean; mutual: boolean };
+
+function isDeadlockError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const record = error as { code?: unknown; cause?: unknown; meta?: { code?: unknown } };
+  if (record.code === '40P01' || record.code === 'P2034') return true;
+  if (record.meta?.code === '40P01') return true;
+  return record.cause ? isDeadlockError(record.cause) : false;
+}
+
+async function withDeadlockRetry<T>(fn: () => Promise<T>, maxAttempts = 4): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (attempt >= maxAttempts || !isDeadlockError(error)) throw error;
+    }
+  }
+}
+
 /** Now's tables. The rule of the filters' lock is the service's; this takes the locks and reads. */
 @Injectable()
 export class SwipeNowRepository {
@@ -95,9 +147,28 @@ export class SwipeNowRepository {
     return { role: account[0]!.role, cityId: on.cityId, user, profile };
   }
 
+  /** Deletes choices pointing to or from `availabilityId` in deterministic order to avoid cascade deadlocks. */
+  private async deleteChoicesForAvailability(db: Db, availabilityId: string): Promise<void> {
+    await db.$executeRaw`DELETE FROM swipe_now_choices
+      WHERE (viewer_availability_id, target_availability_id) IN (
+        SELECT viewer_availability_id, target_availability_id
+        FROM swipe_now_choices
+        WHERE viewer_availability_id = ${availabilityId}::uuid
+           OR target_availability_id = ${availabilityId}::uuid
+        ORDER BY viewer_availability_id ASC, target_availability_id ASC
+        FOR UPDATE
+      )`;
+  }
+
   /** Ends the availability that is on; one the team hid is left as it is. */
   async endMine(db: Db, userId: string): Promise<void> {
-    await db.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
+    const existing = await db.swipeAvailability.findFirst({
+      where: { userId, hiddenAt: null },
+      select: { id: true },
+    });
+    if (!existing) return;
+    await this.deleteChoicesForAvailability(db, existing.id);
+    await db.swipeAvailability.deleteMany({ where: { id: existing.id, hiddenAt: null } });
   }
 
   /**
@@ -172,14 +243,25 @@ export class SwipeNowRepository {
   /**
    * Stops Now: the row goes, unless the team hid it: then only the line is blanked. Each statement
    * decides on the row as it stands when it runs (a row the job deleted or the team hid in
-   * between is judged again). Today the row has no choices of its own to cascade; must
-   * delete them in a fixed order or retry on a deadlock (note in).
+   * between is judged again). Deletes choices in deterministic order and retries on deadlocks
+   * so concurrent stops never throw.
    */
   async stop(userId: string): Promise<void> {
-    await this.prisma.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
-    await this.prisma.swipeAvailability.updateMany({
-      where: { userId, hiddenAt: { not: null } },
-      data: { line: null },
+    await withDeadlockRetry(async () => {
+      const existing = await this.prisma.swipeAvailability.findFirst({
+        where: { userId, hiddenAt: null },
+        select: { id: true },
+      });
+      if (existing) {
+        await this.deleteChoicesForAvailability(this.prisma, existing.id);
+        await this.prisma.swipeAvailability.deleteMany({
+          where: { id: existing.id, hiddenAt: null },
+        });
+      }
+      await this.prisma.swipeAvailability.updateMany({
+        where: { userId, hiddenAt: { not: null } },
+        data: { line: null },
+      });
     });
   }
 
@@ -249,6 +331,8 @@ export class SwipeNowRepository {
           adultSuspensions: { none: activeWhere(now) },
           swipeBlocksMade: { none: { blockedId: viewerId } },
           swipeBlocksGot: { none: { blockerId: viewerId } },
+          swipePersonVotesMade: { none: { ownerId: viewerId, reportedAt: { not: null } } },
+          swipePersonVotesGot: { none: { voterId: viewerId, reportedAt: { not: null } } },
           swipePhotos: { some: { status: 'LIVE', inAlbum: false } },
           // The open MINOR report that also stops them starting or reading the list.
           swipeReportsGot: { none: minorOpenWhere(now) },
@@ -333,24 +417,347 @@ export class SwipeNowRepository {
     return new Set(rows.map((row) => (row.userAId === userId ? row.userBId : row.userAId)));
   }
 
+  /** Finds one live, unhidden card target eligible for `viewerId`, or null when unavailable. */
+  async findCardTarget(
+    availabilityId: string,
+    viewerId: string,
+    cityId: string,
+    now: Date,
+  ): Promise<(PersonOn & { startedAt: Date; expiresAt: Date }) | null> {
+    const row = await this.prisma.swipeAvailability.findFirst({
+      where: {
+        id: availabilityId,
+        cityId,
+        expiresAt: { gt: now },
+        hiddenAt: null,
+        userId: { not: viewerId },
+        user: {
+          isActive: true,
+          adultSuspensions: { none: activeWhere(now) },
+          swipeBlocksMade: { none: { blockedId: viewerId } },
+          swipeBlocksGot: { none: { blockerId: viewerId } },
+          swipePersonVotesMade: { none: { ownerId: viewerId, reportedAt: { not: null } } },
+          swipePersonVotesGot: { none: { voterId: viewerId, reportedAt: { not: null } } },
+          swipePhotos: { some: { status: 'LIVE', inAlbum: false } },
+          swipeReportsGot: { none: minorOpenWhere(now) },
+          swipeProfile: {
+            is: {
+              nickname: { not: null },
+              ...notSuspended(now),
+            },
+          },
+        },
+      },
+      select: {
+        id: true,
+        userId: true,
+        intention: true,
+        line: true,
+        startedAt: true,
+        expiresAt: true,
+        user: {
+          select: {
+            adultVerification: { select: { status: true } },
+            swipeProfile: {
+              select: {
+                nickname: true,
+                gender: true,
+                seeking: true,
+                ageMin: true,
+                ageMax: true,
+                sameCountry: true,
+                country: true,
+                birthYear: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    const profile = row?.user.swipeProfile;
+    if (!row || !profile?.nickname) return null;
+    return {
+      availabilityId: row.id,
+      userId: row.userId,
+      intention: row.intention,
+      line: row.line,
+      startedAt: row.startedAt,
+      expiresAt: row.expiresAt,
+      nickname: profile.nickname,
+      verified: row.user.adultVerification?.status === 'APPROVED',
+      filters: this.toFilters(profile),
+    };
+  }
+
+  /**
+   * Records a viewer's interest or pass in one atomic statement requiring both availabilities to
+   * remain live and unhidden, then reads the reciprocal interest after committing so at least one
+   * of two simultaneous interested callers always sees the other.
+   */
+  async recordChoice(
+    viewerAvailabilityId: string,
+    targetAvailabilityId: string,
+    interested: boolean,
+    maxChoices: number,
+    now: Date,
+  ): Promise<RecordChoiceResult> {
+    const existing = await this.prisma.swipeNowChoice.findUnique({
+      where: {
+        viewerAvailabilityId_targetAvailabilityId: {
+          viewerAvailabilityId,
+          targetAvailabilityId,
+        },
+      },
+      select: { interested: true },
+    });
+    if (existing) {
+      const mutual = existing.interested
+        ? (await this.prisma.swipeNowChoice.count({
+            where: {
+              viewerAvailabilityId: targetAvailabilityId,
+              targetAvailabilityId: viewerAvailabilityId,
+              interested: true,
+            },
+          })) > 0
+        : false;
+      return { status: 'recorded', newlyCreated: false, mutual };
+    }
+
+    const count = await this.prisma.swipeNowChoice.count({
+      where: { viewerAvailabilityId },
+    });
+    if (count >= maxChoices) return { status: 'limit' };
+
+    const inserted = await this.prisma.$queryRaw<{ viewer_availability_id: string }[]>`
+      INSERT INTO swipe_now_choices (viewer_availability_id, target_availability_id, interested, created_at)
+      SELECT ${viewerAvailabilityId}::uuid, ${targetAvailabilityId}::uuid, ${interested}, ${now}::timestamptz
+      WHERE EXISTS (
+        SELECT 1 FROM swipe_availabilities
+        WHERE id = ${viewerAvailabilityId}::uuid AND expires_at > ${now}::timestamptz AND hidden_at IS NULL
+      ) AND EXISTS (
+        SELECT 1 FROM swipe_availabilities
+        WHERE id = ${targetAvailabilityId}::uuid AND expires_at > ${now}::timestamptz AND hidden_at IS NULL
+      )
+      ON CONFLICT (viewer_availability_id, target_availability_id) DO NOTHING
+      RETURNING viewer_availability_id
+    `;
+
+    let newlyCreated = inserted.length > 0;
+    if (!newlyCreated) {
+      const check = await this.prisma.swipeNowChoice.findUnique({
+        where: {
+          viewerAvailabilityId_targetAvailabilityId: {
+            viewerAvailabilityId,
+            targetAvailabilityId,
+          },
+        },
+        select: { interested: true },
+      });
+      if (!check) return { status: 'gone' };
+      interested = check.interested;
+      newlyCreated = false;
+    }
+
+    const mutual = interested
+      ? (await this.prisma.swipeNowChoice.count({
+          where: {
+            viewerAvailabilityId: targetAvailabilityId,
+            targetAvailabilityId: viewerAvailabilityId,
+            interested: true,
+          },
+        })) > 0
+      : false;
+
+    return { status: 'recorded', newlyCreated, mutual };
+  }
+
+  /**
+   * Reports a Now card in one transaction in strict lock order (pair -> accounts -> reported profile),
+   * saving the card snapshot, skipping the card for the reporter, and hiding the availability on MINOR.
+   */
+  async reportNowAvailability(
+    input: {
+      reporterId: string;
+      reporterAvailabilityId: string;
+      reportedId: string;
+      targetAvailabilityId: string;
+      reason: SwipeReportReason;
+      details: string | null;
+      nickname: string;
+    },
+    now: Date,
+  ): Promise<{ report: SwipeReport; hid: boolean } | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await lockPair(tx, input.reporterId, input.reportedId);
+      if (!(await lockAccounts(tx, input.reporterId, input.reportedId))) return null;
+      await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${input.reportedId}::uuid FOR UPDATE`;
+
+      const target = await tx.swipeAvailability.findFirst({
+        where: { id: input.targetAvailabilityId, userId: input.reportedId, expiresAt: { gt: now } },
+      });
+      if (!target || target.hiddenAt) return null;
+
+      const snapshot: NowReportSnapshot = {
+        availabilityId: target.id,
+        cityId: target.cityId,
+        intention: target.intention,
+        line: target.line,
+        nickname: input.nickname,
+        startedAt: target.startedAt.toISOString(),
+        expiresAt: target.expiresAt.toISOString(),
+      };
+
+      const report = await tx.swipeReport.create({
+        data: {
+          reporterId: input.reporterId,
+          reportedId: input.reportedId,
+          about: 'NOW',
+          reason: input.reason,
+          details: input.details,
+          nowSnapshot: snapshot as unknown as Prisma.InputJsonValue,
+          createdAt: now,
+        },
+      });
+
+      const mineStillLive = await tx.swipeAvailability.count({
+        where: { id: input.reporterAvailabilityId, expiresAt: { gt: now }, hiddenAt: null },
+      });
+      if (mineStillLive > 0) {
+        await tx.swipeNowChoice.upsert({
+          where: {
+            viewerAvailabilityId_targetAvailabilityId: {
+              viewerAvailabilityId: input.reporterAvailabilityId,
+              targetAvailabilityId: target.id,
+            },
+          },
+          create: {
+            viewerAvailabilityId: input.reporterAvailabilityId,
+            targetAvailabilityId: target.id,
+            interested: false,
+            createdAt: now,
+          },
+          update: { interested: false },
+        });
+      }
+
+      let hid = false;
+      if (input.reason === 'MINOR') {
+        await tx.swipeAvailability.update({
+          where: { id: target.id },
+          data: { hiddenAt: now },
+        });
+        hid = true;
+      }
+
+      return { report, hid };
+    });
+  }
+
+  // ---- Admin live list and moderation ------------------------------------------------------------
+
+  async listLiveAdmin(now: Date): Promise<AdminNowRow[]> {
+    const [rows, cities] = await Promise.all([
+      this.prisma.swipeAvailability.findMany({
+        where: { expiresAt: { gt: now }, hiddenAt: null },
+        orderBy: [{ reviewedAt: { sort: 'asc', nulls: 'first' } }, { startedAt: 'desc' }],
+        take: 200,
+        select: {
+          id: true,
+          userId: true,
+          cityId: true,
+          intention: true,
+          line: true,
+          startedAt: true,
+          expiresAt: true,
+          reviewedAt: true,
+          user: { select: { swipeProfile: { select: { nickname: true } } } },
+        },
+      }),
+      this.prisma.swipeNowCity.findMany({ select: { id: true, name: true, countryCode: true } }),
+    ]);
+    const cityMap = new Map(cities.map((c) => [c.id, c]));
+    return rows.map((row) => {
+      const city = cityMap.get(row.cityId);
+      return {
+        id: row.id,
+        userId: row.userId,
+        nickname: row.user.swipeProfile?.nickname ?? '—',
+        cityId: row.cityId,
+        cityName: city?.name ?? row.cityId,
+        countryCode: city?.countryCode ?? row.cityId.slice(0, 2),
+        intention: row.intention,
+        line: row.line,
+        startedAt: row.startedAt,
+        expiresAt: row.expiresAt,
+        reviewedAt: row.reviewedAt,
+      };
+    });
+  }
+
+  async markReviewedAdmin(id: string, now: Date): Promise<{ id: string; userId: string } | null> {
+    const existing = await this.prisma.swipeAvailability.findFirst({
+      where: { id, expiresAt: { gt: now }, hiddenAt: null },
+      select: { id: true, userId: true },
+    });
+    if (!existing) return null;
+    await this.prisma.swipeAvailability.update({
+      where: { id: existing.id },
+      data: { reviewedAt: now },
+    });
+    return existing;
+  }
+
+  async endAdmin(
+    id: string,
+    now: Date,
+  ): Promise<{ id: string; userId: string; cityId: string; intention: NowIntention } | null> {
+    return withDeadlockRetry(() =>
+      this.prisma.$transaction(async (tx) => {
+        const existing = await tx.swipeAvailability.findFirst({
+          where: { id, expiresAt: { gt: now }, hiddenAt: null },
+          select: { id: true, userId: true, cityId: true, intention: true },
+        });
+        if (!existing) return null;
+        await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${existing.userId}::uuid FOR KEY SHARE`;
+        await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${existing.userId}::uuid FOR UPDATE`;
+        await this.deleteChoicesForAvailability(tx, existing.id);
+        const updated = await tx.swipeAvailability.updateMany({
+          where: { id: existing.id, hiddenAt: null },
+          data: { hiddenAt: now, reviewedAt: now },
+        });
+        return updated.count > 0 ? existing : null;
+      }),
+    );
+  }
+
   // ---- Jobs --------------------------------------------------------------------------------------
 
   async deleteEnded(now: Date): Promise<number> {
-    const { count } = await this.prisma.swipeAvailability.deleteMany({
-      where: { expiresAt: { lte: now } },
+    return withDeadlockRetry(async () => {
+      const due = await this.prisma.swipeAvailability.findMany({
+        where: { expiresAt: { lte: now } },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+        take: 200,
+      });
+      if (due.length === 0) return 0;
+      for (const row of due) await this.deleteChoicesForAvailability(this.prisma, row.id);
+      const { count } = await this.prisma.swipeAvailability.deleteMany({
+        where: { id: { in: due.map((row) => row.id) }, expiresAt: { lte: now } },
+      });
+      return count;
     });
-    return count;
   }
 
   /**
    * Deletes the availabilities of people who have lost good standing: an inactive
    * account, no profile or nickname, or a suspension in force, Swipe's or shared. Neither a lost
-   * verification nor a new version of the terms ends one. One statement, so a start that commits after it is not touched. A
-   * row the team hid is left alone (it stops a restart until its end).
+   * verification nor a new version of the terms ends one. A row the team hid is left alone
+   * (it stops a restart until its end).
    */
   async deleteLostStanding(now: Date): Promise<number> {
-    const { count } = await this.prisma.swipeAvailability.deleteMany({
-      where: {
+    return withDeadlockRetry(async () => {
+      const where: Prisma.SwipeAvailabilityWhereInput = {
         hiddenAt: null,
         user: {
           OR: [
@@ -373,9 +780,20 @@ export class SwipeNowRepository {
             },
           ],
         },
-      },
+      };
+      const due = await this.prisma.swipeAvailability.findMany({
+        where,
+        select: { id: true },
+        orderBy: { id: 'asc' },
+        take: 200,
+      });
+      if (due.length === 0) return 0;
+      for (const row of due) await this.deleteChoicesForAvailability(this.prisma, row.id);
+      const { count } = await this.prisma.swipeAvailability.deleteMany({
+        where: { id: { in: due.map((row) => row.id) }, ...where },
+      });
+      return count;
     });
-    return count;
   }
 
   /** Nulls the start counters that are over 24 hours old: a counter, not a history. */

@@ -17,3 +17,20 @@ export const startNowSchema = z.strictObject({
   minutes: z.union([z.literal(NOW_MINUTES[0]), z.literal(NOW_MINUTES[1])]),
 });
 export type StartNowInput = z.infer<typeof startNowSchema>;
+
+/** Recording interest or pass on a Now card. */
+export const nowInterestSchema = z.strictObject({
+  interested: z.boolean(),
+});
+export type NowInterestInput = z.infer<typeof nowInterestSchema>;
+
+/** Optional reason when the team ends a live Now availability. */
+export const endNowAdminSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .transform((value) => (value ? value : undefined)),
+});
+export type EndNowAdminInput = z.infer<typeof endNowAdminSchema>;

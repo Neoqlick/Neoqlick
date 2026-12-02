@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   FLASH_HIDE_AT_ONCE,
@@ -6,6 +7,7 @@ import {
   FLASH_TARGET_OTHER_MS,
   FLASH_TARGET_SERIOUS_MS,
 } from './swipe-flash-mod.rules.js';
+import { NOW_SNAPSHOT_KEEP_MS } from './swipe-now.rules.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -162,9 +164,10 @@ export class SwipeSocialMetricsRepository {
   async cleanupRetention(now: Date) {
     const dayCutoff = utcDay(new Date(now.getTime() - DAYS_180_MS));
     const noticeCutoff = new Date(now.getTime() - MONTHS_6_MS);
+    const snapshotCutoff = new Date(now.getTime() - NOW_SNAPSHOT_KEEP_MS);
     const yearCutoff = new Date(now.getTime() - MONTHS_12_MS);
 
-    const [days, appeals, notices, reports, openLogs] = await Promise.all([
+    const [days, appeals, notices, reports, snapshots, openLogs] = await Promise.all([
       this.prisma.swipeSocialDay.deleteMany({ where: { day: { lt: dayCutoff } } }),
       this.prisma.swipeAppeal.deleteMany({
         where: { status: { not: 'OPEN' }, reviewedAt: { lte: noticeCutoff } },
@@ -182,6 +185,15 @@ export class SwipeSocialMetricsRepository {
           reviewedAt: { lte: yearCutoff },
         },
       }),
+      this.prisma.swipeReport.updateMany({
+        where: {
+          about: 'NOW',
+          status: { not: 'OPEN' },
+          reviewedAt: { lte: snapshotCutoff },
+          nowSnapshot: { not: Prisma.DbNull },
+        },
+        data: { nowSnapshot: Prisma.DbNull },
+      }),
       this.prisma.activityLog.deleteMany({
         where: { action: 'swipe.flash_opened', createdAt: { lte: yearCutoff } },
       }),
@@ -192,6 +204,7 @@ export class SwipeSocialMetricsRepository {
       appeals: appeals.count,
       notices: notices.count,
       socialReports: reports.count,
+      nowSnapshotsCleared: snapshots.count,
       flashOpenLogs: openLogs.count,
     };
   }

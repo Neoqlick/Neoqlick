@@ -1,10 +1,31 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Put,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { idParamSchema, type IdParam } from '../../common/schemas/common.schemas.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
-import { startNowSchema, type StartNowInput } from './swipe-now.schemas.js';
-import { SwipeNowService, type MyNowView, type NowListView } from './swipe-now.service.js';
+import {
+  nowInterestSchema,
+  startNowSchema,
+  type NowInterestInput,
+  type StartNowInput,
+} from './swipe-now.schemas.js';
+import {
+  SwipeNowService,
+  type MyNowView,
+  type NowInterestView,
+  type NowListView,
+} from './swipe-now.service.js';
 import { SocialFeatureGate } from './swipe-social.gate.js';
 
 /** Now: 404 while Now is off for the caller, except stopping. */
@@ -47,5 +68,18 @@ export class SwipeNowController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   stop(@CurrentUser() user: AuthUser): Promise<void> {
     return this.now.stop(user.id);
+  }
+
+  /** Records interest or pass on a Now card; creates a match when both are interested. */
+  @Post('now/:id/interest')
+  @HttpCode(HttpStatus.OK)
+  @SocialFeatureGate('NOW')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  interest(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @Body({ schema: nowInterestSchema }) body: NowInterestInput,
+  ): Promise<NowInterestView> {
+    return this.now.interest(user, params.id, body);
   }
 }

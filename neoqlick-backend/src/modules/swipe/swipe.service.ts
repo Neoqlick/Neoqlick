@@ -308,6 +308,8 @@ export interface MatchView {
   };
   lastMessage: { text: string; mine: boolean; at: string } | null;
   unread: number;
+  /** Present while the 48-hour safety advice banner applies (matches created from Now). */
+  safetyUntil: string | null;
   createdAt: string;
 }
 
@@ -1222,6 +1224,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
             ? { text: last.text, mine: last.senderId === userId, at: last.createdAt.toISOString() }
             : null,
           unread: await this.repository.countMessagesFrom(match.id, partner.id, readAt),
+          safetyUntil:
+            match.safetyUntil && match.safetyUntil > now ? match.safetyUntil.toISOString() : null,
           createdAt: match.createdAt.toISOString(),
         };
       }),
@@ -1375,6 +1379,29 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       if (input.block) {
         try {
           await this.safety.block(userId, result.ownerId, 'SWIPE', result.authorName ?? undefined);
+        } catch (error) {
+          if (!(error instanceof NotFoundException)) throw error;
+        }
+      }
+      const alert = REPORT_ALERTS[input.reason];
+      if (alert) this.alert(alert, result.report.id, 'photo');
+      return;
+    }
+
+    if (input.availabilityId) {
+      const result = await this.nowService.reportCard(
+        userId,
+        {
+          availabilityId: input.availabilityId,
+          reason: input.reason,
+          details: input.details || null,
+        },
+        now,
+      );
+      if (!result) throw new NotFoundException('Availability not found');
+      if (input.block) {
+        try {
+          await this.safety.block(userId, result.reportedId, 'SWIPE', result.nickname);
         } catch (error) {
           if (!(error instanceof NotFoundException)) throw error;
         }
@@ -1669,6 +1696,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         reason: report.reason,
         details: report.details,
         transcript: report.transcript,
+        nowSnapshot: report.nowSnapshot ?? null,
         status: report.status,
         confirmedAt: report.confirmedAt?.toISOString() ?? null,
         authorityNotifiedAt: report.authorityNotifiedAt?.toISOString() ?? null,
@@ -1783,6 +1811,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         ),
         'No open report',
       );
+      if (report.about === 'NOW' && report.reporterId) {
+        await this.notices.notifyDecision(report.reporterId, 'report-decided', {
+          reason: 'No action taken after review.',
+        });
+      }
     }
     const reported = await this.repository.findUser(report.reportedId);
     await this.activity.record(actor, {
@@ -1885,6 +1918,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
           targetId: report.photo.id,
           targetLabel: report.photo.ref,
           details: { reason, blocked: block },
+        });
+      }
+      if (report.about === 'NOW' && report.reporterId) {
+        await this.notices.notifyDecision(report.reporterId, 'report-decided', {
+          reason: 'Action taken after review.',
         });
       }
     }
