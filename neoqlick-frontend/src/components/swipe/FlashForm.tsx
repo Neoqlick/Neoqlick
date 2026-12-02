@@ -238,25 +238,27 @@ function Choice({
   return (
     <fieldset className={styles.choice} aria-describedby={error ? `${id}-error` : undefined}>
       <legend>{legend}</legend>
-      {options.map((option) => (
-        <div key={option.value} className={styles.option}>
-          <input
-            type="radio"
-            id={`${id}-${option.value}`}
-            name={name}
-            value={option.value}
-            defaultChecked={value === option.value}
-            className={styles.radio}
-            aria-describedby={`${id}-${option.value}-hint`}
-          />
-          <label htmlFor={`${id}-${option.value}`} className={styles.optionLabel}>
-            <span className={styles.optionName}>{option.label}</span>
-            <span id={`${id}-${option.value}-hint`} className={styles.hint}>
-              {option.hint}
-            </span>
-          </label>
-        </div>
-      ))}
+      <div className={styles.choiceGrid}>
+        {options.map((option) => (
+          <div key={option.value} className={styles.option}>
+            <input
+              type="radio"
+              id={`${id}-${option.value}`}
+              name={name}
+              value={option.value}
+              defaultChecked={value === option.value}
+              className={styles.radio}
+              aria-describedby={`${id}-${option.value}-hint`}
+            />
+            <label htmlFor={`${id}-${option.value}`} className={styles.optionLabel}>
+              <span className={styles.optionName}>{option.label}</span>
+              <span id={`${id}-${option.value}-hint`} className={styles.hint}>
+                {option.hint}
+              </span>
+            </label>
+          </div>
+        ))}
+      </div>
       {error ? (
         <p id={`${id}-error`} role="alert" className={styles.error}>
           {error}

@@ -17,33 +17,37 @@ export function LiveRings({ locale, streams, blur }: LiveRingsProps) {
   if (streams.length === 0) return null;
 
   return (
-    <ul className={styles.rings} aria-label={t('title')}>
-      {streams.map((stream) => (
-        <li key={stream.id}>
-          <Link
-            href={stream.mine ? '/swipe/live/go' : `/swipe/live/${stream.id}`}
-            prefetch={false}
-            className={styles.ringLink}
-          >
-            <span className={styles.ringAvatarWrap}>
-              {stream.host.photoId ? (
-                // oxlint-disable-next-line nextjs/no-img-element -- private Swipe photo through BFF route
-                <img
-                  src={`/${locale}/swipe/img/${stream.host.photoId}`}
-                  alt={stream.host.nickname}
-                  className={`${styles.ringImg} ${blur ? styles.blurred : ''}`}
-                />
-              ) : (
-                <span className={styles.ringInitial} aria-hidden="true">
-                  {stream.host.nickname.slice(0, 1).toUpperCase()}
+    <nav aria-label={t('title')} className={styles.ringsNav}>
+      <ul className={styles.rings}>
+        {streams.map((stream) => (
+          <li key={stream.id} className={styles.ringItem}>
+            <Link
+              href={stream.mine ? '/swipe/live/go' : `/swipe/live/${stream.id}`}
+              prefetch={false}
+              className={styles.ringLink}
+            >
+              <span className={styles.ringAvatarWrap}>
+                <span className={styles.ringAvatarInner}>
+                  {stream.host.photoId ? (
+                    // oxlint-disable-next-line nextjs/no-img-element -- private Swipe photo through BFF route
+                    <img
+                      src={`/${locale}/swipe/img/${stream.host.photoId}`}
+                      alt={stream.host.nickname}
+                      className={`${styles.ringImg} ${blur ? styles.blurred : ''}`}
+                    />
+                  ) : (
+                    <span className={styles.ringInitial} aria-hidden="true">
+                      {stream.host.nickname.slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
                 </span>
-              )}
-              <span className={styles.ringTag}>{t('liveBadge')}</span>
-            </span>
-            <span className={styles.ringName}>{stream.host.nickname}</span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+                <span className={styles.ringTag}>{t('liveBadge')}</span>
+              </span>
+              <span className={styles.ringName}>{stream.host.nickname}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
