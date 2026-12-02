@@ -214,14 +214,20 @@ export const reportSchema = z
     photoId: z.uuid().optional(),
     matchId: z.uuid().optional(),
     flashId: z.uuid().optional(),
+    availabilityId: z.uuid().optional(),
     reason: reportReasonSchema,
     details: z.string().trim().max(1000).optional(),
-    /** Optional "Also block this person" for Flash reports; unticked by default. */
+    /** Optional "Also block this person" for Flash and Now reports; unticked by default. */
     block: z.boolean().optional(),
   })
   .refine(
-    (value) => (value.photoId ? 1 : 0) + (value.matchId ? 1 : 0) + (value.flashId ? 1 : 0) === 1,
-    { message: 'Report a photo, a match or a Flash, one of them' },
+    (value) =>
+      (value.photoId ? 1 : 0) +
+        (value.matchId ? 1 : 0) +
+        (value.flashId ? 1 : 0) +
+        (value.availabilityId ? 1 : 0) ===
+      1,
+    { message: 'Report a photo, a match, a Flash or a Now card, one of them' },
   );
 export type ReportInput = z.infer<typeof reportSchema>;
 

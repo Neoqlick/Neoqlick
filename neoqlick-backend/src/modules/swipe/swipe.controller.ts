@@ -565,6 +565,9 @@ export class SwipeController {
     if (body.flashId && !(await this.social.isOn('FLASH', user))) {
       throw new NotFoundException();
     }
+    if (body.availabilityId && !(await this.social.isOn('NOW', user))) {
+      throw new NotFoundException();
+    }
     return this.swipe.report(user.id, body);
   }
 

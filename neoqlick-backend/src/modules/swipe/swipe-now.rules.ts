@@ -12,6 +12,12 @@ export const NOW_MIN_PEOPLE = 5;
 export const NOW_LIST_MAX = 30;
 /** Starts a person can make in a day. */
 export const NOW_STARTS_PER_DAY = 3;
+/** Choices (interested or not) a person can record per availability. */
+export const NOW_CHOICES_MAX = 30;
+/** How long the Now safety advice card stays visible on a match created from Now. */
+export const NOW_SAFETY_MS = 48 * 60 * 60 * 1000;
+/** How long a reported Now card snapshot stays after the report is decided. */
+export const NOW_SNAPSHOT_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 export const NOW_LINE_MAX = 80;
 /**
  * People read per city and per request, by id: in a city with more on, the rest are not

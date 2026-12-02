@@ -663,9 +663,17 @@ export class SwipeRepository implements AdultAppStore {
    * The match of two people and `matchedAt` on both directions (rows made if missing, synthetic: no
    * real vote, left out of the numbers). Inside the pair's lock; `matchedAt` is never undone.
    */
-  private async insertMatch(tx: Db, a: string, b: string, now: Date): Promise<SwipeMatch> {
+  private async insertMatch(
+    tx: Db,
+    a: string,
+    b: string,
+    now: Date,
+    safetyUntil: Date | null = null,
+  ): Promise<SwipeMatch> {
     const [userAId, userBId] = a < b ? [a, b] : [b, a];
-    const match = await tx.swipeMatch.create({ data: { userAId, userBId, createdAt: now } });
+    const match = await tx.swipeMatch.create({
+      data: { userAId, userBId, createdAt: now, safetyUntil },
+    });
     for (const [voterId, ownerId] of [
       [a, b],
       [b, a],
@@ -792,12 +800,17 @@ export class SwipeRepository implements AdultAppStore {
   }
 
   /**
-   * Creates the match of two people; returns null when they already had one, one blocked the other
-   * or one of the accounts is gone. The pair's lock, then the accounts, and the block is read again
-   * inside, so a match never outlives a block, in any order of events. It does not look at
-   * `matchedAt`: the swipe vote does (an ended match is not made again by a vote), a later Now may.
+   * Creates or finds the match of two people; returns `{ match, created }` so concurrent callers
+   * (e.g. simultaneous Now interest) both get the match while only the creator sends notifications.
+   * Returns null when one blocked the other or one of the accounts is gone.
    */
-  async createMatch(a: string, b: string, now = new Date()): Promise<SwipeMatch | null> {
+  async createMatchWithMeta(
+    a: string,
+    b: string,
+    options: { now?: Date; safetyUntil?: Date | null } = {},
+  ): Promise<{ match: SwipeMatch; created: boolean } | null> {
+    const now = options.now ?? new Date();
+    const safetyUntil = options.safetyUntil ?? null;
     const [userAId, userBId] = a < b ? [a, b] : [b, a];
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -807,14 +820,28 @@ export class SwipeRepository implements AdultAppStore {
         const existing = await tx.swipeMatch.findUnique({
           where: { userAId_userBId: { userAId, userBId } },
         });
-        if (existing) return null;
-        return this.insertMatch(tx, a, b, now);
+        if (existing) return { match: existing, created: false };
+        const match = await this.insertMatch(tx, a, b, now, safetyUntil);
+        return { match, created: true };
       });
     } catch (error) {
-      // Only the unique violation (the same match made at the same moment) is not an error.
-      if (isUniqueViolation(error)) return null;
+      if (isUniqueViolation(error)) {
+        const existing = await this.prisma.swipeMatch?.findUnique({
+          where: { userAId_userBId: { userAId, userBId } },
+        });
+        return existing ? { match: existing, created: false } : null;
+      }
       throw error;
     }
+  }
+
+  /**
+   * Creates the match of two people; returns null when they already had one, one blocked the other
+   * or one of the accounts is gone.
+   */
+  async createMatch(a: string, b: string, now = new Date()): Promise<SwipeMatch | null> {
+    const result = await this.createMatchWithMeta(a, b, { now });
+    return result?.created ? result.match : null;
   }
 
   /** The people who blocked `userId` or whom they blocked (the matches with them are unusable). */
@@ -990,6 +1017,27 @@ export class SwipeRepository implements AdultAppStore {
     });
     await this.clearBetween(db, blockerId, blockedId);
     await this.clearFlashTies(db, blockerId, blockedId);
+    await this.clearNowTies(db, blockerId, blockedId);
+  }
+
+  /** Removes Now choices between the two people's availabilities in deterministic order. */
+  private async clearNowTies(db: Db, a: string, b: string): Promise<void> {
+    const rows = await db.swipeAvailability.findMany({
+      where: { userId: { in: [a, b] } },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    if (rows.length < 2) return;
+    const [first, second] = [rows[0]!.id, rows[1]!.id];
+    await db.$executeRaw`DELETE FROM swipe_now_choices
+      WHERE (viewer_availability_id, target_availability_id) IN (
+        SELECT viewer_availability_id, target_availability_id
+        FROM swipe_now_choices
+        WHERE (viewer_availability_id = ${first}::uuid AND target_availability_id = ${second}::uuid)
+           OR (viewer_availability_id = ${second}::uuid AND target_availability_id = ${first}::uuid)
+        ORDER BY viewer_availability_id ASC, target_availability_id ASC
+        FOR UPDATE
+      )`;
   }
 
   /**
@@ -1214,6 +1262,7 @@ export class SwipeRepository implements AdultAppStore {
       ['Removal requests', overview.openTakedowns],
       ['Hidden Flashes', overview.hiddenFlashes],
       ['Held Flashes', overview.heldFlashes],
+      ['Now lines', overview.unreviewedNowLines],
       ['Appeals', overview.openAppeals],
       ['Held cases', overview.openHeldCases],
     ];
@@ -1360,7 +1409,8 @@ export class SwipeRepository implements AdultAppStore {
 
   /** When the newest thing waiting for the team arrived (null: nothing waiting). */
   async newestPendingAt(): Promise<Date | null> {
-    const [report, takedown, flash, appeal, heldCase] = await Promise.all([
+    const now = new Date();
+    const [report, takedown, flash, appeal, heldCase, nowLine] = await Promise.all([
       this.prisma.swipeReport.findFirst({
         where: { status: 'OPEN' },
         orderBy: { createdAt: 'desc' },
@@ -1386,6 +1436,16 @@ export class SwipeRepository implements AdultAppStore {
         orderBy: { openedAt: 'desc' },
         select: { openedAt: true },
       }),
+      this.prisma.swipeAvailability.findFirst({
+        where: {
+          expiresAt: { gt: now },
+          hiddenAt: null,
+          reviewedAt: null,
+          line: { not: null },
+        },
+        orderBy: { startedAt: 'desc' },
+        select: { startedAt: true },
+      }),
     ]);
     const times = [
       report?.createdAt,
@@ -1393,6 +1453,7 @@ export class SwipeRepository implements AdultAppStore {
       flash?.createdAt,
       appeal?.createdAt,
       heldCase?.openedAt,
+      nowLine?.startedAt,
     ].filter((time): time is Date => !!time);
     return times.length ? new Date(Math.max(...times.map((time) => time.getTime()))) : null;
   }
@@ -1443,6 +1504,7 @@ export class SwipeRepository implements AdultAppStore {
       heldFlashes,
       openAppeals,
       openHeldCases,
+      unreviewedNowLines,
     ] = await Promise.all([
       this.prisma.swipeProfile.count(),
       // The account's verification: Swipe members who may upload…
@@ -1459,6 +1521,14 @@ export class SwipeRepository implements AdultAppStore {
       this.prisma.swipeFlash.count({ where: { status: 'HELD' } }),
       this.prisma.swipeAppeal.count({ where: { status: 'OPEN' } }),
       this.prisma.swipeHeldCase.count({ where: { decidedAt: null } }),
+      this.prisma.swipeAvailability.count({
+        where: {
+          expiresAt: { gt: now },
+          hiddenAt: null,
+          reviewedAt: null,
+          line: { not: null },
+        },
+      }),
     ]);
     const suspended = await this.prisma.swipeProfile.count({
       where: {
@@ -1481,6 +1551,7 @@ export class SwipeRepository implements AdultAppStore {
       heldFlashes,
       openAppeals,
       openHeldCases,
+      unreviewedNowLines,
     };
   }
 }

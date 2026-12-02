@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { AppConfigService } from '../../config/app-config.service.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
 import type { AddInviteInput, ImportCitiesInput } from './swipe-social.schemas.js';
 import {
@@ -222,7 +223,10 @@ export class SwipeSocialService {
   }
 
   /** The ids of the Now cities that let this caller in: the lower of the ceiling and the city's stage. */
-  async openNowCities(user: Pick<AuthUser, 'id' | 'role'>): Promise<string[]> {
+  async openNowCities(
+    user: Pick<AuthUser, 'id' | 'role'>,
+    tx?: Prisma.TransactionClient,
+  ): Promise<string[]> {
     if (this.isDisabled('NOW')) return [];
     const snapshot = await this.snapshot();
     const ceiling = this.effective('NOW', snapshot.stages.NOW);
@@ -233,7 +237,7 @@ export class SwipeSocialService {
     const admin = user.role === 'ADMIN';
     const invited =
       !admin && staged.some((city) => city.stage === 'INVITED')
-        ? (await this.repository.invitedTo(user.id)).includes('NOW')
+        ? (await this.repository.invitedTo(user.id, tx)).includes('NOW')
         : false;
     return staged
       .filter((city) => stageAllows(city.stage, { admin, invited }))
@@ -249,8 +253,12 @@ export class SwipeSocialService {
   }
 
   /** Whether Now is on in this city for this caller; a city that is off answers as if it did not exist. */
-  async nowCityOn(cityId: string, user: Pick<AuthUser, 'id' | 'role'>): Promise<boolean> {
-    return (await this.openNowCities(user)).includes(cityId);
+  async nowCityOn(
+    cityId: string,
+    user: Pick<AuthUser, 'id' | 'role'>,
+    tx?: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    return (await this.openNowCities(user, tx)).includes(cityId);
   }
 
   /** `social` of `GET /swipe/me`. */
