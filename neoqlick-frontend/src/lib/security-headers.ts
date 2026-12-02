@@ -1,5 +1,5 @@
 /**
- * Security headers of every host the website serves (architecture 6.4): the strict
+ * Security headers of every host the website serves: the strict
  * Content Security Policy with a nonce that `src/proxy.ts` sends, the previous policy kept while
  * the strict one is report-only, and the headers `next.config.ts` sends on every path. Pure
  * functions with relative imports only: `next.config.ts` imports this file too.
@@ -9,9 +9,9 @@
  */
 import { EXOCLICK_HOSTS } from './videochat-ads';
 
-/** Cloudflare Turnstile on sign-in and sign-up (architecture 4.3): its script, frame and checks. */
+/** Cloudflare Turnstile on sign-in and sign-up: its script, frame and checks. */
 export const TURNSTILE = 'https://challenges.cloudflare.com';
-/** OpenStreetMap's tile server: Cruising's map pictures (architecture 4.15). */
+/** OpenStreetMap's tile server: Cruising's map pictures. */
 export const OSM_TILES = 'https://tile.openstreetmap.org';
 /** Where Server Actions may send people off the site: nowhere (there are no payments). */
 export const FORM_TARGETS: readonly string[] = [];
@@ -20,11 +20,11 @@ export const CSP_REPORT_PATH = '/api/csp-report';
 /** The group name of `report-to` and `Reporting-Endpoints`. */
 export const CSP_REPORT_GROUP = 'csp';
 
-/** Apps whose pages show ExoClick's ad zones (architecture 4.7, 4.10). */
+/** Apps whose pages show ExoClick's ad zones. */
 export const ADS_APPS: readonly string[] = ['videochat', 'swipe'];
-/** Apps that make calls: camera, microphone and screen sharing (architecture 4.7). */
+/** Apps that make calls: camera, microphone and screen sharing. */
 export const CALL_APPS: readonly string[] = ['videochat'];
-/** The app whose map may locate the device (architecture 4.15). */
+/** The app whose map may locate the device. */
 export const LOCATING_APPS: readonly string[] = ['cruising'];
 
 export interface CspContext {

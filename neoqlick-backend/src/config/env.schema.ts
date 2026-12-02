@@ -30,7 +30,7 @@ const originList = (fallback: string) =>
         .filter((origin) => origin.length > 0),
     );
 
-/** The features of Swipe's social switch (architecture 6.2.1.9), as the env lists name them. */
+/** The features of Swipe's social switch, as the env lists name them. */
 export const SOCIAL_FEATURE_KEYS = ['flash', 'now'] as const;
 export type SocialFeatureKey = (typeof SOCIAL_FEATURE_KEYS)[number];
 
@@ -65,7 +65,7 @@ export const envSchema = z.object({
     .default('http://localhost:3000')
     .transform((value) => value.replace(/\/+$/, '')),
   /**
-   * The account host (single sign-on, decision 108), for links in emails. Unset: SITE_URL with
+   * The account host (single sign-on), for links in emails. Unset: SITE_URL with
    * `account.` before its host.
    */
   ACCOUNT_URL: optionalUrl,
@@ -73,8 +73,7 @@ export const envSchema = z.object({
   PUBLIC_API_URL: z.url().default('https://api.neoqlick.com/v1'),
   JWT_ACCESS_SECRET: z.string().min(32),
   /**
-   * Keys the hash of a deleted account's email after a serious 18+ suspension (architecture 4.16,
-   * decision 120). Unset: derived from JWT_ACCESS_SECRET. Changing it makes the stored hashes
+   * Keys the hash of a deleted account's email after a serious 18+ suspension. Unset: derived from JWT_ACCESS_SECRET. Changing it makes the stored hashes
    * match nothing.
    */
   ADULT_BAN_HASH_KEY: z.preprocess(
@@ -95,13 +94,13 @@ export const envSchema = z.object({
   TEAM_NOTIFY_TO: z.string().min(1).default('hello@neoqlick.com'),
   /** Folder for profile photos; relative paths resolve against the working directory. */
   UPLOADS_DIR: z.string().min(1).default('./uploads'),
-  /** Swipe's photos (architecture 4.10): private, never served by name, apart from UPLOADS_DIR. */
+  /** Swipe's photos: private, never served by name, apart from UPLOADS_DIR. */
   SWIPE_UPLOADS_DIR: z.string().min(1).default('./swipe-uploads'),
-  /** Cruising's photos and videos (architecture 4.15, phase 4): private, never served by name. */
+  /** Cruising's photos and videos (phase 4): private, never served by name. */
   CRUISING_UPLOADS_DIR: z.string().min(1).default('./cruising-uploads'),
-  /** Version of Cruising's rules, terms and privacy policy (architecture 4.15); a new value asks every member to accept again. */
+  /** Version of Cruising's rules, terms and privacy policy; a new value asks every member to accept again. */
   CRUISING_TERMS_VERSION: z.string().min(1).max(40).default('2026-11-30.1'),
-  /** Version of the account terms a sign-up accepts (architecture 4.18, Legal). */
+  /** Version of the account terms a sign-up accepts (Legal). */
   TERMS_VERSION: z.string().min(1).max(40).default('2026-11-30.1'),
   SEED_ADMIN_EMAIL: optionalString,
   SEED_ADMIN_PASSWORD: optionalString,
@@ -109,7 +108,7 @@ export const envSchema = z.object({
   /** Admins must have two-step verification on to use the admin API (production: true). */
   ADMIN_TWO_FACTOR_REQUIRED: booleanString,
   /**
-   * Passkeys' relying party (decision 104): a domain every host is under, so one passkey works on
+   * Passkeys' relying party: a domain every host is under, so one passkey works on
    * the account host and every app. Unset: `neoqlick.com` in production, `localhost` elsewhere.
    */
   WEBAUTHN_RP_ID: optionalString,
@@ -139,7 +138,7 @@ export const envSchema = z.object({
   DISK_LOW_GB: z.coerce.number().min(0).default(30),
   DISK_MIN_GB: z.coerce.number().min(0).default(15),
   /**
-   * Neoqlick's operator for its emails' footer (4.18, Legal): the trade name and the owner's data.
+   * Neoqlick's operator for its emails' footer (Legal): the trade name and the owner's data.
    * The legal pages render only when a holder name is set.
    */
   LEGAL_TRADE_NAME: optionalString,

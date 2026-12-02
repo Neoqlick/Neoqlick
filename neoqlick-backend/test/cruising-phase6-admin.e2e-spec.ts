@@ -34,8 +34,8 @@ function weekOf(stats: CruisingStats, start: string): CruisingStatsWeek {
 }
 
 /**
- * Cruising phase 6 (architecture 4.15): the admin statistics (decision 101) and the onboarding's
- * suggestions and tour state (decision 102).
+ * Cruising phase 6: the admin statistics and the onboarding's
+ * suggestions and tour state.
  */
 describe('Cruising phase 6: statistics and onboarding (e2e)', () => {
   let app: NestExpressApplication;
@@ -137,7 +137,7 @@ describe('Cruising phase 6: statistics and onboarding (e2e)', () => {
     await app?.close();
   });
 
-  // ---- Admin statistics (decision 101) -----------------------------------------------------------
+  // ---- Admin statistics -----------------------------------------------------------
 
   it('are only for the team', async () => {
     const someone = await member('Nosy');
@@ -294,7 +294,7 @@ describe('Cruising phase 6: statistics and onboarding (e2e)', () => {
     service.clearCache();
   });
 
-  // ---- Onboarding (decision 102) -----------------------------------------------------------------
+  // ---- Onboarding -----------------------------------------------------------------
 
   it('suggests the best LIVE spots of my country, up to 12', async () => {
     const newcomer = await member('Newcomer', { country: COUNTRY });

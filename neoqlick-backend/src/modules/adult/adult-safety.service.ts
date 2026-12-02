@@ -40,7 +40,7 @@ import {
 import { AdultVerificationService } from './adult-verification.service.js';
 import { lockAccounts, lockPair } from './pair-lock.js';
 
-/** What a refused entry says (decision 120): neutral, nothing about why. */
+/** What a refused entry says: neutral, nothing about why. */
 export const BANNED_ENTRY_MESSAGE =
   "This account can't use Neoqlick's 18+ apps; contact hello@neoqlick.com";
 
@@ -72,8 +72,8 @@ export interface SharedSuspensionState {
 }
 
 /**
- * Shared safety of the three 18+ apps (architecture 4.16, phase 1): blocks written into the three
- * block tables (decision 112), MINOR, NON_CONSENSUAL and ILLEGAL suspensions applied in the three
+ * Shared safety of the three 18+ apps (phase 1): blocks written into the three
+ * block tables, MINOR, NON_CONSENSUAL and ILLEGAL suspensions applied in the three
  * with the same end (114), and no coming back with a new account (120). The apps' tables are
  * reached through their repositories, in one transaction.
  */
@@ -117,7 +117,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     }
   }
 
-  // ---- Blocks (decision 112) ---------------------------------------------------------------------
+  // ---- Blocks ---------------------------------------------------------------------
 
   /**
    * Blocks `blockedId` for `blockerId` in the three apps at once, with each app's side effects, in
@@ -135,10 +135,10 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     if (blockerId === blockedId) throw new BadRequestException('You cannot block yourself');
     let gone = false;
     await this.repository.transaction(async (db) => {
-      // Excludes whatever creates a tie between the two at this instant (architecture 7).
+      // Excludes whatever creates a tie between the two at this instant.
       await lockPair(db, blockerId, blockedId);
       // The accounts' rows: a username change or a deletion in flight is over before the name is
-      // read, and none starts until the block is written (the one lock order of architecture 6.2.1.5).
+      // read, and none starts until the block is written (the one lock order).
       if (!(await lockAccounts(db, blockerId, blockedId))) {
         gone = true;
         return;
@@ -245,7 +245,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     }
   }
 
-  // ---- Shared suspensions (decision 114) ---------------------------------------------------------
+  // ---- Shared suspensions ---------------------------------------------------------
 
   /** The shared suspension in force for the account, if any. */
   async activeSuspension(userId: string, now = new Date()): Promise<AdultSuspension | null> {
@@ -307,7 +307,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     if (!user) throw new NotFoundException('Account not found');
     const until = suspensionEnd(input.duration, now);
     await this.repository.transaction(async (db) => {
-      // Lock the account row first (architecture 6.2.1.5) before touching app profiles/Flashes.
+      // Lock the account row first before touching app profiles/Flashes.
       if (!(await lockAccounts(db, userId, userId))) return;
       const replaced = await this.repository.liftSuspensions(db, userId, now, {
         liftedById: actor.id,
@@ -410,7 +410,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     );
   }
 
-  // ---- Entry and deleted accounts (decision 120) -------------------------------------------------
+  // ---- Entry and deleted accounts -------------------------------------------------
 
   /** Refuses entering an adult app with an email kept after a serious suspension. */
   async checkEntry(email: string, now = new Date()): Promise<void> {
@@ -420,8 +420,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
   }
 
   /**
-   * Returns a transactional callback for `deleteUserRecomputingRatings` (architecture 6.2.1.11,
-   * O1): detaches open serious cases and preserves Flash/Now reports inside the deletion's own
+   * Returns a transactional callback for `deleteUserRecomputingRatings`: detaches open serious cases and preserves Flash/Now reports inside the deletion's own
    * transaction so a failing cascade rolls them back atomically.
    */
   accountDeletionCallback(userId: string, now = new Date()): (db: Db) => Promise<void> {

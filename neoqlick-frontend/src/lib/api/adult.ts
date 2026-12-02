@@ -8,7 +8,7 @@ import type {
 import { apiFetch } from './client';
 import { isApiError } from './errors';
 
-/** The shared 18+ safety API (architecture 4.16, phase 1): `/adult/*` and `/admin/adult/*`. */
+/** The shared 18+ safety API (phase 1): `/adult/*` and `/admin/adult/*`. */
 
 export type AdultVerificationStatus = 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
 

@@ -78,7 +78,7 @@ export async function onboardAction(_previous: FormState, formData: FormData): P
   try {
     await onboardSwipe({ acceptTerms: true, consentSpecialData: true, termsVersion });
   } catch (error) {
-    // No age or no username yet (5.5): the account's completion page, then back here.
+    // No age or no username yet: the account's completion page, then back here.
     if (isAccountIncomplete(error)) redirectToCompletion(locale, 'swipe');
     const status = isApiError(error) ? error.status : 0;
     if (status === 403) return { status: 'error', message: entryRefusal(error, t) };
@@ -318,7 +318,7 @@ export async function movePhotoAction(
   return { status: 'success', message: t(album ? 'moved' : 'madePublic') };
 }
 
-/** Pins or unpins a LIVE private-album photo as a profile highlight (decision 39). */
+/** Pins or unpins a LIVE private-album photo as a profile highlight. */
 export async function highlightPhotoAction(
   locale: AppLocale,
   id: string,

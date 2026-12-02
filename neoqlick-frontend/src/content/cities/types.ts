@@ -1,7 +1,7 @@
 import type { AppLocale } from '@/i18n/routing';
 
 /**
- * The own text of a city page (architecture 6.3, "Own content for some cities"): written by hand,
+ * The own text of a city page ("Own content for some cities"): written by hand,
  * general and checkable, with no number in it (counts come from the data) and nothing about a
  * venue. A city is one file with its text in every language, so none can ship incomplete.
  */

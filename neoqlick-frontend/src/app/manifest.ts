@@ -7,8 +7,8 @@ import { webappForHost } from '@/lib/webapps';
 
 /**
  * The installable app's description. On the video chat's host it is the video chat (installs as
- * its own app on phones; architecture 4.7), on Swipe's host Swipe (4.10), on Cruising's host
- * Cruising (4.15), anywhere else Neoqlick's own.
+ * its own app on phones), on Swipe's host Swipe, on Cruising's host
+ * Cruising, anywhere else Neoqlick's own.
  */
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const incoming = await headers();

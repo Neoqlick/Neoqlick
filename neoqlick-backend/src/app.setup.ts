@@ -10,7 +10,7 @@ import { ErrorsService } from './modules/errors/errors.service.js';
 import { flashPrivateHeaders } from './modules/swipe/swipe-flash.headers.js';
 
 /**
- * The API's protective headers (architecture 6.4, decision 109). It answers JSON, so its policy
+ * The API's protective headers. It answers JSON, so its policy
  * allows nothing; the few routes that serve a page or a file other sites load set their own
  * (none today). Outside production no CSP, for Swagger UI.
  */
@@ -47,9 +47,9 @@ export function configureApp(app: NestExpressApplication): void {
   app.set('trust proxy', 1);
   app.use(helmet(securityHeaders(config.isProduction)));
   app.enableCors({ origin: config.corsOrigins, credentials: false });
-  // Every answer of Flash's member routes, the guards' too, is private (architecture 6.2.1.14).
+  // Every answer of Flash's member routes, the guards' too, is private.
   app.use(flashPrivateHeaders);
-  // Cruising's spot and testing-centre imports carry a file of up to 2 MB (decision 84), in JSON.
+  // Cruising's spot and testing-centre imports carry a file of up to 2 MB, in JSON.
   app.use(
     largeJsonBody(/^\/v1\/admin\/cruising\/(spots|health-centers)\/import$/, IMPORT_BODY_LIMIT),
   );

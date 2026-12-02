@@ -14,7 +14,7 @@ interface InstallPromptEvent extends Event {
 const noSubscribe = () => () => {};
 
 /**
- * "Install the app" (architecture 4.7): the browser's own prompt where it offers one, the Share →
+ * "Install the app": the browser's own prompt where it offers one, the Share →
  * Add to Home Screen steps on iPhone, nothing when already installed or not installable.
  */
 export function InstallApp({

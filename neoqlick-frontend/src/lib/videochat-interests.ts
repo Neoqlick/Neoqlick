@@ -1,4 +1,4 @@
-/** The video chat's profile interests (the API's fixed list; architecture 4.7). */
+/** The video chat's profile interests (the API's fixed list). */
 
 export const INTERESTS = [
   'chat',

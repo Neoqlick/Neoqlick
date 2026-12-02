@@ -9,7 +9,7 @@ const MAX_REPORTS = 5;
 let sent = 0;
 
 /**
- * Sends a browser error to Admin → Errors (architecture 4.11). Errors with a digest came from the
+ * Sends a browser error to Admin → Errors. Errors with a digest came from the
  * server, which reported them already; noise (extensions, ads, the network) is left out.
  */
 export function reportBrowserError(error: unknown): void {

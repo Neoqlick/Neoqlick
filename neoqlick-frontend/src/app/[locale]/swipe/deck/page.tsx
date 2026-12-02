@@ -31,7 +31,7 @@ export default async function SwipeDeckPage({ params }: PageProps) {
     getSwipeDeck(),
     // If the list fails, no nudge: better silent than telling someone with photos to add some.
     listMySwipePhotos().catch(() => null),
-    // Circles hide silently on error so the deck always stays usable (architecture 6.2.1.13).
+    // Circles hide silently on error so the deck always stays usable.
     flashOn ? listFlashCircles().catch(() => []) : Promise.resolve([]),
   ]);
 

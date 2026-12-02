@@ -17,7 +17,7 @@ const emptyData = () => ({
   cityCheckIns: [],
 });
 
-describe('CruisingStatsService (decision 101)', () => {
+describe('CruisingStatsService', () => {
   let repo: { weekly: ReturnType<typeof vi.fn> };
   let service: CruisingStatsService;
 
@@ -99,7 +99,7 @@ describe('CruisingStatsService (decision 101)', () => {
   });
 });
 
-describe('CruisingOnboardingService (decision 102)', () => {
+describe('CruisingOnboardingService', () => {
   const spot = {
     id: 'spot-1',
     slug: 'cove',

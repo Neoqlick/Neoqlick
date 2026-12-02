@@ -168,7 +168,7 @@ describe('Flash moderation, reports & takedowns (A7 & A8 e2e)', () => {
     const author = await h.member();
     const flash = await h.flash(author);
 
-    // Anonymous STOLEN takedown hides LIVE Flash (O3)
+    // Anonymous STOLEN takedown hides LIVE Flash
     const td = await request(h.server())
       .post('/v1/swipe/takedown')
       .send({

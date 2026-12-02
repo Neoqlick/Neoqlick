@@ -9,7 +9,7 @@ import { IS_PUBLIC_KEY } from './decorators/public.decorator.js';
 
 /**
  * Every public route that changes something (POST, PUT, PATCH, DELETE without a session) carries
- * its own `@Throttle` (decision 109): the global 100 a minute is a ceiling for reads, not a
+ * its own `@Throttle`: the global 100 a minute is a ceiling for reads, not a
  * limit for sign-ups and reports. Routes that must not be limited by IP are listed here with the
  * reason and their own protection (none today).
  */
@@ -114,7 +114,7 @@ async function allHandlers(): Promise<{ route: string; handler: object; controll
   return found;
 }
 
-describe('who a rate limit counts (architecture 11.1)', () => {
+describe('who a rate limit counts', () => {
   it('lets no route choose its own tracker or key: MemberThrottlerGuard decides', async () => {
     const handlers = await allHandlers();
     expect(handlers.length).toBeGreaterThan(100);

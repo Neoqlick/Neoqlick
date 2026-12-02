@@ -1,4 +1,4 @@
-# @HOST@ (architecture 4.18, 6.3): the website app serves its pages; /ws is the app's WebSocket
+# @HOST@: the website app serves its pages; /ws is the app's WebSocket
 # in the API (/v1/@APP@/ws). Rendered by deploy/setup-nginx.sh. HTTP only on purpose:
 # `certbot --nginx` adds the TLS listener and the redirect. Installed as
 # /etc/nginx/sites-available/@HOST@.conf.

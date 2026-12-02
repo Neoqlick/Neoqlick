@@ -7,8 +7,7 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 const production = process.env.NODE_ENV === 'production';
 
 /**
- * Every path. The Content Security Policy is the proxy's (it needs a nonce per response,
- * architecture 6.4); these are the rest, the same on every host but the Permissions-Policy of the
+ * Every path. The Content Security Policy is the proxy's (it needs a nonce per response); these are the rest, the same on every host but the Permissions-Policy of the
  * apps that make calls or locate the device.
  */
 const PAGES = '/:path*';
@@ -46,7 +45,7 @@ const nextConfig: NextConfig = {
         has: [{ type: 'host' as const, value: appHost(app) }],
         headers: securityHeaders(app, production),
       })),
-      // Flash viewer pages (architecture 10.8): never cached, never indexed, `strict-origin` so
+      // Flash viewer pages: never cached, never indexed, `strict-origin` so
       // Server Action POSTs still carry a real Origin header.
       ...['/:locale/swipe/flash/:path*', '/:locale/flash/:path*'].map((source) => ({
         source,
@@ -56,7 +55,7 @@ const nextConfig: NextConfig = {
           { key: 'X-Robots-Tag', value: 'noindex' },
         ],
       })),
-      // Flash file routes (architecture 10.8): never cached, never indexed, strict no-referrer.
+      // Flash file routes: never cached, never indexed, strict no-referrer.
       ...['/:locale/swipe/flash-file/:path*', '/:locale/flash-file/:path*'].map((source) => ({
         source,
         headers: [

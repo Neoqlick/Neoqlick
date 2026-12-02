@@ -1,5 +1,5 @@
 /**
- * Types from the API contract — docs/architecture.md, section 5 (v1).
+ * Types from the API contract — docs/architecture.md (v1).
  * Keep in sync with the backend; the HTTP API is the only contract between the two apps.
  */
 import type { Webapp } from '@/lib/webapps';
@@ -50,7 +50,7 @@ export type AdminUser = AuthUser & {
   apps: Webapp[];
   /** The web app it signed up from; null on neoqlick.com or created by the team. */
   signupApp: Webapp | null;
-  /** The account's year of birth (architecture 5.5); the API may leave it out. */
+  /** The account's year of birth; the API may leave it out. */
   birthYear?: number | null;
   createdAt: string;
 };

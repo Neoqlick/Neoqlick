@@ -241,7 +241,7 @@ async function hideLockedCopies(
 
 /**
  * Restores already-locked copies of `flash` (Flashes and photos) that were hidden by a group case
- * and have no other case holding them (6.2.1.2: the one rule of hiding and coming back).
+ * and have no other case holding them (the one rule of hiding and coming back).
  */
 async function restoreLockedCopies(
   tx: Db,
@@ -305,7 +305,7 @@ async function seriousCaseReason(tx: Db, flashId: string): Promise<SwipeReportRe
 }
 
 /**
- * Removes a Flash inside an already-locked group transaction (6.2.1.2 & 6.2.1.8).
+ * Removes a Flash inside an already-locked group transaction.
  * Serious reasons keep the file privately for 30 days; non-serious clear `storageKey` at once.
  */
 async function applyFlashRemoval(
@@ -379,7 +379,7 @@ export class SwipeFlashModRepository {
     return this.prisma.swipeFlash.findUnique({ where: { ref } });
   }
 
-  // ---- Member report & anonymous takedown (A7) ---------------------------------------------------
+  // ---- Member report & anonymous takedown ---------------------------------------------------
 
   /**
    * Member reports a Flash (`POST /swipe/reports { flashId }`):
@@ -545,7 +545,7 @@ export class SwipeFlashModRepository {
     });
   }
 
-  // ---- Settling Flash reports and takedowns (A8) -------------------------------------------------
+  // ---- Settling Flash reports and takedowns -------------------------------------------------
 
   /**
    * Decides an open report about a Flash (`DISMISSED` or `ACTIONED`) inside one transaction in
@@ -652,7 +652,7 @@ export class SwipeFlashModRepository {
         }
       } else {
         // ACTIONED without removing: a HIDDEN Flash is held by the team (no later dismiss auto-restores);
-        // a HELD Flash with no remaining open cases resets its 30-day term from this decision (6.2.1.2).
+        // a HELD Flash with no remaining open cases resets its 30-day term from this decision.
         if (flash.status === 'HIDDEN') {
           await tx.swipeFlash.update({
             where: { id: flash.id },
@@ -786,7 +786,7 @@ export class SwipeFlashModRepository {
     });
   }
 
-  // ---- Admin Flash queues & direct actions (A8) --------------------------------------------------
+  // ---- Admin Flash queues & direct actions --------------------------------------------------
 
   listAdminFlashes(status: 'new' | 'hidden' | 'held', now: Date) {
     const where: Prisma.SwipeFlashWhereInput =
@@ -1142,14 +1142,14 @@ export class SwipeFlashModRepository {
     return map;
   }
 
-  // ---- 90-day auto-expiry of undecided non-serious HELD Flash reports (A8, O8) -------------------
+  // ---- 90-day auto-expiry of undecided non-serious HELD Flash reports -------------------
 
   /**
    * Finds HELD Flashes (not preserved) that ended more than 90 days ago and have open non-serious
    * reports, marks those reports EXPIRED, and releases the Flash if no open case remains.
-   * Uses `FOR SHARE` on `swipe_profiles` and `FOR UPDATE SKIP LOCKED` on `swipe_flashes` (6.2.1.5
-   * job lock order) and isolates per-candidate errors so committed `removeKeys` are never lost.
-   * MINOR, NON_CONSENSUAL and ILLEGAL reports are NEVER auto-closed (O8).
+   * Uses `FOR SHARE` on `swipe_profiles` and `FOR UPDATE SKIP LOCKED` on `swipe_flashes` (job lock
+   * order) and isolates per-candidate errors so committed `removeKeys` are never lost.
+   * MINOR, NON_CONSENSUAL and ILLEGAL reports are NEVER auto-closed.
    */
   async expireOldNonSeriousHeldReports(
     now: Date,

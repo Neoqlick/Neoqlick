@@ -42,7 +42,7 @@ const pair = (a: Person, b: Person) =>
   (a.id < b.id ? [a.id, b.id] : [b.id, a.id]) as [string, string];
 
 /**
- * A block and a new tie between the same two people exclude each other (architecture 7): whatever
+ * A block and a new tie between the same two people exclude each other: whatever
  * the order of events, no match, conversation, album grant, like or message outlives a block.
  */
 describe('a block and a match at the same instant (e2e)', () => {

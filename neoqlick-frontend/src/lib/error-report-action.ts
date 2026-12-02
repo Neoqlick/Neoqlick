@@ -11,7 +11,7 @@ const browserErrorSchema = z.object({
 });
 
 /**
- * A visitor's browser hit an error no page handled (architecture 4.11): it goes to Admin → Errors
+ * A visitor's browser hit an error no page handled: it goes to Admin → Errors
  * through the BFF. Never throws, so a broken page can't break further for reporting.
  */
 export async function reportBrowserErrorAction(input: unknown): Promise<void> {

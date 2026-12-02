@@ -58,7 +58,7 @@ async function failure(
       values: kept(formData),
     };
   }
-  // The API's own checks of the account's data (architecture 5.5), on the fields they concern.
+  // The API's own checks of the account's data, on the fields they concern.
   const tv = await getTranslations({ locale, namespace: 'Validation' });
   const birth = fields ? birthDateRefusal(error) : null;
   if (birth) {

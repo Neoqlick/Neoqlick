@@ -17,8 +17,7 @@ const pick = (row: { nameAtBlock: string | null } | null) =>
 const start = async <T>(call: PromiseLike<T>): Promise<T> => call.then((res) => res);
 
 /**
- * The block from a Flash and what every block ends of the Flashes between two people (design
- * flash-v3, 3.5, 14 and 15): the routes with no switch, the name the block keeps, both directions
+ * The block from a Flash and what every block ends of the Flashes between two people: the routes with no switch, the name the block keeps, both directions
  * and both orders, the cleanup that is live in the three apps with Flash off, and its races.
  */
 describe('Flash: blocks (e2e)', () => {

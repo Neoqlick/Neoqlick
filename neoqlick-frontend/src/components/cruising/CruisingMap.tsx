@@ -13,7 +13,7 @@ function MapLoading() {
 // Leaflet reads `window`: the map is loaded in the browser only, and only on this page.
 const LeafletMap = dynamic(() => import('./LeafletMap'), { ssr: false, loading: MapLoading });
 
-/** /map's map (architecture 6.3): the Leaflet map, loaded on demand. */
+/** /map's map: the Leaflet map, loaded on demand. */
 export function CruisingMap(props: {
   endpoint: string;
   searchEndpoint: string;

@@ -42,7 +42,7 @@ import { winkAction } from '../../notifications-actions';
 type PageProps = { params: Promise<{ locale: string; nickname: string }> };
 
 /**
- * Members only: kept out of search results. The canonical is the short address (architecture 4.2),
+ * Members only: kept out of search results. The canonical is the short address,
  * which has no language and so no `hreflang`; a name that equals a page's address has none.
  */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -65,7 +65,7 @@ function Stars({ rating, label }: { rating: number; label: string }) {
 }
 
 /**
- * A member's profile (architecture 4.15, "Profile pages"), for members who have entered and chosen
+ * A member's profile ("Profile pages"), for members who have entered and chosen
  * a nickname themselves: the header, the action bar, then their photos, reviews, spots and meetups
  * under a sticky sub-nav.
  */

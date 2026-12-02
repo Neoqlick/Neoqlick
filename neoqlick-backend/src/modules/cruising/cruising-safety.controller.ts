@@ -160,7 +160,7 @@ export class CruisingSafetyController {
   }
 }
 
-/** The team's testing centres (decision 94). */
+/** The team's testing centres. */
 @ApiTags('admin: cruising')
 @ApiBearerAuth()
 @Roles('ADMIN')

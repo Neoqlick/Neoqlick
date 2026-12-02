@@ -74,7 +74,7 @@ const UNREAD_MAX_PAGES = 200;
 /** Check-ins are deleted once they expired this long ago, checked every hour. */
 const CHECK_IN_KEEP_MS = DAY_MS;
 const CLEANUP_EVERY_MS = 60 * 60 * 1000;
-/** What the notification centre calls each favourite alert (decision 98). */
+/** What the notification centre calls each favourite alert. */
 const CENTRE_KIND: Record<FavoriteAlertKind, NotificationKind> = {
   favorite: 'FAVORITE_ACTIVITY',
   meetup: 'MEETUP_PLANNED',
@@ -105,16 +105,16 @@ export interface CruisingMember {
   /** Phase 4: the "Verified" badge and the cover photo. */
   verified: boolean;
   coverId: string | null;
-  /** Phase 5 (decision 94): only when the member turned sexual health on and chose to show it. */
+  /** Phase 5: only when the member turned sexual health on and chose to show it. */
   health: { prepStatus: 'ON_PREP' | 'NOT_ON_PREP' | null; lastTestedMonth: string | null } | null;
-  /** Phase 5 (decision 93): the contributor badges and the counters they come from. */
+  /** Phase 5: the contributor badges and the counters they come from. */
   badges: ContributorBadge[];
   contributions: ContributorCounters;
-  /** Phase 6 (decision 97): I winked at them in the last day. */
+  /** Phase 6: I winked at them in the last day. */
   winked: boolean;
 }
 
-/** What a member gave the directory, shown on their profile (architecture 4.15, profile pages). */
+/** What a member gave the directory, shown on their profile (profile pages). */
 export interface CruisingMemberActivity {
   /** Their LIVE reviews of LIVE spots, newest first. */
   reviews: {
@@ -155,7 +155,7 @@ export interface CruisingMessageView {
 }
 
 /**
- * Cruising's members' network (architecture 4.15, phase 2): profiles, check-ins and who is here,
+ * Cruising's members' network (phase 2): profiles, check-ins and who is here,
  * conversations and messages, blocks. Its emails never carry a nickname, a spot or a message.
  */
 @Injectable()
@@ -279,13 +279,13 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     try {
       // Conversation starts older than a day no longer count toward the daily limit.
       await this.repository.deleteConversationStartsBefore(new Date(now.getTime() - DAY_MS));
-      // Nicknames left more than 14 days ago are free again and no longer count (decision 83).
+      // Nicknames left more than 14 days ago are free again and no longer count.
       await this.repository.deleteNicknameChangesBefore(new Date(now.getTime() - 14 * DAY_MS));
-      // Alerts only count for a day; they are kept two (decision 85).
+      // Alerts only count for a day; they are kept two.
       await this.repository.deleteAlertsBefore(new Date(now.getTime() - ALERT_KEEP_MS));
-      // Notifications, winks and visits after 30 days; 200 notifications a member (decision 98).
+      // Notifications, winks and visits after 30 days; 200 notifications a member.
       await this.notifications.cleanup(now);
-      // The busiest hours fade: each spot's weights × 0.98 once a day (decision 89).
+      // The busiest hours fade: each spot's weights × 0.98 once a day.
       await this.repository.decaySpotHours(
         new Date(now.getTime() - HOURS_DECAY_EVERY_MS),
         HOURS_DECAY,
@@ -342,7 +342,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     this.needNickname(me);
     const target = await this.visible(userId, nickname, now);
     const badges = await this.mediaRepository.badges([target.userId], now);
-    // A visit, when both turned visits on (decision 97).
+    // A visit, when both turned visits on.
     await this.winks.recordVisit(me, target, now);
     return {
       ...badgeFor(badges, target.userId, true),
@@ -432,7 +432,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
       throw new HttpException('You can check in 10 times a day', HttpStatus.TOO_MANY_REQUESTS);
     }
     const expiresAt = checkInEnd(input.hours, now);
-    // The busiest hours count it in the spot's local time (decision 89): only counters.
+    // The busiest hours count it in the spot's local time: only counters.
     const timeZone = spot.timeZone ?? spotTimeZone(Number(spot.lat), Number(spot.lng));
     const checkIn = await this.repository.createCheckIn(
       userId,
@@ -448,11 +448,11 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
   }
 
   /**
-   * Tells the members who saved `spotId` that someone is there, never who (decision 85): not the
+   * Tells the members who saved `spotId` that someone is there, never who: not the
    * person checking in, nobody blocked either way, no suspended member; at most once per member
    * and spot every 3 hours and 10 times a day, by push or, without a device, the daily email.
-   * Phase 5 tells them the same way about a meetup planned (`meetup`, decision 88) or a safety
-   * alert (`safety`, decision 91) there; `checkerId` is then the host or the poster.
+   * Phase 5 tells them the same way about a meetup planned (`meetup`) or a safety
+   * alert (`safety`) there; `checkerId` is then the host or the poster.
    * Returns how many were alerted.
    */
   async alertFavorites(
@@ -479,7 +479,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     }
     const pushEnabled = this.push.enabled;
     const alerts: { userId: string; spotId: string; channel: AlertChannel; createdAt: Date }[] = [];
-    // The notification centre hears of it within the same caps, whatever the channel (decision 98).
+    // The notification centre hears of it within the same caps, whatever the channel.
     const centre: string[] = [];
     const pushTo: { userId: string; locale: AccountLocale }[] = [];
     const emailTo: { email: string; locale: AccountLocale }[] = [];
@@ -555,7 +555,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
   }
 
   /**
-   * The LIVE spots of a box of the map with someone there now (phase 3, decision 86), counted like
+   * The LIVE spots of a box of the map with someone there now (phase 3), counted like
    * a spot's presence. Only for entered members: presence never leaves the members' area.
    */
   async active(
@@ -747,7 +747,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
 
   /**
    * My blocks, newest first, by nickname: the ones made in any of the 18+ apps of people with a
-   * Cruising nickname (`GET /adult/blocks` lists them all, architecture 4.16).
+   * Cruising nickname (`GET /adult/blocks` lists them all).
    */
   async blocks(userId: string): Promise<{ items: { nickname: string; createdAt: string }[] }> {
     await this.entered(userId);
@@ -759,7 +759,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     };
   }
 
-  /** Blocks a member both ways, in the three 18+ apps (decision 112). */
+  /** Blocks a member both ways, in the three 18+ apps. */
   async block(userId: string, nickname: string): Promise<void> {
     await this.entered(userId);
     const target = await this.repository.findProfileByNickname(nickname);
@@ -797,7 +797,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     }
   }
 
-  // ---- Favourites (phase 3, decision 85) ---------------------------------------------------------
+  // ---- Favourites (phase 3) ---------------------------------------------------------
 
   /** My favourites whose spot is LIVE, newest first, with how many are there now. */
   async favorites(userId: string, now = new Date()): Promise<{ items: CruisingFavoriteView[] }> {
@@ -836,7 +836,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     await this.repository.removeFavorite(userId, spotId);
   }
 
-  // ---- Notifications on this device (phase 3, decision 85) ---------------------------------------
+  // ---- Notifications on this device (phase 3) ---------------------------------------
 
   /** Stores this device's push subscription (up to 5 a member; the oldest goes). */
   async subscribePush(

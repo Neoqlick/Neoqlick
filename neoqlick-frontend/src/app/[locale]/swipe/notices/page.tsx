@@ -20,7 +20,7 @@ export async function generateMetadata({
 }
 
 /**
- * DSA moderation notices and appeals (architecture 6.2.1.13 & 10.8).
+ * DSA moderation notices and appeals.
  * Intentionally skips `SwipeGate` so suspended members and members on old terms can always read
  * their notices and appeal. Answers 404 for accounts that never entered Swipe.
  */

@@ -1,7 +1,7 @@
 import type { AppLocale } from '@/i18n/routing';
 
 /**
- * "Safety across Neoqlick's 18+ apps" (architecture 4.16): the section every 18+
+ * "Safety across Neoqlick's 18+ apps": the section every 18+
  * app's terms of use and privacy policy carry (Cruising in six languages; Swipe and Videochat in
  * English and Spanish). One source, so the three say the same thing. A lawyer should review it
  * (the architecture notes tying cross-app safety to the art. 9 consent at entry).

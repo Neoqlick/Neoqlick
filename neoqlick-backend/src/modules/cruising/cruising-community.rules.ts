@@ -1,13 +1,13 @@
 /**
- * Pure rules of Cruising's phase 5 (architecture 4.15): meetups (decision 88), trips (decision 90)
- * and safety alerts (decision 91). Times are UTC; a trip's days are calendar days (UTC).
+ * Pure rules of Cruising's phase 5: meetups, trips
+ * and safety alerts. Times are UTC; a trip's days are calendar days (UTC).
  */
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-// ---- Meetups (decision 88) -----------------------------------------------------------------------
+// ---- Meetups -----------------------------------------------------------------------
 
 /** A meetup starts at least this far ahead… */
 export const MEETUP_MIN_AHEAD_MS = 30 * MINUTE_MS;
@@ -55,7 +55,7 @@ export function meetupIsOver(endsAt: Date, now: Date): boolean {
   return endsAt.getTime() <= now.getTime();
 }
 
-// ---- Trips (decision 90) -------------------------------------------------------------------------
+// ---- Trips -------------------------------------------------------------------------
 
 /** A trip starts at most this many days from today… */
 export const TRIP_MAX_DAYS_AHEAD = 60;
@@ -105,7 +105,7 @@ export function tripsOverBefore(now: Date): Date {
   return utcDay(now);
 }
 
-// ---- Safety alerts (decision 91) -----------------------------------------------------------------
+// ---- Safety alerts -----------------------------------------------------------------
 
 export const SAFETY_KINDS = [
   'POLICE',

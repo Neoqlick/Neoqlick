@@ -2,7 +2,7 @@ import { env } from '@/lib/env';
 import { AVATAR_FILE } from '@/lib/avatar';
 
 /**
- * Serves profile photos at /avatar/<file> on every host (architecture 6, "One profile"). The files
+ * Serves profile photos at /avatar/<file> on every host ("One profile"). The files
  * live in the API; the browser never calls it (BFF), so this handler fetches them server-side.
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ file: string }> }) {

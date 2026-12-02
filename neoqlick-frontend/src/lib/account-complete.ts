@@ -7,7 +7,7 @@ import { webappUrl } from '@/lib/webapp-seo';
 import { WEBAPPS, type Webapp } from '@/lib/webapps';
 
 /**
- * The completion page (architecture 5.5): where an account that lacks its age or a username
+ * The completion page: where an account that lacks its age or a username
  * valid in every app fills them in, and where it goes back afterwards.
  */
 

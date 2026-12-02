@@ -1,4 +1,4 @@
-/** Pure rules of Now (architecture 6.2.1.1, Now rules 1 to 10, and 6.2.1.7). */
+/** Pure rules of Now (Now rules 1 to 10, and 6.2.1.7). */
 import type { ProfileChanges } from '../auth/profile-lock.js';
 
 export const NOW_INTENTIONS = ['CHAT', 'DRINK', 'WALK', 'DATE', 'FUN'] as const;
@@ -14,7 +14,7 @@ export const NOW_LIST_MAX = 30;
 export const NOW_STARTS_PER_DAY = 3;
 export const NOW_LINE_MAX = 80;
 /**
- * People read per city and per request, by id (6.2.1.7): in a city with more on, the rest are not
+ * People read per city and per request, by id: in a city with more on, the rest are not
  * read, so they are neither counted nor listed. The list shows the cards of the people it read.
  */
 export const NOW_CITY_READ_MAX = 5000;
@@ -84,7 +84,7 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((item) => b.includes(item));
 
 /**
- * Whether a request changes the value of a filter (Now rule 10). The account's gender, country and
+ * Whether a request changes the value of a filter. The account's gender, country and
  * year are compared with the account **and** with Swipe's mirror, which is what the list reads: the
  * same value passes only when both already hold it, so sending the account's value never changes
  * what the list sees while the person is on.

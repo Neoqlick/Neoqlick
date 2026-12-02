@@ -24,7 +24,7 @@ describe('Cruising phase 6 rules', () => {
     expect(NOTIFICATION_KINDS).toContain('ALBUM_SHARED');
   });
 
-  describe('winks (decision 97)', () => {
+  describe('winks', () => {
     it('sends one per pair a day, and 30 a day', () => {
       expect(winkOutcome(0, false)).toBe('send');
       expect(winkOutcome(WINKS_PER_DAY - 1, false)).toBe('send');
@@ -44,7 +44,7 @@ describe('Cruising phase 6 rules', () => {
     });
   });
 
-  describe('profile visits (decision 97)', () => {
+  describe('profile visits', () => {
     it('records a visit only when both turned visits on', () => {
       expect(recordsVisit(on('a'), on('b'))).toBe(true);
       expect(recordsVisit(off('a'), on('b'))).toBe(false);
@@ -61,7 +61,7 @@ describe('Cruising phase 6 rules', () => {
     });
   });
 
-  describe('the notification centre (decision 98)', () => {
+  describe('the notification centre', () => {
     it('folds messages per conversation, activity per spot, winks, and visits per day', () => {
       expect(notificationGroup('MESSAGE', { conversationId: 'c1' }, NOW)).toBe('message:c1');
       expect(notificationGroup('FAVORITE_ACTIVITY', { spotId: 's1' }, NOW)).toBe('favorite:s1');

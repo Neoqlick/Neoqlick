@@ -43,7 +43,7 @@ const spot = (countryCode: string) => ({
 
 const full = (username: string) => ({ birthDate: '1990-06-15', username });
 
-/** One profile for the three apps (architecture 5.5, decision 33). */
+/** One profile for the three apps. */
 describe('Shared profile (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;

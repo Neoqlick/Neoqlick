@@ -32,7 +32,7 @@ import { SwipeRepository } from './swipe.repository.js';
 import { SwipeService } from './swipe.service.js';
 import { FlashStorage, SwipeStorage } from './swipe.storage.js';
 
-/** Swipe at swipe.neoqlick.com (architecture 4.10). */
+/** Swipe at swipe.neoqlick.com. */
 @Module({
   imports: [AuthModule, AdultModule],
   controllers: [

@@ -1,5 +1,5 @@
 #!/bin/sh
-# One-off, for the server that was set up before Neoqlick split from every other project (decision 28):
+# One-off, for the server that was set up before Neoqlick split from every other project:
 # it replaces the secrets of /srv/neoqlick/.env that were copies or derivations of another project's,
 # and adds the settings of Neoqlick's own coturn and Umami. Run it as root, by the owner, BEFORE the
 # first deploy of the release that brought it (deploy/README.md, "Existing server: rotate the secrets"):

@@ -18,8 +18,8 @@ export interface CruisingSpotHours {
 }
 
 /**
- * Cruising phase 5 (architecture 4.15): a spot's busiest hours (decision 89) and helpful votes on
- * reviews (decision 93). Only for members who have entered.
+ * Cruising phase 5: a spot's busiest hours and helpful votes on
+ * reviews. Only for members who have entered.
  */
 @Injectable()
 export class CruisingInsightsService {

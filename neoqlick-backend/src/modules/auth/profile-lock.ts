@@ -16,7 +16,7 @@ export interface ProfileChanges {
 
 /**
  * Something that can refuse a change of the profile inside the transaction that writes it
- * (architecture 6.2.1.1, Now rule 10: no probing of filters). It takes its row locks after the
+ * (Now rule 10: no probing of filters). It takes its row locks after the
  * account row, in the order `users`, then `swipe_profiles`, then its own rows.
  */
 export interface ProfileLock {

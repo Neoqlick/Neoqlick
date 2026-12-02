@@ -11,7 +11,7 @@ import {
 import { apiFetch } from './client';
 
 /**
- * Cruising's phase 6 (architecture 4.15): the private album's grants and the city
+ * Cruising's phase 6: the private album's grants and the city
  * chat's rooms. Every call is for a signed-in member who entered; the API checks
  * it again.
  */

@@ -37,7 +37,7 @@ export type ApiFetchOptions = {
   forwardClientIp?: boolean;
   /** Fetch cache mode. Defaults to `no-store` for authenticated calls. */
   cache?: RequestCache;
-  /** ISR revalidation in seconds for public content (section 6.2: 300). */
+  /** ISR revalidation in seconds for public content (300). */
   revalidate?: number | false;
   /** `text` returns the body as a string instead of parsing JSON (e.g. CSV downloads). */
   responseType?: 'json' | 'text';

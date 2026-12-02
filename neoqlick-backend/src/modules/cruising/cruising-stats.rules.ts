@@ -1,11 +1,11 @@
 import type { Bbox } from './cruising.rules.js';
 
 /**
- * Cruising phase 6's pure rules (architecture 4.15): the admin statistics (decision 101) and the
- * onboarding's suggestions (decision 102).
+ * Cruising phase 6's pure rules: the admin statistics and the
+ * onboarding's suggestions.
  */
 
-// ---- Admin statistics (decision 101) -------------------------------------------------------------
+// ---- Admin statistics -------------------------------------------------------------
 
 /** Weeks, their bucketing and the 10-minute cache are shared with the admin overview. */
 export {
@@ -29,7 +29,7 @@ export function roundHours(value: number | null | undefined): number | null {
   return Math.round(Math.max(0, value) * 10) / 10;
 }
 
-// ---- Onboarding (decision 102) -------------------------------------------------------------------
+// ---- Onboarding -------------------------------------------------------------------
 
 /** Spots suggested at most. */
 export const SUGGESTIONS_LIMIT = 12;

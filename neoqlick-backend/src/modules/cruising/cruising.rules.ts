@@ -1,4 +1,4 @@
-/** Pure rules of Cruising (architecture 4.15): slugs, coordinates, the map's box, ratings, statuses. */
+/** Pure rules of Cruising: slugs, coordinates, the map's box, ratings, statuses. */
 import type { AccountLocale } from '../../common/schemas/common.schemas.js';
 import { RESERVED_USERNAMES } from '../auth/auth.schemas.js';
 import { CRUISING_COPY } from './copy/index.js';
@@ -73,7 +73,7 @@ function escapeLike(text: string): string {
 }
 
 /**
- * The `ILIKE` patterns of a search (decision 86): `contains` finds the text anywhere, `prefix` only
+ * The `ILIKE` patterns of a search: `contains` finds the text anywhere, `prefix` only
  * at the start (those come first). Spaces inside are collapsed to one.
  */
 export function searchPatterns(text: string): { contains: string; prefix: string } {
@@ -240,7 +240,7 @@ export function contactStillBlocked(
 
 export { isUniqueViolation } from '../../common/unique-violation.js';
 
-// ---- Favourites and alerts (phase 3, decision 85) ----------------------------------------------
+// ---- Favourites and alerts (phase 3) ----------------------------------------------
 
 /** Favourites a member can save. */
 export const MAX_FAVORITES = 100;
@@ -273,8 +273,8 @@ export interface AlertCandidate {
 export type RecentAlert = { spotId: string; channel: AlertChannel; createdAt: Date };
 
 /**
- * Whether the caps let a member hear about `spotId` now (decision 85): never twice for the same
- * spot within 3 hours, never more than 10 a day. The notification centre (decision 98) follows
+ * Whether the caps let a member hear about `spotId` now: never twice for the same
+ * spot within 3 hours, never more than 10 a day. The notification centre follows
  * them too, whatever the channel.
  */
 export function alertAllowed(spotId: string, recent: readonly RecentAlert[], now: Date): boolean {
@@ -286,7 +286,7 @@ export function alertAllowed(spotId: string, recent: readonly RecentAlert[], now
 }
 
 /**
- * How a member is alerted that someone is at `spotId` (decision 85), or null: never twice for the
+ * How a member is alerted that someone is at `spotId`, or null: never twice for the
  * same spot within 3 hours, never more than 10 a day; by push when they have a device subscribed
  * (and favourite alerts on), else by email when they asked for it, at most one email a day.
  */
@@ -307,12 +307,12 @@ export function alertChannel(
 /**
  * What a notification is about: someone at a favourite spot, a new message, and in phase 5 a
  * meetup planned or a safety alert at a favourite spot, or a meetup the member joined cancelled;
- * in phase 6 a private album shared with the member (decision 99).
+ * in phase 6 a private album shared with the member.
  */
 export type PushKind =
   'favorite' | 'message' | 'meetup' | 'safety' | 'meetup-cancelled' | 'album' | 'wink';
 
-/** The kinds that tell the members who saved a spot (decision 85's channels and caps). */
+/** The kinds that tell the members who saved a spot ('s channels and caps). */
 export type FavoriteAlertKind = 'favorite' | 'meetup' | 'safety';
 
 const PUSH_PATH: Record<PushKind, string> = {
@@ -341,7 +341,7 @@ export function pushPayload(
   };
 }
 
-// ---- Seeding the directory (decision 84) ---------------------------------------------------------
+// ---- Seeding the directory ---------------------------------------------------------
 
 /** Lower-case, no accents, single spaces: how type labels are compared. */
 function fold(value: string): string {
@@ -386,7 +386,7 @@ export interface ImportedFields {
   city: unknown;
   description: unknown;
   bestTimes: unknown;
-  /** Phase 5 (decision 92). */
+  /** Phase 5. */
   tags: unknown;
   openingHours: unknown;
   tips: unknown;
@@ -407,7 +407,7 @@ export type ImportedRow = ImportedRowOf<ImportedFields>;
 export type ImportParse = ImportParseOf<ImportedFields>;
 
 /**
- * What a kind of import reads (decision 84; phase 5 adds the testing centres): its columns (two of
+ * What a kind of import reads (phase 5 adds the testing centres): its columns (two of
  * them `lat` and `lng`, from the geometry in GeoJSON), the ones a CSV header must name, and how a
  * row's values become fields, alike for CSV and GeoJSON.
  */
@@ -643,7 +643,7 @@ export function parseSpotsGeojson(text: string): ImportParse {
   return parseImportGeojson(text, SPOT_IMPORT);
 }
 
-/** A testing centre's fields as a file gives them (phase 5, decision 94). */
+/** A testing centre's fields as a file gives them (phase 5). */
 export interface ImportedHealthFields {
   name: unknown;
   address: unknown;
@@ -748,12 +748,12 @@ export function boxAround(point: GeoPoint, meters: number): Bbox {
   };
 }
 
-/** Two spots of the same type this close are the same place (decision 84). */
+/** Two spots of the same type this close are the same place. */
 export const DUPLICATE_METERS = 100;
 
 /**
  * Venues: on a gay street several bars or saunas stand within 100 m of each other, so for these
- * types two spots are the same place only when their names match too (decision 31).
+ * types two spots are the same place only when their names match too.
  */
 const VENUE_TYPES: ReadonlySet<string> = new Set(['SAUNA', 'BAR_CLUB', 'CINEMA']);
 

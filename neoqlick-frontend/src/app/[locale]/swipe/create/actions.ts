@@ -23,7 +23,7 @@ function refresh(locale: AppLocale): void {
  * Publishes a Flash (POST /swipe/flashes) from the form. It also runs without JavaScript: the
  * checks are repeated here, and what the person chose comes back on a refusal (the photo cannot).
  * Each refusal of the API has its own text; a 409 for an account without username or age takes the
- * person to complete it (architecture 5.5).
+ * person to complete it.
  */
 export async function publishFlashAction(
   locale: AppLocale,

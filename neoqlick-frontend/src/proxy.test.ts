@@ -133,7 +133,7 @@ describe('proxy: the admin host', () => {
   });
 });
 
-describe('proxy: Content Security Policy (architecture 6.4)', () => {
+describe('proxy: Content Security Policy', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   function page(host: string, path: string, headers: Record<string, string> = {}) {
@@ -217,7 +217,7 @@ describe('proxy: Content Security Policy (architecture 6.4)', () => {
   });
 });
 
-describe("proxy: a member's profile is at <app host>/<username> (architecture 4.2)", () => {
+describe("proxy: a member's profile is at <app host>/<username>", () => {
   const cruising = 'cruising.neoqlick.com';
   const rewrite = (response: Response) => response.headers.get('x-middleware-rewrite');
 

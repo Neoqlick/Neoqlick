@@ -29,7 +29,7 @@ function linkToken(message: MailMessage, which: 'invite' | 'stop'): string {
   return token;
 }
 
-/** Cruising phase 5 (architecture 4.15): "Check on me" (decision 95) and sexual health (94). */
+/** Cruising: "Check on me" and sexual health. */
 describe('Cruising safety and health (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;

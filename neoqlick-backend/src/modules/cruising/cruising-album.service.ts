@@ -22,7 +22,7 @@ export interface AlbumGrantView {
 }
 
 /**
- * The private album shared per person (architecture 4.15, phase 6, decision 99): from a
+ * The private album shared per person (phase 6): from a
  * conversation, a member shares their private album with the other person and can revoke it at any
  * time; a block or leaving the conversation revokes it (CruisingRepository does that with them).
  */
@@ -124,7 +124,7 @@ export class CruisingAlbumService implements OnApplicationShutdown {
   }
 
   /**
-   * Tells the grantee: an entry in the notification centre (decision 98, opening the conversation)
+   * Tells the grantee: an entry in the notification centre (opening the conversation)
    * and "Someone shared their private album with you" on their devices (no name).
    */
   private async notifyGrantee(granteeId: string, conversationId: string, now: Date): Promise<void> {

@@ -24,7 +24,7 @@ export const SWIPE_TERMS_VERSION = '2026-12-01.2';
 
 /**
  * The first version of the rules that say the age and the country are shown on cards and profile
- * pages (6.2). A person who accepted an older one never agreed to it: both are hidden for them. A
+ * pages. A person who accepted an older one never agreed to it: both are hidden for them. A
  * constant of its own: a later version of the rules does not move it.
  */
 export const AGE_SHOWN_SINCE = '2026-12-01.2';
@@ -37,10 +37,10 @@ export const MAX_ALBUM_PHOTOS = 5;
 export const UPLOADS_PER_DAY = 10;
 /** Reports per account and day. */
 export const REPORTS_PER_DAY = 20;
-/** Profile pages a member may open per minute and per day (6.2: against going through names). */
+/** Profile pages a member may open per minute and per day (against going through names). */
 export const PEOPLE_PER_MINUTE = 30;
 export const PEOPLE_PER_DAY = 300;
-/** Names a member may look up that find nobody, per day: the one count that is kept (6.2). */
+/** Names a member may look up that find nobody, per day: the one count that is kept. */
 export const PROFILE_MISSES_PER_DAY = 20;
 /** Largest upload accepted, in bytes. The website sends them smaller (about 1 MB). */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -52,7 +52,7 @@ export const TRANSCRIPT_LINES = 30;
 export const SUPER_LIKES_PER_DAY = 3;
 /** A vote can be undone this long after it was made (and only when it made no match). */
 export const UNDO_WINDOW_MS = 10 * 60 * 1000;
-/** A pass brings the person back to the deck after this long (architecture 6.2). */
+/** A pass brings the person back to the deck after this long. */
 export const PASS_RETURNS_MS = 30 * 24 * 60 * 60 * 1000;
 /** Photos shown on a card: a person never has more public ones (MAX_PHOTOS). */
 export const CARD_PHOTOS = 10;
@@ -86,7 +86,7 @@ export const onboardingSchema = z.object({
   acceptTerms: z.literal(true),
   /**
    * Explicit consent to special category data (sex life and sexual orientation, GDPR art. 9.2.a),
-   * which names the safety measures shared by Neoqlick's 18+ apps (architecture 4.16).
+   * which names the safety measures shared by Neoqlick's 18+ apps.
    */
   consentSpecialData: z.literal(true),
   termsVersion: z.string().min(1).max(40),
@@ -121,7 +121,7 @@ export const profileSchema = z.object({
 export type SwipeProfileInput = z.infer<typeof profileSchema>;
 
 /**
- * `PATCH /swipe/profile` (6.2): one section of the profile, additive. Every field is optional and
+ * `PATCH /swipe/profile`: one section of the profile, additive. Every field is optional and
  * has no default: absent is unchanged, `null` clears only the sentence. Gender, country, username
  * and age are the account's, so they are not here: an unknown field is a 400.
  */
@@ -183,7 +183,7 @@ export type UploadFields = z.infer<typeof uploadFieldsSchema>;
 export const photoUpdateSchema = z
   .object({
     album: z.boolean().optional(),
-    /** Pin/unpin a LIVE album photo as a highlight (Destacada, decision 39). */
+    /** Pin/unpin a LIVE album photo as a highlight (Destacada). */
     highlight: z.boolean().optional(),
   })
   .refine((v) => v.album !== undefined || v.highlight !== undefined, {
@@ -199,7 +199,7 @@ export const voteSchema = z.object({
 });
 export type VoteInput = z.infer<typeof voteSchema>;
 
-/** `flashId`: the partner's Flash this message answers (design flash-v3, 3.3); absent for any other. */
+/** `flashId`: the partner's Flash this message answers; absent for any other. */
 export const messageSchema = z.object({
   text: z.string().trim().min(1).max(1000),
   flashId: z.uuid().optional(),
@@ -216,7 +216,7 @@ export const reportSchema = z
     flashId: z.uuid().optional(),
     reason: reportReasonSchema,
     details: z.string().trim().max(1000).optional(),
-    /** Optional "Also block this person" for Flash reports (6.2.1.1 rule 11); unticked by default. */
+    /** Optional "Also block this person" for Flash reports; unticked by default. */
     block: z.boolean().optional(),
   })
   .refine(
@@ -303,7 +303,7 @@ export const reportActionSchema = z.object({
   blockImage: z.boolean().default(false),
   /** Suspends the reported person; null: no suspension. */
   suspend: z.enum(SUSPENSION_DURATIONS).nullable().default(null),
-  /** The suspension's category; the report's reason when left out (architecture 4.16). */
+  /** The suspension's category; the report's reason when left out. */
   category: z.enum(SUSPENSION_CATEGORIES).optional(),
 });
 export type ReportActionInput = z.infer<typeof reportActionSchema>;
@@ -323,7 +323,7 @@ export type TakedownDecision = z.infer<typeof takedownDecisionSchema>;
 export const suspendUserSchema = z.object({
   reason: z.string().trim().min(1).max(500),
   duration: z.enum(SUSPENSION_DURATIONS),
-  /** Required (decision 114): MINOR, NON_CONSENSUAL and ILLEGAL apply in the three 18+ apps. */
+  /** Required: MINOR, NON_CONSENSUAL and ILLEGAL apply in the three 18+ apps. */
   category: z.enum(SUSPENSION_CATEGORIES),
 });
 export type SuspendUserInput = z.infer<typeof suspendUserSchema>;

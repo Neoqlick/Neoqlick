@@ -1151,7 +1151,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       };
       const rows: Record<string, Awaited<ReturnType<typeof flash>>> = {};
       for (const [name, who] of Object.entries(cases)) rows[name] = await flash(who);
-      // Losing the badge ends nothing (R4): never had one, or withdrawn after the Flash.
+      // Losing the badge ends nothing: never had one, or withdrawn after the Flash.
       const unverified = await flash(await member({ verified: false }));
       const withdrawn = await member();
       const lateBadge = await flash(withdrawn);
@@ -1161,7 +1161,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       });
       const suspended = await flash(await member({ suspended: true }));
       const good = await flash(await member());
-      // A new version of the terms ends no Flash (decision 37): the person accepts it when they come back.
+      // A new version of the terms ends no Flash: the person accepts it when they come back.
       const oldTerms = await flash(await member({ terms: 'old' }));
       const reporter = await member();
       const reportedOwner = await member({ nickname: false });
@@ -1185,7 +1185,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       }
     });
 
-    it('a new version of the terms is no lost standing, in the candidates or under the lock (decision 37)', async () => {
+    it('a new version of the terms is no lost standing, in the candidates or under the lock', async () => {
       const ana = await member({ terms: 'old' });
       const row = await flash(ana);
       const repository = app.get(SwipeFlashLifeRepository);
@@ -1363,7 +1363,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       }
       const other = secondInstance();
       const reported = new Set<string>();
-      /** What a report does (6.2.1.5): lock the Flash, read it, insert only if it still has a file. */
+      /** What a report does: lock the Flash, read it, insert only if it still has a file. */
       const report = (id: string, reporter: Person) =>
         prisma.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT id FROM swipe_flashes WHERE id = ${id}::uuid FOR UPDATE`;
@@ -1413,7 +1413,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       const hasProfile = new Promise<void>((resolve) => {
         started = resolve;
       });
-      // A suspension's order (6.2.1.8): the profile is changed, then the Flash is read and changed.
+      // A suspension's order: the profile is changed, then the Flash is read and changed.
       const suspending = prisma.$transaction(
         async (tx) => {
           await tx.swipeProfile.update({

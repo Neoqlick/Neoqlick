@@ -38,7 +38,7 @@ import { apiFetch } from './client';
 import { isApiError } from './errors';
 import type { Paginated } from './types';
 
-/** Cruising (architecture 4.15). Shapes mirror section 5's "Shapes" and the API's cruising module. */
+/** Cruising. Shapes mirror's "Shapes" and the API's cruising module. */
 
 /** A member as named in a list or a chat: the badge and the cover photo (phase 4). */
 export type CruisingMemberRef = { nickname: string; verified: boolean; coverId: string | null };
@@ -112,7 +112,7 @@ export type CruisingStatus = {
   pushPublicKey: string | null;
   /** Phase 6: the onboarding tour was finished or skipped. */
   onboardingDone?: boolean;
-  /** Decision 103: the account's language (Cruising's emails and push texts). */
+  /** the account's language (Cruising's emails and push texts). */
   locale?: AppLocale;
   /** Phase 2; null until a nickname is set. */
   profile: {
@@ -356,7 +356,7 @@ export function updateCruisingProfile(input: {
   /** Phase 3: push alerts for favourites and the daily email about them. */
   favoriteAlerts?: boolean;
   favoriteEmails?: boolean;
-  /** Phase 2. The name is the account's username (architecture 5.5): not sent from here. */
+  /** Phase 2. The name is the account's username: not sent from here. */
   bio?: string;
   country?: string | null;
   lookingFor?: CruisingLookingFor[];
@@ -496,7 +496,7 @@ export async function getCruisingMember(nickname: string): Promise<CruisingMembe
   }
 }
 
-/** What a member gave the directory, for their profile's tabs (architecture 4.15, profile pages). */
+/** What a member gave the directory, for their profile's tabs (profile pages). */
 export type CruisingMemberActivity = {
   /** Their LIVE reviews of LIVE spots, newest first (up to 20). */
   reviews: {
@@ -734,7 +734,7 @@ export type AdminCruisingReport = {
         userId?: string;
         reports?: number;
         verified?: boolean;
-        /** Reported in other 18+ apps too (architecture 4.16). */
+        /** Reported in other 18+ apps too. */
         alsoReported?: AlsoReportedData;
         /** Phase 6: when the person's mute from the city rooms ends (null: not muted or for good). */
         roomMutedUntil?: string | null;

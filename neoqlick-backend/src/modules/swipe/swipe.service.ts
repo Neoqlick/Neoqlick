@@ -100,7 +100,7 @@ function photoConflict(
   return new ConflictException({ detail, code });
 }
 
-/** The one 409 of a reply to a Flash that cannot be sent, whatever the cause (design flash-v3, 3.3). */
+/** The one 409 of a reply to a Flash that cannot be sent, whatever the cause. */
 function flashUnavailable(): ConflictException {
   return new ConflictException({
     message: 'That Flash is not available any more',
@@ -194,7 +194,7 @@ export interface SwipeStatus {
     note: string | null;
     hasPhoto: boolean;
   };
-  /** May upload photos: entered, not suspended, with a nickname. Never the verification (decision 37). */
+  /** May upload photos: entered, not suspended, with a nickname. Never the verification. */
   canUpload: boolean;
   /** "Love" left today. */
   superLikesLeft: number;
@@ -210,7 +210,7 @@ export interface MyPhotoView {
   height: number;
   /** In the private album: only matches see it. */
   inAlbum: boolean;
-  /** Pinned as a highlight (Destacada) on the profile page (decision 39). */
+  /** Pinned as a highlight (Destacada) on the profile page. */
   highlight: boolean;
   createdAt: string;
 }
@@ -257,7 +257,7 @@ export interface CardView {
 }
 
 /**
- * A person's page (6.2): what the card says plus the match to talk in. Never their id, what they
+ * A person's page: what the card says plus the match to talk in. Never their id, what they
  * look for, when they were last seen, a position or anything of the other apps. `mine` only on the
  * member's own page.
  */
@@ -274,7 +274,7 @@ export interface PersonView {
   canVote: boolean;
   matchId: string | null;
   photos: CardPhoto[];
-  /** Highlighted album photos (Destacadas) shown on the profile page (decision 39). */
+  /** Highlighted album photos (Destacadas) shown on the profile page. */
   highlights: CardPhoto[];
   mine?: true;
 }
@@ -371,7 +371,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     }, CLEANUP_FIRST_MS).unref();
     this.timers.push(
       first,
-      // The team's digest is the one of the three 18+ apps (AdultAdminService, architecture 4.16).
+      // The team's digest is the one of the three 18+ apps (AdultAdminService).
       setInterval(() => void this.emailUnread(), UNREAD_EVERY_MS).unref(),
     );
   }
@@ -487,7 +487,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
   /**
    * The kept photos whose 30 days are over: their files go and the rows become REJECTED, kept with
-   * their hash (architecture 6.2). Each under its own locks.
+   * their hash. Each under its own locks.
    */
   async purgeKeptPhotos(now = new Date()): Promise<number> {
     try {
@@ -529,7 +529,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   async clearUploadCounters(now = new Date()): Promise<number> {
     try {
       const before = new Date(now.getTime() - DAY_MS);
-      // The profile lookups that found nobody are a counter of the same kind (6.2).
+      // The profile lookups that found nobody are a counter of the same kind.
       return (
         (await this.photoStore.clearOldUploadCounters(before)) +
         (await this.repository.clearOldMisses(before))
@@ -577,10 +577,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     now: Date,
   ): Promise<SwipeStatus> {
     const onboarded = !!profile && profile.termsVersion === SWIPE_TERMS_VERSION;
-    // A shared suspension (architecture 4.16) counts even before the person entered Swipe.
+    // A shared suspension counts even before the person entered Swipe.
     const shared = isSuspended(profile, now) ? null : await this.safety.sharedState(userId, now);
     const suspended = isSuspended(profile, now) || !!shared;
-    // The account's one verification for the three 18+ apps (decision 113).
+    // The account's one verification for the three 18+ apps.
     const verification = await this.verification.view(userId);
     return {
       onboarded,
@@ -622,18 +622,18 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     };
   }
 
-  /** Records the accepted rules; the age and the name come from the account (architecture 5.5). */
+  /** Records the accepted rules; the age and the name come from the account. */
   async onboard(userId: string, input: OnboardingInput, now = new Date()): Promise<SwipeStatus> {
     if (input.termsVersion !== SWIPE_TERMS_VERSION) {
       throw new ConflictException('The rules changed: read them again');
     }
-    // The age and the name come from the account (architecture 5.5).
+    // The age and the name come from the account.
     const entry = await this.accounts.forEntry(userId);
     const user = await this.repository.findUser(userId);
-    // An email kept after a serious suspension can't enter (decision 120).
+    // An email kept after a serious suspension can't enter.
     if (user) await this.safety.checkEntry(user.email, now);
     await this.repository.saveOnboarding(userId, SWIPE_TERMS_VERSION, entry, now);
-    // A shared suspension in force applies here too, from the first visit (decision 114).
+    // A shared suspension in force applies here too, from the first visit.
     await this.safety.reapply(userId, now, ['SWIPE']);
     return this.status(userId, now);
   }
@@ -664,7 +664,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       input.ageMin <= input.ageMax ? [input.ageMin, input.ageMax] : [input.ageMax, input.ageMin];
     // Gender and country belong to the account: they go to it and to every app profile.
     await this.accounts.saveShared(userId, { gender: input.gender, country: input.country });
-    // Under the lock of Now's filters (6.2.1.1 rule 10): 409 `NOW_ACTIVE` while a change is refused.
+    // Under the lock of Now's filters: 409 `NOW_ACTIVE` while a change is refused.
     const profile = await this.nowService.updateProfileGuarded(userId, {
       seeking: input.seeking,
       interests: input.interests,
@@ -682,7 +682,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   /**
-   * `PATCH /swipe/profile` (6.2): one section, additive. The gate, the rules between fields and
+   * `PATCH /swipe/profile`: one section, additive. The gate, the rules between fields and
    * Now's lock (with the values the person ends with, also while Now is off) all run on the row
    * read under its lock, in the transaction that writes only what changes.
    */
@@ -725,7 +725,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   /**
-   * The verification photo, now the account's one for the three 18+ apps (architecture 4.16):
+   * The verification photo, now the account's one for the three 18+ apps:
    * `POST /swipe/verification` answers like `POST /adult/verification` for one release.
    */
   async uploadVerification(
@@ -888,7 +888,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   /**
    * Deletes one of my photos. One with nothing against it goes at once with its file; a hidden or
    * rejected one, or one with an open case, is kept for the team (never shown again), until the case
-   * is decided and at most 30 days (architecture 6.2).
+   * is decided and at most 30 days.
    */
   async deletePhoto(userId: string, photoId: string, now = new Date()): Promise<void> {
     const result = await this.photoStore.deletePhoto(userId, photoId, now);
@@ -924,7 +924,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     return this.openFile(photo.storageKey);
   }
 
-  /** My verification photo while it waits (the account's one, architecture 4.16). */
+  /** My verification photo while it waits (the account's one). */
   verificationFile(userId: string): Promise<PhotoFile> {
     return this.verification.myFile(userId);
   }
@@ -971,7 +971,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       bio: person.swipeProfile?.bio ?? null,
       verified: person.adultVerification?.status === 'APPROVED',
       lovesYou,
-      // Only for a person who accepted the rules that say it is shown (6.2).
+      // Only for a person who accepted the rules that say it is shown.
       age: showsAgeAndCountry(person.swipeProfile?.termsVersion)
         ? ageFromYear(person.swipeProfile?.birthYear, now)
         : null,
@@ -982,7 +982,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   /**
-   * A person's page by their name (6.2). The viewer's gate comes first and the name is not looked
+   * A person's page by their name. The viewer's gate comes first and the name is not looked
    * up before it. Every no (no such name, an old or held one, deleted, inactive, suspended, blocked
    * either way, never entered, nothing live to show and no match, reported either way) is one 404
    * with one body, after the same reads; each one is counted against the member's 20 a day, and
@@ -1266,7 +1266,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   /**
-   * Sends a message. With `reply` it answers the partner's Flash (design flash-v3, 3.3): the same
+   * Sends a message. With `reply` it answers the partner's Flash: the same
    * checks as any message first (the gate, the match and the block: 404 as today, the chat's safety
    * rule: 400), then one 409 `FLASH_UNAVAILABLE` for every other way the Flash can fail the person
    * (it is closed to them, it is not the partner's, it ended, is hidden, held, removed or reported by
@@ -1330,7 +1330,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   /** Blocks the other person of a match: the match ends and neither sees the other again. */
   async blockMatch(userId: string, matchId: string): Promise<void> {
     const { partnerId } = await this.myMatch(userId, matchId, true);
-    // Shared in the three 18+ apps (decision 112).
+    // Shared in the three 18+ apps.
     await this.safety.block(userId, partnerId, 'SWIPE');
   }
 
@@ -1358,7 +1358,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       if (!result) throw new NotFoundException('Flash not found');
       void this.metrics.record(`flash.reported.${input.reason.toLowerCase()}`, now);
       if (result.hid) {
-        // Automatic hide: NO reason given before human review (architecture 6.2.1.8).
+        // Automatic hide: NO reason given before human review.
         await this.notices.recordNotice(
           {
             userId: result.ownerId,
@@ -1421,7 +1421,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     };
     // A card's report also marks the person as reported, and hides the photo when its reason does,
     // all in one transaction under the owner's locks: they never come up again and nothing else of
-    // the pair's row moves (architecture 6.2).
+    // the pair's row moves.
     const report = photoId
       ? await this.photoStore.reportPhoto({ ...data, photoId }, hide)
       : await this.repository.createReport(data);
@@ -1526,7 +1526,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         email: photo.owner.email,
         memberSince: photo.owner.createdAt.toISOString(),
         nickname: photo.owner.swipeProfile?.nickname ?? null,
-        // The account's verification and its kept photo, to compare uploads with (decision 113).
+        // The account's verification and its kept photo, to compare uploads with.
         verifiedAt:
           photo.owner.adultVerification?.status === 'APPROVED'
             ? (photo.owner.adultVerification.decidedAt?.toISOString() ?? null)
@@ -1890,7 +1890,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     }
     if (input.suspend) {
       // The report's reason is the category (or the moderator's choice): MINOR, NON_CONSENSUAL
-      // and ILLEGAL are shared in the three 18+ apps (decision 114).
+      // and ILLEGAL are shared in the three 18+ apps.
       await this.suspend(
         actor,
         report.reportedId,
@@ -2075,7 +2075,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
   /**
    * The team suspends someone, with a category: MINOR, NON_CONSENSUAL and ILLEGAL are shared in
-   * the three 18+ apps with the same end (decision 114); the others stay in Swipe.
+   * the three 18+ apps with the same end; the others stay in Swipe.
    */
   async suspend(
     actor: AuthUser,

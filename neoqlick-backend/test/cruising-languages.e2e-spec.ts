@@ -19,7 +19,7 @@ const password = 'languages-password-1';
 const email = `e2e-lang-fr-${tag}@neoqlick.test`;
 const FIREFOX_LINUX = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0';
 
-describe('Cruising in more languages (decision 103, e2e)', () => {
+describe('Cruising in more languages (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let userId: string;

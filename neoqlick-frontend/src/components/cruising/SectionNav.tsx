@@ -12,7 +12,7 @@ export type SectionNavItem = {
 };
 
 /**
- * The sticky sub-nav of a profile page's sections (architecture 4.15, "Profile pages"): plain
+ * The sticky sub-nav of a profile page's sections ("Profile pages"): plain
  * anchor links that work without JavaScript; with it, the section being read is marked
  * (`aria-current`) as the page scrolls.
  */

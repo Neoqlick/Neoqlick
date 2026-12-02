@@ -12,7 +12,7 @@ const onServer = () => false;
 const FEEDBACK_MS = 2000;
 
 /**
- * A code block of `Markdown` with `copyCode` (architecture 6.2): the server-rendered `pre`
+ * A code block of `Markdown` with `copyCode`: the server-rendered `pre`
  * plus a "Copy" button in its top-right corner. The button only appears once the page runs in a
  * browser with the Clipboard API (none on the server, so hydration matches).
  */

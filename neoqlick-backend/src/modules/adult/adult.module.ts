@@ -13,7 +13,7 @@ import { AdultRepository } from './adult.repository.js';
 import { AdultVerificationStorage } from './adult.storage.js';
 
 /**
- * What the three 18+ apps share (architecture 4.16): blocks, one verification, serious
+ * What the three 18+ apps share: blocks, one verification, serious
  * suspensions, the team's cross-app history and digest. It imports no app module: it reaches the
  * apps' tables through their repositories (stateless, provided here too) and the app modules
  * import it.

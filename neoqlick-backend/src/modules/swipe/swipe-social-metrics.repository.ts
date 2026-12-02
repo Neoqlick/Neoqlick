@@ -17,7 +17,7 @@ function utcDay(date: Date): Date {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 }
 
-/** Persistence for anonymous social counters, health indicators, and scheduled cleanup (6.2.1.6 & 6.2.1.12). */
+/** Persistence for anonymous social counters, health indicators, and scheduled cleanup. */
 @Injectable()
 export class SwipeSocialMetricsRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -45,7 +45,7 @@ export class SwipeSocialMetricsRepository {
   }
 
   /**
-   * Health of Flash & social queues (architecture 6.2.1.6 & 6.2.1.12):
+   * Health of Flash & social queues:
    * overdue Flash files (> 1 h past end/keep date), oldest hidden/held Flash, overdue hidden count,
    * open appeals, open held cases, and unresolved serious cases.
    */
@@ -153,7 +153,7 @@ export class SwipeSocialMetricsRepository {
   }
 
   /**
-   * Retention cleanup for social tables (architecture 6.2.1.3 & 6.2.1.6):
+   * Retention cleanup for social tables:
    * - `SwipeSocialDay` older than 180 days
    * - Resolved `SwipeAppeal` older than 6 months, and `SwipeModerationNotice` older than 6 months without open appeal
    * - Decided Flash/Now `SwipeReport` older than 12 months

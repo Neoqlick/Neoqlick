@@ -18,7 +18,7 @@ import { bboxQuerySchema, spotSchema } from './cruising.schemas.js';
 const at = (iso: string) => new Date(iso);
 const hours = (minutes: number) => minutes * 60 * 1000;
 
-describe('spot time zones (decision 89)', () => {
+describe('spot time zones', () => {
   it('come from the coordinates, offline', () => {
     expect(spotTimeZone(40.41678, -3.70379)).toBe('Europe/Madrid');
     expect(spotTimeZone(28.1, -15.4)).toBe('Atlantic/Canary');
@@ -146,7 +146,7 @@ describe('the week chart', () => {
   });
 });
 
-describe('spot tags (decision 92)', () => {
+describe('spot tags', () => {
   it('are read from the enum or the English or Spanish label, any case or accents', () => {
     expect(spotTagFromLabel('glory_holes')).toBe('GLORY_HOLES');
     expect(spotTagFromLabel('Public transport')).toBe('PUBLIC_TRANSPORT');
@@ -199,7 +199,7 @@ describe('spot tags (decision 92)', () => {
   });
 });
 
-describe('contributor badges (decision 93)', () => {
+describe('contributor badges', () => {
   const none = { spotsLive: 0, helpfulReceived: 0, reviewsWritten: 0 };
 
   it('start at their thresholds', () => {

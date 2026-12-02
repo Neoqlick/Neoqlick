@@ -63,7 +63,7 @@ export class AppConfigService {
     return this.get('SITE_URL');
   }
 
-  /** The account host (decision 108), without a trailing slash: account.<SITE_URL's host>. */
+  /** The account host, without a trailing slash: account.<SITE_URL's host>. */
   get accountUrl(): string {
     return this.get('ACCOUNT_URL') ?? this.siteUrl.replace('://', '://account.');
   }
@@ -92,7 +92,7 @@ export class AppConfigService {
     return this.get('JWT_ACCESS_SECRET');
   }
 
-  /** Key of the 18+ apps' banned-email hashes (decision 120): its own, or derived from the JWT secret. */
+  /** Key of the 18+ apps' banned-email hashes: its own, or derived from the JWT secret. */
   get adultBanHashKey(): string {
     return (
       this.get('ADULT_BAN_HASH_KEY') ??
@@ -134,7 +134,7 @@ export class AppConfigService {
     return this.get('TEAM_NOTIFY_TO');
   }
 
-  /** Passkeys' relying party ID (decision 104): `neoqlick.com` in production. */
+  /** Passkeys' relying party ID: `neoqlick.com` in production. */
   get webauthnRpId(): string {
     return this.get('WEBAUTHN_RP_ID') ?? (this.isProduction ? 'neoqlick.com' : 'localhost');
   }
@@ -172,17 +172,17 @@ export class AppConfigService {
     return this.get('SWIPE_UPLOADS_DIR');
   }
 
-  /** Cruising's photos and videos (architecture 4.15, phase 4). */
+  /** Cruising's photos and videos (phase 4). */
   get cruisingUploadsDir(): string {
     return this.get('CRUISING_UPLOADS_DIR');
   }
 
-  /** Version of Cruising's rules and terms (architecture 4.15). */
+  /** Version of Cruising's rules and terms. */
   get cruisingTermsVersion(): string {
     return this.get('CRUISING_TERMS_VERSION');
   }
 
-  /** Free space floors of the disk guard, in bytes (decision 49). */
+  /** Free space floors of the disk guard, in bytes. */
   get disk(): { lowBytes: number; minBytes: number } {
     const gb = 1024 ** 3;
     return { lowBytes: this.get('DISK_LOW_GB') * gb, minBytes: this.get('DISK_MIN_GB') * gb };
@@ -200,7 +200,7 @@ export class AppConfigService {
     return this.get('VIDEOCHAT_AGE_VERIFICATION_REQUIRED');
   }
 
-  /** An app's public URL (architecture 6.3): the site's address with the app's subdomain. */
+  /** An app's public URL: the site's address with the app's subdomain. */
   webappUrl(app: Webapp): string {
     return this.siteUrl.replace('://', `://${app}.`);
   }
@@ -222,7 +222,7 @@ export class AppConfigService {
     return { publicKey, privateKey, subject: this.get('VAPID_SUBJECT') };
   }
 
-  /** Cloudflare Turnstile's secret key (architecture 4.3); undefined: no check. */
+  /** Cloudflare Turnstile's secret key; undefined: no check. */
   get turnstileSecret(): string | undefined {
     return this.get('TURNSTILE_SECRET_KEY');
   }

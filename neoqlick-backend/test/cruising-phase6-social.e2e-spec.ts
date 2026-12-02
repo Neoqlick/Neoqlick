@@ -27,7 +27,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 type Person = { id: string; email: string; nick: string; auth: { Authorization: string } };
 
-/** Cruising phase 6 (architecture 4.15): winks, profile visits and notifications (97, 98). */
+/** Cruising phase 6: winks, profile visits and notifications (97, 98). */
 describe('Cruising phase 6: winks, visits and notifications (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;

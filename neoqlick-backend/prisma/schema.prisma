@@ -19,7 +19,7 @@ enum Role {
 enum Locale {
   EN
   ES
-  // Cruising only (decision 103): everything else writes to them in English.
+  // Cruising only: everything else writes to them in English.
   FR
   DE
   IT
@@ -171,7 +171,7 @@ model Session {
   replacedById   String?   @map("replaced_by_id") @db.Uuid
   userAgent      String?   @map("user_agent")
   ip             String?
-  /// Single sign-on (decision 108): the host this session belongs to (`site` or a web app); null
+  /// Single sign-on: the host this session belongs to (`site` or a web app); null
   /// for a sign-in on the account host itself.
   client         String?
   /// The account host's session (its family) whose code made this one; revoked with it.
@@ -187,7 +187,7 @@ model Session {
   @@map("sessions")
 }
 
-/// A one-time single sign-on code (architecture 4.3, decision 108): only its SHA-256 is kept, for
+/// A one-time single sign-on code: only its SHA-256 is kept, for
 /// 60 seconds, bound to the user, the client host, the PKCE challenge and the account session.
 model SsoCode {
   id             String    @id @default(uuid()) @db.Uuid
@@ -211,7 +211,7 @@ model SsoCode {
   @@map("sso_codes")
 }
 
-/// A passkey (WebAuthn credential) of an account (architecture 4.3, decision 104). Only the public
+/// A passkey (WebAuthn credential) of an account. Only the public
 /// key is stored: nothing here can sign in on its own.
 model Passkey {
   id           String    @id @default(uuid()) @db.Uuid
@@ -386,7 +386,7 @@ model VideochatProfile {
   /// End of a timed suspension; null with suspendedAt: until the team lifts it.
   suspendedUntil     DateTime?                   @map("suspended_until") @db.Timestamptz(3)
   suspensionReason   String?                     @map("suspension_reason")
-  /// Architecture 4.16 (decision 114): the category the team chose (a report reason); null when
+  /// the category the team chose (a report reason); null when
   /// automatic or older.
   suspensionCategory String?                     @map("suspension_category") @db.VarChar(20)
   /// Public profile shown to partners (never the account name) and the matching filters.
@@ -428,7 +428,7 @@ model VideochatProfile {
   @@map("videochat_profiles")
 }
 
-/// A browser that asked to be told when someone is in the video chat (Web Push; architecture 4.7).
+/// A browser that asked to be told when someone is in the video chat (Web Push).
 model VideochatPushSubscription {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @map("user_id") @db.Uuid
@@ -472,9 +472,9 @@ model VideochatBlock {
   blockerId   String    @map("blocker_id") @db.Uuid
   blockedId   String    @map("blocked_id") @db.Uuid
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  /// Architecture 4.16 (decision 112): the app where the block was made; null on older rows.
+  /// the app where the block was made; null on older rows.
   sourceApp   AdultApp? @map("source_app")
-  /// Their name in this app when the block was made (architecture 7). Null: an older row, shown by the current name; empty: no name in this app.
+  /// Their name in this app when the block was made. Null: an older row, shown by the current name; empty: no name in this app.
   nameAtBlock String?   @map("name_at_block") @db.VarChar(30)
 
   blocker User @relation("VideochatBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
@@ -485,7 +485,7 @@ model VideochatBlock {
   @@map("videochat_blocks")
 }
 
-/// "I like them" after a call; two people who liked each other are contacts (architecture 4.7).
+/// "I like them" after a call; two people who liked each other are contacts.
 model VideochatLike {
   fromId    String   @map("from_id") @db.Uuid
   toId      String   @map("to_id") @db.Uuid
@@ -499,7 +499,7 @@ model VideochatLike {
   @@map("videochat_likes")
 }
 
-/// One finished video chat call, anonymous: no user, only times (statistics; architecture 4.7).
+/// One finished video chat call, anonymous: no user, only times (statistics).
 model VideochatCallLog {
   id          String   @id @default(uuid()) @db.Uuid
   startedAt   DateTime @map("started_at") @db.Timestamptz(3)
@@ -623,7 +623,7 @@ enum SwipeReportReason {
   OTHER
 }
 
-/// What a report is about (6.2.1.3): reports made before Flash and Now are all `OTHER`.
+/// What a report is about: reports made before Flash and Now are all `OTHER`.
 enum SwipeReportAbout {
   OTHER
   FLASH
@@ -683,9 +683,9 @@ model SwipeProfile {
   /// End of a timed suspension; null with suspendedAt: until the team lifts it.
   suspendedUntil     DateTime?               @map("suspended_until") @db.Timestamptz(3)
   suspensionReason   String?                 @map("suspension_reason")
-  /// Architecture 4.16 (decision 114): the category the team chose; null when older.
+  /// the category the team chose; null when older.
   suspensionCategory String?                 @map("suspension_category") @db.VarChar(20)
-  /// Now (6.2.1.1): starts counted since `nowCountSince`; both are nulled after 24 hours.
+  /// Now: starts counted since `nowCountSince`; both are nulled after 24 hours.
   nowStartedToday    Int?                    @map("now_started_today")
   nowCountSince      DateTime?               @map("now_count_since") @db.Timestamptz(3)
   /// Photo uploads counted since `uploadsSince` (the 10 a day, 6.2); both are nulled after 24 hours.
@@ -721,12 +721,12 @@ model SwipePhoto {
   watermarked  Boolean          @default(false)
   /// In the owner's private album: never in the deck, only their matches see it.
   inAlbum      Boolean          @default(false) @map("in_album")
-  /// A LIVE album photo pinned as a highlight (Destacada) on the profile page (decision 39).
+  /// A LIVE album photo pinned as a highlight (Destacada) on the profile page.
   highlight    Boolean          @default(false)
   reviewedById String?          @map("reviewed_by_id") @db.Uuid
   reviewedAt   DateTime?        @map("reviewed_at") @db.Timestamptz(3)
   createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  /// The owner deleted it while it was HIDDEN, REJECTED or had an open case: only the team still sees it (6.2).
+  /// The owner deleted it while it was HIDDEN, REJECTED or had an open case: only the team still sees it.
   deletedAt    DateTime?        @map("deleted_at") @db.Timestamptz(3)
   /// The team hid it, or closed a case on it with an action and no removal: no closing restores it by itself.
   hiddenByTeam Boolean          @default(false) @map("hidden_by_team")
@@ -744,8 +744,8 @@ model SwipePhoto {
   @@map("swipe_photos")
 }
 
-/// Legacy (one row per voter and photo): no longer read or written since people are voted on, not photos
-/// (architecture 6.2). Dropped in a later migration, after one month.
+/// Legacy (one row per voter and photo): no longer read or written since people are voted on, not photos.
+/// Dropped in a later migration, after one month.
 /// A like or a skip. `ownerId` is the photo's owner, kept here to find matches quickly.
 model SwipeVote {
   voterId   String   @map("voter_id") @db.Uuid
@@ -765,7 +765,7 @@ model SwipeVote {
   @@map("swipe_votes")
 }
 
-/// A vote about a person, once (architecture 6.2). A row counts as a vote (the person is not in the
+/// A vote about a person, once. A row counts as a vote (the person is not in the
 /// voter's deck and a new vote changes nothing) when `like`, or `returnsAt` is null or in the future,
 /// or `reportedAt` or `matchedAt` is set. `synthetic` rows were made only for a report or a match
 /// and are left out of every number. A partial index on swipe_photos is made in the migration.
@@ -823,7 +823,7 @@ model SwipeMessage {
   senderId  String   @map("sender_id") @db.Uuid
   text      String   @db.VarChar(1000)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  /// The Flash this message answers (design flash-v3, 3.3); null once that row is gone.
+  /// The Flash this message answers; null once that row is gone.
   flashId    String? @map("flash_id") @db.Uuid
   /// Stays true after the Flash row is gone: the chat still says "Reply to a Flash".
   flashReply Boolean @default(false) @map("flash_reply")
@@ -839,7 +839,7 @@ model SwipeMessage {
 
 model SwipeReport {
   id                    String            @id @default(uuid()) @db.Uuid
-  /// Nullable so Flash and Now reports can outlive their reporter (O12) or be opened from a takedown.
+  /// Nullable so Flash and Now reports can outlive their reporter or be opened from a takedown.
   reporterId            String?           @map("reporter_id") @db.Uuid
   reportedId            String            @map("reported_id") @db.Uuid
   photoId               String?           @map("photo_id") @db.Uuid
@@ -882,9 +882,9 @@ model SwipeBlock {
   blockerId   String    @map("blocker_id") @db.Uuid
   blockedId   String    @map("blocked_id") @db.Uuid
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  /// Architecture 4.16 (decision 112): the app where the block was made; null on older rows.
+  /// the app where the block was made; null on older rows.
   sourceApp   AdultApp? @map("source_app")
-  /// Their name in this app when the block was made (architecture 7). Null: an older row, shown by the current name; empty: no name in this app.
+  /// Their name in this app when the block was made. Null: an older row, shown by the current name; empty: no name in this app.
   nameAtBlock String?   @map("name_at_block") @db.VarChar(30)
 
   blocker User @relation("SwipeBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
@@ -949,7 +949,7 @@ model SwipeBlockedHash {
   @@map("swipe_blocked_hashes")
 }
 
-/// A Flash (6.2.1): one photo that ends 24 hours after it is published.
+/// A Flash: one photo that ends 24 hours after it is published.
 model SwipeFlash {
   id            String                @id @default(uuid()) @db.Uuid
   /// `F` and 9 characters: 10 long, so it never equals a photo's 8.
@@ -959,7 +959,7 @@ model SwipeFlash {
   storageKey    String?               @unique @map("storage_key")
   width         Int
   height        Int
-  /// dHash of the clean image, kept for the row's 30 days (O4).
+  /// dHash of the clean image, kept for the row's 30 days.
   hash          String                @db.VarChar(16)
   viewMode      SwipeFlashViewMode    @map("view_mode")
   audience      SwipeFlashAudience
@@ -998,7 +998,7 @@ model SwipeFlash {
   @@map("swipe_flashes")
 }
 
-/// One person's opening of one Flash (design flash-v3, 3.2). Deleted when the Flash ends; no
+/// One person's opening of one Flash. Deleted when the Flash ends; no
 /// creation time on purpose, and no route returns a time of it. `tokenHash` is the SHA-256 of the
 /// 60-second token that serves the file once; it is null once served.
 model SwipeFlashView {
@@ -1024,7 +1024,7 @@ model SwipeFlashView {
   @@map("swipe_flash_views")
 }
 
-/// The six reactions of a Flash (design flash-v3, 3.3); the website draws them as emoji.
+/// The six reactions of a Flash; the website draws them as emoji.
 enum SwipeFlashReactionKind {
   HEART
   FIRE
@@ -1082,7 +1082,7 @@ enum SwipeFlashAudience {
   MATCHES
 }
 
-/// Swipe social (architecture 6.2.1.9): the two features and the stage each is at.
+/// Swipe social: the two features and the stage each is at.
 enum SwipeSocialFeature {
   FLASH
   NOW
@@ -1130,7 +1130,7 @@ enum SwipeNowIntention {
   FUN
 }
 
-/// A person who is on in Now (6.2.1): one at a time, gone when it ends. `id` is a fresh handle per
+/// A person who is on in Now: one at a time, gone when it ends. `id` is a fresh handle per
 /// activation; cards, reports and interests use it, never the user id.
 model SwipeAvailability {
   userId     String              @id @map("user_id") @db.Uuid
@@ -1179,7 +1179,7 @@ model SwipeNowCity {
   @@map("swipe_now_cities")
 }
 
-/// Anonymous daily counters for Flash and Now (architecture 6.2.1.12; no person, no city).
+/// Anonymous daily counters for Flash and Now (no person, no city).
 model SwipeSocialDay {
   day   DateTime @db.Date
   key   String   @db.VarChar(60)
@@ -1198,7 +1198,7 @@ enum SwipeModerationNoticeKind {
   PHOTO_REMOVED
 }
 
-/// Statement of reasons to the affected member (DSA art. 17, architecture 6.2.1.8).
+/// Statement of reasons to the affected member (DSA art. 17).
 model SwipeModerationNotice {
   id          String                    @id @default(uuid()) @db.Uuid
   userId      String                    @map("user_id") @db.Uuid
@@ -1227,7 +1227,7 @@ enum SwipeAppealStatus {
   REJECTED
 }
 
-/// One appeal per moderation notice, within 6 months (DSA art. 20, architecture 6.2.1.8).
+/// One appeal per moderation notice, within 6 months (DSA art. 20).
 model SwipeAppeal {
   id           String            @id @default(uuid()) @db.Uuid
   noticeId     String            @unique @map("notice_id") @db.Uuid
@@ -1259,7 +1259,7 @@ enum SwipeHeldCaseDecision {
   REMOVE
 }
 
-/// Detached serious case kept after account deletion (O1, architecture 6.2.1.3 & 6.2.1.11).
+/// Detached serious case kept after account deletion.
 /// Has NO foreign key to any user on purpose; visible to the moderation team only.
 model SwipeHeldCase {
   id             String                 @id @default(uuid()) @db.Uuid
@@ -1287,11 +1287,11 @@ enum ErrorSource {
   API
   WEB_SERVER
   WEB_BROWSER
-  /// What browsers report about the website's Content Security Policy (decision 109).
+  /// What browsers report about the website's Content Security Policy.
   CSP
 }
 
-/// The same unexpected error, grouped by its fingerprint (Admin → Errors, architecture 4.11).
+/// The same unexpected error, grouped by its fingerprint (Admin → Errors).
 model ErrorGroup {
   id          String      @id @default(uuid()) @db.Uuid
   /// SHA-256 of the source, the message without numbers or ids, and the first stack frame.
@@ -1327,7 +1327,7 @@ enum CruisingSpotType {
   OTHER
 }
 
-/// Phase 5 (decision 92): what a spot offers or is like, any of them.
+/// Phase 5: what a spot offers or is like, any of them.
 enum CruisingSpotTag {
   NUDIST
   DAY
@@ -1364,11 +1364,11 @@ enum CruisingReportTarget {
   CONVERSATION
   /// Phase 4: a photo or video of a profile.
   MEDIA
-  /// Phase 5 (decision 88): a meetup.
+  /// Phase 5: a meetup.
   MEETUP
-  /// Phase 5 (decision 91): a safety alert.
+  /// Phase 5: a safety alert.
   ALERT
-  /// Phase 6 (decision 100): a message in a city's chat room.
+  /// Phase 6: a message in a city's chat room.
   ROOM_MESSAGE
 }
 
@@ -1408,7 +1408,7 @@ enum CruisingMediaKind {
   VIDEO
 }
 
-/// Phase 6 (decision 99): the profile's photos and videos, or the private album shared per person.
+/// Phase 6: the profile's photos and videos, or the private album shared per person.
 enum CruisingMediaAlbum {
   PUBLIC
   PRIVATE
@@ -1452,7 +1452,7 @@ model CruisingProfile {
   /// Null with suspendedAt set: until lifted.
   suspendedUntil         DateTime?                  @map("suspended_until") @db.Timestamptz(3)
   suspensionReason       String?                    @map("suspension_reason") @db.VarChar(500)
-  /// Architecture 4.16 (decision 114): the category the team chose; null when older.
+  /// the category the team chose; null when older.
   suspensionCategory     String?                    @map("suspension_category") @db.VarChar(20)
   /// Phase 2: unique, 3-20 of a-z, 0-9 and _, lower case; needed for check-ins and messages.
   nickname               String?                    @unique @db.VarChar(20)
@@ -1462,7 +1462,7 @@ model CruisingProfile {
   lookingFor             CruisingLookingFor[]       @default([]) @map("looking_for")
   /// The age shown is the current year minus birthYear.
   showAge                Boolean                    @default(true) @map("show_age")
-  /// Phase 4 (decision 87): APPROVED carries the "Verified" badge and allows uploading media. A
+  /// Phase 4: APPROVED carries the "Verified" badge and allows uploading media. A
   /// nickname change sets it back to NONE.
   verificationStatus     CruisingVerificationStatus @default(NONE) @map("verification_status")
   /// File of the verification photo (private storage) while it waits; deleted once reviewed.
@@ -1476,11 +1476,11 @@ model CruisingProfile {
   /// Media uploads in the day that began at uploadsSince (20 a day; deleting one doesn't refund it).
   uploads                Int                        @default(0)
   uploadsSince           DateTime?                  @map("uploads_since") @db.Timestamptz(3)
-  /// Phase 3 (decision 85): push alerts when someone checks in at a favourite spot.
+  /// Phase 3: push alerts when someone checks in at a favourite spot.
   favoriteAlerts         Boolean                    @default(true) @map("favorite_alerts")
   /// Phase 3: the daily email about favourites, for members with no push subscription.
   favoriteEmails         Boolean                    @default(false) @map("favorite_emails")
-  /// Phase 5 (decision 94): sexual health, opt-in with its own explicit consent (GDPR art. 9.2.a).
+  /// Phase 5: sexual health, opt-in with its own explicit consent (GDPR art. 9.2.a).
   /// Null: off. Turning it off clears every health field below.
   healthConsentAt        DateTime?                  @map("health_consent_at") @db.Timestamptz(3)
   prepStatus             CruisingPrepStatus?        @map("prep_status")
@@ -1492,19 +1492,19 @@ model CruisingProfile {
   reminderMonths         Int?                       @map("reminder_months")
   /// When the last reminder went out: one per due date.
   healthRemindedAt       DateTime?                  @map("health_reminded_at") @db.Timestamptz(3)
-  /// Phase 5 (decision 93): the badges' counters, kept up to date in the transactions that change
+  /// Phase 5: the badges' counters, kept up to date in the transactions that change
   /// them. The member's proposed spots that are LIVE…
   spotsLive              Int                        @default(0) @map("spots_live")
   /// …the helpful votes their LIVE reviews received, and their LIVE reviews.
   helpfulReceived        Int                        @default(0) @map("helpful_received")
   reviewsWritten         Int                        @default(0) @map("reviews_written")
-  /// Phase 6 (decision 100): muted from the city chat rooms until then (year 9999: permanently).
+  /// Phase 6: muted from the city chat rooms until then (year 9999: permanently).
   roomMutedUntil         DateTime?                  @map("room_muted_until") @db.Timestamptz(3)
-  /// Phase 6 (decision 97): profile visits, off by default (GDPR art. 25). Only members who turned
+  /// Phase 6: profile visits, off by default (GDPR art. 25). Only members who turned
   /// it on are recorded when they open a profile and see who opened theirs; turning it off deletes
   /// their visits both ways.
   showVisits             Boolean                    @default(false) @map("show_visits")
-  /// Phase 6 (decision 102): when the member finished or skipped the onboarding tour; null shows it
+  /// Phase 6: when the member finished or skipped the onboarding tour; null shows it
   /// on the map after entering. Reopening it from /me sets it back to null.
   onboardingDoneAt       DateTime?                  @map("onboarding_done_at") @db.Timestamptz(3)
   createdAt              DateTime                   @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -1534,11 +1534,11 @@ model CruisingSpot {
   citySlug       String             @map("city_slug") @db.VarChar(100)
   description    String             @db.VarChar(1000)
   bestTimes      String?            @map("best_times") @db.VarChar(200)
-  /// Phase 5 (decision 92): structured information.
+  /// Phase 5: structured information.
   tags           CruisingSpotTag[]  @default([])
   openingHours   String?            @map("opening_hours") @db.VarChar(200)
   tips           String?            @db.VarChar(500)
-  /// Phase 5 (decision 89): the IANA time zone of the coordinates, set on create and move.
+  /// Phase 5: the IANA time zone of the coordinates, set on create and move.
   timeZone       String?            @map("time_zone") @db.VarChar(64)
   /// Check-ins ever counted into the busiest hours (the chart shows from 10).
   hourCheckIns   Int                @default(0) @map("hour_check_ins")
@@ -1603,7 +1603,7 @@ model CruisingReport {
   reviewId      String?              @map("review_id") @db.Uuid
   /// Phase 4: a photo or video.
   mediaId       String?              @map("media_id") @db.Uuid
-  /// Phase 5: a meetup (decision 88) or a safety alert (decision 91).
+  /// Phase 5: a meetup or a safety alert.
   meetupId      String?              @map("meetup_id") @db.Uuid
   safetyAlertId String?              @map("safety_alert_id") @db.Uuid
   /// Phase 6: a room message (its text is kept in the transcript once it is purged).
@@ -1638,7 +1638,7 @@ model CruisingReport {
   @@index([meetupId])
   @@index([safetyAlertId])
   @@index([roomMessageId])
-  /// Phase 6 (decision 101): reports decided per week.
+  /// Phase 6: reports decided per week.
   @@index([reviewedAt])
   @@map("cruising_reports")
 }
@@ -1673,7 +1673,7 @@ model CruisingTakedown {
   @@map("cruising_takedowns")
 }
 
-/// Phase 4 (decision 87): a photo or video on a verified member's profile. LIVE as soon as it is
+/// Phase 4: a photo or video on a verified member's profile. LIVE as soon as it is
 /// processed (post-moderation); `reviewedAt` null keeps it in the team's "New media" queue. Files
 /// live in CRUISING_UPLOADS_DIR (`<uuid>.webp` / `<uuid>.mp4`), never served by name.
 model CruisingMedia {
@@ -1682,7 +1682,7 @@ model CruisingMedia {
   ref             String              @unique @db.VarChar(12)
   ownerId         String              @map("owner_id") @db.Uuid
   kind            CruisingMediaKind
-  /// Phase 6 (decision 99): PRIVATE items are seen only by the members the owner shared them with.
+  /// Phase 6: PRIVATE items are seen only by the members the owner shared them with.
   album           CruisingMediaAlbum  @default(PUBLIC)
   status          CruisingMediaStatus @default(PROCESSING)
   /// The photo (WebP, watermarked) or the transcoded video (MP4); null until processed or when FAILED.
@@ -1747,7 +1747,7 @@ model CruisingCheckIn {
 }
 
 /// Two members talking. `userAId` < `userBId`. It starts from a profile, a check-in or a review.
-/// A nickname a member left (decision 83): for 14 days it stays theirs (nobody else can take it,
+/// A nickname a member left: for 14 days it stays theirs (nobody else can take it,
 /// they can go back to it). Changes have no limit. Older rows: deleted hourly.
 model CruisingNicknameChange {
   id          String   @id @default(uuid()) @db.Uuid
@@ -1814,7 +1814,7 @@ model CruisingMessage {
 
   @@index([conversationId, createdAt])
   @@index([senderId, createdAt])
-  /// Phase 6 (decision 101): the admin statistics count messages by week.
+  /// Phase 6: the admin statistics count messages by week.
   @@index([createdAt])
   @@map("cruising_messages")
 }
@@ -1824,9 +1824,9 @@ model CruisingBlock {
   blockerId   String    @map("blocker_id") @db.Uuid
   blockedId   String    @map("blocked_id") @db.Uuid
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  /// Architecture 4.16 (decision 112): the app where the block was made; null on older rows.
+  /// the app where the block was made; null on older rows.
   sourceApp   AdultApp? @map("source_app")
-  /// Their name in this app when the block was made (architecture 7). Null: an older row, shown by the current name; empty: no name in this app.
+  /// Their name in this app when the block was made. Null: an older row, shown by the current name; empty: no name in this app.
   nameAtBlock String?   @map("name_at_block") @db.VarChar(30)
 
   blocker User @relation("CruisingBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
@@ -1893,21 +1893,20 @@ model CruisingPushSubscription {
   @@map("cruising_push_subscriptions")
 }
 
-/// Phase 5 (decision 94).
+/// Phase 5.
 enum CruisingPrepStatus {
   ON_PREP
   NOT_ON_PREP
 }
 
-/// Phase 5 (decision 95): a trusted contact's answer. REFUSED also means stopped later.
+/// Phase 5: a trusted contact's answer. REFUSED also means stopped later.
 enum CruisingContactStatus {
   PENDING
   ACCEPTED
   REFUSED
 }
 
-/// Someone a member asked to be told when their "Check on me" timer runs out (up to 2 per member,
-/// decision 95). They accept by email (double opt-in) and can refuse or stop at any time; a REFUSED
+/// Someone a member asked to be told when their "Check on me" timer runs out (up to 2 per member). They accept by email (double opt-in) and can refuse or stop at any time; a REFUSED
 /// one never gets anything again. Deleted with the member's account.
 model CruisingTrustedContact {
   id              String                @id @default(uuid()) @db.Uuid
@@ -1929,7 +1928,7 @@ model CruisingTrustedContact {
   @@map("cruising_trusted_contacts")
 }
 
-/// A "Check on me" timer (decision 95), 30 minutes to 6 hours. 10 minutes before endsAt the member
+/// A "Check on me" timer, 30 minutes to 6 hours. 10 minutes before endsAt the member
 /// is reminded (warnedAt); if it runs out unended, the ACCEPTED contacts are emailed once (firedAt).
 /// One active per member (endedAt and firedAt null). Deleted 7 days after it ends.
 model CruisingTimer {
@@ -1953,7 +1952,7 @@ model CruisingTimer {
   @@map("cruising_timers")
 }
 
-/// A sexual health testing centre (decision 94), curated by the team: public, no personal data.
+/// A sexual health testing centre, curated by the team: public, no personal data.
 model CruisingHealthCenter {
   id          String   @id @default(uuid()) @db.Uuid
   name        String   @db.VarChar(120)
@@ -1978,7 +1977,7 @@ model CruisingHealthCenter {
   @@map("cruising_health_centers")
 }
 
-/// Phase 5 (decision 89): a spot's busiest hours, in its local time. Each check-in adds one to every
+/// Phase 5: a spot's busiest hours, in its local time. Each check-in adds one to every
 /// hour of the week it covers; a nightly job multiplies every weight by 0.98. Only counters: no
 /// person, check-in or time is kept.
 model CruisingSpotHour {
@@ -1995,7 +1994,7 @@ model CruisingSpotHour {
   @@map("cruising_spot_hours")
 }
 
-/// Phase 5 (decision 93): a member found a review helpful (one per member and review, not their own).
+/// Phase 5: a member found a review helpful (one per member and review, not their own).
 model CruisingReviewVote {
   reviewId  String   @map("review_id") @db.Uuid
   userId    String   @map("user_id") @db.Uuid
@@ -2017,7 +2016,7 @@ enum CruisingMeetupStatus {
   CANCELLED
 }
 
-/// A time at a LIVE spot a member plans (decision 88): 30 minutes to 30 days ahead, 1 to 4 hours.
+/// A time at a LIVE spot a member plans: 30 minutes to 30 days ahead, 1 to 4 hours.
 /// Deleted 7 days after it ends.
 model CruisingMeetup {
   id          String               @id @default(uuid()) @db.Uuid
@@ -2058,7 +2057,7 @@ model CruisingMeetupAttendee {
   @@map("cruising_meetup_attendees")
 }
 
-/// A member's trip to a city with LIVE spots (decision 90): up to 60 days ahead, at most 14 days,
+/// A member's trip to a city with LIVE spots: up to 60 days ahead, at most 14 days,
 /// 3 upcoming. `listed` shows it to the city's members. Deleted the day after it ends.
 model CruisingTrip {
   id          String   @id @default(uuid()) @db.Uuid
@@ -2088,7 +2087,7 @@ enum CruisingSafetyKind {
   OTHER
 }
 
-/// A safety alert on a LIVE spot (decision 91): 6 hours (CLOSED: 7 days), each confirmation adds 3
+/// A safety alert on a LIVE spot: 6 hours (CLOSED: 7 days), each confirmation adds 3
 /// hours up to 24 hours from its creation, three "gone" end it. The poster is never shown; the
 /// alert stays when their account goes. Deleted a day after it expires.
 model CruisingSafetyAlert {
@@ -2133,7 +2132,7 @@ model CruisingSafetyVote {
   @@map("cruising_safety_votes")
 }
 
-/// The owner shared their private album with the grantee (decision 99). Revoked by the owner, by a
+/// The owner shared their private album with the grantee. Revoked by the owner, by a
 /// block either way or by leaving the conversation.
 model CruisingAlbumGrant {
   ownerId   String   @map("owner_id") @db.Uuid
@@ -2148,7 +2147,7 @@ model CruisingAlbumGrant {
   @@map("cruising_album_grants")
 }
 
-/// A message in a city's chat room (decision 100): the room is the city (`countryCode` +
+/// A message in a city's chat room: the room is the city (`countryCode` +
 /// `citySlug`), no row of its own. Kept 7 days; `hidden` by a serious report.
 model CruisingRoomMessage {
   id          String   @id @default(uuid()) @db.Uuid
@@ -2201,7 +2200,7 @@ model CruisingProfileView {
   @@map("cruising_profile_views")
 }
 
-/// What a notification in the centre is about (decision 98). Other phase 6 parts add their own.
+/// What a notification in the centre is about. Other phase 6 parts add their own.
 enum CruisingNotificationKind {
   MESSAGE
   WINK
@@ -2252,7 +2251,7 @@ enum AdultVerificationStatus {
   REJECTED
 }
 
-/// The suspension categories shared in the three apps (decision 114).
+/// The suspension categories shared in the three apps.
 enum AdultSuspensionCategory {
   MINOR
   NON_CONSENSUAL
@@ -2266,7 +2265,7 @@ enum AdultSuspensionReviewStatus {
   KEPT
 }
 
-/// One verification per account (decision 113): a photo of the person holding a paper with their
+/// One verification per account: a photo of the person holding a paper with their
 /// name in the app they send it from, "Neoqlick" and the date. APPROVED gives the badge in the
 /// three apps; the approved photo is kept privately while the verification stands.
 model AdultVerification {
@@ -2297,7 +2296,7 @@ model AdultVerification {
 }
 
 /// A MINOR, NON_CONSENSUAL or ILLEGAL suspension decided by the team: it applies in the three apps
-/// with the same end (decision 114). Active while not lifted and `until` is null or in the future.
+/// with the same end. Active while not lifted and `until` is null or in the future.
 /// It is also written into the person's profile in each app (and into a profile created later), so
 /// every existing "is suspended" check of the apps sees it.
 model AdultSuspension {
@@ -2324,7 +2323,7 @@ model AdultSuspension {
   @@map("adult_suspensions")
 }
 
-/// Kept when an account with an active shared suspension is deleted (decision 120): only a keyed
+/// Kept when an account with an active shared suspension is deleted: only a keyed
 /// hash of its normalised email, the category and the dates. Deleted hourly once expired.
 model AdultBannedEmail {
   id        String                  @id @default(uuid()) @db.Uuid

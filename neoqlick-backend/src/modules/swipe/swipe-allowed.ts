@@ -12,7 +12,7 @@ export function isSuspended(
 }
 
 /**
- * A person who may use Swipe now (architecture 6.2.1.4): entered with the current terms (409) and
+ * A person who may use Swipe now: entered with the current terms (409) and
  * not suspended (403). The one function behind `allowedProfile` and Flash's publishing.
  */
 export function assertAllowedProfile(profile: SwipeProfile | null, now: Date): SwipeProfile {

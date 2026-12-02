@@ -8,7 +8,7 @@ const TIMEOUT_MS = 5_000;
 export const CAPTCHA_ERROR = { path: 'captcha', message: 'captcha' } as const;
 
 /**
- * Cloudflare Turnstile on sign-up and sign-in (architecture 4.3, decision 28). Off without
+ * Cloudflare Turnstile on sign-up and sign-in. Off without
  * `TURNSTILE_SECRET_KEY`. When Cloudflare can't be reached the request goes through: an outage of
  * a third party must not lock everyone out (the rate limits still apply).
  */

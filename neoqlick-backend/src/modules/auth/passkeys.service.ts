@@ -28,7 +28,7 @@ import { AuthService, toAuthUser, type AuthTokens, type ClientInfo } from './aut
 import { PasskeyRepository } from './passkeys.repository.js';
 import { PasswordService } from './password.service.js';
 
-/** How many passkeys an account may have (decision 104). */
+/** How many passkeys an account may have. */
 export const MAX_PASSKEYS = 10;
 /** How long a ceremony (the options until the browser's answer) may take. */
 export const PASSKEY_CHALLENGE_TTL_MS = 5 * 60_000;

@@ -11,7 +11,7 @@ import { classifyHost } from '@/lib/hosts';
 
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
 
-// Adults only, like the apps: Google's label (architecture 4.18). Plus the ExoClick ownership check.
+// Adults only, like the apps: Google's label. Plus the ExoClick ownership check.
 export const metadata: Metadata = {
   other: {
     rating: 'adult',

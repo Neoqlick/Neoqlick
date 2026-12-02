@@ -53,8 +53,8 @@ type SwipeDeckProps = {
 
 /**
  * The stack of people (a card is a person with all their photos): drag, the buttons or the arrow
- * keys like (→) or skip (←); ↑ gives a "love" and the undo button brings the last card back
- * (architecture 4.10, 6.2). The photo buttons and PageUp / PageDown only change the photo shown.
+ * keys like (→) or skip (←); ↑ gives a "love" and the undo button brings the last card back.
+ * The photo buttons and PageUp / PageDown only change the photo shown.
  * "View profile", or a tap on the photo, opens the person's profile in a dialog made of the
  * card's own data (no request, no navigation: the deck's state survives it); a vote, a report or a
  * block from it is the deck's own, about the photo on screen.

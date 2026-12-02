@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
-/** The minimum age on Neoqlick (declared, checked once at sign-up: architecture 5.5). */
+/** The minimum age on Neoqlick (declared, checked once at sign-up:). */
 export const MIN_AGE = 18;
 /** A date of birth older than this is a typo. */
 export const MAX_AGE = 120;
@@ -17,7 +17,7 @@ export function ageOn(birthDate: string, today: Date): number {
 }
 
 /**
- * The year to keep for a declared date of birth (architecture 5.5): 403 under 18 (nothing is
+ * The year to keep for a declared date of birth: 403 under 18 (nothing is
  * stored by the caller), 400 on `birthDate` over 120. The date itself is never kept or logged.
  */
 export function birthYearOf(birthDate: string, now: Date = new Date()): number {

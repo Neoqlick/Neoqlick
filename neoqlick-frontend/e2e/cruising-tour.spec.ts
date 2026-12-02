@@ -18,7 +18,7 @@ function cruisingUrl(baseURL: string | undefined): string {
 async function newMember(request: APIRequestContext): Promise<string> {
   const tag = runTag();
   const member = { email: `e2e-tour-${tag}@neoqlick.test`, password: `tour-pass-${tag}-0` };
-  // Neoqlick's accounts are a user base of their own (architecture 4.18).
+  // Neoqlick's accounts are a user base of their own.
   const token = await createNeoqlickUser(request, {
     ...member,
     name: `Tour ${tag}`,

@@ -1,4 +1,4 @@
-# Neoqlick's portal (architecture 4.18): neoqlick.com, with www redirecting to the apex. Rendered
+# Neoqlick's portal: neoqlick.com, with www redirecting to the apex. Rendered
 # by deploy/setup-nginx.sh (@WEB_PORT@ comes from .env). HTTP only on purpose: `certbot --nginx`
 # adds the TLS listener and the redirect. Installed as
 # /etc/nginx/sites-available/neoqlick.com.conf.

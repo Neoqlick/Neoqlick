@@ -7,7 +7,7 @@ import type {
 import { apiFetch } from './client';
 
 /**
- * Cruising's phase 6 (architecture 4.15): winks and profile visits and the
+ * Cruising's phase 6: winks and profile visits and the
  * notification centre. Every call is for a signed-in member who entered.
  */
 

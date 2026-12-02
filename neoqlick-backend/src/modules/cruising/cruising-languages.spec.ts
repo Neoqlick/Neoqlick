@@ -22,7 +22,7 @@ function shape(value: unknown): unknown {
   );
 }
 
-describe("Cruising's languages (decision 103)", () => {
+describe("Cruising's languages", () => {
   it('has every text in every language, none left empty or in English', () => {
     const english = shape(CRUISING_COPY.en);
     for (const locale of ACCOUNT_LOCALES) {

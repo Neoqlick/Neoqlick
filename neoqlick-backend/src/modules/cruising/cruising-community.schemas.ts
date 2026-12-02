@@ -20,7 +20,7 @@ const countryCodeField = z
   .regex(/^[A-Za-z]{2}$/)
   .transform((value) => value.toUpperCase());
 
-// ---- Meetups (decision 88) -----------------------------------------------------------------------
+// ---- Meetups -----------------------------------------------------------------------
 
 export const meetupsQuerySchema = z
   .object({
@@ -54,7 +54,7 @@ export type MeetupInput = z.infer<typeof meetupSchema>;
 export const attendanceSchema = z.object({ anonymous: z.boolean().default(false) });
 export type AttendanceInput = z.infer<typeof attendanceSchema>;
 
-// ---- Trips (decision 90) -------------------------------------------------------------------------
+// ---- Trips -------------------------------------------------------------------------
 
 export const tripSchema = z.object({
   countryCode: z.enum(PLACE_COUNTRIES),
@@ -65,7 +65,7 @@ export const tripSchema = z.object({
 });
 export type TripInput = z.infer<typeof tripSchema>;
 
-// ---- Safety alerts (decision 91) -----------------------------------------------------------------
+// ---- Safety alerts -----------------------------------------------------------------
 
 export const safetyKindSchema = z.enum(SAFETY_KINDS);
 
@@ -80,6 +80,6 @@ export const safetyAlertSchema = z.object({
 });
 export type SafetyAlertInput = z.infer<typeof safetyAlertSchema>;
 
-/** The active alerts of a box of the map: the same 0.25° grid as active now (decision 86). */
+/** The active alerts of a box of the map: the same 0.25° grid as active now. */
 export const safetyBoxQuerySchema = activeQuerySchema;
 export type SafetyBoxQuery = z.infer<typeof safetyBoxQuerySchema>;

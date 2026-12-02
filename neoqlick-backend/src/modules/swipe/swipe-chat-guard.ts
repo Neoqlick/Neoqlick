@@ -1,6 +1,6 @@
 /**
  * Contact details in a chat message: a phone number, an email, a link or a domain, or an outside
- * app or handle. Swipe refuses them until both people have talked a little (architecture 4.10):
+ * app or handle. Swipe refuses them until both people have talked a little:
  * scammers and spammers go straight for them.
  */
 const PATTERNS: RegExp[] = [

@@ -67,9 +67,9 @@ export class VideochatAdminController {
     private readonly verification: AdultVerificationService,
   ) {}
 
-  /** Accounts that look like bots or fake profiles, highest score first (architecture 4.7). */
+  /** Accounts that look like bots or fake profiles, highest score first. */
   /** Verification photos waiting for review, oldest first. */
-  /** The one queue of the 18+ apps (architecture 4.16): `/admin/adult/verifications`. */
+  /** The one queue of the 18+ apps: `/admin/adult/verifications`. */
   @Get('verifications')
   verifications() {
     return this.verification.pending();

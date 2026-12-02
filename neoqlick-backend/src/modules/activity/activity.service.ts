@@ -60,8 +60,7 @@ export class ActivityService {
   }
 
   /**
-   * Records an audit entry that must succeed before sensitive content is served (architecture
-   * 6.2.1.8: fail closed on moderator Flash / held-case file openings).
+   * Records an audit entry that must succeed before sensitive content is served (fail closed on moderator Flash / held-case file openings).
    */
   async recordRequired(actor: ActivityActor, entry: ActivityRecord): Promise<void> {
     try {

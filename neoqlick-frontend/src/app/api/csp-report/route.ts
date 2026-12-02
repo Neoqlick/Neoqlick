@@ -6,8 +6,8 @@ const TYPES = ['application/csp-report', 'application/reports+json', 'applicatio
 
 /**
  * Where browsers report what the Content Security Policy blocked, or would block while it is
- * report-only (`report-uri` and `report-to`, architecture 6.4). Same origin, so the browser never
- * calls the API (BFF); the report goes on as JSON and the API keeps it (4.11). Always 204: a
+ * report-only (`report-uri` and `report-to`). Same origin, so the browser never
+ * calls the API (BFF); the report goes on as JSON and the API keeps it. Always 204: a
  * browser does nothing with the answer, and a failure here must never show anywhere.
  */
 export async function POST(request: Request): Promise<Response> {

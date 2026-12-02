@@ -22,7 +22,7 @@ export function legalMetadata(page: SwipeLegalPage) {
   };
 }
 
-/** Swipe's terms of use or privacy policy (architecture 4.10), inside Swipe's own frame. */
+/** Swipe's terms of use or privacy policy, inside Swipe's own frame. */
 export function legalPage(page: SwipeLegalPage) {
   return async function SwipeLegal({ params }: PageProps) {
     const locale = resolveLocale((await params).locale);

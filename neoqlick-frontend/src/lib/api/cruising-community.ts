@@ -5,7 +5,7 @@ import type { SafetyKind } from '@/lib/cruising-community';
 import { apiFetch } from './client';
 
 /**
- * Cruising's phase 5 (architecture 4.15): meetups, trips and safety
+ * Cruising's phase 5: meetups, trips and safety
  * alerts. Every call is for a signed-in member who entered; the API checks it again.
  */
 

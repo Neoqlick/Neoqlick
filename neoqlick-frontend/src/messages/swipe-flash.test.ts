@@ -115,7 +115,7 @@ describe('the texts of Flash, create and My Flashes, in Swipe’s two languages'
   );
 
   it.each(Object.entries(LANGUAGES))(
-    '%s says each fact of the design, section 7, where it belongs',
+    '%s says each required fact where it belongs',
     (code, tree) => {
       const en = code === 'en';
       const said = (path: string, pattern: RegExp) => {

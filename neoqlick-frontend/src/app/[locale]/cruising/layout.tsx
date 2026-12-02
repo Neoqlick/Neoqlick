@@ -55,7 +55,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
     robots: { index: true, follow: true, 'max-image-preview': 'large' },
     // Content for adults: Google's label, so SafeSearch filters it as it must.
     other: { rating: 'adult', ...NEOQLICK_EXOCLICK_VERIFICATION },
-    // Neoqlick's favicons and home screen icon (architecture 4.18).
+    // Neoqlick's favicons and home screen icon.
     icons: BRAND.icons,
     applicationName: 'Cruising',
     appleWebApp: { capable: true, title: 'Cruising', statusBarStyle: 'default' },

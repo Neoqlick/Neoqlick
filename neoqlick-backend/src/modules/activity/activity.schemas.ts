@@ -8,7 +8,7 @@ export const ACTIVITY_TARGETS = [
   'videochat',
   'swipe',
   'cruising',
-  /** The 18+ apps' shared safety (architecture 4.16). */
+  /** The 18+ apps' shared safety. */
   'adult',
 ] as const;
 export type ActivityTarget = (typeof ACTIVITY_TARGETS)[number];

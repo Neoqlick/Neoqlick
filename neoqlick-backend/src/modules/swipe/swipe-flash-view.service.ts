@@ -35,7 +35,7 @@ export interface OpenView {
 }
 
 /**
- * Opening a Flash and getting its file (design flash-v3, 3.2, 4 and 6). Every refusal about the
+ * Opening a Flash and getting its file. Every refusal about the
  * Flash, its author, the pair or the person's own view is the one empty 404, so nothing tells a
  * hidden Flash from an ended one, a blocked pair or one that never existed.
  */
@@ -89,7 +89,7 @@ export class SwipeFlashViewService {
   }
 
   /**
-   * `POST /swipe/flashes/:id/view`: the order of the answers is the design's (6): the gate (409,
+   * `POST /swipe/flashes/:id/view`: the order of the answers is: the gate (409,
    * 403), the body (400: the person must have said they know they will be listed), the 60 opens an
    * hour (429, counted for any open that gets this far, so a "no" costs what a "yes" does), then
    * the one 404.

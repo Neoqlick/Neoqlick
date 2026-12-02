@@ -7,7 +7,7 @@ import { CruisingRepository } from './cruising.repository.js';
 import { spotSummary, type CruisingSpotSummary } from './cruising.service.js';
 
 /**
- * Cruising's onboarding (architecture 4.15, decision 102): the spots suggested to save as
+ * Cruising's onboarding: the spots suggested to save as
  * favourites. Whether the tour is done is the profile's `onboardingDone` (PATCH /cruising/profile).
  */
 @Injectable()

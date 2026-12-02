@@ -1,5 +1,5 @@
 /**
- * The one predicate of "this person may open this Flash now" (design flash-v3, section 4): the
+ * The one predicate of "this person may open this Flash now": the
  * circles, the closed view, the opening, the serving and the export all read it, so what is listed
  * is what can be opened. Pure builders of Prisma filters: nothing here reads the database.
  */
@@ -159,7 +159,7 @@ export function ownLiveFlashWhere(viewerId: string, now: Date): Prisma.SwipeFlas
 }
 
 /**
- * The people in an author's list (design flash-v3, 3.2): the file was served to them (`listed`,
+ * The people in an author's list: the file was served to them (`listed`,
  * which a block clears), and now their account is active, not suspended (Swipe's or shared) and in
  * no block with the author, either way. `views` and the list both read this one filter, so the
  * number is the length of the list. The author's own openings are never `listed`.

@@ -8,7 +8,7 @@ import styles from './error.module.css';
 
 /**
  * Fallback for the sections without their own error page (client area, admin, web apps): the
- * message, a retry, and the report to Admin → Errors (architecture 4.11).
+ * message, a retry, and the report to Admin → Errors.
  */
 export default function LocaleError({
   error,

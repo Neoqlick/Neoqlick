@@ -26,7 +26,7 @@ export interface PersonFacts {
     } | null;
     verified: boolean;
   } | null;
-  /** A shared suspension in force (architecture 7). */
+  /** A shared suspension in force. */
   sharedSuspension: boolean;
   /** Either blocked the other. */
   blocked: boolean;
@@ -44,11 +44,11 @@ export interface PersonFacts {
   matched: boolean;
   /** Their live public photos, newest first, at most 10. */
   photos: { id: string; ref: string; width: number; height: number }[];
-  /** Their live highlighted album photos (Destacadas, decision 39). */
+  /** Their live highlighted album photos (Destacadas). */
   highlights?: { id: string; ref: string; width: number; height: number }[];
 }
 
-/** What a person may see of another (6.2): `null` is the one answer for every no. */
+/** What a person may see of another: `null` is the one answer for every no. */
 export type PersonShown = 'mine' | 'match' | 'page';
 
 /**

@@ -16,7 +16,7 @@ type Props = {
 };
 
 /**
- * The blocks list the three 18+ apps share (architecture 4.16): every block with the app where
+ * The blocks list the three 18+ apps share: every block with the app where
  * it was made, naming the person by the name the blocker saw. Lifting one lifts it in all three, which the caller's lead
  * text says.
  */

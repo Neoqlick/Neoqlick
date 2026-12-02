@@ -82,7 +82,7 @@ async function viewerStanding(db: Db, viewerId: string, now: Date): Promise<Stan
 }
 
 /**
- * Opening a Flash and getting its file (design flash-v3, 3.2 and 5): one transaction each, taking
+ * Opening a Flash and getting its file: one transaction each, taking
  * the pair's lock, the accounts' rows, the Flash `FOR SHARE` and then the person's own row, in the
  * order of 6.2.1.5, and reading every condition again under them with the clock of that moment.
  * Neither writes the Flash nor the profile.
@@ -257,7 +257,7 @@ export class SwipeFlashViewRepository {
    * The Flash half of a reply (`POST /swipe/matches/:id/messages` with `flashId`), run inside the
    * message's own transaction after the pair's lock: the accounts' rows, the Flash `FOR SHARE`, then
    * the person's own view row, the order of an opening, and every condition read again under them
-   * with the clock of that moment (6.2.1.5): the partner's Flash, the file served to the person
+   * with the clock of that moment: the partner's Flash, the file served to the person
    * (`servedAt`) and the Flash one they may still open (live, in time, its author in good standing,
    * the audience and their filters, no block, not reported by them; an `ONCE` one they saw counts).
    * Being in the author's list is not asked: a reply goes to the chat, not to the list. 'GONE' when
@@ -270,7 +270,7 @@ export class SwipeFlashViewRepository {
     flashId: string,
   ): Promise<FlashVerdict> {
     if (!(await lockAccounts(tx, senderId, partnerId))) return 'GONE';
-    // Lock the Flash only when it belongs to the partner whose account row we hold (6.2.1.5).
+    // Lock the Flash only when it belongs to the partner whose account row we hold.
     const locked = await tx.$queryRaw<
       { id: string }[]
     >`SELECT id FROM swipe_flashes WHERE id = ${flashId}::uuid AND owner_id = ${partnerId}::uuid FOR SHARE`;

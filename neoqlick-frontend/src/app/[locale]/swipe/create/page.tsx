@@ -47,7 +47,7 @@ function moreOf(search: Record<string, string | string[] | undefined>) {
 type Restriction = 'closed' | 'suspended' | 'terms';
 
 /**
- * Create a Flash and My Flashes (architecture 10.8).
+ * Create a Flash and My Flashes.
  *
  * With Flash open to the person and past the entry step: the form and My Flashes, each live one
  * with who opened it. Otherwise (Flash closed to them by the switch, the team's stage or the kill;

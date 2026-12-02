@@ -69,7 +69,7 @@ export class VideochatRepository implements AdultAppStore {
 
   /**
    * Records the 18+ confirmation and the accepted terms (again, for a new version). A new member
-   * starts with the account's username shown (5.5): it is read under the same lock as `PATCH`'s
+   * starts with the account's username shown: it is read under the same lock as `PATCH`'s
    * `showName`, so a rename is ordered before or after and no old name is left behind. `update`
    * never touches the name: who is in keeps it hidden or shown.
    */
@@ -114,7 +114,7 @@ export class VideochatRepository implements AdultAppStore {
 
   /** Likes `toId`; returns whether `toId` already liked `fromId` (they are contacts now). */
   async like(fromId: string, toId: string): Promise<boolean> {
-    // Under the pair's lock a like never lands after a block (architecture 7): false, no like.
+    // Under the pair's lock a like never lands after a block: false, no like.
     return this.prisma.$transaction(async (tx) => {
       await lockPair(tx, fromId, toId);
       if (await this.blockedBetween(tx, fromId, toId)) return false;
@@ -643,7 +643,7 @@ export class VideochatRepository implements AdultAppStore {
     });
   }
 
-  // ---- The shared safety's view of the video chat (AdultAppStore, architecture 4.16) --------------
+  // ---- The shared safety's view of the video chat (AdultAppStore) --------------
 
   readonly app = 'VIDEOCHAT' as const;
 

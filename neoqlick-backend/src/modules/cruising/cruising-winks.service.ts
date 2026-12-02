@@ -53,7 +53,7 @@ type Person = {
 };
 
 /**
- * Winks and profile visits (architecture 4.15, decision 97). A wink tells its recipient that
+ * Winks and profile visits. A wink tells its recipient that
  * someone winked, never who, outside the app; visits are reciprocal and off by default.
  */
 @Injectable()

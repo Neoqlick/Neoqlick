@@ -103,7 +103,7 @@ describe('Cruising winks, visits and notifications', () => {
     t = build();
   });
 
-  describe('the notification helper (decision 98)', () => {
+  describe('the notification helper', () => {
     it('writes one notification per member, ids only', async () => {
       await t.notifications.notifyMany(
         [OTHER, THIRD, OTHER],
@@ -217,7 +217,7 @@ describe('Cruising winks, visits and notifications', () => {
     });
   });
 
-  describe('winks (decision 97)', () => {
+  describe('winks', () => {
     it('winks, writes the centre and pushes "someone winked", nothing more', async () => {
       await t.winks.wink(ME, 'pier_fan', NOW);
       expect(t.store.createWink).toHaveBeenCalledWith(ME, OTHER, NOW);
@@ -279,7 +279,7 @@ describe('Cruising winks, visits and notifications', () => {
     });
   });
 
-  describe('profile visits (decision 97)', () => {
+  describe('profile visits', () => {
     it('records a visit only when both turned visits on, and tells the day’s count', async () => {
       await t.winks.recordVisit({ userId: ME, showVisits: false }, on(OTHER), NOW);
       await t.winks.recordVisit(on(ME), { userId: OTHER, showVisits: false }, NOW);

@@ -1,7 +1,7 @@
 import { PLACE_COUNTRIES } from './countries';
 
 /**
- * Cruising's pure helpers (architecture 4.15): spot types and reasons, the map's bounding boxes,
+ * Cruising's pure helpers: spot types and reasons, the map's bounding boxes,
  * coordinates, the spot form's validation and the addresses the map asks. No server-only code, so
  * Client Components, Server Actions and unit tests share it.
  */
@@ -193,7 +193,7 @@ export const MEDIA_REPORT_REASONS: readonly CruisingReportReason[] = [
 export const SUSPENSIONS = ['24h', '7d', '30d', 'permanent'] as const;
 export type CruisingSuspension = (typeof SUSPENSIONS)[number];
 
-/** Limits of the API (architecture 4.15). */
+/** Limits of the API. */
 export const LIMITS = {
   name: 80,
   city: 80,
@@ -256,7 +256,7 @@ export const BBOX_GRID = 0.25;
 /**
  * A box grown outwards to the whole cells of a coarse grid. What the map asks the API for then
  * says nothing about where the view (or a device that "located me") is inside the box: the
- * device's position never reaches the API, not even as the centre of a request (section 4.15).
+ * device's position never reaches the API, not even as the centre of a request.
  */
 export function snapBbox(box: Bbox, step = BBOX_GRID): Bbox {
   const down = (value: number) => Math.floor(value / step) * step;
@@ -442,7 +442,7 @@ export function parseMapView(params: {
 /**
  * An address of Cruising as the browser writes it: on Cruising's own host the app's name is left
  * out (`/es/map`), anywhere else it is part of the route (`/es/cruising/map`). The proxy serves
- * both (architecture 6.3).
+ * both.
  */
 export function cruisingPath(locale: string, path: string, onHost: boolean): string {
   const rest = path === '/' ? '' : path;
@@ -763,7 +763,7 @@ export function mergeMessages(
   );
 }
 
-/** The messages' pages. A member's profile has its own address (`profileHref`, architecture 4.2). */
+/** The messages' pages. A member's profile has its own address (`profileHref`). */
 export function conversationHref(id: string): string {
   return `/cruising/messages/${id}`;
 }

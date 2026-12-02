@@ -1,5 +1,5 @@
 /**
- * The texts Cruising's emails and push notifications say, per language (decision 103). English and
+ * The texts Cruising's emails and push notifications say, per language. English and
  * Spanish live next to the code that uses them; French, German, Italian and Portuguese each have
  * their own file in this folder, typed by `CruisingCopy` so none can miss a text.
  */

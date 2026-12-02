@@ -16,7 +16,7 @@ type ViewProps = {
 };
 
 /**
- * The "Across the 18+ apps" panel (architecture 4.16): per app whether the person entered, their
+ * The "Across the 18+ apps" panel: per app whether the person entered, their
  * name there, the reports they received and made, their suspensions, how many people blocked
  * them, the shared suspensions and the one verification with its history. Presentational: the
  * texts and the date format come from the caller.

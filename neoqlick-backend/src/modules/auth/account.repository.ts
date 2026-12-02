@@ -178,7 +178,7 @@ export class AccountRepository {
         orderBy: { createdAt: 'desc' },
         select: { createdAt: true, expiresAt: true, revokedAt: true, userAgent: true, ip: true },
       }),
-      // Never the key or the credential's ID (decision 104).
+      // Never the key or the credential's ID.
       p.passkey.findMany({
         where: { userId },
         orderBy: { createdAt: 'asc' },
@@ -264,7 +264,7 @@ export class AccountRepository {
         orderBy: { createdAt: 'asc' },
         select: { ref: true, status: true, rejectReason: true, createdAt: true },
       }),
-      // Kept for the team until a case about them is decided, and at most 30 days (architecture 6.2).
+      // Kept for the team until a case about them is decided, and at most 30 days.
       // One the owner deleted while it was LIVE (`deletedLive`) is left out until it is decided
       // (REJECTED): listing it would tell them that a case is open about it.
       p.swipePhoto.findMany({
@@ -552,7 +552,7 @@ export class AccountRepository {
       swipe && options.flashOpen ? await this.openedFlashes(userId, swipe) : [];
     const swipeReactionsGiven =
       swipe && options.flashOpen ? await this.reactionsGiven(userId, swipe) : [];
-    // Architecture 4.16: what the three 18+ apps share (never the verification photo).
+    // what the three 18+ apps share (never the verification photo).
     const blockSelect = {
       where: { blockerId: userId },
       orderBy: { createdAt: 'asc' as const },
@@ -747,7 +747,7 @@ export class AccountRepository {
   }
 
   /**
-   * How much of each app the person uses (decision 108, the account site's "Your apps"): whether
+   * How much of each app the person uses (the account site's "Your apps"): whether
    * they have a profile in each, read only.
    */
   async appsUsage(userId: string) {
@@ -763,7 +763,7 @@ export class AccountRepository {
 /**
  * The person's Flashes for the export, as `GET /swipe/flashes/mine` tells them: the status the
  * author is told (`authorStatus`) and only the ones still listed (`authorSees`). The cause of a
- * hide is read to decide that and is not exported. Nothing about who opened or reacted (6.2.1.11).
+ * hide is read to decide that and is not exported. Nothing about who opened or reacted.
  */
 function exportedFlashes(
   flashes: {

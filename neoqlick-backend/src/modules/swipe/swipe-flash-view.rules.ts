@@ -1,4 +1,4 @@
-/** Rules of opening a Flash and getting its file (design flash-v3, 3.2 and 6). */
+/** Rules of opening a Flash and getting its file. */
 import { createHash, randomBytes } from 'node:crypto';
 
 /** The token of an opening works this long (`expiresIn` of the answer is in seconds). */
@@ -62,7 +62,7 @@ export class OpenCounter {
   }
 }
 
-/** The six reactions of a Flash (design flash-v3, 3.3), stored as the enum, drawn by the website. */
+/** The six reactions of a Flash, stored as the enum, drawn by the website. */
 export const REACTION_KINDS = ['HEART', 'FIRE', 'EYES', 'WOW', 'LAUGH', 'CLAP'] as const;
 export type ReactionKind = (typeof REACTION_KINDS)[number];
 

@@ -1,7 +1,7 @@
 import type { CruisingPlaces } from './api/cruising';
 import { SPOT_TYPES, type CruisingSpotType } from './cruising';
 
-/** The places pages' lists (architecture 10.5.1, point 2): ordering and the city page's type filter. */
+/** The places pages' lists (point 2): ordering and the city page's type filter. */
 
 type Country = CruisingPlaces['countries'][number];
 
