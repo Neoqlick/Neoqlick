@@ -8,7 +8,7 @@ import { bootFlash, HOUR, type FlashHarness, type Person } from './flash-harness
 
 const DAY = 24 * HOUR;
 
-describe('Flash moderation, reports & takedowns (A7 & A8 e2e)', () => {
+describe('Flash moderation, reports & takedowns (e2e)', () => {
   let h: FlashHarness;
   let admin: Person;
   let png: Buffer;
@@ -163,7 +163,7 @@ describe('Flash moderation, reports & takedowns (A7 & A8 e2e)', () => {
     expect(pub.status).toBe(403);
   });
 
-  it('handles takedowns by Flash ref (O3), open-case with null reporter, remove/release/preserve, and 90-day expiry', async () => {
+  it('handles takedowns by Flash ref, open-case with null reporter, remove/release/preserve, and 90-day expiry', async () => {
     admin = await h.member({ role: Role.ADMIN });
     const author = await h.member();
     const flash = await h.flash(author);
@@ -273,7 +273,7 @@ describe('Flash moderation, reports & takedowns (A7 & A8 e2e)', () => {
     ).toBeNull();
   });
 
-  it('never auto-expires serious reports (O8), holds HIDDEN on ACTIONED without remove, and handles parallel report + delete', async () => {
+  it('never auto-expires serious reports, holds HIDDEN on ACTIONED without remove, and handles parallel report + delete', async () => {
     admin = await h.member({ role: Role.ADMIN });
     const author = await h.member();
     const viewer = await h.member();

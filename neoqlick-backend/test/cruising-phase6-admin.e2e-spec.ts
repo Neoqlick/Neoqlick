@@ -37,7 +37,7 @@ function weekOf(stats: CruisingStats, start: string): CruisingStatsWeek {
  * Cruising: the admin statistics and the onboarding's
  * suggestions and tour state.
  */
-describe('Cruising phase 6: statistics and onboarding (e2e)', () => {
+describe('Cruising: statistics and onboarding (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let version: string;

@@ -246,7 +246,7 @@ describe('Cruising media (e2e)', () => {
     expect(queue.body.items.map((item: { id: string }) => item.id)).toContain(res.body.id);
   });
 
-  it('refuses a 13th photo (409) and an image removed before (400)', async () => {
+  it('refuses a 13th photo (HTTP 409) and an image removed before (HTTP 400)', async () => {
     const full = await member('Full', { verified: true });
     await prisma.cruisingMedia.createMany({
       data: Array.from({ length: 12 }, (_, i) => ({
