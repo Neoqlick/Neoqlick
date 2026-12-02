@@ -59,6 +59,7 @@ export const ACTIVITY_ACTIONS = [
   'swipe.flash_hidden',
   'swipe.flash_restored',
   'swipe.flash_removed',
+  'swipe.flash_released',
   'swipe.flash_preserved',
   'swipe.flash_opened',
   'swipe.now_reviewed',

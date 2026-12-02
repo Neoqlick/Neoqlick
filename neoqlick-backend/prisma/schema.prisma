@@ -98,6 +98,7 @@ model User {
   swipeReportsMade           SwipeReport[]               @relation("SwipeReporter")
   swipeReportsGot            SwipeReport[]               @relation("SwipeReported")
   swipeReportsReviewed       SwipeReport[]               @relation("SwipeReportReviewer")
+  swipeReportsNotified       SwipeReport[]               @relation("SwipeReportAuthorityNotifier")
   swipeBlocksMade            SwipeBlock[]                @relation("SwipeBlocker")
   swipeBlocksGot             SwipeBlock[]                @relation("SwipeBlocked")
   swipeTakedownsReviewed     SwipeTakedown[]
@@ -630,6 +631,7 @@ enum SwipeReportStatus {
   OPEN
   DISMISSED
   ACTIONED
+  EXPIRED
 }
 
 enum SwipeTakedownStatus {
@@ -831,33 +833,42 @@ model SwipeMessage {
 }
 
 model SwipeReport {
-  id           String            @id @default(uuid()) @db.Uuid
-  reporterId   String            @map("reporter_id") @db.Uuid
-  reportedId   String            @map("reported_id") @db.Uuid
-  photoId      String?           @map("photo_id") @db.Uuid
+  id                    String            @id @default(uuid()) @db.Uuid
+  /// Nullable so Flash and Now reports can outlive their reporter (O12) or be opened from a takedown.
+  reporterId            String?           @map("reporter_id") @db.Uuid
+  reportedId            String            @map("reported_id") @db.Uuid
+  photoId               String?           @map("photo_id") @db.Uuid
   /// Set by the Flash reports of 6.2.1; cleared with the Flash row, `about` stays.
-  flashId      String?           @map("flash_id") @db.Uuid
-  reason       SwipeReportReason
-  details      String?           @db.VarChar(1000)
+  flashId               String?           @map("flash_id") @db.Uuid
+  reason                SwipeReportReason
+  details               String?           @db.VarChar(1000)
   /// From a match's chat: its last messages, [{ from: 'reporter' | 'reported', text, at }].
-  transcript   Json              @default("[]")
-  status       SwipeReportStatus @default(OPEN)
+  transcript            Json              @default("[]")
+  status                SwipeReportStatus @default(OPEN)
   /// What the report is about, for good: `flashId` and the Now snapshot are cleared later.
-  about        SwipeReportAbout  @default(OTHER)
-  reviewedById String?           @map("reviewed_by_id") @db.Uuid
-  reviewedAt   DateTime?         @map("reviewed_at") @db.Timestamptz(3)
-  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  about                 SwipeReportAbout  @default(OTHER)
+  /// Set by the team on an open MINOR report to keep the O7 publishing block past 24 hours.
+  confirmedAt           DateTime?         @map("confirmed_at") @db.Timestamptz(3)
+  /// Recorded manually when the team notifies the authorities of a threat to life or safety.
+  authorityNotifiedAt   DateTime?         @map("authority_notified_at") @db.Timestamptz(3)
+  authorityNotifiedById String?           @map("authority_notified_by_id") @db.Uuid
+  reviewedById          String?           @map("reviewed_by_id") @db.Uuid
+  reviewedAt            DateTime?         @map("reviewed_at") @db.Timestamptz(3)
+  createdAt             DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  reporter   User        @relation("SwipeReporter", fields: [reporterId], references: [id], onDelete: Cascade)
-  reported   User        @relation("SwipeReported", fields: [reportedId], references: [id], onDelete: Cascade)
-  reviewedBy User?       @relation("SwipeReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  photo      SwipePhoto? @relation(fields: [photoId], references: [id], onDelete: SetNull)
-  flash      SwipeFlash? @relation(fields: [flashId], references: [id], onDelete: SetNull)
+  reporter            User?       @relation("SwipeReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reported            User        @relation("SwipeReported", fields: [reportedId], references: [id], onDelete: Cascade)
+  reviewedBy          User?       @relation("SwipeReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  authorityNotifiedBy User?       @relation("SwipeReportAuthorityNotifier", fields: [authorityNotifiedById], references: [id], onDelete: SetNull)
+  photo               SwipePhoto? @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  flash               SwipeFlash? @relation(fields: [flashId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
   @@index([reportedId])
+  @@index([reporterId])
   @@index([flashId])
   @@index([photoId])
+  @@index([authorityNotifiedById])
   @@map("swipe_reports")
 }
 
