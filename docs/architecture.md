@@ -899,6 +899,7 @@ Base URL: `https://api.neoqlick.com/v1`. JSON in and out. Dates are ISO 8601. Er
 | POST | `/auth/2fa/verify` | `{ challengeToken, code }` → `AuthTokens`. 5/min |
 | POST | `/auth/passkeys/login/options` · `/login/verify` | Discoverable credentials; verify → `AuthTokens` (no second step) |
 | POST | `/auth/refresh` | `{ refreshToken }` → `AuthTokens` |
+| POST | `/auth/logout` | `{ refreshToken }` → 204 (20/min); ends this browser's account session and every SSO app session made from it (other devices stay signed in); works even if the access token already expired |
 | POST | `/auth/sso/exchange` | `{ client, code, codeVerifier }` → `AuthTokens` for a new session of that client. 20/min |
 | POST | `/auth/register` | `{ username, birthDate, email, password, locale, acceptTerms: true, acceptPrivacy?, app?, website?, captcha? }` → `202` whatever the email (403 under 18; 400/409 on `username`) |
 | POST | `/auth/register/confirm` | `{ token }` → `AuthTokens` (role CLIENT) |
@@ -916,7 +917,6 @@ Base URL: `https://api.neoqlick.com/v1`. JSON in and out. Dates are ISO 8601. Er
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/auth/logout` | Public (20/min), `{ refreshToken }` → 204; ends this browser's account session and every SSO app session made from it (other devices stay signed in); works even if the access token already expired |
 | GET | `/auth/me` | `AuthUser` (`id`, `email`, `name`, `role`, `username?`, `avatar?`, `sessionId?`; **additive:** `locale?`, the account's language as stored, all six, so a form shows what is saved; `PATCH /auth/me` changes it); checks that the token's session family (`sid`) is still live (401 `Session ended` once revoked) |
 | PATCH | `/auth/me` | `{ name?, locale? }` |
 | GET · PATCH | `/auth/me/profile` | Shared profile (**additive, built in B9:** 409 `NOW_ACTIVE` when a changed `gender`, `country` or `birthDate` is sent while the person's Now is on for them, 6.2.1.1): `{ username, birthYear, adultConfirmedAt, gender, country, missing: ("birthDate" or "username")[] }`; PATCH `{ gender?, country?, birthDate? }` (null clears gender and country; `birthDate` is checked, 403 under 18, only its year kept) |
