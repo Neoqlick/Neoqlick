@@ -578,7 +578,7 @@ export class SwipePhotoRepository {
    * Null when the photo or an account is gone.
    */
   reportPhoto(
-    data: Prisma.SwipeReportUncheckedCreateInput & { photoId: string },
+    data: Prisma.SwipeReportUncheckedCreateInput & { reporterId: string; photoId: string },
     hide: boolean,
   ): Promise<SwipeReport | null> {
     const { reporterId, reportedId: ownerId, photoId } = data;
@@ -630,15 +630,17 @@ export class SwipePhotoRepository {
    * no longer open.
    */
   decideReport(
-    report: { id: string; reporterId: string; reportedId: string; photoId: string | null },
+    report: { id: string; reporterId: string | null; reportedId: string; photoId: string | null },
     status: Exclude<SwipeReportStatus, 'OPEN'>,
     outcome: CaseOutcome,
     byId: string,
     now: Date,
   ): Promise<Settled | null> {
     return this.prisma.$transaction(async (tx) => {
-      await lockPair(tx, report.reporterId, report.reportedId);
-      if (!(await lockOwner(tx, report.reportedId, report.reporterId))) return null;
+      if (report.reporterId) await lockPair(tx, report.reporterId, report.reportedId);
+      if (!(await lockOwner(tx, report.reportedId, report.reporterId ?? report.reportedId))) {
+        return null;
+      }
       const photo = report.photoId ? await lockPhoto(tx, report.photoId, report.reportedId) : null;
       const { count } = await tx.swipeReport.updateMany({
         where: { id: report.id, status: 'OPEN' },

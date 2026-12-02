@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { pageToSkipTake, paginate, type Paginated } from '../../common/types/paginated.js';
 import type { ActivityLog, Prisma } from '../../generated/prisma/client.js';
@@ -50,21 +50,41 @@ export class ActivityService {
    */
   async record(actor: ActivityActor, entry: ActivityRecord): Promise<void> {
     try {
-      await this.repository.create({
-        actorId: actor.id,
-        actorName: actor.name || actor.email || 'Neoqlick',
-        action: entry.action,
-        targetType: entry.action.split('.')[0] ?? entry.action,
-        targetId: entry.targetId ?? null,
-        targetLabel: entry.targetLabel?.slice(0, 300) ?? null,
-        details: (entry.details as Prisma.InputJsonValue | undefined) ?? undefined,
-      });
+      await this.write(actor, entry);
     } catch (error) {
       this.logger.error(
         `Could not record ${entry.action}`,
         error instanceof Error ? error.stack : error,
       );
     }
+  }
+
+  /**
+   * Records an audit entry that must succeed before sensitive content is served (architecture
+   * 6.2.1.8: fail closed on moderator Flash / held-case file openings).
+   */
+  async recordRequired(actor: ActivityActor, entry: ActivityRecord): Promise<void> {
+    try {
+      await this.write(actor, entry);
+    } catch (error) {
+      this.logger.error(
+        `Could not record required ${entry.action}`,
+        error instanceof Error ? error.stack : error,
+      );
+      throw new ServiceUnavailableException('Audit log unavailable');
+    }
+  }
+
+  private write(actor: ActivityActor, entry: ActivityRecord) {
+    return this.repository.create({
+      actorId: actor.id,
+      actorName: actor.name || actor.email || 'Neoqlick',
+      action: entry.action,
+      targetType: entry.action.split('.')[0] ?? entry.action,
+      targetId: entry.targetId ?? null,
+      targetLabel: entry.targetLabel?.slice(0, 300) ?? null,
+      details: (entry.details as Prisma.InputJsonValue | undefined) ?? undefined,
+    });
   }
 
   async list(query: ListActivityQuery): Promise<Paginated<ActivityEntry>> {

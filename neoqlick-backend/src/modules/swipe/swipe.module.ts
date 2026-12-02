@@ -3,6 +3,8 @@ import { AdultModule } from '../adult/adult.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { SwipeFlashLifeRepository } from './swipe-flash-life.repository.js';
 import { SwipeFlashLifeService } from './swipe-flash-life.service.js';
+import { SwipeFlashModRepository } from './swipe-flash-mod.repository.js';
+import { SwipeFlashModService } from './swipe-flash-mod.service.js';
 import { SwipeFlashViewRepository } from './swipe-flash-view.repository.js';
 import { SwipeFlashViewService } from './swipe-flash-view.service.js';
 import { SwipeFlashRepository } from './swipe-flash.repository.js';
@@ -47,6 +49,8 @@ import { FlashStorage, SwipeStorage } from './swipe.storage.js';
     SwipeNowRepository,
     SwipeFlashLifeService,
     SwipeFlashLifeRepository,
+    SwipeFlashModService,
+    SwipeFlashModRepository,
     SwipeFlashViewService,
     SwipeFlashViewRepository,
     { provide: FLASH_LIMITS, useValue: { ...DEFAULT_FLASH_LIMITS } },

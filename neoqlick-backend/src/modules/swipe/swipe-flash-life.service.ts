@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
@@ -30,6 +31,7 @@ import type { MyFlashView } from './swipe-flash.service.js';
 import { circleViewerOf } from './swipe-flash.viewable.js';
 import { isUuid, type ReactionKind } from './swipe-flash-view.rules.js';
 import { SwipeRepository } from './swipe.repository.js';
+import { SwipeFlashModService } from './swipe-flash-mod.service.js';
 import { FlashStorage } from './swipe.storage.js';
 
 /** The time a job works at: the clock of a test, or the real one read when it is asked. */
@@ -97,6 +99,7 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
     private readonly swipe: SwipeRepository,
     private readonly storage: FlashStorage,
     private readonly config: AppConfigService,
+    @Optional() private readonly flashMod?: SwipeFlashModService,
   ) {}
 
   // ---- Timers ------------------------------------------------------------------------------------
@@ -386,6 +389,14 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
         const removed = await this.sweepOrphans(clock(at));
         if (removed > 0) counts.orphans = removed;
       });
+      if (this.flashMod) {
+        const mod = this.flashMod;
+        await this.phase('held90d', async () => {
+          const res = await mod.expireOldHeldReports(clock(at));
+          if (res.expiredReports > 0) counts.expiredReports = res.expiredReports;
+          if (res.releasedFlashes > 0) counts.released90d = res.releasedFlashes;
+        });
+      }
     });
   }
 
