@@ -25,19 +25,28 @@ export function useScreenWakeLock(active: boolean): void {
     if (!wl?.request) return;
 
     const abort = new AbortController();
-    const state: { sentinel: WakeLockSentinelLike | null } = { sentinel: null };
+    const state: { sentinel: WakeLockSentinelLike | null; acquiring: boolean } = {
+      sentinel: null,
+      acquiring: false,
+    };
 
     async function acquire() {
-      if (abort.signal.aborted || document.visibilityState !== 'visible') return;
+      if (abort.signal.aborted || state.acquiring || document.visibilityState !== 'visible') return;
+      state.acquiring = true;
       try {
         const next = await wl!.request('screen');
         if (abort.signal.aborted) {
           await next.release().catch(() => undefined);
           return;
         }
+        if (state.sentinel && state.sentinel !== next && !state.sentinel.released) {
+          void state.sentinel.release().catch(() => undefined);
+        }
         state.sentinel = next;
       } catch {
         // Low-battery mode or unsupported context: safe to ignore.
+      } finally {
+        state.acquiring = false;
       }
     }
 

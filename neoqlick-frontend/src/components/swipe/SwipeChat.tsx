@@ -101,16 +101,23 @@ export function SwipeChat({
 
   function deliver(tempId: string, clean: string) {
     startTransition(async () => {
-      const result = await sendAction(matchId, clean);
-      if (result.ok) {
-        setError(null);
-        setOptimistic((current) => current.filter((item) => item.id !== tempId));
-        setMessages((current) => mergeMessages(current, [result.message]));
-      } else if (result.contactBlocked) {
-        setOptimistic((current) => current.filter((item) => item.id !== tempId));
-        setText((current) => (current ? current : clean));
-        setError(t('contactBlocked', { count: SAFE_CHAT_MESSAGES }));
-      } else {
+      try {
+        const result = await sendAction(matchId, clean);
+        if (result.ok) {
+          setError(null);
+          setOptimistic((current) => current.filter((item) => item.id !== tempId));
+          setMessages((current) => mergeMessages(current, [result.message]));
+        } else if (result.contactBlocked) {
+          setOptimistic((current) => current.filter((item) => item.id !== tempId));
+          setText((current) => (current ? current : clean));
+          setError(t('contactBlocked', { count: SAFE_CHAT_MESSAGES }));
+        } else {
+          setOptimistic((current) =>
+            current.map((item) => (item.id === tempId ? { ...item, status: 'failed' } : item)),
+          );
+          setError(t('sendError'));
+        }
+      } catch {
         setOptimistic((current) =>
           current.map((item) => (item.id === tempId ? { ...item, status: 'failed' } : item)),
         );

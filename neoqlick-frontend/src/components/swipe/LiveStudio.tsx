@@ -84,10 +84,13 @@ export function LiveStudio({
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectAttemptsRef = useRef(0);
   const streamIdRef = useRef<string | null>(null);
+  const camOffRef = useRef(false);
+  const unmountedRef = useRef(false);
 
   useScreenWakeLock(Boolean(stream && !ended));
 
   function stopMediaAndRoom() {
+    streamIdRef.current = null;
     if (reconnectTimerRef.current) {
       clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
@@ -106,7 +109,12 @@ export function LiveStudio({
 
   // Acquire camera + mic preview on mount (once no existing stream blocks setup), and release on unmount.
   useEffect(() => {
-    if (existing) return;
+    unmountedRef.current = false;
+    if (existing) {
+      return () => {
+        unmountedRef.current = true;
+      };
+    }
     const abort = new AbortController();
     async function initCamera() {
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -131,6 +139,7 @@ export function LiveStudio({
     }
     void initCamera();
     return () => {
+      unmountedRef.current = true;
       abort.abort();
       stopMediaAndRoom();
     };
@@ -226,8 +235,6 @@ export function LiveStudio({
     wsRef.current = ws;
 
     ws.onopen = () => {
-      reconnectAttemptsRef.current = 0;
-      setReconnecting(false);
       ws.send(JSON.stringify({ type: 'auth', ticket }));
     };
 
@@ -239,7 +246,11 @@ export function LiveStudio({
         return;
       }
 
-      if (msg.type === 'viewer-joined' && typeof msg.viewerId === 'string') {
+      if (msg.type === 'ready') {
+        reconnectAttemptsRef.current = 0;
+        setReconnecting(false);
+        if (Array.isArray(msg.viewers)) setViewers(msg.viewers as ViewerItem[]);
+      } else if (msg.type === 'viewer-joined' && typeof msg.viewerId === 'string') {
         pendingIceRef.current.delete(msg.viewerId);
         void createPeerForViewer(msg.viewerId);
       } else if (msg.type === 'viewer-left' && typeof msg.viewerId === 'string') {
@@ -319,17 +330,24 @@ export function LiveStudio({
         setReconnecting(true);
         reconnectTimerRef.current = setTimeout(() => {
           reconnectTimerRef.current = null;
-          void ticketAction(activeId).then((res) => {
-            if (!streamIdRef.current) return;
-            if (res.ok) {
-              setError(null);
-              connectHostSocket(res.ticket.ticket, res.ticket.iceServers);
-            } else {
+          void ticketAction(activeId)
+            .then((res) => {
+              if (unmountedRef.current || !streamIdRef.current) return;
+              if (res.ok) {
+                setError(null);
+                connectHostSocket(res.ticket.ticket, res.ticket.iceServers);
+              } else {
+                setReconnecting(false);
+                stopMediaAndRoom();
+                setEnded(true);
+              }
+            })
+            .catch(() => {
+              if (unmountedRef.current || !streamIdRef.current) return;
               setReconnecting(false);
               stopMediaAndRoom();
               setEnded(true);
-            }
-          });
+            });
         }, LIVE_RECONNECT_BASE_MS * attempt);
         return;
       }
@@ -370,20 +388,17 @@ export function LiveStudio({
         },
         audio: false,
       });
-      const newTrack = nextStream.getVideoTracks()[0];
-      if (!newTrack) return;
-      newTrack.enabled = !camOff;
-
       const current = mediaRef.current;
-      if (current) {
-        for (const old of current.getVideoTracks()) {
-          current.removeTrack(old);
-          old.stop();
-        }
-        current.addTrack(newTrack);
-      } else {
-        mediaRef.current = nextStream;
+      if (unmountedRef.current || !current) {
+        for (const track of nextStream.getTracks()) track.stop();
+        return;
       }
+      const newTrack = nextStream.getVideoTracks()[0];
+      if (!newTrack) {
+        for (const track of nextStream.getTracks()) track.stop();
+        return;
+      }
+      newTrack.enabled = !camOffRef.current;
 
       for (const pc of peersRef.current.values()) {
         for (const sender of pc.getSenders()) {
@@ -394,14 +409,25 @@ export function LiveStudio({
         void capVideoBitrate(pc);
       }
 
-      if (videoRef.current && mediaRef.current) {
-        videoRef.current.srcObject = mediaRef.current;
+      if (unmountedRef.current || mediaRef.current !== current) {
+        newTrack.stop();
+        return;
+      }
+
+      for (const old of current.getVideoTracks()) {
+        current.removeTrack(old);
+        old.stop();
+      }
+      current.addTrack(newTrack);
+
+      if (videoRef.current) {
+        videoRef.current.srcObject = current;
       }
       setFacingMode(nextFacing);
     } catch {
       // Device has only one camera or permission failed: keep current camera running.
     } finally {
-      setSwitchingCam(false);
+      if (!unmountedRef.current) setSwitchingCam(false);
     }
   }
 
@@ -413,6 +439,7 @@ export function LiveStudio({
 
   function toggleCam() {
     const next = !camOff;
+    camOffRef.current = next;
     setCamOff(next);
     for (const track of mediaRef.current?.getVideoTracks() ?? []) track.enabled = !next;
   }
