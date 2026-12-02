@@ -8,12 +8,18 @@ import type { FlashLimitReached, FlashLimits } from './swipe-flash.rules.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
-/** A MINOR report about a person that is open and was made in the last 24 hours (O7). */
+/**
+ * A MINOR report about a person that is open and either made in the last 24 hours or confirmed
+ * by the team to stay in force until decided (O7).
+ */
 export function minorOpenWhere(now: Date): Prisma.SwipeReportWhereInput {
   return {
     reason: 'MINOR',
     status: 'OPEN',
-    createdAt: { gt: new Date(now.getTime() - MINOR_BLOCK_MS) },
+    OR: [
+      { createdAt: { gt: new Date(now.getTime() - MINOR_BLOCK_MS) } },
+      { confirmedAt: { not: null } },
+    ],
   };
 }
 

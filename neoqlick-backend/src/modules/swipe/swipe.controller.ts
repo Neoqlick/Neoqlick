@@ -6,6 +6,7 @@ import {
   Header,
   HttpCode,
   HttpStatus,
+  NotFoundException,
   Param,
   Patch,
   Post,
@@ -554,10 +555,13 @@ export class SwipeController {
   @Post('reports')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  report(
+  async report(
     @CurrentUser() user: AuthUser,
     @Body({ schema: reportSchema }) body: ReportInput,
   ): Promise<void> {
+    if (body.flashId && !(await this.social.isOn('FLASH', user))) {
+      throw new NotFoundException();
+    }
     return this.swipe.report(user.id, body);
   }
 }

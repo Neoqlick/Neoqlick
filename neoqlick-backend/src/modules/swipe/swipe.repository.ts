@@ -1214,7 +1214,10 @@ export class SwipeRepository implements AdultAppStore {
   }
 
   findReport(id: string) {
-    return this.prisma.swipeReport.findUnique({ where: { id }, include: { photo: true } });
+    return this.prisma.swipeReport.findUnique({
+      where: { id },
+      include: { photo: true, flash: true },
+    });
   }
 
   reports(status: SwipeReportStatus) {
@@ -1227,6 +1230,16 @@ export class SwipeRepository implements AdultAppStore {
         reported: { select: { ...personSelect, swipeProfile: true, ...keptVerification } },
         reviewedBy: { select: { id: true, name: true } },
         photo: { select: { id: true, ref: true, status: true, deletedAt: true } },
+        flash: {
+          select: {
+            id: true,
+            ref: true,
+            status: true,
+            hiddenCause: true,
+            storageKey: true,
+            expiresAt: true,
+          },
+        },
       },
     });
   }
@@ -1243,7 +1256,10 @@ export class SwipeRepository implements AdultAppStore {
   }
 
   findTakedown(id: string) {
-    return this.prisma.swipeTakedown.findUnique({ where: { id }, include: { photo: true } });
+    return this.prisma.swipeTakedown.findUnique({
+      where: { id },
+      include: { photo: true, flash: true },
+    });
   }
 
   takedowns(status: SwipeTakedownStatus) {
@@ -1257,6 +1273,23 @@ export class SwipeRepository implements AdultAppStore {
             id: true,
             ref: true,
             status: true,
+            owner: {
+              select: {
+                ...personSelect,
+                swipeProfile: { select: { nickname: true } },
+                ...keptVerification,
+              },
+            },
+          },
+        },
+        flash: {
+          select: {
+            id: true,
+            ref: true,
+            status: true,
+            hiddenCause: true,
+            storageKey: true,
+            expiresAt: true,
             owner: {
               select: {
                 ...personSelect,

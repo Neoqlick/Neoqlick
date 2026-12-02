@@ -19,6 +19,17 @@ import type { AuthUser } from '../../common/types/auth-user.js';
 import { AdultVerificationService } from '../adult/adult-verification.service.js';
 import { privateImage } from './swipe.controller.js';
 import {
+  adminFlashesQuerySchema,
+  hashParamSchema,
+  preserveFlashSchema,
+  removeFlashSchema,
+  type AdminFlashesQuery,
+  type HashParam,
+  type PreserveFlashInput,
+  type RemoveFlashInput,
+} from './swipe-flash-mod.schemas.js';
+import { SwipeFlashModService } from './swipe-flash-mod.service.js';
+import {
   photosQuerySchema,
   rejectPhotoSchema,
   reportActionSchema,
@@ -49,6 +60,7 @@ export class SwipeAdminController {
   constructor(
     private readonly swipe: SwipeService,
     private readonly verification: AdultVerificationService,
+    private readonly flashMod: SwipeFlashModService,
   ) {}
 
   @Get('overview')
@@ -174,5 +186,115 @@ export class SwipeAdminController {
     @Param({ schema: userIdParamSchema }) params: UserIdParam,
   ): Promise<void> {
     return this.swipe.unsuspend(user, params.userId);
+  }
+
+  // ---- Flash moderation (architecture 6.2.1.8 & 6.2.1.12) ----------------------------------------
+
+  @Get('flashes')
+  async flashes(@Query({ schema: adminFlashesQuerySchema }) query: AdminFlashesQuery) {
+    return { items: await this.flashMod.list(query.status) };
+  }
+
+  @Get('flashes/:id/file')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('Referrer-Policy', 'no-referrer')
+  @Header('X-Robots-Tag', 'noindex')
+  async flashFile(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<StreamableFile> {
+    const bytes = await this.flashMod.openAdminFile(user, params.id);
+    return new StreamableFile(bytes, { type: 'image/webp', length: bytes.length });
+  }
+
+  @Post('flashes/:id/reviewed')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  reviewFlash(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<void> {
+    return this.flashMod.markReviewed(user, params.id);
+  }
+
+  @Post('flashes/:id/hide')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  hideFlash(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<void> {
+    return this.flashMod.hide(user, params.id);
+  }
+
+  @Post('flashes/:id/restore')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  restoreFlash(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<void> {
+    return this.flashMod.restore(user, params.id);
+  }
+
+  @Post('flashes/:id/remove')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  removeFlash(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @Body({ schema: removeFlashSchema }) body: RemoveFlashInput,
+  ): Promise<void> {
+    return this.flashMod.remove(user, params.id, body);
+  }
+
+  @Post('flashes/:id/release')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  releaseFlash(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<void> {
+    return this.flashMod.release(user, params.id);
+  }
+
+  @Post('flashes/:id/preserve')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  preserveFlash(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @Body({ schema: preserveFlashSchema }) body: PreserveFlashInput,
+  ): Promise<void> {
+    return this.flashMod.preserve(user, params.id, body);
+  }
+
+  @Delete('blocked-hashes/:hash')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  unblockHash(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: hashParamSchema }) params: HashParam,
+  ): Promise<void> {
+    return this.flashMod.unblockHash(user, params.hash);
+  }
+
+  @Post('reports/:id/confirm')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  confirmReport(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<void> {
+    return this.flashMod.confirmMinorReport(user, params.id);
+  }
+
+  @Post('reports/:id/authorities')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  reportAuthorities(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<void> {
+    return this.flashMod.markAuthoritiesNotified(user, params.id);
+  }
+
+  @Post('takedowns/:id/open-case')
+  openTakedownCase(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<{ reportId: string }> {
+    return this.flashMod.openCaseFromTakedown(user, params.id);
   }
 }
