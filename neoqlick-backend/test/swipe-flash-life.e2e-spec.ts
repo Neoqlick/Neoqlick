@@ -1746,10 +1746,10 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       expect(await repository.settle(row.id, { kind: 'LOST_STANDING' })).toMatchObject({
         found: true,
         changed: false,
-        status: 'LIVE',
+        status: 'HELD',
       });
       await life.expireFlashes();
-      expect(await reload(row.id)).toMatchObject({ status: 'LIVE', storageKey: row.storageKey });
+      expect(await reload(row.id)).toMatchObject({ status: 'HELD', storageKey: row.storageKey });
       expect(await gone(row.storageKey)).toBe(false);
     });
 

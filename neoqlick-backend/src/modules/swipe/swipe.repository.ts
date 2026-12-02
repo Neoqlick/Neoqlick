@@ -1077,6 +1077,8 @@ export class SwipeRepository implements AdultAppStore {
   }
 
   async setSuspension(db: Db, userId: string, suspension: ProfileSuspension): Promise<void> {
+    // Lock account row first (6.2.1.5) before updating profile and locking Flashes.
+    await db.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR KEY SHARE`;
     await db.swipeProfile.update({
       where: { userId },
       data: {

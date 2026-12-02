@@ -46,7 +46,7 @@ export class SwipeNoticesRepository {
         kind: input.kind,
         flashRef: input.flashRef ?? null,
         blockedHash: input.blockedHash ?? null,
-        reason: input.reason ?? null,
+        reason: input.automatic ? null : (input.reason ?? null),
         ruleText: input.ruleText.slice(0, 500),
         automatic: input.automatic ?? false,
         facts: input.facts.slice(0, 1000),

@@ -68,6 +68,7 @@ export class SwipeSocialMetricsRepository {
           reports: { none: { status: 'OPEN' } },
           takedowns: { none: { status: 'OPEN' } },
           OR: [
+            { status: 'LIVE', expiresAt: { lte: overdueCutoff } },
             { status: 'EXPIRED', endedAt: { lte: overdueCutoff } },
             { status: 'EXPIRED', endedAt: null, expiresAt: { lte: overdueCutoff } },
             { status: 'REMOVED', fileKeepUntil: null, endedAt: { lte: overdueCutoff } },
@@ -82,6 +83,7 @@ export class SwipeSocialMetricsRepository {
           reports: { none: { status: 'OPEN' } },
           takedowns: { none: { status: 'OPEN' } },
           OR: [
+            { status: 'LIVE', expiresAt: { lte: overdueCutoff } },
             { status: 'EXPIRED', endedAt: { lte: overdueCutoff } },
             { status: 'EXPIRED', endedAt: null, expiresAt: { lte: overdueCutoff } },
             { status: 'REMOVED', fileKeepUntil: null, endedAt: { lte: overdueCutoff } },

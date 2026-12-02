@@ -42,6 +42,8 @@ export interface Settled {
   storageKeys: string[];
   /** The photo became REJECTED in this transaction (its owner is told). */
   rejected: boolean;
+  /** The perceptual hash added to `SwipeBlockedHash`, if any (so an accepted appeal can unblock it). */
+  blockedHash: string | null;
 }
 
 /** What the team's decision does to the photo of a case. */
@@ -302,7 +304,7 @@ async function settle(
   byId: string,
   now: Date,
 ): Promise<Settled> {
-  const settled: Settled = { storageKeys: [], rejected: false };
+  const settled: Settled = { storageKeys: [], rejected: false, blockedHash: null };
   if (!photo) return settled;
   if (outcome.kind === 'restore') {
     await restore(tx, photo, settled, outcome);
@@ -324,6 +326,7 @@ async function settle(
         create: { hash: photo.hash, reason: blockReason },
         update: {},
       });
+      settled.blockedHash = photo.hash;
     }
   }
   await holdGroup(tx, photo, {
@@ -793,7 +796,7 @@ export class SwipePhotoRepository {
     now: Date,
   ): Promise<Settled | null> {
     return this.underLock<Settled | null>(photoId, null, async (tx, photo) => {
-      const settled: Settled = { storageKeys: [], rejected: false };
+      const settled: Settled = { storageKeys: [], rejected: false, blockedHash: null };
       const block = blockReason ?? (await graveReason(tx, photo.id));
       const key = await rejectRow(tx, photo, reason, byId, now);
       if (key) {
@@ -806,6 +809,7 @@ export class SwipePhotoRepository {
           create: { hash: photo.hash, reason: block },
           update: {},
         });
+        settled.blockedHash = photo.hash;
       }
       await holdGroup(tx, photo, { self: false, hideCopies: block !== null, removedAt: now });
       return settled;

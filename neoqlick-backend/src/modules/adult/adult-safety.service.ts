@@ -307,6 +307,8 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     if (!user) throw new NotFoundException('Account not found');
     const until = suspensionEnd(input.duration, now);
     await this.repository.transaction(async (db) => {
+      // Lock the account row first (architecture 6.2.1.5) before touching app profiles/Flashes.
+      if (!(await lockAccounts(db, userId, userId))) return;
       const replaced = await this.repository.liftSuspensions(db, userId, now, {
         liftedById: actor.id,
         liftReason: 'Replaced by a new suspension',
@@ -392,6 +394,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     const suspension = await this.activeSuspension(userId, now);
     if (!suspension) return;
     await this.repository.transaction(async (db) => {
+      if (!(await lockAccounts(db, userId, userId))) return;
       for (const app of apps) await this.mirror(db, app, suspension, now);
     });
   }
@@ -533,6 +536,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     if (!user) throw new NotFoundException('Account not found');
     const { now } = input;
     await this.repository.transaction(async (db) => {
+      if (!(await lockAccounts(db, userId, userId))) return;
       const suspension = await this.repository.createSuspension(db, {
         userId,
         category: input.category,
