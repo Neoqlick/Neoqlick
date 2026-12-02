@@ -115,6 +115,6 @@ You can download your data and delete your account from "My account". You can al
 
 ## Cookies
 
-Only technical cookies: \`NEXT_LOCALE\` (language) and \`cq_at\` / \`cq_rt\` (signed in), plus \`neoqlick_theme\` if you choose a light or dark theme (only that choice, kept for a year). No advertising. To open the map where you left it, your browser's session storage keeps one entry, \`neoqlick.cruising.map-view\`: the last view of the map (centre and zoom), for this tab only. It is never the position of your device, it is never sent to us, and it disappears when you close the tab.`,
+Only technical cookies: \`NEXT_LOCALE\` (language) and \`cq_at\` / \`cq_rt\` (signed in). No advertising. To open the map where you left it, your browser's session storage keeps one entry, \`neoqlick.cruising.map-view\`: the last view of the map (centre and zoom), for this tab only. It is never the position of your device, it is never sent to us, and it disappears when you close the tab.`,
   },
 };
