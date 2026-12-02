@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AccountGender, Prisma, User } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { withDeadlockRetry } from '../adult/pair-lock.js';
 import { ProfileLocks } from './profile-lock.js';
 
 /** Names an account holds at once after changing its username. */
@@ -164,7 +165,9 @@ export class AccountProfileRepository {
 
   /** Gender, country and the corrected year on the account and on the app profiles that exist. */
   updateShared(userId: string, changes: SharedChanges, now: Date): Promise<User> {
-    return this.prisma.$transaction((tx) => applyShared(tx, userId, changes, now, this.locks));
+    return withDeadlockRetry(() =>
+      this.prisma.$transaction((tx) => applyShared(tx, userId, changes, now, this.locks)),
+    );
   }
 
   /** The completion page: the username and the year, both or neither. */
@@ -173,14 +176,16 @@ export class AccountProfileRepository {
     changes: { username?: string; birthYear?: number },
     now: Date,
   ): Promise<User> {
-    return this.prisma.$transaction(async (tx) => {
-      let user: User | null = null;
-      if (changes.username !== undefined)
-        user = await applyUsername(tx, userId, changes.username, now);
-      if (changes.birthYear !== undefined) {
-        user = await applyShared(tx, userId, { birthYear: changes.birthYear }, now, this.locks);
-      }
-      return user ?? tx.user.findUniqueOrThrow({ where: { id: userId } });
-    });
+    return withDeadlockRetry(() =>
+      this.prisma.$transaction(async (tx) => {
+        let user: User | null = null;
+        if (changes.username !== undefined)
+          user = await applyUsername(tx, userId, changes.username, now);
+        if (changes.birthYear !== undefined) {
+          user = await applyShared(tx, userId, { birthYear: changes.birthYear }, now, this.locks);
+        }
+        return user ?? tx.user.findUniqueOrThrow({ where: { id: userId } });
+      }),
+    );
   }
 }

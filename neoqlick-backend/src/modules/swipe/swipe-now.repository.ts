@@ -9,7 +9,12 @@ import type {
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { activeWhere } from '../adult/adult.repository.js';
-import { lockAccounts, lockPair } from '../adult/pair-lock.js';
+import {
+  isForeignKeyError,
+  lockAccounts,
+  lockPair,
+  withDeadlockRetry,
+} from '../adult/pair-lock.js';
 import {
   SwipeFlashRepository,
   minorOpenWhere,
@@ -90,24 +95,6 @@ export type RecordChoiceResult =
   | { status: 'limit' }
   | { status: 'recorded'; newlyCreated: boolean; mutual: boolean };
 
-function isDeadlockError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-  const record = error as { code?: unknown; cause?: unknown; meta?: { code?: unknown } };
-  if (record.code === '40P01' || record.code === 'P2034') return true;
-  if (record.meta?.code === '40P01') return true;
-  return record.cause ? isDeadlockError(record.cause) : false;
-}
-
-async function withDeadlockRetry<T>(fn: () => Promise<T>, maxAttempts = 4): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await fn();
-    } catch (error) {
-      if (attempt >= maxAttempts || !isDeadlockError(error)) throw error;
-    }
-  }
-}
-
 /** Now's tables. The rule of the filters' lock is the service's; this takes the locks and reads. */
 @Injectable()
 export class SwipeNowRepository {
@@ -181,10 +168,12 @@ export class SwipeNowRepository {
     guard?: (tx: Prisma.TransactionClient) => Promise<void>,
   ): Promise<SwipeProfile> {
     if (!guard) return this.prisma.swipeProfile.update({ where: { userId }, data });
-    return this.prisma.$transaction(async (tx) => {
-      await guard(tx);
-      return tx.swipeProfile.update({ where: { userId }, data });
-    });
+    return withDeadlockRetry(() =>
+      this.prisma.$transaction(async (tx) => {
+        await guard(tx);
+        return tx.swipeProfile.update({ where: { userId }, data });
+      }),
+    );
   }
 
   // ---- Start and stop ----------------------------------------------------------------------------
@@ -199,45 +188,55 @@ export class SwipeNowRepository {
     perDay: number,
     judge: (state: AuthorState, now: Date) => R | null,
   ): Promise<StartResult<R>> {
-    return this.prisma.$transaction(async (tx) => {
-      const account = await tx.$queryRaw<
-        { id: string }[]
-      >`SELECT id FROM users WHERE id = ${input.userId}::uuid FOR KEY SHARE`;
-      if (account.length === 0) return { gone: true as const };
-      await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${input.userId}::uuid FOR UPDATE`;
-      const now = new Date();
-      const state = await this.flash.authorStateWith(tx, input.userId, now);
-      const refusal = judge(state, now);
-      if (refusal !== null) return { refusal };
-      await tx.swipeAvailability.deleteMany({
-        where: { userId: input.userId, expiresAt: { lte: now } },
-      });
-      const existing = await tx.swipeAvailability.findUnique({ where: { userId: input.userId } });
-      if (existing) return { blocked: existing.hiddenAt ? ('HIDDEN' as const) : ('ON' as const) };
-      const today = startsToday(
-        state.profile?.nowStartedToday ?? null,
-        state.profile?.nowCountSince ?? null,
-        now,
-      );
-      if (today.count >= perDay) return { limit: true as const };
-      // Raw on purpose: the ORM would also write `updated_at`, and a profile nobody edits would
-      // keep, for good, a time that says when Now was last used.
-      await tx.$executeRaw`UPDATE swipe_profiles
-        SET now_started_today = ${today.count + 1},
-            now_count_since = ${today.since ?? now}::timestamptz
-        WHERE user_id = ${input.userId}::uuid`;
-      const availability = await tx.swipeAvailability.create({
-        data: {
-          userId: input.userId,
-          cityId: input.cityId,
-          intention: input.intention,
-          line: input.line,
-          startedAt: now,
-          expiresAt: new Date(now.getTime() + input.minutes * 60_000),
-        },
-      });
-      return { availability };
-    });
+    return withDeadlockRetry(() =>
+      this.prisma.$transaction(async (tx) => {
+        const account = await tx.$queryRaw<
+          { id: string }[]
+        >`SELECT id FROM users WHERE id = ${input.userId}::uuid FOR KEY SHARE`;
+        if (account.length === 0) return { gone: true as const };
+        await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${input.userId}::uuid FOR UPDATE`;
+        const now = new Date();
+        const state = await this.flash.authorStateWith(tx, input.userId, now);
+        const refusal = judge(state, now);
+        if (refusal !== null) return { refusal };
+        const stale = await tx.swipeAvailability.findMany({
+          where: { userId: input.userId, expiresAt: { lte: now } },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+        });
+        for (const row of stale) await this.deleteChoicesForAvailability(tx, row.id);
+        if (stale.length > 0) {
+          await tx.swipeAvailability.deleteMany({
+            where: { id: { in: stale.map((row) => row.id) }, expiresAt: { lte: now } },
+          });
+        }
+        const existing = await tx.swipeAvailability.findUnique({ where: { userId: input.userId } });
+        if (existing) return { blocked: existing.hiddenAt ? ('HIDDEN' as const) : ('ON' as const) };
+        const today = startsToday(
+          state.profile?.nowStartedToday ?? null,
+          state.profile?.nowCountSince ?? null,
+          now,
+        );
+        if (today.count >= perDay) return { limit: true as const };
+        // Raw on purpose: the ORM would also write `updated_at`, and a profile nobody edits would
+        // keep, for good, a time that says when Now was last used.
+        await tx.$executeRaw`UPDATE swipe_profiles
+          SET now_started_today = ${today.count + 1},
+              now_count_since = ${today.since ?? now}::timestamptz
+          WHERE user_id = ${input.userId}::uuid`;
+        const availability = await tx.swipeAvailability.create({
+          data: {
+            userId: input.userId,
+            cityId: input.cityId,
+            intention: input.intention,
+            line: input.line,
+            startedAt: now,
+            expiresAt: new Date(now.getTime() + input.minutes * 60_000),
+          },
+        });
+        return { availability };
+      }),
+    );
   }
 
   /**
@@ -490,8 +489,9 @@ export class SwipeNowRepository {
   }
 
   /**
-   * Records a viewer's interest or pass in one atomic statement requiring both availabilities to
-   * remain live and unhidden, then reads the reciprocal interest after committing so at least one
+   * Records a viewer's interest or pass atomically under a row lock on the viewer's availability
+   * (preventing concurrent calls from exceeding the choice cap), requires both availabilities to
+   * remain live and unhidden, and reads the reciprocal interest after committing so at least one
    * of two simultaneous interested callers always sees the other.
    */
   async recordChoice(
@@ -501,64 +501,88 @@ export class SwipeNowRepository {
     maxChoices: number,
     now: Date,
   ): Promise<RecordChoiceResult> {
-    const existing = await this.prisma.swipeNowChoice.findUnique({
-      where: {
-        viewerAvailabilityId_targetAvailabilityId: {
-          viewerAvailabilityId,
-          targetAvailabilityId,
-        },
-      },
-      select: { interested: true },
-    });
-    if (existing) {
-      const mutual = existing.interested
-        ? (await this.prisma.swipeNowChoice.count({
+    type WriteOutcome =
+      | { status: 'gone' }
+      | { status: 'limit' }
+      | { status: 'recorded'; newlyCreated: boolean; storedInterested: boolean };
+
+    let outcome: WriteOutcome;
+    try {
+      outcome = await withDeadlockRetry(() =>
+        this.prisma.$transaction(async (tx): Promise<WriteOutcome> => {
+          const lockedViewer = await tx.$queryRaw<{ id: string }[]>`
+            SELECT id FROM swipe_availabilities
+            WHERE id = ${viewerAvailabilityId}::uuid
+              AND expires_at > ${now}::timestamptz
+              AND hidden_at IS NULL
+            FOR NO KEY UPDATE
+          `;
+          if (lockedViewer.length === 0) return { status: 'gone' };
+
+          const existing = await tx.swipeNowChoice.findUnique({
             where: {
-              viewerAvailabilityId: targetAvailabilityId,
-              targetAvailabilityId: viewerAvailabilityId,
-              interested: true,
+              viewerAvailabilityId_targetAvailabilityId: {
+                viewerAvailabilityId,
+                targetAvailabilityId,
+              },
             },
-          })) > 0
-        : false;
-      return { status: 'recorded', newlyCreated: false, mutual };
+            select: { interested: true },
+          });
+          if (existing) {
+            return {
+              status: 'recorded',
+              newlyCreated: false,
+              storedInterested: existing.interested,
+            };
+          }
+
+          const count = await tx.swipeNowChoice.count({
+            where: { viewerAvailabilityId },
+          });
+          if (count >= maxChoices) return { status: 'limit' };
+
+          const inserted = await tx.$queryRaw<{ viewer_availability_id: string }[]>`
+            INSERT INTO swipe_now_choices (viewer_availability_id, target_availability_id, interested, created_at)
+            SELECT ${viewerAvailabilityId}::uuid, ${targetAvailabilityId}::uuid, ${interested}, ${now}::timestamptz
+            WHERE EXISTS (
+              SELECT 1 FROM swipe_availabilities
+              WHERE id = ${targetAvailabilityId}::uuid
+                AND expires_at > ${now}::timestamptz
+                AND hidden_at IS NULL
+            )
+            ON CONFLICT (viewer_availability_id, target_availability_id) DO NOTHING
+            RETURNING viewer_availability_id
+          `;
+
+          if (inserted.length === 0) {
+            const check = await tx.swipeNowChoice.findUnique({
+              where: {
+                viewerAvailabilityId_targetAvailabilityId: {
+                  viewerAvailabilityId,
+                  targetAvailabilityId,
+                },
+              },
+              select: { interested: true },
+            });
+            if (!check) return { status: 'gone' };
+            return {
+              status: 'recorded',
+              newlyCreated: false,
+              storedInterested: check.interested,
+            };
+          }
+
+          return { status: 'recorded', newlyCreated: true, storedInterested: interested };
+        }),
+      );
+    } catch (error) {
+      if (isForeignKeyError(error)) return { status: 'gone' };
+      throw error;
     }
 
-    const count = await this.prisma.swipeNowChoice.count({
-      where: { viewerAvailabilityId },
-    });
-    if (count >= maxChoices) return { status: 'limit' };
+    if (outcome.status !== 'recorded') return outcome;
 
-    const inserted = await this.prisma.$queryRaw<{ viewer_availability_id: string }[]>`
-      INSERT INTO swipe_now_choices (viewer_availability_id, target_availability_id, interested, created_at)
-      SELECT ${viewerAvailabilityId}::uuid, ${targetAvailabilityId}::uuid, ${interested}, ${now}::timestamptz
-      WHERE EXISTS (
-        SELECT 1 FROM swipe_availabilities
-        WHERE id = ${viewerAvailabilityId}::uuid AND expires_at > ${now}::timestamptz AND hidden_at IS NULL
-      ) AND EXISTS (
-        SELECT 1 FROM swipe_availabilities
-        WHERE id = ${targetAvailabilityId}::uuid AND expires_at > ${now}::timestamptz AND hidden_at IS NULL
-      )
-      ON CONFLICT (viewer_availability_id, target_availability_id) DO NOTHING
-      RETURNING viewer_availability_id
-    `;
-
-    let newlyCreated = inserted.length > 0;
-    if (!newlyCreated) {
-      const check = await this.prisma.swipeNowChoice.findUnique({
-        where: {
-          viewerAvailabilityId_targetAvailabilityId: {
-            viewerAvailabilityId,
-            targetAvailabilityId,
-          },
-        },
-        select: { interested: true },
-      });
-      if (!check) return { status: 'gone' };
-      interested = check.interested;
-      newlyCreated = false;
-    }
-
-    const mutual = interested
+    const mutual = outcome.storedInterested
       ? (await this.prisma.swipeNowChoice.count({
           where: {
             viewerAvailabilityId: targetAvailabilityId,
@@ -568,7 +592,7 @@ export class SwipeNowRepository {
         })) > 0
       : false;
 
-    return { status: 'recorded', newlyCreated, mutual };
+    return { status: 'recorded', newlyCreated: outcome.newlyCreated, mutual };
   }
 
   /**
@@ -700,11 +724,11 @@ export class SwipeNowRepository {
       select: { id: true, userId: true },
     });
     if (!existing) return null;
-    await this.prisma.swipeAvailability.update({
-      where: { id: existing.id },
+    const { count } = await this.prisma.swipeAvailability.updateMany({
+      where: { id: existing.id, expiresAt: { gt: now }, hiddenAt: null },
       data: { reviewedAt: now },
     });
-    return existing;
+    return count > 0 ? existing : null;
   }
 
   async endAdmin(

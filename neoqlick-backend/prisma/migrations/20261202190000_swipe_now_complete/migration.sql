@@ -1,6 +1,6 @@
 -- Add Now match safety banner window and Now report snapshot columns.
-ALTER TABLE "swipe_matches" ADD COLUMN "safety_until" TIMESTAMPTZ(3);
-ALTER TABLE "swipe_reports" ADD COLUMN "now_snapshot" JSONB;
+ALTER TABLE "swipe_matches" ADD COLUMN IF NOT EXISTS "safety_until" TIMESTAMPTZ(3);
+ALTER TABLE "swipe_reports" ADD COLUMN IF NOT EXISTS "now_snapshot" JSONB;
 
 -- Seed curated major cities for Swipe Now (all >= 100k population) and set NOW ceiling to EVERYONE.
 INSERT INTO "swipe_now_cities" ("id", "country_code", "name", "stage", "created_at")
