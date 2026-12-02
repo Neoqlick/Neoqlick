@@ -13,19 +13,11 @@ function block(selector: string): string {
 }
 
 const LIGHT = block(':root');
-const DARK = block(":root[data-theme='dark']");
-const SYSTEM_DARK = block(":root:not([data-theme='light']):not([data-theme='dark'])");
 
-type Scheme = 'light' | 'dark';
-
-function token(name: string, scheme: Scheme = 'light'): string {
-  // Brand colours are the same in both themes: they are only declared once.
-  const scopes = scheme === 'dark' ? [DARK, LIGHT] : [LIGHT];
-  for (const scope of scopes) {
-    const match = new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(scope);
-    if (match) return match[1]!;
-  }
-  throw new Error(`token ${name} not found (${scheme})`);
+function token(name: string): string {
+  const match = new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(LIGHT);
+  if (match) return match[1]!;
+  throw new Error(`token ${name} not found`);
 }
 
 function luminance(hex: string): number {
@@ -77,7 +69,7 @@ describe('Brand tokens contrast (WCAG AA)', () => {
 const SURFACES = ['surface', 'surface-raised', 'surface-soft', 'surface-app', 'field'];
 const STATES = ['success', 'danger', 'warning', 'info'];
 
-/** Semantic pairs, checked in both themes. */
+/** Semantic pairs in the light theme. */
 const SEMANTIC: [string, string, number][] = [
   ...SURFACES.flatMap((surface): [string, string, number][] => [
     ['text', surface, 4.5],
@@ -103,14 +95,14 @@ const SEMANTIC: [string, string, number][] = [
   ['danger', 'danger-field', 4.5],
 ];
 
-describe.each<Scheme>(['light', 'dark'])('Semantic tokens contrast, %s theme', (scheme) => {
+describe('Semantic tokens contrast, light theme', () => {
   it.each(SEMANTIC)('%s on %s is at least %s:1', (fg, bg, minimum) => {
-    expect(contrast(token(fg, scheme), token(bg, scheme))).toBeGreaterThanOrEqual(minimum);
+    expect(contrast(token(fg), token(bg))).toBeGreaterThanOrEqual(minimum);
   });
 });
 
-describe('Themes', () => {
-  it('keeps the light values the look had before the dark theme', () => {
+describe('Light-only theme', () => {
+  it('keeps the light surface and text tokens and declares no dark theme rules', () => {
     expect(token('surface')).toBe('#ffffff');
     expect(token('surface-soft')).toBe(token('color-blush'));
     expect(token('text')).toBe(token('color-ink'));
@@ -120,30 +112,8 @@ describe('Themes', () => {
     expect(token('surface-app')).toBe('#f8f6f9');
     expect(token('line')).toBe('#eee8ef');
     expect(token('line-strong')).toBe('#e4dee6');
-  });
-
-  it('sets the dark surfaces over the night colours', () => {
-    expect(token('surface', 'dark')).toBe(token('color-night'));
-    expect(token('surface-raised', 'dark')).toBe(token('color-night-card'));
-    expect(token('line', 'dark')).toBe(token('color-night-line'));
-  });
-
-  it('declares every semantic token in the dark theme too', () => {
-    const names = (scope: string) =>
-      [...scope.matchAll(/^\s*--([a-z-]+):/gm)].map((match) => match[1]!);
-    const semantic = names(LIGHT.slice(LIGHT.indexOf('color-scheme')))
-      // Layout, type and motion tokens do not change with the theme.
-      .filter(
-        (name) =>
-          !/^(font-|text-(display|h|lead|body|ui|sm|meta|xs)|space|radius|wrap|gutter|measure|form|narrow|header|transition|shadow-marker)/.test(
-            name,
-          ),
-      );
-    const dark = new Set(names(DARK));
-    expect(semantic.filter((name) => !dark.has(name))).toEqual([]);
-  });
-
-  it('follows the system with the same values as the explicit dark theme', () => {
-    expect(SYSTEM_DARK.replace(/\s+/g, ' ').trim()).toBe(DARK.replace(/\s+/g, ' ').trim());
+    expect(css).not.toContain('prefers-color-scheme: dark');
+    expect(css).not.toContain("data-theme='dark'");
+    expect(css).not.toContain('color-scheme: dark');
   });
 });

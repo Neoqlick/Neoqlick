@@ -116,6 +116,6 @@ Puedes descargar tus datos y borrar tu cuenta desde «Mi cuenta». También pued
 
 ## Cookies
 
-Solo cookies técnicas: \`NEXT_LOCALE\` (idioma) y \`cq_at\` / \`cq_rt\` (sesión iniciada), más \`neoqlick_theme\` si eliges el tema claro u oscuro (solo esa elección, durante un año). Sin publicidad. Para abrir el mapa donde lo dejaste, el almacenamiento de sesión de tu navegador guarda una entrada, \`neoqlick.cruising.map-view\`: la última vista del mapa (centro y zoom), solo para esta pestaña. Nunca es la posición de tu dispositivo, nunca se envía a nosotros y desaparece al cerrar la pestaña.`,
+Solo cookies técnicas: \`NEXT_LOCALE\` (idioma) y \`cq_at\` / \`cq_rt\` (sesión iniciada). Sin publicidad. Para abrir el mapa donde lo dejaste, el almacenamiento de sesión de tu navegador guarda una entrada, \`neoqlick.cruising.map-view\`: la última vista del mapa (centro y zoom), solo para esta pestaña. Nunca es la posición de tu dispositivo, nunca se envía a nosotros y desaparece al cerrar la pestaña.`,
   },
 };

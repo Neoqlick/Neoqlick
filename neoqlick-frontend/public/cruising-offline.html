@@ -4,13 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1a1033" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" />
     <title>You're offline · Cruising</title>
     <link rel="icon" href="/neoqlick/svg/favicon.svg" type="image/svg+xml" />
     <style>
       :root {
-        color-scheme: light dark;
+        color-scheme: light;
       }
       body {
         margin: 0;
@@ -64,23 +63,6 @@
         width: 4rem;
         border: 0;
         border-top: 1px solid #eee8ef;
-      }
-      /* This page is served from the service worker's cache, which cannot read the theme cookie:
-         it follows the system. */
-      @media (prefers-color-scheme: dark) {
-        body {
-          background: #1a1033;
-          color: #f1ecfd;
-        }
-        p {
-          color: #cfc7e3;
-        }
-        a:focus-visible {
-          outline-color: #c4b5fd;
-        }
-        hr {
-          border-top-color: #34285a;
-        }
       }
     </style>
   </head>

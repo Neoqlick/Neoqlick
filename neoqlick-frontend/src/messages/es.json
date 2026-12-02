@@ -43,14 +43,6 @@
     "en": "English",
     "es": "Español"
   },
-  "Theme": {
-    "label": "Tema",
-    "system": "Sistema",
-    "light": "Claro",
-    "dark": "Oscuro",
-    "title": "Apariencia",
-    "body": "Elige cómo se ve Neoqlick. «Sistema» sigue tu dispositivo. La elección se guarda en este navegador, para este sitio."
-  },
   "Validation": {
     "required": "Este campo es obligatorio.",
     "email": "Introduce un correo electrónico válido.",

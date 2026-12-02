@@ -145,14 +145,6 @@
     "en": "English",
     "es": "Español"
   },
-  "Theme": {
-    "label": "Design",
-    "system": "System",
-    "light": "Hell",
-    "dark": "Dunkel",
-    "title": "Darstellung",
-    "body": "Wähle, wie Neoqlick aussieht. „System“ folgt deinem Gerät. Die Wahl wird in diesem Browser für diese Seite gespeichert."
-  },
   "Login": {
     "metaTitle": "Anmelden",
     "metaDescription": "Melde dich bei deinem Neoqlick-Konto an.",

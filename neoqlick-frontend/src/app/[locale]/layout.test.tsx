@@ -1,18 +1,10 @@
 import type { ReactElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const state = vi.hoisted(() => ({ theme: undefined as string | undefined }));
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/server', () => ({ connection: async () => undefined }));
 vi.mock('next-intl/server', () => ({
   getTranslations: async () => (key: string) => key,
   setRequestLocale: () => undefined,
-}));
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) =>
-      name === 'neoqlick_theme' && state.theme ? { value: state.theme } : undefined,
-  }),
 }));
 vi.mock('@/styles/globals.css', () => ({}));
 vi.mock('@/i18n/ClientMessages', () => ({ ClientMessages: () => null }));
@@ -20,7 +12,7 @@ vi.mock('@/components/layout/ErrorReporter', () => ({ ErrorReporter: () => null 
 vi.mock('../fonts', () => ({ fontVariables: 'fonts' }));
 vi.mock('@/lib/env', () => ({ env: { SITE_URL: 'https://neoqlick.com' } }));
 
-import LocaleLayout, { generateViewport } from './layout';
+import LocaleLayout, { viewport } from './layout';
 
 async function html(): Promise<ReactElement<Record<string, unknown>>> {
   return (await LocaleLayout({
@@ -30,24 +22,11 @@ async function html(): Promise<ReactElement<Record<string, unknown>>> {
 }
 
 describe('the root layout', () => {
-  beforeEach(() => {
-    state.theme = undefined;
-  });
-
-  it('leaves <html> without a data-theme for the system', async () => {
-    expect((await html()).props['data-theme']).toBeUndefined();
-    state.theme = 'garbage';
+  it('renders <html> without any data-theme attribute', async () => {
     expect((await html()).props['data-theme']).toBeUndefined();
   });
 
-  it.each(['light', 'dark'])('puts the cookie theme %s on <html>', async (theme) => {
-    state.theme = theme;
-    expect((await html()).props['data-theme']).toBe(theme);
-  });
-
-  it('sends the browser colour that goes with the theme', async () => {
-    expect(await generateViewport()).toMatchObject({ colorScheme: 'light dark' });
-    state.theme = 'dark';
-    expect(await generateViewport()).toEqual({ themeColor: '#1a1033', colorScheme: 'dark' });
+  it('always exports the light viewport colour scheme', () => {
+    expect(viewport).toEqual({ themeColor: '#ffffff', colorScheme: 'light' });
   });
 });
