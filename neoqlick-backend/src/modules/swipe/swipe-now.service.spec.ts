@@ -21,6 +21,12 @@ describe('Now: the timers', () => {
       {
         register: vi.fn(),
       } as never,
+      {} as never,
+      { record: vi.fn() } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
     );
 
   beforeEach(() => {

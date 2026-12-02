@@ -393,8 +393,12 @@ describe('Now: availability and list (e2e)', () => {
       const ids = (res.body.items as { id: string }[]).map((city) => city.id);
       expect(ids).toContain(cityId);
       expect(ids).not.toContain(otherCityId);
-      expect(res.body.items[0]).toEqual({
-        id: expect.any(String),
+      expect(
+        (res.body.items as { id: string; name: string; countryCode: string }[]).find(
+          (city) => city.id === cityId,
+        ),
+      ).toEqual({
+        id: cityId,
         name: expect.any(String),
         countryCode: 'ES',
       });

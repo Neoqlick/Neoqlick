@@ -532,6 +532,7 @@ describe('Swipe: photos published at once (e2e)', () => {
         'Removal requests',
         'Hidden Flashes',
         'Held Flashes',
+        'Now lines',
         'Appeals',
         'Held cases',
       ]);

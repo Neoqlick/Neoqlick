@@ -805,6 +805,8 @@ model SwipeMatch {
   /// When each was last emailed about unread messages (again only after reading).
   notifiedAAt   DateTime? @map("notified_a_at") @db.Timestamptz(3)
   notifiedBAt   DateTime? @map("notified_b_at") @db.Timestamptz(3)
+  /// Shown on matches created from Now while in the future (48 hours); no permanent link to Now.
+  safetyUntil   DateTime? @map("safety_until") @db.Timestamptz(3)
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   userA    User           @relation("SwipeMatchA", fields: [userAId], references: [id], onDelete: Cascade)
@@ -849,6 +851,8 @@ model SwipeReport {
   details               String?           @db.VarChar(1000)
   /// From a match's chat: its last messages, [{ from: 'reporter' | 'reported', text, at }].
   transcript            Json              @default("[]")
+  /// Snapshot of a reported Now card (intention, line, cityId, nickname); cleared 30 days after decision.
+  nowSnapshot           Json?             @map("now_snapshot")
   status                SwipeReportStatus @default(OPEN)
   /// What the report is about, for good: `flashId` and the Now snapshot are cleared later.
   about                 SwipeReportAbout  @default(OTHER)

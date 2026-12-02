@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { isUniqueViolation } from '../../common/unique-violation.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { SocialFeature, SocialStage } from './swipe-social.rules.js';
+
+type Db = PrismaService | Prisma.TransactionClient;
 
 export interface SwitchRow {
   feature: SocialFeature;
@@ -62,8 +65,8 @@ export class SwipeSocialRepository {
   }
 
   /** Which of the features the person is invited to. */
-  async invitedTo(userId: string): Promise<SocialFeature[]> {
-    const rows = await this.prisma.swipeSocialInvite.findMany({
+  async invitedTo(userId: string, db: Db = this.prisma): Promise<SocialFeature[]> {
+    const rows = await db.swipeSocialInvite.findMany({
       where: { userId },
       select: { feature: true },
     });
