@@ -32,16 +32,19 @@
 }
 
 .headerActions {
-  display: grid;
-  grid-template-columns: auto 1fr;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
 
+.headerActions .primary {
+  flex: 1 1 11rem;
+}
+
 @media (min-width: 40rem) {
-  .headerActions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+  .headerActions .primary {
+    flex: none;
   }
 }
 
@@ -65,13 +68,14 @@
   justify-content: center;
   gap: var(--space-2);
   min-height: 2.75rem;
-  padding: 0 var(--space-5);
+  padding: var(--space-2) var(--space-5);
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: var(--color-brand);
   color: var(--color-white);
   font: inherit;
   font-weight: 700;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
   transition: background-color var(--transition-fast);
@@ -92,7 +96,7 @@
   justify-content: center;
   gap: var(--space-2);
   min-height: 2.75rem;
-  padding: 0 var(--space-4);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   background: var(--surface);
@@ -100,6 +104,7 @@
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -122,7 +127,7 @@
   align-items: center;
   justify-content: center;
   min-height: 2.75rem;
-  padding: 0 var(--space-4);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--danger);
   border-radius: var(--radius-pill);
   background: var(--danger);
@@ -130,6 +135,7 @@
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 700;
+  text-align: center;
   cursor: pointer;
   transition: background-color var(--transition-fast);
 }
@@ -150,7 +156,7 @@
   justify-content: center;
   gap: var(--space-2);
   min-height: 2.75rem;
-  padding: 0 var(--space-4);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid color-mix(in srgb, var(--color-white) 28%, transparent);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--color-ink) 68%, transparent);
@@ -159,6 +165,7 @@
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
   transition: background-color var(--transition-fast);
@@ -196,11 +203,12 @@
 }
 
 .emptyRing {
-  display: grid;
+  display: inline-grid;
   place-items: center;
-  width: 5rem;
-  height: 5rem;
-  border-radius: 50%;
+  min-width: 5.5rem;
+  min-height: 4rem;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-pill);
   border: 2px dashed var(--line-hover);
   background: var(--surface);
 }
@@ -227,7 +235,7 @@
   padding: 0;
 }
 
-@media (min-width: 22rem) {
+@media (min-width: 24rem) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -338,6 +346,7 @@
   inset-block-start: var(--space-2);
   inset-inline: var(--space-2);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1);
@@ -427,6 +436,7 @@
   line-height: 1.35;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -551,16 +561,17 @@
 .ringTag {
   position: absolute;
   inset-block-end: -0.35rem;
-  padding: 0.08rem 0.4rem;
+  padding: 0.08rem 0.45rem;
   border: 2px solid var(--surface);
   border-radius: var(--radius-pill);
   background: var(--danger);
   color: var(--color-white);
   font-size: 0.625rem;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .ringName {
@@ -768,7 +779,10 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 0.25rem 0.7rem 0.25rem 0.3rem;
+  min-height: 2.75rem;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 0.75rem 0 0.35rem;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--color-ink) 72%, transparent);
   backdrop-filter: blur(8px);
@@ -778,12 +792,24 @@
 }
 
 .hostChip a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--color-white);
   text-decoration: none;
 }
 
 .hostChip a:hover {
   text-decoration: underline;
+}
+
+.hostChip a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .stageCenter {
@@ -825,12 +851,18 @@
 .floatingBar {
   position: absolute;
   inset-inline-end: var(--space-3);
-  inset-block-end: 4.75rem;
+  inset-block-end: 8rem;
   display: flex;
   flex-direction: column-reverse;
   gap: 0.35rem;
   pointer-events: none;
   z-index: 3;
+}
+
+@media (min-width: 40rem) {
+  .floatingBar {
+    inset-block-end: 5.5rem;
+  }
 }
 
 .floatingEmoji {
@@ -873,7 +905,7 @@
   .sidePanel {
     height: 100%;
     padding: var(--space-5);
-    overflow: hidden;
+    overflow-y: auto;
   }
 }
 
@@ -908,8 +940,8 @@
 
 @media (min-width: 56rem) {
   .comments {
-    flex: 1;
-    min-height: 0;
+    flex: 1 0 9rem;
+    min-height: 9rem;
     max-height: none;
   }
 }
@@ -1020,12 +1052,15 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--text-sm);
   font-weight: 600;
 }
 
 .viewerActions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 

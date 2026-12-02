@@ -678,10 +678,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-lg);
   background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
 }
@@ -692,15 +692,25 @@
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
   font-family: var(--font-family-display);
   font-size: var(--text-h3);
   color: var(--text);
   min-width: 0;
+  overflow: hidden;
+}
+
+.viewerAuthorName {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .backLink,
 .closeLink {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -714,6 +724,7 @@
   text-decoration: none;
   font-weight: 600;
   font-size: var(--text-sm);
+  white-space: nowrap;
   transition:
     border-color var(--transition-fast),
     background-color var(--transition-fast);
@@ -878,6 +889,26 @@
   background: var(--color-danger-hover);
 }
 
+.primaryButton:focus-visible,
+.primaryLink:focus-visible,
+.ghostButton:focus-visible,
+.dangerButton:focus-visible,
+.reactionBtn:focus-visible,
+.chatLink:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.chatLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--link-strong);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .viewerShowing {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -936,6 +967,7 @@
 .viewerSide {
   display: grid;
   gap: var(--space-4);
+  min-width: 0;
   padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -966,6 +998,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
+  min-width: 0;
   border: 0;
   margin: 0;
   padding: 0;

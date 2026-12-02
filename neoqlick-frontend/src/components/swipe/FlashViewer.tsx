@@ -232,7 +232,7 @@ export function FlashViewer({
           ← {t('back')}
         </a>
         <h1 id="flash-viewer-heading" className={styles.viewerAuthor}>
-          <span>{authorName}</span>
+          <span className={styles.viewerAuthorName}>{authorName}</span>
           {flash.verified ? <VerifiedBadge label={tv('verified')} /> : null}
           {flash.fromMatch ? <span className={styles.pill}>{t('matchBadge')}</span> : null}
         </h1>
@@ -357,7 +357,9 @@ export function FlashViewer({
                   </div>
                   {replySent && chatHref ? (
                     <p className={styles.hint}>
-                      <a href={chatHref}>{t('openChat')}</a>
+                      <a href={chatHref} className={styles.chatLink}>
+                        {t('openChat')}
+                      </a>
                     </p>
                   ) : null}
                 </form>
