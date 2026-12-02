@@ -224,6 +224,7 @@ function PhotoDetails({
   const [confirming, setConfirming] = useState(false);
   const deleteButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
+  const nextHighlight = useRef<boolean | null>(null);
   // Pressing Delete takes its button away: the focus goes to Cancel, and back on Cancel.
   const focusAfter = useRef<'cancel' | 'delete' | null>(null);
   useEffect(() => {
@@ -283,8 +284,15 @@ function PhotoDetails({
           action={highlightPhotoAction.bind(null, locale, photo.id, !photo.highlight)}
           label={photo.highlight ? t('unhighlight') : t('highlight')}
           pending={t('highlighting')}
-          onSubmit={() => onAnnounce('')}
-          onDone={() => onAnnounce(t(photo.highlight ? 'unhighlighted' : 'highlighted'))}
+          onSubmit={() => {
+            nextHighlight.current = !photo.highlight;
+            onAnnounce('');
+          }}
+          onDone={() => {
+            const target = nextHighlight.current ?? photo.highlight;
+            nextHighlight.current = null;
+            onAnnounce(t(target ? 'highlighted' : 'unhighlighted'));
+          }}
         />
       ) : null}
       {confirming ? (
