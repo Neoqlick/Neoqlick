@@ -7,7 +7,7 @@ import { listLiveStreams } from '@/lib/api/swipe-social';
 import { socialFlags } from '@/lib/app-menus';
 import { requireUser } from '@/lib/auth/session';
 import { SwipeGate } from '../../Gate';
-import { endLiveAction, startLiveAction } from '../actions';
+import { endLiveAction, liveTicketAction, startLiveAction } from '../actions';
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -32,6 +32,7 @@ export default async function SwipeGoLivePage({ params }: PageProps) {
       existingStream={existingStream}
       startAction={startLiveAction}
       endAction={endLiveAction}
+      ticketAction={liveTicketAction}
     />
   );
 }
