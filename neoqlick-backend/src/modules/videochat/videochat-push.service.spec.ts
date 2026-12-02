@@ -3,6 +3,7 @@ import webpush from 'web-push';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import type { MatchPrefs } from './matchmaker.js';
 import {
+  CONTACT_CALL_COOLDOWN_MS,
   madridHour,
   peakHours,
   pickRecipients,
@@ -71,6 +72,7 @@ describe('VideochatPushService', () => {
     deletePushSubscription: ReturnType<typeof vi.fn>;
     peakCandidates: ReturnType<typeof vi.fn>;
     markPeakNotified: ReturnType<typeof vi.fn>;
+    pushSubscriptionsForUser: ReturnType<typeof vi.fn>;
   };
   let service: VideochatPushService;
   let stats: { callsByHour: ReturnType<typeof vi.fn> };
@@ -83,6 +85,7 @@ describe('VideochatPushService', () => {
       deletePushSubscription: vi.fn(),
       peakCandidates: vi.fn(),
       markPeakNotified: vi.fn(),
+      pushSubscriptionsForUser: vi.fn(),
     };
     stats = { callsByHour: vi.fn() };
     service = new VideochatPushService(
@@ -171,6 +174,74 @@ describe('VideochatPushService', () => {
     // 10:00 in Madrid is not a busy hour (and the ranking is cached).
     expect(await service.peakTime(12, [], new Date('2026-11-07T09:00:00Z'))).toBe(0);
     expect(stats.callsByHour).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a discrete push for incoming contact calls and group invites with per-callee cooldown', async () => {
+    repository.pushSubscriptionsForUser.mockResolvedValue([
+      { endpoint: 'https://push.example/c1', p256dh: 'k1', auth: 'a1', locale: 'es' },
+      { endpoint: 'https://push.example/c2', p256dh: 'k2', auth: 'a2', locale: 'en' },
+    ]);
+    vi.mocked(webpush.sendNotification)
+      .mockResolvedValueOnce({} as never)
+      .mockRejectedValueOnce(Object.assign(new Error('gone'), { statusCode: 410 }));
+    const now = new Date('2026-11-07T20:00:00Z');
+
+    expect(await service.incomingCall('callee-1', 'call', now)).toBe(true);
+    expect(webpush.sendNotification).toHaveBeenCalledTimes(2);
+    const payloads = vi
+      .mocked(webpush.sendNotification)
+      .mock.calls.map(
+        (call) => JSON.parse(String(call[1])) as { body: string; tag: string; url: string },
+      );
+    expect(payloads[0]).toMatchObject({
+      tag: 'videochat-call',
+      url: '/es/contacts',
+    });
+    expect(payloads[0]?.body).toContain('contacto');
+    expect(payloads[1]).toMatchObject({
+      tag: 'videochat-call',
+      url: '/en/contacts',
+    });
+    expect(payloads[1]?.body).toContain('contact is calling');
+    expect(repository.deletePushSubscription).toHaveBeenCalledWith('https://push.example/c2');
+
+    // Second call within cooldown is suppressed.
+    expect(
+      await service.incomingCall(
+        'callee-1',
+        'group',
+        new Date(now.getTime() + CONTACT_CALL_COOLDOWN_MS - 1),
+      ),
+    ).toBe(false);
+    expect(webpush.sendNotification).toHaveBeenCalledTimes(2);
+
+    // After cooldown expires, a group invite push is delivered.
+    vi.mocked(webpush.sendNotification).mockResolvedValue({} as never);
+    expect(
+      await service.incomingCall(
+        'callee-1',
+        'group',
+        new Date(now.getTime() + CONTACT_CALL_COOLDOWN_MS + 1),
+      ),
+    ).toBe(true);
+    const groupPayload = JSON.parse(
+      String(vi.mocked(webpush.sendNotification).mock.calls[2]?.[1]),
+    ) as { body: string; tag: string };
+    expect(groupPayload.tag).toBe('videochat-call');
+    expect(groupPayload.body).toContain('grupo');
+  });
+
+  it('skips incoming call push when VAPID is off or callee has no subscriptions', async () => {
+    const off = new VideochatPushService(
+      repository as unknown as VideochatRepository,
+      stats as unknown as VideochatStatsRepository,
+      {} as unknown as AppConfigService,
+    );
+    expect(await off.incomingCall('callee-1', 'call')).toBe(false);
+
+    repository.pushSubscriptionsForUser.mockResolvedValue([]);
+    expect(await service.incomingCall('callee-1', 'call')).toBe(false);
+    expect(webpush.sendNotification).not.toHaveBeenCalled();
   });
 });
 

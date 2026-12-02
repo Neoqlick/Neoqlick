@@ -643,6 +643,23 @@ export class VideochatRepository implements AdultAppStore {
     });
   }
 
+  /** Push subscriptions for one onboarded, non-suspended account (contact calls and group invites). */
+  pushSubscriptionsForUser(userId: string, termsVersion: string, now: Date) {
+    return this.prisma.videochatPushSubscription.findMany({
+      where: {
+        userId,
+        user: {
+          videochatProfile: {
+            termsVersion,
+            OR: [{ suspendedAt: null }, { suspendedUntil: { lte: now } }],
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { endpoint: true, p256dh: true, auth: true, locale: true },
+    });
+  }
+
   // ---- The shared safety's view of the video chat (AdultAppStore) --------------
 
   readonly app = 'VIDEOCHAT' as const;
