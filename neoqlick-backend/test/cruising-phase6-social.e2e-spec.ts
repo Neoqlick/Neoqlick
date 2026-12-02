@@ -28,7 +28,7 @@ const DAY = 24 * 60 * 60 * 1000;
 type Person = { id: string; email: string; nick: string; auth: { Authorization: string } };
 
 /** Cruising: winks, profile visits and notifications. */
-describe('Cruising phase 6: winks, visits and notifications (e2e)', () => {
+describe('Cruising: winks, visits and notifications (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let version: string;

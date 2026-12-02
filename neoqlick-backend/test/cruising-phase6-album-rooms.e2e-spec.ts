@@ -45,7 +45,7 @@ async function photo(seed: number): Promise<Buffer> {
 }
 
 /** Cruising: the private album and the city rooms. */
-describe('Cruising phase 6: private album and city rooms (e2e)', () => {
+describe('Cruising: private album and city rooms (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let version: string;

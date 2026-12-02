@@ -507,7 +507,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
         expect([name, ids.includes(id)]).toEqual([name, false]);
     });
 
-    it('shows the Flash of an owner with no verification, on old terms or with no photo, and `verified` is the real badge (R2, R4)', async () => {
+    it('shows the Flash of an owner with no verification, on old terms or with no photo, and `verified` is the real badge', async () => {
       await setStage('FLASH', 'EVERYONE');
       const viewer = await member();
       const owners = {
@@ -538,7 +538,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       ]);
     });
 
-    it('takes a reported pair out of DECK in both directions, but a match beats the report (R5)', async () => {
+    it('takes a reported pair out of DECK in both directions, but a match beats the report', async () => {
       await setStage('FLASH', 'EVERYONE');
       const viewer = await member();
       const iReported = await member();
@@ -1195,7 +1195,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       expect(await reload(row.id)).toMatchObject({ status: 'LIVE', storageKey: row.storageKey });
     });
 
-    it('a missing or withdrawn verification is no lost standing, in the candidates or under the lock (R4)', async () => {
+    it('a missing or withdrawn verification is no lost standing, in the candidates or under the lock', async () => {
       const never = await member({ verified: false });
       const withdrawn = await member();
       await prisma.adultVerification.update({
