@@ -41,6 +41,7 @@ interface Snapshot {
 export interface SocialStatus {
   flash: boolean;
   now: boolean;
+  live: boolean;
 }
 
 export interface SwitchView {
@@ -122,7 +123,7 @@ export class SwipeSocialService {
         this.repository.switches(),
         this.repository.cityStages(),
       ]);
-      const stages: Snapshot['stages'] = { FLASH: 'OFF', NOW: 'OFF' };
+      const stages: Snapshot['stages'] = { FLASH: 'OFF', NOW: 'OFF', LIVE: 'OFF' };
       for (const row of rows) stages[row.feature] = row.stage;
       const value = { stages, cities };
       if (generation === this.generation) this.cache = { at: startedAt, value };
@@ -188,7 +189,7 @@ export class SwipeSocialService {
     if (this.isDisabled(feature)) return 'OFF';
     const snapshot = await this.snapshot();
     const own = this.effective(feature, snapshot.stages[feature]);
-    if (feature === 'FLASH') return own;
+    if (feature === 'FLASH' || feature === 'LIVE') return own;
     return snapshot.cities.reduce<SocialStage>(
       (best, city) => higherStage(best, lowerStage(own, city.stage)),
       'OFF',
@@ -207,7 +208,7 @@ export class SwipeSocialService {
     );
     const needInvites = !admin && [...reach.values()].includes('INVITED');
     const invited = needInvites ? await this.repository.invitedTo(user.id) : [];
-    const result = { FLASH: false, NOW: false };
+    const result = { FLASH: false, NOW: false, LIVE: false };
     for (const feature of features) {
       result[feature] = stageAllows(reach.get(feature) ?? 'OFF', {
         admin,
@@ -264,7 +265,7 @@ export class SwipeSocialService {
   /** `social` of `GET /swipe/me`. */
   async social(user: AuthUser): Promise<SocialStatus> {
     const status = await this.statusFor(user, SOCIAL_FEATURES);
-    return { flash: status.FLASH, now: status.NOW };
+    return { flash: status.FLASH, now: status.NOW, live: status.LIVE };
   }
 
   // ---- The team's routes -------------------------------------------------------------------------

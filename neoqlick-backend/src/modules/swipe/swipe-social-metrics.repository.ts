@@ -7,6 +7,7 @@ import {
   FLASH_TARGET_OTHER_MS,
   FLASH_TARGET_SERIOUS_MS,
 } from './swipe-flash-mod.rules.js';
+import { LIVE_SNAPSHOT_KEEP_MS } from './swipe-live.rules.js';
 import { NOW_SNAPSHOT_KEEP_MS } from './swipe-now.rules.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -115,7 +116,7 @@ export class SwipeSocialMetricsRepository {
       this.prisma.swipeReport.count({
         where: {
           status: 'OPEN',
-          about: { in: ['FLASH', 'NOW'] },
+          about: { in: ['FLASH', 'NOW', 'LIVE'] },
           reason: { in: [...FLASH_SERIOUS_REASONS] },
         },
       }),
@@ -165,6 +166,7 @@ export class SwipeSocialMetricsRepository {
     const dayCutoff = utcDay(new Date(now.getTime() - DAYS_180_MS));
     const noticeCutoff = new Date(now.getTime() - MONTHS_6_MS);
     const snapshotCutoff = new Date(now.getTime() - NOW_SNAPSHOT_KEEP_MS);
+    const liveSnapshotCutoff = new Date(now.getTime() - LIVE_SNAPSHOT_KEEP_MS);
     const yearCutoff = new Date(now.getTime() - MONTHS_12_MS);
 
     const [days, appeals, notices, reports, openLogs] = await Promise.all([
@@ -180,7 +182,7 @@ export class SwipeSocialMetricsRepository {
       }),
       this.prisma.swipeReport.deleteMany({
         where: {
-          about: { in: ['FLASH', 'NOW'] },
+          about: { in: ['FLASH', 'NOW', 'LIVE'] },
           status: { not: 'OPEN' },
           reviewedAt: { lte: yearCutoff },
         },
@@ -200,12 +202,23 @@ export class SwipeSocialMetricsRepository {
       data: { nowSnapshot: Prisma.DbNull },
     });
 
+    const liveSnapshots = await this.prisma.swipeReport.updateMany({
+      where: {
+        about: 'LIVE',
+        status: { not: 'OPEN' },
+        reviewedAt: { lte: liveSnapshotCutoff },
+        liveSnapshot: { not: Prisma.DbNull },
+      },
+      data: { liveSnapshot: Prisma.DbNull },
+    });
+
     return {
       socialDays: days.count,
       appeals: appeals.count,
       notices: notices.count,
       socialReports: reports.count,
       nowSnapshotsCleared: snapshots.count,
+      liveSnapshotsCleared: liveSnapshots.count,
       flashOpenLogs: openLogs.count,
     };
   }
