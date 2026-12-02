@@ -78,6 +78,35 @@ describe('Swipe Live components', () => {
     expect(out).toContain('Swipe.live.viewer.unmute');
   });
 
+  it('links own active stream in LiveDirectory and LiveRings to /swipe/live/go', () => {
+    const ownStream = { ...sampleStream, mine: true };
+    const dirOut = renderToStaticMarkup(
+      <LiveDirectory locale="es" initial={[ownStream]} blur={false} refreshAction={noop} />,
+    );
+    const ringsOut = renderToStaticMarkup(
+      <LiveRings locale="es" streams={[ownStream]} blur={false} />,
+    );
+    expect(dirOut).toContain('href="/swipe/live/go"');
+    expect(dirOut).not.toContain(`/swipe/live/${ownStream.id}`);
+    expect(ringsOut).toContain('href="/swipe/live/go"');
+    expect(ringsOut).not.toContain(`/swipe/live/${ownStream.id}`);
+  });
+
+  it('shows recovery end button in LiveStudio when an active own stream already exists', () => {
+    const ownStream = { ...sampleStream, mine: true };
+    const out = renderToStaticMarkup(
+      <LiveStudio
+        locale="en"
+        nickname="Host_1"
+        existingStream={ownStream}
+        startAction={noop}
+        endAction={noop}
+      />,
+    );
+    expect(out).toContain('Swipe.live.errors.alreadyLive');
+    expect(out).toContain('Swipe.live.studio.end');
+  });
+
   it('resolves explicit override WebSocket URL cleanly', () => {
     expect(swipeLiveWsUrl('wss://swipe.neoqlick.com/ws')).toBe('wss://swipe.neoqlick.com/ws');
   });

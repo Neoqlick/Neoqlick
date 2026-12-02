@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -88,12 +88,15 @@ export interface AdminLiveView {
 
 export interface LiveTicketPayload {
   streamId: string;
+  hostId: string;
   userId: string;
   role: 'host' | 'viewer';
   nickname: string;
   verified: boolean;
   expiresAt: number;
 }
+
+const hashTicket = (token: string): string => createHash('sha256').update(token).digest('hex');
 
 export interface LiveRoomHooks {
   forceEnd: (streamId: string, reason: string) => void;
@@ -156,7 +159,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       const now = new Date();
       const cutoff = new Date(now.getTime() - LIVE_MAX_DURATION_MS);
       const endedIds = await this.repository.endExpired(cutoff, now);
-      for (const id of endedIds) this.hooks?.forceEnd(id, 'time-limit');
+      for (const id of endedIds) this.closeStreamRoom(id, 'time-limit');
       this.sweepTickets(now.getTime());
     });
 
@@ -180,15 +183,31 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   private sweepTickets(nowMs: number): void {
-    for (const [token, ticket] of this.tickets) {
-      if (ticket.expiresAt <= nowMs) this.tickets.delete(token);
+    for (const [key, ticket] of this.tickets) {
+      if (ticket.expiresAt <= nowMs) this.tickets.delete(key);
     }
+  }
+
+  private revokeTicketsForStream(streamId: string): void {
+    for (const [key, ticket] of this.tickets) {
+      if (ticket.streamId === streamId) this.tickets.delete(key);
+    }
+  }
+
+  private closeStreamRoom(streamId: string, reason: string): void {
+    this.revokeTicketsForStream(streamId);
+    this.hooks?.forceEnd(streamId, reason);
+  }
+
+  async isStreamActive(streamId: string): Promise<boolean> {
+    const stream = await this.repository.findActiveById(streamId);
+    return stream !== null;
   }
 
   private async endForSuspendedHost(userId: string): Promise<void> {
     try {
       const ids = await this.repository.endActiveForHost(userId, new Date(), 'Account suspended');
-      for (const id of ids) this.hooks?.forceEnd(id, 'suspended');
+      for (const id of ids) this.closeStreamRoom(id, 'suspended');
     } catch (error) {
       this.logger.error(`Failed ending active Live for suspended host: ${String(error)}`);
     }
@@ -270,7 +289,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   async endByHost(userId: string, id: string, now = new Date()): Promise<void> {
     const ended = await this.repository.endByHost(id, userId, now);
     if (ended) {
-      this.hooks?.forceEnd(id, 'host-ended');
+      this.closeStreamRoom(id, 'host-ended');
       void this.metrics.record('live.ended', now);
     }
   }
@@ -291,7 +310,13 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   /** Issues a single-use 30 s WebSocket ticket + TURN/STUN credentials for a live room. */
   async issueTicket(user: AuthUser, id: string, now = new Date()): Promise<LiveTicketView> {
     const state = await this.flash.authorState(user.id, now);
+    if (!state.exists || !state.active) {
+      throw new ForbiddenException('Account is not active');
+    }
     assertAllowedProfile(state.profile, now);
+    if (state.sharedSuspension) {
+      throw new ForbiddenException('Your account is suspended');
+    }
     const nickname = state.profile?.nickname;
     if (!nickname) throw new ForbiddenException('Profile nickname required');
 
@@ -314,8 +339,9 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
     const token = randomBytes(24).toString('base64url');
     this.sweepTickets(now.getTime());
-    this.tickets.set(token, {
+    this.tickets.set(hashTicket(token), {
       streamId: stream.id,
+      hostId: stream.hostId,
       userId: user.id,
       role: isHost ? 'host' : 'viewer',
       nickname,
@@ -333,9 +359,10 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
   /** Consumes a ticket once when a WebSocket client sends `{ type: 'auth', ticket }`. */
   redeemTicket(token: string, nowMs = Date.now()): LiveTicketPayload | null {
-    const payload = this.tickets.get(token);
+    const key = hashTicket(token);
+    const payload = this.tickets.get(key);
     if (!payload) return null;
-    this.tickets.delete(token);
+    this.tickets.delete(key);
     if (payload.expiresAt <= nowMs) return null;
     return payload;
   }
@@ -375,7 +402,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
     void this.metrics.record('live.reported', now);
     if (result.ended) {
-      this.hooks?.forceEnd(input.liveId, 'moderation');
+      this.closeStreamRoom(input.liveId, 'moderation');
       await this.notices.recordNotice(
         {
           userId: result.hostId,
@@ -438,7 +465,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   ): Promise<void> {
     const ended = await this.repository.endAdmin(id, reason, now);
     if (!ended) throw new NotFoundException('Live stream not found');
-    this.hooks?.forceEnd(ended.id, 'moderation');
+    this.closeStreamRoom(ended.id, 'moderation');
     await this.notices.recordNotice(
       {
         userId: ended.hostId,

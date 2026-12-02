@@ -70,13 +70,13 @@ describe('SwipeLivePage', () => {
     const items = [
       {
         id: '11111111-1111-4111-8111-111111111111',
-        hostId: 'u1',
-        nickname: 'Alex',
-        photoId: null,
         title: 'Cafe en Madrid',
-        city: 'Madrid',
-        startedAt: '2026-12-02T17:00:00.000Z',
+        audience: 'DECK' as const,
         viewerCount: 3,
+        startedAt: '2026-12-02T17:00:00.000Z',
+        fromMatch: false,
+        mine: false,
+        host: { nickname: 'Alex', verified: true, photoId: null },
       },
     ];
     listLiveStreamsMock.mockResolvedValue(items);

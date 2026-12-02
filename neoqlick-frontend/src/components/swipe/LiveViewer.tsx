@@ -80,6 +80,19 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
 
       const pc = new RTCPeerConnection({ iceServers: ticketRes.ticket.iceServers });
       pcRef.current = pc;
+      const pendingIce: RTCIceCandidateInit[] = [];
+      const closed = new AbortController();
+
+      function closeRoom(next: 'ended' | 'kicked' | 'full') {
+        closed.abort();
+        pcRef.current?.close();
+        pcRef.current = null;
+        if (wsRef.current === ws) wsRef.current = null;
+        if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+          ws.close();
+        }
+        setStatus(next);
+      }
 
       pc.ontrack = (event) => {
         const remoteStream = event.streams[0];
@@ -127,6 +140,10 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
           try {
             if (data.sdp) {
               await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+              while (pendingIce.length > 0) {
+                const queued = pendingIce.shift();
+                if (queued) await pc.addIceCandidate(new RTCIceCandidate(queued));
+              }
               const answer = await pc.createAnswer();
               await pc.setLocalDescription(answer);
               if (ws.readyState === WebSocket.OPEN && pc.localDescription) {
@@ -138,7 +155,11 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
                 );
               }
             } else if (data.candidate) {
-              await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
+              if (!pc.remoteDescription) {
+                pendingIce.push(data.candidate);
+              } else {
+                await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
+              }
             }
           } catch {
             // Ignore transient negotiation race.
@@ -161,15 +182,24 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
             setReactions((prev) => prev.filter((item) => item.id !== id));
           }, 1900);
         } else if (msg.type === 'kicked') {
-          setStatus('kicked');
+          closeRoom('kicked');
         } else if (msg.type === 'ended') {
-          setStatus('ended');
+          closeRoom('ended');
         } else if (msg.type === 'error') {
-          if (msg.code === 'ROOM_FULL') setStatus('full');
-          else if (msg.code === 'KICKED') setStatus('kicked');
+          if (msg.code === 'ROOM_FULL') closeRoom('full');
+          else if (msg.code === 'KICKED') closeRoom('kicked');
           else if (msg.code === 'CONTACT_BLOCKED') setError(t('errors.contactBlocked'));
           else if (msg.code === 'RATE_LIMIT') setError(t('errors.rateLimit'));
         }
+      };
+
+      ws.onerror = () => {
+        if (!abort.signal.aborted && !closed.signal.aborted) setError(t('errors.generic'));
+      };
+
+      ws.onclose = () => {
+        if (abort.signal.aborted || closed.signal.aborted) return;
+        closeRoom('ended');
       };
     }
 

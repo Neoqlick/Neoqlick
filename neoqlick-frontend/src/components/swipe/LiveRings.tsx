@@ -20,7 +20,11 @@ export function LiveRings({ locale, streams, blur }: LiveRingsProps) {
     <ul className={styles.rings} aria-label={t('title')}>
       {streams.map((stream) => (
         <li key={stream.id}>
-          <Link href={`/swipe/live/${stream.id}`} prefetch={false} className={styles.ringLink}>
+          <Link
+            href={stream.mine ? '/swipe/live/go' : `/swipe/live/${stream.id}`}
+            prefetch={false}
+            className={styles.ringLink}
+          >
             <span className={styles.ringAvatarWrap}>
               {stream.host.photoId ? (
                 // oxlint-disable-next-line nextjs/no-img-element -- private Swipe photo through BFF route

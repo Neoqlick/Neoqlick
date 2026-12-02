@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { LiveViewer } from '@/components/swipe/LiveViewer';
 import { resolveLocale } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
@@ -34,6 +34,8 @@ export default async function SwipeLiveRoomPage({ params }: PageProps) {
     if (isApiError(error) && error.status === 404) notFound();
     throw error;
   }
+
+  if (stream.mine) redirect(`/${locale}/swipe/live/go`);
 
   return (
     <LiveViewer
