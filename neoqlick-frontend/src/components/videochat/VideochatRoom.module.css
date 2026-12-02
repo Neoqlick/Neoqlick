@@ -19,6 +19,7 @@
       'notice chat'
       'invite chat'
       'controls chat'
+      'devices chat'
       'ad chat';
     align-items: start;
   }
@@ -38,6 +39,10 @@
 
   .controls {
     grid-area: controls;
+  }
+
+  .deviceBar {
+    grid-area: devices;
   }
 
   .groupInvite {
@@ -60,7 +65,8 @@
 }
 
 /* Hidden in full screen: the room fills the screen with the call alone. */
-.immersive .ad {
+.immersive .ad,
+.immersive .deviceBar {
   display: none;
 }
 
@@ -937,4 +943,66 @@
   .overlayLive {
     padding-bottom: calc(30cqh + var(--space-2));
   }
+}
+
+.startActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: center;
+}
+
+.deviceTest {
+  width: 100%;
+  display: grid;
+  gap: var(--space-3);
+  text-align: left;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.previewWrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--line-strong);
+  border: 1px solid var(--line);
+}
+
+.deviceFields {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.deviceField {
+  display: grid;
+  gap: 0.25rem;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.deviceField label {
+  font-weight: 600;
+}
+
+.meter {
+  height: 0.6rem;
+  width: 100%;
+  accent-color: var(--color-brand);
+}
+
+.deviceBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.deviceBar .deviceField {
+  flex: 1 1 12rem;
+  min-width: 0;
 }
