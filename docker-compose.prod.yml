@@ -112,7 +112,7 @@ services:
       DISK_MIN_GB: ${DISK_MIN_GB:-15}
       # Swipe's Flash and Now: comma lists of `flash` and `now`. The first is a
       # boot-level backstop that forces them off; the second is the owner's confirmation that allows
-      # the INVITED and EVERYONE stages. Empty is the safe default.
+      # the INVITED and EVERYONE stages (`flash` is confirmed by default; set SWIPE_SOCIAL_KILL to force OFF).
       SWIPE_SOCIAL_KILL: ${SWIPE_SOCIAL_KILL:-}
       SWIPE_SOCIAL_LAUNCH_OK: ${SWIPE_SOCIAL_LAUNCH_OK:-flash}
       # Private media: served only through the API, on their own volumes.

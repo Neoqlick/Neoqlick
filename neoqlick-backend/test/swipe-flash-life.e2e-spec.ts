@@ -342,9 +342,12 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);
     await app.init();
-    // The app as shipped: the READY flag is false.
+    // An app instance with READY.flash false to verify the compile-time backstop.
     shipped = (
-      await Test.createTestingModule({ imports: [AppModule] }).compile()
+      await Test.createTestingModule({ imports: [AppModule] })
+        .overrideProvider(SOCIAL_READY)
+        .useValue({ flash: false, now: false })
+        .compile()
     ).createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(shipped);
     await shipped.init();
@@ -355,6 +358,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       feature,
       stage,
     }));
+    await setStage('FLASH', 'OFF');
     arrange();
     const root = await member({ role: Role.ADMIN });
     admin = {
