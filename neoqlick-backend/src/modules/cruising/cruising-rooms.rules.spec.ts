@@ -33,7 +33,7 @@ const poster = (overrides: Partial<RoomPoster> = {}): RoomPoster => ({
   ...overrides,
 });
 
-describe('Cruising city rooms rules (decision 100)', () => {
+describe('Cruising city rooms rules', () => {
   describe('roomPostingBlock', () => {
     it('lets an entered member with a nickname and an account over a day old post', () => {
       expect(roomPostingBlock(poster(), NOW)).toBeNull();

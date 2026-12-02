@@ -32,8 +32,7 @@ function supported(): boolean {
 
 /**
  * Notifications on this device (Web Push): registers the app's service worker, subscribes with
- * the server's key and stores the subscription. The video chat's by default ("someone is there",
- * architecture 4.7); Swipe (4.10) and Cruising (4.15) pass their own worker, actions and texts.
+ * the server's key and stores the subscription. The video chat's by default ("someone is there"); Swipe and Cruising pass their own worker, actions and texts.
  */
 export function PushToggle({
   publicKey,

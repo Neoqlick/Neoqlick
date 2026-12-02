@@ -82,7 +82,7 @@ function knownInterests(stored: string[] | undefined): Interest[] {
 export interface VideochatStatus {
   /** 18+ confirmed and the current terms accepted. */
   onboarded: boolean;
-  /** Always '' (6.1): only a page that shows the rules knows their version. */
+  /** Always '': only a page that shows the rules knows their version. */
   termsVersion: string;
   acceptedTermsVersion: string | null;
   suspended: boolean;
@@ -277,10 +277,10 @@ export class VideochatService {
   async status(userId: string, now: Date = new Date()): Promise<VideochatStatus> {
     const profile = await this.repository.findProfile(userId);
     const onboarded = profile?.termsVersion === VIDEOCHAT_TERMS_VERSION;
-    // A shared suspension (architecture 4.16) counts even before the person entered.
+    // A shared suspension counts even before the person entered.
     const shared = isSuspended(profile, now) ? null : await this.safety.sharedState(userId, now);
     const suspended = isSuspended(profile, now) || !!shared;
-    // The account's one verification for the three 18+ apps (decision 113).
+    // The account's one verification for the three 18+ apps.
     const verification = await this.verification.view(userId);
     const ageVerificationRequired = this.config.videochatAgeVerificationRequired;
     const ageVerified = Boolean(profile?.ageVerifiedAt);
@@ -304,7 +304,7 @@ export class VideochatService {
     return {
       onboarded,
       // Not told: only a page that shows the rules knows their version, so one from before a change
-      // (which copied it from here) cannot accept rules it did not show (6.1).
+      // (which copied it from here) cannot accept rules it did not show.
       termsVersion: '',
       acceptedTermsVersion: profile?.termsVersion ?? null,
       suspended,
@@ -366,7 +366,7 @@ export class VideochatService {
   }
 
   /**
-   * `PATCH /videochat/profile` (6.1): one section, additive. The rules between fields and the
+   * `PATCH /videochat/profile`: one section, additive. The rules between fields and the
    * username (for `showName`) are read in the transaction that writes only what changes. The gate
    * is the profile's existence, as `PUT`'s; no field here is a filter of Now.
    */
@@ -404,13 +404,13 @@ export class VideochatService {
     if (input.termsVersion !== VIDEOCHAT_TERMS_VERSION) {
       throw new ConflictException('The rules changed: read and accept the current version');
     }
-    // The age and the name come from the account (architecture 5.5).
+    // The age and the name come from the account.
     const entry = await this.accounts.forEntry(userId);
     const user = await this.repository.findUser(userId);
-    // An email kept after a serious suspension can't enter (decision 120).
+    // An email kept after a serious suspension can't enter.
     if (user) await this.safety.checkEntry(user.email, now);
     await this.repository.saveOnboarding(userId, input.termsVersion, now, entry);
-    // A shared suspension in force applies here too, from the first visit (decision 114).
+    // A shared suspension in force applies here too, from the first visit.
     await this.safety.reapply(userId, now, ['VIDEOCHAT']);
     return this.status(userId);
   }
@@ -488,7 +488,7 @@ export class VideochatService {
     return this.repository.blockedUserIds(userId);
   }
 
-  /** A block from a call: shared in the three 18+ apps (decision 112). */
+  /** A block from a call: shared in the three 18+ apps. */
   block(blockerId: string, blockedId: string, shownName?: string | null): Promise<void> {
     return this.safety.block(blockerId, blockedId, 'VIDEOCHAT', shownName);
   }
@@ -693,7 +693,7 @@ export class VideochatService {
     const report = await this.findReport(id);
     const now = new Date();
     // The report's reason is the category (or the moderator's): a serious one is what shares an
-    // automatic suspension in the three 18+ apps once the team reviewed it (decision 114).
+    // automatic suspension in the three 18+ apps once the team reviewed it.
     await this.suspendWithCategory(admin, {
       userId: report.reportedId,
       reason: reason ?? `Report: ${report.reason}`,
@@ -727,8 +727,8 @@ export class VideochatService {
   }
 
   /**
-   * A suspension by the team: MINOR, NON_CONSENSUAL and ILLEGAL are shared in the three 18+ apps
-   * (decision 114); the other categories stay in the video chat.
+   * A suspension by the team: MINOR, NON_CONSENSUAL and ILLEGAL are shared in the three 18+ apps;
+   * the other categories stay in the video chat.
    */
   private async suspendWithCategory(
     admin: AuthUser,
@@ -787,7 +787,7 @@ export class VideochatService {
     reason: string | null = null,
   ): Promise<void> {
     const profile = await this.repository.findProfile(userId);
-    // The shared suspension is lifted in the three apps from here too (decision 114).
+    // The shared suspension is lifted in the three apps from here too.
     if (profile && (await this.safety.isSharedInProfile(userId, profile.suspendedAt))) {
       await this.safety.lift(admin, userId, reason ?? 'Lifted from video chat moderation');
       return;
@@ -836,7 +836,7 @@ export class VideochatService {
       throw new ConflictException('This appeal was already resolved');
     }
     if (accepted) {
-      // An appeal of a shared suspension is decided once, for the three apps (decision 114).
+      // An appeal of a shared suspension is decided once, for the three apps.
       const profile = await this.repository.findProfile(appeal.userId);
       if (profile && (await this.safety.isSharedInProfile(appeal.userId, profile.suspendedAt))) {
         await this.safety.lift(admin, appeal.userId, 'Appeal accepted');

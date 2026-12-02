@@ -1,5 +1,5 @@
 /**
- * Cruising's safety and health (architecture 4.15, phase 5): the "Check on me" timer and its
+ * Cruising's safety and health (phase 5): the "Check on me" timer and its
  * trusted contacts, sexual health and the testing centres. Shapes
  * mirror the API's; the helpers are pure (server and browser).
  */

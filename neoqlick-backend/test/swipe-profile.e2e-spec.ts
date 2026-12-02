@@ -41,7 +41,7 @@ function recordSql() {
 }
 
 /**
- * A person's profile page (architecture 6.2): `GET /swipe/people/:username`. Every row of the
+ * A person's profile page: `GET /swipe/people/:username`. Every row of the
  * table, the one answer of every no, the limits (the 404 count is kept in the database), and what
  * the card of the deck gained. The block from a page is in `swipe-profile-block.e2e-spec.ts`.
  */

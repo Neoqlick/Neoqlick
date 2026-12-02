@@ -7,7 +7,7 @@ function clientError(status: number, message: string): Error {
 
 /**
  * Reads the JSON body of the routes matching `path` with a larger limit than the global JSON
- * parser's 100 KB (a `.env` import, architecture 4.13). It runs before that parser, which then
+ * parser's 100 KB (a `.env` import). It runs before that parser, which then
  * sees the request already finished (on-finished's `isFinished`) and leaves it alone. Other
  * requests pass through untouched. Compressed bodies are refused (415), as body-parser would
  * otherwise inflate them past the limit.

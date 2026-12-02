@@ -1,7 +1,7 @@
 import type { CruisingNotificationKind } from '../../generated/prisma/enums.js';
 
 /**
- * Cruising phase 6's pure rules (architecture 4.15, decisions 97 and 98): winks, profile visits
+ * Cruising phase 6's pure rules: winks, profile visits
  * and the notification centre.
  */
 
@@ -94,7 +94,7 @@ export function notificationsOver(total: number, max = MAX_NOTIFICATIONS): numbe
 export type WinkOutcome = 'send' | 'already' | 'limit';
 
 /**
- * Whether a wink goes (decision 97): one per pair a day (a second one changes nothing) and
+ * Whether a wink goes: one per pair a day (a second one changes nothing) and
  * `WINKS_PER_DAY` in 24 hours.
  */
 export function winkOutcome(sentToday: number, alreadyWinkedToday: boolean): WinkOutcome {
@@ -103,7 +103,7 @@ export function winkOutcome(sentToday: number, alreadyWinkedToday: boolean): Win
 }
 
 /**
- * Whether opening a profile is recorded as a visit (decision 97): visits are reciprocal, so both
+ * Whether opening a profile is recorded as a visit: visits are reciprocal, so both
  * members must have turned them on; never one's own profile.
  */
 export function recordsVisit(

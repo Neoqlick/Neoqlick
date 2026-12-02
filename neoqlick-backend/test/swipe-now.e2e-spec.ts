@@ -505,7 +505,7 @@ describe('Now: availability and list (e2e)', () => {
       expect((await start(old)).status).toBe(409);
     });
 
-    it('starts for someone with no verification, a waiting one or a withdrawn one (decision 37)', async () => {
+    it('starts for someone with no verification, a waiting one or a withdrawn one', async () => {
       for (const status of [null, 'PENDING', 'REJECTED'] as const) {
         const who = await person({ verified: false });
         if (status) {
@@ -762,7 +762,7 @@ describe('Now: availability and list (e2e)', () => {
 
     it('answers the entry and standing statuses before anything else', async () => {
       expect((await list(await person({ entered: false }))).status).toBe(409);
-      // Decision 37: no badge is no reason; a person who is not on gets the empty list.
+      // no badge is no reason; a person who is not on gets the empty list.
       expect((await list(await person({ verified: false }))).status).toBe(200);
       expect((await list(await person({ suspended: true }))).status).toBe(403);
     });
@@ -861,7 +861,7 @@ describe('Now: availability and list (e2e)', () => {
       expect((await list(viewer)).body.items).toHaveLength(5);
     });
 
-    it('lists a person with no badge, with `verified: false`, and the others with `true` (decision 37)', async () => {
+    it('lists a person with no badge, with `verified: false`, and the others with `true`', async () => {
       const viewer = await person();
       await on(viewer);
       for (let i = 0; i < 4; i += 1) await on(await person());
@@ -878,7 +878,7 @@ describe('Now: availability and list (e2e)', () => {
       expect(Object.values(marks).filter(Boolean)).toHaveLength(4);
     });
 
-    it('lists a person who has not accepted the new version of the terms (decision 37)', async () => {
+    it('lists a person who has not accepted the new version of the terms', async () => {
       const viewer = await person();
       await on(viewer);
       for (let i = 0; i < 4; i += 1) await on(await person());
@@ -1376,7 +1376,7 @@ describe('Now: availability and list (e2e)', () => {
       });
       const res = await list(viewer);
       expect([res.body.waiting, res.body.items]).toEqual([true, []]);
-      // After the 24 hours of the precaution the report no longer hides them (O7).
+      // After the 24 hours of the precaution the report no longer hides them.
       await prisma.swipeReport.updateMany({
         where: { reportedId: others[0]!.id },
         data: { createdAt: new Date(Date.now() - 25 * HOUR) },

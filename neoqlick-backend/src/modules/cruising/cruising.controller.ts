@@ -75,7 +75,7 @@ export class CruisingPublicController {
     return this.cruising.spotsInBox(query.bbox, query.type, query.minRating, query.tags);
   }
 
-  /** Cities and spots by text (phase 3, decision 86), up to 8 of each. */
+  /** Cities and spots by text (phase 3), up to 8 of each. */
   @Get('search')
   @Header('Cache-Control', 'public, max-age=60')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
@@ -114,7 +114,7 @@ export class CruisingPublicController {
   }
 }
 
-/** Cruising for its members (architecture 4.15): any signed-in account. */
+/** Cruising for its members: any signed-in account. */
 @ApiTags('cruising')
 @ApiBearerAuth()
 @Roles('CLIENT', 'ADMIN')

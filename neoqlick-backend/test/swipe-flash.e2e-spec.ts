@@ -549,7 +549,7 @@ describe('Flash: publishing (e2e)', () => {
         answers.push((await expectRefused(blocked, 400, file)).body.detail);
         await prisma.swipeBlockedHash.delete({ where: { hash } });
 
-        // Somebody else's hidden, held or removed Flash with no case refuses nobody (1.1 of the design).
+        // Somebody else's hidden, held or removed Flash with no case refuses nobody.
         const owner = await member();
         for (const status of ['HIDDEN', 'HELD', 'REMOVED'] as const) {
           await prisma.swipeFlash.create({

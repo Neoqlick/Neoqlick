@@ -44,7 +44,7 @@ export function redactUrlTokens(url: string): string {
 
 const PEOPLE_NAME = /(\/swipe\/people\/)(?!block(?:[/?#]|$))[^/?#]*/gi;
 
-/** The name of a person page never reaches the logs (6.2: nothing says whom a member looked up). */
+/** The name of a person page never reaches the logs (nothing says whom a member looked up). */
 export function redactPeopleName(url: string): string {
   return url.replace(PEOPLE_NAME, '$1[redacted]');
 }
@@ -57,7 +57,7 @@ export function serializeRequest(request: LoggedRequest) {
   const raw: LoggedRequest = request.raw ?? request;
   const { username: _username, ...params } = request.params ?? raw.params ?? {};
   const url = raw.originalUrl ?? raw.url ?? '';
-  // Flash's member routes (design flash-v3, 9): no id, token or query of theirs is ever logged.
+  // Flash's member routes: no id, token or query of theirs is ever logged.
   const flash = isFlashUrl(url);
   return {
     id: request.id ?? raw.id,

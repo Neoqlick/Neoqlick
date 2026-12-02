@@ -35,7 +35,7 @@ type FlashStatus = 'LIVE' | 'EXPIRED' | 'HIDDEN' | 'REMOVED' | 'HELD';
 type Cause = 'REPORT' | 'TAKEDOWN' | 'TEAM' | 'SUSPENSION' | null;
 
 /**
- * The single rule of the refused image (1.1 and 14.1 of the design): what an upload of a photo and
+ * The single rule of the refused image: what an upload of a photo and
  * the publishing of a Flash both refuse, cell by cell. Each case is built for the person who uploads
  * and for somebody else, and tried through both doors: the answer must be the same.
  */
@@ -149,7 +149,7 @@ describe('Swipe: the one rule of the refused image (e2e)', () => {
         reporterId: reporter.id,
         reason,
         status,
-        // Older than the 24 hours an open MINOR report stops the person's uploads (O7).
+        // Older than the 24 hours an open MINOR report stops the person's uploads.
         createdAt: new Date(Date.now() - 48 * 3_600_000),
         ...ownerOf(target, owner),
       },

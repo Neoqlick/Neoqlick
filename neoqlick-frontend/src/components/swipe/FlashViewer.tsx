@@ -51,7 +51,7 @@ type FlashViewerProps = {
 };
 
 /**
- * The dedicated Flash viewer page (architecture 6.2.1.13 & 10.8):
+ * The dedicated Flash viewer page:
  * - Opens only after an explicit POST press (`openFlashAction`), working with or without JS.
  * - Drops the image on `pagehide` and resets to closed on back-forward cache (`pageshow.persisted`).
  * - Escape key and Close button return to Home; focus starts on Open.

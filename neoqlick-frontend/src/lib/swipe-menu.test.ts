@@ -8,7 +8,7 @@ const ids = (items: { id: string }[]) => items.map((item) => item.id);
 const drawer = (config: ReturnType<typeof swipeMenu>) =>
   config.sections.flatMap((section) => ids(section.items));
 
-/** The menu as it was before Flash and Now existed (architecture 6.2.1.13: off equals today). */
+/** The menu as it was before Flash and Now existed (off equals today). */
 function today(state: MenuState) {
   const items = [
     { id: 'deck', href: '/swipe/deck', label: 'Swipe.nav.deck' },

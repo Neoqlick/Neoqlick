@@ -10,7 +10,7 @@ type Db = PrismaService | Prisma.TransactionClient;
 
 /**
  * Whether `username` is another account's username, another member's Cruising nickname, or a
- * nickname someone left since `holdSince` (architecture 5.5). `userId` (or null) is who asks.
+ * nickname someone left since `holdSince`. `userId` (or null) is who asks.
  */
 export async function usernameTaken(
   db: Db,
@@ -101,7 +101,7 @@ async function applyShared(
   now: Date,
   locks: ProfileLocks,
 ): Promise<User> {
-  // Before anything is written: a change of a filter while Now is on is refused (6.2.1.1).
+  // Before anything is written: a change of a filter while Now is on is refused.
   await locks.assertUnlocked(tx, userId, changes);
   const user = await tx.user.update({
     where: { id: userId },
@@ -141,7 +141,7 @@ async function applyShared(
   return user;
 }
 
-/** Persistence for the account's shared profile: username, age, gender and country (5.5). */
+/** Persistence for the account's shared profile: username, age, gender and country. */
 @Injectable()
 export class AccountProfileRepository {
   constructor(

@@ -48,7 +48,7 @@ export async function readVideochatMe(
 
 /**
  * What every page of "My profile" starts with: the signed-in person, then their profile. Without
- * one the person has not entered yet: the room is the entry. There is no other gate (6.1).
+ * one the person has not entered yet: the room is the entry. There is no other gate.
  */
 export async function loadVideochatMe(
   params: Promise<{ locale: string }>,

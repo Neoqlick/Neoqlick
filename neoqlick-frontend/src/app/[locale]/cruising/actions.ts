@@ -87,7 +87,7 @@ export async function onboardAction(_previous: FormState, formData: FormData): P
   try {
     await onboardCruising({ acceptTerms: true, consentSpecialData: true, termsVersion });
   } catch (error) {
-    // No age or no username yet (5.5): the account's completion page, then back here.
+    // No age or no username yet: the account's completion page, then back here.
     if (isAccountIncomplete(error)) redirectToCompletion(locale, 'cruising');
     const status = isApiError(error) ? error.status : 0;
     if (status === 403) return { status: 'error', message: entryRefusal(error, t) };
@@ -396,7 +396,7 @@ export async function takedownAction(_previous: FormState, formData: FormData): 
 
 /**
  * Saves my profile's own fields (PATCH /cruising/profile): the bio, what I look for and whether my age
- * shows. The name, the country, the gender and the age are the account's (architecture 5.5).
+ * shows. The name, the country, the gender and the age are the account's.
  */
 export async function profileAction(
   locale: AppLocale,

@@ -15,7 +15,7 @@ import {
 } from '@/lib/sso';
 
 /**
- * Single sign-on's return on a client host (architecture 4.3): checks `state`
+ * Single sign-on's return on a client host: checks `state`
  * against this browser's cookie, exchanges the code with the PKCE verifier for a session of this
  * host and lands on the page the flow started from. Any failure shows `/auth/failed`, never
  * another redirect into the flow, so a broken flow can't loop.

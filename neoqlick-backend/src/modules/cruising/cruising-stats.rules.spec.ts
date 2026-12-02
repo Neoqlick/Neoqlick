@@ -9,7 +9,7 @@ import {
   TimedCache,
 } from './cruising-stats.rules.js';
 
-describe('Cruising statistics rules (decision 101)', () => {
+describe('Cruising statistics rules', () => {
   describe('Madrid weeks', () => {
     it('take the day in Madrid, not in UTC', () => {
       // 23:30 UTC on Sunday is already Monday in Madrid (UTC+1 in winter, +2 in summer).
@@ -69,7 +69,7 @@ describe('Cruising statistics rules (decision 101)', () => {
   });
 });
 
-describe('onboarding suggestions (decision 102)', () => {
+describe('onboarding suggestions', () => {
   it('only take boxes on the 0.25° grid', () => {
     expect(isGridBbox({ minLng: -3.75, minLat: 40.25, maxLng: -3.5, maxLat: 40.5 })).toBe(true);
     expect(isGridBbox({ minLng: -180, minLat: -90, maxLng: 180, maxLat: 90 })).toBe(true);

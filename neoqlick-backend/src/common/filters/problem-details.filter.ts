@@ -11,7 +11,7 @@ import type { Response } from 'express';
 import { isFlashUrl, reduceFlashUrl, scrubFlashText } from '../flash-paths.js';
 import type { AppRequest } from '../types/request.js';
 
-/** Keeps the API's unexpected errors for Admin → Errors (ErrorsService; architecture 4.11). */
+/** Keeps the API's unexpected errors for Admin → Errors (ErrorsService). */
 export interface ErrorRecorder {
   record(input: {
     source: 'API';
@@ -32,7 +32,7 @@ export interface ProblemFieldError {
   key?: string;
 }
 
-/** RFC 9457 problem details body (architecture section 4.4). */
+/** RFC 9457 problem details body. */
 export interface ProblemDetails {
   type: string;
   title: string;
@@ -66,7 +66,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
     if (problem.status >= 500) {
       const err = exception instanceof Error ? exception : new Error(String(exception));
-      // Flash's member routes (design flash-v3, 9): the line, the error group and the mail say the
+      // Flash's member routes: the line, the error group and the mail say the
       // reduced path, and a database error says its name and code, never the values of its query.
       const url = request.originalUrl ?? request.url;
       const flash = isFlashUrl(url);

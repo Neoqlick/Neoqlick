@@ -41,7 +41,7 @@ const member = (nickname: string, over: Record<string, unknown> = {}) => {
   return {
     cruisingProfile: {
       nickname,
-      // The account's one verification (architecture 4.16).
+      // The account's one verification.
       user: { adultVerification: { status: verificationStatus } },
       suspendedAt: null,
       suspendedUntil: null,
@@ -349,7 +349,7 @@ describe('CruisingCommunityService: meetups', () => {
     await service.idle();
     expect(push.notify).toHaveBeenCalledWith('meetup-cancelled', [{ userId: 'p', locale: 'en' }]);
     expect(sent.map((message) => message.to)).toEqual(['mail@example.com']);
-    // The centre hears of it too, even with neither push nor email (decision 98).
+    // The centre hears of it too, even with neither push nor email.
     expect(notifications.notifyMany).toHaveBeenCalledWith(
       ['p', 'e', 'n'],
       'MEETUP_CANCELLED',

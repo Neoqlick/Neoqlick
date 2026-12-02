@@ -7,7 +7,7 @@ import { it } from './it.js';
 import { pt } from './pt.js';
 import type { CruisingCopy } from './types.js';
 
-/** Cruising's emails and push texts in each of its six languages (decision 103). */
+/** Cruising's emails and push texts in each of its six languages. */
 export const CRUISING_COPY: Record<AccountLocale, CruisingCopy> = { en, es, fr, de, it, pt };
 
 const DATE_LOCALES: Record<AccountLocale, string> = {

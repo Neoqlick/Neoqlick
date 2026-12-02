@@ -134,7 +134,7 @@ export async function OnboardingTour({
     },
   ];
 
-  // A member who already has a name (every member since architecture 5.5: it is the account's username)
+  // A member who already has a name (every member since it is the account's username)
   // opens the tour after the first step; Back still reaches it, and the account's profile changes the name.
   return (
     <TourSteps

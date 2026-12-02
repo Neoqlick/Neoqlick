@@ -3,7 +3,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  /* md, the default size (architecture 6.6): 44 px high. */
+  /* md, the default size: 44 px high. */
   min-height: 44px;
   padding: 0.5rem 1.25rem;
   border: 1.5px solid transparent;
@@ -118,7 +118,7 @@
 }
 
 /*
- * A filled button that can't be used looks neutral, never like a faded primary (architecture 6.6);
+ * A filled button that can't be used looks neutral, never like a faded primary;
  * one that is sending its form keeps its colour, faded.
  */
 .primary:is(:disabled, [aria-disabled='true']):not([aria-busy='true']),

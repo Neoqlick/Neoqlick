@@ -51,7 +51,7 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function LocaleLayout({ children, params }: LayoutProps) {
   // Every page renders per request: its scripts carry the response's CSP nonce, which the proxy
-  // makes for each one (architecture 6.4). A prerendered page would have none.
+  // makes for each one. A prerendered page would have none.
   await connection();
   const locale = resolveCruisingLocale((await params).locale);
   setRequestLocale(locale);

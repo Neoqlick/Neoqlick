@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-/** Cruising's service worker: notifications, the offline page and app shell (96). */
+/** Cruising's service worker: notifications, the offline page and app shell. */
 export const CRUISING_SERVICE_WORKER = '/cruising-sw.js';
 
 /**

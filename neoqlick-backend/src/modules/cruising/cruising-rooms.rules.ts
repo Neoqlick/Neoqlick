@@ -1,4 +1,4 @@
-/** Pure rules of Cruising's city chat rooms (architecture 4.15, phase 6, decision 100). */
+/** Pure rules of Cruising's city chat rooms (phase 6). */
 import { sharesContact } from '../swipe/swipe-chat-guard.js';
 
 /** Longest room message. */
@@ -59,7 +59,7 @@ export function hasLink(text: string): boolean {
 
 /**
  * Why a room message is refused for what it says, or null: rooms never take contact details (the
- * contact filter of decision 100, always on) nor links.
+ * contact filter, always on) nor links.
  */
 export function roomTextRefusal(text: string): 'contact' | 'link' | null {
   if (hasLink(text)) return 'link';

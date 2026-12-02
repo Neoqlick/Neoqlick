@@ -1,5 +1,5 @@
 /*
- * What the 18+ apps' pages share (Videochat, Swipe, Cruising; architecture 6.6): the warning,
+ * What the 18+ apps' pages share (Videochat, Swipe, Cruising): the warning,
  * panels, forms, rules and notices (the landings' own parts are in components/landing). Brand tokens only.
  */
 
@@ -106,7 +106,7 @@ p + .warning {
   gap: var(--space-4);
 }
 
-/* Save buttons at their own width (architecture 6.6); full width only on phones. */
+/* Save buttons at their own width; full width only on phones. */
 .form > button {
   justify-self: start;
 }

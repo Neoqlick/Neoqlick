@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-/** Countries with spots, the biggest first, and in each its biggest cities (architecture 4.15). */
+/** Countries with spots, the biggest first, and in each its biggest cities. */
 export default async function CruisingPlacesPage({ params }: PageProps) {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Cruising.places' });

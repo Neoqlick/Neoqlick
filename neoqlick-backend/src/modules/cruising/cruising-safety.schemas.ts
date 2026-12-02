@@ -1,4 +1,4 @@
-/** Request schemas of Cruising's safety and health features (architecture 4.15, phase 5). */
+/** Request schemas of Cruising's safety and health features (phase 5). */
 import { z } from 'zod';
 import { slugSchema } from '../../common/schemas/common.schemas.js';
 import { PLACE_COUNTRIES } from '../../common/countries.js';
@@ -11,7 +11,7 @@ import {
 } from './cruising-safety.rules.js';
 import { IMPORT_MAX_BYTES } from './cruising.schemas.js';
 
-// ---- Trusted contacts and the timer (decision 95) -------------------------------------------------
+// ---- Trusted contacts and the timer -------------------------------------------------
 
 export const trustedContactSchema = z.object({
   email: z.email().max(254).toLowerCase(),
@@ -50,7 +50,7 @@ export const extendTimerSchema = z.object({
 });
 export type ExtendTimerInput = z.infer<typeof extendTimerSchema>;
 
-// ---- Sexual health (decision 94) ------------------------------------------------------------------
+// ---- Sexual health ------------------------------------------------------------------
 
 /** `{ enabled: false }` turns it off and deletes the fields; turning it on needs `consent: true`. */
 export const healthSchema = z.discriminatedUnion('enabled', [
@@ -75,7 +75,7 @@ export const healthSchema = z.discriminatedUnion('enabled', [
 ]);
 export type HealthInput = z.infer<typeof healthSchema>;
 
-// ---- Testing centres (decision 94) ----------------------------------------------------------------
+// ---- Testing centres ----------------------------------------------------------------
 
 const optionalText = (max: number) =>
   z

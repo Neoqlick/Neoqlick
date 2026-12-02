@@ -8,8 +8,7 @@ const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Anonymous social metrics, admin health overview, retention cleanup and watchdog emails
- * (architecture 6.2.1.6, 6.2.1.8, 6.2.1.12).
+ * Anonymous social metrics, admin health overview, retention cleanup and watchdog emails.
  */
 @Injectable()
 export class SwipeSocialMetricsService {
@@ -45,7 +44,7 @@ export class SwipeSocialMetricsService {
   }
 
   /**
-   * Watchdog (called from `flashCatchUp`, architecture 6.2.1.8):
+   * Watchdog (called from `flashCatchUp`):
    * Emails `TEAM_NOTIFY_TO` at most every 6 hours while hidden Flashes are past target or files
    * are > 1 h overdue, and at most daily while unresolved serious cases exist.
    */

@@ -51,7 +51,7 @@ import {
   type CruisingPresence,
 } from './cruising-social.service.js';
 
-/** Cruising's members' network (architecture 4.15, phase 2): any signed-in account that entered. */
+/** Cruising's members' network (phase 2): any signed-in account that entered. */
 @ApiTags('cruising')
 @ApiBearerAuth()
 @Roles('CLIENT', 'ADMIN')
@@ -68,7 +68,7 @@ export class CruisingSocialController {
     return this.social.member(user.id, params.nickname);
   }
 
-  /** Their reviews and LIVE spots, for the profile's tabs (architecture 4.15, profile pages). */
+  /** Their reviews and LIVE spots, for the profile's tabs (profile pages). */
   @Get('members/:nickname/activity')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   activity(
@@ -201,7 +201,7 @@ export class CruisingSocialController {
     return this.social.unblock(user.id, params.nickname);
   }
 
-  // ---- Favourites and notifications (phase 3, decision 85) ---------------------------------------
+  // ---- Favourites and notifications (phase 3) ---------------------------------------
 
   @Get('favorites')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })

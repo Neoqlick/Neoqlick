@@ -76,7 +76,7 @@
     var(--font-body), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-family-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Type scale (architecture 6.6) */
+  /* Type scale */
   --text-display: clamp(2.5rem, 1.5rem + 3.5vw, 4rem); /* the home hero only */
   --text-h1: clamp(1.75rem, 1.25rem + 2vw, 2.5rem); /* every page title */
   --text-h2: clamp(1.375rem, 1.1rem + 1vw, 1.75rem); /* section titles */
@@ -127,7 +127,7 @@
 }
 
 /*
- * Dark theme (decision 34): over the night colours. It applies when the person chose it
+ * Dark theme: over the night colours. It applies when the person chose it
  * (data-theme="dark", from the theme cookie) or, with no choice, when the system asks for it. The
  * two blocks below (screen only: a printed page stays light) hold the same values;
  * src/styles/tokens.test.ts keeps them identical.

@@ -38,7 +38,7 @@ export const MAX_MESSAGE_LENGTH = 1000;
 export const MESSAGES_PAGE = 100;
 /** Cap on the blocks and conversations a list returns. */
 export const MAX_LIST_ROWS = 200;
-/** Places and spots a search answers, of each (decision 86). */
+/** Places and spots a search answers, of each. */
 export const SEARCH_LIMIT = 8;
 /** Active spots one box of the map answers (a box is rarely this busy). */
 export const MAX_ACTIVE_IN_BOX = 500;
@@ -119,10 +119,10 @@ export const profileSchema = z.object({
     .transform((list) => [...new Set(list)])
     .optional(),
   showAge: z.boolean().optional(),
-  /** Phase 3 (decision 85): push alerts for favourites, and the daily email about them. */
+  /** Phase 3: push alerts for favourites, and the daily email about them. */
   favoriteAlerts: z.boolean().optional(),
   favoriteEmails: z.boolean().optional(),
-  /** Phase 6 (decision 102): the onboarding tour finished or skipped (true) or reopened (false). */
+  /** Phase 6: the onboarding tour finished or skipped (true) or reopened (false). */
   onboardingDone: z.boolean().optional(),
 });
 export type ProfileInput = z.infer<typeof profileSchema>;
@@ -140,7 +140,7 @@ const spotShape = {
 };
 const bestTimesField = z.string().trim().max(200).nullable();
 
-/** Phase 5 (decision 92): what a spot offers or is like. */
+/** Phase 5: what a spot offers or is like. */
 export const spotTagSchema = z.enum(SPOT_TAGS);
 export type SpotTagValue = z.infer<typeof spotTagSchema>;
 /** Any of the tags, each once (in the list's order). */
@@ -192,7 +192,7 @@ export const bboxQuerySchema = z.object({
   type: spotTypeSchema.optional(),
   /** Phase 3: only spots rated at least this (spots with no rating are left out). */
   minRating: z.coerce.number().int().min(1).max(5).optional(),
-  /** Phase 5 (decision 92): `NUDIST,PARKING`: only spots with all of them. */
+  /** Phase 5: `NUDIST,PARKING`: only spots with all of them. */
   tags: z
     .string()
     .max(300)
@@ -250,10 +250,10 @@ export const reportSchema = z
     conversationId: z.uuid().optional(),
     /** Phase 4: a photo or video. */
     mediaId: z.uuid().optional(),
-    /** Phase 5: a meetup (decision 88) or a safety alert (decision 91). */
+    /** Phase 5: a meetup or a safety alert. */
     meetupId: z.uuid().optional(),
     alertId: z.uuid().optional(),
-    /** Phase 6: a city room's message (decision 100); its text is saved with the report. */
+    /** Phase 6: a city room's message; its text is saved with the report. */
     roomMessageId: z.uuid().optional(),
     reason: reportReasonSchema,
     details: z.string().trim().max(1000).optional(),
@@ -318,7 +318,7 @@ export type MessagesQuery = z.infer<typeof messagesQuerySchema>;
 export const blockSchema = z.object({ nickname: nicknameLookupSchema });
 export type BlockInput = z.infer<typeof blockSchema>;
 
-// ---- Favourites and notifications (phase 3, decision 85) -----------------------------------------
+// ---- Favourites and notifications (phase 3) -----------------------------------------
 
 export const spotIdParamSchema = z.object({ spotId: z.uuid() });
 export type SpotIdParam = z.infer<typeof spotIdParamSchema>;
@@ -344,7 +344,7 @@ export const adminSpotsQuerySchema = z.object({
 });
 export type AdminSpotsQuery = z.infer<typeof adminSpotsQuerySchema>;
 
-/** A team spot (decision 84): a proposal's fields, LIVE at once unless `publish` is false. */
+/** A team spot: a proposal's fields, LIVE at once unless `publish` is false. */
 export const adminSpotSchema = spotSchema.extend({ publish: z.boolean().default(true) });
 export type AdminSpotInput = z.infer<typeof adminSpotSchema>;
 
@@ -385,7 +385,7 @@ export const reportActionSchema = z.object({
   reason: z.string().trim().max(500).optional(),
   /** Phase 4: also takes the reported person's "Verified" badge away. */
   withdrawVerification: z.boolean().optional(),
-  /** The suspension's category; the report's reason when left out (architecture 4.16). */
+  /** The suspension's category; the report's reason when left out. */
   category: z.enum(SUSPENSION_CATEGORIES).optional(),
 });
 export type ReportActionInput = z.infer<typeof reportActionSchema>;
@@ -407,7 +407,7 @@ export const suspendUserSchema = z.object({
   reason: z.string().trim().max(500).optional(),
   /** Phase 4: also takes the person's "Verified" badge away. */
   withdrawVerification: z.boolean().optional(),
-  /** Required (decision 114): MINOR, NON_CONSENSUAL and ILLEGAL apply in the three 18+ apps. */
+  /** Required: MINOR, NON_CONSENSUAL and ILLEGAL apply in the three 18+ apps. */
   category: z.enum(SUSPENSION_CATEGORIES),
 });
 export type SuspendUserInput = z.infer<typeof suspendUserSchema>;
@@ -421,7 +421,7 @@ export type UserIdParam = z.infer<typeof userIdParamSchema>;
  * deletes the received file whatever happens). */
 export const mediaUploadFieldsSchema = z.object({
   consent: z.string().max(10).optional(),
-  /** Phase 6 (decision 99): the private album instead of the profile. */
+  /** Phase 6: the private album instead of the profile. */
   album: z.enum(MEDIA_ALBUMS).default('PUBLIC'),
 });
 export type MediaUploadFields = z.infer<typeof mediaUploadFieldsSchema>;
@@ -452,7 +452,7 @@ export const removeMediaSchema = z.object({
   /** Blocks the image (the photo, or the video's poster) so it can't be uploaded again. */
   blockHash: z.boolean().default(true),
   suspend: z.enum(SUSPENSION_DURATIONS).nullable().default(null),
-  /** The suspension's category (architecture 4.16); OTHER when left out. */
+  /** The suspension's category; OTHER when left out. */
   category: z.enum(SUSPENSION_CATEGORIES).default('OTHER'),
   withdrawVerification: z.boolean().default(false),
 });
@@ -465,7 +465,7 @@ export const verificationDecisionSchema = z.object({
 });
 export type VerificationDecision = z.infer<typeof verificationDecisionSchema>;
 
-// ---- City chat rooms (phase 6, decision 100) -----------------------------------------------------
+// ---- City chat rooms (phase 6) -----------------------------------------------------
 
 export const roomMessageSchema = z.object({
   text: z.string().trim().min(1).max(ROOM_MESSAGE_MAX),

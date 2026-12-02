@@ -49,10 +49,10 @@ import { CruisingController, CruisingPublicController } from './cruising.control
 import { CruisingRepository } from './cruising.repository.js';
 import { CruisingService } from './cruising.service.js';
 
-/** Cruising at cruising.neoqlick.com (architecture 4.15). */
+/** Cruising at cruising.neoqlick.com. */
 @Module({
   imports: [
-    // The shared safety of the 18+ apps (architecture 4.16).
+    // The shared safety of the 18+ apps.
     AdultModule,
     // The account's username is the Cruising name by default (owner's feedback 2026-11-17).
     AuthModule,

@@ -52,7 +52,7 @@ const reportingItemSchema = z.object({
     .catch(undefined),
 });
 
-/** What browsers report about the website's Content Security Policy (architecture 4.11). */
+/** What browsers report about the website's Content Security Policy. */
 export const cspReportSchema = z.union([
   legacyCspReportSchema,
   z.array(reportingItemSchema).min(1).max(20),

@@ -1,6 +1,6 @@
 import type { CruisingPlaces } from './api/cruising';
 
-/** The cities the portal's home lists (architecture 10.7). */
+/** The cities the portal's home lists. */
 export const PORTAL_CITIES = 12;
 
 export type PortalCity = { countryCode: string; city: string; citySlug: string; count: number };

@@ -73,7 +73,7 @@ export async function ProfileAvatar({
 }
 
 /**
- * The header of a member's profile (architecture 4.15, "Profile pages"): a cover (their cover photo
+ * The header of a member's profile ("Profile pages"): a cover (their cover photo
  * blurred, else the brand's gradient), the avatar, the nickname with the Verified badge, age,
  * country, member since, contributor badges, what they're looking for and the bio.
  */

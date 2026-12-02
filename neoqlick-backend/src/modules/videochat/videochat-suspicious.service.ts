@@ -30,7 +30,7 @@ export interface SuspiciousAccount {
   maxCallsInDay: number;
 }
 
-/** The score of one account and why (architecture 4.7, "Suspicious accounts"). */
+/** The score of one account and why ("Suspicious accounts"). */
 export function suspicionScore(
   row: SuspicionRow,
   now: Date,

@@ -14,7 +14,7 @@ export type ReactionKind = (typeof REACTION_KINDS)[number];
 export type FlashStatus = 'LIVE' | 'EXPIRED' | 'HIDDEN' | 'REMOVED' | 'HELD';
 
 /**
- * Pure rules of the Flash pages (architecture 6.2.1.13): what a refusal of publishing says, when a
+ * Pure rules of the Flash pages: what a refusal of publishing says, when a
  * Flash is still live, when the page asks the server again. The page, the actions and the tests
  * share it.
  */

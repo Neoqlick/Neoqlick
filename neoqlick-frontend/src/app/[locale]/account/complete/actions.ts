@@ -20,7 +20,7 @@ function first(error: z.ZodError, tv: (key: never) => string): string {
 }
 
 /**
- * The completion page (architecture 5.5): saves the age and/or the username an account lacks
+ * The completion page: saves the age and/or the username an account lacks
  * (PUT /auth/me/completion), then goes back to where the person came from: the single sign-on step
  * it interrupted (`next`) or the app it came from (`app`), else the account's overview.
  */

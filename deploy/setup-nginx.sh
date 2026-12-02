@@ -1,5 +1,5 @@
 #!/bin/sh
-# Publishes Neoqlick's hosts on a server where they don't exist yet (architecture 4.19): the Nginx
+# Publishes Neoqlick's hosts on a server where they don't exist yet: the Nginx
 # sites and Let's Encrypt certificates of neoqlick.com (+ www), account., api., admin., cruising.,
 # swipe., videochat. and stats.neoqlick.com, pointing at THIS stack's ports. Run from /srv/neoqlick
 # as a user with sudo:

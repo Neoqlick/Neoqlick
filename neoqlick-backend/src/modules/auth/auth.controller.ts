@@ -60,7 +60,7 @@ function clientInfo(request: AppRequest): ClientInfo {
   return { userAgent: typeof userAgent === 'string' ? userAgent : null, ip: request.ip ?? null };
 }
 
-/** Sign-in, sign-up, password reset, two-step verification and sessions (architecture 4.3). */
+/** Sign-in, sign-up, password reset, two-step verification and sessions. */
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
@@ -227,7 +227,7 @@ export class AuthController {
     await this.auth.revokeOtherSessions(user, body.refreshToken);
   }
 
-  /** "Sign out of this device everywhere" (decision 108): this browser's account and app sessions. */
+  /** "Sign out of this device everywhere": this browser's account and app sessions. */
   @ApiBearerAuth()
   @Post('sessions/revoke-device')
   @HttpCode(HttpStatus.NO_CONTENT)

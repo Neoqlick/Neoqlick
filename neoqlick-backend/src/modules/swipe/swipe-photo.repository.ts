@@ -494,7 +494,7 @@ export class SwipePhotoRepository {
 
   /**
    * Moves one of the owner's photos into/out of the album and/or toggles its highlight flag
-   * (Destacada, decision 39: only a LIVE album photo may be highlighted; leaving the album clears
+   * (Destacada: only a LIVE album photo may be highlighted; leaving the album clears
    * `highlight`).
    */
   movePhoto(
@@ -728,7 +728,7 @@ export class SwipePhotoRepository {
   /**
    * The team publishes a HIDDEN photo, once, as the person saw it (`seen`): it needs no open case
    * about it, nor a MINOR or NON_CONSENSUAL one about its copies; one its owner deleted is never
-   * published, and no other state is (nothing waits for approval: decision 37).
+   * published, and no other state is (nothing waits for approval:).
    */
   publishPhoto(
     seen: { id: string; status: SwipePhoto['status']; reviewedAt: Date | null },

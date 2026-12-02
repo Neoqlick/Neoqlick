@@ -21,7 +21,7 @@ export interface NewModerationNotice {
   facts: string;
 }
 
-/** Persistence for Swipe moderation notices and member appeals (architecture 6.2.1.8). */
+/** Persistence for Swipe moderation notices and member appeals. */
 @Injectable()
 export class SwipeNoticesRepository {
   constructor(private readonly prisma: PrismaService) {}

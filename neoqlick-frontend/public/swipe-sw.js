@@ -1,5 +1,5 @@
 /*
- * Service worker of swipe.neoqlick.com (architecture 4.10, 4.18): it only shows Swipe's discreet
+ * Service worker of swipe.neoqlick.com: it only shows Swipe's discreet
  * notifications (new match, new message, «me encanta») and opens Swipe when one is tapped. No
  * caching: every photo is private and goes through the server.
  */

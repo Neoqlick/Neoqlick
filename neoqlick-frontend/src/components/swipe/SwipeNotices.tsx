@@ -17,7 +17,7 @@ type SwipeNoticesProps = {
 };
 
 /**
- * Member moderation notices and DSA appeal forms (architecture 6.2.1.8 & 6.2.1.13).
+ * Member moderation notices and DSA appeal forms.
  * Accessible while suspended or on old terms; works with or without JavaScript.
  */
 export function SwipeNotices({ locale, notices, nowMs }: SwipeNoticesProps) {

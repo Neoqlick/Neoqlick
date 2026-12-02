@@ -1,7 +1,7 @@
 import { createHash, createHmac } from 'node:crypto';
 import type { AdultApp, AdultSuspensionCategory } from '../../generated/prisma/client.js';
 
-/** The three 18+ apps (`ADULT_WEBAPPS`, architecture 4.16). */
+/** The three 18+ apps (`ADULT_WEBAPPS`). */
 export const ADULT_APPS = ['CRUISING', 'SWIPE', 'VIDEOCHAT'] as const satisfies readonly AdultApp[];
 
 /** What a moderator says a suspension is for: the report reasons of the three apps. */
@@ -19,7 +19,7 @@ export const SUSPENSION_CATEGORIES = [
 ] as const;
 export type SuspensionCategory = (typeof SUSPENSION_CATEGORIES)[number];
 
-/** The categories whose suspensions apply in the three apps (decision 114). */
+/** The categories whose suspensions apply in the three apps. */
 export const SERIOUS_CATEGORIES = [
   'MINOR',
   'NON_CONSENSUAL',
@@ -42,11 +42,11 @@ export function mostSerious(reasons: readonly string[]): AdultSuspensionCategory
 export const VERIFICATIONS_PER_DAY = 5;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** How long a deleted account's email hash stays after a permanent suspension (decision 120). */
+/** How long a deleted account's email hash stays after a permanent suspension. */
 export const PERMANENT_BAN_MS = 2 * 365 * DAY_MS;
 
 /**
- * The email as decision 120 compares it: trimmed and lower-cased; for Gmail (and its old
+ * The email as compares it: trimmed and lower-cased; for Gmail (and its old
  * googlemail.com name) without dots and without a `+tag` in the local part.
  */
 export function normalizeEmail(email: string): string {
@@ -105,7 +105,7 @@ export function blockRef(blockerId: string, blockedId: string): string {
 export const NAME_AT_BLOCK_MAX = 30;
 
 /**
- * The name a block keeps (flash-v3 section 15): the one its maker saw, the same in the three rows,
+ * The name a block keeps: the one its maker saw, the same in the three rows,
  * cut to the column. Empty: they saw none (a hidden name, or no name there).
  */
 export function nameAtBlock(seen: string | null | undefined): string {

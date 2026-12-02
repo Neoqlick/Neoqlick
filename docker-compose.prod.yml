@@ -70,7 +70,7 @@ services:
       # this stack only (deploy/setup-server.sh); changing it signs everybody out and locks accounts
       # with two-step verification out of their authenticator codes.
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
-      # Keys the email hashes kept after serious 18+ suspensions (architecture 4.16, decision 120).
+      # Keys the email hashes kept after serious 18+ suspensions.
       # Generated for this stack only; never change it afterwards (the stored hashes would match nothing).
       ADULT_BAN_HASH_KEY: ${ADULT_BAN_HASH_KEY:-}
       SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST in .env}
@@ -94,7 +94,7 @@ services:
       # Passkeys: the relying party is the apex, so one passkey works on every host.
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-neoqlick.com}
       WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-}
-      # Video chat (architecture 6.1): the page allowed to open its WebSocket, coturn's shared
+      # Video chat: the page allowed to open its WebSocket, coturn's shared
       # secret and the STUN/TURN URLs browsers get (the `coturn` service below).
       VIDEOCHAT_ORIGINS: ${VIDEOCHAT_ORIGINS:-https://videochat.neoqlick.com}
       VIDEOCHAT_AGE_VERIFICATION_REQUIRED: ${VIDEOCHAT_AGE_VERIFICATION_REQUIRED:-false}
@@ -110,7 +110,7 @@ services:
       # Cruising's disk guard: uploads are warned about, then refused, under these free GB.
       DISK_LOW_GB: ${DISK_LOW_GB:-30}
       DISK_MIN_GB: ${DISK_MIN_GB:-15}
-      # Swipe's Flash and Now (architecture 6.2.1.9): comma lists of `flash` and `now`. The first is a
+      # Swipe's Flash and Now: comma lists of `flash` and `now`. The first is a
       # boot-level backstop that forces them off; the second is the owner's confirmation that allows
       # the INVITED and EVERYONE stages. Empty is the safe default.
       SWIPE_SOCIAL_KILL: ${SWIPE_SOCIAL_KILL:-}
@@ -122,9 +122,9 @@ services:
     volumes:
       # Profile photos.
       - uploads-data:/app/uploads
-      # Swipe's photos: private (architecture 4.10).
+      # Swipe's photos: private.
       - swipe-data:/app/swipe-uploads
-      # Cruising's photos and videos: private (architecture 4.15).
+      # Cruising's photos and videos: private.
       - cruising-data:/app/cruising-uploads
     # Docker logs rotate by size only: at most 14 files of 25 MB per service.
     logging:
@@ -178,7 +178,7 @@ services:
     ports:
       - "127.0.0.1:${WEB_PORT:-3030}:3000"
 
-  # Video chat's TURN server (architecture 6.1): host network, so the relay range is real UDP
+  # Video chat's TURN server: host network, so the relay range is real UDP
   # ports of the VPS. Its ports are its own: 3479 (not 3478) and 49500-49740 (not 49160-49400).
   # Credentials are short-lived HMACs of TURN_SECRET made by the API. Firewall: 3479/udp+tcp and
   # 49500:49740/udp (deploy/README.md; deploy/setup-server.sh opens them when ufw is active).

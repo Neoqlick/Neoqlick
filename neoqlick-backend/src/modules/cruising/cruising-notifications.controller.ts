@@ -22,8 +22,8 @@ import {
 import { nicknameParamSchema, type NicknameParam } from './cruising.schemas.js';
 
 /**
- * Cruising phase 6 (architecture 4.15): winks and profile visits (decision 97) and the
- * notification centre (decision 98). Any signed-in account that entered.
+ * Cruising phase 6: winks and profile visits and the
+ * notification centre. Any signed-in account that entered.
  */
 @ApiTags('cruising')
 @ApiBearerAuth()

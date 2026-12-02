@@ -12,7 +12,7 @@ type UsernameFieldProps = {
 
 const normalize = (value: string) => value.trim().toLowerCase().replace(/^@/, '');
 
-/** The username input, telling as you type whether the name is free (architecture 6). */
+/** The username input, telling as you type whether the name is free. */
 export function UsernameField({ current, checkAction }: UsernameFieldProps) {
   const t = useTranslations('Account.username');
   const [typed, setTyped] = useState(current ?? '');

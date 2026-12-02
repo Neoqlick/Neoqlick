@@ -37,7 +37,7 @@ import { PasskeyService, type PasskeyLoginOptions, type PasskeyView } from './pa
 
 const PER_MINUTE = (limit: number) => ({ default: { limit, ttl: 60_000 } });
 
-/** Passkeys (architecture 4.3, decision 104). */
+/** Passkeys. */
 @ApiTags('auth')
 @Controller('auth/passkeys')
 export class PasskeysController {

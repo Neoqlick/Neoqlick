@@ -33,7 +33,7 @@ const go = (req: request.Test) => req.then((res) => res);
  * requests one by one, waits until every one of them waits for it, and lets them go: no clock decides
  * anything. The requests queue for the lock in the order they were started, so each test runs both
  * orders. The lock is held on the owner's profile and, in the second pass, on the photo's own row:
- * the order is the pair, the accounts, the profile, the photo (architecture 6.2).
+ * the order is the pair, the accounts, the profile, the photo.
  */
 describe('Swipe: what is hidden stays hidden, races (e2e)', () => {
   let h: Hidden;

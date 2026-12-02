@@ -1,7 +1,7 @@
 import { cruisingPath, spotHref } from './cruising';
 
 /**
- * Cruising's phase 6 (architecture 4.15): winks and profile visits and the
+ * Cruising's phase 6: winks and profile visits and the
  * notification centre. Shapes mirror the API's; the helpers are pure (server and
  * browser).
  */

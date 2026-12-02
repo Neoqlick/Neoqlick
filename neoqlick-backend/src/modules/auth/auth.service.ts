@@ -104,13 +104,13 @@ export interface ActiveSession {
   lastActiveAt: string;
   /** Whether this is the session the request was made with. */
   current: boolean;
-  /** Single sign-on (decision 108): the app or website it belongs to; null on the account host. */
+  /** Single sign-on: the app or website it belongs to; null on the account host. */
   client: string | null;
   /** The account session it came from (its family id), or null. */
   parentId: string | null;
 }
 
-/** What a single sign-on session is for (decision 108). */
+/** What a single sign-on session is for. */
 export interface SsoSessionInfo {
   client: string;
   parentFamilyId: string;
@@ -199,7 +199,7 @@ export class AuthService {
     }
 
     const nextToken = this.generateRefreshToken();
-    // A single sign-on session keeps its app and its parent across rotations (decision 108).
+    // A single sign-on session keeps its app and its parent across rotations.
     const sso =
       session.client && session.parentFamilyId
         ? { client: session.client, parentFamilyId: session.parentFamilyId }
@@ -271,7 +271,7 @@ export class AuthService {
   }
 
   /**
-   * "Sign out of this device everywhere" (decision 108): the account session of this browser (the
+   * "Sign out of this device everywhere": the account session of this browser (the
    * one owning `refreshToken`, or its parent when it is an app's) and every session made from it.
    */
   async revokeDevice(user: AuthUser, refreshToken: string): Promise<void> {
@@ -385,7 +385,7 @@ export class AuthService {
    */
   async register(input: RegisterInput, now = new Date()): Promise<void> {
     if (input.website && input.website.trim() !== '') return;
-    // The age is checked before anything is stored; only its year goes on (architecture 5.5).
+    // The age is checked before anything is stored; only its year goes on.
     const birthYear = birthYearOf(input.birthDate, now);
     const email = input.email.trim().toLowerCase();
     if (isDisposableEmail(email)) {
@@ -397,7 +397,7 @@ export class AuthService {
     await this.assertUsernameFree(input.username, now);
     const existing = await this.repository.findUserByEmail(email);
     const site = this.config.siteUrl;
-    // Signing in and up happens on the account host (decision 108); from an app the
+    // Signing in and up happens on the account host; from an app the
     // confirmation then sends the person on to it (`app`).
     const linkBase = this.config.accountUrl;
     const appParam = input.app ? `&app=${input.app}` : '';
@@ -597,8 +597,7 @@ export class AuthService {
   }
 
   /**
-   * Finishes a sign-in whose factors were checked elsewhere: a passkey counts as both (decision
-   * 104), so no code is asked. Same session, new-device email and rules as a password sign-in.
+   * Finishes a sign-in whose factors were checked elsewhere: a passkey counts as both, so no code is asked. Same session, new-device email and rules as a password sign-in.
    */
   async signInVerified(user: User, client: ClientInfo = {}): Promise<AuthTokens> {
     if (!user.isActive) {
@@ -651,8 +650,8 @@ export class AuthService {
   }
 
   /**
-   * A new session family for an app's host, from a single sign-on code the account host issued
-   * (decision 108). Not an interactive sign-in: no new-device email.
+   * A new session family for an app's host, from a single sign-on code the account host issued.
+   * Not an interactive sign-in: no new-device email.
    */
   async startSsoSession(
     user: User,

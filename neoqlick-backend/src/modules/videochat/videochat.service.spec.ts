@@ -12,7 +12,7 @@ import type { AdultAdminService } from '../adult/adult-admin.service.js';
 import type { AdultSafetyService } from '../adult/adult-safety.service.js';
 import type { AdultVerificationService } from '../adult/adult-verification.service.js';
 
-/** The shared safety (architecture 4.16): no shared suspension, no verification. */
+/** The shared safety: no shared suspension, no verification. */
 const adultSafety = {
   sharedState: vi.fn().mockResolvedValue(null),
   checkEntry: vi.fn().mockResolvedValue(undefined),

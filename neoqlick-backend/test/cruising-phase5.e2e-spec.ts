@@ -37,7 +37,7 @@ const meetupBody = (spotId: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-/** Cruising phase 5 (architecture 4.15): meetups, trips and safety alerts (decisions 88, 90, 91). */
+/** Cruising phase 5: meetups, trips and safety alerts. */
 describe('Cruising phase 5 (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;

@@ -46,7 +46,7 @@ describe('CruisingInsightsService', () => {
     t = build();
   });
 
-  describe('busiest hours (decision 89)', () => {
+  describe('busiest hours', () => {
     it('are not ready under 10 check-ins, and say nothing then', async () => {
       t.repo.spotHours.mockResolvedValue({ rows: [{ day: 0, hour: 1, weight: 9 }], checkIns: 9 });
       const result = await t.service.hours(ME, SPOT);
@@ -77,7 +77,7 @@ describe('CruisingInsightsService', () => {
     });
   });
 
-  describe('helpful votes (decision 93)', () => {
+  describe('helpful votes', () => {
     it('are saved for the author’s counters', async () => {
       await t.service.markHelpful(ME, REVIEW, NOW);
       expect(t.repo.addHelpfulVote).toHaveBeenCalledWith(REVIEW, ME, OTHER, NOW);

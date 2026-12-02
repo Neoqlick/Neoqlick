@@ -44,7 +44,7 @@ import {
 const STRICT_LIMIT = { default: { limit: 5, ttl: 60_000 } };
 const EXPORT_LIMIT = { default: { limit: 3, ttl: 3_600_000 } };
 
-/** The caller's own account: name, email, a copy of their data, deleting it (architecture 5). */
+/** The caller's own account: name, email, a copy of their data, deleting it. */
 @ApiTags('auth')
 @Controller('auth')
 export class AccountController {
@@ -53,7 +53,7 @@ export class AccountController {
     private readonly profile: AccountProfileService,
   ) {}
 
-  /** The caller's recent account activity (the account site's security page, decision 108). */
+  /** The caller's recent account activity (the account site's security page). */
   @ApiBearerAuth()
   @Get('activity')
   activity(@CurrentUser() user: AuthUser): Promise<{ items: AccountActivity[] }> {
@@ -76,7 +76,7 @@ export class AccountController {
     return this.account.updateMe(user.id, body);
   }
 
-  /** The shared profile: username, age (the year), gender, country and what is missing (5.5). */
+  /** The shared profile: username, age (the year), gender, country and what is missing. */
   @ApiBearerAuth()
   @Get('me/profile')
   getProfile(@CurrentUser() user: AuthUser): Promise<SharedProfile> {

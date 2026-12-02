@@ -7,7 +7,7 @@ import { startNowSchema, type StartNowInput } from './swipe-now.schemas.js';
 import { SwipeNowService, type MyNowView, type NowListView } from './swipe-now.service.js';
 import { SocialFeatureGate } from './swipe-social.gate.js';
 
-/** Now (architecture 6.2.1): 404 while Now is off for the caller, except stopping. */
+/** Now: 404 while Now is off for the caller, except stopping. */
 @ApiTags('swipe: now')
 @ApiBearerAuth()
 @Controller('swipe')

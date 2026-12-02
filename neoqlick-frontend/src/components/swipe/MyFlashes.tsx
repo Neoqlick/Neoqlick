@@ -36,7 +36,7 @@ type MyFlashesProps = {
 };
 
 /**
- * My Flashes (architecture 6.2.1.13): each one named by when it ends, with its state and, while it
+ * My Flashes: each one named by when it ends, with its state and, while it
  * is live, who has opened it by name with their reaction and a Block button. Ending one asks first.
  * The page asks the server again every 15 seconds while a Flash is live with its list shown and the
  * page is visible, once more when the nearest one ends, and not at all after that: an ended Flash

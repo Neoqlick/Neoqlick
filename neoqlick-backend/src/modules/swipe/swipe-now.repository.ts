@@ -64,7 +64,7 @@ export class SwipeNowRepository {
     private readonly flash: SwipeFlashRepository,
   ) {}
 
-  // ---- The lock of the filters (Now rule 10) ----------------------------------------------------
+  // ---- The lock of the filters ----------------------------------------------------
 
   /**
    * Takes the locks of a change of the person's filters in the one order of 6.2.1.5, with the
@@ -119,7 +119,7 @@ export class SwipeNowRepository {
   // ---- Start and stop ----------------------------------------------------------------------------
 
   /**
-   * Starts Now in one transaction (6.2.1.5): the account row, then the profile row, then the
+   * Starts Now in one transaction: the account row, then the profile row, then the
    * checks again with the time of the lock, the stale row deleted, the day's count and the insert.
    * The account row is only read (`FOR KEY SHARE`): a start never writes it.
    */
@@ -150,7 +150,7 @@ export class SwipeNowRepository {
       );
       if (today.count >= perDay) return { limit: true as const };
       // Raw on purpose: the ORM would also write `updated_at`, and a profile nobody edits would
-      // keep, for good, a time that says when Now was last used (6.2.1.1 rule 3).
+      // keep, for good, a time that says when Now was last used.
       await tx.$executeRaw`UPDATE swipe_profiles
         SET now_started_today = ${today.count + 1},
             now_count_since = ${today.since ?? now}::timestamptz
@@ -250,7 +250,7 @@ export class SwipeNowRepository {
           swipeBlocksMade: { none: { blockedId: viewerId } },
           swipeBlocksGot: { none: { blockerId: viewerId } },
           swipePhotos: { some: { status: 'LIVE', inAlbum: false } },
-          // The open MINOR report that also stops them starting or reading the list (O7).
+          // The open MINOR report that also stops them starting or reading the list.
           swipeReportsGot: { none: minorOpenWhere(now) },
           swipeProfile: {
             is: {
@@ -343,9 +343,9 @@ export class SwipeNowRepository {
   }
 
   /**
-   * Deletes the availabilities of people who have lost good standing (6.2.1.1 rule 3): an inactive
+   * Deletes the availabilities of people who have lost good standing: an inactive
    * account, no profile or nickname, or a suspension in force, Swipe's or shared. Neither a lost
-   * verification nor a new version of the terms ends one (decision 37). One statement, so a start that commits after it is not touched. A
+   * verification nor a new version of the terms ends one. One statement, so a start that commits after it is not touched. A
    * row the team hid is left alone (it stops a restart until its end).
    */
   async deleteLostStanding(now: Date): Promise<number> {

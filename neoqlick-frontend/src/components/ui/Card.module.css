@@ -31,7 +31,7 @@
   color: var(--link-strong);
 }
 
-/* Interactive (architecture 6.6): the whole card opens its one link (`CardLink`, stretched over
+/* Interactive: the whole card opens its one link (`CardLink`, stretched over
    the card); other links and buttons in it stay clickable above it. */
 .interactive {
   position: relative;

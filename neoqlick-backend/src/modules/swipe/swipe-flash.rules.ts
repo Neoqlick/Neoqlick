@@ -1,4 +1,4 @@
-/** Rules of Flash's publishing (architecture 6.2.1.1 and 6.2.1.7). */
+/** Rules of Flash's publishing. */
 import { randomBytes } from 'node:crypto';
 import { REF_ALPHABET } from './swipe-ref.js';
 
@@ -7,7 +7,7 @@ const HOUR_MS = 60 * 60 * 1000;
 /** A Flash ends this long after it is published. */
 export const FLASH_LIFETIME_MS = 24 * HOUR_MS;
 /**
- * An open MINOR report blocks publishing for this long (O7). The team's confirmation (`confirmedAt`,
+ * An open MINOR report blocks publishing for this long. The team's confirmation (`confirmedAt`,
  * built with B4) must extend the check in `publishingProblem` and `authorStateWith`: a confirmed
  * report keeps blocking after these hours.
  */
@@ -39,7 +39,7 @@ export function newFlashRef(): string {
 /** Which limit a publish ran into. */
 export type FlashLimitReached = 'LIVE' | 'DAY' | 'SERVER';
 
-// ---- Life of a Flash after it is published (6.2.1.2, 6.2.1.5 and 6.2.1.6) -------------------------
+// ---- Life of a Flash after it is published -------------------------
 
 const DAY_MS = 24 * HOUR_MS;
 
@@ -88,7 +88,7 @@ export interface FlashChange {
 /** What ends a Flash: its time, its author, or the author's lost standing. */
 export type EndTrigger = 'TIME' | 'AUTHOR' | 'STANDING';
 
-/** The causes of a hide that the author is told about (6.2.1.8): their `HELD` Flash is shown as it is. */
+/** The causes of a hide that the author is told about: their `HELD` Flash is shown as it is. */
 const TOLD_CAUSES: readonly (FlashHiddenCause | null)[] = ['REPORT', 'TAKEDOWN', 'TEAM'];
 
 /** Whether a `HELD` Flash with this cause is shown to its author as `HELD` (they were told). */
@@ -184,7 +184,7 @@ export function planHold(facts: FlashFacts, openCase: boolean): FlashChange | nu
 }
 
 /**
- * Whether the file may be deleted now (6.2.1.2 and 6.2.1.5): the Flash is `EXPIRED` or
+ * Whether the file may be deleted now: the Flash is `EXPIRED` or
  * `REMOVED`, nothing preserves it, no report or takedown about it is open and its keep date is
  * over. Nothing else ever deletes a Flash file.
  */

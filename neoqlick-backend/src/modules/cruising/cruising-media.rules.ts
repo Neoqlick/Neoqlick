@@ -1,8 +1,8 @@
-/** Pure rules of Cruising's profile photos and videos (architecture 4.15, phase 4, decision 87). */
+/** Pure rules of Cruising's profile photos and videos (phase 4). */
 
 /**
  * Photos and videos a member can have at once in each album (PROCESSING, LIVE and HIDDEN count;
- * FAILED doesn't): the public profile and, since phase 6 (decision 99), the private album.
+ * FAILED doesn't): the public profile and, since phase 6, the private album.
  */
 export const MAX_PHOTOS = 12;
 export const MAX_VIDEOS = 4;
@@ -227,9 +227,9 @@ export interface MediaAccess {
 }
 
 /**
- * Who sees a photo or video (decision 87): its owner and the team always; anyone else only a LIVE
+ * Who sees a photo or video: its owner and the team always; anyone else only a LIVE
  * item of a member who isn't suspended, when they entered Cruising with a nickname (as profiles
- * ask) and no block stands between them. A private album's item (decision 99) also needs the
+ * ask) and no block stands between them. A private album's item also needs the
  * owner's grant. Never signed-out visitors.
  */
 export function canSeeMedia(access: MediaAccess): boolean {

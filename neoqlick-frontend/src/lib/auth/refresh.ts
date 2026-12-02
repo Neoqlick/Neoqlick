@@ -5,20 +5,20 @@
  * graph, so this module (and `constants.ts`) only depend on `next/server` and Web APIs. Everything
  * except `withForwardedRequestHeaders` is a plain function that can be unit tested without Next.
  *
- * How the proxy refresh works (see architecture 4.3 and 6.2):
+ * How the proxy refresh works:
  *
  * 1. next-intl does locale routing for every request.
  * 2. For the protected paths (`PROTECTED_PATH`: /{locale}/admin/**, the apps' member pages…):
- *    - a usable `cq_at` (present and not about to expire) → nothing else to do;
- *    - otherwise, if `cq_rt` exists, the proxy calls POST {API_URL}/auth/refresh FIRST, before
- *      running next-intl, and writes the new tokens into `request.cookies`. NextRequest's cookie
- *      jar writes through to `request.headers`, so next-intl forwards the updated `cookie` header;
- *    - then `withForwardedRequestHeaders` rebuilds next-intl's `next`/`rewrite` response with
- *      `{ request: { headers } }` so the *same* render (layouts calling `getCurrentUser()`) sees the
- *      new access token, copying every other header and cookie next-intl set;
- *    - redirects from next-intl are kept as-is: the browser follows them carrying the new cookies;
- *    - the new tokens are always set on the outgoing response with `Set-Cookie`;
- *    - if there is no refresh token or the refresh fails → redirect to /{locale}/login?next=<path>.
+ * - a usable `cq_at` (present and not about to expire) → nothing else to do;
+ * - otherwise, if `cq_rt` exists, the proxy calls POST {API_URL}/auth/refresh FIRST, before
+ * running next-intl, and writes the new tokens into `request.cookies`. NextRequest's cookie
+ * jar writes through to `request.headers`, so next-intl forwards the updated `cookie` header;
+ * - then `withForwardedRequestHeaders` rebuilds next-intl's `next`/`rewrite` response with
+ * `{ request: { headers } }` so the *same* render (layouts calling `getCurrentUser`) sees the
+ * new access token, copying every other header and cookie next-intl set;
+ * - redirects from next-intl are kept as-is: the browser follows them carrying the new cookies;
+ * - the new tokens are always set on the outgoing response with `Set-Cookie`;
+ * - if there is no refresh token or the refresh fails → redirect to /{locale}/login?next=<path>.
  * 3. Role checks are NOT done here; they live in the admin layout (`requireRole`).
  */
 import type { AppLocale } from '@/i18n/routing';
@@ -41,7 +41,7 @@ export type AuthCookieOptions = {
   maxAge: number;
 };
 
-/** Cookie attributes from architecture 6.2. */
+/** Cookie attributes. */
 export function authCookieOptions(maxAge: number, secure: boolean): AuthCookieOptions {
   return {
     httpOnly: true,

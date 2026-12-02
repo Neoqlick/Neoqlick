@@ -1,7 +1,7 @@
 /**
  * Flash's member routes carry ids and tokens in their path (`/v1/swipe/flashes/<id>/view`,
  * `/v1/swipe/flash-files/<token>`), and who opened what is the one thing the feature keeps out of
- * every log (design flash-v3, 9). What reaches a log line, an error group or a mail is the reduced
+ * every log. What reaches a log line, an error group or a mail is the reduced
  * path, never the original.
  */
 const FLASH_URL = /^\/v1\/swipe\/(flashes|flash-files)(?=[/?#]|$)/i;

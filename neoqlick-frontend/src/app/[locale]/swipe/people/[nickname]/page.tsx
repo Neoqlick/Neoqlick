@@ -18,7 +18,7 @@ type PageProps = { params: Promise<{ locale: string; nickname: string }> };
 
 /**
  * Members only: kept out of search results, and no name is looked up to write them. The canonical
- * is the short address (architecture 4.2), which has no language and so no `hreflang`; a name that
+ * is the short address, which has no language and so no `hreflang`; a name that
  * equals a page's address has none.
  */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 /**
- * A person's page, `swipe.neoqlick.com/<username>` (architecture 6.2): their live photos, badge,
+ * A person's page, `swipe.neoqlick.com/<username>`: their live photos, badge,
  * age, gender, country, interests and bio, with no ad on it. Signed-out people sign in first,
  * before any name is looked up; then the gate of the app. Every "no" (a name nobody has, a person
  * who is hidden, blocked, reported, suspended or has no photo) is the same 404 page, and once the

@@ -13,9 +13,8 @@ const past = () => new Date(Date.now() - 2 * HOUR);
 const future = () => new Date(Date.now() + 10 * HOUR);
 
 /**
- * The phase of `expireFlashes` that deletes the views of Flashes that ended (design flash-v3, 3.7
- * and the last row of 3.2): which Flashes, in batches, skipping what somebody holds, and never
- * throwing.
+ * The phase of `expireFlashes` that deletes the views of Flashes that ended: which Flashes, in
+ * batches, skipping what somebody holds, and never throwing.
  */
 describe('Flash: the views of what ended (e2e)', () => {
   let h: FlashHarness;

@@ -28,7 +28,7 @@ export interface CallTotals {
 
 /** A call this long or longer counts as a real conversation. */
 export const LONG_CALL_SEC = 60;
-/** A call shorter than this was a skip (suspicious accounts, architecture 4.7). */
+/** A call shorter than this was a skip (suspicious accounts). */
 export const SHORT_CALL_SEC = 10;
 
 /** One person's side of a call, added to their day's counters. */
@@ -39,7 +39,7 @@ export interface CallCounters {
   skippedFast: boolean;
 }
 
-/** One account's figures for the suspicious accounts list (architecture 4.7). */
+/** One account's figures for the suspicious accounts list. */
 export interface SuspicionRow {
   userId: string;
   nickname: string | null;
@@ -52,7 +52,7 @@ export interface SuspicionRow {
   reporters: number;
 }
 
-/** Anonymous usage data of the video chat: calls and the days each account came (architecture 4.7). */
+/** Anonymous usage data of the video chat: calls and the days each account came. */
 @Injectable()
 export class VideochatStatsRepository {
   constructor(private readonly prisma: PrismaService) {}

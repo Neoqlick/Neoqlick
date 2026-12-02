@@ -31,7 +31,7 @@ import {
 import { emailLanguageAction, sharedProfileAction } from '@/app/[locale]/account/actions';
 
 /**
- * The account site's sections (architecture 6.5), one component per panel so each
+ * The account site's sections, one component per panel so each
  * page shows its own.
  */
 

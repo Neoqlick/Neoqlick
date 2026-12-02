@@ -11,7 +11,7 @@ const PRIVATE_HEADERS = {
 };
 
 /**
- * Serves one opened Flash image by its single-use token (architecture 10.8).
+ * Serves one opened Flash image by its single-use token.
  * Never caches, never leaks referrer, never indexed, and answers 404 without a valid token.
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ token: string }> }) {

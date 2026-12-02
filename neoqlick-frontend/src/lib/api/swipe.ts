@@ -7,7 +7,7 @@ import type { SwipeCountry } from '../countries';
 import type { Interest } from '../videochat-interests';
 import { apiFetch } from './client';
 
-/** Swipe (architecture 4.10). Shapes mirror the API's swipe module. */
+/** Swipe. Shapes mirror the API's swipe module. */
 
 export const SWIPE_GENDERS = ['WOMAN', 'MAN', 'NONBINARY'] as const;
 export type SwipeGender = (typeof SWIPE_GENDERS)[number];
@@ -79,7 +79,7 @@ export type SwipeStatus = {
   canUpload: boolean;
   superLikesLeft: number;
   /**
-   * Which social features are on for the caller (architecture 6.2.1.9). Optional: an API without
+   * Which social features are on for the caller. Optional: an API without
    * the field, or a call that failed, means both are off.
    */
   social?: { flash?: boolean; now?: boolean };
@@ -94,7 +94,7 @@ export type MyPhoto = {
   height: number;
   /** In the private album: only matches see it. */
   inAlbum: boolean;
-  /** Pinned as a profile highlight (LIVE album photo, decision 39). */
+  /** Pinned as a profile highlight (LIVE album photo). */
   highlight?: boolean;
   createdAt: string;
 };
@@ -109,7 +109,7 @@ export type SwipeAlbumPhoto = { id: string; ref: string; width: number; height: 
 export type SwipeCardPhoto = { id: string; ref: string; width: number; height: number };
 
 /**
- * A card is a person (architecture 6.2). `id`, `ref`, `width` and `height` are their first photo's;
+ * A card is a person. `id`, `ref`, `width` and `height` are their first photo's;
  * `photos` lists all of them. An API from before the change sends no `photos`: the card is then one
  * photo (`photos ?? [the card]`, see `cardPhotos`).
  */
@@ -136,7 +136,7 @@ export type SwipeCard = {
 };
 
 /**
- * A person's page (architecture 6.2): what the deck's card shows, with all their live public
+ * A person's page: what the deck's card shows, with all their live public
  * photos. Never what they look for (`seeking`). `canVote`: a vote from it would count (a live
  * photo and no match); `matchId`: a living match, to talk in; `mine`: the caller's own page.
  */
@@ -252,7 +252,7 @@ export type AdminReport = {
   } | null;
   /** Other people's photos of the same image, for the team to look at (absent from an old API). */
   copies?: AdminPhotoCopy[];
-  /** `null` once the reporter's account is deleted (architecture O12). */
+  /** `null` once the reporter's account is deleted. */
   reporter: (Person & { nickname: string | null; dismissed?: number; decided?: number }) | null;
   reported: Person & {
     nickname: string | null;
@@ -260,7 +260,7 @@ export type AdminReport = {
     reports: number;
     /** The kept verification photo, to compare with the reported one (absent from an old API). */
     hasVerificationPhoto?: boolean;
-    /** Reported in other 18+ apps too (architecture 4.16). */
+    /** Reported in other 18+ apps too. */
     alsoReported?: AlsoReportedData;
   };
 };
@@ -361,7 +361,7 @@ export function moveSwipePhoto(id: string, album: boolean) {
   });
 }
 
-/** Pins or unpins a LIVE private-album photo as a profile highlight (decision 39). */
+/** Pins or unpins a LIVE private-album photo as a profile highlight. */
 export function highlightSwipePhoto(id: string, highlight: boolean) {
   return apiFetch<MyPhoto>(`/swipe/photos/${encodeURIComponent(id)}`, {
     method: 'PATCH',

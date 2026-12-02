@@ -128,7 +128,7 @@ export type NeoqlickUser = {
   email: string;
   password: string;
   name: string;
-  /** The account's username (architecture 5.5); by default made from `name`. */
+  /** The account's username; by default made from `name`. */
   username?: string;
   /** YYYY-MM-DD, asked once at sign-up; by default an adult. */
   birthDate?: string;

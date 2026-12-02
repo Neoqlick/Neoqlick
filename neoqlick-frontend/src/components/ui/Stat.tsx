@@ -21,7 +21,7 @@ export function StatGrid({
 }
 
 /**
- * A compact counter (architecture 6.6): the number at 28 px, its label in at most two lines and an
+ * A compact counter: the number at 28 px, its label in at most two lines and an
  * optional note under it. Zero is dimmed. With `href` the whole counter is the link.
  */
 export function Stat({

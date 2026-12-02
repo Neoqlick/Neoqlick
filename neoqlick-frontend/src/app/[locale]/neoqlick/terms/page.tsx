@@ -2,5 +2,5 @@ import { neoqlickLegalPage, neoqlickLegalMetadata } from '@/components/neoqlick/
 
 export const generateMetadata = neoqlickLegalMetadata('terms');
 
-/** Neoqlick's terms text (architecture 4.18), in the six languages of its portal. */
+/** Neoqlick's terms text, in the six languages of its portal. */
 export default neoqlickLegalPage('terms');

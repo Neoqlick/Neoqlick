@@ -13,7 +13,7 @@ export interface PushTarget {
 }
 
 /**
- * Cruising's Web Push (architecture 4.15, decision 85), with the video chat's VAPID keys: off
+ * Cruising's Web Push, with the video chat's VAPID keys: off
  * without them. The texts name neither a spot nor a person.
  */
 @Injectable()

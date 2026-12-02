@@ -184,8 +184,8 @@ function centerFields(input: HealthCenterInput) {
 }
 
 /**
- * Cruising's safety and health (architecture 4.15, phase 5): trusted contacts and the "Check on me"
- * timer (decision 95), sexual health and the testing centres (decision 94).
+ * Cruising's safety and health (phase 5): trusted contacts and the "Check on me"
+ * timer, sexual health and the testing centres.
  */
 @Injectable()
 export class CruisingSafetyService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -264,7 +264,7 @@ export class CruisingSafetyService implements OnApplicationBootstrap, OnApplicat
     return profile;
   }
 
-  // ---- Trusted contacts (decision 95) ------------------------------------------------------------
+  // ---- Trusted contacts ------------------------------------------------------------
 
   async contacts(userId: string): Promise<{ items: TrustedContactView[] }> {
     await this.entered(userId);
@@ -370,7 +370,7 @@ export class CruisingSafetyService implements OnApplicationBootstrap, OnApplicat
     }
   }
 
-  // ---- The "Check on me" timer (decision 95) -----------------------------------------------------
+  // ---- The "Check on me" timer -----------------------------------------------------
 
   private timerView(timer: {
     id: string;
@@ -535,7 +535,7 @@ export class CruisingSafetyService implements OnApplicationBootstrap, OnApplicat
     await this.sendHealthReminders(now);
   }
 
-  // ---- Sexual health (decision 94) ---------------------------------------------------------------
+  // ---- Sexual health ---------------------------------------------------------------
 
   private healthView(profile: CruisingProfile): HealthView {
     return {
@@ -627,7 +627,7 @@ export class CruisingSafetyService implements OnApplicationBootstrap, OnApplicat
     return sent;
   }
 
-  // ---- Testing centres (decision 94) -------------------------------------------------------------
+  // ---- Testing centres -------------------------------------------------------------
 
   /** Public: the centres of a box of the map, of a country or city, or all of them. */
   async centers(query: HealthCentersQuery): Promise<{ items: HealthCenterView[] }> {
@@ -691,7 +691,7 @@ export class CruisingSafetyService implements OnApplicationBootstrap, OnApplicat
   }
 
   /**
-   * Imports centres from a CSV or GeoJSON file, like the spots (decision 84): each row checked like
+   * Imports centres from a CSV or GeoJSON file, like the spots: each row checked like
    * the one-centre form and skipped, with its reason, when invalid or within 50 m of a centre or an
    * earlier row. A dry run creates nothing.
    */

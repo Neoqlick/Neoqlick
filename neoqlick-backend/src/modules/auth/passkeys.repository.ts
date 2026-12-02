@@ -17,7 +17,7 @@ export interface CreatePasskeyData {
 export type CreatePasskeyResult =
   { status: 'created'; passkey: Passkey } | { status: 'limit' } | { status: 'duplicate' };
 
-/** Persistence for passkeys and their ceremonies' challenges (decision 104). */
+/** Persistence for passkeys and their ceremonies' challenges. */
 @Injectable()
 export class PasskeyRepository {
   constructor(private readonly prisma: PrismaService) {}

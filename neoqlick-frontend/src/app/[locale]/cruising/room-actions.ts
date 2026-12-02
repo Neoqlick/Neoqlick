@@ -16,7 +16,7 @@ import {
 import type { FormState } from '@/lib/forms';
 
 /**
- * Cruising's phase 6 actions (architecture 4.15): the city chat and the private
+ * Cruising's phase 6 actions: the city chat and the private
  * album's grants. The browser never calls the API: these do, with the session.
  */
 

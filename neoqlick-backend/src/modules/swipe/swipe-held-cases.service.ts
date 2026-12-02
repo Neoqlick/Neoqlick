@@ -5,7 +5,7 @@ import { SwipeHeldCasesRepository } from './swipe-held-cases.repository.js';
 import type { DecideHeldCaseInput, PreserveHeldCaseInput } from './swipe-social-ops.schemas.js';
 import { FlashStorage } from './swipe.storage.js';
 
-/** Admin service for O1 detached held cases (architecture 6.2.1.8 & 6.2.1.11). */
+/** Admin service for O1 detached held cases. */
 @Injectable()
 export class SwipeHeldCasesService {
   private readonly logger = new Logger(SwipeHeldCasesService.name);

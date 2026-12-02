@@ -4,7 +4,7 @@ import { adultSafetySection } from './adult-safety';
 import { type LegalDocument, type LegalOwner } from './index';
 import { neoqlickOwnerLines } from './neoqlick';
 
-/** Swipe's own terms of use and privacy policy (architecture 4.10). */
+/** Swipe's own terms of use and privacy policy. */
 export type SwipeLegalPage = 'swipe-terms' | 'swipe-privacy';
 
 const UPDATED = { es: '1 de diciembre de 2026', en: '1 December 2026' } as const;

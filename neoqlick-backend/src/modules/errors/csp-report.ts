@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { CspReportInput } from './errors.schemas.js';
 
-/** One violation as it is grouped and kept (architecture 4.11): no IP, no query strings. */
+/** One violation as it is grouped and kept: no IP, no query strings. */
 export interface CspViolation {
   /** SHA-256 of the directive and what was blocked. */
   fingerprint: string;

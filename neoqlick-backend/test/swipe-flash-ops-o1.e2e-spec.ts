@@ -49,7 +49,7 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & O1 held cas
       .send({ flashId: flash.id, reason: 'NON_CONSENSUAL' })
       .expect(204);
 
-    // Even with Flash OFF, member can read notices & appeal (6.2.1.9 never off)
+    // Even with Flash OFF, member can read notices & appeal (never off)
     await h.setStage('FLASH', 'OFF');
     const noticesRes = await request(h.server())
       .get('/v1/swipe/notices')

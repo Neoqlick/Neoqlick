@@ -45,7 +45,7 @@ function facts(
   return { ...base, ...change, owner: change.owner === null ? null : { ...base.owner!, ...owner } };
 }
 
-describe('personShown (the table of architecture 6.2)', () => {
+describe('personShown', () => {
   it('a person with a live public photo is a page', () => {
     expect(personShown(facts(), ME, NOW)).toBe('page');
   });

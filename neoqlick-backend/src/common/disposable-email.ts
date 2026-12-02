@@ -1,6 +1,6 @@
 import { disposableEmailBlocklistSet } from 'disposable-email-domains-js';
 
-/** The community list of disposable email domains (architecture 4.3), loaded once. */
+/** The community list of disposable email domains, loaded once. */
 const DOMAINS = disposableEmailBlocklistSet();
 
 /**

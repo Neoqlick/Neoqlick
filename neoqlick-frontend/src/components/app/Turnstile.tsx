@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import styles from './app.module.css';
 
 /**
- * Cloudflare Turnstile's widget (architecture 4.3): put inside a form, it adds the hidden field
+ * Cloudflare Turnstile's widget: put inside a form, it adds the hidden field
  * `captcha` with the token the API checks. After each submit it asks for a new token, because a
  * token works once (a failed sign-in keeps the form on screen).
  */

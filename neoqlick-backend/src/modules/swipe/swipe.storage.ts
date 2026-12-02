@@ -23,7 +23,7 @@ export class SwipeStorage extends PrivateFileStorage {
 }
 
 /**
- * The video chat's verification photos (section 4.7), in a sub-folder of the same private volume:
+ * The video chat's verification photos, in a sub-folder of the same private volume:
  * Swipe's listing only looks at files, so its orphan cleanup never touches them.
  */
 @Injectable()
@@ -34,7 +34,7 @@ export class VideochatPhotoStorage extends SwipeStorage {
 }
 
 /**
- * Flash files (architecture 6.2.1.3), in the `flash` sub-folder of the same private volume. The
+ * Flash files, in the `flash` sub-folder of the same private volume. The
  * photo cleanup only lists files directly in the top folder, so it never touches these.
  */
 @Injectable()

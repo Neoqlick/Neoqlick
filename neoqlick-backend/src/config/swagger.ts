@@ -36,7 +36,7 @@ export function zodToOpenApi(
 export function setupSwagger(app: INestApplication): void {
   const config = new DocumentBuilder()
     .setTitle('Neoqlick API')
-    .setDescription('REST API of Neoqlick (see docs/architecture.md, section 5).')
+    .setDescription('REST API of Neoqlick.')
     .setVersion('1')
     .addBearerAuth()
     .build();

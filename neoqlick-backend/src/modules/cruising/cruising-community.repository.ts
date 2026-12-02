@@ -11,7 +11,7 @@ import type { Bbox } from './cruising.rules.js';
 /** What names a member in a list: the nickname, the badge and whether they are suspended. */
 const memberSelect = {
   nickname: true,
-  // The account's verification gives the badge in the three 18+ apps (architecture 4.16).
+  // The account's verification gives the badge in the three 18+ apps.
   user: { select: { adultVerification: { select: { status: true } } } },
   suspendedAt: true,
   suspendedUntil: true,
@@ -76,8 +76,8 @@ const recipientSelect = {
 } as const;
 
 /**
- * Cruising's phase 5 (architecture 4.15): meetups (decision 88), trips (decision 90) and safety
- * alerts (decision 91). Only this repository touches their tables.
+ * Cruising's phase 5: meetups, trips and safety
+ * alerts. Only this repository touches their tables.
  */
 @Injectable()
 export class CruisingCommunityRepository {
@@ -397,7 +397,7 @@ export class CruisingCommunityRepository {
     return count;
   }
 
-  /** Phase 6 (decision 100): city room messages are kept 7 days. */
+  /** Phase 6: city room messages are kept 7 days. */
   async deleteRoomMessagesBefore(before: Date): Promise<number> {
     const { count } = await this.prisma.cruisingRoomMessage.deleteMany({
       where: { createdAt: { lt: before } },

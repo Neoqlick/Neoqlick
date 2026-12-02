@@ -26,7 +26,7 @@ const PATHS: Record<SwipePushKind, string> = {
   loved: '/deck',
 };
 
-/** Swipe's Web Push notifications (architecture 4.10). Off without VAPID keys. */
+/** Swipe's Web Push notifications. Off without VAPID keys. */
 @Injectable()
 export class SwipePushService {
   private readonly logger = new Logger(SwipePushService.name);

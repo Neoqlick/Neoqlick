@@ -30,7 +30,7 @@ function dayLabels(dates: string[]): string[] {
   );
 }
 
-/** Video chat usage over the last 7, 30 or 90 days (architecture 4.7). */
+/** Video chat usage over the last 7, 30 or 90 days. */
 export default async function AdminVideochatStatsPage({ params, searchParams }: PageProps) {
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'AdminVideochat.history' });

@@ -1,11 +1,11 @@
 /**
- * The video chat's random pairing, in memory (one API instance; architecture 4.7). Pure: no I/O,
+ * The video chat's random pairing, in memory (one API instance). Pure: no I/O,
  * so it is unit tested on its own. The gateway owns the sockets and calls it.
  */
 
 export type Gender = 'WOMAN' | 'MAN' | 'NONBINARY';
 
-/** What a person is and looks for (their public profile and filters; architecture 4.7). */
+/** What a person is and looks for (their public profile and filters). */
 export interface MatchPrefs {
   gender: Gender | null;
   /** Empty: anyone. */

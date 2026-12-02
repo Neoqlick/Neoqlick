@@ -1,4 +1,4 @@
-/* Every web app's frame (architecture 6.6): header, the page at --wrap, the footer at the bottom. */
+/* Every web app's frame: header, the page at --wrap, the footer at the bottom. */
 
 .frame {
   min-height: 100dvh;

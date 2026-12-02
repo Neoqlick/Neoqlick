@@ -1,4 +1,4 @@
-/** Pure moderation rules for Flashes (architecture 6.2.1.1, 6.2.1.2, 6.2.1.8). */
+/** Pure moderation rules for Flashes. */
 import type {
   SwipeFlashHiddenCause,
   SwipeFlashStatus,
@@ -8,10 +8,10 @@ import type {
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-/** Member reports that hide a LIVE Flash at once; a member's STOLEN report waits (6.2.1.1 rule 5). */
+/** Member reports that hide a LIVE Flash at once; a member's STOLEN report waits. */
 export const FLASH_HIDE_AT_ONCE: readonly SwipeReportReason[] = ['MINOR', 'NON_CONSENSUAL'];
 
-/** Anonymous removal requests that hide a LIVE Flash at once (O3); OTHER queues only. */
+/** Anonymous removal requests that hide a LIVE Flash at once; OTHER queues only. */
 export const FLASH_TAKEDOWN_HIDE: readonly SwipeReportReason[] = [
   'MINOR',
   'NON_CONSENSUAL',
@@ -19,27 +19,27 @@ export const FLASH_TAKEDOWN_HIDE: readonly SwipeReportReason[] = [
   'ILLEGAL',
 ];
 
-/** Serious reasons whose removed file stays privately for 30 days and whose cases never auto-close (O8). */
+/** Serious reasons whose removed file stays privately for 30 days and whose cases never auto-close. */
 export const FLASH_SERIOUS_REASONS: readonly SwipeReportReason[] = [
   'MINOR',
   'NON_CONSENSUAL',
   'ILLEGAL',
 ];
 
-/** Reasons where "block the image" defaults to on (6.2.1.8). */
+/** Reasons where "block the image" defaults to on. */
 export const FLASH_DEFAULT_BLOCK_REASONS: readonly SwipeReportReason[] = [
   'MINOR',
   'NON_CONSENSUAL',
 ];
 
-/** Decision targets for hidden Flashes (6.2.1.8): 4 h for MINOR/NON_CONSENSUAL, 24 h for others. */
+/** Decision targets for hidden Flashes: 4 h for MINOR/NON_CONSENSUAL, 24 h for others. */
 export const FLASH_TARGET_SERIOUS_MS = 4 * HOUR_MS;
 export const FLASH_TARGET_OTHER_MS = 24 * HOUR_MS;
 
-/** Serious removals keep the file privately for 30 days after the decision (6.2.1.2). */
+/** Serious removals keep the file privately for 30 days after the decision. */
 export const FLASH_REMOVAL_KEEP_MS = 30 * DAY_MS;
 
-/** Non-serious undecided reports on a HELD Flash auto-expire 90 days after the Flash ended (6.2.1.2). */
+/** Non-serious undecided reports on a HELD Flash auto-expire 90 days after the Flash ended. */
 export const FLASH_AUTO_EXPIRE_MS = 90 * DAY_MS;
 
 export function isSeriousFlashReason(reason: SwipeReportReason): boolean {
@@ -51,13 +51,13 @@ export function isFlashRef(normalized: string): boolean {
 }
 
 /**
- * Whether a member report hides this Flash at once (6.2.1.8 abuse rule):
+ * Whether a member report hides this Flash at once (abuse rule):
  * - Only LIVE Flashes still in time can be hidden.
  * - Only MINOR and NON_CONSENSUAL hide on member report.
  * - MINOR always hides.
  * - After a review (`restoredAt` or any dismissed report on this Flash), NON_CONSENSUAL re-hides
- *   only when the reporter has not already had a report on this Flash dismissed AND this reason was
- *   not already dismissed on this Flash.
+ * only when the reporter has not already had a report on this Flash dismissed AND this reason was
+ * not already dismissed on this Flash.
  */
 export function shouldHideFlashOnReport(
   flash: { status: SwipeFlashStatus; expiresAt: Date; restoredAt: Date | null },
@@ -78,7 +78,7 @@ export function shouldHideFlashOnReport(
 }
 
 /**
- * Whether an anonymous takedown hides this Flash at once (O3 and 6.2.1.8):
+ * Whether an anonymous takedown hides this Flash at once:
  * - Only LIVE Flashes still in time can be hidden.
  * - Only MINOR, NON_CONSENSUAL, STOLEN or ILLEGAL hide (OTHER queues only).
  * - After a team review (`reviewedAt` or `restoredAt`), only MINOR can re-hide.
@@ -100,7 +100,7 @@ export function shouldHideFlashOnTakedown(
 }
 
 /**
- * Auto-restore when a report is dismissed or a takedown is closed (6.2.1.2): only when hidden by
+ * Auto-restore when a report is dismissed or a takedown is closed: only when hidden by
  * REPORT or TAKEDOWN (never TEAM or SUSPENSION), still in time, owner not suspended, and no other
  * hiding case or group case remains open.
  */
@@ -121,7 +121,7 @@ export function canAutoRestoreFlash(
 }
 
 /**
- * Team restore guard (6.2.1.2): only HIDDEN, not expired, no open report or takedown, owner not
+ * Team restore guard: only HIDDEN, not expired, no open report or takedown, owner not
  * suspended.
  */
 export function teamRestoreProblem(

@@ -44,7 +44,7 @@ async function photo(seed: number): Promise<Buffer> {
   return sharp(Buffer.from(svg)).jpeg().toBuffer();
 }
 
-/** Cruising phase 6 (architecture 4.15): the private album and the city rooms (decisions 99, 100). */
+/** Cruising phase 6: the private album and the city rooms. */
 describe('Cruising phase 6: private album and city rooms (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
@@ -183,7 +183,7 @@ describe('Cruising phase 6: private album and city rooms (e2e)', () => {
 
   // ---- Private album -----------------------------------------------------------------------------
 
-  describe('private album (decision 99)', () => {
+  describe('private album', () => {
     it('keeps private items to the owner, the team and grantees, and revokes on request', async () => {
       const owner = await member('Owner');
       const friend = await member('Friend');
@@ -374,7 +374,7 @@ describe('Cruising phase 6: private album and city rooms (e2e)', () => {
 
   // ---- City rooms --------------------------------------------------------------------------------
 
-  describe('city rooms (decision 100)', () => {
+  describe('city rooms', () => {
     it('posts and reads in a city with LIVE spots only', async () => {
       const a = await member('Rooma');
       const b = await member('Roomb');

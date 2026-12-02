@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { adminUrl, asAdmin, neoqlickUrl } from './helpers';
 
 /*
- * The colour theme (architecture 10.5.1): System / Light / Dark in the portal's footer and the
+ * The colour theme: System / Light / Dark in the portal's footer and the
  * apps' menu, kept in a host-only cookie the server reads, so <html> carries it from the first
  * byte. These checks need no API.
  */

@@ -28,7 +28,7 @@ const minutes = (n: number) => new Date(NOW.getTime() + n * 60_000);
 const SECRET = 'a-secret-of-at-least-thirty-two-characters!';
 const CONTACT = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 
-describe('the "Check on me" timer (decision 95)', () => {
+describe('the "Check on me" timer', () => {
   it('ends the chosen minutes after it starts', () => {
     expect(timerEnd(30, NOW)).toEqual(minutes(30));
     expect(timerEnd(360, NOW)).toEqual(minutes(360));
@@ -98,7 +98,7 @@ describe('trusted contacts tokens', () => {
   });
 });
 
-describe('sexual health (decision 94)', () => {
+describe('sexual health', () => {
   it('takes a YYYY-MM from 2000 to the current month', () => {
     expect(isValidTestMonth('2026-11', NOW)).toBe(true);
     expect(isValidTestMonth('2026-01', NOW)).toBe(true);

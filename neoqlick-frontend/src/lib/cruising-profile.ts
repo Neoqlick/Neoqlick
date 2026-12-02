@@ -1,7 +1,7 @@
 import type { MeFragmentMap } from './me-fragments';
 
 /**
- * Cruising's profile pages (architecture 4.15, "Profile pages"): the sections of a member's
+ * Cruising's profile pages ("Profile pages"): the sections of a member's
  * profile and of `/me`, the initials shown without a cover photo and what my profile still misses.
  */
 

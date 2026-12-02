@@ -126,7 +126,7 @@ export function formatMadridTime(date: Date, locale: ApiLocale): string {
 
 /**
  * To the account after a sign-in from a browser and system it hadn't used before, so a stolen
- * password doesn't go unnoticed (architecture 4.3).
+ * password doesn't go unnoticed.
  */
 export function newDeviceSignInEmail(
   user: { name: string; email: string },
@@ -192,7 +192,7 @@ export function newDeviceSignInEmail(
 }
 
 /**
- * To the account after a passkey was added to it (decision 104), so a passkey someone else added
+ * To the account after a passkey was added to it, so a passkey someone else added
  * with a stolen password doesn't go unnoticed.
  */
 export function passkeyAddedEmail(

@@ -1,5 +1,5 @@
 /**
- * The colour theme (architecture 10.5.1): `system` follows the browser's `prefers-color-scheme`,
+ * The colour theme: `system` follows the browser's `prefers-color-scheme`,
  * `light` and `dark` are the person's own choice, kept in a host-only cookie the server reads, so
  * the page is never painted in the wrong theme. Pure helpers, safe for the server and the browser.
  */
