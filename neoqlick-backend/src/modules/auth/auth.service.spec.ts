@@ -64,8 +64,8 @@ describe('AuthService', () => {
     findUserById: ReturnType<typeof vi.fn>;
     createSession: ReturnType<typeof vi.fn>;
     findSessionByTokenHash: ReturnType<typeof vi.fn>;
+    findLiveFamily: ReturnType<typeof vi.fn>;
     rotateSession: ReturnType<typeof vi.fn>;
-    revokeSession: ReturnType<typeof vi.fn>;
     revokeFamily: ReturnType<typeof vi.fn>;
     changePassword: ReturnType<typeof vi.fn>;
     replacePasswordResetToken: ReturnType<typeof vi.fn>;
@@ -98,8 +98,8 @@ describe('AuthService', () => {
       findUserById: vi.fn(),
       createSession: vi.fn().mockResolvedValue(undefined),
       findSessionByTokenHash: vi.fn(),
+      findLiveFamily: vi.fn(),
       rotateSession: vi.fn().mockResolvedValue(true),
-      revokeSession: vi.fn().mockResolvedValue(undefined),
       revokeFamily: vi.fn().mockResolvedValue(undefined),
       changePassword: vi.fn().mockResolvedValue(undefined),
       replacePasswordResetToken: vi.fn().mockResolvedValue(undefined),
@@ -388,6 +388,61 @@ describe('AuthService', () => {
       await expect(service.me('x')).rejects.toBeInstanceOf(UnauthorizedException);
       repository.findUserById.mockResolvedValue(makeUser({ isActive: false }));
       await expect(service.me('x')).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('rejects a token whose session family was revoked or belongs to another user', async () => {
+      const user = makeUser();
+      repository.findUserById.mockResolvedValue(user);
+      repository.findLiveFamily.mockResolvedValue(null);
+      await expect(service.me(user.id, 'fam-revoked')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+
+      repository.findLiveFamily.mockResolvedValue({
+        familyId: 'fam-other',
+        userId: 'other-user',
+      });
+      await expect(service.me(user.id, 'fam-other')).rejects.toBeInstanceOf(UnauthorizedException);
+
+      repository.findLiveFamily.mockResolvedValue({
+        familyId: 'fam-live',
+        userId: user.id,
+      });
+      const me = await service.me(user.id, 'fam-live');
+      expect(me.id).toBe(user.id);
+    });
+  });
+
+  describe('logout', () => {
+    it('ends the parent account session and all SSO app sessions of this browser when called from an app', async () => {
+      const user = makeUser();
+      repository.findSessionByTokenHash.mockResolvedValue(
+        makeSession(user, { familyId: 'fam-swipe', parentFamilyId: 'fam-account' }),
+      );
+
+      await service.logout('app-refresh-token');
+
+      expect(repository.findSessionByTokenHash).toHaveBeenCalledWith(
+        hashRefreshToken('app-refresh-token'),
+      );
+      expect(repository.revokeUserFamily).toHaveBeenCalledWith(user.id, 'fam-account');
+    });
+
+    it('ends the account session and its SSO children when called from the account host or standalone', async () => {
+      const user = makeUser();
+      repository.findSessionByTokenHash.mockResolvedValue(
+        makeSession(user, { familyId: 'fam-account', parentFamilyId: null }),
+      );
+
+      await service.logout('account-refresh-token');
+
+      expect(repository.revokeUserFamily).toHaveBeenCalledWith(user.id, 'fam-account');
+    });
+
+    it('does nothing for an unknown refresh token', async () => {
+      repository.findSessionByTokenHash.mockResolvedValue(null);
+      await service.logout('unknown');
+      expect(repository.revokeUserFamily).not.toHaveBeenCalled();
     });
   });
 
