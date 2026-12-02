@@ -1391,7 +1391,8 @@
   "SwipeTabs": {
     "now": "Ahora",
     "create": "Crear",
-    "label": "Secciones de Swipe"
+    "label": "Secciones de Swipe",
+    "live": "Directos"
   },
   "Swipe": {
     "metaTitle": "Swipe +18",
@@ -2176,7 +2177,8 @@
         "FLASH_REMOVED": "Flash retirado",
         "NOW_HIDDEN": "Ahora ocultado",
         "PHOTO_REMOVED": "Foto retirada",
-        "SUSPENDED": "Cuenta suspendida"
+        "SUSPENDED": "Cuenta suspendida",
+        "LIVE_ENDED": "Directo finalizado"
       },
       "appealStatus": {
         "OPEN": "Apelación abierta",
@@ -2246,6 +2248,72 @@
         "gone": "Esa persona ya no está activa en Ahora.",
         "generic": "Algo salió mal. Inténtalo de nuevo."
       }
+    },
+    "live": {
+      "title": "Directos",
+      "lead": "Mira emisiones en directo de miembros de Swipe o empieza la tuya al instante. Nunca se graba nada.",
+      "goLive": "Emitir en directo",
+      "refresh": "Actualizar",
+      "empty": "Nadie está emitiendo en directo ahora mismo. Sé el primero en empezar.",
+      "liveBadge": "EN DIRECTO",
+      "viewersCount": "{count} viendo",
+      "backToDirectory": "Volver a Directos",
+      "noRecordingHint": "Solo en directo: ni el vídeo ni el audio se graban ni se guardan.",
+      "commentsEmpty": "Aún no hay comentarios. Saluda.",
+      "commentPlaceholder": "Escribe un comentario…",
+      "send": "Enviar",
+      "studio": {
+        "title": "Emitir en directo",
+        "lead": "Comprueba tu cámara y elige quién puede entrar en tu directo.",
+        "cameraWait": "Solicitando acceso a cámara y micrófono…",
+        "titleLabel": "Título del directo",
+        "titlePlaceholder": "Ej. Charlando un rato esta noche",
+        "titleHint": "No incluyas teléfonos, correos ni enlaces.",
+        "audience": "¿Quién puede verlo?",
+        "audienceDeck": "Mazo de Swipe (todos los elegibles)",
+        "audienceMatches": "Solo mis matches",
+        "consent": "Soy mayor de 18 años, quien aparece consiente y cumplo las normas de Swipe.",
+        "ackScreenshots": "Entiendo que los espectadores podrían capturar o grabar su pantalla.",
+        "start": "Empezar directo",
+        "starting": "Iniciando…",
+        "muteMic": "Silenciar micro",
+        "unmuteMic": "Activar micro",
+        "camOff": "Apagar cámara",
+        "camOn": "Encender cámara",
+        "end": "Finalizar directo",
+        "ending": "Finalizando…",
+        "endedTitle": "Tu directo ha terminado",
+        "endedBody": "No se ha guardado ningún vídeo ni audio.",
+        "viewersHeading": "Espectadores ({count})",
+        "kick": "Expulsar",
+        "kickBlock": "Expulsar y bloquear"
+      },
+      "viewer": {
+        "connecting": "Conectando con el directo…",
+        "unmute": "Pulsa para activar sonido",
+        "mute": "Silenciar",
+        "leave": "Salir",
+        "reactionsLabel": "Enviar una reacción",
+        "report": "Denunciar directo",
+        "alsoBlock": "Bloquear también a esta persona",
+        "reported": "Denuncia enviada. Gracias por avisar al equipo.",
+        "ended": "Este directo ha terminado.",
+        "kicked": "Te han expulsado de este directo.",
+        "full": "Este directo ha alcanzado el máximo de espectadores."
+      },
+      "errors": {
+        "noCamera": "Tu navegador no permite acceso a la cámara.",
+        "cameraDenied": "Permite el acceso a cámara y micrófono para emitir en directo.",
+        "titleRequired": "Escribe un título de hasta {max} caracteres.",
+        "titleForbidden": "No incluyas datos de contacto ni enlaces en el título.",
+        "consentRequired": "Marca ambas casillas antes de emitir.",
+        "cannotStart": "No puedes emitir en directo ahora mismo.",
+        "alreadyLive": "Ya tienes un directo activo.",
+        "dailyLimit": "Has alcanzado el límite diario de directos.",
+        "contactBlocked": "No se permiten teléfonos, correos ni enlaces en los comentarios.",
+        "rateLimit": "Estás comentando demasiado rápido. Espera unos segundos.",
+        "generic": "Algo salió mal. Inténtalo de nuevo."
+      }
     }
   },
   "AdminSwipe": {
@@ -2288,7 +2356,8 @@
       "appeals": "Apelaciones",
       "heldCases": "Casos retenidos",
       "social": "Interruptor social",
-      "now": "Ahora"
+      "now": "Ahora",
+      "lives": "Directos"
     },
     "verifications": {
       "title": "Fotos de verificación",
@@ -2429,6 +2498,16 @@
       "cityNameLabel": "Nombre de la ciudad",
       "addCity": "Añadir ciudad",
       "citiesEmpty": "Todavía no hay ciudades configuradas."
+    },
+    "lives": {
+      "empty": "No hay directos activos en este momento.",
+      "viewers": "{count} en vivo (pico {peak})",
+      "reviewedBadge": "Revisado",
+      "unreviewedBadge": "Sin revisar",
+      "started": "Inicio",
+      "endReason": "Motivo (opcional, máx. 300 caracteres)",
+      "markReviewed": "Marcar revisado",
+      "end": "Finalizar directo"
     }
   },
   "Cruising": {

@@ -33,6 +33,7 @@ import {
   AdminAppealsTab,
   AdminFlashesTab,
   AdminHeldCasesTab,
+  AdminLivesTab,
   AdminNowTab,
   AdminSocialHealthBanner,
   AdminSocialSwitchTab,
@@ -52,6 +53,7 @@ const TABS = [
   'takedowns',
   'flashes',
   'now',
+  'lives',
   'appeals',
   'heldCases',
   'social',
@@ -190,6 +192,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                       )
                     </>
                   ) : null}
+                  {report.liveSnapshot ? <> · Live ({report.liveSnapshot.audience})</> : null}
                 </p>
                 <p>
                   {t('reported')}:{' '}
@@ -217,6 +220,22 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                   <p className={styles.prewrap}>
                     <strong>Now:</strong> {report.nowSnapshot.line}
                   </p>
+                ) : null}
+                {report.liveSnapshot ? (
+                  <div>
+                    <p className={styles.prewrap}>
+                      <strong>Live:</strong> {report.liveSnapshot.title}
+                    </p>
+                    {report.liveSnapshot.transcript.length > 0 ? (
+                      <ol className={swipe.transcript}>
+                        {report.liveSnapshot.transcript.map((line) => (
+                          <li key={`${line.at}-${line.from}-${line.text}`}>
+                            <strong>{line.from}:</strong> {line.text}
+                          </li>
+                        ))}
+                      </ol>
+                    ) : null}
+                  </div>
                 ) : null}
                 {report.transcript.length > 0 ? (
                   <ol className={swipe.transcript}>
@@ -378,6 +397,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
 
       {tab === 'flashes' ? <AdminFlashesTab locale={locale} bucket={bucket} /> : null}
       {tab === 'now' ? <AdminNowTab locale={locale} /> : null}
+      {tab === 'lives' ? <AdminLivesTab locale={locale} /> : null}
       {tab === 'appeals' ? <AdminAppealsTab locale={locale} /> : null}
       {tab === 'heldCases' ? <AdminHeldCasesTab locale={locale} /> : null}
       {tab === 'social' ? <AdminSocialSwitchTab locale={locale} /> : null}

@@ -64,6 +64,8 @@ export const ACTIVITY_ACTIONS = [
   'swipe.flash_opened',
   'swipe.now_reviewed',
   'swipe.now_ended',
+  'swipe.live_reviewed',
+  'swipe.live_ended',
   'swipe.appeal_accepted',
   'swipe.appeal_rejected',
   'swipe.hash_unblocked',

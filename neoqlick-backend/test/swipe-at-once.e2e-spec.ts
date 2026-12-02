@@ -311,8 +311,8 @@ describe('Swipe: photos published at once (e2e)', () => {
   });
 
   describe('the terms', () => {
-    it('is 2026-12-02.2, and the old version cannot be accepted', async () => {
-      expect(SWIPE_TERMS_VERSION).toBe('2026-12-02.2');
+    it('is 2026-12-02.3, and the old version cannot be accepted', async () => {
+      expect(SWIPE_TERMS_VERSION).toBe('2026-12-02.3');
       const who = await h.member('tv');
       const res = await request(h.server())
         .put('/v1/swipe/me')

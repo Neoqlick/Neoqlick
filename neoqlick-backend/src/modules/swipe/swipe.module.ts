@@ -16,6 +16,10 @@ import { SwipeFlashViewService } from './swipe-flash-view.service.js';
 import { SwipeFlashRepository } from './swipe-flash.repository.js';
 import { DEFAULT_FLASH_LIMITS, FLASH_LIMITS } from './swipe-flash.rules.js';
 import { SwipeFlashService } from './swipe-flash.service.js';
+import { SwipeLiveController } from './swipe-live.controller.js';
+import { SwipeLiveGateway } from './swipe-live.gateway.js';
+import { SwipeLiveRepository } from './swipe-live.repository.js';
+import { SwipeLiveService } from './swipe-live.service.js';
 import { SwipeNowController } from './swipe-now.controller.js';
 import { SwipeNowRepository } from './swipe-now.repository.js';
 import { SwipeNowService } from './swipe-now.service.js';
@@ -41,6 +45,7 @@ import { FlashStorage, SwipeStorage } from './swipe.storage.js';
     SwipeAdminController,
     SwipeSocialAdminController,
     SwipeNowController,
+    SwipeLiveController,
   ],
   providers: [
     SwipeService,
@@ -53,6 +58,9 @@ import { FlashStorage, SwipeStorage } from './swipe.storage.js';
     SwipeFlashRepository,
     SwipeNowService,
     SwipeNowRepository,
+    SwipeLiveService,
+    SwipeLiveRepository,
+    SwipeLiveGateway,
     SwipeFlashLifeService,
     SwipeFlashLifeRepository,
     SwipeFlashModService,

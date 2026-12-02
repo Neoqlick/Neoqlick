@@ -32,7 +32,7 @@ const STATUS_KEYS = [
   'verification',
 ];
 
-async function boot(ready: { flash: boolean; now: boolean } | null) {
+async function boot(ready: { flash: boolean; now: boolean; live: boolean } | null) {
   let builder = Test.createTestingModule({ imports: [AppModule] });
   if (ready) builder = builder.overrideProvider(SOCIAL_READY).useValue(ready);
   const app = (await builder.compile()).createNestApplication<NestExpressApplication>({
@@ -96,7 +96,7 @@ describe('Swipe social switch (e2e)', () => {
 
   beforeAll(async () => {
     shipped = await boot(null);
-    ready = await boot({ flash: true, now: true });
+    ready = await boot({ flash: true, now: true, live: true });
     prisma = shipped.get(PrismaService);
     citiesBefore = await prisma.swipeNowCity.findMany({ select: { id: true, stage: true } });
     await prisma.swipeNowCity.updateMany({ data: { stage: 'OFF' } });
@@ -141,7 +141,7 @@ describe('Swipe social switch (e2e)', () => {
       for (const who of [member, admin, invited]) {
         const body = (await me(shipped, who)).body;
         expect(Object.keys(body).toSorted()).toEqual(STATUS_KEYS);
-        expect(body.social).toEqual({ flash: false, now: false });
+        expect(body.social).toEqual({ flash: false, now: false, live: false });
       }
     });
 
@@ -186,11 +186,12 @@ describe('Swipe social switch (e2e)', () => {
       expect(res.body.items).toEqual([
         expect.objectContaining({ feature: 'FLASH', stage: 'OFF', ready: true, killed: false }),
         expect.objectContaining({ feature: 'NOW', stage: 'OFF', ready: true, killed: false }),
+        expect.objectContaining({ feature: 'LIVE', stage: 'OFF', ready: true, killed: false }),
       ]);
     });
 
     it('refuses every stage above OFF when READY is false, even with the launch confirmed', async () => {
-      const unready = await boot({ flash: false, now: false });
+      const unready = await boot({ flash: false, now: false, live: false });
       try {
         vi.spyOn(unready.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue([
           'flash',
@@ -241,16 +242,16 @@ describe('Swipe social switch (e2e)', () => {
         .set(admin.auth)
         .send({ feature: 'FLASH', userId: invited.id })
         .expect(201);
-      expect(await social(shipped, member)).toEqual({ flash: false, now: false });
-      expect(await social(shipped, invited)).toEqual({ flash: false, now: false });
-      expect(await social(shipped, admin)).toEqual({ flash: true, now: true });
+      expect(await social(shipped, member)).toEqual({ flash: false, now: false, live: false });
+      expect(await social(shipped, invited)).toEqual({ flash: false, now: false, live: false });
+      expect(await social(shipped, admin)).toEqual({ flash: true, now: true, live: false });
       await prisma.swipeNowCity.deleteMany({ where: { id: 'ES-cap-check' } });
       await prisma.swipeSocialInvite.deleteMany({ where: { userId: invited.id } });
       await prisma.swipeSocialSwitch.deleteMany({});
     });
 
     it('validates the body', async () => {
-      expect((await setStage(shipped, 'LIVE', 'OFF')).status).toBe(400);
+      expect((await setStage(shipped, 'UNKNOWN', 'OFF')).status).toBe(400);
       expect((await setStage(shipped, 'FLASH', 'MAYBE')).status).toBe(400);
     });
   });
@@ -324,7 +325,7 @@ describe('Swipe social switch (e2e)', () => {
         (await post({ feature: 'FLASH', userId: randomUUID() })).status,
         (await post({ feature: 'FLASH' })).status,
         (await post({ feature: 'FLASH', userId: randomUUID(), email: 'a@b.co' })).status,
-        (await post({ feature: 'LIVE', userId: randomUUID() })).status,
+        (await post({ feature: 'UNKNOWN', userId: randomUUID() })).status,
       ];
       expect(statuses).toEqual([404, 404, 400, 400, 400]);
     });

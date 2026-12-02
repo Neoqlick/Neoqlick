@@ -31,7 +31,7 @@ describe('SWIPE_SOCIAL_KILL and SWIPE_SOCIAL_LAUNCH_OK', () => {
 
   it('stop the boot on a feature that does not exist, so a typo never goes unnoticed', () => {
     expect(() => validateEnv({ ...base, SWIPE_SOCIAL_KILL: 'flsh' })).toThrow(/SWIPE_SOCIAL_KILL/);
-    expect(() => validateEnv({ ...base, SWIPE_SOCIAL_LAUNCH_OK: 'live' })).toThrow(
+    expect(() => validateEnv({ ...base, SWIPE_SOCIAL_LAUNCH_OK: 'unknown' })).toThrow(
       /SWIPE_SOCIAL_LAUNCH_OK/,
     );
   });

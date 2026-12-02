@@ -18,6 +18,7 @@ const KIND_TO_EMAIL: Record<SwipeModerationNoticeKind, ModerationEmailKind> = {
   FLASH_RESTORED: 'flash-restored',
   FLASH_REMOVED: 'flash-removed',
   NOW_HIDDEN: 'now-hidden',
+  LIVE_ENDED: 'live-ended',
   PHOTO_REMOVED: 'photo-removed',
   SUSPENDED: 'suspended',
 };

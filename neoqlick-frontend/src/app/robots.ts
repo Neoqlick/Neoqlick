@@ -18,11 +18,12 @@ const APP_PRIVATE_PAGES = {
     '/*/matches',
     '/*/img/',
     '/*/swipe/',
-    // Flash and Now: the viewer, its image route and the account-only pages.
+    // Flash, Now and Live: the viewer, its image route and the account-only pages.
     '/*/flash/',
     '/*/flash-file/',
     '/*/create',
     '/*/now',
+    '/*/live',
     '/*/notices',
     '/*/people',
   ],

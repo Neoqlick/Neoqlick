@@ -15,6 +15,7 @@ import {
   listAdminAppeals,
   listAdminFlashes,
   listAdminHeldCases,
+  listAdminLives,
   listAdminNow,
   listAdminNowCities,
   listAdminSocialInvites,
@@ -30,6 +31,7 @@ import {
   appealDecisionAction,
   flashModAction,
   heldCaseAction,
+  liveModAction,
   nowCityStageAction,
   nowModAction,
   removeInviteAction,
@@ -380,6 +382,7 @@ export async function AdminSocialSwitchTab({ locale }: { locale: SiteLocale }) {
             options={[
               { value: 'FLASH', label: 'FLASH' },
               { value: 'NOW', label: 'NOW' },
+              { value: 'LIVE', label: 'LIVE' },
             ]}
             defaultValue="FLASH"
           />
@@ -522,5 +525,49 @@ export async function AdminNowTab({ locale }: { locale: SiteLocale }) {
         ))}
       </section>
     </div>
+  );
+}
+
+export async function AdminLivesTab({ locale }: { locale: SiteLocale }) {
+  const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
+  const tl = await getTranslations({ locale, namespace: 'AdminSwipe.lives' });
+  const items = await listAdminLives().catch(() => []);
+
+  return (
+    <section className={styles.panel}>
+      <h2 className={styles.panelTitle}>{t('tabs.lives')}</h2>
+      {items.length === 0 ? <p className={styles.muted}>{tl('empty')}</p> : null}
+      {items.map((item) => (
+        <article key={item.id} className={swipe.item}>
+          <div className={swipe.body}>
+            <p>
+              <Link href={`/admin/adult/users/${item.host.id}`}>
+                <strong>{item.host.nickname}</strong>
+              </Link>{' '}
+              · {item.host.email} · {item.audience} ·{' '}
+              {tl('viewers', { count: item.viewerCount, peak: item.peakViewers })}
+              {item.reviewedAt ? ` · ${tl('reviewedBadge')}` : ` · ${tl('unreviewedBadge')}`}
+            </p>
+            <p className={styles.prewrap}>{item.title}</p>
+            <p className={styles.muted}>
+              {tl('started')}: {formatDateTime(item.startedAt, locale)}
+            </p>
+            <ActionForm action={liveModAction.bind(null, locale, item.id)} className={styles.form}>
+              <FormInput name="reason" label={tl('endReason')} maxLength={300} />
+              <div className={styles.actions}>
+                {!item.reviewedAt ? (
+                  <SubmitButton size="sm" variant="outline" name="decision" value="reviewed">
+                    {tl('markReviewed')}
+                  </SubmitButton>
+                ) : null}
+                <SubmitButton size="sm" name="decision" value="end">
+                  {tl('end')}
+                </SubmitButton>
+              </div>
+            </ActionForm>
+          </div>
+        </article>
+      ))}
+    </section>
   );
 }

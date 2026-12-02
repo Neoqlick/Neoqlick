@@ -114,6 +114,7 @@ model User {
   swipeAppeals               SwipeAppeal[]               @relation("SwipeAppellant")
   swipeAppealsReviewed       SwipeAppeal[]               @relation("SwipeAppealReviewer")
   swipeAvailability          SwipeAvailability?
+  swipeLiveStreams           SwipeLiveStream[]
   cruisingProfile            CruisingProfile?
   cruisingSpots              CruisingSpot[]
   cruisingReviews            CruisingReview[]
@@ -628,6 +629,7 @@ enum SwipeReportAbout {
   OTHER
   FLASH
   NOW
+  LIVE
 }
 
 enum SwipeReportStatus {
@@ -853,6 +855,8 @@ model SwipeReport {
   transcript            Json              @default("[]")
   /// Snapshot of a reported Now card (intention, line, cityId, nickname); cleared 30 days after decision.
   nowSnapshot           Json?             @map("now_snapshot")
+  /// Snapshot of a reported Live stream (title, audience, hostNickname, transcript); cleared 30 days after decision.
+  liveSnapshot          Json?             @map("live_snapshot")
   status                SwipeReportStatus @default(OPEN)
   /// What the report is about, for good: `flashId` and the Now snapshot are cleared later.
   about                 SwipeReportAbout  @default(OTHER)
@@ -1090,6 +1094,7 @@ enum SwipeFlashAudience {
 enum SwipeSocialFeature {
   FLASH
   NOW
+  LIVE
 }
 
 enum SwipeSocialStage {
@@ -1198,8 +1203,36 @@ enum SwipeModerationNoticeKind {
   FLASH_REMOVED
   FLASH_RESTORED
   NOW_HIDDEN
+  LIVE_ENDED
   SUSPENDED
   PHOTO_REMOVED
+}
+
+enum SwipeLiveStatus {
+  LIVE
+  ENDED
+  ENDED_BY_TEAM
+}
+
+/// An Instagram-style live broadcast inside Swipe (zero video recording stored).
+model SwipeLiveStream {
+  id          String             @id @default(uuid()) @db.Uuid
+  hostId      String             @map("host_id") @db.Uuid
+  title       String             @db.VarChar(80)
+  audience    SwipeFlashAudience @default(DECK)
+  status      SwipeLiveStatus    @default(LIVE)
+  viewerCount Int                @default(0) @map("viewer_count")
+  peakViewers Int                @default(0) @map("peak_viewers")
+  startedAt   DateTime           @default(now()) @map("started_at") @db.Timestamptz(3)
+  endedAt     DateTime?          @map("ended_at") @db.Timestamptz(3)
+  endReason   String?            @map("end_reason") @db.VarChar(300)
+  reviewedAt  DateTime?          @map("reviewed_at") @db.Timestamptz(3)
+
+  host User @relation(fields: [hostId], references: [id], onDelete: Cascade)
+
+  @@index([status, startedAt])
+  @@index([hostId, status])
+  @@map("swipe_live_streams")
 }
 
 /// Statement of reasons to the affected member (DSA art. 17).

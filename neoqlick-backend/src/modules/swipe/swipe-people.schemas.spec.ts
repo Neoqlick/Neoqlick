@@ -60,8 +60,8 @@ describe('the limits and the version', () => {
     expect(PROFILE_MISSES_PER_DAY).toBe(20);
   });
 
-  it('the rules are 2026-12-02.2: includes Swipe Flash and Now terms and privacy', () => {
-    expect(SWIPE_TERMS_VERSION).toBe('2026-12-02.2');
+  it('the rules are 2026-12-02.3: includes Swipe Flash, Now and Live terms and privacy', () => {
+    expect(SWIPE_TERMS_VERSION).toBe('2026-12-02.3');
   });
 });
 

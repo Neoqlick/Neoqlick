@@ -82,7 +82,7 @@ export type SwipeStatus = {
    * Which social features are on for the caller. Optional: an API without
    * the field, or a call that failed, means both are off.
    */
-  social?: { flash?: boolean; now?: boolean };
+  social?: { flash?: boolean; now?: boolean; live?: boolean };
 };
 
 export type MyPhoto = {
@@ -244,13 +244,23 @@ export type NowReportSnapshot = {
   expiresAt: string;
 };
 
+export type LiveReportSnapshot = {
+  streamId: string;
+  title: string;
+  audience: string;
+  hostNickname: string;
+  startedAt: string;
+  transcript: Array<{ from: string; text: string; at: string }>;
+};
+
 export type AdminReport = {
   id: string;
-  about?: 'PHOTO' | 'CHAT' | 'FLASH' | 'NOW';
+  about?: 'PHOTO' | 'CHAT' | 'FLASH' | 'NOW' | 'LIVE';
   reason: SwipeReportReason;
   details: string | null;
   transcript: Array<{ from: 'reporter' | 'reported'; text: string; at: string }>;
   nowSnapshot?: NowReportSnapshot | null;
+  liveSnapshot?: LiveReportSnapshot | null;
   status: 'OPEN' | 'DISMISSED' | 'ACTIONED';
   createdAt: string;
   reviewedAt: string | null;
@@ -495,6 +505,7 @@ export function reportSwipe(input: {
   photoId?: string;
   matchId?: string;
   availabilityId?: string;
+  liveId?: string;
   reason: SwipeReportReason;
   details?: string;
   block?: boolean;
