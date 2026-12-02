@@ -42,8 +42,11 @@ export class UsersRepository {
   }
 
   /** Sessions, tokens and the apps' data go with it (cascade). */
-  async delete(id: string): Promise<void> {
-    await deleteUserRecomputingRatings(this.prisma, id);
+  async delete(
+    id: string,
+    beforeDelete?: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<void> {
+    await deleteUserRecomputingRatings(this.prisma, id, beforeDelete);
   }
 
   findById(id: string): Promise<User | null> {

@@ -7,6 +7,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { readDiskSpace } from '../../common/disk-space.js';
@@ -20,6 +21,7 @@ import {
 } from './swipe-flash.rules.js';
 import type { PublishFlashInput } from './swipe-flash.schemas.js';
 import { processImage, watermark, watermarkText } from './swipe-image.js';
+import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { FlashStorage } from './swipe.storage.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -111,6 +113,7 @@ export class SwipeFlashService {
     private readonly storage: FlashStorage,
     private readonly config: AppConfigService,
     @Inject(FLASH_LIMITS) private readonly limits: FlashLimits,
+    @Optional() private readonly metrics?: SwipeSocialMetricsService,
   ) {}
 
   private async diskFull(): Promise<boolean> {
@@ -181,6 +184,16 @@ export class SwipeFlashService {
       if ('refusal' in result) throw result.refusal;
       if ('image' in result) throw refusedImageError();
       if ('reached' in result) throw this.limitError(result.reached);
+      if (this.metrics) {
+        void this.metrics.record('flash.published', now);
+        void this.metrics.record(
+          result.flash.viewMode === 'ONCE' ? 'flash.once' : 'flash.window',
+          now,
+        );
+        if (result.flash.audience === 'MATCHES') {
+          void this.metrics.record('flash.audience.matches', now);
+        }
+      }
       return {
         id: result.flash.id,
         ref: result.flash.ref,

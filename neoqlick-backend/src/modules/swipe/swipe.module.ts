@@ -5,6 +5,12 @@ import { SwipeFlashLifeRepository } from './swipe-flash-life.repository.js';
 import { SwipeFlashLifeService } from './swipe-flash-life.service.js';
 import { SwipeFlashModRepository } from './swipe-flash-mod.repository.js';
 import { SwipeFlashModService } from './swipe-flash-mod.service.js';
+import { SwipeHeldCasesRepository } from './swipe-held-cases.repository.js';
+import { SwipeHeldCasesService } from './swipe-held-cases.service.js';
+import { SwipeNoticesRepository } from './swipe-notices.repository.js';
+import { SwipeNoticesService } from './swipe-notices.service.js';
+import { SwipeSocialMetricsRepository } from './swipe-social-metrics.repository.js';
+import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { SwipeFlashViewRepository } from './swipe-flash-view.repository.js';
 import { SwipeFlashViewService } from './swipe-flash-view.service.js';
 import { SwipeFlashRepository } from './swipe-flash.repository.js';
@@ -51,6 +57,12 @@ import { FlashStorage, SwipeStorage } from './swipe.storage.js';
     SwipeFlashLifeRepository,
     SwipeFlashModService,
     SwipeFlashModRepository,
+    SwipeNoticesService,
+    SwipeNoticesRepository,
+    SwipeSocialMetricsService,
+    SwipeSocialMetricsRepository,
+    SwipeHeldCasesService,
+    SwipeHeldCasesRepository,
     SwipeFlashViewService,
     SwipeFlashViewRepository,
     { provide: FLASH_LIMITS, useValue: { ...DEFAULT_FLASH_LIMITS } },

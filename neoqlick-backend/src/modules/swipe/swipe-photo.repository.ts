@@ -63,7 +63,10 @@ export type UploadResult =
   | { kind: 'image' };
 
 export type MoveResult =
-  { kind: 'done'; photo: SwipePhoto } | { kind: 'gone' } | { kind: 'full'; limit: number };
+  | { kind: 'done'; photo: SwipePhoto }
+  | { kind: 'gone' }
+  | { kind: 'full'; limit: number; inAlbum: boolean }
+  | { kind: 'highlight-not-allowed' };
 
 export type DeleteResult = { kind: 'gone' } | { kind: 'kept' } | { kind: 'deleted'; key: string };
 
@@ -486,23 +489,42 @@ export class SwipePhotoRepository {
     return result;
   }
 
-  /** Moves one of the owner's photos into or out of the album (the room is counted under the lock). */
-  movePhoto(ownerId: string, photoId: string, inAlbum: boolean): Promise<MoveResult> {
+  /**
+   * Moves one of the owner's photos into/out of the album and/or toggles its highlight flag
+   * (Destacada, decision 39: only a LIVE album photo may be highlighted; leaving the album clears
+   * `highlight`).
+   */
+  movePhoto(
+    ownerId: string,
+    photoId: string,
+    input: { album?: boolean; highlight?: boolean },
+  ): Promise<MoveResult> {
     return this.prisma.$transaction(async (tx): Promise<MoveResult> => {
       if (!(await lockOwner(tx, ownerId))) return { kind: 'gone' };
       const photo = await lockPhoto(tx, photoId, ownerId);
       if (!photo || photo.deletedAt) return { kind: 'gone' };
-      if (photo.inAlbum === inAlbum) return { kind: 'done', photo };
-      if (photo.status === 'PENDING' || photo.status === 'LIVE') {
-        const limit = inAlbum ? MAX_ALBUM_PHOTOS : MAX_PHOTOS;
+      const nextAlbum = input.album ?? photo.inAlbum;
+      if (nextAlbum !== photo.inAlbum && (photo.status === 'PENDING' || photo.status === 'LIVE')) {
+        const limit = nextAlbum ? MAX_ALBUM_PHOTOS : MAX_PHOTOS;
         const active = await tx.swipePhoto.count({
-          where: { ownerId, inAlbum, status: { in: ['PENDING', 'LIVE'] } },
+          where: { ownerId, inAlbum: nextAlbum, status: { in: ['PENDING', 'LIVE'] } },
         });
-        if (active >= limit) return { kind: 'full', limit };
+        if (active >= limit) return { kind: 'full', limit, inAlbum: nextAlbum };
+      }
+      const nextHighlight =
+        input.highlight !== undefined ? input.highlight : nextAlbum ? photo.highlight : false;
+      if (nextHighlight && (!nextAlbum || photo.status !== 'LIVE')) {
+        return { kind: 'highlight-not-allowed' };
+      }
+      if (nextAlbum === photo.inAlbum && nextHighlight === photo.highlight) {
+        return { kind: 'done', photo };
       }
       return {
         kind: 'done',
-        photo: await tx.swipePhoto.update({ where: { id: photoId }, data: { inAlbum } }),
+        photo: await tx.swipePhoto.update({
+          where: { id: photoId },
+          data: { inAlbum: nextAlbum, highlight: nextHighlight },
+        }),
       };
     });
   }

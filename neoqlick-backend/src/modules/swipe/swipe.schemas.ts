@@ -180,7 +180,15 @@ export const uploadFieldsSchema = z.object({
 });
 export type UploadFields = z.infer<typeof uploadFieldsSchema>;
 
-export const photoUpdateSchema = z.object({ album: z.boolean() });
+export const photoUpdateSchema = z
+  .object({
+    album: z.boolean().optional(),
+    /** Pin/unpin a LIVE album photo as a highlight (Destacada, decision 39). */
+    highlight: z.boolean().optional(),
+  })
+  .refine((v) => v.album !== undefined || v.highlight !== undefined, {
+    message: 'Send album or highlight to update',
+  });
 export type PhotoUpdateInput = z.infer<typeof photoUpdateSchema>;
 
 export const voteSchema = z.object({

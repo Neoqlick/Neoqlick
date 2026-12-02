@@ -32,6 +32,9 @@ import { SwipeNowService } from './swipe-now.service.js';
 import { SwipeFlashModRepository } from './swipe-flash-mod.repository.js';
 import { isFlashRef } from './swipe-flash-mod.rules.js';
 import { SwipeFlashViewRepository } from './swipe-flash-view.repository.js';
+import { SwipeNoticesService } from './swipe-notices.service.js';
+import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
+import { SwipeSocialService } from './swipe-social.service.js';
 import {
   canVoteOn,
   lovesYouOn,
@@ -207,6 +210,8 @@ export interface MyPhotoView {
   height: number;
   /** In the private album: only matches see it. */
   inAlbum: boolean;
+  /** Pinned as a highlight (Destacada) on the profile page (decision 39). */
+  highlight: boolean;
   createdAt: string;
 }
 
@@ -269,6 +274,8 @@ export interface PersonView {
   canVote: boolean;
   matchId: string | null;
   photos: CardPhoto[];
+  /** Highlighted album photos (Destacadas) shown on the profile page (decision 39). */
+  highlights: CardPhoto[];
   mine?: true;
 }
 
@@ -340,6 +347,9 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     private readonly flashViews: SwipeFlashViewRepository,
     private readonly flashMod: SwipeFlashModRepository,
     private readonly flashStorage: FlashStorage,
+    private readonly notices: SwipeNoticesService,
+    private readonly metrics: SwipeSocialMetricsService,
+    private readonly social: SwipeSocialService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -835,21 +845,25 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       width: photo.width,
       height: photo.height,
       inAlbum: photo.inAlbum,
+      highlight: photo.highlight,
       createdAt: photo.createdAt.toISOString(),
     };
   }
 
-  /** Moves one of my photos into or out of the private album (no new review needed). */
+  /** Moves one of my photos into/out of the private album and/or toggles its highlight flag. */
   async movePhoto(
     userId: string,
     photoId: string,
-    inAlbum: boolean,
+    input: { album?: boolean; highlight?: boolean },
     now = new Date(),
   ): Promise<MyPhotoView> {
     await this.allowedProfile(userId, now);
-    const result = await this.photoStore.movePhoto(userId, photoId, inAlbum);
+    const result = await this.photoStore.movePhoto(userId, photoId, input);
     if (result.kind === 'gone') throw new NotFoundException('Photo not found');
-    if (result.kind === 'full') throw this.roomError(inAlbum, result.limit);
+    if (result.kind === 'full') throw this.roomError(result.inAlbum, result.limit);
+    if (result.kind === 'highlight-not-allowed') {
+      throw new ConflictException('Only live album photos can be highlighted');
+    }
     return this.myPhotoView(result.photo);
   }
 
@@ -901,8 +915,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         !(await this.repository.isBlockedEitherWay(viewer.id, photo.ownerId)) &&
         // Someone who reported the viewer is as gone for their photos as for their card.
         !(await this.repository.isHiddenByReport(photo.ownerId, viewer.id)) &&
-        // Album photos: only for the people the owner matched with.
-        (!photo.inAlbum || (await this.repository.hasMatch(viewer.id, photo.ownerId)));
+        // Album photos: matches, or highlighted (Destacada) LIVE album photos on the profile.
+        (!photo.inAlbum ||
+          photo.highlight ||
+          (await this.repository.hasMatch(viewer.id, photo.ownerId)));
       if (!visible) throw new NotFoundException('Photo not found');
     }
     return this.openFile(photo.storageKey);
@@ -1011,6 +1027,12 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       canVote: canVoteOn(facts, shown, now),
       matchId: shown === 'match' ? facts.matchId : null,
       photos: facts.photos.map(({ id, ref, width, height }) => ({ id, ref, width, height })),
+      highlights: (facts.highlights ?? []).map(({ id, ref, width, height }) => ({
+        id,
+        ref,
+        width,
+        height,
+      })),
     };
     return shown === 'mine' ? { ...view, mine: true } : view;
   }
@@ -1334,6 +1356,22 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         now,
       );
       if (!result) throw new NotFoundException('Flash not found');
+      void this.metrics.record(`flash.reported.${input.reason.toLowerCase()}`, now);
+      if (result.hid) {
+        // Automatic hide: NO reason given before human review (architecture 6.2.1.8).
+        await this.notices.recordNotice(
+          {
+            userId: result.ownerId,
+            kind: 'FLASH_HIDDEN',
+            flashRef: result.flashRef,
+            reason: null,
+            ruleText: 'Swipe rules on Flash content',
+            automatic: true,
+            facts: `Flash ${result.flashRef} was reported for a possible breach of the rules and hidden until a person reviews it.`,
+          },
+          { now },
+        );
+      }
       if (input.block) {
         try {
           await this.safety.block(userId, result.ownerId, 'SWIPE', result.authorName ?? undefined);
@@ -1408,7 +1446,21 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     };
 
     if (isFlashRef(ref)) {
-      const { takedown } = await this.flashMod.createFlashTakedown(baseData, ref, now);
+      const { takedown, flash, hid } = await this.flashMod.createFlashTakedown(baseData, ref, now);
+      if (hid && flash) {
+        await this.notices.recordNotice(
+          {
+            userId: flash.ownerId,
+            kind: 'FLASH_HIDDEN',
+            flashRef: flash.ref,
+            reason: null,
+            ruleText: 'Swipe rules on Flash content',
+            automatic: true,
+            facts: `Flash ${flash.ref} was reported via a removal request and hidden until a person reviews it.`,
+          },
+          { now },
+        );
+      }
       this.alert('takedown', takedown.id);
       this.sendMail(
         takedownEmail(
@@ -1535,7 +1587,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     );
     if (!done) throw new NotFoundException('Photo not found');
     await this.dropFiles(done.storageKeys);
-    this.tellRejected(photo.ownerId, done.rejected, reason, now);
+    this.tellRejected(photo.ownerId, done.rejected, reason, now, block ? photo.hash : null);
     await this.activity.record(actor, {
       action: 'swipe.photo_rejected',
       targetId: photo.id,
@@ -1545,8 +1597,33 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   /** The owner is told why (EU Digital Services Act, statement of reasons), once: when it was this decision that rejected it. */
-  private tellRejected(ownerId: string, was: boolean, reason: string, now: Date): void {
-    if (was) void this.notifyUser(ownerId, 'photo-rejected', reason, now);
+  private tellRejected(
+    ownerId: string,
+    was: boolean,
+    reason: string,
+    now: Date,
+    blockedHash: string | null = null,
+  ): void {
+    if (!was) return;
+    void (async () => {
+      // O10: notices & appeals cover photo removals once Flash first leaves OFF.
+      if ((await this.social.stageOf('FLASH')) !== 'OFF') {
+        await this.notices.recordNotice(
+          {
+            userId: ownerId,
+            kind: 'PHOTO_REMOVED',
+            blockedHash,
+            reason,
+            ruleText: 'Swipe photo rules',
+            automatic: false,
+            facts: 'A profile or album photo was removed after human review.',
+          },
+          { now },
+        );
+        return;
+      }
+      await this.notifyUser(ownerId, 'photo-rejected', reason, now);
+    })();
   }
 
   /** Takes a live photo down for now: only the team brings it back (it can be published again). */
@@ -1670,6 +1747,25 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       );
       if (!done) throw new NotFoundException('No open report');
       await this.dropFlashFile(done.removeKey);
+      if (done.restored && done.ownerId && done.flashRef) {
+        await this.notices.recordNotice(
+          {
+            userId: done.ownerId,
+            kind: 'FLASH_RESTORED',
+            flashRef: done.flashRef,
+            reason: null,
+            ruleText: 'Swipe moderation review',
+            automatic: false,
+            facts: `Flash ${done.flashRef} was restored after human review.`,
+          },
+          { now },
+        );
+      }
+      if (report.reporterId) {
+        await this.notices.notifyDecision(report.reporterId, 'report-decided', {
+          reason: 'No action taken after review.',
+        });
+      }
     } else {
       await this.settle(
         await this.photoStore.decideReport(
@@ -1732,11 +1828,32 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       if (!done) throw new NotFoundException('No open report');
       await this.dropFlashFile(done.removeKey);
       if (done.removed && done.flashRef) {
+        void this.metrics.record('flash.removed', now);
         await this.activity.record(actor, {
           action: 'swipe.flash_removed',
           targetId: report.flashId,
           targetLabel: done.flashRef,
           details: { reason, blocked: block },
+        });
+        if (done.ownerId) {
+          await this.notices.recordNotice(
+            {
+              userId: done.ownerId,
+              kind: 'FLASH_REMOVED',
+              flashRef: done.flashRef,
+              blockedHash: done.blockedHash,
+              reason,
+              ruleText: 'Swipe rules on prohibited content',
+              automatic: false,
+              facts: `Flash ${done.flashRef} was removed following a report review.`,
+            },
+            { now },
+          );
+        }
+      }
+      if (report.reporterId) {
+        await this.notices.notifyDecision(report.reporterId, 'report-decided', {
+          reason: done.removed ? 'Content removed after review.' : 'Action taken after review.',
         });
       }
     } else {
@@ -1864,12 +1981,41 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       if (!done) throw new NotFoundException('No open removal request');
       await this.dropFlashFile(done.removeKey);
       if (done.removed && done.flashRef) {
+        void this.metrics.record('flash.removed', now);
         await this.activity.record(actor, {
           action: 'swipe.flash_removed',
           targetId: request.flashId,
           targetLabel: done.flashRef,
           details: { reason, blocked: true },
         });
+        if (done.ownerId) {
+          await this.notices.recordNotice(
+            {
+              userId: done.ownerId,
+              kind: 'FLASH_REMOVED',
+              flashRef: done.flashRef,
+              blockedHash: done.blockedHash,
+              reason,
+              ruleText: 'Swipe rules on prohibited content',
+              automatic: false,
+              facts: `Flash ${done.flashRef} was removed following a removal request.`,
+            },
+            { now },
+          );
+        }
+      } else if (done.restored && done.ownerId && done.flashRef) {
+        await this.notices.recordNotice(
+          {
+            userId: done.ownerId,
+            kind: 'FLASH_RESTORED',
+            flashRef: done.flashRef,
+            reason: null,
+            ruleText: 'Swipe moderation review',
+            automatic: false,
+            facts: `Flash ${done.flashRef} was restored after human review.`,
+          },
+          { now },
+        );
       }
     } else {
       const photo = request.photo;
@@ -1943,14 +2089,45 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         },
         now,
       );
+      // O10: record notice without a second email (adultNoticeEmail already sent).
+      if ((await this.social.stageOf('FLASH')) !== 'OFF') {
+        await this.notices.recordNotice(
+          {
+            userId,
+            kind: 'SUSPENDED',
+            reason: input.reason,
+            ruleText: 'Neoqlick 18+ shared safety rules',
+            automatic: false,
+            facts: `Shared suspension (${input.category}, ${input.duration}).`,
+          },
+          { skipEmail: true, now },
+        );
+      }
       return;
     }
-    await this.repository.suspendProfile(userId, {
-      suspendedAt: now,
-      suspendedUntil: suspensionEnd(input.duration, now),
-      suspensionReason: input.reason,
-      suspensionCategory: input.category,
-    });
+    await this.repository.suspendProfile(
+      userId,
+      {
+        suspendedAt: now,
+        suspendedUntil: suspensionEnd(input.duration, now),
+        suspensionReason: input.reason,
+        suspensionCategory: input.category,
+      },
+      now,
+    );
+    if ((await this.social.stageOf('FLASH')) !== 'OFF') {
+      await this.notices.recordNotice(
+        {
+          userId,
+          kind: 'SUSPENDED',
+          reason: input.reason,
+          ruleText: 'Swipe community rules',
+          automatic: false,
+          facts: `Swipe suspension (${input.category}, ${input.duration}).`,
+        },
+        { now },
+      );
+    }
     const user = await this.repository.findUser(userId);
     await this.activity.record(actor, {
       action: 'swipe.suspended',

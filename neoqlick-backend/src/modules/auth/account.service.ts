@@ -225,9 +225,10 @@ export class AccountService {
       { ...toAuthUser(user), name: 'Deleted account', email: '' },
       { action: 'account.deleted', targetId: user.id, details: { role: user.role } },
     );
-    // 18+ apps (decision 120): an email hash stays after a serious suspension; the photo goes.
+    // 18+ apps (decision 120 & O1): an email hash stays after a serious suspension, serious cases
+    // detach atomically inside the deletion transaction, and the verification photo goes.
     await this.adultSafety.beforeAccountDeletion(user.id, user.email);
-    await this.repository.delete(user.id);
+    await this.repository.delete(user.id, this.adultSafety.accountDeletionCallback(user.id));
     await this.avatars.remove(user.avatarKey);
     this.send(accountDeletedEmail(user, toApiLocale(user.locale), this.config.siteUrl));
   }

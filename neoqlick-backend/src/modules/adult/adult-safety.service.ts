@@ -417,6 +417,19 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
   }
 
   /**
+   * Returns a transactional callback for `deleteUserRecomputingRatings` (architecture 6.2.1.11,
+   * O1): detaches open serious cases and preserves Flash/Now reports inside the deletion's own
+   * transaction so a failing cascade rolls them back atomically.
+   */
+  accountDeletionCallback(userId: string, now = new Date()): (db: Db) => Promise<void> {
+    return async (db: Db) => {
+      for (const app of ADULT_APPS) {
+        await this.stores[app].beforeAccountDeletion?.(db, userId, now);
+      }
+    };
+  }
+
+  /**
    * Before an account is deleted: with a shared suspension in force, only a keyed hash of its email
    * stays, for the suspension's length (2 years when permanent). The verification photo goes.
    */

@@ -101,9 +101,10 @@ export class UsersService {
     const user = await this.repository.findById(id);
     if (!user) throw new NotFoundException('User not found');
     if (actor.id === id) throw new BadRequestException('You cannot delete your own account');
-    // 18+ apps (decision 120): an email hash stays after a serious suspension; the photo goes.
+    // 18+ apps (decision 120 & O1): an email hash stays after a serious suspension, serious cases
+    // detach atomically inside the deletion transaction, and the verification photo goes.
     await this.adultSafety.beforeAccountDeletion(id, user.email);
-    await this.repository.delete(id);
+    await this.repository.delete(id, this.adultSafety.accountDeletionCallback(id));
     await this.activity.record(actor, {
       action: 'user.deleted',
       targetId: id,
