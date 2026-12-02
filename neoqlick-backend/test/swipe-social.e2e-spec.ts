@@ -96,6 +96,9 @@ describe('Swipe social switch (e2e)', () => {
     shipped = await boot(null);
     ready = await boot({ flash: true, now: true });
     prisma = shipped.get(PrismaService);
+    await prisma.swipeSocialSwitch.deleteMany({});
+    (shipped.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
+    (ready.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
     admin = await person('Admin', Role.ADMIN);
     member = await person('Member');
     invited = await person('Invited');
@@ -108,6 +111,7 @@ describe('Swipe social switch (e2e)', () => {
       where: { id: { endsWith: tag } },
       data: { stage: 'OFF' },
     });
+    (shipped.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
     (ready.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
     await prisma.swipeSocialInvite.deleteMany({
       where: { userId: { in: [invited.id, member.id] } },
@@ -125,8 +129,8 @@ describe('Swipe social switch (e2e)', () => {
     await ready?.close();
   });
 
-  describe('as shipped (every READY flag false)', () => {
-    it('leaves GET /swipe/me as it was and adds only social, off for everybody', async () => {
+  describe('as shipped (Flash ready, Now not ready)', () => {
+    it('leaves GET /swipe/me as it was and adds only social, off for everybody when stage is OFF', async () => {
       for (const who of [member, admin, invited]) {
         const body = (await me(shipped, who)).body;
         expect(Object.keys(body).toSorted()).toEqual(STATUS_KEYS);
@@ -167,27 +171,25 @@ describe('Swipe social switch (e2e)', () => {
       }
     });
 
-    it('shows both features OFF and not ready', async () => {
+    it('shows Flash ready and Now not ready', async () => {
       const res = await api(shipped)
         .get('/v1/admin/swipe/social/switch')
         .set(admin.auth)
         .expect(200);
       expect(res.body.items).toEqual([
-        expect.objectContaining({ feature: 'FLASH', stage: 'OFF', ready: false, killed: false }),
+        expect.objectContaining({ feature: 'FLASH', stage: 'OFF', ready: true, killed: false }),
         expect.objectContaining({ feature: 'NOW', stage: 'OFF', ready: false, killed: false }),
       ]);
     });
 
-    it('refuses every stage above OFF with 409 NOT_READY, even with the launch confirmed', async () => {
+    it('refuses every stage above OFF for NOW with 409 NOT_READY, even with the launch confirmed', async () => {
       vi.spyOn(shipped.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue([
         'flash',
         'now',
       ]);
-      for (const feature of ['FLASH', 'NOW']) {
-        for (const stage of ['TEAM', 'INVITED', 'EVERYONE']) {
-          const res = await setStage(shipped, feature, stage).expect(409);
-          expect(res.body.code, `${feature} ${stage}`).toBe('NOT_READY');
-        }
+      for (const stage of ['TEAM', 'INVITED', 'EVERYONE']) {
+        const res = await setStage(shipped, 'NOW', stage).expect(409);
+        expect(res.body.code, `NOW ${stage}`).toBe('NOT_READY');
       }
       expect(await prisma.swipeSocialSwitch.count({ where: { stage: { not: 'OFF' } } })).toBe(0);
     });
@@ -205,7 +207,7 @@ describe('Swipe social switch (e2e)', () => {
       });
     });
 
-    it('keeps everything off even when a row says EVERYONE', async () => {
+    it('keeps unready NOW off even when a row says EVERYONE, and caps unconfirmed FLASH at TEAM', async () => {
       await setStage(shipped, 'FLASH', 'OFF').expect(200);
       await prisma.swipeSocialSwitch.update({
         where: { feature: 'FLASH' },
@@ -216,14 +218,15 @@ describe('Swipe social switch (e2e)', () => {
         create: { feature: 'NOW', stage: 'EVERYONE' },
         update: { stage: 'EVERYONE' },
       });
+      (shipped.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
       await api(shipped)
         .post('/v1/admin/swipe/social/invites')
         .set(admin.auth)
         .send({ feature: 'FLASH', userId: invited.id })
         .expect(201);
-      for (const who of [member, admin, invited]) {
-        expect(await social(shipped, who)).toEqual({ flash: false, now: false });
-      }
+      expect(await social(shipped, member)).toEqual({ flash: false, now: false });
+      expect(await social(shipped, invited)).toEqual({ flash: false, now: false });
+      expect(await social(shipped, admin)).toEqual({ flash: true, now: false });
       await prisma.swipeSocialInvite.deleteMany({ where: { userId: invited.id } });
       await prisma.swipeSocialSwitch.deleteMany({});
     });

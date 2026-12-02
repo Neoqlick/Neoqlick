@@ -1472,7 +1472,7 @@ describe('Now: availability and list (e2e)', () => {
       expect((await prisma.user.findUniqueOrThrow({ where: { id: ana.id } })).birthYear).toBe(1990);
     });
 
-    it('S11: reads the photos of the cards it keeps, not of everyone it counted', async () => {
+    it('reads the photos of the cards it keeps, not of everyone it counted', async () => {
       const { viewer } = await crowd(34);
       const photos = vi.spyOn(app.get(SwipeNowRepository), 'photosOf');
       const res = await list(viewer);

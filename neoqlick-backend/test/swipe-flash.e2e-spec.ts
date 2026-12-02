@@ -283,8 +283,11 @@ describe('Flash: publishing (e2e)', () => {
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);
     await app.init();
-    // The app as shipped: the READY flag is false.
-    const shipped = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    // An app instance with READY.flash false to verify the compile-time backstop.
+    const shipped = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(SOCIAL_READY)
+      .useValue({ flash: false, now: false })
+      .compile();
     off = shipped.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(off);
     await off.init();
@@ -295,6 +298,7 @@ describe('Flash: publishing (e2e)', () => {
       feature,
       stage,
     }));
+    await setStage('FLASH', 'OFF');
     limits = app.get<typeof limits>(FLASH_LIMITS);
     arrange();
     admin = await member({ role: Role.ADMIN });
@@ -336,7 +340,7 @@ describe('Flash: publishing (e2e)', () => {
       expect(await rowsOf(ana)).toHaveLength(0);
     });
 
-    it('answers 404 in the app as shipped, even with a row that says EVERYONE', async () => {
+    it('answers 404 when READY.flash is false, even with a row that says EVERYONE', async () => {
       const ana = await member();
       await prisma.swipeSocialSwitch.upsert({
         where: { feature: 'FLASH' },
