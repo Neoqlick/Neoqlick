@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Locale, User } from '../../generated/prisma/client.js';
+import type { Locale, Prisma, User } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { deleteUserRecomputingRatings } from '../cruising/cruising.repository.js';
 import {
@@ -99,8 +99,11 @@ export class AccountRepository {
   }
 
   /** Sessions, tokens and the apps' data go with it (cascade). */
-  async delete(id: string): Promise<void> {
-    await deleteUserRecomputingRatings(this.prisma, id);
+  async delete(
+    id: string,
+    beforeDelete?: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<void> {
+    await deleteUserRecomputingRatings(this.prisma, id, beforeDelete);
   }
 
   /**
@@ -148,6 +151,8 @@ export class AccountRepository {
       swipeSocialInvites,
       swipeFlashes,
       swipeAvailability,
+      swipeNotices,
+      swipeAppeals,
     ] = await Promise.all([
       p.user.findUniqueOrThrow({
         where: { id: userId },
@@ -514,6 +519,32 @@ export class AccountRepository {
         where: { userId, expiresAt: { gt: new Date() } },
         select: { cityId: true, intention: true, line: true, startedAt: true, expiresAt: true },
       }),
+      p.swipeModerationNotice.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          kind: true,
+          flashRef: true,
+          reason: true,
+          ruleText: true,
+          automatic: true,
+          facts: true,
+          reversedAt: true,
+          createdAt: true,
+          appealUntil: true,
+        },
+      }),
+      p.swipeAppeal.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          message: true,
+          status: true,
+          answer: true,
+          createdAt: true,
+          reviewedAt: true,
+        },
+      }),
     ]);
     // The Flashes the person opened that they could open now (never who opened theirs, never a time).
     // Only while Flash is open to the person, as everything else of Flash.
@@ -585,7 +616,9 @@ export class AccountRepository {
         swipeFlashes.length > 0 ||
         swipeFlashesOpened.length > 0 ||
         swipeReactionsGiven.length > 0 ||
-        swipeAvailability
+        swipeAvailability ||
+        swipeNotices.length > 0 ||
+        swipeAppeals.length > 0
           ? {
               profile: swipe,
               photos: swipePhotos,
@@ -598,6 +631,8 @@ export class AccountRepository {
               flashesOpened: swipeFlashesOpened,
               reactionsGiven: swipeReactionsGiven,
               availability: swipeAvailability,
+              notices: swipeNotices,
+              appeals: swipeAppeals,
             }
           : null,
       cruising: cruising

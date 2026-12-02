@@ -307,6 +307,8 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     if (!user) throw new NotFoundException('Account not found');
     const until = suspensionEnd(input.duration, now);
     await this.repository.transaction(async (db) => {
+      // Lock the account row first (architecture 6.2.1.5) before touching app profiles/Flashes.
+      if (!(await lockAccounts(db, userId, userId))) return;
       const replaced = await this.repository.liftSuspensions(db, userId, now, {
         liftedById: actor.id,
         liftReason: 'Replaced by a new suspension',
@@ -392,6 +394,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     const suspension = await this.activeSuspension(userId, now);
     if (!suspension) return;
     await this.repository.transaction(async (db) => {
+      if (!(await lockAccounts(db, userId, userId))) return;
       for (const app of apps) await this.mirror(db, app, suspension, now);
     });
   }
@@ -414,6 +417,19 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     if (await this.repository.isBannedHash(emailHash(this.config.adultBanHashKey, email), now)) {
       throw new ForbiddenException(BANNED_ENTRY_MESSAGE);
     }
+  }
+
+  /**
+   * Returns a transactional callback for `deleteUserRecomputingRatings` (architecture 6.2.1.11,
+   * O1): detaches open serious cases and preserves Flash/Now reports inside the deletion's own
+   * transaction so a failing cascade rolls them back atomically.
+   */
+  accountDeletionCallback(userId: string, now = new Date()): (db: Db) => Promise<void> {
+    return async (db: Db) => {
+      for (const app of ADULT_APPS) {
+        await this.stores[app].beforeAccountDeletion?.(db, userId, now);
+      }
+    };
   }
 
   /**
@@ -520,6 +536,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     if (!user) throw new NotFoundException('Account not found');
     const { now } = input;
     await this.repository.transaction(async (db) => {
+      if (!(await lockAccounts(db, userId, userId))) return;
       const suspension = await this.repository.createSuspension(db, {
         userId,
         category: input.category,

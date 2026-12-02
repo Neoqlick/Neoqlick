@@ -256,3 +256,188 @@ export function swipeNoticeEmail(
     ),
   };
 }
+
+export type ModerationEmailKind =
+  | 'flash-hidden'
+  | 'flash-restored'
+  | 'flash-removed'
+  | 'now-hidden'
+  | 'photo-removed'
+  | 'suspended'
+  | 'appeal-accepted'
+  | 'appeal-rejected'
+  | 'report-decided';
+
+const DECISION_COPY: Record<
+  ApiLocale,
+  Record<ModerationEmailKind, { subject: string; title: string; body: string }> & {
+    button: string;
+    reasonLabel: string;
+    refLabel: string;
+    appealNote: string;
+  }
+> = {
+  es: {
+    'flash-hidden': {
+      subject: 'Hemos ocultado un Flash mientras se revisa',
+      title: 'Flash oculto provisionalmente',
+      body: 'Uno de tus Flashes se ha ocultado de forma provisional para que una persona del equipo lo revise.',
+    },
+    'flash-restored': {
+      subject: 'Hemos restaurado tu Flash',
+      title: 'Flash restaurado',
+      body: 'Tras revisarlo, hemos vuelto a mostrar tu Flash. Si ya ha caducado, puedes publicar uno nuevo.',
+    },
+    'flash-removed': {
+      subject: 'Hemos retirado uno de tus Flashes',
+      title: 'Flash retirado',
+      body: 'Tras revisarlo, hemos retirado uno de tus Flashes por incumplir las normas de Swipe.',
+    },
+    'now-hidden': {
+      subject: 'Hemos finalizado tu estado en Ahora',
+      title: 'Estado en Ahora finalizado',
+      body: 'El equipo de moderación ha finalizado tu disponibilidad en Ahora.',
+    },
+    'photo-removed': {
+      subject: 'Hemos retirado una de tus fotos',
+      title: 'Foto retirada',
+      body: 'Hemos retirado una de tus fotos por incumplir las normas de Swipe.',
+    },
+    suspended: {
+      subject: 'Tu cuenta en Swipe está suspendida',
+      title: 'Cuenta suspendida',
+      body: 'Hemos suspendido tu acceso a Swipe por incumplir las normas.',
+    },
+    'appeal-accepted': {
+      subject: 'Hemos aceptado tu apelación',
+      title: 'Apelación aceptada',
+      body: 'Hemos revisado y aceptado tu apelación.',
+    },
+    'appeal-rejected': {
+      subject: 'Hemos respondido a tu apelación',
+      title: 'Apelación rechazada',
+      body: 'Hemos revisado tu apelación y mantenemos la decisión original.',
+    },
+    'report-decided': {
+      subject: 'Hemos resuelto tu reporte',
+      title: 'Reporte revisado',
+      body: 'Gracias por avisarnos. Hemos revisado y resuelto tu reporte.',
+    },
+    button: 'Ver mis avisos',
+    reasonLabel: 'Motivo',
+    refLabel: 'Referencia',
+    appealNote: 'Puedes revisar los detalles y apelar desde tus avisos de Swipe.',
+  },
+  en: {
+    'flash-hidden': {
+      subject: 'A Flash was hidden pending review',
+      title: 'Flash hidden provisionally',
+      body: 'One of your Flashes has been provisionally hidden while a person on our team reviews it.',
+    },
+    'flash-restored': {
+      subject: 'Your Flash has been restored',
+      title: 'Flash restored',
+      body: 'After reviewing it, we restored your Flash. If it has already expired, you may publish a new one.',
+    },
+    'flash-removed': {
+      subject: 'We removed one of your Flashes',
+      title: 'Flash removed',
+      body: 'After reviewing it, we removed one of your Flashes for breaking Swipe rules.',
+    },
+    'now-hidden': {
+      subject: 'Your Now availability was ended',
+      title: 'Now availability ended',
+      body: 'Our moderation team ended your Now availability.',
+    },
+    'photo-removed': {
+      subject: 'We removed one of your photos',
+      title: 'Photo removed',
+      body: 'We removed one of your photos for breaking Swipe rules.',
+    },
+    suspended: {
+      subject: 'Your Swipe account is suspended',
+      title: 'Account suspended',
+      body: 'We suspended your Swipe access for breaking the rules.',
+    },
+    'appeal-accepted': {
+      subject: 'Your appeal was accepted',
+      title: 'Appeal accepted',
+      body: 'We reviewed and accepted your appeal.',
+    },
+    'appeal-rejected': {
+      subject: 'We answered your appeal',
+      title: 'Appeal rejected',
+      body: 'We reviewed your appeal and upheld the original decision.',
+    },
+    'report-decided': {
+      subject: 'We resolved your report',
+      title: 'Report reviewed',
+      body: 'Thank you for letting us know. We reviewed and resolved your report.',
+    },
+    button: 'View my notices',
+    reasonLabel: 'Reason',
+    refLabel: 'Reference',
+    appealNote: 'You can review the details and appeal from your Swipe notices.',
+  },
+};
+
+/**
+ * Moderation decision email (DSA art. 17 & 20, architecture 6.2.1.8): always sent regardless of
+ * suspension or `emailAlerts`. Never includes files, nicknames or reporter identities.
+ */
+export function swipeDecisionEmail(
+  to: string,
+  locale: ApiLocale,
+  kind: ModerationEmailKind,
+  options: {
+    reason?: string | null;
+    ref?: string | null;
+    swipeUrl: string;
+    siteUrl: string;
+  },
+): MailMessage {
+  const copy = DECISION_COPY[locale];
+  const text = copy[kind];
+  const details: [string, string][] = [];
+  if (options.ref) details.push([copy.refLabel, options.ref]);
+  return {
+    to,
+    subject: `${text.subject} — Swipe`,
+    ...renderEmail(
+      {
+        locale,
+        preheader: text.body,
+        title: text.title,
+        intro: [text.body],
+        quote: options.reason ? { title: copy.reasonLabel, body: options.reason } : undefined,
+        details: details.length > 0 ? details : undefined,
+        button:
+          kind === 'report-decided'
+            ? undefined
+            : { label: copy.button, url: `${options.swipeUrl}/${locale}/notices` },
+        note: kind === 'report-decided' ? undefined : copy.appealNote,
+        signoff: [],
+      },
+      options.siteUrl,
+    ),
+  };
+}
+
+/** Watchdog alert to TEAM_NOTIFY_TO for overdue hidden Flashes, overdue files, or serious cases. */
+export function swipeWatchdogEmail(to: string, lines: string[], siteUrl: string): MailMessage {
+  return {
+    to,
+    subject: 'Swipe social watchdog: items need attention',
+    ...renderEmail(
+      {
+        locale: 'en',
+        preheader: 'Overdue hidden Flashes, overdue files or unresolved serious cases waiting.',
+        title: 'Swipe social watchdog',
+        intro: lines,
+        button: { label: 'Open Swipe moderation', url: `${siteUrl}/es/admin/swipe` },
+        signoff: [],
+      },
+      siteUrl,
+    ),
+  };
+}

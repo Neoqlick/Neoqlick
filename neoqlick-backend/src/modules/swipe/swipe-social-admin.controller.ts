@@ -34,6 +34,7 @@ import {
   type SetCityStageInput,
   type SetSwitchInput,
 } from './swipe-social.schemas.js';
+import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { SwipeSocialService } from './swipe-social.service.js';
 
 /** The switch of Flash and Now, who is invited and Now's cities (architecture 6.2.1.9). */
@@ -43,7 +44,20 @@ import { SwipeSocialService } from './swipe-social.service.js';
 @Throttle({ default: { limit: 60, ttl: 60_000 } })
 @Controller('admin/swipe/social')
 export class SwipeSocialAdminController {
-  constructor(private readonly social: SwipeSocialService) {}
+  constructor(
+    private readonly social: SwipeSocialService,
+    private readonly metrics: SwipeSocialMetricsService,
+  ) {}
+
+  @Get('stats')
+  stats() {
+    return this.metrics.stats();
+  }
+
+  @Get('health')
+  health() {
+    return this.metrics.health();
+  }
 
   @Get('switch')
   switches() {

@@ -110,6 +110,9 @@ model User {
   swipeFlashesPreserved      SwipeFlash[]                @relation("SwipeFlashPreserver")
   swipeFlashViews            SwipeFlashView[]
   swipeFlashReactions        SwipeFlashReaction[]
+  swipeModerationNotices     SwipeModerationNotice[]
+  swipeAppeals               SwipeAppeal[]               @relation("SwipeAppellant")
+  swipeAppealsReviewed       SwipeAppeal[]               @relation("SwipeAppealReviewer")
   swipeAvailability          SwipeAvailability?
   cruisingProfile            CruisingProfile?
   cruisingSpots              CruisingSpot[]
@@ -718,6 +721,8 @@ model SwipePhoto {
   watermarked  Boolean          @default(false)
   /// In the owner's private album: never in the deck, only their matches see it.
   inAlbum      Boolean          @default(false) @map("in_album")
+  /// A LIVE album photo pinned as a highlight (Destacada) on the profile page (decision 39).
+  highlight    Boolean          @default(false)
   reviewedById String?          @map("reviewed_by_id") @db.Uuid
   reviewedAt   DateTime?        @map("reviewed_at") @db.Timestamptz(3)
   createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -1172,6 +1177,109 @@ model SwipeNowCity {
 
   @@index([countryCode])
   @@map("swipe_now_cities")
+}
+
+/// Anonymous daily counters for Flash and Now (architecture 6.2.1.12; no person, no city).
+model SwipeSocialDay {
+  day   DateTime @db.Date
+  key   String   @db.VarChar(60)
+  count Int      @default(0)
+
+  @@id([day, key])
+  @@map("swipe_social_days")
+}
+
+enum SwipeModerationNoticeKind {
+  FLASH_HIDDEN
+  FLASH_REMOVED
+  FLASH_RESTORED
+  NOW_HIDDEN
+  SUSPENDED
+  PHOTO_REMOVED
+}
+
+/// Statement of reasons to the affected member (DSA art. 17, architecture 6.2.1.8).
+model SwipeModerationNotice {
+  id          String                    @id @default(uuid()) @db.Uuid
+  userId      String                    @map("user_id") @db.Uuid
+  kind        SwipeModerationNoticeKind
+  flashRef    String?                   @map("flash_ref") @db.VarChar(12)
+  blockedHash String?                   @map("blocked_hash") @db.VarChar(16)
+  /// Null while an automatic hide awaits human review (so viewers cannot be deduced).
+  reason      String?                   @db.VarChar(300)
+  ruleText    String                    @map("rule_text") @db.VarChar(500)
+  automatic   Boolean                   @default(false)
+  facts       String                    @db.VarChar(1000)
+  reversedAt  DateTime?                 @map("reversed_at") @db.Timestamptz(3)
+  createdAt   DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  appealUntil DateTime                  @map("appeal_until") @db.Timestamptz(3)
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appeal SwipeAppeal?
+
+  @@index([userId, createdAt])
+  @@map("swipe_moderation_notices")
+}
+
+enum SwipeAppealStatus {
+  OPEN
+  ACCEPTED
+  REJECTED
+}
+
+/// One appeal per moderation notice, within 6 months (DSA art. 20, architecture 6.2.1.8).
+model SwipeAppeal {
+  id           String            @id @default(uuid()) @db.Uuid
+  noticeId     String            @unique @map("notice_id") @db.Uuid
+  userId       String            @map("user_id") @db.Uuid
+  message      String            @db.VarChar(2000)
+  status       SwipeAppealStatus @default(OPEN)
+  answer       String?           @db.VarChar(2000)
+  reviewedById String?           @map("reviewed_by_id") @db.Uuid
+  reviewedAt   DateTime?         @map("reviewed_at") @db.Timestamptz(3)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  notice     SwipeModerationNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  user       User                  @relation("SwipeAppellant", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User?                 @relation("SwipeAppealReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@index([reviewedById])
+  @@map("swipe_appeals")
+}
+
+enum SwipeHeldCaseKind {
+  FLASH
+  NOW
+}
+
+enum SwipeHeldCaseDecision {
+  NO_ACTION
+  REMOVE
+}
+
+/// Detached serious case kept after account deletion (O1, architecture 6.2.1.3 & 6.2.1.11).
+/// Has NO foreign key to any user on purpose; visible to the moderation team only.
+model SwipeHeldCase {
+  id             String                 @id @default(uuid()) @db.Uuid
+  kind           SwipeHeldCaseKind
+  flashRef       String?                @map("flash_ref") @db.VarChar(12)
+  storageKey     String?                @map("storage_key")
+  hash           String?                @db.VarChar(16)
+  category       SwipeReportReason
+  reports        Json
+  authorNickname String?                @map("author_nickname") @db.VarChar(30)
+  openedAt       DateTime               @default(now()) @map("opened_at") @db.Timestamptz(3)
+  decidedAt      DateTime?              @map("decided_at") @db.Timestamptz(3)
+  decision       SwipeHeldCaseDecision?
+  fileKeepUntil  DateTime?              @map("file_keep_until") @db.Timestamptz(3)
+  preserve       Boolean                @default(false)
+  preserveNote   String?                @map("preserve_note") @db.VarChar(1000)
+
+  @@index([decidedAt])
+  @@index([storageKey])
+  @@map("swipe_held_cases")
 }
 
 /// Where a recorded error happened: the API, or the website (its server or a visitor's browser).

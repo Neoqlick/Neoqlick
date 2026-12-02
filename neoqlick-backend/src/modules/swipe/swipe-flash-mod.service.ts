@@ -1,10 +1,12 @@
-import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { isSuspended } from './swipe-allowed.js';
 import { SwipeFlashModRepository, type FlashModResult } from './swipe-flash-mod.repository.js';
 import { flashTarget } from './swipe-flash-mod.rules.js';
 import type { PreserveFlashInput, RemoveFlashInput } from './swipe-flash-mod.schemas.js';
+import { SwipeNoticesService } from './swipe-notices.service.js';
+import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { FlashStorage } from './swipe.storage.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -21,6 +23,8 @@ export class SwipeFlashModService {
     private readonly repository: SwipeFlashModRepository,
     private readonly storage: FlashStorage,
     private readonly activity: ActivityService,
+    @Optional() private readonly notices?: SwipeNoticesService,
+    @Optional() private readonly metrics?: SwipeSocialMetricsService,
   ) {}
 
   private async removeFile(key: string | null): Promise<void> {
@@ -127,6 +131,20 @@ export class SwipeFlashModService {
       targetId: flash.id,
       targetLabel: flash.ref,
     });
+    if (this.notices) {
+      await this.notices.recordNotice(
+        {
+          userId: flash.ownerId,
+          kind: 'FLASH_HIDDEN',
+          flashRef: flash.ref,
+          reason: 'Hidden by moderation team for review',
+          ruleText: 'Swipe rules on Flash content',
+          automatic: false,
+          facts: `Flash ${flash.ref} was hidden by the moderation team.`,
+        },
+        { now },
+      );
+    }
   }
 
   async restore(actor: AuthUser, flashId: string, now = new Date()): Promise<void> {
@@ -136,6 +154,20 @@ export class SwipeFlashModService {
       targetId: flash.id,
       targetLabel: flash.ref,
     });
+    if (this.notices) {
+      await this.notices.recordNotice(
+        {
+          userId: flash.ownerId,
+          kind: 'FLASH_RESTORED',
+          flashRef: flash.ref,
+          reason: null,
+          ruleText: 'Swipe moderation review',
+          automatic: false,
+          facts: `Flash ${flash.ref} was restored after human review.`,
+        },
+        { now },
+      );
+    }
   }
 
   async remove(
@@ -152,8 +184,24 @@ export class SwipeFlashModService {
       action: 'swipe.flash_removed',
       targetId: flash.id,
       targetLabel: flash.ref,
-      details: { reason: input.reason, blockImage: blockedHash !== null },
+      details: { reason: input.reason, blockImage: Boolean(blockedHash) },
     });
+    if (this.metrics) void this.metrics.record('flash.removed', now);
+    if (this.notices) {
+      await this.notices.recordNotice(
+        {
+          userId: flash.ownerId,
+          kind: 'FLASH_REMOVED',
+          flashRef: flash.ref,
+          blockedHash: blockedHash ?? null,
+          reason: input.reason,
+          ruleText: 'Swipe rules on prohibited content',
+          automatic: false,
+          facts: `Flash ${flash.ref} was removed after human review.`,
+        },
+        { now },
+      );
+    }
   }
 
   async release(actor: AuthUser, flashId: string, now = new Date()): Promise<void> {
