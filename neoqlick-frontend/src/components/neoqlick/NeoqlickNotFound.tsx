@@ -5,7 +5,7 @@ import { PortalFrame } from './PortalFrame';
 import styles from './neoqlick.module.css';
 
 /**
- * The 404 of every Neoqlick host (architecture 4.18): the portal's frame and the usual message,
+ * The 404 of every Neoqlick host: the portal's frame and the usual message,
  * never the website's header and footer. `account` shows the header's account link.
  */
 export async function NeoqlickNotFound({

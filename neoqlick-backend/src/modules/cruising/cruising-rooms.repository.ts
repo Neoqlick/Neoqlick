@@ -21,7 +21,7 @@ export type RoomMessageRow = Prisma.CruisingRoomMessageGetPayload<{
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Cruising's city chat rooms (architecture 4.15, phase 6, decision 100). */
+/** Cruising's city chat rooms. */
 @Injectable()
 export class CruisingRoomsRepository {
   constructor(private readonly prisma: PrismaService) {}

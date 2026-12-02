@@ -88,7 +88,7 @@ function build() {
 
 const city = (citySlug: string) => ({ countryCode: 'ES', citySlug, city: citySlug });
 
-describe('CruisingRoomsService (decision 100)', () => {
+describe('CruisingRoomsService', () => {
   describe('reading a room', () => {
     it('lists the messages with the badge, marks mine and says I may post', async () => {
       const { service, rooms } = build();

@@ -20,7 +20,7 @@ const UNAVAILABLE = {
 };
 
 /**
- * The reply to a Flash (design flash-v3, 3.3): a chat message of a match that carries the partner's
+ * The reply to a Flash: a chat message of a match that carries the partner's
  * Flash, end to end against the real database. Without `flashId` the route is the live one.
  */
 describe('Flash: the reply in the chat (e2e)', () => {

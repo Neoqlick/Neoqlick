@@ -40,7 +40,7 @@ export async function failedState(
   if (!isApiError(error) || error.status >= 500) {
     return { status: 'error', message: tc('genericError'), values };
   }
-  // A new password found in a data breach (architecture 4.3) is said in the user's language.
+  // A new password found in a data breach is said in the user's language.
   const tv = await getTranslations({ locale, namespace: 'Validation' });
   return {
     status: 'error',

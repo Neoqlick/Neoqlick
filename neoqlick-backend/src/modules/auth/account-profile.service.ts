@@ -19,7 +19,7 @@ import { usernameTakenError, UsernameService } from './username.service.js';
 /** What an account still has to give before it can enter an app. */
 export type MissingField = 'birthDate' | 'username';
 
-/** The shared profile (architecture 5.5); the date of birth is never in it, only the year. */
+/** The shared profile; the date of birth is never in it, only the year. */
 export interface SharedProfile {
   username: string | null;
   birthYear: number | null;
@@ -48,7 +48,7 @@ export function missingOf(
 
 /**
  * The account's username, age, gender and country, which the three apps read and never ask for
- * again (architecture 5.5, decision 33).
+ * again.
  */
 @Injectable()
 export class AccountProfileService {

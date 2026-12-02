@@ -10,7 +10,7 @@ import { adultSafetySection } from './adult-safety';
 import type { LegalDocument, LegalOwner } from './index';
 import { neoqlickOwnerLines } from './neoqlick';
 
-/** Cruising's own terms of use and privacy policy (architecture 4.15). */
+/** Cruising's own terms of use and privacy policy. */
 export type CruisingLegalPage = 'cruising-terms' | 'cruising-privacy';
 
 /** What a text is written with: the owner's details, the contact email and the page's locale. */

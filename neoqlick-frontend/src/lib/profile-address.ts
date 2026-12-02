@@ -1,5 +1,5 @@
 /**
- * A member's profile address (architecture 4.2): `<app host>/<username>`, with no language in the
+ * A member's profile address: `<app host>/<username>`, with no language in the
  * address. Pure functions (no `server-only`, no env): the proxy, the links and the tests share them.
  *
  * Adding an app's profile: one entry in `PROFILE_ROUTES`, and its page folder under

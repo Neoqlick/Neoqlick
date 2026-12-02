@@ -71,7 +71,7 @@ const toMine = (row: SwipeAvailability): MyNowView => ({
   expiresAt: row.expiresAt.toISOString(),
 });
 
-/** Now (architecture 6.2.1): availability in a city, and the list of people who fit both ways. */
+/** Now: availability in a city, and the list of people who fit both ways. */
 @Injectable()
 export class SwipeNowService
   implements OnApplicationBootstrap, OnModuleDestroy, OnModuleInit, ProfileLock
@@ -91,15 +91,15 @@ export class SwipeNowService
     this.locks.register(this);
   }
 
-  // ---- The lock of the filters (Now rule 10) ----------------------------------------------------
+  // ---- The lock of the filters ----------------------------------------------------
 
   /**
-   * Refuses (409 `NOW_ACTIVE`) a change of the person's gender, `seeking`, age range, country or
+   * Refuses (HTTP 409 `NOW_ACTIVE`) a change of the person's gender, `seeking`, age range, country or
    * "only my country" while their availability is on, in the transaction that writes it; the same
    * value passes. It applies only while Now is on **for them**: with Now off (not ready, killed,
    * its ceiling `OFF`) it does nothing and costs no query, and with their city off or not open to
    * them the change passes. The team's correction of an age (`byTeam`) is never refused and ends
-   * the availability instead. The locks are taken in the one order of 6.2.1.5 (see `lockOn`).
+   * the availability instead. The locks are taken in the standard lock order (see `lockOn`).
    */
   async assertUnlocked(
     tx: Prisma.TransactionClient,
@@ -174,7 +174,7 @@ export class SwipeNowService
   async cities(
     user: AuthUser,
   ): Promise<{ items: { id: string; name: string; countryCode: string }[] }> {
-    // The entry gate of every route of the feature (6.2.1.4): 409 not entered, 403 suspended.
+    // The entry gate of every route of the feature: 409 not entered, 403 suspended.
     assertAllowedProfile(await this.repository.profile(user.id), new Date());
     return { items: await this.repository.cities(await this.social.openNowCities(user)) };
   }
@@ -239,7 +239,7 @@ export class SwipeNowService
     );
     if (problem) throw problem;
     const mine = await this.repository.mine(user.id, now);
-    // A hidden one is not on: it sees nothing (6.2.1.2).
+    // A hidden one is not on: it sees nothing.
     if (!mine || mine.hiddenAt) return { mine: null, waiting: false, items: [] };
     await this.assertCityOn(mine.cityId, user);
     const view = toMine(mine);

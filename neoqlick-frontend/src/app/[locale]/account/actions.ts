@@ -17,7 +17,7 @@ import { setVideochatPeakAlerts } from '@/lib/api/videochat';
 import { formBoolean, formString, type FormState } from '@/lib/forms';
 
 /**
- * The account site's own actions (architecture 6.5): the language of the emails
+ * The account site's own actions: the language of the emails
  * and every app's optional emails and alerts, each through that app's own endpoint.
  */
 
@@ -43,7 +43,7 @@ async function nowActiveMessage(locale: AppLocale): Promise<string> {
 const isGender = (value: string) => SWIPE_GENDERS.some((gender) => gender === value);
 
 /**
- * The profile the three apps share (architecture 5.5): gender and country, and a corrected date
+ * The profile the three apps share: gender and country, and a corrected date
  * of birth, sent only when filled in (the API keeps its year only).
  */
 export async function sharedProfileAction(

@@ -40,7 +40,7 @@ export class ErrorsController {
 
   /**
    * What browsers report about the website's Content Security Policy, forwarded by its
-   * `/api/csp-report` (architecture 4.11, 6.4). The IP is used for this limit only, never kept.
+   * `/api/csp-report`. The IP is used for this limit only, never kept.
    */
   @Public()
   @Throttle({ default: { limit: 20, ttl: 60_000 } })

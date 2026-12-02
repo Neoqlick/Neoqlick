@@ -11,7 +11,7 @@ import type { FormState } from '@/lib/forms';
 import { appPath } from '@/lib/webapp-request';
 
 /**
- * Cruising's onboarding tour (architecture 4.15): finished, skipped or reopened; and
+ * Cruising's onboarding tour: finished, skipped or reopened; and
  * the account's language. The browser never calls the API: these do, with the
  * session.
  */

@@ -55,7 +55,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-/** The portal's home: the three apps, safety, the account and the company (architecture 4.18). */
+/** The portal's home: the three apps, safety, the account and the company. */
 export default async function PortalHomePage({ params }: PageProps) {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Neoqlick' });

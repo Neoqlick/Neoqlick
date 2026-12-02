@@ -27,7 +27,7 @@ import { viewerRef, type ReactionKind } from './swipe-flash-view.rules.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
-/** What can happen to a Flash under its lock (6.2.1.2). Every one leaves the file to `fileMayGo`. */
+/** What can happen to a Flash under its lock. Every one leaves the file to `fileMayGo`. */
 export type FlashStep =
   | { kind: 'END'; trigger: EndTrigger; authorId?: string }
   /** The standing end: only if the owner has really lost standing, read under the locks. */
@@ -84,7 +84,7 @@ const noOpenCase = {
 
 /**
  * The life of a Flash after it is published: the author's list, the circles, and every transition
- * and job of 6.2.1.5 and 6.2.1.6. The lock order is the one of the whole feature: the owner's
+ * and job. The lock order is the one of the whole feature: the owner's
  * account row, the owner's Swipe profile, then the Flash.
  */
 @Injectable()
@@ -187,7 +187,7 @@ export class SwipeFlashLifeRepository {
   }
 
   /**
-   * Whether the author is in good standing for their list (R4 of the design): an active account
+   * Whether the author is in good standing for their list: an active account
    * with no shared suspension in force, with a Swipe profile that has a username and is not
    * suspended. The terms and the verification are not asked: the list is theirs on old terms too.
    */
@@ -386,7 +386,7 @@ export class SwipeFlashLifeRepository {
 
   /**
    * Deletes up to `take` views of Flashes that ended: `EXPIRED`, past their time, or ended by their
-   * author or by a lost standing (3.2, last row; a reported one goes too). One statement that locks
+   * author or by a lost standing (last row; a reported one goes too). One statement that locks
    * only the view rows and skips the ones somebody holds (a serve in flight keeps its row; the next
    * run takes it), and waits for nobody. Returns how many it deleted.
    */
@@ -431,7 +431,7 @@ export class SwipeFlashLifeRepository {
       WHERE r.flash_id = due.flash_id AND r.user_id = due.user_id`;
   }
 
-  /** Which of these keys a Flash row or an O1 held case still points to (single MVCC snapshot). */
+  /** Which of these keys a Flash row or a detached held case still points to (single MVCC snapshot). */
   async referencedKeys(keys: string[]): Promise<Set<string>> {
     if (keys.length === 0) return new Set();
     const rows = await this.prisma.$queryRaw<{ storageKey: string }[]>`
@@ -444,7 +444,7 @@ export class SwipeFlashLifeRepository {
   // ---- The transition under the lock -------------------------------------------------------------
 
   /**
-   * Takes the locks in the order every change of a Flash uses (6.2.1.5): the owner's account row
+   * Takes the locks in the order every change of a Flash uses: the owner's account row
    * (the lock an account's deletion needs), the owner's profile (the lock a suspension needs), then
    * the Flash. Returns the owner, or null when the Flash is gone, is not the author's, or (with
    * `skipLocked`, the jobs) another worker holds it. The account and the profile are waited for:
@@ -480,8 +480,8 @@ export class SwipeFlashLifeRepository {
   }
 
   /**
-   * Lost standing (R4 of the design), judged only when no suspension is in force, Swipe's or
-   * shared: a suspension hides or holds on its own path (6.2.1.8), and ending the Flash here would
+   * Lost standing, judged only when no suspension is in force, Swipe's or
+   * shared: a suspension hides or holds on its own path, and ending the Flash here would
    * delete what it must keep. The verification is a badge and a lost one ends nothing.
    */
   private async standingLost(db: Db, ownerId: string, now: Date): Promise<boolean> {
@@ -492,7 +492,7 @@ export class SwipeFlashLifeRepository {
     }
     const user = await db.user.findUnique({ where: { id: ownerId }, select: { isActive: true } });
     if (!user?.isActive) return true;
-    // A new version of the terms ends no Flash (decision 37), nor does a lost verification.
+    // A new version of the terms ends no Flash, nor does a lost verification.
     return !profile || !profile.nickname;
   }
 

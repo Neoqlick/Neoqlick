@@ -88,7 +88,7 @@ export function sendMediaFile(res: Response, result: MediaFileResult): void {
   result.stream.pipe(res);
 }
 
-/** Cruising's photos, videos and verification for members (architecture 4.15, phase 4). */
+/** Cruising's photos, videos and verification for members. */
 @ApiTags('cruising')
 @ApiBearerAuth()
 @Roles('CLIENT', 'ADMIN')
@@ -167,7 +167,7 @@ export class CruisingMediaController {
   }
 
   /** The photo or video (range requests), to who may see it; else 404. */
-  // The admin panel shows moderators the same images through this route (architecture 4.18).
+  // The admin panel shows moderators the same images through this route.
   @Get('media/:id/file')
   @Throttle({ default: { limit: 600, ttl: 60_000 } })
   async file(
@@ -230,7 +230,7 @@ export class CruisingMediaAdminController {
 
   @Get('verifications')
   verifications() {
-    // The one queue of the 18+ apps (architecture 4.16): `/admin/adult/verifications`.
+    // The one queue of the 18+ apps: `/admin/adult/verifications`.
     return this.verification.pending();
   }
 

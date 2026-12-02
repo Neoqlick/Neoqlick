@@ -78,9 +78,9 @@ async function member(
   await expect(page.getByLabel(/Tengo 18 años o más/)).toBeHidden();
 
   await page.goto('/es/me');
-  // The page's title heads it, outside the profile's card (architecture 6.6).
+  // The page's title heads it, outside the profile's card.
   await expect(page.getByRole('heading', { level: 1, name: 'Mi perfil' })).toBeVisible();
-  // The old address leads here (307), and its anchors to the page that holds them now.
+  // The old address leads here (HTTP 307), and its anchors to the page that holds them now.
   await page.goto('/es/photos');
   await expect(page).toHaveURL(new RegExp('/es/me$'));
   // The name is the account's: shown on the profile section, not asked.

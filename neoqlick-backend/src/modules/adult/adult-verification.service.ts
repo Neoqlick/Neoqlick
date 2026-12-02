@@ -52,7 +52,7 @@ export interface PhotoFile {
 }
 
 /**
- * One verification per account for the three 18+ apps (architecture 4.16, decision 113): a photo of
+ * One verification per account for the three 18+ apps: a photo of
  * the person holding a paper with their name in the app they send it from, "Neoqlick" and the
  * date, decided once by the team in one queue. APPROVED gives the "Verified" badge in the three
  * apps; the approved photo is kept privately while the verification stands.
@@ -318,7 +318,7 @@ export class AdultVerificationService implements OnApplicationBootstrap, OnAppli
 
   /**
    * After a name change (the username, or the Cruising nickname): when the name on the paper is no
-   * longer any of the account's adult names, the verification goes (decision 83's rule, now for
+   * longer any of the account's adult names, the verification goes ('s rule, now for
    * the three apps) and the person is told.
    */
   async nameChanged(userId: string, now = new Date()): Promise<void> {

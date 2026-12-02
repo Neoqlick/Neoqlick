@@ -3,7 +3,7 @@ import { isExpectedServerError, pathOnly } from '@/lib/error-report';
 
 /**
  * Next.js calls this for every error thrown while rendering, in a Server Action or a route
- * handler: production reports it to Admin → Errors (architecture 4.11). Plain fetch on purpose:
+ * handler: production reports it to Admin → Errors. Plain fetch on purpose:
  * this runs outside a request's scope, and a failed report must never throw.
  */
 export const onRequestError: Instrumentation.onRequestError = async (error, request) => {

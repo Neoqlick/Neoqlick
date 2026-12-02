@@ -16,7 +16,7 @@ const tag = randomUUID().slice(0, 8);
 const password = 'signup-password-1';
 const admin = { email: `e2e-su-admin-${tag}@neoqlick.test`, password };
 const fresh = `e2e-su-new-${tag}@neoqlick.test`;
-/** What every sign-up sends since decision 33: a username and a date of birth, no name. */
+/** What every sign-up sends since a username and a date of birth, no name. */
 const identity = (username: string) => ({ username, birthDate: '1990-06-15' });
 
 const tokenIn = (message: MailMessage | undefined, path: string) =>

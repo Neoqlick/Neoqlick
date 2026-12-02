@@ -14,7 +14,7 @@ type AppFooterProps = {
 };
 
 /**
- * Every web app's footer (architecture 6.6): "© year Neoqlick" and the app's links (its rules
+ * Every web app's footer: "© year Neoqlick" and the app's links (its rules
  * and legal pages, the contact address), 14 px and slate above a hairline, and links to the portal
  * and the other apps (other hosts, so plain links that are not prefetched).
  */

@@ -13,7 +13,7 @@ const personSelect = {
 } as const;
 
 /**
- * Cruising phase 6's data (architecture 4.15, decisions 97 and 98): winks, profile visits and the
+ * Cruising's data: winks, profile visits and the
  * notification centre.
  */
 @Injectable()
@@ -126,7 +126,7 @@ export class CruisingNotificationsRepository {
     );
   }
 
-  /** Records a wink; null when one blocked the other (under the pair's lock, architecture 7). */
+  /** Records a wink; null when one blocked the other (under the pair's lock). */
   createWink(senderId: string, recipientId: string, now: Date) {
     return this.prisma.$transaction(async (tx) => {
       await lockPair(tx, senderId, recipientId);

@@ -1,6 +1,6 @@
 import { statfs } from 'node:fs/promises';
 
-/** The disk guard's states (decision 49: the single server's disk must not fill up). */
+/** The disk guard's states (the single server's disk must not fill up). */
 export type DiskState = 'ok' | 'low' | 'full';
 
 export interface DiskFloors {

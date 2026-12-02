@@ -139,7 +139,7 @@ describe('Video chat (e2e)', () => {
     ] as const) {
       const email = `e2e-videochat-${key}-${tag}@neoqlick.test`;
       const user = await prisma.user.create({
-        // A complete account: the apps read the name and the age from it (architecture 5.5).
+        // A complete account: the apps read the name and the age from it.
         data: {
           email,
           name: key,
@@ -204,7 +204,7 @@ describe('Video chat (e2e)', () => {
     expect(body).toMatchObject({ onboarded: false, suspended: false });
     await request(server()).post('/v1/videochat/ticket').set(users.ana!.auth).expect(409);
 
-    // The account must be complete (architecture 5.5): 409 with a code the website acts on.
+    // The account must be complete: 409 with a code the website acts on.
     const bare = await prisma.user.create({
       data: { email: `e2e-videochat-bare-${tag}@neoqlick.test`, name: 'bare', passwordHash: 'x' },
     });
@@ -340,7 +340,7 @@ describe('Video chat (e2e)', () => {
       type: 'matched',
       initiator: false,
       ref: expect.stringMatching(/^[0-9a-f-]{36}$/),
-      // A new member shows the username until they hide it (architecture 5.5).
+      // A new member shows the username until they hide it.
       partner: {
         nickname: nick('Ben'),
         gender: null,
@@ -1123,7 +1123,7 @@ describe('Video chat (e2e)', () => {
       .set(users.admin!.auth)
       .expect(200);
     expect(queue.body.items).toContainEqual(
-      // The one queue of the 18+ apps (architecture 4.16): the name on the paper is the username.
+      // The one queue of the 18+ apps: the name on the paper is the username.
       expect.objectContaining({
         userId: users.kim!.id,
         verifiedName: nick('Kim'),

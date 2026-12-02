@@ -23,7 +23,7 @@ const flip = (hash: string, bits: number) =>
   (BigInt(`0x${hash}`) ^ ((1n << BigInt(bits)) - 1n)).toString(16).padStart(16, '0');
 
 /**
- * Architecture 6.2, "what is hidden stays hidden": the images an upload refuses, what an upload
+ * "What is hidden stays hidden": the images an upload refuses, what an upload
  * reads again, the copies of a photo, the kept photos and what each account deletion takes.
  */
 describe('Swipe: refused images, copies and kept photos (e2e)', () => {
@@ -69,7 +69,7 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
 
   const files = async () => (await h.storage.list()).length;
 
-  /** The day's counter of 6.2: what the upload counts, written the way the upload writes it. */
+  /** The day's counter: what the upload counts, written the way the upload writes it. */
   const counted = (ownerId: string, count: number, since = new Date()) =>
     h.prisma.swipeProfile.update({
       where: { userId: ownerId },
@@ -340,7 +340,7 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
       await expect(early).rejects.toMatchObject({
         message: 'Confirm your age and accept the rules first',
       });
-      // Decision 37: no verification, a waiting one and a rejected one upload like anybody.
+      // no verification, a waiting one and a rejected one upload like anybody.
       const unverified = await h.member('uv');
       await expect(upload(unverified, A.seed)).resolves.toMatchObject({ status: 'LIVE' });
     });

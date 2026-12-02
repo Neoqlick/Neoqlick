@@ -46,33 +46,33 @@ export function isNotFound(error: unknown): boolean {
   return isApiError(error) && error.status === 404;
 }
 
-/** The API refused (or didn't get) the Cloudflare Turnstile token (architecture 4.3). */
+/** The API refused (or didn't get) the Cloudflare Turnstile token. */
 export function isCaptchaError(error: unknown): boolean {
   return isApiError(error) && error.status === 400 && error.fieldErrors.captcha !== undefined;
 }
 
-/** The field error's message when the API refuses a new password found in a data breach (4.3). */
+/** The field error's message when the API refuses a new password found in a data breach. */
 export const BREACHED_PASSWORD = 'breached';
 
-/** The API refused a new password found in a known data breach (architecture 4.3). */
+/** The API refused a new password found in a known data breach. */
 export function isBreachedPasswordError(error: unknown, field = 'password'): boolean {
   if (!isApiError(error) || error.status !== 400) return false;
   return error.fieldErrors[field] === BREACHED_PASSWORD;
 }
 
-/** The API refused an address of a disposable email service (architecture 4.3). */
+/** The API refused an address of a disposable email service. */
 export function isDisposableEmailError(error: unknown): boolean {
   return isApiError(error) && error.status === 400 && error.fieldErrors.email === 'disposable';
 }
 
-/** An app's entry refused because the account has no age or no username valid in every app (5.5). */
+/** An app's entry refused because the account has no age or no username valid in every app. */
 export function isAccountIncomplete(error: unknown): boolean {
   return isApiError(error) && error.status === 409 && error.code === 'ACCOUNT_INCOMPLETE';
 }
 
 /**
  * A change of gender, country or the year of birth refused because the person's Now (Swipe's
- * availability) is on: those fields are locked while it runs (architecture 6.2.1.1, rule 10).
+ * availability) is on: those fields are locked while it runs.
  */
 export function isNowActive(error: unknown): boolean {
   return isApiError(error) && error.status === 409 && error.code === 'NOW_ACTIVE';

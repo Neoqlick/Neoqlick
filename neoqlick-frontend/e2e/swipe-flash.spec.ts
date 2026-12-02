@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext } from '@playwright/test';
 import { createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag, signIn } from './helpers';
 
 /*
- * Flash is off until its last pull request (design flash-v3, R16): for a person it is closed to,
+ * Flash is off until its last pull request: for a person it is closed to,
  * Create and My Flashes do not exist. The page answers 404 like any page of Swipe that is off, the
  * bottom bar and the menu have no entry for it, and the browser never asks for anything of Flash.
  * The whole journey (publish, list, block, delete) joins this spec when the switch can be turned

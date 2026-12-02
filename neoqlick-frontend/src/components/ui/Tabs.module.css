@@ -1,4 +1,4 @@
-/* Tabs (architecture 6.6): `segmented` switches between views of a page, `pills` filters a list.
+/* Tabs: `segmented` switches between views of a page, `pills` filters a list.
    Both are 36 px to the eye and 44 px on touch screens. */
 .tabs {
   display: flex;

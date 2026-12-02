@@ -179,7 +179,7 @@ describe('what is wrong is said on the field, and what was chosen comes back', (
     });
   });
 
-  it('says to try again in a few minutes when the API has no PATCH (404, 405), and sends nothing else', async () => {
+  it('says to try again in a few minutes when the API has no PATCH (HTTP 404, 405), and sends nothing else', async () => {
     for (const status of [404, 405]) {
       fail(status);
       const state = await privacySectionAction(idle, form({ showName: 'on' }));

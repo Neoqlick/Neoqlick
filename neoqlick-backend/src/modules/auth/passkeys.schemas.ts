@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Passkeys (architecture 4.3, decision 104): the browser's WebAuthn responses, as JSON. */
+/** Passkeys: the browser's WebAuthn responses, as JSON. */
 
 /** base64url without padding, as browsers (and @simplewebauthn/browser) send it. */
 const base64url = (max: number) =>

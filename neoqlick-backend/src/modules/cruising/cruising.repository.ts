@@ -99,7 +99,7 @@ type SpotSearchRow = {
   rating_count: number;
 };
 
-/** A review's author: the nickname and the counters their badges come from (decision 93). */
+/** A review's author: the nickname and the counters their badges come from. */
 const reviewAuthorSelect = {
   nickname: true,
   spotsLive: true,
@@ -138,7 +138,7 @@ export async function recomputeSpotRating(
 }
 
 /**
- * Recomputes the review counters of members' profiles (decision 93): their LIVE reviews and the
+ * Recomputes the review counters of members' profiles: their LIVE reviews and the
  * helpful votes those received. Called inside the transaction of every change to them.
  */
 export async function recomputeReviewCounters(
@@ -158,7 +158,7 @@ export async function recomputeReviewCounters(
   }
 }
 
-/** Recomputes how many of a member's proposed spots are LIVE (decision 93's Explorer and Guide). */
+/** Recomputes how many of a member's proposed spots are LIVE ('s Explorer and Guide). */
 export async function recomputeSpotsLive(
   tx: Pick<Prisma.TransactionClient, 'cruisingSpot' | 'cruisingProfile'>,
   userId: string,
@@ -299,7 +299,7 @@ export class CruisingRepository implements AdultAppStore {
 
   /**
    * Spots of `type` in the box that a new one could duplicate: every status but REJECTED and
-   * REMOVED (decision 84). The caller measures the real distance.
+   * REMOVED. The caller measures the real distance.
    */
   async possibleDuplicates(box: Bbox, type: CruisingSpotType) {
     const rows = await this.prisma.cruisingSpot.findMany({
@@ -316,7 +316,7 @@ export class CruisingRepository implements AdultAppStore {
 
   /**
    * The team's change to a spot. A change of status recomputes its proposer's count of LIVE spots
-   * in the same transaction (decision 93).
+   * in the same transaction.
    */
   updateSpot(id: string, data: Prisma.CruisingSpotUncheckedUpdateInput) {
     if (data.status === undefined) return this.prisma.cruisingSpot.update({ where: { id }, data });
@@ -511,7 +511,7 @@ export class CruisingRepository implements AdultAppStore {
   }
 
   /**
-   * The LIVE reviews of a spot, most helpful first and then newest (decision 93), without those of
+   * The LIVE reviews of a spot, most helpful first and then newest, without those of
    * people hidden from the viewer (a block either way); each with its author's nickname and badge
    * counters, its helpful votes and whether the viewer gave one.
    */
@@ -586,7 +586,7 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  // ---- Helpful votes (phase 5, decision 93) ------------------------------------------------------
+  // ---- Helpful votes ------------------------------------------------------
 
   countHelpfulVotes(reviewId: string): Promise<number> {
     return this.prisma.cruisingReviewVote.count({ where: { reviewId } });
@@ -611,7 +611,7 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  // ---- Busiest hours (phase 5, decision 89) ------------------------------------------------------
+  // ---- Busiest hours ------------------------------------------------------
 
   /** A spot's hour counters and how many check-ins were ever counted. */
   async spotHours(spotId: string) {
@@ -645,7 +645,7 @@ export class CruisingRepository implements AdultAppStore {
       WHERE spot_id IN (SELECT id FROM due)`;
   }
 
-  /** Spots without a time zone yet (created before phase 5), a batch at a time. */
+  /** Spots without a time zone yet (legacy), a batch at a time. */
   spotsWithoutTimeZone(take: number) {
     return this.prisma.cruisingSpot.findMany({
       where: { timeZone: null },
@@ -771,7 +771,7 @@ export class CruisingRepository implements AdultAppStore {
     return this.prisma.cruisingReport.count({ where: { safetyAlertId, status: 'OPEN' } });
   }
 
-  // ---- Reported meetups and safety alerts (phase 5) ----------------------------------------------
+  // ---- Reported meetups and safety alerts ----------------------------------------------
 
   findMeetupForReport(id: string) {
     return this.prisma.cruisingMeetup.findUnique({
@@ -954,7 +954,7 @@ export class CruisingRepository implements AdultAppStore {
         where: { reviewedAt: null, status: { in: ['LIVE', 'HIDDEN', 'PROCESSING'] } },
       }),
       this.prisma.cruisingMedia.count({ where: { status: 'LIVE' } }),
-      // The one verification queue of the 18+ apps (architecture 4.16).
+      // The one verification queue of the 18+ apps.
       this.prisma.adultVerification.count({ where: { status: 'PENDING' } }),
     ]);
     return {
@@ -973,7 +973,7 @@ export class CruisingRepository implements AdultAppStore {
     };
   }
 
-  // ---- Blocks (phase 2; shared in the three 18+ apps, architecture 4.16) -------------------------
+  // ---- Blocks (shared in the three 18+ apps) -------------------------
 
   /** The people hidden from `userId`: those they blocked and those who blocked them. */
   async hiddenIds(userId: string): Promise<string[]> {
@@ -986,7 +986,7 @@ export class CruisingRepository implements AdultAppStore {
     ];
   }
 
-  // ---- The shared safety's view of Cruising (AdultAppStore, architecture 4.16) --------------------
+  // ---- The shared safety's view of Cruising (AdultAppStore) --------------------
 
   readonly app = 'CRUISING' as const;
 
@@ -1001,7 +1001,7 @@ export class CruisingRepository implements AdultAppStore {
 
   /**
    * Blocks `blockedId` for `blockerId` and deletes the conversation between them and the private
-   * albums they shared with each other (decision 99), inside the shared block's transaction.
+   * albums they shared with each other, inside the shared block's transaction.
    */
   async applyBlock(
     db: Db,
@@ -1185,7 +1185,7 @@ export class CruisingRepository implements AdultAppStore {
     ];
   }
 
-  // ---- Check-ins (phase 2) -----------------------------------------------------------------------
+  // ---- Check-ins -----------------------------------------------------------------------
 
   /** Ends the person's active check-in, if any (it expires now). */
   async endCheckIns(userId: string, now: Date): Promise<void> {
@@ -1197,7 +1197,7 @@ export class CruisingRepository implements AdultAppStore {
 
   /**
    * Ends the previous check-in and creates the new one, together; in the same transaction the
-   * spot's busiest hours count it (decision 89): one more in each of `slots` (local hours), one
+   * spot's busiest hours count it: one more in each of `slots` (local hours), one
    * more check-in counted, and the spot's time zone stored.
    */
   async createCheckIn(
@@ -1304,7 +1304,7 @@ export class CruisingRepository implements AdultAppStore {
     return count;
   }
 
-  // ---- Conversations and messages (phase 2) ------------------------------------------------------
+  // ---- Conversations and messages ------------------------------------------------------
 
   findConversation(id: string): Promise<CruisingConversation | null> {
     return this.prisma.cruisingConversation.findUnique({ where: { id } });
@@ -1319,7 +1319,7 @@ export class CruisingRepository implements AdultAppStore {
 
   /**
    * Opens a conversation and records the start (which outlives the conversation), together; null
-   * when one blocked the other. Under the pair's lock, so it never outlives a block (architecture 7).
+   * when one blocked the other. Under the pair's lock, so it never outlives a block.
    */
   async createConversation(
     starterId: string,
@@ -1370,7 +1370,7 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  /** Deletes a conversation for both; the private albums they shared go with it (decision 99). */
+  /** Deletes a conversation for both; the private albums they shared go with it. */
   async deleteConversation(id: string): Promise<CruisingConversation> {
     const found = await this.prisma.cruisingConversation.findUniqueOrThrow({ where: { id } });
     const pair = [found.userAId, found.userBId];
@@ -1484,7 +1484,7 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  // ---- Favourites (phase 3, decision 85) ---------------------------------------------------------
+  // ---- Favourites ---------------------------------------------------------
 
   /** My favourites whose spot is LIVE, newest first, each with the spot's summary. */
   favorites(userId: string, take: number) {
@@ -1533,7 +1533,7 @@ export class CruisingRepository implements AdultAppStore {
     await this.prisma.cruisingFavorite.deleteMany({ where: { userId, spotId } });
   }
 
-  // ---- Alerts (phase 3, decision 85) -------------------------------------------------------------
+  // ---- Alerts -------------------------------------------------------------
 
   /**
    * The members who saved `spotId` and may be alerted about it: entered with the current rules,
@@ -1593,7 +1593,7 @@ export class CruisingRepository implements AdultAppStore {
     return count;
   }
 
-  // ---- Push subscriptions (phase 3, decision 85) -------------------------------------------------
+  // ---- Push subscriptions -------------------------------------------------
 
   /**
    * Saves a device's subscription for the member (a device another account used moves over) and

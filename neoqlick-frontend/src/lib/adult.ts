@@ -1,5 +1,5 @@
 /**
- * What the three 18+ apps share (architecture 4.16, phase 1): the app names, the report and
+ * What the three 18+ apps share: the app names, the report and
  * suspension categories, and the small rules the shared safety screens follow. Plain helpers, no
  * server code, so they are unit-tested.
  */

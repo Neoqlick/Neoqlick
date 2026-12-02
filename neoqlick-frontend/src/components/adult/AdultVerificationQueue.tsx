@@ -11,7 +11,7 @@ import { formatDateTime } from '@/lib/format';
 import styles from './AdultAdmin.module.css';
 
 /**
- * The one verification queue of the three 18+ apps (architecture 4.16): the same rows show in the
+ * The one verification queue of the three 18+ apps: the same rows show in the
  * verification tab of each admin, and deciding in one decides for all.
  */
 export async function AdultVerificationQueue({ locale }: { locale: AppLocale }) {

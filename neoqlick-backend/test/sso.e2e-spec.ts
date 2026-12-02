@@ -12,7 +12,7 @@ import { hashRefreshToken } from '../src/modules/auth/auth.service.js';
 import { totpCode } from '../src/modules/auth/totp.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
-// Single sign-on between the account host and the other hosts (architecture 4.3, decision 108).
+// Single sign-on between the account host and the other hosts.
 // Its own file, so its own app: login is limited to 5 per minute and per IP.
 const tag = randomUUID().slice(0, 8);
 const email = `e2e-sso-${tag}@neoqlick.test`;

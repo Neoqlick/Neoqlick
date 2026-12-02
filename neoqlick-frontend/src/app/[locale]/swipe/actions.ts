@@ -78,7 +78,7 @@ export async function onboardAction(_previous: FormState, formData: FormData): P
   try {
     await onboardSwipe({ acceptTerms: true, consentSpecialData: true, termsVersion });
   } catch (error) {
-    // No age or no username yet (5.5): the account's completion page, then back here.
+    // No age or no username yet: the account's completion page, then back here.
     if (isAccountIncomplete(error)) redirectToCompletion(locale, 'swipe');
     const status = isApiError(error) ? error.status : 0;
     if (status === 403) return { status: 'error', message: entryRefusal(error, t) };
@@ -93,7 +93,7 @@ export async function onboardAction(_previous: FormState, formData: FormData): P
 /**
  * Saves one section of "My profile" (PATCH /swipe/profile): the form sends every field of its own
  * section and nothing of another's. What the person typed always comes back on a refusal, so they
- * fix it instead of typing it again. An API from before the change has no PATCH (404, 405): it
+ * fix it instead of typing it again. An API from before the change has no PATCH (HTTP 404, 405): it
  * says to try again in a few minutes, and the whole profile is never sent with PUT instead.
  */
 async function saveSection(
@@ -318,7 +318,7 @@ export async function movePhotoAction(
   return { status: 'success', message: t(album ? 'moved' : 'madePublic') };
 }
 
-/** Pins or unpins a LIVE private-album photo as a profile highlight (decision 39). */
+/** Pins or unpins a LIVE private-album photo as a profile highlight. */
 export async function highlightPhotoAction(
   locale: AppLocale,
   id: string,

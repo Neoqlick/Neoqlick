@@ -7,7 +7,7 @@ import { webappUrl } from '@/lib/webapp-seo';
 import styles from './neoqlick.module.css';
 
 /**
- * The portal's "Cities" block (architecture 10.7): the cities with the most places, each a plain
+ * The portal's "Cities" block: the cities with the most places, each a plain
  * link to its page on Cruising's host (another host: no prefetch). Nothing is rendered when the
  * API has no city or doesn't answer, so the page never depends on it.
  */

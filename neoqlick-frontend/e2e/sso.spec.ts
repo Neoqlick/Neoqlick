@@ -32,7 +32,7 @@ test('signing in once on the account host opens the apps without asking again', 
   await expect(page.getByText(`Sesión iniciada como SSO ${tag}`)).toBeVisible();
 
   // The team made this account without a username or an age: the authorize step asks for them
-  // once, on the account host, and then carries on to the app (architecture 5.5).
+  // once, on the account host, and then carries on to the app.
   await page.goto(`${neoqlickUrl('videochat')}/es/room`);
   await expect(page).toHaveURL(/account\.[^/]+\/es\/complete/);
   await page.getByLabel('Nombre de usuario').fill(`sso_${tag}`);

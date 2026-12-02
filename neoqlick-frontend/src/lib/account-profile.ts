@@ -1,5 +1,5 @@
 /**
- * The account's shared profile (architecture 5.5): the username's rule, the date of birth's
+ * The account's shared profile: the username's rule, the date of birth's
  * checks and the way the API's refusals map to the form's fields. Pure, so forms, actions and tests
  * share them (no `server-only`).
  */

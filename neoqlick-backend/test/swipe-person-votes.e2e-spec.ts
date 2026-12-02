@@ -9,7 +9,7 @@ const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 
 /**
- * People are liked, not photos (architecture 6.2). One test (or more) per row of the design's table
+ * People are liked, not photos. One test (or more) per row of the design's table
  * of cases; the races are in swipe-person-votes-race.e2e-spec.ts and the migration in
  * swipe-person-votes-migration.e2e-spec.ts.
  */

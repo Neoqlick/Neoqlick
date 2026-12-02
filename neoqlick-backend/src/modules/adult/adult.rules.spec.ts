@@ -21,7 +21,7 @@ import {
 const NOW = new Date('2026-11-17T12:00:00Z');
 const HOUR = 60 * 60 * 1000;
 
-describe('which suspensions are shared (decision 114)', () => {
+describe('which suspensions are shared', () => {
   it('shares MINOR, NON_CONSENSUAL and ILLEGAL only', () => {
     const shared = SUSPENSION_CATEGORIES.filter((category) => isSeriousCategory(category));
     expect(shared).toEqual(['MINOR', 'NON_CONSENSUAL', 'ILLEGAL']);
@@ -39,7 +39,7 @@ describe('which suspensions are shared (decision 114)', () => {
   });
 });
 
-describe('the banned email hash (decision 120)', () => {
+describe('the banned email hash', () => {
   it('normalises: trimmed, lower-cased, Gmail without dots and +tags', () => {
     expect(normalizeEmail('  Ana.Lopez+swipe@Gmail.com ')).toBe('analopez@gmail.com');
     expect(normalizeEmail('ana.lopez@googlemail.com')).toBe('analopez@gmail.com');
@@ -121,7 +121,7 @@ describe('blocks and verification', () => {
   });
 });
 
-describe('the name a block keeps (flash-v3 section 15)', () => {
+describe('the name a block keeps', () => {
   it('keeps the name its maker saw, or nothing', () => {
     expect(nameAtBlock('carl')).toBe('carl');
     expect(nameAtBlock(null)).toBe('');

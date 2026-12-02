@@ -16,7 +16,7 @@ import { SsoService } from './sso.service.js';
 
 const PER_MINUTE = (limit: number) => ({ default: { limit, ttl: 60_000 } });
 
-/** Single sign-on between the account host and the other hosts (architecture 4.3, decision 108). */
+/** Single sign-on between the account host and the other hosts. */
 @ApiTags('auth')
 @Controller('auth/sso')
 export class SsoController {

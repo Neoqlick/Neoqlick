@@ -481,7 +481,7 @@ describe('Flash: publishing (e2e)', () => {
       await expectRefused(await member({ active: false }), 403);
     });
 
-    it('publishes with no verification and no photo at all, whatever the photos are (R2)', async () => {
+    it('publishes with no verification and no photo at all, whatever the photos are', async () => {
       await setStage('FLASH', 'EVERYONE');
       const unverified = await member({ verified: false, photo: 'NONE' });
       const options = [
@@ -538,7 +538,7 @@ describe('Flash: publishing (e2e)', () => {
   });
 
   describe('the image checks', () => {
-    it('refuse a blocked hash and the own photos hidden or rejected, all with one answer; the rest is the one rule of A2', async () => {
+    it('refuse a blocked hash and the own photos hidden or rejected, all with one answer; the rest is the shared refused-image rule', async () => {
       await setStage('FLASH', 'EVERYONE');
       const file = await jpeg(9);
       const { hash } = (await processImage(file))!;
@@ -549,7 +549,7 @@ describe('Flash: publishing (e2e)', () => {
         answers.push((await expectRefused(blocked, 400, file)).body.detail);
         await prisma.swipeBlockedHash.delete({ where: { hash } });
 
-        // Somebody else's hidden, held or removed Flash with no case refuses nobody (1.1 of the design).
+        // Somebody else's hidden, held or removed Flash with no case refuses nobody.
         const owner = await member();
         for (const status of ['HIDDEN', 'HELD', 'REMOVED'] as const) {
           await prisma.swipeFlash.create({
@@ -744,7 +744,7 @@ describe('Flash: publishing (e2e)', () => {
     });
   });
 
-  describe('no review queue pause (O5 is out)', () => {
+  describe('no review queue pause', () => {
     it('lets everybody publish at every stage while an unreviewed Flash is 13 hours old', async () => {
       await clean();
       try {

@@ -88,7 +88,7 @@ export default function LeafletMap({
   const typeRef = useRef('');
   const [minRating, setMinRating] = useState('');
   const minRatingRef = useRef('');
-  /** Phase 5: only spots with all of these tags. */
+  /** Only spots with all of these tags. */
   const [tags, setTags] = useState<CruisingSpotTag[]>([]);
   const tagsRef = useRef<CruisingSpotTag[]>([]);
   const [activeOnly, setActiveOnly] = useState(false);

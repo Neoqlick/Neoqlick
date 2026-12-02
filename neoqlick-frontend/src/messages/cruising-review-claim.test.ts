@@ -7,7 +7,7 @@ import itMessages from './it.json';
 import pt from './pt.json';
 
 /**
- * The team's own imports skip the review queue (architecture, Seeding), so Cruising must not say
+ * The team's own imports skip the review queue, so Cruising must not say
  * that every place is reviewed: the team reviews every PROPOSAL. These are the old formulations,
  * per language, in the places that made the claim.
  */

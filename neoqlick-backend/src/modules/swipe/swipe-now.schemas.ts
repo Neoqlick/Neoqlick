@@ -3,7 +3,7 @@ import { NOW_INTENTIONS, NOW_LINE_MAX, NOW_MINUTES } from './swipe-now.rules.js'
 
 /**
  * Starting Now. Strict on purpose: a position (`lat`, `lng`, anything) is never asked, received or
- * stored (6.2.1.1 Now rule 2), so any key that is not listed answers 400.
+ * stored, so any key that is not listed answers 400.
  */
 export const startNowSchema = z.strictObject({
   cityId: z.string().min(4).max(90),

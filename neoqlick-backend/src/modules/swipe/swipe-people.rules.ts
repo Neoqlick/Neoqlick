@@ -26,7 +26,7 @@ export interface PersonFacts {
     } | null;
     verified: boolean;
   } | null;
-  /** A shared suspension in force (architecture 7). */
+  /** A shared suspension in force. */
   sharedSuspension: boolean;
   /** Either blocked the other. */
   blocked: boolean;
@@ -44,15 +44,15 @@ export interface PersonFacts {
   matched: boolean;
   /** Their live public photos, newest first, at most 10. */
   photos: { id: string; ref: string; width: number; height: number }[];
-  /** Their live highlighted album photos (Destacadas, decision 39). */
+  /** Their live highlighted album photos (Destacadas). */
   highlights?: { id: string; ref: string; width: number; height: number }[];
 }
 
-/** What a person may see of another (6.2): `null` is the one answer for every no. */
+/** What a person may see of another: `null` is the one answer for every no. */
 export type PersonShown = 'mine' | 'match' | 'page';
 
 /**
- * The table of 6.2, one function for the page and for blocking by a photo. Order matters only
+ * The table, one function for the page and for blocking by a photo. Order matters only
  * where two rows could both apply: suspended, inactive or blocked beat a match; a match beats a
  * report and a missing photo.
  */
@@ -108,7 +108,7 @@ export function termsAtLeast(version: string | null | undefined, since: string):
 
 /**
  * The age and the country are shown only for a person who accepted the rules that say so
- * (`AGE_SHOWN_SINCE`, a version of its own: not the current one), as 6.2 says.
+ * (`AGE_SHOWN_SINCE`, a version of its own: not the current one), as says.
  */
 export function showsAgeAndCountry(termsVersion: string | null | undefined): boolean {
   return termsAtLeast(termsVersion, AGE_SHOWN_SINCE);

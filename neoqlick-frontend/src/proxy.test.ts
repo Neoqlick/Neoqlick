@@ -15,7 +15,7 @@ beforeEach(() => vi.stubEnv('SITE_URL', 'https://neoqlick.com'));
 afterEach(() => vi.unstubAllEnvs());
 
 describe('proxy: languages per host', () => {
-  it('redirects Cruising-only languages to English on the admin host and the other apps (308)', async () => {
+  it('redirects Cruising-only languages to English on the admin host and the other apps (HTTP 308)', async () => {
     const admin = await visit('admin.neoqlick.com', '/de/users?x=1');
     expect(admin.status).toBe(308);
     expect(admin.headers.get('location')).toBe('http://admin.neoqlick.com/en/users?x=1');
@@ -133,7 +133,7 @@ describe('proxy: the admin host', () => {
   });
 });
 
-describe('proxy: Content Security Policy (architecture 6.4)', () => {
+describe('proxy: Content Security Policy', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   function page(host: string, path: string, headers: Record<string, string> = {}) {
@@ -217,7 +217,7 @@ describe('proxy: Content Security Policy (architecture 6.4)', () => {
   });
 });
 
-describe("proxy: a member's profile is at <app host>/<username> (architecture 4.2)", () => {
+describe("proxy: a member's profile is at <app host>/<username>", () => {
   const cruising = 'cruising.neoqlick.com';
   const rewrite = (response: Response) => response.headers.get('x-middleware-rewrite');
 
@@ -273,7 +273,7 @@ describe("proxy: a member's profile is at <app host>/<username> (architecture 4.
     expect(back.headers.get('location')).toBe(`http://${cruising}/pepe_88`);
   });
 
-  it('sends the old addresses to the short one for every language, query kept (308)', async () => {
+  it('sends the old addresses to the short one for every language, query kept (HTTP 308)', async () => {
     for (const path of [
       '/en/members/pepe_88',
       '/es/members/pepe_88/',
@@ -286,7 +286,7 @@ describe("proxy: a member's profile is at <app host>/<username> (architecture 4.
     }
   });
 
-  it('sends upper case and a trailing slash to the one lower-case address (308)', async () => {
+  it('sends upper case and a trailing slash to the one lower-case address (HTTP 308)', async () => {
     for (const path of ['/Pepe_88', '/PEPE_88/', '/pepe_88/']) {
       const response = await visitAs(`${path}?x=1`);
       expect(response.status, path).toBe(308);
@@ -313,7 +313,7 @@ describe("proxy: a member's profile is at <app host>/<username> (architecture 4.
     expect(rewrite(old)).toContain('/es/cruising/members/map');
   });
 
-  it('turns the language switcher’s /{locale}/name into the language cookie and /name (307)', async () => {
+  it('turns the language switcher’s /{locale}/name into the language cookie and /name (HTTP 307)', async () => {
     const response = await visitAs('/fr/pepe_88?x=1');
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(`http://${cruising}/pepe_88?x=1`);
@@ -415,7 +415,7 @@ describe("proxy: a person's profile on Swipe is at swipe.neoqlick.com/<username>
     expect(location.searchParams.get('next')).toBe('/en/swipe/people/pepe_88');
   });
 
-  it('sends the long address and upper case to the short one (308)', async () => {
+  it('sends the long address and upper case to the short one (HTTP 308)', async () => {
     for (const path of ['/en/people/Pepe_88', '/es/swipe/people/pepe_88/', '/Pepe_88']) {
       const response = await visitSwipe(path);
       expect(response.status, path).toBe(308);

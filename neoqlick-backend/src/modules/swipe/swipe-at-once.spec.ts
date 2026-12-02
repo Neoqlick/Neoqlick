@@ -34,7 +34,7 @@ function state(over: Partial<AuthorState> = {}): AuthorState {
 
 const forNow = (over: Partial<AuthorState>) => publishingProblem(state(over), NOW, NOW_PUBLISHING);
 
-describe('publishingProblem: the rule is a parameter (decision 37)', () => {
+describe('publishingProblem: the rule is a parameter', () => {
   it('Flash asks for no verification and no photo: it is open to everybody who entered', () => {
     expect(publishingProblem(state(), NOW, FLASH_PUBLISHING)).toBeNull();
     expect(publishingProblem(state({ verified: false }), NOW, FLASH_PUBLISHING)).toBeNull();
@@ -85,7 +85,7 @@ describe('publishingProblem: the rule is a parameter (decision 37)', () => {
 const refusedMail = (locale: 'en' | 'es') =>
   swipeNoticeEmail('a@b.c', locale, 'photo-rejected', REFUSED_PENDING_REASON, 'u', 'u').text;
 
-describe('emails of Swipe after decision 37', () => {
+describe('emails of Swipe for instant publishing', () => {
   const NOTICES = ['photo-rejected', 'match', 'loved', 'unread'] as const;
 
   it('the removed photo says it was removed, in English and Spanish, and never that it was reviewed first', () => {
@@ -142,7 +142,7 @@ describe('emails of Swipe after decision 37', () => {
   });
 });
 
-describe('the migration of decision 37', () => {
+describe('the migration for instant publishing', () => {
   const sql = readFileSync(
     join(
       import.meta.dirname,

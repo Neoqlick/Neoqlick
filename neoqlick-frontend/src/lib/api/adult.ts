@@ -8,7 +8,7 @@ import type {
 import { apiFetch } from './client';
 import { isApiError } from './errors';
 
-/** The shared 18+ safety API (architecture 4.16, phase 1): `/adult/*` and `/admin/adult/*`. */
+/** The shared 18+ safety API: `/adult/*` and `/admin/adult/*`. */
 
 export type AdultVerificationStatus = 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -107,7 +107,7 @@ export type AdultUserOverview = {
   link: null;
 };
 
-/** Null when the person entered none of the three apps (404). */
+/** Null when the person entered none of the three apps (HTTP 404). */
 export async function getAdultUserOverview(userId: string): Promise<AdultUserOverview | null> {
   try {
     return await apiFetch<AdultUserOverview>(`/admin/adult/users/${encodeURIComponent(userId)}`, {

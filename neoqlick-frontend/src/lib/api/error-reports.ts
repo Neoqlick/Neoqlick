@@ -3,7 +3,7 @@ import { apiFetch } from './client';
 
 export type ErrorSource = 'API' | 'WEB_SERVER' | 'WEB_BROWSER' | 'CSP';
 
-/** One unexpected error, grouped with its repeats (Admin → Errors, architecture 4.11). */
+/** One unexpected error, grouped with its repeats (Admin → Errors). */
 export type ErrorGroup = {
   id: string;
   source: ErrorSource;
@@ -36,7 +36,7 @@ export function reportError(report: ErrorReport) {
 }
 
 /**
- * What a browser reported about the Content Security Policy, as it sent it (architecture 4.11):
+ * What a browser reported about the Content Security Policy, as it sent it:
  * the API validates and groups it. The visitor's IP is forwarded for the rate limit only.
  */
 export function reportCspViolations(report: unknown) {

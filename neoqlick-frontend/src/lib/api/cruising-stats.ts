@@ -4,7 +4,7 @@ import type { CruisingStats } from '@/lib/cruising-stats';
 import { apiFetch } from './client';
 import type { CruisingSpotSummary } from './cruising';
 
-/** Cruising phase 6 (architecture 4.15): admin statistics and the onboarding's suggestions. */
+/** Cruising: admin statistics and the onboarding's suggestions. */
 
 /** The last 12 weeks and the top places, cached 10 minutes by the API. */
 export function getAdminCruisingStats() {

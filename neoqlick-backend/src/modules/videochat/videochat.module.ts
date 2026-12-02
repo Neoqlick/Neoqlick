@@ -12,7 +12,7 @@ import { VideochatStatsRepository } from './videochat-stats.repository.js';
 import { VideochatStatsService } from './videochat-stats.service.js';
 import { VideochatSuspiciousService } from './videochat-suspicious.service.js';
 
-/** The random 1:1 video chat at videochat.neoqlick.com (architecture 4.7). */
+/** The random 1:1 video chat at videochat.neoqlick.com. */
 @Module({
   imports: [AuthModule, AdultModule],
   controllers: [VideochatController, VideochatPublicController, VideochatAdminController],

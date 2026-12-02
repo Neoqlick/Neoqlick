@@ -1,7 +1,7 @@
 # Deploying Neoqlick
 
 Production runs on the OVH VPS under `/srv/neoqlick` with Docker Compose (project `neoqlick-prod`).
-Neoqlick shares nothing with any other project on that server (architecture, decisions 28 to 30): its
+Neoqlick shares nothing with any other project on that server: its
 own user, database, volumes, secrets, coturn and Umami, and no script here reads another project's
 files, containers or credentials. The host's Nginx terminates TLS (Let's Encrypt) and proxies to
 containers that only listen on `127.0.0.1`.
@@ -221,7 +221,7 @@ docker compose -f docker-compose.prod.yml start api web
 **What the backups leave out.** `pg_dump` skips the *data* of `swipe_availabilities`,
 `swipe_now_choices`, `swipe_flash_views` and `swipe_flash_reactions` (Swipe's Flash and Now: rows that
 are deleted when they end must not survive in a dump). `swipe_held_cases` stays in on purpose (held
-evidence, architecture 6.2.1.14). A table that does not exist yet is not an error. The script is
+evidence). A table that does not exist yet is not an error. The script is
 baked into `deploy/backup/Dockerfile`, so `deploy/deploy.sh` recreates the `backup` container
 automatically whenever `backup.sh` changes (and dumps at once). To verify what the container has
 loaded:
@@ -230,7 +230,7 @@ loaded:
 docker compose -f docker-compose.prod.yml exec backup sh -c 'grep -o exclude-table-data /usr/local/bin/backup.sh | wc -l'   # 4
 ```
 
-Repeat the dump check after the pull requests that create those tables (A4, A5 and B9), **on a dump made
+Repeat the dump check after those tables exist, **on a dump made
 after the recreation** (an older dump has their data), with the newest file:
 
 ```bash
@@ -260,13 +260,13 @@ deploy key, delete its line (comment `github-actions-deploy@neoqlick`) from `~nq
 | Log | Where | Kept | Not written |
 |---|---|---|---|
 | Nginx, per site | `/var/log/nginx/neoqlick/<host>.access.log` and `<host>.error.log` | 14 daily rotations (`/etc/logrotate.d/neoqlick-nginx`, that folder only) | Swipe's Flash routes (`[/<lang>][/swipe]/flash/...` and `[/<lang>][/swipe]/flash-file/...`; the language prefix is optional): `access_log off` and the site's own error log at level `emerg` in their location of `swipe.neoqlick.com`, and `access_log off` in its port 80 block |
-| API and website | Docker's `json-file`: `docker compose -f docker-compose.prod.yml logs api web` | At most 14 files of 25 MB per service (a size limit, not a time limit) | Flash's member routes (`/v1/swipe/flashes`, `/v1/swipe/flash-files`, in any case of letters): the API's request log writes no line for them, and the error lines it still writes say their path with every id and token replaced (backend pull request A4) |
+| API and website | Docker's `json-file`: `docker compose -f docker-compose.prod.yml logs api web` | At most 14 files of 25 MB per service (a size limit, not a time limit) | Flash's member routes (`/v1/swipe/flashes`, `/v1/swipe/flash-files`, in any case of letters): the API's request log writes no line for them, and the error lines it still writes say their path with every id and token replaced |
 
 **What can still be written** (the rule only covers requests that reach that location on the Swipe
 host): requests Nginx rejects before routing (a malformed request line, a `400`) go to the server's
 common log; a request to another host name that lands on the server's default site; a direct call
 to `api.neoqlick.com` (`/v1/swipe/flash-files/<token>`), which `api.`'s own log would record (the
-website never makes it from a browser: it is the BFF). The API's own request log, in the Docker logs above, no longer writes them (A4). The token
+website never makes it from a browser: it is the BFF). The API's own request log, in the Docker logs above, no longer writes them. The token
 in a path is single-use, which is why this is accepted.
 
 `deploy/setup-server.sh` makes the folder (`root:<the Nginx user's group>`, mode 750: the workers reopen
@@ -345,8 +345,8 @@ must print the commit). Nothing here is needed for the release itself.
    sudo grep -c "$p" /var/log/nginx/neoqlick/swipe.neoqlick.com.access.log /var/log/nginx/access.log   # 0 and 0
    sudo tail -n 1 /var/log/nginx/neoqlick/swipe.neoqlick.com.access.log                              # the /en request
    ```
-5. The backup check above ("What the backups leave out"): the script check now; the dump check after
-   A4 (the views), A5 (the reactions) and B9. The script check must be done **before** the first pull request that creates Swipe's
+5. The backup check above ("What the backups leave out"): the script check now; the dump check once
+   the Flash views, reactions and Now tables exist. The script check must be done **before** the first pull request that creates Swipe's
    Flash tables is merged.
 
 `SWIPE_SOCIAL_KILL` and `SWIPE_SOCIAL_LAUNCH_OK` are optional in `/srv/neoqlick/.env` (empty is the

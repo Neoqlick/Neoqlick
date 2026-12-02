@@ -24,7 +24,7 @@ const password = 'cruising-social-password-1';
 
 type Person = { id: string; email: string; nick: string; auth: { Authorization: string } };
 
-/** Cruising phase 2 (architecture 4.15): profiles, check-ins, messages, blocks and their reports. */
+/** Cruising: profiles, check-ins, messages, blocks and their reports. */
 describe('Cruising social (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
@@ -208,7 +208,7 @@ describe('Cruising social (e2e)', () => {
     expect(saved.status).toBe(200);
     expect(saved.body.profile).toMatchObject({ bio: 'Hello', showAge: false });
 
-    // The name is the account's username, changed there (architecture 5.5): taken, invalid or
+    // The name is the account's username, changed there: taken, invalid or
     // reserved ones are refused, and the profile route ignores a name.
     await prisma.user.update({ where: { id: ana.id }, data: { username: ana.nick } });
     await prisma.user.update({ where: { id: bea.id }, data: { username: bea.nick } });
@@ -222,7 +222,7 @@ describe('Cruising social (e2e)', () => {
       .send({ nickname: `ignored_${tag}` });
     expect(ignored.status).toBe(200);
     expect(ignored.body.profile.nickname).toBe(ana.nick);
-    // Names can change (decision 83); the old one stays Ana's for 14 days.
+    // Names can change; the old one stays Ana's for 14 days.
     const oldNick = ana.nick;
     const newNick = `new_${tag}`;
     expect((await rename(ana, newNick)).status).toBe(200);
@@ -569,7 +569,7 @@ describe('Cruising social (e2e)', () => {
     await request(server()).get('/v1/cruising/active').set(viewer.auth).expect(400);
   });
 
-  // ---- Favourites and alerts (phase 3, decision 85) ----------------------------------------------
+  // ---- Favourites and alerts ----------------------------------------------
 
   const social = () => app.get(CruisingSocialService);
 
@@ -897,7 +897,7 @@ describe('Cruising social (e2e)', () => {
     expect(JSON.stringify(pushed)).not.toContain(writer.nick);
   });
 
-  // ---- Phase 5: busiest hours, helpful reviews and badges (decisions 89, 93) --------------------
+  // ---- Busiest hours, helpful reviews and badges --------------------
 
   it('counts check-ins into the spot’s busiest hours, shown from 10 check-ins', async () => {
     const spot = await liveSpot();
@@ -923,7 +923,7 @@ describe('Cruising social (e2e)', () => {
       .send({ spotId: spot.id, hours: 2, anonymous: true })
       .expect(201);
     const row = await prisma.cruisingSpot.findUniqueOrThrow({ where: { id: spot.id } });
-    // The spot's time zone, from its coordinates (decision 89): the Pacific, UTC-10.
+    // The spot's time zone, from its coordinates: the Pacific, UTC-10.
     expect(row.timeZone).toBe('Etc/GMT+10');
     expect(row.hourCheckIns).toBe(1);
     expect(row.hoursDecayedAt).not.toBeNull();

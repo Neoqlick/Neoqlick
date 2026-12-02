@@ -1,4 +1,4 @@
-/* Swipe's bottom bar (architecture 10.8): fixed under 64rem, the header has the links above. */
+/* Swipe's bottom bar: fixed under 64rem, the header has the links above. */
 
 .bar {
   position: fixed;

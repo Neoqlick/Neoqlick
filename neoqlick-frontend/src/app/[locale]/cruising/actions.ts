@@ -87,7 +87,7 @@ export async function onboardAction(_previous: FormState, formData: FormData): P
   try {
     await onboardCruising({ acceptTerms: true, consentSpecialData: true, termsVersion });
   } catch (error) {
-    // No age or no username yet (5.5): the account's completion page, then back here.
+    // No age or no username yet: the account's completion page, then back here.
     if (isAccountIncomplete(error)) redirectToCompletion(locale, 'cruising');
     const status = isApiError(error) ? error.status : 0;
     if (status === 403) return { status: 'error', message: entryRefusal(error, t) };
@@ -123,7 +123,7 @@ function spotApiMessage(t: SpotFormT, error: unknown): string {
   return t('error');
 }
 
-/** Turns the optional emails on or off: spot published and, in phase 2, unread messages. */
+/** Turns the optional emails on or off: spot published and, unread messages. */
 export async function emailAlertsAction(
   locale: AppLocale,
   _previous: FormState,
@@ -392,11 +392,11 @@ export async function takedownAction(_previous: FormState, formData: FormData): 
   return { status: 'success', message: t('sent') };
 }
 
-// ---- Phase 2: profile, check-ins, blocks and messages ------------------------------------------
+// ---- Profile, check-ins, blocks and messages ------------------------------------------
 
 /**
  * Saves my profile's own fields (PATCH /cruising/profile): the bio, what I look for and whether my age
- * shows. The name, the country, the gender and the age are the account's (architecture 5.5).
+ * shows. The name, the country, the gender and the age are the account's.
  */
 export async function profileAction(
   locale: AppLocale,
@@ -596,7 +596,7 @@ export async function blockConversationAction(
   return endConversation(locale, conversationId, true);
 }
 
-// ---- Phase 4: verification and my photos and videos --------------------------------------------
+// ---- Verification and my photos and videos --------------------------------------------
 
 export type MediaActionResult = { ok: true } | { ok: false; message: string };
 
@@ -673,7 +673,7 @@ export async function deleteMediaAction(locale: AppLocale, id: string): Promise<
   return { ok: true };
 }
 
-// ---- Favourites and notifications (phase 3) ---------------------------------------
+// ---- Favourites and notifications ---------------------------------------
 
 /** Saves a spot as a favourite or removes it (PUT · DELETE /cruising/favorites/:spotId). */
 export async function favoriteAction(

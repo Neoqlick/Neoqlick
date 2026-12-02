@@ -3,7 +3,7 @@ import { renderEmail } from '../mail/email-layout.js';
 import type { MailMessage } from '../mail/mail.service.js';
 
 /**
- * The shared safety's emails (architecture 4.16): they name "Neoqlick's 18+ apps", never one
+ * The shared safety's emails: they name "Neoqlick's 18+ apps", never one
  * app, and carry no photo, name or message, so a glance at the inbox gives nothing away. In the
  * six languages of the account.
  */
@@ -224,7 +224,7 @@ export function adultNoticeEmail(
   };
 }
 
-/** The team's one digest of the three apps (architecture 4.16): a section per app. */
+/** The team's one digest of the three apps: a section per app. */
 export function adultDigestEmail(
   to: string,
   sections: Array<{ app: string; rows: Array<[string, number]> }>,

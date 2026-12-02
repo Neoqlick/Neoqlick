@@ -132,7 +132,7 @@ describe('AdultSafetyService', () => {
     t = build();
   });
 
-  describe('blocks (decision 112)', () => {
+  describe('blocks', () => {
     it('writes the block and its side effects in the three apps, in one transaction', async () => {
       const seen: unknown[] = [];
       t.events.blocked.subscribe((event) => seen.push(event));
@@ -285,7 +285,7 @@ describe('AdultSafetyService', () => {
     });
   });
 
-  describe('shared suspensions (decision 114)', () => {
+  describe('shared suspensions', () => {
     it('refuses a category that is not shared', async () => {
       await expect(
         t.service.suspend(admin, 'u1', {
@@ -389,7 +389,7 @@ describe('AdultSafetyService', () => {
     });
   });
 
-  describe('deleted accounts (decision 120)', () => {
+  describe('deleted accounts', () => {
     it('keeps only a hash of the email when a shared suspension is in force', async () => {
       const until = new Date(NOW.getTime() + 30 * 24 * HOUR);
       t.repository.activeSuspension.mockResolvedValue({

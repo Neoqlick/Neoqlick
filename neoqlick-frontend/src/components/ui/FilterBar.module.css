@@ -1,4 +1,4 @@
-/* A list's filters (architecture 6.6): fields and buttons 44 px, bottom-aligned, wrapping. */
+/* A list's filters: fields and buttons 44 px, bottom-aligned, wrapping. */
 .bar {
   display: flex;
   flex-wrap: wrap;

@@ -3,7 +3,7 @@ import { messageSchema } from './swipe.schemas.js';
 
 const FLASH = '3f1c2b4e-5d6a-4b7c-8d9e-0a1b2c3d4e5f';
 
-/** The body of a chat message: the live one, and the one that answers a Flash (design flash-v3, 3.3). */
+/** The body of a chat message: the live one, and the one that answers a Flash. */
 describe('messageSchema', () => {
   it('is the plain message without a flashId: its text trimmed, nothing else kept', () => {
     expect(messageSchema.parse({ text: '  hola ' })).toEqual({ text: 'hola' });

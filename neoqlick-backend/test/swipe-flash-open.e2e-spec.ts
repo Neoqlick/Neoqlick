@@ -127,7 +127,7 @@ const CASES: Case[] = [
     },
   },
   {
-    name: 'the viewer reported the author from a card, no match (R5)',
+    name: 'the viewer reported the author from a card, no match',
     openable: false,
     build: async (h) => {
       const viewer = await h.member();
@@ -137,7 +137,7 @@ const CASES: Case[] = [
     },
   },
   {
-    name: 'the author reported the viewer from a card, no match (R5)',
+    name: 'the author reported the viewer from a card, no match',
     openable: false,
     build: async (h) => {
       const viewer = await h.member();

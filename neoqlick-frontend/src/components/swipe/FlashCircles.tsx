@@ -11,7 +11,7 @@ type FlashCirclesProps = {
 };
 
 /**
- * The horizontal row of Flash circles above the deck (architecture 6.2.1.13 & 10.8).
+ * The horizontal row of Flash circles above the deck.
  * Plain `<a>` links so opening a viewer is ALWAYS a full page load (never client navigation
  * carrying the deck's ad script, and never prefetched). Hidden when empty.
  */

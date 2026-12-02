@@ -57,7 +57,7 @@ export interface RoomListItem {
   count24h: number;
 }
 
-/** What the API answers for each refusal (decision 100). */
+/** What the API answers for each refusal. */
 const REFUSALS: Record<RoomPostingBlock, () => HttpException> = {
   nickname: () => new ConflictException('Choose a nickname first'),
   suspended: () => new ForbiddenException('Your account is suspended'),
@@ -67,7 +67,7 @@ const REFUSALS: Record<RoomPostingBlock, () => HttpException> = {
 };
 
 /**
- * One chat room per city with LIVE spots (architecture 4.15, phase 6, decision 100): entered
+ * One chat room per city with LIVE spots: entered
  * members read; those with a nickname, an account over a day old, not muted and not suspended post
  * text (no contact details, no links), 10 a minute and 200 a day. Blocks hide messages both ways;
  * the team deletes messages and mutes members.

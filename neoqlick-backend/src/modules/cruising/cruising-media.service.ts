@@ -78,7 +78,7 @@ export interface MyMediaView {
   id: string;
   ref: string;
   kind: MediaKind;
-  /** Phase 6: the public profile or the private album. */
+  /** The public profile or the private album. */
   album: MediaAlbum;
   status: MediaStatus;
   /** The effective cover: the chosen photo, else the first LIVE photo. */
@@ -122,8 +122,7 @@ export function verificationState(
 }
 
 /**
- * Cruising's profile photos and videos and the verification of the person (architecture 4.15,
- * phase 4, decision 87): verified members upload; items are LIVE as soon as they are processed and
+ * Cruising's profile photos and videos and the verification of the person: verified members upload; items are LIVE as soon as they are processed and
  * wait in the team's "New media" queue; files are private and stream only to who may see them.
  */
 @Injectable()
@@ -342,7 +341,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
     }
   }
 
-  // ---- Verification (the account's one for the three 18+ apps, architecture 4.16) -----------------
+  // ---- Verification (the account's one for the three 18+ apps) -----------------
 
   /**
    * The verification photo, sent from Cruising: the member holding a paper with their nickname,
@@ -381,7 +380,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
     await this.verification.withdraw(actor, userId, reason);
   }
 
-  /** The decision (or a withdrawal) also lands in Cruising's notification centre (decision 98). */
+  /** The decision (or a withdrawal) also lands in Cruising's notification centre. */
   private async verificationNotice(event: AdultVerificationEvent): Promise<void> {
     try {
       if (!(await this.repository.findProfile(event.userId))) return;
@@ -585,7 +584,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   }
 
   /**
-   * Moves an item into the other album (phase 6: no new review; the cover leaves for the private
+   * Moves an item into the other album (no new review; the cover leaves for the private
    * album as an ordinary photo), chooses the cover photo and/or moves an item in my order.
    */
   async updateMedia(userId: string, mediaId: string, patch: MediaPatch): Promise<void> {
@@ -621,7 +620,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
 
   /**
    * A member's LIVE media, for their profile page (seen like the profile); their private album's
-   * too when they shared it with me (decision 99), or when it is mine.
+   * too when they shared it with me, or when it is mine.
    */
   async memberMedia(
     viewerId: string,
@@ -669,7 +668,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   ): Promise<boolean> {
     if (viewer.id === item.ownerId || viewer.isAdmin) return true;
     if (item.status !== 'LIVE') return false;
-    // A private album's item needs the owner's grant (decision 99).
+    // A private album's item needs the owner's grant.
     const granted =
       item.album === 'PRIVATE' && (await this.media.isGranted(item.ownerId, viewer.id));
     if (item.album === 'PRIVATE' && !granted) return false;

@@ -15,7 +15,7 @@ export type PatchableProfile = Pick<
   | 'country'
 >;
 
-/** What one section may write; only what differs from the stored row (6.2). */
+/** What one section may write; only what differs from the stored row. */
 export type ProfilePatchData = Partial<
   Pick<
     SwipeProfile,
@@ -46,7 +46,7 @@ const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((item, index) => item === b[index]);
 
 /**
- * `PATCH /swipe/profile` (6.2): the rules between fields, checked against the **stored** row (read
+ * `PATCH /swipe/profile`: the rules between fields, checked against the **stored** row (read
  * under its lock), and the write reduced to what changes. Absent is unchanged; the same value is
  * not a write, so a request that changes nothing writes nothing (`updated_at` included).
  */

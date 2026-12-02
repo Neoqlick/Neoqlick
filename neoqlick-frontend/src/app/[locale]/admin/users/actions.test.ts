@@ -64,7 +64,7 @@ describe('the admin user edit', () => {
     expect(api.adminUpdateUser.mock.calls[0]![1]).not.toHaveProperty('birthYear');
   });
 
-  it('says an account without a year only gets it from the member (409)', async () => {
+  it('says an account without a year only gets it from the member (HTTP 409)', async () => {
     api.adminUpdateUser.mockRejectedValueOnce(new ApiError(409, { title: 'Conflict' }));
     const state = await updateUserAction('es', 'u1', idle, form({ birthYear: '1985' }));
     expect(state.fieldErrors).toEqual({ birthYear: 'Admin.users.noBirthYear' });

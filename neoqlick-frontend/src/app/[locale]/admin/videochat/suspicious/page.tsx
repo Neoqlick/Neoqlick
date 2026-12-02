@@ -13,7 +13,7 @@ import { clearSuspicionAction } from '../actions';
 
 type PageProps = { params: Promise<{ locale: string }> };
 
-/** Accounts that look like bots or fake profiles, highest score first (architecture 4.7). */
+/** Accounts that look like bots or fake profiles, highest score first. */
 export default async function AdminVideochatSuspiciousPage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'AdminVideochat.suspicious' });

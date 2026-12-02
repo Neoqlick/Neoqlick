@@ -151,8 +151,8 @@ function named(
 }
 
 /**
- * Cruising's phase 5 (architecture 4.15): meetups at spots (decision 88), trips and "Visiting
- * soon" (decision 90) and safety alerts (decision 91). Everything here is for entered members;
+ * Cruising: meetups at spots, trips and "Visiting
+ * soon" and safety alerts. Everything here is for entered members;
  * texts go through the contact filter; nothing sent outside the app names a spot or a person.
  */
 @Injectable()
@@ -208,7 +208,7 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
       await this.community.deleteSafetyAlertsExpiredBefore(
         new Date(now.getTime() - SAFETY_KEEP_MS),
       );
-      // Phase 6 (decision 100): city room messages go after 7 days.
+      // City room messages go after 7 days.
       await this.community.deleteRoomMessagesBefore(new Date(now.getTime() - ROOM_KEEP_MS));
     } catch (error) {
       this.logger.error(`Cruising phase 5 cleanup failed: ${String(error)}`);
@@ -252,7 +252,7 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
     }
   }
 
-  // ---- Meetups (decision 88) ---------------------------------------------------------------------
+  // ---- Meetups ---------------------------------------------------------------------
 
   private meetupView(
     row: MeetupRow,
@@ -478,7 +478,7 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
     return told;
   }
 
-  // ---- Trips (decision 90) -----------------------------------------------------------------------
+  // ---- Trips -----------------------------------------------------------------------
 
   /** My trips that haven't ended, each with the city's busiest spots and its meetups then. */
   async trips(userId: string, now = new Date()): Promise<{ items: CruisingTripView[] }> {
@@ -622,7 +622,7 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
     };
   }
 
-  // ---- Safety alerts (decision 91) ---------------------------------------------------------------
+  // ---- Safety alerts ---------------------------------------------------------------
 
   /** A spot's active alerts, newest first. Who posted one is never said (only "mine" to them). */
   async safetyAlerts(

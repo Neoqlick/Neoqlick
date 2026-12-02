@@ -94,7 +94,7 @@ export default async function CruisingMapPage({ params, searchParams }: PageProp
           </p>
         </details>
       </div>
-      {/* Phase 6: the tour, floating over the map, until finished or skipped. */}
+      {/* The tour, floating over the map, until finished or skipped. */}
       {status?.onboarded && status.onboardingDone === false ? (
         <OnboardingTour locale={locale} status={status} near={suggestionsBbox(initial)} />
       ) : null}

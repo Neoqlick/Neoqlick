@@ -1,5 +1,5 @@
 
-    # Cruising's photo and video uploads (architecture 4.15, phase 4): up to 100 MB on this one
+    # Cruising's photo and video uploads: up to 100 MB on this one
     # route (101m with the multipart envelope), streamed to the website's route handler; every other
     # request keeps 1 MB. Any two-letter locale (Neoqlick has six languages).
     location ~ "^/[a-z]{2}/cruising/api/media$" {

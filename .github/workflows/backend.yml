@@ -91,7 +91,7 @@ jobs:
         run: npm run build
 
   # The same checks on Windows, checked out as a Windows machine does (core.autocrlf=true): line
-  # endings, path separators and other platform differences the Ubuntu job can't see (decision 32).
+  # endings, path separators and other platform differences the Ubuntu job can't see.
   windows:
     name: Windows - lint, format, typecheck, unit tests
     runs-on: windows-latest

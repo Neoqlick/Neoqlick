@@ -1,5 +1,5 @@
 /**
- * Passkeys (architecture 4.3): helpers shared by the Server Actions and the Client
+ * Passkeys: helpers shared by the Server Actions and the Client
  * Components that run the WebAuthn ceremonies (usable on server and client).
  */
 import { describeUserAgent } from './user-agent';

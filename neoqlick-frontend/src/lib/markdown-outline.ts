@@ -1,7 +1,7 @@
 import type { Nodes, Root } from 'mdast';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 
-/** A `##` heading of a text and the `###` headings under it (architecture 6.2). */
+/** A `##` heading of a text and the `###` headings under it. */
 export type OutlineEntry = {
   id: string;
   text: string;

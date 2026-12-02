@@ -15,7 +15,7 @@ function answer(res: request.Response) {
 }
 
 /**
- * Blocking from a person's page or card (architecture 6.2): `POST /swipe/people/block` with the
+ * Blocking from a person's page or card: `POST /swipe/people/block` with the
  * photo on screen or the match, never an account id. It is the block of the three apps, so these
  * tests look at the three tables, at the match, and at the order against a vote in flight.
  */

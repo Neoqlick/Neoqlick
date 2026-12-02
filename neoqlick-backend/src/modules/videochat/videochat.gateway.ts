@@ -120,7 +120,7 @@ type Retry = { userId: string; call: CallLog; ref?: string; nickname?: string | 
 interface CallRef {
   userId: string;
   call: CallLog;
-  /** The nickname the person showed in that call: the list of blocks keeps it (A3). */
+  /** The nickname the person showed in that call: the list of blocks keeps it. */
   nickname?: string | null;
   /** Set when the call ended: the reference lasts `REPORT_WINDOW_MS` from then. */
   endedAt?: number;
@@ -182,7 +182,7 @@ interface Connection {
 /**
  * The video chat's signaling server: a WebSocket on the API's HTTP server. It authenticates each
  * socket with a single-use ticket, pairs people at random and relays WebRTC negotiation and text
- * messages between the two of a call. Media never passes through it (architecture 4.7).
+ * messages between the two of a call. Media never passes through it.
  */
 @Injectable()
 export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy {
@@ -191,7 +191,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   private readonly matchmaker = new Matchmaker();
   private readonly connections = new Map<string, Connection>();
   private readonly byUser = new Map<string, Connection>();
-  /** Per account, who they met and when (in memory; architecture 4.7). */
+  /** Per account, who they met and when (in memory). */
   private readonly recentPartners = new Map<string, Map<string, number>>();
   private readonly socketsPerIp = new Map<string, number>();
   private readonly rings = new Map<string, Ring>();
@@ -201,7 +201,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   private rematcher?: NodeJS.Timeout;
   private peakChecker?: NodeJS.Timeout;
   private suspensions?: Subscription;
-  /** The shared safety of the 18+ apps (architecture 4.16): blocks and suspensions from anywhere. */
+  /** The shared safety of the 18+ apps: blocks and suspensions from anywhere. */
   private adultEvents: Subscription[] = [];
   private readonly onUpgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) =>
     this.upgrade(request, socket, head);
@@ -1557,7 +1557,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /**
-   * Two people now blocked (in any of the 18+ apps, decision 112): they never meet again, and a
+   * Two people now blocked (in any of the 18+ apps): they never meet again, and a
    * call, a ringing call or a group invitation between them ends.
    */
   private blockedElsewhere(a: string, b: string): void {

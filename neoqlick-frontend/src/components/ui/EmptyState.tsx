@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import styles from './EmptyState.module.css';
 
 /**
- * An empty list or page (architecture 6.6): an icon (the brand's symbol, drawn by the theme, unless another or `null` is
+ * An empty list or page: an icon (the brand's symbol, drawn by the theme, unless another or `null` is
  * given), a title, a line of text and at most one action, an `md` button.
  */
 export function EmptyState({

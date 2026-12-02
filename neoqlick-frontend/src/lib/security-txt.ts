@@ -12,7 +12,7 @@ export interface SecurityTxtInput {
 }
 
 /**
- * security.txt (RFC 9116, architecture 6.2): where to report a vulnerability. `Expires` is made
+ * security.txt (RFC 9116): where to report a vulnerability. `Expires` is made
  * from the request's time, so the file never goes stale and needs no yearly update.
  */
 export function securityTxt({ contact, canonical, policy, now = new Date() }: SecurityTxtInput) {

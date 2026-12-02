@@ -1,5 +1,5 @@
 /*
- * Loading skeletons (architecture 10.5.1): grey shapes where the page's content will be, in the
+ * Loading skeletons: grey shapes where the page's content will be, in the
  * size the real thing takes, so nothing moves when it arrives. They appear after 200 ms, so a
  * page that loads quickly never shows them, and they stand still under reduced motion.
  */

@@ -39,8 +39,8 @@ import {
 } from './cruising.schemas.js';
 
 /**
- * Cruising's phase 6 (architecture 4.15): the private album shared per person (decision 99) and
- * the city chat rooms (decision 100). Any signed-in account that entered; the services check the
+ * Cruising: the private album shared per person and
+ * the city chat rooms. Any signed-in account that entered; the services check the
  * rest.
  */
 @ApiTags('cruising')
@@ -111,7 +111,7 @@ export class CruisingRoomsController {
   }
 }
 
-/** The team's tools for the city rooms (decision 100): deleting messages and muting members. */
+/** The team's tools for the city rooms: deleting messages and muting members. */
 @ApiTags('admin: cruising')
 @ApiBearerAuth()
 @Roles('ADMIN')

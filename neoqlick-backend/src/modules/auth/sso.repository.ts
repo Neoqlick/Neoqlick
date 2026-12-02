@@ -18,7 +18,7 @@ export type SpentSsoCode =
   | { status: 'reused'; code: SsoCode }
   | { status: 'invalid' };
 
-/** Single sign-on codes (architecture 4.3, decision 108). */
+/** Single sign-on codes. */
 @Injectable()
 export class SsoRepository {
   constructor(private readonly prisma: PrismaService) {}

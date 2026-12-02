@@ -1,6 +1,5 @@
 /**
- * Gender and country belong to the account and any app's settings form may edit them (architecture
- * 5.5). A form must never overwrite them with what it did not show or the person did not change,
+ * Gender and country belong to the account and any app's settings form may edit them. A form must never overwrite them with what it did not show or the person did not change,
  * so each is sent only when its value differs from the one the form was opened with (a hidden
  * `<name>Was` input). Pure, shared by every form's action.
  */

@@ -10,7 +10,7 @@ type Db = PrismaService | Prisma.TransactionClient;
 
 /**
  * A MINOR report about a person that is open and either made in the last 24 hours or confirmed
- * by the team to stay in force until decided (O7).
+ * by the team to stay in force until decided.
  */
 export function minorOpenWhere(now: Date): Prisma.SwipeReportWhereInput {
   return {
@@ -44,7 +44,7 @@ export interface AuthorState {
   sharedSuspension: boolean;
   verified: boolean;
   livePublicPhoto: boolean;
-  /** An open MINOR report made in the last 24 hours (O7). */
+  /** An open MINOR report made in the last 24 hours. */
   openMinorReport: boolean;
 }
 
@@ -96,7 +96,7 @@ export class SwipeFlashRepository {
     return this.authorStateWith(this.prisma, userId, now);
   }
 
-  /** The one rule of the refused image (1.1 of the design), read with the pool for an early refusal. */
+  /** The one rule of the refused image, read with the pool for an early refusal. */
   refusedImage(ownerId: string, hash: string): Promise<boolean> {
     return refusedImage(this.prisma, ownerId, hash);
   }
@@ -116,7 +116,7 @@ export class SwipeFlashRepository {
    * locks and with the time of the lock. The account row is locked first (`FOR KEY SHARE`, the
    * lock the foreign key takes anyway), then the profile row: the order of an account's deletion
    * and of a username change, so the three never wait on each other. Two publishes made together
-   * are counted one after the other (6.2.1.5). A suspension, a deletion or a MINOR report that
+   * are counted one after the other. A suspension, a deletion or a MINOR report that
    * landed since the first checks is seen here: `judge` says what to refuse.
    */
   async createWithinLimits<R>(

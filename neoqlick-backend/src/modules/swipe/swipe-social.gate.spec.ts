@@ -100,7 +100,7 @@ describe('the social gate', () => {
 });
 
 /**
- * The routes of 6.2.1.9 that are never off must never carry the gate. Today only the ones that
+ * The routes that are never off must never carry the gate. Today only the ones that
  * exist are found; the others are checked as their pull requests add them.
  */
 const SRC = join(import.meta.dirname, '..', '..');

@@ -950,7 +950,7 @@ describe('Cruising (e2e)', () => {
   const importSpots = (body: Record<string, unknown>, who: Person = admin) =>
     request(server()).post('/v1/admin/cruising/spots/import').set(who.auth).send(body);
 
-  describe('seeding the directory (decision 84)', () => {
+  describe('seeding the directory', () => {
     // Somewhere in the Southern Ocean, a different place each run: nothing else lives there, so
     // the duplicate check only ever sees this run's spots.
     const base = { lat: -50 + Math.random() * 5, lng: -120 + Math.random() * 5 };
@@ -1227,7 +1227,7 @@ describe('Cruising (e2e)', () => {
       ).toBe(0);
     });
 
-    it('imports tags (enum or label, separated by |), opening hours and tips (decision 92)', async () => {
+    it('imports tags (enum or label, separated by |), opening hours and tips', async () => {
       const content = [
         'name,type,lat,lng,countryCode,city,description,tags,openingHours,tips',
         [
@@ -1442,7 +1442,7 @@ describe('Cruising (e2e)', () => {
         tags: ['POOL'],
       })
       .expect(400);
-    // The proposer's LIVE spots count toward the Explorer badge (decision 93).
+    // The proposer's LIVE spots count toward the Explorer badge.
     expect(
       (await prisma.cruisingProfile.findUniqueOrThrow({ where: { userId: proposer.id } }))
         .spotsLive,

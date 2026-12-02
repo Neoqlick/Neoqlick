@@ -59,7 +59,7 @@ class FailingController {
   }
 }
 
-describe('what the logs say about Flash (design flash-v3, 9)', () => {
+describe('what the logs say about Flash', () => {
   let app: INestApplication;
   let output = '';
   const record = vi.fn<ErrorRecorder['record']>().mockResolvedValue();

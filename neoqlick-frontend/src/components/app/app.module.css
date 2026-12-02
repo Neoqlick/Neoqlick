@@ -170,7 +170,7 @@
   outline-offset: -3px;
 }
 
-/* Admin tables (architecture 6.6): 14 px text and 7 × 14 px cells, rows about 52 px. */
+/* Admin tables: 14 px text and 7 × 14 px cells, rows about 52 px. */
 .tableCompact {
   font-size: var(--text-sm);
   line-height: 1.4;

@@ -4,7 +4,7 @@ import { isApiError } from './errors';
 import type { AdultCategory, AlsoReportedData } from '../adult';
 import type { Interest } from '../videochat-interests';
 
-/** The video chat (architecture 4.7). Shapes mirror the API's videochat module. */
+/** The video chat. Shapes mirror the API's videochat module. */
 
 export const GENDERS = ['WOMAN', 'MAN', 'NONBINARY'] as const;
 export type Gender = (typeof GENDERS)[number];
@@ -96,7 +96,7 @@ export type VideochatReport = {
     email: string;
     suspendedAt: string | null;
     recentReports: number;
-    /** Reported in other 18+ apps too (architecture 4.16). */
+    /** Reported in other 18+ apps too. */
     alsoReported?: AlsoReportedData;
     /** Their moderation history, shown beside the report. */
     history: {
@@ -190,7 +190,7 @@ export function onboardVideochat(input: {
   });
 }
 
-/** What a section of "My profile" saves; a field left out stays as it is (architecture 6.1). */
+/** What a section of "My profile" saves; a field left out stays as it is. */
 export type VideochatProfilePatch = Partial<
   Pick<
     VideochatSettings,
@@ -220,7 +220,7 @@ export function subscribeVideochatPush(input: PushSubscriptionInput) {
   });
 }
 
-/** A mutual contact (architecture 4.7). */
+/** A mutual contact. */
 export type VideochatContact = {
   contactId: string;
   nickname: string | null;
@@ -426,7 +426,7 @@ export type VideochatHistory = {
   };
 };
 
-/** Usage over the last 7, 30 or 90 days (architecture 4.7). */
+/** Usage over the last 7, 30 or 90 days. */
 export function getVideochatHistory(days: HistoryPeriod) {
   return apiFetch<VideochatHistory>(`/admin/videochat/stats/history?days=${days}`, {
     auth: 'required',
@@ -435,7 +435,7 @@ export function getVideochatHistory(days: HistoryPeriod) {
 
 export type SuspicionReason = 'reported' | 'skipped' | 'volume' | 'disposable' | 'new';
 
-/** An account that looks like a bot or a fake profile (architecture 4.7). */
+/** An account that looks like a bot or a fake profile. */
 export interface SuspiciousAccount {
   userId: string;
   nickname: string | null;

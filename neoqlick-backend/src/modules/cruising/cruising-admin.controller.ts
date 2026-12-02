@@ -59,7 +59,7 @@ export class CruisingAdminController {
     return { items: await this.cruising.adminSpots(query.status, query.q) };
   }
 
-  /** A team spot (decision 84): LIVE at once, or PENDING with `publish: false`. */
+  /** A team spot: LIVE at once, or PENDING with `publish: false`. */
   @Post('spots')
   create(
     @CurrentUser() user: AuthUser,
@@ -68,7 +68,7 @@ export class CruisingAdminController {
     return this.cruising.createTeamSpot(user, body);
   }
 
-  /** A CSV or GeoJSON file of spots (decision 84), or its dry run. */
+  /** A CSV or GeoJSON file of spots, or its dry run. */
   @Post('spots/import')
   @HttpCode(HttpStatus.OK)
   import(

@@ -13,7 +13,7 @@ export const localeSchema = z.enum(['en', 'es']);
 export type ApiLocale = z.infer<typeof localeSchema>;
 
 /**
- * An account's language (decision 103): the website's two plus the four more Cruising speaks.
+ * An account's language: the website's two plus the four more Cruising speaks.
  * Only Cruising writes in the extra ones; everything else falls back to English (`siteLocale`).
  */
 export const ACCOUNT_LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt'] as const;
@@ -35,7 +35,7 @@ export const slugSchema = z
 export const idParamSchema = z.object({ id: z.uuid() });
 export type IdParam = z.infer<typeof idParamSchema>;
 
-/** `:id/revisions/:revisionId` of a post or case study (decision 72). */
+/** `:id/revisions/:revisionId` of a post or case study. */
 export const contentRevisionParamSchema = z.object({ id: z.uuid(), revisionId: z.uuid() });
 export type ContentRevisionParam = z.infer<typeof contentRevisionParamSchema>;
 
@@ -69,7 +69,7 @@ export function toAccountLocale(locale: Locale): AccountLocale {
 }
 
 /**
- * The website's language for an account language (decision 103): English and Spanish as they are,
+ * The website's language for an account language: English and Spanish as they are,
  * Cruising's extra languages fall back to English. Every email and link outside Cruising uses it.
  */
 export function siteLocale(locale: AccountLocale): ApiLocale {

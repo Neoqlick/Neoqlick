@@ -20,7 +20,7 @@ export function normalizeUsername(value: string): string {
 }
 
 /**
- * The account's unique username (architecture 5.5): the name the account shows in the three
+ * The account's unique username: the name the account shows in the three
  * apps. Setting it writes the account and the apps' nicknames in one transaction.
  */
 @Injectable()

@@ -22,7 +22,7 @@ export interface CruisingStatsWeek {
   checkIns: number;
   meetups: number;
   messages: number;
-  /** City chat messages (decision 100), kept 7 days: older weeks count only those left. */
+  /** City chat messages, kept 7 days: older weeks count only those left. */
   roomMessages: number;
   media: number;
   reportsOpened: number;
@@ -43,7 +43,7 @@ export interface CruisingCityStat extends CruisingCountryStat {
   city: string;
 }
 
-/** The admin statistics (decision 101): aggregates only, no person listed. */
+/** The admin statistics: aggregates only, no person listed. */
 export interface CruisingStats {
   generatedAt: string;
   weeks: CruisingStatsWeek[];
@@ -93,7 +93,7 @@ function emptyWeek(start: string): CruisingStatsWeek {
 }
 
 /**
- * Cruising's admin statistics (architecture 4.15, decision 101): the last 12 weeks and the top
+ * Cruising's admin statistics: the last 12 weeks and the top
  * places, computed in SQL on request and kept 10 minutes in memory.
  */
 @Injectable()

@@ -1,7 +1,7 @@
 import { createTransport } from 'nodemailer';
 import { describe, expect, it } from 'vitest';
 
-describe('outgoing email headers (decision 109)', () => {
+describe('outgoing email headers', () => {
   it('gives every message a Message-ID in the sending domain', async () => {
     const transport = createTransport({ streamTransport: true, buffer: true });
     const info = (await transport.sendMail({

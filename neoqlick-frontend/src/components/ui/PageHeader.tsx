@@ -24,7 +24,7 @@ type PageHeaderProps = {
 };
 
 /**
- * Every page's header (architecture 6.6): back link, eyebrow, the H1 at `--text-h1`, lead, meta
+ * Every page's header: back link, eyebrow, the H1 at `--text-h1`, lead, meta
  * and actions, then 24 px (32 from 48 rem) before the content.
  */
 export function PageHeader({

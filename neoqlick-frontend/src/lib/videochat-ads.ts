@@ -1,5 +1,5 @@
 /**
- * ExoClick ad zones of the video chat (architecture 4.7): Banner 300x250, asynchronous script.
+ * ExoClick ad zones of the video chat: Banner 300x250, asynchronous script.
  * An empty ID shows nothing, so each zone turns on with the release that fills it in.
  */
 export const VIDEOCHAT_AD_ZONES = {
@@ -14,7 +14,7 @@ export const VIDEOCHAT_AD_ZONES = {
 export type VideochatAdZone = keyof typeof VIDEOCHAT_AD_ZONES;
 
 /**
- * Swipe's zones (architecture 4.10), same format, own site in ExoClick (swipe.neoqlick.com). Empty
+ * Swipe's zones, same format, own site in ExoClick (swipe.neoqlick.com). Empty
  * until the zones exist in ExoClick: an empty ID shows nothing.
  */
 export const SWIPE_AD_ZONES = {

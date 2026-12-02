@@ -1,7 +1,7 @@
 import type { AppLocale } from '@/i18n/routing';
 
 /**
- * Neoqlick's own legal texts (architecture 4.18): the legal notice, the privacy
+ * Neoqlick's own legal texts: the legal notice, the privacy
  * policy of the account and the terms of use of the account, in the six languages of its portal.
  * A section is [heading, body]; `{owner}` is the operator's details list, `{mail}` the contact
  * address. The apps' own terms and privacy policies (Cruising, Swipe, Videochat) are separate.

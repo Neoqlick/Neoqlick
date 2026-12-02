@@ -20,7 +20,7 @@ export const SocialFeatureGate = (feature: SocialFeature) =>
   applyDecorators(SetMetadata(SOCIAL_FEATURE_KEY, feature), UseGuards(SocialGateGuard));
 
 /**
- * The route answers whatever the stage (6.2.1.9): it overrides a gate on its controller. Read from
+ * The route answers whatever the stage: it overrides a gate on its controller. Read from
  * the handler only, so a mark on a class never opens its routes.
  */
 export const SocialNeverOff = () => SetMetadata(SOCIAL_NEVER_OFF_KEY, true);

@@ -14,7 +14,7 @@ export type PatchableSettings = Pick<
   | 'peakAlerts'
 >;
 
-/** What one section may write; only what differs from the stored row (6.1). */
+/** What one section may write; only what differs from the stored row. */
 export type SettingsPatchData = Partial<PatchableSettings>;
 
 export type SettingsPatchPlan =
@@ -27,7 +27,7 @@ const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((item, index) => item === b[index]);
 
 /**
- * `PATCH /videochat/profile` (6.1): the rules between fields, checked against the **stored** row
+ * `PATCH /videochat/profile`: the rules between fields, checked against the **stored** row
  * (read under its lock) and the username read under the lock of `users`, and the write reduced to
  * what changes. Absent is unchanged; a request that changes nothing writes nothing.
  */

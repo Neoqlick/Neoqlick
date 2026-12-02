@@ -17,7 +17,7 @@ const near = <T extends { hash: string }>(hash: string, others: readonly T[]): T
   others.filter((other) => isSameImage(hash, other.hash));
 
 /**
- * The single rule of the refused image (1.1 of the design, 14.1): the one function behind
+ * The single rule of the refused image: the one function behind
  * `createPhoto`, `settlePending` and a Flash's publish, read with `db` (the transaction that holds
  * the uploader's locks, or the pool for an early refusal). An upload within 6 bits of any of these
  * is refused:

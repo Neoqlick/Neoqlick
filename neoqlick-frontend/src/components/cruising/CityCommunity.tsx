@@ -34,7 +34,7 @@ type CityCommunityProps = {
 };
 
 /**
- * The city page's members-only part (decisions 88 and 90): its upcoming meetups, "Visiting soon"
+ * The city page's members-only part: its upcoming meetups, "Visiting soon"
  * (listed trips, a message from there) and the form to announce a trip to the city.
  */
 export async function CityCommunity({

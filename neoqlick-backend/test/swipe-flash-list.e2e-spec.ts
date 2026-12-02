@@ -30,8 +30,8 @@ async function statements(work: () => Promise<unknown>): Promise<number> {
 const past = () => new Date(Date.now() - 2 * HOUR);
 
 /**
- * The live list of who opened a Flash, its number, the reactions and what they leave in the export
- * (design flash-v3, 3.2, 3.3 and 8), end to end against the real database.
+ * The live list of who opened a Flash, its number, the reactions and what they leave in the export,
+ * end to end against the real database.
  */
 describe('Flash: the live list, its number and the reactions (e2e)', () => {
   let h: FlashHarness;

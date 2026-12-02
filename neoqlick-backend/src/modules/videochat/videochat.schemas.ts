@@ -22,7 +22,7 @@ export const onboardingSchema = z.object({
   acceptTerms: z.literal(true),
   /**
    * Explicit consent to special category data (sex life and sexual orientation, GDPR art. 9.2.a),
-   * which names the safety measures shared by Neoqlick's 18+ apps (architecture 4.16).
+   * which names the safety measures shared by Neoqlick's 18+ apps.
    */
   consentSpecialData: z.literal(true),
   termsVersion: z.string().min(1).max(40),
@@ -45,7 +45,7 @@ export type HistoryQuery = z.infer<typeof historyQuerySchema>;
 
 export const GENDERS = ['WOMAN', 'MAN', 'NONBINARY'] as const;
 
-/** Interests a profile can show (a fixed list: nothing to moderate; architecture 4.7). */
+/** Interests a profile can show (a fixed list: nothing to moderate). */
 export const INTERESTS = [
   'chat',
   'friends',
@@ -85,7 +85,7 @@ export type Interest = (typeof INTERESTS)[number];
 export const MAX_INTERESTS = 5;
 export const genderSchema = z.enum(GENDERS);
 
-/** Public profile and matching filters (architecture 4.7). All free. */
+/** Public profile and matching filters. All free. */
 export const settingsSchema = z.object({
   /** Show the account's username to partners (a string) or no name (null); omitted: unchanged. */
   nickname: z.string().trim().min(1).max(40).nullable().optional(),
@@ -111,7 +111,7 @@ export const settingsSchema = z.object({
 export type VideochatSettings = z.infer<typeof settingsSchema>;
 
 /**
- * `PATCH /videochat/profile` (6.1): one section, additive. Every field is optional and has no
+ * `PATCH /videochat/profile`: one section, additive. Every field is optional and has no
  * default: absent is unchanged, `null` only clears the language. Gender, country, username and age
  * are the account's, so they are not here: an unknown field is a 400.
  */
@@ -175,7 +175,7 @@ export function suspensionEnd(duration: SuspensionDuration, now: Date): Date | n
 export const suspendSchema = z.object({
   reason: z.string().trim().min(1).max(500).optional(),
   duration: z.enum(SUSPENSION_DURATIONS).default('permanent'),
-  /** The suspension's category; the report's reason when left out (architecture 4.16). */
+  /** The suspension's category; the report's reason when left out. */
   category: z.enum(SUSPENSION_CATEGORIES).optional(),
 });
 export type SuspendInput = z.infer<typeof suspendSchema>;
@@ -193,7 +193,7 @@ export type BulkReportsInput = z.infer<typeof bulkReportsSchema>;
 export const suspendUserSchema = z.object({
   reason: z.string().trim().min(1).max(500),
   duration: z.enum(SUSPENSION_DURATIONS),
-  /** Required (decision 114): MINOR, NON_CONSENSUAL and ILLEGAL apply in the three 18+ apps. */
+  /** Required: MINOR, NON_CONSENSUAL and ILLEGAL apply in the three 18+ apps. */
   category: z.enum(SUSPENSION_CATEGORIES),
 });
 export type SuspendUserInput = z.infer<typeof suspendUserSchema>;

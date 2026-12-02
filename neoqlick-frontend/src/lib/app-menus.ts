@@ -2,7 +2,7 @@ import { CONTACT_EMAIL } from './brand';
 import { appHref, type Webapp } from './webapps';
 
 /**
- * The web apps' menu drawer (architecture 6.3): each app's grouped links, as pure
+ * The web apps' menu drawer: each app's grouped links, as pure
  * builders fed by the layout's state. Labels are message keys (full paths, resolved on the
  * server); hrefs are the app's routes (`/cruising/map`), which `Link` shortens on the app's host.
  */
@@ -14,7 +14,7 @@ export type AppMenuItem = {
   label: string;
   /** An absolute URL outside the app (a plain `<a>`, never marked as the current page). */
   external?: boolean;
-  /** `false` on the links that lead to Flash or Now (architecture 10.8): never prefetched. */
+  /** `false` on the links that lead to Flash or Now: never prefetched. */
   prefetch?: false;
 };
 
@@ -34,7 +34,7 @@ export type AppMenuConfig = {
    */
   main: AppMenuItem[];
   /**
-   * Swipe's bottom bar under 64rem (architecture 10.8): the app's tabs, drawn only when a social
+   * Swipe's bottom bar under 64rem: the app's tabs, drawn only when a social
    * feature is on for the person. Empty (or absent) means no bar at all.
    */
   tabs?: AppMenuItem[];
@@ -337,7 +337,7 @@ export type AppFooterContext = {
 };
 
 /**
- * Every web app's footer links (architecture 6.6): its own pages (takedown, rules, terms) as
+ * Every web app's footer links: its own pages (takedown, rules, terms) as
  * routes, and the portal's terms, privacy pages and the contact address. The portal's legal pages
  * only when they exist.
  */

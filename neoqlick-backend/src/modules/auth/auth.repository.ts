@@ -13,7 +13,7 @@ export interface CreateSessionData {
   expiresAt: Date;
   userAgent: string | null;
   ip: string | null;
-  /** Single sign-on (decision 108): the client host and the account session it came from. */
+  /** Single sign-on: the client host and the account session it came from. */
   client?: string | null;
   parentFamilyId?: string | null;
 }
@@ -244,8 +244,7 @@ export class AuthRepository {
   }
 
   /**
-   * Signs out one of the user's sessions and the sessions single sign-on made from it (decision
-   * 108). Returns false when it isn't theirs or already ended.
+   * Signs out one of the user's sessions and the sessions single sign-on made from it. Returns false when it isn't theirs or already ended.
    */
   async revokeUserFamily(userId: string, familyId: string): Promise<boolean> {
     const result = await this.prisma.session.updateMany({

@@ -84,7 +84,7 @@ export class VideochatController {
     @CurrentUser() user: AuthUser,
     @UploadedFile() file: { buffer: Buffer } | undefined,
   ): Promise<VideochatStatus> {
-    // The account's one verification (architecture 4.16): answers like `POST /adult/verification`.
+    // The account's one verification: answers like `POST /adult/verification`.
     await this.verification.upload(user.id, 'VIDEOCHAT', file?.buffer);
     return this.videochat.status(user.id);
   }
@@ -136,7 +136,7 @@ export class VideochatController {
     return this.videochat.saveSettings(user.id, body);
   }
 
-  /** One section of the settings, additive: absent is unchanged (6.1). */
+  /** One section of the settings, additive: absent is unchanged. */
   @Patch('profile')
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   patchSettings(

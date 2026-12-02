@@ -118,7 +118,7 @@ export class AccountService {
   /** Chooses or changes the caller's username; sending the current one syncs the apps' names. */
   async setUsername(userId: string, username: string | null): Promise<AuthUser> {
     const user = await this.usernames.claim(userId, username);
-    // The name on the 18+ apps' verification paper must still be one of the account's (113).
+    // The name on the 18+ apps' verification paper must still be one of the account's.
     await this.adultVerification.nameChanged(userId);
     return user;
   }
@@ -225,7 +225,7 @@ export class AccountService {
       { ...toAuthUser(user), name: 'Deleted account', email: '' },
       { action: 'account.deleted', targetId: user.id, details: { role: user.role } },
     );
-    // 18+ apps (decision 120 & O1): an email hash stays after a serious suspension, serious cases
+    // 18+ apps: an email hash stays after a serious suspension, serious cases
     // detach atomically inside the deletion transaction, and the verification photo goes.
     await this.adultSafety.beforeAccountDeletion(user.id, user.email);
     await this.repository.delete(user.id, this.adultSafety.accountDeletionCallback(user.id));
@@ -233,7 +233,7 @@ export class AccountService {
     this.send(accountDeletedEmail(user, toApiLocale(user.locale), this.config.siteUrl));
   }
 
-  /** The last entries of the caller's own account activity, for the account site (decision 108). */
+  /** The last entries of the caller's own account activity, for the account site. */
   async ownActivity(userId: string): Promise<{ items: AccountActivity[] }> {
     const rows = await this.repository.ownActivity(userId, ACTIVITY_SHOWN);
     return {

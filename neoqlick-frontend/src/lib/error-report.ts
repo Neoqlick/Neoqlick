@@ -1,5 +1,5 @@
 /**
- * Which errors are worth a row in Admin → Errors (architecture 4.11). Pure functions shared by
+ * Which errors are worth a row in Admin → Errors. Pure functions shared by
  * the server hook (instrumentation.ts) and the browser reporter; no `server-only`.
  */
 
@@ -37,7 +37,7 @@ export function isExpectedServerError(error: unknown): boolean {
 
 /**
  * The path without query string or fragment, and with Flash viewer ids and single-use file tokens
- * redacted so no Flash opening ever appears in error logs (architecture 6.2.1.14).
+ * redacted so no Flash opening ever appears in error logs.
  */
 export function pathOnly(path: string): string {
   const clean = path.replace(/[?#].*$/, '');

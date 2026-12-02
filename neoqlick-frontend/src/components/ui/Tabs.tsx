@@ -20,7 +20,7 @@ export const tabClassName = styles.tab;
 
 /**
  * Links between the views of a page (`segmented`) or the filters of a list (`pills`), each to its
- * own address (architecture 6.6). They stay links: Tab moves between them and the current one is
+ * own address. They stay links: Tab moves between them and the current one is
  * `aria-current="page"`. Views switched in place use `TabList`.
  */
 export function Tabs({

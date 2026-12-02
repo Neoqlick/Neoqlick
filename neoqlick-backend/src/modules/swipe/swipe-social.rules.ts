@@ -1,4 +1,4 @@
-/** Pure rules of Swipe's social switch (architecture 6.2.1.9). */
+/** Pure rules of Swipe's social switch. */
 import type { SocialFeatureKey } from '../../config/env.schema.js';
 import { slugify } from '../cruising/cruising.rules.js';
 
@@ -9,7 +9,7 @@ export type SocialFeature = (typeof SOCIAL_FEATURES)[number];
 export const SOCIAL_STAGES = ['OFF', 'TEAM', 'INVITED', 'EVERYONE'] as const;
 export type SocialStage = (typeof SOCIAL_STAGES)[number];
 
-/** Whether each feature's moderation, holding, export and deletion have shipped (6.2.1.16). */
+/** Whether each feature's moderation, holding, export and deletion have shipped. */
 export interface SocialReady {
   flash: boolean;
   now: boolean;
@@ -64,8 +64,8 @@ export function nowCityId(countryCode: string, name: string): string | null {
 }
 
 /**
- * Routes that answer for any caller whatever the stage, so nobody is trapped by the switch
- * (6.2.1.9). They never carry the gate; `swipe-social.gate.spec.ts` checks it for every route
+ * Routes that answer for any caller whatever the stage, so nobody is trapped by the switch.
+ * They never carry the gate; `swipe-social.gate.spec.ts` checks it for every route
  * that exists. `PUT /swipe/profile` is on the list only for a body of nothing but the alert fields.
  */
 export const NEVER_OFF = [

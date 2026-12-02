@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { neoqlickUrl } from './helpers';
 
 /*
- * The Content Security Policy (architecture 6.4) on the main pages of every host: no violation,
+ * The Content Security Policy on the main pages of every host: no violation,
  * enforced or report-only, and the page hydrates. Only against a production build (`next dev`
  * sends no policy), with CSP_ENFORCE on and off: a script without the nonce fails here. Not in CI.
  */
