@@ -431,13 +431,14 @@ export class SwipeFlashLifeRepository {
       WHERE r.flash_id = due.flash_id AND r.user_id = due.user_id`;
   }
 
-  /** Which of these keys a Flash row still points to. */
+  /** Which of these keys a Flash row or an O1 held case still points to (single MVCC snapshot). */
   async referencedKeys(keys: string[]): Promise<Set<string>> {
-    const rows = await this.prisma.swipeFlash.findMany({
-      where: { storageKey: { in: keys } },
-      select: { storageKey: true },
-    });
-    return new Set(rows.flatMap((row) => (row.storageKey ? [row.storageKey] : [])));
+    if (keys.length === 0) return new Set();
+    const rows = await this.prisma.$queryRaw<{ storageKey: string }[]>`
+      SELECT storage_key AS "storageKey" FROM swipe_flashes WHERE storage_key = ANY(${keys}::text[])
+      UNION
+      SELECT storage_key AS "storageKey" FROM swipe_held_cases WHERE storage_key = ANY(${keys}::text[])`;
+    return new Set(rows.map((row) => row.storageKey));
   }
 
   // ---- The transition under the lock -------------------------------------------------------------

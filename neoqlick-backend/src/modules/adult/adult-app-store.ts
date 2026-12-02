@@ -101,4 +101,9 @@ export interface AdultAppStore {
   newestPendingAt(): Promise<Date | null>;
   /** What waits for the team in this app, for the one digest: [label, count] rows. */
   digestCounts(): Promise<Array<[label: string, count: number]>>;
+  /**
+   * Optional hook running FIRST inside the account deletion transaction (architecture 6.2.1.11,
+   * O1): detaches serious cases before the user cascade deletes them.
+   */
+  beforeAccountDeletion?(db: Db, userId: string, now: Date): Promise<void>;
 }

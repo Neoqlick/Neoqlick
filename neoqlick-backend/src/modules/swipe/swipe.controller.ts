@@ -84,7 +84,9 @@ import {
   type PublishFlashInput,
 } from './swipe-flash.schemas.js';
 import { SocialFeatureGate } from './swipe-social.gate.js';
+import { SwipeNoticesService } from './swipe-notices.service.js';
 import { SwipePushService } from './swipe-push.service.js';
+import { createAppealSchema, type CreateAppealInput } from './swipe-social-ops.schemas.js';
 import { SwipeSocialService, type SocialStatus } from './swipe-social.service.js';
 import {
   SwipeService,
@@ -145,6 +147,7 @@ export class SwipeController {
     private readonly flashes: SwipeFlashService,
     private readonly flashLife: SwipeFlashLifeService,
     private readonly flashViews: SwipeFlashViewService,
+    private readonly notices: SwipeNoticesService,
   ) {}
 
   /** The VAPID key this browser subscribes with; null while notifications are off. */
@@ -406,14 +409,14 @@ export class SwipeController {
     return this.flashLife.delete(user.id, params.id);
   }
 
-  /** Moves a photo into (`album: true`) or out of the private album. */
+  /** Moves a photo into/out of the private album and/or toggles its highlight flag (decision 39). */
   @Patch('photos/:id')
   movePhoto(
     @CurrentUser() user: AuthUser,
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: photoUpdateSchema }) body: PhotoUpdateInput,
   ): Promise<MyPhotoView> {
-    return this.swipe.movePhoto(user.id, params.id, body.album);
+    return this.swipe.movePhoto(user.id, params.id, body);
   }
 
   @Delete('photos/:id')
@@ -563,6 +566,26 @@ export class SwipeController {
       throw new NotFoundException();
     }
     return this.swipe.report(user.id, body);
+  }
+
+  /**
+   * My moderation notices (DSA statement of reasons, 6.2.1.8). Never off and skips entry gate
+   * so suspended members and people on old terms can always read and appeal decisions.
+   */
+  @Get('notices')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  myNotices(@CurrentUser() user: AuthUser) {
+    return this.notices.myNotices(user.id);
+  }
+
+  /** One appeal per moderation notice within 6 months (never off, works while suspended). */
+  @Post('appeals')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  createAppeal(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: createAppealSchema }) body: CreateAppealInput,
+  ) {
+    return this.notices.createAppeal(user.id, body);
   }
 }
 

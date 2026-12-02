@@ -175,8 +175,10 @@ export async function recomputeSpotsLive(
 export async function deleteUserRecomputingRatings(
   prisma: Pick<PrismaService, '$transaction'>,
   id: string,
+  beforeDelete?: (tx: Prisma.TransactionClient) => Promise<void>,
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
+    if (beforeDelete) await beforeDelete(tx);
     const reviewed = await tx.cruisingReview.findMany({
       where: { userId: id },
       select: { spotId: true },

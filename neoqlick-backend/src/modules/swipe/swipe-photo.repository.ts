@@ -42,6 +42,8 @@ export interface Settled {
   storageKeys: string[];
   /** The photo became REJECTED in this transaction (its owner is told). */
   rejected: boolean;
+  /** The perceptual hash added to `SwipeBlockedHash`, if any (so an accepted appeal can unblock it). */
+  blockedHash: string | null;
 }
 
 /** What the team's decision does to the photo of a case. */
@@ -63,7 +65,10 @@ export type UploadResult =
   | { kind: 'image' };
 
 export type MoveResult =
-  { kind: 'done'; photo: SwipePhoto } | { kind: 'gone' } | { kind: 'full'; limit: number };
+  | { kind: 'done'; photo: SwipePhoto }
+  | { kind: 'gone' }
+  | { kind: 'full'; limit: number; inAlbum: boolean }
+  | { kind: 'highlight-not-allowed' };
 
 export type DeleteResult = { kind: 'gone' } | { kind: 'kept' } | { kind: 'deleted'; key: string };
 
@@ -299,7 +304,7 @@ async function settle(
   byId: string,
   now: Date,
 ): Promise<Settled> {
-  const settled: Settled = { storageKeys: [], rejected: false };
+  const settled: Settled = { storageKeys: [], rejected: false, blockedHash: null };
   if (!photo) return settled;
   if (outcome.kind === 'restore') {
     await restore(tx, photo, settled, outcome);
@@ -321,6 +326,7 @@ async function settle(
         create: { hash: photo.hash, reason: blockReason },
         update: {},
       });
+      settled.blockedHash = photo.hash;
     }
   }
   await holdGroup(tx, photo, {
@@ -486,23 +492,42 @@ export class SwipePhotoRepository {
     return result;
   }
 
-  /** Moves one of the owner's photos into or out of the album (the room is counted under the lock). */
-  movePhoto(ownerId: string, photoId: string, inAlbum: boolean): Promise<MoveResult> {
+  /**
+   * Moves one of the owner's photos into/out of the album and/or toggles its highlight flag
+   * (Destacada, decision 39: only a LIVE album photo may be highlighted; leaving the album clears
+   * `highlight`).
+   */
+  movePhoto(
+    ownerId: string,
+    photoId: string,
+    input: { album?: boolean; highlight?: boolean },
+  ): Promise<MoveResult> {
     return this.prisma.$transaction(async (tx): Promise<MoveResult> => {
       if (!(await lockOwner(tx, ownerId))) return { kind: 'gone' };
       const photo = await lockPhoto(tx, photoId, ownerId);
       if (!photo || photo.deletedAt) return { kind: 'gone' };
-      if (photo.inAlbum === inAlbum) return { kind: 'done', photo };
-      if (photo.status === 'PENDING' || photo.status === 'LIVE') {
-        const limit = inAlbum ? MAX_ALBUM_PHOTOS : MAX_PHOTOS;
+      const nextAlbum = input.album ?? photo.inAlbum;
+      if (nextAlbum !== photo.inAlbum && (photo.status === 'PENDING' || photo.status === 'LIVE')) {
+        const limit = nextAlbum ? MAX_ALBUM_PHOTOS : MAX_PHOTOS;
         const active = await tx.swipePhoto.count({
-          where: { ownerId, inAlbum, status: { in: ['PENDING', 'LIVE'] } },
+          where: { ownerId, inAlbum: nextAlbum, status: { in: ['PENDING', 'LIVE'] } },
         });
-        if (active >= limit) return { kind: 'full', limit };
+        if (active >= limit) return { kind: 'full', limit, inAlbum: nextAlbum };
+      }
+      const nextHighlight =
+        input.highlight !== undefined ? input.highlight : nextAlbum ? photo.highlight : false;
+      if (nextHighlight && (!nextAlbum || photo.status !== 'LIVE')) {
+        return { kind: 'highlight-not-allowed' };
+      }
+      if (nextAlbum === photo.inAlbum && nextHighlight === photo.highlight) {
+        return { kind: 'done', photo };
       }
       return {
         kind: 'done',
-        photo: await tx.swipePhoto.update({ where: { id: photoId }, data: { inAlbum } }),
+        photo: await tx.swipePhoto.update({
+          where: { id: photoId },
+          data: { inAlbum: nextAlbum, highlight: nextHighlight },
+        }),
       };
     });
   }
@@ -771,7 +796,7 @@ export class SwipePhotoRepository {
     now: Date,
   ): Promise<Settled | null> {
     return this.underLock<Settled | null>(photoId, null, async (tx, photo) => {
-      const settled: Settled = { storageKeys: [], rejected: false };
+      const settled: Settled = { storageKeys: [], rejected: false, blockedHash: null };
       const block = blockReason ?? (await graveReason(tx, photo.id));
       const key = await rejectRow(tx, photo, reason, byId, now);
       if (key) {
@@ -784,6 +809,7 @@ export class SwipePhotoRepository {
           create: { hash: photo.hash, reason: block },
           update: {},
         });
+        settled.blockedHash = photo.hash;
       }
       await holdGroup(tx, photo, { self: false, hideCopies: block !== null, removedAt: now });
       return settled;

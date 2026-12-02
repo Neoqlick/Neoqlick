@@ -23,8 +23,10 @@ import type {
   ProfileSuspension,
 } from '../adult/adult-app-store.js';
 import { activeWhere } from '../adult/adult.repository.js';
+import { isSeriousCategory } from '../adult/adult.rules.js';
 import { lockAccounts, lockPair } from '../adult/pair-lock.js';
 import { isSuspended } from './swipe-allowed.js';
+import { detachAccountCases } from './swipe-held-cases.repository.js';
 import type { PersonFacts } from './swipe-people.rules.js';
 import {
   countsAsVote,
@@ -184,12 +186,21 @@ export class SwipeRepository implements AdultAppStore {
    * Swipe's own suspension starts: the profile is written and the person's availability ends in
    * the same transaction (Now, 6.2.1.4). One the team hid is left as it is.
    */
-  suspendProfile(userId: string, data: Prisma.SwipeProfileUpdateInput): Promise<void> {
+  /**
+   * Suspends a Swipe profile, deletes any live Now availability (unless hidden by team), and hides
+   * or holds the owner's Flashes in strict 6.2.1.5 lock order (users -> profile -> flashes by id).
+   */
+  suspendProfile(
+    userId: string,
+    data: Prisma.SwipeProfileUpdateInput & { suspensionCategory?: string | null },
+    now = new Date(),
+  ): Promise<void> {
     return this.prisma.$transaction(async (tx) => {
       // The account first, as every transaction of 6.2.1.5: its deletion takes the same rows.
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR KEY SHARE`;
       await tx.swipeProfile.update({ where: { userId }, data });
       await tx.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
+      await applyFlashSuspension(tx, userId, data.suspensionCategory ?? null, now);
     });
   }
 
@@ -395,49 +406,56 @@ export class SwipeRepository implements AdultAppStore {
       select: { id: true, isActive: true },
     });
     const ownerId = found?.id ?? NO_ACCOUNT;
-    const [profile, verification, blocked, shared, match, votes, photos] = await Promise.all([
-      this.prisma.swipeProfile.findUnique({
-        where: { userId: ownerId },
-        select: { ...cardProfileSelect, suspendedAt: true, suspendedUntil: true },
-      }),
-      this.prisma.adultVerification.findUnique({
-        where: { userId: ownerId },
-        select: { status: true },
-      }),
-      this.isBlockedEitherWay(viewerId, ownerId),
-      this.prisma.adultSuspension.count({ where: { userId: ownerId, ...activeWhere(now) } }),
-      this.findPairMatch(viewerId, ownerId),
-      this.prisma.swipePersonVote.findMany({
-        where: {
-          OR: [
-            { voterId: viewerId, ownerId },
-            {
-              voterId: ownerId,
-              ownerId: viewerId,
-              OR: [
-                { reportedAt: { not: null } },
-                { superLike: true },
-                { matchedAt: { not: null } },
-              ],
-            },
-          ],
-        },
-        select: {
-          voterId: true,
-          like: true,
-          returnsAt: true,
-          reportedAt: true,
-          matchedAt: true,
-          superLike: true,
-        },
-      }),
-      this.prisma.swipePhoto.findMany({
-        where: { ownerId, status: 'LIVE', inAlbum: false, deletedAt: null },
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        take: CARD_PHOTOS,
-        select: { id: true, ref: true, width: true, height: true },
-      }),
-    ]);
+    const [profile, verification, blocked, shared, match, votes, photos, highlights] =
+      await Promise.all([
+        this.prisma.swipeProfile.findUnique({
+          where: { userId: ownerId },
+          select: { ...cardProfileSelect, suspendedAt: true, suspendedUntil: true },
+        }),
+        this.prisma.adultVerification.findUnique({
+          where: { userId: ownerId },
+          select: { status: true },
+        }),
+        this.isBlockedEitherWay(viewerId, ownerId),
+        this.prisma.adultSuspension.count({ where: { userId: ownerId, ...activeWhere(now) } }),
+        this.findPairMatch(viewerId, ownerId),
+        this.prisma.swipePersonVote.findMany({
+          where: {
+            OR: [
+              { voterId: viewerId, ownerId },
+              {
+                voterId: ownerId,
+                ownerId: viewerId,
+                OR: [
+                  { reportedAt: { not: null } },
+                  { superLike: true },
+                  { matchedAt: { not: null } },
+                ],
+              },
+            ],
+          },
+          select: {
+            voterId: true,
+            like: true,
+            returnsAt: true,
+            reportedAt: true,
+            matchedAt: true,
+            superLike: true,
+          },
+        }),
+        this.prisma.swipePhoto.findMany({
+          where: { ownerId, status: 'LIVE', inAlbum: false, deletedAt: null },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          take: CARD_PHOTOS,
+          select: { id: true, ref: true, width: true, height: true },
+        }),
+        this.prisma.swipePhoto.findMany({
+          where: { ownerId, status: 'LIVE', inAlbum: true, highlight: true, deletedAt: null },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          take: CARD_PHOTOS,
+          select: { id: true, ref: true, width: true, height: true },
+        }),
+      ]);
     const mine = votes.find((vote) => vote.voterId === viewerId) ?? null;
     const theirs = votes.find((vote) => vote.voterId === ownerId) ?? null;
     return {
@@ -465,6 +483,7 @@ export class SwipeRepository implements AdultAppStore {
         : null,
       matched: votes.some((vote) => vote.matchedAt !== null),
       photos,
+      highlights,
     };
   }
 
@@ -1058,6 +1077,8 @@ export class SwipeRepository implements AdultAppStore {
   }
 
   async setSuspension(db: Db, userId: string, suspension: ProfileSuspension): Promise<void> {
+    // Lock account row first (6.2.1.5) before updating profile and locking Flashes.
+    await db.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR KEY SHARE`;
     await db.swipeProfile.update({
       where: { userId },
       data: {
@@ -1067,9 +1088,14 @@ export class SwipeRepository implements AdultAppStore {
         suspensionCategory: suspension.category,
       },
     });
-    // A suspension, shared or Swipe's, ends the availability with it, in the same transaction;
-    // lifting it restores nothing. One the team hid is left as it is (6.2.1.4).
+    // A suspension, shared or Swipe's, ends the availability with it, and hides/holds Flashes in
+    // the same transaction; lifting it restores nothing (6.2.1.2 & 6.2.1.4).
     await db.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
+    await applyFlashSuspension(db, userId, suspension.category, suspension.at);
+  }
+
+  beforeAccountDeletion(db: Db, userId: string, now: Date): Promise<void> {
+    return detachAccountCases(db, userId, now);
   }
 
   async clearSuspensionAt(db: Db, userId: string, at: Date): Promise<void> {
@@ -1187,6 +1213,10 @@ export class SwipeRepository implements AdultAppStore {
     return [
       ['Reports', overview.openReports],
       ['Removal requests', overview.openTakedowns],
+      ['Hidden Flashes', overview.hiddenFlashes],
+      ['Held Flashes', overview.heldFlashes],
+      ['Appeals', overview.openAppeals],
+      ['Held cases', overview.openHeldCases],
     ];
   }
 
@@ -1331,7 +1361,7 @@ export class SwipeRepository implements AdultAppStore {
 
   /** When the newest thing waiting for the team arrived (null: nothing waiting). */
   async newestPendingAt(): Promise<Date | null> {
-    const [report, takedown] = await Promise.all([
+    const [report, takedown, flash, appeal, heldCase] = await Promise.all([
       this.prisma.swipeReport.findFirst({
         where: { status: 'OPEN' },
         orderBy: { createdAt: 'desc' },
@@ -1342,8 +1372,29 @@ export class SwipeRepository implements AdultAppStore {
         orderBy: { createdAt: 'desc' },
         select: { createdAt: true },
       }),
+      this.prisma.swipeFlash.findFirst({
+        where: { status: { in: ['HIDDEN', 'HELD'] } },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      }),
+      this.prisma.swipeAppeal.findFirst({
+        where: { status: 'OPEN' },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      }),
+      this.prisma.swipeHeldCase.findFirst({
+        where: { decidedAt: null },
+        orderBy: { openedAt: 'desc' },
+        select: { openedAt: true },
+      }),
     ]);
-    const times = [report?.createdAt, takedown?.createdAt].filter((time): time is Date => !!time);
+    const times = [
+      report?.createdAt,
+      takedown?.createdAt,
+      flash?.createdAt,
+      appeal?.createdAt,
+      heldCase?.openedAt,
+    ].filter((time): time is Date => !!time);
     return times.length ? new Date(Math.max(...times.map((time) => time.getTime()))) : null;
   }
 
@@ -1389,6 +1440,10 @@ export class SwipeRepository implements AdultAppStore {
       openReports,
       openTakedowns,
       matches,
+      hiddenFlashes,
+      heldFlashes,
+      openAppeals,
+      openHeldCases,
     ] = await Promise.all([
       this.prisma.swipeProfile.count(),
       // The account's verification (architecture 4.16): Swipe members who may upload…
@@ -1401,6 +1456,10 @@ export class SwipeRepository implements AdultAppStore {
       this.prisma.swipeReport.count({ where: { status: 'OPEN' } }),
       this.prisma.swipeTakedown.count({ where: { status: 'OPEN' } }),
       this.prisma.swipeMatch.count(),
+      this.prisma.swipeFlash.count({ where: { status: 'HIDDEN' } }),
+      this.prisma.swipeFlash.count({ where: { status: 'HELD' } }),
+      this.prisma.swipeAppeal.count({ where: { status: 'OPEN' } }),
+      this.prisma.swipeHeldCase.count({ where: { decidedAt: null } }),
     ]);
     const suspended = await this.prisma.swipeProfile.count({
       where: {
@@ -1419,6 +1478,52 @@ export class SwipeRepository implements AdultAppStore {
       openTakedowns,
       matches,
       suspended,
+      hiddenFlashes,
+      heldFlashes,
+      openAppeals,
+      openHeldCases,
     };
   }
+}
+
+/**
+ * Applies a suspension's effect on the owner's Flashes inside the suspension's transaction
+ * (architecture 6.2.1.2 & 6.2.1.4): locks owner Flashes in ascending id order; serious categories
+ * (MINOR, NON_CONSENSUAL, ILLEGAL) move all Flashes that still have a file (`LIVE`, `HIDDEN`,
+ * `EXPIRED`) to `HELD` (`fileKeepUntil: null`); non-serious categories hide `LIVE` Flashes with
+ * `hiddenCause = 'SUSPENSION'`.
+ */
+async function applyFlashSuspension(
+  db: Db,
+  userId: string,
+  category: string | null,
+  now: Date,
+): Promise<void> {
+  await db.$queryRaw`SELECT id FROM swipe_flashes WHERE owner_id = ${userId}::uuid ORDER BY id FOR UPDATE`;
+  if (category && isSeriousCategory(category)) {
+    await db.swipeFlash.updateMany({
+      where: {
+        ownerId: userId,
+        storageKey: { not: null },
+        status: { in: ['LIVE', 'HIDDEN', 'EXPIRED'] },
+      },
+      data: {
+        status: 'HELD',
+        hiddenCause: 'SUSPENSION',
+        fileKeepUntil: null,
+      },
+    });
+    return;
+  }
+  await db.swipeFlash.updateMany({
+    where: {
+      ownerId: userId,
+      status: 'LIVE',
+      expiresAt: { gt: now },
+    },
+    data: {
+      status: 'HIDDEN',
+      hiddenCause: 'SUSPENSION',
+    },
+  });
 }

@@ -45,8 +45,13 @@ function build() {
   const db = {
     tx: true,
     $executeRaw: vi.fn().mockResolvedValue(1),
-    // The two accounts' rows, locked after the pair (FOR KEY SHARE).
-    $queryRaw: vi.fn().mockResolvedValue([{ id: 'a' }, { id: 'b' }]),
+    // The locked accounts' rows, locked after the pair (FOR KEY SHARE).
+    $queryRaw: vi.fn().mockImplementation((_strings: unknown, a?: unknown, b?: unknown) => {
+      if (typeof a === 'string' && typeof b === 'string') {
+        return Promise.resolve(a === b ? [{ id: a }] : [{ id: a }, { id: b }]);
+      }
+      return Promise.resolve([{ id: 'a' }, { id: 'b' }]);
+    }),
   };
   const repository = {
     transaction: vi.fn().mockImplementation((work: (db: unknown) => unknown) => work(db)),
