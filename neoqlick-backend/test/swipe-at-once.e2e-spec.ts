@@ -527,7 +527,14 @@ describe('Swipe: photos published at once (e2e)', () => {
 
     it('the digest counts reports and requests, not photos, and a new PENDING photo is no news', async () => {
       const counts = await h.repository.digestCounts();
-      expect(counts.map(([label]) => label)).toEqual(['Reports', 'Removal requests']);
+      expect(counts.map(([label]) => label)).toEqual([
+        'Reports',
+        'Removal requests',
+        'Hidden Flashes',
+        'Held Flashes',
+        'Appeals',
+        'Held cases',
+      ]);
       const before = await h.repository.newestPendingAt();
       const owner = await h.member('dg');
       await h.mk(owner.id, { status: 'PENDING' });

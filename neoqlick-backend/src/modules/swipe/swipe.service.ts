@@ -1587,25 +1587,25 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     );
     if (!done) throw new NotFoundException('Photo not found');
     await this.dropFiles(done.storageKeys);
-    this.tellRejected(photo.ownerId, done.rejected, reason, now, block ? photo.hash : null);
+    await this.tellRejected(photo.ownerId, done.rejected, reason, now, done.blockedHash);
     await this.activity.record(actor, {
       action: 'swipe.photo_rejected',
       targetId: photo.id,
       targetLabel: photo.ref,
-      details: { reason, blocked: block },
+      details: { reason, blocked: done.blockedHash !== null },
     });
   }
 
   /** The owner is told why (EU Digital Services Act, statement of reasons), once: when it was this decision that rejected it. */
-  private tellRejected(
+  private async tellRejected(
     ownerId: string,
     was: boolean,
     reason: string,
     now: Date,
     blockedHash: string | null = null,
-  ): void {
+  ): Promise<void> {
     if (!was) return;
-    void (async () => {
+    try {
       // O10: notices & appeals cover photo removals once Flash first leaves OFF.
       if ((await this.social.stageOf('FLASH')) !== 'OFF') {
         await this.notices.recordNotice(
@@ -1623,7 +1623,9 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         return;
       }
       await this.notifyUser(ownerId, 'photo-rejected', reason, now);
-    })();
+    } catch (error) {
+      this.logger.error(`Could not notify owner of photo removal: ${String(error)}`);
+    }
   }
 
   /** Takes a live photo down for now: only the team brings it back (it can be published again). */
@@ -1792,13 +1794,21 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
   /** What a decision left to do after its commit: the files, and the owner's notice. */
   private async settle(
-    done: { storageKeys: string[]; rejected: boolean } | null,
+    done: { storageKeys: string[]; rejected: boolean; blockedHash: string | null } | null,
     missing: string,
     notice?: { ownerId: string; reason: string; now: Date },
   ): Promise<void> {
     if (!done) throw new NotFoundException(missing);
     await this.dropFiles(done.storageKeys);
-    if (notice) this.tellRejected(notice.ownerId, done.rejected, notice.reason, notice.now);
+    if (notice) {
+      await this.tellRejected(
+        notice.ownerId,
+        done.rejected,
+        notice.reason,
+        notice.now,
+        done.blockedHash,
+      );
+    }
   }
 
   async actOnReport(

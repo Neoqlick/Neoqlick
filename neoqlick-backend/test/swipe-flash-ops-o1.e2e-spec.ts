@@ -3,6 +3,7 @@ import request from 'supertest';
 import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Role } from '../src/generated/prisma/client.js';
+import { PasswordService } from '../src/modules/auth/password.service.js';
 import { SwipeFlashLifeService } from '../src/modules/swipe/swipe-flash-life.service.js';
 import { bootFlash, type FlashHarness, type Person } from './flash-harness.js';
 
@@ -291,5 +292,47 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & O1 held cas
       .get(`/v1/admin/swipe/held-cases/${held.id}/file`)
       .set(admin.auth)
       .expect(404);
+  });
+
+  it('nulls reporterId on Flash reports when reporter deletes their account (O12) and detaches O1 via DELETE /auth/me', async () => {
+    const author = await h.member();
+    const reporter = await h.member();
+    const passwordHash = await h.app.get(PasswordService).hash('Password123!');
+    await h.prisma.user.updateMany({
+      where: { id: { in: [author.id, reporter.id] } },
+      data: { passwordHash },
+    });
+    const flash = await h.flash(author);
+    await h.serve(reporter, flash.id);
+
+    await request(h.server())
+      .post('/v1/swipe/reports')
+      .set(reporter.auth)
+      .send({ flashId: flash.id, reason: 'MINOR' })
+      .expect(204);
+
+    // Reporter deletes their own account -> report stays with reporterId = null and NO held case
+    await request(h.server())
+      .delete('/v1/auth/me')
+      .set(reporter.auth)
+      .send({ password: 'Password123!' })
+      .expect(204);
+
+    const remainingReport = await h.prisma.swipeReport.findFirstOrThrow({
+      where: { flashId: flash.id },
+    });
+    expect(remainingReport.reporterId).toBeNull();
+    expect(await h.prisma.swipeHeldCase.count({ where: { flashRef: flash.ref } })).toBe(0);
+
+    // Now author deletes their own account via DELETE /auth/me -> O1 detaches SwipeHeldCase!
+    await request(h.server())
+      .delete('/v1/auth/me')
+      .set(author.auth)
+      .send({ password: 'Password123!' })
+      .expect(204);
+
+    const held = await h.prisma.swipeHeldCase.findFirst({ where: { flashRef: flash.ref } });
+    expect(held).not.toBeNull();
+    expect(held?.storageKey).not.toBeNull();
   });
 });

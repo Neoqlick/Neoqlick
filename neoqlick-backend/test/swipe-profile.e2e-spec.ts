@@ -111,6 +111,7 @@ describe('Swipe: a person page (e2e)', () => {
     'canVote',
     'country',
     'gender',
+    'highlights',
     'interests',
     'lovesYou',
     'matchId',

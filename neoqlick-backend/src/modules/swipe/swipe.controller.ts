@@ -580,7 +580,7 @@ export class SwipeController {
 
   /** One appeal per moderation notice within 6 months (never off, works while suspended). */
   @Post('appeals')
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   createAppeal(
     @CurrentUser() user: AuthUser,
     @Body({ schema: createAppealSchema }) body: CreateAppealInput,
