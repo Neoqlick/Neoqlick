@@ -40,6 +40,13 @@ type SwipeChatProps = {
   }) => Promise<{ ok: boolean }>;
 };
 
+type PendingMessage = {
+  id: string;
+  text: string;
+  createdAt: string;
+  status: 'sending' | 'failed';
+};
+
 /** A text chat between two matches. New messages arrive by asking every few seconds. */
 export function SwipeChat({
   locale,
@@ -59,19 +66,24 @@ export function SwipeChat({
   const tv = useTranslations('Swipe');
   const router = useRouter();
   const [messages, setMessages] = useState(initial);
+  const [optimistic, setOptimistic] = useState<PendingMessage[]>([]);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const [menu, setMenu] = useState<'none' | 'end' | 'report'>('none');
   const [pending, startTransition] = useTransition();
   const list = useRef<HTMLOListElement>(null);
-  const last = messages.at(-1)?.createdAt;
+  const lastRef = useRef<string | undefined>(initial.at(-1)?.createdAt);
+
+  useEffect(() => {
+    lastRef.current = messages.at(-1)?.createdAt;
+  }, [messages]);
 
   useEffect(() => {
     if (gone) return undefined;
     const timer = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      void loadAction(matchId, last).then((result) => {
+      void loadAction(matchId, lastRef.current).then((result) => {
         if (result.ok) {
           if (result.items.length > 0)
             setMessages((current) => mergeMessages(current, result.items));
@@ -81,30 +93,59 @@ export function SwipeChat({
       });
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [loadAction, matchId, last, gone]);
+  }, [loadAction, matchId, gone]);
 
   useEffect(() => {
     list.current?.lastElementChild?.scrollIntoView({ block: 'end' });
-  }, [messages.length]);
+  }, [messages.length, optimistic.length]);
+
+  function deliver(tempId: string, clean: string) {
+    startTransition(async () => {
+      try {
+        const result = await sendAction(matchId, clean);
+        if (result.ok) {
+          setError(null);
+          setOptimistic((current) => current.filter((item) => item.id !== tempId));
+          setMessages((current) => mergeMessages(current, [result.message]));
+        } else if (result.contactBlocked) {
+          setOptimistic((current) => current.filter((item) => item.id !== tempId));
+          setText((current) => (current ? current : clean));
+          setError(t('contactBlocked', { count: SAFE_CHAT_MESSAGES }));
+        } else {
+          setOptimistic((current) =>
+            current.map((item) => (item.id === tempId ? { ...item, status: 'failed' } : item)),
+          );
+          setError(t('sendError'));
+        }
+      } catch {
+        setOptimistic((current) =>
+          current.map((item) => (item.id === tempId ? { ...item, status: 'failed' } : item)),
+        );
+        setError(t('sendError'));
+      }
+    });
+  }
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
     const clean = text.trim();
     if (!clean) return;
-    startTransition(async () => {
-      const result = await sendAction(matchId, clean);
-      if (result.ok) {
-        setText('');
-        setError(null);
-        setMessages((current) => mergeMessages(current, [result.message]));
-      } else {
-        setError(
-          result.contactBlocked
-            ? t('contactBlocked', { count: SAFE_CHAT_MESSAGES })
-            : t('sendError'),
-        );
-      }
-    });
+    const tempId = `pending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setText('');
+    setError(null);
+    setOptimistic((current) => [
+      ...current,
+      { id: tempId, text: clean, createdAt: new Date().toISOString(), status: 'sending' },
+    ]);
+    deliver(tempId, clean);
+  }
+
+  function retryPending(item: PendingMessage) {
+    setError(null);
+    setOptimistic((current) =>
+      current.map((one) => (one.id === item.id ? { ...one, status: 'sending' } : one)),
+    );
+    deliver(item.id, item.text);
   }
 
   function finish(block: boolean) {
@@ -201,7 +242,9 @@ export function SwipeChat({
         </aside>
       ) : null}
       <ol ref={list} className={styles.messages} aria-live="polite">
-        {messages.length === 0 ? <li className={styles.hint}>{t('empty', { nickname })}</li> : null}
+        {messages.length === 0 && optimistic.length === 0 ? (
+          <li className={styles.hint}>{t('empty', { nickname })}</li>
+        ) : null}
         {messages.map((message) => (
           <li key={message.id} className={message.mine ? styles.mine : styles.theirs}>
             {message.flashReply ? (
@@ -211,6 +254,24 @@ export function SwipeChat({
             <time className={styles.time} dateTime={message.createdAt}>
               {time(message.createdAt)}
             </time>
+          </li>
+        ))}
+        {optimistic.map((item) => (
+          <li key={item.id} className={`${styles.mine} ${styles.pendingMessage}`}>
+            <span className={styles.bubble}>{item.text}</span>
+            <span className={styles.pendingMeta}>
+              {item.status === 'sending' ? (
+                t('sending')
+              ) : (
+                <button
+                  type="button"
+                  className={styles.retryBtn}
+                  onClick={() => retryPending(item)}
+                >
+                  {t('retry')}
+                </button>
+              )}
+            </span>
           </li>
         ))}
       </ol>
