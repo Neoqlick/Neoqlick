@@ -1030,8 +1030,14 @@ export class SwipeRepository implements AdultAppStore {
     if (rows.length < 2) return;
     const [first, second] = [rows[0]!.id, rows[1]!.id];
     await db.$executeRaw`DELETE FROM swipe_now_choices
-      WHERE (viewer_availability_id = ${first}::uuid AND target_availability_id = ${second}::uuid)
-         OR (viewer_availability_id = ${second}::uuid AND target_availability_id = ${first}::uuid)`;
+      WHERE (viewer_availability_id, target_availability_id) IN (
+        SELECT viewer_availability_id, target_availability_id
+        FROM swipe_now_choices
+        WHERE (viewer_availability_id = ${first}::uuid AND target_availability_id = ${second}::uuid)
+           OR (viewer_availability_id = ${second}::uuid AND target_availability_id = ${first}::uuid)
+        ORDER BY viewer_availability_id ASC, target_availability_id ASC
+        FOR UPDATE
+      )`;
   }
 
   /**

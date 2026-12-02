@@ -29,7 +29,7 @@ export const endNowAdminSchema = z.object({
   reason: z
     .string()
     .trim()
-    .max(500)
+    .max(300)
     .optional()
     .transform((value) => (value ? value : undefined)),
 });

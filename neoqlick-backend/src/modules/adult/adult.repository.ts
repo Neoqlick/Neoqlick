@@ -8,6 +8,7 @@ import type {
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { Db } from './adult-app-store.js';
+import { withDeadlockRetry } from './pair-lock.js';
 
 const personSelect = { id: true, name: true, email: true } as const;
 
@@ -30,7 +31,7 @@ export class AdultRepository {
 
   /** Runs `work` in one transaction; the app repositories take the `db` it is given. */
   transaction<T>(work: (db: Db) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(work, { timeout: 15_000 });
+    return withDeadlockRetry(() => this.prisma.$transaction(work, { timeout: 15_000 }));
   }
 
   // ---- Accounts ----------------------------------------------------------------------------------

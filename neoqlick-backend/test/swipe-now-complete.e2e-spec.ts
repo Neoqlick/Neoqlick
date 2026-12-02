@@ -230,6 +230,41 @@ describe('Swipe Now: interest, simultaneous match, reports & admin moderation (e
       where: { viewerAvailabilityId: { in: [availA, availB] } },
     });
     expect(remaining).toBe(0);
+
+    // Restart and verify blocking clears mutual Now choices between the pair.
+    const c = await makeMember();
+    const d = await makeMember();
+    const availC = await startNow(c);
+    const availD = await startNow(d);
+
+    await request(server())
+      .post(`/v1/swipe/now/${availD}/interest`)
+      .set(c.auth)
+      .send({ interested: false })
+      .expect(200);
+    await request(server())
+      .post(`/v1/swipe/now/${availC}/interest`)
+      .set(d.auth)
+      .send({ interested: false })
+      .expect(200);
+
+    expect(
+      await prisma.swipeNowChoice.count({
+        where: { viewerAvailabilityId: { in: [availC, availD] } },
+      }),
+    ).toBe(2);
+
+    await request(server())
+      .post('/v1/swipe/reports')
+      .set(c.auth)
+      .send({ availabilityId: availD, reason: 'HARASSMENT', block: true })
+      .expect(204);
+
+    expect(
+      await prisma.swipeNowChoice.count({
+        where: { viewerAvailabilityId: { in: [availC, availD] } },
+      }),
+    ).toBe(0);
   });
 
   it('excludes card-reported pairs from Now list and interest', async () => {

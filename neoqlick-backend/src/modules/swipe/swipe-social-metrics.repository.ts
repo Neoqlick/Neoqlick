@@ -167,7 +167,7 @@ export class SwipeSocialMetricsRepository {
     const snapshotCutoff = new Date(now.getTime() - NOW_SNAPSHOT_KEEP_MS);
     const yearCutoff = new Date(now.getTime() - MONTHS_12_MS);
 
-    const [days, appeals, notices, reports, snapshots, openLogs] = await Promise.all([
+    const [days, appeals, notices, reports, openLogs] = await Promise.all([
       this.prisma.swipeSocialDay.deleteMany({ where: { day: { lt: dayCutoff } } }),
       this.prisma.swipeAppeal.deleteMany({
         where: { status: { not: 'OPEN' }, reviewedAt: { lte: noticeCutoff } },
@@ -185,19 +185,20 @@ export class SwipeSocialMetricsRepository {
           reviewedAt: { lte: yearCutoff },
         },
       }),
-      this.prisma.swipeReport.updateMany({
-        where: {
-          about: 'NOW',
-          status: { not: 'OPEN' },
-          reviewedAt: { lte: snapshotCutoff },
-          nowSnapshot: { not: Prisma.DbNull },
-        },
-        data: { nowSnapshot: Prisma.DbNull },
-      }),
       this.prisma.activityLog.deleteMany({
         where: { action: 'swipe.flash_opened', createdAt: { lte: yearCutoff } },
       }),
     ]);
+
+    const snapshots = await this.prisma.swipeReport.updateMany({
+      where: {
+        about: 'NOW',
+        status: { not: 'OPEN' },
+        reviewedAt: { lte: snapshotCutoff },
+        nowSnapshot: { not: Prisma.DbNull },
+      },
+      data: { nowSnapshot: Prisma.DbNull },
+    });
 
     return {
       socialDays: days.count,
