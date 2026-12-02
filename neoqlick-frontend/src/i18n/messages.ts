@@ -20,7 +20,6 @@ export const CRUISING_NAMESPACES = [
   'AppSwitcher',
   'AppMenu',
   'LocaleSwitcher',
-  'Theme',
   'Login',
   'TwoFactorLogin',
   'Register',

@@ -115,6 +115,6 @@ Puoi scaricare i tuoi dati ed eliminare il tuo account da «Il mio account». Pu
 
 ## Cookie
 
-Solo cookie tecnici: \`NEXT_LOCALE\` (lingua) e \`cq_at\` / \`cq_rt\` (sessione avviata), più \`neoqlick_theme\` se scegli il tema chiaro o scuro (solo quella scelta, per un anno). Nessuna pubblicità. Per riaprire la mappa dove l’hai lasciata, la memoria di sessione del tuo browser conserva una voce, \`neoqlick.cruising.map-view\`: l’ultima vista della mappa (centro e zoom), solo per questa scheda. Non è mai la posizione del tuo dispositivo, non ci viene mai inviata e sparisce quando chiudi la scheda.`,
+Solo cookie tecnici: \`NEXT_LOCALE\` (lingua) e \`cq_at\` / \`cq_rt\` (sessione avviata). Nessuna pubblicità. Per riaprire la mappa dove l’hai lasciata, la memoria di sessione del tuo browser conserva una voce, \`neoqlick.cruising.map-view\`: l’ultima vista della mappa (centro e zoom), solo per questa scheda. Non è mai la posizione del tuo dispositivo, non ci viene mai inviata e sparisce quando chiudi la scheda.`,
   },
 };

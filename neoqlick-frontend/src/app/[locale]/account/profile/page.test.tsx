@@ -21,7 +21,6 @@ vi.mock('@/components/account/YourProfiles', () => ({
   YourProfilesSection: ({ apps }: { apps: unknown[] }) => <p>profiles:{apps.length}</p>,
 }));
 vi.mock('@/components/app/PageHeader', () => ({ PageHeader: () => null }));
-vi.mock('@/components/layout/ThemeChoice', () => ({ ThemeChoice: () => null }));
 
 import AccountProfilePage from './page';
 

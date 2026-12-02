@@ -145,14 +145,6 @@
     "en": "English",
     "es": "Español"
   },
-  "Theme": {
-    "label": "Thème",
-    "system": "Système",
-    "light": "Clair",
-    "dark": "Sombre",
-    "title": "Apparence",
-    "body": "Choisissez l’apparence de Neoqlick. « Système » suit votre appareil. Le choix est conservé dans ce navigateur, pour ce site."
-  },
   "Login": {
     "metaTitle": "Se connecter",
     "metaDescription": "Connectez-vous à votre compte Neoqlick.",

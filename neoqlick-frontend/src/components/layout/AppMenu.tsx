@@ -17,7 +17,6 @@ import { webappUrl } from '@/lib/webapp-seo';
 import { switcherApps, type Webapp } from '@/lib/webapps';
 import { AppMenuDrawer, AppMenuLink } from './AppMenuDrawer';
 import { LocaleSwitcher } from './LocaleSwitcher';
-import { ThemeChoice } from './ThemeChoice';
 import styles from './AppMenu.module.css';
 
 /** Each app's own message namespace (its brand and its "Sign out"). */
@@ -191,7 +190,6 @@ export async function AppMenu({ app, locale, config, user, verified, locales }: 
           </ul>
         ) : null}
         <LocaleSwitcher variant="inline" locales={locales} />
-        <ThemeChoice locale={locale} />
         {/* Signed out, signing in and up is on the card at the top. */}
         {user ? (
           <form action={logoutAction}>
