@@ -100,6 +100,7 @@ export async function reportAction(
   return run(locale, formData, () =>
     actOnSwipeReport(reportId, {
       removePhoto: formData.get('removePhoto') === 'on',
+      removeFlash: formData.get('removeFlash') === 'on',
       blockImage: formData.get('blockImage') === 'on',
       suspend: suspension(formData),
     }),
@@ -243,7 +244,7 @@ export async function heldCaseAction(
   }
   return run(locale, formData, () =>
     decideAdminHeldCase(caseId, {
-      decision: decision === 'REMOVED' ? 'REMOVED' : 'NO_ACTION',
+      decision: decision === 'REMOVE' ? 'REMOVE' : 'NO_ACTION',
       blockImage: formData.get('blockImage') === 'on',
     }),
   );

@@ -242,7 +242,7 @@ export type AdminReport = {
   reviewedAt: string | null;
   reviewedBy: { id: string; name: string } | null;
   confirmedAt?: string | null;
-  authoritiesAt?: string | null;
+  authorityNotifiedAt?: string | null;
   photo: { id: string; ref: string; status: PhotoStatus; deletedAt?: string | null } | null;
   flash?: {
     id: string;
@@ -253,8 +253,7 @@ export type AdminReport = {
   /** Other people's photos of the same image, for the team to look at (absent from an old API). */
   copies?: AdminPhotoCopy[];
   /** `null` once the reporter's account is deleted (architecture O12). */
-  reporter: (Person & { nickname: string | null }) | null;
-  reporterRecord?: { dismissed: number; decided: number } | null;
+  reporter: (Person & { nickname: string | null; dismissed?: number; decided?: number }) | null;
   reported: Person & {
     nickname: string | null;
     suspended: boolean;
@@ -581,7 +580,12 @@ export function dismissSwipeReport(id: string) {
 
 export function actOnSwipeReport(
   id: string,
-  input: { removePhoto: boolean; blockImage: boolean; suspend: SwipeSuspension | null },
+  input: {
+    removePhoto: boolean;
+    removeFlash?: boolean;
+    blockImage: boolean;
+    suspend: SwipeSuspension | null;
+  },
 ) {
   return apiFetch<void>(`/admin/swipe/reports/${encodeURIComponent(id)}/action`, {
     method: 'POST',

@@ -43,6 +43,7 @@ export default async function SwipeFlashPage({
 
   const onSwipeHost = (await requestWebapp()) === 'swipe';
   const backHref = onSwipeHost ? `/${locale}/deck` : `/${locale}/swipe/deck`;
+  const fileBaseHref = onSwipeHost ? `/${locale}/flash-file` : `/${locale}/swipe/flash-file`;
 
   let flash: ClosedFlash | null = null;
   if (UUID.test(id)) {
@@ -60,5 +61,20 @@ export default async function SwipeFlashPage({
     matchId = matches.find((m) => m.partner.nickname === flash?.nickname)?.id ?? null;
   }
 
-  return <FlashViewer locale={locale} flash={flash} matchId={matchId} backHref={backHref} />;
+  const chatHref = matchId
+    ? onSwipeHost
+      ? `/${locale}/matches/${matchId}`
+      : `/${locale}/swipe/matches/${matchId}`
+    : null;
+
+  return (
+    <FlashViewer
+      locale={locale}
+      flash={flash}
+      matchId={matchId}
+      backHref={backHref}
+      fileBaseHref={fileBaseHref}
+      chatHref={chatHref}
+    />
+  );
 }

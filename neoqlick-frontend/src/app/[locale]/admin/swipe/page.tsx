@@ -196,10 +196,10 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                 <CaseCopies locale={locale} copies={report.copies} />
                 <p className={styles.muted}>
                   {t('reporter')}: {reporterLine(report.reporter) ?? t('reporterDeleted')}
-                  {report.reporterRecord
+                  {report.reporter && typeof report.reporter.decided === 'number'
                     ? ` · ${t('reports.reporterRecord', {
-                        dismissed: report.reporterRecord.dismissed,
-                        decided: report.reporterRecord.decided,
+                        dismissed: report.reporter.dismissed ?? 0,
+                        decided: report.reporter.decided,
                       })}`
                     : ''}
                 </p>
@@ -221,7 +221,25 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                   {report.photo ? (
                     <>
                       <FormCheckbox name="removePhoto" label={t('reports.removePhoto')} />
-                      <FormCheckbox name="blockImage" label={t('reports.blockImage')} />
+                      <FormCheckbox
+                        name="blockImage"
+                        label={t('reports.blockImage')}
+                        defaultChecked={
+                          report.reason === 'MINOR' || report.reason === 'NON_CONSENSUAL'
+                        }
+                      />
+                    </>
+                  ) : null}
+                  {report.flash ? (
+                    <>
+                      <FormCheckbox name="removeFlash" label={t('reports.removeFlash')} />
+                      <FormCheckbox
+                        name="blockImage"
+                        label={t('reports.blockImage')}
+                        defaultChecked={
+                          report.reason === 'MINOR' || report.reason === 'NON_CONSENSUAL'
+                        }
+                      />
                     </>
                   ) : null}
                   <FormSelect
@@ -239,7 +257,8 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                     </SubmitButton>
                   </div>
                 </ActionForm>
-                {report.reason === 'MINOR' || report.reason === 'ILLEGAL' ? (
+                {(report.reason === 'MINOR' && !report.confirmedAt) ||
+                !report.authorityNotifiedAt ? (
                   <ActionForm
                     action={reportExtraAction.bind(null, locale, report.id)}
                     className={styles.form}
@@ -250,7 +269,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                           {t('reports.confirmMinor')}
                         </SubmitButton>
                       ) : null}
-                      {!report.authoritiesAt ? (
+                      {!report.authorityNotifiedAt ? (
                         <SubmitButton
                           size="sm"
                           variant="outline"

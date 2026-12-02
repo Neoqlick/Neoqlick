@@ -4,6 +4,13 @@ const sent = vi.hoisted(() => ({
   calls: [] as { path: string; options: Record<string, unknown> }[],
   answer: undefined as unknown,
   handler: null as null | ((path: string, options: Record<string, unknown>) => unknown),
+  cookieToken: 'test-access-token' as string | undefined,
+}));
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: () => (sent.cookieToken ? { value: sent.cookieToken } : undefined),
+  }),
+  headers: async () => new Headers({ 'x-forwarded-for': '203.0.113.5' }),
 }));
 vi.mock('./client', () => ({
   apiFetch: async (path: string, options: Record<string, unknown> = {}) => {
@@ -13,11 +20,22 @@ vi.mock('./client', () => ({
 }));
 
 import {
+  blockFlashAuthor,
   blockFlashViewer,
   deleteFlash,
+  fetchFlashImage,
+  getClosedFlash,
+  listFlashCircles,
   listFlashViewers,
   listMyFlashes,
+  listMyNotices,
+  openFlash,
   publishFlash,
+  reactToFlash,
+  replyToFlash,
+  reportFlash,
+  submitSwipeAppeal,
+  unreactToFlash,
 } from './swipe-social';
 
 const ID = '0b1f5c2e-3a4d-4e6f-8a9b-0c1d2e3f4a5b';
@@ -26,6 +44,7 @@ beforeEach(() => {
   sent.calls = [];
   sent.answer = undefined;
   sent.handler = null;
+  sent.cookieToken = 'test-access-token';
 });
 
 describe('the calls of Flash to the API', () => {
@@ -33,10 +52,20 @@ describe('the calls of Flash to the API', () => {
     sent.answer = { items: [], total: 0, totalPages: 1 };
     await publishFlash(new File(['x'], 'a.jpg'), { viewMode: 'WINDOW', audience: 'DECK' });
     await listMyFlashes();
+    await listFlashCircles();
+    await getClosedFlash(ID);
+    await openFlash(ID);
+    await reactToFlash(ID, 'HEART');
+    await unreactToFlash(ID);
+    await reportFlash({ flashId: ID, reason: 'SPAM' });
+    await blockFlashAuthor(ID);
+    await replyToFlash(ID, ID, 'hi');
     await listFlashViewers(ID);
     await deleteFlash(ID);
     await blockFlashViewer(ID, 'abcdef0123456789abcdef01');
-    expect(sent.calls).toHaveLength(5);
+    await listMyNotices();
+    await submitSwipeAppeal(ID, 'Please review this notice');
+    expect(sent.calls).toHaveLength(15);
     for (const { path, options } of sent.calls) {
       expect(options.forwardClientIp, path).toBe(true);
       expect(options.auth, path).toBe('required');
@@ -115,5 +144,31 @@ describe('the calls of Flash to the API', () => {
       path: '/swipe/people/block',
       options: { method: 'POST', body: { flashId: ID, viewerRef: 'abcdef0123456789abcdef01' } },
     });
+  });
+
+  it('fetchFlashImage sends strict no-store, no-referrer, nosniff and noindex headers on 401 and 200', async () => {
+    sent.cookieToken = undefined;
+    const unauth = await fetchFlashImage('/swipe/flash-files/tok');
+    expect(unauth.status).toBe(401);
+    expect(unauth.headers.get('Cache-Control')).toBe('no-store, private');
+    expect(unauth.headers.get('Referrer-Policy')).toBe('no-referrer');
+    expect(unauth.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(unauth.headers.get('X-Robots-Tag')).toBe('noindex');
+
+    sent.cookieToken = 'valid-token';
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
+    try {
+      const ok = await fetchFlashImage('/swipe/flash-files/tok');
+      expect(ok.status).toBe(200);
+      expect(ok.headers.get('Content-Type')).toBe('image/webp');
+      expect(ok.headers.get('Cache-Control')).toBe('no-store, private');
+      expect(ok.headers.get('Referrer-Policy')).toBe('no-referrer');
+      expect(ok.headers.get('X-Content-Type-Options')).toBe('nosniff');
+      expect(ok.headers.get('X-Robots-Tag')).toBe('noindex');
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

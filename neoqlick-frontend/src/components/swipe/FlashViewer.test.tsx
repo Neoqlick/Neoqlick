@@ -122,4 +122,71 @@ describe('FlashViewer', () => {
     });
     expect(container.querySelector('img')).toBeNull();
   });
+
+  it('sends reactions and match replies and closes subpanels on Escape', async () => {
+    openFlashMock.mockResolvedValueOnce({
+      status: 'showing',
+      opened: {
+        token: 'b'.repeat(43),
+        expiresIn: 60,
+        width: 800,
+        height: 1000,
+        once: false,
+        myReaction: null,
+      },
+    });
+    reactFlashMock.mockResolvedValueOnce({ ok: true });
+    replyFlashMock.mockResolvedValueOnce({ ok: true });
+
+    await act(async () => {
+      root.render(
+        <FlashViewer
+          locale="en"
+          flash={{
+            id: '11111111-1111-4111-8111-111111111111',
+            nickname: 'alex_90',
+            verified: false,
+            once: false,
+            seen: false,
+            fromMatch: true,
+            mine: false,
+          }}
+          matchId="22222222-2222-4222-8222-222222222222"
+          backHref="/en/deck"
+          fileBaseHref="/en/flash-file"
+          chatHref="/en/matches/22222222-2222-4222-8222-222222222222"
+        />,
+      );
+    });
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    });
+    expect(container.querySelector('img')?.getAttribute('src')).toContain('/en/flash-file/');
+
+    const heartBtn = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Swipe.flash.viewers.reactions.HEART"]',
+    )!;
+    await act(async () => {
+      heartBtn.click();
+    });
+    expect(reactFlashMock).toHaveBeenCalledWith(
+      'en',
+      '11111111-1111-4111-8111-111111111111',
+      'HEART',
+    );
+
+    const blockToggle = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Swipe.flash.viewer.block',
+    )!;
+    await act(async () => {
+      blockToggle.click();
+    });
+    expect(container.textContent).toContain('Swipe.flash.viewer.blockConfirm');
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(container.textContent).not.toContain('Swipe.flash.viewer.blockConfirm');
+  });
 });

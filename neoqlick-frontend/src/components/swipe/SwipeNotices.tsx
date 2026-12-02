@@ -63,6 +63,9 @@ function NoticeItem({
           </span>
         ) : null}
         {notice.automatic ? <span>· {t('automatic')}</span> : null}
+        {notice.reversedAt ? (
+          <span>· {t('reversed', { when: formatDateTime(notice.reversedAt, locale) })}</span>
+        ) : null}
       </div>
 
       <p className={styles.viewerText}>

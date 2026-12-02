@@ -35,7 +35,13 @@ export function isExpectedServerError(error: unknown): boolean {
   return name === 'ApiError' && typeof status === 'number' && (status < 500 || status === 503);
 }
 
-/** The path without query string or fragment (they may carry tokens). */
+/**
+ * The path without query string or fragment, and with Flash viewer ids and single-use file tokens
+ * redacted so no Flash opening ever appears in error logs (architecture 6.2.1.14).
+ */
 export function pathOnly(path: string): string {
-  return path.replace(/[?#].*$/, '');
+  const clean = path.replace(/[?#].*$/, '');
+  return clean
+    .replace(/(\/(?:swipe\/)?)flash-file\/[^/]+/i, '$1flash-file/[token]')
+    .replace(/(\/(?:swipe\/)?)flash\/[^/]+/i, '$1flash/[id]');
 }

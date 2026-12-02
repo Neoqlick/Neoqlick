@@ -2167,16 +2167,18 @@
       "appealError": "No pudimos enviar tu apelación. Inténtalo de nuevo.",
       "kinds": {
         "FLASH_HIDDEN": "Flash ocultado",
+        "FLASH_RESTORED": "Flash restaurado",
         "FLASH_REMOVED": "Flash retirado",
+        "NOW_HIDDEN": "Ahora ocultado",
         "PHOTO_REMOVED": "Foto retirada",
-        "NOW_ENDED": "Ahora finalizado",
-        "SUSPENSION": "Suspensión de cuenta"
+        "SUSPENDED": "Cuenta suspendida"
       },
       "appealStatus": {
         "OPEN": "Apelación abierta",
         "ACCEPTED": "Apelación aceptada",
         "REJECTED": "Apelación rechazada"
-      }
+      },
+      "reversed": "Revertido el {when}"
     }
   },
   "AdminSwipe": {
@@ -2263,7 +2265,8 @@
       "dismiss": "Descartar (la foto vuelve a publicarse)",
       "reporterRecord": "Historial de quien denuncia: {dismissed} desestimadas / {decided} decididas",
       "confirmMinor": "Confirmar MENOR",
-      "authorities": "Marcar aviso a autoridades"
+      "authorities": "Marcar aviso a autoridades",
+      "removeFlash": "Retirar el Flash definitivamente"
     },
     "takedowns": {
       "lead": "Responde en 24 horas. La persona recibe tu respuesta por correo.",
@@ -2337,7 +2340,12 @@
       "addInvite": "Invitar",
       "removeInvite": "Quitar",
       "statsTitle": "Métricas diarias anónimas",
-      "statsEmpty": "Aún no hay métricas."
+      "statsEmpty": "Aún no hay métricas.",
+      "statusReady": "Listo en código",
+      "statusLaunchConfirmed": "Lanzamiento confirmado",
+      "statusKilled": "Corte de emergencia",
+      "yes": "Sí",
+      "no": "No"
     }
   },
   "Cruising": {
