@@ -67,7 +67,11 @@ export function LiveDirectory({ locale, initial, blur, refreshAction }: LiveDire
         <ul className={styles.grid}>
           {items.map((stream) => (
             <li key={stream.id}>
-              <Link href={`/swipe/live/${stream.id}`} prefetch={false} className={styles.card}>
+              <Link
+                href={stream.mine ? '/swipe/live/go' : `/swipe/live/${stream.id}`}
+                prefetch={false}
+                className={styles.card}
+              >
                 <div className={styles.thumbWrap}>
                   {stream.host.photoId ? (
                     // oxlint-disable-next-line nextjs/no-img-element -- private Swipe photo through BFF route

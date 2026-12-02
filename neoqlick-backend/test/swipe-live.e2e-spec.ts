@@ -355,4 +355,88 @@ describe('Swipe Live broadcasts (e2e)', () => {
     });
     expect(notices.length).toBeGreaterThanOrEqual(2);
   });
+
+  it('revokes pending tickets on stream end, limits viewers to one tab and blocks suspended tickets', async () => {
+    const host = await makeMember();
+    const viewer = await makeMember();
+    const suspended = await makeMember();
+
+    await prisma.adultSuspension.create({
+      data: {
+        userId: suspended.id,
+        category: 'ILLEGAL',
+        sourceApp: 'CRUISING',
+        reason: 'Shared suspension test',
+        until: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    });
+
+    const started = await request(server())
+      .post('/v1/swipe/live')
+      .set(host.auth)
+      .send({
+        title: 'Security checks live',
+        audience: 'DECK',
+        consent: true,
+        ackScreenshots: true,
+      })
+      .expect(201);
+    const streamId = started.body.id as string;
+
+    // Shared 18+ suspension blocks ticket issuance.
+    await request(server())
+      .post(`/v1/swipe/live/${streamId}/ticket`)
+      .set(suspended.auth)
+      .expect(403);
+
+    // Same viewer opening two tabs replaces the first tab and keeps viewerCount at 1.
+    const t1 = await request(server())
+      .post(`/v1/swipe/live/${streamId}/ticket`)
+      .set(viewer.auth)
+      .expect(200);
+    const t2 = await request(server())
+      .post(`/v1/swipe/live/${streamId}/ticket`)
+      .set(viewer.auth)
+      .expect(200);
+    const t3 = await request(server())
+      .post(`/v1/swipe/live/${streamId}/ticket`)
+      .set(viewer.auth)
+      .expect(200);
+
+    const tab1 = await openWs(baseWsUrl);
+    const tab2 = await openWs(baseWsUrl);
+    let tab1CloseCode: number | null = null;
+    const tab1Closed = new Promise<void>((resolve) => {
+      tab1.ws.once('close', (code: number) => {
+        tab1CloseCode = code;
+        resolve();
+      });
+    });
+
+    try {
+      tab1.ws.send(JSON.stringify({ type: 'auth', ticket: t1.body.ticket }));
+      const ready1 = await tab1.next((m) => m.type === 'ready');
+      expect(ready1.viewerCount).toBe(1);
+
+      tab2.ws.send(JSON.stringify({ type: 'auth', ticket: t2.body.ticket }));
+      const [ready2] = await Promise.all([tab2.next((m) => m.type === 'ready'), tab1Closed]);
+      expect(ready2.viewerCount).toBe(1);
+      expect(tab1CloseCode).toBe(4009);
+    } finally {
+      tab1.ws.close();
+      tab2.ws.close();
+    }
+
+    // Ending the stream revokes t3 so it cannot recreate a zombie room.
+    await request(server()).post(`/v1/swipe/live/${streamId}/end`).set(host.auth).expect(204);
+
+    const lateWs = await openWs(baseWsUrl);
+    try {
+      lateWs.ws.send(JSON.stringify({ type: 'auth', ticket: t3.body.ticket }));
+      const err = await lateWs.next((m) => m.type === 'error');
+      expect(err.code).toBe('INVALID_TICKET');
+    } finally {
+      lateWs.ws.close();
+    }
+  });
 });

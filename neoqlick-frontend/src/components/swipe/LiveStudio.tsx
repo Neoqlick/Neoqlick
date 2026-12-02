@@ -18,6 +18,7 @@ import styles from './Live.module.css';
 type LiveStudioProps = {
   locale: string;
   nickname: string;
+  existingStream?: LiveCard | null;
   startAction: (
     locale: string,
     input: { title: string; audience: string; consent: boolean; ackScreenshots: boolean },
@@ -35,10 +36,17 @@ type ViewerItem = { viewerId: string; nickname: string; verified: boolean };
 type FloatingReaction = { id: string; emoji: string };
 
 /** Instagram-style Live Broadcast Studio (camera preview + 1-to-many WebRTC broadcaster). */
-export function LiveStudio({ locale, nickname, startAction, endAction }: LiveStudioProps) {
+export function LiveStudio({
+  locale,
+  nickname,
+  existingStream = null,
+  startAction,
+  endAction,
+}: LiveStudioProps) {
   const t = useTranslations('Swipe.live');
   const tv = useTranslations('Swipe');
 
+  const [existing, setExisting] = useState<LiveCard | null>(existingStream);
   const [title, setTitle] = useState('');
   const [audience, setAudience] = useState<'DECK' | 'MATCHES'>('DECK');
   const [consent, setConsent] = useState(false);
@@ -61,21 +69,25 @@ export function LiveStudio({ locale, nickname, startAction, endAction }: LiveStu
   const mediaRef = useRef<MediaStream | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const iceRef = useRef<LiveIceServer[]>([]);
 
   function stopMediaAndRoom() {
     for (const pc of peersRef.current.values()) pc.close();
     peersRef.current.clear();
-    wsRef.current?.close();
+    pendingIceRef.current.clear();
+    const ws = wsRef.current;
     wsRef.current = null;
+    ws?.close();
     if (mediaRef.current) {
       for (const track of mediaRef.current.getTracks()) track.stop();
       mediaRef.current = null;
     }
   }
 
-  // Acquire camera + mic preview on mount, and release on unmount.
+  // Acquire camera + mic preview on mount (once no existing stream blocks setup), and release on unmount.
   useEffect(() => {
+    if (existing) return;
     const abort = new AbortController();
     async function initCamera() {
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -103,7 +115,7 @@ export function LiveStudio({ locale, nickname, startAction, endAction }: LiveStu
       abort.abort();
       stopMediaAndRoom();
     };
-  }, [t]);
+  }, [existing, t]);
 
   // Re-attach video stream element when switching from setup layout to broadcast layout.
   useEffect(() => {
@@ -172,10 +184,12 @@ export function LiveStudio({ locale, nickname, startAction, endAction }: LiveStu
       }
 
       if (msg.type === 'viewer-joined' && typeof msg.viewerId === 'string') {
+        pendingIceRef.current.delete(msg.viewerId);
         void createPeerForViewer(msg.viewerId);
       } else if (msg.type === 'viewer-left' && typeof msg.viewerId === 'string') {
         peersRef.current.get(msg.viewerId)?.close();
         peersRef.current.delete(msg.viewerId);
+        pendingIceRef.current.delete(msg.viewerId);
       } else if (msg.type === 'viewers' && Array.isArray(msg.list)) {
         setViewers(msg.list as ViewerItem[]);
       } else if (msg.type === 'signal' && typeof msg.from === 'string' && msg.data) {
@@ -186,8 +200,22 @@ export function LiveStudio({ locale, nickname, startAction, endAction }: LiveStu
           candidate?: RTCIceCandidateInit;
         };
         try {
-          if (data.sdp) await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-          else if (data.candidate) await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
+          if (data.sdp) {
+            await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+            const queued = pendingIceRef.current.get(msg.from) ?? [];
+            pendingIceRef.current.delete(msg.from);
+            for (const candidate of queued) {
+              await pc.addIceCandidate(new RTCIceCandidate(candidate));
+            }
+          } else if (data.candidate) {
+            if (!pc.remoteDescription) {
+              const list = pendingIceRef.current.get(msg.from) ?? [];
+              list.push(data.candidate);
+              pendingIceRef.current.set(msg.from, list);
+            } else {
+              await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
+            }
+          }
         } catch {
           // Ignore stale ICE / SDP races on disconnecting viewers.
         }
@@ -214,6 +242,16 @@ export function LiveStudio({ locale, nickname, startAction, endAction }: LiveStu
       } else if (msg.type === 'error' && msg.code === 'CONTACT_BLOCKED') {
         setError(t('errors.contactBlocked'));
       }
+    };
+
+    ws.onerror = () => {
+      if (wsRef.current === ws) setError(t('errors.generic'));
+    };
+
+    ws.onclose = () => {
+      if (wsRef.current !== ws) return;
+      stopMediaAndRoom();
+      setEnded(true);
     };
   }
 
@@ -271,6 +309,48 @@ export function LiveStudio({ locale, nickname, startAction, endAction }: LiveStu
       setEnded(true);
       setEnding(false);
     }
+  }
+
+  async function handleEndExisting() {
+    if (!existing || ending) return;
+    setEnding(true);
+    setError(null);
+    try {
+      const result = await endAction(locale, existing.id);
+      if (result.ok) setExisting(null);
+      else setError(t('errors.generic'));
+    } finally {
+      setEnding(false);
+    }
+  }
+
+  if (existing && !stream && !ended) {
+    return (
+      <div className={styles.page}>
+        <section className={styles.notice}>
+          <h1 className={styles.title}>{t('errors.alreadyLive')}</h1>
+          <p>{existing.title}</p>
+          {error ? (
+            <p className={styles.error} role="alert">
+              {error}
+            </p>
+          ) : null}
+          <div className={styles.choices}>
+            <button
+              type="button"
+              className={styles.danger}
+              disabled={ending}
+              onClick={handleEndExisting}
+            >
+              {ending ? t('studio.ending') : t('studio.end')}
+            </button>
+            <Link href="/swipe/live" prefetch={false} className={styles.ghost}>
+              {t('backToDirectory')}
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
   }
 
   if (ended) {

@@ -13,7 +13,7 @@ import { clientIp, ownUpgrade, rejectUpgrade, WS_PATHS } from '../../common/webs
 import { AppConfigService } from '../../config/app-config.service.js';
 import { sharesContact } from './swipe-chat-guard.js';
 import { LIVE_HOST_GRACE_MS, LIVE_MAX_VIEWERS, LIVE_TRANSCRIPT_MAX } from './swipe-live.rules.js';
-import { liveWsClientMessageSchema } from './swipe-live.schemas.js';
+import { liveWsClientMessageSchema, type LiveWsClientMessage } from './swipe-live.schemas.js';
 import type { LiveTranscriptLine } from './swipe-live.repository.js';
 import { SwipeLiveService, type LiveTicketPayload } from './swipe-live.service.js';
 
@@ -23,18 +23,29 @@ const MAX_MESSAGE_BYTES = 64 * 1024;
 const AUTH_TIMEOUT_MS = 5_000;
 const HEARTBEAT_MS = 30_000;
 const MAX_SOCKETS_PER_IP = 10;
+const MSG_WINDOW_MS = 10_000;
+const VIEWER_MSG_LIMIT = 150;
+const HOST_MSG_LIMIT = 800;
+const SIGNAL_WINDOW_MS = 10_000;
+const VIEWER_SIGNAL_LIMIT = 80;
+const HOST_SIGNAL_LIMIT = 600;
 const COMMENT_WINDOW_MS = 10_000;
 const COMMENT_LIMIT = 5;
 const REACT_WINDOW_MS = 5_000;
 const REACT_LIMIT = 10;
+
+type SignalPayload = Extract<LiveWsClientMessage, { type: 'signal' }>['data'];
 
 interface LiveConnection {
   id: string;
   socket: WebSocket;
   ip: string;
   alive: boolean;
+  authenticating: boolean;
   authTimer?: NodeJS.Timeout;
   session?: LiveTicketPayload;
+  msgTimes: number[];
+  signalTimes: number[];
   commentTimes: number[];
   reactTimes: number[];
 }
@@ -59,6 +70,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   private wss: WebSocketServer | null = null;
   private heartbeat: NodeJS.Timeout | null = null;
   private httpServer: Server | null = null;
+  private readonly connections = new Set<LiveConnection>();
   private readonly socketsPerIp = new Map<string, number>();
   private readonly rooms = new Map<string, LiveRoom>();
 
@@ -94,6 +106,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       if (room.hostGraceTimer) clearTimeout(room.hostGraceTimer);
     }
     this.rooms.clear();
+    this.connections.clear();
     if (this.wss) {
       for (const client of this.wss.clients) client.terminate();
       this.wss.close();
@@ -105,7 +118,11 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (!ownUpgrade(request, socket, SWIPE_WS_PATH)) return;
 
     const origin = request.headers.origin;
-    if (origin && !this.config.swipeOrigins.includes(origin.replace(/\/+$/, ''))) {
+    const normalized = origin ? origin.replace(/\/+$/, '') : null;
+    if (
+      (normalized && !this.config.swipeOrigins.includes(normalized)) ||
+      (!normalized && this.config.isProduction)
+    ) {
       rejectUpgrade(socket, 403, 'Forbidden');
       return;
     }
@@ -130,12 +147,16 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       socket,
       ip,
       alive: true,
+      authenticating: false,
+      msgTimes: [],
+      signalTimes: [],
       commentTimes: [],
       reactTimes: [],
     };
+    this.connections.add(conn);
 
     conn.authTimer = setTimeout(() => {
-      if (!conn.session) {
+      if (!conn.session && !conn.authenticating) {
         this.send(conn, { type: 'error', code: 'AUTH_TIMEOUT' });
         socket.close(4001, 'Auth timeout');
       }
@@ -151,9 +172,22 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   private onMessage(conn: LiveConnection, raw: RawData): void {
+    const msgLimit = conn.session?.role === 'host' ? HOST_MSG_LIMIT : VIEWER_MSG_LIMIT;
+    if (!this.allowRate(conn.msgTimes, msgLimit, MSG_WINDOW_MS)) {
+      this.send(conn, { type: 'error', code: 'RATE_LIMIT' });
+      return;
+    }
+
     let parsedJson: unknown;
     try {
-      const text = typeof raw === 'string' ? raw : Buffer.from(raw as Buffer).toString('utf8');
+      const text =
+        typeof raw === 'string'
+          ? raw
+          : Array.isArray(raw)
+            ? Buffer.concat(raw).toString('utf8')
+            : Buffer.isBuffer(raw)
+              ? raw.toString('utf8')
+              : Buffer.from(raw).toString('utf8');
       parsedJson = JSON.parse(text);
     } catch {
       this.send(conn, { type: 'error', code: 'BAD_JSON' });
@@ -168,7 +202,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
 
     const msg = parsed.data;
     if (msg.type === 'auth') {
-      this.handleAuth(conn, msg.ticket);
+      void this.handleAuth(conn, msg.ticket);
       return;
     }
     if (!conn.session) {
@@ -204,114 +238,152 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
-  private handleAuth(conn: LiveConnection, ticketToken: string): void {
-    if (conn.session) return;
-    const payload = this.live.redeemTicket(ticketToken);
-    if (!payload) {
-      this.send(conn, { type: 'error', code: 'INVALID_TICKET' });
-      conn.socket.close(4003, 'Invalid ticket');
-      return;
-    }
+  private async handleAuth(conn: LiveConnection, ticketToken: string): Promise<void> {
+    if (conn.session || conn.authenticating) return;
+    conn.authenticating = true;
 
-    if (conn.authTimer) {
-      clearTimeout(conn.authTimer);
-      conn.authTimer = undefined;
-    }
-
-    let room = this.rooms.get(payload.streamId);
-    if (!room) {
-      room = {
-        streamId: payload.streamId,
-        hostUserId: payload.role === 'host' ? payload.userId : '',
-        host: null,
-        viewers: new Map(),
-        kickedUsers: new Set(),
-        transcript: [],
-      };
-      this.rooms.set(payload.streamId, room);
-    }
-
-    if (payload.role === 'host') {
-      room.hostUserId = payload.userId;
-      if (room.hostGraceTimer) {
-        clearTimeout(room.hostGraceTimer);
-        room.hostGraceTimer = undefined;
+    try {
+      const payload = this.live.redeemTicket(ticketToken);
+      if (!payload) {
+        this.send(conn, { type: 'error', code: 'INVALID_TICKET' });
+        conn.socket.close(4003, 'Invalid ticket');
+        return;
       }
-      if (room.host && room.host.id !== conn.id) {
-        room.host.socket.close(4009, 'Replaced by another tab');
-      }
-      room.host = conn;
-      conn.session = payload;
 
-      const viewersList = [...room.viewers.values()].map((viewer) => ({
-        viewerId: viewer.id,
-        nickname: viewer.session?.nickname ?? '—',
-        verified: viewer.session?.verified ?? false,
-      }));
-      this.send(conn, {
-        type: 'ready',
-        role: 'host',
-        selfId: conn.id,
-        viewers: viewersList,
-      });
-      // Ask host to initiate peer connections to any viewers already waiting.
-      for (const viewer of room.viewers.values()) {
-        this.send(conn, {
-          type: 'viewer-joined',
+      if (conn.authTimer) {
+        clearTimeout(conn.authTimer);
+        conn.authTimer = undefined;
+      }
+
+      const active = await this.live.isStreamActive(payload.streamId);
+      if (!active) {
+        this.send(conn, { type: 'ended', reason: 'ended' });
+        conn.socket.close(1000, 'Stream ended');
+        return;
+      }
+      if (conn.socket.readyState !== WebSocket.OPEN) return;
+
+      let room = this.rooms.get(payload.streamId);
+      if (!room) {
+        room = {
+          streamId: payload.streamId,
+          hostUserId: payload.hostId,
+          host: null,
+          viewers: new Map(),
+          kickedUsers: new Set(),
+          transcript: [],
+        };
+        this.rooms.set(payload.streamId, room);
+      }
+
+      if (payload.role === 'host') {
+        room.hostUserId = payload.hostId;
+        if (room.hostGraceTimer) {
+          clearTimeout(room.hostGraceTimer);
+          room.hostGraceTimer = undefined;
+        }
+        if (room.host && room.host.id !== conn.id) {
+          room.host.socket.close(4009, 'Replaced by another tab');
+        }
+        room.host = conn;
+        conn.session = payload;
+
+        const viewersList = [...room.viewers.values()].map((viewer) => ({
           viewerId: viewer.id,
           nickname: viewer.session?.nickname ?? '—',
           verified: viewer.session?.verified ?? false,
+        }));
+        this.send(conn, {
+          type: 'ready',
+          role: 'host',
+          selfId: conn.id,
+          viewers: viewersList,
+        });
+        // Ask host to initiate peer connections to any viewers already waiting.
+        for (const viewer of room.viewers.values()) {
+          this.send(conn, {
+            type: 'viewer-joined',
+            viewerId: viewer.id,
+            nickname: viewer.session?.nickname ?? '—',
+            verified: viewer.session?.verified ?? false,
+          });
+        }
+        return;
+      }
+
+      // Viewer joining
+      if (room.kickedUsers.has(payload.userId)) {
+        this.send(conn, { type: 'error', code: 'KICKED' });
+        conn.socket.close(4003, 'Kicked');
+        return;
+      }
+
+      // Limit each viewer user to one active tab in the room so they cannot exhaust capacity or bypass kick.
+      for (const [existingId, existing] of room.viewers) {
+        if (existing.session?.userId === payload.userId) {
+          room.viewers.delete(existingId);
+          if (room.host) {
+            this.send(room.host, { type: 'viewer-left', viewerId: existingId });
+          }
+          existing.socket.close(4009, 'Replaced by another tab');
+        }
+      }
+
+      if (room.viewers.size >= LIVE_MAX_VIEWERS) {
+        this.send(conn, { type: 'error', code: 'ROOM_FULL' });
+        conn.socket.close(4008, 'Room full');
+        return;
+      }
+
+      conn.session = payload;
+      room.viewers.set(conn.id, conn);
+      this.send(conn, {
+        type: 'ready',
+        role: 'viewer',
+        selfId: conn.id,
+        viewerCount: room.viewers.size,
+        hostOnline: room.host !== null,
+      });
+
+      if (room.host) {
+        this.send(room.host, {
+          type: 'viewer-joined',
+          viewerId: conn.id,
+          nickname: payload.nickname,
+          verified: payload.verified,
         });
       }
-      return;
+      this.broadcastViewerCount(room);
+    } catch (error) {
+      this.logger.warn(`Swipe Live WS auth failed: ${String(error)}`);
+      conn.socket.close(1011, 'Auth error');
+    } finally {
+      conn.authenticating = false;
     }
-
-    // Viewer joining
-    if (room.kickedUsers.has(payload.userId)) {
-      this.send(conn, { type: 'error', code: 'KICKED' });
-      conn.socket.close(4003, 'Kicked');
-      return;
-    }
-    if (room.viewers.size >= LIVE_MAX_VIEWERS) {
-      this.send(conn, { type: 'error', code: 'ROOM_FULL' });
-      conn.socket.close(4008, 'Room full');
-      return;
-    }
-
-    conn.session = payload;
-    room.viewers.set(conn.id, conn);
-    this.send(conn, {
-      type: 'ready',
-      role: 'viewer',
-      selfId: conn.id,
-      viewerCount: room.viewers.size,
-      hostOnline: room.host !== null,
-    });
-
-    if (room.host) {
-      this.send(room.host, {
-        type: 'viewer-joined',
-        viewerId: conn.id,
-        nickname: payload.nickname,
-        verified: payload.verified,
-      });
-    }
-    this.broadcastViewerCount(room);
   }
 
   private handleSignal(
     room: LiveRoom,
     conn: LiveConnection,
     to: string | undefined,
-    data: unknown,
+    data: SignalPayload,
   ): void {
     if (!conn.session) return;
+    const limit = conn.session.role === 'host' ? HOST_SIGNAL_LIMIT : VIEWER_SIGNAL_LIMIT;
+    if (!this.allowRate(conn.signalTimes, limit, SIGNAL_WINDOW_MS)) {
+      this.send(conn, { type: 'error', code: 'RATE_LIMIT' });
+      return;
+    }
+
     if (conn.session.role === 'host') {
+      if ('sdp' in data && data.sdp.type !== 'offer') return;
       if (!to) return;
       const target = room.viewers.get(to);
       if (target) this.send(target, { type: 'signal', from: conn.id, data });
       return;
     }
+
+    if ('sdp' in data && data.sdp.type !== 'answer') return;
     if (room.host) {
       this.send(room.host, { type: 'signal', from: conn.id, data });
     }
@@ -364,9 +436,14 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     const targetUserId = target.session.userId;
     const targetNickname = target.session.nickname;
     room.kickedUsers.add(targetUserId);
-    room.viewers.delete(viewerId);
-    this.send(target, { type: 'kicked' });
-    target.socket.close(4003, 'Removed by host');
+
+    for (const [id, viewer] of room.viewers) {
+      if (viewer.session?.userId === targetUserId) {
+        room.viewers.delete(id);
+        this.send(viewer, { type: 'kicked' });
+        viewer.socket.close(4003, 'Removed by host');
+      }
+    }
     this.broadcastViewerCount(room);
 
     if (block) {
@@ -375,6 +452,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   private onClose(conn: LiveConnection): void {
+    this.connections.delete(conn);
     if (conn.authTimer) clearTimeout(conn.authTimer);
     const count = (this.socketsPerIp.get(conn.ip) ?? 1) - 1;
     if (count <= 0) this.socketsPerIp.delete(conn.ip);
@@ -477,10 +555,15 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   private pingAll(): void {
-    if (!this.wss) return;
-    for (const socket of this.wss.clients) {
-      if (socket.readyState !== WebSocket.OPEN) continue;
-      socket.ping();
+    for (const conn of this.connections) {
+      if (!conn.alive) {
+        conn.socket.terminate();
+        continue;
+      }
+      conn.alive = false;
+      if (conn.socket.readyState === WebSocket.OPEN) {
+        conn.socket.ping();
+      }
     }
   }
 }
