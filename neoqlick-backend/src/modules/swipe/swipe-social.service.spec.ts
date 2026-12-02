@@ -133,7 +133,7 @@ function setup(options: {
 }
 
 const failing = () => {
-  const { repository, service } = setup({ ready: READY });
+  const { repository, service } = setup({ ready: { flash: false, now: false } });
   for (const name of ['switches', 'cityStages', 'invitedTo'] as const) {
     repository[name].mockRejectedValue(new Error('database down'));
   }
@@ -179,8 +179,8 @@ describe('the launch confirmation', () => {
 });
 
 describe('the READY flags in code', () => {
-  it('are false until the last pull request of each feature sets them', () => {
-    expect(READY).toEqual({ flash: false, now: false });
+  it('marks Flash ready and keeps Now off until its last pull request', () => {
+    expect(READY).toEqual({ flash: true, now: false });
   });
 });
 
@@ -216,7 +216,7 @@ describe('the stage of Flash', () => {
   });
 
   it('is off while READY is false, even with EVERYONE stored in the table', async () => {
-    const { service, repository } = setup({ ready: READY });
+    const { service, repository } = setup({ ready: { flash: false, now: false } });
     repository.stages.FLASH = 'EVERYONE';
     repository.stages.NOW = 'EVERYONE';
     repository.cityMap.set('ES-madrid', 'EVERYONE');
@@ -290,7 +290,10 @@ describe('the stage of Now: the ceiling over the cities', () => {
 
 describe('setting a stage', () => {
   it('refuses every stage above OFF with 409 NOT_READY while the flag is false', async () => {
-    const { service, repository } = setup({ ready: READY, ok: ['flash', 'now'] });
+    const { service, repository } = setup({
+      ready: { flash: false, now: false },
+      ok: ['flash', 'now'],
+    });
     for (const stage of ['TEAM', 'INVITED', 'EVERYONE'] as const) {
       for (const feature of SOCIAL_FEATURES) {
         const error = await service.setStage(ADMIN, feature, stage).catch((e: unknown) => e);
@@ -305,7 +308,10 @@ describe('setting a stage', () => {
   });
 
   it('always lets the team put a feature back to OFF', async () => {
-    const { service, repository, record } = setup({ ready: READY, kill: ['flash'] });
+    const { service, repository, record } = setup({
+      ready: { flash: false, now: false },
+      kill: ['flash'],
+    });
     repository.stages.FLASH = 'EVERYONE';
     const view = await service.setStage(ADMIN, 'FLASH', 'OFF');
     expect(view).toMatchObject({ stage: 'OFF', effectiveStage: 'OFF', ready: false, killed: true });
