@@ -1830,7 +1830,12 @@
       "safety": "Text only. Never send money or share details you want to keep private.",
       "contactBlocked": "Phone numbers, emails, links and other apps can't be shared yet. Keep talking here: each of you has to send at least {count} messages.",
       "guard": "For your safety, phone numbers, emails, links and other apps can't be shared until each of you has sent {count} messages.",
-      "flashReply": "Reply to a Flash"
+      "flashReply": "Reply to a Flash",
+      "nowSafety": {
+        "title": "Meeting up from Now",
+        "body": "Tell someone where you are going, meet in a public place, keep your phone charged, and leave whenever anything feels wrong.",
+        "timerLink": "Open the Check on me timer in Cruising"
+      }
     },
     "rules": {
       "title": "Swipe's rules",
@@ -2179,6 +2184,68 @@
         "REJECTED": "Appeal rejected"
       },
       "reversed": "Reversed on {when}"
+    },
+    "now": {
+      "title": "Now",
+      "lead": "See who is available right now in your city. No GPS or live location is ever asked.",
+      "needsPhoto": "You need at least one live public photo on your profile to use Now.",
+      "goToProfile": "Go to my profile",
+      "noCities": "No cities are open for Now at the moment.",
+      "waiting": "You are on. For privacy, cards appear once at least 5 compatible people are active in this city.",
+      "empty": "You have seen everyone currently active in this city. Check back in a few minutes.",
+      "matched": "It is a match with {nickname}.",
+      "openChat": "Open chat",
+      "intentions": {
+        "CHAT": "Chat",
+        "DRINK": "Drink",
+        "WALK": "Walk",
+        "DATE": "Date",
+        "FUN": "Fun"
+      },
+      "form": {
+        "city": "City",
+        "cityHint": "Only the city you pick is used. We never request your location.",
+        "intention": "What are you up for?",
+        "line": "Short note (optional)",
+        "linePlaceholder": "e.g. Free for a coffee downtown",
+        "lineHint": "Do not write contact details, a place or an address.",
+        "duration": "Stay active for",
+        "minutes": "{count} minutes",
+        "start": "Go live in Now",
+        "starting": "Starting…"
+      },
+      "how": {
+        "title": "How Now works",
+        "cityOnly": "City only — your device location is never requested or stored.",
+        "autoOff": "Turns off automatically after 60 or 120 minutes, or in one tap.",
+        "mutual": "If two people mark each other as interested, a regular match chat opens.",
+        "filtersLocked": "Your search filters stay locked while Now is active."
+      },
+      "active": {
+        "remaining": "Ends automatically in {minutes} min",
+        "refresh": "Refresh",
+        "stop": "Stop",
+        "stopping": "Stopping…"
+      },
+      "card": {
+        "interested": "Interested",
+        "pass": "Pass",
+        "report": "Report",
+        "alsoBlock": "Also block this person"
+      },
+      "errors": {
+        "city": "Choose a valid city.",
+        "cityClosed": "That city is not open right now.",
+        "lineTooLong": "Keep your note under {max} characters.",
+        "lineForbidden": "Do not write contact details, a place or an address.",
+        "cannotStart": "You cannot start Now right now. Make sure your profile has a live public photo.",
+        "alreadyOn": "Now is already active on your account.",
+        "hidden": "Your Now availability was ended by the team. Try again after it expires.",
+        "dailyLimit": "You have reached the daily limit of Now starts.",
+        "choiceLimit": "You have reached the maximum choices for this Now session.",
+        "gone": "That person is no longer active in Now.",
+        "generic": "Something went wrong. Try again."
+      }
     }
   },
   "AdminSwipe": {
@@ -2220,7 +2287,8 @@
       "flashes": "Flashes",
       "appeals": "Appeals",
       "heldCases": "Held cases",
-      "social": "Social switch"
+      "social": "Social switch",
+      "now": "Now"
     },
     "verifications": {
       "title": "Verification photos",
@@ -2346,6 +2414,21 @@
       "statusKilled": "Emergency kill",
       "yes": "Yes",
       "no": "No"
+    },
+    "now": {
+      "empty": "No active Now availabilities right now.",
+      "reviewedBadge": "Reviewed",
+      "unreviewedBadge": "Unreviewed",
+      "started": "Started",
+      "expires": "Expires",
+      "endReason": "Reason (optional, max 300 chars)",
+      "markReviewed": "Mark reviewed",
+      "end": "End availability",
+      "citiesTitle": "Now cities",
+      "countryLabel": "Country",
+      "cityNameLabel": "City name",
+      "addCity": "Add city",
+      "citiesEmpty": "No cities configured yet."
     }
   },
   "Cruising": {

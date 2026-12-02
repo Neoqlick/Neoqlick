@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import type { SwipeMessage } from '@/lib/api/swipe';
+import { isSafetyActive } from '@/lib/swipe-now';
 import { swipeProfileHref } from '@/lib/swipe-profile';
 import { mergeMessages, POLL_MS, SAFE_CHAT_MESSAGES } from './logic';
 import { ReportForm } from './ReportForm';
@@ -18,6 +19,10 @@ type SwipeChatProps = {
   bio: string | null;
   /** The partner's verification photo was approved. */
   verified: boolean;
+  /** Shown as a static safety card while in the future (48 hours on Now matches). */
+  safetyUntil?: string | null;
+  /** Same-tab link to Cruising's "Check on me" timer. */
+  safetyTimerHref?: string;
   initial: SwipeMessage[];
   loadAction: (
     matchId: string,
@@ -42,6 +47,8 @@ export function SwipeChat({
   nickname,
   bio,
   verified,
+  safetyUntil,
+  safetyTimerHref,
   initial,
   loadAction,
   sendAction,
@@ -180,6 +187,19 @@ export function SwipeChat({
         />
       ) : null}
       {gone ? <p className={styles.notice}>{t('gone')}</p> : null}
+      {isSafetyActive(safetyUntil) ? (
+        <aside className={styles.nowSafety} aria-label={t('nowSafety.title')}>
+          <p className={styles.nowSafetyTitle}>{t('nowSafety.title')}</p>
+          <p className={styles.nowSafetyBody}>{t('nowSafety.body')}</p>
+          {safetyTimerHref ? (
+            <p className={styles.nowSafetyLinkRow}>
+              <a href={safetyTimerHref} className={styles.nowSafetyLink}>
+                {t('nowSafety.timerLink')}
+              </a>
+            </p>
+          ) : null}
+        </aside>
+      ) : null}
       <ol ref={list} className={styles.messages} aria-live="polite">
         {messages.length === 0 ? <li className={styles.hint}>{t('empty', { nickname })}</li> : null}
         {messages.map((message) => (
