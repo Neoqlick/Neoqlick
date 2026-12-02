@@ -214,10 +214,18 @@ export class AuthService {
     return this.issueTokens(session.user, nextToken, session.familyId);
   }
 
-  async logout(userId: string, refreshToken: string): Promise<void> {
+  /**
+   * Ends this browser's session across the account host and every app single sign-on signed in
+   * from it, so signing in again asks for credentials instead of silently reusing the previous
+   * account. Other devices of the same account stay signed in.
+   */
+  async logout(refreshToken: string): Promise<void> {
     const session = await this.repository.findSessionByTokenHash(hashRefreshToken(refreshToken));
-    if (session && session.userId === userId) {
-      await this.repository.revokeSession(session.id);
+    if (session) {
+      await this.repository.revokeUserFamily(
+        session.userId,
+        session.parentFamilyId ?? session.familyId,
+      );
     }
   }
 
@@ -291,9 +299,15 @@ export class AuthService {
     });
   }
 
-  async me(userId: string): Promise<AuthUser> {
-    const user = await this.repository.findUserById(userId);
+  async me(userId: string, sessionId?: string): Promise<AuthUser> {
+    const [user, live] = await Promise.all([
+      this.repository.findUserById(userId),
+      sessionId ? this.repository.findLiveFamily(sessionId, new Date()) : Promise.resolve(null),
+    ]);
     if (!user || !user.isActive) throw new UnauthorizedException('Account not available');
+    if (sessionId && (!live || live.userId !== user.id)) {
+      throw new UnauthorizedException('Session ended');
+    }
     // The language the account's emails are written in, so a form can show what is saved.
     return { ...toAuthUser(user), locale: toAccountLocale(user.locale) };
   }

@@ -53,6 +53,7 @@ import { CaptchaService } from './captcha.service.js';
 
 const STRICT_LIMIT = { default: { limit: 5, ttl: 60_000 } };
 const SIGNUP_LIMIT = { default: { limit: 5, ttl: 60_000 } };
+const LOGOUT_LIMIT = { default: { limit: 20, ttl: 60_000 } };
 
 function clientInfo(request: AppRequest): ClientInfo {
   const userAgent = request.headers['user-agent'];
@@ -185,14 +186,12 @@ export class AuthController {
     await this.auth.disableTwoFactor(user.id, body.password, body.code);
   }
 
-  @ApiBearerAuth()
+  @Public()
+  @Throttle(LOGOUT_LIMIT)
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async logout(
-    @CurrentUser() user: AuthUser,
-    @Body({ schema: logoutSchema }) body: LogoutInput,
-  ): Promise<void> {
-    await this.auth.logout(user.id, body.refreshToken);
+  async logout(@Body({ schema: logoutSchema }) body: LogoutInput): Promise<void> {
+    await this.auth.logout(body.refreshToken);
   }
 
   @ApiBearerAuth()
@@ -260,6 +259,6 @@ export class AuthController {
   @ApiBearerAuth()
   @Get('me')
   me(@CurrentUser() user: AuthUser): Promise<AuthUser> {
-    return this.auth.me(user.id);
+    return this.auth.me(user.id, user.sessionId);
   }
 }
