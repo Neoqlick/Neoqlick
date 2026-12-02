@@ -18,10 +18,13 @@ import {
 } from '@/lib/api/swipe';
 import {
   acceptAdminAppeal,
+  addAdminNowCity,
   addAdminSocialInvite,
   confirmAdminReport,
   decideAdminHeldCase,
+  endAdminNow,
   hideAdminFlash,
+  markAdminNowReviewed,
   markAdminReportAuthorities,
   openAdminTakedownCase,
   preserveAdminFlash,
@@ -32,6 +35,7 @@ import {
   removeAdminSocialInvite,
   restoreAdminFlash,
   reviewAdminFlash,
+  setAdminNowCityStage,
   setAdminSocialSwitch,
   type SocialFeature,
   type SocialStage,
@@ -248,4 +252,39 @@ export async function heldCaseAction(
       blockImage: formData.get('blockImage') === 'on',
     }),
   );
+}
+
+export async function nowModAction(
+  locale: AppLocale,
+  availabilityId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  if (formData.get('decision') === 'reviewed') {
+    return run(locale, formData, () => markAdminNowReviewed(availabilityId));
+  }
+  const reason = text(formData, 'reason')?.slice(0, 300);
+  return run(locale, formData, () => endAdminNow(availabilityId, reason));
+}
+
+export async function nowCityStageAction(
+  locale: AppLocale,
+  cityId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const stage = SOCIAL_STAGES.find((value) => value === formData.get('stage'));
+  if (!stage) return { status: 'error', message: 'Invalid stage' };
+  return run(locale, formData, () => setAdminNowCityStage(cityId, stage));
+}
+
+export async function addNowCityAction(
+  locale: AppLocale,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const countryCode = text(formData, 'countryCode')?.toUpperCase();
+  const name = text(formData, 'name');
+  if (!countryCode || !name) return { status: 'error', message: 'Missing country or city name' };
+  return run(locale, formData, () => addAdminNowCity({ countryCode, name }));
 }

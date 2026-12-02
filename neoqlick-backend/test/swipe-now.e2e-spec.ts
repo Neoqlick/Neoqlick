@@ -265,7 +265,10 @@ describe('Now: availability and list (e2e)', () => {
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);
     await app.init();
-    const shipped = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const shipped = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(SOCIAL_READY)
+      .useValue({ flash: false, now: false })
+      .compile();
     off = shipped.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(off);
     await off.init();
