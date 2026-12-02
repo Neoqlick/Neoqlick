@@ -32,6 +32,8 @@ import { circleViewerOf } from './swipe-flash.viewable.js';
 import { isUuid, type ReactionKind } from './swipe-flash-view.rules.js';
 import { SwipeRepository } from './swipe.repository.js';
 import { SwipeFlashModService } from './swipe-flash-mod.service.js';
+import { SwipeHeldCasesService } from './swipe-held-cases.service.js';
+import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { FlashStorage } from './swipe.storage.js';
 
 /** The time a job works at: the clock of a test, or the real one read when it is asked. */
@@ -100,6 +102,8 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
     private readonly storage: FlashStorage,
     private readonly config: AppConfigService,
     @Optional() private readonly flashMod?: SwipeFlashModService,
+    @Optional() private readonly metrics?: SwipeSocialMetricsService,
+    @Optional() private readonly heldCases?: SwipeHeldCasesService,
   ) {}
 
   // ---- Timers ------------------------------------------------------------------------------------
@@ -397,6 +401,12 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
           if (res.releasedFlashes > 0) counts.released90d = res.releasedFlashes;
         });
       }
+      if (this.metrics) {
+        const m = this.metrics;
+        await this.phase('watchdog', async () => {
+          if (await m.runWatchdog(clock(at))) counts.watchdog = 1;
+        });
+      }
     });
   }
 
@@ -428,7 +438,7 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
     return removed;
   }
 
-  /** Twice a day: deletes the rows of Flashes that ended 30 days ago and have nothing left to keep. */
+  /** Twice a day: deletes Flash rows, held cases past term, old counters/notices/appeals/reports/logs. */
   socialCleanup(at?: Date): Promise<JobCounts> {
     return this.job('socialCleanup', async (counts) => {
       await this.phase('rows', () =>
@@ -440,6 +450,22 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
           'rows',
         ),
       );
+      if (this.heldCases) {
+        const hc = this.heldCases;
+        await this.phase('heldCases', async () => {
+          const deleted = await hc.cleanupExpired(clock(at));
+          if (deleted > 0) counts.heldCases = deleted;
+        });
+      }
+      if (this.metrics) {
+        const m = this.metrics;
+        await this.phase('retention', async () => {
+          const res = await m.cleanupRetention(clock(at));
+          for (const [k, v] of Object.entries(res)) {
+            if (v > 0) counts[k] = v;
+          }
+        });
+      }
     });
   }
 }

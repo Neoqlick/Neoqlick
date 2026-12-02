@@ -29,6 +29,20 @@ import {
   type RemoveFlashInput,
 } from './swipe-flash-mod.schemas.js';
 import { SwipeFlashModService } from './swipe-flash-mod.service.js';
+import { SwipeHeldCasesService } from './swipe-held-cases.service.js';
+import { SwipeNoticesService } from './swipe-notices.service.js';
+import {
+  acceptAppealSchema,
+  appealsQuerySchema,
+  decideHeldCaseSchema,
+  preserveHeldCaseSchema,
+  rejectAppealSchema,
+  type AcceptAppealInput,
+  type AppealsQuery,
+  type DecideHeldCaseInput,
+  type PreserveHeldCaseInput,
+  type RejectAppealInput,
+} from './swipe-social-ops.schemas.js';
 import {
   photosQuerySchema,
   rejectPhotoSchema,
@@ -61,6 +75,8 @@ export class SwipeAdminController {
     private readonly swipe: SwipeService,
     private readonly verification: AdultVerificationService,
     private readonly flashMod: SwipeFlashModService,
+    private readonly notices: SwipeNoticesService,
+    private readonly heldCases: SwipeHeldCasesService,
   ) {}
 
   @Get('overview')
@@ -296,5 +312,73 @@ export class SwipeAdminController {
     @Param({ schema: idParamSchema }) params: IdParam,
   ): Promise<{ reportId: string }> {
     return this.flashMod.openCaseFromTakedown(user, params.id);
+  }
+
+  // ---- Appeals (architecture 6.2.1.8) ------------------------------------------------------------
+
+  @Get('appeals')
+  appeals(@Query({ schema: appealsQuerySchema }) query: AppealsQuery) {
+    return this.notices.adminAppeals(query.status);
+  }
+
+  @Post('appeals/:id/accept')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  acceptAppeal(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @Body({ schema: acceptAppealSchema }) body: AcceptAppealInput,
+  ): Promise<void> {
+    return this.notices.acceptAppeal(user, params.id, body.answer, (actor, userId, now, reason) =>
+      this.swipe.unsuspend(actor, userId, now, reason),
+    );
+  }
+
+  @Post('appeals/:id/reject')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  rejectAppeal(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @Body({ schema: rejectAppealSchema }) body: RejectAppealInput,
+  ): Promise<void> {
+    return this.notices.rejectAppeal(user, params.id, body.answer);
+  }
+
+  // ---- O1 detached held cases (architecture 6.2.1.11) --------------------------------------------
+
+  @Get('held-cases')
+  heldCasesList() {
+    return this.heldCases.list();
+  }
+
+  @Get('held-cases/:id/file')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('Referrer-Policy', 'no-referrer')
+  @Header('X-Robots-Tag', 'noindex')
+  async heldCaseFile(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<StreamableFile> {
+    const bytes = await this.heldCases.openFile(user, params.id);
+    return new StreamableFile(bytes, { type: 'image/webp', length: bytes.length });
+  }
+
+  @Post('held-cases/:id/decide')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  decideHeldCase(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @Body({ schema: decideHeldCaseSchema }) body: DecideHeldCaseInput,
+  ): Promise<void> {
+    return this.heldCases.decide(user, params.id, body);
+  }
+
+  @Post('held-cases/:id/preserve')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  preserveHeldCase(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @Body({ schema: preserveHeldCaseSchema }) body: PreserveHeldCaseInput,
+  ): Promise<void> {
+    return this.heldCases.preserve(user, params.id, body);
   }
 }

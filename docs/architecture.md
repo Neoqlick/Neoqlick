@@ -800,10 +800,10 @@ Every pull request keeps CI green (lint with `--deny-warnings`, format, typechec
 | A6 | Reply (`flashId` and `flashReply` on `swipe_messages`, reply checks under the locks in `POST /swipe/matches/:id/messages`, `flashReply` in chat reads and export) | built, off |
 | A7a, A7b | Group by hash, lock order, `ref`; reports, abuse rule, `confirmedAt`, takedowns by Flash ref | built, off |
 | A8 | The team's decisions: hide, restore, remove, release, preserve, 90 days, file logged first (`recordRequired`) | built, off |
-| A9, A10 | Notices and decision mails; appeals | planned |
-| A11a, A11b | Suspensions; watchdog, digest, health, counters | planned |
-| A12a, A12b | Highlights; the profile page | planned |
-| A13 | Account deletion with a serious case | planned |
+| A9, A10 | Notices and decision mails; appeals (`SwipeModerationNotice`, `SwipeAppeal`, `/swipe/notices`, `/swipe/appeals`, `/admin/swipe/appeals`) | built, off |
+| A11a, A11b | Suspensions on Flashes; watchdog, digest, health, anonymous daily counters (`SwipeSocialDay`, `/admin/swipe/social/stats` & `health`) | built, off |
+| A12a, A12b | Highlights (`SwipePhoto.highlight`, `PATCH /swipe/photos/:id`); profile page highlights | built, off |
+| A13 | Account deletion with a serious case (O1: `SwipeHeldCase`, transactional `beforeAccountDeletion`, `/admin/swipe/held-cases`) | built, off |
 | W1 | Website: create and My Flashes (`/swipe/create`) | built, off until Z (404 while Flash is closed to the person unless they already have Flashes, in which case My Flashes and delete stay reachable without the form) |
 | W2 to W5 | Website: circles and viewer; panel queues; notices and appeals; highlights | planned |
 | Z | Turn on: `READY.flash`, the stage by migration, texts, `SWIPE_TERMS_VERSION` + 1 | planned |
