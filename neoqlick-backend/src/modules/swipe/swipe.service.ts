@@ -1334,7 +1334,13 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         now,
       );
       if (!result) throw new NotFoundException('Flash not found');
-      if (input.block) await this.safety.block(userId, result.ownerId, 'SWIPE');
+      if (input.block) {
+        try {
+          await this.safety.block(userId, result.ownerId, 'SWIPE', result.authorName ?? undefined);
+        } catch (error) {
+          if (!(error instanceof NotFoundException)) throw error;
+        }
+      }
       const alert = REPORT_ALERTS[input.reason];
       if (alert) this.alert(alert, result.report.id, 'photo');
       return;

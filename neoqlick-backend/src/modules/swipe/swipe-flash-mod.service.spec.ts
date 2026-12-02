@@ -78,13 +78,13 @@ describe('SwipeFlashModService', () => {
     expect(storage.readAll).not.toHaveBeenCalled();
   });
 
-  it('returns 404 when Flash has no file on disk', async () => {
+  it('returns 404 when Flash has no file on disk or is EXPIRED even with a file key', async () => {
     const { service, repository, activity } = setup();
     vi.mocked(repository.findFlashById).mockResolvedValue({
       id: 'f1',
       ref: 'F123456789',
       status: 'EXPIRED',
-      storageKey: null,
+      storageKey: 'still-on-disk.webp',
     } as never);
 
     await expect(service.openAdminFile(ADMIN, 'f1')).rejects.toBeInstanceOf(NotFoundException);

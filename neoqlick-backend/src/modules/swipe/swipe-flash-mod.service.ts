@@ -97,7 +97,9 @@ export class SwipeFlashModService {
    */
   async openAdminFile(actor: AuthUser, flashId: string): Promise<Buffer> {
     const flash = await this.repository.findFlashById(flashId);
-    if (!flash || !flash.storageKey) throw new NotFoundException('Flash file not found');
+    if (!flash || !flash.storageKey || flash.status === 'EXPIRED') {
+      throw new NotFoundException('Flash file not found');
+    }
     await this.activity.recordRequired(actor, {
       action: 'swipe.flash_opened',
       targetId: flash.id,
@@ -142,7 +144,7 @@ export class SwipeFlashModService {
     input: RemoveFlashInput,
     now = new Date(),
   ): Promise<void> {
-    const { flash, removeKey } = this.unwrap(
+    const { flash, removeKey, blockedHash } = this.unwrap(
       await this.repository.removeFlash(flashId, input, actor.id, now),
     );
     await this.removeFile(removeKey);
@@ -150,7 +152,7 @@ export class SwipeFlashModService {
       action: 'swipe.flash_removed',
       targetId: flash.id,
       targetLabel: flash.ref,
-      details: { reason: input.reason, blockImage: input.blockImage ?? null },
+      details: { reason: input.reason, blockImage: blockedHash !== null },
     });
   }
 

@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type {
   Prisma,
   SwipeFlash,
+  SwipePhoto,
   SwipeReport,
   SwipeReportReason,
   SwipeTakedown,
@@ -26,15 +27,17 @@ import {
 } from './swipe-flash-mod.rules.js';
 import { fileMayGo, FLASH_HELD_TERM_MS } from './swipe-flash.rules.js';
 import { COPY_REASONS, hidesCopies, isSameImage } from './swipe-photo.rules.js';
+import { HIDE_AT_ONCE } from './swipe.schemas.js';
 
 export type FlashModResult =
-  | { ok: true; flash: SwipeFlash; removeKey: string | null }
+  | { ok: true; flash: SwipeFlash; removeKey: string | null; blockedHash?: string | null }
   | { ok: false; code: 'NOT_FOUND' | 'CONFLICT'; message: string };
 
 export interface FlashReportResult {
   report: SwipeReport;
   ownerId: string;
   flashRef: string;
+  authorName: string | null;
   hid: boolean;
 }
 
@@ -78,6 +81,34 @@ async function lockFlash(tx: Db, flashId: string): Promise<SwipeFlash | null> {
   return tx.swipeFlash.findUnique({ where: { id: flashId } });
 }
 
+/**
+ * Locks all of an owner's Flashes in ascending id order (step 4) and optionally all of their
+ * photos in ascending id order (step 4b) BEFORE any step 5 write, strictly obeying 6.2.1.5.
+ */
+async function lockOwnerGroup(
+  tx: Db,
+  ownerId: string,
+  flashId: string,
+  includePhotos: boolean,
+): Promise<{ flash: SwipeFlash | null; otherFlashes: SwipeFlash[]; photos: SwipePhoto[] }> {
+  await tx.$queryRaw`SELECT id FROM swipe_flashes WHERE owner_id = ${ownerId}::uuid ORDER BY id FOR UPDATE`;
+  const allFlashes = await tx.swipeFlash.findMany({
+    where: { ownerId },
+    orderBy: { id: 'asc' },
+  });
+  const flash = allFlashes.find((row) => row.id === flashId) ?? null;
+  const otherFlashes = allFlashes.filter((row) => row.id !== flashId);
+  let photos: SwipePhoto[] = [];
+  if (includePhotos) {
+    await tx.$queryRaw`SELECT id FROM swipe_photos WHERE owner_id = ${ownerId}::uuid ORDER BY id FOR UPDATE`;
+    photos = await tx.swipePhoto.findMany({
+      where: { ownerId },
+      orderBy: { id: 'asc' },
+    });
+  }
+  return { flash, otherFlashes, photos };
+}
+
 async function isOwnerSuspended(tx: Db, ownerId: string, now: Date): Promise<boolean> {
   const profile = await tx.swipeProfile.findUnique({ where: { userId: ownerId } });
   if (isSuspended(profile, now)) return true;
@@ -103,7 +134,6 @@ async function hasHidingCase(tx: Db, flash: SwipeFlash): Promise<boolean> {
     take: 1,
   });
   if (openHidingTakedowns > 0) return true;
-  // Check owner's other Flashes / photos of the same image for open MINOR/NON_CONSENSUAL cases.
   const otherFlashes = await tx.swipeFlash.findMany({
     where: {
       ownerId: flash.ownerId,
@@ -129,49 +159,76 @@ async function hasHidingCase(tx: Db, flash: SwipeFlash): Promise<boolean> {
   return otherPhotos.some((other) => isSameImage(other.hash, flash.hash));
 }
 
-/** Hides the owner's other live copies (Flashes and photos) for MINOR / NON_CONSENSUAL cases. */
-async function hideOwnerCopies(
+/** Whether an owner's photo copy is still held by any open hiding case or group case. */
+async function photoHeldByCase(tx: Db, photo: SwipePhoto): Promise<boolean> {
+  const hidingReports = await tx.swipeReport.count({
+    where: { photoId: photo.id, status: 'OPEN', reason: { in: [...HIDE_AT_ONCE] } },
+    take: 1,
+  });
+  if (hidingReports > 0) return true;
+  const openTakedowns = await tx.swipeTakedown.count({
+    where: { photoId: photo.id, status: 'OPEN' },
+    take: 1,
+  });
+  if (openTakedowns > 0) return true;
+  const groupFlashes = await tx.swipeFlash.findMany({
+    where: {
+      ownerId: photo.ownerId,
+      OR: [
+        { reports: { some: { status: 'OPEN', reason: { in: [...COPY_REASONS] } } } },
+        { takedowns: { some: { status: 'OPEN', reason: { in: [...COPY_REASONS] } } } },
+      ],
+    },
+    select: { hash: true },
+  });
+  if (groupFlashes.some((other) => isSameImage(other.hash, photo.hash))) return true;
+  const groupPhotos = await tx.swipePhoto.findMany({
+    where: {
+      ownerId: photo.ownerId,
+      id: { not: photo.id },
+      OR: [
+        { reports: { some: { status: 'OPEN', reason: { in: [...COPY_REASONS] } } } },
+        { takedowns: { some: { status: 'OPEN', reason: { in: [...COPY_REASONS] } } } },
+      ],
+    },
+    select: { hash: true },
+  });
+  return groupPhotos.some((other) => isSameImage(other.hash, photo.hash));
+}
+
+/**
+ * Hides the owner's already-locked live copies (Flashes and photos) for MINOR / NON_CONSENSUAL
+ * cases or blocked removals. Callers must have already locked the group via `lockOwnerGroup`.
+ */
+async function hideLockedCopies(
   tx: Db,
   flash: SwipeFlash,
+  otherFlashes: SwipeFlash[],
+  photos: SwipePhoto[],
   cause: 'REPORT' | 'TAKEDOWN' | 'TEAM',
   now: Date,
 ): Promise<void> {
-  // Step 4: other Flashes of the same owner in id order (never re-locking `flash.id`).
-  const candidateFlashes = await tx.swipeFlash.findMany({
-    where: {
-      ownerId: flash.ownerId,
-      id: { not: flash.id },
-      status: 'LIVE',
-      expiresAt: { gt: now },
-    },
-    select: { id: true, hash: true },
-    orderBy: { id: 'asc' },
-  });
-  const flashIds = candidateFlashes
-    .filter((other) => isSameImage(other.hash, flash.hash))
+  const flashIds = otherFlashes
+    .filter(
+      (other) =>
+        other.status === 'LIVE' && other.expiresAt > now && isSameImage(other.hash, flash.hash),
+    )
     .map((other) => other.id);
   if (flashIds.length > 0) {
-    await tx.$queryRaw`SELECT id FROM swipe_flashes WHERE id = ANY(${flashIds}::uuid[]) ORDER BY id FOR UPDATE`;
     await tx.swipeFlash.updateMany({
       where: { id: { in: flashIds }, status: 'LIVE', expiresAt: { gt: now } },
       data: { status: 'HIDDEN', hiddenCause: cause },
     });
   }
-  // Step 4b: owner's live/pending photos in id order.
-  const candidatePhotos = await tx.swipePhoto.findMany({
-    where: {
-      ownerId: flash.ownerId,
-      deletedAt: null,
-      status: { in: ['LIVE', 'PENDING'] },
-    },
-    select: { id: true, hash: true },
-    orderBy: { id: 'asc' },
-  });
-  const photoIds = candidatePhotos
-    .filter((other) => isSameImage(other.hash, flash.hash))
+  const photoIds = photos
+    .filter(
+      (other) =>
+        !other.deletedAt &&
+        (other.status === 'LIVE' || other.status === 'PENDING') &&
+        isSameImage(other.hash, flash.hash),
+    )
     .map((other) => other.id);
   if (photoIds.length > 0) {
-    await tx.$queryRaw`SELECT id FROM swipe_photos WHERE id = ANY(${photoIds}::uuid[]) ORDER BY id FOR UPDATE`;
     await tx.swipePhoto.updateMany({
       where: { id: { in: photoIds }, deletedAt: null, status: { in: ['LIVE', 'PENDING'] } },
       data: {
@@ -179,6 +236,50 @@ async function hideOwnerCopies(
         ...(cause === 'TEAM' ? { hiddenByTeam: true } : {}),
       },
     });
+  }
+}
+
+/**
+ * Restores already-locked copies of `flash` (Flashes and photos) that were hidden by a group case
+ * and have no other case holding them (6.2.1.2: the one rule of hiding and coming back).
+ */
+async function restoreLockedCopies(
+  tx: Db,
+  flash: SwipeFlash,
+  otherFlashes: SwipeFlash[],
+  photos: SwipePhoto[],
+  ownerSuspended: boolean,
+  actorId: string,
+  now: Date,
+): Promise<void> {
+  for (const other of otherFlashes) {
+    if (!isSameImage(other.hash, flash.hash)) continue;
+    const hiding = await hasHidingCase(tx, other);
+    if (canAutoRestoreFlash(other, hiding, ownerSuspended, now)) {
+      await tx.swipeFlash.update({
+        where: { id: other.id },
+        data: {
+          status: 'LIVE',
+          hiddenCause: null,
+          restoredAt: now,
+          reviewedAt: now,
+          reviewedById: actorId,
+        },
+      });
+    }
+  }
+  for (const photo of photos) {
+    if (
+      photo.deletedAt ||
+      photo.status !== 'HIDDEN' ||
+      photo.hiddenByTeam ||
+      !isSameImage(photo.hash, flash.hash)
+    ) {
+      continue;
+    }
+    if (!(await photoHeldByCase(tx, photo))) {
+      await tx.swipePhoto.update({ where: { id: photo.id }, data: { status: 'LIVE' } });
+    }
   }
 }
 
@@ -204,12 +305,14 @@ async function seriousCaseReason(tx: Db, flashId: string): Promise<SwipeReportRe
 }
 
 /**
- * Removes a Flash inside an already-locked transaction (6.2.1.2 & 6.2.1.8).
+ * Removes a Flash inside an already-locked group transaction (6.2.1.2 & 6.2.1.8).
  * Serious reasons keep the file privately for 30 days; non-serious clear `storageKey` at once.
  */
 async function applyFlashRemoval(
   tx: Db,
   flash: SwipeFlash,
+  otherFlashes: SwipeFlash[],
+  photos: SwipePhoto[],
   options: {
     category: SwipeReportReason | null;
     blockImage: boolean | undefined;
@@ -246,7 +349,7 @@ async function applyFlashRemoval(
       update: {},
     });
     blockedHash = flash.hash;
-    await hideOwnerCopies(tx, flash, 'TEAM', options.now);
+    await hideLockedCopies(tx, flash, otherFlashes, photos, 'TEAM', options.now);
   }
 
   let removeKey: string | null = null;
@@ -264,6 +367,8 @@ async function applyFlashRemoval(
 /** Transactional repository for Flash reports, Flash takedowns, and admin Flash moderation. */
 @Injectable()
 export class SwipeFlashModRepository {
+  private readonly logger = new Logger(SwipeFlashModRepository.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   findFlashById(id: string) {
@@ -278,8 +383,9 @@ export class SwipeFlashModRepository {
 
   /**
    * Member reports a Flash (`POST /swipe/reports { flashId }`):
-   * Locks in 6.2.1.5 order, verifies the reporter actually had the file served (`servedAt`),
-   * marks `SwipeFlashView.reportedAt`, creates the `SwipeReport`, and applies the abuse rule.
+   * Locks strictly in 6.2.1.5 order (pair -> accounts -> owner profile -> owner Flashes & photos
+   * by id -> view FOR UPDATE -> report), enforces expiry on both LIVE and HIDDEN Flashes, verifies
+   * `servedAt`, marks `reportedAt`, creates the report, and applies the abuse rule.
    */
   async reportFlash(
     input: {
@@ -296,20 +402,26 @@ export class SwipeFlashModRepository {
     });
     if (!found || found.ownerId === input.reporterId) return null;
 
+    const withCopies = hidesCopies(input.reason);
     return this.prisma.$transaction(async (tx) => {
       await lockPair(tx, input.reporterId, found.ownerId);
       if (!(await lockOwner(tx, found.ownerId, input.reporterId))) return null;
-      const flash = await lockFlash(tx, input.flashId);
+      const { flash, otherFlashes, photos } = withCopies
+        ? await lockOwnerGroup(tx, found.ownerId, input.flashId, true)
+        : { flash: await lockFlash(tx, input.flashId), otherFlashes: [], photos: [] };
       if (!flash || flash.ownerId !== found.ownerId) return null;
-      if (flash.status !== 'LIVE' && flash.status !== 'HIDDEN') return null;
-      if (flash.status === 'LIVE' && flash.expiresAt <= now) return null;
+      if ((flash.status !== 'LIVE' && flash.status !== 'HIDDEN') || flash.expiresAt <= now) {
+        return null;
+      }
 
-      // Only someone to whom the file was served may report it (6.2.1.4).
-      const view = await tx.swipeFlashView.findUnique({
-        where: { flashId_viewerId: { flashId: flash.id, viewerId: input.reporterId } },
-        select: { servedAt: true },
-      });
-      if (!view?.servedAt) return null;
+      // Step 5: lock the view row FOR UPDATE so a concurrent `deleteEndedViews` cannot race.
+      const lockedView = await tx.$queryRaw<
+        { served_at: Date | null; author_name: string | null }[]
+      >`SELECT served_at, author_name FROM swipe_flash_views
+        WHERE flash_id = ${flash.id}::uuid AND viewer_id = ${input.reporterId}::uuid
+        FOR UPDATE`;
+      const view = lockedView[0];
+      if (!view?.served_at) return null;
 
       const dismissed = await tx.swipeReport.findMany({
         where: { flashId: flash.id, status: 'DISMISSED' },
@@ -320,6 +432,17 @@ export class SwipeFlashModRepository {
         reporterHadDismissed: dismissed.some((r) => r.reporterId === input.reporterId),
         reasonWasDismissed: dismissed.some((r) => r.reason === input.reason),
       };
+
+      const hid = shouldHideFlashOnReport(flash, input.reason, history, now);
+      if (hid) {
+        await tx.swipeFlash.update({
+          where: { id: flash.id },
+          data: { status: 'HIDDEN', hiddenCause: 'REPORT' },
+        });
+        if (withCopies) {
+          await hideLockedCopies(tx, flash, otherFlashes, photos, 'REPORT', now);
+        }
+      }
 
       const report = await tx.swipeReport.create({
         data: {
@@ -339,26 +462,21 @@ export class SwipeFlashModRepository {
         data: { reportedAt: now },
       });
 
-      const hid = shouldHideFlashOnReport(flash, input.reason, history, now);
-      if (hid) {
-        await tx.swipeFlash.update({
-          where: { id: flash.id },
-          data: { status: 'HIDDEN', hiddenCause: 'REPORT' },
-        });
-        if (hidesCopies(input.reason)) {
-          await hideOwnerCopies(tx, flash, 'REPORT', now);
-        }
-      }
-
-      return { report, ownerId: flash.ownerId, flashRef: flash.ref, hid };
+      return {
+        report,
+        ownerId: flash.ownerId,
+        flashRef: flash.ref,
+        authorName: view.author_name,
+        hid,
+      };
     });
   }
 
   /**
    * Anonymous takedown referencing a Flash (`POST /swipe/takedown`):
-   * Under 6.2.1.5 locks, creates the `SwipeTakedown` linked to `flashId`, hides `LIVE` Flashes
-   * per O3 & abuse rule, moves `EXPIRED` Flashes with a file still on disk to `HELD`, and clears
-   * any 30-day term on an already-`HELD` Flash.
+   * Locks strictly in 6.2.1.5 order (accounts -> profile -> Flashes & photos -> takedown), hides
+   * LIVE Flashes per O3 & abuse rule, moves EXPIRED Flashes with a file to HELD, and clears any
+   * 30-day term on an already-HELD Flash.
    */
   async createFlashTakedown(
     data: Omit<Prisma.SwipeTakedownUncheckedCreateInput, 'photoId' | 'flashId'>,
@@ -373,34 +491,50 @@ export class SwipeFlashModRepository {
       const takedown = await this.prisma.swipeTakedown.create({ data });
       return { takedown, flash: null, hid: false };
     }
+    const withCopies = hidesCopies(data.reason);
     return this.prisma.$transaction(async (tx) => {
-      const locked = (await lockOwner(tx, found.ownerId)) ? await lockFlash(tx, found.id) : null;
+      let locked: SwipeFlash | null = null;
+      let otherFlashes: SwipeFlash[] = [];
+      let photos: SwipePhoto[] = [];
+      if (await lockOwner(tx, found.ownerId)) {
+        if (withCopies) {
+          const group = await lockOwnerGroup(tx, found.ownerId, found.id, true);
+          locked = group.flash;
+          otherFlashes = group.otherFlashes;
+          photos = group.photos;
+        } else {
+          locked = await lockFlash(tx, found.id);
+        }
+      }
+
+      let hid = false;
+      if (locked) {
+        if (shouldHideFlashOnTakedown(locked, data.reason, now)) {
+          await tx.swipeFlash.update({
+            where: { id: locked.id },
+            data: { status: 'HIDDEN', hiddenCause: 'TAKEDOWN' },
+          });
+          hid = true;
+          if (withCopies) {
+            await hideLockedCopies(tx, locked, otherFlashes, photos, 'TAKEDOWN', now);
+          }
+        } else if (locked.status === 'EXPIRED' && locked.storageKey !== null) {
+          await tx.swipeFlash.update({
+            where: { id: locked.id },
+            data: { status: 'HELD', fileKeepUntil: null },
+          });
+        } else if (locked.status === 'HELD' && locked.fileKeepUntil !== null) {
+          await tx.swipeFlash.update({
+            where: { id: locked.id },
+            data: { fileKeepUntil: null },
+          });
+        }
+      }
+
       const takedown = await tx.swipeTakedown.create({
         data: { ...data, flashId: locked?.id ?? null },
       });
       if (!locked) return { takedown, flash: null, hid: false };
-
-      let hid = false;
-      if (shouldHideFlashOnTakedown(locked, data.reason, now)) {
-        await tx.swipeFlash.update({
-          where: { id: locked.id },
-          data: { status: 'HIDDEN', hiddenCause: 'TAKEDOWN' },
-        });
-        hid = true;
-        if (hidesCopies(data.reason)) {
-          await hideOwnerCopies(tx, locked, 'TAKEDOWN', now);
-        }
-      } else if (locked.status === 'EXPIRED' && locked.storageKey !== null) {
-        await tx.swipeFlash.update({
-          where: { id: locked.id },
-          data: { status: 'HELD', fileKeepUntil: null },
-        });
-      } else if (locked.status === 'HELD' && locked.fileKeepUntil !== null) {
-        await tx.swipeFlash.update({
-          where: { id: locked.id },
-          data: { fileKeepUntil: null },
-        });
-      }
 
       const ended = locked.status !== 'LIVE' || locked.expiresAt <= now;
       return {
@@ -415,7 +549,7 @@ export class SwipeFlashModRepository {
 
   /**
    * Decides an open report about a Flash (`DISMISSED` or `ACTIONED`) inside one transaction in
-   * 6.2.1.5 lock order.
+   * strict 6.2.1.5 lock order (pair -> accounts -> profile -> Flashes & photos -> report).
    */
   async decideFlashReport(
     report: {
@@ -429,10 +563,15 @@ export class SwipeFlashModRepository {
     actorId: string,
     now: Date,
   ): Promise<FlashCaseSettled | null> {
+    const needsGroup =
+      hidesCopies(report.reason) || (decision.kind === 'action' && decision.removeFlash);
     return this.prisma.$transaction(async (tx) => {
       if (report.reporterId) await lockPair(tx, report.reporterId, report.reportedId);
       if (!(await lockOwner(tx, report.reportedId, report.reporterId))) return null;
-      const flash = await lockFlash(tx, report.flashId);
+      const { flash, otherFlashes, photos } = needsGroup
+        ? await lockOwnerGroup(tx, report.reportedId, report.flashId, true)
+        : { flash: await lockFlash(tx, report.flashId), otherFlashes: [], photos: [] };
+
       const nextStatus = decision.kind === 'dismiss' ? 'DISMISSED' : 'ACTIONED';
       const { count } = await tx.swipeReport.updateMany({
         where: { id: report.id, status: 'OPEN' },
@@ -442,7 +581,7 @@ export class SwipeFlashModRepository {
       if (!flash) return EMPTY_SETTLED;
 
       if (decision.kind === 'action' && decision.removeFlash) {
-        const res = await applyFlashRemoval(tx, flash, {
+        const res = await applyFlashRemoval(tx, flash, otherFlashes, photos, {
           category: report.reason,
           blockImage: decision.blockImage || hidesCopies(report.reason),
           actorId,
@@ -460,11 +599,10 @@ export class SwipeFlashModRepository {
 
       const open = await hasAnyOpenCase(tx, flash.id);
       if (decision.kind === 'dismiss') {
-        if (flash.status === 'HIDDEN') {
-          const [hiding, suspended] = await Promise.all([
-            hasHidingCase(tx, flash),
-            isOwnerSuspended(tx, flash.ownerId, now),
-          ]);
+        const wasHiding = FLASH_HIDE_AT_ONCE.includes(report.reason);
+        const suspended = await isOwnerSuspended(tx, flash.ownerId, now);
+        if (wasHiding && flash.status === 'HIDDEN') {
+          const hiding = await hasHidingCase(tx, flash);
           if (canAutoRestoreFlash(flash, hiding, suspended, now)) {
             await tx.swipeFlash.update({
               where: { id: flash.id },
@@ -476,6 +614,9 @@ export class SwipeFlashModRepository {
                 reviewedById: actorId,
               },
             });
+            if (hidesCopies(report.reason)) {
+              await restoreLockedCopies(tx, flash, otherFlashes, photos, suspended, actorId, now);
+            }
             return {
               ...EMPTY_SETTLED,
               flashRef: flash.ref,
@@ -483,7 +624,8 @@ export class SwipeFlashModRepository {
               restored: true,
             };
           }
-        } else if (flash.status === 'HELD' && !open && !flash.preserve) {
+        }
+        if (flash.status === 'HELD' && !open && !flash.preserve) {
           const removeKey = flash.storageKey;
           await tx.swipeFlash.update({
             where: { id: flash.id },
@@ -495,25 +637,49 @@ export class SwipeFlashModRepository {
               reviewedById: actorId,
             },
           });
+          if (hidesCopies(report.reason)) {
+            await restoreLockedCopies(tx, flash, otherFlashes, photos, suspended, actorId, now);
+          }
           return { ...EMPTY_SETTLED, removeKey, flashRef: flash.ref, ownerId: flash.ownerId };
         }
-      } else if (flash.status === 'HELD' && !open && !flash.preserve) {
-        // ACTIONED without removing: reset the 30-day term from this decision (6.2.1.2).
+        // Always record reviewedAt (even on LIVE or still-HIDDEN) so post-review abuse rules hold.
         await tx.swipeFlash.update({
           where: { id: flash.id },
-          data: {
-            fileKeepUntil: new Date(now.getTime() + FLASH_HELD_TERM_MS),
-            reviewedAt: now,
-            reviewedById: actorId,
-          },
+          data: { reviewedAt: now, reviewedById: actorId },
         });
+        if (hidesCopies(report.reason)) {
+          await restoreLockedCopies(tx, flash, otherFlashes, photos, suspended, actorId, now);
+        }
+      } else {
+        // ACTIONED without removing: a HIDDEN Flash is held by the team (no later dismiss auto-restores);
+        // a HELD Flash with no remaining open cases resets its 30-day term from this decision (6.2.1.2).
+        if (flash.status === 'HIDDEN') {
+          await tx.swipeFlash.update({
+            where: { id: flash.id },
+            data: { hiddenCause: 'TEAM', reviewedAt: now, reviewedById: actorId },
+          });
+        } else if (flash.status === 'HELD' && !open && !flash.preserve) {
+          await tx.swipeFlash.update({
+            where: { id: flash.id },
+            data: {
+              fileKeepUntil: new Date(now.getTime() + FLASH_HELD_TERM_MS),
+              reviewedAt: now,
+              reviewedById: actorId,
+            },
+          });
+        } else {
+          await tx.swipeFlash.update({
+            where: { id: flash.id },
+            data: { reviewedAt: now, reviewedById: actorId },
+          });
+        }
       }
 
       return { ...EMPTY_SETTLED, flashRef: flash.ref, ownerId: flash.ownerId };
     });
   }
 
-  /** Decides an open takedown about a Flash (`REMOVED` or `CLOSED`) in 6.2.1.5 lock order. */
+  /** Decides an open takedown about a Flash (`REMOVED` or `CLOSED`) in strict 6.2.1.5 lock order. */
   async decideFlashTakedown(
     request: { id: string; flashId: string; reason: SwipeReportReason },
     remove: boolean,
@@ -525,9 +691,21 @@ export class SwipeFlashModRepository {
       where: { id: request.flashId },
       select: { ownerId: true },
     });
+    const needsGroup = remove || hidesCopies(request.reason);
     return this.prisma.$transaction(async (tx) => {
-      const flash =
-        found && (await lockOwner(tx, found.ownerId)) ? await lockFlash(tx, request.flashId) : null;
+      let flash: SwipeFlash | null = null;
+      let otherFlashes: SwipeFlash[] = [];
+      let photos: SwipePhoto[] = [];
+      if (found && (await lockOwner(tx, found.ownerId))) {
+        if (needsGroup) {
+          const group = await lockOwnerGroup(tx, found.ownerId, request.flashId, true);
+          flash = group.flash;
+          otherFlashes = group.otherFlashes;
+          photos = group.photos;
+        } else {
+          flash = await lockFlash(tx, request.flashId);
+        }
+      }
       const { count } = await tx.swipeTakedown.updateMany({
         where: { id: request.id, status: 'OPEN' },
         data: {
@@ -541,7 +719,7 @@ export class SwipeFlashModRepository {
       if (!flash) return EMPTY_SETTLED;
 
       if (remove) {
-        const res = await applyFlashRemoval(tx, flash, {
+        const res = await applyFlashRemoval(tx, flash, otherFlashes, photos, {
           category: request.reason,
           blockImage: true,
           actorId,
@@ -558,11 +736,10 @@ export class SwipeFlashModRepository {
       }
 
       const open = await hasAnyOpenCase(tx, flash.id);
-      if (flash.status === 'HIDDEN') {
-        const [hiding, suspended] = await Promise.all([
-          hasHidingCase(tx, flash),
-          isOwnerSuspended(tx, flash.ownerId, now),
-        ]);
+      const wasHiding = FLASH_TAKEDOWN_HIDE.includes(request.reason);
+      const suspended = await isOwnerSuspended(tx, flash.ownerId, now);
+      if (wasHiding && flash.status === 'HIDDEN') {
+        const hiding = await hasHidingCase(tx, flash);
         if (canAutoRestoreFlash(flash, hiding, suspended, now)) {
           await tx.swipeFlash.update({
             where: { id: flash.id },
@@ -574,9 +751,13 @@ export class SwipeFlashModRepository {
               reviewedById: actorId,
             },
           });
+          if (hidesCopies(request.reason)) {
+            await restoreLockedCopies(tx, flash, otherFlashes, photos, suspended, actorId, now);
+          }
           return { ...EMPTY_SETTLED, flashRef: flash.ref, ownerId: flash.ownerId, restored: true };
         }
-      } else if (flash.status === 'HELD' && !open && !flash.preserve) {
+      }
+      if (flash.status === 'HELD' && !open && !flash.preserve) {
         const removeKey = flash.storageKey;
         await tx.swipeFlash.update({
           where: { id: flash.id },
@@ -588,9 +769,19 @@ export class SwipeFlashModRepository {
             reviewedById: actorId,
           },
         });
+        if (hidesCopies(request.reason)) {
+          await restoreLockedCopies(tx, flash, otherFlashes, photos, suspended, actorId, now);
+        }
         return { ...EMPTY_SETTLED, removeKey, flashRef: flash.ref, ownerId: flash.ownerId };
       }
 
+      await tx.swipeFlash.update({
+        where: { id: flash.id },
+        data: { reviewedAt: now, reviewedById: actorId },
+      });
+      if (hidesCopies(request.reason)) {
+        await restoreLockedCopies(tx, flash, otherFlashes, photos, suspended, actorId, now);
+      }
       return { ...EMPTY_SETTLED, flashRef: flash.ref, ownerId: flash.ownerId };
     });
   }
@@ -637,7 +828,13 @@ export class SwipeFlashModRepository {
 
   private async underFlashLock(
     flashId: string,
-    work: (tx: Db, flash: SwipeFlash) => Promise<FlashModResult>,
+    work: (
+      tx: Db,
+      flash: SwipeFlash,
+      otherFlashes: SwipeFlash[],
+      photos: SwipePhoto[],
+    ) => Promise<FlashModResult>,
+    includeGroup = false,
   ): Promise<FlashModResult> {
     const found = await this.prisma.swipeFlash.findUnique({
       where: { id: flashId },
@@ -648,9 +845,11 @@ export class SwipeFlashModRepository {
       if (!(await lockOwner(tx, found.ownerId))) {
         return { ok: false, code: 'NOT_FOUND', message: 'Flash not found' };
       }
-      const flash = await lockFlash(tx, flashId);
+      const { flash, otherFlashes, photos } = includeGroup
+        ? await lockOwnerGroup(tx, found.ownerId, flashId, true)
+        : { flash: await lockFlash(tx, flashId), otherFlashes: [], photos: [] };
       if (!flash) return { ok: false, code: 'NOT_FOUND', message: 'Flash not found' };
-      return work(tx, flash);
+      return work(tx, flash, otherFlashes, photos);
     });
   }
 
@@ -704,22 +903,31 @@ export class SwipeFlashModRepository {
     input: { reason: string; blockImage?: boolean; category?: SwipeReportReason },
     actorId: string,
     now: Date,
-  ): Promise<FlashModResult & { blockedHash?: string | null }> {
-    return this.underFlashLock(flashId, async (tx, flash) => {
-      if (flash.status === 'EXPIRED' && flash.storageKey === null) {
-        return { ok: false, code: 'CONFLICT', message: 'This Flash has already ended' };
-      }
-      if (flash.status === 'REMOVED') {
-        return { ok: false, code: 'CONFLICT', message: 'This Flash is already removed' };
-      }
-      const res = await applyFlashRemoval(tx, flash, {
-        category: input.category ?? null,
-        blockImage: input.blockImage,
-        actorId,
-        now,
-      });
-      return { ok: true, flash: res.flash, removeKey: res.removeKey };
-    });
+  ): Promise<FlashModResult> {
+    return this.underFlashLock(
+      flashId,
+      async (tx, flash, otherFlashes, photos) => {
+        if (flash.status === 'EXPIRED' && flash.storageKey === null) {
+          return { ok: false, code: 'CONFLICT', message: 'This Flash has already ended' };
+        }
+        if (flash.status === 'REMOVED') {
+          return { ok: false, code: 'CONFLICT', message: 'This Flash is already removed' };
+        }
+        const res = await applyFlashRemoval(tx, flash, otherFlashes, photos, {
+          category: input.category ?? null,
+          blockImage: input.blockImage,
+          actorId,
+          now,
+        });
+        return {
+          ok: true,
+          flash: res.flash,
+          removeKey: res.removeKey,
+          blockedHash: res.blockedHash,
+        };
+      },
+      true,
+    );
   }
 
   releaseFlash(flashId: string, actorId: string, now: Date): Promise<FlashModResult> {
@@ -815,8 +1023,9 @@ export class SwipeFlashModRepository {
   }
 
   /**
-   * Opens a `SwipeReport` against the target author of a takedown (`reporterId = null`), so
-   * moderation actions and suspensions can be tracked on the report queue (6.2.1.8).
+   * Opens a `SwipeReport` against the target author of a takedown (`reporterId = null`) in one
+   * transaction under 6.2.1.5 locks (`lockOwner` -> `lockFlash` / `lockPhoto`), holding an
+   * `EXPIRED` Flash whose file is still on disk and clearing any 30-day term on a `HELD` Flash.
    */
   async openCaseFromTakedown(
     takedownId: string,
@@ -824,47 +1033,89 @@ export class SwipeFlashModRepository {
   ): Promise<
     { reportId: string; reportedId: string; targetLabel: string } | 'not_found' | 'no_target'
   > {
-    const takedown = await this.prisma.swipeTakedown.findUnique({
+    const found = await this.prisma.swipeTakedown.findUnique({
       where: { id: takedownId },
-      include: {
-        flash: { select: { id: true, ownerId: true, ref: true } },
-        photo: { select: { id: true, ownerId: true, ref: true } },
+      select: {
+        id: true,
+        reason: true,
+        details: true,
+        flashId: true,
+        photoId: true,
+        flash: { select: { ownerId: true } },
+        photo: { select: { ownerId: true } },
       },
     });
-    if (!takedown) return 'not_found';
-    const target = takedown.flash
-      ? {
-          reportedId: takedown.flash.ownerId,
-          flashId: takedown.flash.id,
-          photoId: null,
-          about: 'FLASH' as const,
-          label: takedown.flash.ref,
-        }
-      : takedown.photo
-        ? {
-            reportedId: takedown.photo.ownerId,
-            flashId: null,
-            photoId: takedown.photo.id,
-            about: 'OTHER' as const,
-            label: takedown.photo.ref,
-          }
-        : null;
-    if (!target) return 'no_target';
+    if (!found) return 'not_found';
+    const ownerId = found.flash?.ownerId ?? found.photo?.ownerId ?? null;
+    if (!ownerId) return 'no_target';
 
-    const report = await this.prisma.swipeReport.create({
-      data: {
-        reporterId: null,
-        reportedId: target.reportedId,
-        flashId: target.flashId,
-        photoId: target.photoId,
-        about: target.about,
-        reason: takedown.reason,
-        details: takedown.details.slice(0, 1000),
-        transcript: [],
-        createdAt: now,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await lockOwner(tx, ownerId))) return 'no_target';
+
+      let target: {
+        reportedId: string;
+        flashId: string | null;
+        photoId: string | null;
+        about: 'FLASH' | 'OTHER';
+        label: string;
+      } | null = null;
+
+      if (found.flashId) {
+        const flash = await lockFlash(tx, found.flashId);
+        if (!flash || flash.ownerId !== ownerId) return 'no_target';
+        if (flash.status === 'EXPIRED' && flash.storageKey !== null) {
+          await tx.swipeFlash.update({
+            where: { id: flash.id },
+            data: { status: 'HELD', fileKeepUntil: null },
+          });
+        } else if (flash.status === 'HELD' && flash.fileKeepUntil !== null) {
+          await tx.swipeFlash.update({
+            where: { id: flash.id },
+            data: { fileKeepUntil: null },
+          });
+        }
+        target = {
+          reportedId: flash.ownerId,
+          flashId: flash.id,
+          photoId: null,
+          about: 'FLASH',
+          label: flash.ref,
+        };
+      } else if (found.photoId) {
+        const locked = await tx.$queryRaw<
+          { id: string }[]
+        >`SELECT id FROM swipe_photos WHERE id = ${found.photoId}::uuid AND owner_id = ${ownerId}::uuid FOR UPDATE`;
+        if (locked.length === 0) return 'no_target';
+        const photo = await tx.swipePhoto.findUnique({
+          where: { id: found.photoId },
+          select: { id: true, ownerId: true, ref: true },
+        });
+        if (!photo) return 'no_target';
+        target = {
+          reportedId: photo.ownerId,
+          flashId: null,
+          photoId: photo.id,
+          about: 'OTHER',
+          label: photo.ref,
+        };
+      }
+
+      if (!target) return 'no_target';
+      const report = await tx.swipeReport.create({
+        data: {
+          reporterId: null,
+          reportedId: target.reportedId,
+          flashId: target.flashId,
+          photoId: target.photoId,
+          about: target.about,
+          reason: found.reason,
+          details: found.details.slice(0, 1000),
+          transcript: [],
+          createdAt: now,
+        },
+      });
+      return { reportId: report.id, reportedId: target.reportedId, targetLabel: target.label };
     });
-    return { reportId: report.id, reportedId: target.reportedId, targetLabel: target.label };
   }
 
   /** Reporter record: how many of each reporter's reports were dismissed and how many decided. */
@@ -896,6 +1147,8 @@ export class SwipeFlashModRepository {
   /**
    * Finds HELD Flashes (not preserved) that ended more than 90 days ago and have open non-serious
    * reports, marks those reports EXPIRED, and releases the Flash if no open case remains.
+   * Uses `FOR SHARE` on `swipe_profiles` and `FOR UPDATE SKIP LOCKED` on `swipe_flashes` (6.2.1.5
+   * job lock order) and isolates per-candidate errors so committed `removeKeys` are never lost.
    * MINOR, NON_CONSENSUAL and ILLEGAL reports are NEVER auto-closed (O8).
    */
   async expireOldNonSeriousHeldReports(
@@ -925,39 +1178,52 @@ export class SwipeFlashModRepository {
     const removeKeys: string[] = [];
 
     for (const candidate of candidates) {
-      const result = await this.prisma.$transaction(async (tx) => {
-        if (!(await lockOwner(tx, candidate.ownerId))) return null;
-        const flash = await lockFlash(tx, candidate.id);
-        if (!flash || flash.status !== 'HELD' || flash.preserve) return null;
-        const ended = flash.endedAt ?? flash.expiresAt;
-        if (ended > cutoff) return null;
+      try {
+        const result = await this.prisma.$transaction(async (tx) => {
+          const account = await tx.$queryRaw<
+            { id: string }[]
+          >`SELECT id FROM users WHERE id = ${candidate.ownerId}::uuid FOR KEY SHARE`;
+          if (account.length === 0) return null;
+          await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${candidate.ownerId}::uuid FOR SHARE`;
+          const locked = await tx.$queryRaw<
+            { id: string }[]
+          >`SELECT id FROM swipe_flashes WHERE id = ${candidate.id}::uuid FOR UPDATE SKIP LOCKED`;
+          if (locked.length === 0) return null;
 
-        const { count } = await tx.swipeReport.updateMany({
-          where: {
-            flashId: flash.id,
-            status: 'OPEN',
-            reason: { notIn: [...FLASH_SERIOUS_REASONS] },
-          },
-          data: { status: 'EXPIRED', reviewedAt: now },
-        });
-        if (count === 0) return null;
+          const flash = await tx.swipeFlash.findUnique({ where: { id: candidate.id } });
+          if (!flash || flash.status !== 'HELD' || flash.preserve) return null;
+          const ended = flash.endedAt ?? flash.expiresAt;
+          if (ended > cutoff) return null;
 
-        let released = false;
-        let removeKey: string | null = null;
-        if (!(await hasAnyOpenCase(tx, flash.id))) {
-          removeKey = flash.storageKey;
-          await tx.swipeFlash.update({
-            where: { id: flash.id },
-            data: { status: 'EXPIRED', fileKeepUntil: now, storageKey: null },
+          const { count } = await tx.swipeReport.updateMany({
+            where: {
+              flashId: flash.id,
+              status: 'OPEN',
+              reason: { notIn: [...FLASH_SERIOUS_REASONS] },
+            },
+            data: { status: 'EXPIRED', reviewedAt: now },
           });
-          released = true;
-        }
-        return { count, released, removeKey };
-      });
-      if (!result) continue;
-      expiredReports += result.count;
-      if (result.released) releasedFlashes += 1;
-      if (result.removeKey) removeKeys.push(result.removeKey);
+          if (count === 0) return null;
+
+          let released = false;
+          let removeKey: string | null = null;
+          if (!(await hasAnyOpenCase(tx, flash.id))) {
+            removeKey = flash.storageKey;
+            await tx.swipeFlash.update({
+              where: { id: flash.id },
+              data: { status: 'EXPIRED', fileKeepUntil: now, storageKey: null },
+            });
+            released = true;
+          }
+          return { count, released, removeKey };
+        });
+        if (!result) continue;
+        expiredReports += result.count;
+        if (result.released) releasedFlashes += 1;
+        if (result.removeKey) removeKeys.push(result.removeKey);
+      } catch (error) {
+        this.logger.error(`90-day expiry failed for Flash ${candidate.id}: ${String(error)}`);
+      }
     }
 
     return { expiredReports, releasedFlashes, removeKeys };

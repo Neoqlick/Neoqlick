@@ -272,4 +272,77 @@ describe('Flash moderation, reports & takedowns (A7 & A8 e2e)', () => {
       await h.prisma.swipeBlockedHash.findUnique({ where: { hash: removed.hash } }),
     ).toBeNull();
   });
+
+  it('never auto-expires serious reports (O8), holds HIDDEN on ACTIONED without remove, and handles parallel report + delete', async () => {
+    admin = await h.member({ role: Role.ADMIN });
+    const author = await h.member();
+    const viewer = await h.member();
+
+    // O8: serious report (MINOR) on HELD Flash > 90 days stays OPEN and keeps file
+    const heldFlash = await h.flash(author);
+    await h.serve(viewer, heldFlash.id);
+    await request(h.server())
+      .post('/v1/swipe/reports')
+      .set(viewer.auth)
+      .send({ flashId: heldFlash.id, reason: 'MINOR' })
+      .expect(204);
+    await h.prisma.swipeFlash.update({
+      where: { id: heldFlash.id },
+      data: { status: 'HELD', endedAt: new Date(Date.now() - 120 * DAY) },
+    });
+    const life = h.app.get(SwipeFlashLifeService);
+    const counts = await life.flashCatchUp();
+    expect(counts.expiredReports ?? 0).toBe(0);
+    const seriousStillHeld = await h.prisma.swipeFlash.findUniqueOrThrow({
+      where: { id: heldFlash.id },
+    });
+    expect(seriousStillHeld.status).toBe('HELD');
+    expect(seriousStillHeld.storageKey).not.toBeNull();
+
+    // ACTIONED without remove on HIDDEN Flash switches hiddenCause to TEAM so a later dismiss cannot auto-restore
+    const f2 = await h.flash(author);
+    const viewer2 = await h.member();
+    await h.serve(viewer2, f2.id);
+    await request(h.server())
+      .post('/v1/swipe/reports')
+      .set(viewer2.auth)
+      .send({ flashId: f2.id, reason: 'NON_CONSENSUAL' })
+      .expect(204);
+    await request(h.server())
+      .post('/v1/swipe/reports')
+      .set(viewer2.auth)
+      .send({ flashId: f2.id, reason: 'SPAM' })
+      .expect(204);
+    const nc = await h.prisma.swipeReport.findFirstOrThrow({
+      where: { flashId: f2.id, reason: 'NON_CONSENSUAL' },
+    });
+    await request(h.server())
+      .post(`/v1/admin/swipe/reports/${nc.id}/action`)
+      .set(admin.auth)
+      .send({ removeFlash: false, blockImage: false })
+      .expect(204);
+    const spam = await h.prisma.swipeReport.findFirstOrThrow({
+      where: { flashId: f2.id, reason: 'SPAM' },
+    });
+    await request(h.server())
+      .post(`/v1/admin/swipe/reports/${spam.id}/dismiss`)
+      .set(admin.auth)
+      .expect(204);
+    const f2After = await h.prisma.swipeFlash.findUniqueOrThrow({ where: { id: f2.id } });
+    expect(f2After.status).toBe('HIDDEN');
+    expect(f2After.hiddenCause).toBe('TEAM');
+
+    // Parallel report + author delete on same Flash completes cleanly without deadlock
+    const f3 = await h.flash(author);
+    await h.serve(viewer2, f3.id);
+    const [repRes, delRes] = await Promise.all([
+      request(h.server())
+        .post('/v1/swipe/reports')
+        .set(viewer2.auth)
+        .send({ flashId: f3.id, reason: 'MINOR' }),
+      request(h.server()).delete(`/v1/swipe/flashes/${f3.id}`).set(author.auth),
+    ]);
+    expect([204, 404]).toContain(repRes.status);
+    expect(delRes.status).toBe(204);
+  });
 });
