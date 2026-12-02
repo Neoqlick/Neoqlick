@@ -114,21 +114,7 @@
   margin: 0 auto;
 }
 
-/* The theme control sits in the sidebar, or after the page where the sidebar is a top bar. */
-.themeFoot {
-  display: none;
-}
-
 @media (max-width: 900px) {
-  .themeSide {
-    display: none;
-  }
-
-  .themeFoot {
-    display: block;
-    margin-top: 2rem;
-  }
-
   /* Bar, then the page; on short pages the extra height goes to the page, not the bar. */
   .shell {
     grid-template-columns: minmax(0, 1fr);

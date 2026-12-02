@@ -178,7 +178,7 @@ Puedes descargar tus datos y borrar tu cuenta desde «Mi cuenta». También pued
 
 ## Cookies
 
-Solo cookies técnicas: \`NEXT_LOCALE\` (idioma) y \`cq_at\` / \`cq_rt\` (sesión iniciada), más \`neoqlick_theme\` si eliges el tema claro u oscuro (solo esa elección, durante un año). Sin publicidad ni análisis.`;
+Solo cookies técnicas: \`NEXT_LOCALE\` (idioma) y \`cq_at\` / \`cq_rt\` (sesión iniciada). Sin publicidad ni análisis.`;
   }
   return `## Data controller
 
@@ -217,7 +217,7 @@ You can download your data and delete your account from "My account". You can al
 
 ## Cookies
 
-Technical cookies only: \`NEXT_LOCALE\` (language) and \`cq_at\` / \`cq_rt\` (signed in), plus \`neoqlick_theme\` if you choose a light or dark theme (only that choice, kept for a year). No advertising or analytics.`;
+Technical cookies only: \`NEXT_LOCALE\` (language) and \`cq_at\` / \`cq_rt\` (signed in). No advertising or analytics.`;
 }
 
 export function swipeLegalDocument(

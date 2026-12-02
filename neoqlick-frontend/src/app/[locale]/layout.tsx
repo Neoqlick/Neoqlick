@@ -10,8 +10,6 @@ import { OG_LOCALES } from '@/i18n/routing';
 import { BRAND } from '@/lib/brand';
 import { env } from '@/lib/env';
 import { localeAlternates } from '@/lib/seo';
-import { themeAttribute, themeViewport } from '@/lib/theme';
-import { getTheme } from '@/lib/theme-server';
 import { fontVariables } from '../fonts';
 
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
@@ -44,10 +42,8 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   };
 }
 
-/** The browser's own colour follows the theme: the person's choice, else one per scheme. */
-export async function generateViewport(): Promise<Viewport> {
-  return themeViewport(await getTheme());
-}
+/** Light-only browser chrome colour. */
+export const viewport: Viewport = { themeColor: '#ffffff', colorScheme: 'light' };
 
 export default async function LocaleLayout({ children, params }: LayoutProps) {
   // Every page renders per request: its scripts carry the response's CSP nonce, which the proxy
@@ -55,12 +51,9 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
   await connection();
   const locale = resolveCruisingLocale((await params).locale);
   setRequestLocale(locale);
-  // The theme is the person's cookie: it is on <html> from the first byte, so nothing flashes and
-  // no script is needed (the pages are all rendered per request anyway, see `connection()`).
-  const theme = themeAttribute(await getTheme());
 
   return (
-    <html lang={locale} className={fontVariables} data-theme={theme}>
+    <html lang={locale} className={fontVariables}>
       <body>
         <ClientMessages>{children}</ClientMessages>
         <ErrorReporter />

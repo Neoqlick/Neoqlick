@@ -43,11 +43,6 @@ function loadTurnstile(): Promise<TurnstileApi> {
   return loading;
 }
 
-/** The widget's theme: the page's own (`data-theme` on <html>), else the browser's. */
-export function turnstileTheme(attribute: string | undefined): 'light' | 'dark' | 'auto' {
-  return attribute === 'light' || attribute === 'dark' ? attribute : 'auto';
-}
-
 /** The widget's own minimum width in `flexible` size; narrower rooms get the 150 px compact one. */
 const FLEXIBLE_MIN_WIDTH = 300;
 
@@ -84,7 +79,7 @@ export function Turnstile({ siteKey, locale }: { siteKey: string; locale: string
         widget.id = api.render(element, {
           sitekey: siteKey,
           language: locale,
-          theme: turnstileTheme(document.documentElement.dataset.theme),
+          theme: 'light',
           size,
           'response-field-name': 'captcha',
         });
