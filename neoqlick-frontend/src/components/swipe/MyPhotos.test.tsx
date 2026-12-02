@@ -29,6 +29,7 @@ vi.mock('@/app/[locale]/swipe/actions', () => ({
     actions.remove?.(_locale, id);
     return { status: 'success' };
   },
+  highlightPhotoAction: async () => ({ status: 'success' }),
 }));
 vi.mock('./PhotoUpload', () => ({
   PhotoUpload: ({ label }: { label: string }) => <div data-upload={label} />,

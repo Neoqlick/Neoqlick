@@ -28,6 +28,11 @@ export async function SwipeGate({ locale, status }: { locale: AppLocale; status:
           <dt>{t('suspended.until')}</dt>
           <dd>{until ? formatDateTime(until, locale) : t('suspended.untilReviewed')}</dd>
         </dl>
+        <p>
+          <Link href="/swipe/notices" prefetch={false} className={adult.inlineLink}>
+            {t('notices.link')}
+          </Link>
+        </p>
       </section>
     );
   }

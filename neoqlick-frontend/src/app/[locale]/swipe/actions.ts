@@ -12,6 +12,7 @@ import {
   blockSwipeMatch,
   blockSwipePerson,
   deleteSwipePhoto,
+  highlightSwipePhoto,
   moveSwipePhoto,
   getSwipeDeck,
   listSwipeMessages,
@@ -315,6 +316,25 @@ export async function movePhotoAction(
   }
   refreshMe(locale);
   return { status: 'success', message: t(album ? 'moved' : 'madePublic') };
+}
+
+/** Pins or unpins a LIVE private-album photo as a profile highlight (decision 39). */
+export async function highlightPhotoAction(
+  locale: AppLocale,
+  id: string,
+  highlight: boolean,
+  _previous: FormState,
+  _formData: FormData,
+): Promise<FormState> {
+  const t = await getTranslations({ locale, namespace: 'Swipe.me.photos' });
+  if (!UUID.test(id)) return { status: 'error', message: t('highlightError') };
+  try {
+    await highlightSwipePhoto(id, highlight);
+  } catch {
+    return { status: 'error', message: t('highlightError') };
+  }
+  refreshMe(locale);
+  return { status: 'success', message: t(highlight ? 'highlighted' : 'unhighlighted') };
 }
 
 export async function deletePhotoAction(

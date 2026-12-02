@@ -46,6 +46,25 @@ const nextConfig: NextConfig = {
         has: [{ type: 'host' as const, value: appHost(app) }],
         headers: securityHeaders(app, production),
       })),
+      // Flash viewer pages (architecture 10.8): never cached, never indexed, `strict-origin` so
+      // Server Action POSTs still carry a real Origin header.
+      ...['/:locale/swipe/flash/:path*', '/:locale/flash/:path*'].map((source) => ({
+        source,
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, private' },
+          { key: 'Referrer-Policy', value: 'strict-origin' },
+          { key: 'X-Robots-Tag', value: 'noindex' },
+        ],
+      })),
+      // Flash file routes (architecture 10.8): never cached, never indexed, strict no-referrer.
+      ...['/:locale/swipe/flash-file/:path*', '/:locale/flash-file/:path*'].map((source) => ({
+        source,
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, private' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Robots-Tag', value: 'noindex' },
+        ],
+      })),
     ];
   },
 };
