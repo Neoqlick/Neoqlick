@@ -12,24 +12,39 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user.js';
+import { toApiLocale } from '../../common/schemas/common.schemas.js';
 import { AppConfigService } from '../../config/app-config.service.js';
-import type { Prisma, SwipeAvailability } from '../../generated/prisma/client.js';
+import type {
+  Prisma,
+  SwipeAvailability,
+  SwipeReport,
+  SwipeReportReason,
+} from '../../generated/prisma/client.js';
+import { ActivityService } from '../activity/activity.service.js';
 import type { ProfileChanges, ProfileLock } from '../auth/profile-lock.js';
 import { ProfileLocks } from '../auth/profile-lock.js';
-import { assertAllowedProfile } from './swipe-allowed.js';
+import { MailService } from '../mail/mail.service.js';
+import { assertAllowedProfile, isSuspended } from './swipe-allowed.js';
 import { sharesContact } from './swipe-chat-guard.js';
+import { swipeNoticeEmail } from './swipe-emails.js';
 import { SwipeFlashRepository } from './swipe-flash.repository.js';
 import { NOW_PUBLISHING, publishingProblem } from './swipe-flash.service.js';
+import { SwipeNoticesService } from './swipe-notices.service.js';
 import { SwipeNowRepository } from './swipe-now.repository.js';
 import {
+  NOW_CHOICES_MAX,
   NOW_LIST_MAX,
   NOW_MIN_PEOPLE,
+  NOW_SAFETY_MS,
   NOW_STARTS_PER_DAY,
   changesFilters,
   fitsBothWays,
   type NowIntention,
 } from './swipe-now.rules.js';
-import type { StartNowInput } from './swipe-now.schemas.js';
+import type { NowInterestInput, StartNowInput } from './swipe-now.schemas.js';
+import { SwipePushService } from './swipe-push.service.js';
+import { SwipeRepository } from './swipe.repository.js';
+import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { SwipeSocialService } from './swipe-social.service.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -63,6 +78,24 @@ export interface NowListView {
   items: NowCardView[];
 }
 
+export interface NowInterestView {
+  match: { id: string; nickname: string } | null;
+}
+
+export interface AdminNowView {
+  id: string;
+  userId: string;
+  nickname: string;
+  cityId: string;
+  cityName: string;
+  countryCode: string;
+  intention: NowIntention;
+  line: string | null;
+  startedAt: string;
+  expiresAt: string;
+  reviewedAt: string | null;
+}
+
 const toMine = (row: SwipeAvailability): MyNowView => ({
   id: row.id,
   cityId: row.cityId,
@@ -85,6 +118,12 @@ export class SwipeNowService
     private readonly social: SwipeSocialService,
     private readonly config: AppConfigService,
     private readonly locks: ProfileLocks,
+    private readonly swipeRepo: SwipeRepository,
+    private readonly metrics: SwipeSocialMetricsService,
+    private readonly notices: SwipeNoticesService,
+    private readonly activity: ActivityService,
+    private readonly push: SwipePushService,
+    private readonly mail: MailService,
   ) {}
 
   onModuleInit(): void {
@@ -114,7 +153,7 @@ export class SwipeNowService
       await this.repository.endMine(tx, userId);
       return;
     }
-    if (!(await this.social.nowCityOn(held.cityId, { id: userId, role: held.role }))) return;
+    if (!(await this.social.nowCityOn(held.cityId, { id: userId, role: held.role }, tx))) return;
     throw new ConflictException({
       detail: 'Stop Now first: your filters cannot change while it is on',
       code: 'NOW_ACTIVE',
@@ -223,6 +262,8 @@ export class SwipeNowService
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+    void this.metrics.record('now.started', now);
+    void this.metrics.record(`now.minutes_${input.minutes}`, now);
     return toMine(result.availability);
   }
 
@@ -278,5 +319,214 @@ export class SwipeNowService
       ];
     });
     return { mine: view, waiting: false, items };
+  }
+
+  /**
+   * Records interest or pass on a Now card. Both availabilities must be live, in the same open city,
+   * compatible both ways, unblocked, and not already matched. When both express interest, creates a
+   * match with a 48-hour safety advice window (`safetyUntil`).
+   */
+  async interest(
+    user: AuthUser,
+    targetAvailabilityId: string,
+    input: NowInterestInput,
+    now = new Date(),
+  ): Promise<NowInterestView> {
+    const problem = publishingProblem(
+      await this.flash.authorState(user.id, now),
+      now,
+      NOW_PUBLISHING,
+    );
+    if (problem) throw problem;
+
+    const mine = await this.repository.mine(user.id, now);
+    if (!mine || mine.hiddenAt) throw new NotFoundException();
+    await this.assertCityOn(mine.cityId, user);
+    if (mine.id === targetAvailabilityId) throw new NotFoundException();
+
+    const [filters, target] = await Promise.all([
+      this.repository.filtersOf(user.id),
+      this.repository.findCardTarget(targetAvailabilityId, user.id, mine.cityId, now),
+    ]);
+    if (!filters || !target || !fitsBothWays(filters, target.filters, now)) {
+      throw new NotFoundException();
+    }
+
+    const existingMatches = await this.repository.matchedWith(user.id);
+    if (existingMatches.has(target.userId)) throw new NotFoundException();
+
+    const choice = await this.repository.recordChoice(
+      mine.id,
+      target.availabilityId,
+      input.interested,
+      NOW_CHOICES_MAX,
+      now,
+    );
+    if (choice.status === 'gone') throw new NotFoundException();
+    if (choice.status === 'limit') {
+      throw new HttpException(
+        'You have answered as many cards as you can in this session',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    if (choice.newlyCreated && input.interested) {
+      void this.metrics.record('now.interest', now);
+    }
+
+    if (!choice.mutual) return { match: null };
+
+    const safetyUntil = new Date(now.getTime() + NOW_SAFETY_MS);
+    const created = await this.swipeRepo.createMatchWithMeta(user.id, target.userId, {
+      now,
+      safetyUntil,
+    });
+    if (!created) return { match: null };
+
+    if (created.created) {
+      void this.metrics.record('now.match', now);
+      void this.notifyMatchUser(user.id, now);
+      void this.notifyMatchUser(target.userId, now);
+    }
+
+    return { match: { id: created.match.id, nickname: target.nickname } };
+  }
+
+  /** Reports a Now card: stores snapshot, skips card for reporter, and hides on MINOR. */
+  async reportCard(
+    reporterId: string,
+    input: { availabilityId: string; reason: SwipeReportReason; details: string | null },
+    now = new Date(),
+  ): Promise<{ report: SwipeReport; reportedId: string; nickname: string; hid: boolean } | null> {
+    const mine = await this.repository.mine(reporterId, now);
+    if (!mine || mine.hiddenAt || mine.id === input.availabilityId) return null;
+
+    const [filters, target] = await Promise.all([
+      this.repository.filtersOf(reporterId),
+      this.repository.findCardTarget(input.availabilityId, reporterId, mine.cityId, now),
+    ]);
+    if (!filters || !target || !fitsBothWays(filters, target.filters, now)) return null;
+
+    const saved = await this.repository.reportNowAvailability(
+      {
+        reporterId,
+        reporterAvailabilityId: mine.id,
+        reportedId: target.userId,
+        targetAvailabilityId: target.availabilityId,
+        reason: input.reason,
+        details: input.details,
+        nickname: target.nickname,
+      },
+      now,
+    );
+    if (!saved) return null;
+
+    void this.metrics.record('now.reported', now);
+
+    if (saved.hid) {
+      await this.notices.recordNotice(
+        {
+          userId: target.userId,
+          kind: 'NOW_HIDDEN',
+          flashRef: null,
+          reason: null,
+          ruleText: 'Swipe rules on Now availability',
+          automatic: true,
+          facts:
+            'Your Now availability was reported for a possible breach of the rules and hidden until a person reviews it.',
+        },
+        { now },
+      );
+    }
+
+    return {
+      report: saved.report,
+      reportedId: target.userId,
+      nickname: target.nickname,
+      hid: saved.hid,
+    };
+  }
+
+  // ---- Admin moderation --------------------------------------------------------------------------
+
+  async adminListLive(now = new Date()): Promise<{ items: AdminNowView[] }> {
+    const rows = await this.repository.listLiveAdmin(now);
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        userId: row.userId,
+        nickname: row.nickname,
+        cityId: row.cityId,
+        cityName: row.cityName,
+        countryCode: row.countryCode,
+        intention: row.intention,
+        line: row.line,
+        startedAt: row.startedAt.toISOString(),
+        expiresAt: row.expiresAt.toISOString(),
+        reviewedAt: row.reviewedAt?.toISOString() ?? null,
+      })),
+    };
+  }
+
+  async adminMarkReviewed(actor: AuthUser, id: string, now = new Date()): Promise<void> {
+    const updated = await this.repository.markReviewedAdmin(id, now);
+    if (!updated) throw new NotFoundException('Availability not found');
+    await this.activity.record(actor, {
+      action: 'swipe.now_reviewed',
+      targetId: updated.id,
+      targetLabel: updated.id,
+      details: { userId: updated.userId },
+    });
+  }
+
+  async adminEnd(
+    actor: AuthUser,
+    id: string,
+    reason: string | undefined,
+    now = new Date(),
+  ): Promise<void> {
+    const ended = await this.repository.endAdmin(id, now);
+    if (!ended) throw new NotFoundException('Availability not found');
+    await this.notices.recordNotice(
+      {
+        userId: ended.userId,
+        kind: 'NOW_HIDDEN',
+        flashRef: null,
+        reason: reason ?? 'Ended by moderation review',
+        ruleText: 'Swipe rules on Now availability',
+        automatic: false,
+        facts: reason
+          ? `Your Now availability was ended by the team: ${reason}.`
+          : 'Your Now availability was ended by the team after review.',
+      },
+      { now },
+    );
+    await this.activity.record(actor, {
+      action: 'swipe.now_ended',
+      targetId: ended.id,
+      targetLabel: ended.id,
+      details: { userId: ended.userId, cityId: ended.cityId, reason: reason ?? null },
+    });
+  }
+
+  private async notifyMatchUser(userId: string, now: Date): Promise<void> {
+    try {
+      const user = await this.swipeRepo.recipient(userId);
+      if (!user || isSuspended(user.swipeProfile, now)) return;
+      void this.push.notify(userId, 'match');
+      if (user.swipeProfile?.emailAlerts === false) return;
+      await this.mail.send(
+        swipeNoticeEmail(
+          user.email,
+          toApiLocale(user.locale),
+          'match',
+          null,
+          this.config.webappUrl('swipe'),
+          this.config.siteUrl,
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Now match notice not sent: ${String(error)}`);
+    }
   }
 }

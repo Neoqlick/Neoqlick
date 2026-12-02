@@ -870,7 +870,7 @@ describe('Swipe: a person page (e2e)', () => {
         .expect(200);
       const item = (matches.body.items as Array<Record<string, unknown>>)[0]!;
       expect(Object.keys(item).toSorted()).toEqual(
-        ['createdAt', 'id', 'lastMessage', 'partner', 'unread'].toSorted(),
+        ['createdAt', 'id', 'lastMessage', 'partner', 'safetyUntil', 'unread'].toSorted(),
       );
       expect(Object.keys(item.partner as object).toSorted()).toEqual(
         ['albumPhotos', 'bio', 'gender', 'interests', 'nickname', 'photoId', 'verified'].toSorted(),
