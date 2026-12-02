@@ -16,6 +16,26 @@ import {
   SWIPE_SUSPENSIONS,
   type SwipeSuspension,
 } from '@/lib/api/swipe';
+import {
+  acceptAdminAppeal,
+  addAdminSocialInvite,
+  confirmAdminReport,
+  decideAdminHeldCase,
+  hideAdminFlash,
+  markAdminReportAuthorities,
+  openAdminTakedownCase,
+  preserveAdminFlash,
+  preserveAdminHeldCase,
+  rejectAdminAppeal,
+  releaseAdminFlash,
+  removeAdminFlash,
+  removeAdminSocialInvite,
+  restoreAdminFlash,
+  reviewAdminFlash,
+  setAdminSocialSwitch,
+  type SocialFeature,
+  type SocialStage,
+} from '@/lib/api/swipe-social';
 import type { FormState } from '@/lib/forms';
 import { photoConflict } from '@/lib/swipe-admin';
 
@@ -105,4 +125,126 @@ export async function liftAction(
   formData: FormData,
 ): Promise<FormState> {
   return run(locale, formData, () => liftSwipeSuspension(userId));
+}
+
+const SOCIAL_FEATURES: readonly SocialFeature[] = ['FLASH', 'NOW'];
+const SOCIAL_STAGES: readonly SocialStage[] = ['OFF', 'TEAM', 'INVITED', 'EVERYONE'];
+
+export async function socialSwitchAction(
+  locale: AppLocale,
+  feature: SocialFeature,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const stage = SOCIAL_STAGES.find((s) => s === formData.get('stage'));
+  if (!SOCIAL_FEATURES.includes(feature) || !stage) {
+    return { status: 'error', message: 'Invalid stage' };
+  }
+  return run(locale, formData, () => setAdminSocialSwitch(feature, stage));
+}
+
+export async function addInviteAction(
+  locale: AppLocale,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const feature = SOCIAL_FEATURES.find((f) => f === formData.get('feature'));
+  const email = text(formData, 'email');
+  if (!feature || !email) return { status: 'error', message: 'Missing feature or email' };
+  return run(locale, formData, () => addAdminSocialInvite({ feature, email }));
+}
+
+export async function removeInviteAction(
+  locale: AppLocale,
+  feature: SocialFeature,
+  userId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(locale, formData, () => removeAdminSocialInvite(feature, userId));
+}
+
+export async function flashModAction(
+  locale: AppLocale,
+  flashId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const decision = formData.get('decision');
+  if (decision === 'reviewed') return run(locale, formData, () => reviewAdminFlash(flashId));
+  if (decision === 'hide') return run(locale, formData, () => hideAdminFlash(flashId));
+  if (decision === 'restore') return run(locale, formData, () => restoreAdminFlash(flashId));
+  if (decision === 'release') return run(locale, formData, () => releaseAdminFlash(flashId));
+  if (decision === 'preserveOn' || decision === 'preserveOff') {
+    return run(locale, formData, () =>
+      preserveAdminFlash(flashId, {
+        on: decision === 'preserveOn',
+        note: text(formData, 'note'),
+      }),
+    );
+  }
+  const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
+  const reason = text(formData, 'reason') ?? t('defaultRejectReason');
+  return run(locale, formData, () =>
+    removeAdminFlash(flashId, {
+      reason: reason.slice(0, 300),
+      blockImage: formData.get('blockImage') === 'on',
+    }),
+  );
+}
+
+export async function reportExtraAction(
+  locale: AppLocale,
+  reportId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const decision = formData.get('decision');
+  if (decision === 'confirm') return run(locale, formData, () => confirmAdminReport(reportId));
+  return run(locale, formData, () => markAdminReportAuthorities(reportId));
+}
+
+export async function takedownOpenCaseAction(
+  locale: AppLocale,
+  takedownId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return run(locale, formData, () => openAdminTakedownCase(takedownId));
+}
+
+export async function appealDecisionAction(
+  locale: AppLocale,
+  appealId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const answer = text(formData, 'answer') ?? '';
+  if (formData.get('decision') === 'accept') {
+    return run(locale, formData, () => acceptAdminAppeal(appealId, answer));
+  }
+  return run(locale, formData, () => rejectAdminAppeal(appealId, answer));
+}
+
+export async function heldCaseAction(
+  locale: AppLocale,
+  caseId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const decision = formData.get('decision');
+  if (decision === 'preserveOn' || decision === 'preserveOff') {
+    return run(locale, formData, () =>
+      preserveAdminHeldCase(caseId, {
+        on: decision === 'preserveOn',
+        note: text(formData, 'note'),
+      }),
+    );
+  }
+  return run(locale, formData, () =>
+    decideAdminHeldCase(caseId, {
+      decision: decision === 'REMOVED' ? 'REMOVED' : 'NO_ACTION',
+      blockImage: formData.get('blockImage') === 'on',
+    }),
+  );
 }

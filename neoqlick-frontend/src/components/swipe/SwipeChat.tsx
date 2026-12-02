@@ -184,6 +184,9 @@ export function SwipeChat({
         {messages.length === 0 ? <li className={styles.hint}>{t('empty', { nickname })}</li> : null}
         {messages.map((message) => (
           <li key={message.id} className={message.mine ? styles.mine : styles.theirs}>
+            {message.flashReply ? (
+              <span className={styles.flashReplyTag}>{t('flashReply')}</span>
+            ) : null}
             <span className={styles.bubble}>{message.text}</span>
             <time className={styles.time} dateTime={message.createdAt}>
               {time(message.createdAt)}

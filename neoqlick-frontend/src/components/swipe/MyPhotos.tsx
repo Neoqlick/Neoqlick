@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   deletePhotoAction,
+  highlightPhotoAction,
   movePhotoAction,
   type UploadResult,
 } from '@/app/[locale]/swipe/actions';
@@ -134,6 +135,9 @@ export function MyPhotos({
                   {t(`status.${photo.status}`)}
                 </span>
               )}
+              {photo.status === 'LIVE' && photo.inAlbum && photo.highlight ? (
+                <span className={styles.badge}>{t('highlightBadge')}</span>
+              ) : null}
             </button>
           </li>
         ))}
@@ -271,6 +275,15 @@ function PhotoDetails({
           onDone={onGone}
         />
       )}
+      {photo.status === 'LIVE' && photo.inAlbum ? (
+        <PhotoAction
+          action={highlightPhotoAction.bind(null, locale, photo.id, !photo.highlight)}
+          label={photo.highlight ? t('unhighlight') : t('highlight')}
+          pending={t('highlighting')}
+          onSubmit={() => undefined}
+          onDone={() => undefined}
+        />
+      ) : null}
       {confirming ? (
         <fieldset className={styles.confirm}>
           <legend className={styles.confirmText}>{t('deleteConfirm')}</legend>

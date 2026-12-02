@@ -1,0 +1,125 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const openFlashMock = vi.hoisted(() => vi.fn());
+const reactFlashMock = vi.hoisted(() => vi.fn());
+const replyFlashMock = vi.hoisted(() => vi.fn());
+const reportFlashMock = vi.hoisted(() => vi.fn());
+const blockFlashMock = vi.hoisted(() => vi.fn());
+
+vi.mock('next-intl', () => ({
+  useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) =>
+    `${namespace}.${key}${values ? ` ${JSON.stringify(values)}` : ''}`,
+}));
+
+vi.mock('@/app/[locale]/swipe/flash/[id]/actions', () => ({
+  openFlashAction: openFlashMock,
+  reactFlashAction: reactFlashMock,
+  replyFlashAction: replyFlashMock,
+  reportFlashAction: reportFlashMock,
+  blockFlashAction: blockFlashMock,
+}));
+
+import { FlashViewer } from './FlashViewer';
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(async () => {
+    root.unmount();
+  });
+  container.remove();
+  vi.clearAllMocks();
+});
+
+describe('FlashViewer', () => {
+  it('shows the gone state when flash is null', async () => {
+    await act(async () => {
+      root.render(<FlashViewer locale="en" flash={null} matchId={null} backHref="/en/deck" />);
+    });
+    expect(container.textContent).toContain('Swipe.flash.viewer.gone');
+    const link = container.querySelector('a[href="/en/deck"]');
+    expect(link).not.toBeNull();
+  });
+
+  it('shows closed state with ONCE warning and focused Open button', async () => {
+    await act(async () => {
+      root.render(
+        <FlashViewer
+          locale="en"
+          flash={{
+            id: '11111111-1111-4111-8111-111111111111',
+            nickname: 'alex_90',
+            verified: true,
+            once: true,
+            seen: false,
+            fromMatch: true,
+            mine: false,
+          }}
+          matchId="22222222-2222-4222-8222-222222222222"
+          backHref="/en/deck"
+        />,
+      );
+    });
+    expect(container.textContent).toContain('Swipe.flash.viewer.onceWarning');
+    const btn = container.querySelector('button[type="submit"]');
+    expect(btn).not.toBeNull();
+    expect(document.activeElement).toBe(btn);
+  });
+
+  it('opens the image via POST action and drops it on pagehide', async () => {
+    openFlashMock.mockResolvedValueOnce({
+      status: 'showing',
+      opened: {
+        token: 'a'.repeat(43),
+        expiresIn: 60,
+        width: 800,
+        height: 1000,
+        once: false,
+        myReaction: null,
+      },
+    });
+    await act(async () => {
+      root.render(
+        <FlashViewer
+          locale="en"
+          flash={{
+            id: '11111111-1111-4111-8111-111111111111',
+            nickname: 'alex_90',
+            verified: false,
+            once: false,
+            seen: false,
+            fromMatch: true,
+            mine: false,
+          }}
+          matchId="22222222-2222-4222-8222-222222222222"
+          backHref="/en/deck"
+        />,
+      );
+    });
+
+    const btn = container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    await act(async () => {
+      btn.click();
+    });
+
+    const img = container.querySelector('img');
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute('src')).toContain('/en/swipe/flash-file/');
+    expect(container.textContent).toContain('Swipe.flash.viewer.reactionNotice');
+
+    await act(async () => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(container.querySelector('img')).toBeNull();
+  });
+});

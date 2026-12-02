@@ -1690,7 +1690,14 @@
         "deleting": "Borrando…",
         "cancel": "Cancelar",
         "deleted": "Foto borrada.",
-        "moved": "Foto movida."
+        "moved": "Foto movida.",
+        "highlightBadge": "Destacada",
+        "highlight": "Fijar en destacadas",
+        "unhighlight": "Quitar de destacadas",
+        "highlighting": "Guardando…",
+        "highlighted": "Fijada en destacadas.",
+        "unhighlighted": "Quitada de destacadas.",
+        "highlightError": "No pudimos actualizar la foto destacada. Inténtalo de nuevo."
       },
       "profile": {
         "title": "Lo que leen los demás",
@@ -1822,7 +1829,8 @@
       "report": "Denunciar",
       "safety": "Solo texto. Nunca envíes dinero ni compartas datos que no quieras que se sepan.",
       "contactBlocked": "Aún no se pueden compartir teléfonos, correos, enlaces ni otras apps. Seguid hablando aquí: cada uno tiene que enviar al menos {count} mensajes.",
-      "guard": "Por tu seguridad, hasta que cada uno haya enviado {count} mensajes no se pueden compartir teléfonos, correos, enlaces ni otras apps."
+      "guard": "Por tu seguridad, hasta que cada uno haya enviado {count} mensajes no se pueden compartir teléfonos, correos, enlaces ni otras apps.",
+      "flashReply": "Respuesta a un Flash"
     },
     "rules": {
       "title": "Normas de Swipe",
@@ -1942,7 +1950,9 @@
       "blocked": "Hecho. Dejaréis de veros.",
       "tooManyTitle": "Demasiados nombres",
       "tooManyBody": "Has buscado muchos nombres. Inténtalo de nuevo más tarde.",
-      "backToDeck": "Volver a las tarjetas"
+      "backToDeck": "Volver a las tarjetas",
+      "highlightsTitle": "Destacadas",
+      "highlightAlt": "Destacada {number} de {nickname}"
     },
     "flash": {
       "title": "Flash",
@@ -2083,6 +2093,89 @@
         "moreLabel": "Ver más personas de la lista",
         "loadError": "No hemos podido cargar la lista. Recarga la página en un momento.",
         "cancel": "Cancelar"
+      },
+      "circles": {
+        "label": "Flashes",
+        "member": "Persona",
+        "new": "Nuevo",
+        "seen": "Visto",
+        "match": "Match",
+        "once": "Una vez"
+      },
+      "viewer": {
+        "title": "Flash",
+        "back": "Volver",
+        "backHome": "Volver a Swipe",
+        "close": "Cerrar",
+        "member": "Persona",
+        "matchBadge": "Match",
+        "goneTitle": "Flash no disponible",
+        "gone": "Este Flash no está disponible.",
+        "ownNote": "Este Flash es tuyo.",
+        "listedNotice": "Al abrirlo, {nickname} verá tu nombre de usuario en su lista mientras dure el Flash.",
+        "onceWarning": "Solo puedes abrirlo una vez.",
+        "open": "Abrir",
+        "opening": "Abriendo…",
+        "openError": "No pudimos abrir este Flash. Inténtalo de nuevo.",
+        "tooManyOpens": "Has abierto demasiados Flashes en la última hora. Inténtalo más tarde.",
+        "imageError": "No se pudo cargar la imagen. Inténtalo de nuevo.",
+        "retry": "Reintentar",
+        "imageAlt": "Flash de {nickname}",
+        "reactionNotice": "La persona que lo publicó verá que fuiste tú.",
+        "reactionsLabel": "Reaccionar a este Flash",
+        "reacted": "Reacción enviada: {kind}.",
+        "reactionRemoved": "Reacción quitada.",
+        "reactionError": "No pudimos guardar tu reacción. Inténtalo de nuevo.",
+        "replyLabel": "Responder a {nickname}",
+        "replyPlaceholder": "Escribe una respuesta…",
+        "replySend": "Enviar",
+        "replySent": "Respuesta enviada a vuestro chat.",
+        "replyError": "No pudimos enviar tu respuesta. Inténtalo de nuevo.",
+        "replyContactBlocked": "Todavía no puedes compartir datos de contacto.",
+        "openChat": "Abrir chat",
+        "report": "Denunciar",
+        "alsoBlock": "Bloquear también a {nickname}",
+        "reportError": "No pudimos enviar la denuncia. Inténtalo de nuevo.",
+        "block": "Bloquear",
+        "blockConfirm": "¿Bloquear a {nickname}? Dejaréis de veros en Cruising, Swipe y Videochat.",
+        "blockYes": "Sí, bloquear",
+        "blockError": "No pudimos bloquear a esta persona. Inténtalo de nuevo.",
+        "cancel": "Cancelar"
+      }
+    },
+    "notices": {
+      "title": "Avisos y apelaciones",
+      "lead": "Decisiones de moderación sobre tu contenido o tu cuenta en Swipe. Puedes apelar durante 6 meses.",
+      "link": "Ver avisos de moderación y apelar",
+      "empty": "No tienes avisos de moderación.",
+      "automatic": "Medida provisional automática",
+      "ruleLabel": "Norma",
+      "factsLabel": "Hechos",
+      "reasonLabel": "Motivo",
+      "teamAnswer": "Respuesta del equipo",
+      "appealPrompt": "Enviar apelación",
+      "appealPlaceholder": "Explica por qué crees que deberíamos revisar esta decisión…",
+      "submit": "Enviar apelación",
+      "submitting": "Enviando…",
+      "appealUntil": "Puedes apelar hasta el {when}.",
+      "appealClosed": "El plazo de 6 meses para apelar ha terminado.",
+      "appealSent": "Apelación enviada. Una persona del equipo la revisará.",
+      "appealTooShort": "Escribe al menos 10 caracteres.",
+      "appealTooLong": "Máximo 2.000 caracteres.",
+      "appealConflict": "Ya apelaste este aviso o el plazo ha terminado.",
+      "appealTooMany": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
+      "appealError": "No pudimos enviar tu apelación. Inténtalo de nuevo.",
+      "kinds": {
+        "FLASH_HIDDEN": "Flash ocultado",
+        "FLASH_REMOVED": "Flash retirado",
+        "PHOTO_REMOVED": "Foto retirada",
+        "NOW_ENDED": "Ahora finalizado",
+        "SUSPENSION": "Suspensión de cuenta"
+      },
+      "appealStatus": {
+        "OPEN": "Apelación abierta",
+        "ACCEPTED": "Apelación aceptada",
+        "REJECTED": "Apelación rechazada"
       }
     }
   },
@@ -2121,7 +2214,11 @@
       "live": "Publicadas",
       "suspended": "Suspendidos",
       "history": "Ocultas",
-      "rejected": "Rechazadas"
+      "rejected": "Rechazadas",
+      "flashes": "Flashes",
+      "appeals": "Apelaciones",
+      "heldCases": "Casos retenidos",
+      "social": "Interruptor social"
     },
     "verifications": {
       "title": "Fotos de verificación",
@@ -2163,7 +2260,10 @@
       "blockImage": "Y bloquear la imagen",
       "suspend": "Suspender a la persona",
       "act": "Aplicar",
-      "dismiss": "Descartar (la foto vuelve a publicarse)"
+      "dismiss": "Descartar (la foto vuelve a publicarse)",
+      "reporterRecord": "Historial de quien denuncia: {dismissed} desestimadas / {decided} decididas",
+      "confirmMinor": "Confirmar MENOR",
+      "authorities": "Marcar aviso a autoridades"
     },
     "takedowns": {
       "lead": "Responde en 24 horas. La persona recibe tu respuesta por correo.",
@@ -2171,11 +2271,73 @@
       "unmatched": "No coincide con ninguna foto (referencia: {ref}). Búscala por la descripción.",
       "response": "Respuesta (se envía por correo)",
       "remove": "Retirar la foto y bloquearla",
-      "close": "Cerrar sin retirar"
+      "close": "Cerrar sin retirar",
+      "matchedFlash": "Flash {ref} de {nickname}: ya oculto.",
+      "openCase": "Abrir caso de Flash"
     },
     "albumTag": "Álbum privado: solo lo ven sus matches",
     "rejected": {
       "lead": "Fotos retiradas del todo: el archivo ya no existe; solo se conservan la referencia y de quién era."
+    },
+    "flashes": {
+      "buckets": {
+        "new": "Nuevos activos",
+        "hidden": "Ocultos",
+        "held": "Retenidos"
+      },
+      "empty": "No hay elementos en esta cola.",
+      "overdue": "Fuera de plazo",
+      "target": "Objetivo",
+      "daysLeft": "Quedan {days} d",
+      "preserved": "Preservado",
+      "openFile": "Abrir archivo del Flash (con registro)",
+      "removeReason": "Motivo de retirada",
+      "blockImage": "Bloquear hash de la imagen",
+      "preserveNote": "Nota de preservación (opcional)",
+      "reviewed": "Marcar revisado",
+      "restore": "Restaurar",
+      "release": "Liberar archivo",
+      "preserve": "Preservar",
+      "unpreserve": "Dejar de preservar"
+    },
+    "appeals": {
+      "empty": "No hay apelaciones abiertas.",
+      "answerLabel": "Respuesta para la persona",
+      "accept": "Aceptar apelación",
+      "reject": "Rechazar apelación"
+    },
+    "heldCases": {
+      "lead": "Casos O1 desvinculados cuya cuenta se borró con una denuncia grave o retención abierta.",
+      "empty": "No hay casos retenidos.",
+      "keepUntil": "Conservar hasta",
+      "preserved": "Preservado",
+      "openFile": "Abrir archivo retenido (con registro)",
+      "blockImage": "Bloquear hash de la imagen",
+      "preserveNote": "Nota de preservación (opcional)",
+      "decideRemoved": "Decidir: retirado",
+      "decideNoAction": "Decidir: sin acción (borrar archivo)",
+      "preserve": "Preservar",
+      "unpreserve": "Dejar de preservar"
+    },
+    "social": {
+      "healthTitle": "Estado social",
+      "healthSummary": "Archivos vencidos: {overdueFiles} · Flashes ocultos: {hiddenFlashes} ({overdueHidden} fuera de plazo) · Flashes retenidos: {heldFlashes} · Apelaciones abiertas: {openAppeals} · Casos retenidos: {openHeldCases}",
+      "effective": "Efectivo",
+      "stageLabel": "Etapa",
+      "saveStage": "Guardar etapa",
+      "stages": {
+        "OFF": "Apagado",
+        "TEAM": "Solo equipo",
+        "INVITED": "Invitados",
+        "EVERYONE": "Todo el mundo"
+      },
+      "invitesTitle": "Invitaciones",
+      "featureLabel": "Función",
+      "inviteEmail": "Correo de la cuenta",
+      "addInvite": "Invitar",
+      "removeInvite": "Quitar",
+      "statsTitle": "Métricas diarias anónimas",
+      "statsEmpty": "Aún no hay métricas."
     }
   },
   "Cruising": {

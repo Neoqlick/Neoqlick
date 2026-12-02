@@ -1,4 +1,8 @@
 import 'server-only';
+import { cookies, headers as requestHeaders } from 'next/headers';
+import { ACCESS_COOKIE } from '@/lib/auth/constants';
+import { clientHeaders } from '@/lib/auth/refresh';
+import { env } from '@/lib/env';
 import {
   VIEWERS_MAX_PAGES,
   VIEWERS_PAGE_SIZE,
@@ -8,11 +12,12 @@ import {
   type ReactionKind,
 } from '../swipe-flash';
 import { apiFetch } from './client';
+import type { SwipeMessage, SwipeReportReason } from './swipe';
 
 /**
  * Swipe's social features, Flash first (architecture 6.2.1 and 10.8). Shapes mirror the API's
- * Flash routes. Every call sets `forwardClientIp`: the API limits per visitor, and without it
- * every member would share the web server's address.
+ * Flash, notices, appeals and admin social routes. Every member call sets `forwardClientIp`: the
+ * API limits per visitor, and without it every member would share the web server's address.
  */
 
 /** One of my Flashes. `views` is how many people are in its list: null unless it is live. */
@@ -28,6 +33,60 @@ export type MyFlash = {
 
 /** A person in the list of one of my live Flashes: the name they opened it with, and their reaction. */
 export type FlashViewer = { ref: string; nickname: string; reaction: ReactionKind | null };
+
+/** A circle on the deck: someone's live Flash the viewer may open. Never the file. */
+export type FlashCircle = {
+  id: string;
+  nickname: string | null;
+  verified: boolean;
+  fromMatch: boolean;
+  once: boolean;
+  seen: boolean;
+};
+
+/** What the closed viewer shows before pressing Open (writes nothing). */
+export type ClosedFlash = {
+  id: string;
+  nickname: string | null;
+  verified: boolean;
+  once: boolean;
+  seen: boolean;
+  fromMatch: boolean;
+  mine: boolean;
+};
+
+/** What `POST /swipe/flashes/:id/view` answers: a single-use file token valid for 60 s. */
+export type OpenedFlash = {
+  token: string;
+  expiresIn: number;
+  width: number;
+  height: number;
+  once: boolean;
+  myReaction: ReactionKind | null;
+};
+
+/** A DSA moderation notice shown to the affected member (also while suspended or on old terms). */
+export type SwipeNotice = {
+  id: string;
+  kind: 'FLASH_HIDDEN' | 'FLASH_REMOVED' | 'PHOTO_REMOVED' | 'NOW_ENDED' | 'SUSPENSION';
+  flashRef: string | null;
+  reason: string | null;
+  ruleText: string;
+  automatic: boolean;
+  facts: string;
+  createdAt: string;
+  appealUntil: string;
+  appeal: {
+    id: string;
+    message: string;
+    status: 'OPEN' | 'ACCEPTED' | 'REJECTED';
+    answer: string | null;
+    createdAt: string;
+    reviewedAt: string | null;
+  } | null;
+};
+
+// ---- Member: Flash ---------------------------------------------------------------------------------
 
 /** Publishes a Flash; the two ticks are sent as the API reads them (`"true"`). */
 export function publishFlash(file: File, input: { viewMode: FlashMode; audience: FlashAudience }) {
@@ -54,6 +113,129 @@ export async function listMyFlashes(): Promise<MyFlash[]> {
       forwardClientIp: true,
     })
   ).items;
+}
+
+/** Circles for the deck (at most 30, matches first). 404 while Flash is closed to the person. */
+export async function listFlashCircles(): Promise<FlashCircle[]> {
+  return (
+    await apiFetch<{ items: FlashCircle[] }>('/swipe/flashes', {
+      auth: 'required',
+      forwardClientIp: true,
+    })
+  ).items;
+}
+
+/** Closed viewer details (`GET /swipe/flashes/:id`). Writes nothing and makes no view entry. */
+export function getClosedFlash(id: string) {
+  return apiFetch<ClosedFlash>(`/swipe/flashes/${encodeURIComponent(id)}`, {
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+/** Opens a Flash (`POST /swipe/flashes/:id/view`). `ackListed: true` confirms the viewer was told. */
+export function openFlash(id: string) {
+  return apiFetch<OpenedFlash>(`/swipe/flashes/${encodeURIComponent(id)}/view`, {
+    method: 'POST',
+    body: { ackListed: true },
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+/**
+ * Fetches a Flash image (viewer token or admin file) with strict no-store, no-referrer and noindex
+ * headers (architecture 10.8). Separate from `fetchSwipeImage`, which allows 5-minute caching.
+ */
+export async function fetchFlashImage(path: string): Promise<Response> {
+  const token = (await cookies()).get(ACCESS_COOKIE)?.value;
+  if (!token) {
+    return new Response(null, {
+      status: 401,
+      headers: {
+        'Cache-Control': 'no-store, private',
+        'Referrer-Policy': 'no-referrer',
+        'X-Robots-Tag': 'noindex',
+      },
+    });
+  }
+  const forwarded = clientHeaders(await requestHeaders());
+  const response = await fetch(`${env.API_URL}${path}`, {
+    headers: { Authorization: `Bearer ${token}`, ...forwarded },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15_000),
+  });
+  const baseHeaders = {
+    'Cache-Control': 'no-store, private',
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex',
+  };
+  if (!response.ok || !response.body) {
+    return new Response(null, { status: response.status, headers: baseHeaders });
+  }
+  return new Response(response.body, {
+    status: 200,
+    headers: {
+      ...baseHeaders,
+      'Content-Type': 'image/webp',
+      'Content-Disposition': 'inline',
+    },
+  });
+}
+
+/** Sets or changes my reaction to a Flash I opened (`PUT /swipe/flashes/:id/reaction`). */
+export function reactToFlash(id: string, kind: ReactionKind) {
+  return apiFetch<void>(`/swipe/flashes/${encodeURIComponent(id)}/reaction`, {
+    method: 'PUT',
+    body: { kind },
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+/** Removes my reaction (`DELETE /swipe/flashes/:id/reaction`). Never off on the API. */
+export function unreactToFlash(id: string) {
+  return apiFetch<void>(`/swipe/flashes/${encodeURIComponent(id)}/reaction`, {
+    method: 'DELETE',
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+/** Reports a Flash I opened, with optional simultaneous block (architecture 6.2.1.8). */
+export function reportFlash(input: {
+  flashId: string;
+  reason: SwipeReportReason;
+  details?: string;
+  block?: boolean;
+}) {
+  return apiFetch<void>('/swipe/reports', {
+    method: 'POST',
+    body: input,
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+/** Blocks the author of a Flash I opened (account id is never exposed). */
+export function blockFlashAuthor(flashId: string) {
+  return apiFetch<void>('/swipe/people/block', {
+    method: 'POST',
+    body: { flashId },
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+/** Sends a reply to a match's Flash into the match's chat (`flashReply: true`). */
+export function replyToFlash(matchId: string, flashId: string, text: string) {
+  return apiFetch<SwipeMessage>(`/swipe/matches/${encodeURIComponent(matchId)}/messages`, {
+    method: 'POST',
+    body: { text, flashId },
+    auth: 'required',
+    forwardClientIp: true,
+  });
 }
 
 export { VIEWERS_MAX_PAGES, VIEWERS_PAGE_SIZE };
@@ -103,5 +285,327 @@ export function blockFlashViewer(flashId: string, viewerRef: string) {
     body: { flashId, viewerRef },
     auth: 'required',
     forwardClientIp: true,
+  });
+}
+
+// ---- Member: Notices & Appeals (W4) ----------------------------------------------------------------
+
+/** My DSA moderation notices, newest first. Works while suspended or on old terms; 404 without profile. */
+export async function listMyNotices(): Promise<SwipeNotice[]> {
+  return (
+    await apiFetch<{ items: SwipeNotice[] }>('/swipe/notices', {
+      auth: 'required',
+      forwardClientIp: true,
+    })
+  ).items;
+}
+
+/** Submits an appeal against one of my moderation notices (within 6 months). */
+export function submitSwipeAppeal(noticeId: string, message: string) {
+  return apiFetch<{ id: string }>('/swipe/appeals', {
+    method: 'POST',
+    body: { noticeId, message },
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+// ---- Admin: Social Switch, Flashes, Appeals & Held Cases (W3) --------------------------------------
+
+export type SocialStage = 'OFF' | 'TEAM' | 'INVITED' | 'EVERYONE';
+export type SocialFeature = 'FLASH' | 'NOW';
+
+export type AdminSocialSwitchRow = {
+  feature: SocialFeature;
+  stage: SocialStage;
+  effectiveStage: SocialStage;
+  ready: boolean;
+  launchConfirmed: boolean;
+  killed: boolean;
+  updatedAt: string | null;
+  updatedById: string | null;
+};
+
+export type AdminSocialInvite = {
+  userId: string;
+  feature: SocialFeature;
+  email: string;
+  name: string;
+  createdAt: string;
+  byId: string | null;
+};
+
+export type AdminSocialHealth = {
+  overdueFiles: number;
+  oldestOverdueSeconds: number | null;
+  hiddenFlashes: number;
+  overdueHiddenFlashes: number;
+  oldestHiddenAt: string | null;
+  heldFlashes: number;
+  oldestHeldAt: string | null;
+  openAppeals: number;
+  openHeldCases: number;
+  openSeriousReports: number;
+};
+
+export type AdminSocialStatRow = {
+  day: string;
+  key: string;
+  count: number;
+};
+
+export type AdminFlash = {
+  id: string;
+  ref: string;
+  status: string;
+  hiddenCause: string | null;
+  viewMode: FlashMode;
+  audience: FlashAudience;
+  createdAt: string;
+  expiresAt: string;
+  endedAt: string | null;
+  reviewedAt: string | null;
+  restoredAt: string | null;
+  fileKeepUntil: string | null;
+  preserve: boolean;
+  preserveNote: string | null;
+  hasFile: boolean;
+  openReports: number;
+  openTakedowns: number;
+  targetAt: string | null;
+  overdue: boolean;
+  daysLeft: number | null;
+  owner: {
+    id: string;
+    name: string;
+    email: string;
+    nickname: string | null;
+    suspended: boolean;
+    hasVerificationPhoto: boolean;
+  };
+};
+
+export type AdminAppeal = {
+  id: string;
+  message: string;
+  status: 'OPEN' | 'ACCEPTED' | 'REJECTED';
+  answer: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  user: { id: string; name: string; email: string; nickname: string | null };
+  notice: {
+    id: string;
+    kind: SwipeNotice['kind'];
+    flashRef: string | null;
+    reason: string | null;
+    ruleText: string;
+    automatic: boolean;
+    facts: string;
+    createdAt: string;
+  };
+};
+
+export type AdminHeldCase = {
+  id: string;
+  kind: string;
+  flashRef: string | null;
+  category: string;
+  authorNickname: string | null;
+  hasFile: boolean;
+  fileKeepUntil: string | null;
+  preserve: boolean;
+  preserveNote: string | null;
+  openedAt: string;
+  decidedAt: string | null;
+  decision: string | null;
+};
+
+export async function listAdminSocialSwitches(): Promise<AdminSocialSwitchRow[]> {
+  const data = await apiFetch<{
+    items?: AdminSocialSwitchRow[];
+    switches?: AdminSocialSwitchRow[];
+  }>('/admin/swipe/social/switch', { auth: 'required' });
+  return data.items ?? data.switches ?? [];
+}
+
+export function setAdminSocialSwitch(feature: SocialFeature, stage: SocialStage) {
+  return apiFetch<unknown>('/admin/swipe/social/switch', {
+    method: 'PUT',
+    body: { feature, stage },
+    auth: 'required',
+  });
+}
+
+export async function listAdminSocialInvites(
+  feature?: SocialFeature,
+): Promise<AdminSocialInvite[]> {
+  return (
+    await apiFetch<{ items: AdminSocialInvite[] }>('/admin/swipe/social/invites', {
+      auth: 'required',
+      query: { feature },
+    })
+  ).items;
+}
+
+export function addAdminSocialInvite(input: {
+  feature: SocialFeature;
+  email?: string;
+  userId?: string;
+}) {
+  return apiFetch<unknown>('/admin/swipe/social/invites', {
+    method: 'POST',
+    body: input,
+    auth: 'required',
+  });
+}
+
+export function removeAdminSocialInvite(feature: SocialFeature, userId: string) {
+  return apiFetch<void>(`/admin/swipe/social/invites/${feature}/${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+    auth: 'required',
+  });
+}
+
+export function getAdminSocialHealth() {
+  return apiFetch<AdminSocialHealth>('/admin/swipe/social/health', { auth: 'required' });
+}
+
+export async function listAdminSocialStats(): Promise<AdminSocialStatRow[]> {
+  return (
+    await apiFetch<{ items: AdminSocialStatRow[] }>('/admin/swipe/social/stats', {
+      auth: 'required',
+    })
+  ).items;
+}
+
+export async function listAdminFlashes(status: 'new' | 'hidden' | 'held'): Promise<AdminFlash[]> {
+  return (
+    await apiFetch<{ items: AdminFlash[] }>('/admin/swipe/flashes', {
+      auth: 'required',
+      query: { status },
+    })
+  ).items;
+}
+
+export function reviewAdminFlash(id: string) {
+  return apiFetch<void>(`/admin/swipe/flashes/${encodeURIComponent(id)}/reviewed`, {
+    method: 'POST',
+    auth: 'required',
+  });
+}
+
+export function hideAdminFlash(id: string) {
+  return apiFetch<void>(`/admin/swipe/flashes/${encodeURIComponent(id)}/hide`, {
+    method: 'POST',
+    auth: 'required',
+  });
+}
+
+export function restoreAdminFlash(id: string) {
+  return apiFetch<void>(`/admin/swipe/flashes/${encodeURIComponent(id)}/restore`, {
+    method: 'POST',
+    auth: 'required',
+  });
+}
+
+export function removeAdminFlash(
+  id: string,
+  input: { reason: string; blockImage?: boolean; category?: SwipeReportReason },
+) {
+  return apiFetch<void>(`/admin/swipe/flashes/${encodeURIComponent(id)}/remove`, {
+    method: 'POST',
+    body: input,
+    auth: 'required',
+  });
+}
+
+export function releaseAdminFlash(id: string) {
+  return apiFetch<void>(`/admin/swipe/flashes/${encodeURIComponent(id)}/release`, {
+    method: 'POST',
+    auth: 'required',
+  });
+}
+
+export function preserveAdminFlash(id: string, input: { on: boolean; note?: string }) {
+  return apiFetch<void>(`/admin/swipe/flashes/${encodeURIComponent(id)}/preserve`, {
+    method: 'POST',
+    body: input,
+    auth: 'required',
+  });
+}
+
+export function confirmAdminReport(id: string) {
+  return apiFetch<void>(`/admin/swipe/reports/${encodeURIComponent(id)}/confirm`, {
+    method: 'POST',
+    auth: 'required',
+  });
+}
+
+export function markAdminReportAuthorities(id: string) {
+  return apiFetch<void>(`/admin/swipe/reports/${encodeURIComponent(id)}/authorities`, {
+    method: 'POST',
+    auth: 'required',
+  });
+}
+
+export function openAdminTakedownCase(id: string) {
+  return apiFetch<{ reportId: string }>(
+    `/admin/swipe/takedowns/${encodeURIComponent(id)}/open-case`,
+    {
+      method: 'POST',
+      auth: 'required',
+    },
+  );
+}
+
+export async function listAdminAppeals(
+  status: 'OPEN' | 'ACCEPTED' | 'REJECTED',
+): Promise<AdminAppeal[]> {
+  return (
+    await apiFetch<{ items: AdminAppeal[] }>('/admin/swipe/appeals', {
+      auth: 'required',
+      query: { status },
+    })
+  ).items;
+}
+
+export function acceptAdminAppeal(id: string, answer: string) {
+  return apiFetch<void>(`/admin/swipe/appeals/${encodeURIComponent(id)}/accept`, {
+    method: 'POST',
+    body: { answer },
+    auth: 'required',
+  });
+}
+
+export function rejectAdminAppeal(id: string, answer: string) {
+  return apiFetch<void>(`/admin/swipe/appeals/${encodeURIComponent(id)}/reject`, {
+    method: 'POST',
+    body: { answer },
+    auth: 'required',
+  });
+}
+
+export async function listAdminHeldCases(): Promise<AdminHeldCase[]> {
+  return (
+    await apiFetch<{ items: AdminHeldCase[] }>('/admin/swipe/held-cases', { auth: 'required' })
+  ).items;
+}
+
+export function decideAdminHeldCase(
+  id: string,
+  input: { decision: 'NO_ACTION' | 'REMOVED'; blockImage?: boolean },
+) {
+  return apiFetch<void>(`/admin/swipe/held-cases/${encodeURIComponent(id)}/decide`, {
+    method: 'POST',
+    body: input,
+    auth: 'required',
+  });
+}
+
+export function preserveAdminHeldCase(id: string, input: { on: boolean; note?: string }) {
+  return apiFetch<void>(`/admin/swipe/held-cases/${encodeURIComponent(id)}/preserve`, {
+    method: 'POST',
+    body: input,
+    auth: 'required',
   });
 }
