@@ -78,8 +78,29 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
     const abort = new AbortController();
     reconnectAttemptsRef.current = 0;
 
+    function queueRetry() {
+      if (abort.signal.aborted) return;
+      const attempt = reconnectAttemptsRef.current + 1;
+      if (attempt > LIVE_RECONNECT_MAX) {
+        setStatus('ended');
+        return;
+      }
+      reconnectAttemptsRef.current = attempt;
+      setStatus('reconnecting');
+      reconnectTimerRef.current = setTimeout(() => {
+        reconnectTimerRef.current = null;
+        if (!abort.signal.aborted) void join();
+      }, LIVE_RECONNECT_BASE_MS * attempt);
+    }
+
     async function join() {
-      const ticketRes = await ticketAction(stream.id);
+      let ticketRes: Awaited<ReturnType<typeof ticketAction>>;
+      try {
+        ticketRes = await ticketAction(stream.id);
+      } catch {
+        queueRetry();
+        return;
+      }
       if (abort.signal.aborted) return;
       if (!ticketRes.ok) {
         if (ticketRes.reason === 'kicked') setStatus('kicked');
@@ -119,6 +140,9 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
         pcRef.current?.close();
         pcRef.current = null;
         if (wsRef.current === ws) wsRef.current = null;
+        if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+          ws.close();
+        }
         setStatus('reconnecting');
         reconnectTimerRef.current = setTimeout(() => {
           reconnectTimerRef.current = null;
