@@ -262,6 +262,7 @@ export type ModerationEmailKind =
   | 'flash-restored'
   | 'flash-removed'
   | 'now-hidden'
+  | 'live-ended'
   | 'photo-removed'
   | 'suspended'
   | 'appeal-accepted'
@@ -297,6 +298,11 @@ const DECISION_COPY: Record<
       subject: 'Hemos finalizado tu estado en Ahora',
       title: 'Estado en Ahora finalizado',
       body: 'El equipo de moderación ha finalizado tu disponibilidad en Ahora.',
+    },
+    'live-ended': {
+      subject: 'Hemos finalizado tu directo en Swipe',
+      title: 'Directo finalizado',
+      body: 'Tu directo en Swipe ha sido finalizado por moderación o precaución automática.',
     },
     'photo-removed': {
       subject: 'Hemos retirado una de tus fotos',
@@ -348,6 +354,11 @@ const DECISION_COPY: Record<
       subject: 'Your Now availability was ended',
       title: 'Now availability ended',
       body: 'Our moderation team ended your Now availability.',
+    },
+    'live-ended': {
+      subject: 'Your Swipe Live stream was ended',
+      title: 'Live stream ended',
+      body: 'Your Swipe Live broadcast was ended by moderation or an automatic precaution.',
     },
     'photo-removed': {
       subject: 'We removed one of your photos',

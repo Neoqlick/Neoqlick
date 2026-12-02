@@ -1,0 +1,84 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { swipeLiveWsUrl } from '@/lib/swipe-live';
+import { LiveDirectory } from './LiveDirectory';
+import { LiveRings } from './LiveRings';
+import { LiveStudio } from './LiveStudio';
+import { LiveViewer } from './LiveViewer';
+
+vi.mock('next-intl', () => ({
+  useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
+}));
+
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+const noop = vi.fn();
+const sampleStream = {
+  id: '11111111-1111-4111-8111-111111111111',
+  title: 'Late night Q&A',
+  audience: 'DECK' as const,
+  viewerCount: 7,
+  startedAt: '2026-12-02T18:00:00.000Z',
+  fromMatch: false,
+  mine: false,
+  host: { nickname: 'Luna_22', verified: true, photoId: 'p1' },
+};
+
+describe('Swipe Live components', () => {
+  it('renders LiveDirectory with empty state and Go Live button', () => {
+    const out = renderToStaticMarkup(
+      <LiveDirectory locale="es" initial={[]} blur={false} refreshAction={noop} />,
+    );
+    expect(out).toContain('Swipe.live.empty');
+    expect(out).toContain('href="/swipe/live/go"');
+  });
+
+  it('renders LiveDirectory with active stream cards and viewer count', () => {
+    const out = renderToStaticMarkup(
+      <LiveDirectory locale="en" initial={[sampleStream]} blur={false} refreshAction={noop} />,
+    );
+    expect(out).toContain('Luna_22');
+    expect(out).toContain('Late night Q&amp;A');
+    expect(out).toContain(`/swipe/live/${sampleStream.id}`);
+    expect(out).toContain('/en/swipe/img/p1');
+  });
+
+  it('renders LiveRings for active streams on the deck', () => {
+    const out = renderToStaticMarkup(
+      <LiveRings locale="es" streams={[sampleStream]} blur={false} />,
+    );
+    expect(out).toContain('Luna_22');
+    expect(out).toContain('Swipe.live.liveBadge');
+    expect(out).toContain(`/swipe/live/${sampleStream.id}`);
+  });
+
+  it('renders LiveStudio pre-flight setup with consent and screenshot ticks', () => {
+    const out = renderToStaticMarkup(
+      <LiveStudio locale="en" nickname="Host_1" startAction={noop} endAction={noop} />,
+    );
+    expect(out).toContain('Swipe.live.studio.title');
+    expect(out).toContain('Swipe.live.studio.consent');
+    expect(out).toContain('Swipe.live.studio.ackScreenshots');
+    expect(out).toContain('Swipe.live.studio.start');
+  });
+
+  it('renders LiveViewer with title, reactions bar, comment input and report button', () => {
+    const out = renderToStaticMarkup(
+      <LiveViewer locale="es" stream={sampleStream} ticketAction={noop} reportAction={noop} />,
+    );
+    expect(out).toContain('Late night Q&amp;A');
+    expect(out).toContain('Luna_22');
+    expect(out).toContain('Swipe.live.viewer.report');
+    expect(out).toContain('Swipe.live.viewer.unmute');
+  });
+
+  it('resolves explicit override WebSocket URL cleanly', () => {
+    expect(swipeLiveWsUrl('wss://swipe.neoqlick.com/ws')).toBe('wss://swipe.neoqlick.com/ws');
+  });
+});

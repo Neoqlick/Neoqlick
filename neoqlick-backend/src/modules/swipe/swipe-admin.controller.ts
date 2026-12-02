@@ -30,6 +30,8 @@ import {
 } from './swipe-flash-mod.schemas.js';
 import { SwipeFlashModService } from './swipe-flash-mod.service.js';
 import { SwipeHeldCasesService } from './swipe-held-cases.service.js';
+import { endLiveAdminSchema, type EndLiveAdminInput } from './swipe-live.schemas.js';
+import { SwipeLiveService } from './swipe-live.service.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
 import { endNowAdminSchema, type EndNowAdminInput } from './swipe-now.schemas.js';
 import { SwipeNowService } from './swipe-now.service.js';
@@ -80,6 +82,7 @@ export class SwipeAdminController {
     private readonly notices: SwipeNoticesService,
     private readonly heldCases: SwipeHeldCasesService,
     private readonly now: SwipeNowService,
+    private readonly live: SwipeLiveService,
   ) {}
 
   @Get('overview')
@@ -409,5 +412,31 @@ export class SwipeAdminController {
     @Body({ schema: endNowAdminSchema }) body: EndNowAdminInput,
   ): Promise<void> {
     return this.now.adminEnd(user, params.id, body.reason);
+  }
+
+  // ---- Live broadcasts moderation -------------------------------------
+
+  @Get('live')
+  liveStreams() {
+    return this.live.adminListLive();
+  }
+
+  @Post('live/:id/reviewed')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  markLiveReviewed(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<void> {
+    return this.live.adminMarkReviewed(user, params.id);
+  }
+
+  @Post('live/:id/end')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  endLive(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @Body({ schema: endLiveAdminSchema }) body: EndLiveAdminInput,
+  ): Promise<void> {
+    return this.live.adminEnd(user, params.id, body.reason);
   }
 }

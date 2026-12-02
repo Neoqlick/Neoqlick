@@ -2,7 +2,7 @@
 import type { SocialFeatureKey } from '../../config/env.schema.js';
 import { slugify } from '../cruising/cruising.rules.js';
 
-export const SOCIAL_FEATURES = ['FLASH', 'NOW'] as const;
+export const SOCIAL_FEATURES = ['FLASH', 'NOW', 'LIVE'] as const;
 export type SocialFeature = (typeof SOCIAL_FEATURES)[number];
 
 /** In the order `OFF < TEAM < INVITED < EVERYONE`. */
@@ -13,15 +13,19 @@ export type SocialStage = (typeof SOCIAL_STAGES)[number];
 export interface SocialReady {
   flash: boolean;
   now: boolean;
+  live: boolean;
 }
 
 /** Set to true by the last backend pull request of each feature, and by nothing else. */
-export const READY: Readonly<SocialReady> = { flash: true, now: true };
+export const READY: Readonly<SocialReady> = { flash: true, now: true, live: true };
 
 export const SOCIAL_READY = Symbol('SOCIAL_READY');
 
-export const featureKey = (feature: SocialFeature): SocialFeatureKey =>
-  feature === 'FLASH' ? 'flash' : 'now';
+export const featureKey = (feature: SocialFeature): SocialFeatureKey => {
+  if (feature === 'FLASH') return 'flash';
+  if (feature === 'NOW') return 'now';
+  return 'live';
+};
 
 export function stageRank(stage: SocialStage): number {
   return SOCIAL_STAGES.indexOf(stage);
@@ -72,6 +76,7 @@ export const NEVER_OFF = [
   'DELETE /swipe/flashes/:id',
   'GET /swipe/flashes/mine',
   'DELETE /swipe/now',
+  'POST /swipe/live/:id/end',
   'DELETE /swipe/flashes/:id/reaction',
   'GET /swipe/notices',
   'POST /swipe/appeals',

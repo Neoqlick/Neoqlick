@@ -58,7 +58,7 @@ describe('Flash: publishing (e2e)', () => {
   let admin: Person;
   let limits: { live: number; perDay: number; serverCap: number };
   let switchesBefore: {
-    feature: 'FLASH' | 'NOW';
+    feature: 'FLASH' | 'NOW' | 'LIVE';
     stage: 'OFF' | 'TEAM' | 'INVITED' | 'EVERYONE';
   }[];
   let counter = 0;
@@ -257,7 +257,7 @@ describe('Flash: publishing (e2e)', () => {
 
   /** The switch rows as the run found them: nobody else's are deleted. */
   async function restoreSwitches() {
-    await prisma.swipeSocialSwitch.deleteMany({ where: { feature: { in: ['FLASH', 'NOW'] } } });
+    await prisma.swipeSocialSwitch.deleteMany({});
     if (switchesBefore.length > 0) {
       await prisma.swipeSocialSwitch.createMany({ data: switchesBefore });
     }

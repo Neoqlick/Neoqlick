@@ -74,6 +74,7 @@ export type SwipeNotice = {
     | 'FLASH_RESTORED'
     | 'FLASH_REMOVED'
     | 'NOW_HIDDEN'
+    | 'LIVE_ENDED'
     | 'PHOTO_REMOVED'
     | 'SUSPENDED';
   flashRef: string | null;
@@ -314,7 +315,7 @@ export function submitSwipeAppeal(noticeId: string, message: string) {
 // ---- Admin: Social Switch, Flashes, Appeals & Held Cases --------------------------------------
 
 export type SocialStage = 'OFF' | 'TEAM' | 'INVITED' | 'EVERYONE';
-export type SocialFeature = 'FLASH' | 'NOW';
+export type SocialFeature = 'FLASH' | 'NOW' | 'LIVE';
 
 export type AdminSocialSwitchRow = {
   feature: SocialFeature;
@@ -753,6 +754,116 @@ export function setAdminNowCityStage(id: string, stage: SocialStage) {
   return apiFetch<AdminNowCity>(`/admin/swipe/social/cities/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body: { stage },
+    auth: 'required',
+  });
+}
+
+// ---- Member: Live broadcasts -----------------------------------------------------------------------
+
+export type LiveIceServer = { urls: string[]; username?: string; credential?: string };
+
+export type LiveCard = {
+  id: string;
+  title: string;
+  audience: FlashAudience;
+  viewerCount: number;
+  startedAt: string;
+  fromMatch: boolean;
+  mine: boolean;
+  host: {
+    nickname: string;
+    verified: boolean;
+    photoId: string | null;
+  };
+};
+
+export type LiveTicket = {
+  ticket: string;
+  expiresIn: number;
+  role: 'host' | 'viewer';
+  iceServers: LiveIceServer[];
+};
+
+export async function listLiveStreams(): Promise<LiveCard[]> {
+  return (
+    await apiFetch<{ items: LiveCard[] }>('/swipe/live', {
+      auth: 'required',
+      forwardClientIp: true,
+    })
+  ).items;
+}
+
+export function getLiveStream(id: string): Promise<LiveCard> {
+  return apiFetch<LiveCard>(`/swipe/live/${encodeURIComponent(id)}`, {
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+export function startLiveStream(input: {
+  title: string;
+  audience: FlashAudience;
+  consent: true;
+  ackScreenshots: true;
+}): Promise<LiveCard> {
+  return apiFetch<LiveCard>('/swipe/live', {
+    method: 'POST',
+    body: input,
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+export function issueLiveTicket(id: string): Promise<LiveTicket> {
+  return apiFetch<LiveTicket>(`/swipe/live/${encodeURIComponent(id)}/ticket`, {
+    method: 'POST',
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+/** Ends the host's own Live stream. Never off on the API. */
+export function endLiveStream(id: string): Promise<void> {
+  return apiFetch<void>(`/swipe/live/${encodeURIComponent(id)}/end`, {
+    method: 'POST',
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+// ---- Admin: Live moderation ------------------------------------------------------------------------
+
+export type AdminLiveItem = {
+  id: string;
+  title: string;
+  audience: FlashAudience;
+  viewerCount: number;
+  peakViewers: number;
+  startedAt: string;
+  reviewedAt: string | null;
+  host: {
+    id: string;
+    nickname: string;
+    email: string;
+  };
+};
+
+export async function listAdminLives(): Promise<AdminLiveItem[]> {
+  return (await apiFetch<{ items: AdminLiveItem[] }>('/admin/swipe/live', { auth: 'required' }))
+    .items;
+}
+
+export function markAdminLiveReviewed(id: string) {
+  return apiFetch<void>(`/admin/swipe/live/${encodeURIComponent(id)}/reviewed`, {
+    method: 'POST',
+    auth: 'required',
+  });
+}
+
+export function endAdminLive(id: string, reason?: string) {
+  return apiFetch<void>(`/admin/swipe/live/${encodeURIComponent(id)}/end`, {
+    method: 'POST',
+    body: reason ? { reason } : {},
     auth: 'required',
   });
 }

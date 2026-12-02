@@ -568,6 +568,9 @@ export class SwipeController {
     if (body.availabilityId && !(await this.social.isOn('NOW', user))) {
       throw new NotFoundException();
     }
+    if (body.liveId && !(await this.social.isOn('LIVE', user))) {
+      throw new NotFoundException();
+    }
     return this.swipe.report(user.id, body);
   }
 

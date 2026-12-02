@@ -115,7 +115,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
   let uploads: string;
   let counter = 0;
   let admin: Person & { email: string };
-  let switchesBefore: { feature: 'FLASH' | 'NOW'; stage: Stage }[];
+  let switchesBefore: { feature: 'FLASH' | 'NOW' | 'LIVE'; stage: Stage }[];
 
   const server = () => app.getHttpServer();
 
@@ -379,7 +379,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
 
   afterAll(async () => {
     if (prisma) {
-      await prisma.swipeSocialSwitch.deleteMany({ where: { feature: { in: ['FLASH', 'NOW'] } } });
+      await prisma.swipeSocialSwitch.deleteMany({});
       if (switchesBefore.length > 0) {
         await prisma.swipeSocialSwitch.createMany({ data: switchesBefore });
       }

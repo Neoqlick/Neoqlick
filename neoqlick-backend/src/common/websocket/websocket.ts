@@ -7,6 +7,7 @@ import type { Duplex } from 'node:stream';
  */
 export const WS_PATHS = {
   videochat: '/v1/videochat/ws',
+  swipe: '/v1/swipe/ws',
 } as const;
 
 const KNOWN = new Set<string>(Object.values(WS_PATHS));

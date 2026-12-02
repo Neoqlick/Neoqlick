@@ -32,6 +32,7 @@ import { SwipeNowService } from './swipe-now.service.js';
 import { SwipeFlashModRepository } from './swipe-flash-mod.repository.js';
 import { isFlashRef } from './swipe-flash-mod.rules.js';
 import { SwipeFlashViewRepository } from './swipe-flash-view.repository.js';
+import { SwipeLiveService } from './swipe-live.service.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { SwipeSocialService } from './swipe-social.service.js';
@@ -345,6 +346,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     private readonly verification: AdultVerificationService,
     private readonly adultAdmin: AdultAdminService,
     private readonly nowService: SwipeNowService,
+    private readonly liveService: SwipeLiveService,
     private readonly photoStore: SwipePhotoRepository,
     private readonly flashViews: SwipeFlashViewRepository,
     private readonly flashMod: SwipeFlashModRepository,
@@ -1411,6 +1413,29 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       return;
     }
 
+    if (input.liveId) {
+      const result = await this.liveService.reportStream(
+        userId,
+        {
+          liveId: input.liveId,
+          reason: input.reason,
+          details: input.details || null,
+        },
+        now,
+      );
+      if (!result) throw new NotFoundException('Live stream not found');
+      if (input.block) {
+        try {
+          await this.safety.block(userId, result.reportedId, 'SWIPE', result.nickname);
+        } catch (error) {
+          if (!(error instanceof NotFoundException)) throw error;
+        }
+      }
+      const alert = REPORT_ALERTS[input.reason];
+      if (alert) this.alert(alert, result.reportId, 'photo');
+      return;
+    }
+
     let reportedId: string;
     let photoId: string | null = null;
     let hide = false;
@@ -1697,6 +1722,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         details: report.details,
         transcript: report.transcript,
         nowSnapshot: report.nowSnapshot ?? null,
+        liveSnapshot: report.liveSnapshot ?? null,
         status: report.status,
         confirmedAt: report.confirmedAt?.toISOString() ?? null,
         authorityNotifiedAt: report.authorityNotifiedAt?.toISOString() ?? null,
@@ -1811,7 +1837,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         ),
         'No open report',
       );
-      if (report.about === 'NOW' && report.reporterId) {
+      if ((report.about === 'NOW' || report.about === 'LIVE') && report.reporterId) {
         await this.notices.notifyDecision(report.reporterId, 'report-decided', {
           reason: 'No action taken after review.',
         });
@@ -1920,7 +1946,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
           details: { reason, blocked: block },
         });
       }
-      if (report.about === 'NOW' && report.reporterId) {
+      if ((report.about === 'NOW' || report.about === 'LIVE') && report.reporterId) {
         await this.notices.notifyDecision(report.reporterId, 'report-decided', {
           reason: 'Action taken after review.',
         });

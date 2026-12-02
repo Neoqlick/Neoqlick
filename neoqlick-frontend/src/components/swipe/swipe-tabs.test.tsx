@@ -149,16 +149,25 @@ describe('prefetch in the drawer', () => {
 
 describe('the social flags', () => {
   it('are off for a missing field, null, a failed call and anything but true', () => {
-    for (const value of [undefined, null, {}, 'x', 1, { flash: 'true', now: 1 }, []]) {
-      expect(socialFlags(value)).toEqual({ flash: false, now: false });
+    for (const value of [undefined, null, {}, 'x', 1, { flash: 'true', now: 1, live: 'yes' }, []]) {
+      expect(socialFlags(value)).toEqual({ flash: false, now: false, live: false });
     }
-    expect(socialFlags({ flash: true })).toEqual({ flash: true, now: false });
-    expect(socialFlags({ flash: true, now: true })).toEqual({ flash: true, now: true });
+    expect(socialFlags({ flash: true })).toEqual({ flash: true, now: false, live: false });
+    expect(socialFlags({ flash: true, now: true })).toEqual({
+      flash: true,
+      now: true,
+      live: false,
+    });
+    expect(socialFlags({ flash: true, now: true, live: true })).toEqual({
+      flash: true,
+      now: true,
+      live: true,
+    });
   });
 
   it('keep the new strings out of the namespaces the client receives', () => {
-    expect(Object.keys(en.SwipeTabs)).toEqual(['now', 'create', 'label']);
-    expect(Object.keys(es.SwipeTabs)).toEqual(['now', 'create', 'label']);
+    expect(Object.keys(en.SwipeTabs)).toEqual(['now', 'create', 'label', 'live']);
+    expect(Object.keys(es.SwipeTabs)).toEqual(['now', 'create', 'label', 'live']);
     expect(BASE_CLIENT_NAMESPACES as readonly string[]).not.toContain('SwipeTabs');
     expect(APP_NAMESPACES.swipe as readonly string[]).not.toContain('SwipeTabs');
   });

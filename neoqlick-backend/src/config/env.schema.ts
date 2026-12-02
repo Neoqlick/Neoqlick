@@ -31,7 +31,7 @@ const originList = (fallback: string) =>
     );
 
 /** The features of Swipe's social switch, as the env lists name them. */
-export const SOCIAL_FEATURE_KEYS = ['flash', 'now'] as const;
+export const SOCIAL_FEATURE_KEYS = ['flash', 'now', 'live'] as const;
 export type SocialFeatureKey = (typeof SOCIAL_FEATURE_KEYS)[number];
 
 /** A comma list of feature keys; empty or unset is the empty list, an unknown key stops the boot. */

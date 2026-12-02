@@ -195,6 +195,19 @@ export class AppConfigService {
     return configured.includes(own) ? configured : [...configured, own];
   }
 
+  /** Origins allowed to open Swipe Live's WebSocket: CORS origins plus Swipe's own host. */
+  get swipeOrigins(): string[] {
+    const own = this.webappUrl('swipe');
+    const dev = this.isProduction
+      ? []
+      : [
+          'http://swipe.localhost:3000',
+          'http://swipe.neoqlick.localhost:3000',
+          'http://localhost:3000',
+        ];
+    return [...new Set([...this.corsOrigins, own, ...dev])];
+  }
+
   /** The video chat needs a verified age (not only a declared one). */
   get videochatAgeVerificationRequired(): boolean {
     return this.get('VIDEOCHAT_AGE_VERIFICATION_REQUIRED');
