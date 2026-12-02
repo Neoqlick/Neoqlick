@@ -1391,7 +1391,8 @@
   "SwipeTabs": {
     "now": "Now",
     "create": "Create",
-    "label": "Swipe sections"
+    "label": "Swipe sections",
+    "live": "Live"
   },
   "Swipe": {
     "metaTitle": "Swipe +18",
@@ -2176,7 +2177,8 @@
         "FLASH_REMOVED": "Flash removed",
         "NOW_HIDDEN": "Now hidden",
         "PHOTO_REMOVED": "Photo removed",
-        "SUSPENDED": "Account suspended"
+        "SUSPENDED": "Account suspended",
+        "LIVE_ENDED": "Live broadcast ended"
       },
       "appealStatus": {
         "OPEN": "Appeal open",
@@ -2246,6 +2248,72 @@
         "gone": "That person is no longer active in Now.",
         "generic": "Something went wrong. Try again."
       }
+    },
+    "live": {
+      "title": "Live",
+      "lead": "Watch live broadcasts from Swipe members or start your own in one tap. Nothing is recorded.",
+      "goLive": "Go live",
+      "refresh": "Refresh",
+      "empty": "No one is broadcasting live right now. Be the first to go live.",
+      "liveBadge": "LIVE",
+      "viewersCount": "{count} watching",
+      "backToDirectory": "Back to Live",
+      "noRecordingHint": "Live only: video and audio are never recorded or stored.",
+      "commentsEmpty": "No comments yet. Say hi.",
+      "commentPlaceholder": "Write a comment…",
+      "send": "Send",
+      "studio": {
+        "title": "Go live",
+        "lead": "Check your camera and choose who can join your broadcast.",
+        "cameraWait": "Requesting camera and microphone access…",
+        "titleLabel": "Broadcast title",
+        "titlePlaceholder": "e.g. Late night chat",
+        "titleHint": "Do not include phone numbers, emails or links.",
+        "audience": "Who can watch?",
+        "audienceDeck": "Swipe deck (everyone eligible)",
+        "audienceMatches": "Only my matches",
+        "consent": "I am 18+, everyone on camera consents, and I follow Swipe rules.",
+        "ackScreenshots": "I understand that viewers could capture or record their screen.",
+        "start": "Start live broadcast",
+        "starting": "Going live…",
+        "muteMic": "Mute mic",
+        "unmuteMic": "Unmute mic",
+        "camOff": "Camera off",
+        "camOn": "Camera on",
+        "end": "End live",
+        "ending": "Ending…",
+        "endedTitle": "Your live broadcast has ended",
+        "endedBody": "No video or audio was saved.",
+        "viewersHeading": "Viewers ({count})",
+        "kick": "Remove",
+        "kickBlock": "Remove & block"
+      },
+      "viewer": {
+        "connecting": "Connecting to live stream…",
+        "unmute": "Tap to unmute",
+        "mute": "Mute",
+        "leave": "Leave",
+        "reactionsLabel": "Send a reaction",
+        "report": "Report live",
+        "alsoBlock": "Also block this host",
+        "reported": "Report sent. Thank you for letting the team know.",
+        "ended": "This live broadcast has ended.",
+        "kicked": "You were removed from this live broadcast.",
+        "full": "This live broadcast has reached its viewer limit."
+      },
+      "errors": {
+        "noCamera": "Your browser does not support camera access.",
+        "cameraDenied": "Allow camera and microphone permissions to go live.",
+        "titleRequired": "Write a title up to {max} characters.",
+        "titleForbidden": "Do not write contact details or links in the title.",
+        "consentRequired": "Confirm both checkboxes before going live.",
+        "cannotStart": "You cannot go live right now.",
+        "alreadyLive": "You already have an active live broadcast.",
+        "dailyLimit": "You have reached the daily limit of live broadcasts.",
+        "contactBlocked": "Phone numbers, emails and links are not allowed in live comments.",
+        "rateLimit": "You are commenting too fast. Wait a few seconds.",
+        "generic": "Something went wrong. Try again."
+      }
     }
   },
   "AdminSwipe": {
@@ -2288,7 +2356,8 @@
       "appeals": "Appeals",
       "heldCases": "Held cases",
       "social": "Social switch",
-      "now": "Now"
+      "now": "Now",
+      "lives": "Lives"
     },
     "verifications": {
       "title": "Verification photos",
@@ -2429,6 +2498,16 @@
       "cityNameLabel": "City name",
       "addCity": "Add city",
       "citiesEmpty": "No cities configured yet."
+    },
+    "lives": {
+      "empty": "No active Live broadcasts right now.",
+      "viewers": "{count} live (peak {peak})",
+      "reviewedBadge": "Reviewed",
+      "unreviewedBadge": "Unreviewed",
+      "started": "Started",
+      "endReason": "Reason (optional, max 300 chars)",
+      "markReviewed": "Mark reviewed",
+      "end": "End live broadcast"
     }
   },
   "Cruising": {

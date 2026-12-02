@@ -170,8 +170,8 @@ describe('permissionsPolicy', () => {
         .map((entry) => entry.split('=')),
     );
 
-  it('lets only the calling apps use the camera, the microphone and screen sharing', () => {
-    for (const app of ['videochat']) {
+  it('lets only the calling and live apps use the camera, the microphone and screen sharing', () => {
+    for (const app of ['videochat', 'swipe']) {
       expect(policy(app)).toMatchObject({
         camera: '(self)',
         microphone: '(self)',
@@ -186,7 +186,7 @@ describe('permissionsPolicy', () => {
   });
 
   it('turns everything off elsewhere but passkeys', () => {
-    for (const app of [null, 'swipe', 'account', 'portal', 'admin']) {
+    for (const app of [null, 'account', 'portal', 'admin']) {
       const entries = policy(app);
       expect(entries['publickey-credentials-get']).toBe('(self)');
       expect(entries['publickey-credentials-create']).toBe('(self)');

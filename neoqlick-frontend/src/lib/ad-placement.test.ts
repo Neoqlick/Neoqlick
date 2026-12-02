@@ -60,13 +60,13 @@ describe('ad placement', () => {
     );
   });
 
-  it('keeps every ad off the Flash, Now and notices pages and their pieces', () => {
+  it('keeps every ad off the Flash, Now, Live and notices pages and their pieces', () => {
     const socialFiles = sources(SRC)
       .map((file) => relative(SRC, file).split('\\').join('/'))
       .filter(
         (file) =>
-          /^app\/\[locale\]\/swipe\/(create|flash|flash-file|now|notices)\//.test(file) ||
-          /^components\/swipe\/(Flash|MyFlashes|Now|SwipeNotices)/.test(file),
+          /^app\/\[locale\]\/swipe\/(create|flash|flash-file|now|live|notices)\//.test(file) ||
+          /^components\/swipe\/(Flash|MyFlashes|Now|Live|SwipeNotices)/.test(file),
       );
     expect(socialFiles.length).toBeGreaterThanOrEqual(8);
     for (const file of socialFiles) {

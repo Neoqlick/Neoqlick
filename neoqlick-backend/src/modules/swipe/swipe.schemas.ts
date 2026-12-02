@@ -20,7 +20,7 @@ export {
 } from '../videochat/videochat.schemas.js';
 
 /** Version of Swipe's rules; bump it to ask everyone to accept them again. */
-export const SWIPE_TERMS_VERSION = '2026-12-02.2';
+export const SWIPE_TERMS_VERSION = '2026-12-02.3';
 
 /**
  * The first version of the rules that say the age and the country are shown on cards and profile
@@ -215,9 +215,10 @@ export const reportSchema = z
     matchId: z.uuid().optional(),
     flashId: z.uuid().optional(),
     availabilityId: z.uuid().optional(),
+    liveId: z.uuid().optional(),
     reason: reportReasonSchema,
     details: z.string().trim().max(1000).optional(),
-    /** Optional "Also block this person" for Flash and Now reports; unticked by default. */
+    /** Optional "Also block this person" for Flash, Now and Live reports; unticked by default. */
     block: z.boolean().optional(),
   })
   .refine(
@@ -225,9 +226,10 @@ export const reportSchema = z
       (value.photoId ? 1 : 0) +
         (value.matchId ? 1 : 0) +
         (value.flashId ? 1 : 0) +
-        (value.availabilityId ? 1 : 0) ===
+        (value.availabilityId ? 1 : 0) +
+        (value.liveId ? 1 : 0) ===
       1,
-    { message: 'Report a photo, a match, a Flash or a Now card, one of them' },
+    { message: 'Report a photo, a match, a Flash, a Now card or a Live stream, one of them' },
   );
 export type ReportInput = z.infer<typeof reportSchema>;
 

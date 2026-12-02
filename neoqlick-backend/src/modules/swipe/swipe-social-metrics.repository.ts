@@ -180,7 +180,7 @@ export class SwipeSocialMetricsRepository {
       }),
       this.prisma.swipeReport.deleteMany({
         where: {
-          about: { in: ['FLASH', 'NOW'] },
+          about: { in: ['FLASH', 'NOW', 'LIVE'] },
           status: { not: 'OPEN' },
           reviewedAt: { lte: yearCutoff },
         },
@@ -200,12 +200,23 @@ export class SwipeSocialMetricsRepository {
       data: { nowSnapshot: Prisma.DbNull },
     });
 
+    const liveSnapshots = await this.prisma.swipeReport.updateMany({
+      where: {
+        about: 'LIVE',
+        status: { not: 'OPEN' },
+        reviewedAt: { lte: snapshotCutoff },
+        liveSnapshot: { not: Prisma.DbNull },
+      },
+      data: { liveSnapshot: Prisma.DbNull },
+    });
+
     return {
       socialDays: days.count,
       appeals: appeals.count,
       notices: notices.count,
       socialReports: reports.count,
       nowSnapshotsCleared: snapshots.count,
+      liveSnapshotsCleared: liveSnapshots.count,
       flashOpenLogs: openLogs.count,
     };
   }

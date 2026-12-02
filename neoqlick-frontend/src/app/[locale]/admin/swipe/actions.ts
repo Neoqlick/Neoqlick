@@ -22,8 +22,10 @@ import {
   addAdminSocialInvite,
   confirmAdminReport,
   decideAdminHeldCase,
+  endAdminLive,
   endAdminNow,
   hideAdminFlash,
+  markAdminLiveReviewed,
   markAdminNowReviewed,
   markAdminReportAuthorities,
   openAdminTakedownCase,
@@ -132,7 +134,7 @@ export async function liftAction(
   return run(locale, formData, () => liftSwipeSuspension(userId));
 }
 
-const SOCIAL_FEATURES: readonly SocialFeature[] = ['FLASH', 'NOW'];
+const SOCIAL_FEATURES: readonly SocialFeature[] = ['FLASH', 'NOW', 'LIVE'];
 const SOCIAL_STAGES: readonly SocialStage[] = ['OFF', 'TEAM', 'INVITED', 'EVERYONE'];
 
 export async function socialSwitchAction(
@@ -287,4 +289,17 @@ export async function addNowCityAction(
   const name = text(formData, 'name');
   if (!countryCode || !name) return { status: 'error', message: 'Missing country or city name' };
   return run(locale, formData, () => addAdminNowCity({ countryCode, name }));
+}
+
+export async function liveModAction(
+  locale: AppLocale,
+  streamId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  if (formData.get('decision') === 'reviewed') {
+    return run(locale, formData, () => markAdminLiveReviewed(streamId));
+  }
+  const reason = text(formData, 'reason')?.slice(0, 300);
+  return run(locale, formData, () => endAdminLive(streamId, reason));
 }

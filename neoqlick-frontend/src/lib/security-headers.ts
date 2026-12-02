@@ -22,8 +22,8 @@ export const CSP_REPORT_GROUP = 'csp';
 
 /** Apps whose pages show ExoClick's ad zones. */
 export const ADS_APPS: readonly string[] = ['videochat', 'swipe'];
-/** Apps that make calls: camera, microphone and screen sharing. */
-export const CALL_APPS: readonly string[] = ['videochat'];
+/** Apps that make calls or live broadcasts: camera, microphone and screen sharing. */
+export const CALL_APPS: readonly string[] = ['videochat', 'swipe'];
 /** The app whose map may locate the device. */
 export const LOCATING_APPS: readonly string[] = ['cruising'];
 

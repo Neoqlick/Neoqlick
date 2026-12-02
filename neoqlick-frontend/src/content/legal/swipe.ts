@@ -47,6 +47,12 @@ Necesitas una cuenta verificada por correo. Eres responsable de lo que hagas con
 - No escribas datos de contacto, lugares concretos ni direcciones en tu nota. Mientras «Ahora» esté activo tus filtros de búsqueda permanecen bloqueados y puedes detener tu disponibilidad en cualquier momento con un solo toque.
 - Si dos personas se marcan interés mutuo en «Ahora», se crea un match normal (con un recordatorio de seguridad durante 48 horas) y se aplican las mismas normas de respeto y denuncia del resto de Swipe. El equipo puede finalizar una disponibilidad activa si incumple las normas y te lo comunicará en tus avisos de moderación.
 
+## Directos (Lives)
+
+- Los Directos te permiten emitir vídeo y audio en tiempo real para otros miembros adultos de Swipe (todo el mazo o solo tus matches), con comentarios y reacciones en directo. Nunca grabamos ni almacenamos el vídeo ni el audio del directo.
+- Debes ser mayor de edad, aparecer con consentimiento pleno y respetar las mismas normas que en el resto de Swipe: nada de menores, terceros sin permiso, violencia, actos no consentidos ni datos de contacto en el título o los comentarios. No podemos impedir técnicamente que un espectador grabe su pantalla.
+- Quien emite puede expulsar o bloquear a cualquier espectador en cualquier momento y terminar el directo con un solo toque. Una denuncia por menor de edad o falta de consentimiento finaliza el directo al instante como precaución automática y genera un aviso de moderación apelable durante 6 meses.
+
 ## Cómo te comportas
 
 Un «me gusta» o un «pasar» es sobre la persona, no sobre una foto: vale para todas sus fotos y sigue valiendo aunque la persona añada o borre fotos. A quien pasas puede volver a salirte a los 30 días. Una denuncia, en cambio, es sobre la foto que ves, y esa persona no te vuelve a salir.
@@ -104,6 +110,12 @@ You need an account with a verified email. You are responsible for what you do w
 - Do not write contact details, specific venues or addresses in your note. While "Now" is active your search filters stay locked, and you can turn off your availability at any time in one tap.
 - When two people mark mutual interest in "Now", a regular match chat opens (with a 48-hour safety reminder), subject to the same behaviour and reporting rules as the rest of Swipe. The team may end an active availability that breaks the rules and will notify you in your moderation notices.
 
+## Live broadcasts
+
+- Live broadcasts let you stream real-time video and audio to other adult Swipe members (the deck or only your matches), with live comments and reactions. We never record or store your live video or audio.
+- You must be an adult, appear with full consent and follow the same rules as the rest of Swipe: no minors, no non-consenting third parties, no violence, no illegal content and no contact details in titles or comments. We cannot technically prevent a viewer from recording their screen.
+- The host can kick or block any viewer at any time and end the broadcast in one tap. A report for a minor or non-consensual content ends the broadcast immediately as an automatic precaution and creates a moderation notice you can appeal for 6 months.
+
 ## How you behave
 
 A like or a pass is about the person, not about one photo: it counts for all of their photos and stays whether they add or delete photos. Someone you pass may come up again after 30 days. A report, in contrast, is about the photo you are looking at, and that person does not come up again.
@@ -144,7 +156,7 @@ Las fotos íntimas y lo que indicas sobre a quién quieres ver revelan aspectos 
 - **Perfil:** nombre de usuario, género y país (opcional), que pertenecen a tu cuenta de Neoqlick y son los mismos en Cruising, Swipe y Videochat (otros miembros de Swipe ven tu país, género y edad en tu tarjeta y en tu perfil); y, en Swipe, a quién quieres ver, intereses, una frase y tus filtros y preferencias.
 - **Foto de verificación (opcional):** solo si quieres la insignia de «Verificado», para comprobar que eres tú y que eres adulto; solo la ve el equipo. Si se aprueba, se guarda en privado mientras la verificación siga vigente (y la usamos para comparar las fotos denunciadas) y se borra cuando se retira o se pierde, se sustituye o borras tu cuenta; la verificación se comparte con las otras apps +18 de Neoqlick.
 - **Fotos y Flashes:** las guardamos sin metadatos (sin datos de la cámara ni ubicación), con una marca de agua, y una huella para impedir que una imagen retirada se vuelva a subir. En un Flash también guardamos quién lo ha abierto y sus reacciones mientras esté activo; esas vistas y reacciones se borran siempre al terminar el Flash (aunque la imagen del Flash quede retenida para revisión por una denuncia o solicitud de retirada abierta).
-- **Actividad:** a qué personas das «me gusta» o «me encanta» y a cuáles pasas, tu disponibilidad temporal en «Ahora» (solo la ciudad elegida, la intención, la nota opcional y tus elecciones mientras dure la sesión, que se eliminan al terminar o detenerla), los matches, los mensajes, los avisos de moderación, las apelaciones, las denuncias y las solicitudes de retirada. Si alguien denuncia una tarjeta de «Ahora», guardamos una captura de texto de esa tarjeta en la denuncia y la borramos a los 30 días de decidirse.
+- **Actividad:** a qué personas das «me gusta» o «me encanta» y a cuáles pasas, tu disponibilidad temporal en «Ahora» (solo la ciudad elegida, la intención, la nota opcional y tus elecciones mientras dure la sesión, que se eliminan al terminar o detenerla), los metadatos básicos de un Directo (título, audiencia, recuento de espectadores y horas de inicio y fin, sin grabar vídeo ni audio; los últimos 30 comentarios solo viven en memoria mientras dura el directo), los matches, los mensajes, los avisos de moderación, las apelaciones, las denuncias y las solicitudes de retirada. Si alguien denuncia una tarjeta de «Ahora» o un Directo, guardamos una captura de texto (y los últimos comentarios en memoria en el caso de un Directo) en la denuncia y la borramos a los 30 días de decidirse.
 - **Avisos:** si los activas, la suscripción de tu dispositivo para las notificaciones.
 - **Seguridad:** la dirección IP y el navegador de cada sesión (interés legítimo, artículo 6.1.f).
 
@@ -183,7 +195,7 @@ Intimate photos and what you say about whom you want to see reveal your **sex li
 - **Profile:** username, gender and country (optional), which belong to your Neoqlick account and are the same in Cruising, Swipe and Videochat (other Swipe members see your country, gender and age on your card and on your profile); and, in Swipe, whom you want to see, interests, a sentence and your filters and preferences.
 - **Verification photo (optional):** only if you want the "Verified" badge, to check that it is you and that you are an adult; only the team sees it. If approved, it is kept privately while the verification stands (and we use it to compare reported photos) and deleted when it is withdrawn or lost, replaced or when you delete your account; the verification is shared with Neoqlick's other 18+ apps.
 - **Photos and Flashes:** stored without metadata (no camera data or location), with a watermark, and a fingerprint so a removed image can't be uploaded again. For a Flash we also keep who opened it and its reactions while it is active; those views and reactions are always deleted when the Flash ends (even if the Flash image itself is held by the team under an open report or removal request).
-- **Activity:** the people you like, love or pass, your temporary "Now" availability (only the chosen city, intention, optional note and your choices while active, all deleted when it expires or you stop it), matches, messages, moderation notices, appeals, reports and removal requests. When a "Now" card is reported, a text snapshot of that card is kept on the report and deleted 30 days after the decision.
+- **Activity:** the people you like, love or pass, your temporary "Now" availability (only the chosen city, intention, optional note and your choices while active, all deleted when it expires or you stop it), basic Live broadcast metadata (title, audience, viewer count and start/end times, with zero video or audio recorded; the last 30 live comments stay only in memory while the stream is active), matches, messages, moderation notices, appeals, reports and removal requests. When a "Now" card or Live broadcast is reported, a text snapshot (plus those last in-memory comments for a Live) is kept on the report and deleted 30 days after the decision.
 - **Notifications:** if you turn them on, your device's subscription.
 - **Security:** the IP address and browser of each session (legitimate interest, article 6.1.f).
 

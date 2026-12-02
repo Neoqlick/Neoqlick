@@ -120,20 +120,20 @@ function setup(options: {
   const repository = new FakeRepository();
   const config = {
     socialKill: options.kill ?? [],
-    socialLaunchOk: options.ok ?? ['flash', 'now'],
+    socialLaunchOk: options.ok ?? ['flash', 'now', 'live'],
   } as unknown as AppConfigService;
   const record = vi.fn(async () => undefined);
   const service = new SwipeSocialService(
     repository as unknown as SwipeSocialRepository,
     config,
     { record } as unknown as ActivityService,
-    options.ready ?? { flash: true, now: true },
+    options.ready ?? { flash: true, now: true, live: true },
   );
   return { repository, service, record };
 }
 
 const failing = () => {
-  const { repository, service } = setup({ ready: { flash: false, now: false } });
+  const { repository, service } = setup({ ready: { flash: false, now: false, live: false } });
   for (const name of ['switches', 'cityStages', 'invitedTo'] as const) {
     repository[name].mockRejectedValue(new Error('database down'));
   }
@@ -143,8 +143,8 @@ const failing = () => {
 describe('what needs no database', () => {
   it('answers GET /swipe/me for a feature that is not ready without a single query', async () => {
     const { repository, service } = failing();
-    expect(await service.social(GUEST)).toEqual({ flash: false, now: false });
-    expect(await service.social(ADMIN)).toEqual({ flash: false, now: false });
+    expect(await service.social(GUEST)).toEqual({ flash: false, now: false, live: false });
+    expect(await service.social(ADMIN)).toEqual({ flash: false, now: false, live: false });
     expect(await service.isOn('FLASH', GUEST)).toBe(false);
     expect(repository.switches).not.toHaveBeenCalled();
     expect(repository.cityStages).not.toHaveBeenCalled();
@@ -152,9 +152,9 @@ describe('what needs no database', () => {
   });
 
   it('does the same for features killed at boot', async () => {
-    const { repository, service } = setup({ kill: ['flash', 'now'] });
+    const { repository, service } = setup({ kill: ['flash', 'now', 'live'] });
     repository.switches.mockRejectedValue(new Error('database down'));
-    expect(await service.social(GUEST)).toEqual({ flash: false, now: false });
+    expect(await service.social(GUEST)).toEqual({ flash: false, now: false, live: false });
     expect(repository.switches).not.toHaveBeenCalled();
   });
 });
@@ -167,9 +167,9 @@ describe('the launch confirmation', () => {
     repository.cityMap.set('ES-madrid', 'EVERYONE');
     repository.invited.add('invited:FLASH');
     repository.invited.add('invited:NOW');
-    expect(await service.social(ADMIN)).toEqual({ flash: true, now: true });
-    expect(await service.social(GUEST)).toEqual({ flash: false, now: false });
-    expect(await service.social(INVITED)).toEqual({ flash: false, now: false });
+    expect(await service.social(ADMIN)).toEqual({ flash: true, now: true, live: false });
+    expect(await service.social(GUEST)).toEqual({ flash: false, now: false, live: false });
+    expect(await service.social(INVITED)).toEqual({ flash: false, now: false, live: false });
     expect((await service.switches()).items[0]).toMatchObject({
       stage: 'EVERYONE',
       effectiveStage: 'TEAM',
@@ -179,8 +179,8 @@ describe('the launch confirmation', () => {
 });
 
 describe('the READY flags in code', () => {
-  it('marks both Flash and Now ready once shipped', () => {
-    expect(READY).toEqual({ flash: true, now: true });
+  it('marks Flash, Now and Live ready once shipped', () => {
+    expect(READY).toEqual({ flash: true, now: true, live: true });
   });
 });
 
@@ -195,7 +195,7 @@ describe('the stage of Flash', () => {
   it('is off for everybody when there is no row', async () => {
     const { service } = setup({});
     for (const who of [ADMIN, INVITED, GUEST]) {
-      expect(await service.social(who)).toEqual({ flash: false, now: false });
+      expect(await service.social(who)).toEqual({ flash: false, now: false, live: false });
     }
   });
 
@@ -216,12 +216,13 @@ describe('the stage of Flash', () => {
   });
 
   it('is off while READY is false, even with EVERYONE stored in the table', async () => {
-    const { service, repository } = setup({ ready: { flash: false, now: false } });
+    const { service, repository } = setup({ ready: { flash: false, now: false, live: false } });
     repository.stages.FLASH = 'EVERYONE';
     repository.stages.NOW = 'EVERYONE';
+    repository.stages.LIVE = 'EVERYONE';
     repository.cityMap.set('ES-madrid', 'EVERYONE');
-    expect(await service.social(ADMIN)).toEqual({ flash: false, now: false });
-    expect(await service.social(GUEST)).toEqual({ flash: false, now: false });
+    expect(await service.social(ADMIN)).toEqual({ flash: false, now: false, live: false });
+    expect(await service.social(GUEST)).toEqual({ flash: false, now: false, live: false });
   });
 
   it('is off for a feature in SWIPE_SOCIAL_KILL, whatever the table says, and only that one', async () => {
@@ -229,7 +230,7 @@ describe('the stage of Flash', () => {
     repository.stages.FLASH = 'EVERYONE';
     repository.stages.NOW = 'EVERYONE';
     repository.cityMap.set('ES-madrid', 'EVERYONE');
-    expect(await service.social(GUEST)).toEqual({ flash: false, now: true });
+    expect(await service.social(GUEST)).toEqual({ flash: false, now: true, live: false });
   });
 
   it('asks the invitations only when the stage is INVITED and the caller is not on the team', async () => {
@@ -291,8 +292,8 @@ describe('the stage of Now: the ceiling over the cities', () => {
 describe('setting a stage', () => {
   it('refuses every stage above OFF with 409 NOT_READY while the flag is false', async () => {
     const { service, repository } = setup({
-      ready: { flash: false, now: false },
-      ok: ['flash', 'now'],
+      ready: { flash: false, now: false, live: false },
+      ok: ['flash', 'now', 'live'],
     });
     for (const stage of ['TEAM', 'INVITED', 'EVERYONE'] as const) {
       for (const feature of SOCIAL_FEATURES) {
@@ -309,7 +310,7 @@ describe('setting a stage', () => {
 
   it('always lets the team put a feature back to OFF', async () => {
     const { service, repository, record } = setup({
-      ready: { flash: false, now: false },
+      ready: { flash: false, now: false, live: false },
       kill: ['flash'],
     });
     repository.stages.FLASH = 'EVERYONE';
@@ -365,7 +366,7 @@ describe('setting a stage', () => {
   });
 
   it('gates a city like its feature: not ready, then not confirmed', async () => {
-    const { service, repository } = setup({ ready: { flash: true, now: false } });
+    const { service, repository } = setup({ ready: { flash: true, now: false, live: false } });
     repository.cityMap.set('ES-madrid', 'OFF');
     await expect(service.setCityStage(ADMIN, 'ES-madrid', 'TEAM')).rejects.toBeInstanceOf(
       ConflictException,

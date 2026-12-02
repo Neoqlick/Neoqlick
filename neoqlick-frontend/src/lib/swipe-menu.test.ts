@@ -61,19 +61,31 @@ describe('swipeMenu with the social features', () => {
     expect(ids(now.main)).toEqual(['deck', 'now', 'matches', 'me']);
   });
 
-  it('has no Live tab', () => {
-    const config = swipeMenu('en', { ...entered, social: { flash: true, now: true } });
-    expect(config.tabs?.map((tab) => tab.href)).toEqual([
+  it('shows the Live tab only when social.live is true', () => {
+    const offConfig = swipeMenu('en', { ...entered, social: { flash: true, now: true } });
+    expect(offConfig.tabs?.map((tab) => tab.href)).toEqual([
       '/swipe/deck',
       '/swipe/now',
       '/swipe/create',
       '/swipe/matches',
     ]);
-    expect(JSON.stringify(config)).not.toMatch(/live|notices/i);
+    expect(JSON.stringify(offConfig)).not.toMatch(/live|notices/i);
+
+    const onConfig = swipeMenu('en', {
+      ...entered,
+      social: { flash: true, now: true, live: true },
+    });
+    expect(onConfig.tabs?.map((tab) => tab.href)).toEqual([
+      '/swipe/deck',
+      '/swipe/now',
+      '/swipe/live',
+      '/swipe/create',
+      '/swipe/matches',
+    ]);
   });
 
   it('shows nothing extra to a visitor or before the person has entered', () => {
-    const social = { flash: true, now: true };
+    const social = { flash: true, now: true, live: true };
     expect(swipeMenu('en', { signedIn: false, social }).tabs).toEqual([]);
     const before = swipeMenu('en', { signedIn: true, social });
     expect(ids(before.main)).toEqual(['deck']);
@@ -82,7 +94,10 @@ describe('swipeMenu with the social features', () => {
   });
 
   it('has every label in English and Spanish', () => {
-    const config = swipeMenu('en', { ...entered, social: { flash: true, now: true } });
+    const config = swipeMenu('en', {
+      ...entered,
+      social: { flash: true, now: true, live: true },
+    });
     for (const catalogue of [en, es] as Record<string, unknown>[]) {
       for (const item of config.sections.flatMap((section) => section.items)) {
         const value = item.label

@@ -370,7 +370,7 @@ export async function bootFlash() {
   }
 
   async function close() {
-    await prisma.swipeSocialSwitch.deleteMany({ where: { feature: { in: ['FLASH', 'NOW'] } } });
+    await prisma.swipeSocialSwitch.deleteMany({});
     if (switchesBefore.length > 0)
       await prisma.swipeSocialSwitch.createMany({ data: switchesBefore });
     await prisma.user.deleteMany({ where: { email: { endsWith: `${tag}@neoqlick.test` } } });
