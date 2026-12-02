@@ -46,11 +46,12 @@ export function LiveDirectory({ locale, initial, blur, refreshAction }: LiveDire
           <h1 className={styles.title}>{t('title')}</h1>
           <p className={styles.lead}>{t('lead')}</p>
         </div>
-        <div className={styles.choices}>
+        <div className={styles.headerActions}>
           <button type="button" className={styles.ghost} disabled={pending} onClick={handleRefresh}>
             {t('refresh')}
           </button>
           <Link href="/swipe/live/go" prefetch={false} className={styles.primary}>
+            <span className={styles.liveDot} aria-hidden="true" />
             {t('goLive')}
           </Link>
         </div>
@@ -58,6 +59,12 @@ export function LiveDirectory({ locale, initial, blur, refreshAction }: LiveDire
 
       {items.length === 0 ? (
         <section className={styles.notice}>
+          <span className={styles.emptyRing} aria-hidden="true">
+            <span className={styles.liveBadge}>
+              <span className={styles.liveDot} />
+              {t('liveBadge')}
+            </span>
+          </span>
           <p>{t('empty')}</p>
           <Link href="/swipe/live/go" prefetch={false} className={styles.primary}>
             {t('goLive')}
@@ -87,7 +94,10 @@ export function LiveDirectory({ locale, initial, blur, refreshAction }: LiveDire
                     </div>
                   )}
                   <div className={styles.cardBadges}>
-                    <span className={styles.liveBadge}>{t('liveBadge')}</span>
+                    <span className={styles.liveBadge}>
+                      <span className={styles.liveDot} aria-hidden="true" />
+                      {t('liveBadge')}
+                    </span>
                     <span className={styles.viewerPill}>
                       {t('viewersCount', { count: stream.viewerCount })}
                     </span>
@@ -95,7 +105,7 @@ export function LiveDirectory({ locale, initial, blur, refreshAction }: LiveDire
                 </div>
                 <div className={styles.cardBody}>
                   <span className={styles.cardHost}>
-                    {stream.host.nickname}
+                    <span className={styles.cardHostName}>{stream.host.nickname}</span>
                     {stream.host.verified ? <VerifiedBadge label={tv('verified')} /> : null}
                   </span>
                   <p className={styles.cardTitle}>{stream.title}</p>

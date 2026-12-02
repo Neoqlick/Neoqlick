@@ -1,18 +1,29 @@
-/* Swipe Live (Instagram-style broadcasts). Brand tokens only; 44 px targets; reduced-motion safe. */
+/* Swipe Live (Mobile-first discovery, deck rings, broadcast studio & theater viewer). Brand tokens only. */
 
 .page {
   display: grid;
   gap: var(--space-5);
-  max-width: 64rem;
+  width: 100%;
+  max-width: 68rem;
   margin: 0 auto;
 }
 
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
+.roomPage {
   gap: var(--space-3);
+}
+
+.header {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (min-width: 40rem) {
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
 }
 
 .headerText {
@@ -20,10 +31,27 @@
   gap: var(--space-1);
 }
 
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.headerActions .primary {
+  flex: 1 1 11rem;
+}
+
+@media (min-width: 40rem) {
+  .headerActions .primary {
+    flex: none;
+  }
+}
+
 .title {
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-size: var(--text-h1);
   line-height: 1.15;
   color: var(--text);
 }
@@ -40,15 +68,21 @@
   justify-content: center;
   gap: var(--space-2);
   min-height: 2.75rem;
-  padding: 0 var(--space-4);
+  padding: var(--space-2) var(--space-5);
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: var(--color-brand);
   color: var(--color-white);
   font: inherit;
   font-weight: 700;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--color-brand-dark);
 }
 
 .primary:disabled {
@@ -62,15 +96,25 @@
   justify-content: center;
   gap: var(--space-2);
   min-height: 2.75rem;
-  padding: 0 var(--space-3);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text);
   font: inherit;
+  font-size: var(--text-sm);
   font-weight: 600;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.ghost:hover:not(:disabled) {
+  border-color: var(--line-hover);
+  background: var(--surface-soft);
 }
 
 .ghost:disabled {
@@ -83,14 +127,21 @@
   align-items: center;
   justify-content: center;
   min-height: 2.75rem;
-  padding: 0 var(--space-4);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--danger);
   border-radius: var(--radius-pill);
   background: var(--danger);
   color: var(--color-white);
   font: inherit;
+  font-size: var(--text-sm);
   font-weight: 700;
+  text-align: center;
   cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.danger:hover:not(:disabled) {
+  background: var(--color-danger-hover);
 }
 
 .danger:disabled {
@@ -98,13 +149,48 @@
   cursor: not-allowed;
 }
 
+/* Frosted pill buttons that sit directly over live video. */
+.stageControl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--color-white) 28%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-ink) 68%, transparent);
+  backdrop-filter: blur(10px);
+  color: var(--color-white);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.stageControl:hover {
+  background: color-mix(in srgb, var(--color-ink) 86%, transparent);
+}
+
+.stageControl:focus-visible,
+.primary:focus-visible,
+.ghost:focus-visible,
+.danger:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .notice {
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-5);
+  gap: var(--space-4);
+  padding: var(--space-8) var(--space-5);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-soft);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--surface-soft), var(--surface-raised));
+  box-shadow: var(--shadow-sm);
   color: var(--text);
   text-align: center;
   justify-items: center;
@@ -112,43 +198,101 @@
 
 .notice p {
   margin: 0;
+  max-width: 36ch;
+  color: var(--text-muted);
+}
+
+.emptyRing {
+  display: inline-grid;
+  place-items: center;
+  min-width: 5.5rem;
+  min-height: 4rem;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-pill);
+  border: 2px dashed var(--line-hover);
+  background: var(--surface);
 }
 
 .error {
   margin: 0;
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--danger);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-md);
+  background: var(--danger-bg);
   color: var(--danger);
   font-size: var(--text-sm);
+  font-weight: 600;
 }
 
-/* Directory grid */
+/* ---- Directory Discovery Grid (2-col mobile -> 3-col tablet -> 4-col desktop) ------------- */
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+@media (min-width: 24rem) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 40rem) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+}
+
+@media (min-width: 64rem) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-5);
+  }
 }
 
 .card {
   display: grid;
   grid-template-rows: auto 1fr;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--surface-raised);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
   text-decoration: none;
   color: var(--text);
-  transition: border-color 150ms ease;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 
-.card:hover {
-  border-color: var(--color-brand);
+@media (hover: hover) {
+  .card:hover {
+    border-color: var(--link);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+  }
+
+  .card:hover .thumb {
+    transform: scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card:hover,
+  .card:hover .thumb {
+    transform: none;
+  }
+}
+
+.card:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .thumbWrap {
@@ -158,11 +302,27 @@
   overflow: hidden;
 }
 
+.thumbWrap::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 4.5rem;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--color-ink) 52%, transparent),
+    transparent
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
 .thumb {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform var(--transition-base);
 }
 
 .thumbFallback {
@@ -171,10 +331,10 @@
   display: grid;
   place-items: center;
   font-family: var(--font-family-display);
-  font-size: 3rem;
+  font-size: 2.75rem;
   font-weight: 700;
   color: var(--link-strong);
-  background: var(--surface-soft);
+  background: linear-gradient(135deg, var(--surface-soft), var(--surface-app));
 }
 
 .blurred {
@@ -186,40 +346,71 @@
   inset-block-start: var(--space-2);
   inset-inline: var(--space-2);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  z-index: 2;
 }
 
 .liveBadge {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.2rem 0.6rem;
+  padding: 0.2rem 0.55rem;
   border-radius: var(--radius-pill);
   background: var(--danger);
   color: var(--color-white);
-  font-size: var(--text-meta);
+  font-size: var(--text-xs);
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.liveDot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--surface);
+  flex: none;
+  animation: livePulse 1.6s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liveDot {
+    animation: none;
+  }
 }
 
 .viewerPill {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.2rem 0.6rem;
+  padding: 0.2rem 0.55rem;
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-ink) 75%, transparent);
+  background: color-mix(in srgb, var(--color-ink) 74%, transparent);
+  backdrop-filter: blur(8px);
   color: var(--color-white);
-  font-size: var(--text-meta);
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
 .cardBody {
   display: grid;
-  gap: var(--space-1);
+  align-content: start;
+  gap: 0.25rem;
   padding: var(--space-3);
 }
 
@@ -227,47 +418,127 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
   font-weight: 700;
-  font-size: var(--text-ui);
+  font-size: var(--text-sm);
+}
+
+.cardHostName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cardTitle {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-meta);
   color: var(--text-muted);
+  line-height: 1.35;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-/* Deck Live rings strip */
+@media (min-width: 48rem) {
+  .cardHost {
+    font-size: var(--text-ui);
+  }
+
+  .cardTitle {
+    font-size: var(--text-sm);
+  }
+}
+
+/* ---- Deck Live Rings Tray (matches FlashCircles geometry) --------------------------------- */
+
+.ringsNav {
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sm);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.ringsNav::-webkit-scrollbar {
+  display: none;
+}
 
 .rings {
   display: flex;
   gap: var(--space-3);
-  overflow-x: auto;
-  padding: var(--space-2) 0 var(--space-3);
-  margin: 0 0 var(--space-3);
+  padding: 0;
+  margin: 0;
   list-style: none;
+}
+
+.ringItem {
+  flex: none;
+  scroll-snap-align: start;
 }
 
 .ringLink {
   display: grid;
   justify-items: center;
-  gap: 0.3rem;
+  gap: 0.45rem;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
   text-decoration: none;
   color: var(--text);
-  min-width: 4.5rem;
+  min-width: 4.75rem;
+  min-height: 44px;
+  transition: transform var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .ringLink:hover {
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ringLink:hover {
+    transform: none;
+  }
+}
+
+.ringLink:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .ringAvatarWrap {
   position: relative;
-  width: 3.75rem;
-  height: 3.75rem;
+  width: 4rem;
+  height: 4rem;
   border-radius: 50%;
-  padding: 2px;
-  border: 3px solid var(--danger);
+  padding: 3px;
+  background: linear-gradient(135deg, var(--danger), var(--color-accent), var(--color-brand));
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow-sm);
+}
+
+@media (min-width: 48rem) {
+  .ringAvatarWrap {
+    width: 4.25rem;
+    height: 4.25rem;
+  }
+}
+
+.ringAvatarInner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  overflow: hidden;
   display: grid;
   place-items: center;
   background: var(--surface-soft);
@@ -276,12 +547,13 @@
 .ringImg {
   width: 100%;
   height: 100%;
-  border-radius: 50%;
   object-fit: cover;
+  display: block;
 }
 
 .ringInitial {
   font-family: var(--font-family-display);
+  font-size: var(--text-h3);
   font-weight: 700;
   color: var(--link-strong);
 }
@@ -289,36 +561,41 @@
 .ringTag {
   position: absolute;
   inset-block-end: -0.35rem;
-  padding: 0.05rem 0.35rem;
+  padding: 0.08rem 0.45rem;
+  border: 2px solid var(--surface);
   border-radius: var(--radius-pill);
   background: var(--danger);
   color: var(--color-white);
-  font-size: 0.65rem;
+  font-size: 0.625rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
 .ringName {
   font-size: var(--text-meta);
-  max-width: 5rem;
+  font-weight: 600;
+  max-width: 5.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Setup + Broadcast / Viewer Stage */
+/* ---- Setup Studio (Compact Mobile Preview -> 2-Column Desktop Studio) --------------------- */
 
 .setupGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
+  gap: var(--space-4);
   align-items: start;
 }
 
-@media (min-width: 54rem) {
+@media (min-width: 48rem) {
   .setupGrid {
     grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    gap: var(--space-6);
   }
 }
 
@@ -328,8 +605,15 @@
   gap: var(--space-4);
   padding: var(--space-4);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--surface-raised);
+  box-shadow: var(--shadow-sm);
+}
+
+@media (min-width: 48rem) {
+  .form {
+    padding: var(--space-6);
+  }
 }
 
 .field {
@@ -342,16 +626,17 @@
 }
 
 .label {
-  font-weight: 600;
+  font-weight: 700;
   font-size: var(--text-ui);
+  color: var(--text);
 }
 
 .input {
   min-height: 2.75rem;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  border-radius: var(--radius-md);
+  background: var(--field);
   color: var(--text);
   font: inherit;
 }
@@ -373,28 +658,45 @@
   align-items: center;
   gap: var(--space-2);
   min-height: 2.75rem;
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-4);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   background: var(--surface);
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
 }
 
 .choice:has(input:checked) {
   border-color: var(--color-brand);
-  background: var(--surface-app);
+  background: var(--surface-soft);
+  box-shadow: 0 0 0 1px var(--color-brand);
 }
 
 .tick {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  min-height: 2.75rem;
+  padding: var(--space-1) 0;
   font-size: var(--text-sm);
+  line-height: 1.45;
   color: var(--text);
   cursor: pointer;
 }
+
+.tick input {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: 0.1rem;
+  flex: none;
+  accent-color: var(--link);
+}
+
+/* ---- Live Room Stage (Mobile Stacked -> Desktop Cinema Theater Split) --------------------- */
 
 .roomLayout {
   display: grid;
@@ -403,21 +705,49 @@
   align-items: start;
 }
 
-@media (min-width: 58rem) {
+@media (min-width: 56rem) {
   .roomLayout {
-    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    grid-template-columns: minmax(21rem, 26rem) minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: stretch;
+    height: min(80dvh, 48rem);
   }
 }
 
 .stage {
   position: relative;
   aspect-ratio: 9 / 16;
-  max-height: 78vh;
+  max-height: 60dvh;
   width: 100%;
-  border-radius: var(--radius-md);
+  margin: 0 auto;
+  border-radius: var(--radius-lg);
   background: var(--color-ink);
   overflow: hidden;
   border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-md);
+}
+
+/* Setup preview is more compact on phones so the form is visible right away. */
+.setupStage {
+  aspect-ratio: 4 / 5;
+  max-height: 44dvh;
+}
+
+@media (min-width: 48rem) {
+  .setupStage {
+    aspect-ratio: 9 / 16;
+    max-height: 74dvh;
+    position: sticky;
+    top: var(--space-5);
+  }
+}
+
+@media (min-width: 56rem) {
+  .roomLayout .stage {
+    aspect-ratio: auto;
+    height: 100%;
+    max-height: none;
+  }
 }
 
 .video {
@@ -429,8 +759,14 @@
 
 .stageTop {
   position: absolute;
-  inset-block-start: var(--space-3);
-  inset-inline: var(--space-3);
+  inset-block-start: 0;
+  inset-inline: 0;
+  padding: var(--space-3) var(--space-3) var(--space-6);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--color-ink) 74%, transparent),
+    transparent
+  );
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -443,17 +779,37 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 0.25rem 0.65rem;
+  min-height: 2.75rem;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 0.75rem 0 0.35rem;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--color-ink) 72%, transparent);
+  backdrop-filter: blur(8px);
   color: var(--color-white);
   font-size: var(--text-sm);
   font-weight: 700;
 }
 
 .hostChip a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--color-white);
   text-decoration: none;
+}
+
+.hostChip a:hover {
+  text-decoration: underline;
+}
+
+.hostChip a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .stageCenter {
@@ -464,13 +820,20 @@
   padding: var(--space-4);
   text-align: center;
   color: var(--color-white);
-  background: color-mix(in srgb, var(--color-ink) 50%, transparent);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--color-ink) 56%, transparent);
 }
 
 .stageBottom {
   position: absolute;
-  inset-block-end: var(--space-3);
-  inset-inline: var(--space-3);
+  inset-block-end: 0;
+  inset-inline: 0;
+  padding: var(--space-6) var(--space-3) var(--space-3);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--color-ink) 78%, transparent),
+    transparent
+  );
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -479,10 +842,16 @@
   z-index: 2;
 }
 
+.stageControlsGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .floatingBar {
   position: absolute;
   inset-inline-end: var(--space-3);
-  inset-block-end: 4.5rem;
+  inset-block-end: 8rem;
   display: flex;
   flex-direction: column-reverse;
   gap: 0.35rem;
@@ -490,8 +859,14 @@
   z-index: 3;
 }
 
+@media (min-width: 40rem) {
+  .floatingBar {
+    inset-block-end: 5.5rem;
+  }
+}
+
 .floatingEmoji {
-  font-size: 1.65rem;
+  font-size: 1.75rem;
   animation: floatUp 1.8s ease-out forwards;
 }
 
@@ -502,7 +877,7 @@
   }
   100% {
     opacity: 0;
-    transform: translateY(-4rem) scale(1.2);
+    transform: translateY(-4.5rem) scale(1.25);
   }
 }
 
@@ -512,44 +887,82 @@
   }
 }
 
+/* ---- Side Panel (Comments, Reactions, Moderation) ----------------------------------------- */
+
 .sidePanel {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--surface-raised);
+  box-shadow: var(--shadow-sm);
+  min-height: 0;
+}
+
+@media (min-width: 56rem) {
+  .sidePanel {
+    height: 100%;
+    padding: var(--space-5);
+    overflow-y: auto;
+  }
+}
+
+.panelHead {
+  display: grid;
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
 }
 
 .streamTitle {
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: 1.2rem;
+  font-size: var(--text-h3);
+  color: var(--text);
 }
 
 .comments {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
-  align-content: start;
   list-style: none;
   margin: 0;
-  padding: var(--space-2);
-  min-height: 14rem;
-  max-height: 24rem;
+  padding: var(--space-3);
+  min-height: 10rem;
+  max-height: 16rem;
   overflow-y: auto;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-app);
+}
+
+@media (min-width: 56rem) {
+  .comments {
+    flex: 1 0 9rem;
+    min-height: 9rem;
+    max-height: none;
+  }
 }
 
 .commentItem {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
   font-size: var(--text-sm);
-  line-height: 1.35;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .commentHost {
   color: var(--link-strong);
+}
+
+.panelFoot {
+  display: grid;
+  gap: var(--space-3);
 }
 
 .compose {
@@ -561,32 +974,56 @@
   flex: 1;
   min-width: 0;
   min-height: 2.75rem;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
-  background: var(--surface);
+  background: var(--field);
   color: var(--text);
   font: inherit;
 }
 
 .reactionsRow {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr));
   gap: var(--space-2);
 }
 
 .reactButton {
-  min-width: 2.75rem;
+  display: grid;
+  place-items: center;
   min-height: 2.75rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-  background: var(--surface);
-  font-size: 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-app);
+  font-size: 1.25rem;
   cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .reactButton:hover {
-  border-color: var(--color-brand);
+  border-color: var(--link);
+  background: var(--surface-soft);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reactButton:active {
+    transform: scale(0.92);
+  }
+}
+
+.reactButton:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.viewerSection {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
 }
 
 .viewerList {
@@ -595,6 +1032,8 @@
   list-style: none;
   margin: 0;
   padding: 0;
+  max-height: 11rem;
+  overflow-y: auto;
 }
 
 .viewerRow {
@@ -603,14 +1042,25 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-app);
+}
+
+.viewerName {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
 .viewerActions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -625,5 +1075,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: 2.75rem;
   font-size: var(--text-sm);
 }
