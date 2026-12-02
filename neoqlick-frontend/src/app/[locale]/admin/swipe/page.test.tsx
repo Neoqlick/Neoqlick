@@ -36,7 +36,12 @@ vi.mock('./actions', () => ({
   liftAction: vi.fn(),
   photoAction: Object.assign(vi.fn(), { bind: () => vi.fn() }),
   reportAction: vi.fn(),
+  reportExtraAction: vi.fn(),
   takedownAction: vi.fn(),
+  takedownOpenCaseAction: vi.fn(),
+}));
+vi.mock('@/lib/api/swipe-social', () => ({
+  getAdminSocialHealth: async () => null,
 }));
 vi.mock('@/components/adult/AdultVerificationQueue', () => ({
   AdultVerificationQueue: () => <div data-queue="verifications" />,

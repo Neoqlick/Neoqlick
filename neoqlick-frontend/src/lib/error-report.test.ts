@@ -26,4 +26,13 @@ describe('error reports', () => {
   it('drops the query string and fragment', () => {
     expect(pathOnly('/es/citas/cancelar?token=secret#x')).toBe('/es/citas/cancelar');
   });
+
+  it('redacts Flash viewer ids and single-use file tokens on both host forms (6.2.1.14)', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const token = 'secretToken_abcdefghijklmnopqrstuvwxyz123456';
+    expect(pathOnly(`/en/flash/${id}`)).toBe('/en/flash/[id]');
+    expect(pathOnly(`/es/swipe/flash/${id}?foo=1`)).toBe('/es/swipe/flash/[id]');
+    expect(pathOnly(`/en/flash-file/${token}`)).toBe('/en/flash-file/[token]');
+    expect(pathOnly(`/es/swipe/flash-file/${token}#x`)).toBe('/es/swipe/flash-file/[token]');
+  });
 });

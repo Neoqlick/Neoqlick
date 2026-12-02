@@ -805,7 +805,7 @@ Every pull request keeps CI green (lint with `--deny-warnings`, format, typechec
 | A12a, A12b | Highlights (`SwipePhoto.highlight`, `PATCH /swipe/photos/:id`); profile page highlights | built, off |
 | A13 | Account deletion with a serious case (O1: `SwipeHeldCase`, transactional `beforeAccountDeletion`, `/admin/swipe/held-cases`) | built, off |
 | W1 | Website: create and My Flashes (`/swipe/create`) | built, off until Z (404 while Flash is closed to the person unless they already have Flashes, in which case My Flashes and delete stay reachable without the form) |
-| W2 to W5 | Website: circles and viewer; panel queues; notices and appeals; highlights | planned |
+| W2 to W5 | Website: circles and viewer (`/swipe/flash/[id]`, `/swipe/flash-file/[token]`), panel queues (`/admin/swipe` Flashes/Appeals/Held cases/Social switch + health banner), notices and appeals (`/swipe/notices`), highlights (`MyPhotos` + `PersonPage`) | built, off until Z |
 | Z | Turn on: `READY.flash`, the stage by migration, texts, `SWIPE_TERMS_VERSION` + 1 | planned |
 
 Now's rows stay as they were (B9 is built, off):
@@ -1072,7 +1072,7 @@ The portal's home has a "Cities" block with the twelve cities that have the most
 
 ### 10.8 Swipe social screens (planned, 6.2.1)
 
-Under `swipe.neoqlick.com`; the route folder is `app/[locale]/swipe/…`. The website draws a tab only when `GET /swipe/me` says its feature is on (`social`); only Create and My Flashes (W1) are built, the rest is planned. Server calls to these routes set `forwardClientIp: true` so the API can limit per visitor.
+Under `swipe.neoqlick.com`; the route folder is `app/[locale]/swipe/…`. The website draws a tab only when `GET /swipe/me` says its feature is on (`social`); Flash screens (W1–W5: Create & My Flashes, circles & viewer, admin queues, notices & appeals, highlights) are built, Now screens (F6–F7) are planned. Server calls to these routes set `forwardClientIp: true` so the API can limit per visitor.
 
 | Route | Rendering | Notes |
 |---|---|---|

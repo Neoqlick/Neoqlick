@@ -18,19 +18,46 @@ import {
   listAdminSwipeTakedowns,
   SWIPE_SUSPENSIONS,
 } from '@/lib/api/swipe';
+import { getAdminSocialHealth } from '@/lib/api/swipe-social';
 import { firstParam, formatDateTime } from '@/lib/format';
-import { liftAction, photoAction, reportAction, takedownAction } from './actions';
+import {
+  liftAction,
+  photoAction,
+  reportAction,
+  reportExtraAction,
+  takedownAction,
+  takedownOpenCaseAction,
+} from './actions';
 import { CaseCopies, CaseImages, PhotoDecision, PhotoMarks } from './parts';
+import {
+  AdminAppealsTab,
+  AdminFlashesTab,
+  AdminHeldCasesTab,
+  AdminSocialHealthBanner,
+  AdminSocialSwitchTab,
+} from './social-tabs';
 import { comparesWithVerification } from '@/lib/swipe-admin';
 import { reporterLine } from '@/lib/swipe-reporter';
 import swipe from './swipe-admin.module.css';
 
 type PageProps = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ tab?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; bucket?: string | string[] }>;
 };
 
-const TABS = ['queue', 'reports', 'takedowns', 'live', 'suspended', 'history', 'rejected'] as const;
+const TABS = [
+  'queue',
+  'reports',
+  'takedowns',
+  'flashes',
+  'appeals',
+  'heldCases',
+  'social',
+  'live',
+  'suspended',
+  'history',
+  'rejected',
+] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -41,9 +68,16 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
   const tr = await getTranslations({ locale, namespace: 'Swipe.report.reasons' });
-  const requested = firstParam((await searchParams).tab);
+  const query = await searchParams;
+  const requested = firstParam(query.tab);
   const tab: Tab = TABS.find((value) => value === requested) ?? 'queue';
-  const overview = await getAdminSwipeOverview();
+  const rawBucket = firstParam(query.bucket);
+  const bucket: 'new' | 'hidden' | 'held' =
+    rawBucket === 'new' || rawBucket === 'held' ? rawBucket : 'hidden';
+  const [overview, socialHealth] = await Promise.all([
+    getAdminSwipeOverview(),
+    getAdminSocialHealth().catch(() => null),
+  ]);
   const img = (kind: 'photo' | 'verification', id: string) =>
     `/${locale}/admin/swipe/img/${kind}/${id}`;
   const durations = [
@@ -70,6 +104,23 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
           <Stat key={card.label} value={card.value} label={card.label} />
         ))}
       </StatGrid>
+
+      <AdminSocialHealthBanner
+        health={socialHealth}
+        title={t('social.healthTitle')}
+        summary={
+          socialHealth
+            ? t('social.healthSummary', {
+                overdueFiles: socialHealth.overdueFiles,
+                hiddenFlashes: socialHealth.hiddenFlashes,
+                overdueHidden: socialHealth.overdueHiddenFlashes,
+                heldFlashes: socialHealth.heldFlashes,
+                openAppeals: socialHealth.openAppeals,
+                openHeldCases: socialHealth.openHeldCases,
+              })
+            : ''
+        }
+      />
 
       <div className={styles.panel} role="note">
         <strong>{t('ruleTitle')}</strong> {t('rule')}
@@ -111,6 +162,25 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                       · <code>{report.photo.ref}</code> ({t(`photoStatus.${report.photo.status}`)})
                     </>
                   ) : null}
+                  {report.flash ? (
+                    <>
+                      {' '}
+                      · Flash <code>{report.flash.ref}</code> ({report.flash.status})
+                      {report.flash.hasFile ? (
+                        <>
+                          {' '}
+                          ·{' '}
+                          <a
+                            href={`/${locale}/admin/swipe/img/flash/${report.flash.id}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {t('flashes.openFile')}
+                          </a>
+                        </>
+                      ) : null}
+                    </>
+                  ) : null}
                 </p>
                 <p>
                   {t('reported')}:{' '}
@@ -126,6 +196,12 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                 <CaseCopies locale={locale} copies={report.copies} />
                 <p className={styles.muted}>
                   {t('reporter')}: {reporterLine(report.reporter) ?? t('reporterDeleted')}
+                  {report.reporter && typeof report.reporter.decided === 'number'
+                    ? ` · ${t('reports.reporterRecord', {
+                        dismissed: report.reporter.dismissed ?? 0,
+                        decided: report.reporter.decided,
+                      })}`
+                    : ''}
                 </p>
                 {report.details ? <p className={styles.prewrap}>{report.details}</p> : null}
                 {report.transcript.length > 0 ? (
@@ -145,7 +221,25 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                   {report.photo ? (
                     <>
                       <FormCheckbox name="removePhoto" label={t('reports.removePhoto')} />
-                      <FormCheckbox name="blockImage" label={t('reports.blockImage')} />
+                      <FormCheckbox
+                        name="blockImage"
+                        label={t('reports.blockImage')}
+                        defaultChecked={
+                          report.reason === 'MINOR' || report.reason === 'NON_CONSENSUAL'
+                        }
+                      />
+                    </>
+                  ) : null}
+                  {report.flash ? (
+                    <>
+                      <FormCheckbox name="removeFlash" label={t('reports.removeFlash')} />
+                      <FormCheckbox
+                        name="blockImage"
+                        label={t('reports.blockImage')}
+                        defaultChecked={
+                          report.reason === 'MINOR' || report.reason === 'NON_CONSENSUAL'
+                        }
+                      />
                     </>
                   ) : null}
                   <FormSelect
@@ -163,6 +257,31 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                     </SubmitButton>
                   </div>
                 </ActionForm>
+                {(report.reason === 'MINOR' && !report.confirmedAt) ||
+                !report.authorityNotifiedAt ? (
+                  <ActionForm
+                    action={reportExtraAction.bind(null, locale, report.id)}
+                    className={styles.form}
+                  >
+                    <div className={styles.actions}>
+                      {report.reason === 'MINOR' && !report.confirmedAt ? (
+                        <SubmitButton size="sm" variant="outline" name="decision" value="confirm">
+                          {t('reports.confirmMinor')}
+                        </SubmitButton>
+                      ) : null}
+                      {!report.authorityNotifiedAt ? (
+                        <SubmitButton
+                          size="sm"
+                          variant="outline"
+                          name="decision"
+                          value="authorities"
+                        >
+                          {t('reports.authorities')}
+                        </SubmitButton>
+                      ) : null}
+                    </div>
+                  </ActionForm>
+                ) : null}
               </div>
             </article>
           ))}
@@ -194,7 +313,12 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                         ref: request.photo.ref,
                         nickname: request.photo.owner.nickname ?? request.photo.owner.email,
                       })
-                    : t('takedowns.unmatched', { ref: request.photoRef ?? '—' })}
+                    : request.flash
+                      ? t('takedowns.matchedFlash', {
+                          ref: request.flash.ref,
+                          nickname: request.flash.owner.nickname ?? request.flash.owner.email,
+                        })
+                      : t('takedowns.unmatched', { ref: request.photoRef ?? '—' })}
                 </p>
                 <p className={styles.prewrap}>{request.details}</p>
                 <CaseCopies locale={locale} copies={request.copies} />
@@ -213,7 +337,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                       size="sm"
                       name="decision"
                       value="remove"
-                      disabled={!request.photo}
+                      disabled={!request.photo && !request.flash}
                     >
                       {t('takedowns.remove')}
                     </SubmitButton>
@@ -222,11 +346,26 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                     </SubmitButton>
                   </div>
                 </ActionForm>
+                {request.flash ? (
+                  <ActionForm
+                    action={takedownOpenCaseAction.bind(null, locale, request.id)}
+                    className={styles.form}
+                  >
+                    <SubmitButton size="sm" variant="outline">
+                      {t('takedowns.openCase')}
+                    </SubmitButton>
+                  </ActionForm>
+                ) : null}
               </div>
             </article>
           ))}
         </section>
       ) : null}
+
+      {tab === 'flashes' ? <AdminFlashesTab locale={locale} bucket={bucket} /> : null}
+      {tab === 'appeals' ? <AdminAppealsTab locale={locale} /> : null}
+      {tab === 'heldCases' ? <AdminHeldCasesTab locale={locale} /> : null}
+      {tab === 'social' ? <AdminSocialSwitchTab locale={locale} /> : null}
 
       {tab === 'live' || tab === 'history' ? (
         <section className={styles.panel}>

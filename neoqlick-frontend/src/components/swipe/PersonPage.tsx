@@ -156,6 +156,26 @@ export function PersonPage({
           </>
         )}
       </ProfileView>
+      {person.highlights && person.highlights.length > 0 ? (
+        <section className={styles.highlightsSection} aria-labelledby="person-highlights-title">
+          <h2 id="person-highlights-title" className={styles.highlightsHeading}>
+            {tp('highlightsTitle')}
+          </h2>
+          <ul className={styles.highlightsGrid}>
+            {person.highlights.map((item, idx) => (
+              <li key={item.id} className={styles.highlightTile}>
+                {/* oxlint-disable-next-line nextjs/no-img-element -- private highlight image through BFF route */}
+                <img
+                  src={`/${locale}/swipe/img/${item.id}`}
+                  alt={tp('highlightAlt', { nickname: person.nickname, number: idx + 1 })}
+                  className={styles.highlightImage}
+                  draggable={false}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -213,4 +213,29 @@ describe('securityHeaders', () => {
       'Strict-Transport-Security',
     );
   });
+
+  it('sets no-store + strict-origin on Flash viewer routes and no-referrer on Flash file routes (10.8)', async () => {
+    const { default: nextConfig } = await import('../../next.config');
+    const rules = (await nextConfig.headers?.()) ?? [];
+    const bySource = new Map(
+      rules.map((rule) => [
+        rule.source,
+        Object.fromEntries(rule.headers.map(({ key, value }) => [key, value])),
+      ]),
+    );
+    for (const source of ['/:locale/swipe/flash/:path*', '/:locale/flash/:path*']) {
+      expect(bySource.get(source), source).toMatchObject({
+        'Cache-Control': 'no-store, private',
+        'Referrer-Policy': 'strict-origin',
+        'X-Robots-Tag': 'noindex',
+      });
+    }
+    for (const source of ['/:locale/swipe/flash-file/:path*', '/:locale/flash-file/:path*']) {
+      expect(bySource.get(source), source).toMatchObject({
+        'Cache-Control': 'no-store, private',
+        'Referrer-Policy': 'no-referrer',
+        'X-Robots-Tag': 'noindex',
+      });
+    }
+  });
 });

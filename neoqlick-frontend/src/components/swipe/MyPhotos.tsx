@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   deletePhotoAction,
+  highlightPhotoAction,
   movePhotoAction,
   type UploadResult,
 } from '@/app/[locale]/swipe/actions';
@@ -134,6 +135,9 @@ export function MyPhotos({
                   {t(`status.${photo.status}`)}
                 </span>
               )}
+              {photo.status === 'LIVE' && photo.inAlbum && photo.highlight ? (
+                <span className={styles.badge}>{t('highlightBadge')}</span>
+              ) : null}
             </button>
           </li>
         ))}
@@ -172,6 +176,7 @@ export function MyPhotos({
               setIntent(kind);
               setAnnouncement('');
             }}
+            onAnnounce={setAnnouncement}
             onGone={() => {
               setAnnouncement(intent ? t(intent) : '');
               close(() => tiles.current.get(opened.id));
@@ -204,12 +209,14 @@ function PhotoDetails({
   photo,
   number,
   onIntent,
+  onAnnounce,
   onGone,
 }: {
   locale: SiteLocale;
   photo: MyPhoto;
   number: number;
   onIntent: (kind: 'deleted' | 'moved') => void;
+  onAnnounce: (message: string) => void;
   onGone: () => void;
 }) {
   const t = useTranslations('Swipe.me.photos');
@@ -271,6 +278,15 @@ function PhotoDetails({
           onDone={onGone}
         />
       )}
+      {photo.status === 'LIVE' && photo.inAlbum ? (
+        <PhotoAction
+          action={highlightPhotoAction.bind(null, locale, photo.id, !photo.highlight)}
+          label={photo.highlight ? t('unhighlight') : t('highlight')}
+          pending={t('highlighting')}
+          onSubmit={() => onAnnounce('')}
+          onDone={() => onAnnounce(t(photo.highlight ? 'unhighlighted' : 'highlighted'))}
+        />
+      ) : null}
       {confirming ? (
         <fieldset className={styles.confirm}>
           <legend className={styles.confirmText}>{t('deleteConfirm')}</legend>
