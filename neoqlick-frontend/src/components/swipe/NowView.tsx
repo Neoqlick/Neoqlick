@@ -79,22 +79,24 @@ export function NowView({
   const [reportBlock, setReportBlock] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [busyCardId, setBusyCardId] = useState<string | null>(null);
+  const [stopping, setStopping] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const mine = list.mine;
+  const mineId = mine?.id ?? null;
   const activeCity = cities.find((city) => city.id === mine?.cityId);
   const remaining = mine ? minutesLeft(mine.expiresAt, nowMs) : 0;
 
   // Update the countdown every 30 s while ON without touching focus.
   useEffect(() => {
-    if (!mine) return undefined;
+    if (!mineId) return undefined;
     const tick = setInterval(() => setNowMs(Date.now()), 30_000);
     return () => clearInterval(tick);
-  }, [mine]);
+  }, [mineId]);
 
   // Visibility-aware 60 s refresh while ON.
   useEffect(() => {
-    if (!mine) return undefined;
+    if (!mineId) return undefined;
     const timer = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       void refreshAction().then((result) => {
@@ -105,7 +107,7 @@ export function NowView({
       });
     }, NOW_POLL_MS);
     return () => clearInterval(timer);
-  }, [mine, refreshAction]);
+  }, [mineId, refreshAction]);
 
   function handleStart(event: React.FormEvent) {
     event.preventDefault();
@@ -124,14 +126,19 @@ export function NowView({
 
   function handleStop() {
     setError(null);
+    setStopping(true);
     startTransition(async () => {
-      const result = await stopAction(locale);
-      if (result.ok) {
-        setList({ mine: null, waiting: false, items: [] });
-        setReportingId(null);
-        setMatch(null);
-      } else {
-        setError(t('errors.generic'));
+      try {
+        const result = await stopAction(locale);
+        if (result.ok) {
+          setList({ mine: null, waiting: false, items: [] });
+          setReportingId(null);
+          setMatch(null);
+        } else {
+          setError(t('errors.generic'));
+        }
+      } finally {
+        setStopping(false);
       }
     });
   }
@@ -326,7 +333,7 @@ export function NowView({
         )
       ) : (
         <>
-          <section className={styles.activeBar} aria-live="polite">
+          <section className={styles.activeBar}>
             <div className={styles.activeMeta}>
               <h2 className={styles.activeTitle}>
                 {activeCity ? `${activeCity.name} (${activeCity.countryCode})` : mine.cityId} ·{' '}
@@ -339,7 +346,7 @@ export function NowView({
               <button
                 type="button"
                 className={styles.ghost}
-                disabled={pending}
+                disabled={pending || stopping}
                 onClick={handleRefresh}
               >
                 {t('active.refresh')}
@@ -347,10 +354,10 @@ export function NowView({
               <button
                 type="button"
                 className={styles.danger}
-                disabled={pending}
+                disabled={stopping}
                 onClick={handleStop}
               >
-                {pending ? t('active.stopping') : t('active.stop')}
+                {stopping ? t('active.stopping') : t('active.stop')}
               </button>
             </div>
           </section>

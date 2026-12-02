@@ -250,11 +250,13 @@ export class SwipeNowService
     if ('gone' in result) throw new ForbiddenException('Publishing is not available');
     if ('refusal' in result) throw result.refusal;
     if ('blocked' in result) {
-      throw new ConflictException(
-        result.blocked === 'HIDDEN'
-          ? 'You cannot start again until your last availability has ended'
-          : 'You are already on',
-      );
+      throw new ConflictException({
+        detail:
+          result.blocked === 'HIDDEN'
+            ? 'You cannot start again until your last availability has ended'
+            : 'You are already on',
+        code: result.blocked === 'HIDDEN' ? 'NOW_HIDDEN' : 'NOW_ACTIVE',
+      });
     }
     if ('limit' in result) {
       throw new HttpException(

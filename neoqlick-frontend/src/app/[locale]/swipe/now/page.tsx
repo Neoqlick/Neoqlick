@@ -37,7 +37,12 @@ export default async function SwipeNowPage({ params }: PageProps) {
   try {
     [cities, initial, photos] = await Promise.all([
       listNowCities(),
-      getNowList(),
+      getNowList().catch((error) => {
+        if (isApiError(error) && error.status === 403) {
+          return { mine: null, waiting: false, items: [] };
+        }
+        throw error;
+      }),
       listMySwipePhotos().catch(() => null),
     ]);
   } catch (error) {
