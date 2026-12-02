@@ -1,0 +1,72 @@
+import { expect, test, type BrowserContext } from '@playwright/test';
+import { createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag, signIn } from './helpers';
+
+test.use({
+  launchOptions: { executablePath: process.env.E2E_CHROMIUM_PATH || undefined },
+});
+
+const open: BrowserContext[] = [];
+
+test('Swipe Now and Live routes load for an entered member without requesting geolocation', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  const tag = runTag();
+  const base = neoqlickUrl('swipe', baseURL);
+  const user = {
+    name: 'social',
+    username: `social_${tag}`,
+    nickname: `social_${tag}`,
+    email: `e2e-swipe-social-${tag}@neoqlick.test`,
+    password: `swipe-pass-${tag}-0`,
+  };
+  await createNeoqlickUser(request, user);
+
+  try {
+    const context = await browser.newContext({ baseURL: base });
+    open.push(context);
+    const page = await context.newPage();
+
+    // Verify neither Now nor Live ever invokes browser geolocation.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'geolocation', {
+        value: {
+          getCurrentPosition: () => {
+            throw new Error('Unexpected geolocation call');
+          },
+          watchPosition: () => {
+            throw new Error('Unexpected geolocation call');
+          },
+        },
+        configurable: true,
+      });
+    });
+
+    await signIn(page, user, '/es/swipe/deck');
+    await expect(page).toHaveURL(`${base}/es/deck`);
+
+    // Now route: renders cleanly when open or returns 404 when the feature switch is off.
+    const nowResponse = await page.goto('/es/now');
+    expect([200, 404]).toContain(nowResponse?.status());
+    if (nowResponse?.status() === 200) {
+      await expect(page.locator('h1')).toBeVisible();
+    }
+
+    // Live directory + Go Live studio: renders cleanly when open or returns 404 when off.
+    const liveResponse = await page.goto('/es/live');
+    expect([200, 404]).toContain(liveResponse?.status());
+    if (liveResponse?.status() === 200) {
+      await expect(page.locator('h1')).toBeVisible();
+      await expect(page.locator('a[href$="/live/go"]').first()).toBeVisible();
+
+      const goResponse = await page.goto('/es/live/go');
+      expect(goResponse?.status()).toBe(200);
+      await expect(page.locator('h1')).toBeVisible();
+    }
+  } finally {
+    await Promise.all(open.splice(0).map((context) => context.close()));
+    await deleteNeoqlickUser(request, user);
+  }
+});

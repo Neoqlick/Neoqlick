@@ -329,7 +329,7 @@ export type AdminSuspension = {
 // ---- Members ---------------------------------------------------------------------------------------
 
 export function getSwipeStatus() {
-  return apiFetch<SwipeStatus>('/swipe/me', { auth: 'required' });
+  return apiFetch<SwipeStatus>('/swipe/me', { auth: 'required', forwardClientIp: true });
 }
 
 export function onboardSwipe(input: {
@@ -338,7 +338,12 @@ export function onboardSwipe(input: {
   consentSpecialData: true;
   termsVersion: string;
 }) {
-  return apiFetch<SwipeStatus>('/swipe/me', { method: 'PUT', body: input, auth: 'required' });
+  return apiFetch<SwipeStatus>('/swipe/me', {
+    method: 'PUT',
+    body: input,
+    auth: 'required',
+    forwardClientIp: true,
+  });
 }
 
 /** One section of my profile; the API answers 404 when it is older than this page. */
@@ -347,12 +352,13 @@ export function patchSwipeProfile(input: SwipeProfilePatch) {
     method: 'PATCH',
     body: input,
     auth: 'required',
+    forwardClientIp: true,
   });
 }
 
 /** My own page as others see it (the home's card); an error leaves the home without it. */
 export function getSwipeCard() {
-  return apiFetch<SwipePerson>('/swipe/me/card', { auth: 'required' });
+  return apiFetch<SwipePerson>('/swipe/me/card', { auth: 'required', forwardClientIp: true });
 }
 
 function imageForm(file: File, album = false): FormData {
@@ -368,12 +374,18 @@ export function uploadSwipePhoto(file: File, album = false) {
     method: 'POST',
     body: imageForm(file, album),
     auth: 'required',
+    forwardClientIp: true,
     signal: AbortSignal.timeout(30_000),
   });
 }
 
 export async function listMySwipePhotos(): Promise<MyPhoto[]> {
-  return (await apiFetch<{ items: MyPhoto[] }>('/swipe/photos', { auth: 'required' })).items;
+  return (
+    await apiFetch<{ items: MyPhoto[] }>('/swipe/photos', {
+      auth: 'required',
+      forwardClientIp: true,
+    })
+  ).items;
 }
 
 /** Moves one of my photos into or out of the private album. */
@@ -382,6 +394,7 @@ export function moveSwipePhoto(id: string, album: boolean) {
     method: 'PATCH',
     body: { album },
     auth: 'required',
+    forwardClientIp: true,
   });
 }
 
@@ -391,6 +404,7 @@ export function highlightSwipePhoto(id: string, highlight: boolean) {
     method: 'PATCH',
     body: { highlight },
     auth: 'required',
+    forwardClientIp: true,
   });
 }
 
@@ -399,7 +413,7 @@ export async function listSwipeAlbum(matchId: string): Promise<SwipeAlbumPhoto[]
   return (
     await apiFetch<{ items: SwipeAlbumPhoto[] }>(
       `/swipe/matches/${encodeURIComponent(matchId)}/album`,
-      { auth: 'required' },
+      { auth: 'required', forwardClientIp: true },
     )
   ).items;
 }
@@ -408,23 +422,35 @@ export function deleteSwipePhoto(id: string) {
   return apiFetch<void>(`/swipe/photos/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     auth: 'required',
+    forwardClientIp: true,
   });
 }
 
 export async function getSwipeDeck(): Promise<SwipeCard[]> {
-  return (await apiFetch<{ items: SwipeCard[] }>('/swipe/deck', { auth: 'required' })).items;
+  return (
+    await apiFetch<{ items: SwipeCard[] }>('/swipe/deck', {
+      auth: 'required',
+      forwardClientIp: true,
+    })
+  ).items;
 }
 
 /** A person's page by username: 404 is one answer for every no, 429 once the day's names are spent. */
 export function getSwipePerson(username: string) {
   return apiFetch<SwipePerson>(`/swipe/people/${encodeURIComponent(username)}`, {
     auth: 'required',
+    forwardClientIp: true,
   });
 }
 
 /** Blocks the person of a photo or a match, in the three apps (an account id is never sent). */
 export function blockSwipePerson(target: { photoId: string } | { matchId: string }) {
-  return apiFetch<void>('/swipe/people/block', { method: 'POST', body: target, auth: 'required' });
+  return apiFetch<void>('/swipe/people/block', {
+    method: 'POST',
+    body: target,
+    auth: 'required',
+    forwardClientIp: true,
+  });
 }
 
 export function voteSwipe(photoId: string, like: boolean, superLike = false) {
@@ -435,17 +461,25 @@ export function voteSwipe(photoId: string, like: boolean, superLike = false) {
       method: 'POST',
       body: { photoId, like, superLike },
       auth: 'required',
+      forwardClientIp: true,
     },
   );
 }
 
 /** Undoes my last vote (recent, without a match) and returns its card. */
 export function undoSwipeVote() {
-  return apiFetch<{ card: SwipeCard }>('/swipe/votes/undo', { method: 'POST', auth: 'required' });
+  return apiFetch<{ card: SwipeCard }>('/swipe/votes/undo', {
+    method: 'POST',
+    auth: 'required',
+    forwardClientIp: true,
+  });
 }
 
 export function getSwipePushKey() {
-  return apiFetch<{ publicKey: string | null }>('/swipe/push', { auth: 'required' });
+  return apiFetch<{ publicKey: string | null }>('/swipe/push', {
+    auth: 'required',
+    forwardClientIp: true,
+  });
 }
 
 export function subscribeSwipePush(input: {
@@ -453,7 +487,12 @@ export function subscribeSwipePush(input: {
   keys: { p256dh: string; auth: string };
   locale: string;
 }) {
-  return apiFetch<void>('/swipe/push', { method: 'PUT', body: input, auth: 'required' });
+  return apiFetch<void>('/swipe/push', {
+    method: 'PUT',
+    body: input,
+    auth: 'required',
+    forwardClientIp: true,
+  });
 }
 
 export function unsubscribeSwipePush(endpoint: string) {
@@ -461,22 +500,33 @@ export function unsubscribeSwipePush(endpoint: string) {
     method: 'DELETE',
     body: { endpoint },
     auth: 'required',
+    forwardClientIp: true,
   });
 }
 
 /** My figures: the last 7 days and the 7 before. */
 export function getSwipeStats() {
-  return apiFetch<SwipeStats>('/swipe/stats', { auth: 'required' });
+  return apiFetch<SwipeStats>('/swipe/stats', { auth: 'required', forwardClientIp: true });
 }
 
 export async function listSwipeMatches(): Promise<SwipeMatch[]> {
-  return (await apiFetch<{ items: SwipeMatch[] }>('/swipe/matches', { auth: 'required' })).items;
+  return (
+    await apiFetch<{ items: SwipeMatch[] }>('/swipe/matches', {
+      auth: 'required',
+      forwardClientIp: true,
+    })
+  ).items;
 }
 
 export async function listSwipeMessages(matchId: string, after?: string): Promise<SwipeMessage[]> {
   const path = `/swipe/matches/${encodeURIComponent(matchId)}/messages`;
-  return (await apiFetch<{ items: SwipeMessage[] }>(path, { auth: 'required', query: { after } }))
-    .items;
+  return (
+    await apiFetch<{ items: SwipeMessage[] }>(path, {
+      auth: 'required',
+      forwardClientIp: true,
+      query: { after },
+    })
+  ).items;
 }
 
 export function sendSwipeMessage(matchId: string, text: string) {
@@ -484,6 +534,7 @@ export function sendSwipeMessage(matchId: string, text: string) {
     method: 'POST',
     body: { text },
     auth: 'required',
+    forwardClientIp: true,
   });
 }
 
@@ -491,6 +542,7 @@ export function unmatchSwipe(matchId: string) {
   return apiFetch<void>(`/swipe/matches/${encodeURIComponent(matchId)}`, {
     method: 'DELETE',
     auth: 'required',
+    forwardClientIp: true,
   });
 }
 
@@ -498,6 +550,7 @@ export function blockSwipeMatch(matchId: string) {
   return apiFetch<void>(`/swipe/matches/${encodeURIComponent(matchId)}/block`, {
     method: 'POST',
     auth: 'required',
+    forwardClientIp: true,
   });
 }
 

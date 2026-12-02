@@ -7,13 +7,17 @@ import type { LiveTicketResult } from '@/app/[locale]/swipe/live/actions';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { LiveCard } from '@/lib/api/swipe-social';
 import {
+  isRecoverableLiveClose,
   LIVE_COMMENT_MAX,
   LIVE_REACTION_EMOJI,
   LIVE_REACTIONS,
+  LIVE_RECONNECT_BASE_MS,
+  LIVE_RECONNECT_MAX,
   swipeLiveWsUrl,
   type LiveReactionKind,
 } from '@/lib/swipe-live';
 import { swipeProfileHref } from '@/lib/swipe-profile';
+import { useScreenWakeLock } from '@/lib/wake-lock';
 import { ReportForm } from './ReportForm';
 import styles from './Live.module.css';
 
@@ -49,9 +53,9 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
   const t = useTranslations('Swipe.live');
   const tv = useTranslations('Swipe');
 
-  const [status, setStatus] = useState<'connecting' | 'live' | 'ended' | 'kicked' | 'full'>(
-    'connecting',
-  );
+  const [status, setStatus] = useState<
+    'connecting' | 'reconnecting' | 'live' | 'ended' | 'kicked' | 'full'
+  >('connecting');
   const [viewerCount, setViewerCount] = useState(stream.viewerCount);
   const [muted, setMuted] = useState(true);
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -65,9 +69,14 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
   const videoRef = useRef<HTMLVideoElement>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reconnectAttemptsRef = useRef(0);
+
+  useScreenWakeLock(status === 'live' || status === 'connecting' || status === 'reconnecting');
 
   useEffect(() => {
     const abort = new AbortController();
+    reconnectAttemptsRef.current = 0;
 
     async function join() {
       const ticketRes = await ticketAction(stream.id);
@@ -85,6 +94,10 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
 
       function closeRoom(next: 'ended' | 'kicked' | 'full') {
         closed.abort();
+        if (reconnectTimerRef.current) {
+          clearTimeout(reconnectTimerRef.current);
+          reconnectTimerRef.current = null;
+        }
         pcRef.current?.close();
         pcRef.current = null;
         if (wsRef.current === ws) wsRef.current = null;
@@ -94,11 +107,38 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
         setStatus(next);
       }
 
+      function scheduleReconnect() {
+        if (abort.signal.aborted || closed.signal.aborted) return;
+        const attempt = reconnectAttemptsRef.current + 1;
+        if (attempt > LIVE_RECONNECT_MAX) {
+          closeRoom('ended');
+          return;
+        }
+        reconnectAttemptsRef.current = attempt;
+        closed.abort();
+        pcRef.current?.close();
+        pcRef.current = null;
+        if (wsRef.current === ws) wsRef.current = null;
+        setStatus('reconnecting');
+        reconnectTimerRef.current = setTimeout(() => {
+          reconnectTimerRef.current = null;
+          if (!abort.signal.aborted) void join();
+        }, LIVE_RECONNECT_BASE_MS * attempt);
+      }
+
       pc.ontrack = (event) => {
         const remoteStream = event.streams[0];
         if (remoteStream && videoRef.current) {
           videoRef.current.srcObject = remoteStream;
+          reconnectAttemptsRef.current = 0;
+          setError(null);
           setStatus('live');
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'failed' && !closed.signal.aborted) {
+          scheduleReconnect();
         }
       };
 
@@ -197,15 +237,23 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
         if (!abort.signal.aborted && !closed.signal.aborted) setError(t('errors.generic'));
       };
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         if (abort.signal.aborted || closed.signal.aborted) return;
-        closeRoom('ended');
+        if (isRecoverableLiveClose(event.code)) {
+          scheduleReconnect();
+        } else {
+          closeRoom('ended');
+        }
       };
     }
 
     void join();
     return () => {
       abort.abort();
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       pcRef.current?.close();
       pcRef.current = null;
       wsRef.current?.close();
@@ -293,9 +341,9 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
             <span className={styles.viewerPill}>{t('viewersCount', { count: viewerCount })}</span>
           </div>
 
-          {status === 'connecting' ? (
+          {status === 'connecting' || status === 'reconnecting' ? (
             <div className={styles.stageCenter}>
-              <p>{t('viewer.connecting')}</p>
+              <p>{status === 'reconnecting' ? t('viewer.reconnecting') : t('viewer.connecting')}</p>
             </div>
           ) : null}
 

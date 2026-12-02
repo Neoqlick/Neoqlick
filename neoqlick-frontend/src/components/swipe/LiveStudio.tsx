@@ -3,16 +3,21 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { Link } from '@/i18n/navigation';
-import type { StartLiveResult } from '@/app/[locale]/swipe/live/actions';
+import type { LiveTicketResult, StartLiveResult } from '@/app/[locale]/swipe/live/actions';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { LiveCard, LiveIceServer } from '@/lib/api/swipe-social';
 import {
+  capVideoBitrate,
+  isRecoverableLiveClose,
   LIVE_COMMENT_MAX,
   LIVE_REACTION_EMOJI,
+  LIVE_RECONNECT_BASE_MS,
+  LIVE_RECONNECT_MAX,
   LIVE_TITLE_MAX,
   swipeLiveWsUrl,
   type LiveReactionKind,
 } from '@/lib/swipe-live';
+import { useScreenWakeLock } from '@/lib/wake-lock';
 import styles from './Live.module.css';
 
 type LiveStudioProps = {
@@ -24,6 +29,7 @@ type LiveStudioProps = {
     input: { title: string; audience: string; consent: boolean; ackScreenshots: boolean },
   ) => Promise<StartLiveResult>;
   endAction: (locale: string, streamId: string) => Promise<{ ok: boolean }>;
+  ticketAction?: (streamId: string) => Promise<LiveTicketResult>;
 };
 
 type CommentItem = {
@@ -42,6 +48,7 @@ export function LiveStudio({
   existingStream = null,
   startAction,
   endAction,
+  ticketAction,
 }: LiveStudioProps) {
   const t = useTranslations('Swipe.live');
   const tv = useTranslations('Swipe');
@@ -54,7 +61,10 @@ export function LiveStudio({
 
   const [stream, setStream] = useState<LiveCard | null>(null);
   const [ended, setEnded] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
+  const [switchingCam, setSwitchingCam] = useState(false);
   const [micMuted, setMicMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,8 +81,17 @@ export function LiveStudio({
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const iceRef = useRef<LiveIceServer[]>([]);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reconnectAttemptsRef = useRef(0);
+  const streamIdRef = useRef<string | null>(null);
+
+  useScreenWakeLock(Boolean(stream && !ended));
 
   function stopMediaAndRoom() {
+    if (reconnectTimerRef.current) {
+      clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
     for (const pc of peersRef.current.values()) pc.close();
     peersRef.current.clear();
     pendingIceRef.current.clear();
@@ -134,7 +153,42 @@ export function LiveStudio({
     const local = mediaRef.current;
     if (local) {
       for (const track of local.getTracks()) pc.addTrack(track, local);
+      void capVideoBitrate(pc);
     }
+
+    const iceState = { restarted: false };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'connected') {
+        iceState.restarted = false;
+        return;
+      }
+      if (
+        (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') &&
+        !iceState.restarted
+      ) {
+        iceState.restarted = true;
+        if (typeof pc.restartIce === 'function') {
+          pc.restartIce();
+          void (async () => {
+            try {
+              const offer = await pc.createOffer({ iceRestart: true });
+              await pc.setLocalDescription(offer);
+              if (wsRef.current?.readyState === WebSocket.OPEN && pc.localDescription) {
+                wsRef.current.send(
+                  JSON.stringify({
+                    type: 'signal',
+                    to: viewerId,
+                    data: { sdp: { type: 'offer', sdp: pc.localDescription.sdp } },
+                  }),
+                );
+              }
+            } catch {
+              // Viewer likely left; leave cleanup to viewer-left or close.
+            }
+          })();
+        }
+      }
+    };
 
     pc.onicecandidate = (event) => {
       if (event.candidate && wsRef.current?.readyState === WebSocket.OPEN) {
@@ -172,6 +226,8 @@ export function LiveStudio({
     wsRef.current = ws;
 
     ws.onopen = () => {
+      reconnectAttemptsRef.current = 0;
+      setReconnecting(false);
       ws.send(JSON.stringify({ type: 'auth', ticket }));
     };
 
@@ -248,8 +304,36 @@ export function LiveStudio({
       if (wsRef.current === ws) setError(t('errors.generic'));
     };
 
-    ws.onclose = () => {
+    ws.onclose = (event) => {
       if (wsRef.current !== ws) return;
+      wsRef.current = null;
+      const activeId = streamIdRef.current;
+      if (
+        activeId &&
+        ticketAction &&
+        isRecoverableLiveClose(event.code) &&
+        reconnectAttemptsRef.current < LIVE_RECONNECT_MAX
+      ) {
+        const attempt = reconnectAttemptsRef.current + 1;
+        reconnectAttemptsRef.current = attempt;
+        setReconnecting(true);
+        reconnectTimerRef.current = setTimeout(() => {
+          reconnectTimerRef.current = null;
+          void ticketAction(activeId).then((res) => {
+            if (!streamIdRef.current) return;
+            if (res.ok) {
+              setError(null);
+              connectHostSocket(res.ticket.ticket, res.ticket.iceServers);
+            } else {
+              setReconnecting(false);
+              stopMediaAndRoom();
+              setEnded(true);
+            }
+          });
+        }, LIVE_RECONNECT_BASE_MS * attempt);
+        return;
+      }
+      setReconnecting(false);
       stopMediaAndRoom();
       setEnded(true);
     };
@@ -264,9 +348,61 @@ export function LiveStudio({
         setError(result.message);
         return;
       }
+      streamIdRef.current = result.stream.id;
+      reconnectAttemptsRef.current = 0;
       setStream(result.stream);
       connectHostSocket(result.ticket.ticket, result.ticket.iceServers);
     });
+  }
+
+  async function flipCamera() {
+    if (switchingCam || typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      return;
+    }
+    const nextFacing = facingMode === 'user' ? 'environment' : 'user';
+    setSwitchingCam(true);
+    try {
+      const nextStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: nextFacing },
+          width: { ideal: 720 },
+          height: { ideal: 1280 },
+        },
+        audio: false,
+      });
+      const newTrack = nextStream.getVideoTracks()[0];
+      if (!newTrack) return;
+      newTrack.enabled = !camOff;
+
+      const current = mediaRef.current;
+      if (current) {
+        for (const old of current.getVideoTracks()) {
+          current.removeTrack(old);
+          old.stop();
+        }
+        current.addTrack(newTrack);
+      } else {
+        mediaRef.current = nextStream;
+      }
+
+      for (const pc of peersRef.current.values()) {
+        for (const sender of pc.getSenders()) {
+          if (sender.track?.kind === 'video') {
+            await sender.replaceTrack(newTrack).catch(() => undefined);
+          }
+        }
+        void capVideoBitrate(pc);
+      }
+
+      if (videoRef.current && mediaRef.current) {
+        videoRef.current.srcObject = mediaRef.current;
+      }
+      setFacingMode(nextFacing);
+    } catch {
+      // Device has only one camera or permission failed: keep current camera running.
+    } finally {
+      setSwitchingCam(false);
+    }
   }
 
   function toggleMic() {
@@ -299,6 +435,7 @@ export function LiveStudio({
   async function handleEnd() {
     if (!stream || ending) return;
     setEnding(true);
+    streamIdRef.current = null;
     try {
       if (wsRef.current?.readyState === WebSocket.OPEN) {
         wsRef.current.send(JSON.stringify({ type: 'end' }));
@@ -393,7 +530,18 @@ export function LiveStudio({
               <div className={styles.stageCenter}>
                 <p>{t('studio.cameraWait')}</p>
               </div>
-            ) : null}
+            ) : (
+              <div className={styles.stageBottom}>
+                <button
+                  type="button"
+                  className={styles.stageControl}
+                  disabled={switchingCam}
+                  onClick={() => void flipCamera()}
+                >
+                  {t('studio.flipCam')}
+                </button>
+              </div>
+            )}
           </div>
 
           <form className={styles.form} onSubmit={handleStart}>
@@ -506,6 +654,12 @@ export function LiveStudio({
             ))}
           </div>
 
+          {reconnecting ? (
+            <div className={styles.stageCenter}>
+              <p>{t('studio.reconnecting')}</p>
+            </div>
+          ) : null}
+
           <div className={styles.stageBottom}>
             <div className={styles.stageControlsGroup}>
               <button type="button" className={styles.stageControl} onClick={toggleMic}>
@@ -513,6 +667,14 @@ export function LiveStudio({
               </button>
               <button type="button" className={styles.stageControl} onClick={toggleCam}>
                 {camOff ? t('studio.camOn') : t('studio.camOff')}
+              </button>
+              <button
+                type="button"
+                className={styles.stageControl}
+                disabled={switchingCam}
+                onClick={() => void flipCamera()}
+              >
+                {t('studio.flipCam')}
               </button>
             </div>
             <button type="button" className={styles.danger} disabled={ending} onClick={handleEnd}>

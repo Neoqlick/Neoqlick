@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { swipeLiveWsUrl } from '@/lib/swipe-live';
+import { capVideoBitrate, isRecoverableLiveClose, swipeLiveWsUrl } from '@/lib/swipe-live';
 import { LiveDirectory } from './LiveDirectory';
 import { LiveRings } from './LiveRings';
 import { LiveStudio } from './LiveStudio';
@@ -109,5 +109,31 @@ describe('Swipe Live components', () => {
 
   it('resolves explicit override WebSocket URL cleanly', () => {
     expect(swipeLiveWsUrl('wss://swipe.neoqlick.com/ws')).toBe('wss://swipe.neoqlick.com/ws');
+  });
+
+  it('classifies recoverable vs terminal WebSocket close codes', () => {
+    expect(isRecoverableLiveClose(1006)).toBe(true);
+    expect(isRecoverableLiveClose(1001)).toBe(true);
+    expect(isRecoverableLiveClose(1000)).toBe(false);
+    expect(isRecoverableLiveClose(4003)).toBe(false);
+    expect(isRecoverableLiveClose(4008)).toBe(false);
+    expect(isRecoverableLiveClose(4009)).toBe(false);
+  });
+
+  it('caps video sender maxBitrate on peer connections', async () => {
+    const setParameters = vi.fn().mockResolvedValue(undefined);
+    const fakePc = {
+      getSenders: () => [
+        { track: { kind: 'audio' }, getParameters: () => ({}), setParameters: vi.fn() },
+        {
+          track: { kind: 'video' },
+          getParameters: () => ({ encodings: [{}] }),
+          setParameters,
+        },
+      ],
+    } as unknown as RTCPeerConnection;
+
+    await capVideoBitrate(fakePc, 450_000);
+    expect(setParameters).toHaveBeenCalledWith({ encodings: [{ maxBitrate: 450_000 }] });
   });
 });
