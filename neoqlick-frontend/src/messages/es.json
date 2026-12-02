@@ -1830,7 +1830,12 @@
       "safety": "Solo texto. Nunca envíes dinero ni compartas datos que no quieras que se sepan.",
       "contactBlocked": "Aún no se pueden compartir teléfonos, correos, enlaces ni otras apps. Seguid hablando aquí: cada uno tiene que enviar al menos {count} mensajes.",
       "guard": "Por tu seguridad, hasta que cada uno haya enviado {count} mensajes no se pueden compartir teléfonos, correos, enlaces ni otras apps.",
-      "flashReply": "Respuesta a un Flash"
+      "flashReply": "Respuesta a un Flash",
+      "nowSafety": {
+        "title": "Quedar desde Ahora",
+        "body": "Avisa a alguien de dónde vas, queda en un lugar público, lleva el móvil con batería y márchate si algo no te cuadra.",
+        "timerLink": "Abrir el temporizador «Comprueba que estoy bien» en Cruising"
+      }
     },
     "rules": {
       "title": "Normas de Swipe",
@@ -2179,6 +2184,68 @@
         "REJECTED": "Apelación rechazada"
       },
       "reversed": "Revertido el {when}"
+    },
+    "now": {
+      "title": "Ahora",
+      "lead": "Descubre quién está disponible ahora mismo en tu ciudad. Nunca pedimos GPS ni tu ubicación exacta.",
+      "needsPhoto": "Necesitas al menos una foto pública activa en tu perfil para usar Ahora.",
+      "goToProfile": "Ir a mi perfil",
+      "noCities": "No hay ciudades abiertas para Ahora en este momento.",
+      "waiting": "Ya estás activo. Por privacidad, las tarjetas aparecen cuando hay al menos 5 personas compatibles activas en esta ciudad.",
+      "empty": "Ya has visto a todas las personas activas ahora mismo en esta ciudad. Vuelve en unos minutos.",
+      "matched": "Hay match con {nickname}.",
+      "openChat": "Abrir chat",
+      "intentions": {
+        "CHAT": "Charlar",
+        "DRINK": "Tomar algo",
+        "WALK": "Pasear",
+        "DATE": "Cita",
+        "FUN": "Diversión"
+      },
+      "form": {
+        "city": "Ciudad",
+        "cityHint": "Solo se usa la ciudad que elijas. Nunca pedimos tu ubicación.",
+        "intention": "¿Qué te apetece?",
+        "line": "Nota breve (opcional)",
+        "linePlaceholder": "Ej. Libre para tomar un café por el centro",
+        "lineHint": "No escribas datos de contacto, un lugar concreto ni una dirección.",
+        "duration": "Tiempo activo",
+        "minutes": "{count} minutos",
+        "start": "Activar Ahora",
+        "starting": "Activando…"
+      },
+      "how": {
+        "title": "Cómo funciona Ahora",
+        "cityOnly": "Solo por ciudad: nunca pedimos ni guardamos la ubicación de tu dispositivo.",
+        "autoOff": "Se apaga automáticamente a los 60 o 120 minutos, o con un solo toque.",
+        "mutual": "Si os marcáis interés mutuo, se abre un chat de match normal.",
+        "filtersLocked": "Tus filtros de búsqueda quedan bloqueados mientras Ahora esté activo."
+      },
+      "active": {
+        "remaining": "Termina automáticamente en {minutes} min",
+        "refresh": "Actualizar",
+        "stop": "Detener",
+        "stopping": "Deteniendo…"
+      },
+      "card": {
+        "interested": "Me interesa",
+        "pass": "Pasar",
+        "report": "Denunciar",
+        "alsoBlock": "Bloquear también a esta persona"
+      },
+      "errors": {
+        "city": "Elige una ciudad válida.",
+        "cityClosed": "Esa ciudad no está abierta ahora mismo.",
+        "lineTooLong": "Tu nota no puede superar {max} caracteres.",
+        "lineForbidden": "No escribas datos de contacto, un lugar concreto ni una dirección.",
+        "cannotStart": "No puedes activar Ahora en este momento. Comprueba que tienes una foto pública activa.",
+        "alreadyOn": "Ya tienes Ahora activo en tu cuenta.",
+        "hidden": "El equipo finalizó tu disponibilidad en Ahora. Inténtalo de nuevo cuando caduque.",
+        "dailyLimit": "Has alcanzado el límite diario de activaciones de Ahora.",
+        "choiceLimit": "Has alcanzado el máximo de respuestas en esta sesión de Ahora.",
+        "gone": "Esa persona ya no está activa en Ahora.",
+        "generic": "Algo salió mal. Inténtalo de nuevo."
+      }
     }
   },
   "AdminSwipe": {
@@ -2220,7 +2287,8 @@
       "flashes": "Flashes",
       "appeals": "Apelaciones",
       "heldCases": "Casos retenidos",
-      "social": "Interruptor social"
+      "social": "Interruptor social",
+      "now": "Ahora"
     },
     "verifications": {
       "title": "Fotos de verificación",
@@ -2346,6 +2414,21 @@
       "statusKilled": "Corte de emergencia",
       "yes": "Sí",
       "no": "No"
+    },
+    "now": {
+      "empty": "No hay disponibilidades activas de Ahora en este momento.",
+      "reviewedBadge": "Revisada",
+      "unreviewedBadge": "Sin revisar",
+      "started": "Inicio",
+      "expires": "Caduca",
+      "endReason": "Motivo (opcional, máx. 300 caracteres)",
+      "markReviewed": "Marcar revisada",
+      "end": "Finalizar disponibilidad",
+      "citiesTitle": "Ciudades de Ahora",
+      "countryLabel": "País",
+      "cityNameLabel": "Nombre de la ciudad",
+      "addCity": "Añadir ciudad",
+      "citiesEmpty": "Todavía no hay ciudades configuradas."
     }
   },
   "Cruising": {

@@ -33,6 +33,7 @@ import {
   AdminAppealsTab,
   AdminFlashesTab,
   AdminHeldCasesTab,
+  AdminNowTab,
   AdminSocialHealthBanner,
   AdminSocialSwitchTab,
 } from './social-tabs';
@@ -50,6 +51,7 @@ const TABS = [
   'reports',
   'takedowns',
   'flashes',
+  'now',
   'appeals',
   'heldCases',
   'social',
@@ -181,6 +183,13 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                       ) : null}
                     </>
                   ) : null}
+                  {report.nowSnapshot ? (
+                    <>
+                      {' '}
+                      · Now <code>{report.nowSnapshot.cityId}</code> ({report.nowSnapshot.intention}
+                      )
+                    </>
+                  ) : null}
                 </p>
                 <p>
                   {t('reported')}:{' '}
@@ -204,6 +213,11 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                     : ''}
                 </p>
                 {report.details ? <p className={styles.prewrap}>{report.details}</p> : null}
+                {report.nowSnapshot?.line ? (
+                  <p className={styles.prewrap}>
+                    <strong>Now:</strong> {report.nowSnapshot.line}
+                  </p>
+                ) : null}
                 {report.transcript.length > 0 ? (
                   <ol className={swipe.transcript}>
                     {report.transcript.map((line) => (
@@ -363,6 +377,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
       ) : null}
 
       {tab === 'flashes' ? <AdminFlashesTab locale={locale} bucket={bucket} /> : null}
+      {tab === 'now' ? <AdminNowTab locale={locale} /> : null}
       {tab === 'appeals' ? <AdminAppealsTab locale={locale} /> : null}
       {tab === 'heldCases' ? <AdminHeldCasesTab locale={locale} /> : null}
       {tab === 'social' ? <AdminSocialSwitchTab locale={locale} /> : null}

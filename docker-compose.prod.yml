@@ -114,7 +114,7 @@ services:
       # boot-level backstop that forces them off; the second is the owner's confirmation that allows
       # the INVITED and EVERYONE stages (`flash` is confirmed by default; set SWIPE_SOCIAL_KILL to force OFF).
       SWIPE_SOCIAL_KILL: ${SWIPE_SOCIAL_KILL:-}
-      SWIPE_SOCIAL_LAUNCH_OK: ${SWIPE_SOCIAL_LAUNCH_OK:-flash}
+      SWIPE_SOCIAL_LAUNCH_OK: ${SWIPE_SOCIAL_LAUNCH_OK:-flash,now}
       # Private media: served only through the API, on their own volumes.
       UPLOADS_DIR: /app/uploads
       SWIPE_UPLOADS_DIR: /app/swipe-uploads

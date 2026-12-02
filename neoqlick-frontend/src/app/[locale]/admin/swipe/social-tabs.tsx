@@ -15,17 +15,23 @@ import {
   listAdminAppeals,
   listAdminFlashes,
   listAdminHeldCases,
+  listAdminNow,
+  listAdminNowCities,
   listAdminSocialInvites,
   listAdminSocialStats,
   listAdminSocialSwitches,
   type AdminSocialHealth,
 } from '@/lib/api/swipe-social';
+import { PLACE_COUNTRIES } from '@/lib/countries';
 import { formatDateTime } from '@/lib/format';
 import {
   addInviteAction,
+  addNowCityAction,
   appealDecisionAction,
   flashModAction,
   heldCaseAction,
+  nowCityStageAction,
+  nowModAction,
   removeInviteAction,
   socialSwitchAction,
 } from './actions';
@@ -412,6 +418,108 @@ export async function AdminSocialSwitchTab({ locale }: { locale: SiteLocale }) {
             ))}
           </ul>
         )}
+      </section>
+    </div>
+  );
+}
+
+export async function AdminNowTab({ locale }: { locale: SiteLocale }) {
+  const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
+  const tn = await getTranslations({ locale, namespace: 'AdminSwipe.now' });
+  const ts = await getTranslations({ locale, namespace: 'AdminSwipe.social' });
+  const ti = await getTranslations({ locale, namespace: 'Swipe.now.intentions' });
+  const [items, cities] = await Promise.all([
+    listAdminNow().catch(() => []),
+    listAdminNowCities().catch(() => []),
+  ]);
+
+  const stages = (['OFF', 'TEAM', 'INVITED', 'EVERYONE'] as const).map((value) => ({
+    value,
+    label: ts(`stages.${value}`),
+  }));
+  const countryOptions = PLACE_COUNTRIES.map((code) => ({ value: code, label: code }));
+
+  return (
+    <div className={styles.stack}>
+      <section className={styles.panel}>
+        <h2 className={styles.panelTitle}>{t('tabs.now')}</h2>
+        {items.length === 0 ? <p className={styles.muted}>{tn('empty')}</p> : null}
+        {items.map((item) => (
+          <article key={item.id} className={swipe.item}>
+            <div className={swipe.body}>
+              <p>
+                <Link href={`/admin/adult/users/${item.userId}`}>
+                  <strong>{item.nickname}</strong>
+                </Link>{' '}
+                · {item.cityName} ({item.countryCode}) · {ti(item.intention)}
+                {item.reviewedAt ? ` · ${tn('reviewedBadge')}` : ` · ${tn('unreviewedBadge')}`}
+              </p>
+              {item.line ? <p className={styles.prewrap}>{item.line}</p> : null}
+              <p className={styles.muted}>
+                {tn('started')}: {formatDateTime(item.startedAt, locale)} · {tn('expires')}:{' '}
+                {formatDateTime(item.expiresAt, locale)}
+              </p>
+              <ActionForm action={nowModAction.bind(null, locale, item.id)} className={styles.form}>
+                <FormInput name="reason" label={tn('endReason')} maxLength={300} />
+                <div className={styles.actions}>
+                  {!item.reviewedAt ? (
+                    <SubmitButton size="sm" variant="outline" name="decision" value="reviewed">
+                      {tn('markReviewed')}
+                    </SubmitButton>
+                  ) : null}
+                  <SubmitButton size="sm" name="decision" value="end">
+                    {tn('end')}
+                  </SubmitButton>
+                </div>
+              </ActionForm>
+            </div>
+          </article>
+        ))}
+      </section>
+
+      <section className={styles.panel}>
+        <h2 className={styles.panelTitle}>{tn('citiesTitle')}</h2>
+        <ActionForm action={addNowCityAction.bind(null, locale)} className={styles.form}>
+          <FormSelect
+            name="countryCode"
+            label={tn('countryLabel')}
+            options={countryOptions}
+            defaultValue="ES"
+          />
+          <FormInput name="name" label={tn('cityNameLabel')} maxLength={120} required />
+          <div className={styles.actions}>
+            <SubmitButton size="sm">{tn('addCity')}</SubmitButton>
+          </div>
+        </ActionForm>
+        {cities.length === 0 ? <p className={styles.muted}>{tn('citiesEmpty')}</p> : null}
+        {cities.map((city) => (
+          <article key={city.id} className={swipe.item}>
+            <div className={swipe.body}>
+              <p>
+                <strong>
+                  {city.name} ({city.countryCode})
+                </strong>{' '}
+                · <code>{city.id}</code>
+              </p>
+              <ActionForm
+                action={nowCityStageAction.bind(null, locale, city.id)}
+                className={styles.form}
+              >
+                <FormSelect
+                  name="stage"
+                  label={ts('stageLabel')}
+                  options={stages}
+                  defaultValue={city.stage}
+                />
+                <div className={styles.actions}>
+                  <SubmitButton size="sm" variant="outline">
+                    {ts('saveStage')}
+                  </SubmitButton>
+                </div>
+              </ActionForm>
+            </div>
+          </article>
+        ))}
       </section>
     </div>
   );

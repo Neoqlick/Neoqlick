@@ -6,7 +6,7 @@ const OWNER = { name: 'Owner Name', taxId: 'X1234567Z', address: 'Calle 1, Madri
 
 describe('Swipe terms version', () => {
   it("is the API's current version, including Swipe Flash", () => {
-    expect(SWIPE_TERMS_VERSION).toBe('2026-12-02.1');
+    expect(SWIPE_TERMS_VERSION).toBe('2026-12-02.2');
   });
 
   it('is dated the same day the legal texts show as their last update', () => {

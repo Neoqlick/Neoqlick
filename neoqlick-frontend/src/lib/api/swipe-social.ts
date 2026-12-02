@@ -11,6 +11,7 @@ import {
   type FlashStatus,
   type ReactionKind,
 } from '../swipe-flash';
+import type { NowDuration, NowIntention } from '../swipe-now';
 import { apiFetch } from './client';
 import type { SwipeMessage, SwipeReportReason } from './swipe';
 
@@ -606,6 +607,152 @@ export function preserveAdminHeldCase(id: string, input: { on: boolean; note?: s
   return apiFetch<void>(`/admin/swipe/held-cases/${encodeURIComponent(id)}/preserve`, {
     method: 'POST',
     body: input,
+    auth: 'required',
+  });
+}
+
+// ---- Member: Now -----------------------------------------------------------------------------------
+
+export type NowCity = { id: string; name: string; countryCode: string };
+
+export type MyNow = {
+  id: string;
+  cityId: string;
+  intention: NowIntention;
+  line: string | null;
+  expiresAt: string;
+};
+
+export type NowCard = {
+  id: string;
+  nickname: string;
+  verified: boolean;
+  gender: string | null;
+  intention: NowIntention;
+  line: string | null;
+  photoId: string;
+};
+
+export type NowList = {
+  mine: MyNow | null;
+  waiting: boolean;
+  items: NowCard[];
+};
+
+export type NowInterestResult = {
+  match: { id: string; nickname: string } | null;
+};
+
+export async function listNowCities(): Promise<NowCity[]> {
+  return (
+    await apiFetch<{ items: NowCity[] }>('/swipe/now/cities', {
+      auth: 'required',
+      forwardClientIp: true,
+    })
+  ).items;
+}
+
+export function getNowList(): Promise<NowList> {
+  return apiFetch<NowList>('/swipe/now', {
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+export function startNow(input: {
+  cityId: string;
+  intention: NowIntention;
+  line?: string;
+  minutes: NowDuration;
+}): Promise<MyNow> {
+  return apiFetch<MyNow>('/swipe/now', {
+    method: 'PUT',
+    body: input,
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+/** Stops my Now availability. Never off on the API. */
+export function stopNow(): Promise<void> {
+  return apiFetch<void>('/swipe/now', {
+    method: 'DELETE',
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+export function sendNowInterest(id: string, interested: boolean): Promise<NowInterestResult> {
+  return apiFetch<NowInterestResult>(`/swipe/now/${encodeURIComponent(id)}/interest`, {
+    method: 'POST',
+    body: { interested },
+    auth: 'required',
+    forwardClientIp: true,
+  });
+}
+
+// ---- Admin: Now live moderation & cities -----------------------------------------------------------
+
+export type AdminNowItem = {
+  id: string;
+  userId: string;
+  nickname: string;
+  cityId: string;
+  cityName: string;
+  countryCode: string;
+  intention: NowIntention;
+  line: string | null;
+  startedAt: string;
+  expiresAt: string;
+  reviewedAt: string | null;
+};
+
+export type AdminNowCity = {
+  id: string;
+  countryCode: string;
+  name: string;
+  stage: SocialStage;
+  createdAt: string;
+};
+
+export async function listAdminNow(): Promise<AdminNowItem[]> {
+  return (await apiFetch<{ items: AdminNowItem[] }>('/admin/swipe/now', { auth: 'required' }))
+    .items;
+}
+
+export function markAdminNowReviewed(id: string) {
+  return apiFetch<void>(`/admin/swipe/now/${encodeURIComponent(id)}/reviewed`, {
+    method: 'POST',
+    auth: 'required',
+  });
+}
+
+export function endAdminNow(id: string, reason?: string) {
+  return apiFetch<void>(`/admin/swipe/now/${encodeURIComponent(id)}/end`, {
+    method: 'POST',
+    body: reason ? { reason } : {},
+    auth: 'required',
+  });
+}
+
+export async function listAdminNowCities(): Promise<AdminNowCity[]> {
+  return (
+    await apiFetch<{ items: AdminNowCity[] }>('/admin/swipe/social/cities', { auth: 'required' })
+  ).items;
+}
+
+export function addAdminNowCity(input: { countryCode: string; name: string }) {
+  return apiFetch<AdminNowCity>('/admin/swipe/social/cities', {
+    method: 'POST',
+    body: input,
+    auth: 'required',
+  });
+}
+
+export function setAdminNowCityStage(id: string, stage: SocialStage) {
+  return apiFetch<AdminNowCity>(`/admin/swipe/social/cities/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: { stage },
     auth: 'required',
   });
 }

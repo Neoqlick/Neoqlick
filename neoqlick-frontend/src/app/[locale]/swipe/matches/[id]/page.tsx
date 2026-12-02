@@ -12,6 +12,7 @@ import {
 import { getTranslations } from 'next-intl/server';
 import styles from '@/components/swipe/Swipe.module.css';
 import { requireUser } from '@/lib/auth/session';
+import { webappUrl } from '@/lib/webapp-seo';
 import { messagesAction, reportAction, sendMessageAction, unmatchAction } from '../../actions';
 import { SwipeGate } from '../../Gate';
 
@@ -75,6 +76,8 @@ export default async function SwipeChatPage({ params }: PageProps) {
         nickname={match.partner.nickname}
         bio={match.partner.bio}
         verified={match.partner.verified}
+        safetyUntil={match.safetyUntil ?? null}
+        safetyTimerHref={webappUrl('cruising', locale, '/me/safety#timer')}
         initial={messages}
         loadAction={messagesAction}
         sendAction={sendMessageAction}
