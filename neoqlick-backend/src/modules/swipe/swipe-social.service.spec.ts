@@ -179,8 +179,8 @@ describe('the launch confirmation', () => {
 });
 
 describe('the READY flags in code', () => {
-  it('marks Flash ready and keeps Now off until its last pull request', () => {
-    expect(READY).toEqual({ flash: true, now: false });
+  it('marks both Flash and Now ready once shipped', () => {
+    expect(READY).toEqual({ flash: true, now: true });
   });
 });
 

@@ -16,7 +16,7 @@ export interface SocialReady {
 }
 
 /** Set to true by the last backend pull request of each feature, and by nothing else. */
-export const READY: Readonly<SocialReady> = { flash: true, now: false };
+export const READY: Readonly<SocialReady> = { flash: true, now: true };
 
 export const SOCIAL_READY = Symbol('SOCIAL_READY');
 

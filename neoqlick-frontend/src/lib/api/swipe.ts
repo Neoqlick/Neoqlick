@@ -174,6 +174,8 @@ export type SwipeMatch = {
   };
   lastMessage: { text: string; mine: boolean; at: string } | null;
   unread: number;
+  /** Present and in the future for 48 hours on matches created from Now. */
+  safetyUntil?: string | null;
   createdAt: string;
 };
 
@@ -196,6 +198,7 @@ export type AdminSwipeOverview = {
   openTakedowns: number;
   matches: number;
   suspended: number;
+  unreviewedNowLines?: number;
 };
 
 export type AdminPhoto = {
@@ -231,12 +234,23 @@ export type AdminPhotoCopy = {
   deletedAt?: string | null;
 };
 
+export type NowReportSnapshot = {
+  availabilityId: string;
+  cityId: string;
+  intention: string;
+  line: string | null;
+  nickname: string;
+  startedAt: string;
+  expiresAt: string;
+};
+
 export type AdminReport = {
   id: string;
   about?: 'PHOTO' | 'CHAT' | 'FLASH' | 'NOW';
   reason: SwipeReportReason;
   details: string | null;
   transcript: Array<{ from: 'reporter' | 'reported'; text: string; at: string }>;
+  nowSnapshot?: NowReportSnapshot | null;
   status: 'OPEN' | 'DISMISSED' | 'ACTIONED';
   createdAt: string;
   reviewedAt: string | null;
@@ -480,10 +494,17 @@ export function blockSwipeMatch(matchId: string) {
 export function reportSwipe(input: {
   photoId?: string;
   matchId?: string;
+  availabilityId?: string;
   reason: SwipeReportReason;
   details?: string;
+  block?: boolean;
 }) {
-  return apiFetch<void>('/swipe/reports', { method: 'POST', body: input, auth: 'required' });
+  return apiFetch<void>('/swipe/reports', {
+    method: 'POST',
+    body: input,
+    auth: 'required',
+    forwardClientIp: true,
+  });
 }
 
 export function requestSwipeTakedown(input: {
