@@ -57,13 +57,6 @@ export class AuthRepository {
     });
   }
 
-  async revokeSession(id: string): Promise<void> {
-    await this.prisma.session.updateMany({
-      where: { id, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-  }
-
   /**
    * Stores the new password hash and revokes the user's active sessions, except the one whose
    * refresh token hash is `keepTokenHash`.

@@ -141,6 +141,13 @@ describe('Own account: name, email, export, deletion (e2e)', () => {
       where: { email: newEmail },
     });
     expect(await prisma.session.count({ where: { userId: user.id, revokedAt: null } })).toBe(0);
+    // The revoked token is rejected immediately on GET /auth/me; sign in again with the new email.
+    await request(server).get('/v1/auth/me').set(auth('ana')).expect(401);
+    const again = await request(server)
+      .post('/v1/auth/login')
+      .send({ email: newEmail, password })
+      .expect(200);
+    tokens.ana = (again.body as { accessToken: string }).accessToken;
     people.ana = newEmail;
   });
 
