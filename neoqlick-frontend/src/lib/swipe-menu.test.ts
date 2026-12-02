@@ -44,7 +44,7 @@ describe('swipeMenu with the social features', () => {
     }
   });
 
-  it('draws a tab only for the feature that is on, in the order of 10.8', () => {
+  it('draws a tab only for the feature that is on, in the expected order', () => {
     const both = swipeMenu('en', { ...entered, social: { flash: true, now: true } });
     expect(ids(both.tabs ?? [])).toEqual(['deck', 'now', 'create', 'matches']);
     expect(ids(both.main)).toEqual(['deck', 'now', 'create', 'matches']);

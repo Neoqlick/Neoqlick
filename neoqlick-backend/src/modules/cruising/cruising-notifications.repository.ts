@@ -13,7 +13,7 @@ const personSelect = {
 } as const;
 
 /**
- * Cruising phase 6's data: winks, profile visits and the
+ * Cruising's data: winks, profile visits and the
  * notification centre.
  */
 @Injectable()

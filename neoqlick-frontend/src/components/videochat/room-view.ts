@@ -1,5 +1,5 @@
 /**
- * What the video chat room shows (point 5): before the camera is on, only
+ * What the video chat room shows: before the camera is on, only
  * the start panel (with the notices and invitations that must stay answerable); the call
  * controls, reactions, chat and the self view come with the camera.
  */

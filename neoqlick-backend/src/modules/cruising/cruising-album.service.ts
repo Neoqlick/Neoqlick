@@ -22,7 +22,7 @@ export interface AlbumGrantView {
 }
 
 /**
- * The private album shared per person (phase 6): from a
+ * The private album shared per person: from a
  * conversation, a member shares their private album with the other person and can revoke it at any
  * time; a block or leaving the conversation revokes it (CruisingRepository does that with them).
  */

@@ -40,7 +40,7 @@ import {
 import { placeParamsSchema, type PlaceParams } from './cruising.schemas.js';
 
 /**
- * Cruising's phase 5: meetups, trips and safety
+ * Cruising: meetups, trips and safety
  * alerts. Any signed-in account that entered; the service checks the rest.
  */
 @ApiTags('cruising')

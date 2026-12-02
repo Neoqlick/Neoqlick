@@ -94,12 +94,12 @@ export class SwipeNowService
   // ---- The lock of the filters ----------------------------------------------------
 
   /**
-   * Refuses (409 `NOW_ACTIVE`) a change of the person's gender, `seeking`, age range, country or
+   * Refuses (HTTP 409 `NOW_ACTIVE`) a change of the person's gender, `seeking`, age range, country or
    * "only my country" while their availability is on, in the transaction that writes it; the same
    * value passes. It applies only while Now is on **for them**: with Now off (not ready, killed,
    * its ceiling `OFF`) it does nothing and costs no query, and with their city off or not open to
    * them the change passes. The team's correction of an age (`byTeam`) is never refused and ends
-   * the availability instead. The locks are taken in the one order of 6.2.1.5 (see `lockOn`).
+   * the availability instead. The locks are taken in the standard lock order (see `lockOn`).
    */
   async assertUnlocked(
     tx: Prisma.TransactionClient,

@@ -56,7 +56,7 @@ export async function ticketAction(): Promise<TicketResult> {
     return { ok: true, ticket: await createVideochatTicket() };
   } catch (error) {
     const status = isApiError(error) ? error.status : 0;
-    // Signed out, or the rules changed while the room was open (409): the page, loaded again, shows
+    // Signed out, or the rules changed while the room was open (HTTP 409): the page, loaded again, shows
     // the sign-in or the rules. "Try again" would never work.
     if (status === 401 || status === 409) return { ok: false, reason: 'signed-out' };
     if (status === 403) return { ok: false, reason: 'suspended' };

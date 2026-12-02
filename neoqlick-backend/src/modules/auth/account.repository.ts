@@ -395,7 +395,7 @@ export class AccountRepository {
         orderBy: { createdAt: 'asc' },
         select: { channel: true, createdAt: true, spot: { select: { slug: true } } },
       }),
-      // Phase 5: the trusted contacts (their addresses masked: they are someone else's) and timers.
+      // The trusted contacts (their addresses masked: they are someone else's) and timers.
       p.cruisingTrustedContact.findMany({
         where: { userId },
         orderBy: { createdAt: 'asc' },
@@ -414,7 +414,7 @@ export class AccountRepository {
           spot: { select: { slug: true } },
         },
       }),
-      // Phase 5: meetups planned and joined, trips, and the safety alerts posted.
+      // Meetups planned and joined, trips, and the safety alerts posted.
       p.cruisingMeetup.findMany({
         where: { hostId: userId },
         orderBy: { createdAt: 'asc' },
@@ -461,7 +461,7 @@ export class AccountRepository {
           spot: { select: { slug: true } },
         },
       }),
-      // Phase 6: who I shared my private album with, and what I wrote in city rooms (7 days).
+      // Who I shared my private album with, and what I wrote in city rooms (7 days).
       p.cruisingAlbumGrant.findMany({
         where: { ownerId: userId },
         orderBy: { createdAt: 'asc' },
@@ -475,7 +475,7 @@ export class AccountRepository {
         orderBy: { createdAt: 'asc' },
         select: { countryCode: true, citySlug: true, text: true, createdAt: true },
       }),
-      // Phase 6: the winks sent and the profiles visited (when, never whose: they are other
+      // The winks sent and the profiles visited (when, never whose: they are other
       // people), and the notification centre (ids only).
       p.cruisingWink.findMany({
         where: { senderId: userId },

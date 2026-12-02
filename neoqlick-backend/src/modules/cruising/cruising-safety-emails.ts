@@ -1,5 +1,5 @@
 /**
- * The emails of Cruising's safety and health features (phase 5). What goes to a
+ * The emails of Cruising's safety and health features. What goes to a
  * trusted contact speaks of "Neoqlick safety alerts" only: never the app, a nickname or anything
  * sexual. What goes to the member says nothing beyond what the notice is.
  */

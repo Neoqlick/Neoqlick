@@ -1297,7 +1297,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
   });
 
-  // ---- The races of 6.2.1.5 ----------------------------------------------------------------------
+  // ---- The races ----------------------------------------------------------------------
 
   describe('the races', () => {
     it('keeps the file when a report lands while the author deletes: the delete waits for the lock and sees the case', async () => {

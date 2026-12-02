@@ -24,7 +24,7 @@ const password = 'cruising-social-password-1';
 
 type Person = { id: string; email: string; nick: string; auth: { Authorization: string } };
 
-/** Cruising phase 2: profiles, check-ins, messages, blocks and their reports. */
+/** Cruising: profiles, check-ins, messages, blocks and their reports. */
 describe('Cruising social (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
@@ -569,7 +569,7 @@ describe('Cruising social (e2e)', () => {
     await request(server()).get('/v1/cruising/active').set(viewer.auth).expect(400);
   });
 
-  // ---- Favourites and alerts (phase 3) ----------------------------------------------
+  // ---- Favourites and alerts ----------------------------------------------
 
   const social = () => app.get(CruisingSocialService);
 
@@ -897,7 +897,7 @@ describe('Cruising social (e2e)', () => {
     expect(JSON.stringify(pushed)).not.toContain(writer.nick);
   });
 
-  // ---- Phase 5: busiest hours, helpful reviews and badges --------------------
+  // ---- Busiest hours, helpful reviews and badges --------------------
 
   it('counts check-ins into the spot’s busiest hours, shown from 10 check-ins', async () => {
     const spot = await liveSpot();

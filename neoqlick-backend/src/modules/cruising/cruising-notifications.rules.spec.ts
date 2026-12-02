@@ -16,7 +16,7 @@ const NOW = new Date('2026-11-16T23:30:00Z');
 const on = (userId: string) => ({ userId, showVisits: true });
 const off = (userId: string) => ({ userId, showVisits: false });
 
-describe('Cruising phase 6 rules', () => {
+describe('Cruising social & notification rules', () => {
   it('knows every kind of the database', () => {
     expect([...NOTIFICATION_KINDS].toSorted()).toEqual(
       Object.values(CruisingNotificationKind).toSorted(),

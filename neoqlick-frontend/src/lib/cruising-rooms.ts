@@ -1,7 +1,7 @@
 import { cruisingPath, SLUG, type CruisingReportReason } from './cruising';
 
 /**
- * Cruising's city chat (phase 6) and the private album's grants:
+ * Cruising's city chat and the private album's grants:
  * the pure helpers the pages, the polling route and the unit tests share. No
  * server-only code.
  */

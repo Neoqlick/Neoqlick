@@ -52,7 +52,7 @@ COPY --from=build --chown=node:node /app/src/generated ./src/generated
 RUN mkdir uploads swipe-uploads cruising-uploads \
   && chown node:node uploads swipe-uploads cruising-uploads
 # A font for the watermark Swipe and Cruising burn into their photos (sharp renders it from SVG
-# text), and ffmpeg/ffprobe for Cruising's videos (phase 4).
+# text), and ffmpeg/ffprobe for Cruising's videos.
 RUN apk add --no-cache font-dejavu ffmpeg
 
 USER node

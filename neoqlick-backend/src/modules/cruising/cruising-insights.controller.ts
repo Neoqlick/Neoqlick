@@ -7,7 +7,7 @@ import { idParamSchema, type IdParam } from '../../common/schemas/common.schemas
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { CruisingInsightsService, type CruisingSpotHours } from './cruising-insights.service.js';
 
-/** Cruising phase 5: busiest hours and helpful reviews, for entered members. */
+/** Cruising: busiest hours and helpful reviews, for entered members. */
 @ApiTags('cruising')
 @ApiBearerAuth()
 @Roles('CLIENT', 'ADMIN')

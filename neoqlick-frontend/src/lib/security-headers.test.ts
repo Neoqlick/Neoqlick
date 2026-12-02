@@ -214,7 +214,7 @@ describe('securityHeaders', () => {
     );
   });
 
-  it('sets no-store + strict-origin on Flash viewer routes and no-referrer on Flash file routes (10.8)', async () => {
+  it('sets no-store + strict-origin on Flash viewer routes and no-referrer on Flash file routes', async () => {
     const { default: nextConfig } = await import('../../next.config');
     const rules = (await nextConfig.headers?.()) ?? [];
     const bySource = new Map(

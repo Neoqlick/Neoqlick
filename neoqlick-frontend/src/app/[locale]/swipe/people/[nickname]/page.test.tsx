@@ -97,7 +97,7 @@ describe("a person's page, swipe.neoqlick.com/<username>", () => {
     expect(state.calls.at(-1)).toBe('notFound');
   });
 
-  it('answers one page to every name once the day’s misses are spent (429)', async () => {
+  it('answers one page to every name once the day’s misses are spent (HTTP 429)', async () => {
     state.error = new ApiError(429);
     const html = await render('pepe_88');
     expect(html).toContain('tooManyTitle');

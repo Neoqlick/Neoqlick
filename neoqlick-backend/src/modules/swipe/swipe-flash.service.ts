@@ -46,7 +46,7 @@ const LIMIT_MESSAGES: Record<FlashLimitReached, [HttpStatus, string]> = {
 export interface PublishingRule {
   /** The sentence of the missing photo: "You need a live photo on your profile to ...". */
   what: string;
-  /** A LIVE public photo (Now asks for it; Flash asks for nothing, R2 of the design). */
+  /** A LIVE public photo (Now asks for it; Flash asks for nothing). */
   needsPhoto: boolean;
   /** What a profile with no nickname gets: the account's own 409 for Flash, the generic 403 for Now. */
   noNickname: 'ACCOUNT_INCOMPLETE' | 'GENERIC';

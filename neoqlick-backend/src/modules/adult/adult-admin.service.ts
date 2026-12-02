@@ -136,7 +136,7 @@ export class AdultAdminService implements OnApplicationBootstrap, OnApplicationS
             })),
           }
         : null,
-      // Phase 4 (linked profiles).
+      //  (linked profiles).
       link: null,
     };
   }

@@ -76,7 +76,7 @@ const recipientSelect = {
 } as const;
 
 /**
- * Cruising's phase 5: meetups, trips and safety
+ * Cruising: meetups, trips and safety
  * alerts. Only this repository touches their tables.
  */
 @Injectable()
@@ -397,7 +397,7 @@ export class CruisingCommunityRepository {
     return count;
   }
 
-  /** Phase 6: city room messages are kept 7 days. */
+  /** City room messages are kept 7 days. */
   async deleteRoomMessagesBefore(before: Date): Promise<number> {
     const { count } = await this.prisma.cruisingRoomMessage.deleteMany({
       where: { createdAt: { lt: before } },

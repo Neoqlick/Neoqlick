@@ -11,7 +11,7 @@ export function throttlesByDay(context: ExecutionContext): boolean {
 
 /**
  * The API's throttlers: the minute's, for every route, and a day's, only for
- * the routes that set it (a person's page, 6.2). Both are in memory.
+ * the routes that set it (a person's page). Both are in memory.
  */
 export const THROTTLERS: ThrottlerOptions[] = [
   { name: 'default', ttl: 60_000, limit: 100 },

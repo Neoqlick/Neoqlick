@@ -39,7 +39,7 @@ export class VideochatRepository implements AdultAppStore {
   }
 
   /**
-   * One section of the settings (`PATCH`, 6.1) in one transaction, in the order of 6.2.1.5: the
+   * One section of the settings (`PATCH`) in one transaction, in the standard lock order: the
    * person's account row (`FOR KEY SHARE`, taken once: the request only reads the username, and a
    * rename (a key column) waits for it, so it is ordered before or after the whole request), then
    * their profile `FOR UPDATE`, then

@@ -102,15 +102,15 @@ export interface CruisingMember {
   /** Null unless the member shows it. */
   age: number | null;
   memberSince: string;
-  /** Phase 4: the "Verified" badge and the cover photo. */
+  /** The "Verified" badge and the cover photo. */
   verified: boolean;
   coverId: string | null;
-  /** Phase 5: only when the member turned sexual health on and chose to show it. */
+  /** Only when the member turned sexual health on and chose to show it. */
   health: { prepStatus: 'ON_PREP' | 'NOT_ON_PREP' | null; lastTestedMonth: string | null } | null;
-  /** Phase 5: the contributor badges and the counters they come from. */
+  /** The contributor badges and the counters they come from. */
   badges: ContributorBadge[];
   contributions: ContributorCounters;
-  /** Phase 6: I winked at them in the last day. */
+  /** I winked at them in the last day. */
   winked: boolean;
 }
 
@@ -155,7 +155,7 @@ export interface CruisingMessageView {
 }
 
 /**
- * Cruising's members' network (phase 2): profiles, check-ins and who is here,
+ * Cruising's members' network: profiles, check-ins and who is here,
  * conversations and messages, blocks. Its emails never carry a nickname, a spot or a message.
  */
 @Injectable()
@@ -451,7 +451,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
    * Tells the members who saved `spotId` that someone is there, never who: not the
    * person checking in, nobody blocked either way, no suspended member; at most once per member
    * and spot every 3 hours and 10 times a day, by push or, without a device, the daily email.
-   * Phase 5 tells them the same way about a meetup planned (`meetup`) or a safety
+   *  tells them the same way about a meetup planned (`meetup`) or a safety
    * alert (`safety`) there; `checkerId` is then the host or the poster.
    * Returns how many were alerted.
    */
@@ -555,7 +555,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
   }
 
   /**
-   * The LIVE spots of a box of the map with someone there now (phase 3), counted like
+   * The LIVE spots of a box of the map with someone there now, counted like
    * a spot's presence. Only for entered members: presence never leaves the members' area.
    */
   async active(
@@ -797,7 +797,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     }
   }
 
-  // ---- Favourites (phase 3) ---------------------------------------------------------
+  // ---- Favourites ---------------------------------------------------------
 
   /** My favourites whose spot is LIVE, newest first, with how many are there now. */
   async favorites(userId: string, now = new Date()): Promise<{ items: CruisingFavoriteView[] }> {
@@ -836,7 +836,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     await this.repository.removeFavorite(userId, spotId);
   }
 
-  // ---- Notifications on this device (phase 3) ---------------------------------------
+  // ---- Notifications on this device ---------------------------------------
 
   /** Stores this device's push subscription (up to 5 a member; the oldest goes). */
   async subscribePush(

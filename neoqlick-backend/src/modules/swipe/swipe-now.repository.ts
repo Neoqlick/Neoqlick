@@ -67,7 +67,7 @@ export class SwipeNowRepository {
   // ---- The lock of the filters ----------------------------------------------------
 
   /**
-   * Takes the locks of a change of the person's filters in the one order of 6.2.1.5, with the
+   * Takes the locks of a change of the person's filters in the standard lock order, with the
    * strength every writer of the account row has: `users` `FOR NO KEY UPDATE` from the first touch
    * (the write that follows needs that strength, so nothing upgrades while it holds the profile),
    * then `swipe_profiles` `FOR UPDATE`, then reads the availability that is on. Null when the
@@ -172,8 +172,8 @@ export class SwipeNowRepository {
   /**
    * Stops Now: the row goes, unless the team hid it: then only the line is blanked. Each statement
    * decides on the row as it stands when it runs (a row the job deleted or the team hid in
-   * between is judged again). Today the row has no choices of its own to cascade; B10 must
-   * delete them in a fixed order or retry on a deadlock (note in 6.2.1.16).
+   * between is judged again). Today the row has no choices of its own to cascade; must
+   * delete them in a fixed order or retry on a deadlock (note in).
    */
   async stop(userId: string): Promise<void> {
     await this.prisma.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });

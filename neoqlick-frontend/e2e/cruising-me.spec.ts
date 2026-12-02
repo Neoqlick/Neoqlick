@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext } from '@playwright/test';
 import { accountId, API_URL, createNeoqlickUser, mailTo, neoqlickUrl, runTag } from './helpers';
 
 /*
- * Cruising's /me (point 5): an overview and one page per section, each behind
+ * Cruising's /me: an overview and one page per section, each behind
  * the same gate. The safety emails keep linking to `/me#timer`, which shows a running timer
  * without JavaScript; the anchors of the old single page (#health, #me-media…) lead to their
  * section; the forms still save from their new pages.

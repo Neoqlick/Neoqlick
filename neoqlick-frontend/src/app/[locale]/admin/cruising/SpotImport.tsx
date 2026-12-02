@@ -18,7 +18,7 @@ type Props = {
   action: (state: SpotImportState, formData: FormData) => Promise<SpotImportState>;
   /** The spot types' labels, in the page's language (spots only). */
   typeLabels?: Record<CruisingSpotType, string>;
-  /** Spots or, the same way, testing centres (phase 5: no type, no publish switch). */
+  /** Spots or, the same way, testing centres (no type, no publish switch). */
   kind?: 'spots' | 'health';
 };
 

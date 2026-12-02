@@ -44,7 +44,7 @@ async function photo(seed: number): Promise<Buffer> {
   return sharp(Buffer.from(svg)).jpeg().toBuffer();
 }
 
-/** Cruising phase 6: the private album and the city rooms. */
+/** Cruising: the private album and the city rooms. */
 describe('Cruising phase 6: private album and city rooms (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;

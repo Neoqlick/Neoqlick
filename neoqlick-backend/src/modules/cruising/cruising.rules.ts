@@ -99,7 +99,7 @@ export interface PlaceCountry {
 
 /**
  * Countries with their cities from per-spelling counts, most first (the spots' places and, from
- * phase 5, the testing centres'). A city is named as most of its rows spell it.
+ * The testing centres'). A city is named as most of its rows spell it.
  */
 export function groupPlaces(
   rows: readonly { countryCode: string; citySlug: string; city: string; count: number }[],
@@ -240,7 +240,7 @@ export function contactStillBlocked(
 
 export { isUniqueViolation } from '../../common/unique-violation.js';
 
-// ---- Favourites and alerts (phase 3) ----------------------------------------------
+// ---- Favourites and alerts ----------------------------------------------
 
 /** Favourites a member can save. */
 export const MAX_FAVORITES = 100;
@@ -305,9 +305,9 @@ export function alertChannel(
 }
 
 /**
- * What a notification is about: someone at a favourite spot, a new message, and in phase 5 a
+ * What a notification is about: someone at a favourite spot, a new message, and a
  * meetup planned or a safety alert at a favourite spot, or a meetup the member joined cancelled;
- * in phase 6 a private album shared with the member.
+ * a private album shared with the member.
  */
 export type PushKind =
   'favorite' | 'message' | 'meetup' | 'safety' | 'meetup-cancelled' | 'album' | 'wink';
@@ -386,7 +386,6 @@ export interface ImportedFields {
   city: unknown;
   description: unknown;
   bestTimes: unknown;
-  /** Phase 5. */
   tags: unknown;
   openingHours: unknown;
   tips: unknown;
@@ -407,7 +406,7 @@ export type ImportedRow = ImportedRowOf<ImportedFields>;
 export type ImportParse = ImportParseOf<ImportedFields>;
 
 /**
- * What a kind of import reads (phase 5 adds the testing centres): its columns (two of
+ * What a kind of import reads (Also stores the testing centres): its columns (two of
  * them `lat` and `lng`, from the geometry in GeoJSON), the ones a CSV header must name, and how a
  * row's values become fields, alike for CSV and GeoJSON.
  */
@@ -643,7 +642,7 @@ export function parseSpotsGeojson(text: string): ImportParse {
   return parseImportGeojson(text, SPOT_IMPORT);
 }
 
-/** A testing centre's fields as a file gives them (phase 5). */
+/** A testing centre's fields as a file gives them. */
 export interface ImportedHealthFields {
   name: unknown;
   address: unknown;

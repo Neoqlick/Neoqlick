@@ -22,5 +22,5 @@ export function isDisposableEmail(email: string): boolean {
   return false;
 }
 
-/** The field error the API answers for a disposable address (400). */
+/** The field error the API answers for a disposable address (HTTP 400). */
 export const DISPOSABLE_EMAIL_ERROR = { path: 'email', message: 'disposable' } as const;

@@ -78,7 +78,7 @@ export interface MyMediaView {
   id: string;
   ref: string;
   kind: MediaKind;
-  /** Phase 6: the public profile or the private album. */
+  /** The public profile or the private album. */
   album: MediaAlbum;
   status: MediaStatus;
   /** The effective cover: the chosen photo, else the first LIVE photo. */
@@ -122,7 +122,7 @@ export function verificationState(
 }
 
 /**
- * Cruising's profile photos and videos and the verification of the person (phase 4): verified members upload; items are LIVE as soon as they are processed and
+ * Cruising's profile photos and videos and the verification of the person: verified members upload; items are LIVE as soon as they are processed and
  * wait in the team's "New media" queue; files are private and stream only to who may see them.
  */
 @Injectable()
@@ -584,7 +584,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   }
 
   /**
-   * Moves an item into the other album (phase 6: no new review; the cover leaves for the private
+   * Moves an item into the other album (no new review; the cover leaves for the private
    * album as an ordinary photo), chooses the cover photo and/or moves an item in my order.
    */
   async updateMedia(userId: string, mediaId: string, patch: MediaPatch): Promise<void> {

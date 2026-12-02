@@ -1,5 +1,5 @@
 /**
- * Pure rules of Cruising's phase 5: meetups, trips
+ * Pure rules of Cruising: meetups, trips
  * and safety alerts. Times are UTC; a trip's days are calendar days (UTC).
  */
 

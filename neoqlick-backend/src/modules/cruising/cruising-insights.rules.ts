@@ -1,7 +1,7 @@
 import tzLookup from '@photostructure/tz-lookup';
 
 /**
- * Cruising phase 5's pure rules: a spot's busiest hours, its
+ * Cruising's pure rules: a spot's busiest hours, its
  * structured information and the contributor badges.
  */
 

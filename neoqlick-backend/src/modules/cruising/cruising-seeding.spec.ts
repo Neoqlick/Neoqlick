@@ -121,7 +121,7 @@ describe('parseSpotsCsv', () => {
     expect(parseSpotsCsv(`${HEADER}\n"A,BEACH`)).toMatchObject({ ok: false });
   });
 
-  it('reads the phase 5 columns: tags separated by |, as the enum or a label', () => {
+  it('reads the spot-detail columns: tags separated by |, as the enum or a label', () => {
     const csv = [
       `${HEADER},tags,opening hours,tips`,
       'A,BEACH,1,2,ES,C,D,,nudist | PARKING|De noche|Aparcamiento,Summer only,Go left',

@@ -26,7 +26,7 @@ import styles from './CruisingSafety.module.css';
 import { TimerPanel } from './TimerPanel';
 
 /**
- * The safety and health sections of `/me` (phase 5): the "Check on me" timer and
+ * The safety and health sections of `/me`: the "Check on me" timer and
  * trusted contacts (`part="safety"`), or sexual health (off unless turned on with its
  * own consent; `part="health"`). Their headings are h2 of the safety and privacy pages of `/me`.
  */

@@ -84,7 +84,7 @@ async function viewerStanding(db: Db, viewerId: string, now: Date): Promise<Stan
 /**
  * Opening a Flash and getting its file: one transaction each, taking
  * the pair's lock, the accounts' rows, the Flash `FOR SHARE` and then the person's own row, in the
- * order of 6.2.1.5, and reading every condition again under them with the clock of that moment.
+ * order, and reading every condition again under them with the clock of that moment.
  * Neither writes the Flash nor the profile.
  */
 @Injectable()
@@ -136,7 +136,7 @@ export class SwipeFlashViewRepository {
   }
 
   /**
-   * Takes the locks every opening and serving takes, in the order of 6.2.1.5: the pair (never for
+   * Takes the locks every opening and serving takes, in the standard lock order: the pair (never for
    * the author's own), the accounts' rows, the Flash `FOR SHARE`. False when anything is gone.
    */
   private async lockFlash(

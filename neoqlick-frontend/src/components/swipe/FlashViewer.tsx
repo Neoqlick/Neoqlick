@@ -38,7 +38,7 @@ const REPORT_REASONS = [
 
 type FlashViewerProps = {
   locale: SiteLocale;
-  /** The closed Flash metadata, or null when already gone (404). */
+  /** The closed Flash metadata, or null when already gone (HTTP 404). */
   flash: ClosedFlash | null;
   /** Live match id when the author is a match (enables replying to the Flash). */
   matchId: string | null;

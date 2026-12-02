@@ -12,8 +12,8 @@ export function isSuspended(
 }
 
 /**
- * A person who may use Swipe now: entered with the current terms (409) and
- * not suspended (403). The one function behind `allowedProfile` and Flash's publishing.
+ * A person who may use Swipe now: entered with the current terms (HTTP 409) and
+ * not suspended (HTTP 403). The one function behind `allowedProfile` and Flash's publishing.
  */
 export function assertAllowedProfile(profile: SwipeProfile | null, now: Date): SwipeProfile {
   if (!profile || profile.termsVersion !== SWIPE_TERMS_VERSION) {

@@ -40,7 +40,7 @@ const suggestionSelect = {
 } as const;
 
 /**
- * Cruising phase 6: the admin statistics' aggregates, counted
+ * Cruising: the admin statistics' aggregates, counted
  * in SQL by Madrid week (Monday), and the onboarding's suggested spots. Nothing here
  * returns a person.
  */

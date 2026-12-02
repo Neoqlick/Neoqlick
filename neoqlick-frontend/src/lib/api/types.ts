@@ -1,5 +1,5 @@
 /**
- * Types from the API contract — docs/architecture.md (v1).
+ * Types from the API contract.
  * Keep in sync with the backend; the HTTP API is the only contract between the two apps.
  */
 import type { Webapp } from '@/lib/webapps';

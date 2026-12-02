@@ -27,7 +27,7 @@ type MemberNameProps = {
   member: CruisingMemberRef;
   /** The name as the page writes it (a link, say); the nickname when left out. */
   children?: ReactNode;
-  /** Phase 5: the contributor badges, small (reviews show them). */
+  /** The contributor badges, small (reviews show them). */
   badges?: readonly ContributorBadge[];
 };
 

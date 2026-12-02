@@ -184,7 +184,7 @@ function centerFields(input: HealthCenterInput) {
 }
 
 /**
- * Cruising's safety and health (phase 5): trusted contacts and the "Check on me"
+ * Cruising's safety and health: trusted contacts and the "Check on me"
  * timer, sexual health and the testing centres.
  */
 @Injectable()

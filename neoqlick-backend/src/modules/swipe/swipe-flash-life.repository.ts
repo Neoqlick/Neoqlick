@@ -84,7 +84,7 @@ const noOpenCase = {
 
 /**
  * The life of a Flash after it is published: the author's list, the circles, and every transition
- * and job of 6.2.1.5 and 6.2.1.6. The lock order is the one of the whole feature: the owner's
+ * and job. The lock order is the one of the whole feature: the owner's
  * account row, the owner's Swipe profile, then the Flash.
  */
 @Injectable()
@@ -187,7 +187,7 @@ export class SwipeFlashLifeRepository {
   }
 
   /**
-   * Whether the author is in good standing for their list (R4 of the design): an active account
+   * Whether the author is in good standing for their list: an active account
    * with no shared suspension in force, with a Swipe profile that has a username and is not
    * suspended. The terms and the verification are not asked: the list is theirs on old terms too.
    */
@@ -431,7 +431,7 @@ export class SwipeFlashLifeRepository {
       WHERE r.flash_id = due.flash_id AND r.user_id = due.user_id`;
   }
 
-  /** Which of these keys a Flash row or an O1 held case still points to (single MVCC snapshot). */
+  /** Which of these keys a Flash row or a detached held case still points to (single MVCC snapshot). */
   async referencedKeys(keys: string[]): Promise<Set<string>> {
     if (keys.length === 0) return new Set();
     const rows = await this.prisma.$queryRaw<{ storageKey: string }[]>`
@@ -480,7 +480,7 @@ export class SwipeFlashLifeRepository {
   }
 
   /**
-   * Lost standing (R4 of the design), judged only when no suspension is in force, Swipe's or
+   * Lost standing, judged only when no suspension is in force, Swipe's or
    * shared: a suspension hides or holds on its own path, and ending the Flash here would
    * delete what it must keep. The verification is a badge and a lost one ends nothing.
    */

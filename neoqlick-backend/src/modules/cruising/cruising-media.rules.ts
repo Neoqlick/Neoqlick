@@ -1,8 +1,8 @@
-/** Pure rules of Cruising's profile photos and videos (phase 4). */
+/** Pure rules of Cruising's profile photos and videos. */
 
 /**
  * Photos and videos a member can have at once in each album (PROCESSING, LIVE and HIDDEN count;
- * FAILED doesn't): the public profile and, since phase 6, the private album.
+ * FAILED doesn't): the public profile and, since, the private album.
  */
 export const MAX_PHOTOS = 12;
 export const MAX_VIDEOS = 4;
@@ -220,9 +220,9 @@ export interface MediaAccess {
   ownerSuspended: boolean;
   /** A block between the two, either way. */
   blocked: boolean;
-  /** Phase 6: the item's album (none: PUBLIC). */
+  /** The item's album (none: PUBLIC). */
   album?: MediaAlbum;
-  /** Phase 6: the owner shared their private album with the viewer. */
+  /** The owner shared their private album with the viewer. */
   granted?: boolean;
 }
 

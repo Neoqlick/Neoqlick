@@ -67,9 +67,9 @@ export const REPORT_REASONS = [
   'HARASSMENT',
   'SPAM',
   'OTHER',
-  /** Phase 4: someone who appears didn't agree (media and profiles only). */
+  /** Someone who appears didn't agree (media and profiles only). */
   'NON_CONSENSUAL',
-  /** Phase 4: not the member's own photo or video (media and profiles only). */
+  /** Not the member's own photo or video (media and profiles only). */
   'STOLEN',
 ] as const;
 export const reportReasonSchema = z.enum(REPORT_REASONS);
@@ -119,10 +119,10 @@ export const profileSchema = z.object({
     .transform((list) => [...new Set(list)])
     .optional(),
   showAge: z.boolean().optional(),
-  /** Phase 3: push alerts for favourites, and the daily email about them. */
+  /** Push alerts for favourites, and the daily email about them. */
   favoriteAlerts: z.boolean().optional(),
   favoriteEmails: z.boolean().optional(),
-  /** Phase 6: the onboarding tour finished or skipped (true) or reopened (false). */
+  /** The onboarding tour finished or skipped (true) or reopened (false). */
   onboardingDone: z.boolean().optional(),
 });
 export type ProfileInput = z.infer<typeof profileSchema>;
@@ -140,7 +140,7 @@ const spotShape = {
 };
 const bestTimesField = z.string().trim().max(200).nullable();
 
-/** Phase 5: what a spot offers or is like. */
+/** What a spot offers or is like. */
 export const spotTagSchema = z.enum(SPOT_TAGS);
 export type SpotTagValue = z.infer<typeof spotTagSchema>;
 /** Any of the tags, each once (in the list's order). */
@@ -190,9 +190,9 @@ const bboxField = z.string().transform((value, ctx) => {
 export const bboxQuerySchema = z.object({
   bbox: bboxField,
   type: spotTypeSchema.optional(),
-  /** Phase 3: only spots rated at least this (spots with no rating are left out). */
+  /** Only spots rated at least this (spots with no rating are left out). */
   minRating: z.coerce.number().int().min(1).max(5).optional(),
-  /** Phase 5: `NUDIST,PARKING`: only spots with all of them. */
+  /** `NUDIST,PARKING`: only spots with all of them. */
   tags: z
     .string()
     .max(300)
@@ -207,11 +207,11 @@ export const bboxQuerySchema = z.object({
 });
 export type BboxQuery = z.infer<typeof bboxQuerySchema>;
 
-/** Phase 3: the active spots of a box of the map (the same grid as `/cruising/spots`). */
+/** The active spots of a box of the map (the same grid as `/cruising/spots`). */
 export const activeQuerySchema = z.object({ bbox: bboxField });
 export type ActiveQuery = z.infer<typeof activeQuerySchema>;
 
-/** Phase 3: a search by text, 2-60 characters (accents and case are ignored by the query). */
+/** A search by text, 2-60 characters (accents and case are ignored by the query). */
 export const searchQuerySchema = z.object({ q: z.string().trim().min(2).max(60) });
 export type SearchQuery = z.infer<typeof searchQuerySchema>;
 
@@ -244,16 +244,16 @@ export const reportSchema = z
   .object({
     spotId: z.uuid().optional(),
     reviewId: z.uuid().optional(),
-    /** Phase 2: a profile. */
+    /** A profile. */
     nickname: nicknameLookupSchema.optional(),
-    /** Phase 2: a conversation I am in; its last messages are saved with the report. */
+    /** A conversation I am in; its last messages are saved with the report. */
     conversationId: z.uuid().optional(),
-    /** Phase 4: a photo or video. */
+    /** A photo or video. */
     mediaId: z.uuid().optional(),
-    /** Phase 5: a meetup or a safety alert. */
+    /** A meetup or a safety alert. */
     meetupId: z.uuid().optional(),
     alertId: z.uuid().optional(),
-    /** Phase 6: a city room's message; its text is saved with the report. */
+    /** A city room's message; its text is saved with the report. */
     roomMessageId: z.uuid().optional(),
     reason: reportReasonSchema,
     details: z.string().trim().max(1000).optional(),
@@ -285,7 +285,7 @@ export const takedownSchema = z.object({
   email: z.email().max(254),
   /** A link ending in `/spots/<slug>`, or the slug. */
   spotLink: z.string().trim().max(300).optional(),
-  /** Phase 4: the reference shown on a photo or video (8 characters). */
+  /** The reference shown on a photo or video (8 characters). */
   mediaRef: z.string().trim().max(20).optional(),
   reason: z.enum(TAKEDOWN_REASONS),
   details: z.string().trim().min(10).max(2000),
@@ -295,7 +295,7 @@ export const takedownSchema = z.object({
 });
 export type TakedownInput = z.infer<typeof takedownSchema>;
 
-// ---- Check-ins, conversations, blocks (phase 2) --------------------------------------------------
+// ---- Check-ins, conversations, blocks --------------------------------------------------
 
 export const CHECK_IN_HOURS = [1, 2, 3] as const;
 
@@ -318,7 +318,7 @@ export type MessagesQuery = z.infer<typeof messagesQuerySchema>;
 export const blockSchema = z.object({ nickname: nicknameLookupSchema });
 export type BlockInput = z.infer<typeof blockSchema>;
 
-// ---- Favourites and notifications (phase 3) -----------------------------------------
+// ---- Favourites and notifications -----------------------------------------
 
 export const spotIdParamSchema = z.object({ spotId: z.uuid() });
 export type SpotIdParam = z.infer<typeof spotIdParamSchema>;
@@ -383,7 +383,7 @@ export const reportActionSchema = z.object({
   suspend: z.enum(SUSPENSION_DURATIONS).nullable().default(null),
   /** Shown to the proposer when a spot is removed. */
   reason: z.string().trim().max(500).optional(),
-  /** Phase 4: also takes the reported person's "Verified" badge away. */
+  /** Also takes the reported person's "Verified" badge away. */
   withdrawVerification: z.boolean().optional(),
   /** The suspension's category; the report's reason when left out. */
   category: z.enum(SUSPENSION_CATEGORIES).optional(),
@@ -405,7 +405,7 @@ export type TakedownDecision = z.infer<typeof takedownDecisionSchema>;
 export const suspendUserSchema = z.object({
   duration: z.enum(SUSPENSION_DURATIONS),
   reason: z.string().trim().max(500).optional(),
-  /** Phase 4: also takes the person's "Verified" badge away. */
+  /** Also takes the person's "Verified" badge away. */
   withdrawVerification: z.boolean().optional(),
   /** Required: MINOR, NON_CONSENSUAL and ILLEGAL apply in the three 18+ apps. */
   category: z.enum(SUSPENSION_CATEGORIES),
@@ -415,13 +415,13 @@ export type SuspendUserInput = z.infer<typeof suspendUserSchema>;
 export const userIdParamSchema = z.object({ userId: z.uuid() });
 export type UserIdParam = z.infer<typeof userIdParamSchema>;
 
-// ---- Photos, videos and verification (phase 4) ---------------------------------------------------
+// ---- Photos, videos and verification ---------------------------------------------------
 
 /** The text fields of an upload: `consent` must be "true" (checked by the service, which also
  * deletes the received file whatever happens). */
 export const mediaUploadFieldsSchema = z.object({
   consent: z.string().max(10).optional(),
-  /** Phase 6: the private album instead of the profile. */
+  /** The private album instead of the profile. */
   album: z.enum(MEDIA_ALBUMS).default('PUBLIC'),
 });
 export type MediaUploadFields = z.infer<typeof mediaUploadFieldsSchema>;
@@ -431,7 +431,7 @@ export const mediaPatchSchema = z
     cover: z.literal(true).optional(),
     /** The item's new index in my list (0 = first). */
     position: z.number().int().min(0).max(100).optional(),
-    /** Phase 6: moves the item into the other album. */
+    /** Moves the item into the other album. */
     album: z.enum(MEDIA_ALBUMS).optional(),
   })
   .refine(
@@ -465,7 +465,7 @@ export const verificationDecisionSchema = z.object({
 });
 export type VerificationDecision = z.infer<typeof verificationDecisionSchema>;
 
-// ---- City chat rooms (phase 6) -----------------------------------------------------
+// ---- City chat rooms -----------------------------------------------------
 
 export const roomMessageSchema = z.object({
   text: z.string().trim().min(1).max(ROOM_MESSAGE_MAX),

@@ -112,7 +112,7 @@ export async function updateUsernameAction(
     if (isApiError(error)) {
       if (error.status === 401) redirect(`/${locale}/login`);
       if (error.status === 429) return { status: 'error', message: t('rateLimited'), values };
-      // `USERNAME_TAKEN` (409), or a name that can't be used (400): a bare 409 is neither.
+      // `USERNAME_TAKEN` (HTTP 409), or a name that can't be used (HTTP 400): a bare 409 is neither.
       const refusal = usernameRefusal(error);
       if (refusal) return { status: 'error', fieldErrors: { username: t(refusal) }, values };
     }

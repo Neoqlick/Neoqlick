@@ -9,7 +9,7 @@ import { CruisingOnboardingService } from './cruising-onboarding.service.js';
 import { CruisingStatsService, type CruisingStats } from './cruising-stats.service.js';
 import type { CruisingSpotSummary } from './cruising.service.js';
 
-/** Cruising phase 6: the onboarding's suggested spots. */
+/** Cruising: the onboarding's suggested spots. */
 @ApiTags('cruising')
 @ApiBearerAuth()
 @Roles('CLIENT', 'ADMIN')

@@ -96,7 +96,7 @@ export const envSchema = z.object({
   UPLOADS_DIR: z.string().min(1).default('./uploads'),
   /** Swipe's photos: private, never served by name, apart from UPLOADS_DIR. */
   SWIPE_UPLOADS_DIR: z.string().min(1).default('./swipe-uploads'),
-  /** Cruising's photos and videos (phase 4): private, never served by name. */
+  /** Cruising's photos and videos: private, never served by name. */
   CRUISING_UPLOADS_DIR: z.string().min(1).default('./cruising-uploads'),
   /** Version of Cruising's rules, terms and privacy policy; a new value asks every member to accept again. */
   CRUISING_TERMS_VERSION: z.string().min(1).max(40).default('2026-11-30.1'),

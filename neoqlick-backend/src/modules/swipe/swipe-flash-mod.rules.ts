@@ -56,8 +56,8 @@ export function isFlashRef(normalized: string): boolean {
  * - Only MINOR and NON_CONSENSUAL hide on member report.
  * - MINOR always hides.
  * - After a review (`restoredAt` or any dismissed report on this Flash), NON_CONSENSUAL re-hides
- * only when the reporter has not already had a report on this Flash dismissed AND this reason was
- * not already dismissed on this Flash.
+ *   only when the reporter has not already had a report on this Flash dismissed AND this reason was
+ *   not already dismissed on this Flash.
  */
 export function shouldHideFlashOnReport(
   flash: { status: SwipeFlashStatus; expiresAt: Date; restoredAt: Date | null },

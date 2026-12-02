@@ -94,7 +94,7 @@ export default async function CruisingSpotPage({ params, searchParams }: PagePro
             addressCountry: spot.countryCode,
             addressLocality: spot.city,
           },
-          // Phase 5: what the spot offers, for search engines.
+          // What the spot offers, for search engines.
           ...(tags.length > 0 ? { amenityFeature: spotAmenities(tags) } : {}),
         }}
       />

@@ -11,7 +11,7 @@
 # no other project's file, no container. It prints variable NAMES, never a value.
 #
 #   Regenerated (new random values):  JWT_ACCESS_SECRET, ADULT_BAN_HASH_KEY, TURN_SECRET
-#   Added when missing:                UMAMI_DB_PASSWORD, UMAMI_APP_SECRET, UMAMI_PORT (3040), UMAMI_URL
+#   Added when missing: UMAMI_DB_PASSWORD, UMAMI_APP_SECRET, UMAMI_PORT (port 3040), UMAMI_URL
 #   Set:                               TURN_URLS (own coturn on 3479), SITES_SERVER_IP when it is missing
 #   Removed:                           UMAMI_WEBSITE_ID (it belonged to another Umami: make Neoqlick's own
 #                                      after Umami's first login)

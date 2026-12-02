@@ -1,5 +1,5 @@
 /**
- * Pure rules of Cruising's safety and health features (phase 5): the "Check on
+ * Pure rules of Cruising's safety and health features: the "Check on
  * me" timer and its trusted contacts, and sexual health.
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';

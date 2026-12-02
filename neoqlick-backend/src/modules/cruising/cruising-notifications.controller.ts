@@ -22,7 +22,7 @@ import {
 import { nicknameParamSchema, type NicknameParam } from './cruising.schemas.js';
 
 /**
- * Cruising phase 6: winks and profile visits and the
+ * Cruising: winks and profile visits and the
  * notification centre. Any signed-in account that entered.
  */
 @ApiTags('cruising')

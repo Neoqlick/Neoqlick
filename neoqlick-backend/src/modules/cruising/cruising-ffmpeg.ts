@@ -56,7 +56,7 @@ export function run(
 }
 
 /**
- * ffprobe and ffmpeg for Cruising's videos (phase 4). Its own provider so the
+ * ffprobe and ffmpeg for Cruising's videos. Its own provider so the
  * tests can replace it.
  */
 @Injectable()

@@ -585,7 +585,7 @@ describe('CruisingService', () => {
       );
     });
 
-    it('gives the spots from before phase 5 their time zone, in batches', async () => {
+    it('gives the spots created earlier their time zone, in batches', async () => {
       t.repo.spotsWithoutTimeZone.mockResolvedValueOnce([
         { id: 'a', lat: '40.4', lng: '-3.7' },
         { id: 'b', lat: '28.1', lng: '-15.4' },
@@ -1389,7 +1389,7 @@ describe('CruisingService', () => {
       expect(t.sent[0]?.text).toContain('Spam');
     });
 
-    it('shares a MINOR, NON_CONSENSUAL or ILLEGAL one in the three 18+ apps (114)', async () => {
+    it('shares a MINOR, NON_CONSENSUAL or ILLEGAL one in the three 18+ apps', async () => {
       await t.service.suspend(
         admin,
         OTHER,
@@ -1450,7 +1450,7 @@ describe('CruisingService', () => {
     });
   });
 
-  describe('the profile (phase 2)', () => {
+  describe('the profile', () => {
     const everything = {
       bio: 'Quiet evenings',
       country: 'ES' as const,
@@ -1501,7 +1501,7 @@ describe('CruisingService', () => {
     });
   });
 
-  describe('reviews and blocks (phase 2)', () => {
+  describe('reviews and blocks', () => {
     it('leave out the reviews of people blocked either way and name the authors', async () => {
       t.repo.hiddenIds.mockResolvedValue([OTHER]);
       t.repo.reviewsOfSpot.mockResolvedValue({
@@ -1560,7 +1560,7 @@ describe('CruisingService', () => {
     });
   });
 
-  describe('reports on room messages (phase 6)', () => {
+  describe('reports on room messages', () => {
     it('saves the text with the report and hides it at once for HARASSMENT', async () => {
       t.rooms.findMessage.mockResolvedValue(message());
       await t.service.report(ME, { roomMessageId: 'room-msg', reason: 'HARASSMENT' }, NOW);
@@ -1610,7 +1610,7 @@ describe('CruisingService', () => {
     });
   });
 
-  describe('reports on profiles and conversations (phase 2)', () => {
+  describe('reports on profiles and conversations', () => {
     const CONVERSATION = '55555555-5555-4555-8555-555555555555';
     const conversation = { id: CONVERSATION, userAId: ME, userBId: OTHER };
 
@@ -1755,7 +1755,7 @@ describe('CruisingService', () => {
     });
   });
 
-  describe('suspensions (phase 2)', () => {
+  describe('suspensions', () => {
     it('end the check-in of the person suspended', async () => {
       await t.service.suspend(admin, OTHER, { duration: '30d', category: 'HARASSMENT' }, NOW);
       expect(t.repo.endCheckIns).toHaveBeenCalledWith(OTHER, NOW);

@@ -1,4 +1,4 @@
-/** Pure rules of Now (Now rules 1 to 10, and 6.2.1.7). */
+/** Pure rules of Now. */
 import type { ProfileChanges } from '../auth/profile-lock.js';
 
 export const NOW_INTENTIONS = ['CHAT', 'DRINK', 'WALK', 'DATE', 'FUN'] as const;
@@ -34,7 +34,7 @@ export interface NowFilters {
   birthYear: number | null;
 }
 
-/** Whether `viewer`'s own filters let them see `other` (the deck's rules: 6.2.1.1 rule 4). */
+/** Whether `viewer`'s own filters let them see `other`. */
 export function filtersAccept(viewer: NowFilters, other: NowFilters, now: Date): boolean {
   if (viewer.seeking.length > 0 && (!other.gender || !viewer.seeking.includes(other.gender))) {
     return false;

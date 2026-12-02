@@ -75,7 +75,7 @@ export class CruisingPublicController {
     return this.cruising.spotsInBox(query.bbox, query.type, query.minRating, query.tags);
   }
 
-  /** Cities and spots by text (phase 3), up to 8 of each. */
+  /** Cities and spots by text, up to 8 of each. */
   @Get('search')
   @Header('Cache-Control', 'public, max-age=60')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })

@@ -252,7 +252,7 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & O1 held cas
       .send({ flashId: flash.id, reason: 'MINOR' })
       .expect(204);
 
-    // Admin deletes author's account -> O1 detaches SwipeHeldCase!
+    // Admin deletes author's account -> detaches SwipeHeldCase!
     await request(h.server()).delete(`/v1/admin/users/${author.id}`).set(admin.auth).expect(204);
 
     // Flash row cascaded away, but SwipeHeldCase exists with the file key
@@ -324,7 +324,7 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & O1 held cas
     expect(remainingReport.reporterId).toBeNull();
     expect(await h.prisma.swipeHeldCase.count({ where: { flashRef: flash.ref } })).toBe(0);
 
-    // Now author deletes their own account via DELETE /auth/me -> O1 detaches SwipeHeldCase!
+    // Now author deletes their own account via DELETE /auth/me -> detaches SwipeHeldCase!
     await request(h.server())
       .delete('/v1/auth/me')
       .set(author.auth)

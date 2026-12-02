@@ -136,7 +136,7 @@ describe('safety alerts', () => {
   });
 });
 
-describe('phase 5 notifications and reports', () => {
+describe('community notifications and reports', () => {
   it('names neither the spot nor a person', () => {
     expect(pushPayload('meetup', 'en')).toEqual({
       title: 'Cruising',

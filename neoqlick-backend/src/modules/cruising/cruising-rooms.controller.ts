@@ -39,7 +39,7 @@ import {
 } from './cruising.schemas.js';
 
 /**
- * Cruising's phase 6: the private album shared per person and
+ * Cruising: the private album shared per person and
  * the city chat rooms. Any signed-in account that entered; the services check the
  * rest.
  */
