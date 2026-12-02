@@ -7,7 +7,7 @@ import { neoqlickOwnerLines } from './neoqlick';
 /** Swipe's own terms of use and privacy policy. */
 export type SwipeLegalPage = 'swipe-terms' | 'swipe-privacy';
 
-const UPDATED = { es: '1 de diciembre de 2026', en: '1 December 2026' } as const;
+const UPDATED = { es: '2 de diciembre de 2026', en: '2 December 2026' } as const;
 const MAIL = `[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})`;
 
 function terms(owner: LegalOwner, locale: SiteLocale): string {
@@ -33,6 +33,13 @@ Necesitas una cuenta verificada por correo. Eres responsable de lo que hagas con
 - Las fotos se publican en cuanto las subes: el equipo no mira nada antes. Guardamos cada una con tu nombre de usuario, su referencia y swipe.neoqlick.com como marca de agua.
 - Otros miembros de Swipe ven en tu tarjeta y en tu perfil (swipe.neoqlick.com/tu-usuario) tu nombre de usuario, la insignia, tus fotos, tu edad, género y país, intereses y frase; nunca el año en que naciste ni lo que buscas. Puedes bloquear a cualquier persona desde su perfil.
 - Sigues siendo dueño de tus fotos. Nos das permiso, no exclusivo y gratuito, para guardarlas, marcarlas y mostrarlas a otros miembros dentro de Swipe mientras no las borres. Puedes borrarlas cuando quieras.
+
+## Flash
+
+- Un Flash es una foto efímera (dura como máximo 24 horas) sujeta a las mismas normas que el resto de fotos: solo mayor de edad, solo tú, sin terceros ni contenido ilegal o no consentido, y con tu marca de agua.
+- Al publicarlo eliges quién puede verlo (el mazo o solo tus matches) y cómo se abre (una sola vez por persona o durante su ventana de 24 horas). Mientras esté activo puedes ver quién lo ha abierto, recibir reacciones o respuestas de tus matches y borrarlo en cualquier momento.
+- Aunque el visor avisa en modo de una sola vista y bloquea el cacheo en el navegador, técnicamente no podemos impedir capturas de pantalla.
+- Un Flash denunciado por menor de edad o falta de consentimiento —o incluido en una solicitud de retirada por esos motivos, robo o contenido ilegal— se oculta al momento para revisión del equipo. Si retiramos un Flash o suspendemos tu cuenta, te avisamos en tus avisos de moderación y por correo, y puedes apelar durante 6 meses.
 
 ## Cómo te comportas
 
@@ -78,6 +85,13 @@ You need an account with a verified email. You are responsible for what you do w
 - Other Swipe members see on your card and on your profile (swipe.neoqlick.com/your-username) your username, the badge, your photos, your age, gender and country, interests and sentence; never the year you were born or whom you look for. You can block anyone from their profile.
 - You still own your photos. You give us a free, non-exclusive permission to store, mark and show them to other members inside Swipe until you delete them. You can delete them whenever you like.
 
+## Flash
+
+- A Flash is an ephemeral photo (lasting at most 24 hours) subject to the same rules as profile photos: adults only, only yourself, no third parties, no illegal or non-consensual content, and carrying your watermark.
+- When publishing you choose who can see it (the deck or only your matches) and how it opens (once per person or during its 24-hour window). While active you can see who opened it, receive reactions or replies from matches, and delete it at any time.
+- Although the viewer warns in view-once mode and prevents browser caching, we cannot technically prevent screenshots.
+- A Flash reported by a member for a minor or non-consensual content — or covered by a takedown request for those reasons, theft or illegal content — is hidden at once for team review. If we remove a Flash or suspend your account, we inform you in your moderation notices and by email, and you can appeal for 6 months.
+
 ## How you behave
 
 A like or a pass is about the person, not about one photo: it counts for all of their photos and stays whether they add or delete photos. Someone you pass may come up again after 30 days. A report, in contrast, is about the photo you are looking at, and that person does not come up again.
@@ -117,8 +131,8 @@ Las fotos íntimas y lo que indicas sobre a quién quieres ver revelan aspectos 
 - **Edad:** das tu fecha de nacimiento una sola vez, al crear tu cuenta de Neoqlick (y puedes corregirla en el perfil de tu cuenta), pero **solo guardamos el año**, para el filtro de edad y para mostrar tu edad (nunca el año) a otros miembros de Swipe, en tu tarjeta y en tu perfil. Las cuentas anteriores a este cambio la dan una vez, en la página para completar la cuenta.
 - **Perfil:** nombre de usuario, género y país (opcional), que pertenecen a tu cuenta de Neoqlick y son los mismos en Cruising, Swipe y Videochat (otros miembros de Swipe ven tu país, género y edad en tu tarjeta y en tu perfil); y, en Swipe, a quién quieres ver, intereses, una frase y tus filtros y preferencias.
 - **Foto de verificación (opcional):** solo si quieres la insignia de «Verificado», para comprobar que eres tú y que eres adulto; solo la ve el equipo. Si se aprueba, se guarda en privado mientras la verificación siga vigente (y la usamos para comparar las fotos denunciadas) y se borra cuando se retira o se pierde, se sustituye o borras tu cuenta; la verificación se comparte con las otras apps +18 de Neoqlick.
-- **Fotos:** las guardamos sin metadatos (sin datos de la cámara ni ubicación), con una marca de agua, y una huella para impedir que una foto retirada se vuelva a subir.
-- **Actividad:** a qué personas das «me gusta» o «me encanta» y a cuáles pasas, los matches, los mensajes, las denuncias y las solicitudes de retirada.
+- **Fotos y Flashes:** las guardamos sin metadatos (sin datos de la cámara ni ubicación), con una marca de agua, y una huella para impedir que una imagen retirada se vuelva a subir. En un Flash también guardamos quién lo ha abierto y sus reacciones mientras esté activo; esas vistas y reacciones se borran siempre al terminar el Flash (aunque la imagen del Flash quede retenida para revisión por una denuncia o solicitud de retirada abierta).
+- **Actividad:** a qué personas das «me gusta» o «me encanta» y a cuáles pasas, los matches, los mensajes, los avisos de moderación, las apelaciones, las denuncias y las solicitudes de retirada.
 - **Avisos:** si los activas, la suscripción de tu dispositivo para las notificaciones.
 - **Seguridad:** la dirección IP y el navegador de cada sesión (interés legítimo, artículo 6.1.f).
 
@@ -132,7 +146,7 @@ Tus fotos publicadas las ven otros miembros adultos de Swipe, con tu nombre de u
 
 ## Cuánto tiempo los guardamos
 
-Mientras tengas la cuenta. Las fotos que borras y las rechazadas se eliminan del servidor en menos de 6 horas, salvo una foto oculta o con una denuncia o solicitud de retirada abierta: solo la ve el equipo hasta que se decide, y 30 días como máximo; si a los 30 días no se ha decidido, o se decide retirarla, queda su huella (no la foto) mientras tengas la cuenta; la verificación rechazada, al momento, y la aprobada, cuando se retira o se pierde, se sustituye o borras tu cuenta. Al terminar un match se borra su chat. Al borrar tu cuenta se borra todo (los archivos, en menos de 6 horas), salvo la huella de las fotos retiradas por infringir las normas, que guardamos para que no vuelvan a subirse. Las copias de seguridad se eliminan a los 14 días.
+Mientras tengas la cuenta. Las fotos que borras y las rechazadas se eliminan del servidor en menos de 6 horas, salvo una foto oculta o con una denuncia o solicitud de retirada abierta: solo la ve el equipo hasta que se decide, y 30 días como máximo tras la decisión; si se decide retirarla, queda su huella (no la foto) para que no vuelva a subirse. Las vistas y reacciones de un Flash se eliminan siempre cuando el Flash termina; la imagen del Flash caducado o borrado también se elimina automáticamente, salvo si está oculto o tiene una denuncia o solicitud de retirada abierta, caso en el que el equipo retiene la imagen en privado hasta 30 días tras la decisión (o mientras exista una retención legal en casos graves, incluso si borras tu cuenta). La verificación rechazada se borra al momento, y la aprobada, cuando se retira o se pierde, se sustituye o borras tu cuenta. Al terminar un match se borra su chat. Al borrar tu cuenta se borra todo (los archivos, en menos de 6 horas), salvo la huella de las imágenes retiradas por infringir las normas y la evidencia retenida en casos graves pendientes o bajo orden legal. Las copias de seguridad se eliminan a los 14 días (las vistas y reacciones de Flash no se incluyen en copias de seguridad).
 
 ## Tus derechos
 
@@ -156,8 +170,8 @@ Intimate photos and what you say about whom you want to see reveal your **sex li
 - **Age:** you give your date of birth once, when you create your Neoqlick account (and can correct it in your account’s profile), but **we only keep the year**, for the age filter and to show your age (never the year) to other Swipe members, on your card and on your profile. Accounts created before this change give it once, on the account’s completion page.
 - **Profile:** username, gender and country (optional), which belong to your Neoqlick account and are the same in Cruising, Swipe and Videochat (other Swipe members see your country, gender and age on your card and on your profile); and, in Swipe, whom you want to see, interests, a sentence and your filters and preferences.
 - **Verification photo (optional):** only if you want the "Verified" badge, to check that it is you and that you are an adult; only the team sees it. If approved, it is kept privately while the verification stands (and we use it to compare reported photos) and deleted when it is withdrawn or lost, replaced or when you delete your account; the verification is shared with Neoqlick's other 18+ apps.
-- **Photos:** stored without metadata (no camera data or location), with a watermark, and a fingerprint so a removed photo can't be uploaded again.
-- **Activity:** the people you like, love or pass, matches, messages, reports and removal requests.
+- **Photos and Flashes:** stored without metadata (no camera data or location), with a watermark, and a fingerprint so a removed image can't be uploaded again. For a Flash we also keep who opened it and its reactions while it is active; those views and reactions are always deleted when the Flash ends (even if the Flash image itself is held by the team under an open report or removal request).
+- **Activity:** the people you like, love or pass, matches, messages, moderation notices, appeals, reports and removal requests.
 - **Notifications:** if you turn them on, your device's subscription.
 - **Security:** the IP address and browser of each session (legitimate interest, article 6.1.f).
 
@@ -171,7 +185,7 @@ Your published photos are seen by other adult Swipe members, with your username,
 
 ## How long we keep it
 
-While you have the account. Photos you delete and rejected ones are erased from the server within 6 hours, except a photo that is hidden or has an open report or removal request: only the team sees it until that is decided, and for 30 days at most; if it is not decided in 30 days, or it is decided to remove it, its fingerprint (not the photo) stays while you have the account; a rejected verification, at once, and an approved one when it is withdrawn or lost, replaced or when you delete your account. Ending a match deletes its chat. Deleting your account deletes everything (files within 6 hours), except the fingerprint of photos removed for breaking the rules, kept so they can't be uploaded again. Backups are deleted after 14 days.
+While you have the account. Photos you delete and rejected ones are erased from the server within 6 hours, except a photo that is hidden or has an open report or removal request: only the team sees it until that is decided, and for 30 days at most after the decision; if it is decided to remove it, its fingerprint (not the photo) stays so it can't be uploaded again. A Flash's views and reactions are always deleted when the Flash ends; the expired or deleted Flash image is also deleted automatically, except when it is hidden or has an open report or removal request, in which case the team holds the image privately for up to 30 days after the decision (or while an active legal hold applies in serious cases, even if you delete your account). A rejected verification is deleted at once, and an approved one when it is withdrawn or lost, replaced or when you delete your account. Ending a match deletes its chat. Deleting your account deletes everything (files within 6 hours), except the fingerprint of images removed for breaking the rules and held evidence for open serious cases or legal holds. Backups are deleted after 14 days (Flash views and reactions are excluded from backups).
 
 ## Your rights
 

@@ -60,8 +60,8 @@ describe('the limits and the version', () => {
     expect(PROFILE_MISSES_PER_DAY).toBe(20);
   });
 
-  it('the rules are 2026-12-01.2: age and country on a profile are a new use of the birth year', () => {
-    expect(SWIPE_TERMS_VERSION).toBe('2026-12-01.2');
+  it('the rules are 2026-12-02.1: includes Swipe Flash terms and privacy', () => {
+    expect(SWIPE_TERMS_VERSION).toBe('2026-12-02.1');
   });
 });
 
