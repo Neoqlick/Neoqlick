@@ -1,11 +1,11 @@
 import tzLookup from '@photostructure/tz-lookup';
 
 /**
- * Cruising phase 5's pure rules (architecture 4.15): a spot's busiest hours (decision 89), its
- * structured information (decision 92) and the contributor badges (decision 93).
+ * Cruising's pure rules: a spot's busiest hours, its
+ * structured information and the contributor badges.
  */
 
-// ---- Structured spot information (decision 92) ---------------------------------------------------
+// ---- Structured spot information ---------------------------------------------------
 
 export const SPOT_TAGS = [
   'NUDIST',
@@ -79,7 +79,7 @@ export function tagsToAmenities(tags: readonly SpotTag[]): string[] {
   return tags.map((tag) => TAG_LABELS[tag][0]);
 }
 
-// ---- Busiest hours (decision 89) -----------------------------------------------------------------
+// ---- Busiest hours -----------------------------------------------------------------
 
 /** Every weight is multiplied by this once a day, so the last few months count most. */
 export const HOURS_DECAY = 0.98;
@@ -189,7 +189,7 @@ export function decayed(weight: number, days = 1): number {
   return weight * HOURS_DECAY ** days;
 }
 
-// ---- Contributor badges (decision 93) ------------------------------------------------------------
+// ---- Contributor badges ------------------------------------------------------------
 
 export const CONTRIBUTOR_BADGES = ['EXPLORER', 'GUIDE', 'HELPFUL', 'LOCAL'] as const;
 export type ContributorBadge = (typeof CONTRIBUTOR_BADGES)[number];

@@ -384,7 +384,7 @@ describe('Flash: opening and serving under the locks (e2e)', () => {
 
     it('does not leave a view served for a Flash that ended in the same instant', async () => {
       // Whatever the order of the end and the serve, never "served" on a Flash that was not live
-      // when the serve committed: the serve is either before the end (200) or after it (404).
+      // when the serve committed: the serve is either before the end (HTTP 200) or after it (HTTP 404).
       const { viewer, author, flash } = await trio();
       const token = await h.tokenOf(viewer, flash.id);
       const [served, deleted] = await Promise.all([

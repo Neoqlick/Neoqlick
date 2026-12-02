@@ -90,7 +90,7 @@ const toInvite = (row: InviteRow): InviteView => ({
 });
 
 /**
- * Swipe social's switch (architecture 6.2.1.9). Stages are read from the database through a
+ * Swipe social's switch. Stages are read from the database through a
  * 5-second cache that every write drops. Nothing leaves OFF while the feature is not ready or is
  * killed at boot, and INVITED and EVERYONE also need the owner's confirmation.
  */
@@ -242,7 +242,7 @@ export class SwipeSocialService {
 
   /**
    * Whether Now is off for everybody: not ready, killed or its ceiling `OFF`. Answered from the
-   * cached switch, so asking costs no query while everything is off (6.2.1.1 rule 10).
+   * cached switch, so asking costs no query while everything is off.
    */
   async nowOff(): Promise<boolean> {
     return (await this.stageOf('NOW')) === 'OFF';

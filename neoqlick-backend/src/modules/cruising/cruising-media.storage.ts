@@ -33,7 +33,7 @@ export interface UploadEngine {
 }
 
 /**
- * Cruising's photos and videos on disk (`CRUISING_UPLOADS_DIR`, architecture 4.15, phase 4):
+ * Cruising's photos and videos on disk (`CRUISING_UPLOADS_DIR`):
  * `<uuid>.webp` (photos, posters, verification photos) and `<uuid>.mp4`, never served by name. The
  * `incoming` folder beside them holds uploads while they arrive and videos waiting to be transcoded.
  */
@@ -137,7 +137,7 @@ export class CruisingMediaStorage extends PrivateFileStorage {
   }
 
   /**
-   * Whether the server's disk is under the disk guard's low mark (decision 49), read on the disk holding CRUISING_UPLOADS_DIR. Unknown counts as not low.
+   * Whether the server's disk is under the disk guard's low mark, read on the disk holding CRUISING_UPLOADS_DIR. Unknown counts as not low.
    */
   async diskLow(): Promise<boolean> {
     try {

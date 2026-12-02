@@ -135,7 +135,7 @@ describe('the body of a start', () => {
   });
 });
 
-describe('changesFilters: a change of the value of a filter (rule 10)', () => {
+describe('changesFilters: a change of the value of a filter', () => {
   const mirrored = {
     user: { gender: 'MAN', country: 'ES', birthYear: 1990 },
     profile: {

@@ -154,7 +154,7 @@ describe('Cruising media rules', () => {
       expect(canSeeMedia(access({ blocked: true }))).toBe(false);
     });
 
-    it('shows a private album item only to members the owner shared it with (decision 99)', () => {
+    it('shows a private album item only to members the owner shared it with', () => {
       expect(canSeeMedia(access({ album: 'PRIVATE' }))).toBe(false);
       expect(canSeeMedia(access({ album: 'PRIVATE', granted: true }))).toBe(true);
       expect(canSeeMedia(access({ album: 'PUBLIC', granted: false }))).toBe(true);

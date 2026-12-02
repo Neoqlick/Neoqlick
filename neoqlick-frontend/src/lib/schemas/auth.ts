@@ -47,7 +47,7 @@ export const birthDateSchema = z.string().superRefine((value, context) => {
   });
 });
 
-/** The sign-up form (architecture 5.5): username, date of birth, email and password. */
+/** The sign-up form: username, date of birth, email and password. */
 export const registerSchema = z.object({
   username: usernameSchema,
   birthDate: birthDateSchema,

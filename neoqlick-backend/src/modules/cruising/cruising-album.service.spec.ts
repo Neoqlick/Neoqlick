@@ -61,7 +61,7 @@ const person = (nickname: string, suspendedAt: Date | null = null) => ({
   cruisingProfile: { nickname, suspendedAt, suspendedUntil: null },
 });
 
-describe('CruisingAlbumService (decision 99)', () => {
+describe('CruisingAlbumService', () => {
   it('shares my private album with someone I talk to and tells them once', async () => {
     const { service, media, push, notifications } = build();
     await service.share(ME, 'beach_guy', NOW);

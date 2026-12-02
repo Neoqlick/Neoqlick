@@ -24,7 +24,7 @@ export function pkceMatches(verifier: string, challenge: string): boolean {
 const INVALID_CODE = 'Invalid or expired code';
 
 /**
- * Single sign-on (architecture 4.3, decision 108): the account host's session asks for a one-time
+ * Single sign-on: the account host's session asks for a one-time
  * code for a client host; that host's server exchanges it, with the PKCE verifier only it knows,
  * for a session family of its own.
  */

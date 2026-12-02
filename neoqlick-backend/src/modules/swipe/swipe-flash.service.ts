@@ -46,13 +46,13 @@ const LIMIT_MESSAGES: Record<FlashLimitReached, [HttpStatus, string]> = {
 export interface PublishingRule {
   /** The sentence of the missing photo: "You need a live photo on your profile to ...". */
   what: string;
-  /** A LIVE public photo (Now asks for it; Flash asks for nothing, R2 of the design). */
+  /** A LIVE public photo (Now asks for it; Flash asks for nothing). */
   needsPhoto: boolean;
   /** What a profile with no nickname gets: the account's own 409 for Flash, the generic 403 for Now. */
   noNickname: 'ACCOUNT_INCOMPLETE' | 'GENERIC';
 }
 
-/** Flash is open to everybody who entered Swipe: no verification, no photo (decision 39). */
+/** Flash is open to everybody who entered Swipe: no verification, no photo. */
 export const FLASH_PUBLISHING: PublishingRule = {
   what: 'publish a Flash',
   needsPhoto: false,
@@ -65,9 +65,9 @@ export const NOW_PUBLISHING: PublishingRule = {
 };
 
 /**
- * Whether the person may publish, from what was read at one moment (6.2.1.1 rule 3 and 6.2.1.4):
+ * Whether the person may publish, from what was read at one moment:
  * the same judgement before the image work and again inside the lock of the insert. A MINOR
- * report counts for 24 hours (O7); once the team can confirm one (B4), the confirmed ones must
+ * report counts for 24 hours; once the team can confirm one, the confirmed ones must
  * keep blocking after that. The verification is a badge and no rule reads it.
  */
 export function publishingProblem(
@@ -103,7 +103,7 @@ export function publishingProblem(
 const refusedImageError = () =>
   new BadRequestException('This image was removed from Swipe and cannot be uploaded');
 
-/** Publishing a Flash (architecture 6.2.1). Everything else about Flash comes in later pull requests. */
+/** Publishing a Flash. Everything else about Flash comes in later pull requests. */
 @Injectable()
 export class SwipeFlashService {
   private readonly logger = new Logger(SwipeFlashService.name);

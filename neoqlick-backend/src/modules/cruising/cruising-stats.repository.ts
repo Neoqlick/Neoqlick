@@ -40,8 +40,8 @@ const suggestionSelect = {
 } as const;
 
 /**
- * Cruising phase 6 (architecture 4.15): the admin statistics' aggregates (decision 101), counted
- * in SQL by Madrid week (Monday), and the onboarding's suggested spots (decision 102). Nothing here
+ * Cruising: the admin statistics' aggregates, counted
+ * in SQL by Madrid week (Monday), and the onboarding's suggested spots. Nothing here
  * returns a person.
  */
 @Injectable()
@@ -148,7 +148,7 @@ export class CruisingStatsRepository {
   }
 
   /**
-   * Up to `take` LIVE spots for the onboarding (decision 102), in the box or the country (neither:
+   * Up to `take` LIVE spots for the onboarding, in the box or the country (neither:
    * anywhere): the best rated first, then the most checked into (the busiest hours' counter).
    */
   suggestions(where: { box?: Bbox; country?: string }, take: number) {

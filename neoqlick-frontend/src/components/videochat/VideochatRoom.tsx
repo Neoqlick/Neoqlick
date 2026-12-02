@@ -27,7 +27,7 @@ import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import styles from './VideochatRoom.module.css';
 
 /**
- * The video chat room (architecture 4.7). The browser keeps the camera stream, opens the
+ * The video chat room. The browser keeps the camera stream, opens the
  * signaling WebSocket with a single-use ticket the server asked for (BFF: no token here), and
  * talks WebRTC with whoever the server pairs it with. Media goes browser to browser (or through
  * our TURN relay); only negotiation and text messages pass through the WebSocket.
@@ -2130,7 +2130,7 @@ export function VideochatRoom({
             </button>
           </div>
 
-          {/* Ads only while no partner is on screen: never over or beside a call (4.7). */}
+          {/* Ads only while no partner is on screen: never over or beside a call. */}
           {phase === 'searching' ? <AdZone zone="waiting" className={styles.ad} /> : null}
           {phase === 'stopped' ? <AdZone zone="between" className={styles.ad} /> : null}
 

@@ -550,7 +550,7 @@
   margin-top: var(--space-3);
 }
 
-/* Like and calls between contacts (architecture 4.7) */
+/* Like and calls between contacts */
 .like {
   white-space: nowrap;
   min-height: 2.75rem;
@@ -720,7 +720,7 @@
   }
 }
 
-/* Chat extras: typing, quick reactions, sounds (architecture 4.7) */
+/* Chat extras: typing, quick reactions, sounds */
 .typing {
   margin: 0;
   color: var(--text-muted);

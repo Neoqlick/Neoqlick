@@ -158,7 +158,7 @@ function build() {
     recordVisit: vi.fn().mockResolvedValue(undefined),
     winkedToday: vi.fn().mockResolvedValue(false),
   };
-  // The shared safety of the 18+ apps (architecture 4.16).
+  // The shared safety of the 18+ apps.
   const safety = {
     block: vi.fn().mockResolvedValue(undefined),
     unblock: vi.fn().mockResolvedValue(true),
@@ -283,7 +283,7 @@ describe('CruisingSocialService', () => {
       });
     });
 
-    it('records the visit and says whether I winked today (decision 97)', async () => {
+    it('records the visit and says whether I winked today', async () => {
       t.winks.winkedToday.mockResolvedValue(true);
       expect((await t.service.member(ME, SECRET_NICKNAME, NOW)).winked).toBe(true);
       expect(t.winks.recordVisit).toHaveBeenCalledWith(
@@ -301,7 +301,7 @@ describe('CruisingSocialService', () => {
       expect(t.winks.recordVisit).not.toHaveBeenCalled();
     });
 
-    it('shows sexual health only when it is on and the member shows it (decision 94)', async () => {
+    it('shows sexual health only when it is on and the member shows it', async () => {
       const health = {
         healthConsentAt: NOW,
         prepStatus: 'ON_PREP',
@@ -317,7 +317,7 @@ describe('CruisingSocialService', () => {
       });
     });
 
-    it('shows the contributor badges its counters earn (decision 93)', async () => {
+    it('shows the contributor badges its counters earn', async () => {
       t.repo.findProfileByNickname.mockResolvedValue(
         other({ spotsLive: 4, helpfulReceived: 10, reviewsWritten: 24 }),
       );
@@ -448,7 +448,7 @@ describe('CruisingSocialService', () => {
         true,
         new Date(NOW.getTime() + 2 * 3600_000),
         NOW,
-        // Sunday 13:00 in Madrid: the busiest hours count 13 and 14 o'clock (decision 89).
+        // Sunday 13:00 in Madrid: the busiest hours count 13 and 14 o'clock.
         {
           timeZone: 'Europe/Madrid',
           slots: [
@@ -561,7 +561,7 @@ describe('CruisingSocialService', () => {
       expect(t.repo.deleteAlertsBefore).toHaveBeenCalledWith(
         new Date(NOW.getTime() - 48 * 3600_000),
       );
-      // The busiest hours fade once a day (decision 89).
+      // The busiest hours fade once a day.
       expect(t.repo.decaySpotHours).toHaveBeenCalledWith(
         new Date(NOW.getTime() - 24 * 3600_000),
         0.98,
@@ -1104,7 +1104,7 @@ describe('CruisingSocialService', () => {
       );
     });
 
-    it('writes the centre within the caps even with neither push nor email (decision 98)', async () => {
+    it('writes the centre within the caps even with neither push nor email', async () => {
       t.repo.favoriteAlertCandidates.mockResolvedValue([
         saver({ favoriteEmails: false, favoriteAlerts: false }, 0),
       ]);

@@ -8,7 +8,7 @@ const ids = (items: { id: string }[]) => items.map((item) => item.id);
 const drawer = (config: ReturnType<typeof swipeMenu>) =>
   config.sections.flatMap((section) => ids(section.items));
 
-/** The menu as it was before Flash and Now existed (architecture 6.2.1.13: off equals today). */
+/** The menu as it was before Flash and Now existed (off equals today). */
 function today(state: MenuState) {
   const items = [
     { id: 'deck', href: '/swipe/deck', label: 'Swipe.nav.deck' },
@@ -44,7 +44,7 @@ describe('swipeMenu with the social features', () => {
     }
   });
 
-  it('draws a tab only for the feature that is on, in the order of 10.8', () => {
+  it('draws a tab only for the feature that is on, in the expected order', () => {
     const both = swipeMenu('en', { ...entered, social: { flash: true, now: true } });
     expect(ids(both.tabs ?? [])).toEqual(['deck', 'now', 'create', 'matches']);
     expect(ids(both.main)).toEqual(['deck', 'now', 'create', 'matches']);

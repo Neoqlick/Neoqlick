@@ -27,7 +27,7 @@ export type OpenFlashState =
   | { status: 'error'; message: string };
 
 /**
- * Opens a Flash after an explicit POST press (architecture 6.2.1.13 & 10.8).
+ * Opens a Flash after an explicit POST press.
  * Works with or without JavaScript via `<form action={...}>` + `useActionState`.
  */
 export async function openFlashAction(

@@ -1,8 +1,8 @@
 /*
- * Service worker of cruising.neoqlick.com (architecture 4.15, 4.18).
- * - Decision 85: it shows Cruising's discreet notifications ("someone is at one of your favourite
+ * Service worker of cruising.neoqlick.com.
+ * - Shows Cruising's discreet notifications ("someone is at one of your favourite
  *   spots", "new message") and opens the favourites or the messages when one is tapped.
- * - Decision 96: it keeps an offline page ("You're offline") and the app shell (the icons and the
+ * - Keeps an offline page ("You're offline") and the app shell (the icons and the
  *   build's static files, which never change under the same name), so the installed app opens
  *   something useful without a connection. Pages, the API, the BFF routes and members' photos are
  *   never cached: they are personal or change all the time.

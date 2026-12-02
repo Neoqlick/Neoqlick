@@ -188,7 +188,7 @@ export function revokeOtherSessions(refreshToken: string) {
 /** Self-registration: the API emails the link that confirms it; same answer for any email. */
 export function register(input: {
   username: string;
-  /** YYYY-MM-DD: checked by the API, which keeps only the year (architecture 5.5). */
+  /** YYYY-MM-DD: checked by the API, which keeps only the year. */
   birthDate: string;
   email: string;
   password: string;
@@ -336,7 +336,7 @@ export function accountApps() {
 
 export type AccountGender = 'WOMAN' | 'MAN' | 'NONBINARY';
 
-/** The profile the three apps share (architecture 5.5). */
+/** The profile the three apps share. */
 export type AccountProfile = {
   username: string | null;
   birthYear: number | null;

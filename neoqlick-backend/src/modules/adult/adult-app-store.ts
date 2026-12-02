@@ -38,7 +38,7 @@ export interface AppPersonOverview {
 }
 
 /**
- * What the shared safety (architecture 4.16) needs from each app, implemented by the app's own
+ * What the shared safety needs from each app, implemented by the app's own
  * repository: the adult module reads and writes the apps' tables only through them. The methods
  * taking `db` run inside one transaction the adult module opens.
  */
@@ -102,8 +102,7 @@ export interface AdultAppStore {
   /** What waits for the team in this app, for the one digest: [label, count] rows. */
   digestCounts(): Promise<Array<[label: string, count: number]>>;
   /**
-   * Optional hook running FIRST inside the account deletion transaction (architecture 6.2.1.11,
-   * O1): detaches serious cases before the user cascade deletes them.
+   * Optional hook running FIRST inside the account deletion transaction: detaches serious cases before the user cascade deletes them.
    */
   beforeAccountDeletion?(db: Db, userId: string, now: Date): Promise<void>;
 }

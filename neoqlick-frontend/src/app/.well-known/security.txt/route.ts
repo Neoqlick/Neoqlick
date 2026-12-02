@@ -5,7 +5,7 @@ import { CONTACT_EMAIL } from '@/lib/brand';
 const PATH = '/.well-known/security.txt';
 
 /**
- * security.txt (RFC 9116) on every web host: where to report a vulnerability (architecture 6.2).
+ * security.txt (RFC 9116) on every web host: where to report a vulnerability.
  * Its path has a dot, so the proxy leaves it alone on the apps' hosts too; `Canonical` names the
  * host that was asked.
  */

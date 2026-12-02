@@ -213,7 +213,7 @@ export async function liftAction(
   return run(locale, formData, () => liftCruisingSuspension(userId));
 }
 
-// ---- Phase 4: photos, videos and verification ----------------------------------------------------
+// ---- Photos, videos and verification ----------------------------------------------------
 
 /** Marks a photo or video reviewed, or removes it (deleted, its image blocked, the owner emailed). */
 export async function mediaAction(

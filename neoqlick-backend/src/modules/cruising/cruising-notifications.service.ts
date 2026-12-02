@@ -26,7 +26,7 @@ export interface CruisingNotificationView {
 }
 
 /**
- * The notification centre (architecture 4.15, decision 98): everything that happened to a member,
+ * The notification centre: everything that happened to a member,
  * kept 30 days and at most 200. `notify` is the one helper every event goes through, next to the
  * push or email it already sends (and also when the member has neither); it never throws.
  */

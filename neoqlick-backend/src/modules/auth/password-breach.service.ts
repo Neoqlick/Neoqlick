@@ -5,12 +5,11 @@ import { AppConfigService } from '../../config/app-config.service.js';
 const RANGE_URL = 'https://api.pwnedpasswords.com/range/';
 const TIMEOUT_MS = 2_000;
 
-/** The field error's message when a new password appears in a known data breach (400). */
+/** The field error's message when a new password appears in a known data breach (HTTP 400). */
 export const BREACHED_PASSWORD_MESSAGE = 'breached';
 
 /**
- * Refuses new passwords found in Have I Been Pwned's Pwned Passwords (architecture 4.3, decision
- * 56) with k-anonymity: only the first 5 hexadecimal characters of the password's SHA-1 leave the
+ * Refuses new passwords found in Have I Been Pwned's Pwned Passwords with k-anonymity: only the first 5 hexadecimal characters of the password's SHA-1 leave the
  * server, and the answer is padded. Off unless `PASSWORD_BREACH_CHECK` is on. Fails open: when the
  * service can't be reached the password is accepted, so a third party's outage never blocks anyone.
  */

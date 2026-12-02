@@ -3,7 +3,7 @@ import request from 'supertest';
 import { bootHidden, STATES, type Hidden, type State } from './hidden-harness.js';
 
 /**
- * Architecture 6.2, "what is hidden stays hidden": the table state x event, cell by cell. Each
+ * "What is hidden stays hidden": the table state x event, cell by cell. Each
  * block is one row of the table; each `it` is one of its cells.
  */
 describe('Swipe: what is hidden stays hidden (e2e)', () => {
@@ -138,7 +138,7 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
       });
     }
 
-    it('a photo nobody approved comes back LIVE, like one a person approved (decision 37)', async () => {
+    it('a photo nobody approved comes back LIVE, like one a person approved', async () => {
       const { owner, reporter } = await h.people('dr');
       const never = await h.build('HIDDEN_CASE', owner, reporter, { reviewed: false });
       const approved = await h.build('HIDDEN_CASE', owner, reporter, { reviewed: true });

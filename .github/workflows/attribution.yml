@@ -1,6 +1,6 @@
 name: Attribution
 
-# No AI attribution anywhere in the repository (architecture 14, decision 25): commits authored or
+# No AI attribution anywhere in the repository: commits authored or
 # committed as an AI assistant, assistant trailers in commit messages and generated-by footers in
 # the pull request's description all fail this check.
 on:

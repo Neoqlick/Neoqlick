@@ -9,7 +9,7 @@ import {
 } from './helpers';
 
 /*
- * Cruising's profile pages (architecture 4.15, "Profile pages") on Cruising's own host
+ * Cruising's profile pages ("Profile pages") on Cruising's own host
  * (cruising.neoqlick.localhost): a member with a review, a published spot and a meetup, seen by another
  * member (header, actions, the "⋯" menu, the sub-nav and its sections), then the viewer's own
  * /me (how others see them, what's missing, the sections and the older anchors).
@@ -34,7 +34,7 @@ async function cruisingMember(
   const email = `e2e-cruising-profile-${name}-${tag}@neoqlick.test`;
   const password = `cruising-pass-${tag}-0`;
   const nickname = `${name}_${tag}`;
-  // The username is chosen at sign-up and Cruising's name mirrors it (architecture 5.5).
+  // The username is chosen at sign-up and Cruising's name mirrors it.
   const accessToken = await createNeoqlickUser(request, {
     email,
     name,

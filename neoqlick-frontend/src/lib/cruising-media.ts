@@ -1,7 +1,7 @@
 import { cruisingPath } from './cruising';
 
 /**
- * Cruising's photos and videos (architecture 4.15, phase 4): the pure helpers the
+ * Cruising's photos and videos: the pure helpers the
  * member's media page, the file proxies and the unit tests share. No server-only code.
  */
 

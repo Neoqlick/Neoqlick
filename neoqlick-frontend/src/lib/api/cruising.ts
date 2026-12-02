@@ -38,9 +38,9 @@ import { apiFetch } from './client';
 import { isApiError } from './errors';
 import type { Paginated } from './types';
 
-/** Cruising (architecture 4.15). Shapes mirror section 5's "Shapes" and the API's cruising module. */
+/** Cruising. Shapes mirror's "Shapes" and the API's cruising module. */
 
-/** A member as named in a list or a chat: the badge and the cover photo (phase 4). */
+/** A member as named in a list or a chat: the badge and the cover photo. */
 export type CruisingMemberRef = { nickname: string; verified: boolean; coverId: string | null };
 
 export type CruisingVerification = { status: VerificationStatus; note: string | null };
@@ -62,14 +62,14 @@ export type CruisingSpotPublic = CruisingSpotSummary & {
   citySlug: string;
   description: string;
   bestTimes: string | null;
-  /** Phase 5; an older API leaves them out. */
+  /** An older API leaves them out. */
   tags?: CruisingSpotTag[];
   openingHours?: string | null;
   tips?: string | null;
   createdAt: string;
 };
 
-/** Phase 5: a member's badges and the counters they come from. */
+/** A member's badges and the counters they come from. */
 export type CruisingContributions = {
   spotsLive: number;
   helpfulReceived: number;
@@ -81,15 +81,15 @@ export type CruisingReview = {
   rating: number;
   text: string | null;
   mine: boolean;
-  /** null: "Member" (phase 1, or a person without a nickname). */
+  /** null: "Member" (or a person without a nickname). */
   author: (CruisingMemberRef & { badges?: ContributorBadge[] }) | null;
-  /** Phase 5: helpful votes, and whether I gave one. */
+  /** Helpful votes, and whether I gave one. */
   helpful?: { count: number; mine: boolean };
   createdAt: string;
   updatedAt: string;
 };
 
-/** Phase 5: a spot's busiest hours, once 10 check-ins were counted there. */
+/** A spot's busiest hours, once 10 check-ins were counted there. */
 export type CruisingSpotHours = { ready: boolean; days: WeekHours };
 
 export type CruisingStatus = {
@@ -101,20 +101,20 @@ export type CruisingStatus = {
   /** Entered, current terms, not suspended. */
   allowed: boolean;
   emailAlerts: boolean;
-  /** Phase 4: the team approved my verification photo. */
+  /** The team approved my verification photo. */
   verified: boolean;
   verification: CruisingVerification;
-  /** Phase 3: push alerts for favourites (default on). */
+  /** Push alerts for favourites (default on). */
   favoriteAlerts: boolean;
-  /** Phase 3: the daily email about favourites, without push (default off). */
+  /** The daily email about favourites, without push (default off). */
   favoriteEmails: boolean;
   /** The VAPID key browsers subscribe with; null while notifications are off. */
   pushPublicKey: string | null;
-  /** Phase 6: the onboarding tour was finished or skipped. */
+  /** The onboarding tour was finished or skipped. */
   onboardingDone?: boolean;
-  /** Decision 103: the account's language (Cruising's emails and push texts). */
+  /** the account's language (Cruising's emails and push texts). */
   locale?: AppLocale;
-  /** Phase 2; null until a nickname is set. */
+  /** Null until a nickname is set. */
   profile: {
     nickname: string;
     bio: string;
@@ -122,7 +122,6 @@ export type CruisingStatus = {
     lookingFor: CruisingLookingFor[];
     showAge: boolean;
     verified: boolean;
-    /** Phase 5. */
     badges?: ContributorBadge[];
     contributions?: CruisingContributions;
   } | null;
@@ -246,7 +245,7 @@ export async function listCruisingActive(box: Bbox): Promise<{ spotId: string; h
   ).items;
 }
 
-/** A LIVE spot by its slug, or null (404). */
+/** A LIVE spot by its slug, or null (HTTP 404). */
 export async function getCruisingSpot(slug: string): Promise<CruisingSpotPublic | null> {
   try {
     return await apiFetch<CruisingSpotPublic>(`/cruising/spots/${encodeURIComponent(slug)}`, {
@@ -297,7 +296,7 @@ export function getCruisingPlaces() {
   return apiFetch<CruisingPlaces>('/cruising/places', { revalidate: 300 });
 }
 
-/** The LIVE spots of a city, or null when it has none (404). */
+/** The LIVE spots of a city, or null when it has none (HTTP 404). */
 export async function getCruisingCity(
   countryCode: string,
   citySlug: string,
@@ -350,18 +349,18 @@ export function onboardCruising(input: {
   return apiFetch<CruisingStatus>('/cruising/me', { method: 'PUT', body: input, auth: 'required' });
 }
 
-/** My Cruising settings (PATCH /cruising/profile): email alerts now, the profile in phase 2. */
+/** My Cruising settings (PATCH /cruising/profile): email alerts now, the profile. */
 export function updateCruisingProfile(input: {
   emailAlerts?: boolean;
-  /** Phase 3: push alerts for favourites and the daily email about them. */
+  /** Push alerts for favourites and the daily email about them. */
   favoriteAlerts?: boolean;
   favoriteEmails?: boolean;
-  /** Phase 2. The name is the account's username (architecture 5.5): not sent from here. */
+  /** The name is the account's username: not sent from here. */
   bio?: string;
   country?: string | null;
   lookingFor?: CruisingLookingFor[];
   showAge?: boolean;
-  /** Phase 6: the tour finished or skipped (true) or reopened (false). */
+  /** The tour finished or skipped (true) or reopened (false). */
   onboardingDone?: boolean;
 }) {
   return apiFetch<CruisingStatus>('/cruising/profile', {
@@ -423,7 +422,7 @@ export function deleteCruisingReview(spotId: string) {
 
 /**
  * Exactly one target: a spot, a review, a profile (`nickname`), a conversation, a photo/video or,
- * in phase 5, a meetup or a safety alert.
+ *, a meetup or a safety alert.
  */
 export function reportCruising(input: {
   spotId?: string;
@@ -440,7 +439,7 @@ export function reportCruising(input: {
   return apiFetch<void>('/cruising/reports', { method: 'POST', body: input, auth: 'required' });
 }
 
-// ---- Phase 2: members, check-ins, messages and blocks ------------------------------------------
+// ---- Members, check-ins, messages and blocks ------------------------------------------
 
 export type CruisingMember = {
   nickname: string;
@@ -452,12 +451,11 @@ export type CruisingMember = {
   memberSince: string;
   verified: boolean;
   coverId: string | null;
-  /** Phase 5: only when the member shows it. */
+  /** Only when the member shows it. */
   health?: MemberHealthView | null;
-  /** Phase 5. */
   badges?: ContributorBadge[];
   contributions?: CruisingContributions;
-  /** Phase 6: I winked at them in the last day. */
+  /** I winked at them in the last day. */
   winked?: boolean;
 };
 
@@ -484,7 +482,7 @@ export type CruisingConversation = {
 
 export type { CruisingMessage };
 
-/** A member's profile, or null when unknown, blocked either way or suspended (404). */
+/** A member's profile, or null when unknown, blocked either way or suspended (HTTP 404). */
 export async function getCruisingMember(nickname: string): Promise<CruisingMember | null> {
   try {
     return await apiFetch<CruisingMember>(`/cruising/members/${encodeURIComponent(nickname)}`, {
@@ -496,7 +494,7 @@ export async function getCruisingMember(nickname: string): Promise<CruisingMembe
   }
 }
 
-/** What a member gave the directory, for their profile's tabs (architecture 4.15, profile pages). */
+/** What a member gave the directory, for their profile's tabs (profile pages). */
 export type CruisingMemberActivity = {
   /** Their LIVE reviews of LIVE spots, newest first (up to 20). */
   reviews: {
@@ -511,7 +509,7 @@ export type CruisingMemberActivity = {
   spots: (CruisingSpotSummary & { city: string; countryCode: string })[];
 };
 
-/** A member's reviews and LIVE spots, or null when the profile isn't there (404). */
+/** A member's reviews and LIVE spots, or null when the profile isn't there (HTTP 404). */
 export async function getCruisingMemberActivity(
   nickname: string,
 ): Promise<CruisingMemberActivity | null> {
@@ -549,7 +547,7 @@ export function endCruisingCheckIn() {
   return apiFetch<void>('/cruising/check-in', { method: 'DELETE', auth: 'required' });
 }
 
-// ---- Favourites and notifications (phase 3) ---------------------------------------
+// ---- Favourites and notifications ---------------------------------------
 
 export type CruisingFavorite = { spot: CruisingSpotSummary; here: number; savedAt: string };
 
@@ -568,7 +566,7 @@ export function setCruisingFavorite(spotId: string, on: boolean) {
   });
 }
 
-// ---- Phase 5: busiest hours and helpful reviews -----------------------------
+// ---- Busiest hours and helpful reviews -----------------------------
 
 /** A LIVE spot's busiest hours; only for a member who has entered. */
 export function getCruisingSpotHours(spotId: string) {
@@ -681,10 +679,8 @@ export type AdminCruisingOverview = {
   openTakedowns: number;
   reviews: number;
   suspended: number;
-  /** Phase 2. */
   activeCheckIns?: number;
   conversations?: number;
-  /** Phase 4. */
   newMedia?: number;
   liveMedia?: number;
   pendingVerifications?: number;
@@ -734,9 +730,9 @@ export type AdminCruisingReport = {
         userId?: string;
         reports?: number;
         verified?: boolean;
-        /** Reported in other 18+ apps too (architecture 4.16). */
+        /** Reported in other 18+ apps too. */
         alsoReported?: AlsoReportedData;
-        /** Phase 6: when the person's mute from the city rooms ends (null: not muted or for good). */
+        /** When the person's mute from the city rooms ends (null: not muted or for good). */
         roomMutedUntil?: string | null;
       })
     | null;
@@ -929,7 +925,7 @@ export function liftCruisingSuspension(userId: string) {
   });
 }
 
-// ---- Phase 4: verification and media -------------------------------------------------------------
+// ---- Verification and media -------------------------------------------------------------
 
 export type MyMediaList = {
   items: MyMedia[];
@@ -980,11 +976,11 @@ export type CruisingMemberMedia = {
   height: number | null;
   durationSeconds: number | null;
   cover: boolean;
-  /** Phase 6: PRIVATE items only come back to the person they were shared with. */
+  /** PRIVATE items only come back to the person they were shared with. */
   album?: MediaAlbum;
 };
 
-/** The LIVE photos and videos of a member, or [] when the profile isn't there (404). */
+/** The LIVE photos and videos of a member, or [] when the profile isn't there (HTTP 404). */
 export async function listCruisingMemberMedia(nickname: string): Promise<CruisingMemberMedia[]> {
   try {
     return (
@@ -1002,7 +998,7 @@ export async function listCruisingMemberMedia(nickname: string): Promise<Cruisin
 /**
  * A file from the API (a photo, a video, a poster, a verification photo) for the browser, as the
  * signed-in person. It is streamed, never buffered, and the browser's `Range` goes along so a
- * video can seek (206). The browser never calls the API itself (BFF).
+ * video can seek (HTTP 206). The browser never calls the API itself (BFF).
  */
 export async function fetchCruisingFile(path: string, request: Request): Promise<Response> {
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
@@ -1074,7 +1070,7 @@ export async function streamCruisingUpload(request: Request): Promise<Response> 
   });
 }
 
-// ---- Phase 4: admin ------------------------------------------------------------------------------
+// ---- Admin ------------------------------------------------------------------------------
 
 export async function listAdminCruisingMedia(
   queue: 'new' | 'hidden' | 'all',

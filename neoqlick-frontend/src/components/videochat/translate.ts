@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 
 /**
- * Chat translation in the browser (architecture 4.7): the built-in Translator and Language
+ * Chat translation in the browser: the built-in Translator and Language
  * Detector APIs (Chrome and Edge 138+ on desktop). Nothing leaves the device; browsers without
  * them don't show the switch.
  */

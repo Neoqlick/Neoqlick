@@ -1,4 +1,4 @@
-/* Compact counters (architecture 6.6): at most six to a row, two on phones. */
+/* Compact counters: at most six to a row, two on phones. */
 .grid {
   --stat-gap: var(--space-3);
   display: grid;

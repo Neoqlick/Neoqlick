@@ -25,7 +25,7 @@ export async function generateMetadata({
 }
 
 /**
- * Dedicated Flash viewer page (architecture 6.2.1.13 & 10.8).
+ * Dedicated Flash viewer page.
  * Never renders an ad zone, never prefetched, loaded fresh via plain `<a>` from the deck's circles.
  */
 export default async function SwipeFlashPage({

@@ -1,5 +1,5 @@
 #!/bin/sh
-# One-off, for the server that was set up before Neoqlick split from every other project (decision 28):
+# One-off, for the server that was set up before Neoqlick split from every other project:
 # it replaces the secrets of /srv/neoqlick/.env that were copies or derivations of another project's,
 # and adds the settings of Neoqlick's own coturn and Umami. Run it as root, by the owner, BEFORE the
 # first deploy of the release that brought it (deploy/README.md, "Existing server: rotate the secrets"):
@@ -11,7 +11,7 @@
 # no other project's file, no container. It prints variable NAMES, never a value.
 #
 #   Regenerated (new random values):  JWT_ACCESS_SECRET, ADULT_BAN_HASH_KEY, TURN_SECRET
-#   Added when missing:                UMAMI_DB_PASSWORD, UMAMI_APP_SECRET, UMAMI_PORT (3040), UMAMI_URL
+#   Added when missing: UMAMI_DB_PASSWORD, UMAMI_APP_SECRET, UMAMI_PORT (port 3040), UMAMI_URL
 #   Set:                               TURN_URLS (own coturn on 3479), SITES_SERVER_IP when it is missing
 #   Removed:                           UMAMI_WEBSITE_ID (it belonged to another Umami: make Neoqlick's own
 #                                      after Umami's first login)

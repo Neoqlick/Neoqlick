@@ -8,7 +8,7 @@ export type AdminFlashesQuery = z.infer<typeof adminFlashesQuerySchema>;
 
 export const removeFlashSchema = z.object({
   reason: z.string().trim().min(1).max(300),
-  /** Defaults to true for MINOR and NON_CONSENSUAL, false otherwise (6.2.1.8). */
+  /** Defaults to true for MINOR and NON_CONSENSUAL, false otherwise. */
   blockImage: z.boolean().optional(),
   /** Optional policy category (used when removing directly without an open report). */
   category: reportReasonSchema.optional(),

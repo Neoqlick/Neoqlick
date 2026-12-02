@@ -1,6 +1,6 @@
 /**
  * Neoqlick's three apps, each on its subdomain (cruising.neoqlick.com, …) and served by this same
- * Next.js app under /{locale}/<app> (architecture 6.3). On its host an app's addresses don't repeat
+ * Next.js app under /{locale}/<app>. On its host an app's addresses don't repeat
  * its name: videochat.neoqlick.com/es/room is the route /es/videochat/room. Pure functions: the
  * proxy and the links use them, so no `server-only` and no env module here.
  *
@@ -21,8 +21,7 @@ export function switcherApps(current: Webapp): { app: Webapp }[] {
 }
 
 /**
- * Pages of the main site a web app's host also serves: single sign-on's callback (`auth`,
- * decision 108) and, while single sign-on is off (staging), signing in and creating the account.
+ * Pages of the main site a web app's host also serves: single sign-on's callback (`auth`) and, while single sign-on is off (staging), signing in and creating the account.
  */
 export const SHARED_PAGES = ['login', 'register', 'forgot-password', 'reset-password', 'auth'];
 
@@ -137,10 +136,10 @@ export function appHref(app: string, href: string): string {
   return short === '' || short.startsWith('?') || short.startsWith('#') ? `/${short}` : short;
 }
 
-/** The portal's route folder (`app/[locale]/neoqlick`), architecture 4.18. */
+/** The portal's route folder (`app/[locale]/neoqlick`). */
 export const PORTAL = 'neoqlick';
 
-/** Pages of the main routes that the portal host serves as they are: Cruising's safety contact (4.15). */
+/** Pages of the main routes that the portal host serves as they are: Cruising's safety contact. */
 export const PORTAL_SHARED_PAGES = ['safety-contact'];
 
 /**

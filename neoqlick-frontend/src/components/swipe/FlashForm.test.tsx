@@ -106,7 +106,7 @@ describe('the form of a new Flash', () => {
     }
   });
 
-  it('says the facts of section 7 before the photo, and the team’s next to the button', async () => {
+  it('says the key facts before the photo, and the team’s next to the button', async () => {
     await render();
     for (const key of ['ends', 'audience', 'unseen', 'capture', 'names']) {
       expect(text()).toContain(`Swipe.flash.form.facts.${key}`);

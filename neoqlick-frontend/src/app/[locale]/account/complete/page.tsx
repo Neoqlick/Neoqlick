@@ -18,8 +18,7 @@ type PageProps = {
 
 /**
  * Asks only for what the account lacks (its date of birth, a username valid in every app), which
- * accounts made by the seed, by an admin or before the shared profile may be missing (architecture
- * 5.5). Reached from an app's entry (`?app=`) or from single sign-on's authorize step (`?next=`).
+ * accounts made by the seed, by an admin or before the shared profile may be missing. Reached from an app's entry (`?app=`) or from single sign-on's authorize step (`?next=`).
  */
 export default async function CompletePage({ params, searchParams }: PageProps) {
   const locale = resolveCruisingLocale((await params).locale);

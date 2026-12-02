@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import styles from './AppFrame.module.css';
 
 /**
- * Every web app's layout (architecture 6.6): its `AppHeader`, the page at `--wrap` and its
+ * Every web app's layout: its `AppHeader`, the page at `--wrap` and its
  * `AppFooter` at the bottom of short pages.
  */
 export function AppFrame({

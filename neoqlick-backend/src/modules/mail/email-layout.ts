@@ -5,7 +5,7 @@ import { siteLocale, type AccountLocale } from '../../common/schemas/common.sche
  * one. Every string is plain text: the HTML side escapes it.
  */
 export interface EmailContent {
-  /** Cruising's emails use the languages beyond English and Spanish (decision 103). */
+  /** Cruising's emails use the languages beyond English and Spanish. */
   locale: AccountLocale;
   /** Preview line shown by inboxes next to the subject; hidden in the body. */
   preheader: string;
@@ -28,7 +28,7 @@ export interface EmailContent {
   /** Closing lines; defaults to the team's signature. */
   signoff?: string[];
   /**
-   * The website's unsubscribe page of an optional email (architecture 4.3, decision 70), linked in
+   * The website's unsubscribe page of an optional email, linked in
    * the footer. Transactional emails never have one.
    */
   unsubscribeUrl?: string;
@@ -44,7 +44,7 @@ export interface RenderedEmail {
   html: string;
 }
 
-/** Brand tokens (architecture 4.18), plus the shades an email needs for hierarchy. */
+/** Brand tokens, plus the shades an email needs for hierarchy. */
 interface Theme {
   /** The brand's main colour (button, links, quote bar). */
   main: string;
@@ -70,7 +70,7 @@ interface Theme {
 
 const FONT_BODY = "'IBM Plex Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif";
 
-/** Violet and coral with Montserrat headings (architecture 4.18). */
+/** Violet and coral with Montserrat headings. */
 const THEME: Theme = {
   main: '#7C3AED',
   mainDark: '#5B21B6',

@@ -9,7 +9,7 @@ import { CruisingOnboardingService } from './cruising-onboarding.service.js';
 import { CruisingStatsService, type CruisingStats } from './cruising-stats.service.js';
 import type { CruisingSpotSummary } from './cruising.service.js';
 
-/** Cruising phase 6 (architecture 4.15): the onboarding's suggested spots (decision 102). */
+/** Cruising: the onboarding's suggested spots. */
 @ApiTags('cruising')
 @ApiBearerAuth()
 @Roles('CLIENT', 'ADMIN')
@@ -27,7 +27,7 @@ export class CruisingOnboardingController {
   }
 }
 
-/** Cruising's statistics for the team (decision 101): aggregates only, cached 10 minutes. */
+/** Cruising's statistics for the team: aggregates only, cached 10 minutes. */
 @ApiTags('admin: cruising')
 @ApiBearerAuth()
 @Roles('ADMIN')

@@ -13,7 +13,7 @@ export interface PushTarget {
 }
 
 /**
- * Cruising's Web Push (architecture 4.15, decision 85), with the video chat's VAPID keys: off
+ * Cruising's Web Push, with the video chat's VAPID keys: off
  * without them. The texts name neither a spot nor a person.
  */
 @Injectable()
@@ -50,7 +50,7 @@ export class CruisingPushService {
 
   /**
    * Notifies every device of the given members with the payload `payloadFor` builds in each one's
-   * language (phase 5's own notifications); returns how many the push services accepted.
+   * language (own notifications); returns how many the push services accepted.
    */
   async notifyWith(
     payloadFor: (locale: AccountLocale) => object,

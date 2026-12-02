@@ -35,7 +35,7 @@ export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 export const usernameField = z.string().trim().toLowerCase().max(40);
 
-/** YYYY-MM-DD: checked (18 to 120) and never stored: only the year is kept (architecture 5.5). */
+/** YYYY-MM-DD: checked (18 to 120) and never stored: only the year is kept. */
 export const birthDateSchema = z.iso.date();
 
 /** The account's gender, shared by the three apps. */
@@ -126,7 +126,7 @@ export type UpdateMeInput = z.infer<typeof updateMeSchema>;
 /** Usernames: 3–20 of a-z, 0-9 and `_`: Cruising's pattern, so one name works in every app. */
 export const USERNAME_PATTERN = /^[a-z0-9_]{3,20}$/;
 
-/** A nickname someone left stays theirs this long (decision 83). */
+/** A nickname someone left stays theirs this long. */
 export const NICKNAME_HOLD_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** Names nobody can take: the team's, the platform's and the apps'. */
@@ -177,7 +177,7 @@ export const RESERVED_USERNAMES = new Set([
   'unknown',
   'desconocido',
   // The addresses of pages at the root of an app's host: a profile is at `<app host>/<username>`
-  // and a page always wins (architecture 4.2). Compared without `_` and `.`, so `_next` is `next`.
+  // and a page always wins. Compared without `_` and `.`, so `_next` is `next`.
   // The website's `PAGE_ADDRESSES` (`src/lib/profile-address.ts`) must all be refused here; its test
   // reads this list.
   'account',
@@ -237,7 +237,7 @@ export const updateProfileSchema = z
   .strict();
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
-/** Only what the account is missing (architecture 5.5, the completion page). */
+/** Only what the account is missing (the completion page). */
 export const completionSchema = z
   .object({
     birthDate: birthDateSchema.optional(),

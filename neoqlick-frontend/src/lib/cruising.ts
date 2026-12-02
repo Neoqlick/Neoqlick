@@ -1,7 +1,7 @@
 import { PLACE_COUNTRIES } from './countries';
 
 /**
- * Cruising's pure helpers (architecture 4.15): spot types and reasons, the map's bounding boxes,
+ * Cruising's pure helpers: spot types and reasons, the map's bounding boxes,
  * coordinates, the spot form's validation and the addresses the map asks. No server-only code, so
  * Client Components, Server Actions and unit tests share it.
  */
@@ -18,7 +18,7 @@ export const SPOT_TYPES = [
 ] as const;
 export type CruisingSpotType = (typeof SPOT_TYPES)[number];
 
-/** Phase 5: what a spot offers or is like (`Cruising.tags` names them). */
+/** What a spot offers or is like (`Cruising.tags` names them). */
 export const SPOT_TAGS = [
   'NUDIST',
   'DAY',
@@ -78,7 +78,7 @@ export function spotAmenities(
   }));
 }
 
-/** Phase 5: the contributor badges (`Cruising.badges` names them). */
+/** The contributor badges (`Cruising.badges` names them). */
 export const CONTRIBUTOR_BADGES = ['EXPLORER', 'GUIDE', 'HELPFUL', 'LOCAL'] as const;
 export type ContributorBadge = (typeof CONTRIBUTOR_BADGES)[number];
 
@@ -87,7 +87,7 @@ export function cleanBadges(values: readonly unknown[] | null | undefined): Cont
   return CONTRIBUTOR_BADGES.filter((badge) => (values ?? []).includes(badge));
 }
 
-// ---- Busiest hours (phase 5) -------------------------------------------------------
+// ---- Busiest hours -------------------------------------------------------
 
 /** `days[day][hour]`, 0 = Monday, weights 0-100 against the busiest hour. */
 export type WeekHours = number[][];
@@ -140,7 +140,7 @@ export const REPORT_REASONS = [
   'SPAM',
   'OTHER',
 ] as const;
-/** Reasons only a profile or a photo/video can be reported for (phase 4). */
+/** Reasons only a profile or a photo/video can be reported for. */
 export const CONSENT_REPORT_REASONS = ['NON_CONSENSUAL', 'STOLEN'] as const;
 export type CruisingReportReason =
   (typeof REPORT_REASONS)[number] | (typeof CONSENT_REPORT_REASONS)[number];
@@ -193,13 +193,12 @@ export const MEDIA_REPORT_REASONS: readonly CruisingReportReason[] = [
 export const SUSPENSIONS = ['24h', '7d', '30d', 'permanent'] as const;
 export type CruisingSuspension = (typeof SUSPENSIONS)[number];
 
-/** Limits of the API (architecture 4.15). */
+/** Limits of the API. */
 export const LIMITS = {
   name: 80,
   city: 80,
   description: 1000,
   bestTimes: 200,
-  /** Phase 5. */
   openingHours: 200,
   tips: 500,
   review: 1000,
@@ -256,7 +255,7 @@ export const BBOX_GRID = 0.25;
 /**
  * A box grown outwards to the whole cells of a coarse grid. What the map asks the API for then
  * says nothing about where the view (or a device that "located me") is inside the box: the
- * device's position never reaches the API, not even as the centre of a request (section 4.15).
+ * device's position never reaches the API, not even as the centre of a request.
  */
 export function snapBbox(box: Bbox, step = BBOX_GRID): Bbox {
   const down = (value: number) => Math.floor(value / step) * step;
@@ -322,7 +321,7 @@ export function gridBboxAround(spots: readonly { lat: number; lng: number }[]): 
   });
 }
 
-// ---- Search, the rating filter and "active now" (phase 3) -------------------------
+// ---- Search, the rating filter and "active now" -------------------------
 
 /** What a search takes: 2 to 60 characters. */
 export const SEARCH_MIN_LENGTH = 2;
@@ -442,7 +441,7 @@ export function parseMapView(params: {
 /**
  * An address of Cruising as the browser writes it: on Cruising's own host the app's name is left
  * out (`/es/map`), anywhere else it is part of the route (`/es/cruising/map`). The proxy serves
- * both (architecture 6.3).
+ * both.
  */
 export function cruisingPath(locale: string, path: string, onHost: boolean): string {
   const rest = path === '/' ? '' : path;
@@ -530,7 +529,7 @@ export type SpotInput = {
   city: string;
   description: string;
   bestTimes?: string;
-  /** Phase 5; null clears them in an edit. */
+  /** Null clears them in an edit. */
   tags?: CruisingSpotTag[];
   openingHours?: string | null;
   tips?: string | null;
@@ -626,7 +625,7 @@ export function parseSpotForm(
   }
   if (values.bestTimes.length > LIMITS.bestTimes) errors.bestTimes = 'bestTimesLong';
   else if (values.bestTimes) data.bestTimes = values.bestTimes;
-  // Phase 5: an emptied field clears it in an edit, and is left out of a new spot.
+  // An emptied field clears it in an edit, and is left out of a new spot.
   for (const name of ['openingHours', 'tips'] as const) {
     if (!formData.has(name)) continue;
     const limit = name === 'openingHours' ? LIMITS.openingHours : LIMITS.tips;
@@ -711,7 +710,7 @@ export function summarizeReportTarget(target: unknown): ReportTargetSummary {
   };
 }
 
-// ---- Phase 2: profiles, check-ins and messages ---------------------------------------------------
+// ---- Profiles, check-ins and messages ---------------------------------------------------
 
 /** What a member is looking for (any of them, on the profile). */
 export const LOOKING_FOR = ['CHAT', 'FRIENDS', 'DATES', 'FUN', 'GROUP'] as const;
@@ -763,7 +762,7 @@ export function mergeMessages(
   );
 }
 
-/** The messages' pages. A member's profile has its own address (`profileHref`, architecture 4.2). */
+/** The messages' pages. A member's profile has its own address (`profileHref`). */
 export function conversationHref(id: string): string {
   return `/cruising/messages/${id}`;
 }
@@ -867,7 +866,7 @@ export type SpotImportResult = {
     name: string;
     city: string;
     countryCode: string;
-    /** Spots only: testing centres (phase 5) have no type. */
+    /** Spots only: testing centres have no type. */
     type?: CruisingSpotType;
   }[];
 };

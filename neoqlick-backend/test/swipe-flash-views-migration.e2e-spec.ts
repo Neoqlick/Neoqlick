@@ -58,7 +58,7 @@ describe('Flash: the migration of swipe_flash_views (e2e)', () => {
     >`SELECT column_name, data_type, is_nullable, column_default, character_maximum_length AS len
       FROM information_schema.columns WHERE table_name = 'swipe_flash_views' ORDER BY column_name`;
     expect(rows).toEqual([
-      // Added by the migration of A5 (swipe_flash_views_author_name).
+      // Added by the migration (swipe_flash_views_author_name).
       {
         column_name: 'author_name',
         data_type: 'character varying',

@@ -107,7 +107,7 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Spots given their time zone per batch when the API starts (spots from before phase 5). */
+/** Spots given their time zone per batch when the API starts (legacy spots). */
 const TIME_ZONE_BATCH = 500;
 
 export interface CruisingStatus {
@@ -119,19 +119,19 @@ export interface CruisingStatus {
   /** Entered, current terms, not suspended. */
   allowed: boolean;
   emailAlerts: boolean;
-  /** Phase 4: the verification photo was approved (the "Verified" badge). */
+  /** The verification photo was approved (the "Verified" badge). */
   verified: boolean;
-  /** Phase 4: the state of the verification, with the team's note. */
+  /** The state of the verification, with the team's note. */
   verification: VerificationState;
-  /** Phase 3 (decision 85): push alerts for favourites (default on). */
+  /** Push alerts for favourites (default on). */
   favoriteAlerts: boolean;
-  /** Phase 3: the daily email about favourites for members without push (default off). */
+  /** The daily email about favourites for members without push (default off). */
   favoriteEmails: boolean;
   /** The VAPID key browsers subscribe with; null while notifications are off. */
   pushPublicKey: string | null;
-  /** Phase 6 (decision 102): the onboarding tour was finished or skipped (false: show it). */
+  /** The onboarding tour was finished or skipped (false: show it). */
   onboardingDone: boolean;
-  /** Decision 103: the account's language, Cruising's emails and push texts (GET /cruising/me). */
+  /** the account's language, Cruising's emails and push texts (GET /cruising/me). */
   locale?: AccountLocale;
   /** Null until a nickname is set. */
   profile: {
@@ -141,13 +141,13 @@ export interface CruisingStatus {
     lookingFor: LookingFor[];
     showAge: boolean;
     verified: boolean;
-    /** Phase 5 (decision 93): the contributor badges and the counters they come from. */
+    /** The contributor badges and the counters they come from. */
     badges: ContributorBadge[];
     contributions: ContributorCounters;
   } | null;
 }
 
-/** How a list names a member: the nickname with the badge and the cover photo (decision 87). */
+/** How a list names a member: the nickname with the badge and the cover photo. */
 export interface CruisingMemberRef extends MemberBadge {
   nickname: string;
 }
@@ -186,7 +186,7 @@ export function spotSummary(spot: {
   };
 }
 
-/** A city a search found (decision 86): the map fits itself to `bbox`. */
+/** A city a search found: the map fits itself to `bbox`. */
 export interface CruisingPlaceMatch {
   countryCode: string;
   city: string;
@@ -202,7 +202,6 @@ export interface CruisingSpotPublic extends CruisingSpotSummary {
   citySlug: string;
   description: string;
   bestTimes: string | null;
-  /** Phase 5 (decision 92). */
   tags: SpotTag[];
   openingHours: string | null;
   tips: string | null;
@@ -221,7 +220,7 @@ export interface CruisingReviewView {
   mine: boolean;
   /** Null: "Member" (an author without a nickname). */
   author: CruisingReviewAuthor | null;
-  /** Phase 5 (decision 93): helpful votes, and whether I gave one. */
+  /** Helpful votes, and whether I gave one. */
   helpful: { count: number; mine: boolean };
   createdAt: string;
   updatedAt: string;
@@ -275,7 +274,7 @@ export function spotChanges(patch: SpotPatch): SpotChanges {
 }
 
 /**
- * A spot's changes with its time zone worked out again when it moves (decision 89): from the new
+ * A spot's changes with its time zone worked out again when it moves: from the new
  * coordinates, or the spot's own for the one the patch leaves alone.
  */
 export function spotChangesAt(
@@ -308,7 +307,7 @@ export function newSpotFields(input: SpotInput) {
   };
 }
 
-/** What an import answers (decision 84): `items` were created, or would be on a dry run. */
+/** What an import answers: `items` were created, or would be on a dry run. */
 export interface ImportResult {
   created: number;
   skipped: { row: number; reason: string }[];
@@ -368,12 +367,12 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
 
   onApplicationBootstrap(): void {
     if (this.config.isTest) return;
-    // The team's digest is the one of the three 18+ apps (AdultAdminService, architecture 4.16).
+    // The team's digest is the one of the three 18+ apps (AdultAdminService).
     void this.backfillTimeZones();
   }
 
   /**
-   * Gives the spots created before phase 5 their time zone (decision 89), in batches; runs when the
+   * Gives the spots created earlier their time zone, in batches; runs when the
    * API starts and finds nothing to do once they all have one. Returns how many it set.
    */
   async backfillTimeZones(): Promise<number> {
@@ -505,10 +504,10 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     now: Date,
   ): Promise<CruisingStatus> {
     const onboarded = !!profile && profile.termsVersion === this.termsVersion;
-    // A shared suspension (architecture 4.16) counts even before the person entered Cruising.
+    // A shared suspension counts even before the person entered Cruising.
     const shared = isSuspended(profile, now) ? null : await this.safety.sharedState(userId, now);
     const suspended = isSuspended(profile, now) || !!shared;
-    // The account's one verification for the three 18+ apps (decision 113).
+    // The account's one verification for the three 18+ apps.
     const verification = await this.verification.view(userId);
     const verified = verification.status === 'APPROVED';
     return {
@@ -549,7 +548,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
 
   /**
    * Records the accepted rules and consent. The age, the name and the country come from the
-   * account (architecture 5.5): 409 `ACCOUNT_INCOMPLETE` when it lacks them.
+   * account: 409 `ACCOUNT_INCOMPLETE` when it lacks them.
    */
   async onboard(userId: string, input: OnboardingInput, now = new Date()): Promise<CruisingStatus> {
     if (input.termsVersion !== this.termsVersion) {
@@ -557,10 +556,10 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     }
     const entry = await this.accounts.forEntry(userId);
     const user = await this.repository.findUser(userId);
-    // An email kept after a serious suspension can't enter (decision 120).
+    // An email kept after a serious suspension can't enter.
     if (user) await this.safety.checkEntry(user.email, now);
     await this.repository.saveOnboarding(userId, this.termsVersion, entry, now);
-    // A shared suspension in force applies here too, from the first visit (decision 114).
+    // A shared suspension in force applies here too, from the first visit.
     await this.safety.reapply(userId, now, ['CRUISING']);
     const entered = await this.repository.findProfile(userId);
     // The account's username is the Cruising name by default (owner's feedback 2026-11-17).
@@ -588,7 +587,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     }
     if (input.lookingFor !== undefined) data.lookingFor = input.lookingFor;
     if (input.showAge !== undefined) data.showAge = input.showAge;
-    // Phase 6 (decision 102): "Done" or "Skip" ends the tour; false reopens it (from /me).
+    // "Done" or "Skip" ends the tour; false reopens it (from /me).
     if (input.onboardingDone !== undefined) {
       data.onboardingDoneAt = input.onboardingDone ? (current.onboardingDoneAt ?? now) : null;
     }
@@ -639,7 +638,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
   }
 
   /**
-   * Cities and spots by text (decision 86), LIVE only, up to 8 of each: accents and case are
+   * Cities and spots by text, LIVE only, up to 8 of each: accents and case are
    * ignored, matches at the start come first. Nothing about the searcher's position is involved.
    */
   async search(
@@ -1040,7 +1039,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       reportId = report.id;
       if (mediaHidesAtOnce(input.reason)) await this.media.hide(item.id);
     } else if (input.meetupId) {
-      // Phase 5 (decision 88): someone else's meetup that is up.
+      // Someone else's meetup that is up.
       const meetup = await this.repository.findMeetupForReport(input.meetupId);
       if (
         !meetup ||
@@ -1060,7 +1059,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       reportId = report.id;
       if (hide) await this.repository.setMeetupStatus(meetup.id, 'HIDDEN');
     } else if (input.alertId) {
-      // Phase 5 (decision 91): an active alert someone else posted. The poster is kept for the
+      // An active alert someone else posted. The poster is kept for the
       // team only.
       const alert = await this.repository.findSafetyAlertForReport(input.alertId);
       if (
@@ -1082,7 +1081,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       reportId = report.id;
       if (hide) await this.repository.setSafetyAlertHidden(alert.id, true);
     } else if (input.roomMessageId) {
-      // Phase 6 (decision 100): someone else's message that is up; its text goes with the report,
+      // Someone else's message that is up; its text goes with the report,
       // since messages are deleted after 7 days.
       const message = await this.rooms.findMessage(input.roomMessageId);
       if (!message || message.userId === userId || message.hidden) {
@@ -1141,7 +1140,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     if (spot?.status === 'LIVE' && takedownHidesAtOnce(input.reason)) {
       await this.repository.updateSpot(spot.id, { status: 'HIDDEN' });
     }
-    // A photo or video: also for missing consent or a stolen image (decision 87).
+    // A photo or video: also for missing consent or a stolen image.
     if (media && mediaHidesAtOnce(input.reason)) await this.media.hide(media.id);
     this.alert('takedown', request.id);
     this.sendMail(
@@ -1198,7 +1197,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
   }
 
   /**
-   * The team adds a spot itself (decision 84): a proposal's checks, LIVE at once (PENDING when
+   * The team adds a spot itself: a proposal's checks, LIVE at once (PENDING when
    * `publish` is false) and no proposer, so nobody is emailed.
    */
   async createTeamSpot(
@@ -1223,7 +1222,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
   }
 
   /**
-   * Imports spots from a CSV or GeoJSON file (decision 84). Each row is checked like a proposal and
+   * Imports spots from a CSV or GeoJSON file. Each row is checked like a proposal and
    * skipped, with its reason, when invalid or a duplicate (same type within 100 m of a spot that
    * isn't REJECTED or REMOVED, or of an earlier row). A dry run creates nothing; the real run
    * creates the valid rows in one transaction and records one activity entry.
@@ -1537,7 +1536,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     if (report.targetType === 'MEDIA' && report.mediaId) {
       await this.media.restoreIfClear(report.mediaId);
     }
-    // Phase 5: a meetup or alert hidden by reports goes back up once none is open.
+    // A meetup or alert hidden by reports goes back up once none is open.
     if (
       report.meetup?.status === 'HIDDEN' &&
       (await this.repository.countOpenReportsOnMeetup(report.meetup.id)) === 0
@@ -1550,7 +1549,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     ) {
       await this.repository.setSafetyAlertHidden(report.safetyAlert.id, false);
     }
-    // Phase 6: a room message hidden by reports goes back up once none is open.
+    // A room message hidden by reports goes back up once none is open.
     if (
       report.roomMessage?.hidden &&
       (await this.rooms.countOpenReportsOnRoomMessage(report.roomMessage.id)) === 0
@@ -1612,7 +1611,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     }
     if (input.suspend && report.reportedId) {
       // The report's reason is the category (or the moderator's): MINOR, NON_CONSENSUAL and
-      // ILLEGAL are shared in the three 18+ apps (decision 114).
+      // ILLEGAL are shared in the three 18+ apps.
       await this.suspend(
         actor,
         report.reportedId,
@@ -1758,7 +1757,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     const profile = await this.repository.findProfile(userId);
     if (!profile) throw new NotFoundException('Not a Cruising member');
     if (isSeriousCategory(input.category)) {
-      // Shared in the three 18+ apps with the same end (decision 114): the check-in ends, the
+      // Shared in the three 18+ apps with the same end: the check-in ends, the
       // verification goes and the email names no app.
       await this.safety.suspend(
         actor,

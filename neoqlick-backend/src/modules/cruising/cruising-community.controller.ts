@@ -40,8 +40,8 @@ import {
 import { placeParamsSchema, type PlaceParams } from './cruising.schemas.js';
 
 /**
- * Cruising's phase 5 (architecture 4.15): meetups (decision 88), trips (decision 90) and safety
- * alerts (decision 91). Any signed-in account that entered; the service checks the rest.
+ * Cruising: meetups, trips and safety
+ * alerts. Any signed-in account that entered; the service checks the rest.
  */
 @ApiTags('cruising')
 @ApiBearerAuth()

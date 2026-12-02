@@ -15,7 +15,7 @@ import { apiFetch } from './client';
 import type { SwipeMessage, SwipeReportReason } from './swipe';
 
 /**
- * Swipe's social features, Flash first (architecture 6.2.1 and 10.8). Shapes mirror the API's
+ * Swipe's social features, Flash first. Shapes mirror the API's
  * Flash, notices, appeals and admin social routes. Every member call sets `forwardClientIp`: the
  * API limits per visitor, and without it every member would share the web server's address.
  */
@@ -152,7 +152,7 @@ export function openFlash(id: string) {
 
 /**
  * Fetches a Flash image (viewer token or admin file) with strict no-store, no-referrer and noindex
- * headers (architecture 10.8). Separate from `fetchSwipeImage`, which allows 5-minute caching.
+ * headers. Separate from `fetchSwipeImage`, which allows 5-minute caching.
  */
 export async function fetchFlashImage(path: string): Promise<Response> {
   const baseHeaders = {
@@ -203,7 +203,7 @@ export function unreactToFlash(id: string) {
   });
 }
 
-/** Reports a Flash I opened, with optional simultaneous block (architecture 6.2.1.8). */
+/** Reports a Flash I opened, with optional simultaneous block. */
 export function reportFlash(input: {
   flashId: string;
   reason: SwipeReportReason;
@@ -288,7 +288,7 @@ export function blockFlashViewer(flashId: string, viewerRef: string) {
   });
 }
 
-// ---- Member: Notices & Appeals (W4) ----------------------------------------------------------------
+// ---- Member: Notices & Appeals ----------------------------------------------------------------
 
 /** My DSA moderation notices, newest first. Works while suspended or on old terms; 404 without profile. */
 export async function listMyNotices(): Promise<SwipeNotice[]> {
@@ -310,7 +310,7 @@ export function submitSwipeAppeal(noticeId: string, message: string) {
   });
 }
 
-// ---- Admin: Social Switch, Flashes, Appeals & Held Cases (W3) --------------------------------------
+// ---- Admin: Social Switch, Flashes, Appeals & Held Cases --------------------------------------
 
 export type SocialStage = 'OFF' | 'TEAM' | 'INVITED' | 'EVERYONE';
 export type SocialFeature = 'FLASH' | 'NOW';

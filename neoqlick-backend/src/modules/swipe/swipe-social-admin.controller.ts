@@ -37,7 +37,7 @@ import {
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { SwipeSocialService } from './swipe-social.service.js';
 
-/** The switch of Flash and Now, who is invited and Now's cities (architecture 6.2.1.9). */
+/** The switch of Flash and Now, who is invited and Now's cities. */
 @ApiTags('admin: swipe social')
 @ApiBearerAuth()
 @Roles('ADMIN')

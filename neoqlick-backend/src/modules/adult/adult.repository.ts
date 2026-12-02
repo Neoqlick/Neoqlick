@@ -20,7 +20,7 @@ const keys = (rows: { userId: string; verificationKey: string | null }[]) =>
   new Map(rows.map((row) => [row.userId, row.verificationKey as string]));
 
 /**
- * The shared safety's own tables (architecture 4.16): the account's verification, the shared
+ * The shared safety's own tables: the account's verification, the shared
  * suspensions, the banned email hashes and the suspensions listed for review. The apps' tables are
  * reached through their repositories (`AdultAppStore`), inside `transaction`.
  */
@@ -197,7 +197,7 @@ export class AdultRepository {
     });
   }
 
-  // ---- Banned emails (decision 120) --------------------------------------------------------------
+  // ---- Banned emails --------------------------------------------------------------
 
   createBannedEmail(data: {
     emailHash: string;
@@ -227,7 +227,7 @@ export class AdultRepository {
     return count;
   }
 
-  // ---- Per-app suspensions to review (phase 1's migration) ---------------------------------------
+  // ---- Per-app suspensions to review (migration) ---------------------------------------
 
   pendingReviews() {
     return this.prisma.adultSuspensionReview.findMany({
@@ -288,7 +288,7 @@ export class AdultRepository {
     return { verification, suspensions };
   }
 
-  // ---- Phase 1's one-off task --------------------------------------------------------------------
+  // ---- One-off task --------------------------------------------------------------------
 
   /** Verifications whose photo is still in an app's own folder (moved by the one-off task). */
   verificationsWithoutPhoto() {

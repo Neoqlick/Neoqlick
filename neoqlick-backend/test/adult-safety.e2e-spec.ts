@@ -43,7 +43,7 @@ function photo(seed: number): Promise<Buffer> {
     .toBuffer();
 }
 
-describe('18+ apps: shared safety (e2e, architecture 4.16 phase 1)', () => {
+describe('18+ apps: shared safety (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let admin: Person;
@@ -188,7 +188,7 @@ describe('18+ apps: shared safety (e2e, architecture 4.16 phase 1)', () => {
     await app?.close();
   });
 
-  describe('blocks (decision 112)', () => {
+  describe('blocks', () => {
     it('a block made in any app applies in the three, with its side effects', async () => {
       const ana = await member('Ana');
       const bea = await member('Bea');
@@ -256,7 +256,7 @@ describe('18+ apps: shared safety (e2e, architecture 4.16 phase 1)', () => {
     });
   });
 
-  describe('one verification (decision 113)', () => {
+  describe('one verification', () => {
     it('approved once from Swipe, the badge shows in the three apps; the photo is kept for the team', async () => {
       const eva = await member('Eva');
       const sentPhoto = await request(server())
@@ -402,7 +402,7 @@ describe('18+ apps: shared safety (e2e, architecture 4.16 phase 1)', () => {
     });
   });
 
-  describe('serious suspensions (decision 114)', () => {
+  describe('serious suspensions', () => {
     it('MINOR, NON_CONSENSUAL and ILLEGAL apply in the three apps with the same end', async () => {
       const gus = await member('Gus', ['SWIPE', 'VIDEOCHAT']);
       await request(server())
@@ -542,7 +542,7 @@ describe('18+ apps: shared safety (e2e, architecture 4.16 phase 1)', () => {
     });
   });
 
-  describe('no coming back with a new account (decision 120)', () => {
+  describe('no coming back with a new account', () => {
     it('keeps an email hash after deleting a seriously suspended account; entry is refused', async () => {
       const gmail = `jo.e2e.${tag}@gmail.com`;
       const jo = await member('Jo', ['SWIPE']);

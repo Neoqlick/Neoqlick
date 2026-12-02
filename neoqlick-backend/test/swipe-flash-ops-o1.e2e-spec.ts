@@ -7,7 +7,7 @@ import { PasswordService } from '../src/modules/auth/password.service.js';
 import { SwipeFlashLifeService } from '../src/modules/swipe/swipe-flash-life.service.js';
 import { bootFlash, type FlashHarness, type Person } from './flash-harness.js';
 
-describe('Flash notices, appeals, suspensions, metrics, highlights & O1 held cases (A9-A13 e2e)', () => {
+describe('Flash notices, appeals, suspensions, metrics, highlights & held cases (e2e)', () => {
   let h: FlashHarness;
   let admin: Person;
   let png: Buffer;
@@ -49,7 +49,7 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & O1 held cas
       .send({ flashId: flash.id, reason: 'NON_CONSENSUAL' })
       .expect(204);
 
-    // Even with Flash OFF, member can read notices & appeal (6.2.1.9 never off)
+    // Even with Flash OFF, member can read notices & appeal (never off)
     await h.setStage('FLASH', 'OFF');
     const noticesRes = await request(h.server())
       .get('/v1/swipe/notices')
@@ -184,7 +184,7 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & O1 held cas
     expect(health.body.heldFlashes).toBeGreaterThanOrEqual(1);
   });
 
-  it('supports album highlights (Destacadas, A12) on PATCH /swipe/photos/:id and GET /swipe/people/:username', async () => {
+  it('supports album highlights (Destacadas) on PATCH /swipe/photos/:id and GET /swipe/people/:username', async () => {
     const owner = await h.member();
     const visitor = await h.member();
 
@@ -238,7 +238,7 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & O1 held cas
     expect(movedOut.body.highlight).toBe(false);
   });
 
-  it('detaches O1 SwipeHeldCase atomically on account deletion, protects file from orphan sweep, and supports admin decide/preserve', async () => {
+  it('detaches SwipeHeldCase atomically on account deletion, protects file from orphan sweep, and supports admin decide/preserve', async () => {
     admin = await h.member({ role: Role.ADMIN });
     const author = await h.member();
     const reporter = await h.member();
@@ -252,7 +252,7 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & O1 held cas
       .send({ flashId: flash.id, reason: 'MINOR' })
       .expect(204);
 
-    // Admin deletes author's account -> O1 detaches SwipeHeldCase!
+    // Admin deletes author's account -> detaches SwipeHeldCase!
     await request(h.server()).delete(`/v1/admin/users/${author.id}`).set(admin.auth).expect(204);
 
     // Flash row cascaded away, but SwipeHeldCase exists with the file key
@@ -294,7 +294,7 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & O1 held cas
       .expect(404);
   });
 
-  it('nulls reporterId on Flash reports when reporter deletes their account (O12) and detaches O1 via DELETE /auth/me', async () => {
+  it('nulls reporterId on Flash reports when reporter deletes their account and detaches held cases via DELETE /auth/me', async () => {
     const author = await h.member();
     const reporter = await h.member();
     const passwordHash = await h.app.get(PasswordService).hash('Password123!');
@@ -324,7 +324,7 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & O1 held cas
     expect(remainingReport.reporterId).toBeNull();
     expect(await h.prisma.swipeHeldCase.count({ where: { flashRef: flash.ref } })).toBe(0);
 
-    // Now author deletes their own account via DELETE /auth/me -> O1 detaches SwipeHeldCase!
+    // Now author deletes their own account via DELETE /auth/me -> detaches SwipeHeldCase!
     await request(h.server())
       .delete('/v1/auth/me')
       .set(author.auth)

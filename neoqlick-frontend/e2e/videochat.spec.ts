@@ -105,7 +105,7 @@ test('two people meet in the video chat, talk and move on', async ({
       await person(browser, base, users[1]!),
     ];
 
-    // The old address leads to My profile (307), whose card shows the account's username (set at
+    // The old address leads to My profile (HTTP 307), whose card shows the account's username (set at
     // sign-up), not a real name: it is what Ben sees.
     await ana.goto('/es/settings');
     await expect(ana).toHaveURL(new RegExp('/es/me$'));

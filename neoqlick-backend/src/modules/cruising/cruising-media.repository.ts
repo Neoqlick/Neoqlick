@@ -26,11 +26,11 @@ const ownerSelect = {
       suspendedUntil: true,
     },
   },
-  // The account's verification gives the badge in the three 18+ apps (architecture 4.16).
+  // The account's verification gives the badge in the three 18+ apps.
   adultVerification: { select: { status: true } },
 } as const;
 
-/** What a list shows next to a member's nickname: the badge and the cover photo (decision 87). */
+/** What a list shows next to a member's nickname: the badge and the cover photo. */
 export interface MemberBadge {
   verified: boolean;
   /** The member's cover photo; null when they have none or are suspended. */
@@ -39,14 +39,14 @@ export interface MemberBadge {
 
 export type AdminMediaQueue = 'new' | 'hidden' | 'all';
 
-/** Cruising's photos, videos, verification photos and blocked hashes (architecture 4.15, phase 4). */
+/** Cruising's photos, videos, verification photos and blocked hashes. */
 @Injectable()
 export class CruisingMediaRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   // ---- A member's media --------------------------------------------------------------------------
 
-  /** The active items of one album (each album has its own limits, decision 99). */
+  /** The active items of one album (each album has its own limits). */
   async countActive(
     ownerId: string,
     album: CruisingMediaAlbum = 'PUBLIC',
@@ -217,7 +217,7 @@ export class CruisingMediaRepository {
     );
   }
 
-  // ---- Private album grants (phase 6, decision 99) -----------------------------------------------
+  // ---- Private album grants -----------------------------------------------
 
   async isGranted(ownerId: string, granteeId: string): Promise<boolean> {
     return (await this.prisma.cruisingAlbumGrant.count({ where: { ownerId, granteeId } })) > 0;
@@ -226,7 +226,7 @@ export class CruisingMediaRepository {
   /**
    * Shares the owner's private album; true when it is new (not shared already), null when the two
    * are blocked or have no conversation any more. Under the pair's lock, so a grant never outlives
-   * a block (architecture 7).
+   * a block.
    */
   async grant(ownerId: string, granteeId: string, now: Date): Promise<boolean | null> {
     return this.prisma.$transaction(async (tx) => {

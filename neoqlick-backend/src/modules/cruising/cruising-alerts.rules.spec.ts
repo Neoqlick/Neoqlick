@@ -27,7 +27,7 @@ const many = (at: number): RecentAlert[] =>
     createdAt: ago(at + i * 60_000),
   }));
 
-describe('alertChannel (decision 85)', () => {
+describe('alertChannel', () => {
   it('pushes to a member with a device and favourite alerts on', () => {
     expect(alertChannel(push, 'a', [], NOW)).toBe('PUSH');
     expect(alertChannel({ ...push, favoriteAlerts: false }, 'a', [], NOW)).toBeNull();

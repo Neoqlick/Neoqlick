@@ -65,14 +65,14 @@ const EMPTY_SETTLED: FlashCaseSettled = {
   blockedHash: null,
 };
 
-/** Locks accounts in id order (step 2) and owner's SwipeProfile FOR UPDATE (step 3). */
+/** Locks accounts in id order and owner's SwipeProfile FOR UPDATE. */
 async function lockOwner(tx: Db, ownerId: string, other?: string | null): Promise<boolean> {
   if (!(await lockAccounts(tx, ownerId, other ?? ownerId))) return false;
   await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${ownerId}::uuid FOR UPDATE`;
   return true;
 }
 
-/** Locks a single Flash row FOR UPDATE (step 4). */
+/** Locks a single Flash row FOR UPDATE. */
 async function lockFlash(tx: Db, flashId: string): Promise<SwipeFlash | null> {
   const rows = await tx.$queryRaw<
     { id: string }[]
@@ -82,8 +82,8 @@ async function lockFlash(tx: Db, flashId: string): Promise<SwipeFlash | null> {
 }
 
 /**
- * Locks all of an owner's Flashes in ascending id order (step 4) and optionally all of their
- * photos in ascending id order (step 4b) BEFORE any step 5 write, strictly obeying 6.2.1.5.
+ * Locks all of an owner's Flashes in ascending id order and optionally all of their
+ * photos in ascending id order BEFORE any step 5 write, strictly obeying.
  */
 async function lockOwnerGroup(
   tx: Db,
@@ -241,7 +241,7 @@ async function hideLockedCopies(
 
 /**
  * Restores already-locked copies of `flash` (Flashes and photos) that were hidden by a group case
- * and have no other case holding them (6.2.1.2: the one rule of hiding and coming back).
+ * and have no other case holding them (the one rule of hiding and coming back).
  */
 async function restoreLockedCopies(
   tx: Db,
@@ -305,7 +305,7 @@ async function seriousCaseReason(tx: Db, flashId: string): Promise<SwipeReportRe
 }
 
 /**
- * Removes a Flash inside an already-locked group transaction (6.2.1.2 & 6.2.1.8).
+ * Removes a Flash inside an already-locked group transaction.
  * Serious reasons keep the file privately for 30 days; non-serious clear `storageKey` at once.
  */
 async function applyFlashRemoval(
@@ -379,11 +379,11 @@ export class SwipeFlashModRepository {
     return this.prisma.swipeFlash.findUnique({ where: { ref } });
   }
 
-  // ---- Member report & anonymous takedown (A7) ---------------------------------------------------
+  // ---- Member report & anonymous takedown ---------------------------------------------------
 
   /**
    * Member reports a Flash (`POST /swipe/reports { flashId }`):
-   * Locks strictly in 6.2.1.5 order (pair -> accounts -> owner profile -> owner Flashes & photos
+   * Locks strictly in lock order (pair -> accounts -> owner profile -> owner Flashes & photos
    * by id -> view FOR UPDATE -> report), enforces expiry on both LIVE and HIDDEN Flashes, verifies
    * `servedAt`, marks `reportedAt`, creates the report, and applies the abuse rule.
    */
@@ -474,8 +474,8 @@ export class SwipeFlashModRepository {
 
   /**
    * Anonymous takedown referencing a Flash (`POST /swipe/takedown`):
-   * Locks strictly in 6.2.1.5 order (accounts -> profile -> Flashes & photos -> takedown), hides
-   * LIVE Flashes per O3 & abuse rule, moves EXPIRED Flashes with a file to HELD, and clears any
+   * Locks strictly in lock order (accounts -> profile -> Flashes & photos -> takedown), hides
+   * LIVE Flashes & abuse rule, moves EXPIRED Flashes with a file to HELD, and clears any
    * 30-day term on an already-HELD Flash.
    */
   async createFlashTakedown(
@@ -545,11 +545,11 @@ export class SwipeFlashModRepository {
     });
   }
 
-  // ---- Settling Flash reports and takedowns (A8) -------------------------------------------------
+  // ---- Settling Flash reports and takedowns -------------------------------------------------
 
   /**
    * Decides an open report about a Flash (`DISMISSED` or `ACTIONED`) inside one transaction in
-   * strict 6.2.1.5 lock order (pair -> accounts -> profile -> Flashes & photos -> report).
+   * strict lock order (pair -> accounts -> profile -> Flashes & photos -> report).
    */
   async decideFlashReport(
     report: {
@@ -652,7 +652,7 @@ export class SwipeFlashModRepository {
         }
       } else {
         // ACTIONED without removing: a HIDDEN Flash is held by the team (no later dismiss auto-restores);
-        // a HELD Flash with no remaining open cases resets its 30-day term from this decision (6.2.1.2).
+        // a HELD Flash with no remaining open cases resets its 30-day term from this decision.
         if (flash.status === 'HIDDEN') {
           await tx.swipeFlash.update({
             where: { id: flash.id },
@@ -679,7 +679,7 @@ export class SwipeFlashModRepository {
     });
   }
 
-  /** Decides an open takedown about a Flash (`REMOVED` or `CLOSED`) in strict 6.2.1.5 lock order. */
+  /** Decides an open takedown about a Flash (`REMOVED` or `CLOSED`) in strict lock order. */
   async decideFlashTakedown(
     request: { id: string; flashId: string; reason: SwipeReportReason },
     remove: boolean,
@@ -786,7 +786,7 @@ export class SwipeFlashModRepository {
     });
   }
 
-  // ---- Admin Flash queues & direct actions (A8) --------------------------------------------------
+  // ---- Admin Flash queues & direct actions --------------------------------------------------
 
   listAdminFlashes(status: 'new' | 'hidden' | 'held', now: Date) {
     const where: Prisma.SwipeFlashWhereInput =
@@ -1024,7 +1024,7 @@ export class SwipeFlashModRepository {
 
   /**
    * Opens a `SwipeReport` against the target author of a takedown (`reporterId = null`) in one
-   * transaction under 6.2.1.5 locks (`lockOwner` -> `lockFlash` / `lockPhoto`), holding an
+   * transaction under the standard locks (`lockOwner` -> `lockFlash` / `lockPhoto`), holding an
    * `EXPIRED` Flash whose file is still on disk and clearing any 30-day term on a `HELD` Flash.
    */
   async openCaseFromTakedown(
@@ -1142,14 +1142,14 @@ export class SwipeFlashModRepository {
     return map;
   }
 
-  // ---- 90-day auto-expiry of undecided non-serious HELD Flash reports (A8, O8) -------------------
+  // ---- 90-day auto-expiry of undecided non-serious HELD Flash reports -------------------
 
   /**
    * Finds HELD Flashes (not preserved) that ended more than 90 days ago and have open non-serious
    * reports, marks those reports EXPIRED, and releases the Flash if no open case remains.
-   * Uses `FOR SHARE` on `swipe_profiles` and `FOR UPDATE SKIP LOCKED` on `swipe_flashes` (6.2.1.5
-   * job lock order) and isolates per-candidate errors so committed `removeKeys` are never lost.
-   * MINOR, NON_CONSENSUAL and ILLEGAL reports are NEVER auto-closed (O8).
+   * Uses `FOR SHARE` on `swipe_profiles` and `FOR UPDATE SKIP LOCKED` on `swipe_flashes` (job lock
+   * order) and isolates per-candidate errors so committed `removeKeys` are never lost.
+   * MINOR, NON_CONSENSUAL and ILLEGAL reports are NEVER auto-closed.
    */
   async expireOldNonSeriousHeldReports(
     now: Date,

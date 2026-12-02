@@ -1,5 +1,5 @@
 /**
- * Cruising's phase 5 on the website (architecture 4.15): meetups, trips
+ * Cruising on the website: meetups, trips
  * and safety alerts. Pure helpers, shared by the pages, the actions and the tests.
  */
 import { cruisingPath, REVIEW_REPORT_REASONS, type CruisingReportReason } from '@/lib/cruising';

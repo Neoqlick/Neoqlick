@@ -30,7 +30,7 @@ export interface AlsoReported {
 }
 
 /**
- * What only the team sees across the three 18+ apps (architecture 4.16): a person's history in
+ * What only the team sees across the three 18+ apps: a person's history in
  * the three, the "also reported in" mark of the report lists, and the one team digest.
  */
 @Injectable()
@@ -136,7 +136,7 @@ export class AdultAdminService implements OnApplicationBootstrap, OnApplicationS
             })),
           }
         : null,
-      // Phase 4 (linked profiles).
+      //  (linked profiles).
       link: null,
     };
   }

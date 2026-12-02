@@ -23,7 +23,7 @@ const NOW = new Date('2026-11-16T12:00:00Z');
 const minutes = (n: number) => new Date(NOW.getTime() + n * 60 * 1000);
 const hours = (n: number) => minutes(n * 60);
 
-describe('meetup times (decision 88)', () => {
+describe('meetup times', () => {
   it('starts between 30 minutes and 30 days ahead', () => {
     expect(meetupTimeProblem(minutes(29), 2, NOW)).toBe('too-soon');
     expect(meetupTimeProblem(minutes(30), 2, NOW)).toBeNull();
@@ -67,7 +67,7 @@ describe('meetup times (decision 88)', () => {
   });
 });
 
-describe('trip dates (decision 90)', () => {
+describe('trip dates', () => {
   const today = utcDay(NOW);
 
   it('works in whole UTC days', () => {
@@ -100,7 +100,7 @@ describe('trip dates (decision 90)', () => {
   });
 });
 
-describe('safety alerts (decision 91)', () => {
+describe('safety alerts', () => {
   it('lasts 6 hours, a closed place 7 days', () => {
     expect(safetyExpiry('POLICE', NOW)).toEqual(hours(6));
     expect(safetyExpiry('CLOSED', NOW)).toEqual(hours(7 * 24));
@@ -136,7 +136,7 @@ describe('safety alerts (decision 91)', () => {
   });
 });
 
-describe('phase 5 notifications and reports', () => {
+describe('community notifications and reports', () => {
   it('names neither the spot nor a person', () => {
     expect(pushPayload('meetup', 'en')).toEqual({
       title: 'Cruising',

@@ -1,5 +1,5 @@
 #!/bin/sh
-# One-time server setup of Neoqlick on the OVH VPS (architecture 4.19). Run it as root, by the owner:
+# One-time server setup of Neoqlick on the OVH VPS. Run it as root, by the owner:
 #
 #   sudo sh setup-server.sh --deploy-pubkey-file ~/nq_deploy.pub     # the key made for GitHub Actions
 #   sudo sh setup-server.sh --dry-run                                # reports what it would do; changes nothing

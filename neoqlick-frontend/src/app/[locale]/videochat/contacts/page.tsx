@@ -21,7 +21,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 type PageProps = { params: Promise<{ locale: string }> };
 
-/** Mutual contacts: who is here now, call them, remove them (architecture 4.7). */
+/** Mutual contacts: who is here now, call them, remove them. */
 export default async function VideochatContactsPage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   await requireUser(locale, `/${locale}/videochat/contacts`);

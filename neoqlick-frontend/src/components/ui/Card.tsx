@@ -7,7 +7,7 @@ type CardProps = {
   children: ReactNode;
   bordered?: boolean;
   compact?: boolean;
-  /** The whole card opens its `CardLink` (architecture 6.6): border, hover and focus ring. */
+  /** The whole card opens its `CardLink`: border, hover and focus ring. */
   interactive?: boolean;
   tone?: 'white' | 'blush';
   className?: string;

@@ -5,7 +5,7 @@ import { ADULT_APPS, SERIOUS_CATEGORIES, SUSPENSION_CATEGORIES } from './adult.r
 export const adultAppSchema = z.enum(ADULT_APPS);
 export type AdultAppInput = z.infer<typeof adultAppSchema>;
 
-/** Any category a moderator can give a suspension (decision 114). */
+/** Any category a moderator can give a suspension. */
 export const suspensionCategorySchema = z.enum(SUSPENSION_CATEGORIES);
 
 /** `?app=`: the app asking (names and the verification's source app). */

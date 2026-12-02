@@ -1,4 +1,4 @@
-# Neoqlick's account host (architecture 4.18, 6.5): the website serves every address, without the
+# Neoqlick's account host: the website serves every address, without the
 # apps' /ws. Rendered by deploy/setup-nginx.sh. HTTP only on purpose: `certbot --nginx` adds the
 # TLS listener and the redirect. Installed as /etc/nginx/sites-available/account.neoqlick.com.conf.
 

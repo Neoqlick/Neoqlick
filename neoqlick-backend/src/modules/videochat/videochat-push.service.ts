@@ -95,7 +95,7 @@ export function pickRecipients(waiter: Waiter, candidates: PushCandidate[], max:
   return picked;
 }
 
-/** "Someone is waiting" Web Push notifications (architecture 4.7). Off without VAPID keys. */
+/** "Someone is waiting" Web Push notifications. Off without VAPID keys. */
 @Injectable()
 export class VideochatPushService {
   private readonly logger = new Logger(VideochatPushService.name);

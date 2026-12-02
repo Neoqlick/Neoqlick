@@ -4,7 +4,7 @@ import type { AppMenuItem } from '@/lib/app-menus';
 import styles from './SwipeTabBar.module.css';
 
 /**
- * Swipe's bottom bar under 64rem (architecture 6.2.1.13 and 10.8): plain links in a labelled
+ * Swipe's bottom bar under 64rem: plain links in a labelled
  * `<nav>`, never prefetched, the current page marked with `aria-current`. From 64rem the header
  * shows the same links. It is drawn only while a social feature is on (see `swipeMenu`).
  */

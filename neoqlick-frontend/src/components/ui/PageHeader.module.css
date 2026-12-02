@@ -1,4 +1,4 @@
-/* The page header (architecture 6.6): title outside cards, 24 px (32 from 48 rem) to the content. */
+/* The page header: title outside cards, 24 px (32 from 48 rem) to the content. */
 
 .header {
   display: flex;
@@ -119,7 +119,7 @@
   gap: var(--space-3);
 }
 
-/* Under 30 rem the actions stack at full width (architecture 6.6). */
+/* Under 30 rem the actions stack at full width. */
 @media (max-width: 30rem) {
   .actions {
     flex: 1 1 100%;

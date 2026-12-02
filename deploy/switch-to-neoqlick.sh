@@ -1,5 +1,5 @@
 #!/bin/sh
-# Routes Neoqlick's hosts to THIS stack (architecture 4.19). Run it ONCE, from /srv/neoqlick, after
+# Routes Neoqlick's hosts to THIS stack. Run it ONCE, from /srv/neoqlick, after
 # deploy/setup-server.sh, deploy/rotate-secrets.sh (on a server that had an older .env) and the first
 # deploy (deploy/README.md, "Switch the hosts"):
 #

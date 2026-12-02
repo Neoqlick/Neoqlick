@@ -97,7 +97,7 @@ function visitorBase(request: NextRequest): string {
 }
 
 export default async function proxy(request: NextRequest) {
-  // The Content Security Policy needs a fresh nonce per response (architecture 6.4); `next dev`
+  // The Content Security Policy needs a fresh nonce per response; `next dev`
   // runs without one (it needs eval and its own socket).
   if (process.env.NODE_ENV !== 'production') return route(request);
   const nonce = makeNonce();
@@ -243,7 +243,7 @@ async function route(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  // A member's profile is at `<app host>/<username>` (architecture 4.2).
+  // A member's profile is at `<app host>/<username>`.
   const profile: ProfileRoute =
     kind === 'app' ? routeProfile(webappForHost(host), pathname, navigation) : { action: 'pass' };
   if (profile.action === 'redirect' || profile.action === 'language') {

@@ -1,4 +1,4 @@
-/** Envelope for every paginated list (architecture section 5). */
+/** Envelope for every paginated list. */
 export interface Paginated<T> {
   items: T[];
   page: number;

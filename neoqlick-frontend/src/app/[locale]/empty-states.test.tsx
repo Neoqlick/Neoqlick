@@ -49,7 +49,7 @@ type Page = (props: never) => Promise<React.ReactElement>;
 const params = { params: Promise.resolve({ locale: 'es' }), searchParams: Promise.resolve({}) };
 const render = async (page: unknown) => renderToStaticMarkup(await (page as Page)(params as never));
 
-/** Each empty list says what to do next with one button (architecture 10.5.1, point 5). */
+/** Each empty list says what to do next with one button. */
 describe('empty lists of the signed-in screens', () => {
   it.each([
     ['Cruising messages', CruisingMessagesPage, 'emptyTitle', '/cruising/map'],

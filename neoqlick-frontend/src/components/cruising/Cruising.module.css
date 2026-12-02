@@ -1,4 +1,4 @@
-/* Cruising: the map, spot pages, reviews and lists. Brand tokens only (architecture 7). */
+/* Cruising: the map, spot pages, reviews and lists. Brand tokens only. */
 
 .srOnly {
   position: absolute;
@@ -555,7 +555,7 @@ button.marker {
   margin-top: var(--space-3);
 }
 
-/* Phase 2: profiles, presence and messages */
+/* Profiles, presence and messages */
 
 .tags {
   display: flex;
@@ -790,7 +790,7 @@ button.marker {
   }
 }
 
-/* Search, the rating filter and "active now" (phase 3) */
+/* Search, the rating filter and "active now" */
 
 .search {
   position: relative;
@@ -1019,7 +1019,7 @@ button.marker {
   color: var(--link-strong);
 }
 
-/* Phase 5: tags, busiest hours, helpful reviews and contributor badges */
+/* Tags, busiest hours, helpful reviews and contributor badges */
 
 .tagFilter {
   font-size: var(--text-sm);
@@ -1179,7 +1179,7 @@ button.marker {
   font-size: 0.7rem;
 }
 
-/* ---- Phase 6: the notification bell, winks and visits ---- */
+/* ---- The notification bell, winks and visits ---- */
 
 .bell {
   position: relative;

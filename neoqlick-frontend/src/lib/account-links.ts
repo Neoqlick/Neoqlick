@@ -6,7 +6,7 @@ import { accountHref } from './account-host';
 export const ssoEnabled = env.ACCOUNT_SSO === 'true';
 
 /**
- * A page of the account site (architecture 6.5), absolute on the account host next to SITE_URL:
+ * A page of the account site, absolute on the account host next to SITE_URL:
  * `accountUrl('es', '/security')` → `https://account.neoqlick.com/es/security`. Without single
  * sign-on, the same page under `/{locale}/account` on this host.
  */

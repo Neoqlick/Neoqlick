@@ -24,7 +24,7 @@ const KIND_TO_EMAIL: Record<SwipeModerationNoticeKind, ModerationEmailKind> = {
 
 /**
  * Moderation notices (statements of reasons), decision emails (always sent regardless of
- * suspension or `emailAlerts`), and member appeals (architecture 6.2.1.8).
+ * suspension or `emailAlerts`), and member appeals.
  */
 @Injectable()
 export class SwipeNoticesService {
@@ -37,7 +37,7 @@ export class SwipeNoticesService {
     private readonly config: AppConfigService,
   ) {}
 
-  /** Sends a decision email regardless of suspension or `emailAlerts` (6.2.1.8). */
+  /** Sends a decision email regardless of suspension or `emailAlerts`. */
   async notifyDecision(
     userId: string,
     kind: ModerationEmailKind,

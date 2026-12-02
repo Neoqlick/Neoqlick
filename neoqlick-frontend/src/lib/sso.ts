@@ -1,5 +1,5 @@
 /**
- * Single sign-on between the account host and the apps' hosts (architecture 4.3):
+ * Single sign-on between the account host and the apps' hosts:
  * an authorization-code flow with PKCE, internal to the platform. Pure functions over Web Crypto,
  * so the proxy (no `server-only`) and the route handlers share them and unit tests run them.
  *

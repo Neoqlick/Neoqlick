@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 /**
- * Landing page of Neoqlick safety alerts' links (architecture 4.15): someone named
+ * Landing page of Neoqlick safety alerts' links: someone named
  * as a trusted contact accepts or refuses, or stops the alerts. No session: the token is the
  * proof. It speaks of "Neoqlick safety alerts" only, like the emails.
  */

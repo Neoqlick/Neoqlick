@@ -87,7 +87,7 @@ const input: SpotInput = {
   description: 'A cove.',
 };
 
-/** What the account gives an app at entry (architecture 5.5). */
+/** What the account gives an app at entry. */
 const ENTRY = { username: 'pier_fan', birthYear: 1990, gender: null, country: null };
 
 function build() {
@@ -209,7 +209,7 @@ function build() {
     countOpenReportsOnRoomMessage: vi.fn().mockResolvedValue(0),
     closeOpenReportsOnRoomMessage: vi.fn().mockResolvedValue(undefined),
   };
-  // The shared safety of the 18+ apps (architecture 4.16).
+  // The shared safety of the 18+ apps.
   const safety = {
     sharedState: vi.fn().mockResolvedValue(null),
     checkEntry: vi.fn().mockResolvedValue(undefined),
@@ -354,7 +354,7 @@ describe('CruisingService', () => {
         expect(status.profile?.nickname).toBe('pier_fan');
       });
 
-      it('asks for a name when another member has it or holds it (decision 83)', async () => {
+      it('asks for a name when another member has it or holds it', async () => {
         t.repo.accountName.mockResolvedValue({ username: 'pier_fan', role: 'CLIENT' });
         t.repo.findProfileByNickname.mockResolvedValueOnce(profile({ userId: OTHER }));
         expect((await enter()).profile).toBeNull();
@@ -432,7 +432,7 @@ describe('CruisingService', () => {
       expect(t.repo.updateProfile).toHaveBeenCalledWith(ME, { emailAlerts: false });
     });
 
-    it('ends the onboarding tour once, and reopens it (decision 102)', async () => {
+    it('ends the onboarding tour once, and reopens it', async () => {
       t.repo.findProfile.mockResolvedValue(profile());
       expect((await t.service.status(ME, NOW)).onboardingDone).toBe(false);
       const done = await t.service.updateProfile(ME, { onboardingDone: true }, NOW);
@@ -560,7 +560,7 @@ describe('CruisingService', () => {
   });
 
   describe('public pages', () => {
-    it('shows the structured information of a spot (decision 92)', async () => {
+    it('shows the structured information of a spot', async () => {
       t.repo.findSpotBySlug.mockResolvedValue(
         spotRow({ tags: ['NUDIST'], openingHours: 'Summer', tips: 'Go left' }),
       );
@@ -585,7 +585,7 @@ describe('CruisingService', () => {
       );
     });
 
-    it('gives the spots from before phase 5 their time zone, in batches', async () => {
+    it('gives the spots created earlier their time zone, in batches', async () => {
       t.repo.spotsWithoutTimeZone.mockResolvedValueOnce([
         { id: 'a', lat: '40.4', lng: '-3.7' },
         { id: 'b', lat: '28.1', lng: '-15.4' },
@@ -626,13 +626,13 @@ describe('CruisingService', () => {
           tags: [],
           openingHours: null,
           tips: null,
-          // The busiest hours count in the spot's local time (decision 89).
+          // The busiest hours count in the spot's local time.
           timeZone: 'Europe/Madrid',
         }),
       );
     });
 
-    it('keeps its tags, opening hours and tips (decision 92)', async () => {
+    it('keeps its tags, opening hours and tips', async () => {
       await t.service.proposeSpot(
         ME,
         { ...input, tags: ['NUDIST', 'PARKING'], openingHours: ' Summer ', tips: '' },
@@ -1211,7 +1211,7 @@ describe('CruisingService', () => {
       expect(t.repo.updateSpot).toHaveBeenCalledWith(SPOT, { name: 'Fixed', tags: ['LIT'] });
     });
 
-    it('works the time zone out again when a spot moves (decision 89)', async () => {
+    it('works the time zone out again when a spot moves', async () => {
       // Only the latitude changes: the spot's own longitude completes the point.
       await t.service.correctSpot(admin, SPOT, { lat: 28.1000049, lng: -15.4 });
       expect(t.repo.updateSpot).toHaveBeenCalledWith(SPOT, {
@@ -1287,7 +1287,7 @@ describe('CruisingService', () => {
         SPOT,
         expect.objectContaining({ status: 'REMOVED', rejectReason: 'Minors involved' }),
       );
-      // A MINOR report: the suspension is shared in the three 18+ apps (decision 114).
+      // A MINOR report: the suspension is shared in the three 18+ apps.
       expect(t.safety.suspend).toHaveBeenCalledWith(
         admin,
         OTHER,
@@ -1389,7 +1389,7 @@ describe('CruisingService', () => {
       expect(t.sent[0]?.text).toContain('Spam');
     });
 
-    it('shares a MINOR, NON_CONSENSUAL or ILLEGAL one in the three 18+ apps (114)', async () => {
+    it('shares a MINOR, NON_CONSENSUAL or ILLEGAL one in the three 18+ apps', async () => {
       await t.service.suspend(
         admin,
         OTHER,
@@ -1450,7 +1450,7 @@ describe('CruisingService', () => {
     });
   });
 
-  describe('the profile (phase 2)', () => {
+  describe('the profile', () => {
     const everything = {
       bio: 'Quiet evenings',
       country: 'ES' as const,
@@ -1501,7 +1501,7 @@ describe('CruisingService', () => {
     });
   });
 
-  describe('reviews and blocks (phase 2)', () => {
+  describe('reviews and blocks', () => {
     it('leave out the reviews of people blocked either way and name the authors', async () => {
       t.repo.hiddenIds.mockResolvedValue([OTHER]);
       t.repo.reviewsOfSpot.mockResolvedValue({
@@ -1539,7 +1539,7 @@ describe('CruisingService', () => {
         { nickname: 'pier_fan', verified: false, coverId: null, badges: ['GUIDE', 'LOCAL'] },
         null,
       ]);
-      // Helpful votes (decision 93): how many, and whether I gave one.
+      // Helpful votes: how many, and whether I gave one.
       expect(page.items.map((item) => item.helpful)).toEqual([
         { count: 3, mine: false },
         { count: 0, mine: true },
@@ -1560,7 +1560,7 @@ describe('CruisingService', () => {
     });
   });
 
-  describe('reports on room messages (phase 6, decision 100)', () => {
+  describe('reports on room messages', () => {
     it('saves the text with the report and hides it at once for HARASSMENT', async () => {
       t.rooms.findMessage.mockResolvedValue(message());
       await t.service.report(ME, { roomMessageId: 'room-msg', reason: 'HARASSMENT' }, NOW);
@@ -1610,7 +1610,7 @@ describe('CruisingService', () => {
     });
   });
 
-  describe('reports on profiles and conversations (phase 2)', () => {
+  describe('reports on profiles and conversations', () => {
     const CONVERSATION = '55555555-5555-4555-8555-555555555555';
     const conversation = { id: CONVERSATION, userAId: ME, userBId: OTHER };
 
@@ -1755,7 +1755,7 @@ describe('CruisingService', () => {
     });
   });
 
-  describe('suspensions (phase 2)', () => {
+  describe('suspensions', () => {
     it('end the check-in of the person suspended', async () => {
       await t.service.suspend(admin, OTHER, { duration: '30d', category: 'HARASSMENT' }, NOW);
       expect(t.repo.endCheckIns).toHaveBeenCalledWith(OTHER, NOW);

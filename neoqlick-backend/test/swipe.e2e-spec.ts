@@ -53,7 +53,7 @@ describe('Swipe (e2e)', () => {
 
   const server = () => app.getHttpServer();
 
-  /** A complete account: the apps read the name and the age from it (architecture 5.5). */
+  /** A complete account: the apps read the name and the age from it. */
   async function person(
     name: string,
     role: Role = Role.CLIENT,
@@ -107,7 +107,7 @@ describe('Swipe (e2e)', () => {
       .expect(204);
   }
 
-  /** Uploads a photo: it is live at once, nobody approves it (decision 37); returns its id and reference. */
+  /** Uploads a photo: it is live at once, nobody approves it; returns its id and reference. */
   async function livePhoto(who: Person, seed: number): Promise<{ id: string; ref: string }> {
     const res = await upload(who, '/v1/swipe/photos', seed, 201);
     expect(res.body.status).toBe('LIVE');
@@ -193,7 +193,7 @@ describe('Swipe (e2e)', () => {
     });
     expect(old.status).toBe(409);
     const ok = await onboard(carla).expect(200);
-    // No verification is needed to upload: an account with a name can (decision 37).
+    // No verification is needed to upload: an account with a name can.
     expect(ok.body).toMatchObject({ onboarded: true, allowed: true, canUpload: true });
     expect(ok.body.verification.status).toBe('NONE');
     // The profile starts from the account: its name and its year.
@@ -201,7 +201,7 @@ describe('Swipe (e2e)', () => {
   });
 
   it('lets anybody who entered upload, live at once, and re-encodes without metadata', async () => {
-    // Carla has not sent a verification photo: it is no reason (decision 37).
+    // Carla has not sent a verification photo: it is no reason.
     const first = await upload(carla, '/v1/swipe/photos', 9, 201);
     expect(first.body).toMatchObject({ status: 'LIVE', likes: 0 });
     await request(server()).delete(`/v1/swipe/photos/${first.body.id}`).set(carla.auth).expect(204);
@@ -454,7 +454,7 @@ describe('Swipe (e2e)', () => {
       .expect(200);
   });
 
-  describe('a hidden photo comes back LIVE (architecture 6.2, decision 37)', () => {
+  describe('a hidden photo comes back LIVE', () => {
     let gina: Person;
     let dani: Person;
     /** A photo nobody has looked at, and nobody will: it is live as soon as it is uploaded. */
@@ -492,7 +492,7 @@ describe('Swipe (e2e)', () => {
     it('publishing a hidden photo is the team putting it back, and it mails nobody about a photo going live', async () => {
       const photo = await freshPhoto(23);
       await removalRequest(photo.ref);
-      // While the request is open the team cannot publish it (architecture 6.2): 409.
+      // While the request is open the team cannot publish it: 409.
       await request(server())
         .post(`/v1/admin/swipe/photos/${photo.id}/approve`)
         .set(admin.auth)
@@ -629,7 +629,7 @@ describe('Swipe (e2e)', () => {
     await onboard(fran).expect(200);
     await uploader(eva, 'WOMAN', 11);
     await uploader(fran, 'MAN', 12);
-    // One verification for the three 18+ apps: the email names none of them (architecture 4.16).
+    // One verification for the three 18+ apps: the email names none of them.
     expect(sent.map((mail) => mail.subject)).toContain("You are verified in Neoqlick's 18+ apps");
 
     // The profile keeps the sentence, the country and the filters; the year comes from entry.
@@ -688,7 +688,7 @@ describe('Swipe (e2e)', () => {
     sent.length = 0;
     const evaPhoto = await livePhoto(eva, 13);
     const franPhoto = await livePhoto(fran, 14);
-    // Nobody approves a photo, so no mail says it went live (decision 37).
+    // Nobody approves a photo, so no mail says it went live.
     expect(liveMails()).toBe(0);
 
     // Eva is 31: outside Fran's 18–30.

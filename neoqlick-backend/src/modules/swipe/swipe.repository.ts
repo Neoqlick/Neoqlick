@@ -50,7 +50,7 @@ export function notSuspended(now: Date): Prisma.SwipeProfileWhereInput {
   return { OR: [{ suspendedAt: null }, { suspendedUntil: { lte: now } }] };
 }
 
-/** The account's verification (architecture 4.16): APPROVED shows the badge. */
+/** The account's verification: APPROVED shows the badge. */
 type Verified = { adultVerification: { status: AdultVerificationStatus } | null };
 
 export type MatchWithPeople = SwipeMatch & {
@@ -82,7 +82,7 @@ const cardProfileSelect = {
 /** No account has this id: the queries of a lookup that found nobody still run, on this. */
 const NO_ACCOUNT = '00000000-0000-0000-0000-000000000000';
 
-/** Whether the account's verification photo is kept: the panel shows it next to a case (6.2). */
+/** Whether the account's verification photo is kept: the panel shows it next to a case. */
 const keptVerification = {
   adultVerification: { select: { photoKey: true } },
 } as const;
@@ -123,7 +123,7 @@ export class SwipeRepository implements AdultAppStore {
   }
 
   /**
-   * One section of the profile (`PATCH`, 6.2) in one transaction, in the order of 6.2.1.5: the
+   * One section of the profile (`PATCH`) in one transaction, in the standard lock order: the
    * person's account row (`FOR NO KEY UPDATE`: the strength Now's lock needs, taken once and never
    * upgraded), then their profile `FOR UPDATE`, then `decide` on the row as read under both, then
    * the write of what it returns. `decide` throws to refuse (nothing is written) and returns an
@@ -184,11 +184,11 @@ export class SwipeRepository implements AdultAppStore {
 
   /**
    * Swipe's own suspension starts: the profile is written and the person's availability ends in
-   * the same transaction (Now, 6.2.1.4). One the team hid is left as it is.
+   * the same transaction (Now). One the team hid is left as it is.
    */
   /**
    * Suspends a Swipe profile, deletes any live Now availability (unless hidden by team), and hides
-   * or holds the owner's Flashes in strict 6.2.1.5 lock order (users -> profile -> flashes by id).
+   * or holds the owner's Flashes in strict lock order (users -> profile -> flashes by id).
    */
   suspendProfile(
     userId: string,
@@ -196,7 +196,7 @@ export class SwipeRepository implements AdultAppStore {
     now = new Date(),
   ): Promise<void> {
     return this.prisma.$transaction(async (tx) => {
-      // The account first, as every transaction of 6.2.1.5: its deletion takes the same rows.
+      // The account first, as every locking transaction: its deletion takes the same rows.
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR KEY SHARE`;
       await tx.swipeProfile.update({ where: { userId }, data });
       await tx.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
@@ -264,7 +264,7 @@ export class SwipeRepository implements AdultAppStore {
             ...personSelect,
             createdAt: true,
             swipeProfile: { select: { nickname: true, gender: true } },
-            // The kept verification photo, to compare uploads with it (decision 113).
+            // The kept verification photo, to compare uploads with it.
             adultVerification: { select: { status: true, decidedAt: true, photoKey: true } },
           },
         },
@@ -389,7 +389,7 @@ export class SwipeRepository implements AdultAppStore {
   // ---- A person's page ---------------------------------------------------------------------------
 
   /**
-   * What the page of a person is decided on (6.2): found by name, or by id (blocking from a photo).
+   * What the page of a person is decided on: found by name, or by id (blocking from a photo).
    * The same statements run for every answer, a name nobody has included (the queries after the
    * first ask about an account that does not exist), so a no costs what a yes costs. Reads only:
    * the page takes no lock.
@@ -547,7 +547,7 @@ export class SwipeRepository implements AdultAppStore {
   // ---- Votes and matches -------------------------------------------------------------------------
 
   /**
-   * One vote, in one transaction, in the order of architecture 6.2.1.5: the pair's lock, the two
+   * One vote, in one transaction, in the order: the pair's lock, the two
    * accounts (`FOR KEY SHARE`), the voter's profile (`FOR UPDATE`, for a love: the daily limit is
    * counted under it), then the rows. Everything it decides on is read again inside: the blocks, the
    * owner's standing, the photo, the match, the existing vote (before the limit, so a repeat with
@@ -584,7 +584,7 @@ export class SwipeRepository implements AdultAppStore {
       const other = await tx.swipePersonVote.findUnique({
         where: { voterId_ownerId: { voterId: ownerId, ownerId: voterId } },
       });
-      // They reported me: exactly as if they were gone, so that nothing tells me (architecture 6.2).
+      // They reported me: exactly as if they were gone, so that nothing tells me.
       if (other?.reportedAt) return { kind: 'gone' };
       const owner = await tx.swipeProfile.findUnique({ where: { userId: ownerId } });
       const active = await tx.user.findUnique({
@@ -717,7 +717,7 @@ export class SwipeRepository implements AdultAppStore {
   /**
    * Takes back my last real vote, in one transaction in the same order as `castVote`, if it is still
    * the one the caller saw (`seen`). The row is read again under the locks: a report keeps it
-   * (404), a match, ended or not, too (409); a gone, blocked, suspended or photoless person, or one
+   * (HTTP 404), a match, ended or not, too (HTTP 409); a gone, blocked, suspended or photoless person, or one
    * past the window, is 404.
    */
   undoVote(
@@ -887,7 +887,7 @@ export class SwipeRepository implements AdultAppStore {
 
   /**
    * Adds a message; null when the match is gone or one of the two blocked the other, checked under
-   * the pair's lock so a message never lands after a block (architecture 7).
+   * the pair's lock so a message never lands after a block.
    */
   async addMessage(
     match: SwipeMatch,
@@ -901,7 +901,7 @@ export class SwipeRepository implements AdultAppStore {
       async (tx) => {
         await lockPair(tx, match.userAId, match.userBId);
         // A reply to a Flash takes the rest of its locks (the accounts, the Flash) right after the
-        // pair's, and everything below is read under them (architecture 6.2.1.5).
+        // pair's, and everything below is read under them.
         const verdict = reply ? await reply.check(tx) : 'OK';
         if (verdict === 'GONE') return null;
         if (await this.isBlockedEitherWay(match.userAId, match.userBId, tx)) return null;
@@ -962,7 +962,7 @@ export class SwipeRepository implements AdultAppStore {
     });
   }
 
-  // ---- The shared safety's view of Swipe (AdultAppStore, architecture 4.16) -----------------------
+  // ---- The shared safety's view of Swipe (AdultAppStore) -----------------------
 
   readonly app = 'SWIPE' as const;
 
@@ -993,8 +993,7 @@ export class SwipeRepository implements AdultAppStore {
   }
 
   /**
-   * What a block ends of the Flashes between two people, in both directions (design flash-v3,
-   * 3.5): their reactions and the openings whose file was never served go; the ones that were
+   * What a block ends of the Flashes between two people, in both directions: their reactions and the openings whose file was never served go; the ones that were
    * served stay, out of the list and without a token (the row stays to the end of the Flash, so
    * an `ONCE` one stays seen). It lives in the block of every app: a block made in Cruising or
    * in the video chat takes a person off a Flash's list as well, whether or not Flash is on.
@@ -1077,7 +1076,7 @@ export class SwipeRepository implements AdultAppStore {
   }
 
   async setSuspension(db: Db, userId: string, suspension: ProfileSuspension): Promise<void> {
-    // Lock account row first (6.2.1.5) before updating profile and locking Flashes.
+    // Lock account row first before updating profile and locking Flashes.
     await db.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR KEY SHARE`;
     await db.swipeProfile.update({
       where: { userId },
@@ -1089,7 +1088,7 @@ export class SwipeRepository implements AdultAppStore {
       },
     });
     // A suspension, shared or Swipe's, ends the availability with it, and hides/holds Flashes in
-    // the same transaction; lifting it restores nothing (6.2.1.2 & 6.2.1.4).
+    // the same transaction; lifting it restores nothing.
     await db.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
     await applyFlashSuspension(db, userId, suspension.category, suspension.at);
   }
@@ -1446,7 +1445,7 @@ export class SwipeRepository implements AdultAppStore {
       openHeldCases,
     ] = await Promise.all([
       this.prisma.swipeProfile.count(),
-      // The account's verification (architecture 4.16): Swipe members who may upload…
+      // The account's verification: Swipe members who may upload…
       this.prisma.swipeProfile.count({
         where: { user: { adultVerification: { is: { status: 'APPROVED' } } } },
       }),
@@ -1471,7 +1470,7 @@ export class SwipeRepository implements AdultAppStore {
       members,
       uploaders,
       pendingVerifications,
-      // Nothing waits for a photo's approval any more; an old panel still reads the field (6.2).
+      // Nothing waits for a photo's approval any more; an old panel still reads the field.
       pendingPhotos: 0,
       livePhotos,
       openReports,
@@ -1487,8 +1486,8 @@ export class SwipeRepository implements AdultAppStore {
 }
 
 /**
- * Applies a suspension's effect on the owner's Flashes inside the suspension's transaction
- * (architecture 6.2.1.2 & 6.2.1.4): locks owner Flashes in ascending id order; serious categories
+ * Applies a suspension's effect on the owner's Flashes inside the suspension's transaction:
+ * locks owner Flashes in ascending id order; serious categories
  * (MINOR, NON_CONSENSUAL, ILLEGAL) move all Flashes that still have a file (`LIVE`, `HIDDEN`,
  * `EXPIRED`) to `HELD` (`fileKeepUntil: null`); non-serious categories hide `LIVE` Flashes with
  * `hiddenCause = 'SUSPENSION'`.

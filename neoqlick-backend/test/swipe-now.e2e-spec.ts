@@ -505,7 +505,7 @@ describe('Now: availability and list (e2e)', () => {
       expect((await start(old)).status).toBe(409);
     });
 
-    it('starts for someone with no verification, a waiting one or a withdrawn one (decision 37)', async () => {
+    it('starts for someone with no verification, a waiting one or a withdrawn one', async () => {
       for (const status of [null, 'PENDING', 'REJECTED'] as const) {
         const who = await person({ verified: false });
         if (status) {
@@ -762,7 +762,7 @@ describe('Now: availability and list (e2e)', () => {
 
     it('answers the entry and standing statuses before anything else', async () => {
       expect((await list(await person({ entered: false }))).status).toBe(409);
-      // Decision 37: no badge is no reason; a person who is not on gets the empty list.
+      // no badge is no reason; a person who is not on gets the empty list.
       expect((await list(await person({ verified: false }))).status).toBe(200);
       expect((await list(await person({ suspended: true }))).status).toBe(403);
     });
@@ -861,7 +861,7 @@ describe('Now: availability and list (e2e)', () => {
       expect((await list(viewer)).body.items).toHaveLength(5);
     });
 
-    it('lists a person with no badge, with `verified: false`, and the others with `true` (decision 37)', async () => {
+    it('lists a person with no badge, with `verified: false`, and the others with `true`', async () => {
       const viewer = await person();
       await on(viewer);
       for (let i = 0; i < 4; i += 1) await on(await person());
@@ -878,7 +878,7 @@ describe('Now: availability and list (e2e)', () => {
       expect(Object.values(marks).filter(Boolean)).toHaveLength(4);
     });
 
-    it('lists a person who has not accepted the new version of the terms (decision 37)', async () => {
+    it('lists a person who has not accepted the new version of the terms', async () => {
       const viewer = await person();
       await on(viewer);
       for (let i = 0; i < 4; i += 1) await on(await person());
@@ -1140,8 +1140,8 @@ describe('Now: availability and list (e2e)', () => {
     }, 30_000);
   });
 
-  describe('the review of B9', () => {
-    it('B1: a write of the account row that comes first does not deadlock a change of the filters', async () => {
+  describe('the review checks', () => {
+    it('a write of the account row that comes first does not deadlock a change of the filters', async () => {
       const ana = await person();
       const writer = naming(ana);
       await wait(300);
@@ -1150,7 +1150,7 @@ describe('Now: availability and list (e2e)', () => {
       expect([done, res.status]).toEqual(['done', 200]);
     }, 30_000);
 
-    it('B1: the same for the profile of Swipe and for a start meeting the writer', async () => {
+    it('the same for the profile of Swipe and for a start meeting the writer', async () => {
       const ana = await person();
       const writer = naming(ana);
       await wait(300);
@@ -1162,7 +1162,7 @@ describe('Now: availability and list (e2e)', () => {
       expect([done, saved.status, started.status]).toEqual(['done', 200, 200]);
     }, 30_000);
 
-    it('B2: leaves updated_at alone when Now starts, stops and the counter job runs', async () => {
+    it('leaves updated_at alone when Now starts, stops and the counter job runs', async () => {
       const ana = await person();
       const fixed = new Date('2026-01-01T00:00:00.000Z');
       await prisma.$executeRaw`UPDATE swipe_profiles SET updated_at = ${fixed}::timestamptz WHERE user_id = ${ana.id}::uuid`;
@@ -1180,7 +1180,7 @@ describe('Now: availability and list (e2e)', () => {
       expect(await stamp(ana)).toBe(fixed.getTime());
     });
 
-    it('B2: a counter job that meets a start that is counting leaves the fresh count', async () => {
+    it('a counter job that meets a start that is counting leaves the fresh count', async () => {
       const ana = await person();
       await prisma.swipeProfile.update({
         where: { userId: ana.id },
@@ -1246,7 +1246,7 @@ describe('Now: availability and list (e2e)', () => {
       expect(left.map((row) => row.expiresAt.getTime() > Date.now())).toEqual([true]);
     }, 30_000);
 
-    it('B3: a suspension of Swipe ends the availability, and lifting it restores nothing', async () => {
+    it('a suspension of Swipe ends the availability, and lifting it restores nothing', async () => {
       const ana = await person();
       const hidden = await person();
       expect((await start(ana)).status).toBe(200);
@@ -1260,7 +1260,7 @@ describe('Now: availability and list (e2e)', () => {
       expect((await list(ana)).body).toEqual({ mine: null, waiting: false, items: [] });
     });
 
-    it('B3: a shared suspension ends it too, and lifting it restores nothing', async () => {
+    it('a shared suspension ends it too, and lifting it restores nothing', async () => {
       const ana = await person();
       expect((await start(ana)).status).toBe(200);
       expect((await suspend(ana, 'MINOR')).status).toBe(204);
@@ -1269,7 +1269,7 @@ describe('Now: availability and list (e2e)', () => {
       expect(await rowsOf(ana)).toBe(0);
     });
 
-    it('B3: the job deletes the availability of whoever lost standing, and only theirs', async () => {
+    it('the job deletes the availability of whoever lost standing, and only theirs', async () => {
       const kept = await person();
       const badge = await person();
       const gone = await person();
@@ -1310,7 +1310,7 @@ describe('Now: availability and list (e2e)', () => {
       const left = await Promise.all(
         [kept, badge, gone, inactive, terms, shared, hidden, forever, until, over].map(rowsOf),
       );
-      // A lost badge (withdrawn or never there) and a new version of the terms end nothing: 6.2.1.1.
+      // A lost badge (withdrawn or never there) and a new version of the terms end nothing.
       expect(left).toEqual([1, 1, 1, 0, 1, 0, 1, 0, 0, 1]);
       // Standing back restores nothing.
       await prisma.user.update({ where: { id: inactive.id }, data: { isActive: true } });
@@ -1318,7 +1318,7 @@ describe('Now: availability and list (e2e)', () => {
       expect(await rowsOf(inactive)).toBe(0);
     });
 
-    it('B3: a suspension that has ended or been lifted is not one: nothing ends, and they are listed', async () => {
+    it('a suspension that has ended or been lifted is not one: nothing ends, and they are listed', async () => {
       const { viewer, others } = await crowd(5);
       const ended = new Date(Date.now() - HOUR);
       await prisma.adultSuspension.create({
@@ -1349,7 +1349,7 @@ describe('Now: availability and list (e2e)', () => {
       expect([res.body.waiting, res.body.items.length]).toEqual([false, 5]);
     });
 
-    it('B4: exports only an availability that is still on, and the two counters', async () => {
+    it('exports only an availability that is still on, and the two counters', async () => {
       const ana = await person();
       await prisma.swipeAvailability.create({
         data: { userId: ana.id, cityId, intention: 'CHAT', expiresAt: new Date(Date.now() - 1000) },
@@ -1376,7 +1376,7 @@ describe('Now: availability and list (e2e)', () => {
       });
       const res = await list(viewer);
       expect([res.body.waiting, res.body.items]).toEqual([true, []]);
-      // After the 24 hours of the precaution the report no longer hides them (O7).
+      // After the 24 hours of the precaution the report no longer hides them.
       await prisma.swipeReport.updateMany({
         where: { reportedId: others[0]!.id },
         data: { createdAt: new Date(Date.now() - 25 * HOUR) },

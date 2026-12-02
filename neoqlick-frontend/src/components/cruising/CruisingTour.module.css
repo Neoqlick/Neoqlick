@@ -1,5 +1,5 @@
 /*
- * Cruising phase 6: the onboarding tour. Brand tokens only.
+ * Cruising: the onboarding tour. Brand tokens only.
  * A compact panel that floats over the map instead of pushing it down: at the bottom left of the
  * content column on wider screens, a bottom sheet (at most 45% of the screen, foldable) on phones.
  * Leaflet's panes stay under it (the map is isolated at z-index 0), the header's menus over it.

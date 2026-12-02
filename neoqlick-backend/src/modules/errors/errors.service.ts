@@ -64,7 +64,7 @@ const SOURCE_LABEL: Record<ErrorSource, string> = {
 };
 
 /**
- * Unexpected errors of the API and the website, grouped (Admin → Errors, architecture 4.11). A new
+ * Unexpected errors of the API and the website, grouped (Admin → Errors). A new
  * group, or a resolved one that comes back, emails the team inbox. Recording never throws.
  */
 @Injectable()
@@ -105,7 +105,7 @@ export class ErrorsService implements OnApplicationBootstrap, OnApplicationShutd
   }
 
   /**
-   * What a browser reported about the website's Content Security Policy (architecture 4.11):
+   * What a browser reported about the website's Content Security Policy:
    * each violation counts in its group; no IP is kept, and CSP groups never email.
    */
   async reportCsp(input: CspReportInput, userAgent?: string, now = new Date()): Promise<void> {
@@ -157,7 +157,7 @@ export class ErrorsService implements OnApplicationBootstrap, OnApplicationShutd
         now,
       );
       const reopened = existing?.resolvedAt != null;
-      // CSP reports never email: extensions and old open tabs can make many (decision 109).
+      // CSP reports never email: extensions and old open tabs can make many.
       if (!csp && (!existing || reopened)) this.alert(group, reopened, now);
     } catch (failure) {
       this.logger.error('Could not record an error', failure);

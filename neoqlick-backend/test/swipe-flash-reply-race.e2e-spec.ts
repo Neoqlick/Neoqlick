@@ -10,7 +10,7 @@ const start = async <T>(call: PromiseLike<T>): Promise<T> => call.then((res) => 
 /**
  * The races of a reply to a Flash, with real transactions. The reply takes the pair's lock, the
  * accounts' rows (`FOR KEY SHARE`), the Flash `FOR SHARE` and the person's own view row, in that
- * order (6.2.1.5), and reads everything again under them. Each case holds the lock that the other
+ * order, and reads everything again under them. Each case holds the lock that the other
  * operation would hold and waits, on `pg_stat_activity`, for the reply to be waiting for it: no
  * clock decides anything. "Other first" holds the other's locks before the reply; "reply first"
  * holds the reply at its last lock (the view row) and sends the other behind it.

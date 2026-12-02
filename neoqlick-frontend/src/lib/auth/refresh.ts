@@ -5,7 +5,7 @@
  * graph, so this module (and `constants.ts`) only depend on `next/server` and Web APIs. Everything
  * except `withForwardedRequestHeaders` is a plain function that can be unit tested without Next.
  *
- * How the proxy refresh works (see architecture 4.3 and 6.2):
+ * How the proxy refresh works:
  *
  * 1. next-intl does locale routing for every request.
  * 2. For the protected paths (`PROTECTED_PATH`: /{locale}/admin/**, the apps' member pages…):
@@ -41,7 +41,7 @@ export type AuthCookieOptions = {
   maxAge: number;
 };
 
-/** Cookie attributes from architecture 6.2. */
+/** Cookie attributes. */
 export function authCookieOptions(maxAge: number, secure: boolean): AuthCookieOptions {
   return {
     httpOnly: true,

@@ -13,7 +13,7 @@ import type { AccessTokenPayload } from '../types/auth-user.js';
 import { extractBearerToken } from './jwt-auth.guard.js';
 
 /**
- * The global rate limiter (architecture 11.1). It runs before authentication, so it works out
+ * The global rate limiter. It runs before authentication, so it works out
  * who is calling by itself: a request to a route that needs a session, carrying an access token
  * that verifies (signature and expiry, no database), counts against the account (`user:<id>`);
  * the website is a BFF and most signed-in calls reach the API from the web container's address,

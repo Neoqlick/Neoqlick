@@ -8,7 +8,7 @@ import { bootFlash, HOUR, type FlashHarness, type Person } from './flash-harness
 
 const DAY = 24 * HOUR;
 
-describe('Flash moderation, reports & takedowns (A7 & A8 e2e)', () => {
+describe('Flash moderation, reports & takedowns (e2e)', () => {
   let h: FlashHarness;
   let admin: Person;
   let png: Buffer;
@@ -134,7 +134,7 @@ describe('Flash moderation, reports & takedowns (A7 & A8 e2e)', () => {
       'HIDDEN',
     );
 
-    // Confirming MINOR report keeps O7 publishing block past 24 hours
+    // Confirming MINOR report keeps publishing block past 24 hours
     const minorReport = await h.prisma.swipeReport.findFirstOrThrow({
       where: { flashId: flash.id, reason: 'MINOR', status: 'OPEN' },
     });
@@ -151,7 +151,7 @@ describe('Flash moderation, reports & takedowns (A7 & A8 e2e)', () => {
       .set(admin.auth)
       .expect(204);
 
-    // Publishing is blocked (403) because MINOR report is confirmed despite being > 24h old
+    // Publishing is blocked (HTTP 403) because MINOR report is confirmed despite being > 24h old
     const pub = await request(h.server())
       .post('/v1/swipe/flashes')
       .set(author.auth)
@@ -163,12 +163,12 @@ describe('Flash moderation, reports & takedowns (A7 & A8 e2e)', () => {
     expect(pub.status).toBe(403);
   });
 
-  it('handles takedowns by Flash ref (O3), open-case with null reporter, remove/release/preserve, and 90-day expiry', async () => {
+  it('handles takedowns by Flash ref, open-case with null reporter, remove/release/preserve, and 90-day expiry', async () => {
     admin = await h.member({ role: Role.ADMIN });
     const author = await h.member();
     const flash = await h.flash(author);
 
-    // Anonymous STOLEN takedown hides LIVE Flash (O3)
+    // Anonymous STOLEN takedown hides LIVE Flash
     const td = await request(h.server())
       .post('/v1/swipe/takedown')
       .send({
@@ -273,12 +273,12 @@ describe('Flash moderation, reports & takedowns (A7 & A8 e2e)', () => {
     ).toBeNull();
   });
 
-  it('never auto-expires serious reports (O8), holds HIDDEN on ACTIONED without remove, and handles parallel report + delete', async () => {
+  it('never auto-expires serious reports, holds HIDDEN on ACTIONED without remove, and handles parallel report + delete', async () => {
     admin = await h.member({ role: Role.ADMIN });
     const author = await h.member();
     const viewer = await h.member();
 
-    // O8: serious report (MINOR) on HELD Flash > 90 days stays OPEN and keeps file
+    // serious report (MINOR) on HELD Flash > 90 days stays OPEN and keeps file
     const heldFlash = await h.flash(author);
     await h.serve(viewer, heldFlash.id);
     await request(h.server())

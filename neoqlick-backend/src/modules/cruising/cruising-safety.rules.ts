@@ -1,6 +1,6 @@
 /**
- * Pure rules of Cruising's safety and health features (architecture 4.15, phase 5): the "Check on
- * me" timer and its trusted contacts (decision 95), and sexual health (decision 94).
+ * Pure rules of Cruising's safety and health features: the "Check on
+ * me" timer and its trusted contacts, and sexual health.
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AccountLocale } from '../../common/schemas/common.schemas.js';
@@ -9,7 +9,7 @@ import { cruisingDateLocale } from './copy/index.js';
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
-// ---- "Check on me" timer (decision 95) ------------------------------------------------------------
+// ---- "Check on me" timer ------------------------------------------------------------
 
 /** Trusted contacts a member can name. */
 export const MAX_TRUSTED_CONTACTS = 2;
@@ -117,7 +117,7 @@ export function formatAlertTime(date: Date, locale: AccountLocale): string {
   return `${text} UTC`;
 }
 
-// ---- Sexual health (decision 94) ------------------------------------------------------------------
+// ---- Sexual health ------------------------------------------------------------------
 
 export const PREP_STATUSES = ['ON_PREP', 'NOT_ON_PREP'] as const;
 export const REMINDER_MONTHS = [3, 6] as const;

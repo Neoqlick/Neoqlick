@@ -5,7 +5,7 @@ import { env } from '@/lib/env';
  * Umami's tracker (cookieless, no personal data), served from this site through /api/stats.
  * Only where the site is really served (not the admin host), and not for visitors who ask not to be
  * tracked. The tag carries the
- * response's CSP nonce (architecture 6.4).
+ * response's CSP nonce.
  */
 export async function Analytics() {
   const websiteId = env.UMAMI_WEBSITE_ID;

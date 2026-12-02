@@ -13,7 +13,7 @@ import { neoqlickAccountUrl } from '@/lib/portal-links';
 import styles from './neoqlick.module.css';
 
 /**
- * The frame of Neoqlick's portal and of the 404 on its hosts (architecture 4.18): the logo and
+ * The frame of Neoqlick's portal and of the 404 on its hosts: the logo and
  * language switcher in the header, the legal links and the contact address in the footer. It has
  * no session: the portal never knows who is looking.
  */

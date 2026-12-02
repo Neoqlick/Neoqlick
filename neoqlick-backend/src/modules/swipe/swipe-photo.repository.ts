@@ -84,7 +84,7 @@ export interface PendingSettled {
   rejectedOwners: string[];
 }
 
-/** The owner's account rows and profile, then the photo: steps 2 to 4 of 6.2's lock order. */
+/** The owner's account rows and profile, then the photo: the standard lock order. */
 async function lockOwner(tx: Db, ownerId: string, other: string = ownerId): Promise<boolean> {
   if (!(await lockAccounts(tx, ownerId, other))) return false;
   await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${ownerId}::uuid FOR UPDATE`;
@@ -377,7 +377,7 @@ export class SwipePhotoRepository {
   }
 
   /**
-   * One upload, in the order of 6.2: the account's row, the profile (`FOR UPDATE`), and then
+   * One upload, in the standard lock order: the account's row, the profile (`FOR UPDATE`), and then
    * everything it decides on, read again: active account, terms, suspension (own and shared), an
    * open MINOR report about the person, a nickname, room, the day's uploads (the profile's counter:
    * deleting a photo gives nothing back) and the image against the hashes that refuse it. The photo
@@ -494,7 +494,7 @@ export class SwipePhotoRepository {
 
   /**
    * Moves one of the owner's photos into/out of the album and/or toggles its highlight flag
-   * (Destacada, decision 39: only a LIVE album photo may be highlighted; leaving the album clears
+   * (Destacada: only a LIVE album photo may be highlighted; leaving the album clears
    * `highlight`).
    */
   movePhoto(
@@ -596,7 +596,7 @@ export class SwipePhotoRepository {
   // ---- Reports and removal requests ---------------------------------------------------------------
 
   /**
-   * The report of a photo, in one transaction in the order of 6.2: the pair's lock, the two
+   * The report of a photo, in one transaction in the standard lock order: the pair's lock, the two
    * accounts, the owner's profile, the photo. It is read again (still there, the owner's, not
    * REJECTED, not deleted), and the report, the pair's row (`reportedAt`, nothing else of the row
    * moves) and the hide, with the owner's copies for MINOR and NON_CONSENSUAL, are written together.
@@ -650,8 +650,7 @@ export class SwipePhotoRepository {
   }
 
   /**
-   * Decides a report: closes it and does `outcome` to its photo, in one transaction in the order of
-   * 6.2 (the pair, the accounts, the owner's profile, the photo, then the report). Null when it is
+   * Decides a report: closes it and does `outcome` to its photo, in one transaction in the standard lock order (the pair, the accounts, the owner's profile, the photo, then the report). Null when it is
    * no longer open.
    */
   decideReport(
@@ -728,7 +727,7 @@ export class SwipePhotoRepository {
   /**
    * The team publishes a HIDDEN photo, once, as the person saw it (`seen`): it needs no open case
    * about it, nor a MINOR or NON_CONSENSUAL one about its copies; one its owner deleted is never
-   * published, and no other state is (nothing waits for approval: decision 37).
+   * published, and no other state is (nothing waits for approval:).
    */
   publishPhoto(
     seen: { id: string; status: SwipePhoto['status']; reviewedAt: Date | null },

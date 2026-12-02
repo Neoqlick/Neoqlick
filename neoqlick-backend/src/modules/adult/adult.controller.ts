@@ -48,7 +48,7 @@ import {
   type WithdrawVerificationInput,
 } from './adult.schemas.js';
 
-/** What a member of the 18+ apps shares across them: the verification and the blocks (4.16). */
+/** What a member of the 18+ apps shares across them: the verification and the blocks. */
 @ApiTags('adult')
 @ApiBearerAuth()
 @Roles('CLIENT', 'ADMIN')
@@ -111,7 +111,7 @@ export class AdultController {
   }
 }
 
-/** The team's shared moderation of the 18+ apps (architecture 4.16, phase 1). */
+/** The team's shared moderation of the 18+ apps. */
 @ApiTags('admin: adult')
 @ApiBearerAuth()
 @Roles('ADMIN')
@@ -186,7 +186,7 @@ export class AdultAdminController {
     return this.safety.lift(user, params.userId, body.reason);
   }
 
-  /** Per-app suspensions from serious reports made before phase 1, to share or leave once. */
+  /** Per-app suspensions from serious reports made earlier, to share or leave once. */
   @Get('review-suspensions')
   reviews() {
     return this.safety.reviews();
@@ -210,7 +210,7 @@ export class AdultAdminController {
     return this.safety.keepReviewed(user, params.app, params.userId);
   }
 
-  /** Deletes a kept email hash on an accepted appeal (decision 120). */
+  /** Deletes a kept email hash on an accepted appeal. */
   @Delete('banned-emails')
   @HttpCode(HttpStatus.NO_CONTENT)
   deleteBannedEmail(

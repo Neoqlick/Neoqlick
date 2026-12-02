@@ -7,7 +7,7 @@ import room from './VideochatRoom.module.css';
 import styles from './GroupCall.module.css';
 
 /**
- * A group call between mutual contacts (architecture 4.7): up to four people, everyone connected
+ * A group call between mutual contacts: up to four people, everyone connected
  * to everyone browser to browser (a mesh), over the video chat's own socket. The newcomer makes
  * an offer to each person already inside.
  */

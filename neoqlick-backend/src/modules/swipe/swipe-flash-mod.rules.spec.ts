@@ -80,7 +80,7 @@ describe('Flash moderation rules', () => {
     });
   });
 
-  describe('shouldHideFlashOnTakedown (O3)', () => {
+  describe('shouldHideFlashOnTakedown', () => {
     const live = {
       status: 'LIVE' as const,
       expiresAt: FUTURE,

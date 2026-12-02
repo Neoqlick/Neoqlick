@@ -57,7 +57,7 @@ services:
       SITE_URL: http://localhost:${WEB_PORT:-3000}
       PUBLIC_API_URL: http://localhost:${API_PORT:-4000}/v1
       VIDEOCHAT_ORIGINS: http://videochat.localhost:${WEB_PORT:-3000},http://localhost:${WEB_PORT:-3000}
-      # Passkeys work on the account host, http://account.localhost (decision 108).
+      # Passkeys work on the account host, http://account.localhost.
       WEBAUTHN_RP_ID: account.localhost
       # Development-only placeholder, same as .env.example. Production sets its own secret.
       JWT_ACCESS_SECRET: change-me-change-me-change-me-change-me-change-me-change-me

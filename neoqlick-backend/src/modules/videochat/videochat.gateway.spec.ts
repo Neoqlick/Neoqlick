@@ -1890,7 +1890,7 @@ function named(f: Fixture) {
   }));
 }
 
-describe('the name the blocker saw is the one the list of blocks keeps (A3)', () => {
+describe('the name the blocker saw is the one the list of blocks keeps', () => {
   it('a block from a call passes the partner nickname shown in it, also after the call ended', async () => {
     const f = setup();
     named(f);
@@ -1912,7 +1912,7 @@ describe('the name the blocker saw is the one the list of blocks keeps (A3)', ()
   });
 });
 
-describe('a block whose person is gone (A3)', () => {
+describe('a block whose person is gone', () => {
   it('is neither retried nor logged as an error, and the two stay apart', async () => {
     const f = setup();
     const { a, b } = await f.pair(A, B);

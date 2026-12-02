@@ -102,7 +102,7 @@ import {
 } from './swipe.service.js';
 
 const DAY_MS = 24 * 60 * 60_000;
-/** The page of a person and the block from it: 30 a minute and 300 a day per member (6.2). */
+/** The page of a person and the block from it: 30 a minute and 300 a day per member. */
 const personLimits = {
   default: { limit: PEOPLE_PER_MINUTE, ttl: 60_000 },
   day: { limit: PEOPLE_PER_DAY, ttl: DAY_MS },
@@ -134,7 +134,7 @@ export function privateImage(file: PhotoFile): StreamableFile {
   return new StreamableFile(file.stream, { type: 'image/webp', length: file.size });
 }
 
-/** Swipe for its members (architecture 4.10): any signed-in account. */
+/** Swipe for its members: any signed-in account. */
 @ApiTags('swipe')
 @ApiBearerAuth()
 @Roles('CLIENT', 'ADMIN')
@@ -186,7 +186,7 @@ export class SwipeController {
   }
 
   /**
-   * My own page as others see it (6.2): what the home draws its card from. It has no limits of
+   * My own page as others see it: what the home draws its card from. It has no limits of
    * the people's route and never counts a miss; an error leaves the home without the card.
    */
   @Get('me/card')
@@ -214,7 +214,7 @@ export class SwipeController {
     return this.swipe.saveProfile(user.id, body);
   }
 
-  /** One section of the profile, additive: absent is unchanged (6.2). */
+  /** One section of the profile, additive: absent is unchanged. */
   @Patch('profile')
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   patchProfile(
@@ -265,7 +265,7 @@ export class SwipeController {
   }
 
   /**
-   * Publishes a Flash (6.2.1): `consent` and `ackScreenshots` are the two ticks ("true"); it
+   * Publishes a Flash: `consent` and `ackScreenshots` are the two ticks ("true"); it
    * answers 404 while Flash is off for the caller.
    */
   @Post('flashes')
@@ -283,7 +283,7 @@ export class SwipeController {
   }
 
   /**
-   * The circles (6.2.1.1 rule 2): at most 30 Flashes the caller may open, matches first, never the
+   * The circles: at most 30 Flashes the caller may open, matches first, never the
    * file. 404 while Flash is off for the caller; 409 or 403 without the entry (the same as the deck).
    */
   @Get('flashes')
@@ -294,7 +294,7 @@ export class SwipeController {
   }
 
   /**
-   * My Flashes and their results. Never off and no entry gate (6.2.1.9): withdrawal and results
+   * My Flashes and their results. Never off and no entry gate: withdrawal and results
    * work while Flash is off, while suspended and on old terms. Declared before the routes with an id.
    */
   @Get('flashes/mine')
@@ -304,7 +304,7 @@ export class SwipeController {
   }
 
   /**
-   * What the closed viewer shows about a Flash the caller may open (design flash-v3, 6): the
+   * What the closed viewer shows about a Flash the caller may open: the
    * nickname, the badge, whether it is `ONCE`, whether the file was served to the caller and
    * whether it is theirs. Writes nothing and makes no entry in anybody's list. 404 for everything
    * else, whatever the cause; 409 or 403 without the entry (as the circles).
@@ -366,7 +366,7 @@ export class SwipeController {
   }
 
   /**
-   * Takes my reaction away: 204 always, never off and with no entry gate (6.2.1.9), so a person is
+   * Takes my reaction away: 204 always, never off and with no entry gate, so a person is
    * never stuck with one.
    */
   @Delete('flashes/:id/reaction')
@@ -409,7 +409,7 @@ export class SwipeController {
     return this.flashLife.delete(user.id, params.id);
   }
 
-  /** Moves a photo into/out of the private album and/or toggles its highlight flag (decision 39). */
+  /** Moves a photo into/out of the private album and/or toggles its highlight flag. */
   @Patch('photos/:id')
   movePhoto(
     @CurrentUser() user: AuthUser,
@@ -429,7 +429,7 @@ export class SwipeController {
   }
 
   /** The image of a photo: its owner, the team, or a member it is shown to as a card. */
-  // The admin panel shows moderators the same images through this route (architecture 4.18).
+  // The admin panel shows moderators the same images through this route.
   @Get('photos/:id/file')
   @Throttle({ default: { limit: 600, ttl: 60_000 } })
   @Header('Cache-Control', 'private, max-age=300')
@@ -447,7 +447,7 @@ export class SwipeController {
   }
 
   /**
-   * A person's page by their username (6.2). One 404 for every no, 429 for any name once the
+   * A person's page by their username. One 404 for every no, 429 for any name once the
    * day's misses are spent; never cached; nothing is recorded about who opened whose page.
    */
   @Get('people/:username')
@@ -569,7 +569,7 @@ export class SwipeController {
   }
 
   /**
-   * My moderation notices (DSA statement of reasons, 6.2.1.8). Never off and skips entry gate
+   * My moderation notices (DSA statement of reasons). Never off and skips entry gate
    * so suspended members and people on old terms can always read and appeal decisions.
    */
   @Get('notices')

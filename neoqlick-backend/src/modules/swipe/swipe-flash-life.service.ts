@@ -82,7 +82,7 @@ export interface JobCounts {
 }
 
 /**
- * What happens to a Flash after it is published (architecture 6.2.1.2, 6.2.1.5, 6.2.1.6): the
+ * What happens to a Flash after it is published: the
  * circles, the author's list and delete, and the three jobs. Every job catches its own errors,
  * never throws, and a row that fails does not stop the others. Two API instances running one at
  * once are safe: each Flash is settled in a transaction that takes its lock and reads it again,
@@ -334,7 +334,7 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
   }
 
   /**
-   * Deletes the views of Flashes that ended (R9: nothing is left to show), in batches, each one
+   * Deletes the views of Flashes that ended (nothing is left to show), in batches, each one
    * statement that skips the rows somebody holds. A failing batch is the phase's to log; it never
    * reaches the other phases.
    */
@@ -346,7 +346,7 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
     }
   }
 
-  /** The same for their reactions (R9): a phase of its own, so one failing never stops the other. */
+  /** The same for their reactions: a phase of its own, so one failing never stops the other. */
   private async deleteEndedReactions(at: Date | undefined, counts: JobCounts): Promise<void> {
     for (let batch = 0; batch < VIEW_MAX_BATCHES; batch += 1) {
       const deleted = await this.repository.deleteEndedReactions(clock(at), JOB_BATCH);

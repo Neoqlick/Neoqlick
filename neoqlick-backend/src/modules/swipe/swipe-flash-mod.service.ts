@@ -13,7 +13,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Admin moderation of Flashes, blocked hashes, MINOR report confirmation, authority notifications
- * and opening a case from a takedown (architecture 6.2.1.8 & 6.2.1.12).
+ * and opening a case from a takedown.
  */
 @Injectable()
 export class SwipeFlashModService {
@@ -95,7 +95,7 @@ export class SwipeFlashModService {
   }
 
   /**
-   * Moderator opening of a Flash file (6.2.1.2 & 6.2.1.8):
+   * Moderator opening of a Flash file:
    * Writes the `swipe.flash_opened` audit entry FIRST (`recordRequired`, fail closed: 503 if the
    * audit log cannot be written), then reads and returns the bytes.
    */

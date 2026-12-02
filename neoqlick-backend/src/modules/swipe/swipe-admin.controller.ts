@@ -84,7 +84,7 @@ export class SwipeAdminController {
     return this.swipe.overview();
   }
 
-  /** The one queue of the 18+ apps (architecture 4.16): `/admin/adult/verifications`. */
+  /** The one queue of the 18+ apps: `/admin/adult/verifications`. */
   @Get('verifications')
   verifications() {
     return this.verification.pending();
@@ -204,7 +204,7 @@ export class SwipeAdminController {
     return this.swipe.unsuspend(user, params.userId);
   }
 
-  // ---- Flash moderation (architecture 6.2.1.8 & 6.2.1.12) ----------------------------------------
+  // ---- Flash moderation ----------------------------------------
 
   @Get('flashes')
   async flashes(@Query({ schema: adminFlashesQuerySchema }) query: AdminFlashesQuery) {
@@ -314,7 +314,7 @@ export class SwipeAdminController {
     return this.flashMod.openCaseFromTakedown(user, params.id);
   }
 
-  // ---- Appeals (architecture 6.2.1.8) ------------------------------------------------------------
+  // ---- Appeals ------------------------------------------------------------
 
   @Get('appeals')
   appeals(@Query({ schema: appealsQuerySchema }) query: AppealsQuery) {
@@ -343,7 +343,7 @@ export class SwipeAdminController {
     return this.notices.rejectAppeal(user, params.id, body.answer);
   }
 
-  // ---- O1 detached held cases (architecture 6.2.1.11) --------------------------------------------
+  // ---- Detached held cases --------------------------------------------
 
   @Get('held-cases')
   heldCasesList() {

@@ -32,7 +32,7 @@ export function legalMetadata(page: CruisingLegalPage) {
   };
 }
 
-/** Cruising's terms of use or privacy policy (architecture 4.15), inside Cruising's own frame. */
+/** Cruising's terms of use or privacy policy, inside Cruising's own frame. */
 export function legalPage(page: CruisingLegalPage) {
   return async function CruisingLegal({ params }: PageProps) {
     const locale = resolveCruisingLocale((await params).locale);

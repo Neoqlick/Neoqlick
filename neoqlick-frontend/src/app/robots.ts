@@ -18,7 +18,7 @@ const APP_PRIVATE_PAGES = {
     '/*/matches',
     '/*/img/',
     '/*/swipe/',
-    // Flash and Now (architecture 10.8): the viewer, its image route and the account-only pages.
+    // Flash and Now: the viewer, its image route and the account-only pages.
     '/*/flash/',
     '/*/flash-file/',
     '/*/create',

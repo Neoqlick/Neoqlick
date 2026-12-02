@@ -7,7 +7,7 @@ import styles from './Cruising.module.css';
 /**
  * What Cruising's Leaflet maps (the big one, a city's and a spot's) share. Only ever loaded in the
  * browser, by a dynamic import with `ssr: false` (Leaflet reads `window`), and only on the pages
- * that show a map. Leaflet comes from npm: no CDN (architecture 4.15).
+ * that show a map. Leaflet comes from npm: no CDN.
  */
 
 /** OpenStreetMap's tile server; the Cruising host's CSP allows exactly this host for images. */

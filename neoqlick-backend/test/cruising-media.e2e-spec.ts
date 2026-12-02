@@ -41,7 +41,7 @@ async function photo(seed: number): Promise<Buffer> {
   return sharp(Buffer.from(svg)).jpeg().toBuffer();
 }
 
-/** Cruising phase 4 (architecture 4.15, decision 87): verification, media, access, moderation. */
+/** Cruising: verification, media, access, moderation. */
 describe('Cruising media (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
@@ -84,7 +84,7 @@ describe('Cruising media (e2e)', () => {
         nickname: options.nickname === false ? null : who.nick,
       },
     });
-    // The badge is the account's one verification for the three 18+ apps (architecture 4.16).
+    // The badge is the account's one verification for the three 18+ apps.
     if (options.verified) {
       await prisma.adultVerification.create({
         data: {
@@ -199,7 +199,7 @@ describe('Cruising media (e2e)', () => {
     expect(image.headers['cache-control']).toBe('private, no-store');
 
     // One verification for the three 18+ apps; the approved photo is kept privately while it
-    // stands (decision 113), in the shared folder.
+    // stands, in the shared folder.
     const key = (await prisma.adultVerification.findUniqueOrThrow({ where: { userId: ana.id } }))
       .photoKey as string;
     const dir = join(app.get(AppConfigService).swipeUploadsDir, 'verification');
@@ -246,7 +246,7 @@ describe('Cruising media (e2e)', () => {
     expect(queue.body.items.map((item: { id: string }) => item.id)).toContain(res.body.id);
   });
 
-  it('refuses a 13th photo (409) and an image removed before (400)', async () => {
+  it('refuses a 13th photo (HTTP 409) and an image removed before (HTTP 400)', async () => {
     const full = await member('Full', { verified: true });
     await prisma.cruisingMedia.createMany({
       data: Array.from({ length: 12 }, (_, i) => ({

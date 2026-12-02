@@ -65,7 +65,7 @@ export function addDays(day: string, days: number): string {
 }
 
 /**
- * The video chat's usage statistics for the admin (architecture 4.7): anonymous call logs and
+ * The video chat's usage statistics for the admin: anonymous call logs and
  * the days each account came, kept 180 days. Recording never breaks the chat: failures are logged.
  */
 @Injectable()
@@ -113,8 +113,8 @@ export class VideochatStatsService implements OnApplicationBootstrap, OnApplicat
   }
 
   /**
-   * A call ended (fire and forget): counted on both people's day, for the suspicious accounts list
-   * (architecture 4.7). `endedBy` hung up or skipped; a short call skipped them `other` fast.
+   * A call ended (fire and forget): counted on both people's day, for the suspicious accounts list.
+   * `endedBy` hung up or skipped; a short call skipped them `other` fast.
    */
   countCall(startedAt: number, endedAt: number, endedBy: string, other: string): void {
     const short = endedAt - startedAt < SHORT_CALL_SEC * 1000;

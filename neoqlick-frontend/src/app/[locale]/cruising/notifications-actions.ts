@@ -13,7 +13,7 @@ import { isNickname } from '@/lib/cruising';
 import type { FormState } from '@/lib/forms';
 
 /**
- * Cruising's phase 6 actions (architecture 4.15): winks and profile visits and the
+ * Cruising actions: winks and profile visits and the
  * notification centre. The browser never calls the API: these do, with the session.
  */
 

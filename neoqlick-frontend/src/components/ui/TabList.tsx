@@ -11,7 +11,7 @@ export type TabListItem<T extends string> = {
 };
 
 /**
- * Tabs that switch a view in place, without a new address (architecture 6.6): a real `tablist`.
+ * Tabs that switch a view in place, without a new address: a real `tablist`.
  * Only the selected tab is in the tab order; ← → move to the previous or next tab and select it,
  * Home and End to the first and last.
  */

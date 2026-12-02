@@ -9,7 +9,7 @@ import type {
 export type VoteFacts = Pick<SwipePersonVote, 'like' | 'returnsAt' | 'reportedAt' | 'matchedAt'>;
 
 /**
- * Whether a vote counts (architecture 6.2): the person is not in the voter's deck and a new vote
+ * Whether a vote counts: the person is not in the voter's deck and a new vote
  * changes nothing. A like, a pass that has not come back yet, a report and a match all count; only
  * a pass whose 30 days are over does not, and a new vote then replaces it.
  */

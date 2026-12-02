@@ -382,7 +382,7 @@ const DECISION_COPY: Record<
 };
 
 /**
- * Moderation decision email (DSA art. 17 & 20, architecture 6.2.1.8): always sent regardless of
+ * Moderation decision email (DSA art. 17 & 20): always sent regardless of
  * suspension or `emailAlerts`. Never includes files, nicknames or reporter identities.
  */
 export function swipeDecisionEmail(

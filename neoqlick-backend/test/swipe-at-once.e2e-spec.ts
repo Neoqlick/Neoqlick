@@ -11,9 +11,9 @@ const OLD_TERMS = '2026-11-30.1';
 const GENERIC = 'You cannot add photos right now';
 
 /**
- * Decision 37 (architecture 6.2, "Published at once"): the photo is LIVE at once, the verification
+ * Published at once: the photo is LIVE at once, the verification
  * only gives the badge, content is looked at when it is reported. One test per row of the cases
- * table and per point B1 to B8 of the design; the races are in `swipe-at-once-race`.
+ * table and per point; the races are in `swipe-at-once-race`.
  */
 const batch = (live: number) => ({ live, hidden: 0, storageKeys: [], rejectedOwners: [] });
 
@@ -137,7 +137,7 @@ describe('Swipe: photos published at once (e2e)', () => {
         .field('consent', 'true')
         .attach('file', await jpeg(image().seed), 'photo.jpg');
       expect([http.status, http.body.detail]).toEqual([403, GENERIC]);
-      // After the 24 hours of `minorOpenWhere`, with the report still open: accepted (written in 6.2).
+      // After the 24 hours of `minorOpenWhere`, with the report still open: accepted.
       await expect(
         upload(owner, image(), new Date(now.getTime() + DAY + HOUR)),
       ).resolves.toMatchObject({ status: 'LIVE' });
@@ -153,7 +153,7 @@ describe('Swipe: photos published at once (e2e)', () => {
     });
   });
 
-  describe('B1: the old PENDING photos are settled by the job, never by the migration', () => {
+  describe('the old PENDING photos are settled by the job, never by the migration', () => {
     it('not reported: LIVE; again: nothing more happens; other states are not touched', async () => {
       const owner = await h.member('jl');
       const first = await old(owner.id, image().hash);
@@ -273,7 +273,7 @@ describe('Swipe: photos published at once (e2e)', () => {
     });
   });
 
-  describe('B1: LIVE is the default and the explicit value', () => {
+  describe('LIVE is the default and the explicit value', () => {
     it('a row inserted without a status (a writer that knows nothing of PENDING) is LIVE', async () => {
       const owner = await h.member('df');
       const id = '00000000-0000-4000-8000-0000000000d1';
@@ -292,7 +292,7 @@ describe('Swipe: photos published at once (e2e)', () => {
     });
   });
 
-  describe('B2: every restore goes to LIVE', () => {
+  describe('every restore goes to LIVE', () => {
     it('a closed request on a photo nobody approved, a dismissed MINOR report and a team publish', async () => {
       const owner = await h.member('rs');
       const reporter = await h.member('rsr');
@@ -310,7 +310,7 @@ describe('Swipe: photos published at once (e2e)', () => {
     });
   });
 
-  describe('B5: the terms', () => {
+  describe('the terms', () => {
     it('is 2026-12-01.2, and the old version cannot be accepted', async () => {
       expect(SWIPE_TERMS_VERSION).toBe('2026-12-01.2');
       const who = await h.member('tv');
@@ -321,7 +321,7 @@ describe('Swipe: photos published at once (e2e)', () => {
       expect(res.status).toBe(409);
     });
 
-    it("until they accept again: the gate (409) in deck, votes, matches, sending, profile, moving, album, upload; 404 on others' photos", async () => {
+    it("until they accept again: the gate (HTTP 409) in deck, votes, matches, sending, profile, moving, album, upload; 404 on others' photos", async () => {
       const owner = await h.member('to');
       const photo = await h.mk(owner.id, {});
       const who = await h.member('tw');
@@ -410,7 +410,7 @@ describe('Swipe: photos published at once (e2e)', () => {
     });
   });
 
-  describe('B8: the 10 a day', () => {
+  describe('the 10 a day', () => {
     it('is written by each upload without touching updated_at, and counts what is deleted', async () => {
       const owner = await h.member('cn');
       const before = await updatedAt(owner.id);

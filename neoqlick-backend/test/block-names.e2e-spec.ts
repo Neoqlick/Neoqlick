@@ -40,10 +40,10 @@ type Person = {
 type Names = Partial<Record<'cruising' | 'swipe' | 'videochat', string>>;
 
 /**
- * The name a block keeps (flash-v3 A3): each app's row keeps the person's name in that app when
+ * The name a block keeps: each app's row keeps the person's name in that app when
  * the block was made, and the list of blocks shows it, whatever they are called afterwards.
  */
-describe('the name kept in the list of blocks (e2e, flash-v3 A3)', () => {
+describe('the name kept in the list of blocks (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let safety: AdultSafetyService;

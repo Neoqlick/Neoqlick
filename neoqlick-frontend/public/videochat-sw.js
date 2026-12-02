@@ -1,5 +1,5 @@
 /*
- * Service worker of videochat.neoqlick.com (architecture 4.7, 4.18): it only shows the "someone is
+ * Service worker of videochat.neoqlick.com: it only shows the "someone is
  * waiting" notifications and opens the video chat when one is tapped. No caching: the video chat
  * needs the network anyway.
  */

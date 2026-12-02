@@ -25,7 +25,7 @@ type SpotFormProps = {
     >
   >;
   mode: 'create' | 'edit';
-  /** Phase 5: the spot's tags, opening hours and tips being edited. */
+  /** The spot's tags, opening hours and tips being edited. */
   extras?: { tags?: readonly string[]; openingHours?: string | null; tips?: string | null };
 };
 

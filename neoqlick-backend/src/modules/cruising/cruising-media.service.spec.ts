@@ -131,7 +131,7 @@ async function setup() {
     notify: vi.fn().mockResolvedValue(undefined),
     notifyMany: vi.fn().mockResolvedValue(undefined),
   };
-  // The account's one verification of the 18+ apps (architecture 4.16).
+  // The account's one verification of the 18+ apps.
   const verification = {
     upload: vi.fn().mockResolvedValue({ status: 'PENDING' }),
     view: vi.fn().mockResolvedValue({ status: 'NONE', note: null }),
@@ -214,7 +214,7 @@ describe('CruisingMediaService', () => {
   });
 
   describe('uploads', () => {
-    it('refuse members without a nickname (409) and uploads without consent (400)', async () => {
+    it('refuse members without a nickname (HTTP 409) and uploads without consent (HTTP 400)', async () => {
       t.repo.findProfile.mockResolvedValue(profile({ nickname: null }));
       expect(
         await status(t.service.upload(ME, await t.received(await png('#a00')), 'true', NOW)),
@@ -227,7 +227,7 @@ describe('CruisingMediaService', () => {
       expect(await t.workFiles()).toEqual([]);
     });
 
-    it('refuse while the disk is low (507), past the limits (409) and past 20 a day (429)', async () => {
+    it('refuse while the disk is low (HTTP 507), past the limits (HTTP 409) and past 20 a day (HTTP 429)', async () => {
       vi.spyOn(t.storage, 'diskLow').mockResolvedValueOnce(true);
       expect(
         await status(t.service.upload(ME, await t.received(await png('#a00')), 'true', NOW)),
@@ -245,7 +245,7 @@ describe('CruisingMediaService', () => {
       expect(await t.workFiles()).toEqual([]);
     });
 
-    it('refuse what is neither a photo nor a video (400)', async () => {
+    it('refuse what is neither a photo nor a video (HTTP 400)', async () => {
       expect(
         await status(t.service.upload(ME, await t.received(Buffer.from('%PDF-1.7')), 'true', NOW)),
       ).toBe(400);
@@ -260,7 +260,7 @@ describe('CruisingMediaService', () => {
       expect(t.repo.updateProfile).toHaveBeenCalledWith(ME, { uploads: 1, uploadsSince: NOW });
     });
 
-    it('go into the private album with its own limits (decision 99)', async () => {
+    it('go into the private album with its own limits', async () => {
       const view = await t.service.upload(
         ME,
         await t.received(await png('#a00')),
@@ -356,7 +356,7 @@ describe('CruisingMediaService', () => {
     });
   });
 
-  describe('verification (one per account, architecture 4.16)', () => {
+  describe('verification (one per account)', () => {
     it('hands the photo to the shared verification and deletes the received file', async () => {
       const file = await t.received(await png('#00a'));
       expect(await t.service.uploadVerification(ME, file, NOW)).toEqual({ status: 'PENDING' });
@@ -389,7 +389,7 @@ describe('CruisingMediaService', () => {
     expect(await t.storage.size(orphan)).toBeUndefined();
   });
 
-  describe('the private album (decision 99)', () => {
+  describe('the private album', () => {
     const owner = { cruisingProfile: { suspendedAt: null, suspendedUntil: null } };
     const item = (album: 'PUBLIC' | 'PRIVATE') => ({
       id: MEDIA_ID,
