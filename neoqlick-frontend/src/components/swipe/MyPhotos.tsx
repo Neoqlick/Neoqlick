@@ -176,6 +176,7 @@ export function MyPhotos({
               setIntent(kind);
               setAnnouncement('');
             }}
+            onAnnounce={setAnnouncement}
             onGone={() => {
               setAnnouncement(intent ? t(intent) : '');
               close(() => tiles.current.get(opened.id));
@@ -208,12 +209,14 @@ function PhotoDetails({
   photo,
   number,
   onIntent,
+  onAnnounce,
   onGone,
 }: {
   locale: SiteLocale;
   photo: MyPhoto;
   number: number;
   onIntent: (kind: 'deleted' | 'moved') => void;
+  onAnnounce: (message: string) => void;
   onGone: () => void;
 }) {
   const t = useTranslations('Swipe.me.photos');
@@ -280,8 +283,8 @@ function PhotoDetails({
           action={highlightPhotoAction.bind(null, locale, photo.id, !photo.highlight)}
           label={photo.highlight ? t('unhighlight') : t('highlight')}
           pending={t('highlighting')}
-          onSubmit={() => undefined}
-          onDone={() => undefined}
+          onSubmit={() => onAnnounce('')}
+          onDone={() => onAnnounce(t(photo.highlight ? 'unhighlighted' : 'highlighted'))}
         />
       ) : null}
       {confirming ? (

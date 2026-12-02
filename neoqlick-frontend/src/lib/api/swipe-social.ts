@@ -68,12 +68,19 @@ export type OpenedFlash = {
 /** A DSA moderation notice shown to the affected member (also while suspended or on old terms). */
 export type SwipeNotice = {
   id: string;
-  kind: 'FLASH_HIDDEN' | 'FLASH_REMOVED' | 'PHOTO_REMOVED' | 'NOW_ENDED' | 'SUSPENSION';
+  kind:
+    | 'FLASH_HIDDEN'
+    | 'FLASH_RESTORED'
+    | 'FLASH_REMOVED'
+    | 'NOW_HIDDEN'
+    | 'PHOTO_REMOVED'
+    | 'SUSPENDED';
   flashRef: string | null;
   reason: string | null;
   ruleText: string;
   automatic: boolean;
   facts: string;
+  reversedAt?: string | null;
   createdAt: string;
   appealUntil: string;
   appeal: {
@@ -148,16 +155,15 @@ export function openFlash(id: string) {
  * headers (architecture 10.8). Separate from `fetchSwipeImage`, which allows 5-minute caching.
  */
 export async function fetchFlashImage(path: string): Promise<Response> {
+  const baseHeaders = {
+    'Cache-Control': 'no-store, private',
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex',
+  };
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   if (!token) {
-    return new Response(null, {
-      status: 401,
-      headers: {
-        'Cache-Control': 'no-store, private',
-        'Referrer-Policy': 'no-referrer',
-        'X-Robots-Tag': 'noindex',
-      },
-    });
+    return new Response(null, { status: 401, headers: baseHeaders });
   }
   const forwarded = clientHeaders(await requestHeaders());
   const response = await fetch(`${env.API_URL}${path}`, {
@@ -165,12 +171,6 @@ export async function fetchFlashImage(path: string): Promise<Response> {
     cache: 'no-store',
     signal: AbortSignal.timeout(15_000),
   });
-  const baseHeaders = {
-    'Cache-Control': 'no-store, private',
-    'Referrer-Policy': 'no-referrer',
-    'X-Content-Type-Options': 'nosniff',
-    'X-Robots-Tag': 'noindex',
-  };
   if (!response.ok || !response.body) {
     return new Response(null, { status: response.status, headers: baseHeaders });
   }
@@ -593,7 +593,7 @@ export async function listAdminHeldCases(): Promise<AdminHeldCase[]> {
 
 export function decideAdminHeldCase(
   id: string,
-  input: { decision: 'NO_ACTION' | 'REMOVED'; blockImage?: boolean },
+  input: { decision: 'NO_ACTION' | 'REMOVE'; blockImage?: boolean },
 ) {
   return apiFetch<void>(`/admin/swipe/held-cases/${encodeURIComponent(id)}/decide`, {
     method: 'POST',

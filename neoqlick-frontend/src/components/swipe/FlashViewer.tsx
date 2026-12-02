@@ -44,6 +44,10 @@ type FlashViewerProps = {
   matchId: string | null;
   /** Plain full-page back URL to the deck (`/{locale}/deck` or `/{locale}/swipe/deck`). */
   backHref: string;
+  /** Base path for the single-use Flash image route (`/{locale}/flash-file` or `/{locale}/swipe/flash-file`). */
+  fileBaseHref?: string;
+  /** Direct chat link for a match (`/{locale}/matches/{id}` or `/{locale}/swipe/matches/{id}`). */
+  chatHref?: string | null;
 };
 
 /**
@@ -53,7 +57,14 @@ type FlashViewerProps = {
  * - Escape key and Close button return to Home; focus starts on Open.
  * - Never embeds ads or prefetched links.
  */
-export function FlashViewer({ locale, flash, matchId, backHref }: FlashViewerProps) {
+export function FlashViewer({
+  locale,
+  flash,
+  matchId,
+  backHref,
+  fileBaseHref = `/${locale}/swipe/flash-file`,
+  chatHref = matchId ? `/${locale}/swipe/matches/${matchId}` : null,
+}: FlashViewerProps) {
   const t = useTranslations('Swipe.flash.viewer');
   const tv = useTranslations('Swipe');
   const tr = useTranslations('Swipe.flash.viewers.reactions');
@@ -271,7 +282,7 @@ export function FlashViewer({ locale, flash, matchId, backHref }: FlashViewerPro
               {/* Private single-use Flash image through our strict no-store BFF route */}
               {/* oxlint-disable-next-line nextjs/no-img-element */}
               <img
-                src={`/${locale}/swipe/flash-file/${encodeURIComponent(showing.token)}`}
+                src={`${fileBaseHref}/${encodeURIComponent(showing.token)}`}
                 alt={t('imageAlt', { nickname: authorName })}
                 className={styles.viewerImage}
                 draggable={false}
@@ -331,9 +342,9 @@ export function FlashViewer({ locale, flash, matchId, backHref }: FlashViewerPro
                       {t('replySend')}
                     </button>
                   </div>
-                  {replySent ? (
+                  {replySent && chatHref ? (
                     <p className={styles.hint}>
-                      <a href={`/${locale}/swipe/matches/${matchId}`}>{t('openChat')}</a>
+                      <a href={chatHref}>{t('openChat')}</a>
                     </p>
                   ) : null}
                 </form>

@@ -2167,16 +2167,18 @@
       "appealError": "We couldn’t send your appeal. Try again.",
       "kinds": {
         "FLASH_HIDDEN": "Flash hidden",
+        "FLASH_RESTORED": "Flash restored",
         "FLASH_REMOVED": "Flash removed",
+        "NOW_HIDDEN": "Now hidden",
         "PHOTO_REMOVED": "Photo removed",
-        "NOW_ENDED": "Now ended",
-        "SUSPENSION": "Account suspension"
+        "SUSPENDED": "Account suspended"
       },
       "appealStatus": {
         "OPEN": "Appeal open",
         "ACCEPTED": "Appeal accepted",
         "REJECTED": "Appeal rejected"
-      }
+      },
+      "reversed": "Reversed on {when}"
     }
   },
   "AdminSwipe": {
@@ -2263,7 +2265,8 @@
       "dismiss": "Dismiss (the photo goes live again)",
       "reporterRecord": "Reporter record: {dismissed} dismissed / {decided} decided",
       "confirmMinor": "Confirm MINOR",
-      "authorities": "Mark authorities notified"
+      "authorities": "Mark authorities notified",
+      "removeFlash": "Remove the Flash for good"
     },
     "takedowns": {
       "lead": "Answer within 24 hours. The person gets your answer by email.",
@@ -2337,7 +2340,12 @@
       "addInvite": "Invite",
       "removeInvite": "Remove",
       "statsTitle": "Anonymous daily metrics",
-      "statsEmpty": "No metrics yet."
+      "statsEmpty": "No metrics yet.",
+      "statusReady": "Ready in code",
+      "statusLaunchConfirmed": "Launch confirmed",
+      "statusKilled": "Emergency kill",
+      "yes": "Yes",
+      "no": "No"
     }
   },
   "Cruising": {

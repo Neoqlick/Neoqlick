@@ -8,6 +8,7 @@ import {
 } from '@/components/app/ActionForm';
 import styles from '@/components/app/app.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
+import { Tabs } from '@/components/ui/Tabs';
 import { Link } from '@/i18n/navigation';
 import type { SiteLocale } from '@/i18n/routing';
 import {
@@ -66,17 +67,15 @@ export async function AdminFlashesTab({
   return (
     <section className={styles.panel}>
       <h2 className={styles.panelTitle}>{t('tabs.flashes')}</h2>
-      <div className={styles.actions}>
-        {(['hidden', 'held', 'new'] as const).map((status) => (
-          <Link
-            key={status}
-            href={`/admin/swipe?tab=flashes&bucket=${status}`}
-            className={bucket === status ? styles.buttonPrimary : styles.buttonOutline}
-          >
-            {ts(`buckets.${status}`)}
-          </Link>
-        ))}
-      </div>
+      <Tabs
+        variant="segmented"
+        label={t('tabs.flashes')}
+        items={(['hidden', 'held', 'new'] as const).map((status) => ({
+          href: `/admin/swipe?tab=flashes&bucket=${status}`,
+          label: ts(`buckets.${status}`),
+          current: bucket === status,
+        }))}
+      />
       {items.length === 0 ? <p className={styles.muted}>{ts('empty')}</p> : null}
       {items.map((flash) => (
         <article key={flash.id} className={swipe.item}>
@@ -117,7 +116,11 @@ export async function AdminFlashesTab({
               className={styles.form}
             >
               <FormInput name="reason" label={ts('removeReason')} maxLength={300} />
-              <FormCheckbox name="blockImage" label={ts('blockImage')} />
+              <FormCheckbox
+                name="blockImage"
+                label={ts('blockImage')}
+                defaultChecked={flash.status === 'HIDDEN' || flash.status === 'HELD'}
+              />
               <FormInput
                 name="note"
                 label={ts('preserveNote')}
@@ -170,6 +173,8 @@ export async function AdminFlashesTab({
 export async function AdminAppealsTab({ locale }: { locale: SiteLocale }) {
   const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
   const ta = await getTranslations({ locale, namespace: 'AdminSwipe.appeals' });
+  const tk = await getTranslations({ locale, namespace: 'Swipe.notices.kinds' });
+  const tn = await getTranslations({ locale, namespace: 'Swipe.notices' });
   const items = await listAdminAppeals('OPEN').catch(() => []);
 
   return (
@@ -180,7 +185,7 @@ export async function AdminAppealsTab({ locale }: { locale: SiteLocale }) {
         <article key={appeal.id} className={swipe.item}>
           <div className={swipe.body}>
             <p>
-              <strong>{appeal.notice.kind}</strong>
+              <strong>{tk(appeal.notice.kind)}</strong>
               {appeal.notice.flashRef ? (
                 <>
                   {' '}
@@ -194,6 +199,10 @@ export async function AdminAppealsTab({ locale }: { locale: SiteLocale }) {
                 <strong>{appeal.user.nickname ?? appeal.user.name}</strong>
               </Link>{' '}
               · {appeal.user.email}
+            </p>
+            <p className={styles.muted}>
+              <strong>{tn('factsLabel')}:</strong> {appeal.notice.facts}
+              {appeal.notice.reason ? ` · ${tn('reasonLabel')}: ${appeal.notice.reason}` : ''}
             </p>
             <p className={styles.prewrap}>{appeal.message}</p>
             <ActionForm
@@ -268,7 +277,13 @@ export async function AdminHeldCasesTab({ locale }: { locale: SiteLocale }) {
               </p>
             ) : null}
             <ActionForm action={heldCaseAction.bind(null, locale, item.id)} className={styles.form}>
-              {!item.decidedAt ? <FormCheckbox name="blockImage" label={th('blockImage')} /> : null}
+              {!item.decidedAt ? (
+                <FormCheckbox
+                  name="blockImage"
+                  label={th('blockImage')}
+                  defaultChecked={item.category === 'MINOR' || item.category === 'NON_CONSENSUAL'}
+                />
+              ) : null}
               <FormInput
                 name="note"
                 label={th('preserveNote')}
@@ -278,7 +293,7 @@ export async function AdminHeldCasesTab({ locale }: { locale: SiteLocale }) {
               <div className={styles.actions}>
                 {!item.decidedAt ? (
                   <>
-                    <SubmitButton size="sm" name="decision" value="REMOVED">
+                    <SubmitButton size="sm" name="decision" value="REMOVE">
                       {th('decideRemoved')}
                     </SubmitButton>
                     <SubmitButton size="sm" variant="outline" name="decision" value="NO_ACTION">
@@ -326,8 +341,10 @@ export async function AdminSocialSwitchTab({ locale }: { locale: SiteLocale }) {
             <div className={swipe.body}>
               <p>
                 <strong>{row.feature}</strong> · {ts('effective')}:{' '}
-                <code>{row.effectiveStage}</code> · ready={String(row.ready)} · launchConfirmed=
-                {String(row.launchConfirmed)} · killed={String(row.killed)}
+                <code>{ts(`stages.${row.effectiveStage}`)}</code> · {ts('statusReady')}:{' '}
+                {row.ready ? ts('yes') : ts('no')} · {ts('statusLaunchConfirmed')}:{' '}
+                {row.launchConfirmed ? ts('yes') : ts('no')} · {ts('statusKilled')}:{' '}
+                {row.killed ? ts('yes') : ts('no')}
               </p>
               <ActionForm
                 action={socialSwitchAction.bind(null, locale, row.feature)}
