@@ -269,7 +269,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
   }
 
   return (
-    <div className={styles.page} data-tabbar-hidden>
+    <div className={`${styles.page} ${styles.roomPage}`} data-tabbar-hidden>
       {error ? (
         <p className={styles.error} role="alert">
           {error}
@@ -283,7 +283,10 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
 
           <div className={styles.stageTop}>
             <span className={styles.hostChip}>
-              <span className={styles.liveBadge}>{t('liveBadge')}</span>
+              <span className={styles.liveBadge}>
+                <span className={styles.liveDot} aria-hidden="true" />
+                {t('liveBadge')}
+              </span>
               <a href={swipeProfileHref(locale, stream.host.nickname)}>{stream.host.nickname}</a>
               {stream.host.verified ? <VerifiedBadge label={tv('verified')} /> : null}
             </span>
@@ -305,18 +308,20 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
           </div>
 
           <div className={styles.stageBottom}>
-            <button type="button" className={styles.ghost} onClick={toggleAudio}>
+            <button type="button" className={styles.stageControl} onClick={toggleAudio}>
               {muted ? t('viewer.unmute') : t('viewer.mute')}
             </button>
-            <Link href="/swipe/live" prefetch={false} className={styles.ghost}>
+            <Link href="/swipe/live" prefetch={false} className={styles.stageControl}>
               {t('viewer.leave')}
             </Link>
           </div>
         </div>
 
         <aside className={styles.sidePanel}>
-          <h1 className={styles.streamTitle}>{stream.title}</h1>
-          <p className={styles.hint}>{t('noRecordingHint')}</p>
+          <div className={styles.panelHead}>
+            <h1 className={styles.streamTitle}>{stream.title}</h1>
+            <p className={styles.hint}>{t('noRecordingHint')}</p>
+          </div>
 
           <ul className={styles.comments} aria-live="polite">
             {comments.length === 0 ? <li className={styles.hint}>{t('commentsEmpty')}</li> : null}
@@ -330,65 +335,71 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
             ))}
           </ul>
 
-          <div className={styles.reactionsRow} aria-label={t('viewer.reactionsLabel')}>
-            {LIVE_REACTIONS.map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                className={styles.reactButton}
-                onClick={() => handleReact(kind)}
-                aria-label={kind}
-              >
-                {LIVE_REACTION_EMOJI[kind]}
-              </button>
-            ))}
-          </div>
-
-          <form className={styles.compose} onSubmit={handleSendComment}>
-            <input
-              value={commentText}
-              onChange={(event) => setCommentText(event.target.value)}
-              maxLength={LIVE_COMMENT_MAX}
-              placeholder={t('commentPlaceholder')}
-              aria-label={t('commentPlaceholder')}
-            />
-            <button type="submit" className={styles.primary} disabled={!commentText.trim()}>
-              {t('send')}
-            </button>
-          </form>
-
-          {!stream.mine ? (
-            <div className={styles.reportBox}>
-              {reported ? (
-                <p className={styles.hint}>{t('viewer.reported')}</p>
-              ) : !reporting ? (
-                <div>
-                  <button type="button" className={styles.ghost} onClick={() => setReporting(true)}>
-                    {t('viewer.report')}
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <label className={styles.blockToggle}>
-                    <input
-                      type="checkbox"
-                      checked={reportBlock}
-                      onChange={(event) => setReportBlock(event.target.checked)}
-                    />
-                    <span>{t('viewer.alsoBlock')}</span>
-                  </label>
-                  <ReportForm
-                    reasons={LIVE_REPORT_REASONS}
-                    onSend={handleReport}
-                    onCancel={() => {
-                      setReporting(false);
-                      setReportBlock(false);
-                    }}
-                  />
-                </>
-              )}
+          <div className={styles.panelFoot}>
+            <div className={styles.reactionsRow} aria-label={t('viewer.reactionsLabel')}>
+              {LIVE_REACTIONS.map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className={styles.reactButton}
+                  onClick={() => handleReact(kind)}
+                  aria-label={kind}
+                >
+                  {LIVE_REACTION_EMOJI[kind]}
+                </button>
+              ))}
             </div>
-          ) : null}
+
+            <form className={styles.compose} onSubmit={handleSendComment}>
+              <input
+                value={commentText}
+                onChange={(event) => setCommentText(event.target.value)}
+                maxLength={LIVE_COMMENT_MAX}
+                placeholder={t('commentPlaceholder')}
+                aria-label={t('commentPlaceholder')}
+              />
+              <button type="submit" className={styles.primary} disabled={!commentText.trim()}>
+                {t('send')}
+              </button>
+            </form>
+
+            {!stream.mine ? (
+              <div className={styles.reportBox}>
+                {reported ? (
+                  <p className={styles.hint}>{t('viewer.reported')}</p>
+                ) : !reporting ? (
+                  <div>
+                    <button
+                      type="button"
+                      className={styles.ghost}
+                      onClick={() => setReporting(true)}
+                    >
+                      {t('viewer.report')}
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <label className={styles.blockToggle}>
+                      <input
+                        type="checkbox"
+                        checked={reportBlock}
+                        onChange={(event) => setReportBlock(event.target.checked)}
+                      />
+                      <span>{t('viewer.alsoBlock')}</span>
+                    </label>
+                    <ReportForm
+                      reasons={LIVE_REPORT_REASONS}
+                      onSend={handleReport}
+                      onCancel={() => {
+                        setReporting(false);
+                        setReportBlock(false);
+                      }}
+                    />
+                  </>
+                )}
+              </div>
+            ) : null}
+          </div>
         </aside>
       </div>
     </div>

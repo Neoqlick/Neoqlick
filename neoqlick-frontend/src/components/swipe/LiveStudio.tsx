@@ -387,7 +387,7 @@ export function LiveStudio({
         ) : null}
 
         <div className={styles.setupGrid}>
-          <div className={styles.stage}>
+          <div className={`${styles.stage} ${styles.setupStage}`}>
             <video ref={videoRef} className={styles.video} autoPlay playsInline muted />
             {!cameraReady ? (
               <div className={styles.stageCenter}>
@@ -475,7 +475,7 @@ export function LiveStudio({
   }
 
   return (
-    <div className={styles.page} data-tabbar-hidden>
+    <div className={`${styles.page} ${styles.roomPage}`} data-tabbar-hidden>
       {error ? (
         <p className={styles.error} role="alert">
           {error}
@@ -487,7 +487,10 @@ export function LiveStudio({
           <video ref={videoRef} className={styles.video} autoPlay playsInline muted />
           <div className={styles.stageTop}>
             <span className={styles.hostChip}>
-              <span className={styles.liveBadge}>{t('liveBadge')}</span>
+              <span className={styles.liveBadge}>
+                <span className={styles.liveDot} aria-hidden="true" />
+                {t('liveBadge')}
+              </span>
               <span>{nickname || stream.host.nickname}</span>
             </span>
             <span className={styles.viewerPill}>
@@ -504,11 +507,11 @@ export function LiveStudio({
           </div>
 
           <div className={styles.stageBottom}>
-            <div className={styles.choices}>
-              <button type="button" className={styles.ghost} onClick={toggleMic}>
+            <div className={styles.stageControlsGroup}>
+              <button type="button" className={styles.stageControl} onClick={toggleMic}>
                 {micMuted ? t('studio.unmuteMic') : t('studio.muteMic')}
               </button>
-              <button type="button" className={styles.ghost} onClick={toggleCam}>
+              <button type="button" className={styles.stageControl} onClick={toggleCam}>
                 {camOff ? t('studio.camOn') : t('studio.camOff')}
               </button>
             </div>
@@ -519,8 +522,10 @@ export function LiveStudio({
         </div>
 
         <aside className={styles.sidePanel}>
-          <h1 className={styles.streamTitle}>{stream.title}</h1>
-          <p className={styles.hint}>{t('noRecordingHint')}</p>
+          <div className={styles.panelHead}>
+            <h1 className={styles.streamTitle}>{stream.title}</h1>
+            <p className={styles.hint}>{t('noRecordingHint')}</p>
+          </div>
 
           <ul className={styles.comments} aria-live="polite">
             {comments.length === 0 ? <li className={styles.hint}>{t('commentsEmpty')}</li> : null}
@@ -534,52 +539,54 @@ export function LiveStudio({
             ))}
           </ul>
 
-          <form className={styles.compose} onSubmit={handleSendComment}>
-            <input
-              value={commentText}
-              onChange={(event) => setCommentText(event.target.value)}
-              maxLength={LIVE_COMMENT_MAX}
-              placeholder={t('commentPlaceholder')}
-              aria-label={t('commentPlaceholder')}
-            />
-            <button type="submit" className={styles.primary} disabled={!commentText.trim()}>
-              {t('send')}
-            </button>
-          </form>
+          <div className={styles.panelFoot}>
+            <form className={styles.compose} onSubmit={handleSendComment}>
+              <input
+                value={commentText}
+                onChange={(event) => setCommentText(event.target.value)}
+                maxLength={LIVE_COMMENT_MAX}
+                placeholder={t('commentPlaceholder')}
+                aria-label={t('commentPlaceholder')}
+              />
+              <button type="submit" className={styles.primary} disabled={!commentText.trim()}>
+                {t('send')}
+              </button>
+            </form>
 
-          {viewers.length > 0 ? (
-            <div>
-              <h2 className={styles.label}>
-                {t('studio.viewersHeading', { count: viewers.length })}
-              </h2>
-              <ul className={styles.viewerList}>
-                {viewers.map((viewer) => (
-                  <li key={viewer.viewerId} className={styles.viewerRow}>
-                    <span>
-                      {viewer.nickname}
-                      {viewer.verified ? <VerifiedBadge label={tv('verified')} /> : null}
-                    </span>
-                    <div className={styles.viewerActions}>
-                      <button
-                        type="button"
-                        className={styles.ghost}
-                        onClick={() => handleKick(viewer.viewerId, false)}
-                      >
-                        {t('studio.kick')}
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.danger}
-                        onClick={() => handleKick(viewer.viewerId, true)}
-                      >
-                        {t('studio.kickBlock')}
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+            {viewers.length > 0 ? (
+              <div className={styles.viewerSection}>
+                <h2 className={styles.label}>
+                  {t('studio.viewersHeading', { count: viewers.length })}
+                </h2>
+                <ul className={styles.viewerList}>
+                  {viewers.map((viewer) => (
+                    <li key={viewer.viewerId} className={styles.viewerRow}>
+                      <span className={styles.viewerName}>
+                        {viewer.nickname}
+                        {viewer.verified ? <VerifiedBadge label={tv('verified')} /> : null}
+                      </span>
+                      <div className={styles.viewerActions}>
+                        <button
+                          type="button"
+                          className={styles.ghost}
+                          onClick={() => handleKick(viewer.viewerId, false)}
+                        >
+                          {t('studio.kick')}
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.danger}
+                          onClick={() => handleKick(viewer.viewerId, true)}
+                        >
+                          {t('studio.kickBlock')}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
         </aside>
       </div>
     </div>

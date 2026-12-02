@@ -197,6 +197,7 @@ export function FlashViewer({
   }
 
   const authorName = flash?.nickname ?? t('member');
+  const authorInitial = authorName.slice(0, 1).toUpperCase();
 
   if (!flash || openState.status === 'gone') {
     return (
@@ -219,8 +220,13 @@ export function FlashViewer({
     );
   }
 
+  const hasSidebar = Boolean(showing && !flash.mine);
+
   return (
-    <section className={styles.viewerShell} aria-labelledby="flash-viewer-heading">
+    <section
+      className={`${styles.viewerShell} ${hasSidebar ? styles.viewerShellSplit : ''}`}
+      aria-labelledby="flash-viewer-heading"
+    >
       <div className={styles.viewerHeader}>
         <a href={backHref} className={styles.backLink}>
           ← {t('back')}
@@ -237,6 +243,9 @@ export function FlashViewer({
 
       {!showing ? (
         <div className={styles.viewerCard}>
+          <span className={styles.viewerAvatarRing} aria-hidden="true">
+            <span className={styles.viewerAvatar}>{authorInitial}</span>
+          </span>
           <p className={styles.viewerText}>
             {flash.mine ? t('ownNote') : t('listedNotice', { nickname: authorName })}
           </p>
@@ -262,37 +271,39 @@ export function FlashViewer({
           </form>
         </div>
       ) : (
-        <div className={styles.viewerShowing}>
-          {imageError ? (
-            <div className={styles.viewerCard}>
-              <p className={styles.errorText} role="alert">
-                {t('imageError')}
-              </p>
-              <form action={openFormAction} onSubmit={onOpenSubmit}>
-                <button type="submit" className={styles.primaryButton} disabled={opening}>
-                  {t('retry')}
-                </button>
-              </form>
-            </div>
-          ) : (
-            <div
-              className={styles.viewerFrame}
-              style={{ aspectRatio: `${showing.width} / ${showing.height}` }}
-            >
-              {/* Private single-use Flash image through our strict no-store BFF route */}
-              {/* oxlint-disable-next-line nextjs/no-img-element */}
-              <img
-                src={`${fileBaseHref}/${encodeURIComponent(showing.token)}`}
-                alt={t('imageAlt', { nickname: authorName })}
-                className={styles.viewerImage}
-                draggable={false}
-                onError={() => setImageError(true)}
-              />
-            </div>
-          )}
+        <div className={`${styles.viewerShowing} ${hasSidebar ? styles.viewerShowingSplit : ''}`}>
+          <div className={styles.viewerStageCol}>
+            {imageError ? (
+              <div className={styles.viewerCard}>
+                <p className={styles.errorText} role="alert">
+                  {t('imageError')}
+                </p>
+                <form action={openFormAction} onSubmit={onOpenSubmit} className={styles.openForm}>
+                  <button type="submit" className={styles.primaryButton} disabled={opening}>
+                    {t('retry')}
+                  </button>
+                </form>
+              </div>
+            ) : (
+              <div
+                className={styles.viewerFrame}
+                style={{ aspectRatio: `${showing.width} / ${showing.height}` }}
+              >
+                {/* Private single-use Flash image through our strict no-store BFF route */}
+                {/* oxlint-disable-next-line nextjs/no-img-element */}
+                <img
+                  src={`${fileBaseHref}/${encodeURIComponent(showing.token)}`}
+                  alt={t('imageAlt', { nickname: authorName })}
+                  className={styles.viewerImage}
+                  draggable={false}
+                  onError={() => setImageError(true)}
+                />
+              </div>
+            )}
+          </div>
 
           {!flash.mine ? (
-            <>
+            <div className={styles.viewerSide}>
               <div className={styles.reactionsBlock}>
                 <p className={styles.reactionsNote}>{t('reactionNotice')}</p>
                 <fieldset className={styles.reactionsRow}>
@@ -309,7 +320,9 @@ export function FlashViewer({
                         disabled={pending}
                         onClick={() => handleReact(kind)}
                       >
-                        <span aria-hidden="true">{REACTION_EMOJI[kind]}</span>
+                        <span className={styles.reactionEmoji} aria-hidden="true">
+                          {REACTION_EMOJI[kind]}
+                        </span>
                         <span className={styles.reactionName}>{tr(kind)}</span>
                       </button>
                     );
@@ -348,6 +361,17 @@ export function FlashViewer({
                     </p>
                   ) : null}
                 </form>
+              ) : null}
+
+              {feedback ? (
+                <output className={styles.feedback} aria-live="polite">
+                  {feedback}
+                </output>
+              ) : null}
+              {error ? (
+                <p className={styles.errorText} role="alert">
+                  {error}
+                </p>
               ) : null}
 
               <div className={styles.viewerActions}>
@@ -408,19 +432,21 @@ export function FlashViewer({
                   </div>
                 </div>
               ) : null}
+            </div>
+          ) : (
+            <>
+              {feedback ? (
+                <output className={styles.feedback} aria-live="polite">
+                  {feedback}
+                </output>
+              ) : null}
+              {error ? (
+                <p className={styles.errorText} role="alert">
+                  {error}
+                </p>
+              ) : null}
             </>
-          ) : null}
-
-          {feedback ? (
-            <output className={styles.feedback} aria-live="polite">
-              {feedback}
-            </output>
-          ) : null}
-          {error ? (
-            <p className={styles.errorText} role="alert">
-              {error}
-            </p>
-          ) : null}
+          )}
         </div>
       )}
     </section>
