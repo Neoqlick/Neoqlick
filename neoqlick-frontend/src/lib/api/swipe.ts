@@ -94,6 +94,8 @@ export type MyPhoto = {
   height: number;
   /** In the private album: only matches see it. */
   inAlbum: boolean;
+  /** Pinned as a profile highlight (LIVE album photo, decision 39). */
+  highlight?: boolean;
   createdAt: string;
 };
 
@@ -150,6 +152,8 @@ export type SwipePerson = {
   canVote: boolean;
   matchId: string | null;
   photos: SwipeCardPhoto[];
+  /** Pinned highlight photos (absent from an older API). */
+  highlights?: SwipeCardPhoto[];
   mine?: true;
 };
 
@@ -173,7 +177,13 @@ export type SwipeMatch = {
   createdAt: string;
 };
 
-export type SwipeMessage = { id: string; mine: boolean; text: string; createdAt: string };
+export type SwipeMessage = {
+  id: string;
+  mine: boolean;
+  text: string;
+  flashReply?: boolean;
+  createdAt: string;
+};
 
 type Person = { id: string; name: string; email: string };
 
@@ -223,6 +233,7 @@ export type AdminPhotoCopy = {
 
 export type AdminReport = {
   id: string;
+  about?: 'PHOTO' | 'CHAT' | 'FLASH' | 'NOW';
   reason: SwipeReportReason;
   details: string | null;
   transcript: Array<{ from: 'reporter' | 'reported'; text: string; at: string }>;
@@ -230,11 +241,19 @@ export type AdminReport = {
   createdAt: string;
   reviewedAt: string | null;
   reviewedBy: { id: string; name: string } | null;
+  confirmedAt?: string | null;
+  authorityNotifiedAt?: string | null;
   photo: { id: string; ref: string; status: PhotoStatus; deletedAt?: string | null } | null;
+  flash?: {
+    id: string;
+    ref: string;
+    status: string;
+    hasFile: boolean;
+  } | null;
   /** Other people's photos of the same image, for the team to look at (absent from an old API). */
   copies?: AdminPhotoCopy[];
   /** `null` once the reporter's account is deleted (architecture O12). */
-  reporter: (Person & { nickname: string | null }) | null;
+  reporter: (Person & { nickname: string | null; dismissed?: number; decided?: number }) | null;
   reported: Person & {
     nickname: string | null;
     suspended: boolean;
@@ -263,6 +282,13 @@ export type AdminTakedown = {
     ref: string;
     status: PhotoStatus;
     owner: Person & { nickname: string | null; hasVerificationPhoto?: boolean };
+  } | null;
+  flash?: {
+    id: string;
+    ref: string;
+    status: string;
+    hasFile: boolean;
+    owner: Person & { nickname: string | null };
   } | null;
   /** Other people's photos of the same image (absent from an old API). */
   copies?: AdminPhotoCopy[];
@@ -331,6 +357,15 @@ export function moveSwipePhoto(id: string, album: boolean) {
   return apiFetch<MyPhoto>(`/swipe/photos/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body: { album },
+    auth: 'required',
+  });
+}
+
+/** Pins or unpins a LIVE private-album photo as a profile highlight (decision 39). */
+export function highlightSwipePhoto(id: string, highlight: boolean) {
+  return apiFetch<MyPhoto>(`/swipe/photos/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: { highlight },
     auth: 'required',
   });
 }
@@ -545,7 +580,12 @@ export function dismissSwipeReport(id: string) {
 
 export function actOnSwipeReport(
   id: string,
-  input: { removePhoto: boolean; blockImage: boolean; suspend: SwipeSuspension | null },
+  input: {
+    removePhoto: boolean;
+    removeFlash?: boolean;
+    blockImage: boolean;
+    suspend: SwipeSuspension | null;
+  },
 ) {
   return apiFetch<void>(`/admin/swipe/reports/${encodeURIComponent(id)}/action`, {
     method: 'POST',

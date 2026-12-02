@@ -1,0 +1,428 @@
+'use client';
+
+import { useTranslations } from 'next-intl';
+import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
+import {
+  blockFlashAction,
+  openFlashAction,
+  reactFlashAction,
+  replyFlashAction,
+  reportFlashAction,
+  type OpenFlashState,
+} from '@/app/[locale]/swipe/flash/[id]/actions';
+import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import type { SiteLocale } from '@/i18n/routing';
+import type { ClosedFlash } from '@/lib/api/swipe-social';
+import { REACTION_KINDS, type ReactionKind } from '@/lib/swipe-flash';
+import { ReportForm } from './ReportForm';
+import styles from './Flash.module.css';
+
+const REACTION_EMOJI: Record<ReactionKind, string> = {
+  HEART: '❤️',
+  FIRE: '🔥',
+  EYES: '👀',
+  WOW: '😮',
+  LAUGH: '😂',
+  CLAP: '👏',
+};
+
+const REPORT_REASONS = [
+  'MINOR',
+  'NON_CONSENSUAL',
+  'STOLEN',
+  'ILLEGAL',
+  'HARASSMENT',
+  'SPAM',
+  'OTHER',
+] as const;
+
+type FlashViewerProps = {
+  locale: SiteLocale;
+  /** The closed Flash metadata, or null when already gone (404). */
+  flash: ClosedFlash | null;
+  /** Live match id when the author is a match (enables replying to the Flash). */
+  matchId: string | null;
+  /** Plain full-page back URL to the deck (`/{locale}/deck` or `/{locale}/swipe/deck`). */
+  backHref: string;
+  /** Base path for the single-use Flash image route (`/{locale}/flash-file` or `/{locale}/swipe/flash-file`). */
+  fileBaseHref?: string;
+  /** Direct chat link for a match (`/{locale}/matches/{id}` or `/{locale}/swipe/matches/{id}`). */
+  chatHref?: string | null;
+};
+
+/**
+ * The dedicated Flash viewer page (architecture 6.2.1.13 & 10.8):
+ * - Opens only after an explicit POST press (`openFlashAction`), working with or without JS.
+ * - Drops the image on `pagehide` and resets to closed on back-forward cache (`pageshow.persisted`).
+ * - Escape key and Close button return to Home; focus starts on Open.
+ * - Never embeds ads or prefetched links.
+ */
+export function FlashViewer({
+  locale,
+  flash,
+  matchId,
+  backHref,
+  fileBaseHref = `/${locale}/swipe/flash-file`,
+  chatHref = matchId ? `/${locale}/swipe/matches/${matchId}` : null,
+}: FlashViewerProps) {
+  const t = useTranslations('Swipe.flash.viewer');
+  const tv = useTranslations('Swipe');
+  const tr = useTranslations('Swipe.flash.viewers.reactions');
+
+  const boundOpen = openFlashAction.bind(null, locale, flash?.id ?? '');
+  const [openState, openFormAction, opening] = useActionState<OpenFlashState, FormData>(boundOpen, {
+    status: flash ? 'closed' : 'gone',
+  });
+
+  // Drops the rendered image on `pagehide` or bfcache restore (`pageshow` with `persisted`).
+  const [dropped, setDropped] = useState(false);
+  const [imageError, setImageError] = useState(false);
+  const [reaction, setReaction] = useState<ReactionKind | null>(null);
+  const [reactionInitializedFor, setReactionInitializedFor] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [replySent, setReplySent] = useState(false);
+  const [panel, setPanel] = useState<'none' | 'report' | 'block'>('none');
+  const [alsoBlock, setAlsoBlock] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const openButtonRef = useRef<HTMLButtonElement>(null);
+
+  const showing = openState.status === 'showing' && !dropped ? openState.opened : null;
+  const activeReaction =
+    showing && reactionInitializedFor === showing.token ? reaction : (showing?.myReaction ?? null);
+
+  useEffect(() => {
+    if (openState.status === 'closed') {
+      openButtonRef.current?.focus();
+    }
+  }, [openState.status]);
+
+  useEffect(() => {
+    function onPageHide() {
+      setDropped(true);
+    }
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) {
+        setDropped(true);
+        window.location.reload();
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        if (panel !== 'none') {
+          setPanel('none');
+        } else {
+          window.location.assign(backHref);
+        }
+      }
+    }
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [backHref, panel]);
+
+  function onOpenSubmit() {
+    setDropped(false);
+    setImageError(false);
+    setFeedback(null);
+    setError(null);
+  }
+
+  function handleReact(kind: ReactionKind) {
+    if (!flash || !showing || pending) return;
+    const next = activeReaction === kind ? null : kind;
+    setError(null);
+    setFeedback(null);
+    startTransition(async () => {
+      const result = await reactFlashAction(locale, flash.id, next);
+      if (result.ok) {
+        setReactionInitializedFor(showing.token);
+        setReaction(next);
+        setFeedback(next ? t('reacted', { kind: tr(next) }) : t('reactionRemoved'));
+      } else {
+        setError(result.message);
+      }
+    });
+  }
+
+  function handleReply(event: React.FormEvent) {
+    event.preventDefault();
+    if (!flash || !matchId || !replyText.trim() || pending) return;
+    setError(null);
+    setFeedback(null);
+    startTransition(async () => {
+      const result = await replyFlashAction(locale, matchId, flash.id, replyText);
+      if (result.ok) {
+        setReplyText('');
+        setReplySent(true);
+        setFeedback(t('replySent'));
+      } else {
+        setError(result.message);
+      }
+    });
+  }
+
+  async function handleReport(reason: string, details: string): Promise<void> {
+    if (!flash) return;
+    setError(null);
+    const result = await reportFlashAction(locale, flash.id, {
+      reason,
+      details,
+      block: alsoBlock,
+    });
+    if (result.ok) {
+      window.location.assign(backHref);
+      return;
+    }
+    setError(result.message);
+  }
+
+  function handleBlock() {
+    if (!flash || pending) return;
+    setError(null);
+    startTransition(async () => {
+      const result = await blockFlashAction(locale, flash.id);
+      if (result.ok) {
+        window.location.assign(backHref);
+      } else {
+        setError(result.message);
+      }
+    });
+  }
+
+  const authorName = flash?.nickname ?? t('member');
+
+  if (!flash || openState.status === 'gone') {
+    return (
+      <section className={styles.viewerShell} aria-labelledby="flash-viewer-heading">
+        <div className={styles.viewerHeader}>
+          <a href={backHref} className={styles.backLink}>
+            ← {t('back')}
+          </a>
+        </div>
+        <div className={styles.viewerCard}>
+          <h1 id="flash-viewer-heading" className={styles.viewerTitle}>
+            {t('goneTitle')}
+          </h1>
+          <p className={styles.viewerText}>{t('gone')}</p>
+          <a href={backHref} className={styles.primaryLink}>
+            {t('backHome')}
+          </a>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className={styles.viewerShell} aria-labelledby="flash-viewer-heading">
+      <div className={styles.viewerHeader}>
+        <a href={backHref} className={styles.backLink}>
+          ← {t('back')}
+        </a>
+        <h1 id="flash-viewer-heading" className={styles.viewerAuthor}>
+          <span>{authorName}</span>
+          {flash.verified ? <VerifiedBadge label={tv('verified')} /> : null}
+          {flash.fromMatch ? <span className={styles.pill}>{t('matchBadge')}</span> : null}
+        </h1>
+        <a href={backHref} className={styles.closeLink} aria-label={t('close')}>
+          ✕
+        </a>
+      </div>
+
+      {!showing ? (
+        <div className={styles.viewerCard}>
+          <p className={styles.viewerText}>
+            {flash.mine ? t('ownNote') : t('listedNotice', { nickname: authorName })}
+          </p>
+          {flash.once ? (
+            <p className={styles.warningNote} role="note">
+              {t('onceWarning')}
+            </p>
+          ) : null}
+          {openState.status === 'error' ? (
+            <p className={styles.errorText} role="alert">
+              {openState.message}
+            </p>
+          ) : null}
+          <form action={openFormAction} onSubmit={onOpenSubmit} className={styles.openForm}>
+            <button
+              ref={openButtonRef}
+              type="submit"
+              className={styles.primaryButton}
+              disabled={opening}
+            >
+              {opening ? t('opening') : t('open')}
+            </button>
+          </form>
+        </div>
+      ) : (
+        <div className={styles.viewerShowing}>
+          {imageError ? (
+            <div className={styles.viewerCard}>
+              <p className={styles.errorText} role="alert">
+                {t('imageError')}
+              </p>
+              <form action={openFormAction} onSubmit={onOpenSubmit}>
+                <button type="submit" className={styles.primaryButton} disabled={opening}>
+                  {t('retry')}
+                </button>
+              </form>
+            </div>
+          ) : (
+            <div
+              className={styles.viewerFrame}
+              style={{ aspectRatio: `${showing.width} / ${showing.height}` }}
+            >
+              {/* Private single-use Flash image through our strict no-store BFF route */}
+              {/* oxlint-disable-next-line nextjs/no-img-element */}
+              <img
+                src={`${fileBaseHref}/${encodeURIComponent(showing.token)}`}
+                alt={t('imageAlt', { nickname: authorName })}
+                className={styles.viewerImage}
+                draggable={false}
+                onError={() => setImageError(true)}
+              />
+            </div>
+          )}
+
+          {!flash.mine ? (
+            <>
+              <div className={styles.reactionsBlock}>
+                <p className={styles.reactionsNote}>{t('reactionNotice')}</p>
+                <fieldset className={styles.reactionsRow}>
+                  <legend className="visually-hidden">{t('reactionsLabel')}</legend>
+                  {REACTION_KINDS.map((kind) => {
+                    const pressed = activeReaction === kind;
+                    return (
+                      <button
+                        key={kind}
+                        type="button"
+                        className={`${styles.reactionBtn} ${pressed ? styles.reactionActive : ''}`}
+                        aria-pressed={pressed}
+                        aria-label={tr(kind)}
+                        disabled={pending}
+                        onClick={() => handleReact(kind)}
+                      >
+                        <span aria-hidden="true">{REACTION_EMOJI[kind]}</span>
+                        <span className={styles.reactionName}>{tr(kind)}</span>
+                      </button>
+                    );
+                  })}
+                </fieldset>
+              </div>
+
+              {matchId ? (
+                <form className={styles.replyForm} onSubmit={handleReply}>
+                  <label htmlFor="flash-reply-input" className={styles.label}>
+                    {t('replyLabel', { nickname: authorName })}
+                  </label>
+                  <div className={styles.replyRow}>
+                    <input
+                      id="flash-reply-input"
+                      type="text"
+                      value={replyText}
+                      onChange={(event) => setReplyText(event.target.value)}
+                      maxLength={1000}
+                      placeholder={t('replyPlaceholder')}
+                      autoComplete="off"
+                      className={styles.replyInput}
+                      disabled={pending}
+                    />
+                    <button
+                      type="submit"
+                      className={styles.primaryButton}
+                      disabled={pending || !replyText.trim()}
+                    >
+                      {t('replySend')}
+                    </button>
+                  </div>
+                  {replySent && chatHref ? (
+                    <p className={styles.hint}>
+                      <a href={chatHref}>{t('openChat')}</a>
+                    </p>
+                  ) : null}
+                </form>
+              ) : null}
+
+              <div className={styles.viewerActions}>
+                <button
+                  type="button"
+                  className={styles.ghostButton}
+                  onClick={() => setPanel(panel === 'report' ? 'none' : 'report')}
+                >
+                  {t('report')}
+                </button>
+                <button
+                  type="button"
+                  className={styles.ghostButton}
+                  onClick={() => setPanel(panel === 'block' ? 'none' : 'block')}
+                >
+                  {t('block')}
+                </button>
+              </div>
+
+              {panel === 'report' ? (
+                <div className={styles.panelBox}>
+                  <label className={styles.checkRow}>
+                    <input
+                      type="checkbox"
+                      checked={alsoBlock}
+                      onChange={(event) => setAlsoBlock(event.target.checked)}
+                    />
+                    <span>{t('alsoBlock', { nickname: authorName })}</span>
+                  </label>
+                  <ReportForm
+                    reasons={[...REPORT_REASONS]}
+                    onSend={handleReport}
+                    onCancel={() => setPanel('none')}
+                  />
+                </div>
+              ) : null}
+
+              {panel === 'block' ? (
+                <div className={styles.panelBox}>
+                  <p className={styles.viewerText}>{t('blockConfirm', { nickname: authorName })}</p>
+                  <div className={styles.viewerActions}>
+                    <button
+                      type="button"
+                      className={styles.dangerButton}
+                      disabled={pending}
+                      onClick={handleBlock}
+                    >
+                      {t('blockYes')}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.ghostButton}
+                      disabled={pending}
+                      onClick={() => setPanel('none')}
+                    >
+                      {t('cancel')}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+
+          {feedback ? (
+            <output className={styles.feedback} aria-live="polite">
+              {feedback}
+            </output>
+          ) : null}
+          {error ? (
+            <p className={styles.errorText} role="alert">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      )}
+    </section>
+  );
+}

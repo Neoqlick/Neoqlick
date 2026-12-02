@@ -1690,7 +1690,14 @@
         "deleting": "Deleting…",
         "cancel": "Cancel",
         "deleted": "Photo deleted.",
-        "moved": "Photo moved."
+        "moved": "Photo moved.",
+        "highlightBadge": "Highlight",
+        "highlight": "Pin as highlight",
+        "unhighlight": "Remove from highlights",
+        "highlighting": "Saving…",
+        "highlighted": "Pinned as a highlight.",
+        "unhighlighted": "Removed from highlights.",
+        "highlightError": "We couldn’t update the highlight. Try again."
       },
       "profile": {
         "title": "What others read",
@@ -1822,7 +1829,8 @@
       "report": "Report",
       "safety": "Text only. Never send money or share details you want to keep private.",
       "contactBlocked": "Phone numbers, emails, links and other apps can't be shared yet. Keep talking here: each of you has to send at least {count} messages.",
-      "guard": "For your safety, phone numbers, emails, links and other apps can't be shared until each of you has sent {count} messages."
+      "guard": "For your safety, phone numbers, emails, links and other apps can't be shared until each of you has sent {count} messages.",
+      "flashReply": "Reply to a Flash"
     },
     "rules": {
       "title": "Swipe's rules",
@@ -1942,7 +1950,9 @@
       "blocked": "Blocked. You won't see each other any more.",
       "tooManyTitle": "Too many names",
       "tooManyBody": "You have looked up a lot of names. Try again later.",
-      "backToDeck": "Back to the deck"
+      "backToDeck": "Back to the deck",
+      "highlightsTitle": "Highlights",
+      "highlightAlt": "Highlight {number} by {nickname}"
     },
     "flash": {
       "title": "Flash",
@@ -2083,7 +2093,92 @@
         "moreLabel": "See more people in the list",
         "loadError": "We couldn’t load the list. Reload the page in a moment.",
         "cancel": "Cancel"
+      },
+      "circles": {
+        "label": "Flashes",
+        "member": "Member",
+        "new": "New",
+        "seen": "Seen",
+        "match": "Match",
+        "once": "Once"
+      },
+      "viewer": {
+        "title": "Flash",
+        "back": "Back",
+        "backHome": "Back to Swipe",
+        "close": "Close",
+        "member": "Member",
+        "matchBadge": "Match",
+        "goneTitle": "Flash not available",
+        "gone": "This Flash is not available.",
+        "ownNote": "This is your own Flash.",
+        "listedNotice": "When you open it, {nickname} will see your username in their live list while the Flash lasts.",
+        "onceWarning": "You can open this once.",
+        "open": "Open",
+        "opening": "Opening…",
+        "openError": "We couldn’t open this Flash. Try again.",
+        "tooManyOpens": "You’ve opened too many Flashes in the last hour. Try again later.",
+        "imageError": "The image couldn’t be loaded. Try again.",
+        "retry": "Try again",
+        "imageAlt": "Flash by {nickname}",
+        "reactionNotice": "The author will see that it was you.",
+        "reactionsLabel": "React to this Flash",
+        "reacted": "Reaction sent: {kind}.",
+        "reactionRemoved": "Reaction removed.",
+        "reactionError": "We couldn’t save your reaction. Try again.",
+        "replyLabel": "Reply to {nickname}",
+        "replyPlaceholder": "Write a reply…",
+        "replySend": "Send",
+        "replySent": "Reply sent to your chat.",
+        "replyError": "We couldn’t send your reply. Try again.",
+        "replyContactBlocked": "You can’t share contact details yet.",
+        "openChat": "Open chat",
+        "report": "Report",
+        "alsoBlock": "Also block {nickname}",
+        "reportError": "We couldn’t send the report. Try again.",
+        "block": "Block",
+        "blockConfirm": "Block {nickname}? You won’t see each other in Cruising, Swipe or Videochat.",
+        "blockYes": "Yes, block",
+        "blockError": "We couldn’t block them. Try again.",
+        "cancel": "Cancel"
       }
+    },
+    "notices": {
+      "title": "Notices and appeals",
+      "lead": "Moderation decisions about your content or account on Swipe. You can appeal within 6 months.",
+      "link": "View moderation notices and appeal",
+      "empty": "You have no moderation notices.",
+      "automatic": "Automatic provisional measure",
+      "ruleLabel": "Rule",
+      "factsLabel": "Facts",
+      "reasonLabel": "Reason",
+      "teamAnswer": "Team answer",
+      "appealPrompt": "Submit an appeal",
+      "appealPlaceholder": "Explain why you think this decision should be reviewed…",
+      "submit": "Send appeal",
+      "submitting": "Sending…",
+      "appealUntil": "You can appeal until {when}.",
+      "appealClosed": "The 6-month appeal window has ended.",
+      "appealSent": "Appeal submitted. A person from the team will review it.",
+      "appealTooShort": "Write at least 10 characters.",
+      "appealTooLong": "Maximum 2,000 characters.",
+      "appealConflict": "You have already appealed this notice or the window has closed.",
+      "appealTooMany": "Too many attempts. Wait a minute and try again.",
+      "appealError": "We couldn’t send your appeal. Try again.",
+      "kinds": {
+        "FLASH_HIDDEN": "Flash hidden",
+        "FLASH_RESTORED": "Flash restored",
+        "FLASH_REMOVED": "Flash removed",
+        "NOW_HIDDEN": "Now hidden",
+        "PHOTO_REMOVED": "Photo removed",
+        "SUSPENDED": "Account suspended"
+      },
+      "appealStatus": {
+        "OPEN": "Appeal open",
+        "ACCEPTED": "Appeal accepted",
+        "REJECTED": "Appeal rejected"
+      },
+      "reversed": "Reversed on {when}"
     }
   },
   "AdminSwipe": {
@@ -2121,7 +2216,11 @@
       "live": "Live",
       "suspended": "Suspended",
       "history": "Hidden",
-      "rejected": "Rejected"
+      "rejected": "Rejected",
+      "flashes": "Flashes",
+      "appeals": "Appeals",
+      "heldCases": "Held cases",
+      "social": "Social switch"
     },
     "verifications": {
       "title": "Verification photos",
@@ -2163,7 +2262,11 @@
       "blockImage": "And block the image",
       "suspend": "Suspend the person",
       "act": "Apply",
-      "dismiss": "Dismiss (the photo goes live again)"
+      "dismiss": "Dismiss (the photo goes live again)",
+      "reporterRecord": "Reporter record: {dismissed} dismissed / {decided} decided",
+      "confirmMinor": "Confirm MINOR",
+      "authorities": "Mark authorities notified",
+      "removeFlash": "Remove the Flash for good"
     },
     "takedowns": {
       "lead": "Answer within 24 hours. The person gets your answer by email.",
@@ -2171,11 +2274,78 @@
       "unmatched": "No photo matches (reference: {ref}). Find it from the description.",
       "response": "Answer (sent by email)",
       "remove": "Remove the photo and block it",
-      "close": "Close without removing"
+      "close": "Close without removing",
+      "matchedFlash": "Flash {ref} by {nickname}: hidden already.",
+      "openCase": "Open Flash case"
     },
     "albumTag": "Private album: only their matches see it",
     "rejected": {
       "lead": "Photos removed for good: the file is gone; only the reference and whose it was are kept."
+    },
+    "flashes": {
+      "buckets": {
+        "new": "New live",
+        "hidden": "Hidden",
+        "held": "On hold"
+      },
+      "empty": "Nothing in this queue.",
+      "overdue": "Overdue",
+      "target": "Target",
+      "daysLeft": "{days} d left",
+      "preserved": "Preserved",
+      "openFile": "Open Flash file (logged)",
+      "removeReason": "Reason for removal",
+      "blockImage": "Block image hash",
+      "preserveNote": "Preservation note (optional)",
+      "reviewed": "Mark reviewed",
+      "restore": "Restore",
+      "release": "Release file",
+      "preserve": "Preserve",
+      "unpreserve": "Stop preserving"
+    },
+    "appeals": {
+      "empty": "No open appeals.",
+      "answerLabel": "Answer for the member",
+      "accept": "Accept appeal",
+      "reject": "Reject appeal"
+    },
+    "heldCases": {
+      "lead": "Detached O1 cases whose author deleted their account while a serious report or hold was open.",
+      "empty": "No held cases.",
+      "keepUntil": "Keep until",
+      "preserved": "Preserved",
+      "openFile": "Open held file (logged)",
+      "blockImage": "Block image hash",
+      "preserveNote": "Preservation note (optional)",
+      "decideRemoved": "Decide: removed",
+      "decideNoAction": "Decide: no action (delete file)",
+      "preserve": "Preserve",
+      "unpreserve": "Stop preserving"
+    },
+    "social": {
+      "healthTitle": "Social health",
+      "healthSummary": "Overdue files: {overdueFiles} · Hidden Flashes: {hiddenFlashes} ({overdueHidden} overdue) · Held Flashes: {heldFlashes} · Open appeals: {openAppeals} · Held cases: {openHeldCases}",
+      "effective": "Effective",
+      "stageLabel": "Stage",
+      "saveStage": "Save stage",
+      "stages": {
+        "OFF": "Off",
+        "TEAM": "Team only",
+        "INVITED": "Invited",
+        "EVERYONE": "Everyone"
+      },
+      "invitesTitle": "Invitations",
+      "featureLabel": "Feature",
+      "inviteEmail": "Member email",
+      "addInvite": "Invite",
+      "removeInvite": "Remove",
+      "statsTitle": "Anonymous daily metrics",
+      "statsEmpty": "No metrics yet.",
+      "statusReady": "Ready in code",
+      "statusLaunchConfirmed": "Launch confirmed",
+      "statusKilled": "Emergency kill",
+      "yes": "Yes",
+      "no": "No"
     }
   },
   "Cruising": {
