@@ -62,7 +62,7 @@ export function normalizeEmail(email: string): string {
   return `${local}@${domain}`;
 }
 
-/** HMAC-SHA256 (hex) of the normalised email: all that is kept of a banned account (120). */
+/** HMAC-SHA256 (hex) of the normalised email: all that is kept of a banned account. */
 export function emailHash(key: string, email: string): string {
   return createHmac('sha256', key).update(normalizeEmail(email)).digest('hex');
 }
@@ -148,7 +148,7 @@ export function useVerificationTry(
   return { tries: tries + 1, since };
 }
 
-/** The account's adult names: the name on an approved paper must still be one of them (113). */
+/** The account's adult names: the name on an approved paper must still be one of them. */
 export function nameStillHeld(
   verifiedName: string | null,
   names: { username: string | null; cruising: string | null },

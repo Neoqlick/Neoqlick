@@ -1,4 +1,4 @@
-/** Pure rules of Cruising's city chat rooms (phase 6). */
+/** Pure rules of Cruising's city chat rooms. */
 import { sharesContact } from '../swipe/swipe-chat-guard.js';
 
 /** Longest room message. */

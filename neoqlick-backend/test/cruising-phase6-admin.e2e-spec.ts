@@ -34,7 +34,7 @@ function weekOf(stats: CruisingStats, start: string): CruisingStatsWeek {
 }
 
 /**
- * Cruising phase 6: the admin statistics and the onboarding's
+ * Cruising: the admin statistics and the onboarding's
  * suggestions and tour state.
  */
 describe('Cruising phase 6: statistics and onboarding (e2e)', () => {

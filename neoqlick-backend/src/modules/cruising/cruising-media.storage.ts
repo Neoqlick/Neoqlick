@@ -33,7 +33,7 @@ export interface UploadEngine {
 }
 
 /**
- * Cruising's photos and videos on disk (`CRUISING_UPLOADS_DIR`, phase 4):
+ * Cruising's photos and videos on disk (`CRUISING_UPLOADS_DIR`):
  * `<uuid>.webp` (photos, posters, verification photos) and `<uuid>.mp4`, never served by name. The
  * `incoming` folder beside them holds uploads while they arrive and videos waiting to be transcoded.
  */

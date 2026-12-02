@@ -23,7 +23,7 @@ import {
 import type { FormState } from '@/lib/forms';
 
 /**
- * Cruising's phase 5 actions: meetups, trips and
+ * Cruising actions: meetups, trips and
  * safety alerts. The browser never calls the API: these do, with the session.
  */
 

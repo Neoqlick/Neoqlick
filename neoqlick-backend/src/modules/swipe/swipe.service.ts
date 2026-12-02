@@ -639,8 +639,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   /**
-   * A person who entered Swipe, whatever version of the rules they accepted (409 otherwise), and is
-   * not suspended (403): all that reporting asks, so a new version never keeps anyone from reporting.
+   * A person who entered Swipe, whatever version of the rules they accepted (HTTP 409 otherwise), and is
+   * not suspended (HTTP 403): all that reporting asks, so a new version never keeps anyone from reporting.
    */
   private async enteredProfile(userId: string, now: Date): Promise<SwipeProfile> {
     const profile = await this.repository.findProfile(userId);
@@ -1606,7 +1606,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   ): Promise<void> {
     if (!was) return;
     try {
-      // O10: notices & appeals cover photo removals once Flash first leaves OFF.
+      // notices & appeals cover photo removals once Flash first leaves OFF.
       if ((await this.social.stageOf('FLASH')) !== 'OFF') {
         await this.notices.recordNotice(
           {
@@ -2099,7 +2099,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         },
         now,
       );
-      // O10: record notice without a second email (adultNoticeEmail already sent).
+      // record notice without a second email (adultNoticeEmail already sent).
       if ((await this.social.stageOf('FLASH')) !== 'OFF') {
         await this.notices.recordNotice(
           {

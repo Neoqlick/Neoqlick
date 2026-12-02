@@ -51,7 +51,7 @@ import {
   type CruisingPresence,
 } from './cruising-social.service.js';
 
-/** Cruising's members' network (phase 2): any signed-in account that entered. */
+/** Cruising's members' network: any signed-in account that entered. */
 @ApiTags('cruising')
 @ApiBearerAuth()
 @Roles('CLIENT', 'ADMIN')
@@ -108,7 +108,7 @@ export class CruisingSocialController {
     return this.social.presence(user.id, params.id);
   }
 
-  /** The spots of a box of the map with someone there now (phase 3); the web asks by grid cell. */
+  /** The spots of a box of the map with someone there now; the web asks by grid cell. */
   @Get('active')
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
   active(
@@ -201,7 +201,7 @@ export class CruisingSocialController {
     return this.social.unblock(user.id, params.nickname);
   }
 
-  // ---- Favourites and notifications (phase 3) ---------------------------------------
+  // ---- Favourites and notifications ---------------------------------------
 
   @Get('favorites')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })

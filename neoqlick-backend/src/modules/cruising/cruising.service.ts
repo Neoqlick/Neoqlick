@@ -107,7 +107,7 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Spots given their time zone per batch when the API starts (spots from before phase 5). */
+/** Spots given their time zone per batch when the API starts (legacy spots). */
 const TIME_ZONE_BATCH = 500;
 
 export interface CruisingStatus {
@@ -119,17 +119,17 @@ export interface CruisingStatus {
   /** Entered, current terms, not suspended. */
   allowed: boolean;
   emailAlerts: boolean;
-  /** Phase 4: the verification photo was approved (the "Verified" badge). */
+  /** The verification photo was approved (the "Verified" badge). */
   verified: boolean;
-  /** Phase 4: the state of the verification, with the team's note. */
+  /** The state of the verification, with the team's note. */
   verification: VerificationState;
-  /** Phase 3: push alerts for favourites (default on). */
+  /** Push alerts for favourites (default on). */
   favoriteAlerts: boolean;
-  /** Phase 3: the daily email about favourites for members without push (default off). */
+  /** The daily email about favourites for members without push (default off). */
   favoriteEmails: boolean;
   /** The VAPID key browsers subscribe with; null while notifications are off. */
   pushPublicKey: string | null;
-  /** Phase 6: the onboarding tour was finished or skipped (false: show it). */
+  /** The onboarding tour was finished or skipped (false: show it). */
   onboardingDone: boolean;
   /** the account's language, Cruising's emails and push texts (GET /cruising/me). */
   locale?: AccountLocale;
@@ -141,7 +141,7 @@ export interface CruisingStatus {
     lookingFor: LookingFor[];
     showAge: boolean;
     verified: boolean;
-    /** Phase 5: the contributor badges and the counters they come from. */
+    /** The contributor badges and the counters they come from. */
     badges: ContributorBadge[];
     contributions: ContributorCounters;
   } | null;
@@ -202,7 +202,6 @@ export interface CruisingSpotPublic extends CruisingSpotSummary {
   citySlug: string;
   description: string;
   bestTimes: string | null;
-  /** Phase 5. */
   tags: SpotTag[];
   openingHours: string | null;
   tips: string | null;
@@ -221,7 +220,7 @@ export interface CruisingReviewView {
   mine: boolean;
   /** Null: "Member" (an author without a nickname). */
   author: CruisingReviewAuthor | null;
-  /** Phase 5: helpful votes, and whether I gave one. */
+  /** Helpful votes, and whether I gave one. */
   helpful: { count: number; mine: boolean };
   createdAt: string;
   updatedAt: string;
@@ -373,7 +372,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
   }
 
   /**
-   * Gives the spots created before phase 5 their time zone, in batches; runs when the
+   * Gives the spots created earlier their time zone, in batches; runs when the
    * API starts and finds nothing to do once they all have one. Returns how many it set.
    */
   async backfillTimeZones(): Promise<number> {
@@ -588,7 +587,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     }
     if (input.lookingFor !== undefined) data.lookingFor = input.lookingFor;
     if (input.showAge !== undefined) data.showAge = input.showAge;
-    // Phase 6: "Done" or "Skip" ends the tour; false reopens it (from /me).
+    // "Done" or "Skip" ends the tour; false reopens it (from /me).
     if (input.onboardingDone !== undefined) {
       data.onboardingDoneAt = input.onboardingDone ? (current.onboardingDoneAt ?? now) : null;
     }
@@ -1040,7 +1039,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       reportId = report.id;
       if (mediaHidesAtOnce(input.reason)) await this.media.hide(item.id);
     } else if (input.meetupId) {
-      // Phase 5: someone else's meetup that is up.
+      // Someone else's meetup that is up.
       const meetup = await this.repository.findMeetupForReport(input.meetupId);
       if (
         !meetup ||
@@ -1060,7 +1059,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       reportId = report.id;
       if (hide) await this.repository.setMeetupStatus(meetup.id, 'HIDDEN');
     } else if (input.alertId) {
-      // Phase 5: an active alert someone else posted. The poster is kept for the
+      // An active alert someone else posted. The poster is kept for the
       // team only.
       const alert = await this.repository.findSafetyAlertForReport(input.alertId);
       if (
@@ -1082,7 +1081,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       reportId = report.id;
       if (hide) await this.repository.setSafetyAlertHidden(alert.id, true);
     } else if (input.roomMessageId) {
-      // Phase 6: someone else's message that is up; its text goes with the report,
+      // Someone else's message that is up; its text goes with the report,
       // since messages are deleted after 7 days.
       const message = await this.rooms.findMessage(input.roomMessageId);
       if (!message || message.userId === userId || message.hidden) {
@@ -1537,7 +1536,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     if (report.targetType === 'MEDIA' && report.mediaId) {
       await this.media.restoreIfClear(report.mediaId);
     }
-    // Phase 5: a meetup or alert hidden by reports goes back up once none is open.
+    // A meetup or alert hidden by reports goes back up once none is open.
     if (
       report.meetup?.status === 'HIDDEN' &&
       (await this.repository.countOpenReportsOnMeetup(report.meetup.id)) === 0
@@ -1550,7 +1549,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     ) {
       await this.repository.setSafetyAlertHidden(report.safetyAlert.id, false);
     }
-    // Phase 6: a room message hidden by reports goes back up once none is open.
+    // A room message hidden by reports goes back up once none is open.
     if (
       report.roomMessage?.hidden &&
       (await this.rooms.countOpenReportsOnRoomMessage(report.roomMessage.id)) === 0

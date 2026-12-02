@@ -11,9 +11,9 @@ const OLD_TERMS = '2026-11-30.1';
 const GENERIC = 'You cannot add photos right now';
 
 /**
- * ("Published at once"): the photo is LIVE at once, the verification
+ * Published at once: the photo is LIVE at once, the verification
  * only gives the badge, content is looked at when it is reported. One test per row of the cases
- * table and per point B1 to B8 of the design; the races are in `swipe-at-once-race`.
+ * table and per point; the races are in `swipe-at-once-race`.
  */
 const batch = (live: number) => ({ live, hidden: 0, storageKeys: [], rejectedOwners: [] });
 
@@ -137,7 +137,7 @@ describe('Swipe: photos published at once (e2e)', () => {
         .field('consent', 'true')
         .attach('file', await jpeg(image().seed), 'photo.jpg');
       expect([http.status, http.body.detail]).toEqual([403, GENERIC]);
-      // After the 24 hours of `minorOpenWhere`, with the report still open: accepted (written in 6.2).
+      // After the 24 hours of `minorOpenWhere`, with the report still open: accepted.
       await expect(
         upload(owner, image(), new Date(now.getTime() + DAY + HOUR)),
       ).resolves.toMatchObject({ status: 'LIVE' });

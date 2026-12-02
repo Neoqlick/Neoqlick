@@ -18,7 +18,7 @@ export const SPOT_TYPES = [
 ] as const;
 export type CruisingSpotType = (typeof SPOT_TYPES)[number];
 
-/** Phase 5: what a spot offers or is like (`Cruising.tags` names them). */
+/** What a spot offers or is like (`Cruising.tags` names them). */
 export const SPOT_TAGS = [
   'NUDIST',
   'DAY',
@@ -78,7 +78,7 @@ export function spotAmenities(
   }));
 }
 
-/** Phase 5: the contributor badges (`Cruising.badges` names them). */
+/** The contributor badges (`Cruising.badges` names them). */
 export const CONTRIBUTOR_BADGES = ['EXPLORER', 'GUIDE', 'HELPFUL', 'LOCAL'] as const;
 export type ContributorBadge = (typeof CONTRIBUTOR_BADGES)[number];
 
@@ -87,7 +87,7 @@ export function cleanBadges(values: readonly unknown[] | null | undefined): Cont
   return CONTRIBUTOR_BADGES.filter((badge) => (values ?? []).includes(badge));
 }
 
-// ---- Busiest hours (phase 5) -------------------------------------------------------
+// ---- Busiest hours -------------------------------------------------------
 
 /** `days[day][hour]`, 0 = Monday, weights 0-100 against the busiest hour. */
 export type WeekHours = number[][];
@@ -140,7 +140,7 @@ export const REPORT_REASONS = [
   'SPAM',
   'OTHER',
 ] as const;
-/** Reasons only a profile or a photo/video can be reported for (phase 4). */
+/** Reasons only a profile or a photo/video can be reported for. */
 export const CONSENT_REPORT_REASONS = ['NON_CONSENSUAL', 'STOLEN'] as const;
 export type CruisingReportReason =
   (typeof REPORT_REASONS)[number] | (typeof CONSENT_REPORT_REASONS)[number];
@@ -199,7 +199,6 @@ export const LIMITS = {
   city: 80,
   description: 1000,
   bestTimes: 200,
-  /** Phase 5. */
   openingHours: 200,
   tips: 500,
   review: 1000,
@@ -322,7 +321,7 @@ export function gridBboxAround(spots: readonly { lat: number; lng: number }[]): 
   });
 }
 
-// ---- Search, the rating filter and "active now" (phase 3) -------------------------
+// ---- Search, the rating filter and "active now" -------------------------
 
 /** What a search takes: 2 to 60 characters. */
 export const SEARCH_MIN_LENGTH = 2;
@@ -530,7 +529,7 @@ export type SpotInput = {
   city: string;
   description: string;
   bestTimes?: string;
-  /** Phase 5; null clears them in an edit. */
+  /** Null clears them in an edit. */
   tags?: CruisingSpotTag[];
   openingHours?: string | null;
   tips?: string | null;
@@ -626,7 +625,7 @@ export function parseSpotForm(
   }
   if (values.bestTimes.length > LIMITS.bestTimes) errors.bestTimes = 'bestTimesLong';
   else if (values.bestTimes) data.bestTimes = values.bestTimes;
-  // Phase 5: an emptied field clears it in an edit, and is left out of a new spot.
+  // An emptied field clears it in an edit, and is left out of a new spot.
   for (const name of ['openingHours', 'tips'] as const) {
     if (!formData.has(name)) continue;
     const limit = name === 'openingHours' ? LIMITS.openingHours : LIMITS.tips;
@@ -711,7 +710,7 @@ export function summarizeReportTarget(target: unknown): ReportTargetSummary {
   };
 }
 
-// ---- Phase 2: profiles, check-ins and messages ---------------------------------------------------
+// ---- Profiles, check-ins and messages ---------------------------------------------------
 
 /** What a member is looking for (any of them, on the profile). */
 export const LOOKING_FOR = ['CHAT', 'FRIENDS', 'DATES', 'FUN', 'GROUP'] as const;
@@ -867,7 +866,7 @@ export type SpotImportResult = {
     name: string;
     city: string;
     countryCode: string;
-    /** Spots only: testing centres (phase 5) have no type. */
+    /** Spots only: testing centres have no type. */
     type?: CruisingSpotType;
   }[];
 };

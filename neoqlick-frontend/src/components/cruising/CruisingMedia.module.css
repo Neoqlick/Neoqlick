@@ -1,4 +1,4 @@
-/* Phase 4: the verified badge, cover avatars, galleries and the media manager. */
+/* The verified badge, cover avatars, galleries and the media manager. */
 
 .srOnly {
   position: absolute;
@@ -317,7 +317,7 @@
   background: var(--color-brand-dark);
 }
 
-/* Phase 6: the private album */
+/* The private album */
 
 .galleryTitle {
   font-family: var(--font-family-display);

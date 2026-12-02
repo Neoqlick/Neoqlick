@@ -20,7 +20,7 @@ const plan = (body: unknown, row: PatchableSettings = stored, username: string |
   return planSettingsPatch(row, parsed.data, username);
 };
 
-describe('PATCH /videochat/profile: the body (6.1)', () => {
+describe('PATCH /videochat/profile: the body', () => {
   it('takes an empty body and every field alone, without a default', () => {
     expect(parse({}).data).toEqual({});
     expect(parse({ language: null }).data).toEqual({ language: null });

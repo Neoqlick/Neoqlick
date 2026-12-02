@@ -227,7 +227,7 @@ export class AdultRepository {
     return count;
   }
 
-  // ---- Per-app suspensions to review (phase 1's migration) ---------------------------------------
+  // ---- Per-app suspensions to review (migration) ---------------------------------------
 
   pendingReviews() {
     return this.prisma.adultSuspensionReview.findMany({
@@ -288,7 +288,7 @@ export class AdultRepository {
     return { verification, suspensions };
   }
 
-  // ---- Phase 1's one-off task --------------------------------------------------------------------
+  // ---- One-off task --------------------------------------------------------------------
 
   /** Verifications whose photo is still in an app's own folder (moved by the one-off task). */
   verificationsWithoutPhoto() {

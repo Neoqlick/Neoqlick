@@ -123,7 +123,7 @@ export class SwipeRepository implements AdultAppStore {
   }
 
   /**
-   * One section of the profile (`PATCH`, 6.2) in one transaction, in the order of 6.2.1.5: the
+   * One section of the profile (`PATCH`) in one transaction, in the standard lock order: the
    * person's account row (`FOR NO KEY UPDATE`: the strength Now's lock needs, taken once and never
    * upgraded), then their profile `FOR UPDATE`, then `decide` on the row as read under both, then
    * the write of what it returns. `decide` throws to refuse (nothing is written) and returns an
@@ -184,11 +184,11 @@ export class SwipeRepository implements AdultAppStore {
 
   /**
    * Swipe's own suspension starts: the profile is written and the person's availability ends in
-   * the same transaction (Now, 6.2.1.4). One the team hid is left as it is.
+   * the same transaction (Now). One the team hid is left as it is.
    */
   /**
    * Suspends a Swipe profile, deletes any live Now availability (unless hidden by team), and hides
-   * or holds the owner's Flashes in strict 6.2.1.5 lock order (users -> profile -> flashes by id).
+   * or holds the owner's Flashes in strict lock order (users -> profile -> flashes by id).
    */
   suspendProfile(
     userId: string,
@@ -196,7 +196,7 @@ export class SwipeRepository implements AdultAppStore {
     now = new Date(),
   ): Promise<void> {
     return this.prisma.$transaction(async (tx) => {
-      // The account first, as every transaction of 6.2.1.5: its deletion takes the same rows.
+      // The account first, as every locking transaction: its deletion takes the same rows.
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR KEY SHARE`;
       await tx.swipeProfile.update({ where: { userId }, data });
       await tx.swipeAvailability.deleteMany({ where: { userId, hiddenAt: null } });
@@ -717,7 +717,7 @@ export class SwipeRepository implements AdultAppStore {
   /**
    * Takes back my last real vote, in one transaction in the same order as `castVote`, if it is still
    * the one the caller saw (`seen`). The row is read again under the locks: a report keeps it
-   * (404), a match, ended or not, too (409); a gone, blocked, suspended or photoless person, or one
+   * (HTTP 404), a match, ended or not, too (HTTP 409); a gone, blocked, suspended or photoless person, or one
    * past the window, is 404.
    */
   undoVote(

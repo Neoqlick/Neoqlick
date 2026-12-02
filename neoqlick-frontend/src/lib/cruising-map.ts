@@ -2,7 +2,7 @@ import type { MapBounds, MapView } from './cruising';
 import { WORLD_VIEW } from './cruising';
 
 /**
- * Cruising's map, without Leaflet: where it opens and how its markers are grouped (point 2). Pure functions, so they are tested without a browser.
+ * Cruising's map, without Leaflet: where it opens and how its markers are grouped. Pure functions, so they are tested without a browser.
  */
 
 // ---- Bounds ----------------------------------------------------------------------------------

@@ -69,7 +69,7 @@ describe('Swipe: refused images, copies and kept photos (e2e)', () => {
 
   const files = async () => (await h.storage.list()).length;
 
-  /** The day's counter of 6.2: what the upload counts, written the way the upload writes it. */
+  /** The day's counter: what the upload counts, written the way the upload writes it. */
   const counted = (ownerId: string, count: number, since = new Date()) =>
     h.prisma.swipeProfile.update({
       where: { userId: ownerId },

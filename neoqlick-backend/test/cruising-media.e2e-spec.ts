@@ -41,7 +41,7 @@ async function photo(seed: number): Promise<Buffer> {
   return sharp(Buffer.from(svg)).jpeg().toBuffer();
 }
 
-/** Cruising phase 4: verification, media, access, moderation. */
+/** Cruising: verification, media, access, moderation. */
 describe('Cruising media (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;

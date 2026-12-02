@@ -4,7 +4,7 @@ import { AppConfigService } from '../../config/app-config.service.js';
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const TIMEOUT_MS = 5_000;
 
-/** The field error the API answers when the Turnstile token is missing or refused (400). */
+/** The field error the API answers when the Turnstile token is missing or refused (HTTP 400). */
 export const CAPTCHA_ERROR = { path: 'captcha', message: 'captcha' } as const;
 
 /**

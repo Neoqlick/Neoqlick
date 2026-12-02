@@ -18,7 +18,7 @@ export interface CruisingSpotHours {
 }
 
 /**
- * Cruising phase 5: a spot's busiest hours and helpful votes on
+ * Cruising: a spot's busiest hours and helpful votes on
  * reviews. Only for members who have entered.
  */
 @Injectable()

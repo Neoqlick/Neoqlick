@@ -1,7 +1,7 @@
 import type { CruisingNotificationKind } from '../../generated/prisma/enums.js';
 
 /**
- * Cruising phase 6's pure rules: winks, profile visits
+ * Cruising's pure rules: winks, profile visits
  * and the notification centre.
  */
 

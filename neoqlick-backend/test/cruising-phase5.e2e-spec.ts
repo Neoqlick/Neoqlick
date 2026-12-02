@@ -37,7 +37,7 @@ const meetupBody = (spotId: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-/** Cruising phase 5: meetups, trips and safety alerts. */
+/** Cruising: meetups, trips and safety alerts. */
 describe('Cruising phase 5 (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;

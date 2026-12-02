@@ -52,7 +52,7 @@ export interface PersonFacts {
 export type PersonShown = 'mine' | 'match' | 'page';
 
 /**
- * The table of 6.2, one function for the page and for blocking by a photo. Order matters only
+ * The table, one function for the page and for blocking by a photo. Order matters only
  * where two rows could both apply: suspended, inactive or blocked beat a match; a match beats a
  * report and a missing photo.
  */
@@ -108,7 +108,7 @@ export function termsAtLeast(version: string | null | undefined, since: string):
 
 /**
  * The age and the country are shown only for a person who accepted the rules that say so
- * (`AGE_SHOWN_SINCE`, a version of its own: not the current one), as 6.2 says.
+ * (`AGE_SHOWN_SINCE`, a version of its own: not the current one), as says.
  */
 export function showsAgeAndCountry(termsVersion: string | null | undefined): boolean {
   return termsAtLeast(termsVersion, AGE_SHOWN_SINCE);

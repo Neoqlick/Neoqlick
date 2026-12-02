@@ -4,12 +4,12 @@
  * so the proxy (no `server-only`) and the route handlers share them and unit tests run them.
  *
  * 1. A client host (an app) that needs a session redirects to the
- * account host's `/{locale}/authorize` with `client`, `state` and the S256 `code_challenge`,
- * keeping `state`, the verifier and the path to return to in a host-only cookie.
+ *    account host's `/{locale}/authorize` with `client`, `state` and the S256 `code_challenge`,
+ *    keeping `state`, the verifier and the path to return to in a host-only cookie.
  * 2. The account host signs the person in if needed, asks the API for a one-time code and sends
- * the browser to the client's fixed callback, `/{locale}/auth/callback?code=&state=`.
+ *    the browser to the client's fixed callback, `/{locale}/auth/callback?code=&state=`.
  * 3. The callback checks `state` against its cookie and exchanges the code with the verifier for
- * a session of its own.
+ *    a session of its own.
  */
 import { routing, CRUISING_ONLY_LOCALES } from '@/i18n/routing';
 import { ACCOUNT, accountHostFor, isAccountHost, isAdminHost, mainHostOf } from './account-host';

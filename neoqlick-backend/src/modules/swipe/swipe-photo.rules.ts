@@ -25,7 +25,7 @@ export function hidesCopies(reason: SwipeReportReason): boolean {
 /** What the old PENDING photos are told when the job rejects one whose image is refused. */
 export const REFUSED_PENDING_REASON = 'This image was removed from Swipe and cannot be uploaded';
 
-/** Uploads counted today: a count older than 24 hours is as good as none (the counter of 6.2). */
+/** Uploads counted today: a count older than 24 hours is as good as none. */
 export function uploadsToday(
   count: number | null,
   since: Date | null,

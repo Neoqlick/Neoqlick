@@ -19,7 +19,7 @@ import { extractBearerToken } from './jwt-auth.guard.js';
  * the website is a BFF and most signed-in calls reach the API from the web container's address,
  * so counting them per IP would make every member share one allowance. Everything else counts
  * against the client IP: anonymous calls, a missing, malformed, forged or expired token (an
- * invented token never buys a fresh allowance) and every `@Public` route whatever the headers
+ * invented token never buys a fresh allowance) and every `@Public()` route whatever the headers
  * (sign-in, sign-up, password reset, refresh, public forms, error reports).
  */
 @Injectable()

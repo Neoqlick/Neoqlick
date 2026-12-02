@@ -83,7 +83,7 @@ export class CruisingSafetyPublicController {
   }
 }
 
-/** A member's trusted contacts, "Check on me" timer and sexual health (phase 5). */
+/** A member's trusted contacts, "Check on me" timer and sexual health. */
 @ApiTags('cruising')
 @ApiBearerAuth()
 @Roles('CLIENT', 'ADMIN')

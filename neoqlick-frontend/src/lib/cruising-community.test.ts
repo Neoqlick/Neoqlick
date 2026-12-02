@@ -139,7 +139,7 @@ describe('reports and pages', () => {
     expect(PROTECTED_PATH.test('/es/cruising/trips')).toBe(true);
   });
 
-  it('has the same phase 5 texts in both languages', () => {
+  it('has the same community texts in both languages', () => {
     for (const group of ['meetups', 'trips', 'safety'] as const) {
       expect(Object.keys(es.Cruising[group]).toSorted()).toEqual(
         Object.keys(en.Cruising[group]).toSorted(),

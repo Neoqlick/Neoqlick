@@ -17,7 +17,7 @@ export async function GET(request: Request) {
       box,
       spotTypeFilter(searchParams.get('type')),
       parseMinRating(searchParams.get('minRating')),
-      // Phase 5: only spots with all the chosen tags.
+      // Only spots with all the chosen tags.
       parseTagsFilter(searchParams.get('tags')),
     );
     return NextResponse.json(result, { headers: { 'Cache-Control': 'public, max-age=60' } });

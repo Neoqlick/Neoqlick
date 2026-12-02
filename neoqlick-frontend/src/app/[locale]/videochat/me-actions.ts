@@ -31,7 +31,7 @@ function refreshMe(locale: AppLocale): void {
 /**
  * Saves one section of "My profile" (PATCH /videochat/profile): the form sends every field of its
  * own section and nothing of another's. What the person chose always comes back on a refusal, so
- * they fix it instead of choosing it again. An API from before the change has no PATCH (404, 405):
+ * they fix it instead of choosing it again. An API from before the change has no PATCH (HTTP 404, 405):
  * it says to try again in a few minutes, and the whole profile is never sent with PUT instead.
  */
 async function saveSection(

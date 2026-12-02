@@ -343,7 +343,7 @@ export class SwipeAdminController {
     return this.notices.rejectAppeal(user, params.id, body.answer);
   }
 
-  // ---- O1 detached held cases --------------------------------------------
+  // ---- Detached held cases --------------------------------------------
 
   @Get('held-cases')
   heldCasesList() {

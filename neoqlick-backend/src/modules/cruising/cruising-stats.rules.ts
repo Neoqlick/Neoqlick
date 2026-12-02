@@ -1,7 +1,7 @@
 import type { Bbox } from './cruising.rules.js';
 
 /**
- * Cruising phase 6's pure rules: the admin statistics and the
+ * Cruising's pure rules: the admin statistics and the
  * onboarding's suggestions.
  */
 

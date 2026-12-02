@@ -214,7 +214,7 @@ describe('CruisingMediaService', () => {
   });
 
   describe('uploads', () => {
-    it('refuse members without a nickname (409) and uploads without consent (400)', async () => {
+    it('refuse members without a nickname (HTTP 409) and uploads without consent (HTTP 400)', async () => {
       t.repo.findProfile.mockResolvedValue(profile({ nickname: null }));
       expect(
         await status(t.service.upload(ME, await t.received(await png('#a00')), 'true', NOW)),
@@ -227,7 +227,7 @@ describe('CruisingMediaService', () => {
       expect(await t.workFiles()).toEqual([]);
     });
 
-    it('refuse while the disk is low (507), past the limits (409) and past 20 a day (429)', async () => {
+    it('refuse while the disk is low (HTTP 507), past the limits (HTTP 409) and past 20 a day (HTTP 429)', async () => {
       vi.spyOn(t.storage, 'diskLow').mockResolvedValueOnce(true);
       expect(
         await status(t.service.upload(ME, await t.received(await png('#a00')), 'true', NOW)),
@@ -245,7 +245,7 @@ describe('CruisingMediaService', () => {
       expect(await t.workFiles()).toEqual([]);
     });
 
-    it('refuse what is neither a photo nor a video (400)', async () => {
+    it('refuse what is neither a photo nor a video (HTTP 400)', async () => {
       expect(
         await status(t.service.upload(ME, await t.received(Buffer.from('%PDF-1.7')), 'true', NOW)),
       ).toBe(400);

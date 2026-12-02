@@ -5,7 +5,7 @@ import { AppConfigService } from '../../config/app-config.service.js';
 const RANGE_URL = 'https://api.pwnedpasswords.com/range/';
 const TIMEOUT_MS = 2_000;
 
-/** The field error's message when a new password appears in a known data breach (400). */
+/** The field error's message when a new password appears in a known data breach (HTTP 400). */
 export const BREACHED_PASSWORD_MESSAGE = 'breached';
 
 /**

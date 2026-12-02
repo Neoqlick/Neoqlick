@@ -33,7 +33,7 @@ const centerSelect = {
   rapid: true,
 } as const;
 
-/** Cruising's trusted contacts, timers, health fields and testing centres (phase 5). */
+/** Cruising's trusted contacts, timers, health fields and testing centres. */
 @Injectable()
 export class CruisingSafetyRepository {
   constructor(private readonly prisma: PrismaService) {}

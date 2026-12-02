@@ -88,7 +88,7 @@ export function sendMediaFile(res: Response, result: MediaFileResult): void {
   result.stream.pipe(res);
 }
 
-/** Cruising's photos, videos and verification for members (phase 4). */
+/** Cruising's photos, videos and verification for members. */
 @ApiTags('cruising')
 @ApiBearerAuth()
 @Roles('CLIENT', 'ADMIN')

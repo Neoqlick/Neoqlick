@@ -93,7 +93,7 @@ export async function onboardAction(_previous: FormState, formData: FormData): P
 /**
  * Saves one section of "My profile" (PATCH /swipe/profile): the form sends every field of its own
  * section and nothing of another's. What the person typed always comes back on a refusal, so they
- * fix it instead of typing it again. An API from before the change has no PATCH (404, 405): it
+ * fix it instead of typing it again. An API from before the change has no PATCH (HTTP 404, 405): it
  * says to try again in a few minutes, and the whole profile is never sent with PUT instead.
  */
 async function saveSection(

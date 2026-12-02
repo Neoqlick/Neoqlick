@@ -111,7 +111,7 @@ export class AdultController {
   }
 }
 
-/** The team's shared moderation of the 18+ apps (phase 1). */
+/** The team's shared moderation of the 18+ apps. */
 @ApiTags('admin: adult')
 @ApiBearerAuth()
 @Roles('ADMIN')
@@ -186,7 +186,7 @@ export class AdultAdminController {
     return this.safety.lift(user, params.userId, body.reason);
   }
 
-  /** Per-app suspensions from serious reports made before phase 1, to share or leave once. */
+  /** Per-app suspensions from serious reports made earlier, to share or leave once. */
   @Get('review-suspensions')
   reviews() {
     return this.safety.reviews();

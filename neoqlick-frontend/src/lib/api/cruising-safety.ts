@@ -9,7 +9,7 @@ import type {
 import type { SpotImportFormat } from '@/lib/cruising';
 import { apiFetch } from './client';
 
-/** Cruising's safety and health (phase 5). */
+/** Cruising's safety and health. */
 
 // ---- Public ------------------------------------------------------------------------------------
 

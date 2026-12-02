@@ -134,7 +134,7 @@ describe('Flash moderation, reports & takedowns (A7 & A8 e2e)', () => {
       'HIDDEN',
     );
 
-    // Confirming MINOR report keeps O7 publishing block past 24 hours
+    // Confirming MINOR report keeps publishing block past 24 hours
     const minorReport = await h.prisma.swipeReport.findFirstOrThrow({
       where: { flashId: flash.id, reason: 'MINOR', status: 'OPEN' },
     });
@@ -151,7 +151,7 @@ describe('Flash moderation, reports & takedowns (A7 & A8 e2e)', () => {
       .set(admin.auth)
       .expect(204);
 
-    // Publishing is blocked (403) because MINOR report is confirmed despite being > 24h old
+    // Publishing is blocked (HTTP 403) because MINOR report is confirmed despite being > 24h old
     const pub = await request(h.server())
       .post('/v1/swipe/flashes')
       .set(author.auth)
@@ -278,7 +278,7 @@ describe('Flash moderation, reports & takedowns (A7 & A8 e2e)', () => {
     const author = await h.member();
     const viewer = await h.member();
 
-    // O8: serious report (MINOR) on HELD Flash > 90 days stays OPEN and keeps file
+    // serious report (MINOR) on HELD Flash > 90 days stays OPEN and keeps file
     const heldFlash = await h.flash(author);
     await h.serve(viewer, heldFlash.id);
     await request(h.server())

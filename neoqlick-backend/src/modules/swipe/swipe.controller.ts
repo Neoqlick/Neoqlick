@@ -569,7 +569,7 @@ export class SwipeController {
   }
 
   /**
-   * My moderation notices (DSA statement of reasons, 6.2.1.8). Never off and skips entry gate
+   * My moderation notices (DSA statement of reasons). Never off and skips entry gate
    * so suspended members and people on old terms can always read and appeal decisions.
    */
   @Get('notices')

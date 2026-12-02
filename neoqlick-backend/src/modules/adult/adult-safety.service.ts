@@ -72,9 +72,9 @@ export interface SharedSuspensionState {
 }
 
 /**
- * Shared safety of the three 18+ apps (phase 1): blocks written into the three
+ * Shared safety of the three 18+ apps: blocks written into the three
  * block tables, MINOR, NON_CONSENSUAL and ILLEGAL suspensions applied in the three
- * with the same end (114), and no coming back with a new account (120). The apps' tables are
+ * with the same end, and no coming back with a new account. The apps' tables are
  * reached through their repositories, in one transaction.
  */
 @Injectable()
@@ -459,7 +459,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     });
   }
 
-  // ---- Per-app suspensions to review (phase 1's migration) ---------------------------------------
+  // ---- Per-app suspensions to review (migration) ---------------------------------------
 
   async reviews(now = new Date()) {
     const rows = await this.repository.pendingReviews();

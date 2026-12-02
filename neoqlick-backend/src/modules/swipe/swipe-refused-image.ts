@@ -24,14 +24,14 @@ const near = <T extends { hash: string }>(hash: string, others: readonly T[]): T
  *
  * - a: a blocked image, everybody;
  * - b: the uploader's own photo `HIDDEN` or `REJECTED`, or their own Flash `HIDDEN`, `REMOVED` or
- * `HELD` with a cause their list shows (they were told, or can see it);
+ *   `HELD` with a cause their list shows (they were told, or can see it);
  * - c: the uploader's own, in any status, with an open MINOR or NON_CONSENSUAL case;
  * - d: anybody's photo `HIDDEN` (or `REJECTED` by the retention of the 30 days, undecided), or Flash in
- * any status, with an open MINOR or NON_CONSENSUAL case;
+ *   any status, with an open MINOR or NON_CONSENSUAL case;
  * - e: instead of b, a photo its owner deleted and the team keeps is accepted only when the owner
- * deleted it while it was LIVE (`deletedLive`) and it is still just that: the team does not hold
- * it, nobody decided against it, no case that hides is open about it, and none of the group's
- * kind is open on its group. Rows that were not LIVE when deleted keep refusing, and so do old rows.
+ *   deleted it while it was LIVE (`deletedLive`) and it is still just that: the team does not hold
+ *   it, nobody decided against it, no case that hides is open about it, and none of the group's
+ *   kind is open on its group. Rows that were not LIVE when deleted keep refusing, and so do old rows.
  *
  * So an own image that is only reported (and not by MINOR or NON_CONSENSUAL) is accepted: nobody
  * told the author anything.

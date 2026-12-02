@@ -1,6 +1,6 @@
 import { snapBbox, type Bbox } from './cruising';
 
-/** Cruising phase 6: admin statistics and onboarding (102). */
+/** Cruising: admin statistics and onboarding. */
 
 /** One week (Monday to Sunday, Europe/Madrid). */
 export type CruisingStatsWeek = {

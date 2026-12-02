@@ -172,7 +172,7 @@ export class AppConfigService {
     return this.get('SWIPE_UPLOADS_DIR');
   }
 
-  /** Cruising's photos and videos (phase 4). */
+  /** Cruising's photos and videos. */
   get cruisingUploadsDir(): string {
     return this.get('CRUISING_UPLOADS_DIR');
   }

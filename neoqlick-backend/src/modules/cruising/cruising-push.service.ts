@@ -50,7 +50,7 @@ export class CruisingPushService {
 
   /**
    * Notifies every device of the given members with the payload `payloadFor` builds in each one's
-   * language (phase 5's own notifications); returns how many the push services accepted.
+   * language (own notifications); returns how many the push services accepted.
    */
   async notifyWith(
     payloadFor: (locale: AccountLocale) => object,

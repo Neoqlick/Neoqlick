@@ -170,7 +170,7 @@ describe('Swipe: the one rule of the refused image (e2e)', () => {
       },
     });
 
-  /** What the API made about the uploader is older than the 24 hours of O7: only the image rule is tried. */
+  /** What the API made about the uploader is older than the 24 hours: only the image rule is tried. */
   const aged = (owner: Person) =>
     h.prisma.swipeReport.updateMany({
       where: { reportedId: owner.id },
@@ -525,7 +525,7 @@ describe('Swipe: the one rule of the refused image (e2e)', () => {
       }
     });
 
-    // The four refusals of 14.1.
+    // The four refusals.
     it('refusal 1: a copy hidden by the group and then deleted', async () => {
       expect(
         await bothDoors(async (c) => {

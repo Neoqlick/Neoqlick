@@ -334,7 +334,7 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
   }
 
   /**
-   * Deletes the views of Flashes that ended (R9: nothing is left to show), in batches, each one
+   * Deletes the views of Flashes that ended (nothing is left to show), in batches, each one
    * statement that skips the rows somebody holds. A failing batch is the phase's to log; it never
    * reaches the other phases.
    */

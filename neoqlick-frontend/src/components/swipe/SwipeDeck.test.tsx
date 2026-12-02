@@ -276,7 +276,7 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
     expect(container.textContent).not.toContain('voteError');
   });
 
-  it('a stale photo (404) drops the card and goes on: no message, no love spent', async () => {
+  it('a stale photo (HTTP 404) drops the card and goes on: no message, no love spent', async () => {
     voteAction.mockResolvedValueOnce({ ok: false, gone: true });
     await render();
     await click(byLabel('Swipe.deck.love'));

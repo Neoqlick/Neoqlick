@@ -123,7 +123,7 @@ function spotApiMessage(t: SpotFormT, error: unknown): string {
   return t('error');
 }
 
-/** Turns the optional emails on or off: spot published and, in phase 2, unread messages. */
+/** Turns the optional emails on or off: spot published and, unread messages. */
 export async function emailAlertsAction(
   locale: AppLocale,
   _previous: FormState,
@@ -392,7 +392,7 @@ export async function takedownAction(_previous: FormState, formData: FormData): 
   return { status: 'success', message: t('sent') };
 }
 
-// ---- Phase 2: profile, check-ins, blocks and messages ------------------------------------------
+// ---- Profile, check-ins, blocks and messages ------------------------------------------
 
 /**
  * Saves my profile's own fields (PATCH /cruising/profile): the bio, what I look for and whether my age
@@ -596,7 +596,7 @@ export async function blockConversationAction(
   return endConversation(locale, conversationId, true);
 }
 
-// ---- Phase 4: verification and my photos and videos --------------------------------------------
+// ---- Verification and my photos and videos --------------------------------------------
 
 export type MediaActionResult = { ok: true } | { ok: false; message: string };
 
@@ -673,7 +673,7 @@ export async function deleteMediaAction(locale: AppLocale, id: string): Promise<
   return { ok: true };
 }
 
-// ---- Favourites and notifications (phase 3) ---------------------------------------
+// ---- Favourites and notifications ---------------------------------------
 
 /** Saves a spot as a favourite or removes it (PUT · DELETE /cruising/favorites/:spotId). */
 export async function favoriteAction(

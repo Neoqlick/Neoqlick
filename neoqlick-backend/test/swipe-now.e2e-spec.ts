@@ -1310,7 +1310,7 @@ describe('Now: availability and list (e2e)', () => {
       const left = await Promise.all(
         [kept, badge, gone, inactive, terms, shared, hidden, forever, until, over].map(rowsOf),
       );
-      // A lost badge (withdrawn or never there) and a new version of the terms end nothing: 6.2.1.1.
+      // A lost badge (withdrawn or never there) and a new version of the terms end nothing.
       expect(left).toEqual([1, 1, 1, 0, 1, 0, 1, 0, 0, 1]);
       // Standing back restores nothing.
       await prisma.user.update({ where: { id: inactive.id }, data: { isActive: true } });

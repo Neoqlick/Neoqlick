@@ -586,7 +586,7 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  // ---- Helpful votes (phase 5) ------------------------------------------------------
+  // ---- Helpful votes ------------------------------------------------------
 
   countHelpfulVotes(reviewId: string): Promise<number> {
     return this.prisma.cruisingReviewVote.count({ where: { reviewId } });
@@ -611,7 +611,7 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  // ---- Busiest hours (phase 5) ------------------------------------------------------
+  // ---- Busiest hours ------------------------------------------------------
 
   /** A spot's hour counters and how many check-ins were ever counted. */
   async spotHours(spotId: string) {
@@ -645,7 +645,7 @@ export class CruisingRepository implements AdultAppStore {
       WHERE spot_id IN (SELECT id FROM due)`;
   }
 
-  /** Spots without a time zone yet (created before phase 5), a batch at a time. */
+  /** Spots without a time zone yet (legacy), a batch at a time. */
   spotsWithoutTimeZone(take: number) {
     return this.prisma.cruisingSpot.findMany({
       where: { timeZone: null },
@@ -771,7 +771,7 @@ export class CruisingRepository implements AdultAppStore {
     return this.prisma.cruisingReport.count({ where: { safetyAlertId, status: 'OPEN' } });
   }
 
-  // ---- Reported meetups and safety alerts (phase 5) ----------------------------------------------
+  // ---- Reported meetups and safety alerts ----------------------------------------------
 
   findMeetupForReport(id: string) {
     return this.prisma.cruisingMeetup.findUnique({
@@ -973,7 +973,7 @@ export class CruisingRepository implements AdultAppStore {
     };
   }
 
-  // ---- Blocks (phase 2; shared in the three 18+ apps) -------------------------
+  // ---- Blocks (shared in the three 18+ apps) -------------------------
 
   /** The people hidden from `userId`: those they blocked and those who blocked them. */
   async hiddenIds(userId: string): Promise<string[]> {
@@ -1185,7 +1185,7 @@ export class CruisingRepository implements AdultAppStore {
     ];
   }
 
-  // ---- Check-ins (phase 2) -----------------------------------------------------------------------
+  // ---- Check-ins -----------------------------------------------------------------------
 
   /** Ends the person's active check-in, if any (it expires now). */
   async endCheckIns(userId: string, now: Date): Promise<void> {
@@ -1304,7 +1304,7 @@ export class CruisingRepository implements AdultAppStore {
     return count;
   }
 
-  // ---- Conversations and messages (phase 2) ------------------------------------------------------
+  // ---- Conversations and messages ------------------------------------------------------
 
   findConversation(id: string): Promise<CruisingConversation | null> {
     return this.prisma.cruisingConversation.findUnique({ where: { id } });
@@ -1484,7 +1484,7 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
-  // ---- Favourites (phase 3) ---------------------------------------------------------
+  // ---- Favourites ---------------------------------------------------------
 
   /** My favourites whose spot is LIVE, newest first, each with the spot's summary. */
   favorites(userId: string, take: number) {
@@ -1533,7 +1533,7 @@ export class CruisingRepository implements AdultAppStore {
     await this.prisma.cruisingFavorite.deleteMany({ where: { userId, spotId } });
   }
 
-  // ---- Alerts (phase 3) -------------------------------------------------------------
+  // ---- Alerts -------------------------------------------------------------
 
   /**
    * The members who saved `spotId` and may be alerted about it: entered with the current rules,
@@ -1593,7 +1593,7 @@ export class CruisingRepository implements AdultAppStore {
     return count;
   }
 
-  // ---- Push subscriptions (phase 3) -------------------------------------------------
+  // ---- Push subscriptions -------------------------------------------------
 
   /**
    * Saves a device's subscription for the member (a device another account used moves over) and

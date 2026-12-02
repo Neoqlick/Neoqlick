@@ -23,7 +23,7 @@ import type { FormState } from '@/lib/forms';
 import { appPath } from '@/lib/webapp-request';
 
 /**
- * Cruising's safety and health actions (phase 5): trusted contacts, the "Check
+ * Cruising's safety and health actions: trusted contacts, the "Check
  * on me" timer and sexual health.
  */
 

@@ -29,7 +29,7 @@ type PageProps = { params: Promise<{ locale: string; id: string }> };
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 /**
- * One person across the three 18+ apps (phase 1): their history, the shared
+ * One person across the three 18+ apps: their history, the shared
  * suspension and verification controls, and the banned-email appeal form.
  */
 export default async function AdminAdultUserPage({ params }: PageProps) {

@@ -39,7 +39,7 @@ export interface MemberBadge {
 
 export type AdminMediaQueue = 'new' | 'hidden' | 'all';
 
-/** Cruising's photos, videos, verification photos and blocked hashes (phase 4). */
+/** Cruising's photos, videos, verification photos and blocked hashes. */
 @Injectable()
 export class CruisingMediaRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -217,7 +217,7 @@ export class CruisingMediaRepository {
     );
   }
 
-  // ---- Private album grants (phase 6) -----------------------------------------------
+  // ---- Private album grants -----------------------------------------------
 
   async isGranted(ownerId: string, granteeId: string): Promise<boolean> {
     return (await this.prisma.cruisingAlbumGrant.count({ where: { ownerId, granteeId } })) > 0;

@@ -38,7 +38,7 @@ export function circleViewerOf(
 export type SeenOnce = 'EXCLUDE' | 'INCLUDE';
 
 /**
- * What an owner needs to be seen at all (R4 of the design), as a filter on the owner: an active
+ * What an owner needs to be seen at all, as a filter on the owner: an active
  * account that entered Swipe (any version of the terms: a new one hides nothing), a nickname,
  * not suspended in Swipe or by a shared suspension, and no block either way with the viewer. A
  * suspension hides the Flash on the next read, whatever a job has done. The verification is a
@@ -54,7 +54,7 @@ export function visibleOwner(viewerId: string, now: Date): Prisma.UserWhereInput
   };
 }
 
-/** Neither of the two reported the other from a card (`reportedAt`): the pair of R5 is clear. */
+/** Neither of the two reported the other from a card (`reportedAt`): the pair is clear. */
 export function reportedPairWith(viewerId: string): Prisma.UserWhereInput {
   return {
     swipePersonVotesMade: { none: { ownerId: viewerId, reportedAt: { not: null } } },
@@ -137,7 +137,7 @@ export function restBranch(
       { owner: visibleOwner(viewer.id, now) },
       { owner: { NOT: matchedWith(viewer.id) } },
       { owner: deckOwner(viewer) },
-      // R5: with no match, a card report in either direction takes the author out.
+      // with no match, a card report in either direction takes the author out.
       { owner: reportedPairWith(viewer.id) },
       ...ownView(viewer.id, seen),
     ],

@@ -1,4 +1,4 @@
-/** Request schemas of Cruising's safety and health features (phase 5). */
+/** Request schemas of Cruising's safety and health features. */
 import { z } from 'zod';
 import { slugSchema } from '../../common/schemas/common.schemas.js';
 import { PLACE_COUNTRIES } from '../../common/countries.js';

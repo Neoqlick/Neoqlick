@@ -36,7 +36,7 @@ const facts = (extra: Partial<FlashFacts> = {}): FlashFacts => ({
   ...extra,
 });
 
-describe('planEnd: the transition table of 6.2.1.2', () => {
+describe('planEnd: the transition table', () => {
   it('ends a LIVE Flash with no open case as EXPIRED, with no term', () => {
     expect(planEnd(facts(), 'AUTHOR', false, NOW)).toEqual({
       status: 'EXPIRED',
@@ -249,7 +249,7 @@ describe('the borders of the transitions', () => {
 });
 
 describe('the numbers of the spec', () => {
-  it('are the ones 6.2.1.6 and 6.2.1.7 give, whatever the tests use them for', () => {
+  it('are the configured defaults, whatever the tests use them for', () => {
     expect(JOB_BATCH * JOB_MAX_BATCHES).toBe(1000);
     expect(ORPHAN_MAX_PER_RUN).toBe(1000);
     expect(MINE_MAX).toBe(100);

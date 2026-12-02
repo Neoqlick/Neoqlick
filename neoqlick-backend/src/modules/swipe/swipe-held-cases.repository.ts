@@ -12,7 +12,7 @@ import {
  * Standalone transactional helper running FIRST inside `deleteUserRecomputingRatings`:
  * 1. Locks the account row `FOR UPDATE`, then the person's Flash rows by id `FOR UPDATE`.
  * 2. Detaches every serious Flash case (open serious report/takedown, `preserve`, or serious
- * removal < 30 days) and any open serious Now report into `SwipeHeldCase` (no user FK).
+ *    removal < 30 days) and any open serious Now report into `SwipeHeldCase` (no user FK).
  * 3. Sets `reporterId = NULL` on Flash and Now reports where the deleted account is the reporter.
  * A failing cascade rolls back all created `SwipeHeldCase` rows atomically.
  */
@@ -142,7 +142,7 @@ export async function detachAccountCases(tx: Db, userId: string, now: Date): Pro
 }
 
 /**
- * Persistence for O1 detached held cases (`SwipeHeldCase`, no user foreign key) and the account
+ * Persistence for detached held cases (`SwipeHeldCase`, no user foreign key) and the account
  * deletion hook.
  */
 @Injectable()

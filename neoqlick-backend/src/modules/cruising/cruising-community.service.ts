@@ -151,7 +151,7 @@ function named(
 }
 
 /**
- * Cruising's phase 5: meetups at spots, trips and "Visiting
+ * Cruising: meetups at spots, trips and "Visiting
  * soon" and safety alerts. Everything here is for entered members;
  * texts go through the contact filter; nothing sent outside the app names a spot or a person.
  */
@@ -208,7 +208,7 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
       await this.community.deleteSafetyAlertsExpiredBefore(
         new Date(now.getTime() - SAFETY_KEEP_MS),
       );
-      // Phase 6: city room messages go after 7 days.
+      // City room messages go after 7 days.
       await this.community.deleteRoomMessagesBefore(new Date(now.getTime() - ROOM_KEEP_MS));
     } catch (error) {
       this.logger.error(`Cruising phase 5 cleanup failed: ${String(error)}`);

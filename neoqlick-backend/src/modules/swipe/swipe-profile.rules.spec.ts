@@ -21,7 +21,7 @@ const plan = (body: unknown, row: PatchableProfile = stored) => {
   return planProfilePatch(row, parsed.data);
 };
 
-describe('PATCH /swipe/profile: the body (6.2)', () => {
+describe('PATCH /swipe/profile: the body', () => {
   it('takes an empty body and every field alone, without a default', () => {
     expect(parse({}).data).toEqual({});
     expect(parse({ blurPhotos: false }).data).toEqual({ blurPhotos: false });

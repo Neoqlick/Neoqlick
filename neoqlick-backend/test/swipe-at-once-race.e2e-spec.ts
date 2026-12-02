@@ -28,7 +28,7 @@ async function status(attempt: PromiseLike<unknown>): Promise<number> {
  * `pg_stat_activity`), no clock: a transaction holds the owner's profile row the way a request in
  * flight would, the requests are started one by one and each is waited for until it waits for the
  * lock, and then the lock goes. They queue in the order they were started, so each test runs both
- * orders. The order of the locks is the one of 6.2: the pair, the accounts, the owner's profile, the
+ * orders. The order of the locks is the one: the pair, the accounts, the owner's profile, the
  * photo.
  */
 describe('Swipe: photos published at once, races (e2e)', () => {

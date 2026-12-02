@@ -28,7 +28,7 @@ function setup() {
   };
 }
 
-describe('SwipeHeldCasesService (O1 fail-closed file opening)', () => {
+describe('SwipeHeldCasesService (fail-closed file opening)', () => {
   it('writes swipe.held_case_opened via recordRequired BEFORE reading file', async () => {
     const { service, repository, storage, activity } = setup();
     const order: string[] = [];
@@ -52,7 +52,7 @@ describe('SwipeHeldCasesService (O1 fail-closed file opening)', () => {
     expect(order).toEqual(['log', 'read']);
   });
 
-  it('fails closed (503) and never reads file if recordRequired throws', async () => {
+  it('fails closed (HTTP 503) and never reads file if recordRequired throws', async () => {
     const { service, repository, storage, activity } = setup();
     vi.mocked(repository.findById).mockResolvedValue({
       id: 'hc1',
