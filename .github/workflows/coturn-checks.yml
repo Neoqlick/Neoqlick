@@ -150,10 +150,35 @@ jobs:
           docker cp "$ca" coturn:/tmp/ca.pem
           user="$(( $(date +%s) + 3600 )):TlsAllocation01"
           pass="$(printf '%s' "$user" | openssl dgst -sha1 -hmac dummy-secret -binary | base64)"
+          # The proof of the relayed data is coturn's own counters, not uclient's "Total lost packets":
+          # over TLS/TCP, turnutils_uclient 4.19.2 counts 1 to 4 of the 12 echoes as lost when it is
+          # CPU-starved (one CPU, as on a runner) although coturn relayed every one. The loss is random,
+          # at most about one per session, independent of -m, -K and --sender-threads, and does not grow
+          # with -n; coturn's counters are identical in lossy and lossless runs; plain TCP and UDP don't
+          # lose. So the assertion is on the server: every packet a client sent reached its peer's relay
+          # (peer_sentp, peer_rcvp) and every request got its answer (rcvp = sentp).
+          metric() { curl -fsS --max-time 5 http://127.0.0.1:9741/metrics | awk -v k="$1" '$1 == k { print $2 }'; }
+          m_before_peer="$(metric turn_total_traffic_peer_rcvp)"
+          m_before_sent="$(metric turn_total_traffic_peer_sentp)"
+          m_before_rcv="$(metric turn_total_traffic_rcvp)"
+          m_before_out="$(metric turn_total_traffic_sentp)"
           docker exec coturn turnutils_uclient -t -S -E /tmp/ca.pem -p 5349 -u "$user" -w "$pass" -y -m 2 -n 3 -l 100 \
             -e "$ip" "$ip" | tee tls-uclient.log
           grep -q 'tls_connect: client session connected with cipher' tls-uclient.log
-          grep -q 'Total lost packets 0 ' tls-uclient.log
+          grep -q 'tot_send_msgs=12,' tls-uclient.log
+          # coturn adds a session's counters when it closes, a moment after uclient exits.
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            d_peer_rcv=$(( $(metric turn_total_traffic_peer_rcvp) - m_before_peer ))
+            test "$d_peer_rcv" -ge 12 && break
+            sleep 1
+          done
+          d_peer_sent=$(( $(metric turn_total_traffic_peer_sentp) - m_before_sent ))
+          d_rcv=$(( $(metric turn_total_traffic_rcvp) - m_before_rcv ))
+          d_out=$(( $(metric turn_total_traffic_sentp) - m_before_out ))
+          echo "server counters: peer sent $d_peer_sent, peer received $d_peer_rcv, client in $d_rcv, client out $d_out"
+          test "$d_peer_sent" -eq 12
+          test "$d_peer_rcv" -eq 12
+          test "$d_rcv" -eq "$d_out"
           # A wrong password over TLS is refused.
           if docker exec coturn turnutils_uclient -t -S -E /tmp/ca.pem -p 5349 -u "$user" -w wrong -m 1 -n 1 -l 100 \
             -e "$ip" "$ip" > tls-wrong.log 2>&1; then
