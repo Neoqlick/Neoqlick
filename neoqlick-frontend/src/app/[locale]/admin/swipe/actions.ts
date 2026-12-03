@@ -20,7 +20,6 @@ import {
 import {
   acceptAdminAppeal,
   addAdminNowCity,
-  addAdminSocialInvite,
   confirmAdminReport,
   decideAdminHeldCase,
   endAdminLive,
@@ -35,13 +34,8 @@ import {
   rejectAdminAppeal,
   releaseAdminFlash,
   removeAdminFlash,
-  removeAdminSocialInvite,
   restoreAdminFlash,
   reviewAdminFlash,
-  setAdminNowCityStage,
-  setAdminSocialSwitch,
-  type SocialFeature,
-  type SocialStage,
 } from '@/lib/api/swipe-social';
 import type { FormState } from '@/lib/forms';
 import { photoConflict } from '@/lib/swipe-admin';
@@ -139,43 +133,6 @@ export async function liftAction(
   formData: FormData,
 ): Promise<FormState> {
   return run(locale, formData, () => liftSwipeSuspension(userId));
-}
-
-const SOCIAL_FEATURES: readonly SocialFeature[] = ['FLASH', 'NOW', 'LIVE'];
-const SOCIAL_STAGES: readonly SocialStage[] = ['OFF', 'TEAM', 'INVITED', 'EVERYONE'];
-
-export async function socialSwitchAction(
-  locale: AppLocale,
-  feature: SocialFeature,
-  _previous: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  const stage = SOCIAL_STAGES.find((s) => s === formData.get('stage'));
-  if (!SOCIAL_FEATURES.includes(feature) || !stage) {
-    return { status: 'error', message: 'Invalid stage' };
-  }
-  return run(locale, formData, () => setAdminSocialSwitch(feature, stage));
-}
-
-export async function addInviteAction(
-  locale: AppLocale,
-  _previous: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  const feature = SOCIAL_FEATURES.find((f) => f === formData.get('feature'));
-  const email = text(formData, 'email');
-  if (!feature || !email) return { status: 'error', message: 'Missing feature or email' };
-  return run(locale, formData, () => addAdminSocialInvite({ feature, email }));
-}
-
-export async function removeInviteAction(
-  locale: AppLocale,
-  feature: SocialFeature,
-  userId: string,
-  _previous: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  return run(locale, formData, () => removeAdminSocialInvite(feature, userId));
 }
 
 export async function flashModAction(
@@ -296,17 +253,6 @@ export async function nowModAction(
   }
   const reason = text(formData, 'reason')?.slice(0, 300);
   return run(locale, formData, () => endAdminNow(availabilityId, reason));
-}
-
-export async function nowCityStageAction(
-  locale: AppLocale,
-  cityId: string,
-  _previous: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  const stage = SOCIAL_STAGES.find((value) => value === formData.get('stage'));
-  if (!stage) return { status: 'error', message: 'Invalid stage' };
-  return run(locale, formData, () => setAdminNowCityStage(cityId, stage));
 }
 
 export async function addNowCityAction(

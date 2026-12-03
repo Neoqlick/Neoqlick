@@ -8,7 +8,6 @@ import { AdZone } from '@/components/videochat/AdZone';
 import { resolveLocale } from '@/i18n/locale';
 import { getSwipeDeck, getSwipeStatus, listMySwipePhotos } from '@/lib/api/swipe';
 import { listFlashCircles, listLiveStreams } from '@/lib/api/swipe-social';
-import { socialFlags } from '@/lib/app-menus';
 import { hasLivePhoto } from '@/lib/swipe-photos';
 import { requireUser } from '@/lib/auth/session';
 import { blockPersonAction, deckAction, reportAction, undoAction, voteAction } from '../actions';
@@ -27,14 +26,13 @@ export default async function SwipeDeckPage({ params }: PageProps) {
   const gate = await SwipeGate({ locale, status });
   if (gate) return gate;
   const t = await getTranslations({ locale, namespace: 'Swipe.deck' });
-  const flags = socialFlags(status.social);
   const [cards, photos, circles, lives] = await Promise.all([
     getSwipeDeck(),
     // If the list fails, no nudge: better silent than telling someone with photos to add some.
     listMySwipePhotos().catch(() => null),
     // Circles hide silently on error so the deck always stays usable.
-    flags.flash ? listFlashCircles().catch(() => []) : Promise.resolve([]),
-    flags.live ? listLiveStreams().catch(() => []) : Promise.resolve([]),
+    listFlashCircles().catch(() => []),
+    listLiveStreams().catch(() => []),
   ]);
 
   return (

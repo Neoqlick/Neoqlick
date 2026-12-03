@@ -78,11 +78,6 @@ export type SwipeStatus = {
   verification: { status: VerificationStatus; note: string | null; hasPhoto: boolean };
   canUpload: boolean;
   superLikesLeft: number;
-  /**
-   * Which social features are on for the caller. Optional: an API without
-   * the field, or a call that failed, means both are off.
-   */
-  social?: { flash?: boolean; now?: boolean; live?: boolean };
 };
 
 export type MyPhoto = {
