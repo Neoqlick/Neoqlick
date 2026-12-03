@@ -20,7 +20,6 @@ describe('Flash: the reply under the locks (e2e)', () => {
 
   beforeAll(async () => {
     h = await bootFlash();
-    await h.setStage('FLASH', 'EVERYONE');
   });
 
   afterEach(async () => {

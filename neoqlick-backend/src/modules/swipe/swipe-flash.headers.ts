@@ -4,7 +4,7 @@ import { isFlashUrl } from '../../common/flash-paths.js';
 /**
  * What every answer of Flash's member routes carries: never stored, never
  * sent on as a referrer, never indexed. A middleware, not a decorator on the handlers, so the
- * answers of the guards (401, 404 of the switch, 429) carry them too.
+ * answers of the guards (401, 429) carry them too.
  */
 export function flashPrivateHeaders(req: Request, res: Response, next: NextFunction): void {
   if (isFlashUrl(req.originalUrl)) {

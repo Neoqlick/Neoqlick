@@ -2,7 +2,6 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { Role } from '../src/generated/prisma/client.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { SwipePushService } from '../src/modules/swipe/swipe-push.service.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
@@ -27,13 +26,11 @@ describe('Flash: the reply in the chat (e2e)', () => {
 
   beforeAll(async () => {
     h = await bootFlash();
-    await h.setStage('FLASH', 'EVERYONE');
   });
 
   afterEach(async () => {
     vi.restoreAllMocks();
     h.arrange();
-    await h.setStage('FLASH', 'EVERYONE');
     await h.clean();
   });
 
@@ -117,11 +114,9 @@ describe('Flash: the reply in the chat (e2e)', () => {
       }
     });
 
-    it('answers the same with Flash off for the person, and with a Flash that does not exist', async () => {
+    it('saves a plain message as one, twice in a row', async () => {
       const { viewer, match } = await pair();
-      await h.setStage('FLASH', 'OFF');
       expect((await send(viewer, match.id, { text: 'one' })).status).toBe(201);
-      await h.setStage('FLASH', 'EVERYONE');
       expect((await send(viewer, match.id, { text: 'two' })).status).toBe(201);
       expect((await rows(match.id)).map((row) => row.flashReply)).toEqual([false, false]);
     });
@@ -349,46 +344,6 @@ describe('Flash: the reply in the chat (e2e)', () => {
       expect((await refused(viewer, match.id, matches)).status).toBe(409);
     });
 
-    it('Flash closed to the person: off, team only, invited, kill list, not ready; the plain message still goes', async () => {
-      const { viewer, author, match, flash } = await pair();
-      const admin = await h.member({ role: Role.ADMIN });
-      const adminMatch = await h.match(admin, author);
-      await h.serve(admin, flash.id);
-      for (const stage of ['OFF', 'TEAM', 'INVITED'] as const) {
-        await h.setStage('FLASH', stage);
-        expect((await refused(viewer, match.id, flash)).status).toBe(409);
-        expect((await send(viewer, match.id, { text: `plain ${stage}` })).status).toBe(201);
-      }
-      // TEAM lets an admin in; INVITED lets an invited member in.
-      await h.setStage('FLASH', 'TEAM');
-      expect((await send(admin, adminMatch.id, { text: 'admin', flashId: flash.id })).status).toBe(
-        201,
-      );
-      await h.setStage('FLASH', 'INVITED');
-      await h.prisma.swipeSocialInvite.create({ data: { userId: viewer.id, feature: 'FLASH' } });
-      expect((await send(viewer, match.id, { text: 'invited', flashId: flash.id })).status).toBe(
-        201,
-      );
-      // Switched OFF closes Flash for everybody.
-      await h.setStage('FLASH', 'OFF');
-      expect((await refused(viewer, match.id, flash)).status).toBe(409);
-      await h.setStage('FLASH', 'EVERYONE');
-      expect((await send(viewer, match.id, { text: 'back', flashId: flash.id })).status).toBe(201);
-      // The app as shipped has Flash not ready: closed for everybody.
-      const shipped = await send(
-        viewer,
-        match.id,
-        { text: 'shipped', flashId: flash.id },
-        h.shipped,
-      );
-      expect(shipped.status).toBe(409);
-      expect({ ...same(shipped.body), code: shipped.body.code }).toEqual({
-        ...UNAVAILABLE,
-        code: 'FLASH_UNAVAILABLE',
-      });
-      expect(await rows(match.id)).toHaveLength(5);
-    });
-
     it('is the same answer for every cause, to the word', async () => {
       const bodies: unknown[] = [];
       const collect = async (who: Person, matchId: string, id: string) => {
@@ -402,10 +357,6 @@ describe('Flash: the reply in the chat (e2e)', () => {
       await collect(a.viewer, a.match.id, a.flash.id);
       const b = await pair();
       await collect(b.viewer, b.match.id, randomUUID());
-      const c = await pair();
-      await h.setStage('FLASH', 'OFF');
-      await collect(c.viewer, c.match.id, c.flash.id);
-      await h.setStage('FLASH', 'EVERYONE');
       const d = await pair();
       await h.prisma.swipeFlashView.update({
         where: { flashId_viewerId: { flashId: d.flash.id, viewerId: d.viewer.id } },
@@ -578,12 +529,6 @@ describe('Flash: the reply in the chat (e2e)', () => {
         ['theirs', false],
       ]);
       expect(JSON.stringify(theirs)).not.toContain('with');
-      // Flash closed to the person: the export of the message is the same.
-      await h.setStage('FLASH', 'OFF');
-      expect((await exported(viewer)).messagesSent.map((row) => row.flashReply)).toEqual([
-        true,
-        false,
-      ]);
     });
   });
 });

@@ -4,7 +4,6 @@ import { mkdir, rm } from 'node:fs/promises';
 import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { SwipeSocialService } from '../src/modules/swipe/swipe-social.service.js';
 import { OPENS_PER_HOUR } from '../src/modules/swipe/swipe-flash-view.rules.js';
 import { SwipeFlashViewService } from '../src/modules/swipe/swipe-flash-view.service.js';
 import { bootFlash, HOUR, same, times, type FlashHarness, type Person } from './flash-harness.js';
@@ -311,11 +310,9 @@ describe('Flash: opening and serving (e2e)', () => {
 
   beforeAll(async () => {
     h = await bootFlash();
-    await h.setStage('FLASH', 'EVERYONE');
   });
 
   afterEach(async () => {
-    await h.setStage('FLASH', 'EVERYONE');
     await h.clean();
   });
 
@@ -458,43 +455,9 @@ describe('Flash: opening and serving (e2e)', () => {
     });
   });
 
-  // ---- The switch and the order of the answers --------------------------------------------------------
+  // ---- The order of the answers --------------------------------------------------------
 
-  describe('the switch and the order of the answers', () => {
-    it('answers 404 while Flash is off, whatever else is wrong, and writes nothing', async () => {
-      const viewer = await h.member({ terms: 'old' });
-      const owner = await h.member();
-      const flash = await h.flash(owner);
-      await h.setStage('FLASH', 'OFF');
-      expect((await h.open(viewer, flash.id)).status).toBe(404);
-      expect((await h.closed(viewer, flash.id)).status).toBe(404);
-      expect((await h.file(viewer, 'x'.repeat(43))).status).toBe(404);
-      const ok = await h.member();
-      expect((await h.open(ok, flash.id)).status).toBe(404);
-      expect(await h.prisma.swipeFlashView.count({ where: { flashId: flash.id } })).toBe(0);
-    });
-
-    it('does not serve a file while Flash is off, spends nothing, and serves it again once it is on', async () => {
-      const viewer = await h.member();
-      const owner = await h.member();
-      const flash = await h.flash(owner);
-      const token = await h.tokenOf(viewer, flash.id);
-      await h.setStage('FLASH', 'OFF');
-      expect((await h.file(viewer, token)).status).toBe(404);
-      expect((await h.viewRow(flash.id, viewer.id))?.servedAt).toBeNull();
-      await h.setStage('FLASH', 'EVERYONE');
-      expect((await h.file(viewer, token)).status).toBe(200);
-    });
-
-    it('answers 404 in the app as shipped, where READY is false', async () => {
-      const viewer = await h.member();
-      const owner = await h.member();
-      const flash = await h.flash(owner);
-      expect((await h.open(viewer, flash.id, { ackListed: true }, h.shipped)).status).toBe(404);
-      expect((await h.closed(viewer, flash.id, h.shipped)).status).toBe(404);
-      expect((await h.file(viewer, 'x'.repeat(43), h.shipped)).status).toBe(404);
-    });
-
+  describe('the order of the answers', () => {
     it('answers 401 with no session, and the 409 and 403 of the gate before the 400 of the body', async () => {
       const owner = await h.member();
       const flash = await h.flash(owner);
@@ -1135,13 +1098,11 @@ describe('Flash: opening and serving (e2e)', () => {
       }
     });
 
-    it('carries them while Flash is off and when the throttle answers', async () => {
+    it('carries them on a 404 and when the throttle answers', async () => {
       const viewer = await h.member();
-      await h.setStage('FLASH', 'OFF');
       const off = await h.open(viewer, randomUUID());
       expect(off.status).toBe(404);
       expect(off.headers['cache-control']).toBe('no-store, private');
-      await h.setStage('FLASH', 'EVERYONE');
       let last = off;
       for (let i = 0; i < 31; i += 1) last = await h.open(viewer, randomUUID(), {});
       expect(last.status).toBe(429);
@@ -1200,30 +1161,13 @@ describe('Flash: opening and serving (e2e)', () => {
       expect(text).not.toContain('tokenHash');
     });
 
-    it('is empty while Flash is closed to the person, in every stage, and whole when it is open', async () => {
+    it('lists what the person opened', async () => {
       const author = await h.member();
       const flash = await h.flash(author);
-      const invalidate = () =>
-        (h.app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
-      // The export is limited per person: each stage has its own viewer, who opened it while it was open.
-      const exportAt = async (stage: 'OFF' | 'TEAM' | 'EVERYONE') => {
-        await h.setStage('FLASH', 'EVERYONE');
-        const viewer = await h.member();
-        await h.file(viewer, await h.tokenOf(viewer, flash.id));
-        await h.setStage('FLASH', stage);
-        try {
-          invalidate();
-          const res = await request(h.server()).get('/v1/auth/me/export').set(viewer.auth);
-          return (res.body.swipe.flashesOpened as unknown[]).length;
-        } finally {
-          invalidate();
-        }
-      };
-      expect({
-        OFF: await exportAt('OFF'),
-        TEAM: await exportAt('TEAM'),
-        EVERYONE: await exportAt('EVERYONE'),
-      }).toEqual({ OFF: 0, TEAM: 0, EVERYONE: 1 });
+      const viewer = await h.member();
+      await h.file(viewer, await h.tokenOf(viewer, flash.id));
+      const res = await request(h.server()).get('/v1/auth/me/export').set(viewer.auth);
+      expect(res.body.swipe.flashesOpened as unknown[]).toHaveLength(1);
     });
 
     it('never says who opened the Flashes of the person', async () => {

@@ -14,7 +14,6 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & held cases 
 
   beforeAll(async () => {
     h = await bootFlash();
-    await h.setStage('FLASH', 'EVERYONE');
     png = await sharp({
       create: { width: 16, height: 16, channels: 3, background: { r: 80, g: 140, b: 220 } },
     })
@@ -25,7 +24,6 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & held cases 
   afterEach(async () => {
     vi.restoreAllMocks();
     h.arrange();
-    await h.setStage('FLASH', 'EVERYONE');
     await h.prisma.swipeHeldCase.deleteMany();
     await h.prisma.swipeSocialDay.deleteMany();
     await h.clean();
@@ -49,8 +47,7 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & held cases 
       .send({ flashId: flash.id, reason: 'NON_CONSENSUAL' })
       .expect(204);
 
-    // Even with Flash OFF, member can read notices & appeal (never off)
-    await h.setStage('FLASH', 'OFF');
+    // The member can read notices & appeal
     const noticesRes = await request(h.server())
       .get('/v1/swipe/notices')
       .set(author.auth)
@@ -64,7 +61,6 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & held cases 
     });
 
     // Admin removes Flash (blocking its hash) and closes report
-    await h.setStage('FLASH', 'EVERYONE');
     const rep = await h.prisma.swipeReport.findFirstOrThrow({ where: { flashId: flash.id } });
     await request(h.server())
       .post(`/v1/admin/swipe/reports/${rep.id}/action`)

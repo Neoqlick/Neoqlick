@@ -14,8 +14,6 @@ import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { SwipeFlashRepository } from '../src/modules/swipe/swipe-flash.repository.js';
 import { DEFAULT_FLASH_LIMITS, FLASH_LIMITS } from '../src/modules/swipe/swipe-flash.rules.js';
-import { SOCIAL_READY } from '../src/modules/swipe/swipe-social.rules.js';
-import { SwipeSocialService } from '../src/modules/swipe/swipe-social.service.js';
 import { processImage } from '../src/modules/swipe/swipe-image.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { FlashStorage } from '../src/modules/swipe/swipe.storage.js';
@@ -52,15 +50,10 @@ async function jpeg(seed: number, side = 64): Promise<Buffer> {
 
 describe('Flash: publishing (e2e)', () => {
   let app: NestExpressApplication;
-  let off: NestExpressApplication;
   let prisma: PrismaService;
   let storage: FlashStorage;
   let admin: Person;
   let limits: { live: number; perDay: number; serverCap: number };
-  let switchesBefore: {
-    feature: 'FLASH' | 'NOW' | 'LIVE';
-    stage: 'OFF' | 'TEAM' | 'INVITED' | 'EVERYONE';
-  }[];
   let counter = 0;
 
   const server = () => app.getHttpServer();
@@ -205,7 +198,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
   async function refusedAfter(who: Person, status: number, change: () => Promise<unknown>) {
-    await setStage('FLASH', 'EVERYONE');
     const before = await flashFiles();
     beforeInsert(change);
     const res = await publish(who, { file: await jpeg(30) });
@@ -221,7 +213,6 @@ describe('Flash: publishing (e2e)', () => {
     status: number,
     change: () => Promise<unknown>,
   ) {
-    await setStage('FLASH', 'EVERYONE');
     const before = await flashFiles();
     const rows = (await rowsOf(who)).length;
     beforeInsert(change);
@@ -244,60 +235,16 @@ describe('Flash: publishing (e2e)', () => {
     return res;
   }
 
-  /** The switch is set in the table and the cache dropped: the admin route has a limit per minute. */
-  async function setStage(feature: string, stage: string) {
-    await prisma.swipeSocialSwitch.upsert({
-      where: { feature: feature as 'FLASH' },
-      create: { feature: feature as 'FLASH', stage: stage as 'OFF' },
-      update: { stage: stage as 'OFF' },
-    });
-    (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
-  }
-
-  /** The switch rows as the run found them: nobody else's are deleted. */
-  async function restoreSwitches() {
-    await prisma.swipeSocialSwitch.deleteMany({});
-    if (switchesBefore.length > 0) {
-      await prisma.swipeSocialSwitch.createMany({ data: switchesBefore });
-    }
-    (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
-  }
-
-  /** The same through the admin route, for the one test that is about the route. */
-  async function setStageThroughRoute(feature: string, stage: string) {
-    const res = await request(server())
-      .put('/v1/admin/swipe/social/switch')
-      .set(admin.auth)
-      .send({ feature, stage });
-    expect([res.status, res.body.detail]).toEqual([200, undefined]);
-  }
-
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(SOCIAL_READY)
-      .useValue({ flash: true, now: false })
       .overrideProvider(FLASH_LIMITS)
       .useValue({ ...DEFAULT_FLASH_LIMITS })
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);
     await app.init();
-    // An app instance with READY.flash false to verify the compile-time backstop.
-    const shipped = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(SOCIAL_READY)
-      .useValue({ flash: false, now: false })
-      .compile();
-    off = shipped.createNestApplication<NestExpressApplication>({ bufferLogs: true });
-    configureApp(off);
-    await off.init();
-
     prisma = app.get(PrismaService);
     storage = app.get(FlashStorage);
-    switchesBefore = (await prisma.swipeSocialSwitch.findMany()).map(({ feature, stage }) => ({
-      feature,
-      stage,
-    }));
-    await setStage('FLASH', 'OFF');
     limits = app.get<typeof limits>(FLASH_LIMITS);
     arrange();
     admin = await member({ role: Role.ADMIN });
@@ -307,7 +254,6 @@ describe('Flash: publishing (e2e)', () => {
     Object.assign(limits, DEFAULT_FLASH_LIMITS);
     vi.restoreAllMocks();
     arrange();
-    await setStage('FLASH', 'OFF');
   });
 
   afterAll(async () => {
@@ -321,47 +267,27 @@ describe('Flash: publishing (e2e)', () => {
         select: { storageKey: true },
       });
       for (const flash of flashes) await storage.remove(flash.storageKey);
-      await restoreSwitches();
       await prisma.activityLog.deleteMany({ where: { actorId: admin.id } });
       await prisma.user.deleteMany({ where: { id: { in: users.map((user) => user.id) } } });
     }
     await app?.close();
-    await off?.close();
   });
 
-  describe('while the feature is off', () => {
-    it('answers 404 to everybody, administrators included, and 401 to nobody signed in', async () => {
+  describe('who may publish', () => {
+    it('answers a normal member who entered with no setup, and 401 to nobody signed in', async () => {
       const ana = await member();
-      const file = await jpeg(2);
-      expect((await publish(ana, { file })).status).toBe(404);
-      expect((await publish(admin, { file })).status).toBe(404);
-      expect((await publish(undefined, { file })).status).toBe(401);
-      expect(await rowsOf(ana)).toHaveLength(0);
+      expect((await publish(ana, { file: await jpeg(2) })).status).toBe(201);
+      expect((await publish(undefined, { file: await jpeg(3) })).status).toBe(401);
+      expect(await rowsOf(ana)).toHaveLength(1);
     });
 
-    it('answers 404 when READY.flash is false, even with a row that says EVERYONE', async () => {
-      const ana = await member();
-      await prisma.swipeSocialSwitch.upsert({
-        where: { feature: 'FLASH' },
-        create: { feature: 'FLASH', stage: 'EVERYONE' },
-        update: { stage: 'EVERYONE' },
-      });
-      const res = await publish(ana, { file: await jpeg(3) }, off);
-      expect(res.status).toBe(404);
-      await restoreSwitches();
-    });
-
-    it('answers 404 to a member at TEAM, and publishes for the team', async () => {
-      await setStageThroughRoute('FLASH', 'TEAM');
-      const ana = await member();
-      expect((await publish(ana, { file: await jpeg(4) })).status).toBe(404);
+    it('answers an administrator like any member', async () => {
       expect((await publish(admin, { file: await jpeg(4) })).status).toBe(201);
     });
   });
 
   describe('publishing', () => {
     it('stores a WebP with no metadata, at most 1600 px, with the watermark, and answers MyFlash', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
       const before = await flashFiles();
       const res = await publish(ana, { file: await jpeg(5, 2400) });
@@ -403,7 +329,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('burns the watermark into the bottom right corner and nowhere else', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
       const flat = await sharp({
         create: { width: 800, height: 800, channels: 3, background: { r: 90, g: 90, b: 90 } },
@@ -439,7 +364,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('takes ONCE and MATCHES as chosen', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
       const res = await publish(ana, {
         file: await jpeg(6),
@@ -449,7 +373,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('answers 400 without the ticks or the choices, or with no image, and keeps nothing', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
       const file = await jpeg(7);
       const base = {
@@ -476,7 +399,6 @@ describe('Flash: publishing (e2e)', () => {
 
   describe('who may publish', () => {
     it('refuses with the status of each case and leaves nothing behind', async () => {
-      await setStage('FLASH', 'EVERYONE');
       expect((await expectRefused(await member({ entered: false }), 409)).status).toBe(409);
       await expectRefused(await member({ suspended: true }), 403);
       const noNickname = await expectRefused(await member({ nickname: false }), 409);
@@ -485,7 +407,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('publishes with no verification and no photo at all, whatever the photos are', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const unverified = await member({ verified: false, photo: 'NONE' });
       const options = [
         { verified: false },
@@ -511,7 +432,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('refuses while a MINOR report is open, in a generic words, and lets go after 24 hours', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const reporter = await member();
       const report = (reported: Person, reason: 'MINOR' | 'SPAM', age: number, status = 'OPEN') =>
         prisma.swipeReport.create({
@@ -542,7 +462,6 @@ describe('Flash: publishing (e2e)', () => {
 
   describe('the image checks', () => {
     it('refuse a blocked hash and the own photos hidden or rejected, all with one answer; the rest is the shared refused-image rule', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const file = await jpeg(9);
       const { hash } = (await processImage(file))!;
       const answers: unknown[] = [];
@@ -603,7 +522,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('lets an image through when it matches the own LIVE photo or a Flash that is LIVE or expired', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const file = await jpeg(10);
       const { hash } = (await processImage(file))!;
       const who = await member({ photo: 'NONE' });
@@ -624,7 +542,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('does not refuse an image whose Flash is EXPIRED or LIVE', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const file = await jpeg(37);
       const { hash } = (await processImage(file))!;
       const owner = await member();
@@ -646,7 +563,6 @@ describe('Flash: publishing (e2e)', () => {
 
   describe('the limits', () => {
     it('allows 3 live Flashes, refusing the 4th with 409', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
       for (let i = 0; i < 3; i += 1) {
         expect((await publish(ana, { file: await jpeg(11) })).status).toBe(201);
@@ -659,7 +575,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('counts a Flash that has ended no more as live, but still toward the 5 a day', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
       const old = (hours: number, status: 'LIVE' | 'EXPIRED') => ({
         ref: `FY${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
@@ -691,7 +606,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('answers 429 when the server has as many live Flashes as it takes', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
       const live = await prisma.swipeFlash.count({
         where: { status: 'LIVE', expiresAt: { gt: new Date() } },
@@ -705,7 +619,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('holds under 5 publishes at the same time: 3 pass, 2 do not, 3 files remain', async () => {
-      await setStage('FLASH', 'EVERYONE');
       for (let round = 0; round < 3; round += 1) {
         const ana = await member();
         const before = await flashFiles();
@@ -721,7 +634,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('holds the 5 a day under simultaneous publishes', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
       limits.live = 100;
       await prisma.swipeFlash.createMany({
@@ -748,15 +660,12 @@ describe('Flash: publishing (e2e)', () => {
   });
 
   describe('no review queue pause', () => {
-    it('lets everybody publish at every stage while an unreviewed Flash is 13 hours old', async () => {
+    it('lets everybody publish while an unreviewed Flash is 13 hours old', async () => {
       await clean();
       try {
         await stale(13);
         let seed = 20;
-        for (const stage of ['EVERYONE', 'INVITED', 'TEAM']) {
-          await setStage('FLASH', stage);
-          const ana = stage === 'TEAM' ? admin : await member();
-          await prisma.swipeSocialInvite.create({ data: { userId: ana.id, feature: 'FLASH' } });
+        for (const ana of [await member(), admin]) {
           seed += 1;
           const res = await publish(ana, { file: await jpeg(seed) });
           expect([res.status, res.body.code]).toEqual([201, undefined]);
@@ -769,7 +678,6 @@ describe('Flash: publishing (e2e)', () => {
 
   describe('the disk and failures', () => {
     it('answers 507 when the disk is under the floor, with nothing kept', async () => {
-      await setStage('FLASH', 'EVERYONE');
       vi.spyOn(app.get(AppConfigService), 'disk', 'get').mockReturnValue({
         lowBytes: Number.MAX_SAFE_INTEGER,
         minBytes: Number.MAX_SAFE_INTEGER,
@@ -779,7 +687,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('leaves no file when the insert fails after the file was written', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
       const before = await flashFiles();
       vi.spyOn(app.get(SwipeFlashRepository), 'createWithinLimits').mockRejectedValueOnce(
@@ -794,7 +701,6 @@ describe('Flash: publishing (e2e)', () => {
 
   describe('the account', () => {
     it('exports the Flashes with nothing about who opened them, and deletes them with the account', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member({ password: 'flash-password-1' });
       const res = await publish(ana, { file: await jpeg(24) });
       expect(res.status).toBe(201);
@@ -905,7 +811,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('publishes all the same when the only photo is removed or moved in the meantime: no photo is asked', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
       beforeInsert(() =>
         prisma.swipePhoto.updateMany({ where: { ownerId: ana.id }, data: { status: 'REJECTED' } }),
@@ -954,7 +859,6 @@ describe('Flash: publishing (e2e)', () => {
       expect(answers.map((res) => res.status)).toEqual([409, 409, 403, 409]);
       expect(answers[3]!.body.code).toBe('ACCOUNT_INCOMPLETE');
       // The badge is no rule: withdrawn in the meantime, the Flash is published.
-      await setStage('FLASH', 'EVERYONE');
       const badge = await member();
       beforeInsert(() =>
         prisma.adultVerification.update({ where: { userId: badge.id }, data: { status: 'NONE' } }),
@@ -986,7 +890,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('does not wait on an account deletion in the opposite order: a clean refusal, no deadlock', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
       const before = await flashFiles();
       // The deletion's order: the account row, then the profile, then the delete itself.
@@ -1011,7 +914,6 @@ describe('Flash: publishing (e2e)', () => {
 
   describe('what else the checks must catch', () => {
     it('refuses a shared suspension, but not one that was lifted or has ended', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const active = await member();
       await prisma.adultSuspension.create({
         data: { userId: active.id, category: 'MINOR', sourceApp: 'SWIPE', reason: 'test' },
@@ -1043,7 +945,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('answers 409 to someone who entered with older terms', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
       await prisma.swipeProfile.update({
         where: { userId: ana.id },
@@ -1054,7 +955,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('takes an image for a removed one when it is within 6 bits, not at 7', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const file = await jpeg(34);
       const { hash } = (await processImage(file))!;
       const flipped = (bits: number) =>
@@ -1073,7 +973,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('does not count lapsed Flashes toward the server cap', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const owner = await member();
       const live = await prisma.swipeFlash.count({
         where: { status: 'LIVE', expiresAt: { gt: new Date() } },
@@ -1098,7 +997,6 @@ describe('Flash: publishing (e2e)', () => {
     });
 
     it('limits the route to 5 a minute for each member', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member({ entered: false });
       const statuses: number[] = [];
       for (let i = 0; i < 6; i += 1)
