@@ -41,6 +41,8 @@ Thumbs.db
 # Playwright (neoqlick-frontend)
 test-results/
 playwright-report/
+playwright-report-rt/
+test-results-rt/
 
 # Client sites published on the server (deploy/sites)
 /sites/
