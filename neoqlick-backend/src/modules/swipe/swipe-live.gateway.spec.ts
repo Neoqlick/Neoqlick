@@ -116,6 +116,19 @@ describe('SwipeLiveGateway', () => {
     vi.useRealTimers();
   });
 
+  it('closes every socket with 1012 Service restart when the API shuts down', async () => {
+    const t = setup();
+    const close = vi.fn();
+    const terminate = vi.fn();
+    (t.gateway as unknown as { wss: unknown }).wss = {
+      clients: new Set([{ close, terminate }]),
+      close: vi.fn(),
+    };
+    t.gateway.onModuleDestroy();
+    expect(close).toHaveBeenCalledWith(1012, 'Service restart');
+    expect(terminate).not.toHaveBeenCalled();
+  });
+
   it('handles the failure of ending the Live, from the host message and from the grace timer', async () => {
     const t = setup();
     const message = failing();

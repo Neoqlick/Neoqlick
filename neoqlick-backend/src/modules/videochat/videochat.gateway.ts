@@ -31,6 +31,16 @@ import { VideochatStatsService } from './videochat-stats.service.js';
 import { VideochatPushService } from './videochat-push.service.js';
 import { AdultEvents } from '../adult/adult-events.js';
 import { VideochatService, type TranscriptLine } from './videochat.service.js';
+import {
+  DETACH_MS,
+  newNonce,
+  openResume,
+  RESUME_REISSUE_MS,
+  RESUME_TOKEN_TTL_MS,
+  resumeKey,
+  sealResume,
+  type ResumeClaim,
+} from './videochat-resume.js';
 
 /** Where browsers open the signaling socket (Nginx maps wss://videochat.neoqlick.com/ws here). */
 export const VIDEOCHAT_WS_PATH = WS_PATHS.videochat;
@@ -66,6 +76,17 @@ const GROUP_INVITE_MS = 60_000;
 const GROUP_TRANSCRIPT_LINES = 100;
 /** How often the API checks whether it is peak time (Web Push alerts). */
 const PEAK_EVERY_MS = 5 * 60_000;
+/** Tokens of a call or group kept per person (the newest ones: the client holds one of them). */
+const NONCES_KEPT = 3;
+/** Close code of a deploy: the client waits a few seconds and comes back. */
+export const SERVICE_RESTART_CODE = 1012;
+
+/** A call that was running when the API restarted: the first of its two people to return. */
+interface Restoring {
+  connection: Connection;
+  claim: ResumeClaim;
+  timer: NodeJS.Timeout;
+}
 
 const ANONYMOUS: PublicProfile = {
   nickname: null,
@@ -106,6 +127,10 @@ interface GroupInvite {
 }
 
 interface CallLog {
+  /** Shared by both sides, and in their resume tokens (never a reference: it names no account). */
+  id?: string;
+  /** The account that makes the WebRTC offer. */
+  initiatorId?: string;
   lines: Array<{ userId: string; text: string; at: string }>;
   /** When the call started (ms), for the anonymous statistics. */
   startedAt?: number;
@@ -167,6 +192,15 @@ interface Connection {
   groupInvites: Set<string>;
   /** The last people-online count this person was told (to send only changes). */
   onlineSent?: number;
+  /** The resume tokens issued for the call or group going on, and the timer that renews them. */
+  resume: { nonces: string[]; timer?: NodeJS.Timeout };
+  /**
+   * Set while the socket is closed but the call or the group member is kept for `DETACH_MS`: the
+   * connection stays where it was (a ghost) and the person's next socket takes its place.
+   */
+  detached?: { timer: NodeJS.Timeout; kind: 'call' | 'group' };
+  /** The socket's IP was already released (a ghost holds none). */
+  ipReleased?: boolean;
   limits: {
     all: WindowLimiter;
     next: WindowLimiter;
@@ -196,6 +230,13 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   private readonly socketsPerIp = new Map<string, number>();
   private readonly rings = new Map<string, Ring>();
   private readonly groups = new Map<string, Group>();
+  /** Calls and group members kept after their socket closed, by account. */
+  private readonly ghosts = new Map<string, Connection>();
+  /** After a restart: the first of two people to resume a call, by the call's id. */
+  private readonly restoring = new Map<string, Restoring>();
+  private readonly bootedAt = Date.now();
+  private shuttingDown = false;
+  private key?: Buffer;
   private server?: Server;
   private heartbeat?: NodeJS.Timeout;
   private rematcher?: NodeJS.Timeout;
@@ -241,13 +282,26 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   onModuleDestroy(): void {
+    this.shuttingDown = true;
     this.server?.off('upgrade', this.onUpgrade);
     if (this.heartbeat) clearInterval(this.heartbeat);
     if (this.rematcher) clearInterval(this.rematcher);
     if (this.peakChecker) clearInterval(this.peakChecker);
     this.suspensions?.unsubscribe();
     for (const subscription of this.adultEvents) subscription.unsubscribe();
-    for (const connection of this.connections.values()) connection.socket.terminate();
+    for (const ghost of this.ghosts.values()) {
+      if (ghost.detached) clearTimeout(ghost.detached.timer);
+    }
+    this.ghosts.clear();
+    for (const slot of this.restoring.values()) clearTimeout(slot.timer);
+    this.restoring.clear();
+    // A deploy: every socket hears 1012 (the clients come back after a few seconds, and a call
+    // is taken back with its resume token) instead of an abnormal close.
+    for (const connection of this.connections.values()) {
+      if (connection.resume.timer) clearInterval(connection.resume.timer);
+      if (connection.detached) continue;
+      connection.socket.close(SERVICE_RESTART_CODE, 'Service restart');
+    }
     this.wss.close();
   }
 
@@ -309,6 +363,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       writing: new Set(),
       refs: new Map(),
       former: new Map(),
+      resume: { nonces: [] },
       limits: {
         all: new WindowLimiter(400, 60_000),
         next: new WindowLimiter(20, 60_000),
@@ -333,12 +388,30 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         this.logger.error(`Videochat message failed: ${String(error)}`);
       });
     });
-    socket.on('close', () => this.disconnected(connection));
+    socket.on('close', () => this.disconnected(connection, true));
     socket.on('error', () => socket.terminate());
   }
 
-  private disconnected(connection: Connection): void {
-    if (!this.connections.delete(connection.id)) return;
+  /**
+   * A socket is gone. `detachable`: the socket just closed (not the server hanging up on the person
+   * for a suspension, a limit or a bad ticket), so a call or a group that is going on is kept for
+   * `DETACH_MS` and the person's next socket can take it back (`resume`).
+   */
+  private disconnected(connection: Connection, detachable = false): void {
+    if (!this.connections.has(connection.id)) return;
+    if (connection.detached) {
+      // Already kept: a second close changes nothing; anything else ends it for good.
+      if (detachable) return;
+      clearTimeout(connection.detached.timer);
+      connection.detached = undefined;
+      const userId = connection.participant?.userId;
+      if (userId && this.ghosts.get(userId) === connection) this.ghosts.delete(userId);
+    } else if (detachable && this.detach(connection)) {
+      return;
+    }
+    this.connections.delete(connection.id);
+    this.dropRestoring(connection);
+    this.stopReissue(connection);
     if (connection.authTimer) clearTimeout(connection.authTimer);
     if (connection.waitTimer) clearTimeout(connection.waitTimer);
     if (connection.ring) this.finishRing(connection.ring, 'offline', connection);
@@ -352,14 +425,83 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (connection.participant && this.byUser.get(connection.participant.userId) === connection) {
       this.byUser.delete(connection.participant.userId);
     }
+    this.releaseIp(connection);
+  }
+
+  private releaseIp(connection: Connection): void {
+    if (connection.ipReleased) return;
+    connection.ipReleased = true;
     const count = (this.socketsPerIp.get(connection.ip) ?? 1) - 1;
     if (count <= 0) this.socketsPerIp.delete(connection.ip);
     else this.socketsPerIp.set(connection.ip, count);
   }
 
+  /**
+   * Keeps what the closed socket had in a call or a group for `DETACH_MS`, and tells who is with
+   * them. False when there is nothing worth keeping (searching, ringing, alone, shutting down).
+   */
+  private detach(connection: Connection): boolean {
+    const me = connection.participant;
+    if (this.shuttingDown || !me || connection.ring || this.ghosts.has(me.userId)) return false;
+    const pair = this.matchmaker.partnerOf(connection.id);
+    const partner = pair ? this.connections.get(pair.id) : undefined;
+    const group = connection.group;
+    let kind: 'call' | 'group';
+    if (pair && partner && connection.call?.id) {
+      kind = 'call';
+    } else if (
+      !pair &&
+      group &&
+      [...group.members.values()].some((member) => member !== connection)
+    ) {
+      kind = 'group';
+    } else {
+      return false;
+    }
+    if (connection.authTimer) clearTimeout(connection.authTimer);
+    if (connection.waitTimer) clearTimeout(connection.waitTimer);
+    if (connection.resume.timer) clearInterval(connection.resume.timer);
+    connection.resume.timer = undefined;
+    const timer = setTimeout(() => this.expire(connection), DETACH_MS);
+    timer.unref();
+    connection.detached = { timer, kind };
+    this.ghosts.set(me.userId, connection);
+    if (this.byUser.get(me.userId) === connection) this.byUser.delete(me.userId);
+    this.releaseIp(connection);
+    if (kind === 'call' && partner && !partner.detached) {
+      this.send(partner, { type: 'partner-reconnecting' });
+    }
+    if (kind === 'group' && group) {
+      for (const member of group.members.values()) {
+        if (member !== connection && !member.detached) {
+          this.send(member, { type: 'group-reconnecting', memberId: connection.id });
+        }
+      }
+    }
+    return true;
+  }
+
+  /** The kept call or member was not taken back in time: it ends as a hang-up always did. */
+  private expire(ghost: Connection): void {
+    if (!ghost.detached) return;
+    this.disconnected(ghost);
+  }
+
+  /** The account's kept call ends now (they started something else: Next, Stop, a new search). */
+  private dropGhost(userId: string): void {
+    const ghost = this.ghosts.get(userId);
+    if (ghost) this.disconnected(ghost);
+  }
+
+  /** The connection of an account, or its kept ghost. */
+  private liveOrGhost(userId: string): Connection | undefined {
+    return this.byUser.get(userId) ?? this.ghosts.get(userId);
+  }
+
   private ping(): void {
     this.forgetOldPartners();
     for (const connection of this.connections.values()) {
+      if (connection.detached) continue;
       if (!connection.alive) {
         connection.socket.terminate();
         continue;
@@ -398,6 +540,21 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (!me) {
       this.error(connection, 'not-authenticated');
       return;
+    }
+    if (message.type === 'resume') {
+      this.resume(connection, message.token);
+      return;
+    }
+    // Starting something else while the old call is kept ends the old call (a normal end).
+    if (
+      message.type === 'join' ||
+      message.type === 'next' ||
+      message.type === 'leave' ||
+      message.type === 'call' ||
+      message.type === 'group-invite'
+    ) {
+      this.dropGhost(me.userId);
+      this.dropRestoring(connection);
     }
     // A Next for a call that already ended must not end the one that began since.
     if (
@@ -455,7 +612,10 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       case 'chat': {
         if (!connection.limits.chat.take()) return this.error(connection, 'rate-limited');
         const partner = this.partnerConnection(connection);
-        if (!partner || !connection.call) return this.error(connection, 'no-partner');
+        // A partner whose socket closed is kept, but a message cannot reach them: said, not lost.
+        if (!partner || partner.detached || !connection.call) {
+          return this.error(connection, 'no-partner');
+        }
         connection.call.lines.push({
           userId: me.userId,
           text: message.text,
@@ -474,7 +634,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       case 'react': {
         if (!connection.limits.chat.take()) return this.error(connection, 'rate-limited');
         const partner = this.partnerConnection(connection);
-        if (!partner) return this.error(connection, 'no-partner');
+        if (!partner || partner.detached) return this.error(connection, 'no-partner');
         this.send(partner, { type: 'react', emoji: message.emoji });
         return;
       }
@@ -587,7 +747,9 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const previous = this.byUser.get(userId);
     if (previous) {
       this.error(previous, 'replaced');
-      this.close(previous, 4409, 'Opened somewhere else');
+      // The call it had is kept: this new socket may be the same person, back after a half-open
+      // connection that nobody noticed (it resumes); anything else they start ends it.
+      this.close(previous, 4409, 'Opened somewhere else', true);
     }
     connection.participant = {
       id: connection.id,
@@ -638,6 +800,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       c.searchingSince === undefined ? [] : [now - c.searchingSince],
     );
     const call: CallLog = {
+      id: randomUUID(),
+      initiatorId: initiator.participant?.userId,
       lines: [],
       startedAt: now,
       waitedMs: waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null,
@@ -659,13 +823,17 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       initiator: true,
       partner: other.profile ?? anonymous,
       ref: this.openRef(initiator, other, call),
+      resume: this.issueToken(initiator),
     });
     this.send(other, {
       type: 'matched',
       initiator: false,
       partner: initiator.profile ?? anonymous,
       ref: this.openRef(other, initiator, call),
+      resume: this.issueToken(other),
     });
+    this.startReissue(initiator);
+    this.startReissue(other);
   }
 
   /** A new reference for the call of connection with partner; old ones are pruned. */
@@ -834,6 +1002,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     };
     connection.call = undefined;
     this.closeRef(connection);
+    this.stopReissue(connection);
     if (call.startedAt !== undefined) {
       this.statistics.logCall(call.startedAt, now, call.waitedMs ?? null);
       this.statistics.countCall(call.startedAt, now, me.userId, partnerParticipant.userId);
@@ -847,7 +1016,10 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       };
       partner.call = undefined;
       this.closeRef(partner);
+      this.stopReissue(partner);
       this.send(partner, { type: 'partner-left' });
+      // The partner was only being kept (its socket is closed): the call is over for good.
+      if (partner.detached) this.disconnected(partner);
     }
   }
 
@@ -979,7 +1151,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   ): Promise<boolean> {
     const me = connection.participant as Participant;
     this.addBlock(me.userId, blockedUserId);
-    const ended = this.separate(connection, this.byUser.get(blockedUserId), false);
+    const ended = this.separate(connection, this.liveOrGhost(blockedUserId), false);
     // A press about an earlier call that ended the one going on (the same person met again):
     // the room does not expect it, so it is told what it understands.
     if (earlier && ended.call) this.send(connection, { type: 'partner-left' });
@@ -1289,7 +1461,14 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       };
       this.groups.set(group.id, group);
       connection.group = group;
-      this.send(connection, { type: 'group', groupId: group.id, self: connection.id, members: [] });
+      this.send(connection, {
+        type: 'group',
+        groupId: group.id,
+        self: connection.id,
+        members: [],
+        resume: this.issueToken(connection),
+      });
+      this.startReissue(connection);
     }
     const fail = (reason: GroupInviteEndReason) =>
       this.send(connection, {
@@ -1394,7 +1573,14 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
     group.members.set(connection.id, connection);
     connection.group = group;
-    this.send(connection, { type: 'group', groupId, self: connection.id, members });
+    this.send(connection, {
+      type: 'group',
+      groupId,
+      self: connection.id,
+      members,
+      resume: this.issueToken(connection),
+    });
+    this.startReissue(connection);
   }
 
   /** Leaves the group; the others are told. An empty group ends with its invitations. */
@@ -1404,6 +1590,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     group.members.delete(connection.id);
     connection.group = undefined;
     connection.onlineSent = undefined;
+    this.stopReissue(connection);
     for (const member of group.members.values()) {
       this.send(member, { type: 'group-left', memberId: connection.id });
       this.forgetLater(member, connection, group);
@@ -1575,8 +1762,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
    */
   private blockedElsewhere(a: string, b: string): void {
     this.addBlock(a, b);
-    const first = this.byUser.get(a);
-    if (first) this.separate(first, this.byUser.get(b), true);
+    const first = this.liveOrGhost(a);
+    if (first) this.separate(first, this.liveOrGhost(b), true);
   }
 
   private suspended(userId: string): void {
@@ -1585,6 +1772,216 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       this.send(connection, { type: 'suspended' });
       this.close(connection, 4403, 'Suspended');
     }
+  }
+
+  // --- Resume after a lost socket -------------------------------------------------------------
+
+  private resumeKey(): Buffer {
+    this.key ??= resumeKey(this.config.jwtAccessSecret);
+    return this.key;
+  }
+
+  /** A resume token for the call or the group this connection is in (and remembers its nonce). */
+  private issueToken(connection: Connection): string {
+    const me = connection.participant as Participant;
+    const pair = this.matchmaker.partnerOf(connection.id);
+    const call = connection.call;
+    const claim: Omit<ResumeClaim, 'e' | 'n'> =
+      pair && call?.id
+        ? { c: call.id, m: me.userId, p: pair.userId, i: call.initiatorId === me.userId, g: false }
+        : { c: connection.group?.id ?? '', m: me.userId, p: '', i: false, g: true };
+    const nonce = newNonce();
+    connection.resume.nonces.push(nonce);
+    if (connection.resume.nonces.length > NONCES_KEPT) connection.resume.nonces.shift();
+    return sealResume(this.resumeKey(), {
+      ...claim,
+      e: Date.now() + RESUME_TOKEN_TTL_MS,
+      n: nonce,
+    });
+  }
+
+  /** A new token every `RESUME_REISSUE_MS` while the call or the group lasts. */
+  private startReissue(connection: Connection): void {
+    if (connection.resume.timer) clearInterval(connection.resume.timer);
+    const timer = setInterval(() => {
+      if (connection.detached || !this.connections.has(connection.id)) return;
+      if (!connection.call && !connection.group) return;
+      this.send(connection, { type: 'resume-token', token: this.issueToken(connection) });
+    }, RESUME_REISSUE_MS);
+    timer.unref();
+    connection.resume.timer = timer;
+  }
+
+  private stopReissue(connection: Connection): void {
+    if (connection.resume.timer) clearInterval(connection.resume.timer);
+    connection.resume.timer = undefined;
+    connection.resume.nonces = [];
+  }
+
+  private dropRestoring(connection: Connection): void {
+    for (const [callId, slot] of this.restoring) {
+      if (slot.connection !== connection) continue;
+      clearTimeout(slot.timer);
+      this.restoring.delete(callId);
+    }
+  }
+
+  /**
+   * The new socket of a person asks for its call or group back. Every failure answers the same
+   * `resume-gone` (nothing says which check failed), and only a token issued to this very account
+   * counts.
+   */
+  private resume(connection: Connection, token: string): void {
+    const me = connection.participant as Participant;
+    const claim = openResume(this.resumeKey(), token);
+    const gone = () => this.send(connection, { type: 'resume-gone' });
+    if (!claim || claim.m !== me.userId) return gone();
+    if (this.isBusy(connection) || this.matchmaker.isWaiting(connection.id)) return gone();
+    const ghost = this.ghosts.get(me.userId);
+    if (ghost) return this.takeBack(connection, ghost, claim);
+    // No ghost: only a call that the API's own restart interrupted can come back, in its first
+    // seconds, when both people return.
+    if (claim.g) return gone();
+    this.restore(connection, claim);
+  }
+
+  /** The kept call or group member goes to the new socket (same member id, same pairing). */
+  private takeBack(connection: Connection, ghost: Connection, claim: ResumeClaim): void {
+    const me = connection.participant as Participant;
+    const gone = () => this.send(connection, { type: 'resume-gone' });
+    const kind = ghost.detached?.kind;
+    const callId = kind === 'group' ? ghost.group?.id : ghost.call?.id;
+    // A token of another call, or one already used: this detach stays as it is.
+    if (!kind || claim.c !== callId || claim.g !== (kind === 'group')) return gone();
+    if (!ghost.resume.nonces.includes(claim.n)) return gone();
+    const pair = kind === 'call' ? this.matchmaker.partnerOf(ghost.id) : undefined;
+    const partner = pair ? this.connections.get(pair.id) : undefined;
+    const group = kind === 'group' ? ghost.group : undefined;
+    // Standing and blocks are checked again: what happened while the socket was down counts.
+    const unusable =
+      kind === 'call'
+        ? !pair ||
+          !partner ||
+          me.blocked.has(pair.userId) ||
+          ghost.participant?.blocked.has(pair.userId) ||
+          pair.blocked.has(me.userId)
+        : !group || !group.members.has(ghost.id) || this.blockedWith(group, connection);
+    if (unusable) {
+      // Ends as a hang-up would have: the partner (or the group) is told.
+      this.disconnected(ghost);
+      return gone();
+    }
+    if (ghost.detached) clearTimeout(ghost.detached.timer);
+    ghost.detached = undefined;
+    this.ghosts.delete(me.userId);
+    // The new socket becomes the connection: same id, same participant in the pairing.
+    const kept = ghost.participant as Participant;
+    for (const id of me.blocked) kept.blocked.add(id);
+    kept.prefs = me.prefs;
+    kept.interests = me.interests;
+    kept.recent = me.recent;
+    this.connections.delete(connection.id);
+    connection.id = ghost.id;
+    connection.participant = kept;
+    connection.profile = ghost.profile;
+    connection.call = ghost.call;
+    connection.callRef = ghost.callRef;
+    connection.refs = ghost.refs;
+    connection.last = ghost.last;
+    connection.former = ghost.former;
+    connection.group = ghost.group;
+    connection.groupInvites = ghost.groupInvites;
+    this.connections.set(connection.id, connection);
+    if (group) {
+      group.members.set(connection.id, connection);
+      for (const invite of group.invites.values()) {
+        if (invite.from === ghost) invite.from = connection;
+        if (invite.to === ghost) invite.to = connection;
+      }
+    }
+    const resume = this.issueToken(connection);
+    this.startReissue(connection);
+    if (kind === 'call' && partner) {
+      this.send(connection, { type: 'resumed', ref: connection.callRef, resume });
+      if (partner.detached) this.send(connection, { type: 'partner-reconnecting' });
+      else this.send(partner, { type: 'partner-back' });
+      return;
+    }
+    this.send(connection, { type: 'resumed', resume });
+    for (const member of group?.members.values() ?? []) {
+      if (member !== connection && !member.detached) {
+        this.send(member, { type: 'group-back', memberId: connection.id });
+      }
+    }
+  }
+
+  /**
+   * After the API restarted nothing is in memory: the first of the two people of a call that
+   * returns waits for the other, and both are paired when each has shown its own token. Only in
+   * the first `DETACH_MS` after boot; later the call is gone.
+   */
+  private restore(connection: Connection, claim: ResumeClaim): void {
+    const gone = () => this.send(connection, { type: 'resume-gone' });
+    const now = Date.now();
+    if (now - this.bootedAt >= DETACH_MS || claim.p === '') return gone();
+    const me = connection.participant as Participant;
+    const slot = this.restoring.get(claim.c);
+    if (!slot || slot.claim.m === claim.m) {
+      // The first one back (or the same person back again: the newest socket counts).
+      if (slot) clearTimeout(slot.timer);
+      const timer = setTimeout(
+        () => this.expireRestoring(claim.c),
+        Math.max(1, this.bootedAt + DETACH_MS - now),
+      );
+      timer.unref();
+      this.restoring.set(claim.c, { connection, claim, timer });
+      this.send(connection, { type: 'partner-reconnecting' });
+      return;
+    }
+    const first = slot.claim;
+    const other = slot.connection;
+    if (first.m !== claim.p || first.p !== claim.m || !this.connections.has(other.id)) {
+      return gone();
+    }
+    clearTimeout(slot.timer);
+    this.restoring.delete(claim.c);
+    const otherMe = other.participant;
+    if (
+      !otherMe ||
+      me.blocked.has(first.m) ||
+      otherMe.blocked.has(me.userId) ||
+      this.isBusy(other) ||
+      this.matchmaker.isWaiting(other.id)
+    ) {
+      this.send(other, { type: 'partner-left' });
+      return gone();
+    }
+    this.matchmaker.pair(otherMe, me);
+    const call: CallLog = {
+      id: claim.c,
+      initiatorId: claim.i ? claim.m : claim.p,
+      lines: [],
+    };
+    for (const [side, partner] of [
+      [other, connection],
+      [connection, other],
+    ] as const) {
+      side.searchingSince = undefined;
+      side.call = call;
+      this.send(side, {
+        type: 'resumed',
+        ref: this.openRef(side, partner, call),
+        resume: this.issueToken(side),
+      });
+      this.startReissue(side);
+    }
+  }
+
+  private expireRestoring(callId: string): void {
+    const slot = this.restoring.get(callId);
+    if (!slot) return;
+    this.restoring.delete(callId);
+    this.send(slot.connection, { type: 'partner-left' });
   }
 
   // --- Helpers -------------------------------------------------------------------------------
@@ -1605,9 +2002,9 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.send(connection, ref ? { type: 'error', code, ref } : { type: 'error', code });
   }
 
-  private close(connection: Connection, code: number, reason: string): void {
+  private close(connection: Connection, code: number, reason: string, detachable = false): void {
     connection.socket.close(code, reason);
     // The partner hears at once, not when the close handshake ends.
-    this.disconnected(connection);
+    this.disconnected(connection, detachable);
   }
 }

@@ -75,7 +75,11 @@ class Fixture {
     const gateway = new VideochatGateway(
       { httpAdapter: { getHttpServer: () => ({ on: vi.fn(), off: vi.fn() }) } } as never,
       this.service as never,
-      { nodeEnv: 'test', videochatOrigins: [] } as never,
+      {
+        nodeEnv: 'test',
+        videochatOrigins: [],
+        jwtAccessSecret: 'unit-test-secret-unit-test-secret-1234',
+      } as never,
       { enabled: false } as never,
       { markActive: vi.fn(), logCall: vi.fn(), countCall: vi.fn() } as never,
       this.events,

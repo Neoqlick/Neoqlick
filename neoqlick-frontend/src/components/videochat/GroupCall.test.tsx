@@ -25,7 +25,7 @@ const noTranslation = {
   translate: async () => null,
 };
 
-async function open() {
+async function open(reconnecting = false) {
   await act(async () => {
     root.render(
       <GroupCall
@@ -47,6 +47,7 @@ async function open() {
         onToggleCam={() => undefined}
         onLeave={() => undefined}
         mirror={false}
+        reconnecting={reconnecting}
       />,
     );
   });
@@ -114,5 +115,54 @@ describe('the group screen hands blocks and reports to the room', () => {
     await press('report');
     await submit();
     expect(text()).toContain('reportNotSent');
+  });
+});
+
+describe('a lost socket keeps the group on screen', () => {
+  const tile = () => host.textContent ?? '';
+  const button = (label: string) =>
+    [...host.querySelectorAll('button')].find((b) => b.textContent === label) as
+      HTMLButtonElement | undefined;
+
+  it('a member whose socket closed shows Reconnecting until they are back, and stays in the group', async () => {
+    await open();
+    await act(async () => handler?.({ type: 'group-reconnecting', memberId: 'm1' }));
+    expect(tile()).toContain('tileReconnecting');
+    expect(tile()).toContain('Ana');
+    await act(async () => handler?.({ type: 'group-back', memberId: 'm1' }));
+    expect(tile()).not.toContain('tileReconnecting');
+    expect(tile()).toContain('Ana');
+  });
+
+  it('a member who left is not shown as reconnecting any more', async () => {
+    await open();
+    await act(async () => handler?.({ type: 'group-reconnecting', memberId: 'm1' }));
+    await act(async () => handler?.({ type: 'group-left', memberId: 'm1' }));
+    expect(tile()).not.toContain('tileReconnecting');
+    expect(tile()).not.toContain('Ana');
+  });
+
+  it('while our own socket is down block, report, invite and chat wait', async () => {
+    await open(true);
+    expect(button('block')!.disabled).toBe(true);
+    expect(button('report')!.disabled).toBe(true);
+    expect(button('invite')!.disabled).toBe(true);
+    const form = host.querySelector('form')!;
+    const input = form.querySelector('input')!;
+    await act(async () => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      setValue.call(input, 'hello');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('with the socket up the same buttons work', async () => {
+    await open(false);
+    expect(button('block')!.disabled).toBe(false);
+    expect(button('report')!.disabled).toBe(false);
   });
 });

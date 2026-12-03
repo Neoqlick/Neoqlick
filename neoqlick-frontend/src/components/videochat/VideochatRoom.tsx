@@ -24,6 +24,8 @@ import { TranslatedText } from './TranslatedText';
 import { useChatTranslation } from './translate';
 import { switchTrack } from '@/lib/media-switch';
 import { isInterest } from '@/lib/videochat-interests';
+import { keepsCallOnClose } from '@/lib/videochat-resume';
+import { createRestartBackoff, isServiceRestart } from '@/lib/ws-restart';
 import { countryFlag, countryName, languageName } from '@/lib/videochat-options';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import styles from './VideochatRoom.module.css';
@@ -46,7 +48,13 @@ type SignalData =
 type ServerMessage =
   | { type: 'ready'; refs?: boolean }
   | { type: 'waiting'; others: number; filtered: boolean; widened: boolean }
-  | { type: 'matched'; initiator: boolean; partner: PartnerProfile; ref?: string }
+  | {
+      type: 'matched';
+      initiator: boolean;
+      partner: PartnerProfile;
+      ref?: string;
+      resume?: string;
+    }
   | { type: 'signal'; data: SignalData }
   | { type: 'chat'; text: string }
   | { type: 'typing'; on: boolean }
@@ -65,7 +73,14 @@ type ServerMessage =
       reason: 'declined' | 'timeout' | 'busy' | 'offline' | 'cancelled';
     }
   | { type: 'online'; count: number }
-  | { type: 'group'; groupId: string; self: string; members: GroupMember[] }
+  | { type: 'group'; groupId: string; self: string; members: GroupMember[]; resume?: string }
+  | { type: 'resume-token'; token: string }
+  | { type: 'resumed'; ref?: string; resume: string }
+  | { type: 'resume-gone' }
+  | { type: 'partner-reconnecting' }
+  | { type: 'partner-back' }
+  | { type: 'group-reconnecting'; memberId: string }
+  | { type: 'group-back'; memberId: string }
   | { type: 'group-joined'; member: GroupMember }
   | { type: 'group-left'; memberId: string }
   | { type: 'group-signal'; from: string; data: SignalData }
@@ -141,6 +156,7 @@ type NoticeKey =
   | 'suspended'
   | 'connectionLost'
   | 'reconnecting'
+  | 'partnerReconnecting'
   | 'callFailed'
   | 'deviceSwitchFailed'
   | 'ticketError'
@@ -335,8 +351,39 @@ export function VideochatRoom({
     groupInviteRef.current = invitation;
     setGroupInvite(invitation);
   }, []);
+  /** After a deploy (1012): its own retry schedule, not counted against the lost-connection limit. */
+  const restart = useRef(createRestartBackoff());
+  /** The server's token to take the call (or the group) back on a new socket. */
+  const resumeToken = useRef<string | null>(null);
+  /** The socket is gone but the call is kept (the peer connection and the media go on). */
+  const kept = useRef(false);
+  /** `resume` is sent and its answer has not come: nothing else is sent meanwhile. */
+  const resuming = useRef(false);
+  /** The call was ended on this side while the socket was down: tell the server when it is back. */
+  const abandoned = useRef(false);
+  /** The media failed while there was no signaling: the initiator restarts ICE after `resumed`. */
+  const iceRestartPending = useRef(false);
+  const restartIceNow = useRef<(() => void) | null>(null);
+  /** Chat, report, block and like wait for `resumed` (shown disabled). */
+  const [held, setHeld] = useState(false);
+  /** The partner's socket closed: their call is kept for 30 seconds, and nothing reaches them. */
+  const [partnerAway, setPartnerAway] = useState(false);
+  const hold = useCallback((value: boolean) => {
+    kept.current = value;
+    setHeld(value);
+  }, []);
   const enterGroup = useCallback((state: GroupState | null) => {
+    const wasInGroup = groupRef.current !== null;
     groupRef.current = state;
+    if (!state && wasInGroup) {
+      resumeToken.current = null;
+      // Left while the socket was down: the server still keeps the member, and is told on return.
+      if (kept.current) {
+        abandoned.current = true;
+        kept.current = false;
+        setHeld(false);
+      }
+    }
     setGroup(state);
   }, []);
   /** Who listens to the group's messages (the group call, while it is on screen). */
@@ -504,6 +551,17 @@ export function VideochatRoom({
   }, []);
 
   const closePeer = useCallback(() => {
+    // Ended here while the socket was down: the server still keeps it, and is told on return.
+    if (kept.current) abandoned.current = true;
+    resumeToken.current = null;
+    setPartnerAway(false);
+    restartIceNow.current = null;
+    iceRestartPending.current = false;
+    resuming.current = false;
+    if (kept.current) {
+      kept.current = false;
+      setHeld(false);
+    }
     typingSent.current = false;
     if (typingTimer.current) clearTimeout(typingTimer.current);
     if (partnerTypingTimer.current) clearTimeout(partnerTypingTimer.current);
@@ -739,11 +797,21 @@ export function VideochatRoom({
       // No direct path and no relay, or nothing after a while: on to the next person.
       const giveUp = () => {
         if (peer.current !== connection) return;
+        // No signaling to renegotiate over: the call is kept, and the initiator tries ICE again
+        // as soon as the call is taken back (`resumed`). If it never is, the server ends it.
+        if (kept.current) {
+          iceRestartPending.current = true;
+          return;
+        }
         setNotice({ key: 'callFailed', tone: 'info' });
         next();
       };
       const attemptIceRestart = async () => {
         if (peer.current !== connection) return;
+        if (kept.current && initiator) {
+          iceRestartPending.current = true;
+          return;
+        }
         iceRestarts.current += 1;
         setWeak(true);
         if (callTimer.current) clearTimeout(callTimer.current);
@@ -764,6 +832,7 @@ export function VideochatRoom({
         }
       };
       callTimer.current = setTimeout(giveUp, CALL_TIMEOUT_MS);
+      restartIceNow.current = () => void attemptIceRestart();
       connection.onconnectionstatechange = () => {
         if (peer.current !== connection) return;
         const action = decideIceRecovery(
@@ -876,6 +945,20 @@ export function VideochatRoom({
       switch (message.type) {
         case 'ready':
           serverRefs.current = message.refs === true;
+          restart.current.reset();
+          reconnectAttempt.current = 0;
+          // A call kept through the loss: the new socket takes it back before anything else.
+          if (kept.current && resumeToken.current) {
+            setNotice({ key: 'reconnecting', tone: 'info' });
+            resuming.current = true;
+            send({ type: 'resume', token: resumeToken.current });
+            return;
+          }
+          if (abandoned.current) {
+            abandoned.current = false;
+            // Stopped (or moved on) while the socket was down: the old call is ended on the server.
+            if (paused.current) send({ type: 'leave' });
+          }
           // A new connection knows no earlier call.
           callRef.current = undefined;
           // The open report keeps its reference: the new connection answers it "gone", it never
@@ -939,6 +1022,8 @@ export function VideochatRoom({
           setHadPartner(true);
           setPhase('connecting');
           void startPeer(message.initiator).then(() => setPartner(message.partner ?? null));
+          // After `startPeer` (which closes any earlier call, and forgets its token).
+          resumeToken.current = message.resume ?? null;
           chime();
           flashTitle(t('matchedTitle'));
           return;
@@ -977,6 +1062,52 @@ export function VideochatRoom({
           ]);
           float(message.emoji, false);
           notify(t('messageTitle'));
+          return;
+        case 'resume-token':
+          if (peer.current || groupRef.current) resumeToken.current = message.token;
+          return;
+        case 'resumed':
+          resuming.current = false;
+          hold(false);
+          resumeToken.current = message.resume;
+          if (message.ref) {
+            callRef.current = message.ref;
+            seenRefs.current.add(message.ref);
+          }
+          setNotice(null);
+          // Media that failed while nothing could be negotiated: the one who made the offer retries.
+          if (iceRestartPending.current) {
+            iceRestartPending.current = false;
+            restartIceNow.current?.();
+          }
+          return;
+        case 'resume-gone':
+          // Nothing to take back: the call is over, as if the partner had left.
+          resuming.current = false;
+          abandoned.current = false;
+          if (groupRef.current) {
+            hold(false);
+            enterGroup(null);
+            paused.current = true;
+            setPhase('stopped');
+            setNotice({ key: 'groupLeft', tone: 'info' });
+            return;
+          }
+          closePeer();
+          setNotice({ key: 'partnerLeft', tone: 'info' });
+          searchWhenIdle(true);
+          return;
+        case 'partner-reconnecting':
+          setNotice({ key: 'partnerReconnecting', tone: 'info' });
+          setPartnerAway(true);
+          return;
+        case 'partner-back':
+          setNotice((current) => (current?.key === 'partnerReconnecting' ? null : current));
+          setPartnerAway(false);
+          return;
+        case 'group-reconnecting':
+        case 'group-back':
+          for (const listener of groupListeners.current) listener(message);
           return;
         case 'partner-left':
           // Taken out at the press already: the answer decides whether to search, not this.
@@ -1047,6 +1178,7 @@ export function VideochatRoom({
           setNotice(null);
           setGroupMedia({ stream: stream.current, iceServers: iceServers.current });
           enterGroup({ groupId: message.groupId, self: message.self, members: message.members });
+          resumeToken.current = message.resume ?? null;
           setPhase('group');
           return;
         case 'group-joined':
@@ -1265,6 +1397,7 @@ export function VideochatRoom({
       leaveSaving,
       retryFor,
       float,
+      hold,
       notify,
       onSignal,
       send,
@@ -1277,19 +1410,32 @@ export function VideochatRoom({
   );
 
   const connect = useCallback(async () => {
-    setPhase('starting');
+    // A call that is kept stays on screen while the socket comes back.
+    if (!kept.current) setPhase('starting');
     // Lost (network change, server restart): back by itself, waiting longer each time.
     const retryLater = () => {
-      if (reconnectAttempt.current >= RECONNECT_ATTEMPTS) {
-        setNotice({ key: 'connectionLost', tone: 'error' });
-        shutdown('closed');
-        return;
+      let delay: number | null | undefined;
+      if (restart.current.active) {
+        // A deploy: its own schedule for 3 minutes, not counted against the limit below.
+        delay = restart.current.next();
+        if (delay === null) {
+          setNotice({ key: 'connectionLost', tone: 'error' });
+          shutdown('closed');
+          return;
+        }
+      } else {
+        if (reconnectAttempt.current >= RECONNECT_ATTEMPTS) {
+          setNotice({ key: 'connectionLost', tone: 'error' });
+          shutdown('closed');
+          return;
+        }
+        delay =
+          RECONNECT_DELAYS_MS[Math.min(reconnectAttempt.current, RECONNECT_DELAYS_MS.length - 1)];
+        reconnectAttempt.current += 1;
       }
-      const delay =
-        RECONNECT_DELAYS_MS[Math.min(reconnectAttempt.current, RECONNECT_DELAYS_MS.length - 1)];
-      reconnectAttempt.current += 1;
       setNotice({ key: 'reconnecting', tone: 'info' });
-      setPhase('starting');
+      // A call that is kept stays on screen: only a call that ended goes back to the start panel.
+      if (!kept.current) setPhase('starting');
       reconnectTimer.current = setTimeout(() => void connectRef.current(), delay);
     };
 
@@ -1301,7 +1447,7 @@ export function VideochatRoom({
     // Left the room, or the camera was released meanwhile (closed): no socket for nobody.
     if (!mounted.current || !stream.current) return;
     if (!result.ok) {
-      if (result.reason === 'error' && reconnectAttempt.current > 0) {
+      if (result.reason === 'error' && (reconnectAttempt.current > 0 || restart.current.active)) {
         retryLater();
         return;
       }
@@ -1316,7 +1462,7 @@ export function VideochatRoom({
       }
       return;
     }
-    if (reconnectAttempt.current === 0) setNotice(null);
+    if (reconnectAttempt.current === 0 && !restart.current.active && !kept.current) setNotice(null);
     iceServers.current = result.ticket.iceServers;
     closingOnPurpose.current = false;
     let ws: WebSocket;
@@ -1328,16 +1474,31 @@ export function VideochatRoom({
     }
     socket.current = ws;
     const handshake = { ready: false };
-    const lost = () => {
+    const lost = (code?: number) => {
       if (socket.current !== ws) return;
       socket.current = null;
       clearTimeout(readyTimer);
       failReport('reportConnection');
-      closePeer();
-      // A group call ends with the socket: back stopped after reconnecting.
-      if (groupRef.current) {
-        enterGroup(null);
-        paused.current = true;
+      if (isServiceRestart(code)) restart.current.begin();
+      // A call or a group that the server keeps for 30 seconds stays on screen with its media: the
+      // new socket takes it back (`resume`). Anything else ends with the socket, as it always did.
+      const keep =
+        !closingOnPurpose.current &&
+        resumeToken.current !== null &&
+        (peer.current !== null || groupRef.current !== null) &&
+        keepsCallOnClose(code);
+      if (keep) {
+        hold(true);
+        resuming.current = false;
+        if (typingTimer.current) clearTimeout(typingTimer.current);
+        typingSent.current = false;
+      } else {
+        closePeer();
+        // A group call ends with the socket: back stopped after reconnecting.
+        if (groupRef.current) {
+          enterGroup(null);
+          paused.current = true;
+        }
       }
       showInvite(null);
       // A ring cannot be answered after the connection that had it: the new one knows nothing of it.
@@ -1367,11 +1528,12 @@ export function VideochatRoom({
         // Ignore anything that isn't one of our messages.
       }
     };
-    ws.onclose = lost;
+    ws.onclose = (event?: CloseEvent) => lost(event?.code);
   }, [
     closePeer,
     enterGroup,
     failReport,
+    hold,
     getTicketAction,
     onMessage,
     setRing,
@@ -1958,7 +2120,7 @@ export function VideochatRoom({
   const sendChat = (event: FormEvent) => {
     event.preventDefault();
     const text = draft.trim().slice(0, CHAT_MAX);
-    if (!text || phase !== 'connected') return;
+    if (!text || phase !== 'connected' || held || partnerAway) return;
     stopTyping();
     send({ type: 'chat', text });
     lineId.current += 1;
@@ -1969,7 +2131,7 @@ export function VideochatRoom({
   /** "Typing…" for the partner: on with the first key, off after a pause or an empty box. */
   const onDraft = (value: string) => {
     setDraft(value);
-    if (phase !== 'connected') return;
+    if (phase !== 'connected' || held || partnerAway) return;
     if (!value.trim()) {
       stopTyping();
       return;
@@ -2026,6 +2188,8 @@ export function VideochatRoom({
   };
 
   const inRoom = online || phase === 'stopped';
+  /** Chat, Like, Block and Report wait: our socket or the partner's is down and the call is kept. */
+  const waitingOnCall = held || partnerAway;
   const { live } = roomView(phase, hasCamera);
   // The controls and the chat appear with the camera: focus goes to the stage, so the next Tab
   // reaches them (the start button it came from is gone).
@@ -2130,6 +2294,7 @@ export function VideochatRoom({
           onLeave={leaveGroup}
           onPress={groupPressed}
           mirror={facing === 'user'}
+          reconnecting={held}
         />
         {noticeBox}
       </div>
@@ -2471,7 +2636,7 @@ export function VideochatRoom({
               type="button"
               className={styles.like}
               onClick={likePressed}
-              disabled={!hadPartner || !inRoom || liked}
+              disabled={!hadPartner || !inRoom || liked || waitingOnCall}
               aria-pressed={liked}
             >
               ♥ {t('like')}
@@ -2480,7 +2645,7 @@ export function VideochatRoom({
               type="button"
               className={styles.danger}
               onClick={blockPressed}
-              disabled={!hadPartner || !inRoom}
+              disabled={!hadPartner || !inRoom || waitingOnCall}
             >
               {t('block')}
             </button>
@@ -2495,7 +2660,7 @@ export function VideochatRoom({
                 reportPending.current = false;
                 reportDialog.current?.showModal();
               }}
-              disabled={!hadPartner || !inRoom}
+              disabled={!hadPartner || !inRoom || waitingOnCall}
             >
               {t('report')}
             </button>
@@ -2579,7 +2744,7 @@ export function VideochatRoom({
                   type="button"
                   className={styles.reaction}
                   onClick={() => sendReaction(emoji)}
-                  disabled={phase !== 'connected'}
+                  disabled={phase !== 'connected' || waitingOnCall}
                   aria-label={t('reactWith', { emoji })}
                 >
                   {emoji}
@@ -2615,13 +2780,13 @@ export function VideochatRoom({
                 onChange={(event) => onDraft(event.target.value)}
                 maxLength={CHAT_MAX}
                 placeholder={t('chatPlaceholder')}
-                disabled={phase !== 'connected'}
+                disabled={phase !== 'connected' || waitingOnCall}
                 autoComplete="off"
               />
               <button
                 type="submit"
                 className={styles.secondary}
-                disabled={phase !== 'connected' || !draft.trim()}
+                disabled={phase !== 'connected' || waitingOnCall || !draft.trim()}
               >
                 {t('chatSend')}
               </button>
