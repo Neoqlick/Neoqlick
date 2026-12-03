@@ -1,6 +1,8 @@
 import { getTranslations } from 'next-intl/server';
 import styles from '@/components/app/app.module.css';
+import { AdminLoadError } from '@/components/app/AdminLoadError';
 import { PageHeader } from '@/components/app/PageHeader';
+import { loadAdmin } from '@/lib/admin-load';
 import { Stat, StatGrid } from '@/components/ui/Stat';
 import { resolveLocale } from '@/i18n/locale';
 import { getAdminCruisingOverview } from '@/lib/api/cruising';
@@ -14,18 +16,27 @@ type PageProps = { params: Promise<{ locale: string }> };
 export default async function AdminHomePage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Admin.home' });
-  // One failing section must not hide the others.
-  const [cruising, swipe, videochat, verifications, reviews] = await Promise.all([
-    getAdminCruisingOverview().catch(() => null),
-    getAdminSwipeOverview().catch(() => null),
-    getVideochatStats().catch(() => null),
-    listAdultVerifications().catch(() => null),
-    listReviewSuspensions().catch(() => null),
+  // One failing section must not hide the others: its numbers show "–" (unknown, never 0) and a
+  // notice says so. A 401 goes to the sign-in page.
+  const loaded = await Promise.all([
+    loadAdmin(locale, getAdminCruisingOverview()),
+    loadAdmin(locale, getAdminSwipeOverview()),
+    loadAdmin(locale, getVideochatStats()),
+    loadAdmin(locale, listAdultVerifications()),
+    loadAdmin(locale, listReviewSuspensions()),
   ]);
+  const [cruising, swipe, videochat, verifications, reviews] = [
+    loaded[0].ok ? loaded[0].data : null,
+    loaded[1].ok ? loaded[1].data : null,
+    loaded[2].ok ? loaded[2].data : null,
+    loaded[3].ok ? loaded[3].data : null,
+    loaded[4].ok ? loaded[4].data : null,
+  ] as const;
 
   return (
     <div className={styles.stack}>
       <PageHeader title={t('title')} lead={t('lead')} />
+      {loaded.some((item) => !item.ok) ? <AdminLoadError href="/admin" /> : null}
 
       <section aria-labelledby="home-shared">
         <h2 id="home-shared" className={styles.panelTitle}>

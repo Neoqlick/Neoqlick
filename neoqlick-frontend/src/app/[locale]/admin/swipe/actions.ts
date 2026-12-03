@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import { failedState } from '@/lib/actions';
+import { adminError, decisionOf } from '@/lib/admin-decision';
 import { isApiError } from '@/lib/api/errors';
 import {
   actOnSwipeReport,
@@ -81,7 +82,9 @@ export async function photoAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const decision = formData.get('decision');
+  const picked = await decisionOf(locale, formData, ['approve', 'hide', 'reject']);
+  if (!picked.ok) return picked.state;
+  const decision = picked.value;
   if (decision === 'approve') return run(locale, formData, () => approveSwipePhoto(photoId), true);
   if (decision === 'hide') return run(locale, formData, () => hideSwipePhoto(photoId), true);
   const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
@@ -100,7 +103,9 @@ export async function reportAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  if (formData.get('decision') === 'dismiss') {
+  const picked = await decisionOf(locale, formData, ['act', 'dismiss']);
+  if (!picked.ok) return picked.state;
+  if (picked.value === 'dismiss') {
     return run(locale, formData, () => dismissSwipeReport(reportId));
   }
   return run(locale, formData, () =>
@@ -119,7 +124,9 @@ export async function takedownAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const remove = formData.get('decision') === 'remove';
+  const picked = await decisionOf(locale, formData, ['remove', 'close']);
+  if (!picked.ok) return picked.state;
+  const remove = picked.value === 'remove';
   return run(locale, formData, () =>
     decideSwipeTakedown(takedownId, remove, text(formData, 'response')),
   );
@@ -177,7 +184,17 @@ export async function flashModAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const decision = formData.get('decision');
+  const picked = await decisionOf(locale, formData, [
+    'reviewed',
+    'hide',
+    'restore',
+    'release',
+    'remove',
+    'preserveOn',
+    'preserveOff',
+  ]);
+  if (!picked.ok) return picked.state;
+  const decision = picked.value;
   if (decision === 'reviewed') return run(locale, formData, () => reviewAdminFlash(flashId));
   if (decision === 'hide') return run(locale, formData, () => hideAdminFlash(flashId));
   if (decision === 'restore') return run(locale, formData, () => restoreAdminFlash(flashId));
@@ -206,8 +223,9 @@ export async function reportExtraAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const decision = formData.get('decision');
-  if (decision === 'confirm') return run(locale, formData, () => confirmAdminReport(reportId));
+  const picked = await decisionOf(locale, formData, ['confirm', 'authorities']);
+  if (!picked.ok) return picked.state;
+  if (picked.value === 'confirm') return run(locale, formData, () => confirmAdminReport(reportId));
   return run(locale, formData, () => markAdminReportAuthorities(reportId));
 }
 
@@ -226,8 +244,10 @@ export async function appealDecisionAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
+  const picked = await decisionOf(locale, formData, ['accept', 'reject']);
+  if (!picked.ok) return picked.state;
   const answer = text(formData, 'answer') ?? '';
-  if (formData.get('decision') === 'accept') {
+  if (picked.value === 'accept') {
     return run(locale, formData, () => acceptAdminAppeal(appealId, answer));
   }
   return run(locale, formData, () => rejectAdminAppeal(appealId, answer));
@@ -239,7 +259,14 @@ export async function heldCaseAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const decision = formData.get('decision');
+  const picked = await decisionOf(locale, formData, [
+    'REMOVE',
+    'NO_ACTION',
+    'preserveOn',
+    'preserveOff',
+  ]);
+  if (!picked.ok) return picked.state;
+  const decision = picked.value;
   if (decision === 'preserveOn' || decision === 'preserveOff') {
     return run(locale, formData, () =>
       preserveAdminHeldCase(caseId, {
@@ -250,7 +277,7 @@ export async function heldCaseAction(
   }
   return run(locale, formData, () =>
     decideAdminHeldCase(caseId, {
-      decision: decision === 'REMOVE' ? 'REMOVE' : 'NO_ACTION',
+      decision,
       blockImage: formData.get('blockImage') === 'on',
     }),
   );
@@ -262,7 +289,9 @@ export async function nowModAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  if (formData.get('decision') === 'reviewed') {
+  const picked = await decisionOf(locale, formData, ['reviewed', 'end']);
+  if (!picked.ok) return picked.state;
+  if (picked.value === 'reviewed') {
     return run(locale, formData, () => markAdminNowReviewed(availabilityId));
   }
   const reason = text(formData, 'reason')?.slice(0, 300);
@@ -287,7 +316,7 @@ export async function addNowCityAction(
 ): Promise<FormState> {
   const countryCode = text(formData, 'countryCode')?.toUpperCase();
   const name = text(formData, 'name');
-  if (!countryCode || !name) return { status: 'error', message: 'Missing country or city name' };
+  if (!countryCode || !name) return adminError(locale, 'invalidInput');
   return run(locale, formData, () => addAdminNowCity({ countryCode, name }));
 }
 
@@ -297,7 +326,9 @@ export async function liveModAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  if (formData.get('decision') === 'reviewed') {
+  const picked = await decisionOf(locale, formData, ['reviewed', 'end']);
+  if (!picked.ok) return picked.state;
+  if (picked.value === 'reviewed') {
     return run(locale, formData, () => markAdminLiveReviewed(streamId));
   }
   const reason = text(formData, 'reason')?.slice(0, 300);

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import { failedState } from '@/lib/actions';
+import { decisionOf } from '@/lib/admin-decision';
 import {
   decideAdultVerification,
   deleteBannedEmail,
@@ -51,7 +52,9 @@ export async function verificationAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const approve = formData.get('decision') === 'approve';
+  const picked = await decisionOf(locale, formData, ['approve', 'reject']);
+  if (!picked.ok) return picked.state;
+  const approve = picked.value === 'approve';
   return run(locale, formData, () =>
     decideAdultVerification(userId, approve, text(formData, 'note')?.slice(0, 300)),
   );

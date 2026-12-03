@@ -158,7 +158,7 @@ export default async function AdminCruisingStatsPage({ params }: PageProps) {
               },
               {
                 label: t('spotsPending'),
-                color: 'var(--color-brand-light)',
+                color: 'var(--accent-text)',
                 values: values((w) => w.spots.pending),
               },
               {
@@ -202,7 +202,7 @@ export default async function AdminCruisingStatsPage({ params }: PageProps) {
               },
               {
                 label: t('roomMessages'),
-                color: 'var(--color-brand-light)',
+                color: 'var(--accent-text)',
                 values: values((w) => w.roomMessages),
               },
             ]}

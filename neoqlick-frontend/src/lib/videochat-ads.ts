@@ -1,5 +1,5 @@
 /**
- * ExoClick ad zones of the video chat: Banner 300x250, asynchronous script.
+ * ExoClick ad zones of the video chat: Banner 300x250, in ExoClick's own iframe.
  * An empty ID shows nothing, so each zone turns on with the release that fills it in.
  */
 export const VIDEOCHAT_AD_ZONES = {
@@ -26,11 +26,19 @@ export const SWIPE_AD_ZONES = {
 
 export type SwipeAdZone = keyof typeof SWIPE_AD_ZONES;
 
-/** ExoClick's loader and the class its asynchronous tags use. */
-export const EXOCLICK_SCRIPT = 'https://a.magsrv.com/ad-provider.js';
-export const EXOCLICK_TAG_CLASS = 'eas6a97888e2';
+/** The banner's size: ExoClick's 300x250 zones. */
+export const AD_FRAME_SIZE = { width: 300, height: 250 } as const;
 
-/** Hosts ExoClick serves scripts, frames and beacons from (only the hosts with ads widen their CSP). */
+/** ExoClick's own iframe invocation of a banner zone (a cross-origin document, see `AdZone`). */
+export function exoclickFrameUrl(zoneId: string): string {
+  return `https://a.magsrv.com/iframe.php?idzone=${encodeURIComponent(zoneId)}&size=${AD_FRAME_SIZE.width}x${AD_FRAME_SIZE.height}`;
+}
+
+/** The sandbox of an ad frame: no top navigation, no forms, no modals; popups only on a click. */
+export const AD_FRAME_SANDBOX =
+  'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox';
+
+/** Hosts ExoClick serves its frame and its content from: only `frame-src` of the hosts with ads. */
 export const EXOCLICK_HOSTS = [
   'https://*.magsrv.com',
   'https://*.exoclick.com',

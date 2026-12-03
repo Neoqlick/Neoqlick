@@ -459,7 +459,13 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
                     <SubmitButton size="sm" variant="outline" name="decision" value="reviewed">
                       {t('media.reviewed')}
                     </SubmitButton>
-                    <SubmitButton size="sm" variant="danger" name="decision" value="remove">
+                    <SubmitButton
+                      size="sm"
+                      variant="danger"
+                      name="decision"
+                      value="remove"
+                      confirm={t('confirm.removeMedia')}
+                    >
                       {t('media.remove')}
                     </SubmitButton>
                   </div>
@@ -796,6 +802,7 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
                       name="decision"
                       value="remove"
                       disabled={!request.spot && !request.media}
+                      confirm={t('confirm.removeTakedown')}
                     >
                       {t('takedowns.remove')}
                     </SubmitButton>
@@ -962,7 +969,9 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
         </>
       ) : null}
 
-      {tab === 'suspended' ? <ReviewSuspensions locale={locale} /> : null}
+      {tab === 'suspended' ? (
+        <ReviewSuspensions locale={locale} retryHref="/admin/cruising?tab=suspended" />
+      ) : null}
 
       {tab === 'suspended' ? (
         <section className={styles.panel}>

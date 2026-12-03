@@ -433,6 +433,14 @@
   "Admin": {
     "title": "Admin",
     "forbidden": "This panel is only for Neoqlick administrators. Your account does not have access.",
+    "errors": {
+      "unknownDecision": "That action is not recognised, so nothing was done. Reload the page and try again.",
+      "invalidInput": "Some of the data sent is missing or not valid, so nothing was done."
+    },
+    "loadError": {
+      "message": "Could not load this section.",
+      "retry": "Retry"
+    },
     "nav": {
       "home": "Moderation",
       "users": "Users",
@@ -2339,6 +2347,18 @@
     "title": "Swipe",
     "lead": "Moderation of swipe.neoqlick.com: photos are live at once. You look at what is reported and at the verification photos.",
     "done": "Done.",
+    "confirm": {
+      "removeFlash": "Remove this Flash for good? This cannot be undone.",
+      "authorities": "Mark that the authorities were notified about this report? This cannot be undone.",
+      "endLive": "End this Live now? The host and the viewers are disconnected.",
+      "endNow": "End this Now now? It disappears for everyone.",
+      "removeHeld": "Remove this held case for good? This cannot be undone.",
+      "removePhoto": "Remove this photo for good? This cannot be undone.",
+      "removeTakedown": "Remove the content for good and close this request? This cannot be undone.",
+      "act": "Apply the chosen actions? A removed photo or Flash cannot be brought back."
+    },
+    "snapshotNow": "Now",
+    "snapshotLive": "Live",
     "ruleTitle": "When in doubt, hide it.",
     "rule": "The age is only declared and nothing is looked at before it is published: what you decide on reports is what protects. A photo reported as a minor, without consent or stolen is already hidden: decide the report. Remove for good any photo where someone doesn't clearly look adult, someone else appears or it isn't theirs. A verification photo only gives the badge.",
     "stats": {
@@ -3884,7 +3904,11 @@
       "mute": "Mute from rooms",
       "unmute": "Unmute"
     },
-    "statsLink": "Statistics"
+    "statsLink": "Statistics",
+    "confirm": {
+      "removeMedia": "Remove this photo or video for good? This cannot be undone.",
+      "removeTakedown": "Remove the content for good and close this request? This cannot be undone."
+    }
   },
   "CruisingSpotImport": {
     "importLead": "A CSV with a header row naming the columns name, type, lat, lng, countryCode, city, description and, optionally, bestTimes, tags, openingHours and tips (any order, comma or semicolon separated), or a GeoJSON FeatureCollection of points whose properties carry the same fields. The type can be its English or Spanish name; tags are separated by | and can be their English or Spanish names too. Up to 500 rows and 2 MB. A row is skipped when it is invalid or when a spot of the same type lies within 100 m.",

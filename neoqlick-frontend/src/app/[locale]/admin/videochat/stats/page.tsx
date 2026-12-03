@@ -132,7 +132,7 @@ export default async function AdminVideochatStatsPage({ params, searchParams }: 
               },
               {
                 label: t('shortCalls'),
-                color: 'var(--color-brand-light)',
+                color: 'var(--accent-text)',
                 values: history.days.map((day) => day.calls - day.longCalls),
               },
             ]}

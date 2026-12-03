@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import { routing, type AppLocale } from '@/i18n/routing';
 import { withdrawAdultVerification } from '@/lib/api/adult';
 import { failedState } from '@/lib/actions';
+import { decisionOf } from '@/lib/admin-decision';
 import {
   actOnCruisingReport,
   approveCruisingSpot,
@@ -66,7 +67,9 @@ export async function spotAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const decision = formData.get('decision');
+  const picked = await decisionOf(locale, formData, ['approve', 'hide', 'reject']);
+  if (!picked.ok) return picked.state;
+  const decision = picked.value;
   if (decision === 'approve') return run(locale, formData, () => approveCruisingSpot(spotId));
   if (decision === 'hide') return run(locale, formData, () => hideCruisingSpot(spotId));
   const t = await getTranslations({ locale, namespace: 'AdminCruising' });
@@ -111,7 +114,9 @@ export async function reportAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  if (formData.get('decision') === 'dismiss') {
+  const picked = await decisionOf(locale, formData, ['act', 'dismiss']);
+  if (!picked.ok) return picked.state;
+  if (picked.value === 'dismiss') {
     return run(locale, formData, () => dismissCruisingReport(reportId));
   }
   return run(locale, formData, () =>
@@ -131,7 +136,9 @@ export async function takedownAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const remove = formData.get('decision') === 'remove';
+  const picked = await decisionOf(locale, formData, ['remove', 'close']);
+  if (!picked.ok) return picked.state;
+  const remove = picked.value === 'remove';
   // Left empty, the email to the person says the decision in their own language.
   const response = text(formData, 'response');
   return run(locale, formData, () => decideCruisingTakedown(takedownId, remove, response));
@@ -222,7 +229,9 @@ export async function mediaAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  if (formData.get('decision') === 'reviewed') {
+  const picked = await decisionOf(locale, formData, ['reviewed', 'remove']);
+  if (!picked.ok) return picked.state;
+  if (picked.value === 'reviewed') {
     return run(locale, formData, () => markCruisingMediaReviewed(mediaId));
   }
   const t = await getTranslations({ locale, namespace: 'AdminCruising' });
@@ -283,7 +292,9 @@ export async function roomMuteAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  if (formData.get('decision') === 'unmute') {
+  const picked = await decisionOf(locale, formData, ['mute', 'unmute']);
+  if (!picked.ok) return picked.state;
+  if (picked.value === 'unmute') {
     return run(locale, formData, () => setAdminCruisingRoomMute(userId, null));
   }
   const duration = suspension(formData);

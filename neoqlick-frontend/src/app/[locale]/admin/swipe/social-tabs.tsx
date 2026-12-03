@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { AdminLoadError } from '@/components/app/AdminLoadError';
 import {
   ActionForm,
   FormCheckbox,
@@ -23,6 +24,7 @@ import {
   listAdminSocialSwitches,
   type AdminSocialHealth,
 } from '@/lib/api/swipe-social';
+import { loadAdmin } from '@/lib/admin-load';
 import { PLACE_COUNTRIES } from '@/lib/countries';
 import { formatDateTime } from '@/lib/format';
 import {
@@ -70,7 +72,8 @@ export async function AdminFlashesTab({
 }) {
   const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
   const ts = await getTranslations({ locale, namespace: 'AdminSwipe.flashes' });
-  const items = await listAdminFlashes(bucket).catch(() => []);
+  const loaded = await loadAdmin(locale, listAdminFlashes(bucket));
+  const items = loaded.ok ? loaded.data : [];
 
   return (
     <section className={styles.panel}>
@@ -84,7 +87,8 @@ export async function AdminFlashesTab({
           current: bucket === status,
         }))}
       />
-      {items.length === 0 ? <p className={styles.muted}>{ts('empty')}</p> : null}
+      {!loaded.ok ? <AdminLoadError href={`/admin/swipe?tab=flashes&bucket=${bucket}`} /> : null}
+      {loaded.ok && items.length === 0 ? <p className={styles.muted}>{ts('empty')}</p> : null}
       {items.map((flash) => (
         <article key={flash.id} className={swipe.item}>
           <div className={swipe.body}>
@@ -157,7 +161,12 @@ export async function AdminFlashesTab({
                   </SubmitButton>
                 ) : null}
                 {flash.status !== 'REMOVED' && flash.status !== 'EXPIRED' ? (
-                  <SubmitButton size="sm" name="decision" value="remove">
+                  <SubmitButton
+                    size="sm"
+                    name="decision"
+                    value="remove"
+                    confirm={t('confirm.removeFlash')}
+                  >
                     {t('removeForGood')}
                   </SubmitButton>
                 ) : null}
@@ -183,12 +192,14 @@ export async function AdminAppealsTab({ locale }: { locale: SiteLocale }) {
   const ta = await getTranslations({ locale, namespace: 'AdminSwipe.appeals' });
   const tk = await getTranslations({ locale, namespace: 'Swipe.notices.kinds' });
   const tn = await getTranslations({ locale, namespace: 'Swipe.notices' });
-  const items = await listAdminAppeals('OPEN').catch(() => []);
+  const loaded = await loadAdmin(locale, listAdminAppeals('OPEN'));
+  const items = loaded.ok ? loaded.data : [];
 
   return (
     <section className={styles.panel}>
       <h2 className={styles.panelTitle}>{t('tabs.appeals')}</h2>
-      {items.length === 0 ? <p className={styles.muted}>{ta('empty')}</p> : null}
+      {!loaded.ok ? <AdminLoadError href="/admin/swipe?tab=appeals" /> : null}
+      {loaded.ok && items.length === 0 ? <p className={styles.muted}>{ta('empty')}</p> : null}
       {items.map((appeal) => (
         <article key={appeal.id} className={swipe.item}>
           <div className={swipe.body}>
@@ -243,13 +254,15 @@ export async function AdminAppealsTab({ locale }: { locale: SiteLocale }) {
 export async function AdminHeldCasesTab({ locale }: { locale: SiteLocale }) {
   const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
   const th = await getTranslations({ locale, namespace: 'AdminSwipe.heldCases' });
-  const items = await listAdminHeldCases().catch(() => []);
+  const loaded = await loadAdmin(locale, listAdminHeldCases());
+  const items = loaded.ok ? loaded.data : [];
 
   return (
     <section className={styles.panel}>
       <h2 className={styles.panelTitle}>{t('tabs.heldCases')}</h2>
       <p className={styles.muted}>{th('lead')}</p>
-      {items.length === 0 ? <p className={styles.muted}>{th('empty')}</p> : null}
+      {!loaded.ok ? <AdminLoadError href="/admin/swipe?tab=heldCases" /> : null}
+      {loaded.ok && items.length === 0 ? <p className={styles.muted}>{th('empty')}</p> : null}
       {items.map((item) => (
         <article key={item.id} className={swipe.item}>
           <div className={swipe.body}>
@@ -301,7 +314,12 @@ export async function AdminHeldCasesTab({ locale }: { locale: SiteLocale }) {
               <div className={styles.actions}>
                 {!item.decidedAt ? (
                   <>
-                    <SubmitButton size="sm" name="decision" value="REMOVE">
+                    <SubmitButton
+                      size="sm"
+                      name="decision"
+                      value="REMOVE"
+                      confirm={t('confirm.removeHeld')}
+                    >
                       {th('decideRemoved')}
                     </SubmitButton>
                     <SubmitButton size="sm" variant="outline" name="decision" value="NO_ACTION">
@@ -431,10 +449,12 @@ export async function AdminNowTab({ locale }: { locale: SiteLocale }) {
   const tn = await getTranslations({ locale, namespace: 'AdminSwipe.now' });
   const ts = await getTranslations({ locale, namespace: 'AdminSwipe.social' });
   const ti = await getTranslations({ locale, namespace: 'Swipe.now.intentions' });
-  const [items, cities] = await Promise.all([
-    listAdminNow().catch(() => []),
-    listAdminNowCities().catch(() => []),
+  const [loadedNow, loadedCities] = await Promise.all([
+    loadAdmin(locale, listAdminNow()),
+    loadAdmin(locale, listAdminNowCities()),
   ]);
+  const items = loadedNow.ok ? loadedNow.data : [];
+  const cities = loadedCities.ok ? loadedCities.data : [];
 
   const stages = (['OFF', 'TEAM', 'INVITED', 'EVERYONE'] as const).map((value) => ({
     value,
@@ -446,7 +466,8 @@ export async function AdminNowTab({ locale }: { locale: SiteLocale }) {
     <div className={styles.stack}>
       <section className={styles.panel}>
         <h2 className={styles.panelTitle}>{t('tabs.now')}</h2>
-        {items.length === 0 ? <p className={styles.muted}>{tn('empty')}</p> : null}
+        {!loadedNow.ok ? <AdminLoadError href="/admin/swipe?tab=now" /> : null}
+        {loadedNow.ok && items.length === 0 ? <p className={styles.muted}>{tn('empty')}</p> : null}
         {items.map((item) => (
           <article key={item.id} className={swipe.item}>
             <div className={swipe.body}>
@@ -470,7 +491,7 @@ export async function AdminNowTab({ locale }: { locale: SiteLocale }) {
                       {tn('markReviewed')}
                     </SubmitButton>
                   ) : null}
-                  <SubmitButton size="sm" name="decision" value="end">
+                  <SubmitButton size="sm" name="decision" value="end" confirm={t('confirm.endNow')}>
                     {tn('end')}
                   </SubmitButton>
                 </div>
@@ -494,7 +515,10 @@ export async function AdminNowTab({ locale }: { locale: SiteLocale }) {
             <SubmitButton size="sm">{tn('addCity')}</SubmitButton>
           </div>
         </ActionForm>
-        {cities.length === 0 ? <p className={styles.muted}>{tn('citiesEmpty')}</p> : null}
+        {!loadedCities.ok ? <AdminLoadError href="/admin/swipe?tab=now" /> : null}
+        {loadedCities.ok && cities.length === 0 ? (
+          <p className={styles.muted}>{tn('citiesEmpty')}</p>
+        ) : null}
         {cities.map((city) => (
           <article key={city.id} className={swipe.item}>
             <div className={swipe.body}>
@@ -531,12 +555,14 @@ export async function AdminNowTab({ locale }: { locale: SiteLocale }) {
 export async function AdminLivesTab({ locale }: { locale: SiteLocale }) {
   const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
   const tl = await getTranslations({ locale, namespace: 'AdminSwipe.lives' });
-  const items = await listAdminLives().catch(() => []);
+  const loaded = await loadAdmin(locale, listAdminLives());
+  const items = loaded.ok ? loaded.data : [];
 
   return (
     <section className={styles.panel}>
       <h2 className={styles.panelTitle}>{t('tabs.lives')}</h2>
-      {items.length === 0 ? <p className={styles.muted}>{tl('empty')}</p> : null}
+      {!loaded.ok ? <AdminLoadError href="/admin/swipe?tab=lives" /> : null}
+      {loaded.ok && items.length === 0 ? <p className={styles.muted}>{tl('empty')}</p> : null}
       {items.map((item) => (
         <article key={item.id} className={swipe.item}>
           <div className={swipe.body}>
@@ -560,7 +586,7 @@ export async function AdminLivesTab({ locale }: { locale: SiteLocale }) {
                     {tl('markReviewed')}
                   </SubmitButton>
                 ) : null}
-                <SubmitButton size="sm" name="decision" value="end">
+                <SubmitButton size="sm" name="decision" value="end" confirm={t('confirm.endLive')}>
                   {tl('end')}
                 </SubmitButton>
               </div>
