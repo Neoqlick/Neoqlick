@@ -1,9 +1,9 @@
-/* Neoqlick brand tokens: violet and coral on lilac and night, Montserrat for headings. */
+/* Neoqlick brand tokens: violet and coral on lilac, with night for the dark bands; Montserrat for headings. */
 :root {
   /* Brand colors */
   --color-brand: #7c3aed; /* primary; white text on it passes WCAG AA (5.7:1) */
   --color-brand-dark: #5b21b6; /* hover, eyebrows on light backgrounds */
-  --color-brand-light: #a78bfa; /* accents on dark backgrounds */
+  --color-brand-light: #a78bfa; /* accents on the dark bands (night) */
   --color-ink: #160f2b; /* text, dark sections */
   --color-blush: #f1ecfd; /* soft backgrounds */
   --color-slate: #4a4560; /* secondary text */
@@ -11,8 +11,6 @@
   --color-accent-soft: #ffd1db; /* highlight on violet backgrounds */
   --color-grape: #2b0f4d; /* the lens of the mark */
   --color-night: #1a1033; /* dark surfaces */
-  --color-night-card: #251a45; /* cards on dark */
-  --color-night-line: #34285a; /* their border */
 
   /* Supporting colors (from the approved landing design) */
   --color-white: #ffffff;
@@ -26,7 +24,7 @@
   --color-danger: #b42318;
   --color-danger-hover: #8f1c13;
   --color-warning: #8a5300;
-  --color-success-soft: #e6f5ef; /* a live dot on a dark chip, in both themes */
+  --color-success-soft: #e6f5ef; /* a live dot on a dark chip */
   --color-info: #2f5fb4; /* calm states: planned maintenance (also the status badge's colour) */
 
   /* The brand's symbol as an image (empty states). */
