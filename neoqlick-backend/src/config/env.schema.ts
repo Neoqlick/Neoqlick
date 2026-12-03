@@ -136,7 +136,7 @@ export const envSchema = z.object({
    * viewer uses two relay ports of coturn's range, shared with the video chat. Beyond it a viewer
    * ticket answers 503 LIVE_CAPACITY.
    */
-  LIVE_RELAY_VIEWER_BUDGET: z.coerce.number().int().min(1).default(80),
+  LIVE_RELAY_VIEWER_BUDGET: z.coerce.number().int().min(1).default(40),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
