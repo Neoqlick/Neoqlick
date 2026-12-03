@@ -364,7 +364,7 @@ export type ServerMessage =
   /** A new resume token (every 5 minutes while the call or group lasts). */
   | { type: 'resume-token'; token: string }
   /** The call or group is taken back: `ref` is the call's reference (1:1), `resume` a new token. */
-  | { type: 'resumed'; ref?: string; resume: string }
+  | { type: 'resumed'; ref?: string; resume: string; partnerAway?: boolean }
   /** Nothing to take back (too late, or not this account's): as if the partner had left. */
   | { type: 'resume-gone' }
   /** The partner's socket closed; their call is kept for 30 seconds. */

@@ -1955,6 +1955,7 @@ describe('a lost socket keeps the call, and a deploy (1012) has its own retry sc
   type FakePc = {
     closed: boolean;
     connectionState: string;
+    signalingState: string;
     onconnectionstatechange: (() => void) | null;
     restarts: number;
   };
@@ -2141,6 +2142,92 @@ describe('a lost socket keeps the call, and a deploy (1012) has its own retry sc
     await says(1, { type: 'resumed', ref: REF, resume: 'tok2' });
     expect(pcs[0]!.restarts).toBe(1);
     expect(sentOn(1).filter((message) => message.data?.sdp)).toHaveLength(1);
+  });
+
+  describe('both sockets dropped and the media failed', () => {
+    const failMedia = async (state = 'have-local-offer') => {
+      await drop(0);
+      await act(async () => {
+        pcs[0]!.signalingState = state;
+        pcs[0]!.connectionState = 'failed';
+        pcs[0]!.onconnectionstatechange?.();
+      });
+      await advance(1_100);
+      await says(1, { type: 'ready', refs: true });
+    };
+    const offers = () => sentOn(1).filter((message) => message.data?.sdp);
+    const nexts = () => sentOn(1).filter((message) => message.type === 'next');
+
+    it('resumed with the partner still away offers nothing; partner-back sends exactly one restart offer, also from have-local-offer', async () => {
+      await inCall(true);
+      await failMedia();
+      await says(1, { type: 'resumed', ref: REF, resume: 'tok2', partnerAway: true });
+      expect(offers()).toHaveLength(0);
+      expect(pcs[0]!.restarts).toBe(0);
+      expect(text()).toContain('partnerReconnecting');
+      expect(likeDisabled()).toBe(true);
+      // The pending restart survives the wait (more than the restart window).
+      await advance(20_000);
+      expect(offers()).toHaveLength(0);
+      expect(text()).not.toContain('callFailed');
+      await says(1, { type: 'partner-back' });
+      expect(offers()).toHaveLength(1);
+      expect(pcs[0]!.restarts).toBe(1);
+      expect(text()).not.toContain('partnerReconnecting');
+      // Nothing is left pending: another partner-back offers nothing more.
+      await says(1, { type: 'partner-back' });
+      expect(offers()).toHaveLength(1);
+    });
+
+    it('resumed, then partner-reconnecting, then partner-back: the offer comes only at the end', async () => {
+      await inCall(true);
+      await failMedia();
+      await says(1, { type: 'resumed', ref: REF, resume: 'tok2', partnerAway: true });
+      await says(1, { type: 'partner-reconnecting' });
+      expect(offers()).toHaveLength(0);
+      expect(text()).toContain('partnerReconnecting');
+      await says(1, { type: 'partner-back' });
+      expect(offers()).toHaveLength(1);
+    });
+
+    it('resumed with the partner present restarts at once, from have-local-offer too', async () => {
+      await inCall(true);
+      await failMedia();
+      await says(1, { type: 'resumed', ref: REF, resume: 'tok2' });
+      expect(offers()).toHaveLength(1);
+    });
+
+    it('the non-initiator never offers, and a call nobody restarts ends with callFailed after the window', async () => {
+      await inCall(false);
+      await failMedia('stable');
+      await says(1, { type: 'resumed', ref: REF, resume: 'tok2', partnerAway: true });
+      await advance(20_000);
+      expect(nexts()).toHaveLength(0);
+      await says(1, { type: 'partner-back' });
+      expect(offers()).toHaveLength(0);
+      expect(pcs[0]!.restarts).toBe(0);
+      expect(nexts()).toHaveLength(0);
+      await advance(7_900);
+      expect(nexts()).toHaveLength(0);
+      await advance(200);
+      expect(text()).toContain('callFailed');
+      expect(nexts()).toHaveLength(1);
+      expect(offers()).toHaveLength(0);
+    });
+
+    it('the non-initiator whose partner came back first also gets the give-up timer on resumed', async () => {
+      await inCall(false);
+      await failMedia('have-local-offer');
+      // The media timeout fires while our socket is down: the restart stays pending.
+      await advance(9_000);
+      expect(nexts()).toHaveLength(0);
+      await says(1, { type: 'resumed', ref: REF, resume: 'tok2' });
+      expect(offers()).toHaveLength(0);
+      await advance(7_900);
+      expect(nexts()).toHaveLength(0);
+      await advance(200);
+      expect(nexts()).toHaveLength(1);
+    });
   });
 
   it('the other side does not give the call up while signaling is down', async () => {

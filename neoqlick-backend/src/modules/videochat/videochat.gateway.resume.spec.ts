@@ -439,6 +439,41 @@ describe('a call keeps going when a socket closes', () => {
     expect(f.gateway.ghosts.size).toBe(0);
   });
 
+  it('declining a ring on a new socket keeps the old kept call', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const c = await f.signIn(C);
+    const token = tokenOf(a);
+    a.drop();
+    const a2 = await f.signIn(A);
+    await c.send({ type: 'call', contactId: A });
+    const callId = (a2.last('incoming') as { callId: string }).callId;
+    await a2.send({ type: 'answer', callId, accept: false });
+    // An answer to a ring that does not exist keeps it too, accepted or not.
+    await a2.send({ type: 'answer', callId: 'no-such-ring', accept: true });
+    expect(b.count('partner-left')).toBe(0);
+    expect(f.gateway.ghosts.size).toBe(1);
+    await a2.send({ type: 'resume', token });
+    expect(a2.count('resumed')).toBe(1);
+  });
+
+  it('declining a group invitation on a new socket keeps the old kept call', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const c = await f.signIn(C);
+    const token = tokenOf(a);
+    a.drop();
+    const a2 = await f.signIn(A);
+    await c.send({ type: 'group-invite', contactId: A });
+    const groupId = (a2.last('group-invited') as { groupId: string }).groupId;
+    await a2.send({ type: 'group-answer', groupId, accept: false });
+    await a2.send({ type: 'group-answer', groupId: 'no-such-group', accept: true });
+    expect(b.count('partner-left')).toBe(0);
+    expect(f.gateway.ghosts.size).toBe(1);
+    await a2.send({ type: 'resume', token });
+    expect(a2.count('resumed')).toBe(1);
+  });
+
   it('both sides dropping come back one after the other', async () => {
     const f = setup();
     const { a, b } = await f.pair(A, B);
@@ -450,10 +485,18 @@ describe('a call keeps going when a socket closes', () => {
     await a2.send({ type: 'resume', token: tokenA });
     expect(a2.count('resumed')).toBe(1);
     expect(a2.count('partner-reconnecting')).toBe(1);
+    // The partner is still away: said inside `resumed`, which comes before the other message.
+    expect(a2.last('resumed').partnerAway).toBe(true);
     const b2 = await f.signIn(B);
     await b2.send({ type: 'resume', token: tokenB });
     expect(b2.count('resumed')).toBe(1);
+    expect(b2.last('resumed').partnerAway).toBeUndefined();
     expect(a2.count('partner-back')).toBe(1);
+    expect(a2.types().filter((t) => t === 'resumed' || t.startsWith('partner-'))).toEqual([
+      'resumed',
+      'partner-reconnecting',
+      'partner-back',
+    ]);
     expect(f.gateway.matchmaker.callCount).toBe(1);
   });
 
