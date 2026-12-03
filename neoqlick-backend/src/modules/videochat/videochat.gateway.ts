@@ -232,6 +232,10 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.suspensions = this.videochat.suspensions.subscribe((userId) => this.suspended(userId));
     this.adultEvents = [
       this.adult.suspended.subscribe((userId) => this.suspended(userId)),
+      // Deactivated or deleted accounts leave the call as a suspended one does.
+      this.adult.standing.subscribe(({ userId, scope, cause }) => {
+        if (scope === 'ALL' && cause !== 'SUSPENDED') this.suspended(userId);
+      }),
       this.adult.blocked.subscribe(({ a, b }) => this.blockedElsewhere(a, b)),
     ];
   }

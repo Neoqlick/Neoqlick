@@ -1,0 +1,301 @@
+import { EventEmitter } from 'node:events';
+import type { IncomingMessage } from 'node:http';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HttpAdapterHost } from '@nestjs/core';
+import type { AppConfigService } from '../../config/app-config.service.js';
+import { LIVE_HOST_GRACE_MS } from './swipe-live.rules.js';
+import { SwipeLiveGateway } from './swipe-live.gateway.js';
+import type { LiveRoomHooks, LiveTicketPayload, SwipeLiveService } from './swipe-live.service.js';
+
+const OPEN = 1;
+const CLOSED = 3;
+const STREAM = '11111111-1111-4111-8111-111111111111';
+const HOST = 'host-user';
+
+class FakeSocket extends EventEmitter {
+  readyState = OPEN;
+  sent: Record<string, unknown>[] = [];
+  closedWith: number | null = null;
+
+  send(data: string): void {
+    this.sent.push(JSON.parse(data) as Record<string, unknown>);
+  }
+  close(code?: number): void {
+    this.closedWith = code ?? 1000;
+    this.readyState = CLOSED;
+    this.emit('close');
+  }
+  terminate(): void {
+    this.close(1006);
+  }
+  ping(): void {}
+
+  of(type: string): Record<string, unknown>[] {
+    return this.sent.filter((message) => message.type === type);
+  }
+}
+
+const flush = async (): Promise<void> => {
+  for (let i = 0; i < 5; i += 1) await vi.advanceTimersByTimeAsync(0);
+};
+
+const say = (socket: FakeSocket, message: Record<string, unknown>) =>
+  socket.emit('message', Buffer.from(JSON.stringify(message)));
+
+/** A promise that rejects and says whether the caller attached a `catch` to it. */
+const failing = () => {
+  const state = { caught: false };
+  const failure = Promise.reject(new Error('database down'));
+  failure.catch(() => undefined);
+  const promise = Object.assign(failure.then(), {
+    catch: () => {
+      state.caught = true;
+      return Promise.resolve();
+    },
+  });
+  promise.then(undefined, () => undefined);
+  return { promise, state };
+};
+
+function setup() {
+  const tickets = new Map<string, LiveTicketPayload>();
+  let hooks: LiveRoomHooks | undefined;
+  const live = {
+    registerRoomHooks: (value: LiveRoomHooks) => {
+      hooks = value;
+    },
+    redeemTicket: vi.fn((token: string) => tickets.get(token) ?? null),
+    admit: vi.fn(async () => 'ok' as const),
+    wasClosed: vi.fn(() => false),
+    endFromGateway: vi.fn(async () => undefined),
+    syncViewerCount: vi.fn(async () => undefined),
+    blockViewerFromLive: vi.fn(async () => undefined),
+    blockedAmong: vi.fn<(userId: string, ids: string[]) => Promise<Set<string>>>(
+      async () => new Set<string>(),
+    ),
+  };
+  const gateway = new SwipeLiveGateway(
+    { httpAdapter: undefined } as unknown as HttpAdapterHost,
+    { swipeOrigins: [], isProduction: false } as unknown as AppConfigService,
+    live as unknown as SwipeLiveService,
+  );
+  gateway.onApplicationBootstrap();
+
+  const connect = async (
+    payload: Omit<LiveTicketPayload, 'expiresAt' | 'streamId' | 'verified'> & { streamId?: string },
+  ) => {
+    const socket = new FakeSocket();
+    (
+      gateway as unknown as {
+        onConnection: (socket: FakeSocket, request: Partial<IncomingMessage>) => void;
+      }
+    ).onConnection(socket, { headers: {}, socket: { remoteAddress: '10.0.0.1' } } as never);
+    const ticket = `ticket-${tickets.size}-xxxxxxxxxxxxxxxxxxxx`;
+    tickets.set(ticket, {
+      ...payload,
+      streamId: payload.streamId ?? STREAM,
+      verified: false,
+      expiresAt: Date.now() + 1e6,
+    });
+    socket.emit('message', Buffer.from(JSON.stringify({ type: 'auth', ticket })));
+    await flush();
+    return socket;
+  };
+  const host = () => connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host' });
+  const viewer = (userId: string, streamId = STREAM) =>
+    connect({ userId, hostId: HOST, role: 'viewer', nickname: userId, streamId });
+
+  return { gateway, live, hooks: () => hooks!, host, viewer, connect, say };
+}
+
+describe('SwipeLiveGateway', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('handles the failure of ending the Live, from the host message and from the grace timer', async () => {
+    const t = setup();
+    const message = failing();
+    t.live.endFromGateway.mockReturnValue(message.promise as never);
+    const host = await t.host();
+    t.say(host, { type: 'end' });
+    await flush();
+    expect(t.live.endFromGateway).toHaveBeenCalledTimes(1);
+    expect(message.state.caught).toBe(true);
+
+    const second = setup();
+    const timer = failing();
+    second.live.endFromGateway.mockReturnValue(timer.promise as never);
+    const away = await second.host();
+    away.close();
+    await vi.advanceTimersByTimeAsync(LIVE_HOST_GRACE_MS + 10);
+    await flush();
+    expect(second.live.endFromGateway).toHaveBeenCalledTimes(1);
+    expect(timer.state.caught).toBe(true);
+  });
+
+  it('does not rebuild a room for a Live that closed while the ticket was being checked', async () => {
+    const t = setup();
+    t.live.wasClosed.mockReturnValue(true);
+    const viewer = await t.viewer('v1');
+    expect(viewer.of('ended')).toEqual([{ type: 'ended', reason: 'ended' }]);
+    expect(viewer.closedWith).toBe(1000);
+    expect(t.hooks().rooms()).toEqual([]);
+  });
+
+  it('answers a refused admission with ended and creates no room', async () => {
+    const t = setup();
+    t.live.admit.mockResolvedValue('standing' as never);
+    const viewer = await t.viewer('v1');
+    expect(viewer.of('ended')).toEqual([{ type: 'ended', reason: 'standing' }]);
+    expect(t.hooks().rooms()).toEqual([]);
+  });
+
+  it('closes the host room and the viewer sockets when an account loses its standing', async () => {
+    const t = setup();
+    const host = await t.host();
+    const v1 = await t.viewer('v1');
+    const v2 = await t.viewer('v2');
+
+    t.hooks().dropViewers(new Set(['v1']), 'standing');
+    expect(v1.of('ended')).toEqual([{ type: 'ended', reason: 'standing' }]);
+    expect(v1.readyState).toBe(CLOSED);
+    expect(host.of('viewer-left')).toHaveLength(1);
+    expect(v2.readyState).toBe(OPEN);
+
+    const info = t.hooks().forceEnd(STREAM, 'suspended');
+    expect(host.of('ended')).toEqual([{ type: 'ended', reason: 'suspended' }]);
+    expect(host.readyState).toBe(CLOSED);
+    expect(v2.of('ended')).toEqual([{ type: 'ended', reason: 'suspended' }]);
+    expect([...(info?.attendees ?? [])].toSorted()).toEqual(['v1', 'v2']);
+    expect(t.hooks().rooms()).toEqual([]);
+    expect(t.hooks().forceEnd(STREAM, 'suspended')).toBeNull();
+  });
+
+  it('a person watches one Live at a time: joining another closes their socket in the first', async () => {
+    const t = setup();
+    const OTHER = '22222222-2222-4222-8222-222222222222';
+    const hostA = await t.host();
+    await t.connect({
+      userId: 'host-b',
+      hostId: 'host-b',
+      role: 'host',
+      nickname: 'b',
+      streamId: OTHER,
+    });
+    const first = await t.viewer('v1');
+    const stay = await t.viewer('v2');
+    expect(hostA.of('viewer-joined')).toHaveLength(2);
+
+    const second = await t.viewer('v1', OTHER);
+    expect(first.closedWith).toBe(4009);
+    expect(hostA.of('viewer-left')).toHaveLength(1);
+    expect(stay.readyState).toBe(OPEN);
+    expect(second.readyState).toBe(OPEN);
+    const rooms = t.hooks().rooms();
+    expect(rooms.find((room) => room.streamId === STREAM)?.viewerUserIds).toEqual(['v2']);
+    expect(rooms.find((room) => room.streamId === OTHER)?.viewerUserIds).toEqual(['v1']);
+    expect(t.hooks().viewerCount()).toBe(2);
+  });
+
+  it('tells a (re)connecting host who is already watching, with ready and a viewer-joined each', async () => {
+    const t = setup();
+    const first = await t.host();
+    await t.viewer('v1');
+    first.close();
+    const again = await t.host();
+    const ready = again.of('ready')[0] as { viewers: { nickname: string }[] };
+    expect(ready.viewers.map((v) => v.nickname)).toEqual(['v1']);
+    expect(again.of('viewer-joined')).toHaveLength(1);
+  });
+
+  it('does not deliver a comment or a reaction between two viewers with a block', async () => {
+    const t = setup();
+    const host = await t.host();
+    const a = await t.viewer('a');
+    t.live.blockedAmong.mockImplementation(async (userId: string) =>
+      userId === 'b' ? new Set(['a']) : new Set<string>(),
+    );
+    const b = await t.viewer('b');
+    const c = await t.viewer('c');
+
+    t.say(a, { type: 'comment', text: 'hello everyone' });
+    t.say(a, { type: 'react', kind: 'FIRE' });
+    await flush();
+    for (const type of ['comment', 'react']) {
+      expect(host.of(type)).toHaveLength(1);
+      expect(c.of(type)).toHaveLength(1);
+      expect(a.of(type)).toHaveLength(1);
+      expect(b.of(type)).toHaveLength(0);
+    }
+
+    t.say(b, { type: 'comment', text: 'and me' });
+    await flush();
+    expect(a.of('comment')).toHaveLength(1);
+    expect(c.of('comment')).toHaveLength(2);
+  });
+
+  it('ignores a comment or a reaction until the viewer is admitted (its blocks are loaded)', async () => {
+    const t = setup();
+    const host = await t.host();
+    await t.viewer('a');
+    const pending: ((value: Set<string>) => void)[] = [];
+    t.live.blockedAmong.mockImplementation(
+      () => new Promise<Set<string>>((resolve) => pending.push(resolve)),
+    );
+    const b = await t.viewer('b');
+    expect(b.of('ready')).toHaveLength(0);
+
+    t.say(b, { type: 'comment', text: 'too early' });
+    t.say(b, { type: 'react', kind: 'FIRE' });
+    await flush();
+    expect(host.of('comment')).toHaveLength(0);
+    expect(host.of('react')).toHaveLength(0);
+
+    pending.forEach((resolve) => resolve(new Set()));
+    await flush();
+    expect(b.of('ready')).toHaveLength(1);
+    t.say(b, { type: 'comment', text: 'now it counts' });
+    await flush();
+    expect(host.of('comment')).toHaveLength(1);
+  });
+
+  it('asks for the blocks of a newcomer once, and the later of two sees the earlier', async () => {
+    const t = setup();
+    await t.host();
+    await t.viewer('a');
+    t.live.blockedAmong.mockClear();
+    t.live.blockedAmong.mockImplementation(async (_userId: string, ids: string[]) =>
+      ids.includes('a') ? new Set(['a']) : new Set<string>(),
+    );
+    const b = await t.viewer('b');
+    expect(t.live.blockedAmong).toHaveBeenCalledTimes(1);
+    expect(b.of('ready')).toHaveLength(1);
+  });
+
+  it('applies a block made while both are in the room', async () => {
+    const t = setup();
+    await t.host();
+    const a = await t.viewer('a');
+    const b = await t.viewer('b');
+    t.hooks().handleBlock('a', 'b');
+    t.say(a, { type: 'comment', text: 'hello there' });
+    await flush();
+    expect(b.of('comment')).toHaveLength(0);
+  });
+
+  it('records attendees for the room life and the count of viewers', async () => {
+    const t = setup();
+    await t.host();
+    await t.viewer('a');
+    expect(t.hooks().attendedBy(STREAM, 'a')).toBe(true);
+    expect(t.hooks().attendedBy(STREAM, 'zz')).toBe(false);
+    expect(t.hooks().viewerCount()).toBe(1);
+    t.hooks().dropViewers(new Set(['a']), 'standing');
+    expect(t.hooks().attendedBy(STREAM, 'a')).toBe(true);
+    expect(t.hooks().viewerCount()).toBe(0);
+  });
+});

@@ -1289,6 +1289,7 @@ model SwipeAppeal {
 enum SwipeHeldCaseKind {
   FLASH
   NOW
+  LIVE
 }
 
 enum SwipeHeldCaseDecision {

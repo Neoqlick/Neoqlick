@@ -12,8 +12,9 @@ import {
  * Standalone transactional helper running FIRST inside `deleteUserRecomputingRatings`:
  * 1. Locks the account row `FOR UPDATE`, then the person's Flash rows by id `FOR UPDATE`.
  * 2. Detaches every serious Flash case (open serious report/takedown, `preserve`, or serious
- *    removal < 30 days) and any open serious Now report into `SwipeHeldCase` (no user FK).
- * 3. Sets `reporterId = NULL` on Flash and Now reports where the deleted account is the reporter.
+ *    removal < 30 days) and any open serious Now or Live report into `SwipeHeldCase` (no user FK).
+ *    A Live case carries each report's `liveSnapshot` (title, transcript, times).
+ * 3. Sets `reporterId = NULL` on Flash, Now and Live reports where the deleted account is the reporter.
  * A failing cascade rolls back all created `SwipeHeldCase` rows atomically.
  */
 export async function detachAccountCases(tx: Db, userId: string, now: Date): Promise<void> {
@@ -135,8 +136,41 @@ export async function detachAccountCases(tx: Db, userId: string, now: Date): Pro
     });
   }
 
+  const liveReports = await tx.swipeReport.findMany({
+    where: {
+      reportedId: userId,
+      about: 'LIVE',
+      status: 'OPEN',
+      reason: { in: [...FLASH_SERIOUS_REASONS] },
+    },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, reason: true, details: true, createdAt: true, liveSnapshot: true },
+  });
+  if (liveReports.length > 0) {
+    await tx.swipeHeldCase.create({
+      data: {
+        kind: 'LIVE',
+        flashRef: null,
+        storageKey: null,
+        hash: null,
+        category: liveReports[0]!.reason,
+        reports: {
+          reports: liveReports.map((r) => ({
+            ref: r.id.slice(0, 8).toUpperCase(),
+            reason: r.reason,
+            details: r.details,
+            createdAt: r.createdAt.toISOString(),
+            liveSnapshot: r.liveSnapshot ?? null,
+          })),
+        } as Prisma.InputJsonValue,
+        authorNickname,
+        openedAt: now,
+      },
+    });
+  }
+
   await tx.swipeReport.updateMany({
-    where: { reporterId: userId, about: { in: ['FLASH', 'NOW'] } },
+    where: { reporterId: userId, about: { in: ['FLASH', 'NOW', 'LIVE'] } },
     data: { reporterId: null },
   });
 }

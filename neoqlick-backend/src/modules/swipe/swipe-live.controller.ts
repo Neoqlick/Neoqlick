@@ -57,7 +57,7 @@ export class SwipeLiveController {
     return this.live.issueTicket(user, params.id);
   }
 
-  /** Ends the caller's own Live stream. Never off: no switch gate so nobody is trapped live. */
+  /** Ends the caller's own Live stream (404 if it is not theirs or is gone). Never off: no switch gate so nobody is trapped live. */
   @Post('live/:id/end')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
