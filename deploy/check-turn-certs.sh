@@ -21,5 +21,7 @@ case "$dir" in
   /*) mount="type=bind,src=$dir,dst=/c,readonly" ;;
   *) mount="type=volume,src=$dir,dst=/c,readonly" ;;
 esac
+# -r as well as -s: a key left root:root 0600 (a copy by hand) is there and not empty, yet coturn
+# could not load it.
 exec docker run --rm --user 62500:62500 --entrypoint test --mount "$mount" \
-  "$image" -s /c/fullchain.pem -a -s /c/privkey.pem
+  "$image" -r /c/fullchain.pem -a -s /c/fullchain.pem -a -r /c/privkey.pem -a -s /c/privkey.pem
