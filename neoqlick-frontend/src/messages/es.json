@@ -741,6 +741,8 @@
         "OTHER": "Otro motivo"
       },
       "reconnecting": "Se perdió la conexión. Reconectando…",
+      "partnerReconnecting": "A la otra persona se le ha cortado la conexión. Esperándola…",
+      "tileReconnecting": "Reconectando…",
       "callFailed": "No se pudo conectar con esa persona. Buscando a otra…",
       "matchedTitle": "● ¡Nueva persona!",
       "widen": "Buscar sin mis filtros esta vez",

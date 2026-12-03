@@ -311,6 +311,8 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     .refine((message) => message.ref === undefined || message.ref === message.memberId),
   /** My contacts and whether each can be invited now. */
   z.object({ type: z.literal('group-contacts') }),
+  /** After a lost socket, on the new one right after `ready`: take my call or group back. */
+  z.object({ type: z.literal('resume'), token: z.string().min(32).max(1_024) }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
@@ -324,7 +326,7 @@ export type ServerMessage =
    */
   | { type: 'waiting'; others: number; filtered: boolean; widened: boolean }
   /** `ref`: this call's opaque reference for this connection (it names no account). */
-  | { type: 'matched'; initiator: boolean; partner: PublicProfile; ref: string }
+  | { type: 'matched'; initiator: boolean; partner: PublicProfile; ref: string; resume?: string }
   | { type: 'signal'; data: SignalData }
   | { type: 'chat'; text: string }
   | { type: 'typing'; on: boolean }
@@ -344,7 +346,7 @@ export type ServerMessage =
   /** People connected to the video chat now. */
   | { type: 'online'; count: number }
   /** I'm in a group: my member id and the others (I make an offer to each one). */
-  | { type: 'group'; groupId: string; self: string; members: GroupMember[] }
+  | { type: 'group'; groupId: string; self: string; members: GroupMember[]; resume?: string }
   | { type: 'group-joined'; member: GroupMember }
   | { type: 'group-left'; memberId: string }
   /** A contact invites me to their group of `size` people. */
@@ -359,6 +361,18 @@ export type ServerMessage =
   | { type: 'group-signal'; from: string; data: SignalData }
   | { type: 'group-chat'; from: string; text: string }
   | { type: 'group-contacts'; items: GroupContact[] }
+  /** A new resume token (every 5 minutes while the call or group lasts). */
+  | { type: 'resume-token'; token: string }
+  /** The call or group is taken back: `ref` is the call's reference (1:1), `resume` a new token. */
+  | { type: 'resumed'; ref?: string; resume: string; partnerAway?: boolean }
+  /** Nothing to take back (too late, or not this account's): as if the partner had left. */
+  | { type: 'resume-gone' }
+  /** The partner's socket closed; their call is kept for 30 seconds. */
+  | { type: 'partner-reconnecting' }
+  | { type: 'partner-back' }
+  /** The same for a member of my group (the id stays the same when they come back). */
+  | { type: 'group-reconnecting'; memberId: string }
+  | { type: 'group-back'; memberId: string }
   /** `ref`: with a failed block or report, who a retry reaches. */
   | { type: 'error'; code: VideochatErrorCode; ref?: string };
 
