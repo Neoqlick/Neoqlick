@@ -70,7 +70,9 @@ function setup() {
     endFromGateway: vi.fn(async () => undefined),
     syncViewerCount: vi.fn(async () => undefined),
     blockViewerFromLive: vi.fn(async () => undefined),
-    blockedAmong: vi.fn<(userId: string) => Promise<Set<string>>>(async () => new Set<string>()),
+    blockedAmong: vi.fn<(userId: string, ids: string[]) => Promise<Set<string>>>(
+      async () => new Set<string>(),
+    ),
   };
   const gateway = new SwipeLiveGateway(
     { httpAdapter: undefined } as unknown as HttpAdapterHost,
@@ -208,6 +210,44 @@ describe('SwipeLiveGateway', () => {
     await flush();
     expect(a.of('comment')).toHaveLength(1);
     expect(c.of('comment')).toHaveLength(2);
+  });
+
+  it('ignores a comment or a reaction until the viewer is admitted (its blocks are loaded)', async () => {
+    const t = setup();
+    const host = await t.host();
+    await t.viewer('a');
+    const pending: ((value: Set<string>) => void)[] = [];
+    t.live.blockedAmong.mockImplementation(
+      () => new Promise<Set<string>>((resolve) => pending.push(resolve)),
+    );
+    const b = await t.viewer('b');
+    expect(b.of('ready')).toHaveLength(0);
+
+    t.say(b, { type: 'comment', text: 'too early' });
+    t.say(b, { type: 'react', kind: 'FIRE' });
+    await flush();
+    expect(host.of('comment')).toHaveLength(0);
+    expect(host.of('react')).toHaveLength(0);
+
+    pending.forEach((resolve) => resolve(new Set()));
+    await flush();
+    expect(b.of('ready')).toHaveLength(1);
+    t.say(b, { type: 'comment', text: 'now it counts' });
+    await flush();
+    expect(host.of('comment')).toHaveLength(1);
+  });
+
+  it('asks for the blocks of a newcomer once, and the later of two sees the earlier', async () => {
+    const t = setup();
+    await t.host();
+    await t.viewer('a');
+    t.live.blockedAmong.mockClear();
+    t.live.blockedAmong.mockImplementation(async (_userId: string, ids: string[]) =>
+      ids.includes('a') ? new Set(['a']) : new Set<string>(),
+    );
+    const b = await t.viewer('b');
+    expect(t.live.blockedAmong).toHaveBeenCalledTimes(1);
+    expect(b.of('ready')).toHaveLength(1);
   });
 
   it('applies a block made while both are in the room', async () => {

@@ -32,13 +32,16 @@ export interface LiveReportSnapshot {
 
 /**
  * What a host must be to be on air: active, not suspended (shared or in Swipe), with a nickname
- * and no open MINOR report. One definition for the list, the checks and the sweep.
+ * and no open MINOR report from another source. One definition for the list, the checks and the sweep.
+ * A MINOR report about a Live (`about: LIVE`) is ignored here: its effect was decided when it was
+ * filed (an immediate end, or review only), so a review-only one must not take the Live off air.
+ * Starting a Live keeps refusing a host with any open MINOR report (the publishing rule).
  */
 export function liveHostWhere(now: Date): Prisma.UserWhereInput {
   return {
     isActive: true,
     adultSuspensions: { none: activeWhere(now) },
-    swipeReportsGot: { none: minorOpenWhere(now) },
+    swipeReportsGot: { none: { ...minorOpenWhere(now), about: { not: 'LIVE' } } },
     swipeProfile: { is: { nickname: { not: null }, ...notSuspended(now) } },
   };
 }
@@ -441,6 +444,7 @@ export class SwipeLiveRepository {
           const dismissed = await tx.swipeReport.findMany({
             where: { about: 'LIVE', reportedId: stream.hostId, status: 'DISMISSED' },
             select: { reporterId: true, reason: true, liveSnapshot: true },
+            orderBy: { createdAt: 'desc' },
             take: 500,
           });
           const history = reportHistory(

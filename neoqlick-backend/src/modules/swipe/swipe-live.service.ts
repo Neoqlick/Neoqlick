@@ -157,6 +157,9 @@ interface ClosedStream {
   transcript: LiveTranscriptLine[];
 }
 
+const isEmptyClosed = (entry: ClosedStream): boolean =>
+  entry.attendees.size === 0 && entry.kicked.size === 0 && entry.transcript.length === 0;
+
 const toCard = (row: LiveRowWithHost, viewerId: string, fromMatch: boolean): LiveCardView => ({
   id: row.id,
   title: row.title,
@@ -249,6 +252,12 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
+  private revokeViewerTicketsOfUser(userId: string): void {
+    for (const [key, ticket] of this.tickets) {
+      if (ticket.userId === userId && ticket.role === 'viewer') this.tickets.delete(key);
+    }
+  }
+
   private revokeTicketsOfUser(userId: string): void {
     for (const [key, ticket] of this.tickets) {
       if (ticket.userId === userId) this.tickets.delete(key);
@@ -272,7 +281,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   private pruneClosed(nowMs: number): void {
     for (const [id, entry] of this.closed) {
       if (nowMs - entry.closedAt > LIVE_MAX_DURATION_MS) this.closed.delete(id);
-      else if (nowMs - entry.closedAt > LIVE_REPORT_WINDOW_MS && entry.transcript.length > 0) {
+      else if (nowMs - entry.closedAt > LIVE_REPORT_WINDOW_MS && !isEmptyClosed(entry)) {
         this.closed.set(id, { ...entry, attendees: new Set(), kicked: new Set(), transcript: [] });
       }
     }
@@ -588,9 +597,17 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       }
       if (!(await this.visibleTo(user.id, stream, now)).visible) throw notFound();
       this.sweepTickets(now.getTime());
+      // One pending viewer ticket per person: the budget counts the others' tickets, and a person
+      // already connected to this room is the socket their new one will replace, not a second slot.
       let pending = 0;
-      for (const ticket of this.tickets.values()) if (ticket.role === 'viewer') pending += 1;
-      if ((this.hooks?.viewerCount() ?? 0) + pending >= this.config.liveRelayViewerBudget) {
+      for (const ticket of this.tickets.values()) {
+        if (ticket.role === 'viewer' && ticket.userId !== user.id) pending += 1;
+      }
+      const reconnecting = (this.hooks?.rooms() ?? []).some(
+        (room) => room.streamId === stream.id && room.viewerUserIds.includes(user.id),
+      );
+      const connected = Math.max(0, (this.hooks?.viewerCount() ?? 0) - (reconnecting ? 1 : 0));
+      if (connected + pending >= this.config.liveRelayViewerBudget) {
         throw new ServiceUnavailableException({
           detail: 'Live is busy, try again in a moment',
           code: 'LIVE_CAPACITY',
@@ -600,6 +617,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
     const token = randomBytes(24).toString('base64url');
     this.sweepTickets(now.getTime());
+    if (!isHost) this.revokeViewerTicketsOfUser(user.id);
     this.tickets.set(hashTicket(token), {
       streamId: stream.id,
       hostId: stream.hostId,

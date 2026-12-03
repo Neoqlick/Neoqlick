@@ -243,9 +243,12 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         this.handleSignal(room, conn, msg.to, msg.data);
         break;
       case 'comment':
+        // Ignored until the person's blocks are loaded (`ready` sent), so nothing slips past one.
+        if (!conn.admitted) break;
         this.handleComment(room, conn, msg.text);
         break;
       case 'react':
+        if (!conn.admitted) break;
         this.handleReact(room, conn, msg.kind);
         break;
       case 'kick':
@@ -618,18 +621,18 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /** Reads, in one query, which viewers already in the room have a block with the newcomer. */
+  /**
+   * One query for the blocks between a newcomer and the viewers already in the room. The newcomer
+   * is in `room.viewers` before this runs, so of two people who join at the same time the later
+   * one's query sees the earlier one.
+   */
   private async loadBlocks(room: LiveRoom, userId: string): Promise<void> {
-    const checked = new Set<string>([userId]);
-    // Someone may join while a query runs: look again at whoever was not covered yet.
-    for (let round = 0; round < 3; round += 1) {
-      const others = [...room.viewers.values()]
-        .map((viewer) => viewer.session?.userId)
-        .filter((id): id is string => id !== undefined && !checked.has(id));
-      if (others.length === 0) return;
-      for (const id of others) checked.add(id);
-      const blocked = await this.live.blockedAmong(userId, others);
-      for (const other of blocked) this.addBlock(room, userId, other);
-    }
+    const others = [...room.viewers.values()]
+      .map((viewer) => viewer.session?.userId)
+      .filter((id): id is string => id !== undefined && id !== userId);
+    if (others.length === 0) return;
+    const blocked = await this.live.blockedAmong(userId, others);
+    for (const other of blocked) this.addBlock(room, userId, other);
   }
 
   private addBlock(room: LiveRoom, a: string, b: string): void {
