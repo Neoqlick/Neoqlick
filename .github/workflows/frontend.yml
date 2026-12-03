@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - 'neoqlick-frontend/**'
+      - 'neoqlick-backend/**'
       - '.github/workflows/frontend.yml'
   pull_request:
     paths:
       - 'neoqlick-frontend/**'
+      - 'neoqlick-backend/**'
       - '.github/workflows/frontend.yml'
 
 concurrency:
@@ -106,3 +108,135 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+  # The browser tests (neoqlick-frontend/e2e) against a real stack: PostgreSQL as a service (NODE_ENV=test keeps emails in a folder, so no mail server),
+  # the API built and started from neoqlick-backend, the website built with `next build` and started
+  # with `next start`. Every secret is a dummy. *.localhost resolves to the runner in Chromium.
+  e2e:
+    name: Playwright (API + database + website)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: neoqlick
+          POSTGRES_PASSWORD: neoqlick
+          POSTGRES_DB: neoqlick
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U neoqlick -d neoqlick"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://neoqlick:neoqlick@localhost:5432/neoqlick
+      NEXT_TELEMETRY_DISABLED: '1'
+      CI: 'true'
+      E2E_BASE_URL: http://neoqlick.localhost:3000
+      E2E_API_URL: http://localhost:4000/v1
+      E2E_MAIL_OUTBOX: ${{ runner.temp }}/mail-outbox
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            neoqlick-backend/package-lock.json
+            neoqlick-frontend/package-lock.json
+
+      # Node's own resolver (the specs' API calls) may not know *.localhost; Chromium does.
+      - name: Resolve the Neoqlick hosts
+        run: |
+          echo "127.0.0.1 neoqlick.localhost account.neoqlick.localhost admin.neoqlick.localhost cruising.neoqlick.localhost swipe.neoqlick.localhost videochat.neoqlick.localhost" | sudo tee -a /etc/hosts
+
+      - name: Install the API's dependencies
+        working-directory: neoqlick-backend
+        run: npm ci
+
+      - name: Prepare the database and build the API
+        working-directory: neoqlick-backend
+        env:
+          SEED_ADMIN_EMAIL: admin@neoqlick.com
+          SEED_ADMIN_PASSWORD: change-me-please-123
+          SEED_ADMIN_NAME: Neoqlick Admin
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          npx prisma db seed
+          npm run build
+
+      - name: Start the API
+        working-directory: neoqlick-backend
+        env:
+          # NODE_ENV=test lets the API also write each email to MAIL_OUTBOX_DIR for the specs.
+          NODE_ENV: test
+          PORT: '4000'
+          LOG_LEVEL: warn
+          JWT_ACCESS_SECRET: ci-dummy-secret-0123456789abcdef0123456789abcdef0123456789abcdef
+          CORS_ORIGINS: http://neoqlick.localhost:3000
+          SITE_URL: http://neoqlick.localhost:3000
+          PUBLIC_API_URL: http://localhost:4000/v1
+          VIDEOCHAT_ORIGINS: http://videochat.neoqlick.localhost:3000
+          WEBAUTHN_RP_ID: neoqlick.localhost
+          SMTP_HOST: localhost
+          SMTP_PORT: '1025'
+          MAIL_FROM: Neoqlick <hello@neoqlick.com>
+          TEAM_NOTIFY_TO: hello@neoqlick.com
+          MAIL_OUTBOX_DIR: ${{ runner.temp }}/mail-outbox
+          UPLOADS_DIR: ${{ runner.temp }}/uploads
+          SWIPE_UPLOADS_DIR: ${{ runner.temp }}/swipe-uploads
+          CRUISING_UPLOADS_DIR: ${{ runner.temp }}/cruising-uploads
+          DISK_LOW_GB: '0'
+          DISK_MIN_GB: '0'
+        run: |
+          mkdir -p "$MAIL_OUTBOX_DIR"
+          nohup npm start > "$RUNNER_TEMP/api.log" 2>&1 &
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://localhost:4000/v1/health
+
+      - name: Install the website's dependencies
+        run: npm ci
+
+      - name: Build the website
+        env:
+          API_URL: http://localhost:4000/v1
+          SITE_URL: http://neoqlick.localhost:3000
+          NEXT_PUBLIC_SITE_URL: http://neoqlick.localhost:3000
+          PUBLIC_API_URL: http://localhost:4000/v1
+          VIDEOCHAT_WS_URL: ws://localhost:4000/v1/videochat/ws
+        run: npm run build
+
+      - name: Start the website
+        env:
+          API_URL: http://localhost:4000/v1
+          SITE_URL: http://neoqlick.localhost:3000
+          NEXT_PUBLIC_SITE_URL: http://neoqlick.localhost:3000
+          PUBLIC_API_URL: http://localhost:4000/v1
+          VIDEOCHAT_WS_URL: ws://localhost:4000/v1/videochat/ws
+        run: |
+          nohup npx next start --port 3000 > "$RUNNER_TEMP/web.log" 2>&1 &
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused -o /dev/null http://neoqlick.localhost:3000/en
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: npm run test:e2e
+
+      - name: Keep the reports and the servers' logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-failure
+          retention-days: 7
+          path: |
+            neoqlick-frontend/playwright-report
+            neoqlick-frontend/test-results
+            ${{ runner.temp }}/api.log
+            ${{ runner.temp }}/web.log

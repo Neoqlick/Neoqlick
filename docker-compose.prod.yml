@@ -8,7 +8,7 @@ name: neoqlick-prod
 
 services:
   db:
-    image: postgres:18-alpine
+    image: postgres:18.7-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: neoqlick
@@ -118,11 +118,6 @@ services:
       # Cruising's disk guard: uploads are warned about, then refused, under these free GB.
       DISK_LOW_GB: ${DISK_LOW_GB:-30}
       DISK_MIN_GB: ${DISK_MIN_GB:-15}
-      # Swipe's Flash, Now and Live: comma lists of `flash`, `now` and `live`. The first is a
-      # boot-level backstop that forces them off; the second is the owner's confirmation that allows
-      # the INVITED and EVERYONE stages (`flash,now,live` are confirmed by default; set SWIPE_SOCIAL_KILL to force OFF).
-      SWIPE_SOCIAL_KILL: ${SWIPE_SOCIAL_KILL:-}
-      SWIPE_SOCIAL_LAUNCH_OK: ${SWIPE_SOCIAL_LAUNCH_OK:-flash,now,live}
       # Private media: served only through the API, on their own volumes.
       UPLOADS_DIR: /app/uploads
       SWIPE_UPLOADS_DIR: /app/swipe-uploads
@@ -230,7 +225,7 @@ services:
   # it inside this stack's Docker network (UMAMI_URL=http://umami:3000); the dashboard listens on
   # 127.0.0.1 only and Nginx serves it at stats.neoqlick.com.
   umami-db:
-    image: postgres:18-alpine
+    image: postgres:18.7-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: umami
