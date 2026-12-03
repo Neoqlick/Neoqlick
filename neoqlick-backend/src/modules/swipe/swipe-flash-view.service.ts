@@ -135,7 +135,7 @@ export class SwipeFlashViewService {
     if (!(await this.views.react(userId, id, kind as ReactionKind))) throw new NotFoundException();
   }
 
-  /** `DELETE /swipe/flashes/:id/reaction`: 204 always, never off, no gate; a stranger's id deletes nothing. */
+  /** `DELETE /swipe/flashes/:id/reaction`: 204 always, no gate; a stranger's id deletes nothing. */
   async unreact(userId: string, id: string): Promise<void> {
     if (isUuid(id)) await this.views.unreact(userId, id);
   }

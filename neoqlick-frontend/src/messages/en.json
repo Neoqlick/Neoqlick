@@ -1974,7 +1974,6 @@
       "title": "Flash",
       "lead": "A temporary photo on Swipe. It ends 24 hours after you publish it.",
       "restricted": {
-        "closed": "Flash isn’t available right now, so you can’t publish a new one. You can still see and delete the ones you already published here.",
         "suspended": "Your account is suspended, so you can’t publish new Flashes. You can still see and delete the ones you already published here.",
         "terms": "To publish new Flashes, you need to <link>accept Swipe’s rules</link>. Meanwhile, you can still see and delete the ones you already published here."
       },
@@ -2394,7 +2393,7 @@
       "flashes": "Flashes",
       "appeals": "Appeals",
       "heldCases": "Held cases",
-      "social": "Social switch",
+      "social": "Metrics",
       "now": "Now",
       "lives": "Lives"
     },
@@ -2501,27 +2500,8 @@
     "social": {
       "healthTitle": "Social health",
       "healthSummary": "Overdue files: {overdueFiles} · Hidden Flashes: {hiddenFlashes} ({overdueHidden} overdue) · Held Flashes: {heldFlashes} · Open appeals: {openAppeals} · Held cases: {openHeldCases}",
-      "effective": "Effective",
-      "stageLabel": "Stage",
-      "saveStage": "Save stage",
-      "stages": {
-        "OFF": "Off",
-        "TEAM": "Team only",
-        "INVITED": "Invited",
-        "EVERYONE": "Everyone"
-      },
-      "invitesTitle": "Invitations",
-      "featureLabel": "Feature",
-      "inviteEmail": "Member email",
-      "addInvite": "Invite",
-      "removeInvite": "Remove",
       "statsTitle": "Anonymous daily metrics",
-      "statsEmpty": "No metrics yet.",
-      "statusReady": "Ready in code",
-      "statusLaunchConfirmed": "Launch confirmed",
-      "statusKilled": "Emergency kill",
-      "yes": "Yes",
-      "no": "No"
+      "statsEmpty": "No metrics yet."
     },
     "now": {
       "empty": "No active Now availabilities right now.",

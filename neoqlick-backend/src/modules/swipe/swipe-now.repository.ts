@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
   Prisma,
-  Role,
   SwipeAvailability,
   SwipeProfile,
   SwipeReport,
@@ -58,9 +57,8 @@ export interface PersonOn {
   filters: NowFilters;
 }
 
-/** What the lock of the filters found: the account's role, filters and the availability that is on. */
+/** What the lock of the filters found: the filters and the availability that is on. */
 export interface LockedOn extends LockedFilters {
-  role: Role;
   cityId: string;
 }
 
@@ -114,8 +112,8 @@ export class SwipeNowRepository {
    */
   async lockOn(tx: Prisma.TransactionClient, userId: string): Promise<LockedOn | null> {
     const account = await tx.$queryRaw<
-      { role: Role }[]
-    >`SELECT role::text AS role FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
+      { id: string }[]
+    >`SELECT id FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
     if (account.length === 0) return null;
     const locked = await tx.$queryRaw<
       { user_id: string }[]
@@ -131,7 +129,7 @@ export class SwipeNowRepository {
       select: { gender: true, country: true, birthYear: true },
     });
     const profile = await tx.swipeProfile.findUnique({ where: { userId } });
-    return { role: account[0]!.role, cityId: on.cityId, user, profile };
+    return { cityId: on.cityId, user, profile };
   }
 
   /** Deletes choices pointing to or from `availabilityId` in deterministic order to avoid cascade deadlocks. */
@@ -159,15 +157,13 @@ export class SwipeNowRepository {
   }
 
   /**
-   * The profile's own write. With a `guard` it runs in one transaction after the guard has taken
-   * the locks; without one (Now is off) it is the single update it was before Now existed.
+   * The profile's own write, in one transaction after `guard` has taken the locks.
    */
   updateProfile(
     userId: string,
     data: Prisma.SwipeProfileUncheckedUpdateInput,
-    guard?: (tx: Prisma.TransactionClient) => Promise<void>,
+    guard: (tx: Prisma.TransactionClient) => Promise<void>,
   ): Promise<SwipeProfile> {
-    if (!guard) return this.prisma.swipeProfile.update({ where: { userId }, data });
     return withDeadlockRetry(() =>
       this.prisma.$transaction(async (tx) => {
         await guard(tx);
@@ -278,12 +274,16 @@ export class SwipeNowRepository {
     return this.prisma.swipeProfile.findUnique({ where: { userId } });
   }
 
-  async cities(ids: string[]) {
+  /** Every city on the team's list: all of them are open. */
+  async cities() {
     return this.prisma.swipeNowCity.findMany({
-      where: { id: { in: ids } },
       orderBy: [{ countryCode: 'asc' }, { name: 'asc' }],
       select: { id: true, name: true, countryCode: true },
     });
+  }
+
+  async cityExists(id: string): Promise<boolean> {
+    return (await this.prisma.swipeNowCity.count({ where: { id } })) > 0;
   }
 
   async filtersOf(userId: string): Promise<NowFilters | null> {

@@ -45,7 +45,6 @@ import type { NowInterestInput, StartNowInput } from './swipe-now.schemas.js';
 import { SwipePushService } from './swipe-push.service.js';
 import { SwipeRepository } from './swipe.repository.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
-import { SwipeSocialService } from './swipe-social.service.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EXPIRE_EVERY_MS = 60_000;
@@ -115,7 +114,6 @@ export class SwipeNowService
   constructor(
     private readonly repository: SwipeNowRepository,
     private readonly flash: SwipeFlashRepository,
-    private readonly social: SwipeSocialService,
     private readonly config: AppConfigService,
     private readonly locks: ProfileLocks,
     private readonly swipeRepo: SwipeRepository,
@@ -135,9 +133,7 @@ export class SwipeNowService
   /**
    * Refuses (HTTP 409 `NOW_ACTIVE`) a change of the person's gender, `seeking`, age range, country or
    * "only my country" while their availability is on, in the transaction that writes it; the same
-   * value passes. It applies only while Now is on **for them**: with Now off (not ready,
-   * its ceiling `OFF`) it does nothing and costs no query, and with their city off or not open to
-   * them the change passes. The team's correction of an age (`byTeam`) is never refused and ends
+   * value passes. The team's correction of an age (`byTeam`) is never refused and ends
    * the availability instead. The locks are taken in the standard lock order (see `lockOn`).
    */
   async assertUnlocked(
@@ -145,7 +141,6 @@ export class SwipeNowService
     userId: string,
     changes: ProfileChanges,
   ): Promise<void> {
-    if (await this.social.nowOff()) return;
     const held = await this.repository.lockOn(tx, userId);
     if (!held || !changesFilters(changes, held)) return;
     if (changes.byTeam) {
@@ -153,14 +148,13 @@ export class SwipeNowService
       await this.repository.endMine(tx, userId);
       return;
     }
-    if (!(await this.social.nowCityOn(held.cityId, { id: userId, role: held.role }, tx))) return;
     throw new ConflictException({
       detail: 'Stop Now first: your filters cannot change while it is on',
       code: 'NOW_ACTIVE',
     });
   }
 
-  /** `PUT /swipe/profile`: the profile's own fields, under the same lock while Now can be on. */
+  /** `PUT /swipe/profile`: the profile's own fields, under the same lock. */
   async updateProfileGuarded(userId: string, data: Prisma.SwipeProfileUncheckedUpdateInput) {
     const changes: ProfileChanges = {
       seeking: Array.isArray(data.seeking) ? (data.seeking as string[]) : undefined,
@@ -168,8 +162,6 @@ export class SwipeNowService
       ageMax: typeof data.ageMax === 'number' ? data.ageMax : undefined,
       sameCountry: typeof data.sameCountry === 'boolean' ? data.sameCountry : undefined,
     };
-    // With Now off for everybody there is nothing to lock: the one update it always was.
-    if (await this.social.nowOff()) return this.repository.updateProfile(userId, data);
     return this.repository.updateProfile(userId, data, (tx) =>
       this.assertUnlocked(tx, userId, changes),
     );
@@ -215,16 +207,16 @@ export class SwipeNowService
   ): Promise<{ items: { id: string; name: string; countryCode: string }[] }> {
     // The entry gate of every route of the feature: 409 not entered, 403 suspended.
     assertAllowedProfile(await this.repository.profile(user.id), new Date());
-    return { items: await this.repository.cities(await this.social.openNowCities(user)) };
+    return { items: await this.repository.cities() };
   }
 
-  /** A city that is off for the caller answers as if it did not exist. */
-  private async assertCityOn(cityId: string, user: AuthUser): Promise<void> {
-    if (!(await this.social.nowCityOn(cityId, user))) throw new NotFoundException();
+  /** A city that is not on the team's list answers as if it did not exist. */
+  private async assertCityListed(cityId: string): Promise<void> {
+    if (!(await this.repository.cityExists(cityId))) throw new NotFoundException();
   }
 
   async start(user: AuthUser, input: StartNowInput, now = new Date()): Promise<MyNowView> {
-    await this.assertCityOn(input.cityId, user);
+    await this.assertCityListed(input.cityId);
     const problem = publishingProblem(
       await this.flash.authorState(user.id, now),
       now,
@@ -269,7 +261,7 @@ export class SwipeNowService
     return toMine(result.availability);
   }
 
-  /** Stop never waits for a gate: it works whatever the stage, the terms or a suspension. */
+  /** Stop never waits for a gate: it works whatever the terms or a suspension. */
   stop(userId: string): Promise<void> {
     return this.repository.stop(userId);
   }
@@ -284,7 +276,6 @@ export class SwipeNowService
     const mine = await this.repository.mine(user.id, now);
     // A hidden one is not on: it sees nothing.
     if (!mine || mine.hiddenAt) return { mine: null, waiting: false, items: [] };
-    await this.assertCityOn(mine.cityId, user);
     const view = toMine(mine);
     const [filters, people] = await Promise.all([
       this.repository.filtersOf(user.id),
@@ -324,7 +315,7 @@ export class SwipeNowService
   }
 
   /**
-   * Records interest or pass on a Now card. Both availabilities must be live, in the same open city,
+   * Records interest or pass on a Now card. Both availabilities must be live, in the same listed city,
    * compatible both ways, unblocked, and not already matched. When both express interest, creates a
    * match with a 48-hour safety advice window (`safetyUntil`).
    */
@@ -343,7 +334,6 @@ export class SwipeNowService
 
     const mine = await this.repository.mine(user.id, now);
     if (!mine || mine.hiddenAt) throw new NotFoundException();
-    await this.assertCityOn(mine.cityId, user);
     if (mine.id === targetAvailabilityId) throw new NotFoundException();
 
     const [filters, target] = await Promise.all([

@@ -6,7 +6,6 @@ import {
   Header,
   HttpCode,
   HttpStatus,
-  NotFoundException,
   Param,
   Patch,
   Post,
@@ -83,11 +82,9 @@ import {
   type FlashTokenParam,
   type PublishFlashInput,
 } from './swipe-flash.schemas.js';
-import { SocialFeatureGate } from './swipe-social.gate.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
 import { SwipePushService } from './swipe-push.service.js';
 import { createAppealSchema, type CreateAppealInput } from './swipe-social-ops.schemas.js';
-import { SwipeSocialService, type SocialStatus } from './swipe-social.service.js';
 import {
   SwipeService,
   type AlbumPhotoView,
@@ -143,7 +140,6 @@ export class SwipeController {
   constructor(
     private readonly swipe: SwipeService,
     private readonly push: SwipePushService,
-    private readonly social: SwipeSocialService,
     private readonly flashes: SwipeFlashService,
     private readonly flashLife: SwipeFlashLifeService,
     private readonly flashViews: SwipeFlashViewService,
@@ -177,12 +173,8 @@ export class SwipeController {
   }
 
   @Get('me')
-  async status(@CurrentUser() user: AuthUser): Promise<SwipeStatus & { social: SocialStatus }> {
-    const [status, social] = await Promise.all([
-      this.swipe.status(user.id),
-      this.social.social(user),
-    ]);
-    return { ...status, social };
+  status(@CurrentUser() user: AuthUser): Promise<SwipeStatus> {
+    return this.swipe.status(user.id);
   }
 
   /**
@@ -265,11 +257,9 @@ export class SwipeController {
   }
 
   /**
-   * Publishes a Flash: `consent` and `ackScreenshots` are the two ticks ("true"); it
-   * answers 404 while Flash is off for the caller.
+   * Publishes a Flash: `consent` and `ackScreenshots` are the two ticks ("true").
    */
   @Post('flashes')
-  @SocialFeatureGate('FLASH')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiConsumes('multipart/form-data')
   @ApiBody(flashBody)
@@ -284,18 +274,17 @@ export class SwipeController {
 
   /**
    * The circles: at most 30 Flashes the caller may open, matches first, never the
-   * file. 404 while Flash is off for the caller; 409 or 403 without the entry (the same as the deck).
+   * file. 409 or 403 without the entry (the same as the deck).
    */
   @Get('flashes')
-  @SocialFeatureGate('FLASH')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   flashCircles(@CurrentUser() user: AuthUser): Promise<{ items: CircleView[] }> {
     return this.flashLife.circles(user.id);
   }
 
   /**
-   * My Flashes and their results. Never off and no entry gate: withdrawal and results
-   * work while Flash is off, while suspended and on old terms. Declared before the routes with an id.
+   * My Flashes and their results. No entry gate: withdrawal and results
+   * work while suspended and on old terms. Declared before the routes with an id.
    */
   @Get('flashes/mine')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
@@ -310,7 +299,6 @@ export class SwipeController {
    * else, whatever the cause; 409 or 403 without the entry (as the circles).
    */
   @Get('flashes/:id')
-  @SocialFeatureGate('FLASH')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   flashClosed(
     @CurrentUser() user: AuthUser,
@@ -325,7 +313,6 @@ export class SwipeController {
    */
   @Post('flashes/:id/view')
   @HttpCode(HttpStatus.OK)
-  @SocialFeatureGate('FLASH')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   openFlash(
     @CurrentUser() user: AuthUser,
@@ -339,10 +326,9 @@ export class SwipeController {
   /**
    * The author's own list for one Flash, live and by name: who it was served to, with their
    * reaction, a page of 20 (at most 100). 404 for everything that is not their own `LIVE` Flash in
-   * time. No entry gate (it works on old terms too), the switch applies.
+   * time. No entry gate (it works on old terms too).
    */
   @Get('flashes/:id/viewers')
-  @SocialFeatureGate('FLASH')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   flashViewers(
     @CurrentUser() user: AuthUser,
@@ -355,7 +341,6 @@ export class SwipeController {
   /** My one reaction to a Flash I opened: set or changed (`{ kind }`, one of six). 204. */
   @Put('flashes/:id/reaction')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @SocialFeatureGate('FLASH')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   reactToFlash(
     @CurrentUser() user: AuthUser,
@@ -366,7 +351,7 @@ export class SwipeController {
   }
 
   /**
-   * Takes my reaction away: 204 always, never off and with no entry gate, so a person is
+   * Takes my reaction away: 204 always, with no entry gate, so a person is
    * never stuck with one.
    */
   @Delete('flashes/:id/reaction')
@@ -384,7 +369,6 @@ export class SwipeController {
    * caller's own session. 404 for everything that is not a success (a `HEAD` included).
    */
   @Get('flash-files/:token')
-  @SocialFeatureGate('FLASH')
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
   async flashFile(
     @CurrentUser() user: AuthUser,
@@ -396,7 +380,7 @@ export class SwipeController {
   }
 
   /**
-   * The author ends a Flash in any state: 204, or 404 for one that is not theirs. Never off, no
+   * The author ends a Flash in any state: 204, or 404 for one that is not theirs. No
    * entry gate: it works while suspended or on old terms.
    */
   @Delete('flashes/:id')
@@ -462,7 +446,7 @@ export class SwipeController {
 
   /**
    * Blocks the person of a photo, a match or a Flash, in the three apps; again: 204. From a Flash
-   * (no switch: it is the block's and works with Flash off) `{ flashId }` blocks its author when
+   * `{ flashId }` blocks its author when
    * the file was served to me, and `{ flashId, viewerRef }` a person of my own Flash's list.
    */
   @Post('people/block')
@@ -530,10 +514,7 @@ export class SwipeController {
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: messageSchema }) body: MessageInput,
   ): Promise<MessageView> {
-    // Flash closed to this person: a reply to one is the one 409 of every Flash reply (the service).
-    const reply = body.flashId
-      ? { flashId: body.flashId, flashOn: await this.social.isOn('FLASH', user) }
-      : undefined;
+    const reply = body.flashId ? { flashId: body.flashId } : undefined;
     return this.swipe.sendMessage(user.id, params.id, body.text, new Date(), reply);
   }
 
@@ -562,20 +543,11 @@ export class SwipeController {
     @CurrentUser() user: AuthUser,
     @Body({ schema: reportSchema }) body: ReportInput,
   ): Promise<void> {
-    if (body.flashId && !(await this.social.isOn('FLASH', user))) {
-      throw new NotFoundException();
-    }
-    if (body.availabilityId && !(await this.social.isOn('NOW', user))) {
-      throw new NotFoundException();
-    }
-    if (body.liveId && !(await this.social.isOn('LIVE', user))) {
-      throw new NotFoundException();
-    }
     return this.swipe.report(user.id, body);
   }
 
   /**
-   * My moderation notices (DSA statement of reasons). Never off and skips entry gate
+   * My moderation notices (DSA statement of reasons). Skips the entry gate
    * so suspended members and people on old terms can always read and appeal decisions.
    */
   @Get('notices')
@@ -584,7 +556,7 @@ export class SwipeController {
     return this.notices.myNotices(user.id);
   }
 
-  /** One appeal per moderation notice within 6 months (never off, works while suspended). */
+  /** One appeal per moderation notice within 6 months (works while suspended). */
   @Post('appeals')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   createAppeal(

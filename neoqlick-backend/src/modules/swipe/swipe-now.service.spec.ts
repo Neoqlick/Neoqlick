@@ -16,7 +16,6 @@ describe('Now: the timers', () => {
     new SwipeNowService(
       repository as never,
       {} as never,
-      {} as never,
       { isTest } as never,
       {
         register: vi.fn(),

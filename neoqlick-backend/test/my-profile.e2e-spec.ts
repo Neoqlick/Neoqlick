@@ -10,10 +10,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role, type Prisma } from '../src/generated/prisma/client.js';
-import { SwipeNowRepository } from '../src/modules/swipe/swipe-now.repository.js';
 import { SwipeNowService } from '../src/modules/swipe/swipe-now.service.js';
-import { SOCIAL_READY } from '../src/modules/swipe/swipe-social.rules.js';
-import { SwipeSocialService } from '../src/modules/swipe/swipe-social.service.js';
 import { SwipeRepository } from '../src/modules/swipe/swipe.repository.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { VideochatRepository } from '../src/modules/videochat/videochat.repository.js';
@@ -68,7 +65,6 @@ async function statementsOf(send: () => Promise<request.Response>) {
 
 describe('My profile: the API (e2e)', () => {
   let app: NestExpressApplication;
-  let off: NestExpressApplication;
   let prisma: PrismaService;
   let admin: Person;
   let cityId: string;
@@ -209,16 +205,6 @@ describe('My profile: the API (e2e)', () => {
     vi.spyOn(config, 'disk', 'get').mockReturnValue({ lowBytes: 0, minBytes: 0 });
   };
 
-  async function setStages(ceiling: string, city: string) {
-    await prisma.swipeSocialSwitch.upsert({
-      where: { feature: 'NOW' },
-      create: { feature: 'NOW', stage: ceiling as 'OFF' },
-      update: { stage: ceiling as 'OFF' },
-    });
-    await prisma.swipeNowCity.update({ where: { id: cityId }, data: { stage: city as 'OFF' } });
-    (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
-  }
-
   // ---- Barriers on the locks -----------------------------------------------------------------
 
   /** Waits until `count` database sessions wait for a lock: a barrier on the lock, not a clock. */
@@ -293,20 +279,10 @@ describe('My profile: the API (e2e)', () => {
   // ---- Boot ----------------------------------------------------------------------------------
 
   beforeAll(async () => {
-    const ready = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(SOCIAL_READY)
-      .useValue({ flash: false, now: true })
-      .compile();
+    const ready = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = ready.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);
     await app.init();
-    const shipped = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(SOCIAL_READY)
-      .useValue({ flash: false, now: false })
-      .compile();
-    off = shipped.createNestApplication<NestExpressApplication>({ bufferLogs: true });
-    configureApp(off);
-    await off.init();
     prisma = app.get(PrismaService);
     arrange();
     cityId = `ES-mp-${tag}`;
@@ -314,14 +290,12 @@ describe('My profile: the API (e2e)', () => {
       data: { id: cityId, countryCode: 'ES', name: `City ${tag}` },
     });
     admin = await person({ role: Role.ADMIN, videochat: false });
-    await setStages('EVERYONE', 'EVERYONE');
   });
 
   afterEach(async () => {
     vi.restoreAllMocks();
     arrange();
     await prisma.swipeAvailability.deleteMany({ where: { cityId } });
-    await setStages('EVERYONE', 'EVERYONE');
   });
 
   afterAll(async () => {
@@ -330,12 +304,10 @@ describe('My profile: the API (e2e)', () => {
         where: { email: { endsWith: `${tag}@neoqlick.test` } },
         select: { id: true },
       });
-      await prisma.swipeSocialSwitch.deleteMany({});
       await prisma.swipeNowCity.deleteMany({ where: { id: cityId } });
       await prisma.user.deleteMany({ where: { id: { in: users.map((user) => user.id) } } });
     }
     await app?.close();
-    await off?.close();
   });
 
   // ---- Swipe: the field table ------------------------------------------------------------------
@@ -835,7 +807,7 @@ describe('My profile: the API (e2e)', () => {
       ]);
     });
 
-    it('does not lock the fields that are no filter, nor a person who is not on, nor a city that is off', async () => {
+    it('does not lock the fields that are no filter, nor a person who is not on', async () => {
       const on1 = await person();
       await on(on1);
       expect(
@@ -852,28 +824,6 @@ describe('My profile: the API (e2e)', () => {
       expect((await patchSwipe(off1, { seeking: ['WOMAN'], ageMin: 30, ageMax: 40 })).status).toBe(
         200,
       );
-      const city = await person();
-      await on(city);
-      await setStages('EVERYONE', 'OFF');
-      expect((await patchSwipe(city, { seeking: ['WOMAN'] })).status).toBe(200);
-    });
-
-    it('Now off: the lock is asked with the resulting values and takes no query', async () => {
-      const who = await person();
-      const asked = vi.spyOn(off.get(SwipeNowService), 'assertUnlocked');
-      const locked = vi.spyOn(off.get(SwipeNowRepository), 'lockOn');
-      const res = await patchSwipe(who, { seeking: ['WOMAN'], bio: 'x' }, off);
-      expect(res.status).toBe(200);
-      expect(asked).toHaveBeenCalledTimes(1);
-      expect(asked.mock.calls[0]![1]).toBe(who.id);
-      // What the person ends with: the new `seeking`, the stored range and switch.
-      expect(asked.mock.calls[0]![2]).toEqual({
-        seeking: ['WOMAN'],
-        ageMin: 20,
-        ageMax: 50,
-        sameCountry: false,
-      });
-      expect(locked).not.toHaveBeenCalled();
     });
 
     it('Now on: the lock is asked with the resulting values, the stored ones for what the body leaves out', async () => {
@@ -1319,7 +1269,7 @@ describe('My profile: the API (e2e)', () => {
       const first = stopPatch('swipe');
       const a = patchSwipe(who, { sameCountry: true });
       await first.inside;
-      const b = fire(api(off).patch('/v1/auth/me/profile').set(who.auth).send({ country: null }));
+      const b = fire(api(app).patch('/v1/auth/me/profile').set(who.auth).send({ country: null }));
       await waiting(1);
       first.release();
       expect([(await a).status, (await b).status]).toEqual([200, 200]);
@@ -1336,7 +1286,7 @@ describe('My profile: the API (e2e)', () => {
       const first = stopPatch('videochat');
       const a = patchVideo(who, { sameCountryOnly: true });
       await first.inside;
-      const b = fire(api(off).patch('/v1/auth/me/profile').set(who.auth).send({ country: null }));
+      const b = fire(api(app).patch('/v1/auth/me/profile').set(who.auth).send({ country: null }));
       await waiting(1);
       first.release();
       expect([(await a).status, (await b).status]).toEqual([200, 200]);
@@ -1374,7 +1324,7 @@ describe('My profile: the API (e2e)', () => {
       const a = patchVideo(who, { showName: true });
       await first.inside;
       const rename = fire(
-        api(off)
+        api(app)
           .put('/v1/auth/me/username')
           .set(who.auth)
           .send({ username: `new_${tag}` }),
@@ -1547,7 +1497,7 @@ describe('My profile: the API (e2e)', () => {
         swipe: { sameCountry: true },
         videochat: { sameCountryOnly: true },
       });
-      const res = await api(off).patch('/v1/auth/me/profile').set(who.auth).send({ country: null });
+      const res = await api(app).patch('/v1/auth/me/profile').set(who.auth).send({ country: null });
       expect(res.status).toBe(200);
       const [swipe, video, user] = await Promise.all([swipeRow(who), videoRow(who), userRow(who)]);
       expect([
@@ -1565,7 +1515,7 @@ describe('My profile: the API (e2e)', () => {
         videochat: { sameCountryOnly: true },
       });
       expect(
-        (await api(off).patch('/v1/auth/me/profile').set(who.auth).send({ country: 'FR' })).status,
+        (await api(app).patch('/v1/auth/me/profile').set(who.auth).send({ country: 'FR' })).status,
       ).toBe(200);
       expect([(await swipeRow(who)).sameCountry, (await videoRow(who)).sameCountryOnly]).toEqual([
         true,
@@ -1583,7 +1533,7 @@ describe('My profile: the API (e2e)', () => {
         await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${who.id}::uuid FOR UPDATE`;
       });
       const pending = fire(
-        api(off).patch('/v1/auth/me/profile').set(who.auth).send({ country: null }),
+        api(app).patch('/v1/auth/me/profile').set(who.auth).send({ country: null }),
       );
       await waiting(1);
       const during = await Promise.all([userRow(who), videoRow(who)]);
@@ -1619,33 +1569,37 @@ describe('My profile: the API (e2e)', () => {
 
   // ---- What it costs ---------------------------------------------------------------------------
 
-  describe('what a request costs with Now off', () => {
+  describe('what a request costs', () => {
     it('Swipe: PATCH sends the statements of PUT, less its first read, plus the ones of the transaction', async () => {
       const who = await person();
       const put = await statementsOf(() =>
-        putSwipe(who, { seeking: ['MAN'], interests: [], bio: 'a' }, off),
+        putSwipe(who, { seeking: ['MAN'], interests: [], bio: 'a' }),
       );
-      const patch = await statementsOf(() => patchSwipe(who, { bio: 'b' }, off));
-      // PUT: the profile's read, its update and the three reads of the status. PATCH: the same
-      // with the design's transaction around the read: BEGIN, the account row, the profile row
-      // (and the read), COMMIT, so four statements more.
-      expect([put.length, patch.length]).toEqual([5, 9]);
-      expect(patch.filter((text) => /for no key update/i.test(text))).toHaveLength(1);
+      const patch = await statementsOf(() => patchSwipe(who, { bio: 'b' }));
+      // PUT: the profile's read, its update, the three reads of the status and, now that Now's lock
+      // is always asked, its own transaction (BEGIN, the account row, the profile row, the
+      // availability, the update, COMMIT). PATCH: the design's transaction around the read, plus
+      // the same lock, so two statements more than PUT.
+      expect([put.length, patch.length]).toEqual([10, 12]);
+      // The transaction takes the account row and the profile row, and Now's lock takes each again
+      // in the standard order.
+      expect(patch.filter((text) => /for no key update/i.test(text))).toHaveLength(2);
       expect(
         patch.filter((text) => /for update$/i.test(text) && /swipe_profiles/.test(text)),
-      ).toHaveLength(1);
+      ).toHaveLength(2);
     });
 
     it('Videochat: the same', async () => {
       const who = await person();
       const put = await statementsOf(() =>
-        putVideo(
-          who,
-          { seeking: ['MAN'], language: 'es', sameCountryOnly: false, sameLanguageOnly: false },
-          off,
-        ),
+        putVideo(who, {
+          seeking: ['MAN'],
+          language: 'es',
+          sameCountryOnly: false,
+          sameLanguageOnly: false,
+        }),
       );
-      const patch = await statementsOf(() => patchVideo(who, { peakAlerts: true }, off));
+      const patch = await statementsOf(() => patchVideo(who, { peakAlerts: true }));
       // PUT: the read and the update. PATCH: the transaction's four more.
       expect([put.length, patch.length]).toEqual([2, 6]);
       expect(patch.filter((text) => /for key share/i.test(text))).toHaveLength(1);

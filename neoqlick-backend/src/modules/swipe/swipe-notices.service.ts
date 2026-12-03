@@ -80,7 +80,7 @@ export class SwipeNoticesService {
     }
   }
 
-  // ---- Member routes (never off, no entry gate: works while suspended or on old terms) -----------
+  // ---- Member routes (no entry gate: they work while suspended or on old terms) -----------------
 
   async myNotices(userId: string) {
     if (!(await this.repository.hasSwipeProfile(userId))) {

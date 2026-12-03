@@ -14,8 +14,6 @@ import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role, type Prisma } from '../src/generated/prisma/client.js';
 import { lockPair } from '../src/modules/adult/pair-lock.js';
 import { DEFAULT_FLASH_LIMITS, FLASH_LIMITS } from '../src/modules/swipe/swipe-flash.rules.js';
-import { SOCIAL_READY } from '../src/modules/swipe/swipe-social.rules.js';
-import { SwipeSocialService } from '../src/modules/swipe/swipe-social.service.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { FlashStorage } from '../src/modules/swipe/swipe.storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -28,7 +26,6 @@ export const times = <T>(count: number, value: T): T[] =>
   Array.from({ length: count }, () => value);
 export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export type Stage = 'OFF' | 'TEAM' | 'INVITED' | 'EVERYONE';
 export type Gender = 'WOMAN' | 'MAN' | 'NONBINARY';
 
 export interface Person {
@@ -63,58 +60,31 @@ export const same = ({ status, title, detail, type }: Record<string, unknown>) =
   type,
 });
 
-/** The app with Flash on, as the specs of opening and serving need it, and its helpers. */
+/** The app, as the specs of opening and serving need it, and its helpers. */
 export async function bootFlash() {
   const tag = randomUUID().slice(0, 8);
   let counter = 0;
   const uploads = await mkdtemp(join(tmpdir(), 'neoqlick-flashopen-'));
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(SOCIAL_READY)
-    .useValue({ flash: true, now: false })
     .overrideProvider(FLASH_LIMITS)
     .useValue({ ...DEFAULT_FLASH_LIMITS })
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   configureApp(app);
   await app.init();
-  // An app instance with READY.flash false to verify the compile-time backstop.
-  const shipped = (
-    await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(SOCIAL_READY)
-      .useValue({ flash: false, now: false })
-      .compile()
-  ).createNestApplication<NestExpressApplication>({ bufferLogs: true });
-  configureApp(shipped);
-  await shipped.init();
   const prisma = app.get(PrismaService);
   const storage = app.get(FlashStorage);
   const server = () => app.getHttpServer();
   // Many requests at once each listen on the server for an instant.
   server().setMaxListeners(0);
-  shipped.getHttpServer().setMaxListeners(0);
   const holders: { release: () => void; finished: Promise<unknown> }[] = [];
-  const switchesBefore = (await prisma.swipeSocialSwitch.findMany()).map(({ feature, stage }) => ({
-    feature,
-    stage,
-  }));
-
-  /** The launch confirmed, a disk with room, and this run's own folder: again after a `restoreAllMocks`. */
+  /** A disk with room, and this run's own folder: again after a `restoreAllMocks`. */
   const arrange = () => {
     const config = app.get(AppConfigService);
     vi.spyOn(config, 'disk', 'get').mockReturnValue({ lowBytes: 0, minBytes: 0 });
     vi.spyOn(config, 'swipeUploadsDir', 'get').mockReturnValue(uploads);
-    vi.spyOn(shipped.get(AppConfigService), 'swipeUploadsDir', 'get').mockReturnValue(uploads);
   };
   arrange();
-
-  async function setStage(feature: 'FLASH' | 'NOW', stage: Stage) {
-    await prisma.swipeSocialSwitch.upsert({
-      where: { feature },
-      create: { feature, stage },
-      update: { stage },
-    });
-    (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
-  }
 
   /** A country code that only the people of one test use, so a viewer who sees only it sees only them. */
   async function newCountry(): Promise<string> {
@@ -369,26 +339,20 @@ export async function bootFlash() {
   }
 
   async function close() {
-    await prisma.swipeSocialSwitch.deleteMany({});
-    if (switchesBefore.length > 0)
-      await prisma.swipeSocialSwitch.createMany({ data: switchesBefore });
     await prisma.user.deleteMany({ where: { email: { endsWith: `${tag}@neoqlick.test` } } });
     vi.restoreAllMocks();
     await app.close();
-    await shipped.close();
     await rm(uploads, { recursive: true, force: true });
   }
 
   return {
     app,
-    shipped,
     prisma,
     storage,
     server,
     tag,
     uploads,
     arrange,
-    setStage,
     member,
     newCountry,
     flash,

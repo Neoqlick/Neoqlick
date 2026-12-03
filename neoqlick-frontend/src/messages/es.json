@@ -1974,7 +1974,6 @@
       "title": "Flash",
       "lead": "Una foto temporal en Swipe. Termina 24 horas después de publicarla.",
       "restricted": {
-        "closed": "Flash no está disponible ahora mismo, así que no puedes publicar ninguno nuevo. Aquí puedes seguir viendo y borrando los que ya publicaste.",
         "suspended": "Tu cuenta está suspendida, así que no puedes publicar Flashes nuevos. Aquí puedes seguir viendo y borrando los que ya publicaste.",
         "terms": "Para publicar Flashes nuevos tienes que <link>aceptar las normas de Swipe</link>. Mientras tanto, aquí puedes seguir viendo y borrando los que ya publicaste."
       },
@@ -2394,7 +2393,7 @@
       "flashes": "Flashes",
       "appeals": "Apelaciones",
       "heldCases": "Casos retenidos",
-      "social": "Interruptor social",
+      "social": "Métricas",
       "now": "Ahora",
       "lives": "Directos"
     },
@@ -2501,27 +2500,8 @@
     "social": {
       "healthTitle": "Estado social",
       "healthSummary": "Archivos vencidos: {overdueFiles} · Flashes ocultos: {hiddenFlashes} ({overdueHidden} fuera de plazo) · Flashes retenidos: {heldFlashes} · Apelaciones abiertas: {openAppeals} · Casos retenidos: {openHeldCases}",
-      "effective": "Efectivo",
-      "stageLabel": "Etapa",
-      "saveStage": "Guardar etapa",
-      "stages": {
-        "OFF": "Apagado",
-        "TEAM": "Solo equipo",
-        "INVITED": "Invitados",
-        "EVERYONE": "Todo el mundo"
-      },
-      "invitesTitle": "Invitaciones",
-      "featureLabel": "Función",
-      "inviteEmail": "Correo de la cuenta",
-      "addInvite": "Invitar",
-      "removeInvite": "Quitar",
       "statsTitle": "Métricas diarias anónimas",
-      "statsEmpty": "Aún no hay métricas.",
-      "statusReady": "Listo en código",
-      "statusLaunchConfirmed": "Lanzamiento confirmado",
-      "statusKilled": "Corte de emergencia",
-      "yes": "Sí",
-      "no": "No"
+      "statsEmpty": "Aún no hay métricas."
     },
     "now": {
       "empty": "No hay disponibilidades activas de Ahora en este momento.",

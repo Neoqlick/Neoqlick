@@ -312,30 +312,7 @@ export function submitSwipeAppeal(noticeId: string, message: string) {
   });
 }
 
-// ---- Admin: Social Switch, Flashes, Appeals & Held Cases --------------------------------------
-
-export type SocialStage = 'OFF' | 'TEAM' | 'INVITED' | 'EVERYONE';
-export type SocialFeature = 'FLASH' | 'NOW' | 'LIVE';
-
-export type AdminSocialSwitchRow = {
-  feature: SocialFeature;
-  stage: SocialStage;
-  effectiveStage: SocialStage;
-  ready: boolean;
-  launchConfirmed: boolean;
-  killed: boolean;
-  updatedAt: string | null;
-  updatedById: string | null;
-};
-
-export type AdminSocialInvite = {
-  userId: string;
-  feature: SocialFeature;
-  email: string;
-  name: string;
-  createdAt: string;
-  byId: string | null;
-};
+// ---- Admin: Flashes, Appeals, Held Cases, Health and Stats ---------------------------------
 
 export type AdminSocialHealth = {
   overdueFiles: number;
@@ -421,52 +398,6 @@ export type AdminHeldCase = {
   decidedAt: string | null;
   decision: string | null;
 };
-
-export async function listAdminSocialSwitches(): Promise<AdminSocialSwitchRow[]> {
-  const data = await apiFetch<{
-    items?: AdminSocialSwitchRow[];
-    switches?: AdminSocialSwitchRow[];
-  }>('/admin/swipe/social/switch', { auth: 'required' });
-  return data.items ?? data.switches ?? [];
-}
-
-export function setAdminSocialSwitch(feature: SocialFeature, stage: SocialStage) {
-  return apiFetch<unknown>('/admin/swipe/social/switch', {
-    method: 'PUT',
-    body: { feature, stage },
-    auth: 'required',
-  });
-}
-
-export async function listAdminSocialInvites(
-  feature?: SocialFeature,
-): Promise<AdminSocialInvite[]> {
-  return (
-    await apiFetch<{ items: AdminSocialInvite[] }>('/admin/swipe/social/invites', {
-      auth: 'required',
-      query: { feature },
-    })
-  ).items;
-}
-
-export function addAdminSocialInvite(input: {
-  feature: SocialFeature;
-  email?: string;
-  userId?: string;
-}) {
-  return apiFetch<unknown>('/admin/swipe/social/invites', {
-    method: 'POST',
-    body: input,
-    auth: 'required',
-  });
-}
-
-export function removeAdminSocialInvite(feature: SocialFeature, userId: string) {
-  return apiFetch<void>(`/admin/swipe/social/invites/${feature}/${encodeURIComponent(userId)}`, {
-    method: 'DELETE',
-    auth: 'required',
-  });
-}
 
 export function getAdminSocialHealth() {
   return apiFetch<AdminSocialHealth>('/admin/swipe/social/health', { auth: 'required' });
@@ -712,7 +643,6 @@ export type AdminNowCity = {
   id: string;
   countryCode: string;
   name: string;
-  stage: SocialStage;
   createdAt: string;
 };
 
@@ -746,14 +676,6 @@ export function addAdminNowCity(input: { countryCode: string; name: string }) {
   return apiFetch<AdminNowCity>('/admin/swipe/social/cities', {
     method: 'POST',
     body: input,
-    auth: 'required',
-  });
-}
-
-export function setAdminNowCityStage(id: string, stage: SocialStage) {
-  return apiFetch<AdminNowCity>(`/admin/swipe/social/cities/${encodeURIComponent(id)}`, {
-    method: 'PATCH',
-    body: { stage },
     auth: 'required',
   });
 }

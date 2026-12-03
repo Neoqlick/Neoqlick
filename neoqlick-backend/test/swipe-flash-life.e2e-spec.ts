@@ -29,8 +29,6 @@ import {
   MINE_MAX,
   ORPHAN_MAX_PER_RUN,
 } from '../src/modules/swipe/swipe-flash.rules.js';
-import { SOCIAL_READY } from '../src/modules/swipe/swipe-social.rules.js';
-import { SwipeSocialService } from '../src/modules/swipe/swipe-social.service.js';
 import { SwipeRepository } from '../src/modules/swipe/swipe.repository.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { FlashStorage } from '../src/modules/swipe/swipe.storage.js';
@@ -44,7 +42,6 @@ const FAR_HASH = 'a5a5a5a5a5a5a5a5';
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 type Person = { id: string; auth: { Authorization: string } };
-type Stage = 'OFF' | 'TEAM' | 'INVITED' | 'EVERYONE';
 type FlashData = Partial<Prisma.SwipeFlashUncheckedCreateInput> & { file?: boolean };
 
 /** What an error answers, without what is different each time (its path and request id). */
@@ -108,14 +105,12 @@ const adminUser = (who: { id: string; email: string }): AuthUser => ({
 
 describe('Flash: list, delete, transitions and jobs (e2e)', () => {
   let app: NestExpressApplication;
-  let shipped: NestExpressApplication;
   let prisma: PrismaService;
   let storage: FlashStorage;
   let life: SwipeFlashLifeService;
   let uploads: string;
   let counter = 0;
   let admin: Person & { email: string };
-  let switchesBefore: { feature: 'FLASH' | 'NOW' | 'LIVE'; stage: Stage }[];
 
   const server = () => app.getHttpServer();
 
@@ -304,21 +299,11 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     return (res.body.items as { id: string }[]).map((item) => item.id);
   };
 
-  async function setStage(feature: string, stage: Stage) {
-    await prisma.swipeSocialSwitch.upsert({
-      where: { feature: feature as 'FLASH' },
-      create: { feature: feature as 'FLASH', stage },
-      update: { stage },
-    });
-    (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
-  }
-
-  /** The launch confirmed, a disk with room, and this file's own folder for the files. */
+  /** A disk with room, and this file's own folder for the files. */
   const arrange = () => {
     const config = app.get(AppConfigService);
     vi.spyOn(config, 'disk', 'get').mockReturnValue({ lowBytes: 0, minBytes: 0 });
     vi.spyOn(config, 'swipeUploadsDir', 'get').mockReturnValue(uploads);
-    vi.spyOn(shipped.get(AppConfigService), 'swipeUploadsDir', 'get').mockReturnValue(uploads);
   };
 
   /** A second API instance: its own service object over the same database and folder. */
@@ -333,31 +318,15 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
   beforeAll(async () => {
     uploads = await mkdtemp(join(tmpdir(), 'neoqlick-flashlife-'));
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(SOCIAL_READY)
-      .useValue({ flash: true, now: false })
       .overrideProvider(FLASH_LIMITS)
       .useValue({ ...DEFAULT_FLASH_LIMITS })
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);
     await app.init();
-    // An app instance with READY.flash false to verify the compile-time backstop.
-    shipped = (
-      await Test.createTestingModule({ imports: [AppModule] })
-        .overrideProvider(SOCIAL_READY)
-        .useValue({ flash: false, now: false })
-        .compile()
-    ).createNestApplication<NestExpressApplication>({ bufferLogs: true });
-    configureApp(shipped);
-    await shipped.init();
     prisma = app.get(PrismaService);
     storage = app.get(FlashStorage);
     life = app.get(SwipeFlashLifeService);
-    switchesBefore = (await prisma.swipeSocialSwitch.findMany()).map(({ feature, stage }) => ({
-      feature,
-      stage,
-    }));
-    await setStage('FLASH', 'OFF');
     arrange();
     const root = await member({ role: Role.ADMIN });
     admin = {
@@ -369,7 +338,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
   afterEach(async () => {
     vi.restoreAllMocks();
     arrange();
-    await setStage('FLASH', 'OFF');
     // Nothing a test made is left for the next one, whatever the order they run in.
     await prisma.swipeFlash.deleteMany({
       where: { owner: { email: { endsWith: `${tag}@neoqlick.test` } } },
@@ -378,42 +346,23 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
 
   afterAll(async () => {
     if (prisma) {
-      await prisma.swipeSocialSwitch.deleteMany({});
-      if (switchesBefore.length > 0) {
-        await prisma.swipeSocialSwitch.createMany({ data: switchesBefore });
-      }
       await prisma.swipeTakedown.deleteMany({ where: { email: `takedown-${tag}@neoqlick.test` } });
       await prisma.user.deleteMany({ where: { email: { endsWith: `${tag}@neoqlick.test` } } });
     }
     await app?.close();
-    await shipped?.close();
     if (uploads) await rm(uploads, { recursive: true, force: true });
   });
 
-  // ---- The switch --------------------------------------------------------------------------------
+  // ---- The circles --------------------------------------------------------------------------------
 
-  describe('the switch', () => {
-    it('answers 404 to the circles while Flash is off, and 200 once it is on', async () => {
+  describe('the circles', () => {
+    it('answers the circles to a normal member with no setup, and 401 without a session', async () => {
       const ana = await member();
-      expect((await circles(ana)).status).toBe(404);
-      await setStage('FLASH', 'EVERYONE');
       expect((await circles(ana)).status).toBe(200);
       expect((await request(server()).get('/v1/swipe/flashes')).status).toBe(401);
     });
 
-    it('answers my list and my delete whatever the stage, in the app as shipped too', async () => {
-      const ana = await member();
-      const row = await flash(ana);
-      // The stage is OFF here and READY.flash is false in the shipped app.
-      expect((await mine(ana, shipped)).status).toBe(200);
-      expect((await circles(ana, shipped)).status).toBe(404);
-      expect((await del(ana, row.id, shipped)).status).toBe(204);
-      expect(await gone(row.storageKey)).toBe(true);
-      expect((await reload(row.id))?.status).toBe('EXPIRED');
-    });
-
     it('answers my list and my delete while suspended or on old terms, but not the circles', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const suspended = await member({ suspended: true });
       const old = await member({ terms: 'old' });
       for (const who of [suspended, old]) {
@@ -431,7 +380,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
 
   describe('the circles', () => {
     it('lists a Flash with what the viewer needs and nothing else, never the file', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const owner = await member();
       const viewer = await member();
       const row = await flash(owner, { viewMode: 'ONCE' });
@@ -451,14 +399,12 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('does not list my own Flash', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const owner = await member();
       const row = await flash(owner);
       expect(await circleIds(owner)).not.toContain(row.id);
     });
 
     it('enforces expiry on the read with no job at all: a LIVE row past its time is not listed', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const owner = await member();
       const viewer = await member();
       const live = await flash(owner);
@@ -471,7 +417,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('lists only LIVE Flashes: EXPIRED, HIDDEN, HELD and REMOVED ones are not', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const owner = await member();
       const viewer = await member();
       const hidden: Record<string, string> = {};
@@ -483,7 +428,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('hides the Flash of an owner who is blocked either way, suspended, off or without a nickname', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const viewer = await member();
       const wanted = await flash(await member());
       const cases: Record<string, string> = {};
@@ -511,7 +455,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('shows the Flash of an owner with no verification, on old terms or with no photo, and `verified` is the real badge', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const viewer = await member();
       const owners = {
         unverified: await member({ verified: false }),
@@ -542,7 +485,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('takes a reported pair out of DECK in both directions, but a match beats the report', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const viewer = await member();
       const iReported = await member();
       const reportedMe = await member();
@@ -571,7 +513,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('lets go of a suspension that has ended or was lifted', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const viewer = await member();
       const ended = await member();
       await prisma.adultSuspension.create({
@@ -599,7 +540,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('applies the viewer own filters to DECK, never to MATCHES, and never looks at the owner filters', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const woman = await member({ gender: 'WOMAN', country: 'ES', birthYear: 1995 });
       const man = await member({ gender: 'MAN', country: 'FR', birthYear: 1970 });
       const fits = await flash(woman);
@@ -633,7 +573,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('lists a MATCHES Flash only to the people the author is matched with', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const author = await member();
       const friend = await member();
       const stranger = await member();
@@ -647,7 +586,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('needs no photo of the author, for DECK or for MATCHES, and the photos coming and going change nothing', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const author = await member();
       const friend = await member();
       await match(author, friend);
@@ -664,7 +602,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('puts matches first and marks them, then the rest, newest first', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const viewer = await member();
       const friend = await member();
       await match(viewer, friend);
@@ -683,7 +620,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('returns at most 30, with no paging', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const viewer = await member();
       for (let i = 0; i <= CIRCLES_MAX; i += 1) await flash(await member());
       const res = await circles(viewer);
@@ -797,7 +733,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('is private on both GETs: no cache, no index, no referrer', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
       for (const res of [await mine(ana), await circles(ana)]) {
         expect(res.status).toBe(200);
@@ -808,7 +743,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('limits the circles to 60 a minute and the delete to 20', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const ana = await member();
       const bea = await member();
       const circle = await statuses(61, () => circles(ana));
@@ -1004,7 +938,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('goes through the whole path: publish, circle, delete', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const author = await member();
       const viewer = await member();
       const published = await request(server())
@@ -1636,7 +1569,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
 
   describe('who is listed, to the letter', () => {
     it('applies the viewer age range at both ends', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const year = new Date().getUTCFullYear();
       const young = await flash(await member({ birthYear: year - 21 }));
       const exactMax = await flash(await member({ birthYear: year - 30 }));
@@ -1650,7 +1582,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('counts no photo at all: an owner whose photos are pending, hidden or rejected is listed', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const viewer = await member();
       const owners = [
         await member({ photo: false }),
@@ -1703,7 +1634,6 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     });
 
     it('answers 403 to a viewer who is deactivated or has a shared suspension in force', async () => {
-      await setStage('FLASH', 'EVERYONE');
       const suspended = await member();
       await prisma.adultSuspension.create({
         data: { userId: suspended.id, category: 'MINOR', sourceApp: 'SWIPE', reason: 'test' },

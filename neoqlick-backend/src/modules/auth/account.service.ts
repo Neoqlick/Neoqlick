@@ -7,8 +7,6 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ModuleRef } from '@nestjs/core';
-import { SwipeSocialService } from '../swipe/swipe-social.service.js';
 import {
   toApiLocale,
   toDbLocale,
@@ -66,7 +64,6 @@ export class AccountService {
     private readonly usernames: UsernameService,
     private readonly adultSafety: AdultSafetyService,
     private readonly adultVerification: AdultVerificationService,
-    private readonly modules: ModuleRef,
   ) {}
 
   /** Sets the profile photo (re-encoded to a 256×256 WebP); the old file is deleted. */
@@ -191,22 +188,13 @@ export class AccountService {
     return { email: user.email };
   }
 
-  /**
-   * Whether Flash is open to the caller (switch, stage, kill): what they opened is exported only then.
-   * The Swipe module is looked up when asked, not imported, so Auth never depends on Swipe.
-   */
-  private async flashOpenFor(caller: AuthUser): Promise<boolean> {
-    const social = this.modules.get(SwipeSocialService, { strict: false });
-    return social.isOn('FLASH', caller);
-  }
-
   /** A copy of everything the platform keeps about the caller (GDPR access and portability). */
   async export(caller: AuthUser) {
     const user = await this.activeUser(caller.id);
     return {
       exportedAt: new Date().toISOString(),
       by: 'Neoqlick',
-      ...(await this.repository.export(user.id, { flashOpen: await this.flashOpenFor(caller) })),
+      ...(await this.repository.export(user.id)),
     };
   }
 

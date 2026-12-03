@@ -19,25 +19,19 @@ import {
   listAdminLives,
   listAdminNow,
   listAdminNowCities,
-  listAdminSocialInvites,
   listAdminSocialStats,
-  listAdminSocialSwitches,
   type AdminSocialHealth,
 } from '@/lib/api/swipe-social';
 import { loadAdmin } from '@/lib/admin-load';
 import { PLACE_COUNTRIES } from '@/lib/countries';
 import { formatDateTime } from '@/lib/format';
 import {
-  addInviteAction,
   addNowCityAction,
   appealDecisionAction,
   flashModAction,
   heldCaseAction,
   liveModAction,
-  nowCityStageAction,
   nowModAction,
-  removeInviteAction,
-  socialSwitchAction,
 } from './actions';
 import swipe from './swipe-admin.module.css';
 
@@ -344,93 +338,20 @@ export async function AdminHeldCasesTab({ locale }: { locale: SiteLocale }) {
   );
 }
 
-export async function AdminSocialSwitchTab({ locale }: { locale: SiteLocale }) {
-  const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
+export async function AdminSocialStatsTab({ locale }: { locale: SiteLocale }) {
   const ts = await getTranslations({ locale, namespace: 'AdminSwipe.social' });
-  const [switches, invites, stats] = await Promise.all([
-    listAdminSocialSwitches().catch(() => []),
-    listAdminSocialInvites().catch(() => []),
-    listAdminSocialStats().catch(() => []),
-  ]);
-
-  const stages = (['OFF', 'TEAM', 'INVITED', 'EVERYONE'] as const).map((value) => ({
-    value,
-    label: ts(`stages.${value}`),
-  }));
+  const loaded = await loadAdmin(locale, listAdminSocialStats());
+  const stats = loaded.ok ? loaded.data : [];
 
   return (
     <div className={styles.stack}>
       <section className={styles.panel}>
-        <h2 className={styles.panelTitle}>{t('tabs.social')}</h2>
-        {switches.map((row) => (
-          <article key={row.feature} className={swipe.item}>
-            <div className={swipe.body}>
-              <p>
-                <strong>{row.feature}</strong> · {ts('effective')}:{' '}
-                <code>{ts(`stages.${row.effectiveStage}`)}</code> · {ts('statusReady')}:{' '}
-                {row.ready ? ts('yes') : ts('no')} · {ts('statusLaunchConfirmed')}:{' '}
-                {row.launchConfirmed ? ts('yes') : ts('no')} · {ts('statusKilled')}:{' '}
-                {row.killed ? ts('yes') : ts('no')}
-              </p>
-              <ActionForm
-                action={socialSwitchAction.bind(null, locale, row.feature)}
-                className={styles.form}
-              >
-                <FormSelect
-                  name="stage"
-                  label={ts('stageLabel')}
-                  options={stages}
-                  defaultValue={row.stage}
-                />
-                <div className={styles.actions}>
-                  <SubmitButton size="sm">{ts('saveStage')}</SubmitButton>
-                </div>
-              </ActionForm>
-            </div>
-          </article>
-        ))}
-      </section>
-
-      <section className={styles.panel}>
-        <h2 className={styles.panelTitle}>{ts('invitesTitle')}</h2>
-        <ActionForm action={addInviteAction.bind(null, locale)} className={styles.form}>
-          <FormSelect
-            name="feature"
-            label={ts('featureLabel')}
-            options={[
-              { value: 'FLASH', label: 'FLASH' },
-              { value: 'NOW', label: 'NOW' },
-              { value: 'LIVE', label: 'LIVE' },
-            ]}
-            defaultValue="FLASH"
-          />
-          <FormInput name="email" type="email" label={ts('inviteEmail')} required />
-          <div className={styles.actions}>
-            <SubmitButton size="sm">{ts('addInvite')}</SubmitButton>
-          </div>
-        </ActionForm>
-        {invites.map((inv) => (
-          <article key={`${inv.feature}-${inv.userId}`} className={swipe.item}>
-            <div className={swipe.body}>
-              <p>
-                <strong>{inv.feature}</strong> · {inv.email} ({inv.name}) ·{' '}
-                {formatDateTime(inv.createdAt, locale)}
-              </p>
-              <ActionForm action={removeInviteAction.bind(null, locale, inv.feature, inv.userId)}>
-                <SubmitButton size="sm" variant="outline">
-                  {ts('removeInvite')}
-                </SubmitButton>
-              </ActionForm>
-            </div>
-          </article>
-        ))}
-      </section>
-
-      <section className={styles.panel}>
         <h2 className={styles.panelTitle}>{ts('statsTitle')}</h2>
-        {stats.length === 0 ? (
+        {!loaded.ok ? <AdminLoadError href="/admin/swipe?tab=social" /> : null}
+        {loaded.ok && stats.length === 0 ? (
           <p className={styles.muted}>{ts('statsEmpty')}</p>
-        ) : (
+        ) : null}
+        {stats.length > 0 ? (
           <ul>
             {stats.slice(0, 60).map((row) => (
               <li key={`${row.day}-${row.key}`}>
@@ -438,7 +359,7 @@ export async function AdminSocialSwitchTab({ locale }: { locale: SiteLocale }) {
               </li>
             ))}
           </ul>
-        )}
+        ) : null}
       </section>
     </div>
   );
@@ -447,7 +368,6 @@ export async function AdminSocialSwitchTab({ locale }: { locale: SiteLocale }) {
 export async function AdminNowTab({ locale }: { locale: SiteLocale }) {
   const t = await getTranslations({ locale, namespace: 'AdminSwipe' });
   const tn = await getTranslations({ locale, namespace: 'AdminSwipe.now' });
-  const ts = await getTranslations({ locale, namespace: 'AdminSwipe.social' });
   const ti = await getTranslations({ locale, namespace: 'Swipe.now.intentions' });
   const [loadedNow, loadedCities] = await Promise.all([
     loadAdmin(locale, listAdminNow()),
@@ -456,10 +376,6 @@ export async function AdminNowTab({ locale }: { locale: SiteLocale }) {
   const items = loadedNow.ok ? loadedNow.data : [];
   const cities = loadedCities.ok ? loadedCities.data : [];
 
-  const stages = (['OFF', 'TEAM', 'INVITED', 'EVERYONE'] as const).map((value) => ({
-    value,
-    label: ts(`stages.${value}`),
-  }));
   const countryOptions = PLACE_COUNTRIES.map((code) => ({ value: code, label: code }));
 
   return (
@@ -528,22 +444,6 @@ export async function AdminNowTab({ locale }: { locale: SiteLocale }) {
                 </strong>{' '}
                 · <code>{city.id}</code>
               </p>
-              <ActionForm
-                action={nowCityStageAction.bind(null, locale, city.id)}
-                className={styles.form}
-              >
-                <FormSelect
-                  name="stage"
-                  label={ts('stageLabel')}
-                  options={stages}
-                  defaultValue={city.stage}
-                />
-                <div className={styles.actions}>
-                  <SubmitButton size="sm" variant="outline">
-                    {ts('saveStage')}
-                  </SubmitButton>
-                </div>
-              </ActionForm>
             </div>
           </article>
         ))}

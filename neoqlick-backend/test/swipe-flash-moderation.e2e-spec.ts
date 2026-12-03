@@ -15,7 +15,6 @@ describe('Flash moderation, reports & takedowns (e2e)', () => {
 
   beforeAll(async () => {
     h = await bootFlash();
-    await h.setStage('FLASH', 'EVERYONE');
     png = await sharp({
       create: { width: 8, height: 8, channels: 3, background: { r: 120, g: 80, b: 200 } },
     })
@@ -26,7 +25,6 @@ describe('Flash moderation, reports & takedowns (e2e)', () => {
   afterEach(async () => {
     vi.restoreAllMocks();
     h.arrange();
-    await h.setStage('FLASH', 'EVERYONE');
     await h.clean();
   });
 
@@ -40,15 +38,6 @@ describe('Flash moderation, reports & takedowns (e2e)', () => {
     const viewer1 = await h.member();
     const viewer2 = await h.member();
     const flash = await h.flash(author);
-
-    // Off switch -> 404
-    await h.setStage('FLASH', 'OFF');
-    await request(h.server())
-      .post('/v1/swipe/reports')
-      .set(viewer1.auth)
-      .send({ flashId: flash.id, reason: 'MINOR' })
-      .expect(404);
-    await h.setStage('FLASH', 'EVERYONE');
 
     // Never opened -> 404
     await request(h.server())

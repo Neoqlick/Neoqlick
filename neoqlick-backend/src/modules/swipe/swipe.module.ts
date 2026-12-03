@@ -24,9 +24,7 @@ import { SwipeNowController } from './swipe-now.controller.js';
 import { SwipeNowRepository } from './swipe-now.repository.js';
 import { SwipeNowService } from './swipe-now.service.js';
 import { SwipeSocialAdminController } from './swipe-social-admin.controller.js';
-import { SocialGateGuard } from './swipe-social.gate.js';
 import { SwipeSocialRepository } from './swipe-social.repository.js';
-import { READY, SOCIAL_READY } from './swipe-social.rules.js';
 import { SwipeSocialService } from './swipe-social.service.js';
 import { SwipeAdminController } from './swipe-admin.controller.js';
 import { SwipePhotoRepository } from './swipe-photo.repository.js';
@@ -76,8 +74,6 @@ import { FlashStorage, SwipeStorage } from './swipe.storage.js';
     { provide: FLASH_LIMITS, useValue: { ...DEFAULT_FLASH_LIMITS } },
     SwipeSocialService,
     SwipeSocialRepository,
-    SocialGateGuard,
-    { provide: SOCIAL_READY, useValue: READY },
   ],
 })
 export class SwipeModule {}

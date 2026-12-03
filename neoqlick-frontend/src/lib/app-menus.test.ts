@@ -137,8 +137,10 @@ describe('the header links (from 64rem)', () => {
     expect(ids(swipeMenu('en', { signedIn: true, entered: false }))).toEqual(['deck']);
     expect(ids(swipeMenu('en', { signedIn: true, entered: true }))).toEqual([
       'deck',
+      'now',
+      'live',
+      'create',
       'matches',
-      'me',
     ]);
   });
 

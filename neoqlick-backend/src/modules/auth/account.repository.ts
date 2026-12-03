@@ -110,7 +110,7 @@ export class AccountRepository {
    * What the platform keeps about the person (GDPR access and portability): their own records in
    * the three apps.
    */
-  async export(userId: string, options: { flashOpen?: boolean } = {}) {
+  async export(userId: string) {
     const p = this.prisma;
     const [
       user,
@@ -148,7 +148,6 @@ export class AccountRepository {
       cruisingWinks,
       cruisingVisits,
       cruisingNotifications,
-      swipeSocialInvites,
       swipeFlashes,
       swipeAvailability,
       swipeNotices,
@@ -493,11 +492,6 @@ export class AccountRepository {
         orderBy: { createdAt: 'asc' },
         select: { kind: true, data: true, readAt: true, createdAt: true },
       }),
-      p.swipeSocialInvite.findMany({
-        where: { userId },
-        orderBy: { createdAt: 'asc' },
-        select: { feature: true, createdAt: true },
-      }),
       p.swipeFlash.findMany({
         where: { ownerId: userId },
         orderBy: { createdAt: 'asc' },
@@ -564,11 +558,8 @@ export class AccountRepository {
       }),
     ]);
     // The Flashes the person opened that they could open now (never who opened theirs, never a time).
-    // Only while Flash is open to the person, as everything else of Flash.
-    const swipeFlashesOpened =
-      swipe && options.flashOpen ? await this.openedFlashes(userId, swipe) : [];
-    const swipeReactionsGiven =
-      swipe && options.flashOpen ? await this.reactionsGiven(userId, swipe) : [];
+    const swipeFlashesOpened = swipe ? await this.openedFlashes(userId, swipe) : [];
+    const swipeReactionsGiven = swipe ? await this.reactionsGiven(userId, swipe) : [];
     // what the three 18+ apps share (never the verification photo).
     const blockSelect = {
       where: { blockerId: userId },
@@ -629,7 +620,6 @@ export class AccountRepository {
         : null,
       swipe:
         swipe ||
-        swipeSocialInvites.length > 0 ||
         swipeFlashes.length > 0 ||
         swipeFlashesOpened.length > 0 ||
         swipeReactionsGiven.length > 0 ||
@@ -644,7 +634,6 @@ export class AccountRepository {
               likesGiven: swipeLikesGiven,
               messagesSent: swipeMessages,
               reportsMade: swipeReportsMade,
-              socialInvites: swipeSocialInvites,
               flashes: exportedFlashes(swipeFlashes),
               flashesOpened: swipeFlashesOpened,
               reactionsGiven: swipeReactionsGiven,
