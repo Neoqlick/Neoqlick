@@ -1,5 +1,5 @@
 # Local development: the platform runs in Docker with hot reload.
-#   docker compose up --build        api :4000 (/docs) · db :5432 · Mailpit inbox :8025
+#   docker compose up --build        web :3000 · api :4000 (/docs) · db :5432 · Mailpit inbox :8025
 # Host ports can be changed in a git-ignored `.env` next to this file (API_PORT, DB_PORT,
 # SMTP_PORT, MAILPIT_PORT, WEB_PORT) when they clash with something else on your machine.
 
@@ -14,6 +14,7 @@ x-install-deps: &install-deps |
 services:
   db:
     image: postgres:18.7-alpine
+    container_name: neoqlick-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: neoqlick
@@ -31,12 +32,14 @@ services:
 
   mailpit:
     image: axllent/mailpit:latest
+    container_name: neoqlick-mailpit
     restart: unless-stopped
     ports:
       - "${SMTP_PORT:-1025}:1025" # SMTP
       - "${MAILPIT_PORT:-8025}:8025" # Web inbox
 
   api:
+    container_name: neoqlick-backend
     build:
       context: ./neoqlick-backend
       target: dev
@@ -54,13 +57,14 @@ services:
       PORT: "4000"
       LOG_LEVEL: debug
       DATABASE_URL: postgresql://neoqlick:neoqlick@db:5432/neoqlick
-      CORS_ORIGINS: http://localhost:${WEB_PORT:-3000}
-      # The apps open at http://<app>.localhost:<WEB_PORT> (browsers resolve *.localhost locally).
-      SITE_URL: http://localhost:${WEB_PORT:-3000}
+      CORS_ORIGINS: http://neoqlick.localhost:${WEB_PORT:-3000}
+      # The portal is http://neoqlick.localhost:<WEB_PORT>; the account host, the admin panel and
+      # the apps are its subdomains (browsers resolve *.localhost locally), as in production.
+      SITE_URL: http://neoqlick.localhost:${WEB_PORT:-3000}
       PUBLIC_API_URL: http://localhost:${API_PORT:-4000}/v1
-      VIDEOCHAT_ORIGINS: http://videochat.localhost:${WEB_PORT:-3000},http://localhost:${WEB_PORT:-3000}
-      # Passkeys work on the account host, http://account.localhost.
-      WEBAUTHN_RP_ID: account.localhost
+      VIDEOCHAT_ORIGINS: http://videochat.neoqlick.localhost:${WEB_PORT:-3000}
+      # Passkeys: one relying party every host is under, like neoqlick.com in production.
+      WEBAUTHN_RP_ID: neoqlick.localhost
       # Development-only placeholder, same as .env.example. Production sets its own secret.
       JWT_ACCESS_SECRET: change-me-change-me-change-me-change-me-change-me-change-me
       SMTP_HOST: mailpit
@@ -90,38 +94,46 @@ services:
       retries: 10
       start_period: 60s
 
-  # The website (neoqlick-frontend, Next.js) joins here once it lands: uncomment and adjust.
-  # web:
-  #   build:
-  #     context: ./neoqlick-frontend
-  #     target: dev
-  #   restart: unless-stopped
-  #   depends_on:
-  #     api:
-  #       condition: service_healthy
-  #   environment:
-  #     API_URL: http://api:4000/v1
-  #     SITE_URL: http://localhost:${WEB_PORT:-3000}
-  #     NEXT_PUBLIC_SITE_URL: http://localhost:${WEB_PORT:-3000}
-  #     # The video chat's browsers open the API's WebSocket directly in development.
-  #     VIDEOCHAT_WS_URL: ws://localhost:${API_PORT:-4000}/v1/videochat/ws
-  #   command:
-  #     - sh
-  #     - -c
-  #     - *install-deps
-  #     - install-deps
-  #     - npx
-  #     - next
-  #     - dev
-  #     - --hostname
-  #     - 0.0.0.0
-  #   ports:
-  #     - "${WEB_PORT:-3000}:3000"
-  #   volumes:
-  #     - ./neoqlick-frontend:/app
-  #     - web-node-modules:/app/node_modules
+  # The website (neoqlick-frontend, Next.js): http://neoqlick.localhost:<WEB_PORT>/en.
+  web:
+    container_name: neoqlick-frontend
+    build:
+      context: ./neoqlick-frontend
+      target: dev
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    # These win over neoqlick-frontend/.env.local; `next dev` still reads that file (bind-mounted)
+    # for every other variable, such as ACCOUNT_SSO or TURNSTILE_SITE_KEY.
+    environment:
+      API_URL: http://api:4000/v1
+      SITE_URL: http://neoqlick.localhost:${WEB_PORT:-3000}
+      NEXT_PUBLIC_SITE_URL: http://neoqlick.localhost:${WEB_PORT:-3000}
+      # The API as people reach it: the site's host is not `localhost`, so it is not inferred.
+      PUBLIC_API_URL: http://localhost:${API_PORT:-4000}/v1
+      # The video chat's browsers open the API's WebSocket directly in development.
+      VIDEOCHAT_WS_URL: ws://localhost:${API_PORT:-4000}/v1/videochat/ws
+    command:
+      - sh
+      - -c
+      - *install-deps
+      - install-deps
+      - npx
+      - next
+      - dev
+      - --hostname
+      - 0.0.0.0
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    volumes:
+      - ./neoqlick-frontend:/app
+      - web-node-modules:/app/node_modules
+      # Its own build cache: a `next dev` on the host writes .next with other absolute paths.
+      - web-next:/app/.next
 
 volumes:
   db-data:
   api-node-modules:
-  # web-node-modules:
+  web-node-modules:
+  web-next:

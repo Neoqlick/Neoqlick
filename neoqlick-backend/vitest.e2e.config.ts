@@ -27,6 +27,9 @@ export default defineConfig({
       REFRESH_TOKEN_TTL_DAYS: env('REFRESH_TOKEN_TTL_DAYS', '30'),
       CORS_ORIGINS: env('CORS_ORIGINS', 'http://localhost:3000'),
       SITE_URL: env('SITE_URL', 'http://localhost:3000'),
+      // The passkey specs expect the relying party of SITE_URL above; a developer's .env (copied from
+      // .env.example, which sets neoqlick.localhost for the Docker website) must not leak into them.
+      WEBAUTHN_RP_ID: env('WEBAUTHN_RP_ID', 'localhost'),
       SMTP_HOST: env('SMTP_HOST', 'localhost'),
       SMTP_PORT: env('SMTP_PORT', '1025'),
       SMTP_SECURE: env('SMTP_SECURE', 'false'),
