@@ -56,7 +56,12 @@ interface Link {
   pending: RTCIceCandidateInit[];
   /** This side made the offer: the only one that restarts ICE. */
   initiator: boolean;
+  /** ICE restarts since this link was last connected; past the limit the link is given up. */
+  restarts: number;
 }
+
+/** A link that fails this many restarts in a row stops trying (its credentials may have expired). */
+export const GROUP_LINK_RESTART_MAX = 2;
 
 type Line = { id: number; from: string | 'me'; text: string; translated?: string };
 
@@ -173,6 +178,9 @@ export function GroupCall({
   /** A new offer over a fresh path, by whoever made this link's offer. */
   const restartLink = useCallback(
     (id: string, link: Link) => {
+      // Gives up after a few failed restarts in a row instead of offering for ever.
+      if (link.restarts >= GROUP_LINK_RESTART_MAX) return;
+      link.restarts += 1;
       void link.pc
         .createOffer({ iceRestart: true })
         .then(async (offer) => {
@@ -194,7 +202,7 @@ export function GroupCall({
       closeLink(id);
       // The newest credentials, only for a NEW connection: a live one is never reconfigured.
       const pc = new RTCPeerConnection(rtcConfiguration(ice()));
-      const link: Link = { pc, pending: [], initiator };
+      const link: Link = { pc, pending: [], initiator, restarts: 0 };
       links.current.set(id, link);
       if (initiator && stream) {
         for (const track of stream.getTracks()) pc.addTrack(track, stream);
@@ -209,6 +217,7 @@ export function GroupCall({
         }
       };
       pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'connected') link.restarts = 0;
         // Whoever made the offer tries again over a fresh path (a relay, a new network).
         if (pc.connectionState === 'failed' && initiator) restartLink(id, link);
       };
