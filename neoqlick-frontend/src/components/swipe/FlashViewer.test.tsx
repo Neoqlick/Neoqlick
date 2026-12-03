@@ -189,4 +189,65 @@ describe('FlashViewer', () => {
     });
     expect(container.textContent).not.toContain('Swipe.flash.viewer.blockConfirm');
   });
+
+  it('Escape typed in a field or composed by an IME does not close the open panel', async () => {
+    openFlashMock.mockResolvedValueOnce({
+      status: 'showing',
+      opened: {
+        token: 'c'.repeat(43),
+        expiresIn: 60,
+        width: 800,
+        height: 1000,
+        once: false,
+        myReaction: null,
+      },
+    });
+    await act(async () => {
+      root.render(
+        <FlashViewer
+          locale="en"
+          flash={{
+            id: '11111111-1111-4111-8111-111111111111',
+            nickname: 'alex_90',
+            verified: false,
+            once: false,
+            seen: false,
+            fromMatch: true,
+            mine: false,
+          }}
+          matchId="22222222-2222-4222-8222-222222222222"
+          backHref="/en/deck"
+          fileBaseHref="/en/flash-file"
+        />,
+      );
+    });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    });
+    const blockToggle = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Swipe.flash.viewer.block',
+    )!;
+    await act(async () => {
+      blockToggle.click();
+    });
+    expect(container.textContent).toContain('Swipe.flash.viewer.blockConfirm');
+
+    const field = document.createElement('textarea');
+    container.appendChild(field);
+    await act(async () => {
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(container.textContent).toContain('Swipe.flash.viewer.blockConfirm');
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true }));
+    });
+    expect(container.textContent).toContain('Swipe.flash.viewer.blockConfirm');
+
+    // Outside a field it still closes the panel.
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(container.textContent).not.toContain('Swipe.flash.viewer.blockConfirm');
+  });
 });
