@@ -7,6 +7,11 @@
 export const ICE_DISCONNECTED_GRACE_MS = 4_000;
 /** Give up on an ICE restart that does not reach `connected` within this window. */
 export const ICE_RESTART_TIMEOUT_MS = 8_000;
+/**
+ * Extra wait for the side that does not restart: it learns of a resume one hop before the initiator
+ * does, so it waits a little longer than the initiator's window before moving on.
+ */
+export const ICE_RESTART_WAIT_MARGIN_MS = 2_000;
 /** At most one ICE restart per peer connection before moving on to the next person. */
 export const ICE_RESTART_MAX = 1;
 

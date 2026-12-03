@@ -18,7 +18,11 @@ import {
   type GroupMember,
   type GroupState,
 } from './GroupCall';
-import { decideIceRecovery, ICE_RESTART_TIMEOUT_MS } from './ice-recovery';
+import {
+  decideIceRecovery,
+  ICE_RESTART_TIMEOUT_MS,
+  ICE_RESTART_WAIT_MARGIN_MS,
+} from './ice-recovery';
 import { roomView, type RoomPhase } from './room-view';
 import { TranslatedText } from './TranslatedText';
 import { useChatTranslation } from './translate';
@@ -863,7 +867,7 @@ export function VideochatRoom({
       armIceGiveUp.current = () => {
         if (peer.current !== connection) return;
         if (callTimer.current) clearTimeout(callTimer.current);
-        callTimer.current = setTimeout(giveUp, ICE_RESTART_TIMEOUT_MS);
+        callTimer.current = setTimeout(giveUp, ICE_RESTART_TIMEOUT_MS + ICE_RESTART_WAIT_MARGIN_MS);
       };
       connection.onconnectionstatechange = () => {
         if (peer.current !== connection) return;
