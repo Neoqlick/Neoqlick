@@ -139,7 +139,8 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
       'Elige la foto',
       /Soy yo, soy mayor de 18 años/,
       21,
-      'Enviada. El equipo la mirará pronto',
+      // The page reloads at once with the status: the form (and its own "sent" line) is gone.
+      'El equipo está mirando tu foto de verificación',
       'Enviar la foto',
     );
     const adminContext = await browser.newContext({ baseURL: adminUrl() });
@@ -159,12 +160,12 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
 
     // Ben likes Ana's photo; then Ana likes his: a match.
     await ben.goto('/es/deck');
-    await expect(ben.getByAltText(`Foto de ${anaUser.nickname}`)).toBeVisible();
+    await expect(ben.getByAltText(`Foto 1 de ${anaUser.nickname}`)).toBeVisible();
     // Ana verified: her card shows the badge. Ben has not, and uploads all the same.
     await expect(ben.getByTitle('Perfil verificado por el equipo')).toBeVisible();
     await ben.getByRole('button', { name: 'Me gusta', exact: true }).click();
     await ana.goto('/es/deck');
-    await expect(ana.getByAltText(`Foto de ${benUser.nickname}`)).toBeVisible();
+    await expect(ana.getByAltText(`Foto 1 de ${benUser.nickname}`)).toBeVisible();
     await ana.getByRole('button', { name: 'Me gusta', exact: true }).click();
     await expect(ana.getByText(`¡Match con ${benUser.nickname}!`)).toBeVisible();
 
@@ -173,7 +174,8 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     await ana.getByPlaceholder('Escribe un mensaje…').fill('¡Hola, Ben!');
     await ana.getByRole('button', { name: 'Enviar' }).click();
     await ben.goto('/es/matches');
-    await ben.getByRole('link', { name: new RegExp(anaUser.nickname) }).click();
+    // The match's row; the member's profile link beside it starts with "Ver el perfil".
+    await ben.getByRole('link', { name: new RegExp(`^${anaUser.nickname}`) }).click();
     await expect(ben.getByText('¡Hola, Ben!')).toBeVisible({ timeout: 15_000 });
 
     // Ana's week: Ben saw and liked her photo, and they matched.
