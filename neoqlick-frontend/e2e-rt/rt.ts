@@ -202,6 +202,13 @@ export function closeBridges() {
 export type SocketBridge = {
   /** Kills the TCP connections to the API without a close frame, as a lost network would. */
   drop(): void;
+  /**
+   * How many sockets went through this bridge, and how many messages of a type the API sent over
+   * them. Playwright's own WebSocket mock replaces the page's `WebSocket`, so the probe's counts
+   * (`window.__rt.sockets`, `received`) do not see a bridged page.
+   */
+  opened(): number;
+  received(type: string): number;
 };
 
 /**
@@ -223,11 +230,14 @@ export async function bridgeSocket(
 ): Promise<SocketBridge> {
   const ip = options.ip ?? clientAddress();
   const mine = new Map<NodeWebSocket, () => void>();
+  let opened = 0;
+  const types: string[] = [];
   await context.routeWebSocket(options.match, (page) => {
     const upstream = new NodeWebSocket(options.target, {
       headers: { Origin: options.origin, 'X-Real-IP': ip, 'X-Forwarded-For': ip },
     });
     upstreams.add(upstream);
+    opened += 1;
     const waiting: (string | Buffer)[] = [];
     let ended = false;
     const forget = () => {
@@ -250,6 +260,14 @@ export async function bridgeSocket(
       for (const message of waiting.splice(0)) upstream.send(message);
     });
     upstream.on('message', (data, isBinary) => {
+      if (!isBinary) {
+        try {
+          const message = JSON.parse(data.toString()) as { type?: unknown };
+          if (typeof message.type === 'string') types.push(message.type);
+        } catch {
+          // Not JSON: not one of ours.
+        }
+      }
       page.send(isBinary ? (data as Buffer) : data.toString());
     });
     upstream.on('close', (code, reason) => end(code, reason.toString()));
@@ -266,6 +284,8 @@ export async function bridgeSocket(
     });
   });
   return {
+    opened: () => opened,
+    received: (type) => types.filter((wanted) => wanted === type).length,
     drop: () => {
       if (mine.size === 0) throw new Error('no socket went through this bridge: nothing to drop');
       for (const drop of Array.from(mine.values())) drop();
