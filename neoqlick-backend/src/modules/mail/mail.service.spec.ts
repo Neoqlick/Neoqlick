@@ -1,9 +1,15 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import { MailService, mailAddress, mailDomain } from './mail.service.js';
+
+// The real file system, with `rename` recorded: the outbox test checks the write-then-rename.
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>();
+  return { ...actual, rename: vi.fn(actual.rename) };
+});
 
 const { sendMail } = vi.hoisted(() => ({ sendMail: vi.fn(async (_options: unknown) => ({})) }));
 
@@ -59,7 +65,14 @@ describe('MailService', () => {
     const folder = await mkdtemp(join(tmpdir(), 'nq-outbox-'));
     try {
       const outbox = { ...config, mailOutboxDir: folder } as unknown as AppConfigService;
+      const renamed = vi.mocked(rename);
+      renamed.mockClear();
       await new MailService(outbox).send({ to: 'ada@example.com', subject: 'Hi', text: 'Body' });
+      // Written under another name first, then renamed into its final `.json` name.
+      expect(renamed).toHaveBeenCalledTimes(1);
+      const [from, to] = renamed.mock.calls[0]!.map(String);
+      expect(from).not.toBe(to);
+      expect(to.endsWith('.json')).toBe(true);
       const names = await readdir(folder);
       expect(names).toHaveLength(1);
       expect(names[0]).toMatch(/^\d+-[0-9a-f]{8}\.json$/);

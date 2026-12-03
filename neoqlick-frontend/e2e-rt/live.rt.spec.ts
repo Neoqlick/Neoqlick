@@ -72,7 +72,7 @@ async function swipePage(browser: Browser, base: string, account: Account): Prom
     permissions: ['camera', 'microphone'],
   });
   open.push(context);
-  await installProbe(context, { forceRelay: false });
+  await installProbe(context);
   await bridgeLiveSocket(context, API_URL, base);
   await signInWithToken(context, base, account.token);
   return context.newPage();
