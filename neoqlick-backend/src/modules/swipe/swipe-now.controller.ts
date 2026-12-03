@@ -27,7 +27,7 @@ import {
   type NowListView,
 } from './swipe-now.service.js';
 
-/** Now: 404 while Now is off for the caller, except stopping. */
+/** Now: availability in a city for 1 or 2 hours; stopping always works. */
 @ApiTags('swipe: now')
 @ApiBearerAuth()
 @Controller('swipe')
@@ -58,7 +58,7 @@ export class SwipeNowController {
     return this.now.start(user, body);
   }
 
-  /** Stops Now. It is never off: no gate of the switch and none of the entry. */
+  /** Stops Now. No entry gate: it works while suspended or on old terms. */
   @Delete('now')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })

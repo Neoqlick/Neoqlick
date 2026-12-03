@@ -288,7 +288,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /**
-   * The one way a Live ends (host, room, grace timeout, report, team, suspension, time limit, switch,
+   * The one way a Live ends (host, room, grace timeout, report, team, suspension, time limit,
    * sweep): writes the row if it is still LIVE and ALWAYS closes the room, whatever the write found
    * or did. Throws what the write throws, after closing: callers that nobody awaits use
    * `endStreamSafely`.
@@ -365,7 +365,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     return this.repository.blockedAmong(userId, ids);
   }
 
-  // ---- Standing, the switch and the sweep --------------------------------------------------------
+  // ---- Standing and the sweep ------------------------------------------------------------------
 
   private async onStanding(event: AdultStandingEvent): Promise<void> {
     try {
@@ -556,7 +556,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /**
-   * Host ends their own Live stream. Always reachable even if the LIVE switch is OFF. 404 when the
+   * Host ends their own Live stream, whatever their standing or terms. 404 when the
    * caller is not its host or it does not exist; 204 otherwise, also when it had ended already.
    */
   async endByHost(userId: string, id: string, now = new Date()): Promise<void> {
