@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
   Prisma,
-  Role,
   SwipeAvailability,
   SwipeProfile,
   SwipeReport,
@@ -113,8 +112,8 @@ export class SwipeNowRepository {
    */
   async lockOn(tx: Prisma.TransactionClient, userId: string): Promise<LockedOn | null> {
     const account = await tx.$queryRaw<
-      { role: Role }[]
-    >`SELECT role::text AS role FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
+      { id: string }[]
+    >`SELECT id FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
     if (account.length === 0) return null;
     const locked = await tx.$queryRaw<
       { user_id: string }[]
@@ -158,15 +157,13 @@ export class SwipeNowRepository {
   }
 
   /**
-   * The profile's own write. With a `guard` it runs in one transaction after the guard has taken
-   * the locks; without one (Now is off) it is the single update it was before Now existed.
+   * The profile's own write, in one transaction after `guard` has taken the locks.
    */
   updateProfile(
     userId: string,
     data: Prisma.SwipeProfileUncheckedUpdateInput,
-    guard?: (tx: Prisma.TransactionClient) => Promise<void>,
+    guard: (tx: Prisma.TransactionClient) => Promise<void>,
   ): Promise<SwipeProfile> {
-    if (!guard) return this.prisma.swipeProfile.update({ where: { userId }, data });
     return withDeadlockRetry(() =>
       this.prisma.$transaction(async (tx) => {
         await guard(tx);

@@ -261,7 +261,7 @@ export class SwipeNowService
     return toMine(result.availability);
   }
 
-  /** Stop never waits for a gate: it works whatever the stage, the terms or a suspension. */
+  /** Stop never waits for a gate: it works whatever the terms or a suspension. */
   stop(userId: string): Promise<void> {
     return this.repository.stop(userId);
   }
@@ -315,7 +315,7 @@ export class SwipeNowService
   }
 
   /**
-   * Records interest or pass on a Now card. Both availabilities must be live, in the same open city,
+   * Records interest or pass on a Now card. Both availabilities must be live, in the same listed city,
    * compatible both ways, unblocked, and not already matched. When both express interest, creates a
    * match with a 48-hour safety advice window (`safetyUntil`).
    */

@@ -5,7 +5,6 @@ import type { SwipeProfile } from '../../generated/prisma/client.js';
 import { swipeNoticeEmail } from './swipe-emails.js';
 import { FLASH_PUBLISHING, NOW_PUBLISHING, publishingProblem } from './swipe-flash.service.js';
 import type { AuthorState } from './swipe-flash.repository.js';
-import { REFUSED_PENDING_REASON } from './swipe-photo.rules.js';
 import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 
 const NOW = new Date('2026-12-01T12:00:00Z');
@@ -82,40 +81,8 @@ describe('publishingProblem: the rule is a parameter', () => {
   });
 });
 
-const refusedMail = (locale: 'en' | 'es') =>
-  swipeNoticeEmail('a@b.c', locale, 'photo-rejected', REFUSED_PENDING_REASON, 'u', 'u').text;
-
 describe('emails of Swipe for instant publishing', () => {
-  const NOTICES = ['photo-rejected', 'match', 'loved', 'unread'] as const;
-
-  it('the removed photo says it was removed, in English and Spanish, and never that it was reviewed first', () => {
-    const en = swipeNoticeEmail(
-      'a@b.c',
-      'en',
-      'photo-rejected',
-      'Not allowed',
-      'https://swipe.x',
-      'https://x',
-    );
-    const es = swipeNoticeEmail(
-      'a@b.c',
-      'es',
-      'photo-rejected',
-      'No permitido',
-      'https://swipe.x',
-      'https://x',
-    );
-    expect(en.text).toContain('We removed one of your photos');
-    expect(en.text).not.toMatch(/reviewed|didn't publish/i);
-    expect(es.text).toContain('Hemos retirado una de tus fotos');
-    expect(es.text).not.toMatch(/revisado|no la hemos publicado/i);
-  });
-
-  it("says the machine's own reason in the person's language", () => {
-    expect(refusedMail('en')).toContain(REFUSED_PENDING_REASON);
-    expect(refusedMail('es')).not.toContain(REFUSED_PENDING_REASON);
-    expect(refusedMail('es')).toContain('Esta imagen se retiró de Swipe');
-  });
+  const NOTICES = ['match', 'loved', 'unread'] as const;
 
   it('has no email for a photo going live and none that promises a review', () => {
     for (const locale of ['en', 'es'] as const) {
@@ -134,7 +101,13 @@ describe('emails of Swipe for instant publishing', () => {
       }
     }
     // The copy of a notice that no longer exists is gone: asking for it fails, it never sends a stale text.
-    for (const dead of ['photo-live', 'verification-approved', 'verification-rejected']) {
+    // A removed photo is a moderation notice now (DSA), never this email.
+    for (const dead of [
+      'photo-live',
+      'photo-rejected',
+      'verification-approved',
+      'verification-rejected',
+    ]) {
       expect(() => swipeNoticeEmail('a@b.c', 'en', dead as never, null, 'u', 'u')).toThrow(
         /reading/,
       );

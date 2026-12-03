@@ -257,8 +257,7 @@ export class SwipeController {
   }
 
   /**
-   * Publishes a Flash: `consent` and `ackScreenshots` are the two ticks ("true"); it
-   * answers 404 while Flash is off for the caller.
+   * Publishes a Flash: `consent` and `ackScreenshots` are the two ticks ("true").
    */
   @Post('flashes')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
@@ -275,7 +274,7 @@ export class SwipeController {
 
   /**
    * The circles: at most 30 Flashes the caller may open, matches first, never the
-   * file. 404 while Flash is off for the caller; 409 or 403 without the entry (the same as the deck).
+   * file. 409 or 403 without the entry (the same as the deck).
    */
   @Get('flashes')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
@@ -285,7 +284,7 @@ export class SwipeController {
 
   /**
    * My Flashes and their results. No entry gate: withdrawal and results
-   * work while Flash is off, while suspended and on old terms. Declared before the routes with an id.
+   * work while suspended and on old terms. Declared before the routes with an id.
    */
   @Get('flashes/mine')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
