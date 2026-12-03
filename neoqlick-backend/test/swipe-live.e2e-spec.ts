@@ -126,11 +126,6 @@ describe('Swipe Live broadcasts (e2e)', () => {
 
   beforeEach(async () => {
     vi.restoreAllMocks();
-    vi.spyOn(app.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue([
-      'flash',
-      'now',
-      'live',
-    ]);
     await prisma.swipeSocialSwitch.upsert({
       where: { feature: 'LIVE' },
       create: { feature: 'LIVE', stage: 'EVERYONE' },

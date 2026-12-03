@@ -40,11 +40,6 @@ export class AppConfigService {
     return this.get('SWIPE_SOCIAL_KILL') ?? [];
   }
 
-  /** Social features the owner confirmed for INVITED and EVERYONE (`SWIPE_SOCIAL_LAUNCH_OK`). */
-  get socialLaunchOk(): readonly SocialFeatureKey[] {
-    return this.get('SWIPE_SOCIAL_LAUNCH_OK') ?? [];
-  }
-
   get port(): number {
     return this.get('PORT');
   }

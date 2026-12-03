@@ -124,7 +124,6 @@ describe('Swipe Now: interest, simultaneous match, reports & admin moderation (e
     prisma = app.get(PrismaService);
     metricsRepo = app.get(SwipeSocialMetricsRepository);
 
-    vi.spyOn(app.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['flash', 'now']);
     vi.spyOn(app.get(MailService), 'send').mockResolvedValue(undefined);
     vi.spyOn(app.get(SwipePushService), 'notify').mockResolvedValue(undefined);
 
@@ -143,7 +142,6 @@ describe('Swipe Now: interest, simultaneous match, reports & admin moderation (e
   });
 
   afterEach(async () => {
-    vi.spyOn(app.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['flash', 'now']);
     vi.spyOn(app.get(MailService), 'send').mockResolvedValue(undefined);
     vi.spyOn(app.get(SwipePushService), 'notify').mockResolvedValue(undefined);
   });

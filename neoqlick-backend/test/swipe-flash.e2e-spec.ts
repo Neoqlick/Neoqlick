@@ -177,7 +177,6 @@ describe('Flash: publishing (e2e)', () => {
    */
   const arrange = () => {
     const config = app.get(AppConfigService);
-    vi.spyOn(config, 'socialLaunchOk', 'get').mockReturnValue(['flash']);
     vi.spyOn(config, 'disk', 'get').mockReturnValue({ lowBytes: 0, minBytes: 0 });
   };
 

@@ -3,7 +3,6 @@ import {
   SOCIAL_STAGES,
   higherStage,
   lowerStage,
-  needsLaunchOk,
   nowCityId,
   stageAllows,
   stageRank,
@@ -37,8 +36,8 @@ describe('stages', () => {
     }
   });
 
-  it('need the owner confirmation only from INVITED', () => {
-    expect(SOCIAL_STAGES.filter(needsLaunchOk)).toEqual(['INVITED', 'EVERYONE']);
+  it('has no launch confirmation: the admin switch is the only control', () => {
+    expect(SOCIAL_STAGES).toEqual(['OFF', 'TEAM', 'INVITED', 'EVERYONE']);
   });
 });
 

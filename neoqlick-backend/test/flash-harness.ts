@@ -101,7 +101,6 @@ export async function bootFlash() {
   /** The launch confirmed, a disk with room, and this run's own folder: again after a `restoreAllMocks`. */
   const arrange = () => {
     const config = app.get(AppConfigService);
-    vi.spyOn(config, 'socialLaunchOk', 'get').mockReturnValue(['flash']);
     vi.spyOn(config, 'disk', 'get').mockReturnValue({ lowBytes: 0, minBytes: 0 });
     vi.spyOn(config, 'swipeUploadsDir', 'get').mockReturnValue(uploads);
     vi.spyOn(shipped.get(AppConfigService), 'swipeUploadsDir', 'get').mockReturnValue(uploads);
