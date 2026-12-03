@@ -334,7 +334,7 @@ function budgetSetup(budget: number) {
       isTest: true,
       isProduction: false,
       liveRelayViewerBudget: budget,
-      turn: { urls: [], secret: undefined },
+      turn: { urls: [], secret: undefined, userKey: 'k' },
     } as unknown as AppConfigService,
     { record: vi.fn(async () => undefined) } as unknown as SwipeSocialMetricsService,
     { recordNotice: vi.fn(async () => undefined) } as unknown as SwipeNoticesService,
