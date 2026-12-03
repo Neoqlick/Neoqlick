@@ -66,10 +66,6 @@ jobs:
       # Dummy secrets: coturn and the API share the first; the second keys the opaque TURN usernames.
       TURN_SECRET: ci-turn-secret-0123456789abcdef
       TURN_USER_KEY: ci-turn-user-key-0123456789abcdef
-      # TODO(#94): set to "true" once PR #94 (the video chat asks for relay-only itself) is merged:
-      # the tests then stop forcing `iceTransportPolicy: 'relay'` in the page and assert that the
-      # product asks for it, so a regression back to 'all' fails.
-      E2E_RT_RELAY_ONLY: "false"
 
     steps:
       - uses: actions/checkout@v7

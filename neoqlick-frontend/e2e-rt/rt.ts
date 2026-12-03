@@ -11,7 +11,7 @@ import { API_URL } from '../e2e/helpers';
 type SocketMessage = { socket: number; type: string };
 type Probe = {
   pcs: RTCPeerConnection[];
-  /** `iceTransportPolicy` the product asked for, per peer connection, before any forcing. */
+  /** `iceTransportPolicy` the product asked for, per peer connection. */
   requested: Map<RTCPeerConnection, string>;
   sockets: WebSocket[];
   messages: SocketMessage[];
@@ -31,7 +31,7 @@ export type PeerSummary = {
   remoteType: string | null;
   /** `iceTransportPolicy` the product itself asked for (`all` when it set none). */
   requestedPolicy: string;
-  /** `iceTransportPolicy` the connection really runs with (forced to `relay` by the probe). */
+  /** `iceTransportPolicy` the connection really runs with. */
   policy: string;
   /** Video frames decoded from the partner (0 for a connection that only sends). */
   framesDecoded: number;
@@ -39,25 +39,19 @@ export type PeerSummary = {
 
 /**
  * Collects every peer connection and WebSocket of the page (and the `type` of every message a
- * socket receives). With `forceRelay` the peer connections are also built with
- * `iceTransportPolicy: 'relay'`, which the video chat does not ask for itself yet (Swipe Live
- * already does): the test then proves the media really crosses coturn. The policy the product
- * asked for is recorded before the forcing (`requestedPolicy`), so the tests can tell.
- *
- * TODO(#94): the video chat's relay-only policy is PR #94. Once it is merged, set
- * `E2E_RT_RELAY_ONLY=true` in realtime.yml (nothing is forced then and the tests assert that the
- * product asks for `relay` itself) and delete the forcing: left in, it would hide a regression
- * back to `'all'`.
+ * socket receives), and the `iceTransportPolicy` the product asked for. Nothing is changed: the
+ * product asks for `relay` itself (the video chat and Swipe Live), and the tests assert it, so a
+ * regression back to `'all'` fails.
  */
-export async function installProbe(context: BrowserContext, options: { forceRelay: boolean }) {
-  await context.addInitScript((forceRelay: boolean) => {
+export async function installProbe(context: BrowserContext) {
+  await context.addInitScript(() => {
     const probe: Probe = { pcs: [], requested: new Map(), sockets: [], messages: [] };
     window.__rt = probe;
 
     const NativePc = window.RTCPeerConnection;
     class ProbedPc extends NativePc {
       constructor(configuration?: RTCConfiguration) {
-        super(forceRelay ? { ...configuration, iceTransportPolicy: 'relay' } : configuration);
+        super(configuration);
         probe.pcs.push(this);
         probe.requested.set(this, configuration?.iceTransportPolicy ?? 'all');
       }
@@ -82,7 +76,7 @@ export async function installProbe(context: BrowserContext, options: { forceRela
       }
     }
     window.WebSocket = ProbedWs;
-  }, options.forceRelay);
+  });
 }
 
 /** State, selected candidate pair and decoded video frames of every peer connection still open. */
@@ -166,9 +160,6 @@ export async function onboardSwipe(request: APIRequestContext, token: string) {
   expect(entered.ok()).toBeTruthy();
 }
 
-/** `true` once PR #94 (the video chat asks for `relay` itself) is in: see `installProbe`. */
-export const RELAY_ONLY = process.env.E2E_RT_RELAY_ONLY === 'true';
-
 let addressCounter = Math.floor(Math.random() * 60_000) + 1;
 
 /**
@@ -251,8 +242,9 @@ export async function bridgeSocket(
       void page.close(sendable(code) ? { code, reason } : undefined);
     };
     mine.set(upstream, () => {
-      // No close frame reaches the API (the TCP connection is destroyed); the page's socket is
-      // then closed here, as the browser would notice a dead connection.
+      // No close frame reaches the API (the TCP connection is destroyed). Playwright's routed
+      // socket cannot report 1006 to the page, so the page sees a close with this code instead;
+      // the product treats every close the same way (`onclose` → lost), so the outcome matches.
       upstream.terminate();
       end(1006, 'network lost');
     });

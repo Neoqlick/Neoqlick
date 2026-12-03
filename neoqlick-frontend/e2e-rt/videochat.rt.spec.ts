@@ -7,7 +7,6 @@ import {
   runTag,
 } from '../e2e/helpers';
 import {
-  RELAY_ONLY,
   bridgeSocket,
   closeBridges,
   connectedPeers,
@@ -24,11 +23,8 @@ import {
  * The video chat with two real browsers, a fake camera and a real coturn: the media of a call must
  * cross the relay, and a call must outlive its WebSocket.
  *
- * The video chat does not set `iceTransportPolicy: 'relay'` itself yet, so the probe adds it to the
- * peer connections in the page (see `installProbe`): without it Chromium would connect host to host
- * on the runner and the test would prove nothing about TURN. TODO(#94): once PR #94 (relay-only)
- * is merged, realtime.yml sets E2E_RT_RELAY_ONLY=true, nothing is forced and the tests below
- * assert that the product asks for `relay` by itself.
+ * The video chat asks for `iceTransportPolicy: 'relay'` itself (decision 46), and the tests assert
+ * it: a call that went host to host would fail here.
  *
  * The page connects straight to the API (`ws://localhost:4000/v1/videochat/ws`, the build's
  * VIDEOCHAT_WS_URL) while production goes through `wss://<host>/ws` and Nginx; only the test of a
@@ -63,7 +59,7 @@ async function person(
     permissions: ['camera', 'microphone'],
   });
   open.push(context);
-  await installProbe(context, { forceRelay: !RELAY_ONLY });
+  await installProbe(context);
   const bridge = options.bridged
     ? await bridgeSocket(context, {
         match: /\/videochat\/ws/,
@@ -128,7 +124,7 @@ test('a 1:1 call connects through coturn and plays video on both sides', async (
       expect(peer?.localType).toBe('relay');
       expect(peer?.remoteType).toBe('relay');
       // With #94 in, the product itself asks for it (nothing forced by the probe).
-      if (RELAY_ONLY) expect(peer?.requestedPolicy).toBe('relay');
+      expect(peer?.requestedPolicy).toBe('relay');
       expect(peer?.policy).toBe('relay');
       // ... and video is really decoded, not only negotiated.
       await waitForFrames(page, 0);
@@ -185,7 +181,9 @@ async function resumesAfter(
       const frames = await framesDecoded(page);
       await waitForFrames(page, frames);
     }
+    // Neither side replaced its peer connection.
     expect(await ana.evaluate(() => window.__rt?.pcs.length ?? 0)).toBe(1);
+    expect(await ben.evaluate(() => window.__rt?.pcs.length ?? 0)).toBe(1);
   } finally {
     await leave();
     for (const user of users) await deleteNeoqlickUser(request, user);

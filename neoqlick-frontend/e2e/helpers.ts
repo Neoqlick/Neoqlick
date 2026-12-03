@@ -209,6 +209,8 @@ export async function mailTo(to: string, subject: RegExp): Promise<SentMail> {
   for (;;) {
     const names = existsSync(OUTBOX) ? readdirSync(OUTBOX).sort().reverse() : [];
     for (const name of names) {
+      // Only finished emails: a `.tmp` file is still being written and is renamed when whole.
+      if (!name.endsWith('.json')) continue;
       let mail: SentMail;
       try {
         mail = JSON.parse(readFileSync(join(OUTBOX, name), 'utf8')) as SentMail;
