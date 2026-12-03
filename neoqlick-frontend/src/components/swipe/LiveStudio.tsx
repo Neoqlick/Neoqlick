@@ -86,6 +86,10 @@ export function LiveStudio({
   const streamIdRef = useRef<string | null>(null);
   const camOffRef = useRef(false);
   const unmountedRef = useRef(false);
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   useScreenWakeLock(Boolean(stream && !ended));
 
@@ -107,18 +111,22 @@ export function LiveStudio({
     }
   }
 
-  // Acquire camera + mic preview on mount (once no existing stream blocks setup), and release on unmount.
+  // Release camera, peers and signaling socket only on real unmount (never on RSC/i18n re-renders).
   useEffect(() => {
     unmountedRef.current = false;
-    if (existing) {
-      return () => {
-        unmountedRef.current = true;
-      };
-    }
+    return () => {
+      unmountedRef.current = true;
+      stopMediaAndRoom();
+    };
+  }, []);
+
+  // Acquire camera + mic preview once no existing stream blocks setup.
+  useEffect(() => {
+    if (existing || mediaRef.current) return;
     const abort = new AbortController();
     async function initCamera() {
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        setError(t('errors.noCamera'));
+        setError(tRef.current('errors.noCamera'));
         return;
       }
       try {
@@ -126,7 +134,7 @@ export function LiveStudio({
           video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 1280 } },
           audio: true,
         });
-        if (abort.signal.aborted) {
+        if (abort.signal.aborted || unmountedRef.current) {
           for (const track of local.getTracks()) track.stop();
           return;
         }
@@ -134,27 +142,28 @@ export function LiveStudio({
         if (videoRef.current) videoRef.current.srcObject = local;
         setCameraReady(true);
       } catch {
-        if (!abort.signal.aborted) setError(t('errors.cameraDenied'));
+        if (!abort.signal.aborted && !unmountedRef.current) {
+          setError(tRef.current('errors.cameraDenied'));
+        }
       }
     }
     void initCamera();
     return () => {
-      unmountedRef.current = true;
       abort.abort();
-      stopMediaAndRoom();
     };
-  }, [existing, t]);
+  }, [existing]);
 
   // Re-attach video stream element when switching from setup layout to broadcast layout.
   useEffect(() => {
     if (videoRef.current && mediaRef.current) {
       videoRef.current.srcObject = mediaRef.current;
+      void videoRef.current.play?.().catch(() => undefined);
     }
   }, [stream]);
 
   async function createPeerForViewer(viewerId: string) {
-    const existing = peersRef.current.get(viewerId);
-    if (existing) existing.close();
+    const existingPeer = peersRef.current.get(viewerId);
+    if (existingPeer) existingPeer.close();
 
     const pc = new RTCPeerConnection({ iceServers: iceRef.current });
     peersRef.current.set(viewerId, pc);
@@ -162,7 +171,6 @@ export function LiveStudio({
     const local = mediaRef.current;
     if (local) {
       for (const track of local.getTracks()) pc.addTrack(track, local);
-      void capVideoBitrate(pc);
     }
 
     const iceState = { restarted: false };
@@ -214,6 +222,7 @@ export function LiveStudio({
     try {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
+      void capVideoBitrate(pc);
       if (wsRef.current?.readyState === WebSocket.OPEN && pc.localDescription) {
         wsRef.current.send(
           JSON.stringify({
