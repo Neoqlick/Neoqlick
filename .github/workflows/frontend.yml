@@ -241,13 +241,19 @@ jobs:
         working-directory: neoqlick-backend
         run: |
           pkill -f 'dist/main.js' || true
-          sleep 2
+          for _ in $(seq 1 30); do pgrep -f 'dist/main.js' > /dev/null || break; sleep 1; done
+          if pgrep -f 'dist/main.js' > /dev/null; then
+            echo "::error::The API did not stop within 30 seconds"
+            exit 1
+          fi
           source /tmp/nq-e2e/api-env.sh
           export ADMIN_TWO_FACTOR_REQUIRED=true
           nohup npm start >> /tmp/nq-e2e/api.log 2>&1 &
           curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://localhost:4000/v1/health
 
       - name: Browser tests with admin two-step verification
+        env:
+          E2E_ENABLE_ADMIN_2FA: '1'
         run: npm run test:e2e -- --grep @admin-2fa
 
       - name: Keep the reports and the servers' logs

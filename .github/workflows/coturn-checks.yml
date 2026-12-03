@@ -1,7 +1,7 @@
 name: coturn checks
 
-# What the release depends on but no app's CI exercises: the production Compose file and coturn's
-# configuration. coturn is started from the pinned image with the SAME deploy/coturn/turnserver.conf
+# What the release depends on but no app's CI exercises: coturn's configuration and firewall (the
+# production Compose file renders in deploy-checks.yml). coturn is started from the pinned image with the SAME deploy/coturn/turnserver.conf
 # that production mounts, so an option that coturn 4.19 doesn't know fails here, not on the server.
 on:
   pull_request:
@@ -43,20 +43,6 @@ jobs:
           # coturn's replies stop flowing, or if --remove leaves anything behind.
           docker run --rm --privileged -v "$PWD/deploy:/deploy:ro" ubuntu:24.04 \
             sh /deploy/tests/turn-firewall-in-container.sh
-
-      - name: The production Compose file renders
-        run: |
-          # Dummy values: only the structure is checked, never a real secret.
-          export SITE_URL=https://example.test SITES_SERVER_IP=192.0.2.10 TURN_SECRET=x TURN_USER_KEY=x \
-            POSTGRES_PASSWORD=x JWT_ACCESS_SECRET=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
-            SMTP_HOST=smtp.example.test UMAMI_DB_PASSWORD=x UMAMI_APP_SECRET=x
-          docker compose -f docker-compose.prod.yml config --quiet
-          # Compose must refuse to start the API without TURN_USER_KEY.
-          if env -u TURN_USER_KEY docker compose -f docker-compose.prod.yml config --quiet 2> missing.log; then
-            echo "::error::Compose accepted a missing TURN_USER_KEY"
-            exit 1
-          fi
-          grep -q TURN_USER_KEY missing.log
 
       - name: Start coturn with the shared configuration
         run: |

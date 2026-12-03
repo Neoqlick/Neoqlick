@@ -468,5 +468,5 @@ must print the commit). Nothing here is needed for the release itself.
    the Flash views, reactions and Now tables exist. The script check must be done **before** the first pull request that creates Swipe's
    Flash tables is merged.
 
-No environment variable controls Swipe's Flash, Now or Live: the admin switch is the only control.
+No environment variable or switch controls Flash, Now or Live: they are always on.
 Nothing needs adding for an ordinary deploy.

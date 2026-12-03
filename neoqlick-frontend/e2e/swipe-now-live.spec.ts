@@ -31,18 +31,26 @@ test('Swipe Now and Live routes load for an entered member without requesting ge
 
     // Verify neither Now nor Live ever invokes browser geolocation.
     await page.addInitScript(() => {
+      const calls: string[] = [];
+      (window as unknown as { __geoCalls: string[] }).__geoCalls = calls;
       Object.defineProperty(navigator, 'geolocation', {
         value: {
           getCurrentPosition: () => {
-            throw new Error('Unexpected geolocation call');
+            calls.push('getCurrentPosition');
           },
           watchPosition: () => {
-            throw new Error('Unexpected geolocation call');
+            calls.push('watchPosition');
+            return 0;
           },
+          clearWatch: () => {},
         },
         configurable: true,
       });
     });
+
+    // Each navigation runs the init script again, so every page is checked right after it loads.
+    const geoCalls = () =>
+      page.evaluate(() => (window as unknown as { __geoCalls: string[] }).__geoCalls);
 
     await signIn(page, user, '/es/swipe/deck');
     await expect(page).toHaveURL(`${base}/es/deck`);
@@ -56,16 +64,19 @@ test('Swipe Now and Live routes load for an entered member without requesting ge
     const nowResponse = await page.goto('/es/now');
     expect(nowResponse?.status()).toBe(200);
     await expect(page.locator('h1')).toBeVisible();
+    expect(await geoCalls()).toEqual([]);
 
     // Live directory + Go Live studio.
     const liveResponse = await page.goto('/es/live');
     expect(liveResponse?.status()).toBe(200);
     await expect(page.locator('h1')).toBeVisible();
     await expect(page.locator('a[href$="/live/go"]').first()).toBeVisible();
+    expect(await geoCalls()).toEqual([]);
 
     const goResponse = await page.goto('/es/live/go');
     expect(goResponse?.status()).toBe(200);
     await expect(page.locator('h1')).toBeVisible();
+    expect(await geoCalls()).toEqual([]);
   } finally {
     await Promise.all(open.splice(0).map((context) => context.close()));
     await deleteNeoqlickUser(request, user);

@@ -29,9 +29,18 @@ describe('the video chat room before the camera', () => {
     expect(always).toMatch(
       /\.room\.roomStart\s*{[^}]*grid-template-areas:\s*'stage' 'notice' 'invite';/,
     );
-    expect(always).toMatch(
-      /\.roomStart \.notice,\s*\.roomStart \.noticeError\s*{[^}]*grid-area: notice/,
-    );
+    expect(always).toMatch(/\.roomStart \.noticeBox\s*{[^}]*grid-area: notice/);
     expect(always).toMatch(/\.roomStart \.stage\s*{[^}]*grid-area: stage/);
+  });
+
+  it('places ONE wrapper in the notice cell, so several notices stack instead of overlapping', () => {
+    // A single notice class in the cell would put every notice and the retry buttons in the same cell.
+    expect(always).not.toMatch(/\.roomStart \.notice(Error)?\s*[,{][^}]*grid-area/);
+    expect(always).toMatch(/\.noticeBox\s*{[^}]*display: grid/);
+  });
+
+  it('wraps the notices in that box in the component', () => {
+    const tsx = readFileSync('src/components/videochat/VideochatRoom.tsx', 'utf8');
+    expect(tsx).toMatch(/<div className={styles\.noticeBox}>/);
   });
 });

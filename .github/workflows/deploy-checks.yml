@@ -33,22 +33,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Dummy values only: the template's own variables plus the ones the compose file requires.
+      # Dummy values only. Every `${VAR:?` of the production compose file gets one, found by scanning
+      # the file, so a variable added later never breaks this step.
       - name: Production compose renders
         run: |
           cp deploy/.env.example "$RUNNER_TEMP/ci.env"
-          cat >> "$RUNNER_TEMP/ci.env" <<'EOF'
-          POSTGRES_PASSWORD=ci-dummy
-          SITE_URL=https://neoqlick.com
-          JWT_ACCESS_SECRET=ci-dummy-secret-0123456789abcdef0123456789abcdef0123456789abcdef
-          SMTP_HOST=smtp.example.test
-          SITES_SERVER_IP=203.0.113.10
-          TURN_SECRET=ci-dummy
-          UMAMI_DB_PASSWORD=ci-dummy
-          UMAMI_APP_SECRET=ci-dummy
-          EOF
+          grep -o '[$]{[A-Z_0-9]*:?' docker-compose.prod.yml | sed 's/^[$]{//; s/:?$//' | sort -u |
+            while read -r v; do
+              printf '%s=ci-dummy-0123456789abcdef0123456789abcdef0123456789abcdef\n' "$v" >> "$RUNNER_TEMP/ci.env"
+            done
+          grep -c '^TURN_USER_KEY=' "$RUNNER_TEMP/ci.env"
           docker compose --env-file "$RUNNER_TEMP/ci.env" -f docker-compose.prod.yml config -q
           docker compose -f docker-compose.yml config -q
+          # Compose must refuse to start without a required variable (TURN_USER_KEY guards the API).
+          grep -v '^TURN_USER_KEY=' "$RUNNER_TEMP/ci.env" > "$RUNNER_TEMP/missing.env"
+          if docker compose --env-file "$RUNNER_TEMP/missing.env" -f docker-compose.prod.yml config -q 2> "$RUNNER_TEMP/missing.log"; then
+            echo "::error::Compose accepted a missing TURN_USER_KEY"
+            exit 1
+          fi
+          grep -q TURN_USER_KEY "$RUNNER_TEMP/missing.log"
 
       - name: Shellcheck the deploy scripts
         run: |
