@@ -7,7 +7,8 @@ export interface IceServer {
 }
 
 /**
- * A TURN credential expires 24 hours after the next UTC midnight: 24 to 48 hours of life (a call is never renewed mid-call, so it must outlast any call), and the
+ * A TURN credential expires 24 hours after the next UTC midnight: 24 to 48 hours of life (a call is
+ * never renewed mid-call, so it must outlast any call), and the
  * same expiry for every ticket of a person on one UTC day, so the whole username (which coturn's
  * `user-quota` counts) is stable for the day.
  */
@@ -31,7 +32,8 @@ export function turnUserTag(userKey: string, userId: string, now: number): strin
 
 /**
  * STUN as configured; TURN with time-limited credentials (coturn's `use-auth-secret`): the
- * username is `<expiry>:<opaque tag>` (stable for the person's UTC day; no account id reaches coturn's logs) and the password its
+ * username is `<expiry>:<opaque tag>` (stable for the person's UTC day; no account id reaches
+ * coturn's logs) and the password its
  * HMAC-SHA1 with the shared secret. Shared by the web apps that make calls (the video chat).
  */
 export function iceServersFor(

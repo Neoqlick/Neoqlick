@@ -66,8 +66,12 @@ export function useLocalMediaRecovery(options: {
       const track = await reacquireTrack(kind, dead.getSettings?.().deviceId);
       // Still the same screen, the same stream and still mounted? Otherwise the new track has no
       // owner: stop it, so the camera light does not stay on.
+      // A camera switch that started meanwhile owns the stream now: the switch puts its own track.
       const applies = () =>
-        mounted.current && latest.current.active && latest.current.stream() === stream;
+        mounted.current &&
+        latest.current.active &&
+        !latest.current.hold?.() &&
+        latest.current.stream() === stream;
       if (!applies()) {
         track?.stop();
         return;

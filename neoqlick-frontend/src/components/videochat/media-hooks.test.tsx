@@ -192,6 +192,29 @@ describe('only one hook owns the recovery of a track', () => {
 });
 
 describe('a device swap in progress', () => {
+  it('a swap that starts while a recovery waits for the camera takes over: the recovered track is stopped', async () => {
+    const stream = makeStream();
+    const dead = stream.tracks[0]!;
+    let swapping = false;
+    let release: (() => void) | undefined;
+    gum().mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => {
+            const made = makeStream();
+            opened.push(made);
+            resolve(made);
+          };
+        }),
+    );
+    await render({ stream, call: true, group: false, hold: () => swapping });
+    await act(async () => dead.end());
+    swapping = true;
+    await act(async () => release?.());
+    expect(opened[0]!.tracks[0]!.stop).toHaveBeenCalled();
+    expect(stream.tracks.includes(opened[0]!.tracks[0]!)).toBe(false);
+  });
+
   it('holds the recovery: the room stops the old track before the new one is open', async () => {
     const stream = makeStream();
     let swapping = true;
