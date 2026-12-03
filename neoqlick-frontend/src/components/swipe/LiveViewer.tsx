@@ -71,6 +71,14 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectAttemptsRef = useRef(0);
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+  const ticketActionRef = useRef(ticketAction);
+  useEffect(() => {
+    ticketActionRef.current = ticketAction;
+  }, [ticketAction]);
 
   useScreenWakeLock(status === 'live' || status === 'connecting' || status === 'reconnecting');
 
@@ -96,7 +104,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
     async function join() {
       let ticketRes: Awaited<ReturnType<typeof ticketAction>>;
       try {
-        ticketRes = await ticketAction(stream.id);
+        ticketRes = await ticketActionRef.current(stream.id);
       } catch {
         queueRetry();
         return;
@@ -111,6 +119,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
       const pc = new RTCPeerConnection({ iceServers: ticketRes.ticket.iceServers });
       pcRef.current = pc;
       const pendingIce: RTCIceCandidateInit[] = [];
+      const fallbackStream = typeof MediaStream !== 'undefined' ? new MediaStream() : null;
       const closed = new AbortController();
 
       function closeRoom(next: 'ended' | 'kicked' | 'full') {
@@ -151,9 +160,18 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
       }
 
       pc.ontrack = (event) => {
-        const remoteStream = event.streams[0];
+        let remoteStream = event.streams[0] ?? null;
+        if (!remoteStream && fallbackStream) {
+          if (event.track && !fallbackStream.getTracks().includes(event.track)) {
+            fallbackStream.addTrack(event.track);
+          }
+          remoteStream = fallbackStream;
+        }
         if (remoteStream && videoRef.current) {
-          videoRef.current.srcObject = remoteStream;
+          if (videoRef.current.srcObject !== remoteStream) {
+            videoRef.current.srcObject = remoteStream;
+          }
+          void videoRef.current.play?.().catch(() => undefined);
           reconnectAttemptsRef.current = 0;
           setError(null);
           setStatus('live');
@@ -252,13 +270,14 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
         } else if (msg.type === 'error') {
           if (msg.code === 'ROOM_FULL') closeRoom('full');
           else if (msg.code === 'KICKED') closeRoom('kicked');
-          else if (msg.code === 'CONTACT_BLOCKED') setError(t('errors.contactBlocked'));
-          else if (msg.code === 'RATE_LIMIT') setError(t('errors.rateLimit'));
+          else if (msg.code === 'CONTACT_BLOCKED') setError(tRef.current('errors.contactBlocked'));
+          else if (msg.code === 'RATE_LIMIT') setError(tRef.current('errors.rateLimit'));
         }
       };
 
       ws.onerror = () => {
-        if (!abort.signal.aborted && !closed.signal.aborted) setError(t('errors.generic'));
+        if (!abort.signal.aborted && !closed.signal.aborted)
+          setError(tRef.current('errors.generic'));
       };
 
       ws.onclose = (event) => {
@@ -283,7 +302,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
       wsRef.current?.close();
       wsRef.current = null;
     };
-  }, [stream.id, ticketAction, t]);
+  }, [stream.id]);
 
   function handleSendComment(event: React.FormEvent) {
     event.preventDefault();
