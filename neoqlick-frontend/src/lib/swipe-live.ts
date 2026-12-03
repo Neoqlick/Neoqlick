@@ -47,6 +47,54 @@ export async function capVideoBitrate(
   }
 }
 
+/** A peer that has not reached `connected` this long after its offer is rebuilt (host side). */
+export const LIVE_PEER_CONNECT_TIMEOUT_MS = 15_000;
+/** A `disconnected` peer gets this long to heal by itself before one ICE restart (host side). */
+export const LIVE_DISCONNECT_GRACE_MS = 5_000;
+/** A peer younger than this is kept when the server repeats a viewer (ready, then the replay). */
+export const LIVE_PEER_FRESH_MS = 3_000;
+/** Rebuilds of one viewer's peer before the host leaves it to the viewer's own reconnect. */
+export const LIVE_PEER_REBUILD_MAX = 3;
+/** A Live can be reported this long after it ended or the viewer was removed. */
+export const LIVE_REPORT_WINDOW_MS = 30 * 60 * 1000;
+
+/**
+ * The peer connection settings for a Live ticket. Live media is relay-only (neither side learns
+ * the other's IP): the API says so with `iceTransportPolicy`; an API that does not say it yet
+ * gets `relay` as soon as the ticket carries a TURN entry with credentials, `all` otherwise
+ * (development and tests without a TURN server).
+ */
+export function liveRtcConfig(ticket: {
+  iceServers: Array<{ urls: string[] | string; username?: string; credential?: string }>;
+  iceTransportPolicy?: 'relay' | 'all';
+}): RTCConfiguration {
+  if (ticket.iceTransportPolicy === 'relay' || ticket.iceTransportPolicy === 'all') {
+    return { iceServers: ticket.iceServers, iceTransportPolicy: ticket.iceTransportPolicy };
+  }
+  const hasTurn = ticket.iceServers.some((server) => {
+    const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
+    return (
+      Boolean(server.username && server.credential) && urls.some((url) => /^turns?:/i.test(url))
+    );
+  });
+  return { iceServers: ticket.iceServers, iceTransportPolicy: hasTurn ? 'relay' : 'all' };
+}
+
+/**
+ * Whether the host keeps a viewer's peer when the server says that viewer is (still) there:
+ * connected, or negotiating with a settled signaling state. A peer stuck waiting for an answer
+ * (the answer may have been lost while the host socket was down), failed or closed is rebuilt.
+ */
+export function shouldKeepLivePeer(
+  pc: Pick<RTCPeerConnection, 'connectionState' | 'signalingState'>,
+): boolean {
+  if (pc.connectionState === 'connected') return true;
+  if (pc.connectionState === 'connecting' || pc.connectionState === 'new') {
+    return pc.signalingState === 'stable';
+  }
+  return false;
+}
+
 /** Resolves the Swipe Live WebSocket URL for the current browser origin. */
 export function swipeLiveWsUrl(override?: string | null): string {
   if (override) return override;
