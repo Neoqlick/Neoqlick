@@ -80,6 +80,8 @@ const PEAK_EVERY_MS = 5 * 60_000;
 const NONCES_KEPT = 3;
 /** Close code of a deploy: the client waits a few seconds and comes back. */
 export const SERVICE_RESTART_CODE = 1012;
+/** How long a socket may take to answer the 1012 close before it is terminated. */
+export const SHUTDOWN_CLOSE_MS = 5000;
 
 /** A call that was running when the API restarted: the first of its two people to return. */
 interface Restoring {
@@ -281,7 +283,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     ];
   }
 
-  onModuleDestroy(): void {
+  async onModuleDestroy(): Promise<void> {
     this.shuttingDown = true;
     this.server?.off('upgrade', this.onUpgrade);
     if (this.heartbeat) clearInterval(this.heartbeat);
@@ -297,11 +299,20 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.restoring.clear();
     // A deploy: every socket hears 1012 (the clients come back after a few seconds, and a call
     // is taken back with its resume token) instead of an abnormal close.
+    const closing: Connection[] = [];
     for (const connection of this.connections.values()) {
       if (connection.resume.timer) clearInterval(connection.resume.timer);
       if (connection.detached) continue;
       connection.socket.close(SERVICE_RESTART_CODE, 'Service restart');
+      closing.push(connection);
     }
+    // `ws` waits up to 30 s for the close handshake, longer than the grace before SIGKILL: a
+    // client that never answers is cut off after a few seconds, before the server closes.
+    const open = () => closing.filter((c) => c.socket.readyState !== WebSocket.CLOSED);
+    for (let waited = 0; open().length > 0 && waited < SHUTDOWN_CLOSE_MS; waited += 100) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    for (const connection of open()) connection.socket.terminate();
     this.wss.close();
   }
 
@@ -551,7 +562,9 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       message.type === 'next' ||
       message.type === 'leave' ||
       message.type === 'call' ||
-      message.type === 'group-invite'
+      message.type === 'group-invite' ||
+      message.type === 'answer' ||
+      message.type === 'group-answer'
     ) {
       this.dropGhost(me.userId);
       this.dropRestoring(connection);
@@ -1924,6 +1937,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const gone = () => this.send(connection, { type: 'resume-gone' });
     const now = Date.now();
     if (now - this.bootedAt >= DETACH_MS || claim.p === '') return gone();
+    // Only a call that was alive at the restart: the token was issued before this process booted.
+    if (claim.e - RESUME_TOKEN_TTL_MS >= this.bootedAt) return gone();
     const me = connection.participant as Participant;
     const slot = this.restoring.get(claim.c);
     if (!slot || slot.claim.m === claim.m) {
@@ -1975,6 +1990,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       });
       this.startReissue(side);
     }
+    // The one who came back first was told `partner-reconnecting`: now the partner is back.
+    this.send(other, { type: 'partner-back' });
   }
 
   private expireRestoring(callId: string): void {

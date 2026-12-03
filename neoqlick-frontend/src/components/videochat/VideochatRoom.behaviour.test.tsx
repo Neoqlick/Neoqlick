@@ -2169,6 +2169,82 @@ describe('a lost socket keeps the call, and a deploy (1012) has its own retry sc
     expect(likeDisabled()).toBe(false);
   });
 
+  it('after an API restart the first one back is told reconnecting, then resumed clears the wait', async () => {
+    await inCall();
+    await says(0, { type: 'partner-reconnecting' });
+    expect(likeDisabled()).toBe(true);
+    // The server pairs them again and sends only `resumed` (no `partner-back`).
+    await says(0, { type: 'resumed', ref: REF, resume: 'tok2' });
+    expect(text()).not.toContain('partnerReconnecting');
+    expect(likeDisabled()).toBe(false);
+  });
+
+  it('Block and Report stay available while the partner is away; Like waits; our own socket down blocks them', async () => {
+    await inCall();
+    await says(0, { type: 'partner-reconnecting' });
+    expect(likeDisabled()).toBe(true);
+    expect((button('block') as HTMLButtonElement).disabled).toBe(false);
+    expect((button('report') as HTMLButtonElement).disabled).toBe(false);
+    await says(0, { type: 'partner-back' });
+    await drop(0);
+    expect((button('block') as HTMLButtonElement).disabled).toBe(true);
+    expect((button('report') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('the initiator whose media fails while the partner is away waits, and restarts ICE when they are back', async () => {
+    await inCall(true);
+    await says(0, { type: 'partner-reconnecting' });
+    await act(async () => {
+      pcs[0]!.connectionState = 'failed';
+      pcs[0]!.onconnectionstatechange?.();
+    });
+    await advance(20_000);
+    expect(pcs[0]!.restarts).toBe(0);
+    expect(pcs[0]!.closed).toBe(false);
+    expect(text()).not.toContain('callFailed');
+    const types = () =>
+      FakeSocket.instances.flatMap((socket) =>
+        socket.sent.map((line) => (JSON.parse(line) as { type: string }).type),
+      );
+    expect(types()).not.toContain('next');
+    await says(0, { type: 'partner-back' });
+    expect(pcs[0]!.restarts).toBe(1);
+  });
+
+  it('the non-initiator does not give up while the partner is away, and never restarts ICE when they are back', async () => {
+    await inCall(false);
+    await says(0, { type: 'partner-reconnecting' });
+    await act(async () => {
+      pcs[0]!.connectionState = 'failed';
+      pcs[0]!.onconnectionstatechange?.();
+    });
+    await advance(20_000);
+    expect(pcs[0]!.closed).toBe(false);
+    expect(text()).not.toContain('callFailed');
+    const sent = () => FakeSocket.instances.flatMap((socket) => socket.sent);
+    expect(sent().some((line) => (JSON.parse(line) as { type: string }).type === 'next')).toBe(
+      false,
+    );
+    await says(0, { type: 'partner-back' });
+    expect(pcs[0]!.restarts).toBe(0);
+    expect(sent().some((line) => line.includes('"sdp"'))).toBe(false);
+  });
+
+  it('the non-initiator whose own socket was down does not restart ICE on resumed', async () => {
+    await inCall(false);
+    await drop(0);
+    await act(async () => {
+      pcs[0]!.connectionState = 'failed';
+      pcs[0]!.onconnectionstatechange?.();
+    });
+    // Long enough for the media timeout to fire while the socket is down.
+    await advance(20_000);
+    await says(1, { type: 'ready', refs: true });
+    await says(1, { type: 'resumed', ref: REF, resume: 'tok2' });
+    expect(pcs[0]!.restarts).toBe(0);
+    expect(sentOn(1).filter((message) => message.data?.sdp)).toHaveLength(0);
+  });
+
   it('after a deploy (1012) the first retry waits 3 to 8 seconds, not the usual second', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0);
     await inCall();

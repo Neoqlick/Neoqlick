@@ -367,7 +367,13 @@ export function VideochatRoom({
   /** Chat, report, block and like wait for `resumed` (shown disabled). */
   const [held, setHeld] = useState(false);
   /** The partner's socket closed: their call is kept for 30 seconds, and nothing reaches them. */
-  const [partnerAway, setPartnerAway] = useState(false);
+  const [partnerAway, setPartnerAwayState] = useState(false);
+  /** The same, readable inside the peer's timers. */
+  const partnerAwayRef = useRef(false);
+  const setPartnerAway = useCallback((value: boolean) => {
+    partnerAwayRef.current = value;
+    setPartnerAwayState(value);
+  }, []);
   const hold = useCallback((value: boolean) => {
     kept.current = value;
     setHeld(value);
@@ -581,7 +587,7 @@ export function VideochatRoom({
       peer.current = null;
     }
     if (remoteVideo.current) remoteVideo.current.srcObject = null;
-  }, []);
+  }, [setPartnerAway]);
 
   /** Turns the camera and microphone off and forgets them: the room goes back to its start panel. */
   const releaseMedia = useCallback(() => {
@@ -775,6 +781,13 @@ export function VideochatRoom({
     send(withRef({ type: 'next' }, callRef.current));
   }, [closePeer, leaveSaving, send]);
 
+  /** Media that failed while nothing could be negotiated: only the one who made the offer retries. */
+  const retryIceIfPending = useCallback(() => {
+    if (!iceRestartPending.current) return;
+    iceRestartPending.current = false;
+    if (peerInitiator.current) restartIceNow.current?.();
+  }, []);
+
   const startPeer = useCallback(
     async (initiator: boolean) => {
       closePeer();
@@ -797,9 +810,10 @@ export function VideochatRoom({
       // No direct path and no relay, or nothing after a while: on to the next person.
       const giveUp = () => {
         if (peer.current !== connection) return;
-        // No signaling to renegotiate over: the call is kept, and the initiator tries ICE again
-        // as soon as the call is taken back (`resumed`). If it never is, the server ends it.
-        if (kept.current) {
+        // No signaling to renegotiate over (our socket is down, or the partner's): the call is
+        // kept, and the initiator tries ICE again as soon as the call is back (`resumed` or
+        // `partner-back`). If it never is, the server's 30 seconds end it.
+        if (kept.current || partnerAwayRef.current) {
           iceRestartPending.current = true;
           return;
         }
@@ -808,7 +822,7 @@ export function VideochatRoom({
       };
       const attemptIceRestart = async () => {
         if (peer.current !== connection) return;
-        if (kept.current && initiator) {
+        if ((kept.current || partnerAwayRef.current) && initiator) {
           iceRestartPending.current = true;
           return;
         }
@@ -1075,11 +1089,10 @@ export function VideochatRoom({
             seenRefs.current.add(message.ref);
           }
           setNotice(null);
-          // Media that failed while nothing could be negotiated: the one who made the offer retries.
-          if (iceRestartPending.current) {
-            iceRestartPending.current = false;
-            restartIceNow.current?.();
-          }
+          // The server pairs us again: whoever we waited for is back (a `partner-reconnecting`
+          // sent right after this still wins).
+          setPartnerAway(false);
+          retryIceIfPending();
           return;
         case 'resume-gone':
           // Nothing to take back: the call is over, as if the partner had left.
@@ -1104,6 +1117,7 @@ export function VideochatRoom({
         case 'partner-back':
           setNotice((current) => (current?.key === 'partnerReconnecting' ? null : current));
           setPartnerAway(false);
+          retryIceIfPending();
           return;
         case 'group-reconnecting':
         case 'group-back':
@@ -1405,6 +1419,8 @@ export function VideochatRoom({
       showInvite,
       shutdown,
       startPeer,
+      retryIceIfPending,
+      setPartnerAway,
       t,
     ],
   );
@@ -2188,7 +2204,11 @@ export function VideochatRoom({
   };
 
   const inRoom = online || phase === 'stopped';
-  /** Chat, Like, Block and Report wait: our socket or the partner's is down and the call is kept. */
+  /**
+   * Chat and Like wait while our socket or the partner's is down and the call is kept. Block and
+   * Report wait only for our own socket: the server handles them against the kept call, so a
+   * partner who drops and returns never keeps the other from reporting.
+   */
   const waitingOnCall = held || partnerAway;
   const { live } = roomView(phase, hasCamera);
   // The controls and the chat appear with the camera: focus goes to the stage, so the next Tab
@@ -2645,7 +2665,7 @@ export function VideochatRoom({
               type="button"
               className={styles.danger}
               onClick={blockPressed}
-              disabled={!hadPartner || !inRoom || waitingOnCall}
+              disabled={!hadPartner || !inRoom || held}
             >
               {t('block')}
             </button>
@@ -2660,7 +2680,7 @@ export function VideochatRoom({
                 reportPending.current = false;
                 reportDialog.current?.showModal();
               }}
-              disabled={!hadPartner || !inRoom || waitingOnCall}
+              disabled={!hadPartner || !inRoom || held}
             >
               {t('report')}
             </button>
