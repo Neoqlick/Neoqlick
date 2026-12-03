@@ -4,6 +4,7 @@ import styles from '@/components/app/app.module.css';
 import { AdultVerificationQueue } from '@/components/adult/AdultVerificationQueue';
 import { AlsoReported } from '@/components/adult/AlsoReported';
 import { ReviewSuspensions } from '@/components/adult/ReviewSuspensions';
+import { AdminLoadError } from '@/components/app/AdminLoadError';
 import { PageHeader } from '@/components/app/PageHeader';
 import { Tabs } from '@/components/ui/Tabs';
 import { Stat, StatGrid } from '@/components/ui/Stat';
@@ -19,6 +20,7 @@ import {
   SWIPE_SUSPENSIONS,
 } from '@/lib/api/swipe';
 import { getAdminSocialHealth } from '@/lib/api/swipe-social';
+import { loadAdmin } from '@/lib/admin-load';
 import { firstParam, formatDateTime } from '@/lib/format';
 import {
   liftAction,
@@ -78,10 +80,11 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
   const rawBucket = firstParam(query.bucket);
   const bucket: 'new' | 'hidden' | 'held' =
     rawBucket === 'new' || rawBucket === 'held' ? rawBucket : 'hidden';
-  const [overview, socialHealth] = await Promise.all([
+  const [overview, healthLoaded] = await Promise.all([
     getAdminSwipeOverview(),
-    getAdminSocialHealth().catch(() => null),
+    loadAdmin(locale, getAdminSocialHealth()),
   ]);
+  const socialHealth = healthLoaded.ok ? healthLoaded.data : null;
   const img = (kind: 'photo' | 'verification', id: string) =>
     `/${locale}/admin/swipe/img/${kind}/${id}`;
   const durations = [
@@ -109,6 +112,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
         ))}
       </StatGrid>
 
+      {!healthLoaded.ok ? <AdminLoadError href="/admin/swipe" /> : null}
       <AdminSocialHealthBanner
         health={socialHealth}
         title={t('social.healthTitle')}
@@ -188,11 +192,16 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                   {report.nowSnapshot ? (
                     <>
                       {' '}
-                      · Now <code>{report.nowSnapshot.cityId}</code> ({report.nowSnapshot.intention}
-                      )
+                      · {t('snapshotNow')} <code>{report.nowSnapshot.cityId}</code> (
+                      {report.nowSnapshot.intention})
                     </>
                   ) : null}
-                  {report.liveSnapshot ? <> · Live ({report.liveSnapshot.audience})</> : null}
+                  {report.liveSnapshot ? (
+                    <>
+                      {' '}
+                      · {t('snapshotLive')} ({report.liveSnapshot.audience})
+                    </>
+                  ) : null}
                 </p>
                 <p>
                   {t('reported')}:{' '}
@@ -218,13 +227,13 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                 {report.details ? <p className={styles.prewrap}>{report.details}</p> : null}
                 {report.nowSnapshot?.line ? (
                   <p className={styles.prewrap}>
-                    <strong>Now:</strong> {report.nowSnapshot.line}
+                    <strong>{t('snapshotNow')}:</strong> {report.nowSnapshot.line}
                   </p>
                 ) : null}
                 {report.liveSnapshot ? (
                   <div>
                     <p className={styles.prewrap}>
-                      <strong>Live:</strong> {report.liveSnapshot.title}
+                      <strong>{t('snapshotLive')}:</strong> {report.liveSnapshot.title}
                     </p>
                     {report.liveSnapshot.transcript.length > 0 ? (
                       <ol className={swipe.transcript}>
@@ -308,6 +317,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                           variant="outline"
                           name="decision"
                           value="authorities"
+                          confirm={t('confirm.authorities')}
                         >
                           {t('reports.authorities')}
                         </SubmitButton>
@@ -371,6 +381,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                       name="decision"
                       value="remove"
                       disabled={!request.photo && !request.flash}
+                      confirm={t('confirm.removeTakedown')}
                     >
                       {t('takedowns.remove')}
                     </SubmitButton>

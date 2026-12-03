@@ -19,6 +19,8 @@ type SubmitButtonProps = {
   shortcut?: string;
   /** Analytics: a click counts as this event (Umami's `data-umami-event`). */
   trackEvent?: string;
+  /** An irreversible action: the browser asks this question first and a "no" sends nothing. */
+  confirm?: string;
 };
 
 /** Submit button that disables itself and shows `pendingLabel` while its <form> is submitting. */
@@ -34,11 +36,15 @@ export function SubmitButton({
   disabled,
   shortcut,
   trackEvent,
+  confirm,
 }: SubmitButtonProps) {
   const { pending } = useFormStatus();
   return (
     <button
       type="submit"
+      onClick={(event) => {
+        if (confirm && !window.confirm(confirm)) event.preventDefault();
+      }}
       name={name}
       value={value}
       data-shortcut={shortcut}

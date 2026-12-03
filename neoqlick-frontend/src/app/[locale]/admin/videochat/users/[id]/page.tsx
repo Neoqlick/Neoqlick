@@ -2,12 +2,14 @@ import { getTranslations } from 'next-intl/server';
 import { ActionForm, FormInput, FormSelect } from '@/components/app/ActionForm';
 import styles from '@/components/app/app.module.css';
 import { AdultOverviewPanel } from '@/components/adult/AdultOverviewPanel';
+import { AdminLoadError } from '@/components/app/AdminLoadError';
 import { PageHeader } from '@/components/app/PageHeader';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
+import { loadAdmin } from '@/lib/admin-load';
 import { getAdultUserOverview } from '@/lib/api/adult';
 import { getVideochatUser, SUSPENSION_DURATIONS } from '@/lib/api/videochat';
 import { categoryOptions, type AdultCategory } from '@/lib/adult';
@@ -29,10 +31,11 @@ export default async function AdminVideochatUserPage({ params }: PageProps) {
 
   const tcat = await getTranslations({ locale, namespace: 'AdminAdult.categories' });
   const ta = await getTranslations({ locale, namespace: 'AdminAdult' });
-  const [person, adult] = await Promise.all([
+  const [person, adultLoaded] = await Promise.all([
     getVideochatUser(id),
-    getAdultUserOverview(id).catch(() => null),
+    loadAdmin(locale, getAdultUserOverview(id)),
   ]);
+  const adult = adultLoaded.ok ? adultLoaded.data : null;
   if (!person) {
     return (
       <>
@@ -154,6 +157,7 @@ export default async function AdminVideochatUserPage({ params }: PageProps) {
         </ActionForm>
       </section>
 
+      {!adultLoaded.ok ? <AdminLoadError href={`/admin/videochat/users/${id}`} /> : null}
       {adult ? (
         <>
           <AdultOverviewPanel locale={locale} data={adult} />

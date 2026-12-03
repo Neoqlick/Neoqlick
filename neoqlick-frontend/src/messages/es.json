@@ -433,6 +433,14 @@
   "Admin": {
     "title": "Administración",
     "forbidden": "Este panel es solo para administradores de Neoqlick. Tu cuenta no tiene acceso.",
+    "errors": {
+      "unknownDecision": "No se reconoce esa acción, así que no se ha hecho nada. Recarga la página e inténtalo de nuevo.",
+      "invalidInput": "Faltan datos o no son válidos, así que no se ha hecho nada."
+    },
+    "loadError": {
+      "message": "No se ha podido cargar esta sección.",
+      "retry": "Reintentar"
+    },
     "nav": {
       "home": "Moderación",
       "users": "Usuarios",
@@ -2324,6 +2332,17 @@
     "title": "Swipe",
     "lead": "Moderación de swipe.neoqlick.com: las fotos se publican al momento. Tú miras lo que se denuncia y las fotos de verificación.",
     "done": "Hecho.",
+    "confirm": {
+      "removeFlash": "¿Retirar este Flash del todo? No se puede deshacer.",
+      "authorities": "¿Marcar que se avisó a las autoridades de esta denuncia? No se puede deshacer.",
+      "endLive": "¿Terminar este Directo ahora? Se desconecta a quien lo emite y a quien lo ve.",
+      "endNow": "¿Terminar este Ahora ya? Desaparece para todo el mundo.",
+      "removeHeld": "¿Retirar este caso retenido del todo? No se puede deshacer.",
+      "removePhoto": "¿Retirar esta foto del todo? No se puede deshacer.",
+      "removeTakedown": "¿Retirar el contenido del todo y cerrar esta solicitud? No se puede deshacer."
+    },
+    "snapshotNow": "Ahora",
+    "snapshotLive": "Directo",
     "ruleTitle": "Ante la duda, oculta.",
     "rule": "La edad solo se declara y nada se mira antes de publicarse: lo que decides en las denuncias es lo que protege. Una foto denunciada por menor de edad, falta de consentimiento o robo ya está oculta: decide la denuncia. Retira del todo cualquier foto en la que alguien no parezca claramente adulto, aparezca otra persona o no sea suya. Una foto de verificación solo da la insignia.",
     "stats": {

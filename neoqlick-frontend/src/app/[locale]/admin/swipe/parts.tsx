@@ -117,7 +117,13 @@ export function PhotoDecision({
             {t('publish')}
           </SubmitButton>
         ) : null}
-        <SubmitButton size="sm" variant="outline" name="decision" value="reject">
+        <SubmitButton
+          size="sm"
+          variant="outline"
+          name="decision"
+          value="reject"
+          confirm={t('confirm.removePhoto')}
+        >
           {t('removeForGood')}
         </SubmitButton>
       </div>
