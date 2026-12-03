@@ -19,7 +19,7 @@
 #      (the mailbox password, a Turnstile pair, the Web Push keys, the legal operator) is listed at
 #      the end for you to fill in by hand. It prints variable NAMES only, never a value.
 #   5. The GitHub Actions deploy key in ~nqadmin/.ssh/authorized_keys, pinned to deploy/ci-deploy.sh.
-#   6. The firewall for coturn (video chat's TURN): 3479/tcp+udp and 49500-50499/udp, when ufw is
+#   6. The firewall for coturn (video chat's TURN): 3479/tcp+udp, 5349/tcp and 49500-50499/udp, when ufw is
 #      active (and removes the old 49500-49740/udp rule); otherwise it prints the rules to open in
 #      OVH's network firewall. The OUTPUT rule that limits what a relay reaches on the server's own
 #      address needs a root-owned script and is NOT done here (deploy/README.md, "coturn firewall").
@@ -207,7 +207,7 @@ put WEBAUTHN_RP_ID neoqlick.com
 put LEGAL_TRADE_NAME Neoqlick
 put VAPID_SUBJECT mailto:hello@neoqlick.com
 # Video chat: our own coturn (docker-compose.prod.yml), on its own ports.
-put TURN_URLS "stun:videochat.neoqlick.com:3479,turn:videochat.neoqlick.com:3479?transport=udp,turn:videochat.neoqlick.com:3479?transport=tcp"
+put TURN_URLS "turn:turn.neoqlick.com:3479?transport=udp,turns:turn.neoqlick.com:5349?transport=tcp"
 put VIDEOCHAT_ORIGINS https://videochat.neoqlick.com
 put VIDEOCHAT_AGE_VERIFICATION_REQUIRED false
 put ADMIN_TWO_FACTOR_REQUIRED true
@@ -268,17 +268,19 @@ log "Firewall for coturn (video chat's TURN)"
 if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
   act ufw allow 3479/tcp
   act ufw allow 3479/udp
+  act ufw allow 5349/tcp
   act ufw allow 49500:50499/udp
   # The relay range used to end at 49740: that exact rule goes.
   if ufw status 2>/dev/null | grep -q '^49500:49740/udp'; then
     act ufw --force delete allow 49500:49740/udp
   fi
-  [ "$DRY_RUN" -eq 1 ] || echo "ufw: 3479/tcp+udp and 49500:50499/udp are open."
+  [ "$DRY_RUN" -eq 1 ] || echo "ufw: 3479/tcp+udp, 5349/tcp and 49500:50499/udp are open."
 else
   echo "ufw isn't active. If OVH's network firewall is on (OVH manager > Network > Edge Network Firewall),"
-  echo "allow: TCP 3479, UDP 3479 and UDP 49500-50499 from anywhere (and drop UDP 49500-49740)."
+  echo "allow: TCP 3479, TCP 5349, UDP 3479 and UDP 49500-50499 from anywhere (and drop UDP 49500-49740)."
 fi
-echo "Also needed, as root: the OUTPUT rule of deploy/README.md, \"coturn firewall\" (deploy/turn-firewall.sh)."
+echo "Also needed, as root: the OUTPUT rule (README, \"coturn firewall\", deploy/turn-firewall.sh) and the TURNS"
+echo "certificate (README, \"TURNS certificate\", deploy/turn-cert.sh): deploy.sh refuses to release without it."
 
 # --- 7. Nginx logs ------------------------------------------------------------------------------------
 log "Nginx logs of Neoqlick's sites"
