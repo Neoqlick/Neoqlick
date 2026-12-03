@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
  * coturn, against the running stack (web + API + database) of the workflow. Separate from
  * e2e/, whose browsers use fake media and no TURN.
  *
- *   E2E_BASE_URL=http://neoqlick.localhost:3000 E2E_API_URL=http://localhost:4000/v1 \
+ *   E2E_BASE_URL=http://neoqlick.localhost:3100 E2E_API_URL=http://localhost:4000/v1 \
  *     E2E_MAIL_OUTBOX=/tmp/nq-e2e/mail-outbox npm run test:e2e-rt
  */
 export default defineConfig({
@@ -25,7 +25,7 @@ export default defineConfig({
     : 'list',
   outputDir: 'test-results-rt',
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? 'http://neoqlick.localhost:3000',
+    baseURL: process.env.E2E_BASE_URL ?? 'http://neoqlick.localhost:3100',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

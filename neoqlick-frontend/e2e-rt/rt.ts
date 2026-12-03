@@ -147,12 +147,12 @@ export async function onboardSwipe(request: APIRequestContext, token: string) {
 }
 
 /**
- * Where the browser's Live socket should go. The website opens `ws(s)://<host>/ws` (Nginx forwards
- * it to the API) except on port 3000, where it goes to the API on :4000. On any other port, as when a
- * developer runs the stack beside another, this bridges the page's socket to the API.
+ * Where the browser's Live socket goes. In production the page opens `wss://<host>/ws` and Nginx
+ * forwards it to the API; `next start` has no such route, and the page's own fallback (the API on
+ * :4000 of the same host) is outside the page's CSP. So the page's `/ws` socket is bridged to the
+ * API here, which is what Nginx does. The stack must therefore not run on port 3000.
  */
-export async function bridgeLiveSocket(context: BrowserContext, base: string, apiUrl: string) {
-  if (new URL(base).port === '3000') return;
+export async function bridgeLiveSocket(context: BrowserContext, apiUrl: string) {
   const target = apiUrl.replace(/^http/, 'ws').replace(/\/v1\/?$/, '/v1/swipe/ws');
   await context.routeWebSocket(/\/ws$/, (page) => {
     // No Origin header: the API accepts that outside production.

@@ -208,7 +208,13 @@ export async function mailTo(to: string, subject: RegExp): Promise<SentMail> {
   for (;;) {
     const names = existsSync(OUTBOX) ? readdirSync(OUTBOX).sort().reverse() : [];
     for (const name of names) {
-      const mail = JSON.parse(readFileSync(join(OUTBOX, name), 'utf8')) as SentMail;
+      let mail: SentMail;
+      try {
+        mail = JSON.parse(readFileSync(join(OUTBOX, name), 'utf8')) as SentMail;
+      } catch {
+        // The API is still writing this file: the next round reads it whole.
+        continue;
+      }
       if (mail.to === to && subject.test(mail.subject)) return mail;
     }
     if (Date.now() > deadline) throw new Error(`No email to ${to} matching ${subject}`);
