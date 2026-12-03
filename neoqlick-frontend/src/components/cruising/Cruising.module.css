@@ -395,7 +395,7 @@ button.marker {
 
 .marker:focus-visible,
 .groupMarker:focus-visible {
-  /* Over the map, whose tiles stay light in both themes: the ring is ink in both. */
+  /* Over the map, whose tiles are light: the ring is ink. */
   outline: 3px solid var(--color-ink);
   outline-offset: 2px;
 }
@@ -923,7 +923,7 @@ button.marker {
   overflow: visible;
 }
 
-/* On the map's light tiles the ring is the brand violet in both themes. */
+/* On the map's light tiles the ring is the brand violet. */
 .markerActive::after {
   border: 3px solid var(--color-brand);
   border-radius: 50%;
@@ -1167,7 +1167,7 @@ button.marker {
 }
 
 .hoursBarTop {
-  /* Darker than the other bars on light, lighter on dark: a step in both. */
+  /* Darker than the other bars: the busiest hour stands out. */
   background: var(--link-strong);
 }
 
@@ -1239,9 +1239,9 @@ button.marker {
 }
 
 /*
- * The dark theme and Leaflet's own widgets. The tiles stay as OpenStreetMap draws them (light, with
- * no filter: a filter would blur the names), so the controls, the popups and the attribution take
- * the theme's surfaces and sit over them.
+ * Leaflet's own widgets. The tiles stay as OpenStreetMap draws them (no filter: a filter would
+ * blur the names), so the controls, the popups and the attribution take the surfaces' colours and
+ * sit over them.
  */
 .map :global(.leaflet-bar a),
 .miniMap :global(.leaflet-bar a),

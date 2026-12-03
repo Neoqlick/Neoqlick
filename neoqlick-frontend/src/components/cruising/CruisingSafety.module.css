@@ -165,7 +165,7 @@ div.centerMarker {
   list-style: none;
 }
 
-/* Leaflet's own widgets follow the theme (the tiles stay light). */
+/* Leaflet's own widgets take the surfaces' colours (the tiles stay light). */
 .centerMap :global(.leaflet-bar a) {
   background-color: var(--surface-raised);
   color: var(--text);
