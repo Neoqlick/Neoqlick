@@ -2339,7 +2339,8 @@
       "endNow": "End this Now now? It disappears for everyone.",
       "removeHeld": "Remove this held case for good? This cannot be undone.",
       "removePhoto": "Remove this photo for good? This cannot be undone.",
-      "removeTakedown": "Remove the content for good and close this request? This cannot be undone."
+      "removeTakedown": "Remove the content for good and close this request? This cannot be undone.",
+      "act": "Apply the chosen actions? A removed photo or Flash cannot be brought back."
     },
     "snapshotNow": "Now",
     "snapshotLive": "Live",
@@ -3888,7 +3889,11 @@
       "mute": "Mute from rooms",
       "unmute": "Unmute"
     },
-    "statsLink": "Statistics"
+    "statsLink": "Statistics",
+    "confirm": {
+      "removeMedia": "Remove this photo or video for good? This cannot be undone.",
+      "removeTakedown": "Remove the content for good and close this request? This cannot be undone."
+    }
   },
   "CruisingSpotImport": {
     "importLead": "A CSV with a header row naming the columns name, type, lat, lng, countryCode, city, description and, optionally, bestTimes, tags, openingHours and tips (any order, comma or semicolon separated), or a GeoJSON FeatureCollection of points whose properties carry the same fields. The type can be its English or Spanish name; tags are separated by | and can be their English or Spanish names too. Up to 500 rows and 2 MB. A row is skipped when it is invalid or when a spot of the same type lies within 100 m.",

@@ -291,7 +291,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                     defaultValue=""
                   />
                   <div className={styles.actions}>
-                    <SubmitButton size="sm" name="decision" value="act">
+                    <SubmitButton size="sm" name="decision" value="act" confirm={t('confirm.act')}>
                       {t('reports.act')}
                     </SubmitButton>
                     <SubmitButton size="sm" variant="outline" name="decision" value="dismiss">
@@ -473,7 +473,9 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
         </section>
       ) : null}
 
-      {tab === 'suspended' ? <ReviewSuspensions locale={locale} /> : null}
+      {tab === 'suspended' ? (
+        <ReviewSuspensions locale={locale} retryHref="/admin/swipe?tab=suspended" />
+      ) : null}
 
       {tab === 'suspended' ? (
         <section className={styles.panel}>
