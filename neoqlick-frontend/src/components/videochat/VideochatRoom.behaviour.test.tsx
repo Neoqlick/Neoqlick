@@ -1896,6 +1896,50 @@ describe('picking a camera or microphone', () => {
     expect(gum().mock.calls.length).toBe(calls + 2);
   });
 
+  it('when nothing can start, the camera shows as off and turning it on opens it again', async () => {
+    await startRoom();
+    const calls = gum().mock.calls.length;
+    const old = streams[0]!.tracks[0]! as Track & { readyState?: string };
+    old.stop.mockImplementation(() => {
+      old.readyState = 'ended';
+    });
+    gum().mockRejectedValueOnce(busy());
+    gum().mockRejectedValueOnce(busy());
+    gum().mockRejectedValueOnce(busy());
+    await pick('#videochat-live-camera', 'cam2');
+    expect(gum().mock.calls.length).toBe(calls + 3);
+    expect(text()).toContain('deviceSwitchFailed');
+    const cameraButton = (label: string) =>
+      [...host.querySelectorAll('button')].find((item) => item.textContent?.endsWith(label));
+    // A stopped camera is not shown as on.
+    expect(cameraButton('cameraOn')).toBeDefined();
+
+    const fresh = makeStream();
+    gum().mockImplementationOnce(async () => fresh.stream);
+    await act(async () => {
+      cameraButton('cameraOn')!.click();
+    });
+    expect(gum().mock.calls.length).toBe(calls + 4);
+    expect(gum().mock.calls[calls + 3]![0]).toMatchObject({ audio: false });
+    expect(cameraButton('cameraOff')).toBeDefined();
+  });
+
+  it('turning a working camera off and on only toggles it', async () => {
+    await startRoom();
+    const calls = gum().mock.calls.length;
+    const cameraButton = (label: string) =>
+      [...host.querySelectorAll('button')].find((item) => item.textContent?.endsWith(label));
+    await act(async () => {
+      cameraButton('cameraOff')!.click();
+    });
+    expect(streams[0]!.tracks[0]!.enabled).toBe(false);
+    await act(async () => {
+      cameraButton('cameraOn')!.click();
+    });
+    expect(streams[0]!.tracks[0]!.enabled).toBe(true);
+    expect(gum().mock.calls.length).toBe(calls);
+  });
+
   it('a refusal that is not "busy" keeps the running device and says so', async () => {
     await startRoom();
     gum().mockRejectedValueOnce(Object.assign(new Error('no'), { name: 'NotAllowedError' }));

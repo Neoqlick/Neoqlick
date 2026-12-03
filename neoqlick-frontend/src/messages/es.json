@@ -2306,10 +2306,10 @@
         "kicked": "Te han expulsado de este directo.",
         "full": "Este directo ha alcanzado el máximo de espectadores.",
         "waitingHost": "Esperando al anfitrión…",
-        "busy": "Live está muy ocupado, inténtalo de nuevo en un momento.",
-        "unavailable": "Live no está disponible ahora mismo.",
+        "busy": "Los directos están muy ocupados ahora, inténtalo de nuevo en un momento.",
+        "unavailable": "Los directos no están disponibles ahora mismo.",
         "retry": "Reintentar",
-        "reportGone": "Ya no se puede denunciar este Live desde aquí."
+        "reportGone": "Ya no se puede denunciar este directo desde aquí."
       },
       "errors": {
         "noCamera": "Tu navegador no permite acceso a la cámara.",
@@ -2323,7 +2323,7 @@
         "contactBlocked": "No se permiten teléfonos, correos ni enlaces en los comentarios.",
         "rateLimit": "Estás comentando demasiado rápido. Espera unos segundos.",
         "generic": "Algo salió mal. Inténtalo de nuevo.",
-        "unavailable": "Live no está disponible ahora mismo. Inténtalo más tarde.",
+        "unavailable": "Los directos no están disponibles ahora mismo. Inténtalo más tarde.",
         "flipFailed": "No se pudo cambiar de cámara. Inténtalo de nuevo."
       },
       "reactions": {
