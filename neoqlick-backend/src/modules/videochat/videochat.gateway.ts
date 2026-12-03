@@ -498,6 +498,19 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.disconnected(ghost);
   }
 
+  /** An `answer` that accepts a ring that exists for this socket (a decline keeps the kept call). */
+  private acceptsRing(connection: Connection, message: { callId: string; accept: boolean }) {
+    const ring = this.rings.get(message.callId);
+    return message.accept && !!ring && ring.to === connection;
+  }
+
+  /** The same for a `group-answer` and the invite waiting for this socket. */
+  private acceptsInvite(connection: Connection, message: { groupId: string; accept: boolean }) {
+    const me = connection.participant as Participant;
+    const invite = this.groups.get(message.groupId)?.invites.get(me.userId);
+    return message.accept && !!invite && invite.to === connection && !invite.silent;
+  }
+
   /** The account's kept call ends now (they started something else: Next, Stop, a new search). */
   private dropGhost(userId: string): void {
     const ghost = this.ghosts.get(userId);
@@ -563,8 +576,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       message.type === 'leave' ||
       message.type === 'call' ||
       message.type === 'group-invite' ||
-      message.type === 'answer' ||
-      message.type === 'group-answer'
+      (message.type === 'answer' && this.acceptsRing(connection, message)) ||
+      (message.type === 'group-answer' && this.acceptsInvite(connection, message))
     ) {
       this.dropGhost(me.userId);
       this.dropRestoring(connection);
@@ -1915,9 +1928,20 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const resume = this.issueToken(connection);
     this.startReissue(connection);
     if (kind === 'call' && partner) {
-      this.send(connection, { type: 'resumed', ref: connection.callRef, resume });
-      if (partner.detached) this.send(connection, { type: 'partner-reconnecting' });
-      else this.send(partner, { type: 'partner-back' });
+      // Said in the same message when the partner is still away, so the client never acts on
+      // the call being back before it knows the partner is not.
+      if (partner.detached) {
+        this.send(connection, {
+          type: 'resumed',
+          ref: connection.callRef,
+          resume,
+          partnerAway: true,
+        });
+        this.send(connection, { type: 'partner-reconnecting' });
+      } else {
+        this.send(connection, { type: 'resumed', ref: connection.callRef, resume });
+        this.send(partner, { type: 'partner-back' });
+      }
       return;
     }
     this.send(connection, { type: 'resumed', resume });

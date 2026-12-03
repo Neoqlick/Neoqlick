@@ -75,7 +75,7 @@ type ServerMessage =
   | { type: 'online'; count: number }
   | { type: 'group'; groupId: string; self: string; members: GroupMember[]; resume?: string }
   | { type: 'resume-token'; token: string }
-  | { type: 'resumed'; ref?: string; resume: string }
+  | { type: 'resumed'; ref?: string; resume: string; partnerAway?: boolean }
   | { type: 'resume-gone' }
   | { type: 'partner-reconnecting' }
   | { type: 'partner-back' }
@@ -364,6 +364,8 @@ export function VideochatRoom({
   /** The media failed while there was no signaling: the initiator restarts ICE after `resumed`. */
   const iceRestartPending = useRef(false);
   const restartIceNow = useRef<(() => void) | null>(null);
+  /** Starts the restart window's give-up timer (for the side that waits for the other's offer). */
+  const armIceGiveUp = useRef<(() => void) | null>(null);
   /** Chat, report, block and like wait for `resumed` (shown disabled). */
   const [held, setHeld] = useState(false);
   /** The partner's socket closed: their call is kept for 30 seconds, and nothing reaches them. */
@@ -562,6 +564,7 @@ export function VideochatRoom({
     resumeToken.current = null;
     setPartnerAway(false);
     restartIceNow.current = null;
+    armIceGiveUp.current = null;
     iceRestartPending.current = false;
     resuming.current = false;
     if (kept.current) {
@@ -784,8 +787,14 @@ export function VideochatRoom({
   /** Media that failed while nothing could be negotiated: only the one who made the offer retries. */
   const retryIceIfPending = useCallback(() => {
     if (!iceRestartPending.current) return;
+    // Nobody can be reached yet (our socket is down, or the partner is still away): the restart
+    // stays pending until `resumed` without `partnerAway`, or `partner-back`.
+    if (kept.current || partnerAwayRef.current) return;
     iceRestartPending.current = false;
+    // Only the initiator offers. The other side waits for that offer, with its own limit, so a
+    // call that nobody restarts still ends instead of hanging.
     if (peerInitiator.current) restartIceNow.current?.();
+    else armIceGiveUp.current?.();
   }, []);
 
   const startPeer = useCallback(
@@ -822,7 +831,9 @@ export function VideochatRoom({
       };
       const attemptIceRestart = async () => {
         if (peer.current !== connection) return;
-        if ((kept.current || partnerAwayRef.current) && initiator) {
+        // Never two restart offers: only the initiator makes one.
+        if (!initiator) return;
+        if (kept.current || partnerAwayRef.current) {
           iceRestartPending.current = true;
           return;
         }
@@ -832,7 +843,9 @@ export function VideochatRoom({
         callTimer.current = setTimeout(giveUp, ICE_RESTART_TIMEOUT_MS);
         try {
           if (typeof connection.restartIce === 'function') connection.restartIce();
-          if (connection.signalingState !== 'stable') return;
+          // From `have-local-offer` too (the first offer was lost with the signaling): a new
+          // restart offer replaces it. Never over an offer of the other side.
+          if (connection.signalingState === 'have-remote-offer') return;
           const offer = await connection.createOffer({ iceRestart: true });
           if (peer.current !== connection) return;
           await connection.setLocalDescription(offer);
@@ -847,6 +860,11 @@ export function VideochatRoom({
       };
       callTimer.current = setTimeout(giveUp, CALL_TIMEOUT_MS);
       restartIceNow.current = () => void attemptIceRestart();
+      armIceGiveUp.current = () => {
+        if (peer.current !== connection) return;
+        if (callTimer.current) clearTimeout(callTimer.current);
+        callTimer.current = setTimeout(giveUp, ICE_RESTART_TIMEOUT_MS);
+      };
       connection.onconnectionstatechange = () => {
         if (peer.current !== connection) return;
         const action = decideIceRecovery(
@@ -1089,8 +1107,14 @@ export function VideochatRoom({
             seenRefs.current.add(message.ref);
           }
           setNotice(null);
-          // The server pairs us again: whoever we waited for is back (a `partner-reconnecting`
-          // sent right after this still wins).
+          if (message.partnerAway) {
+            // Taken back, but the partner is still away: nothing is restarted and a pending
+            // restart waits for `partner-back`.
+            setPartnerAway(true);
+            setNotice({ key: 'partnerReconnecting', tone: 'info' });
+            return;
+          }
+          // The server pairs us again: whoever we waited for is back.
           setPartnerAway(false);
           retryIceIfPending();
           return;
