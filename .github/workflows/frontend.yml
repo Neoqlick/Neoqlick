@@ -138,7 +138,7 @@ jobs:
       CI: 'true'
       E2E_BASE_URL: http://neoqlick.localhost:3000
       E2E_API_URL: http://localhost:4000/v1
-      E2E_MAIL_OUTBOX: ${{ runner.temp }}/mail-outbox
+      E2E_MAIL_OUTBOX: /tmp/nq-e2e/mail-outbox
 
     steps:
       - uses: actions/checkout@v7
@@ -189,15 +189,15 @@ jobs:
           SMTP_PORT: '1025'
           MAIL_FROM: Neoqlick <hello@neoqlick.com>
           TEAM_NOTIFY_TO: hello@neoqlick.com
-          MAIL_OUTBOX_DIR: ${{ runner.temp }}/mail-outbox
-          UPLOADS_DIR: ${{ runner.temp }}/uploads
-          SWIPE_UPLOADS_DIR: ${{ runner.temp }}/swipe-uploads
-          CRUISING_UPLOADS_DIR: ${{ runner.temp }}/cruising-uploads
+          MAIL_OUTBOX_DIR: /tmp/nq-e2e/mail-outbox
+          UPLOADS_DIR: /tmp/nq-e2e/uploads
+          SWIPE_UPLOADS_DIR: /tmp/nq-e2e/swipe-uploads
+          CRUISING_UPLOADS_DIR: /tmp/nq-e2e/cruising-uploads
           DISK_LOW_GB: '0'
           DISK_MIN_GB: '0'
         run: |
           mkdir -p "$MAIL_OUTBOX_DIR"
-          nohup npm start > "$RUNNER_TEMP/api.log" 2>&1 &
+          nohup npm start > /tmp/nq-e2e/api.log 2>&1 &
           curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://localhost:4000/v1/health
 
       - name: Install the website's dependencies
@@ -220,7 +220,7 @@ jobs:
           PUBLIC_API_URL: http://localhost:4000/v1
           VIDEOCHAT_WS_URL: ws://localhost:4000/v1/videochat/ws
         run: |
-          nohup npx next start --port 3000 > "$RUNNER_TEMP/web.log" 2>&1 &
+          nohup npx next start --port 3000 > /tmp/nq-e2e/web.log 2>&1 &
           curl -fsS --retry 30 --retry-delay 2 --retry-connrefused -o /dev/null http://neoqlick.localhost:3000/en
 
       - name: Install Chromium
@@ -238,5 +238,5 @@ jobs:
           path: |
             neoqlick-frontend/playwright-report
             neoqlick-frontend/test-results
-            ${{ runner.temp }}/api.log
-            ${{ runner.temp }}/web.log
+            /tmp/nq-e2e/api.log
+            /tmp/nq-e2e/web.log
