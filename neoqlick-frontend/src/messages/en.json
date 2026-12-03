@@ -741,6 +741,8 @@
         "OTHER": "Something else"
       },
       "reconnecting": "Connection lost. Reconnecting…",
+      "partnerReconnecting": "Your partner lost the connection. Waiting for them…",
+      "tileReconnecting": "Reconnecting…",
       "callFailed": "Couldn't connect with that person. Looking for someone else…",
       "matchedTitle": "● Someone new!",
       "widen": "Search without my filters this time",

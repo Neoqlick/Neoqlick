@@ -125,7 +125,8 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.rooms.clear();
     this.connections.clear();
     if (this.wss) {
-      for (const client of this.wss.clients) client.terminate();
+      // A deploy: everyone hears 1012 and comes back after a few seconds (not an abnormal close).
+      for (const client of this.wss.clients) client.close(1012, 'Service restart');
       this.wss.close();
       this.wss = null;
     }
