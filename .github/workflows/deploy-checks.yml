@@ -1,0 +1,65 @@
+name: Deploy checks
+
+# The production stack's files, checked without a server: compose renders, the scripts pass shellcheck,
+# the Nginx sites pass `nginx -t` and the backup image builds. Nothing here deploys.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/**'
+      - 'docker-compose*.yml'
+      - '.github/workflows/**'
+      - '.github/scripts/**'
+  pull_request:
+    paths:
+      - 'deploy/**'
+      - 'docker-compose*.yml'
+      - '.github/workflows/**'
+      - '.github/scripts/**'
+
+concurrency:
+  group: deploy-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-checks:
+    name: Compose, shellcheck, Nginx, backup image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Dummy values only. Every `${VAR:?` of the production compose file gets one, found by scanning
+      # the file, so a variable added later never breaks this step.
+      - name: Production compose renders
+        run: |
+          cp deploy/.env.example "$RUNNER_TEMP/ci.env"
+          grep -o '[$]{[A-Z_0-9]*:?' docker-compose.prod.yml | sed 's/^[$]{//; s/:?$//' | sort -u |
+            while read -r v; do
+              printf '%s=ci-dummy-0123456789abcdef0123456789abcdef0123456789abcdef\n' "$v" >> "$RUNNER_TEMP/ci.env"
+            done
+          grep -c '^TURN_USER_KEY=' "$RUNNER_TEMP/ci.env"
+          docker compose --env-file "$RUNNER_TEMP/ci.env" -f docker-compose.prod.yml config -q
+          docker compose -f docker-compose.yml config -q
+          # Compose must refuse to start without a required variable (TURN_USER_KEY guards the API).
+          grep -v '^TURN_USER_KEY=' "$RUNNER_TEMP/ci.env" > "$RUNNER_TEMP/missing.env"
+          if docker compose --env-file "$RUNNER_TEMP/missing.env" -f docker-compose.prod.yml config -q 2> "$RUNNER_TEMP/missing.log"; then
+            echo "::error::Compose accepted a missing TURN_USER_KEY"
+            exit 1
+          fi
+          grep -q TURN_USER_KEY "$RUNNER_TEMP/missing.log"
+
+      - name: Shellcheck the deploy scripts
+        run: |
+          docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 \
+            -x --severity=warning deploy/*.sh deploy/backup/backup.sh .github/scripts/*.sh
+
+      - name: Nginx sites pass nginx -t
+        run: ./deploy/check-nginx.sh
+
+      - name: Backup image builds
+        run: docker build -t neoqlick-backup-check deploy/backup

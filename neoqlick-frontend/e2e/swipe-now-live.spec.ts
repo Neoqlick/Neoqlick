@@ -31,40 +31,52 @@ test('Swipe Now and Live routes load for an entered member without requesting ge
 
     // Verify neither Now nor Live ever invokes browser geolocation.
     await page.addInitScript(() => {
+      const calls: string[] = [];
+      (window as unknown as { __geoCalls: string[] }).__geoCalls = calls;
       Object.defineProperty(navigator, 'geolocation', {
         value: {
           getCurrentPosition: () => {
-            throw new Error('Unexpected geolocation call');
+            calls.push('getCurrentPosition');
           },
           watchPosition: () => {
-            throw new Error('Unexpected geolocation call');
+            calls.push('watchPosition');
+            return 0;
           },
+          clearWatch: () => {},
         },
         configurable: true,
       });
     });
 
+    // Each navigation runs the init script again, so every page is checked right after it loads.
+    const geoCalls = () =>
+      page.evaluate(() => (window as unknown as { __geoCalls: string[] }).__geoCalls);
+
     await signIn(page, user, '/es/swipe/deck');
     await expect(page).toHaveURL(`${base}/es/deck`);
 
-    // Now route: renders cleanly when open or returns 404 when the feature switch is off.
+    // Now, Live and Go Live are always on, but only past the entry step (the rules and consent).
+    await page.getByLabel(/Tengo 18 años o más/).check();
+    await page.getByLabel(/Consiento que Neoqlick trate datos/).check();
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page.getByLabel(/Tengo 18 años o más/)).toBeHidden();
+
     const nowResponse = await page.goto('/es/now');
-    expect([200, 404]).toContain(nowResponse?.status());
-    if (nowResponse?.status() === 200) {
-      await expect(page.locator('h1')).toBeVisible();
-    }
+    expect(nowResponse?.status()).toBe(200);
+    await expect(page.locator('h1')).toBeVisible();
+    expect(await geoCalls()).toEqual([]);
 
-    // Live directory + Go Live studio: renders cleanly when open or returns 404 when off.
+    // Live directory + Go Live studio.
     const liveResponse = await page.goto('/es/live');
-    expect([200, 404]).toContain(liveResponse?.status());
-    if (liveResponse?.status() === 200) {
-      await expect(page.locator('h1')).toBeVisible();
-      await expect(page.locator('a[href$="/live/go"]').first()).toBeVisible();
+    expect(liveResponse?.status()).toBe(200);
+    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.locator('a[href$="/live/go"]').first()).toBeVisible();
+    expect(await geoCalls()).toEqual([]);
 
-      const goResponse = await page.goto('/es/live/go');
-      expect(goResponse?.status()).toBe(200);
-      await expect(page.locator('h1')).toBeVisible();
-    }
+    const goResponse = await page.goto('/es/live/go');
+    expect(goResponse?.status()).toBe(200);
+    await expect(page.locator('h1')).toBeVisible();
+    expect(await geoCalls()).toEqual([]);
   } finally {
     await Promise.all(open.splice(0).map((context) => context.close()));
     await deleteNeoqlickUser(request, user);

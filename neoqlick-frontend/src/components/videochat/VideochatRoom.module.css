@@ -4,11 +4,31 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/*
+ * Before the camera, at any width, the notice (a refused camera, a failed start) follows the start
+ * card: it is written before the stage in the markup, so without areas a phone showed it above the
+ * card, out of view once the page scrolled to the button.
+ */
+.room.roomStart {
+  grid-template-areas: 'stage' 'notice' 'invite';
+}
+
+.roomStart .stage {
+  grid-area: stage;
+}
+
+.roomStart .noticeBox {
+  grid-area: notice;
+}
+
+.roomStart .groupInvite {
+  grid-area: invite;
+}
+
 @media (min-width: 64rem) {
   /* No chat column before the camera: the start panel is centred. */
   .room.roomStart {
     grid-template-columns: minmax(0, 40rem);
-    grid-template-areas: 'stage' 'notice' 'invite';
     justify-content: center;
   }
 
@@ -32,8 +52,7 @@
     grid-area: stage;
   }
 
-  .notice,
-  .noticeError {
+  .noticeBox {
     grid-area: notice;
   }
 
@@ -210,6 +229,12 @@
   .spinner {
     animation: none;
   }
+}
+
+/* One box for every notice and the retry buttons: they stack in order inside the one grid cell. */
+.noticeBox {
+  display: grid;
+  gap: var(--space-3);
 }
 
 .notice,
@@ -670,8 +695,7 @@
   display: none;
 }
 
-.immersive .notice,
-.immersive .noticeError {
+.immersive .noticeBox {
   position: absolute;
   top: calc(var(--space-3) + env(safe-area-inset-top));
   left: var(--space-3);

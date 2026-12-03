@@ -1712,7 +1712,10 @@ describe('what the room shows when something ends or is being saved', () => {
     await says(matched(R1));
     await says({ type: 'error', code: 'block-failed', ref: R1 });
     const room = host.firstElementChild!;
-    expect(room.firstElementChild?.getAttribute('role')).toBe('alert');
+    // One wrapper holds the notice and the retry buttons, in that order.
+    const box = room.firstElementChild!;
+    expect(box.firstElementChild?.getAttribute('role')).toBe('alert');
+    expect(box.querySelectorAll('[role="alert"]')).toHaveLength(1);
     expect(room.querySelector('button')?.textContent).toBe('retryBlock');
   });
 });
