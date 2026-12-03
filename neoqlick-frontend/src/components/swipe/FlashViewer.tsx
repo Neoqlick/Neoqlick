@@ -110,6 +110,16 @@ export function FlashViewer({
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        // Escape while typing a report, or closing an IME's candidates, is not "leave the Flash".
+        if (event.isComposing || event.keyCode === 229) return;
+        const target = event.target instanceof HTMLElement ? event.target : null;
+        if (
+          target?.closest(
+            'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+          )
+        ) {
+          return;
+        }
         if (panel !== 'none') {
           setPanel('none');
         } else {
