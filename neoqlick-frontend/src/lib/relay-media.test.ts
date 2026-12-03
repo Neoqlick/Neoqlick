@@ -3,6 +3,7 @@ import {
   applySenderCaps,
   callCaps,
   GROUP_CAPS,
+  localExpiry,
   msUntilIceRenewal,
   normalizeIce,
   reacquireTrack,
@@ -43,6 +44,17 @@ describe('normalizeIce and rtcConfiguration', () => {
     expect(normalizeIce([turn], 'relay').expiresAt).toBe(1_900_000_000_000);
     expect(normalizeIce([turn], 'relay', 5).expiresAt).toBe(5);
     expect(normalizeIce([{ ...turn, username: 'plain' }], 'relay').expiresAt).toBeUndefined();
+  });
+
+  it('measures the expiry against the server clock, whatever this clock says', () => {
+    // The server says "40 minutes left"; this device's clock is 3 hours ahead.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(10_000_000);
+    const serverNow = 10_000_000 - 3 * 3_600_000;
+    const ice = normalizeIce([turn], 'relay', serverNow + 40 * 60_000, serverNow);
+    expect(ice.expiresAt).toBe(10_000_000 + 40 * 60_000);
+    expect(localExpiry(undefined, serverNow)).toBeUndefined();
+    expect(localExpiry(5, undefined)).toBe(5);
   });
 
   it('builds every connection with the policy and max-bundle', () => {
@@ -132,6 +144,54 @@ describe('reacquireTrack', () => {
   it('resolves null when the device does not come back', async () => {
     stubMedia(vi.fn().mockRejectedValue(new Error('gone')));
     expect(await reacquireTrack('audio', 'mic1')).toBeNull();
+  });
+
+  describe.each(['OverconstrainedError', 'NotFoundError'])('a device that is gone (%s)', (name) => {
+    const gone = () => Object.assign(new Error('gone'), { name });
+    const stream = (track: object) => ({
+      getVideoTracks: () => [track],
+      getAudioTracks: () => [track],
+      getTracks: () => [track],
+    });
+
+    it('falls back once to the default device', async () => {
+      const track = { kind: 'video', stop: vi.fn() };
+      const getUserMedia = vi.fn().mockRejectedValueOnce(gone()).mockResolvedValue(stream(track));
+      stubMedia(getUserMedia);
+      expect(await reacquireTrack('video', 'unplugged')).toBe(track);
+      expect(getUserMedia).toHaveBeenCalledTimes(2);
+      expect(getUserMedia.mock.calls[1]![0].video.deviceId).toBeUndefined();
+    });
+
+    it('opens the default microphone with plain audio', async () => {
+      const track = { kind: 'audio', stop: vi.fn() };
+      const getUserMedia = vi.fn().mockRejectedValueOnce(gone()).mockResolvedValue(stream(track));
+      stubMedia(getUserMedia);
+      expect(await reacquireTrack('audio', 'mic1')).toBe(track);
+      expect(getUserMedia.mock.calls[1]![0]).toEqual({ audio: true, video: false });
+    });
+
+    it('tries only twice, and resolves null when the default fails too', async () => {
+      const getUserMedia = vi.fn().mockRejectedValue(gone());
+      stubMedia(getUserMedia);
+      expect(await reacquireTrack('video', 'unplugged')).toBeNull();
+      expect(getUserMedia).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('does not fall back on a refusal (permission), nor without a device id', async () => {
+    const denied = vi
+      .fn()
+      .mockRejectedValue(Object.assign(new Error('no'), { name: 'NotAllowedError' }));
+    stubMedia(denied);
+    expect(await reacquireTrack('video', 'cam1')).toBeNull();
+    expect(denied).toHaveBeenCalledTimes(1);
+    const missing = vi
+      .fn()
+      .mockRejectedValue(Object.assign(new Error('no'), { name: 'NotFoundError' }));
+    stubMedia(missing);
+    expect(await reacquireTrack('video', undefined)).toBeNull();
+    expect(missing).toHaveBeenCalledTimes(1);
   });
 });
 

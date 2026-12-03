@@ -214,6 +214,9 @@ describe('VideochatService', () => {
     const { svc } = service();
     const ticket = await svc.issueTicket('u1');
     expect(ticket.iceTransportPolicy).toBe('relay');
+    // The expiry travels with the ticket, with the server's clock to measure it against.
+    expect(ticket.expiresAt).toBe(turnExpiry(ticket.now) * 1000);
+    expect(ticket.expiresAt).toBeGreaterThan(ticket.now);
     expect(ticket.iceServers.every((server) => server.credential !== undefined)).toBe(true);
   });
 

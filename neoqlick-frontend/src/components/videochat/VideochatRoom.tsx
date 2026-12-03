@@ -60,12 +60,17 @@ type TicketResult =
         expiresIn: number;
         iceServers: IceServer[];
         iceTransportPolicy?: 'relay' | 'all';
+        expiresAt?: number;
+        now?: number;
       };
     }
-  | { ok: false; reason: 'suspended' | 'signed-out' | 'error' };
+  | { ok: false; reason: 'suspended' | 'signed-out' | 'unavailable' | 'error' };
 
 type SignalData =
-  { sdp: { type: 'offer' | 'answer'; sdp: string } } | { candidate: RTCIceCandidateInit };
+  | { sdp: { type: 'offer' | 'answer'; sdp: string } }
+  | { candidate: RTCIceCandidateInit }
+  /** The side that did not make the offer asks the other to restart ICE (new credentials). */
+  | { iceRestartRequest: true };
 
 type ServerMessage =
   | { type: 'ready'; refs?: boolean }
@@ -102,6 +107,7 @@ type ServerMessage =
       iceServers: IceServer[];
       iceTransportPolicy: 'relay' | 'all';
       expiresAt: number;
+      now?: number;
     }
   | { type: 'resumed'; ref?: string; resume: string; partnerAway?: boolean }
   | { type: 'resume-gone' }
@@ -188,6 +194,7 @@ type NoticeKey =
   | 'callFailed'
   | 'deviceSwitchFailed'
   | 'ticketError'
+  | 'unavailable'
   | 'cameraDenied'
   | 'cameraMissing'
   | 'unsupported'
@@ -389,6 +396,8 @@ export function VideochatRoom({
   /** The media failed while there was no signaling: the initiator restarts ICE after `resumed`. */
   const iceRestartPending = useRef(false);
   const restartIceNow = useRef<(() => void) | null>(null);
+  /** Puts the newest credentials into the call; the initiator restarts ICE, the other asks. */
+  const renewIceNow = useRef<(() => void) | null>(null);
   /** Starts the restart window's give-up timer (for the side that waits for the other's offer). */
   const armIceGiveUp = useRef<(() => void) | null>(null);
   /** Chat, report, block and like wait for `resumed` (shown disabled). */
@@ -454,7 +463,13 @@ export function VideochatRoom({
   const [facing, setFacing] = useState<'user' | 'environment'>('user');
   /** The device has more than one camera. */
   const [canSwitch, setCanSwitch] = useState(false);
-  const [switching, setSwitching] = useState(false);
+  const [switching, setSwitchingState] = useState(false);
+  /** The same, readable at once (the recovery of a lost track waits while a device is swapped). */
+  const switchingRef = useRef(false);
+  const setSwitching = useCallback((value: boolean) => {
+    switchingRef.current = value;
+    setSwitchingState(value);
+  }, []);
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
   const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedVideoId, setSelectedVideoId] = useState('');
@@ -540,6 +555,17 @@ export function VideochatRoom({
     stream: () => stream.current,
     senders: () => peer.current?.getSenders() ?? [],
     enabled: (kind) => (kind === 'video' ? camOnRef.current : micOnRef.current),
+    hold: () => switchingRef.current,
+    // Safari keeps showing the dead track until the element gets the stream again.
+    onRecovered: (kind) => {
+      if (kind !== 'video') return;
+      for (const element of [localVideo.current, previewVideo.current]) {
+        if (!element?.srcObject) continue;
+        const shown = element.srcObject;
+        element.srcObject = null;
+        element.srcObject = shown;
+      }
+    },
     active: hasCamera && phase !== 'group',
   });
   const pendingCandidates = useRef<RTCIceCandidateInit[]>([]);
@@ -602,6 +628,7 @@ export function VideochatRoom({
     resumeToken.current = null;
     setPartnerAway(false);
     restartIceNow.current = null;
+    renewIceNow.current = null;
     armIceGiveUp.current = null;
     iceRestartPending.current = false;
     resuming.current = false;
@@ -659,7 +686,7 @@ export function VideochatRoom({
     setRing(null);
     showInvite(null);
     enterGroup(null);
-  }, [enterGroup, setRing, showInvite]);
+  }, [enterGroup, setRing, setSwitching, showInvite]);
 
   // --- Block and report: the room mirrors what the server did at the press --------------------
   /** Presses waiting for their answer, by kind and reference. */
@@ -907,17 +934,19 @@ export function VideochatRoom({
       // Still alive 30 minutes before the credentials expire: the newest ones go into the
       // connection and the initiator restarts ICE over them.
       const renewIn = msUntilIceRenewal(built.expiresAt, Date.now());
-      if (renewIn !== undefined) {
-        renewTimer.current = setTimeout(() => {
-          if (peer.current !== connection) return;
-          try {
-            connection.setConfiguration(rtcConfiguration(iceConfig.current));
-          } catch {
-            return;
-          }
-          if (initiator) restartIceNow.current?.();
-        }, renewIn);
-      }
+      const renewNow = () => {
+        if (peer.current !== connection) return;
+        try {
+          connection.setConfiguration(rtcConfiguration(iceConfig.current));
+        } catch {
+          return;
+        }
+        if (initiator) restartIceNow.current?.();
+        // Only the one who made the offer can restart ICE: the other side asks it to.
+        else send({ type: 'signal', data: { iceRestartRequest: true } });
+      };
+      renewIceNow.current = renewNow;
+      if (renewIn !== undefined) renewTimer.current = setTimeout(renewNow, renewIn);
       armIceGiveUp.current = () => {
         if (peer.current !== connection) return;
         if (callTimer.current) clearTimeout(callTimer.current);
@@ -975,12 +1004,19 @@ export function VideochatRoom({
     async (data: SignalData) => {
       const connection = peer.current;
       if (!connection) return;
+      if ('iceRestartRequest' in data) {
+        // The other side's credentials are about to expire: only the initiator restarts ICE.
+        if (peerInitiator.current) renewIceNow.current?.();
+        return;
+      }
       if ('sdp' in data) {
         if (data.sdp.type === 'offer' && connection.signalingState !== 'stable') {
           if (peerInitiator.current) return;
           await connection.setLocalDescription({ type: 'rollback' }).catch(() => undefined);
         }
         await connection.setRemoteDescription(data.sdp);
+        // Firefox reports no encodings before the answer: the caps go on again now.
+        if (data.sdp.type === 'answer') void applySenderCaps(connection, callCaps());
         if (data.sdp.type === 'offer') {
           const answer = await connection.createAnswer();
           await connection.setLocalDescription(answer);
@@ -1164,6 +1200,7 @@ export function VideochatRoom({
             message.iceServers,
             message.iceTransportPolicy,
             message.expiresAt,
+            message.now,
           );
           return;
         case 'resumed':
@@ -1560,7 +1597,12 @@ export function VideochatRoom({
         return;
       }
       setNotice({
-        key: result.reason === 'suspended' ? 'suspended' : 'ticketError',
+        key:
+          result.reason === 'suspended'
+            ? 'suspended'
+            : result.reason === 'unavailable'
+              ? 'unavailable'
+              : 'ticketError',
         tone: 'error',
       });
       shutdown('closed');
@@ -1571,7 +1613,12 @@ export function VideochatRoom({
       return;
     }
     if (reconnectAttempt.current === 0 && !restart.current.active && !kept.current) setNotice(null);
-    iceConfig.current = normalizeIce(result.ticket.iceServers, result.ticket.iceTransportPolicy);
+    iceConfig.current = normalizeIce(
+      result.ticket.iceServers,
+      result.ticket.iceTransportPolicy,
+      result.ticket.expiresAt,
+      result.ticket.now,
+    );
     closingOnPurpose.current = false;
     let ws: WebSocket;
     try {
@@ -2351,7 +2398,7 @@ export function VideochatRoom({
     notice || liveRetries.length || unconfirmed || mediaLost ? (
       <div className={styles.noticeBox}>
         {mediaLost ? (
-          <div className={styles.noticeError} role="alert">
+          <div className={`${styles.noticeError} ${styles.noticeLost}`} role="alert">
             <p>{t(mediaLost === 'video' ? 'trackLostVideo' : 'trackLostAudio')}</p>
             <button type="button" className={styles.secondary} onClick={retryMedia}>
               {t('trackRetry')}

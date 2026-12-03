@@ -20,6 +20,7 @@ export function normalizeIce(
   servers: IceServer[],
   policy?: 'relay' | 'all',
   expiresAt?: number,
+  serverNow?: number,
 ): IceConfig {
   const relays = servers.filter((server) => server.credential !== undefined);
   const iceTransportPolicy = policy ?? (relays.length > 0 ? 'relay' : 'all');
@@ -30,7 +31,24 @@ export function normalizeIce(
           urls: server.urls.filter((u) => !/^stuns?:/.test(u)),
         }))
       : servers;
-  return { iceServers, iceTransportPolicy, expiresAt: expiresAt ?? expiryOf(relays) };
+  return {
+    iceServers,
+    iceTransportPolicy,
+    expiresAt: localExpiry(expiresAt, serverNow) ?? expiryOf(relays),
+  };
+}
+
+/**
+ * The expiry the server sent, on this device's clock: the time left is measured against the
+ * server's own `now`, so a clock that is minutes off renews neither too early nor too late.
+ */
+export function localExpiry(
+  expiresAt: number | undefined,
+  serverNow: number | undefined,
+  now: number = Date.now(),
+): number | undefined {
+  if (expiresAt === undefined) return undefined;
+  return serverNow === undefined ? expiresAt : now + (expiresAt - serverNow);
 }
 
 /** A TURN username is `<expiry in seconds>:<tag>`: when its credentials stop working (ms). */
@@ -120,23 +138,34 @@ export async function applySenderCaps(pc: RTCPeerConnection, caps: SenderCaps): 
 
 /**
  * Opens the same device again after its track ended. `deviceId` of the dead track when the
- * browser still reports it; otherwise the default device. Resolves `null` when it cannot.
+ * browser still reports it; when that device is gone (unplugged: `NotFoundError` or
+ * `OverconstrainedError` for the exact id) it falls back once to the default device. Resolves
+ * `null` when it cannot.
  */
 export async function reacquireTrack(
   kind: 'video' | 'audio',
   deviceId: string | undefined,
 ): Promise<MediaStreamTrack | null> {
   if (!navigator.mediaDevices?.getUserMedia) return null;
-  const device = deviceId ? { deviceId: { exact: deviceId } } : {};
-  try {
+  const open = async (id: string | undefined) => {
+    const device = id ? { deviceId: { exact: id } } : {};
     const fresh = await navigator.mediaDevices.getUserMedia(
       kind === 'video'
         ? { video: { ...VIDEO_CONSTRAINTS, ...device }, audio: false }
-        : { audio: deviceId ? device : true, video: false },
+        : { audio: id ? device : true, video: false },
     );
     const track = (kind === 'video' ? fresh.getVideoTracks() : fresh.getAudioTracks())[0];
     for (const other of fresh.getTracks()) if (other !== track) other.stop();
     return track ?? null;
+  };
+  try {
+    return await open(deviceId);
+  } catch (error) {
+    const name = error instanceof DOMException || error instanceof Error ? error.name : '';
+    if (!deviceId || (name !== 'OverconstrainedError' && name !== 'NotFoundError')) return null;
+  }
+  try {
+    return await open(undefined);
   } catch {
     return null;
   }

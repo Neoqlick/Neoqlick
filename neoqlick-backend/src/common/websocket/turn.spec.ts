@@ -100,6 +100,7 @@ describe('relayIceConfig', () => {
     expect(ice?.iceServers[0]?.urls).toEqual(config.urls);
     expect(JSON.stringify(ice)).not.toContain('stun:');
     expect(ice?.expiresAt).toBe(turnExpiry(DAY) * 1000);
+    expect(ice?.now).toBe(DAY);
   });
 
   it('works with the planned udp+turns value too', () => {

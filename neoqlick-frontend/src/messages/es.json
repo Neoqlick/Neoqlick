@@ -728,6 +728,7 @@
       "connectionLost": "Se ha perdido la conexión.",
       "retry": "Reconectar",
       "ticketError": "No hemos podido conectar con el videochat. Inténtalo de nuevo.",
+      "unavailable": "El videochat no está disponible ahora mismo.",
       "cameraDenied": "No tenemos permiso para usar la cámara o el micrófono. Actívalo en tu navegador y vuelve a intentarlo.",
       "cameraMissing": "No encontramos cámara o micrófono en este dispositivo.",
       "unsupported": "Tu navegador no permite videollamadas. Prueba con una versión reciente de Chrome, Firefox o Safari.",

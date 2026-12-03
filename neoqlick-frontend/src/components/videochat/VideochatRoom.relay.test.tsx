@@ -98,6 +98,8 @@ let root: Root;
 let host: HTMLDivElement;
 let streams: ReturnType<typeof makeStream>[];
 let pcs: FakePc[];
+/** Every value a video element was given as `srcObject`, in order. */
+let srcSets: unknown[];
 const ticket = vi.fn();
 const partner = {
   nickname: null,
@@ -224,9 +226,11 @@ beforeEach(() => {
       return (this as { _src?: unknown })._src ?? null;
     },
     set(value) {
+      srcSets.push(value);
       (this as { _src?: unknown })._src = value;
     },
   });
+  srcSets = [];
   vi.stubGlobal('WebSocket', FakeSocket);
   host = document.createElement('div');
   document.body.append(host);
@@ -310,13 +314,63 @@ describe('credentials renewed before they expire', () => {
     expect(pcs[0]!.restarts).toBe(1);
   });
 
-  it('the other side sets the configuration and leaves the restart to the initiator', async () => {
+  const sentSignals = () =>
+    FakeSocket.instances[0]!.sent.map((line) => JSON.parse(line) as { type: string; data?: object })
+      .filter((message) => message.type === 'signal')
+      .map((message) => message.data);
+
+  it('the other side sets the configuration and asks the initiator to restart', async () => {
     ticket.mockResolvedValue(expiringIn(40));
     await call(false);
     await says(fresh);
     await advance(11 * 60_000);
     expect(pcs[0]!.configurations).toHaveLength(1);
     expect(pcs[0]!.restarts).toBe(0);
+    expect(sentSignals()).toContainEqual({ iceRestartRequest: true });
+  });
+
+  it('the initiator does not ask itself', async () => {
+    ticket.mockResolvedValue(expiringIn(40));
+    await call(true);
+    await advance(11 * 60_000);
+    expect(sentSignals()).not.toContainEqual({ iceRestartRequest: true });
+  });
+
+  it('the initiator restarts ICE over the newest credentials when asked', async () => {
+    await call(true);
+    await says(fresh);
+    await says({ type: 'signal', data: { iceRestartRequest: true } });
+    expect(pcs[0]!.configurations).toHaveLength(1);
+    expect(pcs[0]!.configurations[0]!.iceServers).toEqual(fresh.iceServers);
+    expect(pcs[0]!.restarts).toBe(1);
+  });
+
+  it('the side that did not make the offer never restarts because the other asked', async () => {
+    await call(false);
+    await says({ type: 'signal', data: { iceRestartRequest: true } });
+    expect(pcs[0]!.configurations).toHaveLength(0);
+    expect(pcs[0]!.restarts).toBe(0);
+  });
+
+  it('uses the expiry of the ticket, measured against the server clock', async () => {
+    // The username says "expired long ago"; the ticket says 40 minutes left on a clock 3 hours off.
+    const serverNow = Date.now() - 3 * 3_600_000;
+    ticket.mockResolvedValue({
+      ok: true,
+      ticket: {
+        ticket: 't',
+        iceTransportPolicy: 'relay',
+        iceServers: [{ urls: ['turn:t.example:3479'], username: '9:tag', credential: 'c' }],
+        expiresAt: serverNow + 40 * 60_000,
+        now: serverNow,
+      },
+    });
+    await call(true);
+    await advance(9 * 60_000);
+    expect(pcs[0]!.configurations).toHaveLength(0);
+    await advance(2 * 60_000);
+    expect(pcs[0]!.configurations).toHaveLength(1);
+    expect(pcs[0]!.restarts).toBe(1);
   });
 
   it('a call that ended before the time renews nothing', async () => {
@@ -348,10 +402,33 @@ describe('media caps', () => {
     expect(audio!.params.encodings).toEqual([]);
   });
 
+  it("sends the browser's own offer: no editing of the SDP, so Opus stays mono (no stereo=1)", async () => {
+    await call(true);
+    const offers = FakeSocket.instances[0]!.sent.map(
+      (line) => JSON.parse(line) as { type: string; data?: { sdp?: { sdp: string } } },
+    )
+      .filter((message) => message.type === 'signal' && message.data?.sdp)
+      .map((message) => message.data!.sdp!.sdp);
+    expect(offers).toEqual(['offer']);
+    expect(offers.join('')).not.toContain('stereo=1');
+  });
+
   it('caps it at 500 kbps on a coarse pointer', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     await call(true);
     expect(pcs[0]!.senders[0]!.params.encodings[0]).toMatchObject({ maxBitrate: 500_000 });
+  });
+
+  it('the initiator caps again once the answer is in (Firefox has no encodings before it)', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    await call(true);
+    // What Firefox reports before the answer: nothing to cap.
+    pcs[0]!.senders[0]!.params = { encodings: [] };
+    await says({ type: 'signal', data: { sdp: { type: 'answer', sdp: 'a' } } });
+    expect(pcs[0]!.senders[0]!.params.encodings[0]).toMatchObject({
+      maxBitrate: 800_000,
+      maxFramerate: 24,
+    });
   });
 
   it('the side that answers caps its sender too', async () => {
@@ -390,6 +467,8 @@ describe('a local track that ends', () => {
 
   it('shows a notice with Retry when it cannot, and the call goes on', async () => {
     await call(true);
+    // The device and the default one are both gone.
+    gum().mockRejectedValueOnce(Object.assign(new Error('gone'), { name: 'NotFoundError' }));
     gum().mockRejectedValueOnce(Object.assign(new Error('gone'), { name: 'NotFoundError' }));
     await act(async () => streams[0]!.tracks[0]!.end());
     expect(text()).toContain('trackLostVideo');
@@ -424,12 +503,89 @@ describe('a local track that ends', () => {
     expect(pcs[0]!.senders[0]!.track).toBe(streams[1]!.tracks[0]);
   });
 
+  it('puts the stream on the self view again, so Safari does not freeze on the dead track', async () => {
+    await call(true);
+    srcSets = [];
+    await act(async () => streams[0]!.tracks[0]!.end());
+    const ours = streams[0]!.stream;
+    const nullAt = srcSets.indexOf(null);
+    expect(nullAt).toBeGreaterThanOrEqual(0);
+    expect(srcSets[nullAt + 1]).toBe(ours);
+  });
+
+  it('a microphone that ends does not touch the self view', async () => {
+    await call(true);
+    srcSets = [];
+    await act(async () => streams[0]!.tracks[1]!.end());
+    expect(srcSets).toEqual([]);
+  });
+
+  it('is not reopened while the camera is being switched', async () => {
+    (navigator.mediaDevices.enumerateDevices as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { kind: 'videoinput' },
+      { kind: 'videoinput' },
+    ]);
+    await call(true);
+    let open: (() => void) | undefined;
+    gum().mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          open = () => {
+            const made = makeStream();
+            streams.push(made);
+            resolve(made.stream);
+          };
+        }),
+    );
+    await act(async () => {
+      button('switchCamera')?.click();
+    });
+    expect(gum()).toHaveBeenCalledTimes(2);
+    // The switch stopped the old track; the page coming back meanwhile finds it ended.
+    streams[0]!.tracks[0]!.readyState = 'ended';
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(gum()).toHaveBeenCalledTimes(2);
+    await act(async () => open?.());
+    expect(gum()).toHaveBeenCalledTimes(2);
+    expect(pcs[0]!.senders[0]!.track).toBe(streams[1]!.tracks[0]);
+  });
+
   it('visibility with live tracks asks for nothing', async () => {
     await call(true);
     await act(async () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     expect(gum()).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a ticket that the server cannot give', () => {
+  const start = async () => {
+    await act(async () => {
+      root.render(
+        <VideochatRoom wsUrl="ws://x" getTicketAction={ticket} locale="en" myInterests={[]} />,
+      );
+    });
+    await act(async () => {
+      button('start')?.click();
+    });
+  };
+
+  it('a video chat without a relay says so, not the generic error', async () => {
+    ticket.mockResolvedValue({ ok: false, reason: 'unavailable' });
+    await start();
+    expect(text()).toContain('unavailable');
+    expect(text()).not.toContain('ticketError');
+    expect(FakeSocket.instances).toHaveLength(0);
+  });
+
+  it('any other failure is still the generic error', async () => {
+    ticket.mockResolvedValue({ ok: false, reason: 'error' });
+    await start();
+    expect(text()).toContain('ticketError');
+    expect(text()).not.toContain('unavailable');
   });
 });
 
