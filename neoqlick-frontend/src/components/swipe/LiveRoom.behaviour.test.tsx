@@ -478,6 +478,14 @@ describe('Swipe Live real-time signaling and playback', () => {
     expect(FakePeerConnection.instances.every((pc) => pc.closed)).toBe(true);
   });
 
+  it('opens the camera at 360p portrait and 15 fps', async () => {
+    await hostWithViewers([]);
+    expect(gum.mock.calls[0]![0]).toMatchObject({
+      video: { width: { ideal: 360 }, height: { ideal: 640 }, frameRate: { ideal: 15 } },
+      audio: true,
+    });
+  });
+
   it('caps the video bitrate only after setLocalDescription', async () => {
     await hostWithViewers(['v1']);
     const pc = FakePeerConnection.instances[0]!;

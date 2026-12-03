@@ -16,7 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type PageProps = { params: Promise<{ locale: string; id: string }> };
 
-/** Instagram-style Live viewer room: live WebRTC video, comments, reactions, report. */
+/** Live viewer room: live WebRTC video, comments, reactions, report. */
 export default async function SwipeLiveRoomPage({ params }: PageProps) {
   const { locale: raw, id } = await params;
   const locale = resolveLocale(raw);
