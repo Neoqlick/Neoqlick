@@ -47,6 +47,18 @@ done
   exit 1
 }
 
+# coturn serves TURNS from the certificate that /usr/local/sbin/neoqlick-turn-cert placed in
+# turn-certs/ (mounted at /certs). The folder is 62500's, mode 0750, so it is read from a throwaway
+# container (root inside; --mount fails when the folder is missing, where -v would make an empty one
+# owned by root). A missing certificate would send coturn into a restart loop: refuse instead.
+coturn_image="$(sed -n 's/^    image: \(coturn\/coturn:.*\)$/\1/p' docker-compose.prod.yml)"
+if ! docker run --rm --entrypoint test --mount "type=bind,src=$PWD/turn-certs,dst=/c,readonly" \
+  "$coturn_image" -s /c/fullchain.pem -a -s /c/privkey.pem >/dev/null 2>&1; then
+  echo "turn-certs/fullchain.pem and privkey.pem aren't in place: install the TURNS certificate first with" >&2
+  echo "  sudo /usr/local/sbin/neoqlick-turn-cert --install   (deploy/README.md, \"TURNS certificate\")" >&2
+  exit 1
+fi
+
 all_healthy() {
   for service in $SERVICES; do
     $COMPOSE ps --format '{{.Service}} {{.Health}}' "$service" 2>/dev/null | grep -q "^$service healthy$" ||

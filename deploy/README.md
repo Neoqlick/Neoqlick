@@ -18,7 +18,7 @@ media), `_umami-db-data`. `coturn` (video chat's TURN) uses the host network.
 
 **Ports.** Loopback: 3030, 4030, 3040 (free when chosen; the VPS also uses 3000, 3001, 3010, 3011,
 3020, 3900, 3902, 4010, 4011, 5432, 7880-7894, 8026, 8082-8084 and others: `ss -ltnp`). coturn:
-3479/tcp+udp (STUN/TURN; its unused alternate port is 3481) and the relay range 49500-50499/udp. Never
+3479/tcp+udp (STUN/TURN; its unused alternate port is 3481), 5349/tcp (TURNS; alternate 5351, unused) and the relay range 49500-50499/udp. Never
 touch `/srv/domfeliu` or `/srv/circlesfera*`, nor any other project's folders.
 
 | File | What |
@@ -26,6 +26,7 @@ touch `/srv/domfeliu` or `/srv/circlesfera*`, nor any other project's folders.
 | `docker-compose.prod.yml` | The stack: `db`, `backup`, `api`, `web`, `coturn`, `umami-db`, `umami` |
 | `deploy/coturn/turnserver.conf` | coturn's options (mounted read-only; CI starts the pinned image with this same file). Secrets and addresses stay as arguments in the Compose file |
 | `deploy/turn-firewall.sh` | The OUTPUT rule and the relay-port reservation for coturn: installed by root as `/usr/local/sbin/neoqlick-turn-firewall` ("coturn firewall" below) |
+| `deploy/turn-cert.sh` | The TURNS certificate for `turn.neoqlick.com` (Nginx port 80 site, certbot, renewal hook for coturn): installed by root as `/usr/local/sbin/neoqlick-turn-cert` ("TURNS certificate" below) |
 | `deploy/.env.example` | Every setting, documented |
 | `deploy/setup-server.sh` | Once, by the owner (sudo): user, clone, `.env` with new secrets, deploy key, firewall for coturn, Nginx's log folder and its rotation |
 | `deploy/rotate-secrets.sh` | One-off (sudo) for the server set up before the split: new secrets in the existing `.env` |
@@ -155,10 +156,11 @@ Network Firewall):
 
 | Port | Protocol | What |
 |---|---|---|
-| 3479 | TCP and UDP | STUN/TURN |
+| 3479 | TCP and UDP | TURN (STUN needs credentials: `secure-stun`) |
+| 5349 | TCP | TURNS (TLS) at `turn.neoqlick.com` |
 | 49500-50499 | UDP | TURN relay range (1000 ports; it was 49500-49740) |
 
-With ufw: `sudo ufw allow 3479/tcp && sudo ufw allow 3479/udp && sudo ufw allow 49500:50499/udp`
+With ufw: `sudo ufw allow 3479/tcp && sudo ufw allow 3479/udp && sudo ufw allow 5349/tcp && sudo ufw allow 49500:50499/udp`
 (`setup-server.sh` does exactly this when ufw is active, and drops the old 49500:49740 rule). These
 ports don't overlap with any other project's: check first with `ss -lunp | grep -E ':(49[5-9][0-9]{2}|50[0-4][0-9]{2}) '`
 (it must print nothing that isn't coturn).
@@ -241,6 +243,100 @@ It must print `1`. A new server gets the key from `setup-server.sh`; `rotate-sec
 missing. Rotating it only changes the usernames from the next ticket on. If the server has a global IPv6
 address (`ip -6 addr show scope global`), add `SITES_SERVER_IPV6=<address>` to `.env` too: coturn denies it as a peer.
 
+### TURNS certificate: `turn.neoqlick.com` on 5349
+
+coturn serves TLS (TURNS) on 5349 at `turn.neoqlick.com` (DNS `A` record to the server's IPv4, already
+there), with a Let's Encrypt certificate that only root may request and renew. All the root work is ONE
+script, `deploy/turn-cert.sh`, installed as `/usr/local/sbin/neoqlick-turn-cert` the same way as the
+firewall script (a root-owned copy, never run from `/srv/neoqlick`):
+
+- `--install [--dry-run]`: writes a port-80-only Nginx site `turn.neoqlick.com.conf` (the ACME challenge
+  from `/var/www/neoqlick-acme`, root-owned 0755; everything else 404; no 443 server), runs `nginx -t`
+  and reloads (the file is rolled back when the test fails, and an existing file that this script did not
+  write is never touched), then `certbot certonly --webroot -w /var/www/neoqlick-acme -d turn.neoqlick.com
+  --non-interactive --agree-tos -m hello@neoqlick.com --deploy-hook "/usr/local/sbin/neoqlick-turn-cert --hook"`.
+  The hook is stored only in that certificate's renewal file (`/etc/letsencrypt/renewal/turn.neoqlick.com.conf`),
+  so it never runs for another project's certificates. `--dry-run` is certbot's own `--dry-run` against
+  Let's Encrypt staging: it writes the site (the challenge needs it) but keeps no certificate and places
+  nothing. Last, it runs the hook once to place the first certificate.
+- `--hook` (certbot runs it as root after a renewal): exits 0 unless `$RENEWED_DOMAINS` has
+  `turn.neoqlick.com`; checks that the key belongs to the certificate; copies `fullchain.pem` and
+  `privkey.pem` to `/srv/neoqlick/turn-certs/` (owner 62500:62500, 0644 and 0600, the directory 0750);
+  `docker kill --signal=SIGUSR2 neoqlick-prod-coturn-1`; after 5 s compares the serial coturn serves on
+  5349 with the file and, when they differ, `docker restart neoqlick-prod-coturn-1`. It logs to syslog
+  (`journalctl -t neoqlick-turn-cert`) and stdout. While coturn's container has no `/certs` mount yet (the first
+  `--install`, before the release) nothing is sent to coturn: it reads the files when it starts.
+- `--remove [--purge]`: takes the site and the hook reference out; the certificate stays unless
+  `--purge` (then the lineage and the copies in `turn-certs` go too, and coturn's TLS stops working).
+
+It touches only `turn.neoqlick.com.conf` in Nginx's `sites-available` and `sites-enabled`,
+`/var/www/neoqlick-acme`, the certificate "turn.neoqlick.com", `/srv/neoqlick/turn-certs` and coturn's own
+container. `deploy.sh` refuses to release while `turn-certs/fullchain.pem` or `privkey.pem` is missing
+(coturn would restart in a loop) and names the install command. The folder is 0750 and 62500's, so
+nqadmin reads it through a throwaway container, not directly.
+
+`<head-sha>` is the pull request's head commit and `<reviewed-sha256>` the sha256 of `deploy/turn-cert.sh`
+that the reviewer approved at that commit.
+
+```bash
+# 1. The reviewed blob (a clone with the commit, replace refs ignored; or GitHub at that exact commit)
+rm -f /tmp/neoqlick-turn-cert && (umask 077 && git --no-replace-objects cat-file blob <head-sha>:deploy/turn-cert.sh > /tmp/neoqlick-turn-cert)
+#    (umask 077 && curl -fsSL https://raw.githubusercontent.com/Neoqlick/Neoqlick/<head-sha>/deploy/turn-cert.sh -o /tmp/neoqlick-turn-cert)
+
+# 2. Compare and install in one chained command
+echo "<reviewed-sha256>  /tmp/neoqlick-turn-cert" | sha256sum -c -   && [ "$(stat -c '%U %a' /tmp/neoqlick-turn-cert)" = "easyfeliu 600" ]   && sudo /usr/bin/install -o root -g root -m 0755 /tmp/neoqlick-turn-cert /usr/local/sbin/neoqlick-turn-cert
+
+# 3. Dry run against Let's Encrypt staging, then for real
+sudo /usr/local/sbin/neoqlick-turn-cert --install --dry-run
+sudo /usr/local/sbin/neoqlick-turn-cert --install
+```
+
+Check afterwards: `sudo ls -l /srv/neoqlick/turn-certs` (62500:62500, `fullchain.pem` 644, `privkey.pem` 600),
+`sudo grep renew_hook /etc/letsencrypt/renewal/turn.neoqlick.com.conf` (the hook, only there),
+`sudo certbot renew --cert-name turn.neoqlick.com --dry-run` (the renewal path) and
+`curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: turn.neoqlick.com' http://127.0.0.1/` prints `404`.
+Changing the script later means installing the new reviewed copy the same way.
+
+### Release order for TURNS (5349, `secure-stun`, the new `TURN_URLS`)
+
+The order matters: the certificate and port 5349 must work before browsers are given `turns:`, and the
+`stun:` entry must be gone before `secure-stun` refuses anonymous bindings. The main session does it
+all (`ssh neoqlick`, as `easyfeliu`).
+
+1. **Read-only checks.** Nothing else listens on 5349 or 5351: `ss -ltnH 'sport = :5349 or sport = :5351'`
+   prints nothing. `getent hosts turn.neoqlick.com` is the server's IPv4 (and has no AAAA, or one that is this server's).
+2. **Firewall:** `sudo ufw allow 5349/tcp`, then `sudo ufw status | grep 5349`. If OVH's Edge firewall is on,
+   allow TCP 5349 there too. (`setup-server.sh` does this for a new server.)
+3. **Install the certificate script** and run it: the three commands above (fetch and verify, `--dry-run`,
+   for real). coturn still runs the old configuration (`no-tls`), so nothing changes for calls yet.
+4. **Merge.** The deploy recreates coturn from the new `turnserver.conf` (TLS on 5349, `secure-stun`,
+   `/certs`); calls relayed at that moment reconnect. Browsers still have the old `TURN_URLS` for a moment:
+   anonymous `stun:` bindings are refused from now on, and ICE simply uses the `turn:` entries.
+5. **Change `TURN_URLS`** (no `stun:` entry; `.env` is nqadmin's) and recreate the API:
+
+   ```bash
+   sudo -u nqadmin sh -c 'cd /srv/neoqlick && cp -p .env .env.bak-turns &&
+     grep -v "^TURN_URLS=" .env.bak-turns > .env.new &&
+     printf "TURN_URLS=%s\n" "turn:turn.neoqlick.com:3479?transport=udp,turns:turn.neoqlick.com:5349?transport=tcp" >> .env.new &&
+     chmod 600 .env.new && mv .env.new .env && grep "^TURN_URLS=" .env'
+   sudo -u nqadmin sh -c 'cd /srv/neoqlick && docker compose -p neoqlick-prod -f docker-compose.prod.yml up -d --no-deps api'
+   ```
+
+   (`.env.bak-turns` holds the old file, mode 600; `sudo -u nqadmin rm /srv/neoqlick/.env.bak-turns` once verified.)
+   The API's `iceServersFor` already accepts `turns:` and adds no `stun:` entry when there is none.
+6. **Verify:**
+   - `ss -ltnH 'sport = :5349'` shows the listener on the server's IPv4;
+     `docker logs neoqlick-prod-coturn-1 2>&1 | grep -E ' ERROR |Bad configuration|unrecognized'` prints nothing;
+   - `echo | openssl s_client -connect turn.neoqlick.com:5349 -servername turn.neoqlick.com 2>/dev/null | openssl x509 -noout -issuer -subject -dates`
+     (Let's Encrypt, `CN=turn.neoqlick.com`);
+   - a Videochat call still connects relayed, and its ticket lists `turn:` and `turns:` entries only;
+   - `docker run --rm --network host --entrypoint turnutils_stunclient coturn/coturn:4.19.2-alpine -p 3479 <SITES_SERVER_IP>`
+     answers `error 401` (an anonymous binding is refused);
+   - `sudo certbot renew --cert-name turn.neoqlick.com --dry-run` succeeds.
+
+Rollback: restore `.env` (`sudo -u nqadmin sh -c 'cd /srv/neoqlick && mv .env.bak-turns .env'`) and recreate
+the API; to turn TLS off, revert the pull request (coturn is recreated with the old file).
+
 ### Order for the release that changes coturn
 
 The main session does every step (`ssh neoqlick`, as `easyfeliu`).
@@ -276,8 +372,7 @@ coturn's total bandwidth is not capped by coturn (there is no `bps-capacity`: co
 `max-bps` of it per allocation and refuse the 67th, see `turnserver.conf`). The relay range, the quotas
 and the per-session limit bound it, and the admin real-time health watches it.
 
-`stun:` is still in `TURN_URLS`, so `secure-stun` and TLS (5349, `no-tls` in the configuration) wait for the
-certificate step.
+TURNS (5349, `secure-stun`, the TURN_URLS without `stun:`) follows its own release order ("Release order for TURNS" above).
 
 ## Switching the hosts
 

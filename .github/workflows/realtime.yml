@@ -9,7 +9,8 @@ name: Realtime
 # Differences with production, on purpose: Swipe Live's page connects to `wss://<host>/ws`, which
 # Nginx forwards to the API, and the test process bridges it the same way (Origin, X-Real-IP,
 # X-Forwarded-For); the Videochat page connects straight to the API on :4000 (VIDEOCHAT_WS_URL
-# below) while production uses `wss://<host>/ws` too; there is no TLS and no TURNS (UDP only).
+# below) while production uses `wss://<host>/ws` too; browsers get UDP only (the TURNS fallback with UDP blocked is not run here: it needs
+# Chromium to trust a test CA and a second API start; coturn-checks.yml proves TURNS itself).
 on:
   push:
     branches: [main]
@@ -85,8 +86,16 @@ jobs:
 
       # The runner's own IPv4 stands for the server's: the address coturn listens on, relays from
       # and announces, and the only peer it may relay to (relay to relay, as in production).
+      # The production configuration serves TURNS (cert and pkey in /certs): coturn needs a certificate to
+      # start. A throwaway one is enough here; the TURNS proof itself is in coturn-checks.yml.
       - name: Start coturn with the production configuration
         run: |
+          sh deploy/tests/make-turn-test-cert.sh "$RUNNER_TEMP/turn-ca"
+          mkdir -p "$RUNNER_TEMP/turn-certs"
+          cp "$RUNNER_TEMP/turn-ca/fullchain.pem" "$RUNNER_TEMP/turn-ca/privkey.pem" "$RUNNER_TEMP/turn-certs/"
+          sudo chown -R 62500:62500 "$RUNNER_TEMP/turn-certs"
+          sudo chmod 0755 "$RUNNER_TEMP/turn-certs"
+          sudo chmod 0600 "$RUNNER_TEMP/turn-certs/privkey.pem"
           ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)"
           image="$(sed -n 's/^    image: \(coturn\/coturn:.*\)$/\1/p' docker-compose.prod.yml)"
           user="$(sed -n '/^  coturn:/,/^  [a-z-]*:$/ s/^    user: "\(.*\)"$/\1/p' docker-compose.prod.yml)"
@@ -94,7 +103,8 @@ jobs:
           echo "coturn $image on $ip"
           echo "TURN_IP=$ip" >> "$GITHUB_ENV"
           docker run -d --name coturn --network host --user "$user" \
-            -v "$PWD/deploy/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro" "$image" \
+            -v "$PWD/deploy/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro" \
+            -v "$RUNNER_TEMP/turn-certs:/certs:ro" "$image" \
             -c /etc/coturn/turnserver.conf --static-auth-secret="$TURN_SECRET" \
             --external-ip="$ip" --listening-ip="$ip" --relay-ip="$ip" --allowed-peer-ip="$ip" \
             --denied-peer-ip=::1 --verbose
