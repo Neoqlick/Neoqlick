@@ -157,16 +157,20 @@ async function resumesAfter(
     await waitForFrames(ana, 0);
     await waitForFrames(ben, 0);
 
-    const sockets = () => ana.evaluate(() => window.__rt?.sockets.length ?? 0);
+    // Without a bridge the probe sees the page's sockets; a bridged page is counted by its bridge.
+    const bridge = bridges.get(ana);
+    const sockets = async () =>
+      bridge ? bridge.opened() : ana.evaluate(() => window.__rt?.sockets.length ?? 0);
+    const resumed = async () => (bridge ? bridge.received('resumed') : received(ana, 'resumed'));
     const before = await sockets();
-    expect(await received(ana, 'resumed')).toBe(0);
+    expect(await resumed()).toBe(0);
 
     await kill(ana);
 
     // A new socket takes the kept call back (`resume`) and the server answers `resumed`.
     await expect.poll(sockets, { message: 'a new socket opens' }).toBeGreaterThan(before);
     await expect
-      .poll(() => received(ana, 'resumed'), { message: 'the server says resumed', timeout: 30_000 })
+      .poll(resumed, { message: 'the server says resumed', timeout: 30_000 })
       .toBeGreaterThan(0);
 
     // Same call, same media: the peer connection never left `connected` for good, it was not
