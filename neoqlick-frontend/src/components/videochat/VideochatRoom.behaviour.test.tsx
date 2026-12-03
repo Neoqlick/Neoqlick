@@ -2207,11 +2207,25 @@ describe('a lost socket keeps the call, and a deploy (1012) has its own retry sc
       expect(offers()).toHaveLength(0);
       expect(pcs[0]!.restarts).toBe(0);
       expect(nexts()).toHaveLength(0);
-      await advance(7_900);
+      // The initiator's window plus the margin of the side that waits.
+      await advance(9_900);
       expect(nexts()).toHaveLength(0);
       await advance(200);
       expect(text()).toContain('callFailed');
       expect(nexts()).toHaveLength(1);
+      expect(offers()).toHaveLength(0);
+    });
+
+    it('resumed with the partner away and a restart pending, then partner-left: no offer, the call ends', async () => {
+      await inCall(true);
+      await failMedia();
+      await says(1, { type: 'resumed', ref: REF, resume: 'tok2', partnerAway: true });
+      await says(1, { type: 'partner-left' });
+      expect(offers()).toHaveLength(0);
+      expect(pcs[0]!.restarts).toBe(0);
+      expect(pcs[0]!.closed).toBe(true);
+      // Nothing pending is left to fire later.
+      await advance(20_000);
       expect(offers()).toHaveLength(0);
     });
 
@@ -2223,7 +2237,8 @@ describe('a lost socket keeps the call, and a deploy (1012) has its own retry sc
       expect(nexts()).toHaveLength(0);
       await says(1, { type: 'resumed', ref: REF, resume: 'tok2' });
       expect(offers()).toHaveLength(0);
-      await advance(7_900);
+      // The initiator's window plus the margin of the side that waits.
+      await advance(9_900);
       expect(nexts()).toHaveLength(0);
       await advance(200);
       expect(nexts()).toHaveLength(1);
