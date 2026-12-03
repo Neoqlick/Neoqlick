@@ -1,6 +1,6 @@
 name: coturn checks
 
-# What the release depends on but no app's CI exercises: coturn's configuration and firewall (the
+# What the release depends on but no app's CI exercises: coturn's configuration, TLS and firewall (the
 # production Compose file renders in deploy-checks.yml). coturn is started from the pinned image with the SAME deploy/coturn/turnserver.conf
 # that production mounts, so an option that coturn 4.19 doesn't know fails here, not on the server.
 on:
@@ -34,7 +34,19 @@ jobs:
       - name: Scripts are valid shell
         run: |
           for f in deploy/*.sh deploy/tests/*.sh; do sh -n "$f"; done
-          shellcheck --severity=warning deploy/turn-firewall.sh deploy/tests/turn-firewall-in-container.sh
+          shellcheck --severity=warning deploy/turn-firewall.sh deploy/turn-cert.sh deploy/deploy.sh \
+            deploy/check-turn-certs.sh \
+            deploy/tests/turn-firewall-in-container.sh deploy/tests/turn-cert-in-container.sh \
+            deploy/tests/make-turn-test-cert.sh
+
+      - name: turn-cert.sh in a throwaway container (Nginx site, certbot arguments, hook, restart fallback)
+        run: |
+          # Real Nginx and openssl; certbot and docker are replaced by small fakes that record their
+          # arguments. The test fails if the site isn't port 80 only, a foreign site is touched, a failed
+          # nginx -t isn't rolled back, the hook runs for another certificate, the copies aren't
+          # root:62500 with modes 0750/0644/0640, a symlink or a folder not owned by root is followed,
+          # coturn's uid can't read the key, or the served-serial check doesn't restart coturn.
+          docker run --rm -v "$PWD/deploy:/deploy:ro" ubuntu:24.04 sh /deploy/tests/turn-cert-in-container.sh
 
       - name: turn-firewall.sh against real ufw (original destination, Docker-style DNAT, replies)
         run: |
@@ -43,6 +55,51 @@ jobs:
           # coturn's replies stop flowing, or if --remove leaves anything behind.
           docker run --rm --privileged -v "$PWD/deploy:/deploy:ro" ubuntu:24.04 \
             sh /deploy/tests/turn-firewall-in-container.sh
+
+      - name: A throwaway CA and a certificate for turn.neoqlick.com
+        run: |
+          ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)"
+          sh deploy/tests/make-turn-test-cert.sh "$RUNNER_TEMP/turn-ca"
+          # What turn-cert.sh places on the server (/etc/neoqlick/turn-certs): owned by root with
+          # group 62500, the folder 0750, the key 0640, the chain 0644. coturn (uid 62500) reads the
+          # key through the group, and nobody else can (no world bits on the folder or the key).
+          mkdir -p "$RUNNER_TEMP/turn-certs"
+          cp "$RUNNER_TEMP/turn-ca/fullchain.pem" "$RUNNER_TEMP/turn-ca/privkey.pem" "$RUNNER_TEMP/turn-certs/"
+          sudo chown -R root:62500 "$RUNNER_TEMP/turn-certs"
+          sudo chmod 0750 "$RUNNER_TEMP/turn-certs"
+          sudo chmod 0644 "$RUNNER_TEMP/turn-certs/fullchain.pem"
+          sudo chmod 0640 "$RUNNER_TEMP/turn-certs/privkey.pem"
+          echo "$ip turn.neoqlick.com" | sudo tee -a /etc/hosts
+
+      - name: deploy.sh's certificate check reads a 0750 root:62500 folder (and refuses an empty one)
+        run: |
+          # The very script deploy.sh runs before a release, against the production owner and modes.
+          # The image's default user (nobody) can't read such a folder; the check runs as 62500:62500.
+          sh deploy/check-turn-certs.sh "$RUNNER_TEMP/turn-certs"
+          test "$(sudo stat -c '%U:%g %a' "$RUNNER_TEMP/turn-certs")" = "root:62500 750"
+          # Without the certificate files the check fails (a release would be refused).
+          sudo mkdir -m 0750 "$RUNNER_TEMP/turn-certs-empty"
+          sudo chown root:62500 "$RUNNER_TEMP/turn-certs-empty"
+          if sh deploy/check-turn-certs.sh "$RUNNER_TEMP/turn-certs-empty"; then
+            echo "::error::the certificate check passed on an empty folder"
+            exit 1
+          fi
+          # And for a folder only root can read it fails too: that is what the old check missed.
+          sudo cp -a "$RUNNER_TEMP/turn-certs" "$RUNNER_TEMP/turn-certs-root"
+          sudo chown -R root:root "$RUNNER_TEMP/turn-certs-root"
+          sudo chmod 0700 "$RUNNER_TEMP/turn-certs-root"
+          if sh deploy/check-turn-certs.sh "$RUNNER_TEMP/turn-certs-root"; then
+            echo "::error::the certificate check passed for a folder coturn's uid can't read"
+            exit 1
+          fi
+          # A folder coturn can enter but a key only root can read (a copy by hand) fails as well.
+          sudo cp -a "$RUNNER_TEMP/turn-certs" "$RUNNER_TEMP/turn-certs-key"
+          sudo chown root:root "$RUNNER_TEMP/turn-certs-key/privkey.pem"
+          sudo chmod 0600 "$RUNNER_TEMP/turn-certs-key/privkey.pem"
+          if sh deploy/check-turn-certs.sh "$RUNNER_TEMP/turn-certs-key"; then
+            echo "::error::the certificate check passed for a key coturn's uid can't read"
+            exit 1
+          fi
 
       - name: Start coturn with the shared configuration
         run: |
@@ -54,7 +111,8 @@ jobs:
           user="$(sed -n '/^  coturn:/,/^  [a-z-]*:$/ s/^    user: "\(.*\)"$/\1/p' docker-compose.prod.yml)"
           test -n "$image" && test -n "$user"
           docker run -d --name coturn --network host --user "$user" \
-            -v "$PWD/deploy/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro" "$image" \
+            -v "$PWD/deploy/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro" \
+            -v "$RUNNER_TEMP/turn-certs:/certs:ro" "$image" \
             -c /etc/coturn/turnserver.conf --static-auth-secret=dummy-secret \
             --external-ip="$ip" --listening-ip="$ip" --relay-ip="$ip" --allowed-peer-ip="$ip" \
             --denied-peer-ip=2001:db8::1
@@ -73,6 +131,87 @@ jobs:
           ss -lun | grep -E ':3479\b'
           ss -ltn | grep -E '127\.0\.0\.1:9741\b'
           curl -fsS --max-time 5 http://127.0.0.1:9741/metrics | grep -q '^# HELP'
+
+      - name: TURNS on 5349 (certificate chain, allocation over TLS, reload with SIGUSR2)
+        run: |
+          ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)"
+          ca="$RUNNER_TEMP/turn-ca/ca.pem"
+          ss -ltn | grep -E ":5349\b"
+          # The chain and the name verify against the throwaway CA, and fail without it.
+          echo | openssl s_client -connect "$ip:5349" -servername turn.neoqlick.com -CAfile "$ca" \
+            -verify_return_error -verify_hostname turn.neoqlick.com 2>&1 | grep -q 'Verification: OK'
+          if echo | openssl s_client -connect "$ip:5349" -servername turn.neoqlick.com \
+            -verify_return_error -verify_hostname turn.neoqlick.com > /dev/null 2>&1; then
+            echo "::error::the certificate verified without the CA"
+            exit 1
+          fi
+          # A REST credential allocates a relay over TLS (coturn also answers plain TCP on this port,
+          # so the proof is its own "tls_connect" line).
+          docker cp "$ca" coturn:/tmp/ca.pem
+          user="$(( $(date +%s) + 3600 )):TlsAllocation01"
+          pass="$(printf '%s' "$user" | openssl dgst -sha1 -hmac dummy-secret -binary | base64)"
+          # The proof of the relayed data is coturn's own counters, not uclient's "Total lost packets":
+          # over TLS/TCP, turnutils_uclient 4.19.2 counts 1 to 4 of the 12 echoes as lost when it is
+          # CPU-starved (one CPU, as on a runner) although coturn relayed every one. The loss is random,
+          # at most about one per session, independent of -m, -K and --sender-threads, and does not grow
+          # with -n; coturn's counters are identical in lossy and lossless runs; plain TCP and UDP don't
+          # lose. So the assertion is on the server: every packet a client sent reached its peer's relay
+          # (peer_sentp, peer_rcvp) and every request got its answer (rcvp = sentp).
+          metric() { curl -fsS --max-time 5 http://127.0.0.1:9741/metrics | awk -v k="$1" '$1 == k { print $2 }'; }
+          m_before_peer="$(metric turn_total_traffic_peer_rcvp)"
+          m_before_sent="$(metric turn_total_traffic_peer_sentp)"
+          m_before_rcv="$(metric turn_total_traffic_rcvp)"
+          m_before_out="$(metric turn_total_traffic_sentp)"
+          docker exec coturn turnutils_uclient -t -S -E /tmp/ca.pem -p 5349 -u "$user" -w "$pass" -y -m 2 -n 3 -l 100 \
+            -e "$ip" "$ip" | tee tls-uclient.log
+          grep -q 'tls_connect: client session connected with cipher' tls-uclient.log
+          grep -q 'tot_send_msgs=12,' tls-uclient.log
+          # coturn adds a session's counters when it closes, a moment after uclient exits.
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            d_peer_rcv=$(( $(metric turn_total_traffic_peer_rcvp) - m_before_peer ))
+            test "$d_peer_rcv" -ge 12 && break
+            sleep 1
+          done
+          d_peer_sent=$(( $(metric turn_total_traffic_peer_sentp) - m_before_sent ))
+          d_rcv=$(( $(metric turn_total_traffic_rcvp) - m_before_rcv ))
+          d_out=$(( $(metric turn_total_traffic_sentp) - m_before_out ))
+          echo "server counters: peer sent $d_peer_sent, peer received $d_peer_rcv, client in $d_rcv, client out $d_out"
+          test "$d_peer_sent" -eq 12
+          test "$d_peer_rcv" -eq 12
+          test "$d_rcv" -eq "$d_out"
+          # A wrong password over TLS is refused.
+          if docker exec coturn turnutils_uclient -t -S -E /tmp/ca.pem -p 5349 -u "$user" -w wrong -m 1 -n 1 -l 100 \
+            -e "$ip" "$ip" > tls-wrong.log 2>&1; then
+            echo "::error::coturn accepted a wrong credential over TLS"
+            exit 1
+          fi
+          grep -q 'Cannot complete Allocation' tls-wrong.log
+          # A renewed certificate (new serial, same name): SIGUSR2 makes coturn serve it, no restart.
+          serial() { echo | openssl s_client -connect "$ip:5349" -servername turn.neoqlick.com 2>/dev/null | openssl x509 -noout -serial; }
+          before="$(serial)"
+          sh deploy/tests/make-turn-test-cert.sh "$RUNNER_TEMP/turn-ca" 4242
+          sudo cp "$RUNNER_TEMP/turn-ca/fullchain.pem" "$RUNNER_TEMP/turn-ca/privkey.pem" "$RUNNER_TEMP/turn-certs/"
+          sudo chown root:62500 "$RUNNER_TEMP/turn-certs/fullchain.pem" "$RUNNER_TEMP/turn-certs/privkey.pem"
+          sudo chmod 0644 "$RUNNER_TEMP/turn-certs/fullchain.pem"
+          sudo chmod 0640 "$RUNNER_TEMP/turn-certs/privkey.pem"
+          docker kill --signal=SIGUSR2 coturn
+          sleep 3
+          after="$(serial)"
+          echo "serial before: $before, after: $after"
+          test -n "$after"
+          test "$before" != "$after"
+          test "$after" = "serial=1092"
+          test "$(docker inspect -f '{{.RestartCount}}' coturn)" = 0
+
+      - name: secure-stun refuses an anonymous binding
+        run: |
+          ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)"
+          docker exec coturn turnutils_stunclient -p 3479 "$ip" | tee stun.log
+          grep -q 'error 401' stun.log
+          if grep -q 'reflexive addr' stun.log; then
+            echo "::error::coturn answered an anonymous STUN binding"
+            exit 1
+          fi
 
       - name: A REST credential can allocate a relay, relay to relay
         run: |

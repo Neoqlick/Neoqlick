@@ -47,6 +47,16 @@ done
   exit 1
 }
 
+# coturn serves TURNS from the certificate that /usr/local/sbin/neoqlick-turn-cert placed in
+# /etc/neoqlick/turn-certs (root:62500, 0750; mounted at /certs). nqadmin can't read that folder, so
+# deploy/check-turn-certs.sh reads it from a throwaway container run as coturn's own uid (62500). A
+# missing or unreadable certificate would send coturn into a restart loop: refuse instead.
+if ! sh deploy/check-turn-certs.sh >/dev/null 2>&1; then
+  echo "/etc/neoqlick/turn-certs/fullchain.pem and privkey.pem aren't in place, or coturn (62500) can't read them: install the TURNS certificate first with" >&2
+  echo "  sudo /usr/local/sbin/neoqlick-turn-cert --install   (deploy/README.md, \"TURNS certificate\")" >&2
+  exit 1
+fi
+
 all_healthy() {
   for service in $SERVICES; do
     $COMPOSE ps --format '{{.Service}} {{.Health}}' "$service" 2>/dev/null | grep -q "^$service healthy$" ||
