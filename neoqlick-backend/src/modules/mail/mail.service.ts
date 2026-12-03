@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { createTransport } from 'nodemailer';
@@ -102,8 +102,11 @@ export class MailService {
     const folder = this.outbox!;
     await mkdir(folder, { recursive: true });
     const name = `${Date.now()}-${randomBytes(4).toString('hex')}.json`;
+    // Written under a temporary name, then renamed: a reader never sees a half-written file.
+    const file = join(folder, name);
+    const temporary = join(folder, `.${name}.tmp`);
     await writeFile(
-      join(folder, name),
+      temporary,
       JSON.stringify({
         to: message.to,
         subject: message.subject,
@@ -111,5 +114,6 @@ export class MailService {
         ...(message.listUnsubscribe ? { listUnsubscribe: message.listUnsubscribe } : {}),
       }),
     );
+    await rename(temporary, file);
   }
 }

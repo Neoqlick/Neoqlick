@@ -1,0 +1,202 @@
+name: Realtime
+
+# Real WebRTC through a real coturn, in a real browser (architecture 14, "real-browser job"). The
+# Playwright job of frontend.yml uses fake media and no TURN; this one starts coturn with the
+# SAME deploy/coturn/turnserver.conf as production, the API and the website, and drives two or more
+# Chromium instances with a fake camera: a 1:1 video chat relayed by coturn, a Swipe Live with its
+# viewers, the Live's cap, and a call that survives the loss of its WebSocket.
+#
+# Differences with production, on purpose: Swipe Live's page connects to `wss://<host>/ws`, which
+# Nginx forwards to the API, and the test process bridges it the same way (Origin, X-Real-IP,
+# X-Forwarded-For); the Videochat page connects straight to the API on :4000 (VIDEOCHAT_WS_URL
+# below) while production uses `wss://<host>/ws` too; there is no TLS and no TURNS (UDP only).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "neoqlick-backend/**"
+      - "neoqlick-frontend/**"
+      - "deploy/coturn/**"
+      - "docker-compose*.yml"
+      - ".github/workflows/realtime.yml"
+  pull_request:
+    paths:
+      - "neoqlick-backend/**"
+      - "neoqlick-frontend/**"
+      - "deploy/coturn/**"
+      - "docker-compose*.yml"
+      - ".github/workflows/realtime.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: realtime-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  realtime:
+    name: Playwright (coturn + API + database + website)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: neoqlick
+          POSTGRES_PASSWORD: neoqlick
+          POSTGRES_DB: neoqlick
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U neoqlick -d neoqlick"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://neoqlick:neoqlick@localhost:5432/neoqlick
+      NEXT_TELEMETRY_DISABLED: "1"
+      CI: "true"
+      E2E_BASE_URL: http://neoqlick.localhost:3100
+      E2E_API_URL: http://localhost:4000/v1
+      E2E_MAIL_OUTBOX: /tmp/nq-rt/mail-outbox
+      # Dummy secrets: coturn and the API share the first; the second keys the opaque TURN usernames.
+      TURN_SECRET: ci-turn-secret-0123456789abcdef
+      TURN_USER_KEY: ci-turn-user-key-0123456789abcdef
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            neoqlick-backend/package-lock.json
+            neoqlick-frontend/package-lock.json
+
+      - name: Prepare the folders and resolve the Neoqlick hosts
+        run: |
+          mkdir -p /tmp/nq-rt/mail-outbox
+          echo "127.0.0.1 neoqlick.localhost account.neoqlick.localhost admin.neoqlick.localhost cruising.neoqlick.localhost swipe.neoqlick.localhost videochat.neoqlick.localhost" | sudo tee -a /etc/hosts
+
+      # The runner's own IPv4 stands for the server's: the address coturn listens on, relays from
+      # and announces, and the only peer it may relay to (relay to relay, as in production).
+      - name: Start coturn with the production configuration
+        run: |
+          ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)"
+          image="$(sed -n 's/^    image: \(coturn\/coturn:.*\)$/\1/p' docker-compose.prod.yml)"
+          user="$(sed -n '/^  coturn:/,/^  [a-z-]*:$/ s/^    user: "\(.*\)"$/\1/p' docker-compose.prod.yml)"
+          test -n "$ip" && test -n "$image" && test -n "$user"
+          echo "coturn $image on $ip"
+          echo "TURN_IP=$ip" >> "$GITHUB_ENV"
+          docker run -d --name coturn --network host --user "$user" \
+            -v "$PWD/deploy/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro" "$image" \
+            -c /etc/coturn/turnserver.conf --static-auth-secret="$TURN_SECRET" \
+            --external-ip="$ip" --listening-ip="$ip" --relay-ip="$ip" --allowed-peer-ip="$ip" \
+            --denied-peer-ip=::1 --verbose
+          for _ in $(seq 1 30); do
+            ss -lun | grep -q ":3479\b" && break
+            sleep 1
+          done
+          ss -lun | grep ":3479\b"
+          test "$(docker inspect -f '{{.State.Running}}' coturn)" = true
+
+      - name: Install the API's dependencies
+        working-directory: neoqlick-backend
+        run: npm ci
+
+      - name: Prepare the database and build the API
+        working-directory: neoqlick-backend
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          npm run build
+
+      - name: Start the API
+        working-directory: neoqlick-backend
+        env:
+          NODE_ENV: test
+          PORT: "4000"
+          LOG_LEVEL: warn
+          JWT_ACCESS_SECRET: ci-dummy-secret-0123456789abcdef0123456789abcdef0123456789abcdef
+          CORS_ORIGINS: http://neoqlick.localhost:3100
+          SITE_URL: http://neoqlick.localhost:3100
+          PUBLIC_API_URL: http://localhost:4000/v1
+          VIDEOCHAT_ORIGINS: http://videochat.neoqlick.localhost:3100
+          WEBAUTHN_RP_ID: neoqlick.localhost
+          SMTP_HOST: localhost
+          SMTP_PORT: "1025"
+          MAIL_FROM: Neoqlick <hello@neoqlick.com>
+          TEAM_NOTIFY_TO: hello@neoqlick.com
+          MAIL_OUTBOX_DIR: /tmp/nq-rt/mail-outbox
+          UPLOADS_DIR: /tmp/nq-rt/uploads
+          SWIPE_UPLOADS_DIR: /tmp/nq-rt/swipe-uploads
+          CRUISING_UPLOADS_DIR: /tmp/nq-rt/cruising-uploads
+          DISK_LOW_GB: "0"
+          DISK_MIN_GB: "0"
+        run: |
+          # Browsers get these TURN servers in their tickets (UDP, the runner's address).
+          export TURN_URLS="turn:${TURN_IP}:3479?transport=udp"
+          nohup npm start > /tmp/nq-rt/api.log 2>&1 &
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://localhost:4000/v1/health
+
+      - name: Install the website's dependencies
+        working-directory: neoqlick-frontend
+        run: npm ci
+
+      - name: Build the website
+        working-directory: neoqlick-frontend
+        env:
+          API_URL: http://localhost:4000/v1
+          SITE_URL: http://neoqlick.localhost:3100
+          NEXT_PUBLIC_SITE_URL: http://neoqlick.localhost:3100
+          PUBLIC_API_URL: http://localhost:4000/v1
+          VIDEOCHAT_WS_URL: ws://localhost:4000/v1/videochat/ws
+          LEGAL_OWNER_NAME: Neoqlick E2E
+        run: npm run build
+
+      - name: Start the website
+        working-directory: neoqlick-frontend
+        env:
+          API_URL: http://localhost:4000/v1
+          SITE_URL: http://neoqlick.localhost:3100
+          NEXT_PUBLIC_SITE_URL: http://neoqlick.localhost:3100
+          PUBLIC_API_URL: http://localhost:4000/v1
+          VIDEOCHAT_WS_URL: ws://localhost:4000/v1/videochat/ws
+          LEGAL_OWNER_NAME: Neoqlick E2E
+        run: |
+          nohup npx next start --port 3100 > /tmp/nq-rt/web.log 2>&1 &
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused -o /dev/null http://neoqlick.localhost:3100/en
+
+      - name: Install Chromium
+        working-directory: neoqlick-frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Realtime browser tests
+        working-directory: neoqlick-frontend
+        run: npm run test:e2e-rt
+
+      - name: Keep coturn's log
+        if: always()
+        run: docker logs coturn > /tmp/nq-rt/coturn.log 2>&1 || true
+
+      - name: Keep the reports and the servers' logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: realtime-failure
+          retention-days: 7
+          path: |
+            neoqlick-frontend/playwright-report-rt
+            neoqlick-frontend/test-results-rt
+            /tmp/nq-rt/api.log
+            /tmp/nq-rt/web.log
+            /tmp/nq-rt/coturn.log
+
+      - name: Stop coturn
+        if: always()
+        run: docker rm -f coturn || true

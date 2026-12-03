@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e-rt": "playwright test -c playwright.rt.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
@@ -42,10 +43,12 @@
     "@types/qrcode": "1.5.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "@types/ws": "8.18.2",
     "happy-dom": "21.0.4",
     "oxlint": "1.91.0",
     "prettier": "3.9.10",
     "typescript": "7.0.2",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "ws": "8.23.0"
   }
 }
