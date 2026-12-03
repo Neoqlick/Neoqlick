@@ -100,6 +100,9 @@ services:
       VIDEOCHAT_AGE_VERIFICATION_REQUIRED: ${VIDEOCHAT_AGE_VERIFICATION_REQUIRED:-false}
       TURN_SECRET: ${TURN_SECRET:-}
       TURN_URLS: ${TURN_URLS:-}
+      # Live viewer connections across every Live (about four relay ports each); raise it only after
+      # widening coturn's relay range and its firewall rule.
+      LIVE_RELAY_VIEWER_BUDGET: ${LIVE_RELAY_VIEWER_BUDGET:-40}
       # "Someone is waiting" notifications (Web Push); off while the keys are empty. The pair
       # must stay the one the browsers subscribed with.
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}

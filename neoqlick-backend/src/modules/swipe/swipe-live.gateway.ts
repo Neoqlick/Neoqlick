@@ -355,15 +355,18 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         return;
       }
 
-      // Limit each viewer user to one active tab in the room so they cannot exhaust capacity or bypass kick.
-      for (const [existingId, existing] of room.viewers) {
-        if (existing.session?.userId === payload.userId) {
-          room.viewers.delete(existingId);
-          if (room.host) {
-            this.send(room.host, { type: 'viewer-left', viewerId: existingId });
-          }
+      // A person watches one Live at a time, in one tab: their other viewer sockets (this room or
+      // another) are closed, so they cannot hold several relay slots or bypass a kick.
+      for (const other of this.rooms.values()) {
+        let left = false;
+        for (const [existingId, existing] of other.viewers) {
+          if (existing.session?.userId !== payload.userId) continue;
+          other.viewers.delete(existingId);
+          if (other.host) this.send(other.host, { type: 'viewer-left', viewerId: existingId });
           existing.socket.close(4009, 'Replaced by another tab');
+          left = true;
         }
+        if (left && other !== room) this.broadcastViewerCount(other);
       }
 
       if (room.viewers.size >= LIVE_MAX_VIEWERS) {
@@ -620,7 +623,6 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
-  /** Reads, in one query, which viewers already in the room have a block with the newcomer. */
   /**
    * One query for the blocks between a newcomer and the viewers already in the room. The newcomer
    * is in `room.viewers` before this runs, so of two people who join at the same time the later

@@ -597,16 +597,19 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       }
       if (!(await this.visibleTo(user.id, stream, now)).visible) throw notFound();
       this.sweepTickets(now.getTime());
-      // One pending viewer ticket per person: the budget counts the others' tickets, and a person
-      // already connected to this room is the socket their new one will replace, not a second slot.
+      // One pending viewer ticket per person, and one Live at a time: the budget counts the others'
+      // tickets and sockets; the caller's own sockets (in this room or another) are the ones their
+      // new socket replaces, not extra slots.
       let pending = 0;
       for (const ticket of this.tickets.values()) {
         if (ticket.role === 'viewer' && ticket.userId !== user.id) pending += 1;
       }
-      const reconnecting = (this.hooks?.rooms() ?? []).some(
-        (room) => room.streamId === stream.id && room.viewerUserIds.includes(user.id),
+      const mine = (this.hooks?.rooms() ?? []).reduce(
+        (total, room) =>
+          total + room.viewerUserIds.filter((viewerId) => viewerId === user.id).length,
+        0,
       );
-      const connected = Math.max(0, (this.hooks?.viewerCount() ?? 0) - (reconnecting ? 1 : 0));
+      const connected = Math.max(0, (this.hooks?.viewerCount() ?? 0) - mine);
       if (connected + pending >= this.config.liveRelayViewerBudget) {
         throw new ServiceUnavailableException({
           detail: 'Live is busy, try again in a moment',
