@@ -50,6 +50,46 @@ export function isFlashRef(normalized: string): boolean {
   return normalized.length === 10 && normalized.startsWith('F');
 }
 
+/** What the team already dismissed, as a report needs to know it. */
+export interface ReportHistory {
+  anyDismissed: boolean;
+  reporterHadDismissed: boolean;
+  reasonWasDismissed: boolean;
+}
+
+/** A dismissed report: `sameCase` when it was about this very Flash or Live. */
+export interface DismissedReport {
+  reporterId: string | null;
+  reason: SwipeReportReason;
+  sameCase: boolean;
+}
+
+/**
+ * The one dismissed-history rule of Flash and Live: `anyDismissed` and `reasonWasDismissed` look
+ * at the case itself, `reporterHadDismissed` at everything of this reporter in the list.
+ */
+export function reportHistory(
+  dismissed: readonly DismissedReport[],
+  reporterId: string,
+  reason: SwipeReportReason,
+): ReportHistory {
+  return {
+    anyDismissed: dismissed.some((r) => r.sameCase),
+    reporterHadDismissed: dismissed.some((r) => r.reporterId === reporterId),
+    reasonWasDismissed: dismissed.some((r) => r.sameCase && r.reason === reason),
+  };
+}
+
+/**
+ * Whether a NON_CONSENSUAL report may hide or end the case at once. Before any review it may; after
+ * one (`reviewed`, or any dismissed report on the case) only a reporter who has not already had a
+ * report dismissed, for a reason not already dismissed.
+ */
+export function mayActAtOnce(history: ReportHistory, reviewed: boolean): boolean {
+  if (!reviewed && !history.anyDismissed) return true;
+  return !history.reporterHadDismissed && !history.reasonWasDismissed;
+}
+
 /**
  * Whether a member report hides this Flash at once (abuse rule):
  * - Only LIVE Flashes still in time can be hidden.
@@ -62,19 +102,13 @@ export function isFlashRef(normalized: string): boolean {
 export function shouldHideFlashOnReport(
   flash: { status: SwipeFlashStatus; expiresAt: Date; restoredAt: Date | null },
   reason: SwipeReportReason,
-  history: {
-    anyDismissed: boolean;
-    reporterHadDismissed: boolean;
-    reasonWasDismissed: boolean;
-  },
+  history: ReportHistory,
   now: Date,
 ): boolean {
   if (flash.status !== 'LIVE' || flash.expiresAt <= now) return false;
   if (!FLASH_HIDE_AT_ONCE.includes(reason)) return false;
   if (reason === 'MINOR') return true;
-  const reviewed = flash.restoredAt !== null || history.anyDismissed;
-  if (!reviewed) return true;
-  return !history.reporterHadDismissed && !history.reasonWasDismissed;
+  return mayActAtOnce(history, flash.restoredAt !== null);
 }
 
 /**

@@ -22,6 +22,7 @@ import { AccountProfileService } from '../auth/account-profile.service.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { AdultAdminService, type AlsoReported } from '../adult/adult-admin.service.js';
+import { AdultEvents } from '../adult/adult-events.js';
 import { AdultSafetyService } from '../adult/adult-safety.service.js';
 import { AdultVerificationService } from '../adult/adult-verification.service.js';
 import { isSeriousCategory, type SuspensionCategory } from '../adult/adult.rules.js';
@@ -354,6 +355,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     private readonly notices: SwipeNoticesService,
     private readonly metrics: SwipeSocialMetricsService,
     private readonly social: SwipeSocialService,
+    private readonly adultEvents: AdultEvents,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -2189,6 +2191,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       },
       now,
     );
+    // Only Swipe: whoever holds something of the person in Swipe's memory (a Live) lets go.
+    this.adultEvents.standing.next({ userId, scope: 'SWIPE', cause: 'SUSPENDED' });
     if ((await this.social.stageOf('FLASH')) !== 'OFF') {
       await this.notices.recordNotice(
         {

@@ -229,6 +229,7 @@ export class AccountService {
     // detach atomically inside the deletion transaction, and the verification photo goes.
     await this.adultSafety.beforeAccountDeletion(user.id, user.email);
     await this.repository.delete(user.id, this.adultSafety.accountDeletionCallback(user.id));
+    this.adultSafety.afterAccountDeletion(user.id);
     await this.avatars.remove(user.avatarKey);
     this.send(accountDeletedEmail(user, toApiLocale(user.locale), this.config.siteUrl));
   }

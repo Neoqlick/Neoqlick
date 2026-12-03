@@ -1,3 +1,6 @@
+import type { SwipeReportReason } from '../../generated/prisma/client.js';
+import { mayActAtOnce, type ReportHistory } from './swipe-flash-mod.rules.js';
+
 /**
  * Pure constants and rules for Swipe Live (Instagram-style live broadcasts, zero recording).
  */
@@ -12,9 +15,37 @@ export const LIVE_HOST_GRACE_MS = 15_000;
 export const LIVE_TRANSCRIPT_MAX = 30;
 export const LIVE_SNAPSHOT_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 export const LIVE_LIST_MAX = 40;
+/** A host who never connected gets this long after the Live started before the sweep ends it. */
+export const LIVE_HOST_FIRST_CONNECT_MS = 60_000;
+/** A report on a Live is accepted until this long after it ended (the transcript is kept as long). */
+export const LIVE_REPORT_WINDOW_MS = 30 * 60 * 1000;
+/** Concurrent viewer connections across every Live before a new viewer ticket answers LIVE_CAPACITY. */
+export const LIVE_RELAY_VIEWER_BUDGET_DEFAULT = 80;
 
 export const LIVE_REACTIONS = ['HEART', 'FIRE', 'CLAP', 'WOW', 'LAUGH'] as const;
 export type LiveReactionKind = (typeof LIVE_REACTIONS)[number];
 
 /** Report reasons that immediately terminate an active Live stream as an automatic precaution. */
-export const LIVE_IMMEDIATE_END_REASONS = new Set(['MINOR', 'NON_CONSENSUAL']);
+export const LIVE_IMMEDIATE_END_REASONS: ReadonlySet<SwipeReportReason> = new Set([
+  'MINOR',
+  'NON_CONSENSUAL',
+]);
+
+/** Whether the reporter was in the Live: `unknown` for one that started before this API boot. */
+export type LiveAttendance = 'yes' | 'no' | 'unknown';
+
+/**
+ * Whether a report from an attendee ends the Live at once, aligned with Flash: MINOR always ends it,
+ * NON_CONSENSUAL unless the dismissed-history rule says no, and neither once the team reviewed the
+ * Live (`reviewedAt`), as Flash's `restoredAt`. Only a Live still running can be ended.
+ */
+export function shouldEndLiveOnReport(
+  stream: { status: string; reviewedAt: Date | null },
+  reason: SwipeReportReason,
+  history: ReportHistory,
+): boolean {
+  if (stream.status !== 'LIVE' || stream.reviewedAt !== null) return false;
+  if (!LIVE_IMMEDIATE_END_REASONS.has(reason)) return false;
+  if (reason === 'MINOR') return true;
+  return mayActAtOnce(history, false);
+}

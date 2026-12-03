@@ -10,6 +10,7 @@ import {
   NotFoundException,
   type OnApplicationBootstrap,
   type OnModuleDestroy,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import type { Subscription } from 'rxjs';
 import type { AuthUser } from '../../common/types/auth-user.js';
@@ -17,20 +18,26 @@ import { iceServersFor, type IceServer } from '../../common/websocket/turn.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { SwipeFlashAudience, SwipeReportReason } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
-import { AdultEvents } from '../adult/adult-events.js';
+import { AdultEvents, type AdultStandingEvent } from '../adult/adult-events.js';
 import { AdultSafetyService } from '../adult/adult-safety.service.js';
 import { assertAllowedProfile } from './swipe-allowed.js';
 import { sharesContact } from './swipe-chat-guard.js';
 import { SwipeFlashRepository } from './swipe-flash.repository.js';
 import { publishingProblem } from './swipe-flash.service.js';
 import {
-  LIVE_IMMEDIATE_END_REASONS,
+  LIVE_HOST_FIRST_CONNECT_MS,
+  LIVE_HOST_GRACE_MS,
   LIVE_MAX_DURATION_MS,
+  LIVE_REPORT_WINDOW_MS,
   LIVE_STARTS_PER_DAY,
   LIVE_TICKET_TTL_MS,
+  LIVE_IMMEDIATE_END_REASONS,
+  type LiveAttendance,
 } from './swipe-live.rules.js';
 import {
   SwipeLiveRepository,
+  type EndedLive,
+  type LiveRowAny,
   type LiveRowWithHost,
   type LiveTranscriptLine,
 } from './swipe-live.repository.js';
@@ -69,6 +76,8 @@ export interface LiveTicketView {
   expiresIn: number;
   role: 'host' | 'viewer';
   iceServers: IceServer[];
+  /** `relay` whenever TURN is configured (neither side learns the other's IP); `all` only in dev. */
+  iceTransportPolicy: 'relay' | 'all';
 }
 
 export interface AdminLiveView {
@@ -98,11 +107,54 @@ export interface LiveTicketPayload {
 
 const hashTicket = (token: string): string => createHash('sha256').update(token).digest('hex');
 
+/** What a closed room leaves behind for the reports that come after it. */
+export interface ClosedRoomInfo {
+  attendees: ReadonlySet<string>;
+  kicked: ReadonlySet<string>;
+  transcript: LiveTranscriptLine[];
+}
+
+/** A room in memory, as the sweep sees it. */
+export interface RoomSummary {
+  streamId: string;
+  hostUserId: string;
+  hostConnected: boolean;
+  /** When the host's socket last dropped (ms), null if it never did. */
+  hostLastDisconnectAt: number | null;
+  viewerUserIds: string[];
+}
+
 export interface LiveRoomHooks {
-  forceEnd: (streamId: string, reason: string) => void;
+  /** Closes the room with `ended`; what it held, or null when there was no room. */
+  forceEnd: (streamId: string, reason: string) => ClosedRoomInfo | null;
   handleBlock: (a: string, b: string) => void;
   transcriptOf: (streamId: string) => LiveTranscriptLine[];
   isKicked: (streamId: string, userId: string) => boolean;
+  attendedBy: (streamId: string, userId: string) => boolean;
+  /** Viewer sockets connected now, across every room. */
+  viewerCount: () => number;
+  rooms: () => RoomSummary[];
+  /** Closes every viewer socket of these accounts in every room (`ended`, `reason`). */
+  dropViewers: (userIds: ReadonlySet<string>, reason: string) => void;
+}
+
+/** What ending a Live writes, besides the room closing. */
+export interface EndStreamContext {
+  /** Only the host's own Live. */
+  hostId?: string;
+  status?: 'ENDED' | 'ENDED_BY_TEAM';
+  endReason?: string;
+  reviewed?: boolean;
+  now?: Date;
+  /** The row was ended already (inside a report's transaction): only the room closes. */
+  written?: boolean;
+}
+
+interface ClosedStream {
+  closedAt: number;
+  attendees: ReadonlySet<string>;
+  kicked: ReadonlySet<string>;
+  transcript: LiveTranscriptLine[];
 }
 
 const toCard = (row: LiveRowWithHost, viewerId: string, fromMatch: boolean): LiveCardView => ({
@@ -120,13 +172,19 @@ const toCard = (row: LiveRowWithHost, viewerId: string, fromMatch: boolean): Liv
   },
 });
 
+const notFound = () => new NotFoundException('Live stream not found');
+
 @Injectable()
 export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(SwipeLiveService.name);
   private readonly tickets = new Map<string, LiveTicketPayload>();
+  /** Lives closed in this process: a late connection never makes a room for them again. */
+  private readonly closed = new Map<string, ClosedStream>();
   private readonly timers: NodeJS.Timeout[] = [];
   private readonly subs: Subscription[] = [];
   private hooks: LiveRoomHooks | null = null;
+  /** When this process started: what happened before it is not known (attendance, host presence). */
+  private readonly bootAt = Date.now();
 
   constructor(
     private readonly repository: SwipeLiveRepository,
@@ -145,8 +203,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
   onApplicationBootstrap(): void {
     this.subs.push(
-      this.events.suspended.subscribe((userId) => {
-        void this.endForSuspendedHost(userId);
+      this.events.standing.subscribe((event) => {
+        void this.onStanding(event);
       }),
       this.events.blocked.subscribe(({ a, b }) => {
         this.hooks?.handleBlock(a, b);
@@ -155,13 +213,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
     if (this.config.isTest) return;
 
-    this.every(EXPIRE_EVERY_MS, async () => {
-      const now = new Date();
-      const cutoff = new Date(now.getTime() - LIVE_MAX_DURATION_MS);
-      const endedIds = await this.repository.endExpired(cutoff, now);
-      for (const id of endedIds) this.closeStreamRoom(id, 'time-limit');
-      this.sweepTickets(now.getTime());
-    });
+    this.every(EXPIRE_EVERY_MS, () => this.sweep());
 
     this.every(CLEANUP_EVERY_MS, async () => {
       await this.repository.deleteOldEnded(new Date(Date.now() - OLD_ENDED_MS));
@@ -172,6 +224,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     for (const timer of this.timers) clearInterval(timer);
     for (const sub of this.subs) sub.unsubscribe();
     this.tickets.clear();
+    this.closed.clear();
   }
 
   private every(ms: number, job: () => Promise<void>): void {
@@ -181,6 +234,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     timer.unref();
     this.timers.push(timer);
   }
+
+  // ---- Closing rooms -----------------------------------------------------------------------------
 
   private sweepTickets(nowMs: number): void {
     for (const [key, ticket] of this.tickets) {
@@ -194,9 +249,83 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
+  private revokeTicketsOfUser(userId: string): void {
+    for (const [key, ticket] of this.tickets) {
+      if (ticket.userId === userId) this.tickets.delete(key);
+    }
+  }
+
+  /** Closes the room (whatever the database says) and remembers what it held for the reports. */
   private closeStreamRoom(streamId: string, reason: string): void {
     this.revokeTicketsForStream(streamId);
-    this.hooks?.forceEnd(streamId, reason);
+    const info = this.hooks?.forceEnd(streamId, reason) ?? null;
+    const previous = this.closed.get(streamId);
+    this.closed.set(streamId, {
+      closedAt: previous?.closedAt ?? Date.now(),
+      attendees: info?.attendees ?? previous?.attendees ?? new Set(),
+      kicked: info?.kicked ?? previous?.kicked ?? new Set(),
+      transcript: info?.transcript ?? previous?.transcript ?? [],
+    });
+  }
+
+  /** Drops what closed rooms kept: the chat and who attended after 30 minutes, the id after 2 hours. */
+  private pruneClosed(nowMs: number): void {
+    for (const [id, entry] of this.closed) {
+      if (nowMs - entry.closedAt > LIVE_MAX_DURATION_MS) this.closed.delete(id);
+      else if (nowMs - entry.closedAt > LIVE_REPORT_WINDOW_MS && entry.transcript.length > 0) {
+        this.closed.set(id, { ...entry, attendees: new Set(), kicked: new Set(), transcript: [] });
+      }
+    }
+  }
+
+  /**
+   * The one way a Live ends (host, room, grace timeout, report, team, suspension, time limit, switch,
+   * sweep): writes the row if it is still LIVE and ALWAYS closes the room, whatever the write found
+   * or did. Throws what the write throws, after closing: callers that nobody awaits use
+   * `endStreamSafely`.
+   */
+  async endStream(
+    id: string,
+    reason: string,
+    ctx: EndStreamContext = {},
+  ): Promise<EndedLive | null> {
+    try {
+      if (ctx.written) return null;
+      return await this.repository.endLive(id, {
+        hostId: ctx.hostId,
+        status: ctx.status ?? 'ENDED',
+        endReason: ctx.endReason,
+        reviewed: ctx.reviewed,
+        now: ctx.now ?? new Date(),
+      });
+    } finally {
+      this.closeStreamRoom(id, reason);
+    }
+  }
+
+  /** `endStream` for the gateway and the timers: logs a failure, never rejects. */
+  async endStreamSafely(
+    id: string,
+    reason: string,
+    ctx: EndStreamContext = {},
+  ): Promise<EndedLive | null> {
+    try {
+      const ended = await this.endStream(id, reason, ctx);
+      if (ended) void this.metrics.record('live.ended', ctx.now ?? new Date());
+      return ended;
+    } catch (error) {
+      this.logger.error(`Could not end Live ${id}: ${String(error)}`);
+      return null;
+    }
+  }
+
+  /** Called by the gateway when the host sends `end` or stays away past the grace window. */
+  endFromGateway(streamId: string, hostId: string): Promise<void> {
+    return this.endStreamSafely(streamId, 'host-ended', { hostId }).then(() => undefined);
+  }
+
+  wasClosed(streamId: string): boolean {
+    return this.closed.has(streamId);
   }
 
   async isStreamActive(streamId: string): Promise<boolean> {
@@ -204,13 +333,137 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     return stream !== null;
   }
 
-  private async endForSuspendedHost(userId: string): Promise<void> {
+  /**
+   * After a ticket is redeemed and before the socket joins a room: the Live is on, was not closed
+   * meanwhile, the Live is still open and the person (and the host) are still in good standing.
+   */
+  async admit(payload: LiveTicketPayload, now = new Date()): Promise<'ok' | 'ended' | 'standing'> {
+    if (this.closed.has(payload.streamId)) return 'ended';
+    if (!(await this.isStreamActive(payload.streamId))) return 'ended';
+    const [hosts, people] = await Promise.all([
+      this.repository.allowedHosts([payload.hostId], now),
+      payload.role === 'host'
+        ? Promise.resolve(new Set<string>())
+        : this.repository.allowedViewers([payload.userId], now),
+    ]);
+    if (!hosts.has(payload.hostId)) return payload.role === 'host' ? 'standing' : 'ended';
+    if (payload.role === 'viewer' && !people.has(payload.userId)) return 'standing';
+    if (this.closed.has(payload.streamId)) return 'ended';
+    return 'ok';
+  }
+
+  blockedAmong(userId: string, ids: string[]): Promise<Set<string>> {
+    return this.repository.blockedAmong(userId, ids);
+  }
+
+  // ---- Standing, the switch and the sweep --------------------------------------------------------
+
+  private async onStanding(event: AdultStandingEvent): Promise<void> {
     try {
-      const ids = await this.repository.endActiveForHost(userId, new Date(), 'Account suspended');
-      for (const id of ids) this.closeStreamRoom(id, 'suspended');
+      this.revokeTicketsOfUser(event.userId);
+      const text =
+        event.cause === 'SUSPENDED'
+          ? 'Account suspended'
+          : event.cause === 'DEACTIVATED'
+            ? 'Account deactivated'
+            : 'Account deleted';
+      const now = new Date();
+      // A room the person hosted closes even if its row is gone (a deleted account's Lives cascade).
+      for (const room of this.hooks?.rooms() ?? []) {
+        if (room.hostUserId === event.userId) this.closeStreamRoom(room.streamId, 'suspended');
+      }
+      for (const id of await this.repository.activeIdsOfHost(event.userId)) {
+        await this.endStreamSafely(id, 'suspended', {
+          status: 'ENDED_BY_TEAM',
+          endReason: text,
+          now,
+        });
+      }
     } catch (error) {
-      this.logger.error(`Failed ending active Live for suspended host: ${String(error)}`);
+      this.logger.error(`Failed ending Lives of an account out of standing: ${String(error)}`);
+    } finally {
+      this.hooks?.dropViewers(new Set([event.userId]), 'standing');
     }
+  }
+
+  /**
+   * Makes memory and database agree and keeps everyone on air allowed to be: ends Lives past their
+   * time, Lives whose host is out of standing (suspended, deactivated, an open MINOR report),
+   * Lives whose host has been away longer than the grace window (also after a restart), closes
+   * rooms with no Live behind them and disconnects viewers who are out of standing.
+   */
+  async sweep(now = new Date()): Promise<void> {
+    const nowMs = now.getTime();
+    this.sweepTickets(nowMs);
+    this.pruneClosed(nowMs);
+
+    for (const id of await this.repository.expiredIds(new Date(nowMs - LIVE_MAX_DURATION_MS))) {
+      await this.endStreamSafely(id, 'time-limit', { now });
+    }
+
+    const active = await this.repository.activeStreams();
+    const activeIds = new Set(active.map((row) => row.id));
+    const rooms = this.hooks?.rooms() ?? [];
+    const roomOf = new Map(rooms.map((room) => [room.streamId, room]));
+
+    // A room whose Live is not on air (any more) is a zombie.
+    for (const room of rooms) {
+      if (!activeIds.has(room.streamId)) this.closeStreamRoom(room.streamId, 'ended');
+    }
+
+    const inStanding = await this.repository.allowedHosts(
+      [...new Set(active.map((row) => row.hostId))],
+      now,
+    );
+    for (const row of active) {
+      if (!inStanding.has(row.hostId)) {
+        await this.endStreamSafely(row.id, 'suspended', {
+          status: 'ENDED_BY_TEAM',
+          endReason: 'Host out of standing',
+          now,
+        });
+        continue;
+      }
+      const room = roomOf.get(row.id);
+      if (room?.hostConnected) continue;
+      const away = room?.hostLastDisconnectAt ?? null;
+      const since = Math.max(this.bootAt, away ?? 0);
+      const endsAt = Math.max(
+        since + LIVE_HOST_GRACE_MS,
+        away === null ? row.startedAt.getTime() + LIVE_HOST_FIRST_CONNECT_MS : 0,
+      );
+      if (nowMs >= endsAt) {
+        await this.endStreamSafely(row.id, 'host-ended', { hostId: row.hostId, now });
+      }
+    }
+
+    // Viewers no longer in good standing.
+    const viewerIds = [...new Set(rooms.flatMap((room) => room.viewerUserIds))];
+    if (viewerIds.length > 0) {
+      const inGoodStanding = await this.repository.allowedViewers(viewerIds, now);
+      const out = new Set(viewerIds.filter((id) => !inGoodStanding.has(id)));
+      if (out.size > 0) this.hooks?.dropViewers(out, 'standing');
+    }
+  }
+
+  // ---- Visibility --------------------------------------------------------------------------------
+
+  /**
+   * One rule for the list, the card, the ticket and the reports: the host is allowed to be on air,
+   * nobody blocked anybody, and the audience is the deck or a match. The host sees their own.
+   */
+  private async visibleTo(
+    viewerId: string,
+    stream: { hostId: string; audience: SwipeFlashAudience },
+    now: Date,
+  ): Promise<{ visible: boolean; fromMatch: boolean }> {
+    const no = { visible: false, fromMatch: false };
+    if (stream.hostId === viewerId) return { visible: true, fromMatch: false };
+    if (!(await this.repository.hostAllowed(stream.hostId, now))) return no;
+    if (await this.repository.isBlockedBetween(viewerId, stream.hostId)) return no;
+    const fromMatch = await this.repository.isMatchBetween(viewerId, stream.hostId);
+    if (stream.audience === 'MATCHES' && !fromMatch) return no;
+    return { visible: true, fromMatch };
   }
 
   // ---- Member REST endpoints ---------------------------------------------------------------------
@@ -231,23 +484,31 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   async getOne(user: AuthUser, id: string, now = new Date()): Promise<LiveCardView> {
     assertAllowedProfile(await this.repository.findProfile(user.id), now);
     const stream = await this.repository.findActiveById(id);
-    if (!stream) throw new NotFoundException('Live stream not found');
-
-    const mine = stream.hostId === user.id;
-    let fromMatch = false;
-    if (!mine) {
-      if (await this.repository.isBlockedBetween(user.id, stream.hostId)) {
-        throw new NotFoundException('Live stream not found');
-      }
-      fromMatch = await this.repository.isMatchBetween(user.id, stream.hostId);
-      if (stream.audience === 'MATCHES' && !fromMatch) {
-        throw new NotFoundException('Live stream not found');
-      }
-    }
+    if (!stream) throw notFound();
+    const { visible, fromMatch } = await this.visibleTo(user.id, stream, now);
+    if (!visible) throw notFound();
     return toCard(stream, user.id, fromMatch);
   }
 
+  /** Live media is relay-only: in production there is no Live without TURN. */
+  private iceConfig(
+    userId: string,
+    now: Date,
+  ): { iceServers: IceServer[]; iceTransportPolicy: 'relay' | 'all' } {
+    const servers = iceServersFor(this.config.turn, userId, now.getTime());
+    const relays = servers.filter((server) => server.credential !== undefined);
+    if (relays.length > 0) return { iceServers: relays, iceTransportPolicy: 'relay' };
+    if (this.config.isProduction) {
+      throw new ServiceUnavailableException({
+        detail: 'Live is not available right now',
+        code: 'LIVE_UNAVAILABLE',
+      });
+    }
+    return { iceServers: servers, iceTransportPolicy: 'all' };
+  }
+
   async start(user: AuthUser, input: StartLiveInput, now = new Date()): Promise<LiveCardView> {
+    this.iceConfig(user.id, now);
     const state = await this.flash.authorState(user.id, now);
     const problem = publishingProblem(state, now, LIVE_PUBLISHING);
     if (problem) throw problem;
@@ -281,22 +542,18 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
     void this.metrics.record('live.started', now);
     const loaded = await this.repository.findActiveById(result.stream.id);
-    if (!loaded) throw new NotFoundException('Live stream not found');
+    if (!loaded) throw notFound();
     return toCard(loaded, user.id, false);
   }
 
-  /** Host ends their own Live stream. Always reachable even if the LIVE switch is OFF. */
+  /**
+   * Host ends their own Live stream. Always reachable even if the LIVE switch is OFF. 404 when the
+   * caller is not its host or it does not exist; 204 otherwise, also when it had ended already.
+   */
   async endByHost(userId: string, id: string, now = new Date()): Promise<void> {
-    const ended = await this.repository.endByHost(id, userId, now);
-    if (ended) {
-      this.closeStreamRoom(id, 'host-ended');
-      void this.metrics.record('live.ended', now);
-    }
-  }
-
-  /** Called by gateway when host disconnects past the grace window or sends `end`. */
-  async endFromGateway(streamId: string, hostId: string): Promise<void> {
-    await this.endByHost(hostId, streamId, new Date());
+    if (!(await this.repository.isHostOf(id, userId))) throw notFound();
+    const ended = await this.endStream(id, 'host-ended', { hostId: userId, now });
+    if (ended) void this.metrics.record('live.ended', now);
   }
 
   async syncViewerCount(streamId: string, count: number): Promise<void> {
@@ -307,8 +564,9 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
-  /** Issues a single-use 30 s WebSocket ticket + TURN/STUN credentials for a live room. */
+  /** Issues a single-use 30 s WebSocket ticket + TURN credentials for a live room. */
   async issueTicket(user: AuthUser, id: string, now = new Date()): Promise<LiveTicketView> {
+    const ice = this.iceConfig(user.id, now);
     const state = await this.flash.authorState(user.id, now);
     if (!state.exists || !state.active) {
       throw new ForbiddenException('Account is not active');
@@ -321,19 +579,22 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     if (!nickname) throw new ForbiddenException('Profile nickname required');
 
     const stream = await this.repository.findActiveById(id);
-    if (!stream) throw new NotFoundException('Live stream not found');
+    if (!stream) throw notFound();
 
     const isHost = stream.hostId === user.id;
     if (!isHost) {
       if (this.hooks?.isKicked(stream.id, user.id)) {
         throw new ForbiddenException('You were removed from this Live stream');
       }
-      if (await this.repository.isBlockedBetween(user.id, stream.hostId)) {
-        throw new NotFoundException('Live stream not found');
-      }
-      if (stream.audience === 'MATCHES') {
-        const matched = await this.repository.isMatchBetween(user.id, stream.hostId);
-        if (!matched) throw new NotFoundException('Live stream not found');
+      if (!(await this.visibleTo(user.id, stream, now)).visible) throw notFound();
+      this.sweepTickets(now.getTime());
+      let pending = 0;
+      for (const ticket of this.tickets.values()) if (ticket.role === 'viewer') pending += 1;
+      if ((this.hooks?.viewerCount() ?? 0) + pending >= this.config.liveRelayViewerBudget) {
+        throw new ServiceUnavailableException({
+          detail: 'Live is busy, try again in a moment',
+          code: 'LIVE_CAPACITY',
+        });
       }
     }
 
@@ -353,7 +614,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       ticket: token,
       expiresIn: Math.floor(LIVE_TICKET_TTL_MS / 1000),
       role: isHost ? 'host' : 'viewer',
-      iceServers: iceServersFor(this.config.turn, user.id, now.getTime()),
+      iceServers: ice.iceServers,
+      iceTransportPolicy: ice.iceTransportPolicy,
     };
   }
 
@@ -380,13 +642,54 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
   // ---- Reports -----------------------------------------------------------------------------------
 
+  /**
+   * Whether the reporter was in the Live. `unknown` when it started before this API boot (the
+   * rooms and who attended are in memory): then the report is judged on visibility alone.
+   */
+  private attendance(stream: LiveRowAny, userId: string): LiveAttendance {
+    if (this.closed.get(stream.id)?.attendees.has(userId)) return 'yes';
+    if (this.hooks?.attendedBy(stream.id, userId)) return 'yes';
+    return stream.startedAt.getTime() < this.bootAt ? 'unknown' : 'no';
+  }
+
+  private wasKicked(streamId: string, userId: string): boolean {
+    return (
+      (this.hooks?.isKicked(streamId, userId) ?? false) ||
+      (this.closed.get(streamId)?.kicked.has(userId) ?? false)
+    );
+  }
+
+  /**
+   * Reports a Live (see the case table in the spec): 404 for the host, a Live gone or ended more than
+   * 30 minutes ago, someone who never attended, and (when attendance is unknown) someone it is not
+   * visible to. A report ends the Live at once only from an attendee who was not kicked or blocked,
+   * for a serious reason, and the repository decides it again inside its lock.
+   */
   async reportStream(
     reporterId: string,
     input: { liveId: string; reason: SwipeReportReason; details: string | null },
     now = new Date(),
   ): Promise<{ reportId: string; reportedId: string; nickname: string } | null> {
-    const endImmediately = LIVE_IMMEDIATE_END_REASONS.has(input.reason);
-    const transcript = this.hooks?.transcriptOf(input.liveId) ?? [];
+    const stream = await this.repository.findAnyById(input.liveId);
+    if (!stream || stream.hostId === reporterId) return null;
+    if (stream.endedAt && now.getTime() - stream.endedAt.getTime() > LIVE_REPORT_WINDOW_MS) {
+      return null;
+    }
+    const attendance = this.attendance(stream, reporterId);
+    if (attendance === 'no') return null;
+    if (attendance === 'unknown' && !(await this.visibleTo(reporterId, stream, now)).visible) {
+      return null;
+    }
+
+    const mayEnd =
+      attendance === 'yes' &&
+      stream.status === 'LIVE' &&
+      LIVE_IMMEDIATE_END_REASONS.has(input.reason) &&
+      !this.wasKicked(stream.id, reporterId) &&
+      !(await this.repository.isBlockedBetween(reporterId, stream.hostId));
+    const inRoom = this.hooks?.transcriptOf(input.liveId) ?? [];
+    const transcript =
+      inRoom.length > 0 ? inRoom : (this.closed.get(input.liveId)?.transcript ?? []);
     const result = await this.repository.reportLiveStream(
       {
         reporterId,
@@ -394,7 +697,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         reason: input.reason,
         details: input.details,
         transcript,
-        endImmediately,
+        mayEnd,
       },
       now,
     );
@@ -402,7 +705,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
     void this.metrics.record('live.reported', now);
     if (result.ended) {
-      this.closeStreamRoom(input.liveId, 'moderation');
+      await this.endStream(input.liveId, 'moderation', { written: true });
       await this.notices.recordNotice(
         {
           userId: result.hostId,
@@ -448,7 +751,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
   async adminMarkReviewed(actor: AuthUser, id: string, now = new Date()): Promise<void> {
     const updated = await this.repository.markReviewedAdmin(id, now);
-    if (!updated) throw new NotFoundException('Live stream not found');
+    if (!updated) throw notFound();
     await this.activity.record(actor, {
       action: 'swipe.live_reviewed',
       targetId: updated.id,
@@ -463,9 +766,13 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     reason: string | undefined,
     now = new Date(),
   ): Promise<void> {
-    const ended = await this.repository.endAdmin(id, reason, now);
-    if (!ended) throw new NotFoundException('Live stream not found');
-    this.closeStreamRoom(ended.id, 'moderation');
+    const ended = await this.endStream(id, 'moderation', {
+      status: 'ENDED_BY_TEAM',
+      endReason: reason ?? 'Ended by moderation review',
+      reviewed: true,
+      now,
+    });
+    if (!ended) throw notFound();
     await this.notices.recordNotice(
       {
         userId: ended.hostId,
