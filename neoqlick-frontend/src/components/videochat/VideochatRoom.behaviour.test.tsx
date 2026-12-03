@@ -23,24 +23,43 @@ vi.mock('./GroupCall', () => ({
   },
 }));
 
+import { VIDEO_CONSTRAINTS } from '@/lib/relay-media';
 import { VideochatRoom } from './VideochatRoom';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-type Track = { stop: ReturnType<typeof vi.fn>; enabled: boolean; kind: string };
+class FakeTrack extends EventTarget {
+  stop = vi.fn();
+  enabled = true;
+  readyState = 'live';
+  constructor(
+    readonly kind: string,
+    readonly deviceId = `${kind}-device`,
+  ) {
+    super();
+  }
+  getSettings() {
+    return { deviceId: this.deviceId };
+  }
+  /** The device went away: the browser ends the track and says so. */
+  end() {
+    this.readyState = 'ended';
+    this.dispatchEvent(new Event('ended'));
+  }
+}
 const makeStream = () => {
-  const tracks: Track[] = [
-    { stop: vi.fn(), enabled: true, kind: 'video' },
-    { stop: vi.fn(), enabled: true, kind: 'audio' },
-  ];
+  const tracks: FakeTrack[] = [new FakeTrack('video'), new FakeTrack('audio')];
   return {
     tracks,
     stream: {
-      getTracks: () => tracks,
-      getVideoTracks: () => [tracks[0]],
-      getAudioTracks: () => [tracks[1]],
-      removeTrack: vi.fn(),
-      addTrack: vi.fn(),
+      getTracks: () => [...tracks],
+      getVideoTracks: () => tracks.filter((track) => track.kind === 'video'),
+      getAudioTracks: () => tracks.filter((track) => track.kind === 'audio'),
+      removeTrack: vi.fn((track: FakeTrack) => {
+        const index = tracks.indexOf(track);
+        if (index >= 0) tracks.splice(index, 1);
+      }),
+      addTrack: vi.fn((track: FakeTrack) => tracks.push(track)),
     },
   };
 };
@@ -1867,14 +1886,15 @@ describe('picking a camera or microphone', () => {
     const fresh = makeStream();
     gum().mockRejectedValueOnce(busy());
     gum().mockImplementationOnce(async () => fresh.stream);
+    const oldCamera = streams[0]!.tracks[0]!;
     await pick('#videochat-live-camera', 'cam2');
     // The old camera is freed BEFORE the second attempt, not just dropped afterwards.
-    expect(streams[0]!.tracks[0]!.stop.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(oldCamera.stop.mock.invocationCallOrder[0]).toBeLessThan(
       gum().mock.invocationCallOrder[calls + 1]!,
     );
     expect(gum().mock.calls.length).toBe(calls + 2);
     expect(gum().mock.calls[calls + 1]![0]).toEqual({
-      video: { deviceId: { exact: 'cam2' } },
+      video: { ...VIDEO_CONSTRAINTS, deviceId: { exact: 'cam2' } },
       audio: false,
     });
     expect(text()).not.toContain('deviceSwitchFailed');
@@ -1894,8 +1914,9 @@ describe('picking a camera or microphone', () => {
     await startRoom();
     const calls = gum().mock.calls.length;
     gum().mockRejectedValueOnce(busy());
+    const oldMic = streams[0]!.tracks[1]!;
     await pick('#videochat-live-mic', 'mic2');
-    expect(streams[0]!.tracks[1]!.stop.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(oldMic.stop.mock.invocationCallOrder[0]).toBeLessThan(
       gum().mock.invocationCallOrder[calls + 1]!,
     );
     expect(gum().mock.calls.length).toBe(calls + 2);
@@ -1904,7 +1925,7 @@ describe('picking a camera or microphone', () => {
   it('when nothing can start, the camera shows as off and turning it on opens it again', async () => {
     await startRoom();
     const calls = gum().mock.calls.length;
-    const old = streams[0]!.tracks[0]! as Track & { readyState?: string };
+    const old = streams[0]!.tracks[0]!;
     old.stop.mockImplementation(() => {
       old.readyState = 'ended';
     });

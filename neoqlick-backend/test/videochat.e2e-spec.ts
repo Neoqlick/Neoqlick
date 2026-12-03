@@ -12,6 +12,7 @@ import { WebSocket } from 'ws';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { Role } from '../src/generated/prisma/client.js';
+import { AppConfigService } from '../src/config/app-config.service.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { VIDEOCHAT_TERMS_VERSION } from '../src/modules/videochat/videochat.schemas.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -282,6 +283,32 @@ describe('Video chat (e2e)', () => {
 
     const { body: online } = await request(server()).get('/v1/videochat/online').expect(200);
     expect(online).toEqual({ online: expect.any(Number) });
+  });
+
+  const ticket = async (status: number) =>
+    request(server()).post('/v1/videochat/ticket').set(users.ana!.auth).expect(status);
+
+  it('hands out only relay TURN entries, and 503s in production without TURN', async () => {
+    const config = app.get(AppConfigService);
+    // Development and tests without TURN: every entry, policy 'all'.
+    expect((await ticket(200)).body.iceTransportPolicy).toBe('all');
+
+    const turn = vi.spyOn(config, 'turn', 'get').mockReturnValue({
+      urls: ['stun:t.example:3478', 'turn:t.example:3479?transport=udp', 'turns:t.example:5349'],
+      secret: 'secret',
+      userKey: 'test-key',
+    });
+    const relay = (await ticket(200)).body;
+    expect(relay.iceTransportPolicy).toBe('relay');
+    expect(relay.iceServers).toHaveLength(1);
+    expect(JSON.stringify(relay.iceServers)).not.toContain('stun:');
+    expect(relay.iceServers[0].credential).toBeTruthy();
+    turn.mockRestore();
+
+    const production = vi.spyOn(config, 'isProduction', 'get').mockReturnValue(true);
+    const none = await ticket(503);
+    expect(none.body.code).toBe('VIDEOCHAT_UNAVAILABLE');
+    production.mockRestore();
   });
 
   it('refuses sockets from other origins, and bad or reused tickets', async () => {

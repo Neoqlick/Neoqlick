@@ -2,7 +2,15 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { TranslatedText } from './TranslatedText';
 import type { ChatTranslation } from './translate';
+import {
+  applySenderCaps,
+  GROUP_CAPS,
+  msUntilIceRenewal,
+  rtcConfiguration,
+  type IceConfig,
+} from '@/lib/relay-media';
 import { countryFlag } from '@/lib/videochat-options';
+import { useLocalMediaRecovery, useRemoteVideoPaused } from './media-hooks';
 import room from './VideochatRoom.module.css';
 import styles from './GroupCall.module.css';
 
@@ -14,7 +22,6 @@ import styles from './GroupCall.module.css';
 
 export const GROUP_MAX = 4;
 
-type IceServer = { urls: string[]; username?: string; credential?: string };
 type SignalData =
   { sdp: { type: 'offer' | 'answer'; sdp: string } } | { candidate: RTCIceCandidateInit };
 
@@ -55,6 +62,8 @@ interface Link {
   pending: RTCIceCandidateInit[];
   /** This side made the offer: the only one that restarts ICE. */
   initiator: boolean;
+  /** Renews the credentials shortly before they expire. */
+  renew?: ReturnType<typeof setTimeout>;
 }
 
 type Line = { id: number; from: string | 'me'; text: string; translated?: string };
@@ -76,7 +85,7 @@ export function GroupCall({
   onPress,
   subscribe,
   stream,
-  iceServers,
+  ice,
   translation,
   micOn,
   camOn,
@@ -93,7 +102,8 @@ export function GroupCall({
   /** Group messages from the socket; returns the unsubscribe. */
   subscribe: (handler: (event: GroupEvent) => void) => () => void;
   stream: MediaStream | null;
-  iceServers: IceServer[];
+  /** The newest ICE set (relay entries, policy, expiry): read when a link is made. */
+  ice: () => IceConfig;
   translation: ChatTranslation;
   micOn: boolean;
   camOn: boolean;
@@ -122,18 +132,33 @@ export function GroupCall({
   const chatEnd = useRef<HTMLDivElement>(null);
   const membersRef = useRef(members);
   const translationRef = useRef(translation);
+  const streamRef = useRef(stream);
+  const camOnRef = useRef(camOn);
+  const micOnRef = useRef(micOn);
   useEffect(() => {
     membersRef.current = members;
     translationRef.current = translation;
-  }, [members, translation]);
+    streamRef.current = stream;
+    camOnRef.current = camOn;
+    micOnRef.current = micOn;
+  }, [members, translation, stream, camOn, micOn]);
 
   useEffect(() => {
     if (localVideo.current && stream) localVideo.current.srcObject = stream;
   }, [stream]);
 
+  // A camera or microphone that ends is reopened once and swapped into every link.
+  const { lost: mediaLost, retry: retryMedia } = useLocalMediaRecovery({
+    stream: () => streamRef.current,
+    senders: () => [...links.current.values()].flatMap((link) => link.pc.getSenders()),
+    enabled: (kind) => (kind === 'video' ? camOnRef.current : micOnRef.current),
+    active: stream !== null,
+  });
+
   const closeLink = useCallback((id: string) => {
     const link = links.current.get(id);
     if (!link) return;
+    if (link.renew) clearTimeout(link.renew);
     link.pc.ontrack = null;
     link.pc.onicecandidate = null;
     link.pc.onconnectionstatechange = null;
@@ -146,12 +171,46 @@ export function GroupCall({
     });
   }, []);
 
+  /** A new offer over a fresh path, by whoever made this link's offer. */
+  const restartLink = useCallback(
+    (id: string, link: Link) => {
+      void link.pc
+        .createOffer({ iceRestart: true })
+        .then(async (offer) => {
+          await link.pc.setLocalDescription(offer);
+          void applySenderCaps(link.pc, GROUP_CAPS);
+          send({
+            type: 'group-signal',
+            to: id,
+            data: { sdp: { type: 'offer', sdp: offer.sdp ?? '' } },
+          });
+        })
+        .catch(() => undefined);
+    },
+    [send],
+  );
+
   const createLink = useCallback(
     (id: string, initiator: boolean): Link => {
       closeLink(id);
-      const pc = new RTCPeerConnection({ iceServers });
+      const built = ice();
+      const pc = new RTCPeerConnection(rtcConfiguration(built));
       const link: Link = { pc, pending: [], initiator };
       links.current.set(id, link);
+      // Still alive 30 minutes before the credentials expire: the newest ones go in and the
+      // member who made this link's offer restarts ICE over them.
+      const renewIn = msUntilIceRenewal(built.expiresAt, Date.now());
+      if (renewIn !== undefined) {
+        link.renew = setTimeout(() => {
+          if (links.current.get(id) !== link) return;
+          try {
+            pc.setConfiguration(rtcConfiguration(ice()));
+          } catch {
+            return;
+          }
+          if (initiator) restartLink(id, link);
+        }, renewIn);
+      }
       if (initiator && stream) {
         for (const track of stream.getTracks()) pc.addTrack(track, stream);
       }
@@ -166,23 +225,11 @@ export function GroupCall({
       };
       pc.onconnectionstatechange = () => {
         // Whoever made the offer tries again over a fresh path (a relay, a new network).
-        if (pc.connectionState === 'failed' && initiator) {
-          void pc
-            .createOffer({ iceRestart: true })
-            .then(async (offer) => {
-              await pc.setLocalDescription(offer);
-              send({
-                type: 'group-signal',
-                to: id,
-                data: { sdp: { type: 'offer', sdp: offer.sdp ?? '' } },
-              });
-            })
-            .catch(() => undefined);
-        }
+        if (pc.connectionState === 'failed' && initiator) restartLink(id, link);
       };
       return link;
     },
-    [closeLink, iceServers, send, stream],
+    [closeLink, ice, restartLink, send, stream],
   );
 
   const onSignal = useCallback(
@@ -198,6 +245,7 @@ export function GroupCall({
           }
           const answer = await link.pc.createAnswer();
           await link.pc.setLocalDescription(answer);
+          void applySenderCaps(link.pc, GROUP_CAPS);
           send({
             type: 'group-signal',
             to: from,
@@ -233,6 +281,7 @@ export function GroupCall({
         .createOffer()
         .then(async (offer) => {
           await link.pc.setLocalDescription(offer);
+          void applySenderCaps(link.pc, GROUP_CAPS);
           send({
             type: 'group-signal',
             to: member.memberId,
@@ -264,19 +313,9 @@ export function GroupCall({
     (id: string, link: Link) => {
       const state = link.pc.connectionState;
       if (!link.initiator || (state !== 'failed' && state !== 'disconnected')) return;
-      void link.pc
-        .createOffer({ iceRestart: true })
-        .then(async (offer) => {
-          await link.pc.setLocalDescription(offer);
-          send({
-            type: 'group-signal',
-            to: id,
-            data: { sdp: { type: 'offer', sdp: offer.sdp ?? '' } },
-          });
-        })
-        .catch(() => undefined);
+      restartLink(id, link);
     },
-    [send],
+    [restartLink],
   );
 
   useEffect(
@@ -339,7 +378,10 @@ export function GroupCall({
   // Leaving the group (or the page) closes every connection.
   useEffect(
     () => () => {
-      for (const link of links.current.values()) link.pc.close();
+      for (const link of links.current.values()) {
+        if (link.renew) clearTimeout(link.renew);
+        link.pc.close();
+      }
       links.current.clear();
     },
     [],
@@ -401,6 +443,14 @@ export function GroupCall({
 
   return (
     <>
+      {mediaLost ? (
+        <div className={room.noticeError} role="alert">
+          <p>{tr(mediaLost === 'video' ? 'trackLostVideo' : 'trackLostAudio')}</p>
+          <button type="button" className={room.secondary} onClick={retryMedia}>
+            {tr('trackRetry')}
+          </button>
+        </div>
+      ) : null}
       <div className={room.stage}>
         <p className={styles.header}>
           {t('title')} · {t('count', { count: members.length + 1, max: GROUP_MAX })}
@@ -616,10 +666,17 @@ export function GroupCall({
 }
 
 function RemoteVideo({ stream }: { stream: MediaStream | undefined }) {
+  const tr = useTranslations('Videochat.room');
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     if (video.current) video.current.srcObject = stream ?? null;
   }, [stream]);
-  // oxlint-disable-next-line jsx-a11y/media-has-caption -- a live call: no captions exist
-  return <video ref={video} autoPlay playsInline className={room.video} />;
+  const paused = useRemoteVideoPaused(stream ?? null);
+  return (
+    <>
+      {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- a live call: no captions exist */}
+      <video ref={video} autoPlay playsInline className={room.video} />
+      {paused ? <output className={room.paused}>{tr('videoPaused')}</output> : null}
+    </>
+  );
 }
