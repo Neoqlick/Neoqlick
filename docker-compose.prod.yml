@@ -201,7 +201,7 @@ services:
       - --no-tls
       # DTLS listeners are off by default since coturn 4.18 (the old --no-dtls flag is gone).
       - --no-multicast-peers
-      # Never relay to the server itself or private networks (no SSRF through TURN).
+      # Never relay to private networks (no SSRF through TURN).
       - --denied-peer-ip=0.0.0.0-0.255.255.255
       - --denied-peer-ip=10.0.0.0-10.255.255.255
       - --denied-peer-ip=100.64.0.0-100.127.255.255
@@ -209,10 +209,24 @@ services:
       - --denied-peer-ip=169.254.0.0-169.254.255.255
       - --denied-peer-ip=172.16.0.0-172.31.255.255
       - --denied-peer-ip=192.168.0.0-192.168.255.255
-      - --denied-peer-ip=${SITES_SERVER_IP}
-      - --user-quota=12
+      # Except the server's own public IP: when both sides use the relay (Live is relay-only, and
+      # two people behind carrier NAT in Videochat), each relay's peer is the other relay on this
+      # same address, and coturn refused it ("peer IP denied"), so those calls never connected.
+      # allowed-peer-ip wins over denied-peer-ip. No TCP relay to peers (browsers only ask for UDP
+      # allocations), so TURN cannot open a TCP connection to this server's own services.
+      - --allowed-peer-ip=${SITES_SERVER_IP}
+      - --no-tcp-relay
+      # Per credential: a Live host's one credential serves every viewer peer (20 viewers, an
+      # allocation per TURN URL each), so 12 stopped the 7th viewer.
+      - --user-quota=60
       - --total-quota=1200
       - --log-file=stdout
+    # Session lines name the TURN user and addresses: kept 14 days like the other logs.
+    logging:
+      driver: json-file
+      options:
+        max-size: "25m"
+        max-file: "14"
 
   # Cookieless analytics (Umami) with its own database, apart from the platform's. The site reaches
   # it inside this stack's Docker network (UMAMI_URL=http://umami:3000); the dashboard listens on
