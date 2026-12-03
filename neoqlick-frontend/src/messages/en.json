@@ -2485,7 +2485,7 @@
       "reject": "Reject appeal"
     },
     "heldCases": {
-      "lead": "Detached O1 cases whose author deleted their account while a serious report or hold was open.",
+      "lead": "Detached cases of accounts deleted while a serious report or hold was open.",
       "empty": "No held cases.",
       "keepUntil": "Keep until",
       "preserved": "Preserved",
