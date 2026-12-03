@@ -13,7 +13,9 @@ RUN npm ci
 FROM deps AS dev
 ENV NODE_ENV=development NEXT_TELEMETRY_DISABLED=1
 # Lets the start command detect a changed lockfile and reinstall into the node_modules volume.
-RUN cp package-lock.json node_modules/.installed-lock && chown -R node:node /app
+# `.next` exists in the image, owned by node, so the named volume mounted over it starts as node's:
+# Docker copies the image folder's ownership into a new volume, and a missing folder becomes root's.
+RUN cp package-lock.json node_modules/.installed-lock && mkdir -p /app/.next && chown -R node:node /app
 USER node
 EXPOSE 3000
 CMD ["npx", "next", "dev", "--hostname", "0.0.0.0"]
