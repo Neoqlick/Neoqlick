@@ -279,7 +279,7 @@ describe('every connection is relayed', () => {
   });
 });
 
-describe('credentials renewed before they expire', () => {
+describe('a call is never renewed while it runs', () => {
   const expiringIn = (minutes: number) => ({
     ok: true,
     ticket: {
@@ -292,6 +292,7 @@ describe('credentials renewed before they expire', () => {
           credential: 'old',
         },
       ],
+      expiresAt: Date.now() + minutes * 60_000,
     },
   });
   const fresh = {
@@ -300,86 +301,35 @@ describe('credentials renewed before they expire', () => {
     iceTransportPolicy: 'relay',
     expiresAt: Date.now() + 86_400_000,
   };
-
-  it('the initiator sets the newest configuration and restarts ICE 30 minutes before', async () => {
-    ticket.mockResolvedValue(expiringIn(40));
-    await call(true);
-    await says(fresh);
-    await advance(9 * 60_000);
-    expect(pcs[0]!.restarts).toBe(0);
-    await advance(2 * 60_000);
-    expect(pcs[0]!.configurations).toHaveLength(1);
-    expect(pcs[0]!.configurations[0]!.iceServers).toEqual(fresh.iceServers);
-    expect(pcs[0]!.configurations[0]!.iceTransportPolicy).toBe('relay');
-    expect(pcs[0]!.restarts).toBe(1);
-  });
-
   const sentSignals = () =>
     FakeSocket.instances[0]!.sent.map((line) => JSON.parse(line) as { type: string; data?: object })
       .filter((message) => message.type === 'signal')
       .map((message) => message.data);
 
-  it('the other side sets the configuration and asks the initiator to restart', async () => {
-    ticket.mockResolvedValue(expiringIn(40));
-    await call(false);
-    await says(fresh);
-    await advance(11 * 60_000);
-    expect(pcs[0]!.configurations).toHaveLength(1);
-    expect(pcs[0]!.restarts).toBe(0);
-    expect(sentSignals()).toContainEqual({ iceRestartRequest: true });
-  });
+  it.each([true, false])(
+    'a connected call (initiator: %s) gets no setConfiguration, ICE restart or request past its expiry',
+    async (initiator) => {
+      ticket.mockResolvedValue(expiringIn(40));
+      await call(initiator);
+      await says(fresh);
+      const before = sentSignals().length;
+      await advance(3 * 3_600_000);
+      expect(pcs[0]!.configurations).toHaveLength(0);
+      expect(pcs[0]!.restarts).toBe(0);
+      expect(sentSignals()).toHaveLength(before);
+      expect(nextsSent()).toBe(0);
+    },
+  );
 
-  it('the initiator does not ask itself', async () => {
-    ticket.mockResolvedValue(expiringIn(40));
-    await call(true);
-    await advance(11 * 60_000);
-    expect(sentSignals()).not.toContainEqual({ iceRestartRequest: true });
-  });
-
-  it('the initiator restarts ICE over the newest credentials when asked', async () => {
+  it('the ice message feeds only the next connection, never the live one', async () => {
     await call(true);
     await says(fresh);
-    await says({ type: 'signal', data: { iceRestartRequest: true } });
-    expect(pcs[0]!.configurations).toHaveLength(1);
-    expect(pcs[0]!.configurations[0]!.iceServers).toEqual(fresh.iceServers);
-    expect(pcs[0]!.restarts).toBe(1);
-  });
-
-  it('the side that did not make the offer never restarts because the other asked', async () => {
-    await call(false);
-    await says({ type: 'signal', data: { iceRestartRequest: true } });
     expect(pcs[0]!.configurations).toHaveLength(0);
     expect(pcs[0]!.restarts).toBe(0);
-  });
-
-  it('uses the expiry of the ticket, measured against the server clock', async () => {
-    // The username says "expired long ago"; the ticket says 40 minutes left on a clock 3 hours off.
-    const serverNow = Date.now() - 3 * 3_600_000;
-    ticket.mockResolvedValue({
-      ok: true,
-      ticket: {
-        ticket: 't',
-        iceTransportPolicy: 'relay',
-        iceServers: [{ urls: ['turn:t.example:3479'], username: '9:tag', credential: 'c' }],
-        expiresAt: serverNow + 40 * 60_000,
-        now: serverNow,
-      },
-    });
-    await call(true);
-    await advance(9 * 60_000);
-    expect(pcs[0]!.configurations).toHaveLength(0);
-    await advance(2 * 60_000);
-    expect(pcs[0]!.configurations).toHaveLength(1);
-    expect(pcs[0]!.restarts).toBe(1);
-  });
-
-  it('a call that ended before the time renews nothing', async () => {
-    ticket.mockResolvedValue(expiringIn(40));
-    await call(true);
     await says({ type: 'partner-left' });
-    await advance(20 * 60_000);
-    expect(pcs[0]!.configurations).toHaveLength(0);
-    expect(pcs[0]!.restarts).toBe(0);
+    await says({ type: 'matched', initiator: true, partner });
+    expect(pcs).toHaveLength(2);
+    expect(pcs[1]!.config.iceServers).toEqual(fresh.iceServers);
   });
 });
 

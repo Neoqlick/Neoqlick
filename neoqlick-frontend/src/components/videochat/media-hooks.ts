@@ -40,6 +40,14 @@ export function useLocalMediaRecovery(options: {
   useEffect(() => {
     latest.current = options;
   });
+  /** False once the hook is gone: a recovery still in flight must not touch the stream. */
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [lost, setLost] = useState<Kind | null>(null);
   const busy = useRef<Set<Kind>>(new Set());
 
@@ -56,7 +64,11 @@ export function useLocalMediaRecovery(options: {
     busy.current.add(kind);
     try {
       const track = await reacquireTrack(kind, dead.getSettings?.().deviceId);
-      if (latest.current.stream() !== stream || !latest.current.active) {
+      // Still the same screen, the same stream and still mounted? Otherwise the new track has no
+      // owner: stop it, so the camera light does not stay on.
+      const applies = () =>
+        mounted.current && latest.current.active && latest.current.stream() === stream;
+      if (!applies()) {
         track?.stop();
         return;
       }
@@ -67,6 +79,10 @@ export function useLocalMediaRecovery(options: {
       track.enabled = latest.current.enabled(kind);
       for (const sender of latest.current.senders()) {
         if (sender.track?.kind === kind) await sender.replaceTrack(track).catch(() => undefined);
+        if (!applies()) {
+          track.stop();
+          return;
+        }
       }
       stream.removeTrack(dead);
       dead.stop();

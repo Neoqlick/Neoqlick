@@ -228,54 +228,58 @@ describe('a group call is relayed and capped', () => {
     });
     expect(audio!.params.encodings).toEqual([]);
   });
-
-  it('renews a link 30 minutes before the credentials expire, and its initiator restarts ICE', async () => {
-    await open({ ...RELAY, expiresAt: Date.now() + 40 * 60_000 });
-    expect(pcs[0]!.configurations).toHaveLength(0);
-    await advance(11 * 60_000);
-    expect(pcs[0]!.configurations).toHaveLength(1);
-    expect(pcs[0]!.configurations[0]!.iceTransportPolicy).toBe('relay');
-    expect(pcs[0]!.offers).toContainEqual({ iceRestart: true });
-  });
 });
 
-describe('credentials that expire on either side of a link', () => {
-  const asked = { type: 'group-signal', to: 'm2', data: { iceRestartRequest: true } };
+describe('a link is never renewed while it runs', () => {
   const offerFromM2 = { sdp: { type: 'offer', sdp: 'o' } };
 
-  it('the member who did not make the offer asks the other to restart ICE', async () => {
-    await open({ ...RELAY, expiresAt: Date.now() + 40 * 60_000 });
+  it('no setConfiguration, ICE restart or request happens at or after the expiry', async () => {
+    // Even a set that says "expires in 40 minutes" (an extra field a server may still send).
+    await open({ ...RELAY, expiresAt: Date.now() + 40 * 60_000 } as IceConfig);
     await signal('m2', offerFromM2);
-    const link = pcs[1]!;
-    await advance(11 * 60_000);
-    expect(link.configurations).toHaveLength(1);
-    expect(link.offers).not.toContainEqual({ iceRestart: true });
-    expect(send).toHaveBeenCalledWith(asked);
-    // The link of the offer it made asks nobody.
-    expect(send).not.toHaveBeenCalledWith({ ...asked, to: 'm1' });
+    const sentBefore = send.mock.calls.length;
+    await advance(3 * 3_600_000);
+    for (const pc of pcs) {
+      expect(pc.configurations).toHaveLength(0);
+      expect(pc.offers).not.toContainEqual({ iceRestart: true });
+    }
+    expect(send.mock.calls).toHaveLength(sentBefore);
   });
 
-  it('the initiator of a link restarts ICE over the newest credentials when asked', async () => {
-    await open(RELAY);
-    expect(pcs[0]!.offers).not.toContainEqual({ iceRestart: true });
-    await signal('m1', { iceRestartRequest: true });
-    expect(pcs[0]!.configurations).toHaveLength(1);
-    expect(pcs[0]!.offers).toContainEqual({ iceRestart: true });
-  });
-
-  it('a member who did not make the offer ignores the request', async () => {
-    await open(RELAY);
+  it('a newer ice set is used only by the next link', async () => {
+    let current: IceConfig = RELAY;
+    await act(async () => {
+      root.render(
+        <GroupCall
+          group={{ groupId: 'g', self: 's', members: [{ memberId: 'm1', profile }] }}
+          send={send}
+          onPress={() => true}
+          subscribe={(handler) => {
+            events = handler;
+            return () => undefined;
+          }}
+          stream={local as unknown as MediaStream}
+          ice={() => current}
+          translation={noTranslation}
+          micOn
+          camOn
+          onToggleMic={() => undefined}
+          onToggleCam={() => undefined}
+          onLeave={() => undefined}
+          mirror={false}
+        />,
+      );
+    });
+    const newer: IceConfig = {
+      iceServers: [{ urls: ['turn:t.example:3479'], username: 'n', credential: 'new' }],
+      iceTransportPolicy: 'relay',
+    };
+    current = newer;
+    await advance(60 * 60_000);
+    expect(pcs[0]!.configurations).toHaveLength(0);
     await signal('m2', offerFromM2);
-    await signal('m2', { iceRestartRequest: true });
-    expect(pcs[1]!.configurations).toHaveLength(0);
-    expect(pcs[1]!.offers).toEqual([]);
-  });
-
-  it('a request from nobody in the group does nothing', async () => {
-    await open(RELAY);
-    await signal('stranger', { iceRestartRequest: true });
-    expect(pcs).toHaveLength(1);
-    expect(pcs[0]!.offers).not.toContainEqual({ iceRestart: true });
+    expect(pcs[1]!.config.iceServers).toEqual(newer.iceServers);
+    expect(pcs[0]!.config.iceServers).toEqual(RELAY.iceServers);
   });
 });
 

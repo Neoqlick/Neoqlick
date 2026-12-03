@@ -392,10 +392,9 @@ describe('Video chat (e2e)', () => {
     };
     ana.send({ type: 'signal', data: candidate });
     expect(await ben.next('signal')).toEqual({ type: 'signal', data: candidate });
-    // A request to restart ICE (credentials about to expire) passes like any negotiation.
-    const restart = { iceRestartRequest: true };
-    ben.send({ type: 'signal', data: restart });
-    expect(await ana.next('signal')).toEqual({ type: 'signal', data: restart });
+    // Anything that is not an SDP or a candidate (a restart request, say) is refused, not relayed.
+    ben.send({ type: 'signal', data: { restart: true } });
+    expect(await ben.next('error')).toEqual({ type: 'error', code: 'bad-message' });
 
     ana.send({ type: 'chat', text: '  Hola!  ' });
     expect(await ben.next('chat')).toEqual({ type: 'chat', text: 'Hola!' });

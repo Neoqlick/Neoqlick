@@ -44,11 +44,12 @@ describe('TURN usernames', () => {
     expect(username('u2', Date.parse('2026-12-03T00:00:01Z'))).not.toBe(morning);
   });
 
-  it('live 12 to 36 hours', () => {
+  it('live 24 to 48 hours', () => {
     const first = Date.parse('2026-12-03T00:00:00Z');
     const last = Date.parse('2026-12-03T23:59:59Z');
-    expect(turnExpiry(first) * 1000 - first).toBe(36 * 3600 * 1000);
-    expect(turnExpiry(last) * 1000 - last).toBeGreaterThanOrEqual(12 * 3600 * 1000);
+    expect(turnExpiry(first) * 1000 - first).toBe(48 * 3600 * 1000);
+    expect(turnExpiry(last) * 1000 - last).toBeGreaterThanOrEqual(24 * 3600 * 1000);
+    expect(turnExpiry(last) * 1000 - last).toBeLessThan(25 * 3600 * 1000);
   });
 
   it('are the documented HMAC-SHA256 of the id and the UTC day', () => {

@@ -3,8 +3,6 @@ import {
   applySenderCaps,
   callCaps,
   GROUP_CAPS,
-  localExpiry,
-  msUntilIceRenewal,
   normalizeIce,
   reacquireTrack,
   REMOTE_MUTE_MS,
@@ -40,37 +38,12 @@ describe('normalizeIce and rtcConfiguration', () => {
     expect(normalizeIce([stun]).iceTransportPolicy).toBe('all');
   });
 
-  it('reads the expiry from the TURN username unless one is given', () => {
-    expect(normalizeIce([turn], 'relay').expiresAt).toBe(1_900_000_000_000);
-    expect(normalizeIce([turn], 'relay', 5).expiresAt).toBe(5);
-    expect(normalizeIce([{ ...turn, username: 'plain' }], 'relay').expiresAt).toBeUndefined();
-  });
-
-  it('measures the expiry against the server clock, whatever this clock says', () => {
-    // The server says "40 minutes left"; this device's clock is 3 hours ahead.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(10_000_000);
-    const serverNow = 10_000_000 - 3 * 3_600_000;
-    const ice = normalizeIce([turn], 'relay', serverNow + 40 * 60_000, serverNow);
-    expect(ice.expiresAt).toBe(10_000_000 + 40 * 60_000);
-    expect(localExpiry(undefined, serverNow)).toBeUndefined();
-    expect(localExpiry(5, undefined)).toBe(5);
-  });
-
   it('builds every connection with the policy and max-bundle', () => {
     expect(rtcConfiguration(normalizeIce([turn], 'relay'))).toEqual({
       iceServers: [{ ...turn, urls: ['turn:t:3479'] }],
       iceTransportPolicy: 'relay',
       bundlePolicy: 'max-bundle',
     });
-  });
-});
-
-describe('msUntilIceRenewal', () => {
-  it('is 30 minutes before the expiry, never negative, and unknown without one', () => {
-    expect(msUntilIceRenewal(100 * 60_000, 0)).toBe(70 * 60_000);
-    expect(msUntilIceRenewal(10 * 60_000, 0)).toBe(0);
-    expect(msUntilIceRenewal(undefined, 0)).toBeUndefined();
   });
 });
 

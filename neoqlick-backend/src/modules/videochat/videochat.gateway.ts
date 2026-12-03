@@ -48,7 +48,7 @@ export const VIDEOCHAT_WS_PATH = WS_PATHS.videochat;
 const MAX_MESSAGE_BYTES = 64 * 1024;
 /** A socket must authenticate within this time. */
 const AUTH_TIMEOUT_MS = 5_000;
-/** New TURN credentials are sent this often (they last 12 to 36 hours). */
+/** New TURN credentials are sent this often (they last 24 to 48 hours). */
 export const ICE_REFRESH_MS = 4 * 60 * 60 * 1000;
 /** Open sockets per IP (several tabs or people behind one router, but not a flood). */
 const MAX_SOCKETS_PER_IP = 5;
