@@ -69,7 +69,7 @@ async function swipePage(browser: Browser, base: string, account: Account): Prom
   });
   open.push(context);
   await installProbe(context, { forceRelay: false });
-  await bridgeLiveSocket(context, base, API_URL);
+  await bridgeLiveSocket(context, API_URL);
   await signInWithToken(context, base, account.token);
   return context.newPage();
 }

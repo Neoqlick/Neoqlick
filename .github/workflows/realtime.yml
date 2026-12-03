@@ -54,7 +54,7 @@ jobs:
       DATABASE_URL: postgresql://neoqlick:neoqlick@localhost:5432/neoqlick
       NEXT_TELEMETRY_DISABLED: "1"
       CI: "true"
-      E2E_BASE_URL: http://neoqlick.localhost:3000
+      E2E_BASE_URL: http://neoqlick.localhost:3100
       E2E_API_URL: http://localhost:4000/v1
       E2E_MAIL_OUTBOX: /tmp/nq-rt/mail-outbox
       # Dummy secrets: coturn and the API share the first; the second keys the opaque TURN usernames.
@@ -117,10 +117,10 @@ jobs:
           PORT: "4000"
           LOG_LEVEL: warn
           JWT_ACCESS_SECRET: ci-dummy-secret-0123456789abcdef0123456789abcdef0123456789abcdef
-          CORS_ORIGINS: http://neoqlick.localhost:3000
-          SITE_URL: http://neoqlick.localhost:3000
+          CORS_ORIGINS: http://neoqlick.localhost:3100
+          SITE_URL: http://neoqlick.localhost:3100
           PUBLIC_API_URL: http://localhost:4000/v1
-          VIDEOCHAT_ORIGINS: http://videochat.neoqlick.localhost:3000
+          VIDEOCHAT_ORIGINS: http://videochat.neoqlick.localhost:3100
           WEBAUTHN_RP_ID: neoqlick.localhost
           SMTP_HOST: localhost
           SMTP_PORT: "1025"
@@ -146,8 +146,8 @@ jobs:
         working-directory: neoqlick-frontend
         env:
           API_URL: http://localhost:4000/v1
-          SITE_URL: http://neoqlick.localhost:3000
-          NEXT_PUBLIC_SITE_URL: http://neoqlick.localhost:3000
+          SITE_URL: http://neoqlick.localhost:3100
+          NEXT_PUBLIC_SITE_URL: http://neoqlick.localhost:3100
           PUBLIC_API_URL: http://localhost:4000/v1
           VIDEOCHAT_WS_URL: ws://localhost:4000/v1/videochat/ws
           LEGAL_OWNER_NAME: Neoqlick E2E
@@ -157,14 +157,14 @@ jobs:
         working-directory: neoqlick-frontend
         env:
           API_URL: http://localhost:4000/v1
-          SITE_URL: http://neoqlick.localhost:3000
-          NEXT_PUBLIC_SITE_URL: http://neoqlick.localhost:3000
+          SITE_URL: http://neoqlick.localhost:3100
+          NEXT_PUBLIC_SITE_URL: http://neoqlick.localhost:3100
           PUBLIC_API_URL: http://localhost:4000/v1
           VIDEOCHAT_WS_URL: ws://localhost:4000/v1/videochat/ws
           LEGAL_OWNER_NAME: Neoqlick E2E
         run: |
-          nohup npx next start --port 3000 > /tmp/nq-rt/web.log 2>&1 &
-          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused -o /dev/null http://neoqlick.localhost:3000/en
+          nohup npx next start --port 3100 > /tmp/nq-rt/web.log 2>&1 &
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused -o /dev/null http://neoqlick.localhost:3100/en
 
       - name: Install Chromium
         working-directory: neoqlick-frontend
