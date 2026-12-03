@@ -1,5 +1,7 @@
 /*
- * Service worker of cruising.neoqlick.com.
+ * Service worker of cruising.neoqlick.com. This is the SOURCE: `/cruising-sw.js` is served by
+ * `src/app/cruising-sw.js/route.ts`, which puts the build's id where `__BUILD_ID__` is, so every
+ * build is a new worker with its own cache and the old one is deleted when it takes over.
  * - Shows Cruising's discreet notifications ("someone is at one of your favourite
  *   spots", "new message") and opens the favourites or the messages when one is tapped.
  * - Keeps an offline page ("You're offline") and the app shell (the icons and the
@@ -7,7 +9,7 @@
  *   something useful without a connection. Pages, the API, the BFF routes and members' photos are
  *   never cached: they are personal or change all the time.
  */
-const CACHE = 'neoqlick-cruising-shell-v3';
+const CACHE = 'neoqlick-cruising-shell-__BUILD_ID__';
 const OFFLINE_URL = '/cruising-offline.html';
 const SHELL = [
   OFFLINE_URL,
