@@ -18,9 +18,6 @@ next-env.d.ts
 !.env.example
 !.env.staging.example
 
-# The TURNS certificate copies on the server (placed by deploy/turn-cert.sh, 62500's, never committed)
-/turn-certs/
-
 # Images uploaded from the admin panel in development
 neoqlick-backend/uploads/
 neoqlick-backend/swipe-uploads/

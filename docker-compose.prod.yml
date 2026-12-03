@@ -196,9 +196,10 @@ services:
     user: "62500:62500"
     volumes:
       - ./deploy/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
-      # The TURNS certificate for turn.neoqlick.com, placed (62500:62500, 0750) and renewed by the
-      # root-owned /usr/local/sbin/neoqlick-turn-cert (deploy/README.md, "TURNS certificate").
-      - ./turn-certs:/certs:ro
+      # The TURNS certificate for turn.neoqlick.com, placed (root:62500, 0750; the key 0640) and renewed by
+      # the root-owned /usr/local/sbin/neoqlick-turn-cert in /etc/neoqlick/turn-certs: outside /srv/neoqlick,
+      # because root writes there (deploy/README.md, "TURNS certificate").
+      - /etc/neoqlick/turn-certs:/certs:ro
     # Compose doesn't notice a changed bind-mounted file, so deploy.sh passes the file's sha256 and
     # a different configuration means a different service definition: coturn is recreated.
     labels:

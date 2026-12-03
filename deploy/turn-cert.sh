@@ -21,16 +21,18 @@
 #                          3. runs the hook once to place the first certificate for coturn.
 #   --hook                 run by certbot as root after a renewal: does nothing unless
 #                          $RENEWED_DOMAINS has turn.neoqlick.com; copies the certificate to
-#                          /srv/neoqlick/turn-certs (62500:62500, 0644 and 0600, directory 0750),
-#                          tells coturn to reload (SIGUSR2, only once its container runs with /certs),
-#                          and restarts it when the certificate it
+#                          /etc/neoqlick/turn-certs (root:62500; directory 0750, privkey.pem 0640,
+#                          fullchain.pem 0644), tells coturn to reload (SIGUSR2, only once its
+#                          container runs with /certs), and restarts it when the certificate it
 #                          serves on 5349 is still not the new one.
 #   --remove [--purge]     takes the site and the hook reference away; the certificate stays unless
 #                          --purge (then the lineage and the copies for coturn go too).
 #
 # It touches only: /etc/nginx/sites-{available,enabled}/turn.neoqlick.com.conf, /var/www/neoqlick-acme,
-# the certificate lineage "turn.neoqlick.com" of certbot, /srv/neoqlick/turn-certs and coturn's own
-# container. Never another project's site, certificate or container. Safe to run again.
+# the certificate lineage "turn.neoqlick.com" of certbot, /etc/neoqlick/turn-certs (root-owned, outside
+# every project's folder: nqadmin owns /srv/neoqlick and could swap a folder there for a symlink, so
+# nothing root writes may live there) and coturn's own container. Never another project's site,
+# certificate or container. Safe to run again.
 set -eu
 
 DOMAIN=turn.neoqlick.com
@@ -43,8 +45,9 @@ ENABLED="/etc/nginx/sites-enabled/$SITE_NAME"
 LOG_DIR=/var/log/nginx/neoqlick
 LIVE="/etc/letsencrypt/live/$DOMAIN"
 RENEWAL="/etc/letsencrypt/renewal/$DOMAIN.conf"
-CERTS_DIR=/srv/neoqlick/turn-certs
-COTURN_UID=62500
+CERTS_PARENT=/etc/neoqlick
+CERTS_DIR="$CERTS_PARENT/turn-certs"
+COTURN_GID=62500
 CONTAINER=neoqlick-prod-coturn-1
 TLS_PORT=5349
 MARK='# managed by /usr/local/sbin/neoqlick-turn-cert, do not edit'
@@ -119,9 +122,16 @@ EOF
 # Our own marker must be in an existing file before we replace it: never overwrite what isn't ours.
 site_is_ours() { [ ! -e "$AVAILABLE" ] || grep -qxF "$MARK" "$AVAILABLE"; }
 
+# The enabled entry must be absent, or the link this script makes. A link that points elsewhere is
+# somebody else's: never replaced, and never restored wrongly by a rollback.
+enabled_is_ours() {
+  [ ! -e "$ENABLED" ] && [ ! -L "$ENABLED" ] && return 0
+  [ -L "$ENABLED" ] && [ "$(readlink "$ENABLED")" = "$AVAILABLE" ]
+}
+
 write_site() {
   site_is_ours || fail "$AVAILABLE exists and isn't written by this script; not touching it"
-  [ ! -e "$ENABLED" ] || [ -L "$ENABLED" ] || fail "$ENABLED exists and isn't a link; not touching it"
+  enabled_is_ours || fail "$ENABLED exists and isn't a link to $AVAILABLE; not touching it"
   install -d -o root -g root -m 0755 "$WEBROOT"
   new="$(mktemp)"
   render_site >"$new"
@@ -163,6 +173,7 @@ remove_site() {
     return 0
   fi
   site_is_ours || fail "$AVAILABLE isn't written by this script; not touching it"
+  enabled_is_ours || fail "$ENABLED exists and isn't a link to $AVAILABLE; not touching it"
   old="$(mktemp)"
   [ ! -e "$AVAILABLE" ] || cp -p "$AVAILABLE" "$old"
   had_available=0
@@ -188,9 +199,60 @@ certbot_issue() {
   if [ "$DRY_RUN" -eq 1 ]; then
     certbot certonly --webroot -w "$WEBROOT" -d "$DOMAIN" --non-interactive --agree-tos -m "$CONTACT" \
       --deploy-hook "$HOOK_CMD" --dry-run
+  elif [ -f "$RENEWAL" ] && ! grep -qxF "renew_hook = $HOOK_CMD" "$RENEWAL"; then
+    # A lineage that isn't due for renewal is kept by certbot as it is, and the new --deploy-hook may not
+    # be stored in it: renew it once (one issuance) so the hook is written.
+    log "a certificate for $DOMAIN exists without the hook: renewing it once to store the hook"
+    certbot certonly --webroot -w "$WEBROOT" -d "$DOMAIN" --non-interactive --agree-tos -m "$CONTACT" \
+      --deploy-hook "$HOOK_CMD" --force-renewal
   else
     certbot certonly --webroot -w "$WEBROOT" -d "$DOMAIN" --non-interactive --agree-tos -m "$CONTACT" \
       --deploy-hook "$HOOK_CMD"
+  fi
+}
+
+# --- The copies for coturn ---------------------------------------------------------------------------
+# They live in /etc/neoqlick/turn-certs, root-owned and outside /srv/neoqlick, because root writes
+# there. Root never follows a link: both folders must be real directories owned by root, or nothing
+# happens. (Only root can write /etc/neoqlick, so what is checked here can't be swapped afterwards.)
+refuse_unsafe_dir() {
+  d="$1"
+  [ ! -L "$d" ] || fail "$d is a symlink; refusing to write through it"
+  [ -d "$d" ] || fail "$d exists and isn't a directory"
+  [ "$(stat -c %u "$d")" = 0 ] || fail "$d isn't owned by root; refusing to use it"
+  case "$(stat -c %A "$d")" in
+    d????w???? | d???????w?) fail "$d is writable by group or others; refusing to use it" ;;
+  esac
+}
+
+# prepare_certs_dir [create]: checks (and with "create" makes) /etc/neoqlick and the folder.
+prepare_certs_dir() {
+  if [ -e "$CERTS_PARENT" ] || [ -L "$CERTS_PARENT" ]; then
+    refuse_unsafe_dir "$CERTS_PARENT"
+  elif [ "${1:-}" = create ]; then
+    install -d -o root -g root -m 0755 "$CERTS_PARENT"
+  else
+    return 1
+  fi
+  if [ -e "$CERTS_DIR" ] || [ -L "$CERTS_DIR" ]; then
+    refuse_unsafe_dir "$CERTS_DIR"
+  elif [ "${1:-}" = create ]; then
+    install -d -o root -g "$COTURN_GID" -m 0750 "$CERTS_DIR"
+  else
+    return 1
+  fi
+  if [ "${1:-}" = create ]; then
+    chown "root:$COTURN_GID" "$CERTS_DIR"
+    chmod 0750 "$CERTS_DIR"
+  fi
+}
+
+# put_cert SOURCE NAME MODE: a temp file in the same folder, then rename: coturn never reads half a file.
+put_cert() {
+  tmp="$(mktemp "$CERTS_DIR/.$2.XXXXXX")"
+  if ! (cat "$1" >"$tmp" && chown "root:$COTURN_GID" "$tmp" && chmod "$3" "$tmp" && mv -f "$tmp" "$CERTS_DIR/$2"); then
+    rm -f "$tmp"
+    fail "couldn't place $2 in $CERTS_DIR"
   fi
 }
 
@@ -216,25 +278,14 @@ run_hook() {
   for f in fullchain.pem privkey.pem; do
     [ -s "$LIVE/$f" ] || fail "$LIVE/$f is missing"
   done
-  [ -d /srv/neoqlick ] || fail "/srv/neoqlick doesn't exist"
   # The key must belong to the certificate before anything is replaced.
   cert_key="$(openssl x509 -in "$LIVE/fullchain.pem" -noout -pubkey | openssl sha256)"
   priv_key="$(openssl pkey -in "$LIVE/privkey.pem" -pubout | openssl sha256)"
   [ "$cert_key" = "$priv_key" ] || fail "$LIVE: privkey.pem doesn't belong to fullchain.pem"
 
-  install -d -o "$COTURN_UID" -g "$COTURN_UID" -m 0750 "$CERTS_DIR"
-  chown "$COTURN_UID:$COTURN_UID" "$CERTS_DIR"
-  chmod 0750 "$CERTS_DIR"
-  for pair in fullchain.pem:0644 privkey.pem:0600; do
-    f="${pair%%:*}"
-    mode="${pair##*:}"
-    tmp="$CERTS_DIR/.$f.new"
-    rm -f "$tmp"
-    (umask 077 && cat "$LIVE/$f" >"$tmp")
-    chown "$COTURN_UID:$COTURN_UID" "$tmp"
-    chmod "$mode" "$tmp"
-    mv -f "$tmp" "$CERTS_DIR/$f"
-  done
+  prepare_certs_dir create
+  put_cert "$LIVE/privkey.pem" privkey.pem 0640
+  put_cert "$LIVE/fullchain.pem" fullchain.pem 0644
   log "certificate for $DOMAIN copied to $CERTS_DIR"
 
   # Before the release that turns TLS on, coturn runs the old configuration: no /certs mount, no TLS
@@ -294,6 +345,8 @@ case "$MODE" in
     ;;
 
   remove)
+    # An unsafe folder stops a purge before anything is removed.
+    if [ "$PURGE" -eq 1 ]; then prepare_certs_dir || true; fi
     remove_site
     if [ -f "$RENEWAL" ]; then
       tmp="$(mktemp)"
@@ -308,7 +361,10 @@ case "$MODE" in
       if [ -d "$LIVE" ]; then
         certbot delete --cert-name "$DOMAIN" --non-interactive
       fi
-      rm -f "$CERTS_DIR/fullchain.pem" "$CERTS_DIR/privkey.pem"
+      if prepare_certs_dir; then
+        rm -f "$CERTS_DIR/fullchain.pem" "$CERTS_DIR/privkey.pem"
+        rmdir "$CERTS_DIR" 2>/dev/null || true
+      fi
       echo "Purged: the certificate and the copies in $CERTS_DIR."
     else
       echo "The certificate is kept (--purge removes it)."
