@@ -222,12 +222,11 @@ export async function bridgeSocket(
   options: { match: RegExp; target: string; origin: string; ip?: string },
 ): Promise<SocketBridge> {
   const ip = options.ip ?? clientAddress();
-  const mine = new Set<NodeWebSocket>();
+  const mine = new Map<NodeWebSocket, () => void>();
   await context.routeWebSocket(options.match, (page) => {
     const upstream = new NodeWebSocket(options.target, {
       headers: { Origin: options.origin, 'X-Real-IP': ip, 'X-Forwarded-For': ip },
     });
-    mine.add(upstream);
     upstreams.add(upstream);
     const waiting: (string | Buffer)[] = [];
     let ended = false;
@@ -241,6 +240,12 @@ export async function bridgeSocket(
       forget();
       void page.close(sendable(code) ? { code, reason } : undefined);
     };
+    mine.set(upstream, () => {
+      // No close frame reaches the API (the TCP connection is destroyed); the page's socket is
+      // then closed here, as the browser would notice a dead connection.
+      upstream.terminate();
+      end(1006, 'network lost');
+    });
     upstream.on('open', () => {
       for (const message of waiting.splice(0)) upstream.send(message);
     });
@@ -260,7 +265,12 @@ export async function bridgeSocket(
       else upstream.close();
     });
   });
-  return { drop: () => mine.forEach((upstream) => upstream.terminate()) };
+  return {
+    drop: () => {
+      if (mine.size === 0) throw new Error('no socket went through this bridge: nothing to drop');
+      for (const drop of Array.from(mine.values())) drop();
+    },
+  };
 }
 
 /**
