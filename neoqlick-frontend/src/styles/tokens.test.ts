@@ -48,10 +48,8 @@ const PAIRS: [string, string, number][] = [
   ['color-slate', 'color-blush', 4.5],
   ['color-ink', 'color-accent', 4.5],
   ['color-brand-light', 'color-night', 4.5],
-  ['color-brand-light', 'color-night-card', 4.5],
   [WHITE, 'color-night', 4.5],
   ['color-muted-on-ink', 'color-night', 4.5],
-  ['color-muted-on-ink', 'color-night-card', 4.5],
   ['color-accent-soft', 'color-brand', 3], // large hero text only
   [WHITE, 'color-ink', 4.5],
   [WHITE, 'color-danger', 4.5], // solid danger buttons

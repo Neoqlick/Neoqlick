@@ -48,7 +48,7 @@ button {
   cursor: pointer;
 }
 
-/* Text fields sit on the field colour (the dark theme's is darker). `:where` keeps the weight at
+/* Text fields sit on the field colour. `:where` keeps the weight at
    zero, so any class that styles a field wins. */
 :where(
   input:not([type]),
@@ -202,7 +202,7 @@ html[data-app-menu-open] {
   }
 }
 
-/* Printing (a page saved as PDF): only the document, dark on white; the dark theme is screen-only. */
+/* Printing (a page saved as PDF): only the document, dark on white. */
 @media print {
   [data-print='hide'],
   .skip-link {

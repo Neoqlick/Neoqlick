@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import { failedState } from '@/lib/actions';
+import { decisionOf } from '@/lib/admin-decision';
 import { parseCategory } from '@/lib/adult';
 import {
   bulkVideochatReports,
@@ -65,7 +66,9 @@ export async function bulkReportsAction(
   const t = await getTranslations({ locale, namespace: 'AdminVideochat' });
   const ids = formData.getAll('ids').map(String).filter(Boolean).slice(0, 100);
   if (ids.length === 0) return { status: 'error', message: t('bulk.none') };
-  const action = formData.get('bulkAction') === 'suspend' ? 'suspend' : 'dismiss';
+  const picked = await decisionOf(locale, formData, ['suspend', 'dismiss'], 'bulkAction');
+  if (!picked.ok) return picked.state;
+  const action = picked.value;
   let result: { done: number; skipped: number };
   try {
     result = await bulkVideochatReports(ids, action, duration(formData));
@@ -138,7 +141,9 @@ export async function resolveAppealAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const accept = formData.get('decision') === 'accept';
+  const picked = await decisionOf(locale, formData, ['accept', 'reject']);
+  if (!picked.ok) return picked.state;
+  const accept = picked.value === 'accept';
   return run(locale, formData, () =>
     resolveVideochatAppeal(id, accept, text(formData, 'response')),
   );
