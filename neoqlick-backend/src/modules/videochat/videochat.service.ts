@@ -8,12 +8,13 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import type { VideochatProfile } from '../../generated/prisma/client.js';
 import { AppConfigService } from '../../config/app-config.service.js';
-import { iceServersFor, type IceServer } from '../../common/websocket/turn.js';
+import { relayIceConfig, type IceConfig, type IceServer } from '../../common/websocket/turn.js';
 import { toApiLocale } from '../../common/schemas/common.schemas.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { AccountProfileService } from '../auth/account-profile.service.js';
@@ -152,6 +153,11 @@ export interface VideochatTicket {
   ticket: string;
   expiresIn: number;
   iceServers: IceServer[];
+  iceTransportPolicy: 'relay' | 'all';
+  /** When the TURN credentials stop working (ms since the epoch), on the server's clock. */
+  expiresAt: number;
+  /** The server's clock (ms): `expiresAt - now` is the time left, whatever the client's clock. */
+  now: number;
 }
 
 export interface TranscriptLine {
@@ -421,6 +427,8 @@ export class VideochatService {
     if (status.suspended) throw new ForbiddenException('Your video chat access is suspended');
     if (!status.onboarded) throw new ConflictException('Confirm your age and accept the rules');
     if (!status.allowed) throw new ForbiddenException('Your age has to be verified first');
+    // Before a ticket is spent: in production there is no video chat without TURN.
+    const ice = this.iceConfig(userId, now);
     this.pruneTickets(now);
     let limiter = this.ticketLimits.get(userId);
     if (!limiter) {
@@ -434,7 +442,10 @@ export class VideochatService {
     return {
       ticket,
       expiresIn: TICKET_TTL_MS / 1000,
-      iceServers: this.iceServers(userId, now),
+      iceServers: ice.iceServers,
+      iceTransportPolicy: ice.iceTransportPolicy,
+      expiresAt: ice.expiresAt,
+      now: ice.now,
     };
   }
 
@@ -447,9 +458,19 @@ export class VideochatService {
     return entry.expiresAt > now ? entry.userId : undefined;
   }
 
-  /** STUN, and TURN with time-limited credentials for this account. */
-  iceServers(userId: string, now: number = Date.now()): IceServer[] {
-    return iceServersFor(this.config.turn, userId, now);
+  /**
+   * The ICE configuration of a call: TURN only, relay only (no STUN). 503 `VIDEOCHAT_UNAVAILABLE`
+   * in production without TURN; development and tests without TURN get `'all'`.
+   */
+  iceConfig(userId: string, now: number = Date.now()): IceConfig {
+    const config = relayIceConfig(this.config.turn, userId, this.config.isProduction, now);
+    if (!config) {
+      throw new ServiceUnavailableException({
+        detail: 'Video chat is not available right now',
+        code: 'VIDEOCHAT_UNAVAILABLE',
+      });
+    }
+    return config;
   }
 
   /** Whether the user may connect now, with their filters and what partners see of them. */

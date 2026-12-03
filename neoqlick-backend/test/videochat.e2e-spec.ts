@@ -12,6 +12,7 @@ import { WebSocket } from 'ws';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { Role } from '../src/generated/prisma/client.js';
+import { AppConfigService } from '../src/config/app-config.service.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { VIDEOCHAT_TERMS_VERSION } from '../src/modules/videochat/videochat.schemas.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -284,6 +285,34 @@ describe('Video chat (e2e)', () => {
     expect(online).toEqual({ online: expect.any(Number) });
   });
 
+  const ticket = async (status: number) =>
+    request(server()).post('/v1/videochat/ticket').set(users.ana!.auth).expect(status);
+
+  it('hands out only relay TURN entries, and 503s in production without TURN', async () => {
+    const config = app.get(AppConfigService);
+    // Development and tests without TURN: every entry, policy 'all'.
+    expect((await ticket(200)).body.iceTransportPolicy).toBe('all');
+
+    const turn = vi.spyOn(config, 'turn', 'get').mockReturnValue({
+      urls: ['stun:t.example:3478', 'turn:t.example:3479?transport=udp', 'turns:t.example:5349'],
+      secret: 'secret',
+      userKey: 'test-key',
+    });
+    const relay = (await ticket(200)).body;
+    expect(relay.iceTransportPolicy).toBe('relay');
+    expect(relay.iceServers).toHaveLength(1);
+    expect(JSON.stringify(relay.iceServers)).not.toContain('stun:');
+    expect(relay.iceServers[0].credential).toBeTruthy();
+    expect(relay.expiresAt).toBeGreaterThan(relay.now);
+    expect(relay.now).toBeGreaterThan(Date.now() - 60_000);
+    turn.mockRestore();
+
+    const production = vi.spyOn(config, 'isProduction', 'get').mockReturnValue(true);
+    const none = await ticket(503);
+    expect(none.body.code).toBe('VIDEOCHAT_UNAVAILABLE');
+    production.mockRestore();
+  });
+
   it('refuses sockets from other origins, and bad or reused tickets', async () => {
     await expect(Tab.open(wsUrl, 'https://evil.example')).rejects.toThrow('HTTP 403');
 
@@ -363,6 +392,9 @@ describe('Video chat (e2e)', () => {
     };
     ana.send({ type: 'signal', data: candidate });
     expect(await ben.next('signal')).toEqual({ type: 'signal', data: candidate });
+    // Anything that is not an SDP or a candidate (a restart request, say) is refused, not relayed.
+    ben.send({ type: 'signal', data: { restart: true } });
+    expect(await ben.next('error')).toEqual({ type: 'error', code: 'bad-message' });
 
     ana.send({ type: 'chat', text: '  Hola!  ' });
     expect(await ben.next('chat')).toEqual({ type: 'chat', text: 'Hola!' });

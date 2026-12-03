@@ -48,6 +48,11 @@ class Fixture {
   readonly events = new AdultEvents();
   readonly service = {
     suspensions: new Subject<string>(),
+    iceConfig: vi.fn((_userId?: string) => ({
+      iceServers: [{ urls: ['turn:turn.test:3478'], username: 'u', credential: 'c' }],
+      iceTransportPolicy: 'relay' as const,
+      expiresAt: 123,
+    })),
     redeemTicket: vi.fn((ticket: string) => ticket.slice('ticket-'.length)),
     connection: vi.fn(async (_userId?: string) => ({
       allowed: true,

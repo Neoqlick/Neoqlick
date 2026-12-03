@@ -48,7 +48,7 @@ export async function onboardAction(_previous: FormState, formData: FormData): P
 
 export type TicketResult =
   | { ok: true; ticket: VideochatTicket }
-  | { ok: false; reason: 'suspended' | 'signed-out' | 'error' };
+  | { ok: false; reason: 'suspended' | 'signed-out' | 'unavailable' | 'error' };
 
 /** A single-use ticket for the signaling WebSocket, asked for server-side (BFF). */
 export async function ticketAction(): Promise<TicketResult> {
@@ -60,6 +60,10 @@ export async function ticketAction(): Promise<TicketResult> {
     // the sign-in or the rules. "Try again" would never work.
     if (status === 401 || status === 409) return { ok: false, reason: 'signed-out' };
     if (status === 403) return { ok: false, reason: 'suspended' };
+    // Production without a relay (VIDEOCHAT_UNAVAILABLE): retrying would not help right now.
+    if (status === 503 && isApiError(error) && error.code === 'VIDEOCHAT_UNAVAILABLE') {
+      return { ok: false, reason: 'unavailable' };
+    }
     return { ok: false, reason: 'error' };
   }
 }

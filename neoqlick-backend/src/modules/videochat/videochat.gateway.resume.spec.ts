@@ -36,6 +36,11 @@ class Fixture {
   readonly events = new AdultEvents();
   readonly service = {
     suspensions: new Subject<string>(),
+    iceConfig: vi.fn((_userId?: string) => ({
+      iceServers: [{ urls: ['turn:turn.test:3478'], username: 'u', credential: 'c' }],
+      iceTransportPolicy: 'relay' as const,
+      expiresAt: 123,
+    })),
     redeemTicket: vi.fn((ticket: string) => ticket.slice('ticket-'.length)),
     connection: vi.fn(async (_userId?: string) => ({
       allowed: true,
@@ -255,6 +260,9 @@ describe('a call keeps going when a socket closes', () => {
     // Negotiation reaches the new socket, and nothing ended.
     const data = { candidate: { candidate: 'candidate:1 1 udp 1 1.1.1.1 1 typ relay' } };
     await b.send({ type: 'signal', data });
+    expect(a2.count('signal')).toBe(1);
+    // A restart request is not a signal any more: refused, never relayed.
+    await b.send({ type: 'signal', data: { restart: true } });
     expect(a2.count('signal')).toBe(1);
     await a2.send({ type: 'chat', text: 'hello again' });
     expect(b.last('chat')).toMatchObject({ text: 'hello again' });
@@ -512,6 +520,46 @@ describe('a call keeps going when a socket closes', () => {
     const a2 = await f.signIn(A);
     await a2.send({ type: 'resume', token: first });
     expect(a2.count('resumed')).toBe(1);
+  });
+
+  it('sends fresh ICE credentials every 4 hours, relay only, and stops when the socket closes', async () => {
+    const f = setup();
+    const a = await f.signIn(A);
+    expect(a.count('ice')).toBe(0);
+    await vi.advanceTimersByTimeAsync(4 * 3600_000 + 100);
+    expect(a.last('ice')).toEqual({
+      type: 'ice',
+      iceServers: [{ urls: ['turn:turn.test:3478'], username: 'u', credential: 'c' }],
+      iceTransportPolicy: 'relay',
+      expiresAt: 123,
+    });
+    await vi.advanceTimersByTimeAsync(4 * 3600_000);
+    expect(a.count('ice')).toBe(2);
+    a.drop();
+    await vi.advanceTimersByTimeAsync(8 * 3600_000);
+    expect(a.count('ice')).toBe(2);
+  });
+
+  it('sends the ICE credentials right after a resume', async () => {
+    const f = setup();
+    const { a } = await f.pair(A, B);
+    const token = tokenOf(a);
+    a.drop();
+    const a2 = await f.signIn(A);
+    await a2.send({ type: 'resume', token });
+    expect(a2.count('resumed')).toBe(1);
+    expect(a2.count('ice')).toBe(1);
+  });
+
+  it('sends the ICE credentials right after a group resume too', async () => {
+    const f = setup();
+    const { a } = await f.group(A, B);
+    const token = tokenOf(a);
+    a.drop();
+    const a2 = await f.signIn(A);
+    await a2.send({ type: 'resume', token });
+    expect(a2.count('resumed')).toBe(1);
+    expect(a2.count('ice')).toBe(1);
   });
 
   it('stops renewing tokens when the call ends', async () => {

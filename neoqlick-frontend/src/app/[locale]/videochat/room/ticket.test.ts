@@ -19,8 +19,20 @@ describe('the ticket of the room', () => {
     [401, 'signed-out'],
     [403, 'suspended'],
     [500, 'error'],
+    // A 503 with no code (the API itself is down) is the generic error, retried as before.
+    [503, 'error'],
   ])('a %s is told as %s', async (status, reason) => {
     api.ticket.mockRejectedValueOnce(new ApiError(status));
     expect(await ticketAction()).toEqual({ ok: false, reason });
+  });
+
+  it('a 503 VIDEOCHAT_UNAVAILABLE is told as unavailable, not as a generic error', async () => {
+    api.ticket.mockRejectedValueOnce(
+      new ApiError(503, {
+        detail: 'Video chat is not available right now',
+        code: 'VIDEOCHAT_UNAVAILABLE',
+      }),
+    );
+    expect(await ticketAction()).toEqual({ ok: false, reason: 'unavailable' });
   });
 });

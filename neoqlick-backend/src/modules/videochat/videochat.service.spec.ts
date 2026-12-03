@@ -40,6 +40,7 @@ function service(
     secret: 's3cret',
     userKey: 'k',
   },
+  production = true,
 ) {
   const repository = {
     findProfile: vi.fn().mockResolvedValue(profile),
@@ -49,7 +50,11 @@ function service(
     saveSettings: vi.fn().mockResolvedValue({ seeking: [], interests: [], nickname: 'ada_88' }),
   } as unknown as VideochatRepository;
   const accounts = accountsMock();
-  const config = { turn, videochatAgeVerificationRequired: false } as unknown as AppConfigService;
+  const config = {
+    turn,
+    isProduction: production,
+    videochatAgeVerificationRequired: false,
+  } as unknown as AppConfigService;
   return {
     svc: new VideochatService(
       repository,
@@ -187,13 +192,17 @@ describe('VideochatService', () => {
     await expect(strict.issueTicket('u1')).rejects.toMatchObject({ status: 403 });
   });
 
-  it('signs TURN credentials the way coturn checks them', () => {
+  it('signs TURN credentials the way coturn checks them, relay only and without STUN', () => {
     const { svc } = service();
-    const [stun, turn] = svc.iceServers('u1', 1_000_000);
-    expect(stun).toEqual({ urls: ['stun:turn.test:3478'] });
+    const ice = svc.iceConfig('u1', 1_000_000);
+    expect(ice.iceTransportPolicy).toBe('relay');
+    expect(ice.iceServers).toHaveLength(1);
+    const [turn] = ice.iceServers;
+    expect(JSON.stringify(ice.iceServers)).not.toContain('stun:');
     expect(turn?.urls).toEqual(['turn:turn.test:3478?transport=udp']);
     expect(turn?.username).toBe(`${turnExpiry(1_000_000)}:${turnUserTag('k', 'u1', 1_000_000)}`);
     expect(turn?.username).not.toContain('u1');
+    expect(ice.expiresAt).toBe(turnExpiry(1_000_000) * 1000);
     expect(turn?.credential).toBe(
       createHmac('sha1', 's3cret')
         .update(turn?.username ?? '')
@@ -201,13 +210,38 @@ describe('VideochatService', () => {
     );
   });
 
-  it('gives no TURN server without the secret', () => {
-    const { svc } = service(undefined, {
-      urls: ['turn:turn.test:3478'],
-      secret: undefined as never,
-      userKey: 'k',
+  it('puts the relay policy on the ticket', async () => {
+    const { svc } = service();
+    const ticket = await svc.issueTicket('u1');
+    expect(ticket.iceTransportPolicy).toBe('relay');
+    // The expiry travels with the ticket, with the server's clock to measure it against.
+    expect(ticket.expiresAt).toBe(turnExpiry(ticket.now) * 1000);
+    expect(ticket.expiresAt).toBeGreaterThan(ticket.now);
+    expect(ticket.iceServers.every((server) => server.credential !== undefined)).toBe(true);
+  });
+
+  it('answers 503 VIDEOCHAT_UNAVAILABLE in production without TURN and spends no ticket', async () => {
+    const { svc } = service(
+      undefined,
+      { urls: [], secret: undefined as never, userKey: 'k' },
+      true,
+    );
+    await expect(svc.issueTicket('u1')).rejects.toMatchObject({
+      status: 503,
+      response: { code: 'VIDEOCHAT_UNAVAILABLE' },
     });
-    expect(svc.iceServers('u1')).toEqual([]);
+    expect(() => svc.iceConfig('u1')).toThrow('Service Unavailable');
+  });
+
+  it('uses every entry and policy "all" without TURN in development and tests', async () => {
+    const { svc } = service(
+      undefined,
+      { urls: ['stun:turn.test:3478'], secret: undefined as never, userKey: 'k' },
+      false,
+    );
+    const ticket = await svc.issueTicket('u1');
+    expect(ticket.iceTransportPolicy).toBe('all');
+    expect(ticket.iceServers).toEqual([{ urls: ['stun:turn.test:3478'] }]);
   });
 });
 
