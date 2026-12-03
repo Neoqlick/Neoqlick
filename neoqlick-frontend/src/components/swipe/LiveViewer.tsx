@@ -63,7 +63,7 @@ const LIVE_REPORT_REASONS = [
   'OTHER',
 ] as const;
 
-/** Instagram-style Live viewer room: live WebRTC playback, comments, floating reactions & report. */
+/** Live viewer room: live WebRTC playback, comments, floating reactions & report. */
 export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveViewerProps) {
   const t = useTranslations('Swipe.live');
   const tv = useTranslations('Swipe');

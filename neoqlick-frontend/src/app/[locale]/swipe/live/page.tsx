@@ -14,7 +14,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 type PageProps = { params: Promise<{ locale: string }> };
 
-/** Swipe Live directory: active Instagram-style broadcasts and Go Live entry. */
+/** Swipe Live directory: active broadcasts and Go Live entry. */
 export default async function SwipeLivePage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   await requireUser(locale, `/${locale}/swipe/live`);
