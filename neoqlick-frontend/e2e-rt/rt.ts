@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import NodeWebSocket from 'ws';
 import { API_URL } from '../e2e/helpers';
 
 /*
@@ -8,7 +9,13 @@ import { API_URL } from '../e2e/helpers';
  */
 
 type SocketMessage = { socket: number; type: string };
-type Probe = { pcs: RTCPeerConnection[]; sockets: WebSocket[]; messages: SocketMessage[] };
+type Probe = {
+  pcs: RTCPeerConnection[];
+  /** `iceTransportPolicy` the product asked for, per peer connection, before any forcing. */
+  requested: Map<RTCPeerConnection, string>;
+  sockets: WebSocket[];
+  messages: SocketMessage[];
+};
 declare global {
   interface Window {
     __rt?: Probe;
@@ -22,6 +29,10 @@ export type PeerSummary = {
   localType: string | null;
   /** Type of the remote candidate of the selected pair. */
   remoteType: string | null;
+  /** `iceTransportPolicy` the product itself asked for (`all` when it set none). */
+  requestedPolicy: string;
+  /** `iceTransportPolicy` the connection really runs with (forced to `relay` by the probe). */
+  policy: string;
   /** Video frames decoded from the partner (0 for a connection that only sends). */
   framesDecoded: number;
 };
@@ -30,11 +41,17 @@ export type PeerSummary = {
  * Collects every peer connection and WebSocket of the page (and the `type` of every message a
  * socket receives). With `forceRelay` the peer connections are also built with
  * `iceTransportPolicy: 'relay'`, which the video chat does not ask for itself yet (Swipe Live
- * already does): the test then proves the media really crosses coturn.
+ * already does): the test then proves the media really crosses coturn. The policy the product
+ * asked for is recorded before the forcing (`requestedPolicy`), so the tests can tell.
+ *
+ * TODO(#94): the video chat's relay-only policy is PR #94. Once it is merged, set
+ * `E2E_RT_RELAY_ONLY=true` in realtime.yml (nothing is forced then and the tests assert that the
+ * product asks for `relay` itself) and delete the forcing: left in, it would hide a regression
+ * back to `'all'`.
  */
 export async function installProbe(context: BrowserContext, options: { forceRelay: boolean }) {
   await context.addInitScript((forceRelay: boolean) => {
-    const probe: Probe = { pcs: [], sockets: [], messages: [] };
+    const probe: Probe = { pcs: [], requested: new Map(), sockets: [], messages: [] };
     window.__rt = probe;
 
     const NativePc = window.RTCPeerConnection;
@@ -42,6 +59,7 @@ export async function installProbe(context: BrowserContext, options: { forceRela
       constructor(configuration?: RTCConfiguration) {
         super(forceRelay ? { ...configuration, iceTransportPolicy: 'relay' } : configuration);
         probe.pcs.push(this);
+        probe.requested.set(this, configuration?.iceTransportPolicy ?? 'all');
       }
     }
     window.RTCPeerConnection = ProbedPc;
@@ -95,6 +113,8 @@ export function peers(page: Page): Promise<PeerSummary[]> {
           .reduce((sum, entry) => sum + Number(entry.framesDecoded ?? 0), 0);
         return {
           state: pc.connectionState,
+          requestedPolicy: window.__rt?.requested.get(pc) ?? 'unknown',
+          policy: pc.getConfiguration().iceTransportPolicy ?? 'all',
           localType: type(pair?.localCandidateId),
           remoteType: type(pair?.remoteCandidateId),
           framesDecoded,
@@ -146,28 +166,113 @@ export async function onboardSwipe(request: APIRequestContext, token: string) {
   expect(entered.ok()).toBeTruthy();
 }
 
+/** `true` once PR #94 (the video chat asks for `relay` itself) is in: see `installProbe`. */
+export const RELAY_ONLY = process.env.E2E_RT_RELAY_ONLY === 'true';
+
+let addressCounter = Math.floor(Math.random() * 60_000) + 1;
+
 /**
- * Where the browser's Live socket goes. In production the page opens `wss://<host>/ws` and Nginx
- * forwards it to the API; `next start` has no such route, and the page's own fallback (the API on
- * :4000 of the same host) is outside the page's CSP. So the page's `/ws` socket is bridged to the
- * API here, which is what Nginx does. The stack must therefore not run on port 3000.
+ * A private-looking client address of its own (what Nginx puts in `X-Real-IP`), so that each
+ * browser context counts in its own bucket of the API's per-IP socket cap, as separate visitors do.
  */
-export async function bridgeLiveSocket(context: BrowserContext, apiUrl: string) {
-  const target = apiUrl.replace(/^http/, 'ws').replace(/\/v1\/?$/, '/v1/swipe/ws');
-  await context.routeWebSocket(/\/ws$/, (page) => {
-    // No Origin header: the API accepts that outside production.
-    const upstream = new WebSocket(target);
-    const waiting: string[] = [];
-    upstream.addEventListener('open', () => {
+export function clientAddress(): string {
+  addressCounter += 1;
+  return `10.77.${(addressCounter >> 8) & 255}.${addressCounter & 255}`;
+}
+
+/** Whether a close code may be sent in a close frame (1005, 1006 and 1015 are never on the wire). */
+function sendable(code: number | undefined): code is number {
+  if (code === undefined) return false;
+  return (
+    code === 1000 ||
+    (code >= 1001 && code <= 1014 && code !== 1004 && code !== 1005 && code !== 1006) ||
+    (code >= 3000 && code <= 4999)
+  );
+}
+
+/** Every upstream socket opened by a bridge and not closed yet: `closeBridges` ends them. */
+const upstreams = new Set<NodeWebSocket>();
+
+/** Ends the upstream sockets of every bridge: call it where the browser contexts are closed. */
+export function closeBridges() {
+  for (const upstream of upstreams) upstream.terminate();
+  upstreams.clear();
+}
+
+export type SocketBridge = {
+  /** Kills the TCP connections to the API without a close frame, as a lost network would. */
+  drop(): void;
+};
+
+/**
+ * Bridges the page's WebSocket to the API, the way Nginx does for `location = /ws`.
+ *
+ * Like production: the upstream request carries `Origin` (the page's origin, as Nginx's
+ * `proxy_set_header Origin $http_origin`), `X-Real-IP` and `X-Forwarded-For` (the client's own
+ * address, given here per browser context), messages (text and binary) and close codes and reasons
+ * go through both ways, and an upstream failure ends the page's socket.
+ *
+ * Unlike production: it is Playwright, in the test process, that connects (`next start` has no
+ * `/ws` route, and the page's fallback to the API on :4000 is outside its CSP), so there is no
+ * TLS, no `Host` rewrite, no 120 s read timeout and no Nginx ping handling; a failed upstream
+ * handshake (Nginx would answer 502, the browser seeing 1006) reaches the page as close 1011.
+ */
+export async function bridgeSocket(
+  context: BrowserContext,
+  options: { match: RegExp; target: string; origin: string; ip?: string },
+): Promise<SocketBridge> {
+  const ip = options.ip ?? clientAddress();
+  const mine = new Set<NodeWebSocket>();
+  await context.routeWebSocket(options.match, (page) => {
+    const upstream = new NodeWebSocket(options.target, {
+      headers: { Origin: options.origin, 'X-Real-IP': ip, 'X-Forwarded-For': ip },
+    });
+    mine.add(upstream);
+    upstreams.add(upstream);
+    const waiting: (string | Buffer)[] = [];
+    let ended = false;
+    const forget = () => {
+      mine.delete(upstream);
+      upstreams.delete(upstream);
+    };
+    const end = (code?: number, reason?: string) => {
+      if (ended) return;
+      ended = true;
+      forget();
+      void page.close(sendable(code) ? { code, reason } : undefined);
+    };
+    upstream.on('open', () => {
       for (const message of waiting.splice(0)) upstream.send(message);
     });
-    upstream.addEventListener('message', (event) => page.send(String(event.data)));
-    upstream.addEventListener('close', (event) => page.close({ code: event.code }));
-    page.onMessage((message) => {
-      if (upstream.readyState === WebSocket.OPEN) upstream.send(String(message));
-      else waiting.push(String(message));
+    upstream.on('message', (data, isBinary) => {
+      page.send(isBinary ? (data as Buffer) : data.toString());
     });
-    page.onClose(() => upstream.close());
+    upstream.on('close', (code, reason) => end(code, reason.toString()));
+    upstream.on('error', () => end(1011, 'upstream error'));
+    page.onMessage((message) => {
+      if (upstream.readyState === NodeWebSocket.OPEN) upstream.send(message);
+      else waiting.push(message);
+    });
+    page.onClose((code, reason) => {
+      ended = true;
+      forget();
+      if (sendable(code)) upstream.close(code, reason);
+      else upstream.close();
+    });
+  });
+  return { drop: () => mine.forEach((upstream) => upstream.terminate()) };
+}
+
+/**
+ * Where the browser's Live socket goes. In production the page opens `wss://<host>/ws` and Nginx
+ * forwards it to the API: see `bridgeSocket`, which does the same for this page's `/ws`. The
+ * stack must therefore not run on port 3000. Every call is a new visitor (its own address).
+ */
+export function bridgeLiveSocket(context: BrowserContext, apiUrl: string, origin: string) {
+  return bridgeSocket(context, {
+    match: /\/ws$/,
+    target: apiUrl.replace(/^http/, 'ws').replace(/\/v1\/?$/, '/v1/swipe/ws'),
+    origin: new URL(origin).origin,
   });
 }
 

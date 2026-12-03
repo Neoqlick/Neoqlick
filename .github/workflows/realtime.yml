@@ -5,8 +5,14 @@ name: Realtime
 # SAME deploy/coturn/turnserver.conf as production, the API and the website, and drives two or more
 # Chromium instances with a fake camera: a 1:1 video chat relayed by coturn, a Swipe Live with its
 # viewers, the Live's cap, and a call that survives the loss of its WebSocket.
+#
+# Differences with production, on purpose: Swipe Live's page connects to `wss://<host>/ws`, which
+# Nginx forwards to the API, and the test process bridges it the same way (Origin, X-Real-IP,
+# X-Forwarded-For); the Videochat page connects straight to the API on :4000 (VIDEOCHAT_WS_URL
+# below) while production uses `wss://<host>/ws` too; there is no TLS and no TURNS (UDP only).
 on:
   push:
+    branches: [main]
     paths:
       - "neoqlick-backend/**"
       - "neoqlick-frontend/**"
@@ -60,6 +66,10 @@ jobs:
       # Dummy secrets: coturn and the API share the first; the second keys the opaque TURN usernames.
       TURN_SECRET: ci-turn-secret-0123456789abcdef
       TURN_USER_KEY: ci-turn-user-key-0123456789abcdef
+      # TODO(#94): set to "true" once PR #94 (the video chat asks for relay-only itself) is merged:
+      # the tests then stop forcing `iceTransportPolicy: 'relay'` in the page and assert that the
+      # product asks for it, so a regression back to 'all' fails.
+      E2E_RT_RELAY_ONLY: "false"
 
     steps:
       - uses: actions/checkout@v7
@@ -91,7 +101,7 @@ jobs:
             -v "$PWD/deploy/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro" "$image" \
             -c /etc/coturn/turnserver.conf --static-auth-secret="$TURN_SECRET" \
             --external-ip="$ip" --listening-ip="$ip" --relay-ip="$ip" --allowed-peer-ip="$ip" \
-            --denied-peer-ip=2001:db8::1 --verbose
+            --denied-peer-ip=::1 --verbose
           for _ in $(seq 1 30); do
             ss -lun | grep -q ":3479\b" && break
             sleep 1
