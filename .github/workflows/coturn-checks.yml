@@ -35,6 +35,7 @@ jobs:
         run: |
           for f in deploy/*.sh deploy/tests/*.sh; do sh -n "$f"; done
           shellcheck --severity=warning deploy/turn-firewall.sh deploy/turn-cert.sh deploy/deploy.sh \
+            deploy/check-turn-certs.sh \
             deploy/tests/turn-firewall-in-container.sh deploy/tests/turn-cert-in-container.sh \
             deploy/tests/make-turn-test-cert.sh
 
@@ -43,7 +44,8 @@ jobs:
           # Real Nginx and openssl; certbot and docker are replaced by small fakes that record their
           # arguments. The test fails if the site isn't port 80 only, a foreign site is touched, a failed
           # nginx -t isn't rolled back, the hook runs for another certificate, the copies aren't
-          # 62500:62500 with modes 0644/0600, or the served-serial check doesn't restart coturn.
+          # root:62500 with modes 0750/0644/0640, a symlink or a folder not owned by root is followed,
+          # coturn's uid can't read the key, or the served-serial check doesn't restart coturn.
           docker run --rm -v "$PWD/deploy:/deploy:ro" ubuntu:24.04 sh /deploy/tests/turn-cert-in-container.sh
 
       - name: turn-firewall.sh against real ufw (original destination, Docker-style DNAT, replies)
@@ -58,14 +60,38 @@ jobs:
         run: |
           ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)"
           sh deploy/tests/make-turn-test-cert.sh "$RUNNER_TEMP/turn-ca"
-          # What turn-cert.sh places on the server: only the two files, owned by coturn's uid.
+          # What turn-cert.sh places on the server (/etc/neoqlick/turn-certs): owned by root with
+          # group 62500, the folder 0750, the key 0640, the chain 0644. coturn (uid 62500) reads the
+          # key through the group, and nobody else can (no world bits on the folder or the key).
           mkdir -p "$RUNNER_TEMP/turn-certs"
           cp "$RUNNER_TEMP/turn-ca/fullchain.pem" "$RUNNER_TEMP/turn-ca/privkey.pem" "$RUNNER_TEMP/turn-certs/"
-          sudo chown -R 62500:62500 "$RUNNER_TEMP/turn-certs"
-          sudo chmod 0755 "$RUNNER_TEMP/turn-certs"
+          sudo chown -R root:62500 "$RUNNER_TEMP/turn-certs"
+          sudo chmod 0750 "$RUNNER_TEMP/turn-certs"
           sudo chmod 0644 "$RUNNER_TEMP/turn-certs/fullchain.pem"
-          sudo chmod 0600 "$RUNNER_TEMP/turn-certs/privkey.pem"
+          sudo chmod 0640 "$RUNNER_TEMP/turn-certs/privkey.pem"
           echo "$ip turn.neoqlick.com" | sudo tee -a /etc/hosts
+
+      - name: deploy.sh's certificate check reads a 0750 root:62500 folder (and refuses an empty one)
+        run: |
+          # The very script deploy.sh runs before a release, against the production owner and modes.
+          # The image's default user (nobody) can't read such a folder; the check runs as 62500:62500.
+          sh deploy/check-turn-certs.sh "$RUNNER_TEMP/turn-certs"
+          test "$(sudo stat -c '%U:%g %a' "$RUNNER_TEMP/turn-certs")" = "root:62500 750"
+          # Without the certificate files the check fails (a release would be refused).
+          sudo mkdir -m 0750 "$RUNNER_TEMP/turn-certs-empty"
+          sudo chown root:62500 "$RUNNER_TEMP/turn-certs-empty"
+          if sh deploy/check-turn-certs.sh "$RUNNER_TEMP/turn-certs-empty"; then
+            echo "::error::the certificate check passed on an empty folder"
+            exit 1
+          fi
+          # And for a folder only root can read it fails too: that is what the old check missed.
+          sudo cp -a "$RUNNER_TEMP/turn-certs" "$RUNNER_TEMP/turn-certs-root"
+          sudo chown -R root:root "$RUNNER_TEMP/turn-certs-root"
+          sudo chmod 0700 "$RUNNER_TEMP/turn-certs-root"
+          if sh deploy/check-turn-certs.sh "$RUNNER_TEMP/turn-certs-root"; then
+            echo "::error::the certificate check passed for a folder coturn's uid can't read"
+            exit 1
+          fi
 
       - name: Start coturn with the shared configuration
         run: |
@@ -132,9 +158,9 @@ jobs:
           before="$(serial)"
           sh deploy/tests/make-turn-test-cert.sh "$RUNNER_TEMP/turn-ca" 4242
           sudo cp "$RUNNER_TEMP/turn-ca/fullchain.pem" "$RUNNER_TEMP/turn-ca/privkey.pem" "$RUNNER_TEMP/turn-certs/"
-          sudo chown 62500:62500 "$RUNNER_TEMP/turn-certs/fullchain.pem" "$RUNNER_TEMP/turn-certs/privkey.pem"
+          sudo chown root:62500 "$RUNNER_TEMP/turn-certs/fullchain.pem" "$RUNNER_TEMP/turn-certs/privkey.pem"
           sudo chmod 0644 "$RUNNER_TEMP/turn-certs/fullchain.pem"
-          sudo chmod 0600 "$RUNNER_TEMP/turn-certs/privkey.pem"
+          sudo chmod 0640 "$RUNNER_TEMP/turn-certs/privkey.pem"
           docker kill --signal=SIGUSR2 coturn
           sleep 3
           after="$(serial)"

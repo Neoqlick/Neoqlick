@@ -261,19 +261,40 @@ firewall script (a root-owned copy, never run from `/srv/neoqlick`):
   nothing. Last, it runs the hook once to place the first certificate.
 - `--hook` (certbot runs it as root after a renewal): exits 0 unless `$RENEWED_DOMAINS` has
   `turn.neoqlick.com`; checks that the key belongs to the certificate; copies `fullchain.pem` and
-  `privkey.pem` to `/srv/neoqlick/turn-certs/` (owner 62500:62500, 0644 and 0600, the directory 0750);
+  `privkey.pem` to `/etc/neoqlick/turn-certs/` (root-owned and outside `/srv/neoqlick`, see below; owner
+  `root:62500`, the directory 0750, `privkey.pem` 0640, `fullchain.pem` 0644), each through a temp file in the same folder and a rename;
   `docker kill --signal=SIGUSR2 neoqlick-prod-coturn-1`; after 5 s compares the serial coturn serves on
   5349 with the file and, when they differ, `docker restart neoqlick-prod-coturn-1`. It logs to syslog
   (`journalctl -t neoqlick-turn-cert`) and stdout. While coturn's container has no `/certs` mount yet (the first
   `--install`, before the release) nothing is sent to coturn: it reads the files when it starts.
 - `--remove [--purge]`: takes the site and the hook reference out; the certificate stays unless
-  `--purge` (then the lineage and the copies in `turn-certs` go too, and coturn's TLS stops working).
+  `--purge` (then the lineage and the copies in `/etc/neoqlick/turn-certs` go too, and coturn's TLS stops working).
 
 It touches only `turn.neoqlick.com.conf` in Nginx's `sites-available` and `sites-enabled`,
-`/var/www/neoqlick-acme`, the certificate "turn.neoqlick.com", `/srv/neoqlick/turn-certs` and coturn's own
-container. `deploy.sh` refuses to release while `turn-certs/fullchain.pem` or `privkey.pem` is missing
-(coturn would restart in a loop) and names the install command. The folder is 0750 and 62500's, so
-nqadmin reads it through a throwaway container, not directly.
+`/var/www/neoqlick-acme`, the certificate "turn.neoqlick.com", `/etc/neoqlick/turn-certs` and coturn's own
+container.
+
+**Why the copies are not under `/srv/neoqlick`:** root writes them, and `nqadmin` owns `/srv/neoqlick`: it
+could replace a folder there with a symlink, and root's `install`, `chown`, `chmod`, `mv` and `rm` would then
+hit `/etc` or another project's certificates. `/etc/neoqlick` (root:root 0755, made when missing) and
+`/etc/neoqlick/turn-certs` (root:62500 0750) are root's alone. The script refuses, and changes nothing,
+when either is a symlink, isn't a directory, isn't owned by root or is writable by group or others (`--hook`,
+`--install` and `--remove --purge` all check first). coturn (uid 62500) reads the key through the group;
+`docker-compose.prod.yml` mounts the folder read-only at `/certs`.
+
+`deploy.sh` refuses to release while `fullchain.pem` or `privkey.pem` is missing or unreadable for uid 62500
+(coturn would restart in a loop) and names the install command. nqadmin can't read the folder, so
+`deploy/check-turn-certs.sh` reads it from a throwaway container of coturn's own image run as
+`--user 62500:62500` (the image's default user is `nobody`, which couldn't). CI runs that same script
+against a folder with the production owner and modes.
+
+A certificate for `turn.neoqlick.com` that already exists and isn't due for renewal is kept by certbot as it
+is, and the `--deploy-hook` of the new command may not be stored in its renewal file. `--install` notices
+(`renew_hook` missing) and renews it once with `--force-renewal`, one more issuance, so the hook is written;
+nothing else is needed. If you ever have to do it by hand, only through the script: `sudo
+/usr/local/sbin/neoqlick-turn-cert --install` again (the check at its end fails loudly if the hook is
+still missing). A site entry `sites-enabled/turn.neoqlick.com.conf` that is a link to somewhere else makes
+`--install` stop: it is not this script's to replace.
 
 `<head-sha>` is the pull request's head commit and `<reviewed-sha256>` the sha256 of `deploy/turn-cert.sh`
 that the reviewer approved at that commit.
@@ -291,7 +312,8 @@ sudo /usr/local/sbin/neoqlick-turn-cert --install --dry-run
 sudo /usr/local/sbin/neoqlick-turn-cert --install
 ```
 
-Check afterwards: `sudo ls -l /srv/neoqlick/turn-certs` (62500:62500, `fullchain.pem` 644, `privkey.pem` 600),
+Check afterwards: `sudo ls -ld /etc/neoqlick /etc/neoqlick/turn-certs` (root:root 755, root:62500 750) and
+`sudo ls -l /etc/neoqlick/turn-certs` (root:62500, `fullchain.pem` 644, `privkey.pem` 640),
 `sudo grep renew_hook /etc/letsencrypt/renewal/turn.neoqlick.com.conf` (the hook, only there),
 `sudo certbot renew --cert-name turn.neoqlick.com --dry-run` (the renewal path) and
 `curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: turn.neoqlick.com' http://127.0.0.1/` prints `404`.
@@ -299,9 +321,13 @@ Changing the script later means installing the new reviewed copy the same way.
 
 ### Release order for TURNS (5349, `secure-stun`, the new `TURN_URLS`)
 
-The order matters: the certificate and port 5349 must work before browsers are given `turns:`, and the
-`stun:` entry must be gone before `secure-stun` refuses anonymous bindings. The main session does it
-all (`ssh neoqlick`, as `easyfeliu`).
+The order, stated once: **certificate, then `TURN_URLS`, then merge.** The `stun:` entry must be gone before
+the merge turns on `secure-stun` (it refuses anonymous bindings), and a `turns:` entry before the merge only
+points at a port nobody listens on yet: the connection is refused at once and ICE uses the `turn:` UDP entry,
+which is kept (Videochat is relayed-only and never needs STUN). So changing `TURN_URLS` first leaves no moment
+with a broken list: before the merge it is `turn:` (works) plus `turns:` (refused, harmless), after it both
+work. The other order (merge first) would hand out `stun:` for a while to a server that refuses it. The main
+session does it all (`ssh neoqlick`, as `easyfeliu`).
 
 1. **Read-only checks.** Nothing else listens on 5349 or 5351: `ss -ltnH 'sport = :5349 or sport = :5351'`
    prints nothing. `getent hosts turn.neoqlick.com` is the server's IPv4 (and has no AAAA, or one that is this server's).
@@ -309,10 +335,8 @@ all (`ssh neoqlick`, as `easyfeliu`).
    allow TCP 5349 there too. (`setup-server.sh` does this for a new server.)
 3. **Install the certificate script** and run it: the three commands above (fetch and verify, `--dry-run`,
    for real). coturn still runs the old configuration (`no-tls`), so nothing changes for calls yet.
-4. **Merge.** The deploy recreates coturn from the new `turnserver.conf` (TLS on 5349, `secure-stun`,
-   `/certs`); calls relayed at that moment reconnect. Browsers still have the old `TURN_URLS` for a moment:
-   anonymous `stun:` bindings are refused from now on, and ICE simply uses the `turn:` entries.
-5. **Change `TURN_URLS`** (no `stun:` entry; `.env` is nqadmin's) and recreate the API:
+4. **Change `TURN_URLS`** (no `stun:` entry, `turns:` added, the `turn:` UDP entry kept; `.env` is nqadmin's) and
+   recreate the API:
 
    ```bash
    sudo -u nqadmin sh -c 'cd /srv/neoqlick && cp -p .env .env.bak-turns &&
@@ -324,6 +348,8 @@ all (`ssh neoqlick`, as `easyfeliu`).
 
    (`.env.bak-turns` holds the old file, mode 600; `sudo -u nqadmin rm /srv/neoqlick/.env.bak-turns` once verified.)
    The API's `iceServersFor` already accepts `turns:` and adds no `stun:` entry when there is none.
+5. **Merge.** The deploy checks the certificate (as uid 62500) and recreates coturn from the new
+   `turnserver.conf` (TLS on 5349, `secure-stun`, `/certs`); calls relayed at that moment reconnect.
 6. **Verify:**
    - `ss -ltnH 'sport = :5349'` shows the listener on the server's IPv4;
      `docker logs neoqlick-prod-coturn-1 2>&1 | grep -E ' ERROR |Bad configuration|unrecognized'` prints nothing;
@@ -334,8 +360,10 @@ all (`ssh neoqlick`, as `easyfeliu`).
      answers `error 401` (an anonymous binding is refused);
    - `sudo certbot renew --cert-name turn.neoqlick.com --dry-run` succeeds.
 
-Rollback: restore `.env` (`sudo -u nqadmin sh -c 'cd /srv/neoqlick && mv .env.bak-turns .env'`) and recreate
-the API; to turn TLS off, revert the pull request (coturn is recreated with the old file).
+Rollback: to turn TLS off, revert the pull request (coturn is recreated with the old file; the `turns:` URL
+then fails over to UDP, harmless) and, when `stun:` is wanted back, restore `.env`
+(`sudo -u nqadmin sh -c 'cd /srv/neoqlick && mv .env.bak-turns .env'`) only AFTER the revert has deployed
+(`secure-stun` is gone with it), and recreate the API.
 
 ### Order for the release that changes coturn
 
