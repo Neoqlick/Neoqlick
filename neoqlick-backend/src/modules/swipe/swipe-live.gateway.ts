@@ -15,7 +15,12 @@ import { sharesContact } from './swipe-chat-guard.js';
 import { LIVE_HOST_GRACE_MS, LIVE_MAX_VIEWERS, LIVE_TRANSCRIPT_MAX } from './swipe-live.rules.js';
 import { liveWsClientMessageSchema, type LiveWsClientMessage } from './swipe-live.schemas.js';
 import type { LiveTranscriptLine } from './swipe-live.repository.js';
-import { SwipeLiveService, type LiveTicketPayload } from './swipe-live.service.js';
+import {
+  SwipeLiveService,
+  type ClosedRoomInfo,
+  type LiveTicketPayload,
+  type RoomSummary,
+} from './swipe-live.service.js';
 
 export const SWIPE_WS_PATH = WS_PATHS.swipe;
 
@@ -48,6 +53,8 @@ interface LiveConnection {
   signalTimes: number[];
   commentTimes: number[];
   reactTimes: number[];
+  /** Joined a room and (for a viewer) its block list is loaded: comments and reactions reach it. */
+  admitted: boolean;
 }
 
 interface LiveRoom {
@@ -57,6 +64,12 @@ interface LiveRoom {
   hostGraceTimer?: NodeJS.Timeout;
   viewers: Map<string, LiveConnection>;
   kickedUsers: Set<string>;
+  /** Every viewer account that joined, for the room's life (it survives a kick). */
+  attendees: Set<string>;
+  /** Accounts with a block between them, either way: userId -> the others. */
+  blocks: Map<string, Set<string>>;
+  /** When the host's socket last dropped (ms). */
+  hostLastDisconnectAt: number | null;
   transcript: LiveTranscriptLine[];
 }
 
@@ -86,6 +99,10 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       handleBlock: (a, b) => this.handleBlock(a, b),
       transcriptOf: (streamId) => [...(this.rooms.get(streamId)?.transcript ?? [])],
       isKicked: (streamId, userId) => this.rooms.get(streamId)?.kickedUsers.has(userId) ?? false,
+      attendedBy: (streamId, userId) => this.rooms.get(streamId)?.attendees.has(userId) ?? false,
+      viewerCount: () => this.viewerTotal(),
+      rooms: () => this.roomSummaries(),
+      dropViewers: (userIds, reason) => this.dropViewers(userIds, reason),
     });
 
     const server = this.httpAdapterHost.httpAdapter?.getHttpServer() as Server | undefined;
@@ -152,6 +169,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       signalTimes: [],
       commentTimes: [],
       reactTimes: [],
+      admitted: false,
     };
     this.connections.add(conn);
 
@@ -202,7 +220,10 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
 
     const msg = parsed.data;
     if (msg.type === 'auth') {
-      void this.handleAuth(conn, msg.ticket);
+      this.handleAuth(conn, msg.ticket).catch((error: unknown) => {
+        this.logger.error(`Swipe Live WS auth crashed: ${String(error)}`);
+        conn.socket.close(1011, 'Auth error');
+      });
       return;
     }
     if (!conn.session) {
@@ -232,7 +253,9 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         break;
       case 'end':
         if (conn.session.role === 'host') {
-          void this.live.endFromGateway(room.streamId, conn.session.userId);
+          this.background('end', () =>
+            this.live.endFromGateway(room.streamId, conn.session!.userId),
+          );
         }
         break;
     }
@@ -255,13 +278,20 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         conn.authTimer = undefined;
       }
 
-      const active = await this.live.isStreamActive(payload.streamId);
-      if (!active) {
-        this.send(conn, { type: 'ended', reason: 'ended' });
+      // Open, not closed meanwhile, and the person (and the host) still in good standing.
+      const admission = await this.live.admit(payload);
+      if (admission !== 'ok') {
+        this.send(conn, { type: 'ended', reason: admission === 'standing' ? 'standing' : 'ended' });
         conn.socket.close(1000, 'Stream ended');
         return;
       }
       if (conn.socket.readyState !== WebSocket.OPEN) return;
+      // Nothing awaits between this check and the room below: a Live closed a moment ago stays closed.
+      if (this.live.wasClosed(payload.streamId)) {
+        this.send(conn, { type: 'ended', reason: 'ended' });
+        conn.socket.close(1000, 'Stream ended');
+        return;
+      }
 
       let room = this.rooms.get(payload.streamId);
       if (!room) {
@@ -271,6 +301,9 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
           host: null,
           viewers: new Map(),
           kickedUsers: new Set(),
+          attendees: new Set(),
+          blocks: new Map(),
+          hostLastDisconnectAt: null,
           transcript: [],
         };
         this.rooms.set(payload.streamId, room);
@@ -287,6 +320,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         }
         room.host = conn;
         conn.session = payload;
+        conn.admitted = true;
 
         const viewersList = [...room.viewers.values()].map((viewer) => ({
           viewerId: viewer.id,
@@ -337,6 +371,11 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
 
       conn.session = payload;
       room.viewers.set(conn.id, conn);
+      room.attendees.add(payload.userId);
+      await this.loadBlocks(room, payload.userId);
+      // The Live may have closed (or the socket gone) while the blocks were read.
+      if (this.rooms.get(room.streamId) !== room || room.viewers.get(conn.id) !== conn) return;
+      conn.admitted = true;
       this.send(conn, {
         type: 'ready',
         role: 'viewer',
@@ -404,7 +443,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     room.transcript.push(entry);
     if (room.transcript.length > LIVE_TRANSCRIPT_MAX) room.transcript.shift();
 
-    this.broadcastRoom(room, {
+    this.broadcastRoom(room, conn, {
       type: 'comment',
       id: randomUUID(),
       from: {
@@ -420,7 +459,7 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
   private handleReact(room: LiveRoom, conn: LiveConnection, kind: string): void {
     if (!conn.session) return;
     if (!this.allowRate(conn.reactTimes, REACT_LIMIT, REACT_WINDOW_MS)) return;
-    this.broadcastRoom(room, {
+    this.broadcastRoom(room, conn, {
       type: 'react',
       id: randomUUID(),
       from: conn.session.nickname,
@@ -447,7 +486,10 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.broadcastViewerCount(room);
 
     if (block) {
-      void this.live.blockViewerFromLive(conn.session.userId, targetUserId, targetNickname);
+      const hostUserId = conn.session.userId;
+      this.background('block', () =>
+        this.live.blockViewerFromLive(hostUserId, targetUserId, targetNickname),
+      );
     }
   }
 
@@ -464,10 +506,11 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
 
     if (conn.session.role === 'host' && room.host?.id === conn.id) {
       room.host = null;
+      room.hostLastDisconnectAt = Date.now();
       const hostUserId = conn.session.userId;
       room.hostGraceTimer = setTimeout(() => {
         if (!room.host && this.rooms.has(room.streamId)) {
-          void this.live.endFromGateway(room.streamId, hostUserId);
+          this.background('grace end', () => this.live.endFromGateway(room.streamId, hostUserId));
         }
       }, LIVE_HOST_GRACE_MS);
       room.hostGraceTimer.unref();
@@ -482,9 +525,9 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
-  private forceEndRoom(streamId: string, reason: string): void {
+  private forceEndRoom(streamId: string, reason: string): ClosedRoomInfo | null {
     const room = this.rooms.get(streamId);
-    if (!room) return;
+    if (!room) return null;
     if (room.hostGraceTimer) clearTimeout(room.hostGraceTimer);
     this.rooms.delete(streamId);
 
@@ -496,10 +539,19 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
       this.send(viewer, { type: 'ended', reason });
       viewer.socket.close(1000, 'Ended');
     }
+    return {
+      attendees: room.attendees,
+      kicked: room.kickedUsers,
+      transcript: [...room.transcript],
+    };
   }
 
   private handleBlock(a: string, b: string): void {
     for (const room of this.rooms.values()) {
+      const inRoom = (userId: string): boolean =>
+        [...room.viewers.values()].some((viewer) => viewer.session?.userId === userId);
+      // Two viewers: they stop seeing each other's comments and reactions.
+      if (inRoom(a) && inRoom(b)) this.addBlock(room, a, b);
       const hostId = room.hostUserId;
       if (!hostId) continue;
       const blockedViewerUserId = hostId === a ? b : hostId === b ? a : null;
@@ -519,6 +571,21 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
+  /**
+   * Runs work nobody awaits (the host ending the Live, the grace timer, a block, the viewer count):
+   * whatever it throws or rejects with is logged and goes no further, so no promise is left
+   * rejected for the process to die on.
+   */
+  private background(what: string, work: () => Promise<unknown>): void {
+    try {
+      work().catch((error: unknown) => {
+        this.logger.error(`Swipe Live ${what} failed: ${String(error)}`);
+      });
+    } catch (error) {
+      this.logger.error(`Swipe Live ${what} failed: ${String(error)}`);
+    }
+  }
+
   private broadcastViewerCount(room: LiveRoom): void {
     const count = room.viewers.size;
     const viewers = [...room.viewers.values()].map((viewer) => ({
@@ -532,17 +599,90 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     for (const viewer of room.viewers.values()) {
       this.send(viewer, { type: 'viewers', count });
     }
-    void this.live.syncViewerCount(room.streamId, count);
+    this.background('viewer count', () => this.live.syncViewerCount(room.streamId, count));
   }
 
-  private broadcastRoom(room: LiveRoom, message: Record<string, unknown>): void {
-    if (room.host) this.send(room.host, message);
-    for (const viewer of room.viewers.values()) this.send(viewer, message);
+  /** Comments and reactions: not to someone with a block with the sender, either way. */
+  private broadcastRoom(
+    room: LiveRoom,
+    from: LiveConnection,
+    message: Record<string, unknown>,
+  ): void {
+    const blockedWith = room.blocks.get(from.session?.userId ?? '');
+    const reaches = (to: LiveConnection): boolean =>
+      to.admitted && !blockedWith?.has(to.session?.userId ?? '');
+    if (room.host && reaches(room.host)) this.send(room.host, message);
+    for (const viewer of room.viewers.values()) {
+      if (reaches(viewer)) this.send(viewer, message);
+    }
+  }
+
+  /** Reads, in one query, which viewers already in the room have a block with the newcomer. */
+  private async loadBlocks(room: LiveRoom, userId: string): Promise<void> {
+    const checked = new Set<string>([userId]);
+    // Someone may join while a query runs: look again at whoever was not covered yet.
+    for (let round = 0; round < 3; round += 1) {
+      const others = [...room.viewers.values()]
+        .map((viewer) => viewer.session?.userId)
+        .filter((id): id is string => id !== undefined && !checked.has(id));
+      if (others.length === 0) return;
+      for (const id of others) checked.add(id);
+      const blocked = await this.live.blockedAmong(userId, others);
+      for (const other of blocked) this.addBlock(room, userId, other);
+    }
+  }
+
+  private addBlock(room: LiveRoom, a: string, b: string): void {
+    for (const [x, y] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const set = room.blocks.get(x) ?? new Set<string>();
+      set.add(y);
+      room.blocks.set(x, set);
+    }
+  }
+
+  private viewerTotal(): number {
+    let total = 0;
+    for (const room of this.rooms.values()) total += room.viewers.size;
+    return total;
+  }
+
+  private roomSummaries(): RoomSummary[] {
+    return [...this.rooms.values()].map((room) => ({
+      streamId: room.streamId,
+      hostUserId: room.hostUserId,
+      hostConnected: room.host !== null,
+      hostLastDisconnectAt: room.hostLastDisconnectAt,
+      viewerUserIds: [...room.viewers.values()]
+        .map((viewer) => viewer.session?.userId)
+        .filter((id): id is string => id !== undefined),
+    }));
+  }
+
+  /** Closes every viewer socket of these accounts in every room. */
+  private dropViewers(userIds: ReadonlySet<string>, reason: string): void {
+    for (const room of this.rooms.values()) {
+      let removed = false;
+      for (const [id, viewer] of room.viewers) {
+        if (!viewer.session || !userIds.has(viewer.session.userId)) continue;
+        room.viewers.delete(id);
+        this.send(viewer, { type: 'ended', reason });
+        viewer.socket.close(4003, 'Not allowed');
+        if (room.host) this.send(room.host, { type: 'viewer-left', viewerId: id });
+        removed = true;
+      }
+      if (removed) this.broadcastViewerCount(room);
+    }
   }
 
   private send(conn: LiveConnection, payload: Record<string, unknown>): void {
-    if (conn.socket.readyState === WebSocket.OPEN) {
+    if (conn.socket.readyState !== WebSocket.OPEN) return;
+    try {
       conn.socket.send(JSON.stringify(payload));
+    } catch (error) {
+      this.logger.debug(`Swipe WS send failed: ${String(error)}`);
     }
   }
 

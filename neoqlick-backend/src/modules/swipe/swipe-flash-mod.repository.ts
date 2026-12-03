@@ -21,6 +21,7 @@ import {
   FLASH_SERIOUS_REASONS,
   FLASH_TAKEDOWN_HIDE,
   isSeriousFlashReason,
+  reportHistory,
   shouldHideFlashOnReport,
   shouldHideFlashOnTakedown,
   teamRestoreProblem,
@@ -427,11 +428,11 @@ export class SwipeFlashModRepository {
         where: { flashId: flash.id, status: 'DISMISSED' },
         select: { reporterId: true, reason: true },
       });
-      const history = {
-        anyDismissed: dismissed.length > 0,
-        reporterHadDismissed: dismissed.some((r) => r.reporterId === input.reporterId),
-        reasonWasDismissed: dismissed.some((r) => r.reason === input.reason),
-      };
+      const history = reportHistory(
+        dismissed.map((r) => ({ ...r, sameCase: true })),
+        input.reporterId,
+        input.reason,
+      );
 
       const hid = shouldHideFlashOnReport(flash, input.reason, history, now);
       if (hid) {
