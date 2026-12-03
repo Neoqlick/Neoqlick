@@ -8,7 +8,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { Role } from '../src/generated/prisma/client.js';
-import { AppConfigService } from '../src/config/app-config.service.js';
 import { SOCIAL_READY } from '../src/modules/swipe/swipe-social.rules.js';
 import { SwipeSocialService } from '../src/modules/swipe/swipe-social.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -184,19 +183,15 @@ describe('Swipe social switch (e2e)', () => {
         .set(admin.auth)
         .expect(200);
       expect(res.body.items).toEqual([
-        expect.objectContaining({ feature: 'FLASH', stage: 'OFF', ready: true, killed: false }),
-        expect.objectContaining({ feature: 'NOW', stage: 'OFF', ready: true, killed: false }),
-        expect.objectContaining({ feature: 'LIVE', stage: 'OFF', ready: true, killed: false }),
+        expect.objectContaining({ feature: 'FLASH', stage: 'OFF', ready: true }),
+        expect.objectContaining({ feature: 'NOW', stage: 'OFF', ready: true }),
+        expect.objectContaining({ feature: 'LIVE', stage: 'OFF', ready: true }),
       ]);
     });
 
-    it('refuses every stage above OFF when READY is false, even with the launch confirmed', async () => {
+    it('refuses every stage above OFF when READY is false', async () => {
       const unready = await boot({ flash: false, now: false, live: false });
       try {
-        vi.spyOn(unready.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue([
-          'flash',
-          'now',
-        ]);
         for (const stage of ['TEAM', 'INVITED', 'EVERYONE']) {
           const res = await setStage(unready, 'NOW', stage).expect(409);
           expect(res.body.code, `NOW ${stage}`).toBe('NOT_READY');
@@ -220,7 +215,7 @@ describe('Swipe social switch (e2e)', () => {
       });
     });
 
-    it('caps unconfirmed FLASH and NOW at TEAM even when rows say EVERYONE', async () => {
+    it('applies the stored FLASH and NOW stages as they are, with no launch cap', async () => {
       await setStage(shipped, 'FLASH', 'OFF').expect(200);
       await prisma.swipeSocialSwitch.update({
         where: { feature: 'FLASH' },
@@ -242,8 +237,8 @@ describe('Swipe social switch (e2e)', () => {
         .set(admin.auth)
         .send({ feature: 'FLASH', userId: invited.id })
         .expect(201);
-      expect(await social(shipped, member)).toEqual({ flash: false, now: false, live: false });
-      expect(await social(shipped, invited)).toEqual({ flash: false, now: false, live: false });
+      expect(await social(shipped, member)).toEqual({ flash: true, now: true, live: false });
+      expect(await social(shipped, invited)).toEqual({ flash: true, now: true, live: false });
       expect(await social(shipped, admin)).toEqual({ flash: true, now: true, live: false });
       await prisma.swipeNowCity.deleteMany({ where: { id: 'ES-cap-check' } });
       await prisma.swipeSocialInvite.deleteMany({ where: { userId: invited.id } });
@@ -437,7 +432,7 @@ describe('Swipe social switch (e2e)', () => {
         .patch(`/v1/admin/swipe/social/cities/${madrid.body.id}`)
         .set(admin.auth)
         .send({ stage: 'EVERYONE' })
-        .expect(409);
+        .expect(200);
       const off = await api(shipped)
         .patch(`/v1/admin/swipe/social/cities/${madrid.body.id}`)
         .set(admin.auth)
@@ -455,13 +450,13 @@ describe('Swipe social switch (e2e)', () => {
         'created',
         'imported',
         'stage',
+        'stage',
       ]);
     });
   });
 
   describe('with the features ready', () => {
     it('lets Flash in by stage: OFF, TEAM, INVITED, EVERYONE', async () => {
-      vi.spyOn(ready.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['flash']);
       await api(ready)
         .post('/v1/admin/swipe/social/invites')
         .set(admin.auth)
@@ -499,30 +494,15 @@ describe('Swipe social switch (e2e)', () => {
       await prisma.swipeSocialInvite.deleteMany({ where: { userId: invited.id } });
     });
 
-    it('needs the launch confirmed for INVITED and EVERYONE, not for TEAM', async () => {
-      await setStage(ready, 'FLASH', 'TEAM').expect(200);
-      for (const stage of ['INVITED', 'EVERYONE']) {
-        const res = await setStage(ready, 'FLASH', stage).expect(409);
-        expect(res.body.code).toBe('LAUNCH_NOT_CONFIRMED');
+    it('needs no launch confirmation: every stage is allowed for a ready feature', async () => {
+      for (const stage of ['TEAM', 'INVITED', 'EVERYONE']) {
+        await setStage(ready, 'FLASH', stage).expect(200);
       }
-      expect((await social(ready, member)).flash).toBe(false);
-      vi.spyOn(ready.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['now']);
-      await setStage(ready, 'FLASH', 'EVERYONE').expect(409);
-      await setStage(ready, 'NOW', 'EVERYONE').expect(200);
-    });
-
-    it('turns a feature off at once when it is killed, and refuses to raise it', async () => {
-      vi.spyOn(ready.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['flash']);
-      await setStage(ready, 'FLASH', 'EVERYONE').expect(200);
       expect((await social(ready, member)).flash).toBe(true);
-      vi.spyOn(ready.get(AppConfigService), 'socialKill', 'get').mockReturnValue(['flash']);
-      for (const who of [member, admin]) expect((await social(ready, who)).flash).toBe(false);
-      const res = await setStage(ready, 'FLASH', 'TEAM').expect(409);
-      expect(res.body.code).toBe('KILLED');
       await setStage(ready, 'FLASH', 'OFF').expect(200);
     });
 
-    it('refuses a city stage with the same codes as the feature', async () => {
+    it('lets a city take any stage once its feature is ready', async () => {
       const created = await api(ready)
         .post('/v1/admin/swipe/social/cities')
         .set(admin.auth)
@@ -534,13 +514,8 @@ describe('Swipe social switch (e2e)', () => {
           .patch(`/v1/admin/swipe/social/cities/${created.body.id}`)
           .set(admin.auth)
           .send({ stage });
-      vi.spyOn(ready.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue([]);
-      const unconfirmed = await patch('EVERYONE');
-      expect([unconfirmed.status, unconfirmed.body.code]).toEqual([409, 'LAUNCH_NOT_CONFIRMED']);
+      expect((await patch('EVERYONE')).status).toBe(200);
       expect((await patch('TEAM')).status).toBe(200);
-      vi.spyOn(ready.get(AppConfigService), 'socialKill', 'get').mockReturnValue(['now']);
-      const killed = await patch('TEAM');
-      expect([killed.status, killed.body.code]).toEqual([409, 'KILLED']);
       expect((await patch('OFF')).status).toBe(200);
     });
 
@@ -565,7 +540,6 @@ describe('Swipe social switch (e2e)', () => {
     });
 
     it('lets in the invited at INVITED, for the ceiling and for the city', async () => {
-      vi.spyOn(ready.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['now']);
       const created = await api(ready)
         .post('/v1/admin/swipe/social/cities')
         .set(admin.auth)
@@ -594,7 +568,6 @@ describe('Swipe social switch (e2e)', () => {
     });
 
     it('applies the lower of Now ceiling and city stage', async () => {
-      vi.spyOn(ready.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['now']);
       const created = await api(ready)
         .post('/v1/admin/swipe/social/cities')
         .set(admin.auth)
@@ -621,7 +594,6 @@ describe('Swipe social switch (e2e)', () => {
     });
 
     it('caches the stages for 5 seconds and drops them on every write', async () => {
-      vi.spyOn(ready.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['flash']);
       await setStage(ready, 'FLASH', 'OFF').expect(200);
       expect((await social(ready, member)).flash).toBe(false);
       await prisma.swipeSocialSwitch.update({
@@ -641,7 +613,6 @@ describe('Swipe social switch (e2e)', () => {
     });
 
     it('settles on one of the stages when changes arrive together, one log entry each', async () => {
-      vi.spyOn(ready.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['flash']);
       const before = (await logged('swipe.social_switch')).length;
       const stages = ['TEAM', 'INVITED', 'EVERYONE'];
       const results = await Promise.all(stages.map((stage) => setStage(ready, 'FLASH', stage)));

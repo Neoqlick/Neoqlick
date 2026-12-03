@@ -4,7 +4,6 @@ import { mkdir, rm } from 'node:fs/promises';
 import { Logger } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AppConfigService } from '../src/config/app-config.service.js';
 import { SwipeSocialService } from '../src/modules/swipe/swipe-social.service.js';
 import { OPENS_PER_HOUR } from '../src/modules/swipe/swipe-flash-view.rules.js';
 import { SwipeFlashViewService } from '../src/modules/swipe/swipe-flash-view.service.js';
@@ -1207,29 +1206,24 @@ describe('Flash: opening and serving (e2e)', () => {
       const invalidate = () =>
         (h.app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
       // The export is limited per person: each stage has its own viewer, who opened it while it was open.
-      const exportAt = async (stage: 'OFF' | 'TEAM' | 'EVERYONE', killed = false) => {
+      const exportAt = async (stage: 'OFF' | 'TEAM' | 'EVERYONE') => {
         await h.setStage('FLASH', 'EVERYONE');
         const viewer = await h.member();
         await h.file(viewer, await h.tokenOf(viewer, flash.id));
         await h.setStage('FLASH', stage);
-        const kill = killed
-          ? vi.spyOn(h.app.get(AppConfigService), 'socialKill', 'get').mockReturnValue(['flash'])
-          : undefined;
         try {
           invalidate();
           const res = await request(h.server()).get('/v1/auth/me/export').set(viewer.auth);
           return (res.body.swipe.flashesOpened as unknown[]).length;
         } finally {
-          kill?.mockRestore();
           invalidate();
         }
       };
       expect({
         OFF: await exportAt('OFF'),
         TEAM: await exportAt('TEAM'),
-        KILLED: await exportAt('EVERYONE', true),
         EVERYONE: await exportAt('EVERYONE'),
-      }).toEqual({ OFF: 0, TEAM: 0, KILLED: 0, EVERYONE: 1 });
+      }).toEqual({ OFF: 0, TEAM: 0, EVERYONE: 1 });
     });
 
     it('never says who opened the Flashes of the person', async () => {

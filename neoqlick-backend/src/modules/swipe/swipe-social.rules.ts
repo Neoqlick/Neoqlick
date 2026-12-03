@@ -1,5 +1,4 @@
 /** Pure rules of Swipe's social switch. */
-import type { SocialFeatureKey } from '../../config/env.schema.js';
 import { slugify } from '../cruising/cruising.rules.js';
 
 export const SOCIAL_FEATURES = ['FLASH', 'NOW', 'LIVE'] as const;
@@ -20,6 +19,8 @@ export interface SocialReady {
 export const READY: Readonly<SocialReady> = { flash: true, now: true, live: true };
 
 export const SOCIAL_READY = Symbol('SOCIAL_READY');
+
+export type SocialFeatureKey = 'flash' | 'now' | 'live';
 
 export const featureKey = (feature: SocialFeature): SocialFeatureKey => {
   if (feature === 'FLASH') return 'flash';
@@ -56,10 +57,6 @@ export function stageAllows(
       return true;
   }
 }
-
-/** The stages that need the owner's confirmation in `SWIPE_SOCIAL_LAUNCH_OK`. */
-export const needsLaunchOk = (stage: SocialStage): boolean =>
-  stage === 'INVITED' || stage === 'EVERYONE';
 
 /** A Now city's id: `<countryCode>-<slug>`, the slug made as Cruising makes its city slugs. */
 export function nowCityId(countryCode: string, name: string): string | null {

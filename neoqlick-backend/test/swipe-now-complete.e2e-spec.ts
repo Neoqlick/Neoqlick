@@ -6,7 +6,6 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { SwipePushService } from '../src/modules/swipe/swipe-push.service.js';
@@ -124,7 +123,6 @@ describe('Swipe Now: interest, simultaneous match, reports & admin moderation (e
     prisma = app.get(PrismaService);
     metricsRepo = app.get(SwipeSocialMetricsRepository);
 
-    vi.spyOn(app.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['flash', 'now']);
     vi.spyOn(app.get(MailService), 'send').mockResolvedValue(undefined);
     vi.spyOn(app.get(SwipePushService), 'notify').mockResolvedValue(undefined);
 
@@ -143,7 +141,6 @@ describe('Swipe Now: interest, simultaneous match, reports & admin moderation (e
   });
 
   afterEach(async () => {
-    vi.spyOn(app.get(AppConfigService), 'socialLaunchOk', 'get').mockReturnValue(['flash', 'now']);
     vi.spyOn(app.get(MailService), 'send').mockResolvedValue(undefined);
     vi.spyOn(app.get(SwipePushService), 'notify').mockResolvedValue(undefined);
   });

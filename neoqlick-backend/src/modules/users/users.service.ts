@@ -9,6 +9,7 @@ import { pageToSkipTake, paginate, type Paginated } from '../../common/types/pag
 import { toApiLocale, toDbLocale, type ApiLocale } from '../../common/schemas/common.schemas.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
+import { AdultEvents } from '../adult/adult-events.js';
 import { AdultSafetyService } from '../adult/adult-safety.service.js';
 import { AccountProfileService } from '../auth/account-profile.service.js';
 import { PasswordBreachService } from '../auth/password-breach.service.js';
@@ -55,6 +56,7 @@ export class UsersService {
     private readonly breaches: PasswordBreachService,
     private readonly adultSafety: AdultSafetyService,
     private readonly profiles: AccountProfileService,
+    private readonly adultEvents: AdultEvents,
   ) {}
 
   async list(query: ListUsersQuery): Promise<Paginated<AdminUser>> {
@@ -105,6 +107,7 @@ export class UsersService {
     // detach atomically inside the deletion transaction, and the verification photo goes.
     await this.adultSafety.beforeAccountDeletion(id, user.email);
     await this.repository.delete(id, this.adultSafety.accountDeletionCallback(id));
+    this.adultSafety.afterAccountDeletion(id);
     await this.activity.record(actor, {
       action: 'user.deleted',
       targetId: id,
@@ -147,6 +150,10 @@ export class UsersService {
       (input.role !== undefined && input.role !== existing.role);
 
     const user = await this.repository.update(id, data, revokeSessions);
+    // Deactivated: whoever holds something of the account in memory (a Live, a call) lets go.
+    if (input.isActive === false && existing.isActive) {
+      this.adultEvents.standing.next({ userId: id, scope: 'ALL', cause: 'DEACTIVATED' });
+    }
     // What changed, without the password itself.
     const details: Record<string, unknown> = {};
     if (input.name !== undefined && input.name !== existing.name) details.name = input.name;

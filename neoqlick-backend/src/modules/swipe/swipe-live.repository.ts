@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type {
   Prisma,
   SwipeFlashAudience,
+  SwipeLiveStatus,
   SwipeLiveStream,
   SwipeReport,
   SwipeReportReason,
@@ -10,7 +11,8 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { activeWhere } from '../adult/adult.repository.js';
 import { lockAccounts, lockPair, withDeadlockRetry } from '../adult/pair-lock.js';
 import { minorOpenWhere } from './swipe-flash.repository.js';
-import { LIVE_LIST_MAX } from './swipe-live.rules.js';
+import { reportHistory } from './swipe-flash-mod.rules.js';
+import { LIVE_LIST_MAX, shouldEndLiveOnReport } from './swipe-live.rules.js';
 import { notSuspended } from './swipe.repository.js';
 
 export interface LiveTranscriptLine {
@@ -26,6 +28,60 @@ export interface LiveReportSnapshot {
   hostNickname: string;
   startedAt: string;
   transcript: LiveTranscriptLine[];
+}
+
+/**
+ * What a host must be to be on air: active, not suspended (shared or in Swipe), with a nickname
+ * and no open MINOR report from another source. One definition for the list, the checks and the sweep.
+ * A MINOR report about a Live (`about: LIVE`) is ignored here: its effect was decided when it was
+ * filed (an immediate end, or review only), so a review-only one must not take the Live off air.
+ * Starting a Live keeps refusing a host with any open MINOR report (the publishing rule).
+ */
+export function liveHostWhere(now: Date): Prisma.UserWhereInput {
+  return {
+    isActive: true,
+    adultSuspensions: { none: activeWhere(now) },
+    swipeReportsGot: { none: { ...minorOpenWhere(now), about: { not: 'LIVE' } } },
+    swipeProfile: { is: { nickname: { not: null }, ...notSuspended(now) } },
+  };
+}
+
+/** What a viewer must be to stay in a Live: active, not suspended, with a nickname. */
+export function liveViewerWhere(now: Date): Prisma.UserWhereInput {
+  return {
+    isActive: true,
+    adultSuspensions: { none: activeWhere(now) },
+    swipeProfile: { is: { nickname: { not: null }, ...notSuspended(now) } },
+  };
+}
+
+/** A Live of any status, for the checks and the reports. */
+export interface LiveRowAny {
+  id: string;
+  hostId: string;
+  title: string;
+  audience: SwipeFlashAudience;
+  status: SwipeLiveStatus;
+  startedAt: Date;
+  endedAt: Date | null;
+  reviewedAt: Date | null;
+}
+
+/** What ending a Live writes (only while the row is still LIVE). */
+export interface EndLiveWrite {
+  /** Only the host's own Live (a host ending it from REST or the room). */
+  hostId?: string;
+  status: 'ENDED' | 'ENDED_BY_TEAM';
+  endReason?: string;
+  /** The team's decision counts as a review. */
+  reviewed?: boolean;
+  now: Date;
+}
+
+export interface EndedLive {
+  id: string;
+  hostId: string;
+  title: string;
 }
 
 export interface LiveRowWithHost {
@@ -152,12 +208,7 @@ export class SwipeLiveRepository {
       where: {
         status: 'LIVE',
         ...(blockedIds.size > 0 ? { hostId: { notIn: [...blockedIds] } } : {}),
-        host: {
-          isActive: true,
-          adultSuspensions: { none: activeWhere(now) },
-          swipeReportsGot: { none: minorOpenWhere(now) },
-          swipeProfile: { is: { nickname: { not: null }, ...notSuspended(now) } },
-        },
+        host: liveHostWhere(now),
         OR: [
           { hostId: viewerId },
           { audience: 'DECK' },
@@ -227,49 +278,114 @@ export class SwipeLiveRepository {
     `;
   }
 
-  async endByHost(streamId: string, hostId: string, now: Date): Promise<boolean> {
-    const { count } = await this.prisma.swipeLiveStream.updateMany({
-      where: { id: streamId, hostId, status: 'LIVE' },
-      data: { status: 'ENDED', endedAt: now, viewerCount: 0 },
+  findAnyById(id: string): Promise<LiveRowAny | null> {
+    return this.prisma.swipeLiveStream.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        hostId: true,
+        title: true,
+        audience: true,
+        status: true,
+        startedAt: true,
+        endedAt: true,
+        reviewedAt: true,
+      },
     });
-    return count > 0;
   }
 
-  async endActiveForHost(hostId: string, now: Date, reason?: string): Promise<string[]> {
-    const active = await this.prisma.swipeLiveStream.findMany({
+  async isHostOf(id: string, userId: string): Promise<boolean> {
+    return (await this.prisma.swipeLiveStream.count({ where: { id, hostId: userId } })) > 0;
+  }
+
+  async hostAllowed(hostId: string, now: Date): Promise<boolean> {
+    return (await this.prisma.user.count({ where: { id: hostId, ...liveHostWhere(now) } })) > 0;
+  }
+
+  async allowedHosts(ids: string[], now: Date): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await this.prisma.user.findMany({
+      where: { id: { in: ids }, ...liveHostWhere(now) },
+      select: { id: true },
+    });
+    return new Set(rows.map((row) => row.id));
+  }
+
+  async allowedViewers(ids: string[], now: Date): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await this.prisma.user.findMany({
+      where: { id: { in: ids }, ...liveViewerWhere(now) },
+      select: { id: true },
+    });
+    return new Set(rows.map((row) => row.id));
+  }
+
+  /** The Lives on air now, for the sweep. */
+  activeStreams(): Promise<{ id: string; hostId: string; startedAt: Date }[]> {
+    return this.prisma.swipeLiveStream.findMany({
+      where: { status: 'LIVE' },
+      select: { id: true, hostId: true, startedAt: true },
+      take: 1000,
+    });
+  }
+
+  async activeIdsOfHost(hostId: string): Promise<string[]> {
+    const rows = await this.prisma.swipeLiveStream.findMany({
       where: { hostId, status: 'LIVE' },
       select: { id: true },
     });
-    if (active.length === 0) return [];
-    const ids = active.map((row) => row.id);
-    await this.prisma.swipeLiveStream.updateMany({
-      where: { id: { in: ids }, status: 'LIVE' },
-      data: {
-        status: reason ? 'ENDED_BY_TEAM' : 'ENDED',
-        endedAt: now,
-        viewerCount: 0,
-        ...(reason ? { endReason: reason.slice(0, 300) } : {}),
-      },
-    });
-    return ids;
+    return rows.map((row) => row.id);
   }
 
-  async endExpired(cutoff: Date, now: Date): Promise<string[]> {
-    const expired = await this.prisma.swipeLiveStream.findMany({
+  async expiredIds(cutoff: Date): Promise<string[]> {
+    const rows = await this.prisma.swipeLiveStream.findMany({
       where: { status: 'LIVE', startedAt: { lte: cutoff } },
       select: { id: true },
       take: 100,
     });
-    if (expired.length === 0) return [];
-    const ids = expired.map((row) => row.id);
-    await this.prisma.swipeLiveStream.updateMany({
-      where: { id: { in: ids }, status: 'LIVE' },
-      data: { status: 'ENDED', endedAt: now, viewerCount: 0 },
-    });
-    return ids;
+    return rows.map((row) => row.id);
   }
 
-  /** Reports a live stream in strict lock order, capturing metadata + in-memory chat transcript. */
+  /** The one write that ends a Live: only while it is LIVE; null when it was not (or not the host's). */
+  async endLive(id: string, write: EndLiveWrite): Promise<EndedLive | null> {
+    const { count } = await this.prisma.swipeLiveStream.updateMany({
+      where: { id, status: 'LIVE', ...(write.hostId ? { hostId: write.hostId } : {}) },
+      data: {
+        status: write.status,
+        endedAt: write.now,
+        viewerCount: 0,
+        ...(write.reviewed ? { reviewedAt: write.now } : {}),
+        ...(write.endReason ? { endReason: write.endReason.slice(0, 300) } : {}),
+      },
+    });
+    if (count === 0) return null;
+    return this.prisma.swipeLiveStream.findUnique({
+      where: { id },
+      select: { id: true, hostId: true, title: true },
+    });
+  }
+
+  /** Which of `ids` have a block with `userId`, either way: one query. */
+  async blockedAmong(userId: string, ids: string[]): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await this.prisma.swipeBlock.findMany({
+      where: {
+        OR: [
+          { blockerId: userId, blockedId: { in: ids } },
+          { blockedId: userId, blockerId: { in: ids } },
+        ],
+      },
+      select: { blockerId: true, blockedId: true },
+    });
+    return new Set(rows.map((row) => (row.blockerId === userId ? row.blockedId : row.blockerId)));
+  }
+
+  /**
+   * Reports a live stream in strict lock order (pair, accounts, the stream), capturing metadata and
+   * the chat transcript. The row is read again inside the lock: whether the report ends the Live
+   * at once is decided there, from its state then and the dismissed history (`mayEnd`: only an
+   * attendee who was not kicked or blocked, for a serious reason).
+   */
   async reportLiveStream(
     input: {
       reporterId: string;
@@ -277,7 +393,7 @@ export class SwipeLiveRepository {
       reason: SwipeReportReason;
       details: string | null;
       transcript: LiveTranscriptLine[];
-      endImmediately: boolean;
+      mayEnd: boolean;
     },
     now: Date,
   ): Promise<{
@@ -288,15 +404,7 @@ export class SwipeLiveRepository {
   } | null> {
     const initial = await this.prisma.swipeLiveStream.findUnique({
       where: { id: input.streamId },
-      select: {
-        id: true,
-        hostId: true,
-        title: true,
-        audience: true,
-        status: true,
-        startedAt: true,
-        host: { select: { swipeProfile: { select: { nickname: true } } } },
-      },
+      select: { hostId: true },
     });
     if (!initial || initial.hostId === input.reporterId) return null;
 
@@ -304,21 +412,65 @@ export class SwipeLiveRepository {
       this.prisma.$transaction(async (tx) => {
         await lockPair(tx, input.reporterId, initial.hostId);
         if (!(await lockAccounts(tx, input.reporterId, initial.hostId))) return null;
+        await tx.$queryRaw`SELECT 1 FROM swipe_live_streams WHERE id = ${input.streamId}::uuid FOR UPDATE`;
 
-        const hostNickname = initial.host.swipeProfile?.nickname ?? '—';
+        const stream = await tx.swipeLiveStream.findUnique({
+          where: { id: input.streamId },
+          select: {
+            id: true,
+            hostId: true,
+            title: true,
+            audience: true,
+            status: true,
+            startedAt: true,
+            reviewedAt: true,
+            host: { select: { swipeProfile: { select: { nickname: true } } } },
+          },
+        });
+        if (!stream || stream.hostId !== initial.hostId) return null;
+
+        const hostNickname = stream.host.swipeProfile?.nickname ?? '—';
         const snapshot: LiveReportSnapshot = {
-          streamId: initial.id,
-          title: initial.title,
-          audience: initial.audience,
+          streamId: stream.id,
+          title: stream.title,
+          audience: stream.audience,
           hostNickname,
-          startedAt: initial.startedAt.toISOString(),
+          startedAt: stream.startedAt.toISOString(),
           transcript: input.transcript,
         };
+
+        let ending = false;
+        if (input.mayEnd) {
+          // Only the rows the rule reads: this reporter's dismissed reports on any Live of this
+          // host, and every dismissed report on this Live. Both sets are small and complete.
+          const dismissed = await tx.swipeReport.findMany({
+            where: {
+              about: 'LIVE',
+              reportedId: stream.hostId,
+              status: 'DISMISSED',
+              OR: [
+                { reporterId: input.reporterId },
+                { liveSnapshot: { path: ['streamId'], equals: stream.id } },
+              ],
+            },
+            select: { reporterId: true, reason: true, liveSnapshot: true },
+          });
+          const history = reportHistory(
+            dismissed.map((row) => ({
+              reporterId: row.reporterId,
+              reason: row.reason,
+              sameCase: (row.liveSnapshot as { streamId?: unknown } | null)?.streamId === stream.id,
+            })),
+            input.reporterId,
+            input.reason,
+          );
+          ending = shouldEndLiveOnReport(stream, input.reason, history);
+        }
 
         const report = await tx.swipeReport.create({
           data: {
             reporterId: input.reporterId,
-            reportedId: initial.hostId,
+            reportedId: stream.hostId,
             about: 'LIVE',
             reason: input.reason,
             details: input.details,
@@ -328,9 +480,9 @@ export class SwipeLiveRepository {
         });
 
         let ended = false;
-        if (input.endImmediately) {
+        if (ending) {
           const { count } = await tx.swipeLiveStream.updateMany({
-            where: { id: initial.id, status: 'LIVE' },
+            where: { id: stream.id, status: 'LIVE' },
             data: {
               status: 'ENDED_BY_TEAM',
               endedAt: now,
@@ -341,7 +493,7 @@ export class SwipeLiveRepository {
           ended = count > 0;
         }
 
-        return { report, hostId: initial.hostId, hostNickname, ended };
+        return { report, hostId: stream.hostId, hostNickname, ended };
       }),
     );
   }
@@ -389,29 +541,6 @@ export class SwipeLiveRepository {
     const { count } = await this.prisma.swipeLiveStream.updateMany({
       where: { id: existing.id, status: 'LIVE' },
       data: { reviewedAt: now },
-    });
-    return count > 0 ? existing : null;
-  }
-
-  async endAdmin(
-    id: string,
-    reason: string | undefined,
-    now: Date,
-  ): Promise<{ id: string; hostId: string; title: string } | null> {
-    const existing = await this.prisma.swipeLiveStream.findFirst({
-      where: { id, status: 'LIVE' },
-      select: { id: true, hostId: true, title: true },
-    });
-    if (!existing) return null;
-    const { count } = await this.prisma.swipeLiveStream.updateMany({
-      where: { id: existing.id, status: 'LIVE' },
-      data: {
-        status: 'ENDED_BY_TEAM',
-        endedAt: now,
-        viewerCount: 0,
-        reviewedAt: now,
-        endReason: reason ?? 'Ended by moderation review',
-      },
     });
     return count > 0 ? existing : null;
   }

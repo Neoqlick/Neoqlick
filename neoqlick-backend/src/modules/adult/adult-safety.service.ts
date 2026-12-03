@@ -331,6 +331,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
       for (const app of ADULT_APPS) await this.mirror(db, app, suspension, now);
     });
     this.events.suspended.next(userId);
+    this.events.standing.next({ userId, scope: 'ALL', cause: 'SUSPENDED' });
     await this.verification.withdrawSilently(actor, userId, 'Suspended in the 18+ apps', now);
     await this.activity.record(actor, {
       action: 'adult.suspension',
@@ -447,6 +448,11 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     await this.verification.forgetPhoto(userId);
   }
 
+  /** After an account's deletion committed: whoever holds something of it in memory lets go. */
+  afterAccountDeletion(userId: string): void {
+    this.events.standing.next({ userId, scope: 'ALL', cause: 'DELETED' });
+  }
+
   /** The team deletes a hash on an accepted appeal by email (logged, never the address). */
   async deleteBannedEmail(actor: AuthUser, email: string): Promise<void> {
     const count = await this.repository.deleteBannedHash(
@@ -549,6 +555,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
       for (const app of ADULT_APPS) await this.mirror(db, app, suspension, now);
     });
     this.events.suspended.next(userId);
+    this.events.standing.next({ userId, scope: 'ALL', cause: 'SUSPENDED' });
     await this.verification.withdrawSilently(actor, userId, 'Suspended in the 18+ apps', now);
     await this.activity.record(actor, {
       action: 'adult.suspension',

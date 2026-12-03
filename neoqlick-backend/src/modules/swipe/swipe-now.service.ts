@@ -135,7 +135,7 @@ export class SwipeNowService
   /**
    * Refuses (HTTP 409 `NOW_ACTIVE`) a change of the person's gender, `seeking`, age range, country or
    * "only my country" while their availability is on, in the transaction that writes it; the same
-   * value passes. It applies only while Now is on **for them**: with Now off (not ready, killed,
+   * value passes. It applies only while Now is on **for them**: with Now off (not ready,
    * its ceiling `OFF`) it does nothing and costs no query, and with their city off or not open to
    * them the change passes. The team's correction of an age (`byTeam`) is never refused and ends
    * the availability instead. The locks are taken in the standard lock order (see `lockOn`).
