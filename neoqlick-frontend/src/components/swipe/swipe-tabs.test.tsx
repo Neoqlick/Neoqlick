@@ -6,7 +6,6 @@ import { AppFrame } from '@/components/layout/AppFrame';
 import {
   cruisingMenu,
   isCurrentPath,
-  socialFlags,
   swipeMenu,
   videochatMenu,
   type AppMenuItem,
@@ -89,11 +88,7 @@ describe('the frame', () => {
 });
 
 describe('the current tab', () => {
-  const tabs = swipeMenu('en', {
-    signedIn: true,
-    entered: true,
-    social: { flash: true, now: true },
-  }).tabs!;
+  const tabs = swipeMenu('en', { signedIn: true, entered: true }).tabs!;
 
   it('is the one page the path names, on the main host and on the app host', () => {
     for (const [path, current] of [
@@ -111,19 +106,21 @@ describe('the current tab', () => {
       false,
       false,
       false,
+      false,
     ]);
   });
 });
 
 describe('prefetch in the drawer', () => {
-  const entered = { signedIn: true, entered: true, social: { flash: true, now: true } };
+  const entered = { signedIn: true, entered: true };
   const all = (items: AppMenuItem[]) => items.map((item) => [item.id, item.prefetch]);
 
-  it('is off only on Now and Create', () => {
+  it('is off only on Now, Live and Create', () => {
     const items = swipeMenu('en', entered).sections.flatMap((section) => section.items);
     expect(all(items)).toEqual([
       ['deck', undefined],
       ['now', false],
+      ['live', false],
       ['create', false],
       ['matches', undefined],
       ['me', undefined],
@@ -134,7 +131,8 @@ describe('prefetch in the drawer', () => {
     for (const config of [
       cruisingMenu('en', { signedIn: true, entered: true }),
       videochatMenu('en', { signedIn: true, entered: true }),
-      swipeMenu('en', { signedIn: true, entered: true }),
+      // Before the person enters Swipe, Now, Live and Create are not in the menu yet.
+      swipeMenu('en', { signedIn: true }),
     ]) {
       for (const item of [
         ...config.sections.flatMap((s) => s.items),
@@ -147,24 +145,7 @@ describe('prefetch in the drawer', () => {
   });
 });
 
-describe('the social flags', () => {
-  it('are off for a missing field, null, a failed call and anything but true', () => {
-    for (const value of [undefined, null, {}, 'x', 1, { flash: 'true', now: 1, live: 'yes' }, []]) {
-      expect(socialFlags(value)).toEqual({ flash: false, now: false, live: false });
-    }
-    expect(socialFlags({ flash: true })).toEqual({ flash: true, now: false, live: false });
-    expect(socialFlags({ flash: true, now: true })).toEqual({
-      flash: true,
-      now: true,
-      live: false,
-    });
-    expect(socialFlags({ flash: true, now: true, live: true })).toEqual({
-      flash: true,
-      now: true,
-      live: true,
-    });
-  });
-
+describe('the tab strings', () => {
   it('keep the new strings out of the namespaces the client receives', () => {
     expect(Object.keys(en.SwipeTabs)).toEqual(['now', 'create', 'label', 'live']);
     expect(Object.keys(es.SwipeTabs)).toEqual(['now', 'create', 'label', 'live']);

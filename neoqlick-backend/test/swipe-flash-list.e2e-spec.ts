@@ -38,13 +38,11 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
 
   beforeAll(async () => {
     h = await bootFlash();
-    await h.setStage('FLASH', 'EVERYONE');
   });
 
   afterEach(async () => {
     vi.restoreAllMocks();
     h.arrange();
-    await h.setStage('FLASH', 'EVERYONE');
     await h.clean();
   });
 
@@ -265,17 +263,13 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
       expect(new Set(answers.map((res) => JSON.stringify(same(res.body)))).size).toBe(1);
     });
 
-    it('asks a session, is off with the switch, and answers 429 over 30 a minute', async () => {
+    it('asks a session and answers 429 over 30 a minute', async () => {
       const { author, flash } = await crowd(0);
       expect((await request(h.server()).get(`/v1/swipe/flashes/${flash.id}/viewers`)).status).toBe(
         401,
       );
       const limited = await Promise.all(times(31, 0).map(() => h.viewers(author, flash.id)));
       expect(limited.filter((res) => res.status === 429)).toHaveLength(1);
-      const other = await h.member();
-      const own = await h.flash(other);
-      await h.setStage('FLASH', 'OFF');
-      expect((await h.viewers(other, own.id)).status).toBe(404);
     });
 
     it('answers an author on old terms and without the gate, as the author of a Flash that is theirs', async () => {
@@ -527,14 +521,6 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
       expect(await h.prisma.swipeFlashView.count({ where: { flashId: flash.id } })).toBe(0);
       expect(await h.prisma.swipeFlashReaction.count({ where: { flashId: flash.id } })).toBe(0);
     });
-
-    it('is not gone while the switch is off for the number: mine never is, the list is', async () => {
-      const { author, flash } = await crowd(2);
-      await h.setStage('FLASH', 'OFF');
-      expect((await h.viewers(author, flash.id)).status).toBe(404);
-      const row = (await h.mine(author)).body.items.find((i: { id: string }) => i.id === flash.id);
-      expect(row.views).toBe(2);
-    });
   });
 
   // ---- Reactions ----------------------------------------------------------------------------------------
@@ -551,7 +537,7 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
       }
     });
 
-    it('are removed by their author, always 204, never off and with no gate', async () => {
+    it('are removed by their author, always 204 and with no gate', async () => {
       const { author, flash, people } = await crowd(2);
       const [one, two] = people;
       await h.react(one!, flash.id, { kind: 'EYES' });
@@ -564,11 +550,9 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
         expect([id, (await h.unreact(one!, id)).status]).toEqual([id, 204]);
       }
       expect((await h.unreact(author, flash.id)).status).toBe(204);
-      // Off, suspended, on old terms and not entered: still 204, and the row goes.
-      await h.setStage('FLASH', 'OFF');
+      // Suspended, on old terms and not entered: still 204, and the row goes.
       expect((await h.unreact(two!, flash.id)).status).toBe(204);
       expect(await h.reactionRow(flash.id, two!.id)).toBeNull();
-      await h.setStage('FLASH', 'EVERYONE');
       const old = await h.member({ terms: 'old-terms' });
       const stranger = await h.member({ entered: false });
       const suspended = await h.member({ suspended: true });
@@ -858,8 +842,8 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
       expect(await h.reactionRow(flash.id, viewer.id)).toBeNull();
     });
 
-    it('answers 404 while Flash is off, 401 with no session, and 429 over 60 a minute', async () => {
-      const { viewer, flash } = await served();
+    it('answers 401 with no session, and 429 over 60 a minute', async () => {
+      const { flash } = await served();
       expect(
         (
           await request(h.server())
@@ -867,10 +851,6 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
             .send({ kind: 'FIRE' })
         ).status,
       ).toBe(401);
-      await h.setStage('FLASH', 'OFF');
-      expect((await h.react(viewer, flash.id, { kind: 'FIRE' })).status).toBe(404);
-      expect(await h.reactionRow(flash.id, viewer.id)).toBeNull();
-      await h.setStage('FLASH', 'EVERYONE');
       const busy = await h.member();
       await h.serve(busy, flash.id);
       const answers = await Promise.all(
@@ -1173,14 +1153,6 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
       const text = JSON.stringify(asAuthor.body);
       expect(text).not.toContain(viewer.nickname!);
       expect(text).not.toContain('HEART');
-      await h.setStage('FLASH', 'OFF');
-      const viewer2 = await h.member();
-      await h.setStage('FLASH', 'EVERYONE');
-      await h.serve(viewer2, flash.id);
-      await h.react(viewer2, flash.id, { kind: 'HEART' });
-      await h.setStage('FLASH', 'OFF');
-      const off = await request(h.server()).get('/v1/auth/me/export').set(viewer2.auth);
-      expect(off.body.swipe.reactionsGiven).toEqual([]);
     });
   });
 });

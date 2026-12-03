@@ -102,9 +102,6 @@ model User {
   swipeBlocksMade            SwipeBlock[]                @relation("SwipeBlocker")
   swipeBlocksGot             SwipeBlock[]                @relation("SwipeBlocked")
   swipeTakedownsReviewed     SwipeTakedown[]
-  swipeSocialSwitchesSet     SwipeSocialSwitch[]
-  swipeSocialInvites         SwipeSocialInvite[]         @relation("SwipeSocialInvited")
-  swipeSocialInvitesMade     SwipeSocialInvite[]         @relation("SwipeSocialInviter")
   swipeFlashes               SwipeFlash[]                @relation("SwipeFlashOwner")
   swipeFlashesReviewed       SwipeFlash[]                @relation("SwipeFlashReviewer")
   swipeFlashesPreserved      SwipeFlash[]                @relation("SwipeFlashPreserver")
@@ -1090,47 +1087,6 @@ enum SwipeFlashAudience {
   MATCHES
 }
 
-/// Swipe social: the two features and the stage each is at.
-enum SwipeSocialFeature {
-  FLASH
-  NOW
-  LIVE
-}
-
-enum SwipeSocialStage {
-  OFF
-  TEAM
-  INVITED
-  EVERYONE
-}
-
-/// One row per feature; no row means OFF. Now's row is a ceiling over the cities' stages.
-model SwipeSocialSwitch {
-  feature     SwipeSocialFeature @id
-  stage       SwipeSocialStage   @default(OFF)
-  updatedAt   DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  updatedById String?            @map("updated_by_id") @db.Uuid
-
-  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
-
-  @@index([updatedById])
-  @@map("swipe_social_switches")
-}
-
-model SwipeSocialInvite {
-  userId    String             @map("user_id") @db.Uuid
-  feature   SwipeSocialFeature
-  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  byId      String?            @map("by_id") @db.Uuid
-
-  user User  @relation("SwipeSocialInvited", fields: [userId], references: [id], onDelete: Cascade)
-  by   User? @relation("SwipeSocialInviter", fields: [byId], references: [id], onDelete: SetNull)
-
-  @@id([userId, feature])
-  @@index([byId])
-  @@map("swipe_social_invites")
-}
-
 enum SwipeNowIntention {
   CHAT
   DRINK
@@ -1181,7 +1137,6 @@ model SwipeNowCity {
   id          String           @id @db.VarChar(90)
   countryCode String           @map("country_code") @db.VarChar(2)
   name        String           @db.VarChar(120)
-  stage       SwipeSocialStage @default(OFF)
   createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([countryCode])

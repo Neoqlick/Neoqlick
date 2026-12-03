@@ -10,8 +10,6 @@ import { Role } from '../src/generated/prisma/client.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { SwipePushService } from '../src/modules/swipe/swipe-push.service.js';
 import { SwipeSocialMetricsRepository } from '../src/modules/swipe/swipe-social-metrics.repository.js';
-import { SOCIAL_READY } from '../src/modules/swipe/swipe-social.rules.js';
-import { SwipeSocialService } from '../src/modules/swipe/swipe-social.service.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -112,10 +110,7 @@ describe('Swipe Now: interest, simultaneous match, reports & admin moderation (e
   }
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(SOCIAL_READY)
-      .useValue({ flash: true, now: true })
-      .compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);
     await app.init();
@@ -128,15 +123,9 @@ describe('Swipe Now: interest, simultaneous match, reports & admin moderation (e
 
     await prisma.swipeNowCity.upsert({
       where: { id: cityId },
-      create: { id: cityId, countryCode: 'ES', name: `NowCity ${tag}`, stage: 'EVERYONE' },
-      update: { stage: 'EVERYONE' },
+      create: { id: cityId, countryCode: 'ES', name: `NowCity ${tag}` },
+      update: {},
     });
-    await prisma.swipeSocialSwitch.upsert({
-      where: { feature: 'NOW' },
-      create: { feature: 'NOW', stage: 'EVERYONE' },
-      update: { stage: 'EVERYONE' },
-    });
-    (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
     admin = await makeMember({ role: Role.ADMIN });
   });
 

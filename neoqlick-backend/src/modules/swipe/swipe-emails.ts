@@ -1,7 +1,6 @@
 import type { ApiLocale } from '../../common/schemas/common.schemas.js';
 import { renderEmail } from '../mail/email-layout.js';
 import type { MailMessage } from '../mail/mail.service.js';
-import { REFUSED_PENDING_REASON } from './swipe-photo.rules.js';
 
 /** What the team is told first, by kind: a photo reported for a reason that hides it at once, or a removal request. */
 export type SwipeAlertKind =
@@ -147,23 +146,16 @@ export function takedownEmail(
 }
 
 /** Things a person is told about. The emails never carry a photo, a nickname or a message. */
-export type SwipeNotice = 'photo-rejected' | 'match' | 'loved' | 'unread';
+export type SwipeNotice = 'match' | 'loved' | 'unread';
 
 const NOTICE_COPY: Record<
   ApiLocale,
   Record<SwipeNotice, { subject: string; body: string; button: string; path: string }> & {
     noteTitle: string;
-    reasonTitle: string;
     settings: string;
   }
 > = {
   es: {
-    'photo-rejected': {
-      subject: 'Hemos retirado una de tus fotos',
-      body: 'Hemos retirado una de tus fotos. Este es el motivo:',
-      button: 'Ver mis fotos',
-      path: '/photos',
-    },
     match: {
       subject: 'Tienes un match nuevo',
       body: 'Os habéis gustado el uno al otro: ya podéis hablar.',
@@ -183,16 +175,9 @@ const NOTICE_COPY: Record<
       path: '/matches',
     },
     noteTitle: 'Nota del equipo',
-    reasonTitle: 'Motivo',
     settings: 'Puedes dejar de recibir estos avisos en tu perfil de Swipe.',
   },
   en: {
-    'photo-rejected': {
-      subject: 'We removed one of your photos',
-      body: 'We removed one of your photos. This is why:',
-      button: 'See my photos',
-      path: '/photos',
-    },
     match: {
       subject: 'You have a new match',
       body: 'You and someone else liked each other: you can talk now.',
@@ -212,12 +197,9 @@ const NOTICE_COPY: Record<
       path: '/matches',
     },
     noteTitle: "The team's note",
-    reasonTitle: 'Reason',
     settings: 'You can stop these emails in your Swipe profile.',
   },
 };
-
-const REFUSED_PENDING_ES = 'Esta imagen se retiró de Swipe y no se puede subir';
 
 /** An email to a Swipe user about `notice`; `note` is the team's note or reason, if any. */
 export function swipeNoticeEmail(
@@ -230,9 +212,6 @@ export function swipeNoticeEmail(
 ): MailMessage {
   const copy = NOTICE_COPY[locale];
   const text = copy[notice];
-  // The machine's own reason is said in the person's language; the team writes its own.
-  const reason = note === REFUSED_PENDING_REASON && locale === 'es' ? REFUSED_PENDING_ES : note;
-  const optional = notice === 'match' || notice === 'loved' || notice === 'unread';
   return {
     to,
     subject: `${text.subject} — Swipe`,
@@ -242,14 +221,9 @@ export function swipeNoticeEmail(
         preheader: text.body,
         title: text.subject,
         intro: [text.body],
-        quote: reason
-          ? {
-              title: notice === 'photo-rejected' ? copy.reasonTitle : copy.noteTitle,
-              body: reason,
-            }
-          : undefined,
+        quote: note ? { title: copy.noteTitle, body: note } : undefined,
         button: { label: text.button, url: `${swipeUrl}/${locale}${text.path}` },
-        note: optional ? copy.settings : undefined,
+        note: copy.settings,
         signoff: [],
       },
       siteUrl,

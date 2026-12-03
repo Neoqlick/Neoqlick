@@ -52,6 +52,7 @@ export const ACTIVITY_ACTIONS = [
   'swipe.takedown_closed',
   'swipe.suspended',
   'swipe.unsuspended',
+  // History only: no longer written since the feature switch was removed, kept to filter old rows.
   'swipe.social_switch',
   'swipe.social_invite',
   'swipe.social_city',

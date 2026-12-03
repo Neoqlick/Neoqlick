@@ -74,7 +74,7 @@ Run checks with `npm run lint`, `npm run format:check`, `npm run typecheck`, `np
 1. **Start from scratch:** Neoqlick has no data to move (decision 28); the owner registers again.
 2. **Owner tasks outside the code:** the OVH mailbox `hello@neoqlick.com` with SPF, DKIM and DMARC; DNS `A` records for every host; Neoqlick's ExoClick zones (Swipe's IDs are empty); Turnstile hostnames; VAPID keys; the operator's legal variables. **Optional:** widen coturn's TURN relay range (now `49500-49740/udp`, 241 ports shared by Videochat and Swipe's Directos; about 60 relayed connections in all, at about four ports each) in the coturn configuration and the server firewall, then raise `LIVE_RELAY_VIEWER_BUDGET` (default 40). Architecture 6.2.1.17.
 3. **Planned apps work** (not built, architecture 7): one inbox and notification centre, calls from a conversation, linked profiles.
-4. **The Neoqlick roadmap in Notion** has everything planned, starting with growth. Swipe's Flash, Ahora (Now) and Directos (Live) are shipped and open to everyone; the admin switch is their only launch control (decision 42).
+4. **The Neoqlick roadmap in Notion** has everything planned, starting with growth. Swipe's Flash, Ahora (Now) and Directos (Live) are shipped and on for everyone: no feature switches (decision 42).
 
 ## Production
 

@@ -5,7 +5,6 @@ import { resolveLocale } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
 import { getSwipeStatus, listMySwipePhotos } from '@/lib/api/swipe';
 import { getNowList, listNowCities } from '@/lib/api/swipe-social';
-import { socialFlags } from '@/lib/app-menus';
 import { requireUser } from '@/lib/auth/session';
 import { hasLivePhoto } from '@/lib/swipe-photos';
 import { SwipeGate } from '../Gate';
@@ -29,7 +28,6 @@ export default async function SwipeNowPage({ params }: PageProps) {
   const status = await getSwipeStatus();
   const gate = await SwipeGate({ locale, status });
   if (gate) return gate;
-  if (!socialFlags(status.social).now) notFound();
 
   let cities;
   let initial;

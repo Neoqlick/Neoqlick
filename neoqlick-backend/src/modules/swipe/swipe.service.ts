@@ -36,7 +36,6 @@ import { SwipeFlashViewRepository } from './swipe-flash-view.repository.js';
 import { SwipeLiveService } from './swipe-live.service.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
-import { SwipeSocialService } from './swipe-social.service.js';
 import {
   canVoteOn,
   lovesYouOn,
@@ -354,7 +353,6 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     private readonly flashStorage: FlashStorage,
     private readonly notices: SwipeNoticesService,
     private readonly metrics: SwipeSocialMetricsService,
-    private readonly social: SwipeSocialService,
     private readonly adultEvents: AdultEvents,
   ) {}
 
@@ -1081,7 +1079,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   /**
-   * The block from a Flash, with no switch (it is a safety route and ends what a block ends, whether
+   * The block from a Flash (it is a safety route and ends what a block ends, whether
    * or not Flash is on): its author, when the file was served to me; or, with `viewerRef`, a person
    * of my own Flash's list, found among every row served (the ones already taken off the list too,
    * so repeating it is 204). The name kept is the one I saw there: the name the person opened it
@@ -1285,7 +1283,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     matchId: string,
     text: string,
     now = new Date(),
-    reply?: { flashId: string; flashOn: boolean },
+    reply?: { flashId: string },
   ): Promise<MessageView> {
     await this.allowedProfile(userId, now);
     const { match, partnerId } = await this.myMatch(userId, matchId);
@@ -1300,7 +1298,6 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         );
       }
     }
-    if (reply && !reply.flashOn) throw flashUnavailable();
     const message = await this.repository.addMessage(
       match,
       userId,
@@ -1660,23 +1657,18 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   ): Promise<void> {
     if (!was) return;
     try {
-      // notices & appeals cover photo removals once Flash first leaves OFF.
-      if ((await this.social.stageOf('FLASH')) !== 'OFF') {
-        await this.notices.recordNotice(
-          {
-            userId: ownerId,
-            kind: 'PHOTO_REMOVED',
-            blockedHash,
-            reason,
-            ruleText: 'Swipe photo rules',
-            automatic: false,
-            facts: 'A profile or album photo was removed after human review.',
-          },
-          { now },
-        );
-        return;
-      }
-      await this.notifyUser(ownerId, 'photo-rejected', reason, now);
+      await this.notices.recordNotice(
+        {
+          userId: ownerId,
+          kind: 'PHOTO_REMOVED',
+          blockedHash,
+          reason,
+          ruleText: 'Swipe photo rules',
+          automatic: false,
+          facts: 'A profile or album photo was removed after human review.',
+        },
+        { now },
+      );
     } catch (error) {
       this.logger.error(`Could not notify owner of photo removal: ${String(error)}`);
     }
@@ -2166,19 +2158,17 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         now,
       );
       // record notice without a second email (adultNoticeEmail already sent).
-      if ((await this.social.stageOf('FLASH')) !== 'OFF') {
-        await this.notices.recordNotice(
-          {
-            userId,
-            kind: 'SUSPENDED',
-            reason: input.reason,
-            ruleText: 'Neoqlick 18+ shared safety rules',
-            automatic: false,
-            facts: `Shared suspension (${input.category}, ${input.duration}).`,
-          },
-          { skipEmail: true, now },
-        );
-      }
+      await this.notices.recordNotice(
+        {
+          userId,
+          kind: 'SUSPENDED',
+          reason: input.reason,
+          ruleText: 'Neoqlick 18+ shared safety rules',
+          automatic: false,
+          facts: `Shared suspension (${input.category}, ${input.duration}).`,
+        },
+        { skipEmail: true, now },
+      );
       return;
     }
     await this.repository.suspendProfile(
@@ -2193,19 +2183,17 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     );
     // Only Swipe: whoever holds something of the person in Swipe's memory (a Live) lets go.
     this.adultEvents.standing.next({ userId, scope: 'SWIPE', cause: 'SUSPENDED' });
-    if ((await this.social.stageOf('FLASH')) !== 'OFF') {
-      await this.notices.recordNotice(
-        {
-          userId,
-          kind: 'SUSPENDED',
-          reason: input.reason,
-          ruleText: 'Swipe community rules',
-          automatic: false,
-          facts: `Swipe suspension (${input.category}, ${input.duration}).`,
-        },
-        { now },
-      );
-    }
+    await this.notices.recordNotice(
+      {
+        userId,
+        kind: 'SUSPENDED',
+        reason: input.reason,
+        ruleText: 'Swipe community rules',
+        automatic: false,
+        facts: `Swipe suspension (${input.category}, ${input.duration}).`,
+      },
+      { now },
+    );
     const user = await this.repository.findUser(userId);
     await this.activity.record(actor, {
       action: 'swipe.suspended',

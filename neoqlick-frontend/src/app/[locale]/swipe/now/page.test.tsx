@@ -42,7 +42,6 @@ const baseStatus = {
   allowed: true,
   suspended: false,
   profile: { blurPhotos: false },
-  social: { flash: true, now: true },
 };
 
 describe('SwipeNowPage', () => {
@@ -54,15 +53,6 @@ describe('SwipeNowPage', () => {
     listNowCitiesMock.mockResolvedValue([{ id: 'ES-madrid', name: 'Madrid', countryCode: 'ES' }]);
     getNowListMock.mockResolvedValue({ mine: null, waiting: false, items: [] });
     listMySwipePhotosMock.mockResolvedValue([{ id: 'p1', status: 'LIVE', inAlbum: false }]);
-  });
-
-  it('calls notFound when Now is off for the member', async () => {
-    getSwipeStatusMock.mockResolvedValue({ ...baseStatus, social: { flash: true, now: false } });
-    await expect(SwipeNowPage({ params: Promise.resolve({ locale: 'es' }) })).rejects.toThrow(
-      'NEXT_NOT_FOUND',
-    );
-    expect(notFoundMock).toHaveBeenCalledTimes(1);
-    expect(getNowListMock).not.toHaveBeenCalled();
   });
 
   it('calls notFound when the Now API answers 404', async () => {

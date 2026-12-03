@@ -17,19 +17,17 @@ const pick = (row: { nameAtBlock: string | null } | null) =>
 const start = async <T>(call: PromiseLike<T>): Promise<T> => call.then((res) => res);
 
 /**
- * The block from a Flash and what every block ends of the Flashes between two people: the routes with no switch, the name the block keeps, both directions
- * and both orders, the cleanup that is live in the three apps with Flash off, and its races.
+ * The block from a Flash and what every block ends of the Flashes between two people: the name the block keeps, both directions
+ * and both orders, the cleanup that is live in the three apps, and its races.
  */
 describe('Flash: blocks (e2e)', () => {
   let h: FlashHarness;
 
   beforeAll(async () => {
     h = await bootFlash();
-    await h.setStage('FLASH', 'EVERYONE');
   });
 
   afterEach(async () => {
-    await h.setStage('FLASH', 'EVERYONE');
     await h.clean();
   });
 
@@ -472,57 +470,44 @@ describe('Flash: blocks (e2e)', () => {
     });
   });
 
-  // ---- With everything off ---------------------------------------------------------------------------
+  // ---- Blocks from any app -----------------------------------------------------------------------
 
-  describe('with Flash off: the block is the one of the three apps', () => {
-    for (const where of ['the switch is OFF', 'the app as shipped, READY false'] as const) {
-      const target = () => (where === 'the switch is OFF' ? h.app : h.shipped);
-      const prepare = async () => {
-        if (where === 'the switch is OFF') await h.setStage('FLASH', 'OFF');
-      };
-
-      it(`${where}: the author blocks by the reference, and the cleanup is done`, async () => {
-        await prepare();
-        const x = await leftBehind();
-        expect((await h.viewers(x.author, x.flash.id, '', target())).status).toBe(404);
-        const res = await h.blockBy(
-          x.author,
-          { flashId: x.flash.id, viewerRef: viewerRef(x.flash.id, x.viewer.id) },
-          target(),
-        );
-        expect(res.status).toBe(204);
-        await gone(x);
-        expect(await keptNames(x.author, x.viewer)).toEqual({
-          swipe: 'seen-as',
-          cruising: 'seen-as',
-          videochat: 'seen-as',
-        });
-      });
-
-      it(`${where}: the viewer blocks the author by the Flash, and the cleanup is done`, async () => {
-        await prepare();
-        const x = await leftBehind();
-        const res = await h.blockBy(x.viewer, { flashId: x.flash.id }, target());
-        expect(res.status).toBe(204);
-        await gone(x);
-      });
-
-      it(`${where}: a block made in any app does the same, and so does the one repeated`, async () => {
-        await prepare();
-        const x = await leftBehind();
-        const service = target().get(AdultSafetyService);
-        await service.block(x.viewer.id, x.author.id, 'VIDEOCHAT');
-        await gone(x);
-        await service.block(x.viewer.id, x.author.id, 'CRUISING');
-        await gone(x);
-        expect(await blocksIn(x.viewer, x.author)).toBe(3);
-      });
-    }
-
-    it('answers the one 404 to what is not there, switch or no switch', async () => {
-      await h.setStage('FLASH', 'OFF');
+  describe('the block is the one of the three apps', () => {
+    it('the author blocks by the reference, and the cleanup is done', async () => {
       const x = await leftBehind();
-      const res = await h.blockBy(x.author, { flashId: x.flash.id }, h.shipped);
+      const res = await h.blockBy(x.author, {
+        flashId: x.flash.id,
+        viewerRef: viewerRef(x.flash.id, x.viewer.id),
+      });
+      expect(res.status).toBe(204);
+      await gone(x);
+      expect(await keptNames(x.author, x.viewer)).toEqual({
+        swipe: 'seen-as',
+        cruising: 'seen-as',
+        videochat: 'seen-as',
+      });
+    });
+
+    it('the viewer blocks the author by the Flash, and the cleanup is done', async () => {
+      const x = await leftBehind();
+      const res = await h.blockBy(x.viewer, { flashId: x.flash.id });
+      expect(res.status).toBe(204);
+      await gone(x);
+    });
+
+    it('a block made in any app does the same, and so does the one repeated', async () => {
+      const x = await leftBehind();
+      const service = h.app.get(AdultSafetyService);
+      await service.block(x.viewer.id, x.author.id, 'VIDEOCHAT');
+      await gone(x);
+      await service.block(x.viewer.id, x.author.id, 'CRUISING');
+      await gone(x);
+      expect(await blocksIn(x.viewer, x.author)).toBe(3);
+    });
+
+    it('answers the one 404 to what is not there', async () => {
+      const x = await leftBehind();
+      const res = await h.blockBy(x.author, { flashId: x.flash.id });
       expect(res.status).toBe(404);
     });
   });
@@ -532,7 +517,6 @@ describe('Flash: blocks (e2e)', () => {
   describe('races, with real transactions and a barrier on the locks', () => {
     it('re-block x deletion, the account row held: the block waits, the person is gone, a 404 and no row of a block', async () => {
       for (const target of ['viewer', 'author'] as const) {
-        await h.setStage('FLASH', 'OFF');
         const author = await h.member();
         const viewer = await h.member();
         const flash = await h.flash(author);
@@ -550,11 +534,7 @@ describe('Flash: blocks (e2e)', () => {
           await tx.user.delete({ where: { id: deleted.id } });
         });
         const blocking = start(
-          h.blockBy(
-            author,
-            { flashId: flash.id, viewerRef: viewerRef(flash.id, viewer.id) },
-            h.shipped,
-          ),
+          h.blockBy(author, { flashId: flash.id, viewerRef: viewerRef(flash.id, viewer.id) }),
         );
         await h.waiting(1);
         held.release();
@@ -573,7 +553,6 @@ describe('Flash: blocks (e2e)', () => {
 
     it('block x deletion, the block first: the deletion waits for the block, and both go through with nothing left over', async () => {
       for (const target of ['viewer', 'author'] as const) {
-        await h.setStage('FLASH', 'OFF');
         const author = await h.member();
         const viewer = await h.member();
         const flash = await h.flash(author);
@@ -589,11 +568,7 @@ describe('Flash: blocks (e2e)', () => {
         // The row the block's cleanup needs is held: the block has the pair and the accounts and waits for it.
         const held = await h.holdView(flash.id, viewer.id);
         const blocking = start(
-          h.blockBy(
-            author,
-            { flashId: flash.id, viewerRef: viewerRef(flash.id, viewer.id) },
-            h.shipped,
-          ),
+          h.blockBy(author, { flashId: flash.id, viewerRef: viewerRef(flash.id, viewer.id) }),
         );
         await h.waiting(1);
         const deleted = target === 'viewer' ? viewer : author;

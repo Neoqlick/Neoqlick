@@ -6,7 +6,7 @@ import styles from './SwipeTabBar.module.css';
 /**
  * Swipe's bottom bar under 64rem: plain links in a labelled
  * `<nav>`, never prefetched, the current page marked with `aria-current`. From 64rem the header
- * shows the same links. It is drawn only while a social feature is on (see `swipeMenu`).
+ * shows the same links. It is drawn once the person has entered Swipe (see `swipeMenu`).
  */
 export async function SwipeTabBar({ items }: { items: AppMenuItem[] }) {
   const t = await getTranslations();

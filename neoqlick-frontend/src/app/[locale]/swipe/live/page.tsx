@@ -5,7 +5,6 @@ import { resolveLocale } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
 import { getSwipeStatus } from '@/lib/api/swipe';
 import { listLiveStreams } from '@/lib/api/swipe-social';
-import { socialFlags } from '@/lib/app-menus';
 import { requireUser } from '@/lib/auth/session';
 import { SwipeGate } from '../Gate';
 import { refreshLivesAction } from './actions';
@@ -21,7 +20,6 @@ export default async function SwipeLivePage({ params }: PageProps) {
   const status = await getSwipeStatus();
   const gate = await SwipeGate({ locale, status });
   if (gate) return gate;
-  if (!socialFlags(status.social).live) notFound();
 
   let items;
   try {

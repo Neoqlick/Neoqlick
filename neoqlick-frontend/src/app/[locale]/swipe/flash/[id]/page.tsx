@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { FlashViewer } from '@/components/swipe/FlashViewer';
 import { resolveLocale } from '@/i18n/locale';
@@ -7,7 +6,6 @@ import { redirectToCompletion } from '@/lib/account-complete';
 import { isAccountIncomplete, isApiError } from '@/lib/api/errors';
 import { getSwipeStatus, listSwipeMatches } from '@/lib/api/swipe';
 import { getClosedFlash, type ClosedFlash } from '@/lib/api/swipe-social';
-import { socialFlags } from '@/lib/app-menus';
 import { requireUser } from '@/lib/auth/session';
 import { requestWebapp } from '@/lib/webapp-request';
 import { SwipeGate } from '../../Gate';
@@ -37,7 +35,6 @@ export default async function SwipeFlashPage({
   const locale = resolveLocale(raw);
   await requireUser(locale, `/${locale}/swipe/flash/${id}`);
   const status = await getSwipeStatus();
-  if (!socialFlags(status.social).flash) notFound();
   const gate = await SwipeGate({ locale, status });
   if (gate) return gate;
 
