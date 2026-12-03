@@ -39,6 +39,14 @@ for name in TURN_SECRET SITES_SERVER_IP UMAMI_DB_PASSWORD UMAMI_APP_SECRET; do
   }
 done
 
+# TURN_USER_KEY keys the API's opaque TURN usernames and Compose refuses to start without it. It is a
+# new variable on a server set up earlier, and rotate-secrets.sh would regenerate every secret, so
+# the one-off command that appends only this one is in deploy/README.md ("TURN_USER_KEY").
+[ -n "$(setting TURN_USER_KEY)" ] || {
+  echo "TURN_USER_KEY isn't in .env: append one (deploy/README.md, \"TURN_USER_KEY\") and run this again." >&2
+  exit 1
+}
+
 all_healthy() {
   for service in $SERVICES; do
     $COMPOSE ps --format '{{.Service}} {{.Health}}' "$service" 2>/dev/null | grep -q "^$service healthy$" ||
@@ -93,6 +101,13 @@ if [ -z "$(setting VAPID_PUBLIC_KEY)" ] || [ -z "$(setting VAPID_PRIVATE_KEY)" ]
   echo "Note: no VAPID keys in .env, so push notifications stay off (deploy/README.md, \"Push keys\")."
 fi
 
+# coturn's configuration is a bind-mounted file, which `docker compose up` does not watch. Its hash is a
+# label of the service (docker-compose.prod.yml), so a changed file recreates coturn. Computed after the
+# pull, so the label is the hash of the file this release ships; exported so every compose call below
+# sees the same value (a manual `docker compose up` without it labels coturn "unset" and recreates it).
+COTURN_CONF_SHA256="$(sha256sum deploy/coturn/turnserver.conf | cut -d ' ' -f 1)"
+export COTURN_CONF_SHA256
+
 log "Building images (the running containers keep serving)"
 $COMPOSE build
 
@@ -109,6 +124,14 @@ if ! verify; then
     $COMPOSE logs --tail 40 api web
     exit 1
   fi
+fi
+
+# coturn must run as uid 62500: the host's OUTPUT rule (deploy/turn-firewall.sh) matches that uid. Read
+# it on the host, from our container's own process (other projects run their own turnserver here).
+turn_pid="$(docker inspect -f '{{.State.Pid}}' "$($COMPOSE ps -q coturn)" 2>/dev/null || true)"
+turn_uid="$( [ -n "$turn_pid" ] && [ "$turn_pid" != 0 ] && ps -o uid= -p "$turn_pid" | tr -d ' ' || true)"
+if [ "$turn_uid" != 62500 ]; then
+  echo "Warning: turnserver runs as uid '$turn_uid', not 62500: the OUTPUT rule doesn't cover it (deploy/README.md, \"coturn firewall\")."
 fi
 
 log "Serving"

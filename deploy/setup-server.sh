@@ -19,8 +19,10 @@
 #      (the mailbox password, a Turnstile pair, the Web Push keys, the legal operator) is listed at
 #      the end for you to fill in by hand. It prints variable NAMES only, never a value.
 #   5. The GitHub Actions deploy key in ~nqadmin/.ssh/authorized_keys, pinned to deploy/ci-deploy.sh.
-#   6. The firewall for coturn (video chat's TURN): 3479/tcp+udp and 49500-49740/udp, when ufw is
-#      active; otherwise it prints the rules to open in OVH's network firewall.
+#   6. The firewall for coturn (video chat's TURN): 3479/tcp+udp and 49500-50499/udp, when ufw is
+#      active (and removes the old 49500-49740/udp rule); otherwise it prints the rules to open in
+#      OVH's network firewall. The OUTPUT rule that limits what a relay reaches on the server's own
+#      address needs a root-owned script and is NOT done here (deploy/README.md, "coturn firewall").
 #   7. Nginx's logs for Neoqlick's own sites: /var/log/nginx/neoqlick (made before any reload) and
 #      /etc/logrotate.d/neoqlick-nginx for that folder only, 14 daily rotations (no server-wide drop-in).
 #
@@ -182,6 +184,8 @@ put POSTGRES_PASSWORD "$(openssl rand -hex 24)"
 put JWT_ACCESS_SECRET "$(secret)"
 put ADULT_BAN_HASH_KEY "$(secret)"
 put TURN_SECRET "$(secret)"
+# Keys the opaque, per-person daily TURN usernames; a secret of its own.
+put TURN_USER_KEY "$(secret)"
 put UMAMI_DB_PASSWORD "$(openssl rand -hex 24)"
 put UMAMI_APP_SECRET "$(secret)"
 # Addresses and ports (deploy/.env.example documents each).
@@ -259,17 +263,22 @@ fi
 
 # --- 6. Firewall for coturn ---------------------------------------------------------------------------
 log "Firewall for coturn (video chat's TURN)"
-# Neoqlick's own coturn listens on 3479 (tcp+udp) and relays on 49500-49740/udp; they don't overlap
+# Neoqlick's own coturn listens on 3479 (tcp+udp) and relays on 49500-50499/udp; they don't overlap
 # with any other project's ports.
 if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
   act ufw allow 3479/tcp
   act ufw allow 3479/udp
-  act ufw allow 49500:49740/udp
-  [ "$DRY_RUN" -eq 1 ] || echo "ufw: 3479/tcp+udp and 49500:49740/udp are open."
+  act ufw allow 49500:50499/udp
+  # The relay range used to end at 49740: that exact rule goes.
+  if ufw status 2>/dev/null | grep -q '^49500:49740/udp'; then
+    act ufw --force delete allow 49500:49740/udp
+  fi
+  [ "$DRY_RUN" -eq 1 ] || echo "ufw: 3479/tcp+udp and 49500:50499/udp are open."
 else
   echo "ufw isn't active. If OVH's network firewall is on (OVH manager > Network > Edge Network Firewall),"
-  echo "allow: TCP 3479, UDP 3479 and UDP 49500-49740 from anywhere."
+  echo "allow: TCP 3479, UDP 3479 and UDP 49500-50499 from anywhere (and drop UDP 49500-49740)."
 fi
+echo "Also needed, as root: the OUTPUT rule of deploy/README.md, \"coturn firewall\" (deploy/turn-firewall.sh)."
 
 # --- 7. Nginx logs ------------------------------------------------------------------------------------
 log "Nginx logs of Neoqlick's sites"

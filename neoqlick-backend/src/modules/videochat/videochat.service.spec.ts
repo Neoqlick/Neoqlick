@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
+import { turnExpiry, turnUserTag } from '../../common/websocket/turn.js';
 import type { ActivityService } from '../activity/activity.service.js';
 import type { MailService } from '../mail/mail.service.js';
 import type { VideochatRepository } from './videochat.repository.js';
@@ -34,7 +35,11 @@ function accountsMock() {
 
 function service(
   profile: object | null = { termsVersion: VIDEOCHAT_TERMS_VERSION, suspendedAt: null },
-  turn = { urls: ['stun:turn.test:3478', 'turn:turn.test:3478?transport=udp'], secret: 's3cret' },
+  turn = {
+    urls: ['stun:turn.test:3478', 'turn:turn.test:3478?transport=udp'],
+    secret: 's3cret',
+    userKey: 'k',
+  },
 ) {
   const repository = {
     findProfile: vi.fn().mockResolvedValue(profile),
@@ -187,7 +192,8 @@ describe('VideochatService', () => {
     const [stun, turn] = svc.iceServers('u1', 1_000_000);
     expect(stun).toEqual({ urls: ['stun:turn.test:3478'] });
     expect(turn?.urls).toEqual(['turn:turn.test:3478?transport=udp']);
-    expect(turn?.username).toBe(`${1_000 + 12 * 3600}:u1`);
+    expect(turn?.username).toBe(`${turnExpiry(1_000_000)}:${turnUserTag('k', 'u1', 1_000_000)}`);
+    expect(turn?.username).not.toContain('u1');
     expect(turn?.credential).toBe(
       createHmac('sha1', 's3cret')
         .update(turn?.username ?? '')
@@ -199,6 +205,7 @@ describe('VideochatService', () => {
     const { svc } = service(undefined, {
       urls: ['turn:turn.test:3478'],
       secret: undefined as never,
+      userKey: 'k',
     });
     expect(svc.iceServers('u1')).toEqual([]);
   });
