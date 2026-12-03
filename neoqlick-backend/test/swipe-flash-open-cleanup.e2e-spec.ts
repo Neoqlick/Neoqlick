@@ -25,7 +25,6 @@ describe('Flash: the views of what ended (e2e)', () => {
     h = await bootFlash();
     life = h.app.get(SwipeFlashLifeService);
     repository = h.app.get(SwipeFlashLifeRepository);
-    await h.setStage('FLASH', 'EVERYONE');
   });
 
   afterEach(async () => {

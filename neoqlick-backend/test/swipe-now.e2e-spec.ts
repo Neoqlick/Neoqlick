@@ -15,8 +15,6 @@ import { Role, type SwipeGender } from '../src/generated/prisma/client.js';
 import { AccountProfileService } from '../src/modules/auth/account-profile.service.js';
 import { SwipeNowRepository } from '../src/modules/swipe/swipe-now.repository.js';
 import { SwipeNowService } from '../src/modules/swipe/swipe-now.service.js';
-import { SOCIAL_READY } from '../src/modules/swipe/swipe-social.rules.js';
-import { SwipeSocialService } from '../src/modules/swipe/swipe-social.service.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -47,7 +45,6 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('Now: availability and list (e2e)', () => {
   let app: NestExpressApplication;
-  let off: NestExpressApplication;
   let prisma: PrismaService;
   let admin: Person;
   let counter = 0;
@@ -245,33 +242,11 @@ describe('Now: availability and list (e2e)', () => {
     vi.spyOn(config, 'disk', 'get').mockReturnValue({ lowBytes: 0, minBytes: 0 });
   };
 
-  /** The switch and the city, set in the tables and the cache dropped. */
-  async function setStages(ceiling: string, city: string, id = cityId) {
-    await prisma.swipeSocialSwitch.upsert({
-      where: { feature: 'NOW' },
-      create: { feature: 'NOW', stage: ceiling as 'OFF' },
-      update: { stage: ceiling as 'OFF' },
-    });
-    await prisma.swipeNowCity.update({ where: { id }, data: { stage: city as 'OFF' } });
-    (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
-  }
-
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(SOCIAL_READY)
-      .useValue({ flash: false, now: true })
-      .compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);
     await app.init();
-    const shipped = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(SOCIAL_READY)
-      .useValue({ flash: false, now: false })
-      .compile();
-    off = shipped.createNestApplication<NestExpressApplication>({ bufferLogs: true });
-    configureApp(off);
-    await off.init();
-
     prisma = app.get(PrismaService);
     arrange();
     cityId = `ES-city-${tag}`;
@@ -283,9 +258,6 @@ describe('Now: availability and list (e2e)', () => {
       ],
     });
     admin = await person({ role: Role.ADMIN });
-    await setStages('EVERYONE', 'EVERYONE');
-    await prisma.swipeNowCity.update({ where: { id: otherCityId }, data: { stage: 'EVERYONE' } });
-    (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
   });
 
   afterEach(async () => {
@@ -293,7 +265,6 @@ describe('Now: availability and list (e2e)', () => {
     arrange();
     // Each test starts with an empty city: who was on in the last one is not part of this one.
     await prisma.swipeAvailability.deleteMany({ where: { cityId: { endsWith: tag } } });
-    await setStages('EVERYONE', 'EVERYONE');
   });
 
   afterAll(async () => {
@@ -302,56 +273,19 @@ describe('Now: availability and list (e2e)', () => {
         where: { email: { endsWith: `${tag}@neoqlick.test` } },
         select: { id: true },
       });
-      await prisma.swipeSocialSwitch.deleteMany({});
       await prisma.swipeNowCity.deleteMany({ where: { id: { endsWith: tag } } });
       await prisma.user.deleteMany({ where: { id: { in: users.map((user) => user.id) } } });
     }
     await app?.close();
-    await off?.close();
   });
 
-  describe('while Now is off', () => {
-    it('answers 404 to the three routes of the feature, as shipped, and stop still answers', async () => {
+  describe('the cities', () => {
+    it('answers a normal member who entered with no setup: the list, a start and a stop', async () => {
       const ana = await person();
-      const statuses = [
-        (await list(ana, off)).status,
-        (await start(ana, {}, off)).status,
-        (await api(off).get('/v1/swipe/now/cities').set(ana.auth)).status,
-        (await stop(ana, off)).status,
-      ];
-      expect(statuses).toEqual([404, 404, 404, 204]);
-    });
-
-    it('answers 404 for a member at TEAM, and when the city or the ceiling is off', async () => {
-      const ana = await person();
-      await setStages('TEAM', 'EVERYONE');
-      expect([(await list(ana)).status, (await start(ana)).status]).toEqual([404, 404]);
-      const team = await start(admin);
-      expect(team.status).toBe(200);
-      await stop(admin);
-      await setStages('EVERYONE', 'OFF');
-      expect((await start(ana)).status).toBe(404);
-      await setStages('OFF', 'EVERYONE');
-      expect((await start(ana)).status).toBe(404);
+      expect((await list(ana)).status).toBe(200);
+      expect((await api(app).get('/v1/swipe/now/cities').set(ana.auth)).status).toBe(200);
+      expect((await start(ana)).status).toBe(200);
       expect((await stop(ana)).status).toBe(204);
-    });
-
-    it('answers 404 to everything but stop when the ceiling is OFF, whatever the city says', async () => {
-      const crowded = await crowd(5);
-      expect((await list(crowded.viewer)).body.items).toHaveLength(5);
-      await setStages('OFF', 'EVERYONE');
-      const fresh = await person();
-      const statuses = [
-        (await list(crowded.viewer)).status,
-        (await start(fresh)).status,
-        (await api(app).get('/v1/swipe/now/cities').set(fresh.auth)).status,
-        (await stop(crowded.viewer)).status,
-      ];
-      expect(statuses).toEqual([404, 404, 404, 204]);
-      expect(await prisma.swipeAvailability.count({ where: { userId: crowded.viewer.id } })).toBe(
-        0,
-      );
-      await setStages('EVERYONE', 'EVERYONE');
     });
 
     it('answers 404 to a start in a city that is not on the list', async () => {
@@ -359,52 +293,18 @@ describe('Now: availability and list (e2e)', () => {
       expect((await start(ana, { cityId: 'ES-nowhere' })).status).toBe(404);
     });
 
-    it('works out the open cities from the ceiling, the city and the invitations', async () => {
-      const social = app.get(SwipeSocialService);
-      const member = await person();
-      const invited = await person();
-      await prisma.swipeSocialInvite.create({ data: { userId: invited.id, feature: 'NOW' } });
-      const open = (who: Person) => social.openNowCities({ id: who.id, role: 'CLIENT' });
-      const cases: [string, string, boolean, boolean][] = [
-        // ceiling, city, member sees it, invited sees it
-        ['EVERYONE', 'EVERYONE', true, true],
-        ['TEAM', 'EVERYONE', false, false],
-        ['EVERYONE', 'TEAM', false, false],
-        ['INVITED', 'EVERYONE', false, true],
-        ['EVERYONE', 'INVITED', false, true],
-        ['OFF', 'EVERYONE', false, false],
-        ['EVERYONE', 'OFF', false, false],
-      ];
-      for (const [ceiling, city, forMember, forInvited] of cases) {
-        await setStages(ceiling, city);
-        expect([
-          ceiling,
-          city,
-          (await open(member)).includes(cityId),
-          (await open(invited)).includes(cityId),
-        ]).toEqual([ceiling, city, forMember, forInvited]);
-      }
-      await prisma.swipeSocialInvite.deleteMany({ where: { userId: invited.id } });
-    });
-
-    it('lists only the cities open to the caller', async () => {
+    it('lists every city on the list, with no stage', async () => {
       const ana = await person();
-      await prisma.swipeNowCity.update({ where: { id: otherCityId }, data: { stage: 'TEAM' } });
-      (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
       const res = await api(app).get('/v1/swipe/now/cities').set(ana.auth);
-      const ids = (res.body.items as { id: string }[]).map((city) => city.id);
+      const items = res.body.items as { id: string; name: string; countryCode: string }[];
+      const ids = items.map((city) => city.id);
       expect(ids).toContain(cityId);
-      expect(ids).not.toContain(otherCityId);
-      expect(
-        (res.body.items as { id: string; name: string; countryCode: string }[]).find(
-          (city) => city.id === cityId,
-        ),
-      ).toEqual({
+      expect(ids).toContain(otherCityId);
+      expect(items.find((city) => city.id === cityId)).toEqual({
         id: cityId,
         name: expect.any(String),
         countryCode: 'ES',
       });
-      await prisma.swipeNowCity.update({ where: { id: otherCityId }, data: { stage: 'EVERYONE' } });
     });
 
     it('lets stop work whatever the standing: old terms, suspended, no profile', async () => {
@@ -971,13 +871,6 @@ describe('Now: availability and list (e2e)', () => {
       });
       expect((await list(crowded.viewer)).body).toMatchObject({ waiting: true, items: [] });
     });
-
-    it('answers 404 when the city of the caller turned off, and stop still works', async () => {
-      const crowded = await crowd(5);
-      await setStages('EVERYONE', 'OFF');
-      expect((await list(crowded.viewer)).status).toBe(404);
-      expect((await stop(crowded.viewer)).status).toBe(204);
-    });
   });
 
   describe('the lock on the filters while Now is on', () => {
@@ -1404,57 +1297,11 @@ describe('Now: availability and list (e2e)', () => {
       expect((await cities(await person())).status).toBe(200);
     });
 
-    it('S6: with the city, the ceiling or the feature off, nobody gets NOW_ACTIVE', async () => {
+    it('S6: a changed filter is a 409 NOW_ACTIVE for anybody who is on', async () => {
       const ana = await person();
       await on(ana);
       const seek = (value: string[]) => profile(ana, { seeking: value });
       expect((await seek(['WOMAN'])).status).toBe(409);
-      await setStages('EVERYONE', 'OFF');
-      expect((await seek(['WOMAN'])).status).toBe(200);
-      await setStages('OFF', 'EVERYONE');
-      expect((await seek([])).status).toBe(200);
-      await setStages('TEAM', 'EVERYONE');
-      expect((await seek(['WOMAN'])).status).toBe(200);
-      await setStages('EVERYONE', 'EVERYONE');
-      expect((await seek([])).status).toBe(409);
-      // As shipped (Now not ready): the row is there and the lock does nothing.
-      const shipped = await api(off)
-        .put('/v1/swipe/profile')
-        .set(ana.auth)
-        .send({
-          gender: 'MAN',
-          seeking: ['MAN'],
-          interests: [],
-          ageMin: 18,
-          ageMax: 99,
-          sameCountry: false,
-          country: 'ES',
-        });
-      expect(shipped.status).toBe(200);
-      const account = await api(off)
-        .patch('/v1/auth/me/profile')
-        .set(ana.auth)
-        .send({ gender: 'WOMAN' });
-      expect(account.status).toBe(200);
-    });
-
-    it('S6: with Now off the profile writes take no lock and cost no query more than before', async () => {
-      const ana = await person();
-      const repository = off.get(SwipeNowRepository);
-      const locked = vi.spyOn(repository, 'lockOn');
-      const written = vi.spyOn(repository, 'updateProfile');
-      const account = await api(off)
-        .patch('/v1/auth/me/profile')
-        .set(ana.auth)
-        .send({ gender: 'WOMAN' });
-      const shared = await api(off)
-        .put('/v1/swipe/profile')
-        .set(ana.auth)
-        .send({ gender: 'WOMAN', seeking: [], interests: [], ageMin: 18, ageMax: 99 });
-      expect([account.status, shared.status]).toEqual([200, 200]);
-      expect(locked).not.toHaveBeenCalled();
-      // The profile's own write has no guard: the single update it was before Now.
-      expect(written.mock.calls.map((call) => call.length)).toEqual([2]);
     });
 
     it('S8: sending the account value is a change when Swipe mirrors another one', async () => {

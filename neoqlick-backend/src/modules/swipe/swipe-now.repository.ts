@@ -58,9 +58,8 @@ export interface PersonOn {
   filters: NowFilters;
 }
 
-/** What the lock of the filters found: the account's role, filters and the availability that is on. */
+/** What the lock of the filters found: the filters and the availability that is on. */
 export interface LockedOn extends LockedFilters {
-  role: Role;
   cityId: string;
 }
 
@@ -131,7 +130,7 @@ export class SwipeNowRepository {
       select: { gender: true, country: true, birthYear: true },
     });
     const profile = await tx.swipeProfile.findUnique({ where: { userId } });
-    return { role: account[0]!.role, cityId: on.cityId, user, profile };
+    return { cityId: on.cityId, user, profile };
   }
 
   /** Deletes choices pointing to or from `availabilityId` in deterministic order to avoid cascade deadlocks. */
@@ -278,12 +277,16 @@ export class SwipeNowRepository {
     return this.prisma.swipeProfile.findUnique({ where: { userId } });
   }
 
-  async cities(ids: string[]) {
+  /** Every city on the team's list: all of them are open. */
+  async cities() {
     return this.prisma.swipeNowCity.findMany({
-      where: { id: { in: ids } },
       orderBy: [{ countryCode: 'asc' }, { name: 'asc' }],
       select: { id: true, name: true, countryCode: true },
     });
+  }
+
+  async cityExists(id: string): Promise<boolean> {
+    return (await this.prisma.swipeNowCity.count({ where: { id } })) > 0;
   }
 
   async filtersOf(userId: string): Promise<NowFilters | null> {

@@ -11,9 +11,7 @@ import { configureApp } from '../src/app.setup.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
-import { SOCIAL_READY } from '../src/modules/swipe/swipe-social.rules.js';
 import { SwipeLiveService } from '../src/modules/swipe/swipe-live.service.js';
-import { SwipeSocialService } from '../src/modules/swipe/swipe-social.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 type Member = { id: string; email: string; nickname: string; auth: { Authorization: string } };
@@ -121,10 +119,7 @@ describe('Swipe Live broadcasts (e2e)', () => {
   }
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(SOCIAL_READY)
-      .useValue({ flash: true, now: true, live: true })
-      .compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);
     await app.listen(0, '127.0.0.1');
@@ -136,12 +131,6 @@ describe('Swipe Live broadcasts (e2e)', () => {
 
   beforeEach(async () => {
     vi.restoreAllMocks();
-    await prisma.swipeSocialSwitch.upsert({
-      where: { feature: 'LIVE' },
-      create: { feature: 'LIVE', stage: 'EVERYONE' },
-      update: { stage: 'EVERYONE' },
-    });
-    (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
   });
 
   afterAll(async () => {
@@ -276,9 +265,6 @@ describe('Swipe Live broadcasts (e2e)', () => {
       viewerWs.ws.close();
     }
 
-    // Host can end even when LIVE switch is OFF (NEVER_OFF).
-    await prisma.swipeSocialSwitch.update({ where: { feature: 'LIVE' }, data: { stage: 'OFF' } });
-    (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
     await request(server()).post(`/v1/swipe/live/${streamId}/end`).set(host.auth).expect(204);
 
     const row = await prisma.swipeLiveStream.findUnique({ where: { id: streamId } });
@@ -594,10 +580,6 @@ describe('Swipe Live broadcasts (e2e)', () => {
     await request(server()).post(`/v1/swipe/live/${id}/end`).set(host.auth).expect(204);
     await request(server()).post(`/v1/swipe/live/${id}/end`).set(host.auth).expect(204);
     expect(await statusOf(id)).toBe('ENDED');
-    // Whatever the switch says.
-    await prisma.swipeSocialSwitch.update({ where: { feature: 'LIVE' }, data: { stage: 'OFF' } });
-    (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
-    await request(server()).post(`/v1/swipe/live/${id}/end`).set(host.auth).expect(204);
   });
 
   it('ends the Live of a host suspended in Swipe only, and one deactivated, and drops a suspended viewer', async () => {

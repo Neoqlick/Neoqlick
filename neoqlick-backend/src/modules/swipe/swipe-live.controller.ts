@@ -6,9 +6,8 @@ import { idParamSchema, type IdParam } from '../../common/schemas/common.schemas
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { startLiveSchema, type StartLiveInput } from './swipe-live.schemas.js';
 import { SwipeLiveService, type LiveCardView, type LiveTicketView } from './swipe-live.service.js';
-import { SocialFeatureGate } from './swipe-social.gate.js';
 
-/** Swipe Live: live broadcasts behind the LIVE social switch (ending is never off). */
+/** Swipe Live: live broadcasts. */
 @ApiTags('swipe: live')
 @ApiBearerAuth()
 @Controller('swipe')
@@ -17,7 +16,6 @@ export class SwipeLiveController {
 
   /** Active live streams the caller is allowed to watch. */
   @Get('live')
-  @SocialFeatureGate('LIVE')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   list(@CurrentUser() user: AuthUser): Promise<{ items: LiveCardView[] }> {
     return this.live.list(user);
@@ -25,7 +23,6 @@ export class SwipeLiveController {
 
   /** Starts a new live broadcast for the caller. */
   @Post('live')
-  @SocialFeatureGate('LIVE')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   start(
     @CurrentUser() user: AuthUser,
@@ -36,7 +33,6 @@ export class SwipeLiveController {
 
   /** Details of one active live stream. */
   @Get('live/:id')
-  @SocialFeatureGate('LIVE')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   getOne(
     @CurrentUser() user: AuthUser,
@@ -48,7 +44,6 @@ export class SwipeLiveController {
   /** Issues a single-use 30 s WebSocket ticket + ICE servers for joining or hosting a Live room. */
   @Post('live/:id/ticket')
   @HttpCode(HttpStatus.OK)
-  @SocialFeatureGate('LIVE')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   ticket(
     @CurrentUser() user: AuthUser,
@@ -57,7 +52,7 @@ export class SwipeLiveController {
     return this.live.issueTicket(user, params.id);
   }
 
-  /** Ends the caller's own Live stream (404 if it is not theirs or is gone). Never off: no switch gate so nobody is trapped live. */
+  /** Ends the caller's own Live stream (404 if it is not theirs or is gone). No entry gate, so nobody is trapped live. */
   @Post('live/:id/end')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })

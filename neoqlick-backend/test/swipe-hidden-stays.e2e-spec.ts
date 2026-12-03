@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { bootHidden, STATES, type Hidden, type State } from './hidden-harness.js';
+import { SwipeNoticesService } from '../src/modules/swipe/swipe-notices.service.js';
 
 /**
  * "What is hidden stays hidden": the table state x event, cell by cell. Each
@@ -21,12 +22,10 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
     return [await h.mk(owner.id, { hash }), await h.mk(owner.id, { hash })] as const;
   }
 
+  /** How many notices of a kind the decisions recorded (the owner is told through the notice). */
   function notices() {
-    const spy = vi.spyOn(
-      h.swipe as unknown as { notifyUser: (...args: unknown[]) => unknown },
-      'notifyUser',
-    );
-    return (kind: string) => spy.mock.calls.filter((call) => call[1] === kind).length;
+    const spy = vi.spyOn(h.app.get(SwipeNoticesService), 'recordNotice');
+    return (kind: string) => spy.mock.calls.filter((call) => call[0].kind === kind).length;
   }
 
   describe('report of a reason that hides at once (MINOR, NON_CONSENSUAL, STOLEN)', () => {
@@ -474,7 +473,7 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
           withCase: true,
           hash: '5555aaaa5555aaaa',
         });
-        const before = told('photo-rejected');
+        const before = told('PHOTO_REMOVED');
         await h
           .adm(`reports/${(await h.openCase(photo.id)).id}/action`, {
             removePhoto: true,
@@ -489,7 +488,7 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
           1,
         );
         // Told once, and only when this decision is what removed it (and it had a file).
-        expect(told('photo-rejected') - before).toBe(state === 'REJECTED' ? 0 : 1);
+        expect(told('PHOTO_REMOVED') - before).toBe(state === 'REJECTED' ? 0 : 1);
         await h.prisma.swipeBlockedHash.deleteMany({ where: { hash: '5555aaaa5555aaaa' } });
       });
     }
@@ -574,13 +573,13 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
         const told = notices();
         const { owner, reporter } = await h.people('aw');
         const photo = await h.build(state, owner, reporter, { withCase: true });
-        const before = told('photo-rejected');
+        const before = told('PHOTO_REMOVED');
         await h
           .adm(`reports/${(await h.openCase(photo.id)).id}/action`, { suspend: '24h' })
           .expect(204);
         expect(await h.look(photo.id)).toMatchObject(expected[state]);
         // Nothing was removed by this decision: nobody is told a photo was removed.
-        expect(told('photo-rejected') - before).toBe(0);
+        expect(told('PHOTO_REMOVED') - before).toBe(0);
       });
     }
 
@@ -664,11 +663,11 @@ describe('Swipe: what is hidden stays hidden (e2e)', () => {
         const told = notices();
         const { owner, reporter } = await h.people('tr');
         const photo = await h.build(state, owner, reporter);
-        const before = told('photo-rejected');
+        const before = told('PHOTO_REMOVED');
         await h.adm(`photos/${photo.id}/reject`, { reason: 'Not allowed' }).expect(204);
         const after = await h.look(photo.id);
         expect(after).toMatchObject({ status: 'REJECTED', file: false, kept: state === 'KEPT' });
-        expect(told('photo-rejected') - before).toBe(state === 'REJECTED' ? 0 : 1);
+        expect(told('PHOTO_REMOVED') - before).toBe(state === 'REJECTED' ? 0 : 1);
       });
     }
   });

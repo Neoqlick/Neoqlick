@@ -201,7 +201,7 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
   // ---- The author's delete -----------------------------------------------------------------------
 
   /**
-   * The author ends a Flash in any state (`DELETE /swipe/flashes/:id`, never off): 404 for one that
+   * The author ends a Flash in any state (`DELETE /swipe/flashes/:id`): 404 for one that
    * is not theirs or does not exist. An ended one stays as it is (a `HELD` file cannot be made to
    * disappear by deleting); the file goes as soon as the rules allow, within this call.
    */
