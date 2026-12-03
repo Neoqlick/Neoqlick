@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import type { LiveTicketResult } from '@/app/[locale]/swipe/live/actions';
+import { reportBrowserError } from '@/components/layout/ErrorReporter';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { LiveCard } from '@/lib/api/swipe-social';
 import {
@@ -13,6 +14,9 @@ import {
   LIVE_REACTIONS,
   LIVE_RECONNECT_BASE_MS,
   LIVE_RECONNECT_MAX,
+  LIVE_REPORT_WINDOW_MS,
+  LIVE_VIEWER_CONNECT_TIMEOUT_MS,
+  liveRtcConfig,
   swipeLiveWsUrl,
   type LiveReactionKind,
 } from '@/lib/swipe-live';
@@ -28,7 +32,7 @@ type LiveViewerProps = {
   reportAction: (
     locale: string,
     input: { liveId: string; reason: string; details?: string; block?: boolean },
-  ) => Promise<{ ok: boolean }>;
+  ) => Promise<{ ok: boolean; gone?: boolean }>;
 };
 
 type CommentItem = {
@@ -38,6 +42,17 @@ type CommentItem = {
 };
 
 type FloatingReaction = { id: string; emoji: string };
+
+type ViewerStatus =
+  | 'connecting'
+  | 'waiting'
+  | 'reconnecting'
+  | 'live'
+  | 'ended'
+  | 'kicked'
+  | 'full'
+  | 'busy'
+  | 'unavailable';
 
 const LIVE_REPORT_REASONS = [
   'MINOR',
@@ -53,9 +68,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
   const t = useTranslations('Swipe.live');
   const tv = useTranslations('Swipe');
 
-  const [status, setStatus] = useState<
-    'connecting' | 'reconnecting' | 'live' | 'ended' | 'kicked' | 'full'
-  >('connecting');
+  const [status, setStatus] = useState<ViewerStatus>('connecting');
   const [viewerCount, setViewerCount] = useState(stream.viewerCount);
   const [muted, setMuted] = useState(true);
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -65,24 +78,56 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
   const [reporting, setReporting] = useState(false);
   const [reportBlock, setReportBlock] = useState(false);
   const [reported, setReported] = useState(false);
+  const [attended, setAttended] = useState(false);
+  const [endedAt, setEndedAt] = useState<number | null>(null);
+  const [reportExpired, setReportExpired] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectAttemptsRef = useRef(0);
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+  const ticketActionRef = useRef(ticketAction);
+  useEffect(() => {
+    ticketActionRef.current = ticketAction;
+  }, [ticketAction]);
 
-  useScreenWakeLock(status === 'live' || status === 'connecting' || status === 'reconnecting');
+  useScreenWakeLock(
+    status === 'live' ||
+      status === 'connecting' ||
+      status === 'waiting' ||
+      status === 'reconnecting',
+  );
+
+  // The report stays available for a while after the Live ended or the viewer was removed.
+  useEffect(() => {
+    if (endedAt === null) return;
+    const timer = setTimeout(
+      () => setReportExpired(true),
+      Math.max(0, endedAt + LIVE_REPORT_WINDOW_MS - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [endedAt]);
 
   useEffect(() => {
     const abort = new AbortController();
     reconnectAttemptsRef.current = 0;
 
+    function finish(next: 'ended' | 'kicked' | 'full' | 'busy' | 'unavailable') {
+      if (next === 'ended' || next === 'kicked') setEndedAt(Date.now());
+      setStatus(next);
+    }
+
     function queueRetry() {
       if (abort.signal.aborted) return;
       const attempt = reconnectAttemptsRef.current + 1;
       if (attempt > LIVE_RECONNECT_MAX) {
-        setStatus('ended');
+        finish('ended');
         return;
       }
       reconnectAttemptsRef.current = attempt;
@@ -96,36 +141,73 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
     async function join() {
       let ticketRes: Awaited<ReturnType<typeof ticketAction>>;
       try {
-        ticketRes = await ticketAction(stream.id);
+        ticketRes = await ticketActionRef.current(stream.id);
       } catch {
         queueRetry();
         return;
       }
       if (abort.signal.aborted) return;
       if (!ticketRes.ok) {
-        if (ticketRes.reason === 'kicked') setStatus('kicked');
-        else setStatus('ended');
+        if (ticketRes.reason === 'kicked') finish('kicked');
+        else if (ticketRes.reason === 'busy') finish('busy');
+        else if (ticketRes.reason === 'unavailable') finish('unavailable');
+        else if (ticketRes.reason === 'error') queueRetry();
+        else finish('ended');
         return;
       }
 
-      const pc = new RTCPeerConnection({ iceServers: ticketRes.ticket.iceServers });
-      pcRef.current = pc;
+      const rtcConfig = liveRtcConfig(ticketRes.ticket);
       const pendingIce: RTCIceCandidateInit[] = [];
       const closed = new AbortController();
+      const ws = new WebSocket(swipeLiveWsUrl());
+      wsRef.current = ws;
 
-      function closeRoom(next: 'ended' | 'kicked' | 'full') {
-        closed.abort();
-        if (reconnectTimerRef.current) {
-          clearTimeout(reconnectTimerRef.current);
-          reconnectTimerRef.current = null;
-        }
-        pcRef.current?.close();
-        pcRef.current = null;
+      function closeSocket() {
         if (wsRef.current === ws) wsRef.current = null;
         if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
           ws.close();
         }
-        setStatus(next);
+      }
+
+      // Armed when an answer goes out or the connection drops; cleared once it is connected.
+      const connectWatch: { timer: ReturnType<typeof setTimeout> | null } = { timer: null };
+      function stopConnectWatch() {
+        if (connectWatch.timer) clearTimeout(connectWatch.timer);
+        connectWatch.timer = null;
+      }
+      function startConnectWatch(target: RTCPeerConnection) {
+        stopConnectWatch();
+        connectWatch.timer = setTimeout(() => {
+          connectWatch.timer = null;
+          if (pcRef.current !== target || closed.signal.aborted) return;
+          if (target.connectionState !== 'connected') scheduleReconnect();
+        }, LIVE_VIEWER_CONNECT_TIMEOUT_MS);
+      }
+
+      function dropPc(target: RTCPeerConnection) {
+        if (pcRef.current === target || pcRef.current === null) stopConnectWatch();
+        target.ontrack = null;
+        target.onicecandidate = null;
+        target.onconnectionstatechange = null;
+        target.close();
+      }
+
+      function releasePc() {
+        const current = pcRef.current;
+        pcRef.current = null;
+        if (current) dropPc(current);
+      }
+
+      function closeRoom(next: 'ended' | 'kicked' | 'full') {
+        closed.abort();
+        stopConnectWatch();
+        if (reconnectTimerRef.current) {
+          clearTimeout(reconnectTimerRef.current);
+          reconnectTimerRef.current = null;
+        }
+        releasePc();
+        closeSocket();
+        finish(next);
       }
 
       function scheduleReconnect() {
@@ -137,12 +219,9 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
         }
         reconnectAttemptsRef.current = attempt;
         closed.abort();
-        pcRef.current?.close();
-        pcRef.current = null;
-        if (wsRef.current === ws) wsRef.current = null;
-        if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-          ws.close();
-        }
+        stopConnectWatch();
+        releasePc();
+        closeSocket();
         setStatus('reconnecting');
         reconnectTimerRef.current = setTimeout(() => {
           reconnectTimerRef.current = null;
@@ -150,41 +229,133 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
         }, LIVE_RECONNECT_BASE_MS * attempt);
       }
 
-      pc.ontrack = (event) => {
-        const remoteStream = event.streams[0];
-        if (remoteStream && videoRef.current) {
-          videoRef.current.srcObject = remoteStream;
-          reconnectAttemptsRef.current = 0;
-          setError(null);
-          setStatus('live');
+      /** A fresh peer connection; every handler ignores events of one that was replaced. */
+      function buildPc(): RTCPeerConnection {
+        const next = new RTCPeerConnection(rtcConfig);
+        pcRef.current = next;
+        const fallbackStream = typeof MediaStream !== 'undefined' ? new MediaStream() : null;
+
+        // Media only: the screen says "live" when the connection says so (below), not on a track.
+        next.ontrack = (event) => {
+          if (pcRef.current !== next) return;
+          let remoteStream = event.streams[0] ?? null;
+          if (!remoteStream && fallbackStream) {
+            if (event.track && !fallbackStream.getTracks().includes(event.track)) {
+              fallbackStream.addTrack(event.track);
+            }
+            remoteStream = fallbackStream;
+          }
+          if (remoteStream && videoRef.current) {
+            if (videoRef.current.srcObject !== remoteStream) {
+              videoRef.current.srcObject = remoteStream;
+            }
+            void videoRef.current.play?.().catch(() => undefined);
+          }
+        };
+
+        next.onconnectionstatechange = () => {
+          if (pcRef.current !== next || closed.signal.aborted) return;
+          if (next.connectionState === 'connected') {
+            stopConnectWatch();
+            reconnectAttemptsRef.current = 0;
+            setError(null);
+            setStatus('live');
+          } else if (next.connectionState === 'disconnected') {
+            setStatus((prev) => (prev === 'live' ? 'reconnecting' : prev));
+            // The host restarts ICE after a few seconds; if nothing heals, reconnect from here.
+            if (!connectWatch.timer) startConnectWatch(next);
+          } else if (next.connectionState === 'failed') {
+            scheduleReconnect();
+          }
+        };
+
+        next.onicecandidate = (event) => {
+          if (pcRef.current !== next) return;
+          if (event.candidate && ws.readyState === WebSocket.OPEN) {
+            ws.send(
+              JSON.stringify({
+                type: 'signal',
+                data: { candidate: event.candidate.toJSON() },
+              }),
+            );
+          }
+        };
+        return next;
+      }
+
+      buildPc();
+
+      /** The host rebuilt its peer (a new DTLS session): the old pc cannot take its offer. */
+      async function applyOffer(sdp: { type: 'offer'; sdp: string }) {
+        let target = pcRef.current;
+        if (!target) return;
+        try {
+          await target.setRemoteDescription(new RTCSessionDescription(sdp));
+        } catch {
+          if (closed.signal.aborted) return;
+          dropPc(target);
+          target = buildPc();
+          setStatus((prev) => (prev === 'live' ? 'connecting' : prev));
+          try {
+            await target.setRemoteDescription(new RTCSessionDescription(sdp));
+          } catch (second) {
+            reportBrowserError(second);
+            scheduleReconnect();
+            return;
+          }
         }
-      };
-
-      pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'failed' && !closed.signal.aborted) {
-          scheduleReconnect();
+        while (pendingIce.length > 0) {
+          const queued = pendingIce.shift();
+          if (!queued) continue;
+          // One bad candidate must not stop the answer: the others may still connect.
+          try {
+            await target.addIceCandidate(new RTCIceCandidate(queued));
+          } catch (error) {
+            reportBrowserError(error);
+          }
         }
-      };
-
-      const ws = new WebSocket(swipeLiveWsUrl());
-      wsRef.current = ws;
-
-      pc.onicecandidate = (event) => {
-        if (event.candidate && ws.readyState === WebSocket.OPEN) {
+        const answer = await target.createAnswer();
+        await target.setLocalDescription(answer);
+        if (
+          pcRef.current === target &&
+          ws.readyState === WebSocket.OPEN &&
+          target.localDescription
+        ) {
           ws.send(
             JSON.stringify({
               type: 'signal',
-              data: { candidate: event.candidate.toJSON() },
+              data: { sdp: { type: 'answer', sdp: target.localDescription.sdp } },
             }),
           );
+          if (target.connectionState !== 'connected') startConnectWatch(target);
         }
-      };
+      }
+
+      async function handleSignal(data: {
+        sdp?: { type: 'offer'; sdp: string };
+        candidate?: RTCIceCandidateInit;
+      }) {
+        if (closed.signal.aborted) return;
+        if (data.sdp) {
+          // The host is there: stop saying we wait for it.
+          setStatus((prev) => (prev === 'waiting' ? 'connecting' : prev));
+          await applyOffer(data.sdp);
+        } else if (data.candidate) {
+          const target = pcRef.current;
+          if (!target) return;
+          if (!target.remoteDescription) pendingIce.push(data.candidate);
+          else await target.addIceCandidate(new RTCIceCandidate(data.candidate));
+        }
+      }
+
+      // Signals are handled one at a time: a candidate never meets a pc that an offer is replacing.
+      const signals = { tail: Promise.resolve() };
 
       ws.onopen = () => {
         ws.send(JSON.stringify({ type: 'auth', ticket: ticketRes.ticket.ticket }));
       };
 
-      ws.onmessage = async (event) => {
+      ws.onmessage = (event) => {
         let msg: Record<string, unknown>;
         try {
           msg = JSON.parse(String(event.data)) as Record<string, unknown>;
@@ -194,6 +365,14 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
 
         if (msg.type === 'ready' && typeof msg.viewerCount === 'number') {
           setViewerCount(msg.viewerCount);
+          setAttended(true);
+          if (msg.hostOnline === false) {
+            setStatus((prev) => (prev === 'live' ? prev : 'waiting'));
+          } else {
+            setStatus((prev) =>
+              prev === 'reconnecting' || prev === 'waiting' ? 'connecting' : prev,
+            );
+          }
         } else if (msg.type === 'viewers' && typeof msg.count === 'number') {
           setViewerCount(msg.count);
         } else if (msg.type === 'signal' && msg.data) {
@@ -201,33 +380,11 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
             sdp?: { type: 'offer'; sdp: string };
             candidate?: RTCIceCandidateInit;
           };
-          try {
-            if (data.sdp) {
-              await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-              while (pendingIce.length > 0) {
-                const queued = pendingIce.shift();
-                if (queued) await pc.addIceCandidate(new RTCIceCandidate(queued));
-              }
-              const answer = await pc.createAnswer();
-              await pc.setLocalDescription(answer);
-              if (ws.readyState === WebSocket.OPEN && pc.localDescription) {
-                ws.send(
-                  JSON.stringify({
-                    type: 'signal',
-                    data: { sdp: { type: 'answer', sdp: pc.localDescription.sdp } },
-                  }),
-                );
-              }
-            } else if (data.candidate) {
-              if (!pc.remoteDescription) {
-                pendingIce.push(data.candidate);
-              } else {
-                await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
-              }
-            }
-          } catch {
-            // Ignore transient negotiation race.
-          }
+          signals.tail = signals.tail
+            .then(() => handleSignal(data))
+            .catch((error: unknown) => {
+              if (!closed.signal.aborted) reportBrowserError(error);
+            });
         } else if (msg.type === 'comment') {
           setComments((prev) => [
             ...prev.slice(-49),
@@ -252,13 +409,14 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
         } else if (msg.type === 'error') {
           if (msg.code === 'ROOM_FULL') closeRoom('full');
           else if (msg.code === 'KICKED') closeRoom('kicked');
-          else if (msg.code === 'CONTACT_BLOCKED') setError(t('errors.contactBlocked'));
-          else if (msg.code === 'RATE_LIMIT') setError(t('errors.rateLimit'));
+          else if (msg.code === 'CONTACT_BLOCKED') setError(tRef.current('errors.contactBlocked'));
+          else if (msg.code === 'RATE_LIMIT') setError(tRef.current('errors.rateLimit'));
         }
       };
 
       ws.onerror = () => {
-        if (!abort.signal.aborted && !closed.signal.aborted) setError(t('errors.generic'));
+        if (!abort.signal.aborted && !closed.signal.aborted)
+          setError(tRef.current('errors.generic'));
       };
 
       ws.onclose = (event) => {
@@ -283,7 +441,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
       wsRef.current?.close();
       wsRef.current = null;
     };
-  }, [stream.id, ticketAction, t]);
+  }, [stream.id, retryKey]);
 
   function handleSendComment(event: React.FormEvent) {
     event.preventDefault();
@@ -321,20 +479,90 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
       setReportBlock(false);
       setReported(true);
     } else {
-      setError(t('errors.generic'));
+      // The API's answer, not a made-up success: a Live it no longer accepts reports for says so.
+      setError(result.gone ? t('viewer.reportGone') : t('errors.generic'));
     }
   }
 
-  if (status === 'ended' || status === 'kicked' || status === 'full') {
+  // The report form, in the room and on the screens after it (ended, removed): 30 minutes.
+  const reportBox = !stream.mine ? (
+    <div className={styles.reportBox}>
+      {reported ? (
+        <p className={styles.hint}>{t('viewer.reported')}</p>
+      ) : !reporting ? (
+        <div>
+          <button type="button" className={styles.ghost} onClick={() => setReporting(true)}>
+            {t('viewer.report')}
+          </button>
+        </div>
+      ) : (
+        <>
+          <label className={styles.blockToggle}>
+            <input
+              type="checkbox"
+              checked={reportBlock}
+              onChange={(event) => setReportBlock(event.target.checked)}
+            />
+            <span>{t('viewer.alsoBlock')}</span>
+          </label>
+          <ReportForm
+            reasons={LIVE_REPORT_REASONS}
+            onSend={handleReport}
+            onCancel={() => {
+              setReporting(false);
+              setReportBlock(false);
+            }}
+          />
+        </>
+      )}
+    </div>
+  ) : null;
+
+  if (
+    status === 'ended' ||
+    status === 'kicked' ||
+    status === 'full' ||
+    status === 'busy' ||
+    status === 'unavailable'
+  ) {
     const key =
-      status === 'kicked' ? 'viewer.kicked' : status === 'full' ? 'viewer.full' : 'viewer.ended';
+      status === 'kicked'
+        ? 'viewer.kicked'
+        : status === 'full'
+          ? 'viewer.full'
+          : status === 'busy'
+            ? 'viewer.busy'
+            : status === 'unavailable'
+              ? 'viewer.unavailable'
+              : 'viewer.ended';
+    // Only someone who was in the room can report it (the API answers 404 to anyone else).
+    const canReport = (status === 'kicked' || (status === 'ended' && attended)) && !reportExpired;
     return (
       <div className={styles.page}>
         <section className={styles.notice}>
           <h1 className={styles.title}>{t(key)}</h1>
+          {error ? (
+            <p className={styles.error} role="alert">
+              {error}
+            </p>
+          ) : null}
+          {status === 'busy' ? (
+            <button
+              type="button"
+              className={styles.primary}
+              onClick={() => {
+                setError(null);
+                setStatus('connecting');
+                setRetryKey((value) => value + 1);
+              }}
+            >
+              {t('viewer.retry')}
+            </button>
+          ) : null}
           <Link href="/swipe/live" prefetch={false} className={styles.primary}>
             {t('backToDirectory')}
           </Link>
+          {canReport ? reportBox : null}
         </section>
       </div>
     );
@@ -365,9 +593,15 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
             <span className={styles.viewerPill}>{t('viewersCount', { count: viewerCount })}</span>
           </div>
 
-          {status === 'connecting' || status === 'reconnecting' ? (
+          {status === 'connecting' || status === 'waiting' || status === 'reconnecting' ? (
             <div className={styles.stageCenter}>
-              <p>{status === 'reconnecting' ? t('viewer.reconnecting') : t('viewer.connecting')}</p>
+              <p>
+                {status === 'reconnecting'
+                  ? t('viewer.reconnecting')
+                  : status === 'waiting'
+                    ? t('viewer.waitingHost')
+                    : t('viewer.connecting')}
+              </p>
             </div>
           ) : null}
 
@@ -415,7 +649,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
                   type="button"
                   className={styles.reactButton}
                   onClick={() => handleReact(kind)}
-                  aria-label={kind}
+                  aria-label={t(`reactions.${kind}`)}
                 >
                   {LIVE_REACTION_EMOJI[kind]}
                 </button>
@@ -435,42 +669,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
               </button>
             </form>
 
-            {!stream.mine ? (
-              <div className={styles.reportBox}>
-                {reported ? (
-                  <p className={styles.hint}>{t('viewer.reported')}</p>
-                ) : !reporting ? (
-                  <div>
-                    <button
-                      type="button"
-                      className={styles.ghost}
-                      onClick={() => setReporting(true)}
-                    >
-                      {t('viewer.report')}
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <label className={styles.blockToggle}>
-                      <input
-                        type="checkbox"
-                        checked={reportBlock}
-                        onChange={(event) => setReportBlock(event.target.checked)}
-                      />
-                      <span>{t('viewer.alsoBlock')}</span>
-                    </label>
-                    <ReportForm
-                      reasons={LIVE_REPORT_REASONS}
-                      onSend={handleReport}
-                      onCancel={() => {
-                        setReporting(false);
-                        setReportBlock(false);
-                      }}
-                    />
-                  </>
-                )}
-              </div>
-            ) : null}
+            {reportBox}
           </div>
         </aside>
       </div>

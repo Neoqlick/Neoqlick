@@ -6,6 +6,7 @@ import { APP_NAMESPACES, ClientMessages } from '@/i18n/ClientMessages';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { AppFrame } from '@/components/layout/AppFrame';
 import { AppFooter } from '@/components/layout/AppFooter';
+import { AppServiceWorker } from '@/components/layout/AppServiceWorker';
 import { socialFlags, swipeMenu } from '@/lib/app-menus';
 import { SwipeTabBar } from '@/components/swipe/SwipeTabBar';
 import { WebappProvider } from '@/i18n/navigation';
@@ -79,6 +80,8 @@ export default async function SwipeLayout({ children, params }: LayoutProps) {
   return (
     <ClientMessages extra={APP_NAMESPACES.swipe}>
       <WebappProvider app={webapp}>
+        {/* The offline page, on the app's own host only. */}
+        {webapp ? <AppServiceWorker script="/swipe-sw.js" /> : null}
         <AppFrame
           header={
             <AppHeader

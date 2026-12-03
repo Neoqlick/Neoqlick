@@ -6,6 +6,7 @@ import { APP_NAMESPACES, ClientMessages } from '@/i18n/ClientMessages';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { AppFrame } from '@/components/layout/AppFrame';
 import { AppFooter } from '@/components/layout/AppFooter';
+import { AppServiceWorker } from '@/components/layout/AppServiceWorker';
 import { videochatMenu } from '@/lib/app-menus';
 import { WebappProvider } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
@@ -80,6 +81,8 @@ export default async function VideochatLayout({ children, params }: LayoutProps)
   return (
     <ClientMessages extra={APP_NAMESPACES.videochat}>
       <WebappProvider app={webapp}>
+        {/* The offline page, on the app's own host only. */}
+        {webapp ? <AppServiceWorker script="/videochat-sw.js" /> : null}
         <AppFrame
           header={
             <AppHeader

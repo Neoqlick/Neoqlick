@@ -13,6 +13,7 @@ import {
   type MyNow,
   type NowList,
 } from '@/lib/api/swipe-social';
+import { z } from 'zod';
 import {
   NOW_INTENTIONS,
   NOW_LINE_MAX,
@@ -24,15 +25,34 @@ import {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CITY_ID = /^[A-Z]{2}-[a-z0-9-]{1,80}$/;
 
+/** What a Server Action is sent can be anything: the shape is checked before it is used. */
+const startInputSchema = z.object({
+  cityId: z.string(),
+  intention: z.string(),
+  line: z.string(),
+  minutes: z.number(),
+});
+const reportInputSchema = z.object({
+  availabilityId: z.string(),
+  reason: z.string(),
+  details: z.string().optional(),
+  block: z.boolean().optional(),
+});
+
 export type StartNowResult =
-  { ok: true; list: NowList; mine: MyNow } | { ok: false; message: string; fieldError?: string };
+  | { ok: true; list: NowList; mine: MyNow }
+  | { ok: false; message: string; fieldError?: string; error?: 'invalid' };
 
 export async function startNowAction(
   rawLocale: string,
-  input: { cityId: string; intention: string; line: string; minutes: number },
+  rawInput: unknown,
 ): Promise<StartNowResult> {
   const locale = localeOrDefault(rawLocale);
   const t = await getTranslations({ locale, namespace: 'Swipe.now.errors' });
+
+  const parsed = startInputSchema.safeParse(rawInput);
+  if (!parsed.success) return { ok: false, error: 'invalid', message: t('generic') };
+  const input = parsed.data;
 
   const cityId = input.cityId.trim();
   const intention = NOW_INTENTIONS.find(
@@ -99,15 +119,18 @@ export async function refreshNowAction(): Promise<
 
 export type NowInterestActionResult =
   | { ok: true; match: { id: string; nickname: string } | null }
-  | { ok: false; limit?: boolean; gone?: boolean; message: string };
+  | { ok: false; limit?: boolean; gone?: boolean; message: string; error?: 'invalid' };
 
 export async function nowInterestAction(
   rawLocale: string,
-  availabilityId: string,
-  interested: boolean,
+  availabilityId: unknown,
+  interested: unknown,
 ): Promise<NowInterestActionResult> {
   const locale = localeOrDefault(rawLocale);
   const t = await getTranslations({ locale, namespace: 'Swipe.now.errors' });
+  if (typeof availabilityId !== 'string' || typeof interested !== 'boolean') {
+    return { ok: false, error: 'invalid', message: t('generic') };
+  }
   if (!UUID.test(availabilityId)) return { ok: false, gone: true, message: t('gone') };
   try {
     const result = await sendNowInterest(availabilityId, interested);
@@ -126,13 +149,16 @@ export async function nowInterestAction(
 
 export async function reportNowAction(
   rawLocale: string,
-  input: { availabilityId: string; reason: string; details?: string; block?: boolean },
-): Promise<{ ok: boolean }> {
+  rawInput: unknown,
+): Promise<{ ok: boolean; error?: 'invalid' }> {
   const locale = localeOrDefault(rawLocale);
+  const parsed = reportInputSchema.safeParse(rawInput);
+  if (!parsed.success) return { ok: false, error: 'invalid' };
+  const input = parsed.data;
   const reason = SWIPE_REPORT_REASONS.find(
     (value): value is SwipeReportReason => value === input.reason,
   );
-  if (!UUID.test(input.availabilityId) || !reason) return { ok: false };
+  if (!UUID.test(input.availabilityId) || !reason) return { ok: false, error: 'invalid' };
   const details = input.details?.trim();
   try {
     await reportSwipe({
