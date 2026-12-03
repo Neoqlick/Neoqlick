@@ -1,4 +1,4 @@
-name: Deploy checks
+name: coturn checks
 
 # What the release depends on but no app's CI exercises: the production Compose file and coturn's
 # configuration. coturn is started from the pinned image with the SAME deploy/coturn/turnserver.conf
@@ -8,16 +8,16 @@ on:
     paths:
       - docker-compose.prod.yml
       - deploy/**
-      - .github/workflows/deploy-checks.yml
+      - .github/workflows/coturn-checks.yml
   push:
     branches: [main]
     paths:
       - docker-compose.prod.yml
       - deploy/**
-      - .github/workflows/deploy-checks.yml
+      - .github/workflows/coturn-checks.yml
 
 concurrency:
-  group: deploy-checks-${{ github.ref }}
+  group: coturn-checks-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:

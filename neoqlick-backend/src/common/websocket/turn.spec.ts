@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { validateEnv } from '../../config/env.schema.js';
-import { iceServersFor, turnUserTag } from './turn.js';
+import { iceServersFor, turnExpiry, turnUserTag } from './turn.js';
 
 const config = {
   urls: ['turn:turn.test:3479?transport=udp', 'turns:turn.test:5349?transport=tcp'],
@@ -22,7 +22,7 @@ function username(userId: string, now: number, userKey = config.userKey): string
 describe('TURN usernames', () => {
   it('are <expiry>:<16 url-safe characters> and never carry the account id', () => {
     const name = username('0f8fad5b-d9cb-469f-a165-70867728950e', DAY);
-    expect(name).toMatch(new RegExp(`^${Math.floor(DAY / 1000) + 12 * 3600}:[A-Za-z0-9_-]{16}$`));
+    expect(name).toMatch(new RegExp(`^${turnExpiry(DAY)}:[A-Za-z0-9_-]{16}$`));
     expect(name).not.toContain('0f8fad5b');
   });
 
@@ -37,6 +37,20 @@ describe('TURN usernames', () => {
     expect(tag('u1', DAY)).not.toBe(tag('u1', DAY, 'other-key'));
   });
 
+  it('are the same whole username for every ticket of a person on one UTC day', () => {
+    const morning = username('u1', Date.parse('2026-12-03T00:00:01Z'));
+    expect(username('u1', Date.parse('2026-12-03T23:59:59Z'))).toBe(morning);
+    expect(username('u1', Date.parse('2026-12-04T00:00:01Z'))).not.toBe(morning);
+    expect(username('u2', Date.parse('2026-12-03T00:00:01Z'))).not.toBe(morning);
+  });
+
+  it('live 12 to 36 hours', () => {
+    const first = Date.parse('2026-12-03T00:00:00Z');
+    const last = Date.parse('2026-12-03T23:59:59Z');
+    expect(turnExpiry(first) * 1000 - first).toBe(36 * 3600 * 1000);
+    expect(turnExpiry(last) * 1000 - last).toBeGreaterThanOrEqual(12 * 3600 * 1000);
+  });
+
   it('are the documented HMAC-SHA256 of the id and the UTC day', () => {
     const expected = createHmac('sha256', 'user-key')
       .update('u1:2026-12-03')
@@ -45,9 +59,9 @@ describe('TURN usernames', () => {
     expect(turnUserTag('user-key', 'u1', DAY)).toBe(expected);
   });
 
-  it('keep a 12 hour life and a credential coturn can check', () => {
+  it('carry a credential coturn can check', () => {
     const [server] = iceServersFor(config, 'u1', DAY);
-    expect(server?.username?.split(':')[0]).toBe(String(Math.floor(DAY / 1000) + 43_200));
+    expect(server?.username?.split(':')[0]).toBe(String(turnExpiry(DAY)));
     expect(server?.credential).toBe(
       createHmac('sha1', 's3cret')
         .update(server?.username ?? '')
