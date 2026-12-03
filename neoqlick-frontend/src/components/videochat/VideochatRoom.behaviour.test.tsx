@@ -1714,3 +1714,193 @@ describe('what the room shows when something ends or is being saved', () => {
     expect(room.querySelector('button')?.textContent).toBe('retryBlock');
   });
 });
+
+describe('ICE recovery: only the initiator restarts', () => {
+  type FakePc = {
+    connectionState: string;
+    signalingState: string;
+    onconnectionstatechange: (() => void) | null;
+    restarts: number;
+    offers: number;
+  };
+  let pcs: FakePc[];
+  const partner = {
+    nickname: null,
+    gender: null,
+    country: null,
+    language: null,
+    interests: [],
+    verified: false,
+  };
+  const says = async (message: object) =>
+    act(async () => FakeSocket.instances[0]!.serverSays(message));
+  const sentOffers = () =>
+    FakeSocket.instances[0]!.sent.map(
+      (line) => JSON.parse(line) as { type: string; data?: { sdp?: { type: string } } },
+    ).filter((message) => message.type === 'signal' && message.data?.sdp?.type === 'offer');
+  const nextsSent = () =>
+    FakeSocket.instances[0]!.sent.filter(
+      (line) => (JSON.parse(line) as { type: string }).type === 'next',
+    ).length;
+  const fail = async (state: string) => {
+    const pc = pcs[0]!;
+    await act(async () => {
+      pc.connectionState = state;
+      pc.onconnectionstatechange?.();
+    });
+  };
+  const advance = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  beforeEach(() => {
+    pcs = [];
+    vi.stubGlobal(
+      'RTCPeerConnection',
+      class {
+        connectionState = 'new';
+        signalingState = 'stable';
+        onconnectionstatechange: (() => void) | null = null;
+        restarts = 0;
+        offers = 0;
+        constructor() {
+          pcs.push(this);
+        }
+        addTrack() {}
+        close() {}
+        async getStats() {
+          return [];
+        }
+        restartIce() {
+          this.restarts += 1;
+        }
+        async createOffer() {
+          this.offers += 1;
+          return { sdp: 'offer' };
+        }
+        async setLocalDescription() {}
+        async setRemoteDescription() {}
+        async addIceCandidate() {}
+        get localDescription() {
+          return { sdp: 'offer' };
+        }
+      },
+    );
+  });
+
+  const callAs = async (initiator: boolean) => {
+    await startRoom();
+    await says({ type: 'ready' });
+    await says({ type: 'matched', initiator, partner });
+  };
+
+  it('the initiator restarts ICE once when the connection fails', async () => {
+    await callAs(true);
+    const before = sentOffers().length;
+    await fail('failed');
+    expect(pcs[0]!.restarts).toBe(1);
+    expect(sentOffers().length).toBe(before + 1);
+  });
+
+  it('the non-initiator neither restarts nor sends an offer: it waits, then moves on', async () => {
+    await callAs(false);
+    await fail('failed');
+    await advance(0);
+    expect(pcs[0]!.restarts).toBe(0);
+    expect(pcs[0]!.offers).toBe(0);
+    expect(sentOffers()).toHaveLength(0);
+    // The initiator's restart offer did not reach it: after the same window it looks again.
+    const before = nextsSent();
+    await advance(8_000);
+    expect(nextsSent()).toBe(before + 1);
+    expect(text()).toContain('callFailed');
+  });
+
+  it('the non-initiator that is only disconnected does not restart either', async () => {
+    await callAs(false);
+    await fail('disconnected');
+    await advance(5_500);
+    expect(pcs[0]!.restarts).toBe(0);
+    expect(sentOffers()).toHaveLength(0);
+  });
+
+  it('a connection that comes back while the non-initiator waits cancels the give-up', async () => {
+    await callAs(false);
+    await fail('failed');
+    await advance(4_000);
+    await fail('connected');
+    const before = nextsSent();
+    await advance(20_000);
+    expect(nextsSent()).toBe(before);
+  });
+});
+
+describe('picking a camera or microphone', () => {
+  const busy = () => Object.assign(new Error('busy'), { name: 'NotReadableError' });
+  const pick = async (id: string, value: string) => {
+    const select = host.querySelector<HTMLSelectElement>(id)!;
+    await act(async () => {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  };
+  const gum = () => navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    (navigator.mediaDevices.enumerateDevices as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { kind: 'videoinput', deviceId: 'cam1' },
+      { kind: 'videoinput', deviceId: 'cam2' },
+      { kind: 'audioinput', deviceId: 'mic1' },
+      { kind: 'audioinput', deviceId: 'mic2' },
+    ]);
+  });
+
+  it('a camera that is busy while the old one runs: the old one is stopped and the pick is retried', async () => {
+    await startRoom();
+    const calls = gum().mock.calls.length;
+    const fresh = makeStream();
+    gum().mockRejectedValueOnce(busy());
+    gum().mockImplementationOnce(async () => fresh.stream);
+    await pick('#videochat-live-camera', 'cam2');
+    // The old camera is freed BEFORE the second attempt, not just dropped afterwards.
+    expect(streams[0]!.tracks[0]!.stop.mock.invocationCallOrder[0]).toBeLessThan(
+      gum().mock.invocationCallOrder[calls + 1]!,
+    );
+    expect(gum().mock.calls.length).toBe(calls + 2);
+    expect(gum().mock.calls[calls + 1]![0]).toEqual({
+      video: { deviceId: { exact: 'cam2' } },
+      audio: false,
+    });
+    expect(text()).not.toContain('deviceSwitchFailed');
+  });
+
+  it('when the pick cannot start, the previous device is reopened and a notice shows', async () => {
+    await startRoom();
+    const calls = gum().mock.calls.length;
+    gum().mockRejectedValueOnce(busy());
+    gum().mockRejectedValueOnce(busy());
+    await pick('#videochat-live-camera', 'cam2');
+    expect(gum().mock.calls.length).toBe(calls + 3);
+    expect(text()).toContain('deviceSwitchFailed');
+  });
+
+  it('a microphone pick gets the same retry', async () => {
+    await startRoom();
+    const calls = gum().mock.calls.length;
+    gum().mockRejectedValueOnce(busy());
+    await pick('#videochat-live-mic', 'mic2');
+    expect(streams[0]!.tracks[1]!.stop.mock.invocationCallOrder[0]).toBeLessThan(
+      gum().mock.invocationCallOrder[calls + 1]!,
+    );
+    expect(gum().mock.calls.length).toBe(calls + 2);
+  });
+
+  it('a refusal that is not "busy" keeps the running device and says so', async () => {
+    await startRoom();
+    gum().mockRejectedValueOnce(Object.assign(new Error('no'), { name: 'NotAllowedError' }));
+    await pick('#videochat-live-camera', 'cam2');
+    expect(streams[0]!.tracks[0]!.stop).not.toHaveBeenCalled();
+    expect(text()).toContain('deviceSwitchFailed');
+  });
+});
