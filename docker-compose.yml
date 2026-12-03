@@ -104,7 +104,8 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    # These win over neoqlick-frontend/.env.local, which only matters when running on the host.
+    # These win over neoqlick-frontend/.env.local; `next dev` still reads that file (bind-mounted)
+    # for every other variable, such as ACCOUNT_SSO or TURNSTILE_SITE_KEY.
     environment:
       API_URL: http://api:4000/v1
       SITE_URL: http://neoqlick.localhost:${WEB_PORT:-3000}
@@ -128,8 +129,11 @@ services:
     volumes:
       - ./neoqlick-frontend:/app
       - web-node-modules:/app/node_modules
+      # Its own build cache: a `next dev` on the host writes .next with other absolute paths.
+      - web-next:/app/.next
 
 volumes:
   db-data:
   api-node-modules:
   web-node-modules:
+  web-next:
