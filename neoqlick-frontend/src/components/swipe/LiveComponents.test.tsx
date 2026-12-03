@@ -149,7 +149,7 @@ describe('Swipe Live components', () => {
     expect(LIVE_CAMERA).toEqual({
       width: { ideal: 360 },
       height: { ideal: 640 },
-      frameRate: { ideal: 15, max: 15 },
+      frameRate: { ideal: 15 },
     });
     expect(LIVE_MAX_VIDEO_BITRATE).toBe(350_000);
   });

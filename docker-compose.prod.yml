@@ -219,7 +219,7 @@ services:
       # allocations), so TURN cannot open a TCP connection to this server's own services.
       - --allowed-peer-ip=${SITES_SERVER_IP}
       - --no-tcp-relay
-      # Per credential: a Live host's one credential serves every viewer peer (20 viewers, an
+      # Per credential: a Live host's one credential serves every viewer peer (up to 8 viewers now, an
       # allocation per TURN URL each), so 12 stopped the 7th viewer.
       - --user-quota=60
       - --total-quota=1200

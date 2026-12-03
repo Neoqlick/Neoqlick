@@ -481,7 +481,7 @@ describe('Swipe Live real-time signaling and playback', () => {
   it('opens the camera at 360p portrait and 15 fps', async () => {
     await hostWithViewers([]);
     expect(gum.mock.calls[0]![0]).toMatchObject({
-      video: { width: { ideal: 360 }, height: { ideal: 640 }, frameRate: { ideal: 15, max: 15 } },
+      video: { width: { ideal: 360 }, height: { ideal: 640 }, frameRate: { ideal: 15 } },
       audio: true,
     });
   });

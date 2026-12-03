@@ -13,7 +13,8 @@ export const LIVE_MAX_FRAMERATE = 15;
 export const LIVE_CAMERA = {
   width: { ideal: 360 },
   height: { ideal: 640 },
-  frameRate: { ideal: LIVE_MAX_FRAMERATE, max: LIVE_MAX_FRAMERATE },
+  // A hint, not a limit: a camera that only offers 30 fps must still open (the sender caps the encode).
+  frameRate: { ideal: LIVE_MAX_FRAMERATE },
 } as const;
 export const LIVE_RECONNECT_MAX = 2;
 export const LIVE_RECONNECT_BASE_MS = 1_200;
