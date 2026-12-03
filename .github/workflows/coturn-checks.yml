@@ -92,6 +92,14 @@ jobs:
             echo "::error::the certificate check passed for a folder coturn's uid can't read"
             exit 1
           fi
+          # A folder coturn can enter but a key only root can read (a copy by hand) fails as well.
+          sudo cp -a "$RUNNER_TEMP/turn-certs" "$RUNNER_TEMP/turn-certs-key"
+          sudo chown root:root "$RUNNER_TEMP/turn-certs-key/privkey.pem"
+          sudo chmod 0600 "$RUNNER_TEMP/turn-certs-key/privkey.pem"
+          if sh deploy/check-turn-certs.sh "$RUNNER_TEMP/turn-certs-key"; then
+            echo "::error::the certificate check passed for a key coturn's uid can't read"
+            exit 1
+          fi
 
       - name: Start coturn with the shared configuration
         run: |

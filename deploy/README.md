@@ -291,7 +291,8 @@ against a folder with the production owner and modes.
 A certificate for `turn.neoqlick.com` that already exists and isn't due for renewal is kept by certbot as it
 is, and the `--deploy-hook` of the new command may not be stored in its renewal file. `--install` notices
 (`renew_hook` missing) and renews it once with `--force-renewal`, one more issuance, so the hook is written;
-nothing else is needed. If you ever have to do it by hand, only through the script: `sudo
+nothing else is needed. Each `--remove --purge` followed by `--install` costs one issuance, and Let's
+Encrypt allows 5 duplicate certificates per week: don't repeat it in a loop. If you ever have to do it by hand, only through the script: `sudo
 /usr/local/sbin/neoqlick-turn-cert --install` again (the check at its end fails loudly if the hook is
 still missing). A site entry `sites-enabled/turn.neoqlick.com.conf` that is a link to somewhere else makes
 `--install` stop: it is not this script's to replace.
@@ -321,13 +322,13 @@ Changing the script later means installing the new reviewed copy the same way.
 
 ### Release order for TURNS (5349, `secure-stun`, the new `TURN_URLS`)
 
-The order, stated once: **certificate, then `TURN_URLS`, then merge.** The `stun:` entry must be gone before
-the merge turns on `secure-stun` (it refuses anonymous bindings), and a `turns:` entry before the merge only
-points at a port nobody listens on yet: the connection is refused at once and ICE uses the `turn:` UDP entry,
-which is kept (Videochat is relayed-only and never needs STUN). So changing `TURN_URLS` first leaves no moment
-with a broken list: before the merge it is `turn:` (works) plus `turns:` (refused, harmless), after it both
-work. The other order (merge first) would hand out `stun:` for a while to a server that refuses it. The main
-session does it all (`ssh neoqlick`, as `easyfeliu`).
+The order, stated once: **certificate, then a transitional `TURN_URLS`, then merge, then the final
+`TURN_URLS`.** Before the merge a `turns:` entry only points at a port nobody listens on yet: that connection is
+refused at once and ICE uses the other entries. The transitional list keeps `turn:` over TCP 3479 next to the
+new `turns:`, so people on networks that block UDP keep a relay path until 5349 really answers; once it does,
+the TCP entry goes. No moment hands out a list without a working path for them. (`stun:` entries never reach
+browsers: the API drops them, so `secure-stun` changes nothing for clients.) The main session does it all
+(`ssh neoqlick`, as `easyfeliu`).
 
 1. **Read-only checks.** Nothing else listens on 5349 or 5351: `ss -ltnH 'sport = :5349 or sport = :5351'`
    prints nothing. `getent hosts turn.neoqlick.com` is the server's IPv4 (and has no AAAA, or one that is this server's).
@@ -335,13 +336,13 @@ session does it all (`ssh neoqlick`, as `easyfeliu`).
    allow TCP 5349 there too. (`setup-server.sh` does this for a new server.)
 3. **Install the certificate script** and run it: the three commands above (fetch and verify, `--dry-run`,
    for real). coturn still runs the old configuration (`no-tls`), so nothing changes for calls yet.
-4. **Change `TURN_URLS`** (no `stun:` entry, `turns:` added, the `turn:` UDP entry kept; `.env` is nqadmin's) and
-   recreate the API:
+4. **Transitional `TURN_URLS`** (no `stun:` entry; the `turn:` UDP and TCP entries kept; `turns:` added;
+   `.env` is nqadmin's) and recreate the API:
 
    ```bash
    sudo -u nqadmin sh -c 'cd /srv/neoqlick && cp -p .env .env.bak-turns &&
      grep -v "^TURN_URLS=" .env.bak-turns > .env.new &&
-     printf "TURN_URLS=%s\n" "turn:turn.neoqlick.com:3479?transport=udp,turns:turn.neoqlick.com:5349?transport=tcp" >> .env.new &&
+     printf "TURN_URLS=%s\n" "turn:turn.neoqlick.com:3479?transport=udp,turn:turn.neoqlick.com:3479?transport=tcp,turns:turn.neoqlick.com:5349?transport=tcp" >> .env.new &&
      chmod 600 .env.new && mv .env.new .env && grep "^TURN_URLS=" .env'
    sudo -u nqadmin sh -c 'cd /srv/neoqlick && docker compose -p neoqlick-prod -f docker-compose.prod.yml up -d --no-deps api'
    ```
@@ -359,6 +360,8 @@ session does it all (`ssh neoqlick`, as `easyfeliu`).
    - `docker run --rm --network host --entrypoint turnutils_stunclient coturn/coturn:4.19.2-alpine -p 3479 <SITES_SERVER_IP>`
      answers `error 401` (an anonymous binding is refused);
    - `sudo certbot renew --cert-name turn.neoqlick.com --dry-run` succeeds.
+7. **Final `TURN_URLS`**, once step 6 passes: the same commands as step 4 with
+   `turn:turn.neoqlick.com:3479?transport=udp,turns:turn.neoqlick.com:5349?transport=tcp` (the TCP 3479 entry goes; TURNS covers networks without UDP).
 
 Rollback: to turn TLS off, revert the pull request (coturn is recreated with the old file; the `turns:` URL
 then fails over to UDP, harmless) and, when `stun:` is wanted back, restore `.env`
