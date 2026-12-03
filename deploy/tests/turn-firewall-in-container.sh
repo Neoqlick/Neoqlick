@@ -134,6 +134,16 @@ check "root is unaffected (DNAT'd port)" reaches 0 "$IP" 9999 c1 9998
 check "uid 1000 is unaffected (host service)" reaches 1000 "$IP" 7900
 check "uid 1000 is unaffected (DNAT'd port)" reaches 1000 "$IP" 9999 c1 9998
 
+# TCP to the own address (ssh, a database): the DROP has no protocol, so it covers TCP too.
+python3 -c 'import socket,sys; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind((sys.argv[1], 2222)); s.listen(8)
+while True: s.accept()[0].close()' "$IP" &
+TCP_PID=$!
+sleep 0.5
+tcp_reaches() { as_uid "$1" python3 -c 'import socket,sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), timeout=2).close()' "$2" "$3"; }
+check "uid 62500 can NOT open TCP to the own address" not tcp_reaches 62500 "$IP" 2222
+check "uid 1000 still opens TCP to the own address" tcp_reaches 1000 "$IP" 2222
+kill "$TCP_PID" 2>/dev/null || true
+
 # coturn's own traffic to a client: an inbound request, answered by uid 62500 from the server's address.
 rm -f /tmp/reply-got /tmp/reply-seen
 as_uid 62500 python3 /tmp/udp.py recv "$IP" 3479 /tmp/reply-seen reply &
@@ -159,6 +169,10 @@ check "the sysctl file is gone" not test -e /etc/sysctl.d/60-neoqlick-coturn.con
 check "uid 62500 reaches the host service again" reaches 62500 "$IP" 7900
 
 echo "--- bad input"
+sysctl -qw net.ipv4.ip_local_reserved_ports=22,8080,50500
+check "a reservation that touches the relay range is refused" not "$SCRIPT" --server-ip "$IP"
+check "the refusal changed nothing" test "$(sysctl -n net.ipv4.ip_local_reserved_ports)" = "22,8080,50500"
+sysctl -qw net.ipv4.ip_local_reserved_ports=22,8080
 check "a foreign address is refused" not "$SCRIPT" --server-ip 203.0.113.9
 check "no address is refused" not "$SCRIPT"
 check "before.rules unchanged after refusals" cmp /etc/ufw/before.rules /tmp/before.rules.original
