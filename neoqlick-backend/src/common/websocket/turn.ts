@@ -58,6 +58,8 @@ export interface IceConfig {
   iceTransportPolicy: 'relay' | 'all';
   /** When the credentials stop working (ms since the epoch). */
   expiresAt: number;
+  /** The server's clock when this was made (ms): `expiresAt - now` is the time left. */
+  now: number;
 }
 
 /**
@@ -74,8 +76,18 @@ export function relayIceConfig(
   const servers = iceServersFor(turnConfig, who, now);
   const relays = servers.filter((server) => server.credential !== undefined);
   if (relays.length > 0) {
-    return { iceServers: relays, iceTransportPolicy: 'relay', expiresAt: turnExpiry(now) * 1000 };
+    return {
+      iceServers: relays,
+      iceTransportPolicy: 'relay',
+      expiresAt: turnExpiry(now) * 1000,
+      now,
+    };
   }
   if (production) return undefined;
-  return { iceServers: servers, iceTransportPolicy: 'all', expiresAt: turnExpiry(now) * 1000 };
+  return {
+    iceServers: servers,
+    iceTransportPolicy: 'all',
+    expiresAt: turnExpiry(now) * 1000,
+    now,
+  };
 }

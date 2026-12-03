@@ -9,7 +9,7 @@ vi.mock('next-intl', () => ({
 }));
 
 import type { IceConfig } from '@/lib/relay-media';
-import { GroupCall } from './GroupCall';
+import { GroupCall, type GroupEvent } from './GroupCall';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -63,7 +63,12 @@ let host: HTMLDivElement;
 let pcs: FakePc[];
 let local: ReturnType<typeof makeStream>;
 let reopened: ReturnType<typeof makeStream>[];
+let events: ((event: GroupEvent) => void) | undefined;
+/** Every value a video element was given as `srcObject`, in order. */
+let srcSets: unknown[];
 const send = vi.fn<(message: object) => boolean>();
+const signal = (from: string, data: object) =>
+  act(async () => events?.({ type: 'group-signal', from, data } as GroupEvent));
 const text = () => host.textContent ?? '';
 const advance = (ms: number) =>
   act(async () => {
@@ -85,7 +90,10 @@ async function open(ice: IceConfig) {
         group={{ groupId: 'g', self: 's', members: [{ memberId: 'm1', profile }] }}
         send={send}
         onPress={() => true}
-        subscribe={() => () => undefined}
+        subscribe={(handler) => {
+          events = handler;
+          return () => undefined;
+        }}
         stream={local as unknown as MediaStream}
         ice={() => ice}
         translation={noTranslation}
@@ -163,14 +171,28 @@ beforeEach(() => {
         return { sdp: 'offer' };
       }
       async setLocalDescription() {}
+      async setRemoteDescription() {
+        this.remote = true;
+      }
+      async createAnswer() {
+        return { sdp: 'answer' };
+      }
+      async addIceCandidate() {}
+      remote = false;
+      get remoteDescription() {
+        return this.remote ? { sdp: 'remote' } : null;
+      }
     },
   );
+  srcSets = [];
+  events = undefined;
   Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {
     configurable: true,
     get() {
       return (this as { _src?: unknown })._src ?? null;
     },
     set(value) {
+      srcSets.push(value);
       (this as { _src?: unknown })._src = value;
     },
   });
@@ -217,7 +239,68 @@ describe('a group call is relayed and capped', () => {
   });
 });
 
+describe('credentials that expire on either side of a link', () => {
+  const asked = { type: 'group-signal', to: 'm2', data: { iceRestartRequest: true } };
+  const offerFromM2 = { sdp: { type: 'offer', sdp: 'o' } };
+
+  it('the member who did not make the offer asks the other to restart ICE', async () => {
+    await open({ ...RELAY, expiresAt: Date.now() + 40 * 60_000 });
+    await signal('m2', offerFromM2);
+    const link = pcs[1]!;
+    await advance(11 * 60_000);
+    expect(link.configurations).toHaveLength(1);
+    expect(link.offers).not.toContainEqual({ iceRestart: true });
+    expect(send).toHaveBeenCalledWith(asked);
+    // The link of the offer it made asks nobody.
+    expect(send).not.toHaveBeenCalledWith({ ...asked, to: 'm1' });
+  });
+
+  it('the initiator of a link restarts ICE over the newest credentials when asked', async () => {
+    await open(RELAY);
+    expect(pcs[0]!.offers).not.toContainEqual({ iceRestart: true });
+    await signal('m1', { iceRestartRequest: true });
+    expect(pcs[0]!.configurations).toHaveLength(1);
+    expect(pcs[0]!.offers).toContainEqual({ iceRestart: true });
+  });
+
+  it('a member who did not make the offer ignores the request', async () => {
+    await open(RELAY);
+    await signal('m2', offerFromM2);
+    await signal('m2', { iceRestartRequest: true });
+    expect(pcs[1]!.configurations).toHaveLength(0);
+    expect(pcs[1]!.offers).toEqual([]);
+  });
+
+  it('a request from nobody in the group does nothing', async () => {
+    await open(RELAY);
+    await signal('stranger', { iceRestartRequest: true });
+    expect(pcs).toHaveLength(1);
+    expect(pcs[0]!.offers).not.toContainEqual({ iceRestart: true });
+  });
+});
+
+describe('the caps after the answer', () => {
+  it('are applied again, because Firefox has no encodings before it', async () => {
+    await open(RELAY);
+    pcs[0]!.senders[0]!.params = { encodings: [] };
+    await signal('m1', { sdp: { type: 'answer', sdp: 'a' } });
+    expect(pcs[0]!.senders[0]!.params.encodings[0]).toMatchObject({
+      maxBitrate: 300_000,
+      maxFramerate: 15,
+    });
+  });
+});
+
 describe('local and remote tracks in a group', () => {
+  it('puts the stream on the self view again after the camera is reopened', async () => {
+    await open(RELAY);
+    srcSets = [];
+    await act(async () => local.tracks[0]!.end());
+    const nullAt = srcSets.indexOf(null);
+    expect(nullAt).toBeGreaterThanOrEqual(0);
+    expect(srcSets[nullAt + 1]).toBe(local);
+  });
+
   it('a local track that ends is reopened and swapped into every link', async () => {
     await open(RELAY);
     const dead = local.tracks[0]!;

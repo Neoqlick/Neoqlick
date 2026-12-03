@@ -30,6 +30,9 @@ export function useLocalMediaRecovery(options: {
   enabled: (kind: Kind) => boolean;
   /** The recovered track is already in the stream and the senders. */
   onRecovered?: (kind: Kind, track: MediaStreamTrack) => void;
+  /** True while the room itself is swapping a device (it stops the old track before the new one). */
+  hold?: () => boolean;
+  /** Only one hook owns recovery at a time: the one whose screen is up. */
   active: boolean;
 }): { lost: Kind | null; retry: () => void } {
   const { active } = options;
@@ -39,11 +42,11 @@ export function useLocalMediaRecovery(options: {
   });
   const [lost, setLost] = useState<Kind | null>(null);
   const busy = useRef<Set<Kind>>(new Set());
-  const watched = useRef(new WeakSet<MediaStreamTrack>());
 
   const recover = useCallback(async (kind: Kind) => {
     if (busy.current.has(kind)) return;
     const current = latest.current;
+    if (!current.active || current.hold?.()) return;
     const stream = current.stream();
     const dead = stream?.getTracks().find((t) => t.kind === kind && t.readyState === 'ended');
     if (!stream || !dead) {
@@ -53,7 +56,7 @@ export function useLocalMediaRecovery(options: {
     busy.current.add(kind);
     try {
       const track = await reacquireTrack(kind, dead.getSettings?.().deviceId);
-      if (current.stream() !== stream) {
+      if (latest.current.stream() !== stream || !latest.current.active) {
         track?.stop();
         return;
       }
@@ -66,6 +69,7 @@ export function useLocalMediaRecovery(options: {
         if (sender.track?.kind === kind) await sender.replaceTrack(track).catch(() => undefined);
       }
       stream.removeTrack(dead);
+      dead.stop();
       stream.addTrack(track);
       setLost((now) => (now === kind ? null : now));
       latest.current.onRecovered?.(kind, track);
@@ -77,11 +81,15 @@ export function useLocalMediaRecovery(options: {
   // Listens to every live track of the stream (it changes when the person switches devices).
   useEffect(() => {
     if (!active) return;
+    const listeners = new Map<MediaStreamTrack, () => void>();
     const scan = () => {
       for (const track of latest.current.stream()?.getTracks() ?? []) {
-        if (watched.current.has(track)) continue;
-        watched.current.add(track);
-        track.addEventListener('ended', () => void recover(track.kind as Kind));
+        if (listeners.has(track)) continue;
+        const onEnded = () => {
+          if (latest.current.active) void recover(track.kind as Kind);
+        };
+        track.addEventListener('ended', onEnded);
+        listeners.set(track, () => track.removeEventListener('ended', onEnded));
       }
     };
     scan();
@@ -96,6 +104,10 @@ export function useLocalMediaRecovery(options: {
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
       clearInterval(timer);
+      for (const remove of listeners.values()) remove();
+      listeners.clear();
+      // Gone inactive: the other hook owns the recovery now, and a stale alert must not return.
+      setLost(null);
     };
   }, [active, recover]);
 
@@ -103,5 +115,5 @@ export function useLocalMediaRecovery(options: {
     for (const kind of ['video', 'audio'] as const) void recover(kind);
   }, [recover]);
 
-  return { lost, retry };
+  return { lost: active ? lost : null, retry };
 }

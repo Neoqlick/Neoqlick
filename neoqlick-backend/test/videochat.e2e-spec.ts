@@ -303,6 +303,8 @@ describe('Video chat (e2e)', () => {
     expect(relay.iceServers).toHaveLength(1);
     expect(JSON.stringify(relay.iceServers)).not.toContain('stun:');
     expect(relay.iceServers[0].credential).toBeTruthy();
+    expect(relay.expiresAt).toBeGreaterThan(relay.now);
+    expect(relay.now).toBeGreaterThan(Date.now() - 60_000);
     turn.mockRestore();
 
     const production = vi.spyOn(config, 'isProduction', 'get').mockReturnValue(true);
@@ -390,6 +392,10 @@ describe('Video chat (e2e)', () => {
     };
     ana.send({ type: 'signal', data: candidate });
     expect(await ben.next('signal')).toEqual({ type: 'signal', data: candidate });
+    // A request to restart ICE (credentials about to expire) passes like any negotiation.
+    const restart = { iceRestartRequest: true };
+    ben.send({ type: 'signal', data: restart });
+    expect(await ana.next('signal')).toEqual({ type: 'signal', data: restart });
 
     ana.send({ type: 'chat', text: '  Hola!  ' });
     expect(await ben.next('chat')).toEqual({ type: 'chat', text: 'Hola!' });

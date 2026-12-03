@@ -154,6 +154,10 @@ export interface VideochatTicket {
   expiresIn: number;
   iceServers: IceServer[];
   iceTransportPolicy: 'relay' | 'all';
+  /** When the TURN credentials stop working (ms since the epoch), on the server's clock. */
+  expiresAt: number;
+  /** The server's clock (ms): `expiresAt - now` is the time left, whatever the client's clock. */
+  now: number;
 }
 
 export interface TranscriptLine {
@@ -440,6 +444,8 @@ export class VideochatService {
       expiresIn: TICKET_TTL_MS / 1000,
       iceServers: ice.iceServers,
       iceTransportPolicy: ice.iceTransportPolicy,
+      expiresAt: ice.expiresAt,
+      now: ice.now,
     };
   }
 

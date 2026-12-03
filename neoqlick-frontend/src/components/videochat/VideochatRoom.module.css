@@ -251,6 +251,19 @@
   color: var(--danger);
 }
 
+.noticeLost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.noticeLost p {
+  margin: 0;
+  min-width: 0;
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;

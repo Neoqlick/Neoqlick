@@ -253,6 +253,11 @@ const candidateSchema = z.object({
 export const signalDataSchema = z.union([
   z.object({ sdp: sdpSchema }).strict(),
   z.object({ candidate: candidateSchema }).strict(),
+  /**
+   * "Restart ICE": sent by the side that is not the initiator when its TURN credentials are about
+   * to expire. Relayed as is; the one who made the offer answers it with an ICE restart.
+   */
+  z.object({ iceRestartRequest: z.literal(true) }).strict(),
 ]);
 export type SignalData = z.infer<typeof signalDataSchema>;
 
@@ -367,6 +372,8 @@ export type ServerMessage =
       iceServers: Array<{ urls: string[]; username?: string; credential?: string }>;
       iceTransportPolicy: 'relay' | 'all';
       expiresAt: number;
+      /** The server's clock: the client measures the time left against it, not against its own. */
+      now: number;
     }
   /** A new resume token (every 5 minutes while the call or group lasts). */
   | { type: 'resume-token'; token: string }

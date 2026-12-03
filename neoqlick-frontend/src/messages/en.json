@@ -728,6 +728,7 @@
       "connectionLost": "The connection was lost.",
       "retry": "Reconnect",
       "ticketError": "We couldn't connect to the video chat. Try again.",
+      "unavailable": "Video chat is not available right now.",
       "cameraDenied": "We don't have permission to use your camera or microphone. Allow it in your browser and try again.",
       "cameraMissing": "No camera or microphone was found on this device.",
       "unsupported": "Your browser doesn't support video calls. Try a recent Chrome, Firefox or Safari.",

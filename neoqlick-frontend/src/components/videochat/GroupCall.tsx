@@ -23,7 +23,10 @@ import styles from './GroupCall.module.css';
 export const GROUP_MAX = 4;
 
 type SignalData =
-  { sdp: { type: 'offer' | 'answer'; sdp: string } } | { candidate: RTCIceCandidateInit };
+  | { sdp: { type: 'offer' | 'answer'; sdp: string } }
+  | { candidate: RTCIceCandidateInit }
+  /** The member who did not make this link's offer asks the other to restart ICE. */
+  | { iceRestartRequest: true };
 
 export type GroupProfile = {
   nickname: string | null;
@@ -64,6 +67,8 @@ interface Link {
   initiator: boolean;
   /** Renews the credentials shortly before they expire. */
   renew?: ReturnType<typeof setTimeout>;
+  /** Puts the newest credentials into the link; the initiator restarts ICE, the other asks. */
+  renewNow?: () => void;
 }
 
 type Line = { id: number; from: string | 'me'; text: string; translated?: string };
@@ -152,6 +157,14 @@ export function GroupCall({
     stream: () => streamRef.current,
     senders: () => [...links.current.values()].flatMap((link) => link.pc.getSenders()),
     enabled: (kind) => (kind === 'video' ? camOnRef.current : micOnRef.current),
+    // Safari keeps showing the dead track until the element gets the stream again.
+    onRecovered: (kind) => {
+      const element = localVideo.current;
+      if (kind !== 'video' || !element?.srcObject) return;
+      const shown = element.srcObject;
+      element.srcObject = null;
+      element.srcObject = shown;
+    },
     active: stream !== null,
   });
 
@@ -200,17 +213,18 @@ export function GroupCall({
       // Still alive 30 minutes before the credentials expire: the newest ones go in and the
       // member who made this link's offer restarts ICE over them.
       const renewIn = msUntilIceRenewal(built.expiresAt, Date.now());
-      if (renewIn !== undefined) {
-        link.renew = setTimeout(() => {
-          if (links.current.get(id) !== link) return;
-          try {
-            pc.setConfiguration(rtcConfiguration(ice()));
-          } catch {
-            return;
-          }
-          if (initiator) restartLink(id, link);
-        }, renewIn);
-      }
+      link.renewNow = () => {
+        if (links.current.get(id) !== link) return;
+        try {
+          pc.setConfiguration(rtcConfiguration(ice()));
+        } catch {
+          return;
+        }
+        if (initiator) restartLink(id, link);
+        // Only the one who made the offer can restart ICE: the other member asks it to.
+        else send({ type: 'group-signal', to: id, data: { iceRestartRequest: true } });
+      };
+      if (renewIn !== undefined) link.renew = setTimeout(link.renewNow, renewIn);
       if (initiator && stream) {
         for (const track of stream.getTracks()) pc.addTrack(track, stream);
       }
@@ -235,6 +249,11 @@ export function GroupCall({
   const onSignal = useCallback(
     async (from: string, data: SignalData) => {
       let link = links.current.get(from);
+      if ('iceRestartRequest' in data) {
+        // The other member's credentials are about to expire: only the initiator restarts ICE.
+        if (link?.initiator) link.renewNow?.();
+        return;
+      }
       if ('sdp' in data) {
         if (data.sdp.type === 'offer') {
           const fresh = !link;
@@ -253,6 +272,8 @@ export function GroupCall({
           });
         } else if (link) {
           await link.pc.setRemoteDescription(data.sdp);
+          // Firefox reports no encodings before the answer: the caps go on again now.
+          void applySenderCaps(link.pc, GROUP_CAPS);
         }
         if (link) {
           const queued = link.pending;
@@ -444,7 +465,7 @@ export function GroupCall({
   return (
     <>
       {mediaLost ? (
-        <div className={room.noticeError} role="alert">
+        <div className={`${room.noticeError} ${room.noticeLost}`} role="alert">
           <p>{tr(mediaLost === 'video' ? 'trackLostVideo' : 'trackLostAudio')}</p>
           <button type="button" className={room.secondary} onClick={retryMedia}>
             {tr('trackRetry')}

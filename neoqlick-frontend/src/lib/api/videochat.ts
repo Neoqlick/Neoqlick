@@ -71,6 +71,10 @@ export type VideochatTicket = {
   expiresIn: number;
   iceServers: IceServer[];
   iceTransportPolicy?: 'relay' | 'all';
+  /** When the TURN credentials stop working (ms since the epoch, the server's clock). */
+  expiresAt?: number;
+  /** The server's clock (ms): `expiresAt - now` is the time left, whatever this device's clock. */
+  now?: number;
 };
 
 export const REPORT_REASONS = [
