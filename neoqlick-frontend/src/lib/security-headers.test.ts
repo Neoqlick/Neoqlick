@@ -60,15 +60,19 @@ describe('strictCsp', () => {
     }
   });
 
-  it('adds ExoClick only on the hosts with ads', () => {
+  it('lets only the hosts with ads frame ExoClick, and never run its code in the page', () => {
+    const ads = /magsrv|exoclick|exosrv|exdynsrv|realsrv/;
     for (const app of ['videochat', 'swipe']) {
       const policy = parse(strictCsp(context(app), NONCE));
-      for (const directive of ['script-src', 'connect-src', 'frame-src']) {
-        expect(policy[directive]).toEqual(expect.arrayContaining(EXOCLICK_HOSTS));
+      expect(policy['frame-src']).toEqual(expect.arrayContaining(EXOCLICK_HOSTS));
+      for (const directive of ['script-src', 'connect-src', 'img-src']) {
+        expect(policy[directive]!.join(' ')).not.toMatch(ads);
       }
-      expect(policy['img-src']).toContain('https:');
-      // Its click handlers are attributes; script elements still need the nonce.
-      expect(policy['script-src-attr']).toEqual(["'unsafe-inline'"]);
+      expect(policy['img-src']).not.toContain('https:');
+      expect(policy['script-src-attr']).toBeUndefined();
+      const previous = parse(previousCsp(context(app), NONCE));
+      expect(previous['script-src']!.join(' ')).not.toMatch(ads);
+      expect(previous['connect-src']!.join(' ')).not.toMatch(ads);
     }
     for (const app of [null, 'cruising', 'account', 'portal', 'admin']) {
       expect(strictCsp(context(app), NONCE)).not.toContain('exoclick');
@@ -170,12 +174,17 @@ describe('permissionsPolicy', () => {
         .map((entry) => entry.split('=')),
     );
 
-  it('lets only the calling and live apps use the camera, the microphone and screen sharing', () => {
+  it('turns screen sharing off on every host', () => {
+    for (const app of [null, ...WEBAPPS, 'account', 'portal', 'admin']) {
+      expect(policy(app)['display-capture']).toBe('()');
+    }
+  });
+
+  it('lets only the calling and live apps use the camera and the microphone', () => {
     for (const app of ['videochat', 'swipe']) {
       expect(policy(app)).toMatchObject({
         camera: '(self)',
         microphone: '(self)',
-        'display-capture': '(self)',
         geolocation: '()',
       });
     }
