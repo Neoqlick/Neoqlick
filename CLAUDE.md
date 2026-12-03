@@ -13,7 +13,7 @@ Neoqlick is its own product, split off in November 2026 from another product of 
 | `neoqlick-backend/` | NestJS 12 (ESM) + Prisma 7.10 + PostgreSQL 18 REST API under `/v1` (`api.neoqlick.com`), the video chat's WebSocket | Running; lint, typecheck, unit and e2e tests and build pass in CI |
 | `neoqlick-frontend/` | Next.js 16 + React 19 + next-intl: portal `neoqlick.com`, `account.`, `cruising.`, `swipe.`, `videochat.` and `admin.neoqlick.com` (hosts in architecture 4) | Running; lint, typecheck, unit tests and build pass in CI |
 | `docs/architecture.md` | Architecture and API contract | Source of truth |
-| `deploy/` + production compose | Production stack on the OVH VPS under `/srv/neoqlick` | Planned: no `deploy/` yet (architecture 13) |
+| `deploy/` + production compose | Production stack on the OVH VPS under `/srv/neoqlick` | Running: every merge to `main` deploys once CI passes (architecture 13) |
 | `.claude/` | The agent team and `/next-feature` | Ready |
 
 ## Non-negotiable rules
@@ -71,11 +71,10 @@ Run checks with `npm run lint`, `npm run format:check`, `npm run typecheck`, `np
 
 ## Next steps (in order)
 
-1. **Switch the hosts** (owner steps in `deploy/README.md`, section A): new secrets, firewall, merge, `deploy/switch-to-neoqlick.sh`, Umami, the administrator.
-2. **Start from scratch:** Neoqlick has no data to move (decision 28); the owner registers again.
-3. **Owner tasks outside the code:** the OVH mailbox `hello@neoqlick.com` with SPF, DKIM and DMARC; DNS `A` records for every host; Neoqlick's ExoClick zones (Swipe's IDs are empty); Turnstile hostnames; VAPID keys; the operator's legal variables.
-4. **Planned apps work** (not built, architecture 7): one inbox and notification centre, calls from a conversation, linked profiles.
-5. **The Neoqlick roadmap in Notion** has everything planned, starting with growth and Swipe's Flash, Ahora and Directos.
+1. **Start from scratch:** Neoqlick has no data to move (decision 28); the owner registers again.
+2. **Owner tasks outside the code:** the OVH mailbox `hello@neoqlick.com` with SPF, DKIM and DMARC; DNS `A` records for every host; Neoqlick's ExoClick zones (Swipe's IDs are empty); Turnstile hostnames; VAPID keys; the operator's legal variables. **Optional:** widen coturn's TURN relay range (now `49500-49740/udp`, 241 ports shared by Videochat and Swipe's Directos; about 120 Directos viewer connections at most) in the coturn configuration and the server firewall, then raise `LIVE_RELAY_VIEWER_BUDGET` (default 80). Architecture 6.2.1.17.
+3. **Planned apps work** (not built, architecture 7): one inbox and notification centre, calls from a conversation, linked profiles.
+4. **The Neoqlick roadmap in Notion** has everything planned, starting with growth. Swipe's Flash, Ahora (Now) and Directos (Live) are shipped and open to everyone; the admin switch is their only launch control (decision 42).
 
 ## Production
 
