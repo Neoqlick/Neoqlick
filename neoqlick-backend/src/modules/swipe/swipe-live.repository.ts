@@ -441,11 +441,19 @@ export class SwipeLiveRepository {
 
         let ending = false;
         if (input.mayEnd) {
+          // Only the rows the rule reads: this reporter's dismissed reports on any Live of this
+          // host, and every dismissed report on this Live. Both sets are small and complete.
           const dismissed = await tx.swipeReport.findMany({
-            where: { about: 'LIVE', reportedId: stream.hostId, status: 'DISMISSED' },
+            where: {
+              about: 'LIVE',
+              reportedId: stream.hostId,
+              status: 'DISMISSED',
+              OR: [
+                { reporterId: input.reporterId },
+                { liveSnapshot: { path: ['streamId'], equals: stream.id } },
+              ],
+            },
             select: { reporterId: true, reason: true, liveSnapshot: true },
-            orderBy: { createdAt: 'desc' },
-            take: 500,
           });
           const history = reportHistory(
             dismissed.map((row) => ({

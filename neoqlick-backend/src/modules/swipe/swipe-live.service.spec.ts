@@ -9,6 +9,7 @@ import type { SwipeLiveRepository } from './swipe-live.repository.js';
 import { SwipeLiveService, type LiveRoomHooks } from './swipe-live.service.js';
 import type { SwipeNoticesService } from './swipe-notices.service.js';
 import type { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
+import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 
 const HOST = 'host';
 const ID = 'stream-1';
@@ -298,5 +299,76 @@ describe('SwipeLiveService.reportStream attendance', () => {
     t.hooks.attendedBy.mockReturnValue(true);
     await t.service.reportStream('x', { liveId: ID, reason: 'OTHER', details: null });
     expect(t.repository.reportLiveStream.mock.calls.at(-1)![0]).toMatchObject({ mayEnd: false });
+  });
+});
+
+const VIEWER = 'viewer';
+
+function budgetSetup(budget: number) {
+  const t = setup();
+  const flash = {
+    authorState: vi.fn(async () => ({
+      exists: true,
+      active: true,
+      sharedSuspension: false,
+      verified: false,
+      profile: {
+        termsVersion: SWIPE_TERMS_VERSION,
+        suspendedAt: null,
+        suspendedUntil: null,
+        nickname: 'v',
+      },
+    })),
+  };
+  const repository = {
+    ...t.repository,
+    findActiveById: vi.fn(async () => ({ id: ID, hostId: HOST, audience: 'DECK' })),
+    hostAllowed: vi.fn(async () => true),
+    isBlockedBetween: vi.fn(async () => false),
+    isMatchBetween: vi.fn(async () => false),
+  };
+  const service = new SwipeLiveService(
+    repository as unknown as SwipeLiveRepository,
+    flash as unknown as SwipeFlashRepository,
+    {
+      isTest: true,
+      isProduction: false,
+      liveRelayViewerBudget: budget,
+      turn: { urls: [], secret: undefined },
+    } as unknown as AppConfigService,
+    { record: vi.fn(async () => undefined) } as unknown as SwipeSocialMetricsService,
+    { recordNotice: vi.fn(async () => undefined) } as unknown as SwipeNoticesService,
+    { record: vi.fn(async () => undefined) } as unknown as ActivityService,
+    {} as AdultSafetyService,
+    new AdultEvents(),
+  );
+  service.registerRoomHooks(t.hooks as LiveRoomHooks);
+  return { service, hooks: t.hooks };
+}
+
+describe('SwipeLiveService.issueTicket and the relay budget', () => {
+  const user = { id: VIEWER } as never;
+
+  it('does not count the caller twice when they are already watching another Live', async () => {
+    const t = budgetSetup(2);
+    // Two sockets on the server: the caller's (in another Live) and somebody else's.
+    t.hooks.viewerCount.mockReturnValue(2);
+    t.hooks.rooms.mockReturnValue([
+      { streamId: 'other-live', viewerUserIds: [VIEWER] },
+      { streamId: ID, viewerUserIds: ['someone'] },
+    ] as never);
+    await expect(t.service.issueTicket(user, ID)).resolves.toMatchObject({ role: 'viewer' });
+  });
+
+  it('refuses a newcomer when the others already fill the budget', async () => {
+    const t = budgetSetup(2);
+    t.hooks.viewerCount.mockReturnValue(2);
+    t.hooks.rooms.mockReturnValue([
+      { streamId: 'other-live', viewerUserIds: ['a'] },
+      { streamId: ID, viewerUserIds: ['b'] },
+    ] as never);
+    await expect(t.service.issueTicket(user, ID)).rejects.toMatchObject({
+      response: { code: 'LIVE_CAPACITY' },
+    });
   });
 });

@@ -82,7 +82,7 @@ function setup() {
   gateway.onApplicationBootstrap();
 
   const connect = async (
-    payload: Omit<LiveTicketPayload, 'expiresAt' | 'streamId' | 'verified'>,
+    payload: Omit<LiveTicketPayload, 'expiresAt' | 'streamId' | 'verified'> & { streamId?: string },
   ) => {
     const socket = new FakeSocket();
     (
@@ -93,7 +93,7 @@ function setup() {
     const ticket = `ticket-${tickets.size}-xxxxxxxxxxxxxxxxxxxx`;
     tickets.set(ticket, {
       ...payload,
-      streamId: STREAM,
+      streamId: payload.streamId ?? STREAM,
       verified: false,
       expiresAt: Date.now() + 1e6,
     });
@@ -102,10 +102,10 @@ function setup() {
     return socket;
   };
   const host = () => connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host' });
-  const viewer = (userId: string) =>
-    connect({ userId, hostId: HOST, role: 'viewer', nickname: userId });
+  const viewer = (userId: string, streamId = STREAM) =>
+    connect({ userId, hostId: HOST, role: 'viewer', nickname: userId, streamId });
 
-  return { gateway, live, hooks: () => hooks!, host, viewer, say };
+  return { gateway, live, hooks: () => hooks!, host, viewer, connect, say };
 }
 
 describe('SwipeLiveGateway', () => {
@@ -173,6 +173,32 @@ describe('SwipeLiveGateway', () => {
     expect([...(info?.attendees ?? [])].toSorted()).toEqual(['v1', 'v2']);
     expect(t.hooks().rooms()).toEqual([]);
     expect(t.hooks().forceEnd(STREAM, 'suspended')).toBeNull();
+  });
+
+  it('a person watches one Live at a time: joining another closes their socket in the first', async () => {
+    const t = setup();
+    const OTHER = '22222222-2222-4222-8222-222222222222';
+    const hostA = await t.host();
+    await t.connect({
+      userId: 'host-b',
+      hostId: 'host-b',
+      role: 'host',
+      nickname: 'b',
+      streamId: OTHER,
+    });
+    const first = await t.viewer('v1');
+    const stay = await t.viewer('v2');
+    expect(hostA.of('viewer-joined')).toHaveLength(2);
+
+    const second = await t.viewer('v1', OTHER);
+    expect(first.closedWith).toBe(4009);
+    expect(hostA.of('viewer-left')).toHaveLength(1);
+    expect(stay.readyState).toBe(OPEN);
+    expect(second.readyState).toBe(OPEN);
+    const rooms = t.hooks().rooms();
+    expect(rooms.find((room) => room.streamId === STREAM)?.viewerUserIds).toEqual(['v2']);
+    expect(rooms.find((room) => room.streamId === OTHER)?.viewerUserIds).toEqual(['v1']);
+    expect(t.hooks().viewerCount()).toBe(2);
   });
 
   it('tells a (re)connecting host who is already watching, with ready and a viewer-joined each', async () => {

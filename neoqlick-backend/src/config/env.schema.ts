@@ -133,7 +133,8 @@ export const envSchema = z.object({
   TURNSTILE_SECRET_KEY: optionalString,
   /**
    * Concurrent Live viewer connections across every Live. Live media is relay-only (TURN): each
-   * viewer uses two relay ports of coturn's range, shared with the video chat. Beyond it a viewer
+   * viewer connection holds about four relay ports of coturn's range (an allocation per TURN URL on
+   * each side), shared with the video chat. Beyond it a viewer
    * ticket answers 503 LIVE_CAPACITY.
    */
   LIVE_RELAY_VIEWER_BUDGET: z.coerce.number().int().min(1).default(40),
