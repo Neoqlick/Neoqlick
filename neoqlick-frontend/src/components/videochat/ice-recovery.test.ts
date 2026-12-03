@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   decideIceRecovery,
   ICE_DISCONNECTED_GRACE_MS,
-  ICE_NON_INITIATOR_DELAY_MS,
   ICE_RESTART_MAX,
+  ICE_RESTART_TIMEOUT_MS,
 } from './ice-recovery';
 
 describe('decideIceRecovery', () => {
@@ -14,14 +14,10 @@ describe('decideIceRecovery', () => {
     expect(decideIceRecovery('closed', 0, false)).toEqual({ kind: 'ignore' });
   });
 
-  it('tolerates disconnected briefly before scheduling an ICE restart', () => {
+  it('the initiator tolerates disconnected briefly before one ICE restart', () => {
     expect(decideIceRecovery('disconnected', 0, true)).toEqual({
       kind: 'restart',
       delayMs: ICE_DISCONNECTED_GRACE_MS,
-    });
-    expect(decideIceRecovery('disconnected', 0, false)).toEqual({
-      kind: 'restart',
-      delayMs: ICE_DISCONNECTED_GRACE_MS + ICE_NON_INITIATOR_DELAY_MS,
     });
     expect(decideIceRecovery('disconnected', ICE_RESTART_MAX, true)).toEqual({
       kind: 'wait',
@@ -29,13 +25,21 @@ describe('decideIceRecovery', () => {
     });
   });
 
-  it('restarts once on failed and gives up after the restart cap is reached', () => {
+  it('the initiator restarts once on failed and gives up after the cap', () => {
     expect(decideIceRecovery('failed', 0, true)).toEqual({ kind: 'restart', delayMs: 0 });
-    expect(decideIceRecovery('failed', 0, false)).toEqual({
-      kind: 'restart',
-      delayMs: ICE_NON_INITIATOR_DELAY_MS,
-    });
     expect(decideIceRecovery('failed', ICE_RESTART_MAX, true)).toEqual({ kind: 'give-up' });
-    expect(decideIceRecovery('failed', ICE_RESTART_MAX, false)).toEqual({ kind: 'give-up' });
+  });
+
+  it('the non-initiator never restarts: it waits for the initiator offer, then gives up', () => {
+    for (const used of [0, ICE_RESTART_MAX]) {
+      expect(decideIceRecovery('disconnected', used, false)).toEqual({
+        kind: 'wait',
+        delayMs: ICE_DISCONNECTED_GRACE_MS + ICE_RESTART_TIMEOUT_MS,
+      });
+      expect(decideIceRecovery('failed', used, false)).toEqual({
+        kind: 'wait',
+        delayMs: ICE_RESTART_TIMEOUT_MS,
+      });
+    }
   });
 });

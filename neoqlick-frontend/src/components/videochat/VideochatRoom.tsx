@@ -22,6 +22,7 @@ import { decideIceRecovery, ICE_RESTART_TIMEOUT_MS } from './ice-recovery';
 import { roomView, type RoomPhase } from './room-view';
 import { TranslatedText } from './TranslatedText';
 import { useChatTranslation } from './translate';
+import { switchTrack } from '@/lib/media-switch';
 import { isInterest } from '@/lib/videochat-interests';
 import { countryFlag, countryName, languageName } from '@/lib/videochat-options';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
@@ -141,6 +142,7 @@ type NoticeKey =
   | 'connectionLost'
   | 'reconnecting'
   | 'callFailed'
+  | 'deviceSwitchFailed'
   | 'ticketError'
   | 'cameraDenied'
   | 'cameraMissing'
@@ -1720,21 +1722,52 @@ export function VideochatRoom({
   };
 
   /** Switches camera or microphone by deviceId (during pre-call preview or live call). */
-  const selectDevice = async (kind: 'video' | 'audio', deviceId: string) => {
+  const selectDevice = async (
+    kind: 'video' | 'audio',
+    deviceId: string,
+    options: { reopen?: boolean } = {},
+  ) => {
     const current = stream.current;
-    if (!current || !deviceId || switching) return;
+    if (!current || (!deviceId && !options.reopen) || switching) return;
     setSwitching(true);
-    try {
+    const previousId = kind === 'video' ? selectedVideoId : selectedAudioId;
+    const heldTracks = () =>
+      kind === 'video' ? current.getVideoTracks() : current.getAudioTracks();
+    const open = async (id: string) => {
+      const constraint = id ? { deviceId: { exact: id } } : true;
       const fresh = await navigator.mediaDevices.getUserMedia(
         kind === 'video'
-          ? { video: { deviceId: { exact: deviceId } }, audio: false }
-          : { audio: { deviceId: { exact: deviceId } }, video: false },
+          ? { video: constraint, audio: false }
+          : { audio: constraint, video: false },
       );
-      const track = kind === 'video' ? fresh.getVideoTracks()[0] : fresh.getAudioTracks()[0];
-      if (!track || !mounted.current || stream.current !== current) {
+      const opened = kind === 'video' ? fresh.getVideoTracks()[0] : fresh.getAudioTracks()[0];
+      if (!opened) {
         for (const item of fresh.getTracks()) item.stop();
+        throw new Error('The device gave no track');
+      }
+      return opened;
+    };
+    try {
+      // Phones that open one device at a time cannot start the new one while the old runs.
+      const result = await switchTrack({
+        open: () => open(deviceId),
+        release: () => {
+          for (const old of heldTracks()) old.stop();
+        },
+        restore: () => open(previousId),
+      });
+      if (!mounted.current || stream.current !== current) {
+        result.track?.stop();
         return;
       }
+      if (!result.track) {
+        // The old device was stopped to free it and none came back: show it as off, so its button
+        // opens it again, instead of a dead camera or microphone shown as on.
+        if (result.released) setDeviceOn(kind, false);
+        setNotice({ key: 'deviceSwitchFailed', tone: 'error' });
+        return;
+      }
+      const track = result.track;
       track.enabled = kind === 'video' ? camOnRef.current : micOnRef.current;
       const sender = peer.current?.getSenders().find((item) => item.track?.kind === kind);
       await sender?.replaceTrack(track).catch(() => undefined);
@@ -1742,21 +1775,19 @@ export function VideochatRoom({
         track.stop();
         return;
       }
-      const oldTracks = kind === 'video' ? current.getVideoTracks() : current.getAudioTracks();
-      for (const old of oldTracks) {
+      for (const old of heldTracks()) {
         current.removeTrack(old);
         old.stop();
       }
       current.addTrack(track);
       if (kind === 'video') {
-        setSelectedVideoId(deviceId);
+        if (!result.restored) setSelectedVideoId(deviceId);
         if (localVideo.current) localVideo.current.srcObject = current;
         if (previewVideo.current) previewVideo.current.srcObject = current;
-      } else {
+      } else if (!result.restored) {
         setSelectedAudioId(deviceId);
       }
-    } catch {
-      // Selected device unavailable or disconnected: keep the current track running.
+      if (result.restored) setNotice({ key: 'deviceSwitchFailed', tone: 'error' });
     } finally {
       if (mounted.current) setSwitching(false);
     }
@@ -1887,18 +1918,41 @@ export function VideochatRoom({
     send({ type: 'join' });
   };
 
+  const setDeviceOn = (kind: 'video' | 'audio', enabled: boolean) => {
+    const tracks =
+      kind === 'video' ? stream.current?.getVideoTracks() : stream.current?.getAudioTracks();
+    for (const track of tracks ?? []) track.enabled = enabled;
+    if (kind === 'video') {
+      camOnRef.current = enabled;
+      setCamOn(enabled);
+    } else {
+      micOnRef.current = enabled;
+      setMicOn(enabled);
+    }
+  };
+
+  /** Turning a device on: if a failed switch left it stopped, open it again first. */
+  const turnDeviceOn = (kind: 'video' | 'audio') => {
+    const tracks =
+      kind === 'video' ? stream.current?.getVideoTracks() : stream.current?.getAudioTracks();
+    const held = tracks ?? [];
+    const dead = held.every((track) => track.readyState === 'ended');
+    setDeviceOn(kind, true);
+    if (dead) {
+      void selectDevice(kind, kind === 'video' ? selectedVideoId : selectedAudioId, {
+        reopen: true,
+      });
+    }
+  };
+
   const toggleMic = () => {
-    const enabled = !micOn;
-    for (const track of stream.current?.getAudioTracks() ?? []) track.enabled = enabled;
-    micOnRef.current = enabled;
-    setMicOn(enabled);
+    if (micOn) setDeviceOn('audio', false);
+    else turnDeviceOn('audio');
   };
 
   const toggleCam = () => {
-    const enabled = !camOn;
-    for (const track of stream.current?.getVideoTracks() ?? []) track.enabled = enabled;
-    camOnRef.current = enabled;
-    setCamOn(enabled);
+    if (camOn) setDeviceOn('video', false);
+    else turnDeviceOn('video');
   };
 
   const sendChat = (event: FormEvent) => {

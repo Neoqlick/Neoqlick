@@ -1,0 +1,126 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api/errors';
+
+const api = vi.hoisted(() => ({
+  startLiveStream: vi.fn(),
+  issueLiveTicket: vi.fn(),
+  endLiveStream: vi.fn(),
+  listLiveStreams: vi.fn(),
+  reportSwipe: vi.fn(),
+}));
+vi.mock('@/lib/api/swipe-social', () => api);
+vi.mock('@/lib/api/swipe', async (original) => ({
+  ...(await original<object>()),
+  reportSwipe: api.reportSwipe,
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next-intl/server', () => ({
+  getTranslations:
+    async ({ namespace }: { namespace: string }) =>
+    (key: string) =>
+      `${namespace}.${key}`,
+}));
+
+import { endLiveAction, liveTicketAction, reportLiveAction, startLiveAction } from './actions';
+
+const ID = '11111111-1111-4111-8111-111111111111';
+const good = { title: 'Hola', audience: 'DECK', consent: true, ackScreenshots: true };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('Live Server Actions never trust the shape of their input', () => {
+  it.each([null, undefined, 'x', 42, [], {}, { ...good, title: 5 }, { ...good, consent: 'yes' }])(
+    'startLiveAction(%j) answers invalid and calls nothing',
+    async (bad) => {
+      const result = await startLiveAction('en', bad);
+      expect(result).toMatchObject({ ok: false, error: 'invalid' });
+      expect(api.startLiveStream).not.toHaveBeenCalled();
+    },
+  );
+
+  it('startLiveAction with a good shape still starts', async () => {
+    api.startLiveStream.mockResolvedValue({ id: ID });
+    api.issueLiveTicket.mockResolvedValue({ ticket: 't' });
+    expect(await startLiveAction('en', good)).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    null,
+    undefined,
+    7,
+    { liveId: 5, reason: 'SPAM' },
+    { liveId: ID },
+    { liveId: ID, reason: 'SPAM', block: 'x' },
+  ])('reportLiveAction(%j) answers invalid and sends nothing', async (bad) => {
+    expect(await reportLiveAction('en', bad)).toEqual({ ok: false, error: 'invalid' });
+    expect(api.reportSwipe).not.toHaveBeenCalled();
+  });
+
+  it('reportLiveAction refuses an unknown reason or a bad id as invalid', async () => {
+    expect(await reportLiveAction('en', { liveId: ID, reason: 'NOPE' })).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+    expect(await reportLiveAction('en', { liveId: 'nope', reason: 'SPAM' })).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+  });
+
+  it('reportLiveAction passes a good report on and says "gone" when the API answers 404', async () => {
+    api.reportSwipe.mockResolvedValueOnce(undefined);
+    expect(await reportLiveAction('en', { liveId: ID, reason: 'SPAM', details: ' x ' })).toEqual({
+      ok: true,
+    });
+    expect(api.reportSwipe).toHaveBeenCalledWith(
+      expect.objectContaining({ liveId: ID, reason: 'SPAM', details: 'x' }),
+    );
+    api.reportSwipe.mockRejectedValueOnce(new ApiError(404));
+    expect(await reportLiveAction('en', { liveId: ID, reason: 'SPAM' })).toEqual({
+      ok: false,
+      gone: true,
+    });
+    api.reportSwipe.mockRejectedValueOnce(new ApiError(500));
+    expect(await reportLiveAction('en', { liveId: ID, reason: 'SPAM' })).toEqual({
+      ok: false,
+      gone: false,
+    });
+  });
+
+  it('liveTicketAction and endLiveAction never throw on a non-string id', async () => {
+    expect(await liveTicketAction(undefined)).toEqual({ ok: false, reason: 'gone' });
+    expect(await liveTicketAction({ id: ID })).toEqual({ ok: false, reason: 'gone' });
+    expect(await endLiveAction('en', 12)).toEqual({ ok: false, error: 'invalid' });
+    expect(api.issueLiveTicket).not.toHaveBeenCalled();
+    expect(api.endLiveStream).not.toHaveBeenCalled();
+  });
+});
+
+describe('Live ticket and start answers of the API', () => {
+  it('maps the 503 codes of a busy or unavailable Live', async () => {
+    api.issueLiveTicket.mockRejectedValueOnce(new ApiError(503, { code: 'LIVE_CAPACITY' }));
+    expect(await liveTicketAction(ID)).toEqual({ ok: false, reason: 'busy' });
+    api.issueLiveTicket.mockRejectedValueOnce(new ApiError(503, { code: 'LIVE_UNAVAILABLE' }));
+    expect(await liveTicketAction(ID)).toEqual({ ok: false, reason: 'unavailable' });
+    // The API being down is not "busy": the viewer retries.
+    api.issueLiveTicket.mockRejectedValueOnce(new ApiError(503));
+    expect(await liveTicketAction(ID)).toEqual({ ok: false, reason: 'error' });
+  });
+
+  it('keeps 404 as gone and 403 as removed', async () => {
+    api.issueLiveTicket.mockRejectedValueOnce(new ApiError(404));
+    expect(await liveTicketAction(ID)).toEqual({ ok: false, reason: 'gone' });
+    api.issueLiveTicket.mockRejectedValueOnce(new ApiError(403));
+    expect(await liveTicketAction(ID)).toEqual({ ok: false, reason: 'kicked' });
+  });
+
+  it('start says Live is unavailable on a 503', async () => {
+    api.startLiveStream.mockRejectedValueOnce(new ApiError(503, { code: 'LIVE_UNAVAILABLE' }));
+    expect(await startLiveAction('en', good)).toEqual({
+      ok: false,
+      message: 'Swipe.live.errors.unavailable',
+    });
+  });
+});

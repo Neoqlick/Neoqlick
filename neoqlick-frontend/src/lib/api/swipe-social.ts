@@ -782,6 +782,8 @@ export type LiveTicket = {
   expiresIn: number;
   role: 'host' | 'viewer';
   iceServers: LiveIceServer[];
+  /** Set by newer APIs: `relay` when Live media must go through TURN. Older ones omit it. */
+  iceTransportPolicy?: 'relay' | 'all';
 };
 
 export async function listLiveStreams(): Promise<LiveCard[]> {

@@ -793,7 +793,8 @@
       "groupInvite_gone": "The group no longer exists.",
       "groupInvite_blocked": "{name} can't be invited to this group.",
       "groupInvite_not-contact": "You can only invite your contacts.",
-      "stage": "Video call"
+      "stage": "Video call",
+      "deviceSwitchFailed": "Could not switch the device. Your previous one is kept when possible."
     },
     "rules": {
       "title": "Video chat rules",
@@ -2303,7 +2304,12 @@
         "reported": "Report sent. Thank you for letting the team know.",
         "ended": "This live broadcast has ended.",
         "kicked": "You were removed from this live broadcast.",
-        "full": "This live broadcast has reached its viewer limit."
+        "full": "This live broadcast has reached its viewer limit.",
+        "waitingHost": "Waiting for the host…",
+        "busy": "Live is busy, try again in a moment.",
+        "unavailable": "Live is not available right now.",
+        "retry": "Try again",
+        "reportGone": "This Live can no longer be reported from here."
       },
       "errors": {
         "noCamera": "Your browser does not support camera access.",
@@ -2316,7 +2322,16 @@
         "dailyLimit": "You have reached the daily limit of live broadcasts.",
         "contactBlocked": "Phone numbers, emails and links are not allowed in live comments.",
         "rateLimit": "You are commenting too fast. Wait a few seconds.",
-        "generic": "Something went wrong. Try again."
+        "generic": "Something went wrong. Try again.",
+        "unavailable": "Live is not available right now. Try again later.",
+        "flipFailed": "Could not switch the camera. Try again."
+      },
+      "reactions": {
+        "HEART": "Send a heart",
+        "FIRE": "Send fire",
+        "CLAP": "Send applause",
+        "WOW": "Send wow",
+        "LAUGH": "Send laughter"
       }
     }
   },

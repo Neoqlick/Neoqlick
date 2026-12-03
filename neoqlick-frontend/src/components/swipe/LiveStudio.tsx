@@ -4,16 +4,24 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { Link } from '@/i18n/navigation';
 import type { LiveTicketResult, StartLiveResult } from '@/app/[locale]/swipe/live/actions';
+import { reportBrowserError } from '@/components/layout/ErrorReporter';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
-import type { LiveCard, LiveIceServer } from '@/lib/api/swipe-social';
+import type { LiveCard, LiveTicket } from '@/lib/api/swipe-social';
+import { switchTrack } from '@/lib/media-switch';
 import {
   capVideoBitrate,
   isRecoverableLiveClose,
   LIVE_COMMENT_MAX,
+  LIVE_DISCONNECT_GRACE_MS,
+  LIVE_PEER_CONNECT_TIMEOUT_MS,
+  LIVE_PEER_FRESH_MS,
+  LIVE_PEER_REBUILD_MAX,
   LIVE_REACTION_EMOJI,
   LIVE_RECONNECT_BASE_MS,
   LIVE_RECONNECT_MAX,
   LIVE_TITLE_MAX,
+  liveRtcConfig,
+  shouldKeepLivePeer,
   swipeLiveWsUrl,
   type LiveReactionKind,
 } from '@/lib/swipe-live';
@@ -80,14 +88,51 @@ export function LiveStudio({
   const wsRef = useRef<WebSocket | null>(null);
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
-  const iceRef = useRef<LiveIceServer[]>([]);
+  const rtcConfigRef = useRef<RTCConfiguration>({});
+  const peerTimersRef = useRef<
+    Map<
+      string,
+      {
+        connect?: ReturnType<typeof setTimeout>;
+        grace?: ReturnType<typeof setTimeout>;
+        fresh?: ReturnType<typeof setTimeout>;
+      }
+    >
+  >(new Map());
+  const peerFreshRef = useRef<Set<string>>(new Set());
+  const peerRebuildsRef = useRef<Map<string, number>>(new Map());
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectAttemptsRef = useRef(0);
   const streamIdRef = useRef<string | null>(null);
   const camOffRef = useRef(false);
   const unmountedRef = useRef(false);
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   useScreenWakeLock(Boolean(stream && !ended));
+
+  function clearPeerTimers(viewerId: string) {
+    const timers = peerTimersRef.current.get(viewerId);
+    if (timers?.connect) clearTimeout(timers.connect);
+    if (timers?.grace) clearTimeout(timers.grace);
+    if (timers?.fresh) clearTimeout(timers.fresh);
+    peerFreshRef.current.delete(viewerId);
+    peerTimersRef.current.delete(viewerId);
+  }
+
+  /** Closes a viewer's peer without letting its handlers act on the way out. */
+  function dropPeer(viewerId: string) {
+    clearPeerTimers(viewerId);
+    pendingIceRef.current.delete(viewerId);
+    const pc = peersRef.current.get(viewerId);
+    peersRef.current.delete(viewerId);
+    if (!pc) return;
+    pc.onconnectionstatechange = null;
+    pc.onicecandidate = null;
+    pc.close();
+  }
 
   function stopMediaAndRoom() {
     streamIdRef.current = null;
@@ -95,8 +140,8 @@ export function LiveStudio({
       clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
     }
-    for (const pc of peersRef.current.values()) pc.close();
-    peersRef.current.clear();
+    for (const viewerId of peersRef.current.keys()) dropPeer(viewerId);
+    peerRebuildsRef.current.clear();
     pendingIceRef.current.clear();
     const ws = wsRef.current;
     wsRef.current = null;
@@ -107,18 +152,22 @@ export function LiveStudio({
     }
   }
 
-  // Acquire camera + mic preview on mount (once no existing stream blocks setup), and release on unmount.
+  // Release camera, peers and signaling socket only on real unmount (never on RSC/i18n re-renders).
   useEffect(() => {
     unmountedRef.current = false;
-    if (existing) {
-      return () => {
-        unmountedRef.current = true;
-      };
-    }
+    return () => {
+      unmountedRef.current = true;
+      stopMediaAndRoom();
+    };
+  }, []);
+
+  // Acquire camera + mic preview once no existing stream blocks setup.
+  useEffect(() => {
+    if (existing || mediaRef.current) return;
     const abort = new AbortController();
     async function initCamera() {
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        setError(t('errors.noCamera'));
+        setError(tRef.current('errors.noCamera'));
         return;
       }
       try {
@@ -126,7 +175,7 @@ export function LiveStudio({
           video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 1280 } },
           audio: true,
         });
-        if (abort.signal.aborted) {
+        if (abort.signal.aborted || unmountedRef.current) {
           for (const track of local.getTracks()) track.stop();
           return;
         }
@@ -134,108 +183,165 @@ export function LiveStudio({
         if (videoRef.current) videoRef.current.srcObject = local;
         setCameraReady(true);
       } catch {
-        if (!abort.signal.aborted) setError(t('errors.cameraDenied'));
+        if (!abort.signal.aborted && !unmountedRef.current) {
+          setError(tRef.current('errors.cameraDenied'));
+        }
       }
     }
     void initCamera();
     return () => {
-      unmountedRef.current = true;
       abort.abort();
-      stopMediaAndRoom();
     };
-  }, [existing, t]);
+  }, [existing]);
 
   // Re-attach video stream element when switching from setup layout to broadcast layout.
   useEffect(() => {
     if (videoRef.current && mediaRef.current) {
       videoRef.current.srcObject = mediaRef.current;
+      void videoRef.current.play?.().catch(() => undefined);
     }
   }, [stream]);
 
-  async function createPeerForViewer(viewerId: string) {
-    const existing = peersRef.current.get(viewerId);
-    if (existing) existing.close();
+  /**
+   * The server says this viewer is there (ready, viewer-joined, or the replay of it after the host
+   * socket came back): keep a healthy or fresh peer, build one when there is none or it is stuck.
+   */
+  function ensurePeerForViewer(viewerId: string) {
+    const existingPeer = peersRef.current.get(viewerId);
+    if (existingPeer) {
+      if (peerFreshRef.current.has(viewerId) || shouldKeepLivePeer(existingPeer)) return;
+    }
+    void createPeerForViewer(viewerId);
+  }
 
-    const pc = new RTCPeerConnection({ iceServers: iceRef.current });
+  /** A peer that never connected or failed for good: build a new one a few times, then leave it. */
+  function rebuildPeer(viewerId: string) {
+    const used = peerRebuildsRef.current.get(viewerId) ?? 0;
+    if (used >= LIVE_PEER_REBUILD_MAX) {
+      dropPeer(viewerId);
+      return;
+    }
+    peerRebuildsRef.current.set(viewerId, used + 1);
+    void createPeerForViewer(viewerId);
+  }
+
+  function sendSignal(viewerId: string, data: Record<string, unknown>) {
+    if (wsRef.current?.readyState !== WebSocket.OPEN) return;
+    wsRef.current.send(JSON.stringify({ type: 'signal', to: viewerId, data }));
+  }
+
+  async function createPeerForViewer(viewerId: string) {
+    dropPeer(viewerId);
+
+    const pc = new RTCPeerConnection(rtcConfigRef.current);
     peersRef.current.set(viewerId, pc);
+    const isCurrent = () => peersRef.current.get(viewerId) === pc;
 
     const local = mediaRef.current;
     if (local) {
       for (const track of local.getTracks()) pc.addTrack(track, local);
-      void capVideoBitrate(pc);
     }
 
-    const iceState = { restarted: false };
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'connected') {
-        iceState.restarted = false;
+    const timers: {
+      connect?: ReturnType<typeof setTimeout>;
+      grace?: ReturnType<typeof setTimeout>;
+      fresh?: ReturnType<typeof setTimeout>;
+    } = {};
+    peerTimersRef.current.set(viewerId, timers);
+    // The server repeats a viewer right after ready (the replay): a peer this young is left alone.
+    peerFreshRef.current.add(viewerId);
+    timers.fresh = setTimeout(() => {
+      timers.fresh = undefined;
+      peerFreshRef.current.delete(viewerId);
+    }, LIVE_PEER_FRESH_MS);
+    timers.connect = setTimeout(() => {
+      timers.connect = undefined;
+      if (isCurrent() && pc.connectionState !== 'connected') rebuildPeer(viewerId);
+    }, LIVE_PEER_CONNECT_TIMEOUT_MS);
+
+    const ice = { restarted: false };
+    async function restartIceOnce() {
+      if (ice.restarted || !isCurrent()) return;
+      ice.restarted = true;
+      if (pc.signalingState !== 'stable') {
+        rebuildPeer(viewerId);
         return;
       }
-      if (
-        (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') &&
-        !iceState.restarted
-      ) {
-        iceState.restarted = true;
-        if (typeof pc.restartIce === 'function') {
-          pc.restartIce();
-          void (async () => {
-            try {
-              const offer = await pc.createOffer({ iceRestart: true });
-              await pc.setLocalDescription(offer);
-              if (wsRef.current?.readyState === WebSocket.OPEN && pc.localDescription) {
-                wsRef.current.send(
-                  JSON.stringify({
-                    type: 'signal',
-                    to: viewerId,
-                    data: { sdp: { type: 'offer', sdp: pc.localDescription.sdp } },
-                  }),
-                );
-              }
-            } catch {
-              // Viewer likely left; leave cleanup to viewer-left or close.
-            }
-          })();
-        }
+      try {
+        if (typeof pc.restartIce === 'function') pc.restartIce();
+        const offer = await pc.createOffer({ iceRestart: true });
+        await pc.setLocalDescription(offer);
+        if (!isCurrent() || !pc.localDescription) return;
+        sendSignal(viewerId, { sdp: { type: 'offer', sdp: pc.localDescription.sdp } });
+        // The restart gets the same time to connect as the first offer, then the peer is rebuilt.
+        if (timers.connect) clearTimeout(timers.connect);
+        timers.connect = setTimeout(() => {
+          timers.connect = undefined;
+          if (isCurrent() && pc.connectionState !== 'connected') rebuildPeer(viewerId);
+        }, LIVE_PEER_CONNECT_TIMEOUT_MS);
+      } catch (error) {
+        if (!isCurrent()) return;
+        reportBrowserError(error);
+        rebuildPeer(viewerId);
+      }
+    }
+
+    pc.onconnectionstatechange = () => {
+      if (!isCurrent()) return;
+      const state = pc.connectionState;
+      if (state === 'connected') {
+        if (timers.connect) clearTimeout(timers.connect);
+        if (timers.grace) clearTimeout(timers.grace);
+        timers.connect = undefined;
+        timers.grace = undefined;
+        ice.restarted = false;
+        peerRebuildsRef.current.delete(viewerId);
+      } else if (state === 'disconnected') {
+        // Many drops heal by themselves: one ICE restart only if it does not.
+        if (timers.grace) return;
+        timers.grace = setTimeout(() => {
+          timers.grace = undefined;
+          if (isCurrent() && pc.connectionState === 'disconnected') void restartIceOnce();
+        }, LIVE_DISCONNECT_GRACE_MS);
+      } else if (state === 'failed') {
+        if (timers.grace) clearTimeout(timers.grace);
+        timers.grace = undefined;
+        if (ice.restarted) rebuildPeer(viewerId);
+        else void restartIceOnce();
       }
     };
 
     pc.onicecandidate = (event) => {
-      if (event.candidate && wsRef.current?.readyState === WebSocket.OPEN) {
-        wsRef.current.send(
-          JSON.stringify({
-            type: 'signal',
-            to: viewerId,
-            data: { candidate: event.candidate.toJSON() },
-          }),
-        );
-      }
+      if (event.candidate) sendSignal(viewerId, { candidate: event.candidate.toJSON() });
     };
 
     try {
       const offer = await pc.createOffer();
+      if (!isCurrent()) return;
       await pc.setLocalDescription(offer);
-      if (wsRef.current?.readyState === WebSocket.OPEN && pc.localDescription) {
-        wsRef.current.send(
-          JSON.stringify({
-            type: 'signal',
-            to: viewerId,
-            data: { sdp: { type: 'offer', sdp: pc.localDescription.sdp } },
-          }),
-        );
+      if (!isCurrent()) return;
+      void capVideoBitrate(pc);
+      if (pc.localDescription) {
+        sendSignal(viewerId, { sdp: { type: 'offer', sdp: pc.localDescription.sdp } });
       }
-    } catch {
-      pc.close();
-      peersRef.current.delete(viewerId);
+    } catch (error) {
+      // A peer that was replaced or dropped meanwhile is not an error; this one still is ours.
+      if (isCurrent()) {
+        reportBrowserError(error);
+        dropPeer(viewerId);
+      } else {
+        pc.close();
+      }
     }
   }
 
-  function connectHostSocket(ticket: string, iceServers: LiveIceServer[]) {
-    iceRef.current = iceServers;
+  function connectHostSocket(liveTicket: LiveTicket) {
+    rtcConfigRef.current = liveRtcConfig(liveTicket);
     const ws = new WebSocket(swipeLiveWsUrl());
     wsRef.current = ws;
 
     ws.onopen = () => {
-      ws.send(JSON.stringify({ type: 'auth', ticket }));
+      ws.send(JSON.stringify({ type: 'auth', ticket: liveTicket.ticket }));
     };
 
     ws.onmessage = async (event) => {
@@ -249,14 +355,21 @@ export function LiveStudio({
       if (msg.type === 'ready') {
         reconnectAttemptsRef.current = 0;
         setReconnecting(false);
-        if (Array.isArray(msg.viewers)) setViewers(msg.viewers as ViewerItem[]);
+        if (Array.isArray(msg.viewers)) {
+          const list = msg.viewers as ViewerItem[];
+          setViewers(list);
+          // The list is the truth after (re)connecting: drop who left, keep who is connected.
+          const present = new Set(list.map((viewer) => viewer.viewerId));
+          for (const viewerId of peersRef.current.keys()) {
+            if (!present.has(viewerId)) dropPeer(viewerId);
+          }
+          for (const viewerId of present) ensurePeerForViewer(viewerId);
+        }
       } else if (msg.type === 'viewer-joined' && typeof msg.viewerId === 'string') {
-        pendingIceRef.current.delete(msg.viewerId);
-        void createPeerForViewer(msg.viewerId);
+        ensurePeerForViewer(msg.viewerId);
       } else if (msg.type === 'viewer-left' && typeof msg.viewerId === 'string') {
-        peersRef.current.get(msg.viewerId)?.close();
-        peersRef.current.delete(msg.viewerId);
-        pendingIceRef.current.delete(msg.viewerId);
+        dropPeer(msg.viewerId);
+        peerRebuildsRef.current.delete(msg.viewerId);
       } else if (msg.type === 'viewers' && Array.isArray(msg.list)) {
         setViewers(msg.list as ViewerItem[]);
       } else if (msg.type === 'signal' && typeof msg.from === 'string' && msg.data) {
@@ -266,25 +379,35 @@ export function LiveStudio({
           sdp?: { type: 'answer'; sdp: string };
           candidate?: RTCIceCandidateInit;
         };
+        const from = msg.from;
         try {
           if (data.sdp) {
+            // Only an answer to the offer in flight means something; a repeat is stale.
+            if (pc.signalingState !== 'have-local-offer') return;
             await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-            const queued = pendingIceRef.current.get(msg.from) ?? [];
-            pendingIceRef.current.delete(msg.from);
+            if (peersRef.current.get(from) !== pc) return;
+            const queued = pendingIceRef.current.get(from) ?? [];
+            pendingIceRef.current.delete(from);
             for (const candidate of queued) {
-              await pc.addIceCandidate(new RTCIceCandidate(candidate));
+              // One bad candidate must not drop the others.
+              try {
+                await pc.addIceCandidate(new RTCIceCandidate(candidate));
+              } catch (error) {
+                reportBrowserError(error);
+              }
             }
           } else if (data.candidate) {
             if (!pc.remoteDescription) {
-              const list = pendingIceRef.current.get(msg.from) ?? [];
+              const list = pendingIceRef.current.get(from) ?? [];
               list.push(data.candidate);
-              pendingIceRef.current.set(msg.from, list);
+              pendingIceRef.current.set(from, list);
             } else {
               await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
             }
           }
-        } catch {
-          // Ignore stale ICE / SDP races on disconnecting viewers.
+        } catch (error) {
+          // A peer replaced or dropped while this ran is a race, not a failure.
+          if (peersRef.current.get(from) === pc) reportBrowserError(error);
         }
       } else if (msg.type === 'comment') {
         setComments((prev) => [
@@ -307,12 +430,12 @@ export function LiveStudio({
         stopMediaAndRoom();
         setEnded(true);
       } else if (msg.type === 'error' && msg.code === 'CONTACT_BLOCKED') {
-        setError(t('errors.contactBlocked'));
+        setError(tRef.current('errors.contactBlocked'));
       }
     };
 
     ws.onerror = () => {
-      if (wsRef.current === ws) setError(t('errors.generic'));
+      if (wsRef.current === ws) setError(tRef.current('errors.generic'));
     };
 
     ws.onclose = (event) => {
@@ -335,7 +458,7 @@ export function LiveStudio({
               if (unmountedRef.current || !streamIdRef.current) return;
               if (res.ok) {
                 setError(null);
-                connectHostSocket(res.ticket.ticket, res.ticket.iceServers);
+                connectHostSocket(res.ticket);
               } else {
                 setReconnecting(false);
                 stopMediaAndRoom();
@@ -369,63 +492,137 @@ export function LiveStudio({
       streamIdRef.current = result.stream.id;
       reconnectAttemptsRef.current = 0;
       setStream(result.stream);
-      connectHostSocket(result.ticket.ticket, result.ticket.iceServers);
+      connectHostSocket(result.ticket);
     });
   }
 
   async function flipCamera() {
-    if (switchingCam || typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    const current = mediaRef.current;
+    if (
+      !current ||
+      switchingCam ||
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia
+    ) {
       return;
     }
+    const previousFacing = facingMode;
     const nextFacing = facingMode === 'user' ? 'environment' : 'user';
     setSwitchingCam(true);
+    setError(null);
+    const openCamera = async (facing: 'user' | 'environment') => {
+      const fresh = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facing }, width: { ideal: 720 }, height: { ideal: 1280 } },
+        audio: false,
+      });
+      const track = fresh.getVideoTracks()[0];
+      if (!track) {
+        for (const item of fresh.getTracks()) item.stop();
+        throw new Error('The camera gave no video track');
+      }
+      return track;
+    };
     try {
-      const nextStream = await navigator.mediaDevices.getUserMedia({
+      // Many phones open one camera at a time: if the second cannot start, free the first.
+      const result = await switchTrack({
+        open: () => openCamera(nextFacing),
+        release: () => {
+          for (const old of current.getVideoTracks()) old.stop();
+        },
+        restore: () => openCamera(previousFacing),
+      });
+      if (unmountedRef.current || mediaRef.current !== current) {
+        result.track?.stop();
+        return;
+      }
+      if (!result.track) {
+        // The old camera was stopped to free the device and none came back: say the camera is off,
+        // so the button can open it again, instead of showing a dead one as on.
+        if (result.released) setCameraOff(true);
+        setError(tRef.current('errors.flipFailed'));
+        return;
+      }
+      const installed = await installVideoTrack(current, result.track);
+      if (!installed) return;
+      if (result.restored) setError(tRef.current('errors.flipFailed'));
+      else setFacingMode(nextFacing);
+    } catch (error) {
+      reportBrowserError(error);
+      setError(tRef.current('errors.flipFailed'));
+    } finally {
+      if (!unmountedRef.current) setSwitchingCam(false);
+    }
+  }
+
+  /** Puts a new camera track in every peer and in the preview; false when the room went away. */
+  async function installVideoTrack(
+    current: MediaStream,
+    newTrack: MediaStreamTrack,
+  ): Promise<boolean> {
+    newTrack.enabled = !camOffRef.current;
+
+    for (const pc of peersRef.current.values()) {
+      for (const sender of pc.getSenders()) {
+        if (sender.track?.kind === 'video') {
+          await sender.replaceTrack(newTrack).catch(reportBrowserError);
+        }
+      }
+      void capVideoBitrate(pc);
+    }
+
+    if (unmountedRef.current || mediaRef.current !== current) {
+      newTrack.stop();
+      return false;
+    }
+
+    for (const old of current.getVideoTracks()) {
+      current.removeTrack(old);
+      old.stop();
+    }
+    current.addTrack(newTrack);
+
+    if (videoRef.current) {
+      videoRef.current.srcObject = current;
+    }
+    return true;
+  }
+
+  function setCameraOff(off: boolean) {
+    camOffRef.current = off;
+    setCamOff(off);
+    for (const track of mediaRef.current?.getVideoTracks() ?? []) track.enabled = !off;
+  }
+
+  /** Turning the camera on after it was lost (a failed flip): open it again. */
+  async function reopenCamera() {
+    const current = mediaRef.current;
+    if (!current || switchingCam || !navigator.mediaDevices?.getUserMedia) return;
+    setSwitchingCam(true);
+    setError(null);
+    try {
+      const fresh = await navigator.mediaDevices.getUserMedia({
         video: {
-          facingMode: { ideal: nextFacing },
+          facingMode: { ideal: facingMode },
           width: { ideal: 720 },
           height: { ideal: 1280 },
         },
         audio: false,
       });
-      const current = mediaRef.current;
-      if (unmountedRef.current || !current) {
-        for (const track of nextStream.getTracks()) track.stop();
-        return;
+      const track = fresh.getVideoTracks()[0];
+      if (!track) {
+        for (const item of fresh.getTracks()) item.stop();
+        throw new Error('The camera gave no video track');
       }
-      const newTrack = nextStream.getVideoTracks()[0];
-      if (!newTrack) {
-        for (const track of nextStream.getTracks()) track.stop();
-        return;
-      }
-      newTrack.enabled = !camOffRef.current;
-
-      for (const pc of peersRef.current.values()) {
-        for (const sender of pc.getSenders()) {
-          if (sender.track?.kind === 'video') {
-            await sender.replaceTrack(newTrack).catch(() => undefined);
-          }
-        }
-        void capVideoBitrate(pc);
-      }
-
       if (unmountedRef.current || mediaRef.current !== current) {
-        newTrack.stop();
+        track.stop();
         return;
       }
-
-      for (const old of current.getVideoTracks()) {
-        current.removeTrack(old);
-        old.stop();
-      }
-      current.addTrack(newTrack);
-
-      if (videoRef.current) {
-        videoRef.current.srcObject = current;
-      }
-      setFacingMode(nextFacing);
-    } catch {
-      // Device has only one camera or permission failed: keep current camera running.
+      setCameraOff(false);
+      if (!(await installVideoTrack(current, track))) return;
+    } catch (error) {
+      reportBrowserError(error);
+      setCameraOff(true);
+      setError(tRef.current('errors.flipFailed'));
     } finally {
       if (!unmountedRef.current) setSwitchingCam(false);
     }
@@ -439,9 +636,13 @@ export function LiveStudio({
 
   function toggleCam() {
     const next = !camOff;
-    camOffRef.current = next;
-    setCamOff(next);
-    for (const track of mediaRef.current?.getVideoTracks() ?? []) track.enabled = !next;
+    const tracks = mediaRef.current?.getVideoTracks() ?? [];
+    const dead = tracks.every((track) => track.readyState === 'ended');
+    if (!next && dead) {
+      void reopenCamera();
+      return;
+    }
+    setCameraOff(next);
   }
 
   function handleSendComment(event: React.FormEvent) {
@@ -455,8 +656,8 @@ export function LiveStudio({
   function handleKick(viewerId: string, block: boolean) {
     if (wsRef.current?.readyState !== WebSocket.OPEN) return;
     wsRef.current.send(JSON.stringify({ type: 'kick', viewerId, block }));
-    peersRef.current.get(viewerId)?.close();
-    peersRef.current.delete(viewerId);
+    dropPeer(viewerId);
+    peerRebuildsRef.current.delete(viewerId);
   }
 
   async function handleEnd() {
@@ -482,7 +683,7 @@ export function LiveStudio({
     try {
       const result = await endAction(locale, existing.id);
       if (result.ok) setExisting(null);
-      else setError(t('errors.generic'));
+      else setError(tRef.current('errors.generic'));
     } finally {
       setEnding(false);
     }
