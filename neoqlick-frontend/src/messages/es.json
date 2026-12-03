@@ -793,7 +793,8 @@
       "groupInvite_gone": "El grupo ya no existe.",
       "groupInvite_blocked": "No se puede invitar a {name} a este grupo.",
       "groupInvite_not-contact": "Solo puedes invitar a tus contactos.",
-      "stage": "Videollamada"
+      "stage": "Videollamada",
+      "deviceSwitchFailed": "No se pudo cambiar de dispositivo. Se mantiene el anterior si es posible."
     },
     "rules": {
       "title": "Normas del videochat",
@@ -2303,7 +2304,12 @@
         "reported": "Denuncia enviada. Gracias por avisar al equipo.",
         "ended": "Este directo ha terminado.",
         "kicked": "Te han expulsado de este directo.",
-        "full": "Este directo ha alcanzado el máximo de espectadores."
+        "full": "Este directo ha alcanzado el máximo de espectadores.",
+        "waitingHost": "Esperando al anfitrión…",
+        "busy": "Live está muy ocupado, inténtalo de nuevo en un momento.",
+        "unavailable": "Live no está disponible ahora mismo.",
+        "retry": "Reintentar",
+        "reportGone": "Ya no se puede denunciar este Live desde aquí."
       },
       "errors": {
         "noCamera": "Tu navegador no permite acceso a la cámara.",
@@ -2316,7 +2322,16 @@
         "dailyLimit": "Has alcanzado el límite diario de directos.",
         "contactBlocked": "No se permiten teléfonos, correos ni enlaces en los comentarios.",
         "rateLimit": "Estás comentando demasiado rápido. Espera unos segundos.",
-        "generic": "Algo salió mal. Inténtalo de nuevo."
+        "generic": "Algo salió mal. Inténtalo de nuevo.",
+        "unavailable": "Live no está disponible ahora mismo. Inténtalo más tarde.",
+        "flipFailed": "No se pudo cambiar de cámara. Inténtalo de nuevo."
+      },
+      "reactions": {
+        "HEART": "Enviar un corazón",
+        "FIRE": "Enviar fuego",
+        "CLAP": "Enviar aplausos",
+        "WOW": "Enviar asombro",
+        "LAUGH": "Enviar risas"
       }
     }
   },
