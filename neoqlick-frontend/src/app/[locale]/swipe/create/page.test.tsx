@@ -6,7 +6,6 @@ import { ApiError } from '@/lib/api/errors';
 const state = vi.hoisted(() => ({
   calls: [] as string[],
   gate: null as unknown,
-  social: { flash: true } as unknown,
   suspended: false,
   nickname: 'ana_88' as string | null,
   mine: null as unknown,
@@ -47,7 +46,6 @@ vi.mock('@/lib/api/swipe', () => ({
   getSwipeStatus: async () => {
     state.calls.push('status');
     return {
-      social: state.social,
       suspended: state.suspended,
       profile: { nickname: state.nickname },
     };
@@ -130,7 +128,6 @@ const mineOf = (html: string) =>
 beforeEach(() => {
   state.calls = [];
   state.gate = null;
-  state.social = { flash: true };
   state.suspended = false;
   state.nickname = 'ana_88';
   state.mine = [];
@@ -138,39 +135,13 @@ beforeEach(() => {
   state.signedOut = false;
 });
 
-describe('the page when Flash is closed or the account is restricted', () => {
-  it.each([
-    ['no field', {}],
-    ['a missing social block', undefined],
-    ['false', { flash: false }],
-    ['a value that is not true', { flash: 'yes' }],
-    ['null', { flash: null }],
-  ])('answers 404 with %s when the person has no Flashes', async (_name, social) => {
-    state.social = social;
-    state.mine = [];
-    await expect(run()).rejects.toBeInstanceOf(NotFound);
-    expect(state.calls).toEqual(['requireUser /en/swipe/create', 'status', 'mine', 'notFound']);
-  });
-
-  it('answers 404 before the entry step when Flash is closed and the person has no Flashes', async () => {
-    state.social = { flash: false };
+describe('the page when the account is restricted', () => {
+  it('shows the entry step, not a 404, when the person has no Flashes', async () => {
     state.gate = <p>gate</p>;
     state.mine = [];
-    await expect(run()).rejects.toBeInstanceOf(NotFound);
-  });
-
-  it('keeps My Flashes (and delete) reachable without the form when Flash is closed and the person has Flashes', async () => {
-    state.social = { flash: false };
-    state.mine = [flash(ID_A, 'LIVE'), flash(ID_B, 'HIDDEN')];
     const html = await render();
-    expect(html).toContain('data-title="Swipe.flash.mine.title"');
-    expect(html).toContain('Swipe.flash.restricted.closed');
-    expect(html).not.toContain('<form');
-    const mine = mineOf(html);
-    expect(mine.withViewers).toBe(false);
-    expect(mine.flashes).toHaveLength(2);
-    expect(mine.flashes[0]!.viewers).toBeNull();
-    expect(state.calls.filter((call) => call.startsWith('viewers'))).toEqual([]);
+    expect(html).toContain('gate');
+    expect(state.calls).not.toContain('notFound');
   });
 
   it('keeps My Flashes reachable without the form when suspended and the person has Flashes', async () => {

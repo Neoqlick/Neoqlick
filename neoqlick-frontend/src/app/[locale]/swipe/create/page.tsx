@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { MeShell } from '@/components/app/MeShell';
 import meStyles from '@/components/app/MeSections.module.css';
@@ -9,7 +8,6 @@ import styles from '@/components/swipe/Flash.module.css';
 import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { accountUrl } from '@/lib/account-links';
-import { socialFlags } from '@/lib/app-menus';
 import { getSwipeStatus } from '@/lib/api/swipe';
 import {
   listFlashViewers,
@@ -44,17 +42,16 @@ function moreOf(search: Record<string, string | string[] | undefined>) {
 }
 
 /** Why a person who cannot publish now still sees their Flashes. */
-type Restriction = 'closed' | 'suspended' | 'terms';
+type Restriction = 'suspended' | 'terms';
 
 /**
  * Create a Flash and My Flashes.
  *
- * With Flash open to the person and past the entry step: the form and My Flashes, each live one
- * with who opened it. Otherwise (Flash closed to them by the switch, the team's stage or the kill;
- * a suspension; rules to accept again) what they already published stays theirs to see and end, as
- * the API allows (`mine` and the delete are never off): the page is My Flashes alone, without the
- * form and without the lists of people. Only when they have none is it what any page of Swipe is
- * then: a 404 when Flash is closed, or the entry step.
+ * Flash is always on: past the entry step the page is the form and My Flashes, each live one with
+ * who opened it. With a suspension or rules to accept again, what the person already published
+ * stays theirs to see and end, as the API allows (`mine` and the delete are never off): the page is
+ * My Flashes alone, without the form and without the lists of people. Only when they have none is
+ * it what any page of Swipe is then: the entry step.
  */
 export default async function SwipeCreatePage({
   params,
@@ -66,18 +63,14 @@ export default async function SwipeCreatePage({
   const locale = resolveLocale((await params).locale);
   await requireUser(locale, `/${locale}/swipe/create`);
   const status = await getSwipeStatus();
-  const open = socialFlags(status.social).flash;
-  const gate = open ? await SwipeGate({ locale, status }) : null;
+  const gate = await SwipeGate({ locale, status });
   const t = await getTranslations({ locale, namespace: 'Swipe.flash' });
   const now = Date.now();
 
-  if (!open || gate) {
+  if (gate) {
     const mine = await listMyFlashes().catch(() => null);
-    if (!mine || mine.length === 0) {
-      if (!open) notFound();
-      return gate;
-    }
-    const restriction: Restriction = status.suspended ? 'suspended' : !open ? 'closed' : 'terms';
+    if (!mine || mine.length === 0) return gate;
+    const restriction: Restriction = status.suspended ? 'suspended' : 'terms';
     const rows = mine.map((flash) => ({ ...flash, live: isLive(flash, now), viewers: null }));
     return (
       <MeShell title={t('mine.title')}>

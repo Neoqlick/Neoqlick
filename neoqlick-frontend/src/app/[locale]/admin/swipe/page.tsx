@@ -38,7 +38,7 @@ import {
   AdminLivesTab,
   AdminNowTab,
   AdminSocialHealthBanner,
-  AdminSocialSwitchTab,
+  AdminSocialStatsTab,
 } from './social-tabs';
 import { comparesWithVerification } from '@/lib/swipe-admin';
 import { reporterLine } from '@/lib/swipe-reporter';
@@ -411,7 +411,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
       {tab === 'lives' ? <AdminLivesTab locale={locale} /> : null}
       {tab === 'appeals' ? <AdminAppealsTab locale={locale} /> : null}
       {tab === 'heldCases' ? <AdminHeldCasesTab locale={locale} /> : null}
-      {tab === 'social' ? <AdminSocialSwitchTab locale={locale} /> : null}
+      {tab === 'social' ? <AdminSocialStatsTab locale={locale} /> : null}
 
       {tab === 'live' || tab === 'history' ? (
         <section className={styles.panel}>

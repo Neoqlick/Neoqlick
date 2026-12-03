@@ -34,7 +34,6 @@ const baseStatus = {
   allowed: true,
   suspended: false,
   profile: { blurPhotos: false },
-  social: { flash: true, now: true, live: true },
 };
 
 describe('SwipeLivePage', () => {
@@ -44,18 +43,6 @@ describe('SwipeLivePage', () => {
     swipeGateMock.mockResolvedValue(null);
     getSwipeStatusMock.mockResolvedValue(baseStatus);
     listLiveStreamsMock.mockResolvedValue([]);
-  });
-
-  it('calls notFound when Live is off for the member', async () => {
-    getSwipeStatusMock.mockResolvedValue({
-      ...baseStatus,
-      social: { flash: true, now: true, live: false },
-    });
-    await expect(SwipeLivePage({ params: Promise.resolve({ locale: 'es' }) })).rejects.toThrow(
-      'NEXT_NOT_FOUND',
-    );
-    expect(notFoundMock).toHaveBeenCalledTimes(1);
-    expect(listLiveStreamsMock).not.toHaveBeenCalled();
   });
 
   it('calls notFound when the Live API answers 404', async () => {

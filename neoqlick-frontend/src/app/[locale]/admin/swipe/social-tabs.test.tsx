@@ -35,23 +35,17 @@ vi.mock('@/lib/api/swipe-social', () => ({
   listAdminLives: api.load,
   listAdminNow: api.load,
   listAdminNowCities: api.load,
-  listAdminSocialInvites: api.load,
   listAdminSocialStats: api.load,
-  listAdminSocialSwitches: api.load,
 }));
 vi.mock('./actions', () => {
   const action = Object.assign(vi.fn(), { bind: () => vi.fn() });
   return {
-    addInviteAction: action,
     addNowCityAction: action,
     appealDecisionAction: action,
     flashModAction: action,
     heldCaseAction: action,
     liveModAction: action,
-    nowCityStageAction: action,
     nowModAction: action,
-    removeInviteAction: action,
-    socialSwitchAction: action,
   };
 });
 vi.mock('@/components/app/ActionForm', () => ({
@@ -89,6 +83,7 @@ import {
   AdminHeldCasesTab,
   AdminLivesTab,
   AdminNowTab,
+  AdminSocialStatsTab,
 } from './social-tabs';
 
 const render = async (element: Promise<ReactElement>) => renderToStaticMarkup(await element);
@@ -118,6 +113,12 @@ const TABS: Array<[string, () => Promise<ReactElement>, string, string]> = [
     () => AdminLivesTab({ locale: 'en' }),
     'AdminSwipe.lives.empty',
     '/admin/swipe?tab=lives',
+  ],
+  [
+    'stats',
+    () => AdminSocialStatsTab({ locale: 'en' }),
+    'AdminSwipe.social.statsEmpty',
+    '/admin/swipe?tab=social',
   ],
 ];
 
@@ -192,5 +193,16 @@ describe('irreversible decisions ask first, naming the action', () => {
     expect(await render(AdminNowTab({ locale: 'en' }))).toMatch(
       /<button value="end" data-confirm="AdminSwipe\.confirm\.endNow">/,
     );
+  });
+});
+
+describe('no feature switch', () => {
+  it('lists a Now city with its name and no stage control', async () => {
+    api.items = [
+      { id: 'c1', countryCode: 'ES', name: 'Madrid', createdAt: '2026-12-03T10:00:00Z' },
+    ];
+    const html = await render(AdminNowTab({ locale: 'en' }));
+    expect(html).toContain('Madrid (ES)');
+    expect(html).not.toMatch(/stage|launch|killed|invite/i);
   });
 });

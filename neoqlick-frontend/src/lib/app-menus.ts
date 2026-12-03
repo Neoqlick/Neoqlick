@@ -34,8 +34,8 @@ export type AppMenuConfig = {
    */
   main: AppMenuItem[];
   /**
-   * Swipe's bottom bar under 64rem: the app's tabs, drawn only when a social
-   * feature is on for the person. Empty (or absent) means no bar at all.
+   * Swipe's bottom bar under 64rem: the app's tabs, drawn once the person has entered Swipe.
+   * Empty (or absent) means no bar at all.
    */
   tabs?: AppMenuItem[];
   /** Links in the footer, before the language switcher (the rules). */
@@ -59,8 +59,6 @@ export type AppMenuConfig = {
 export type MenuState = {
   signedIn: boolean;
   entered?: boolean;
-  /** Swipe: the social features that are on for the person; a missing field is off. */
-  social?: { flash?: boolean; now?: boolean; live?: boolean };
 };
 
 type Entry = AppMenuItem & { when?: boolean };
@@ -190,22 +188,8 @@ export function cruisingMenu(
   };
 }
 
-/**
- * The social features of `GET /swipe/me`: a missing field, null or anything but a literal `true`
- * is off (a failed call never gets here: the layout keeps the defaults).
- */
-export function socialFlags(social: unknown): { flash: boolean; now: boolean; live: boolean } {
-  const value = (typeof social === 'object' && social !== null ? social : {}) as Record<
-    string,
-    unknown
-  >;
-  return { flash: value.flash === true, now: value.now === true, live: value.live === true };
-}
-
 export function swipeMenu(locale: string, state: MenuState): AppMenuConfig {
   const { signedIn, entered = false } = state;
-  // Only a literal `true` turns a feature on: a missing field, an error or anything else is off.
-  const { flash, now, live } = socialFlags(state.social);
   const list = sections({
     id: 'swipe',
     heading: 'Swipe.brand',
@@ -216,21 +200,21 @@ export function swipeMenu(locale: string, state: MenuState): AppMenuConfig {
         href: '/swipe/now',
         label: 'SwipeTabs.now',
         prefetch: false,
-        when: signedIn && entered && now,
+        when: signedIn && entered,
       },
       {
         id: 'live',
         href: '/swipe/live',
         label: 'SwipeTabs.live',
         prefetch: false,
-        when: signedIn && entered && live,
+        when: signedIn && entered,
       },
       {
         id: 'create',
         href: '/swipe/create',
         label: 'SwipeTabs.create',
         prefetch: false,
-        when: signedIn && entered && flash,
+        when: signedIn && entered,
       },
       { id: 'matches', href: '/swipe/matches', label: 'Swipe.nav.matches', when: signedIn },
       { id: 'me', href: '/swipe/me', label: 'Swipe.nav.me', when: signedIn },
@@ -239,19 +223,10 @@ export function swipeMenu(locale: string, state: MenuState): AppMenuConfig {
   return {
     sections: list,
     // Matches and my profile need a profile: before entering, only the deck (its entry step). "My
-    // profile" leaves the header for the drawer once Create takes its place; with all features
-    // off the list is today's.
-    main: mainLinks(
-      list,
-      entered
-        ? ['deck', 'now', 'live', 'create', 'matches', ...(flash || live ? [] : ['me'])]
-        : ['deck'],
-    ),
-    // The bottom bar exists only while a feature is on.
-    tabs:
-      entered && (flash || now || live)
-        ? mainLinks(list, ['deck', 'now', 'live', 'create', 'matches'])
-        : [],
+    // profile" lives in the drawer: Create takes its place in the header.
+    main: mainLinks(list, entered ? ['deck', 'now', 'live', 'create', 'matches'] : ['deck']),
+    // Flash, Now and Live are always on: the bottom bar exists once the person has entered.
+    tabs: entered ? mainLinks(list, ['deck', 'now', 'live', 'create', 'matches']) : [],
     footer: [{ id: 'rules', href: '/swipe/rules', label: 'Swipe.nav.rules' }],
     signInHref: signIn(locale, '/swipe/deck'),
     registerHref: register(locale, '/swipe/deck'),
