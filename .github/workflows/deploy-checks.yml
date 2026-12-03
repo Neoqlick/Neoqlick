@@ -1,0 +1,62 @@
+name: Deploy checks
+
+# The production stack's files, checked without a server: compose renders, the scripts pass shellcheck,
+# the Nginx sites pass `nginx -t` and the backup image builds. Nothing here deploys.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/**'
+      - 'docker-compose*.yml'
+      - '.github/workflows/**'
+      - '.github/scripts/**'
+  pull_request:
+    paths:
+      - 'deploy/**'
+      - 'docker-compose*.yml'
+      - '.github/workflows/**'
+      - '.github/scripts/**'
+
+concurrency:
+  group: deploy-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-checks:
+    name: Compose, shellcheck, Nginx, backup image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Dummy values only: the template's own variables plus the ones the compose file requires.
+      - name: Production compose renders
+        run: |
+          cp deploy/.env.example "$RUNNER_TEMP/ci.env"
+          cat >> "$RUNNER_TEMP/ci.env" <<'EOF'
+          POSTGRES_PASSWORD=ci-dummy
+          SITE_URL=https://neoqlick.com
+          JWT_ACCESS_SECRET=ci-dummy-secret-0123456789abcdef0123456789abcdef0123456789abcdef
+          SMTP_HOST=smtp.example.test
+          SITES_SERVER_IP=203.0.113.10
+          TURN_SECRET=ci-dummy
+          UMAMI_DB_PASSWORD=ci-dummy
+          UMAMI_APP_SECRET=ci-dummy
+          EOF
+          docker compose --env-file "$RUNNER_TEMP/ci.env" -f docker-compose.prod.yml config -q
+          docker compose -f docker-compose.yml config -q
+
+      - name: Shellcheck the deploy scripts
+        run: |
+          docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 \
+            -x --severity=warning deploy/*.sh deploy/backup/backup.sh .github/scripts/*.sh
+
+      - name: Nginx sites pass nginx -t
+        run: ./deploy/check-nginx.sh
+
+      - name: Backup image builds
+        run: docker build -t neoqlick-backup-check deploy/backup
