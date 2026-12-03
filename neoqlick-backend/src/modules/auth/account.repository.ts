@@ -153,6 +153,7 @@ export class AccountRepository {
       swipeAvailability,
       swipeNotices,
       swipeAppeals,
+      swipeLiveStreams,
     ] = await Promise.all([
       p.user.findUniqueOrThrow({
         where: { id: userId },
@@ -545,6 +546,22 @@ export class AccountRepository {
           reviewedAt: true,
         },
       }),
+      // The Live broadcasts the person hosted (metadata only: nothing of a Live is recorded).
+      p.swipeLiveStream.findMany({
+        where: { hostId: userId },
+        orderBy: { startedAt: 'asc' },
+        select: {
+          id: true,
+          title: true,
+          audience: true,
+          status: true,
+          startedAt: true,
+          endedAt: true,
+          viewerCount: true,
+          peakViewers: true,
+          endReason: true,
+        },
+      }),
     ]);
     // The Flashes the person opened that they could open now (never who opened theirs, never a time).
     // Only while Flash is open to the person, as everything else of Flash.
@@ -618,7 +635,8 @@ export class AccountRepository {
         swipeReactionsGiven.length > 0 ||
         swipeAvailability ||
         swipeNotices.length > 0 ||
-        swipeAppeals.length > 0
+        swipeAppeals.length > 0 ||
+        swipeLiveStreams.length > 0
           ? {
               profile: swipe,
               photos: swipePhotos,
@@ -633,6 +651,7 @@ export class AccountRepository {
               availability: swipeAvailability,
               notices: swipeNotices,
               appeals: swipeAppeals,
+              liveStreams: swipeLiveStreams,
             }
           : null,
       cruising: cruising
