@@ -22,6 +22,13 @@ API_PORT="$(setting API_PORT)"
 WEB_PORT="${WEB_PORT:-3030}"
 API_PORT="${API_PORT:-4030}"
 
+# coturn's configuration is a bind-mounted file, which `docker compose up` does not watch. Its hash is a
+# label of the service (docker-compose.prod.yml), so a changed file recreates coturn. Exported here so
+# every compose call of this script sees the same value; a manual `docker compose up` without it
+# would label coturn "unset" and recreate it once.
+COTURN_CONF_SHA256="$(sha256sum deploy/coturn/turnserver.conf | cut -d ' ' -f 1)"
+export COTURN_CONF_SHA256
+
 log() { printf '\n==> %s\n' "$*"; }
 
 [ -f .env ] || {
@@ -117,6 +124,13 @@ if ! verify; then
     $COMPOSE logs --tail 40 api web
     exit 1
   fi
+fi
+
+# coturn must run as uid 62500: the host's OUTPUT rule (deploy/turn-firewall.sh) matches that uid. Read
+# it on the host, not from inside the container.
+turn_uid="$(ps -o uid= -C turnserver | tr -d ' ' | sort -u | paste -sd, -)"
+if [ "$turn_uid" != 62500 ]; then
+  echo "Warning: turnserver runs as uid '$turn_uid', not 62500: the OUTPUT rule doesn't cover it (deploy/README.md, \"coturn firewall\")."
 fi
 
 log "Serving"

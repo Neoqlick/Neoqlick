@@ -25,7 +25,7 @@ touch `/srv/domfeliu` or `/srv/circlesfera*`, nor any other project's folders.
 |---|---|
 | `docker-compose.prod.yml` | The stack: `db`, `backup`, `api`, `web`, `coturn`, `umami-db`, `umami` |
 | `deploy/coturn/turnserver.conf` | coturn's options (mounted read-only; CI starts the pinned image with this same file). Secrets and addresses stay as arguments in the Compose file |
-| `deploy/turn-firewall.sh` | The OUTPUT rule for coturn: installed by root as `/usr/local/sbin/neoqlick-turn-firewall` ("coturn firewall" below) |
+| `deploy/turn-firewall.sh` | The OUTPUT rule and the relay-port reservation for coturn: installed by root as `/usr/local/sbin/neoqlick-turn-firewall` ("coturn firewall" below) |
 | `deploy/.env.example` | Every setting, documented |
 | `deploy/setup-server.sh` | Once, by the owner (sudo): user, clone, `.env` with new secrets, deploy key, firewall for coturn, Nginx's log folder and its rotation |
 | `deploy/rotate-secrets.sh` | One-off (sudo) for the server set up before the split: new secrets in the existing `.env` |
@@ -163,46 +163,72 @@ With ufw: `sudo ufw allow 3479/tcp && sudo ufw allow 3479/udp && sudo ufw allow 
 ports don't overlap with any other project's: check first with `ss -lunp | grep -E ':(49[5-9][0-9]{2}|50[0-4][0-9]{2}) '`
 (it must print nothing that isn't coturn).
 
-### coturn firewall: the OUTPUT rule
+### coturn firewall: the OUTPUT rule and the reserved ports
 
 coturn shares the VPS's public IPv4 with every other service on the server. A relay may send to its
 own address (relay-to-relay media needs it, so `allowed-peer-ip` is the server's IPv4), which would also
-let a TURN client reach UDP services bound to that address. ufw accepts everything leaving through
-loopback in `/etc/ufw/before.rules` (`-A ufw-before-output -o lo -j ACCEPT`) and a packet from the
-host's address to itself uses `lo`, so `ufw deny out` never sees it. `deploy/turn-firewall.sh` puts two
-rules before that line, in a marked block of `before.rules`:
+let a TURN client send UDP to any port on that address. Two paths exist, and `deploy/turn-firewall.sh`
+closes both with rules in a marked block of `/etc/ufw/before.rules`, ahead of ufw's `-o lo -j ACCEPT`:
+
+- a process listening on the host: the packet leaves through `lo`, which ufw accepts;
+- a port Docker publishes: for host-originated traffic the nat OUTPUT chain (Docker's DNAT) runs before
+  the filter OUTPUT chain, so the packet already has a container's 172.x address and leaves on a bridge,
+  not on `lo`. An `-o lo` or "destination = server IP" rule never sees it.
+
+So the rules match the ORIGINAL destination that conntrack remembers, in the original direction only
+(coturn's replies to a client's packets have the same original destination and must keep flowing):
 
 ```
-from <server IPv4> to <server IPv4>, sent by uid 62500 (coturn's `user:` in the Compose file):
-  udp to 49500-50499  -> ACCEPT      (7896/udp joins when the SFU ships)
-  anything else       -> DROP
+sent by uid 62500 (coturn's `user:` in the Compose file), original destination = <server IPv4>:
+  udp port 49500-50499  -> ACCEPT      (7896/udp joins when the SFU ships)
+  anything else         -> DROP
 ```
 
-Only coturn's uid matches, so no other project's process is touched. It is run by **root from a
-root-owned copy**: `/srv/neoqlick` is writable by `nqadmin`, and root never runs a file that a project
-user can edit. Install it from a reviewed commit (an owner or team step, as root; `<commit>` is the merge
-commit of the pull request):
+Only coturn's uid matches, so no other project's process is touched. The same run reserves the relay
+range (`net.ipv4.ip_local_reserved_ports`, added to what is already reserved, persisted in
+`/etc/sysctl.d/60-neoqlick-coturn.conf`), so no other program is handed one of coturn's ports as an
+ephemeral source port. `deploy/tests/turn-firewall-in-container.sh` proves all of it against real ufw in
+a throwaway privileged container (CI runs it): uid 62500 reaches a listener in the relay range, cannot
+reach another service on the address nor a Docker-style DNAT'd port, replies still flow, other uids are
+unaffected, and `--remove` undoes everything.
+
+It runs as **root from a root-owned copy**: `/srv/neoqlick` is writable by `nqadmin`, and root never
+runs a file that a project user can edit. **The main session (the team) performs these steps** over
+`ssh neoqlick` as `easyfeliu`; `/etc/sudoers.d/neoqlick-ops` allows only the three `sudo` forms below.
+`<head-sha>` is the pull request's head commit and `<reviewed-sha256>` is the sha256 of
+`deploy/turn-firewall.sh` that the reviewer approved at that commit; install nothing else.
 
 ```bash
-sudo -u nqadmin git -C /srv/neoqlick show <commit>:deploy/turn-firewall.sh | sudo tee /usr/local/sbin/neoqlick-turn-firewall >/dev/null
-sudo chown root:root /usr/local/sbin/neoqlick-turn-firewall && sudo chmod 0755 /usr/local/sbin/neoqlick-turn-firewall
-sudo /usr/local/sbin/neoqlick-turn-firewall --server-ip "$(sed -n 's/^SITES_SERVER_IP=//p' /srv/neoqlick/.env)" --dry-run
-sudo /usr/local/sbin/neoqlick-turn-firewall --server-ip "$(sed -n 's/^SITES_SERVER_IP=//p' /srv/neoqlick/.env)"
+# 1. Get the reviewed blob (not the merge commit, not a checkout of /srv/neoqlick). Either from a clone
+#    that has the commit, with replace refs ignored ...
+rm -f /tmp/neoqlick-turn-firewall && (umask 077 && git --no-replace-objects cat-file blob <head-sha>:deploy/turn-firewall.sh > /tmp/neoqlick-turn-firewall)
+#    ... or from GitHub at that exact commit:
+#    (umask 077 && curl -fsSL https://raw.githubusercontent.com/Neoqlick/Neoqlick/<head-sha>/deploy/turn-firewall.sh -o /tmp/neoqlick-turn-firewall)
+
+# 2. Compare, then install in the same breath (the file is easyfeliu's, mode 0600, in sticky /tmp)
+echo "<reviewed-sha256>  /tmp/neoqlick-turn-firewall" | sha256sum -c - && stat -c '%U %a' /tmp/neoqlick-turn-firewall
+sudo /usr/bin/install -o root -g root -m 0755 /tmp/neoqlick-turn-firewall /usr/local/sbin/neoqlick-turn-firewall
+
+# 3. Dry run (prints the block and the reservation it would make), then for real
+sudo /usr/local/sbin/neoqlick-turn-firewall --dry-run --server-ip <SITES_SERVER_IP>
+sudo /usr/local/sbin/neoqlick-turn-firewall --server-ip <SITES_SERVER_IP>
 ```
 
-(`git show` of a commit, not a checkout of the folder, so the copy is exactly the reviewed text.) The
-script validates the new `before.rules` with `iptables-restore --test` before replacing it, keeps the
-old file as `before.rules.neoqlick-bak`, reloads ufw, and is safe to run again. `--remove` takes the
-block out. Check: `sudo iptables -S ufw-before-output | grep owner` shows the two rules before `-o lo`.
-Changing the rule later (the SFU's 7896/udp) means installing the new reviewed copy and running it
-again. A server rebuilt with `setup-server.sh` must repeat this step.
+`<SITES_SERVER_IP>` is the value in `/srv/neoqlick/.env`. The script validates the new `before.rules`
+with `iptables-restore --test` before replacing it, keeps the FIRST version as
+`before.rules.neoqlick-bak` (later runs and `--remove` never overwrite it), reloads ufw and is safe to
+run again. `sudo /usr/local/sbin/neoqlick-turn-firewall --remove` takes the block and the reservation
+out. Check afterwards: `--dry-run --server-ip <ip>` again says the rule is already there, and
+`sysctl net.ipv4.ip_local_reserved_ports` ends with `49500-50499`. Changing the rule later (the SFU's
+7896/udp) means installing the new reviewed copy the same way. A server rebuilt with `setup-server.sh`
+must repeat this step. One caveat: the sysctl file persists the full list as it was at install time
+(`22,8080,49500-50499`), because a later file would otherwise replace what other projects reserved.
 
 ### TURN_USER_KEY (before the first deploy of this change)
 
 The API signs opaque TURN usernames with `TURN_USER_KEY` and Compose refuses to start without it
 (`required variable TURN_USER_KEY is missing`; `deploy.sh` stops earlier and says so), so the key must be
-in `/srv/neoqlick/.env` **before** the release. `.env` belongs to `nqadmin`, so the owner (or a root-owned
-script) appends it once; it never prints the value and keeps an existing one:
+in `/srv/neoqlick/.env` **before** the release. `.env` belongs to `nqadmin`, so the main session appends it once; it never prints the value and keeps an existing one:
 
 ```bash
 sudo -u nqadmin sh -c 'cd /srv/neoqlick && if ! grep -q "^TURN_USER_KEY=" .env; then
@@ -217,17 +243,38 @@ address (`ip -6 addr show scope global`), add `SITES_SERVER_IPV6=<address>` to `
 
 ### Order for the release that changes coturn
 
-1. Firewall (ufw, passwordless for the main session): `sudo ufw allow 49500:50499/udp`, then
+The main session does every step (`ssh neoqlick`, as `easyfeliu`).
+
+1. **Before touching anything, read-only checks.**
+   - uid 62500 must be free on the host: `getent passwd 62500; getent group 62500` print nothing, and
+     `ps -eo uid= | awk '$1 == 62500'` prints nothing (coturn's container runs as that uid, and the
+     firewall rule matches it, so no other process may have it).
+   - Nothing listens in the part of the relay range that is new: `ss -lunH | awk '{n = split($4, a, ":"); if (a[n] >= 49741 && a[n] <= 50499) print}'`
+     prints nothing (the old range was 49500-49740; the reservation below needs the new part free).
+   - `sysctl net.ipv4.ip_local_reserved_ports` (what is reserved now; it is kept).
+2. Firewall (ufw, passwordless for the main session): `sudo ufw allow 49500:50499/udp`, then
    `sudo ufw status | grep 49500`. If OVH's Edge firewall is on, allow UDP 49500-50499 there too.
-2. Install the OUTPUT rule (above). The rule matches uid 62500, which no process has yet, so it changes nothing until the deploy.
-3. Append `TURN_USER_KEY` to `.env` (above).
-4. Merge: the deploy recreates `coturn` (calls relayed at that moment drop and reconnect) with the new
-   image, the shared configuration, the wider range and uid 62500.
-5. Check: `docker compose -p neoqlick-prod ps coturn` (running); `ss -lun | grep ':3479 '`;
-   `curl -s http://127.0.0.1:9741/metrics | head -3`; `docker exec neoqlick-prod-coturn-1 id` (uid=62500);
-   `docker logs neoqlick-prod-coturn-1 2>&1 | grep -E ' ERROR |Bad configuration|unrecognized'` (nothing);
-   a Videochat call connects relayed.
-6. Then `sudo ufw delete allow 49500:49740/udp` (the old rule is covered by the new one; skip it if `ufw status` doesn't list it).
+3. Install the OUTPUT rule and the port reservation (above). The rule matches uid 62500, which no
+   process has yet, so it changes nothing until the deploy.
+4. Append `TURN_USER_KEY` to `.env` (below).
+5. Merge: the deploy recreates `coturn` (calls relayed at that moment drop and reconnect) with the new
+   image, the shared configuration, the wider range and uid 62500. From now on a changed
+   `deploy/coturn/turnserver.conf` also recreates coturn: `deploy.sh` passes its sha256 as a label of the
+   service (a bind-mounted file alone is not noticed by `docker compose up`).
+6. Check:
+   - `docker compose -p neoqlick-prod ps coturn` (running); `ss -lun | grep ':3479 '`;
+     `curl -s http://127.0.0.1:9741/metrics | head -3`;
+   - `ps -o uid= -C turnserver` prints `62500` (on the host; not `docker exec ... id`);
+   - `docker logs neoqlick-prod-coturn-1 2>&1 | grep -E ' ERROR |Bad configuration|unrecognized'` prints nothing;
+   - `ss -lunH | awk '{n = split($4, a, ":"); if (a[n] >= 49741 && a[n] <= 50499) print}'` prints only
+     coturn's relays (nothing else listens in 49741-50499);
+   - `sudo /usr/local/sbin/neoqlick-turn-firewall --dry-run --server-ip <SITES_SERVER_IP>` says the rule is already in place;
+   - a Videochat call connects relayed.
+7. Then `sudo ufw delete allow 49500:49740/udp` (the old rule is covered by the new one; skip it if `ufw status` doesn't list it).
+
+coturn's total bandwidth is not capped by coturn (there is no `bps-capacity`: coturn would reserve
+`max-bps` of it per allocation and refuse the 67th, see `turnserver.conf`). The relay range, the quotas
+and the per-session limit bound it, and the admin real-time health watches it.
 
 `stun:` is still in `TURN_URLS`, so `secure-stun` and TLS (5349, `no-tls` in the configuration) wait for the
 certificate step.
