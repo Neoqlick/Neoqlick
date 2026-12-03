@@ -33,8 +33,16 @@ jobs:
 
       - name: Scripts are valid shell
         run: |
-          for f in deploy/*.sh; do sh -n "$f"; done
-          shellcheck --severity=warning deploy/turn-firewall.sh
+          for f in deploy/*.sh deploy/tests/*.sh; do sh -n "$f"; done
+          shellcheck --severity=warning deploy/turn-firewall.sh deploy/tests/turn-firewall-in-container.sh
+
+      - name: turn-firewall.sh against real ufw (original destination, Docker-style DNAT, replies)
+        run: |
+          # A throwaway privileged container: its own network namespaces, its own ufw. The test fails
+          # if uid 62500 can reach a DNAT'd published port or another service on the own address, if
+          # coturn's replies stop flowing, or if --remove leaves anything behind.
+          docker run --rm --privileged -v "$PWD/deploy:/deploy:ro" ubuntu:24.04 \
+            sh /deploy/tests/turn-firewall-in-container.sh
 
       - name: The production Compose file renders
         run: |
@@ -88,8 +96,50 @@ jobs:
           docker exec coturn turnutils_uclient -p 3479 -u "$user" -w "$pass" -y -m 2 -n 3 -l 100 \
             -e "$ip" "$ip" | tee uclient.log
           grep -q 'Total lost packets 0 ' uclient.log
-          if docker exec coturn turnutils_uclient -p 3479 -u "$user" -w wrong -m 1 -n 1 -l 100 "$ip"; then
+          # A wrong credential: uclient needs a peer (-e), otherwise it exits before it authenticates.
+          # It never prints the 401 itself, so the proof is coturn's own log line for the bad integrity.
+          bad="$(( $(date +%s) + 3600 )):WrongCredential1"
+          if docker exec coturn turnutils_uclient -p 3479 -u "$bad" -w wrong -m 1 -n 1 -l 100 \
+            -e "$ip" "$ip" > wrong.log 2>&1; then
             echo "::error::coturn accepted a wrong credential"
+            exit 1
+          fi
+          grep -q 'Cannot complete Allocation' wrong.log
+          docker logs coturn 2>&1 | grep -q "credentials of user <$bad> are wrong"
+          # ... and the right credential above must not have produced that line.
+          if docker logs coturn 2>&1 | grep -q "credentials of user <$user> are wrong"; then
+            echo "::error::coturn rejected a valid credential"
+            exit 1
+          fi
+
+      - name: 80 allocations fit (no bandwidth quota)
+        run: |
+          # coturn reserves max-bps per allocation against bps-capacity, so a capacity set too low
+          # refuses allocation number 67 with 486 "Allocation Bandwidth Quota Reached". Two usernames of
+          # 40 clients each (user-quota is 60 per name) run at the same time, relay to relay.
+          ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)"
+          exp="$(( $(date +%s) + 3600 ))"
+          for n in a b; do
+            user="$exp:AllocationCheck$n"
+            pass="$(printf '%s' "$user" | openssl dgst -sha1 -hmac dummy-secret -binary | base64)"
+            docker exec coturn turnutils_uclient -p 3479 -u "$user" -w "$pass" -y -m 40 -n 5 -l 100 \
+              -e "$ip" "$ip" > "alloc-$n.log" 2>&1 &
+          done
+          sleep 8
+          total="$(curl -fsS --max-time 5 http://127.0.0.1:9741/metrics |
+            sed -n 's/^turn_total_allocations{type="UDP".*} \([0-9]*\)$/\1/p' | head -n 1)"
+          echo "allocations at the same time: $total"
+          wait
+          cat alloc-a.log alloc-b.log | tail -n 20
+          if grep -h -E 'error 486|Quota Reached' alloc-a.log alloc-b.log; then
+            echo "::error::coturn refused an allocation with 486 (a bandwidth or user quota is too low)"
+            exit 1
+          fi
+          test "${total:-0}" -ge 70
+          grep -q 'Total lost packets 0 ' alloc-a.log
+          grep -q 'Total lost packets 0 ' alloc-b.log
+          if docker logs coturn 2>&1 | grep -E 'Quota Reached|486'; then
+            echo "::error::coturn logged a quota refusal"
             exit 1
           fi
 

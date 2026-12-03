@@ -199,6 +199,10 @@ services:
     user: "62500:62500"
     volumes:
       - ./deploy/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    # Compose doesn't notice a changed bind-mounted file, so deploy.sh passes the file's sha256 and
+    # a different configuration means a different service definition: coturn is recreated.
+    labels:
+      com.neoqlick.coturn-conf-sha256: ${COTURN_CONF_SHA256:-unset}
     command:
       - -c
       - /etc/coturn/turnserver.conf
