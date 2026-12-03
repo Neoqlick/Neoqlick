@@ -27,6 +27,16 @@ import { roomView, type RoomPhase } from './room-view';
 import { TranslatedText } from './TranslatedText';
 import { useChatTranslation } from './translate';
 import { switchTrack } from '@/lib/media-switch';
+import {
+  applySenderCaps,
+  callCaps,
+  msUntilIceRenewal,
+  normalizeIce,
+  rtcConfiguration,
+  VIDEO_CONSTRAINTS,
+  type IceConfig,
+} from '@/lib/relay-media';
+import { useLocalMediaRecovery, useRemoteVideoPaused } from './media-hooks';
 import { isInterest } from '@/lib/videochat-interests';
 import { keepsCallOnClose } from '@/lib/videochat-resume';
 import { createRestartBackoff, isServiceRestart } from '@/lib/ws-restart';
@@ -43,7 +53,15 @@ import styles from './VideochatRoom.module.css';
 
 type IceServer = { urls: string[]; username?: string; credential?: string };
 type TicketResult =
-  | { ok: true; ticket: { ticket: string; expiresIn: number; iceServers: IceServer[] } }
+  | {
+      ok: true;
+      ticket: {
+        ticket: string;
+        expiresIn: number;
+        iceServers: IceServer[];
+        iceTransportPolicy?: 'relay' | 'all';
+      };
+    }
   | { ok: false; reason: 'suspended' | 'signed-out' | 'error' };
 
 type SignalData =
@@ -79,6 +97,12 @@ type ServerMessage =
   | { type: 'online'; count: number }
   | { type: 'group'; groupId: string; self: string; members: GroupMember[]; resume?: string }
   | { type: 'resume-token'; token: string }
+  | {
+      type: 'ice';
+      iceServers: IceServer[];
+      iceTransportPolicy: 'relay' | 'all';
+      expiresAt: number;
+    }
   | { type: 'resumed'; ref?: string; resume: string; partnerAway?: boolean }
   | { type: 'resume-gone' }
   | { type: 'partner-reconnecting' }
@@ -344,10 +368,7 @@ export function VideochatRoom({
   const [group, setGroup] = useState<GroupState | null>(null);
   const groupRef = useRef<GroupState | null>(null);
   /** The camera and ICE servers the group call uses (taken when it starts). */
-  const [groupMedia, setGroupMedia] = useState<{
-    stream: MediaStream | null;
-    iceServers: IceServer[];
-  }>({ stream: null, iceServers: [] });
+  const [groupMedia, setGroupMedia] = useState<{ stream: MediaStream | null }>({ stream: null });
   /** An invitation to a contact's group. */
   const [groupInvite, setGroupInvite] = useState<GroupInvitation | null>(null);
   const groupInviteRef = useRef<GroupInvitation | null>(null);
@@ -507,7 +528,20 @@ export function VideochatRoom({
   const stream = useRef<MediaStream | null>(null);
   const socket = useRef<WebSocket | null>(null);
   const peer = useRef<RTCPeerConnection | null>(null);
-  const iceServers = useRef<IceServer[]>([]);
+  /** The newest ICE set (the ticket's, then the server's `ice` messages): new connections use it. */
+  const iceConfig = useRef<IceConfig>({ iceServers: [], iceTransportPolicy: 'all' });
+  const getIce = useCallback(() => iceConfig.current, []);
+  /** Renews the credentials of the call shortly before they expire. */
+  const renewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The remote stream, for the "Video paused" overlay. */
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const remotePaused = useRemoteVideoPaused(remoteStream);
+  const { lost: mediaLost, retry: retryMedia } = useLocalMediaRecovery({
+    stream: () => stream.current,
+    senders: () => peer.current?.getSenders() ?? [],
+    enabled: (kind) => (kind === 'video' ? camOnRef.current : micOnRef.current),
+    active: hasCamera && phase !== 'group',
+  });
   const pendingCandidates = useRef<RTCIceCandidateInit[]>([]);
   const closingOnPurpose = useRef(false);
   const lineId = useRef(0);
@@ -585,6 +619,9 @@ export function VideochatRoom({
     if (iceTimer.current) clearTimeout(iceTimer.current);
     iceTimer.current = null;
     iceRestarts.current = 0;
+    if (renewTimer.current) clearTimeout(renewTimer.current);
+    renewTimer.current = null;
+    setRemoteStream(null);
     setPartner(null);
     if (peer.current) {
       peer.current.ontrack = null;
@@ -804,7 +841,8 @@ export function VideochatRoom({
   const startPeer = useCallback(
     async (initiator: boolean) => {
       closePeer();
-      const connection = new RTCPeerConnection({ iceServers: iceServers.current });
+      const built = iceConfig.current;
+      const connection = new RTCPeerConnection(rtcConfiguration(built));
       peer.current = connection;
       peerInitiator.current = initiator;
       iceRestarts.current = 0;
@@ -814,6 +852,7 @@ export function VideochatRoom({
       connection.ontrack = (event) => {
         if (remoteVideo.current && event.streams[0]) {
           remoteVideo.current.srcObject = event.streams[0];
+          setRemoteStream(event.streams[0]);
         }
       };
       connection.onicecandidate = (event) => {
@@ -854,6 +893,7 @@ export function VideochatRoom({
           if (peer.current !== connection) return;
           await connection.setLocalDescription(offer);
           if (peer.current !== connection || !connection.localDescription) return;
+          void applySenderCaps(connection, callCaps());
           send({
             type: 'signal',
             data: { sdp: { type: 'offer', sdp: connection.localDescription.sdp ?? '' } },
@@ -864,6 +904,20 @@ export function VideochatRoom({
       };
       callTimer.current = setTimeout(giveUp, CALL_TIMEOUT_MS);
       restartIceNow.current = () => void attemptIceRestart();
+      // Still alive 30 minutes before the credentials expire: the newest ones go into the
+      // connection and the initiator restarts ICE over them.
+      const renewIn = msUntilIceRenewal(built.expiresAt, Date.now());
+      if (renewIn !== undefined) {
+        renewTimer.current = setTimeout(() => {
+          if (peer.current !== connection) return;
+          try {
+            connection.setConfiguration(rtcConfiguration(iceConfig.current));
+          } catch {
+            return;
+          }
+          if (initiator) restartIceNow.current?.();
+        }, renewIn);
+      }
       armIceGiveUp.current = () => {
         if (peer.current !== connection) return;
         if (callTimer.current) clearTimeout(callTimer.current);
@@ -910,6 +964,7 @@ export function VideochatRoom({
       if (initiator) {
         const offer = await connection.createOffer();
         await connection.setLocalDescription(offer);
+        void applySenderCaps(connection, callCaps());
         send({ type: 'signal', data: { sdp: { type: 'offer', sdp: offer.sdp ?? '' } } });
       }
     },
@@ -929,6 +984,7 @@ export function VideochatRoom({
         if (data.sdp.type === 'offer') {
           const answer = await connection.createAnswer();
           await connection.setLocalDescription(answer);
+          void applySenderCaps(connection, callCaps());
           send({ type: 'signal', data: { sdp: { type: 'answer', sdp: answer.sdp ?? '' } } });
         }
         await flushCandidates(connection);
@@ -1102,6 +1158,14 @@ export function VideochatRoom({
         case 'resume-token':
           if (peer.current || groupRef.current) resumeToken.current = message.token;
           return;
+        case 'ice':
+          // New connections (and the renewal of a call) use the newest credentials.
+          iceConfig.current = normalizeIce(
+            message.iceServers,
+            message.iceTransportPolicy,
+            message.expiresAt,
+          );
+          return;
         case 'resumed':
           resuming.current = false;
           hold(false);
@@ -1218,7 +1282,7 @@ export function VideochatRoom({
           showInvite(null);
           paused.current = true;
           setNotice(null);
-          setGroupMedia({ stream: stream.current, iceServers: iceServers.current });
+          setGroupMedia({ stream: stream.current });
           enterGroup({ groupId: message.groupId, self: message.self, members: message.members });
           resumeToken.current = message.resume ?? null;
           setPhase('group');
@@ -1507,7 +1571,7 @@ export function VideochatRoom({
       return;
     }
     if (reconnectAttempt.current === 0 && !restart.current.active && !kept.current) setNotice(null);
-    iceServers.current = result.ticket.iceServers;
+    iceConfig.current = normalizeIce(result.ticket.iceServers, result.ticket.iceTransportPolicy);
     closingOnPurpose.current = false;
     let ws: WebSocket;
     try {
@@ -1620,7 +1684,9 @@ export function VideochatRoom({
       let media = stream.current;
       if (!media) {
         media = await navigator.mediaDevices.getUserMedia({
-          video: selectedVideoId ? { deviceId: { ideal: selectedVideoId } } : true,
+          video: selectedVideoId
+            ? { ...VIDEO_CONSTRAINTS, deviceId: { ideal: selectedVideoId } }
+            : VIDEO_CONSTRAINTS,
           audio: selectedAudioId ? { deviceId: { ideal: selectedAudioId } } : true,
         });
         if (!mounted.current) {
@@ -1663,7 +1729,9 @@ export function VideochatRoom({
       let media = stream.current;
       if (!media) {
         media = await navigator.mediaDevices.getUserMedia({
-          video: selectedVideoId ? { deviceId: { ideal: selectedVideoId } } : true,
+          video: selectedVideoId
+            ? { ...VIDEO_CONSTRAINTS, deviceId: { ideal: selectedVideoId } }
+            : VIDEO_CONSTRAINTS,
           audio: selectedAudioId ? { deviceId: { ideal: selectedAudioId } } : true,
         });
         // The room was left while the browser asked: nothing may keep the camera.
@@ -1899,7 +1967,7 @@ export function VideochatRoom({
     old?.stop();
     const open = (mode: 'user' | 'environment') =>
       navigator.mediaDevices
-        .getUserMedia({ video: { facingMode: { ideal: mode } } })
+        .getUserMedia({ video: { ...VIDEO_CONSTRAINTS, facingMode: { ideal: mode } } })
         .then((fresh) => fresh.getVideoTracks()[0]);
     let track: MediaStreamTrack | undefined;
     let mode: 'user' | 'environment' = next;
@@ -1940,7 +2008,11 @@ export function VideochatRoom({
     const heldTracks = () =>
       kind === 'video' ? current.getVideoTracks() : current.getAudioTracks();
     const open = async (id: string) => {
-      const constraint = id ? { deviceId: { exact: id } } : true;
+      const constraint = id
+        ? { ...(kind === 'video' ? VIDEO_CONSTRAINTS : {}), deviceId: { exact: id } }
+        : kind === 'video'
+          ? VIDEO_CONSTRAINTS
+          : true;
       const fresh = await navigator.mediaDevices.getUserMedia(
         kind === 'video'
           ? { video: constraint, audio: false }
@@ -2276,8 +2348,16 @@ export function VideochatRoom({
 
   const liveRetries = retries;
   const noticeBox =
-    notice || liveRetries.length || unconfirmed ? (
+    notice || liveRetries.length || unconfirmed || mediaLost ? (
       <div className={styles.noticeBox}>
+        {mediaLost ? (
+          <div className={styles.noticeError} role="alert">
+            <p>{t(mediaLost === 'video' ? 'trackLostVideo' : 'trackLostAudio')}</p>
+            <button type="button" className={styles.secondary} onClick={retryMedia}>
+              {t('trackRetry')}
+            </button>
+          </div>
+        ) : null}
         {notice ? (
           <p
             className={notice.tone === 'error' ? styles.noticeError : styles.notice}
@@ -2333,7 +2413,7 @@ export function VideochatRoom({
           send={send}
           subscribe={subscribeGroup}
           stream={groupMedia.stream}
-          iceServers={groupMedia.iceServers}
+          ice={getIce}
           translation={translation}
           micOn={micOn}
           camOn={camOn}
@@ -2373,6 +2453,9 @@ export function VideochatRoom({
           {live ? (
             // oxlint-disable-next-line jsx-a11y/media-has-caption -- a live call: no captions exist
             <video ref={remoteVideo} autoPlay playsInline className={styles.video} />
+          ) : null}
+          {live && remotePaused ? (
+            <output className={styles.paused}>{t('videoPaused')}</output>
           ) : null}
           <div className={styles.floats} aria-hidden="true">
             {floats.map((item) => (

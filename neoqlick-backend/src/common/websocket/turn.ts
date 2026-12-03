@@ -52,3 +52,30 @@ export function iceServersFor(
   }
   return servers;
 }
+
+export interface IceConfig {
+  iceServers: IceServer[];
+  iceTransportPolicy: 'relay' | 'all';
+  /** When the credentials stop working (ms since the epoch). */
+  expiresAt: number;
+}
+
+/**
+ * What a call is built with: ONLY TURN entries with credentials (no `stun:`, so no address is
+ * learnt outside the relay) and `iceTransportPolicy: 'relay'`. Without TURN, development and
+ * tests get every entry and `'all'`; production gets `undefined` (the caller answers 503).
+ */
+export function relayIceConfig(
+  turnConfig: { urls: string[]; secret: string | undefined; userKey: string },
+  who: string,
+  production: boolean,
+  now: number = Date.now(),
+): IceConfig | undefined {
+  const servers = iceServersFor(turnConfig, who, now);
+  const relays = servers.filter((server) => server.credential !== undefined);
+  if (relays.length > 0) {
+    return { iceServers: relays, iceTransportPolicy: 'relay', expiresAt: turnExpiry(now) * 1000 };
+  }
+  if (production) return undefined;
+  return { iceServers: servers, iceTransportPolicy: 'all', expiresAt: turnExpiry(now) * 1000 };
+}

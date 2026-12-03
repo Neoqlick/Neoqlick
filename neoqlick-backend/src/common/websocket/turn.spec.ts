@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { validateEnv } from '../../config/env.schema.js';
-import { iceServersFor, turnExpiry, turnUserTag } from './turn.js';
+import { iceServersFor, relayIceConfig, turnExpiry, turnUserTag } from './turn.js';
 
 const config = {
   urls: ['turn:turn.test:3479?transport=udp', 'turns:turn.test:5349?transport=tcp'],
@@ -87,5 +87,29 @@ describe('TURN_USER_KEY', () => {
       /TURN_USER_KEY/,
     );
     expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).not.toThrow(/TURN_USER_KEY/);
+  });
+});
+
+describe('relayIceConfig', () => {
+  const withStun = { ...config, urls: ['stun:turn.test:3478', ...config.urls] };
+
+  it('keeps only TURN entries with credentials, relay policy, and drops stun', () => {
+    const ice = relayIceConfig(withStun, 'u1', true, DAY);
+    expect(ice?.iceTransportPolicy).toBe('relay');
+    expect(ice?.iceServers).toHaveLength(1);
+    expect(ice?.iceServers[0]?.urls).toEqual(config.urls);
+    expect(JSON.stringify(ice)).not.toContain('stun:');
+    expect(ice?.expiresAt).toBe(turnExpiry(DAY) * 1000);
+  });
+
+  it('works with the planned udp+turns value too', () => {
+    expect(relayIceConfig(config, 'u1', true, DAY)?.iceServers[0]?.urls).toEqual(config.urls);
+  });
+
+  it('is undefined in production without TURN and "all" otherwise', () => {
+    const none = { urls: ['stun:turn.test:3478'], secret: undefined, userKey: 'k' };
+    expect(relayIceConfig(none, 'u1', true, DAY)).toBeUndefined();
+    expect(relayIceConfig({ ...config, secret: undefined }, 'u1', true, DAY)).toBeUndefined();
+    expect(relayIceConfig(none, 'u1', false, DAY)?.iceTransportPolicy).toBe('all');
   });
 });

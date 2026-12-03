@@ -66,7 +66,12 @@ export type SuspensionDuration = (typeof SUSPENSION_DURATIONS)[number];
 
 export type IceServer = { urls: string[]; username?: string; credential?: string };
 
-export type VideochatTicket = { ticket: string; expiresIn: number; iceServers: IceServer[] };
+export type VideochatTicket = {
+  ticket: string;
+  expiresIn: number;
+  iceServers: IceServer[];
+  iceTransportPolicy?: 'relay' | 'all';
+};
 
 export const REPORT_REASONS = [
   'MINOR',

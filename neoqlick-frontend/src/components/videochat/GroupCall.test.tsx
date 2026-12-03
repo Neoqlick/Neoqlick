@@ -39,7 +39,7 @@ async function open(reconnecting = false) {
           };
         }}
         stream={null}
-        iceServers={[]}
+        ice={() => ({ iceServers: [], iceTransportPolicy: 'all' })}
         translation={noTranslation}
         micOn
         camOn
@@ -178,7 +178,7 @@ describe('a lost socket keeps the group on screen', () => {
               };
             }}
             stream={null}
-            iceServers={[]}
+            ice={() => ({ iceServers: [], iceTransportPolicy: 'all' })}
             translation={noTranslation}
             micOn
             camOn
