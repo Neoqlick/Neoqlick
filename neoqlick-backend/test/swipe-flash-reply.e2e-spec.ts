@@ -2,7 +2,6 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import { SwipePushService } from '../src/modules/swipe/swipe-push.service.js';
@@ -370,13 +369,10 @@ describe('Flash: the reply in the chat (e2e)', () => {
       expect((await send(viewer, match.id, { text: 'invited', flashId: flash.id })).status).toBe(
         201,
       );
-      // Kill list closes Flash even at EVERYONE.
-      await h.setStage('FLASH', 'EVERYONE');
-      const kill = vi
-        .spyOn(h.app.get(AppConfigService), 'socialKill', 'get')
-        .mockReturnValue(['flash']);
+      // Switched OFF closes Flash for everybody.
+      await h.setStage('FLASH', 'OFF');
       expect((await refused(viewer, match.id, flash)).status).toBe(409);
-      kill.mockRestore();
+      await h.setStage('FLASH', 'EVERYONE');
       expect((await send(viewer, match.id, { text: 'back', flashId: flash.id })).status).toBe(201);
       // The app as shipped has Flash not ready: closed for everybody.
       const shipped = await send(

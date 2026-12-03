@@ -336,11 +336,10 @@ describe('Now: availability and list (e2e)', () => {
       expect((await stop(ana)).status).toBe(204);
     });
 
-    it('answers 404 to everything but stop when SWIPE_SOCIAL_KILL lists now, whatever the table says', async () => {
+    it('answers 404 to everything but stop when the ceiling is OFF, whatever the city says', async () => {
       const crowded = await crowd(5);
       expect((await list(crowded.viewer)).body.items).toHaveLength(5);
-      vi.spyOn(app.get(AppConfigService), 'socialKill', 'get').mockReturnValue(['now']);
-      (app.get(SwipeSocialService) as unknown as { invalidate(): void }).invalidate();
+      await setStages('OFF', 'EVERYONE');
       const fresh = await person();
       const statuses = [
         (await list(crowded.viewer)).status,
@@ -352,6 +351,7 @@ describe('Now: availability and list (e2e)', () => {
       expect(await prisma.swipeAvailability.count({ where: { userId: crowded.viewer.id } })).toBe(
         0,
       );
+      await setStages('EVERYONE', 'EVERYONE');
     });
 
     it('answers 404 to a start in a city that is not on the list', async () => {

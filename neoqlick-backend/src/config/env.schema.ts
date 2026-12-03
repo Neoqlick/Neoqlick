@@ -30,22 +30,6 @@ const originList = (fallback: string) =>
         .filter((origin) => origin.length > 0),
     );
 
-/** The features of Swipe's social switch, as the env lists name them. */
-export const SOCIAL_FEATURE_KEYS = ['flash', 'now', 'live'] as const;
-export type SocialFeatureKey = (typeof SOCIAL_FEATURE_KEYS)[number];
-
-/** A comma list of feature keys; empty or unset is the empty list, an unknown key stops the boot. */
-const socialFeatureList = z
-  .string()
-  .default('')
-  .transform((value) =>
-    value
-      .split(',')
-      .map((item) => item.trim().toLowerCase())
-      .filter((item) => item.length > 0),
-  )
-  .pipe(z.array(z.enum(SOCIAL_FEATURE_KEYS)));
-
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
@@ -147,8 +131,12 @@ export const envSchema = z.object({
   LEGAL_OWNER_ADDRESS: optionalString,
   /** Cloudflare Turnstile's secret key: sign-up and sign-in need a valid token; unset: off. */
   TURNSTILE_SECRET_KEY: optionalString,
-  /** Features forced off at boot, whatever the switch says (`flash`, `now`, `live`); needs a restart. */
-  SWIPE_SOCIAL_KILL: socialFeatureList,
+  /**
+   * Concurrent Live viewer connections across every Live. Live media is relay-only (TURN): each
+   * viewer uses two relay ports of coturn's range, shared with the video chat. Beyond it a viewer
+   * ticket answers 503 LIVE_CAPACITY.
+   */
+  LIVE_RELAY_VIEWER_BUDGET: z.coerce.number().int().min(1).default(80),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
