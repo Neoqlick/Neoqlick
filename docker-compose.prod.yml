@@ -100,6 +100,9 @@ services:
       VIDEOCHAT_AGE_VERIFICATION_REQUIRED: ${VIDEOCHAT_AGE_VERIFICATION_REQUIRED:-false}
       TURN_SECRET: ${TURN_SECRET:-}
       TURN_URLS: ${TURN_URLS:-}
+      # Keys the opaque per-person TURN usernames. Required: compose refuses to start without it
+      # (deploy/README.md says how to add it to /srv/neoqlick/.env before the deploy).
+      TURN_USER_KEY: ${TURN_USER_KEY:?set TURN_USER_KEY in .env (openssl rand -hex 32)}
       # Live viewer connections across every Live (about four relay ports each); raise it only after
       # widening coturn's relay range and its firewall rule.
       LIVE_RELAY_VIEWER_BUDGET: ${LIVE_RELAY_VIEWER_BUDGET:-40}
@@ -181,49 +184,35 @@ services:
     ports:
       - "127.0.0.1:${WEB_PORT:-3030}:3000"
 
-  # Video chat's TURN server: host network, so the relay range is real UDP
-  # ports of the VPS. Its ports are its own: 3479 (not 3478) and 49500-49740 (not 49160-49400).
-  # Credentials are short-lived HMACs of TURN_SECRET made by the API. Firewall: 3479/udp+tcp and
-  # 49500:49740/udp (deploy/README.md; deploy/setup-server.sh opens them when ufw is active).
+  # Video chat's TURN server: host network, so the relay range is real UDP ports of the VPS. Its
+  # ports are its own: 3479 (not 3478) and 49500-50499 (not 49160-49400). Options live in
+  # deploy/coturn/turnserver.conf (read-only, also started by CI); only the secret and the
+  # addresses are arguments. Credentials are short-lived HMACs of TURN_SECRET made by the API
+  # (opaque usernames, TURN_USER_KEY). Firewall: 3479/udp+tcp, 49500:50499/udp and the OUTPUT rule
+  # (deploy/README.md, "coturn firewall"; deploy/setup-server.sh opens the ports when ufw is active).
   coturn:
-    image: coturn/coturn:4.18.0-alpine
+    image: coturn/coturn:4.19.2-alpine
     restart: unless-stopped
     network_mode: host
+    # A user of its own: deploy/turn-firewall.sh matches this uid to limit what a relay reaches on the
+    # server's own address (deploy/README.md, "coturn firewall").
+    user: "62500:62500"
+    volumes:
+      - ./deploy/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
     command:
-      - --listening-port=3479
-      # Unused alternate port (RFC 5780), moved off the default 3480 on purpose.
-      - --alt-listening-port=3481
-      - --external-ip=${SITES_SERVER_IP:?set SITES_SERVER_IP in .env}
-      - --realm=videochat.neoqlick.com
-      - --use-auth-secret
+      - -c
+      - /etc/coturn/turnserver.conf
       - --static-auth-secret=${TURN_SECRET:?set TURN_SECRET in .env}
-      - --min-port=49500
-      - --max-port=49740
-      - --fingerprint
-      - --no-cli
-      - --no-tls
-      # DTLS listeners are off by default since coturn 4.18 (the old --no-dtls flag is gone).
-      - --no-multicast-peers
-      # Never relay to private networks (no SSRF through TURN).
-      - --denied-peer-ip=0.0.0.0-0.255.255.255
-      - --denied-peer-ip=10.0.0.0-10.255.255.255
-      - --denied-peer-ip=100.64.0.0-100.127.255.255
-      - --denied-peer-ip=127.0.0.0-127.255.255.255
-      - --denied-peer-ip=169.254.0.0-169.254.255.255
-      - --denied-peer-ip=172.16.0.0-172.31.255.255
-      - --denied-peer-ip=192.168.0.0-192.168.255.255
-      # Except the server's own public IP: when both sides use the relay (Live is relay-only, and
-      # two people behind carrier NAT in Videochat), each relay's peer is the other relay on this
-      # same address, and coturn refused it ("peer IP denied"), so those calls never connected.
-      # allowed-peer-ip wins over denied-peer-ip. No TCP relay to peers (browsers only ask for UDP
-      # allocations), so TURN cannot open a TCP connection to this server's own services.
+      # The shared address: announced, listened on and relayed from (IPv4 only).
+      - --external-ip=${SITES_SERVER_IP:?set SITES_SERVER_IP in .env}
+      - --listening-ip=${SITES_SERVER_IP}
+      - --relay-ip=${SITES_SERVER_IP}
+      # The server's own address as a peer: relay-to-relay media (Videochat and Live are relay-only)
+      # needs it; allowed-peer-ip wins over the denied ranges. The OUTPUT firewall rule limits what
+      # a relay can reach there. No TCP relay to peers (turnserver.conf).
       - --allowed-peer-ip=${SITES_SERVER_IP}
-      - --no-tcp-relay
-      # Per credential: a Live host's one credential serves every viewer peer (up to 8 viewers now, an
-      # allocation per TURN URL each), so 12 stopped the 7th viewer.
-      - --user-quota=60
-      - --total-quota=1200
-      - --log-file=stdout
+      # The server's own IPv6 address, when it has one (the default repeats ::1, already denied).
+      - --denied-peer-ip=${SITES_SERVER_IPV6:-::1}
     # Session lines name the TURN user and addresses: kept 14 days like the other logs.
     logging:
       driver: json-file

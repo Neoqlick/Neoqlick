@@ -39,6 +39,14 @@ for name in TURN_SECRET SITES_SERVER_IP UMAMI_DB_PASSWORD UMAMI_APP_SECRET; do
   }
 done
 
+# TURN_USER_KEY keys the API's opaque TURN usernames and Compose refuses to start without it. It is a
+# new variable on a server set up earlier, and rotate-secrets.sh would regenerate every secret, so
+# the one-off command that appends only this one is in deploy/README.md ("TURN_USER_KEY").
+[ -n "$(setting TURN_USER_KEY)" ] || {
+  echo "TURN_USER_KEY isn't in .env: append one (deploy/README.md, \"TURN_USER_KEY\") and run this again." >&2
+  exit 1
+}
+
 all_healthy() {
   for service in $SERVICES; do
     $COMPOSE ps --format '{{.Service}} {{.Health}}' "$service" 2>/dev/null | grep -q "^$service healthy$" ||

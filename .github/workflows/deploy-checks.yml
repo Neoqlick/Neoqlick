@@ -1,0 +1,98 @@
+name: Deploy checks
+
+# What the release depends on but no app's CI exercises: the production Compose file and coturn's
+# configuration. coturn is started from the pinned image with the SAME deploy/coturn/turnserver.conf
+# that production mounts, so an option that coturn 4.19 doesn't know fails here, not on the server.
+on:
+  pull_request:
+    paths:
+      - docker-compose.prod.yml
+      - deploy/**
+      - .github/workflows/deploy-checks.yml
+  push:
+    branches: [main]
+    paths:
+      - docker-compose.prod.yml
+      - deploy/**
+      - .github/workflows/deploy-checks.yml
+
+concurrency:
+  group: deploy-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  coturn:
+    name: coturn starts with turnserver.conf
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Scripts are valid shell
+        run: |
+          for f in deploy/*.sh; do sh -n "$f"; done
+          shellcheck --severity=warning deploy/turn-firewall.sh
+
+      - name: The production Compose file renders
+        run: |
+          # Dummy values: only the structure is checked, never a real secret.
+          export SITE_URL=https://example.test SITES_SERVER_IP=192.0.2.10 TURN_SECRET=x TURN_USER_KEY=x \
+            POSTGRES_PASSWORD=x JWT_ACCESS_SECRET=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
+            SMTP_HOST=smtp.example.test UMAMI_DB_PASSWORD=x UMAMI_APP_SECRET=x
+          docker compose -f docker-compose.prod.yml config --quiet
+          # Compose must refuse to start the API without TURN_USER_KEY.
+          if env -u TURN_USER_KEY docker compose -f docker-compose.prod.yml config --quiet 2> missing.log; then
+            echo "::error::Compose accepted a missing TURN_USER_KEY"
+            exit 1
+          fi
+          grep -q TURN_USER_KEY missing.log
+
+      - name: Start coturn with the shared configuration
+        run: |
+          # The runner's own IPv4 stands for the server's; the secret is a dummy.
+          ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)"
+          image="$(sed -n 's/^    image: \(coturn\/coturn:.*\)$/\1/p' docker-compose.prod.yml)"
+          echo "image: $image, address: $ip"
+          # The same arguments as docker-compose.prod.yml, and its `user:`.
+          user="$(sed -n '/^  coturn:/,/^  [a-z-]*:$/ s/^    user: "\(.*\)"$/\1/p' docker-compose.prod.yml)"
+          test -n "$image" && test -n "$user"
+          docker run -d --name coturn --network host --user "$user" \
+            -v "$PWD/deploy/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro" "$image" \
+            -c /etc/coturn/turnserver.conf --static-auth-secret=dummy-secret \
+            --external-ip="$ip" --listening-ip="$ip" --relay-ip="$ip" --allowed-peer-ip="$ip" \
+            --denied-peer-ip=2001:db8::1
+          sleep 5
+          docker logs coturn > coturn.log 2>&1 || true
+          cat coturn.log
+          # coturn only warns about a missing config file and most bad options: so the log is the test.
+          if grep -i -E 'unknown option|unrecognized option|bad configuration|config error|cannot find config| ERROR ' coturn.log; then
+            echo "::error::coturn reported a configuration problem (lines above)"
+            exit 1
+          fi
+          test "$(docker inspect -f '{{.State.Running}}' coturn)" = true
+
+      - name: coturn listens on 3479 and 9741
+        run: |
+          ss -lun | grep -E ':3479\b'
+          ss -ltn | grep -E '127\.0\.0\.1:9741\b'
+          curl -fsS --max-time 5 http://127.0.0.1:9741/metrics | grep -q '^# HELP'
+
+      - name: A REST credential can allocate a relay, relay to relay
+        run: |
+          ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)"
+          user="$(( $(date +%s) + 3600 )):AbCdEfGhIjKlMnOp"
+          pass="$(printf '%s' "$user" | openssl dgst -sha1 -hmac dummy-secret -binary | base64)"
+          docker exec coturn turnutils_uclient -p 3479 -u "$user" -w "$pass" -y -m 2 -n 3 -l 100 \
+            -e "$ip" "$ip" | tee uclient.log
+          grep -q 'Total lost packets 0 ' uclient.log
+          if docker exec coturn turnutils_uclient -p 3479 -u "$user" -w wrong -m 1 -n 1 -l 100 "$ip"; then
+            echo "::error::coturn accepted a wrong credential"
+            exit 1
+          fi
+
+      - name: Stop coturn
+        if: always()
+        run: docker rm -f coturn || true
