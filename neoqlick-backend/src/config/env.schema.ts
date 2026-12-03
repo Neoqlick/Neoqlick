@@ -147,10 +147,8 @@ export const envSchema = z.object({
   LEGAL_OWNER_ADDRESS: optionalString,
   /** Cloudflare Turnstile's secret key: sign-up and sign-in need a valid token; unset: off. */
   TURNSTILE_SECRET_KEY: optionalString,
-  /** Features forced off at boot, whatever the switch says (`flash`, `now`); needs a restart. */
+  /** Features forced off at boot, whatever the switch says (`flash`, `now`, `live`); needs a restart. */
   SWIPE_SOCIAL_KILL: socialFeatureList,
-  /** Features the owner confirmed for the INVITED and EVERYONE stages (texts and assessment done). */
-  SWIPE_SOCIAL_LAUNCH_OK: socialFeatureList,
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 

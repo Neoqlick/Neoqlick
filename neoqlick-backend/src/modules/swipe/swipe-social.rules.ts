@@ -57,10 +57,6 @@ export function stageAllows(
   }
 }
 
-/** The stages that need the owner's confirmation in `SWIPE_SOCIAL_LAUNCH_OK`. */
-export const needsLaunchOk = (stage: SocialStage): boolean =>
-  stage === 'INVITED' || stage === 'EVERYONE';
-
 /** A Now city's id: `<countryCode>-<slug>`, the slug made as Cruising makes its city slugs. */
 export function nowCityId(countryCode: string, name: string): string | null {
   const slug = slugify(name, 80);

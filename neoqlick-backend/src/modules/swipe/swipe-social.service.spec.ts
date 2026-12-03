@@ -115,12 +115,10 @@ class FakeRepository {
 function setup(options: {
   ready?: SocialReady;
   kill?: SocialFeatureKey[];
-  ok?: SocialFeatureKey[];
 }) {
   const repository = new FakeRepository();
   const config = {
     socialKill: options.kill ?? [],
-    socialLaunchOk: options.ok ?? ['flash', 'now', 'live'],
   } as unknown as AppConfigService;
   const record = vi.fn(async () => undefined);
   const service = new SwipeSocialService(
@@ -159,22 +157,19 @@ describe('what needs no database', () => {
   });
 });
 
-describe('the launch confirmation', () => {
-  it('keeps INVITED and EVERYONE at TEAM until the feature is confirmed', async () => {
-    const { service, repository } = setup({ ok: [] });
+describe('stages apply as stored', () => {
+  it('lets INVITED and EVERYONE apply with no owner confirmation', async () => {
+    const { service, repository } = setup({});
     repository.stages.FLASH = 'EVERYONE';
     repository.stages.NOW = 'INVITED';
     repository.cityMap.set('ES-madrid', 'EVERYONE');
-    repository.invited.add('invited:FLASH');
     repository.invited.add('invited:NOW');
     expect(await service.social(ADMIN)).toEqual({ flash: true, now: true, live: false });
-    expect(await service.social(GUEST)).toEqual({ flash: false, now: false, live: false });
-    expect(await service.social(INVITED)).toEqual({ flash: false, now: false, live: false });
-    expect((await service.switches()).items[0]).toMatchObject({
-      stage: 'EVERYONE',
-      effectiveStage: 'TEAM',
-      launchConfirmed: false,
-    });
+    expect(await service.social(GUEST)).toEqual({ flash: true, now: false, live: false });
+    expect(await service.social(INVITED)).toEqual({ flash: true, now: true, live: false });
+    const view = (await service.switches()).items[0];
+    expect(view).toMatchObject({ stage: 'EVERYONE', effectiveStage: 'EVERYONE' });
+    expect(view).not.toHaveProperty('launchConfirmed');
   });
 });
 
@@ -293,7 +288,6 @@ describe('setting a stage', () => {
   it('refuses every stage above OFF with 409 NOT_READY while the flag is false', async () => {
     const { service, repository } = setup({
       ready: { flash: false, now: false, live: false },
-      ok: ['flash', 'now', 'live'],
     });
     for (const stage of ['TEAM', 'INVITED', 'EVERYONE'] as const) {
       for (const feature of SOCIAL_FEATURES) {
@@ -324,60 +318,30 @@ describe('setting a stage', () => {
     });
   });
 
-  it('lets TEAM through without the launch confirmation, but not INVITED or EVERYONE', async () => {
-    const { service, repository } = setup({ ok: [] });
-    await expect(service.setStage(ADMIN, 'FLASH', 'TEAM')).resolves.toMatchObject({
-      stage: 'TEAM',
-    });
-    for (const stage of ['INVITED', 'EVERYONE'] as const) {
-      const error = await service.setStage(ADMIN, 'FLASH', stage).catch((e: unknown) => e);
-      expect((error as ConflictException).getResponse()).toMatchObject({
-        code: 'LAUNCH_NOT_CONFIRMED',
-      });
+  it('lets every stage through for a ready feature that is not killed', async () => {
+    const { service, repository } = setup({});
+    for (const stage of ['TEAM', 'INVITED', 'EVERYONE'] as const) {
+      await expect(service.setStage(ADMIN, 'FLASH', stage)).resolves.toMatchObject({ stage });
     }
-    expect(repository.stages.FLASH).toBe('TEAM');
-  });
-
-  it('asks the confirmation for the feature itself, not for the other one', async () => {
-    const { service } = setup({ ok: ['now'] });
-    await expect(service.setStage(ADMIN, 'FLASH', 'EVERYONE')).rejects.toBeInstanceOf(
-      ConflictException,
-    );
-    await expect(service.setStage(ADMIN, 'NOW', 'EVERYONE')).resolves.toMatchObject({
-      stage: 'EVERYONE',
-    });
-  });
-
-  it('allows INVITED and EVERYONE once the feature is listed in the launch variable', async () => {
-    const { service } = setup({ ok: ['flash'] });
-    await expect(service.setStage(ADMIN, 'FLASH', 'INVITED')).resolves.toMatchObject({
-      stage: 'INVITED',
-      launchConfirmed: true,
-    });
-    await expect(service.setStage(ADMIN, 'FLASH', 'EVERYONE')).resolves.toMatchObject({
-      stage: 'EVERYONE',
-    });
+    expect(repository.stages.FLASH).toBe('EVERYONE');
   });
 
   it('refuses a stage above OFF for a killed feature with 409 KILLED', async () => {
-    const { service } = setup({ kill: ['flash'], ok: ['flash'] });
+    const { service } = setup({ kill: ['flash'] });
     const error = await service.setStage(ADMIN, 'FLASH', 'TEAM').catch((e: unknown) => e);
     expect((error as ConflictException).getResponse()).toMatchObject({ code: 'KILLED' });
   });
 
-  it('gates a city like its feature: not ready, then not confirmed', async () => {
+  it('gates a city like its feature: not ready, then any stage', async () => {
     const { service, repository } = setup({ ready: { flash: true, now: false, live: false } });
     repository.cityMap.set('ES-madrid', 'OFF');
     await expect(service.setCityStage(ADMIN, 'ES-madrid', 'TEAM')).rejects.toBeInstanceOf(
       ConflictException,
     );
-    const open = setup({ ok: [] });
+    const open = setup({});
     open.repository.cityMap.set('ES-madrid', 'OFF');
-    await expect(open.service.setCityStage(ADMIN, 'ES-madrid', 'EVERYONE')).rejects.toBeInstanceOf(
-      ConflictException,
-    );
-    await expect(open.service.setCityStage(ADMIN, 'ES-madrid', 'TEAM')).resolves.toMatchObject({
-      stage: 'TEAM',
+    await expect(open.service.setCityStage(ADMIN, 'ES-madrid', 'EVERYONE')).resolves.toMatchObject({
+      stage: 'EVERYONE',
     });
     await expect(open.service.setCityStage(ADMIN, 'ES-nowhere', 'OFF')).rejects.toBeInstanceOf(
       NotFoundException,
@@ -424,7 +388,7 @@ describe('the 5-second cache', () => {
   });
 
   it('drops it on every write: OFF takes effect at once', async () => {
-    const { service } = setup({ ok: ['flash'] });
+    const { service } = setup({});
     await service.setStage(ADMIN, 'FLASH', 'EVERYONE');
     expect((await service.social(GUEST)).flash).toBe(true);
     await service.setStage(ADMIN, 'FLASH', 'OFF');
@@ -432,7 +396,7 @@ describe('the 5-second cache', () => {
   });
 
   it('drops it when a city is added or its stage changes', async () => {
-    const { service, repository } = setup({ ok: ['now'] });
+    const { service, repository } = setup({});
     repository.stages.NOW = 'EVERYONE';
     expect((await service.social(GUEST)).now).toBe(false);
     expect(repository.reads).toBe(1);
@@ -455,7 +419,7 @@ describe('the 5-second cache', () => {
   });
 
   it('does not keep a read that started before a write and finished after it', async () => {
-    const { service, repository } = setup({ ok: ['flash'] });
+    const { service, repository } = setup({});
     repository.stages.FLASH = 'EVERYONE';
     let release!: () => void;
     repository.gate = new Promise<void>((resolve) => {
@@ -470,7 +434,7 @@ describe('the 5-second cache', () => {
   });
 
   it('ends on the last stage written when changes come at the same time', async () => {
-    const { service, repository, record } = setup({ ok: ['flash'] });
+    const { service, repository, record } = setup({});
     await Promise.all([
       service.setStage(ADMIN, 'FLASH', 'EVERYONE'),
       service.setStage(ADMIN, 'FLASH', 'TEAM'),

@@ -16,7 +16,6 @@ import {
   featureKey,
   higherStage,
   lowerStage,
-  needsLaunchOk,
   nowCityId,
   stageAllows,
   type SocialFeature,
@@ -51,7 +50,6 @@ export interface SwitchView {
   /** What applies now: OFF while the feature is not ready or is killed. */
   effectiveStage: SocialStage;
   ready: boolean;
-  launchConfirmed: boolean;
   killed: boolean;
   updatedAt: string | null;
   updatedById: string | null;
@@ -94,7 +92,7 @@ const toInvite = (row: InviteRow): InviteView => ({
 /**
  * Swipe social's switch. Stages are read from the database through a
  * 5-second cache that every write drops. Nothing leaves OFF while the feature is not ready or is
- * killed at boot, and INVITED and EVERYONE also need the owner's confirmation.
+ * killed at boot. The admin switch is the only launch control.
  */
 @Injectable()
 export class SwipeSocialService {
@@ -160,22 +158,14 @@ export class SwipeSocialService {
     return this.config.socialKill.includes(featureKey(feature));
   }
 
-  private isLaunchConfirmed(feature: SocialFeature): boolean {
-    return this.config.socialLaunchOk.includes(featureKey(feature));
-  }
-
   /** A feature that is not ready or is killed is OFF whatever the database says. */
   private isDisabled(feature: SocialFeature): boolean {
     return !this.isReady(feature) || this.isKilled(feature);
   }
 
-  /**
-   * The stage that applies to a feature: OFF unless it is ready and not killed, and no higher
-   * than TEAM until the owner has confirmed the launch.
-   */
+  /** The stage that applies to a feature: OFF unless it is ready and not killed. */
   private effective(feature: SocialFeature, stage: SocialStage): SocialStage {
-    if (this.isDisabled(feature)) return 'OFF';
-    return needsLaunchOk(stage) && !this.isLaunchConfirmed(feature) ? 'TEAM' : stage;
+    return this.isDisabled(feature) ? 'OFF' : stage;
   }
 
   /** The feature's own stage that applies now: OFF while it is not ready or is killed. */
@@ -277,7 +267,6 @@ export class SwipeSocialService {
       stage,
       effectiveStage: this.effective(feature, stage),
       ready: this.isReady(feature),
-      launchConfirmed: this.isLaunchConfirmed(feature),
       killed: this.isKilled(feature),
       updatedAt: row?.updatedAt.toISOString() ?? null,
       updatedById: row?.updatedById ?? null,
@@ -297,7 +286,7 @@ export class SwipeSocialService {
     };
   }
 
-  /** What may be set: OFF always; anything else needs the feature ready, not killed, confirmed. */
+  /** What may be set: OFF always; anything else needs the feature ready and not killed. */
   private assertCanSet(feature: SocialFeature, stage: SocialStage): void {
     if (stage === 'OFF') return;
     if (!this.isReady(feature)) {
@@ -311,12 +300,6 @@ export class SwipeSocialService {
       throw new ConflictException({
         detail: 'The feature is switched off at boot (SWIPE_SOCIAL_KILL)',
         code: 'KILLED',
-      });
-    }
-    if (needsLaunchOk(stage) && !this.isLaunchConfirmed(feature)) {
-      throw new ConflictException({
-        detail: 'The launch is not confirmed: list the feature in SWIPE_SOCIAL_LAUNCH_OK',
-        code: 'LAUNCH_NOT_CONFIRMED',
       });
     }
   }

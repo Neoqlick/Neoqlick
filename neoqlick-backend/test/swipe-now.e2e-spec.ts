@@ -242,7 +242,6 @@ describe('Now: availability and list (e2e)', () => {
 
   const arrange = () => {
     const config = app.get(AppConfigService);
-    vi.spyOn(config, 'socialLaunchOk', 'get').mockReturnValue(['now']);
     vi.spyOn(config, 'disk', 'get').mockReturnValue({ lowBytes: 0, minBytes: 0 });
   };
 
