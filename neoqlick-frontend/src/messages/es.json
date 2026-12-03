@@ -2485,7 +2485,7 @@
       "reject": "Rechazar apelación"
     },
     "heldCases": {
-      "lead": "Casos O1 desvinculados cuya cuenta se borró con una denuncia grave o retención abierta.",
+      "lead": "Casos desvinculados de cuentas que se borraron con una denuncia grave o una retención abierta.",
       "empty": "No hay casos retenidos.",
       "keepUntil": "Conservar hasta",
       "preserved": "Preservado",
@@ -4085,7 +4085,7 @@
   },
   "AdminCruisingHealth": {
     "title": "Cruising: centros de pruebas",
-    "lead": "Los centros de pruebas de salud sexual de la página pública /health (decisión 94). Solo información pública.",
+    "lead": "Los centros de pruebas de salud sexual de la página pública /health. Solo información pública.",
     "back": "Moderación de Cruising",
     "listTitle": "{count, plural, =0 {Ningún centro} one {# centro} other {# centros}}",
     "search": "Nombre, ciudad o dirección",
