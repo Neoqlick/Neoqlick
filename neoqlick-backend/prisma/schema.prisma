@@ -1214,7 +1214,7 @@ enum SwipeLiveStatus {
   ENDED_BY_TEAM
 }
 
-/// An Instagram-style live broadcast inside Swipe (zero video recording stored).
+/// A live broadcast inside Swipe (no video is recorded or stored).
 model SwipeLiveStream {
   id          String             @id @default(uuid()) @db.Uuid
   hostId      String             @map("host_id") @db.Uuid

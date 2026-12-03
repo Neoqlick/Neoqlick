@@ -8,7 +8,7 @@ import { startLiveSchema, type StartLiveInput } from './swipe-live.schemas.js';
 import { SwipeLiveService, type LiveCardView, type LiveTicketView } from './swipe-live.service.js';
 import { SocialFeatureGate } from './swipe-social.gate.js';
 
-/** Swipe Live: Instagram-style live broadcasts behind the LIVE social switch (ending is never off). */
+/** Swipe Live: live broadcasts behind the LIVE social switch (ending is never off). */
 @ApiTags('swipe: live')
 @ApiBearerAuth()
 @Controller('swipe')

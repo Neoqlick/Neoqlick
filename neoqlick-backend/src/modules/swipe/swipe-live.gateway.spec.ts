@@ -201,6 +201,17 @@ describe('SwipeLiveGateway', () => {
     expect(t.hooks().viewerCount()).toBe(2);
   });
 
+  it('lets 8 viewers in and answers ROOM_FULL to the 9th', async () => {
+    const t = setup();
+    await t.host();
+    const inside = [];
+    for (let i = 0; i < 8; i += 1) inside.push(await t.viewer(`v${i}`));
+    expect(inside.every((socket) => socket.readyState === OPEN)).toBe(true);
+    const ninth = await t.viewer('v8');
+    expect(ninth.of('error')).toEqual([{ type: 'error', code: 'ROOM_FULL' }]);
+    expect(ninth.closedWith).toBe(4008);
+  });
+
   it('tells a (re)connecting host who is already watching, with ready and a viewer-joined each', async () => {
     const t = setup();
     const first = await t.host();

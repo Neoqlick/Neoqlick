@@ -2,12 +2,16 @@ import type { SwipeReportReason } from '../../generated/prisma/client.js';
 import { mayActAtOnce, type ReportHistory } from './swipe-flash-mod.rules.js';
 
 /**
- * Pure constants and rules for Swipe Live (Instagram-style live broadcasts, zero recording).
+ * Pure constants and rules for Swipe Live (live broadcasts, nothing recorded).
  */
 
 export const LIVE_TITLE_MAX = 80;
 export const LIVE_COMMENT_MAX = 200;
-export const LIVE_MAX_VIEWERS = 20;
+/**
+ * Viewers of one Live. Each viewer is its own encode and upload on the host's phone (one peer
+ * connection per viewer), so 8 at 360p/15 fps is what a phone sustains; it grows with the SFU.
+ */
+export const LIVE_MAX_VIEWERS = 8;
 export const LIVE_MAX_DURATION_MS = 2 * 60 * 60 * 1000;
 export const LIVE_STARTS_PER_DAY = 5;
 export const LIVE_TICKET_TTL_MS = 30_000;
