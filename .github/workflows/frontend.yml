@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - 'neoqlick-frontend/**'
+      - 'neoqlick-backend/**'
       - '.github/workflows/frontend.yml'
   pull_request:
     paths:
       - 'neoqlick-frontend/**'
+      - 'neoqlick-backend/**'
       - '.github/workflows/frontend.yml'
 
 concurrency:
@@ -106,3 +108,162 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+  # The browser tests (neoqlick-frontend/e2e) against a real stack: PostgreSQL as a service (NODE_ENV=test keeps emails in a folder, so no mail server),
+  # the API built and started from neoqlick-backend, the website built with `next build` and started
+  # with `next start`. Every secret is a dummy. *.localhost resolves to the runner in Chromium.
+  e2e:
+    name: Playwright (API + database + website)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: neoqlick
+          POSTGRES_PASSWORD: neoqlick
+          POSTGRES_DB: neoqlick
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U neoqlick -d neoqlick"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://neoqlick:neoqlick@localhost:5432/neoqlick
+      NEXT_TELEMETRY_DISABLED: '1'
+      CI: 'true'
+      E2E_BASE_URL: http://neoqlick.localhost:3000
+      E2E_API_URL: http://localhost:4000/v1
+      E2E_MAIL_OUTBOX: /tmp/nq-e2e/mail-outbox
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            neoqlick-backend/package-lock.json
+            neoqlick-frontend/package-lock.json
+
+      # Node's own resolver (the specs' API calls) may not know *.localhost; Chromium does.
+      - name: Resolve the Neoqlick hosts
+        run: |
+          echo "127.0.0.1 neoqlick.localhost account.neoqlick.localhost admin.neoqlick.localhost cruising.neoqlick.localhost swipe.neoqlick.localhost videochat.neoqlick.localhost" | sudo tee -a /etc/hosts
+
+      - name: Install the API's dependencies
+        working-directory: neoqlick-backend
+        run: npm ci
+
+      - name: Prepare the database and build the API
+        working-directory: neoqlick-backend
+        env:
+          SEED_ADMIN_EMAIL: admin@neoqlick.com
+          SEED_ADMIN_PASSWORD: change-me-please-123
+          SEED_ADMIN_NAME: Neoqlick Admin
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          npx prisma db seed
+          npm run build
+
+      - name: Start the API
+        working-directory: neoqlick-backend
+        env:
+          # NODE_ENV=test lets the API also write each email to MAIL_OUTBOX_DIR for the specs.
+          NODE_ENV: test
+          PORT: '4000'
+          LOG_LEVEL: warn
+          JWT_ACCESS_SECRET: ci-dummy-secret-0123456789abcdef0123456789abcdef0123456789abcdef
+          CORS_ORIGINS: http://neoqlick.localhost:3000
+          SITE_URL: http://neoqlick.localhost:3000
+          PUBLIC_API_URL: http://localhost:4000/v1
+          VIDEOCHAT_ORIGINS: http://videochat.neoqlick.localhost:3000
+          WEBAUTHN_RP_ID: neoqlick.localhost
+          SMTP_HOST: localhost
+          SMTP_PORT: '1025'
+          MAIL_FROM: Neoqlick <hello@neoqlick.com>
+          TEAM_NOTIFY_TO: hello@neoqlick.com
+          MAIL_OUTBOX_DIR: /tmp/nq-e2e/mail-outbox
+          UPLOADS_DIR: /tmp/nq-e2e/uploads
+          SWIPE_UPLOADS_DIR: /tmp/nq-e2e/swipe-uploads
+          CRUISING_UPLOADS_DIR: /tmp/nq-e2e/cruising-uploads
+          DISK_LOW_GB: '0'
+          DISK_MIN_GB: '0'
+        run: |
+          mkdir -p "$MAIL_OUTBOX_DIR"
+          # Kept to start the API again with a different switch (the two-step verification run).
+          export -p > /tmp/nq-e2e/api-env.sh
+          nohup npm start > /tmp/nq-e2e/api.log 2>&1 &
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://localhost:4000/v1/health
+
+      - name: Install the website's dependencies
+        run: npm ci
+
+      - name: Build the website
+        env:
+          API_URL: http://localhost:4000/v1
+          SITE_URL: http://neoqlick.localhost:3000
+          NEXT_PUBLIC_SITE_URL: http://neoqlick.localhost:3000
+          PUBLIC_API_URL: http://localhost:4000/v1
+          VIDEOCHAT_WS_URL: ws://localhost:4000/v1/videochat/ws
+          # The legal pages (terms, privacy, legal notice) are hidden until an operator is set.
+          LEGAL_OWNER_NAME: Neoqlick E2E
+        run: npm run build
+
+      - name: Start the website
+        env:
+          API_URL: http://localhost:4000/v1
+          SITE_URL: http://neoqlick.localhost:3000
+          NEXT_PUBLIC_SITE_URL: http://neoqlick.localhost:3000
+          PUBLIC_API_URL: http://localhost:4000/v1
+          VIDEOCHAT_WS_URL: ws://localhost:4000/v1/videochat/ws
+          LEGAL_OWNER_NAME: Neoqlick E2E
+        run: |
+          nohup npx next start --port 3000 > /tmp/nq-e2e/web.log 2>&1 &
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused -o /dev/null http://neoqlick.localhost:3000/en
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # With the switch off (the default outside production) the seeded admin runs the whole suite.
+      - name: Browser tests
+        run: npm run test:e2e -- --grep-invert @admin-2fa
+
+      # Production requires two-step verification of admins: the API starts again with it on and the
+      # spec that sets it up runs alone (global-setup turns it on for the seeded admin first).
+      - name: Start the API again with admin two-step verification required
+        working-directory: neoqlick-backend
+        run: |
+          pkill -f 'dist/main.js' || true
+          for _ in $(seq 1 30); do pgrep -f 'dist/main.js' > /dev/null || break; sleep 1; done
+          if pgrep -f 'dist/main.js' > /dev/null; then
+            echo "::error::The API did not stop within 30 seconds"
+            exit 1
+          fi
+          source /tmp/nq-e2e/api-env.sh
+          export ADMIN_TWO_FACTOR_REQUIRED=true
+          nohup npm start >> /tmp/nq-e2e/api.log 2>&1 &
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://localhost:4000/v1/health
+
+      - name: Browser tests with admin two-step verification
+        env:
+          E2E_ENABLE_ADMIN_2FA: '1'
+        run: npm run test:e2e -- --grep @admin-2fa
+
+      - name: Keep the reports and the servers' logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-failure
+          retention-days: 7
+          path: |
+            neoqlick-frontend/playwright-report
+            neoqlick-frontend/test-results
+            /tmp/nq-e2e/api.log
+            /tmp/nq-e2e/web.log

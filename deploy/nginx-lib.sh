@@ -7,6 +7,7 @@
 
 # The sites: "<conf name>|<template>|<app>|<names for the certificate>" (the first name is the
 # certificate's). The apps' names are the keys of the API's apps.
+# shellcheck disable=SC2034 # read by the scripts that source this file
 SITES='neoqlick.com|neoqlick.com.conf.template||neoqlick.com www.neoqlick.com
 account.neoqlick.com|account.neoqlick.com.conf.template||account.neoqlick.com
 api.neoqlick.com|api.neoqlick.com.conf.template||api.neoqlick.com

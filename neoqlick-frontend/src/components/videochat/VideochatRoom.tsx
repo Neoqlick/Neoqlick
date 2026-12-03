@@ -2277,7 +2277,7 @@ export function VideochatRoom({
   const liveRetries = retries;
   const noticeBox =
     notice || liveRetries.length || unconfirmed ? (
-      <>
+      <div className={styles.noticeBox}>
         {notice ? (
           <p
             className={notice.tone === 'error' ? styles.noticeError : styles.notice}
@@ -2321,7 +2321,7 @@ export function VideochatRoom({
             </button>
           </div>
         ) : null}
-      </>
+      </div>
     ) : null;
 
   if (phase === 'group' && group) {
