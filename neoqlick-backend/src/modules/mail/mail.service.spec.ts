@@ -1,3 +1,6 @@
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import { MailService, mailAddress, mailDomain } from './mail.service.js';
@@ -50,5 +53,23 @@ describe('MailService', () => {
     expect(mailDomain('hello@Neoqlick.com')).toBe('neoqlick.com');
     expect(mailDomain('no address')).toBeUndefined();
     expect(mailAddress('Neoqlick <hello@neoqlick.com>')).toBe('hello@neoqlick.com');
+  });
+
+  it('writes the outbox file whole: a temporary name first, then a rename', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'nq-outbox-'));
+    try {
+      const outbox = { ...config, mailOutboxDir: folder } as unknown as AppConfigService;
+      await new MailService(outbox).send({ to: 'ada@example.com', subject: 'Hi', text: 'Body' });
+      const names = await readdir(folder);
+      expect(names).toHaveLength(1);
+      expect(names[0]).toMatch(/^\d+-[0-9a-f]{8}\.json$/);
+      expect(JSON.parse(await readFile(join(folder, names[0]!), 'utf8'))).toEqual({
+        to: 'ada@example.com',
+        subject: 'Hi',
+        text: 'Body',
+      });
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 });

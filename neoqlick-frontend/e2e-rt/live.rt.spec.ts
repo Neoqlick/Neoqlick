@@ -1,3 +1,4 @@
+import NodeWebSocket from 'ws';
 import {
   expect,
   test,
@@ -15,6 +16,8 @@ import {
 } from '../e2e/helpers';
 import {
   bridgeLiveSocket,
+  clientAddress,
+  closeBridges,
   connectedPeers,
   installProbe,
   onboardSwipe,
@@ -38,6 +41,7 @@ const open: BrowserContext[] = [];
 
 async function leave() {
   await Promise.all(open.splice(0).map((context) => context.close()));
+  closeBridges();
 }
 
 type Account = { name: string; username: string; email: string; password: string; token: string };
@@ -69,7 +73,7 @@ async function swipePage(browser: Browser, base: string, account: Account): Prom
   });
   open.push(context);
   await installProbe(context, { forceRelay: false });
-  await bridgeLiveSocket(context, API_URL);
+  await bridgeLiveSocket(context, API_URL, base);
   await signInWithToken(context, base, account.token);
   return context.newPage();
 }
@@ -114,12 +118,18 @@ test('a host and two viewers connect through coturn and every viewer decodes vid
       const [peer] = await connectedPeers(page);
       expect(peer?.state).toBe('connected');
       expect(peer?.localType).toBe('relay');
+      expect(peer?.remoteType).toBe('relay');
+      expect(peer?.requestedPolicy).toBe('relay');
       await waitForFrames(page, 0);
     }
     // The host has one connection per viewer, all of them relayed.
     const sending = await connectedPeers(hostPage, 2);
     expect(sending.filter((peer) => peer.state === 'connected')).toHaveLength(2);
-    for (const peer of sending) expect(peer.localType).toBe('relay');
+    for (const peer of sending) {
+      expect(peer.localType).toBe('relay');
+      expect(peer.remoteType).toBe('relay');
+      expect(peer.requestedPolicy).toBe('relay');
+    }
   } finally {
     await leave();
     for (const user of [host!, one!, two!]) await deleteNeoqlickUser(request, user);
@@ -133,7 +143,7 @@ test('a ninth viewer is refused: a Live holds eight', async ({ browser, request,
     'rth',
     ...Array.from({ length: 9 }, (_, index) => `rtw${index}`),
   ]);
-  const sockets: WebSocket[] = [];
+  const sockets: NodeWebSocket[] = [];
   let liveId: string | null = null;
   try {
     // The host starts the Live through the API: it needs no camera for what is checked here (who
@@ -154,17 +164,29 @@ test('a ninth viewer is refused: a Live holds eight', async ({ browser, request,
       });
       expect(ticket.ok()).toBeTruthy();
       const { ticket: value } = (await ticket.json()) as { ticket: string };
-      const socket = new WebSocket(
+      // Each viewer is a visitor of its own (Nginx's X-Real-IP), so the per-IP cap does not
+      // decide this test, only the Live's own limit of eight.
+      const address = clientAddress();
+      const socket = new NodeWebSocket(
         API_URL.replace(/^http/, 'ws').replace(/\/v1\/?$/, '/v1/swipe/ws'),
+        {
+          headers: {
+            Origin: new URL(base).origin,
+            'X-Real-IP': address,
+            'X-Forwarded-For': address,
+          },
+        },
       );
       sockets.push(socket);
       const ready = new Promise<void>((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error('no ready from the Live socket')), 20_000);
-        socket.addEventListener('open', () =>
-          socket.send(JSON.stringify({ type: 'auth', ticket: value })),
-        );
-        socket.addEventListener('message', (event) => {
-          const message = JSON.parse(String(event.data)) as { type: string; code?: string };
+        socket.on('open', () => socket.send(JSON.stringify({ type: 'auth', ticket: value })));
+        socket.on('error', (error) => {
+          clearTimeout(timer);
+          reject(error);
+        });
+        socket.on('message', (data) => {
+          const message = JSON.parse(data.toString()) as { type: string; code?: string };
           if (message.type === 'ready') {
             clearTimeout(timer);
             resolve();
@@ -186,7 +208,7 @@ test('a ninth viewer is refused: a Live holds eight', async ({ browser, request,
       timeout: 30_000,
     });
   } finally {
-    for (const socket of sockets) socket.close();
+    for (const socket of sockets) socket.terminate();
     await leave();
     if (liveId) {
       await request.post(`${API_URL}/swipe/live/${liveId}/end`, { headers: auth(host!) });

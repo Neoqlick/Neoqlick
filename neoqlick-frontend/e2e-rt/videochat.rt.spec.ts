@@ -1,6 +1,15 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag } from '../e2e/helpers';
 import {
+  API_URL,
+  createNeoqlickUser,
+  deleteNeoqlickUser,
+  neoqlickUrl,
+  runTag,
+} from '../e2e/helpers';
+import {
+  RELAY_ONLY,
+  bridgeSocket,
+  closeBridges,
   connectedPeers,
   framesDecoded,
   installProbe,
@@ -8,6 +17,7 @@ import {
   received,
   signInWithToken,
   waitForFrames,
+  type SocketBridge,
 } from './rt';
 
 /*
@@ -16,7 +26,13 @@ import {
  *
  * The video chat does not set `iceTransportPolicy: 'relay'` itself yet, so the probe adds it to the
  * peer connections in the page (see `installProbe`): without it Chromium would connect host to host
- * on the runner and the test would prove nothing about TURN.
+ * on the runner and the test would prove nothing about TURN. TODO(#94): once PR #94 (relay-only)
+ * is merged, realtime.yml sets E2E_RT_RELAY_ONLY=true, nothing is forced and the tests below
+ * assert that the product asks for `relay` by itself.
+ *
+ * The page connects straight to the API (`ws://localhost:4000/v1/videochat/ws`, the build's
+ * VIDEOCHAT_WS_URL) while production goes through `wss://<host>/ws` and Nginx; only the test of a
+ * lost network goes through `bridgeSocket`, to cut the connection without a close frame.
  */
 test.use({
   launchOptions: {
@@ -29,18 +45,35 @@ const open: BrowserContext[] = [];
 
 async function leave() {
   await Promise.all(open.splice(0).map((context) => context.close()));
+  closeBridges();
+  bridges.clear();
 }
 
+const bridges = new Map<Page, SocketBridge>();
+
 /** A person already signed in (by cookie) who accepts the rules and starts looking for a partner. */
-async function person(browser: Browser, base: string, token: string): Promise<Page> {
+async function person(
+  browser: Browser,
+  base: string,
+  token: string,
+  options: { bridged?: boolean } = {},
+): Promise<Page> {
   const context = await browser.newContext({
     baseURL: base,
     permissions: ['camera', 'microphone'],
   });
   open.push(context);
-  await installProbe(context, { forceRelay: true });
+  await installProbe(context, { forceRelay: !RELAY_ONLY });
+  const bridge = options.bridged
+    ? await bridgeSocket(context, {
+        match: /\/videochat\/ws/,
+        target: API_URL.replace(/^http/, 'ws') + '/videochat/ws',
+        origin: new URL(base).origin,
+      })
+    : null;
   await signInWithToken(context, base, token);
   const page = await context.newPage();
+  if (bridge) bridges.set(page, bridge);
   await page.goto('/es/room');
   await page.getByLabel(/Tengo 18 años o más/).check();
   await page.getByLabel(/Consiento que Neoqlick trate datos/).check();
@@ -50,9 +83,14 @@ async function person(browser: Browser, base: string, token: string): Promise<Pa
 }
 
 /** Two people meet: the page shows the partner's video and the chat is open. */
-async function pair(browser: Browser, base: string, tokens: [string, string]) {
-  const ana = await person(browser, base, tokens[0]);
-  const ben = await person(browser, base, tokens[1]);
+async function pair(
+  browser: Browser,
+  base: string,
+  tokens: [string, string],
+  options: { bridged?: boolean } = {},
+) {
+  const ana = await person(browser, base, tokens[0], options);
+  const ben = await person(browser, base, tokens[1], options);
   await ana.getByRole('button', { name: 'Activar cámara y empezar' }).click();
   await ben.getByRole('button', { name: 'Activar cámara y empezar' }).click();
   for (const page of [ana, ben]) {
@@ -86,8 +124,12 @@ test('a 1:1 call connects through coturn and plays video on both sides', async (
     for (const page of [ana, ben]) {
       const [peer] = await connectedPeers(page);
       expect(peer?.state).toBe('connected');
-      // The selected pair's local candidate is a relay: the media crosses coturn.
+      // The selected pair is relay to relay: the media crosses coturn.
       expect(peer?.localType).toBe('relay');
+      expect(peer?.remoteType).toBe('relay');
+      // With #94 in, the product itself asks for it (nothing forced by the probe).
+      if (RELAY_ONLY) expect(peer?.requestedPolicy).toBe('relay');
+      expect(peer?.policy).toBe('relay');
       // ... and video is really decoded, not only negotiated.
       await waitForFrames(page, 0);
     }
@@ -97,15 +139,19 @@ test('a 1:1 call connects through coturn and plays video on both sides', async (
   }
 });
 
-test('a call keeps its media when the WebSocket drops and the room resumes it', async ({
-  browser,
-  request,
-  baseURL,
-}) => {
+/** A call that loses its WebSocket keeps its media and the room resumes it on a new socket. */
+async function resumesAfter(
+  browser: Browser,
+  request: Parameters<typeof createNeoqlickUser>[0],
+  baseURL: string | undefined,
+  names: [string, string],
+  options: { bridged: boolean },
+  kill: (ana: Page) => Promise<void>,
+) {
   const base = neoqlickUrl('videochat', baseURL);
-  const { users, tokens } = await accounts(request, ['rtc', 'rtd']);
+  const { users, tokens } = await accounts(request, names);
   try {
-    const { ana, ben } = await pair(browser, base, tokens);
+    const { ana, ben } = await pair(browser, base, tokens, options);
     await connectedPeers(ana);
     await connectedPeers(ben);
     await waitForFrames(ana, 0);
@@ -115,13 +161,7 @@ test('a call keeps its media when the WebSocket drops and the room resumes it', 
     const before = await sockets();
     expect(await received(ana, 'resumed')).toBe(0);
 
-    // Kill Ana's socket from the page: the code is 1005, a lost connection, not a server hang-up.
-    await ana.evaluate(() => {
-      const live = (window.__rt?.sockets ?? []).filter(
-        (socket) => socket.readyState === WebSocket.OPEN,
-      );
-      live.at(-1)?.close();
-    });
+    await kill(ana);
 
     // A new socket takes the kept call back (`resume`) and the server answers `resumed`.
     await expect.poll(sockets, { message: 'a new socket opens' }).toBeGreaterThan(before);
@@ -146,4 +186,31 @@ test('a call keeps its media when the WebSocket drops and the room resumes it', 
     await leave();
     for (const user of users) await deleteNeoqlickUser(request, user);
   }
+}
+
+test('a call keeps its media when the WebSocket is closed and the room resumes it', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  await resumesAfter(browser, request, baseURL, ['rtc', 'rtd'], { bridged: false }, (ana) =>
+    // The page closes its socket: close code 1005, a close handshake, not a server hang-up.
+    ana.evaluate(() => {
+      const live = (window.__rt?.sockets ?? []).filter(
+        (socket) => socket.readyState === WebSocket.OPEN,
+      );
+      live.at(-1)?.close();
+    }),
+  );
+});
+
+test('a call keeps its media when the network drops the WebSocket without a close frame', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  await resumesAfter(browser, request, baseURL, ['rte', 'rtf'], { bridged: true }, async (ana) => {
+    // The TCP connection to the API dies with no close frame: the API sees an abnormal drop.
+    bridges.get(ana)?.drop();
+  });
 });

@@ -205,19 +205,24 @@ export type SentMail = { to: string; subject: string; text: string };
 export async function mailTo(to: string, subject: RegExp): Promise<SentMail> {
   if (!OUTBOX) throw new Error('E2E_MAIL_OUTBOX is missing: the API must write emails there');
   const deadline = Date.now() + 15_000;
+  let lastError: unknown = null;
   for (;;) {
     const names = existsSync(OUTBOX) ? readdirSync(OUTBOX).sort().reverse() : [];
     for (const name of names) {
       let mail: SentMail;
       try {
         mail = JSON.parse(readFileSync(join(OUTBOX, name), 'utf8')) as SentMail;
-      } catch {
-        // The API is still writing this file: the next round reads it whole.
+      } catch (error) {
+        // Unreadable or not JSON: the next round reads it again, and the last error is reported.
+        lastError = error;
         continue;
       }
       if (mail.to === to && subject.test(mail.subject)) return mail;
     }
-    if (Date.now() > deadline) throw new Error(`No email to ${to} matching ${subject}`);
+    if (Date.now() > deadline) {
+      const why = lastError ? ` (last file error: ${String(lastError)})` : '';
+      throw new Error(`No email to ${to} matching ${subject}${why}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
 }
