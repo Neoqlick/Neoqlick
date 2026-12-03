@@ -67,6 +67,8 @@ docker compose exec api npx prisma migrate dev   # after editing schema.prisma
 
 Open `http://neoqlick.localhost:3000/en` (browsers resolve `*.localhost`: `cruising.neoqlick.localhost:3000`, `account.neoqlick.localhost:3000`, `admin.neoqlick.localhost:3000`). Host ports can be overridden in a git-ignored root `.env` (`API_PORT`, `DB_PORT`, `SMTP_PORT`, `MAILPIT_PORT`, `WEB_PORT`).
 
+The containers have fixed names (`neoqlick-backend`, `neoqlick-frontend`, `neoqlick-postgres`, `neoqlick-mailpit`), so only one local stack runs at a time. If `web` fails with `EACCES` on `/app/.next` (a cache volume created before the image made that folder node's), run `docker compose rm -sf web && docker volume rm neoqlick_web-next` and `docker compose up --build -d`. On a Linux host whose user id is not 1000, the bind-mounted folders must be writable by uid 1000 (`node`), as for the API's `dist/`.
+
 Run checks with `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` in each app; `npm run test:e2e` in `neoqlick-backend` (needs the database) and in `neoqlick-frontend` (Playwright, against the running stack with `E2E_BASE_URL`). Run `next build` on the host, not inside a dev container that sets `NODE_ENV=development`.
 
 ## Next steps (in order)
