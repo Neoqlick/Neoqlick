@@ -44,3 +44,13 @@ describe('the video chat room before the camera', () => {
     expect(tsx).toMatch(/<div className={styles\.noticeBox}>/);
   });
 });
+
+describe('the notice of a lost camera or microphone', () => {
+  it('keeps a gap between its text and the Retry button, in the room and in the group call', () => {
+    expect(css).toMatch(/\.noticeLost\s*{[^}]*display: flex;[^}]*gap: var\(--space-3\)/);
+    for (const file of ['VideochatRoom', 'GroupCall']) {
+      const tsx = readFileSync(`src/components/videochat/${file}.tsx`, 'utf8');
+      expect(tsx).toMatch(/noticeError} \$\{\w+\.noticeLost}/);
+    }
+  });
+});

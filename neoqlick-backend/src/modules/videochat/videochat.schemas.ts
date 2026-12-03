@@ -361,6 +361,15 @@ export type ServerMessage =
   | { type: 'group-signal'; from: string; data: SignalData }
   | { type: 'group-chat'; from: string; text: string }
   | { type: 'group-contacts'; items: GroupContact[] }
+  /** New TURN credentials (every 4 hours and right after a resume); new connections use them. */
+  | {
+      type: 'ice';
+      iceServers: Array<{ urls: string[]; username?: string; credential?: string }>;
+      iceTransportPolicy: 'relay' | 'all';
+      expiresAt: number;
+      /** The server's clock: the client measures the time left against it, not against its own. */
+      now: number;
+    }
   /** A new resume token (every 5 minutes while the call or group lasts). */
   | { type: 'resume-token'; token: string }
   /** The call or group is taken back: `ref` is the call's reference (1:1), `resume` a new token. */

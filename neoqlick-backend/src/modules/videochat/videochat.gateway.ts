@@ -48,6 +48,8 @@ export const VIDEOCHAT_WS_PATH = WS_PATHS.videochat;
 const MAX_MESSAGE_BYTES = 64 * 1024;
 /** A socket must authenticate within this time. */
 const AUTH_TIMEOUT_MS = 5_000;
+/** New TURN credentials are sent this often (they last 24 to 48 hours). */
+export const ICE_REFRESH_MS = 4 * 60 * 60 * 1000;
 /** Open sockets per IP (several tabs or people behind one router, but not a flood). */
 const MAX_SOCKETS_PER_IP = 5;
 /** After a call, the same two people aren't paired again for this long. */
@@ -196,6 +198,8 @@ interface Connection {
   onlineSent?: number;
   /** The resume tokens issued for the call or group going on, and the timer that renews them. */
   resume: { nonces: string[]; timer?: NodeJS.Timeout };
+  /** Sends fresh TURN credentials every `ICE_REFRESH_MS`. */
+  iceTimer?: NodeJS.Timeout;
   /**
    * Set while the socket is closed but the call or the group member is kept for `DETACH_MS`: the
    * connection stays where it was (a ghost) and the person's next socket takes its place.
@@ -302,6 +306,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const closing: Connection[] = [];
     for (const connection of this.connections.values()) {
       if (connection.resume.timer) clearInterval(connection.resume.timer);
+      if (connection.iceTimer) clearInterval(connection.iceTimer);
       if (connection.detached) continue;
       connection.socket.close(SERVICE_RESTART_CODE, 'Service restart');
       closing.push(connection);
@@ -410,6 +415,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
    */
   private disconnected(connection: Connection, detachable = false): void {
     if (!this.connections.has(connection.id)) return;
+    if (connection.iceTimer) clearInterval(connection.iceTimer);
+    connection.iceTimer = undefined;
     if (connection.detached) {
       // Already kept: a second close changes nothing; anything else ends it for good.
       if (detachable) return;
@@ -790,6 +797,26 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.statistics.markActive(userId);
     this.send(connection, { type: 'ready', refs: true });
     this.sendOnline(connection);
+    this.startIceRefresh(connection);
+  }
+
+  /** Fresh TURN credentials for the person's new connections, every `ICE_REFRESH_MS`. */
+  private startIceRefresh(connection: Connection): void {
+    if (connection.iceTimer) clearInterval(connection.iceTimer);
+    const timer = setInterval(() => this.sendIce(connection), ICE_REFRESH_MS);
+    timer.unref();
+    connection.iceTimer = timer;
+  }
+
+  private sendIce(connection: Connection): void {
+    const userId = connection.participant?.userId;
+    if (!userId || connection.detached || !this.connections.has(connection.id)) return;
+    try {
+      const ice = this.videochat.iceConfig(userId);
+      this.send(connection, { type: 'ice', ...ice });
+    } catch (error) {
+      this.logger.warn(`Videochat ICE refresh failed: ${String(error)}`);
+    }
   }
 
   private join(connection: Connection): void {
@@ -1942,9 +1969,11 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         this.send(connection, { type: 'resumed', ref: connection.callRef, resume });
         this.send(partner, { type: 'partner-back' });
       }
+      this.sendIce(connection);
       return;
     }
     this.send(connection, { type: 'resumed', resume });
+    this.sendIce(connection);
     for (const member of group?.members.values() ?? []) {
       if (member !== connection && !member.detached) {
         this.send(member, { type: 'group-back', memberId: connection.id });
@@ -2013,6 +2042,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         resume: this.issueToken(side),
       });
       this.startReissue(side);
+      this.sendIce(side);
     }
     // The one who came back first was told `partner-reconnecting`: now the partner is back.
     this.send(other, { type: 'partner-back' });

@@ -8,7 +8,7 @@ vi.mock('next-intl', () => ({
   useLocale: () => 'en',
 }));
 
-import { GroupCall, type GroupEvent, type GroupPress } from './GroupCall';
+import { GROUP_LINK_RESTART_MAX, GroupCall, type GroupEvent, type GroupPress } from './GroupCall';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -39,7 +39,7 @@ async function open(reconnecting = false) {
           };
         }}
         stream={null}
-        iceServers={[]}
+        ice={() => ({ iceServers: [], iceTransportPolicy: 'all' })}
         translation={noTranslation}
         micOn
         camOn
@@ -134,6 +134,87 @@ describe('a lost socket keeps the group on screen', () => {
     expect(tile()).toContain('Ana');
   });
 
+  it('a link that keeps failing gives up after a few restarts, and a connected one starts over', async () => {
+    const created: Array<{
+      connectionState: string;
+      offers: number;
+      onconnectionstatechange: (() => void) | null;
+    }> = [];
+    vi.stubGlobal(
+      'RTCPeerConnection',
+      class {
+        connectionState = 'new';
+        offers = 0;
+        remoteDescription = null;
+        onconnectionstatechange: (() => void) | null = null;
+        constructor() {
+          created.push(this);
+        }
+        addTrack() {}
+        close() {}
+        async createOffer() {
+          this.offers += 1;
+          return { type: 'offer', sdp: 'o' };
+        }
+        async setLocalDescription() {}
+      },
+    );
+    try {
+      await act(async () => {
+        root.render(
+          <GroupCall
+            group={{
+              groupId: 'g',
+              self: 's',
+              members: [
+                {
+                  memberId: 'm1',
+                  profile: { nickname: 'Ana', gender: null, country: null, language: null },
+                },
+              ],
+            }}
+            send={send}
+            onPress={onPress}
+            subscribe={(next) => {
+              handler = next;
+              return () => {
+                handler = null;
+              };
+            }}
+            stream={null}
+            ice={() => ({ iceServers: [], iceTransportPolicy: 'all' })}
+            translation={noTranslation}
+            micOn
+            camOn
+            onToggleMic={() => undefined}
+            onToggleCam={() => undefined}
+            onLeave={() => undefined}
+            mirror={false}
+            reconnecting={false}
+          />,
+        );
+      });
+      const pc = created[0]!;
+      const fail = async () =>
+        act(async () => {
+          pc.connectionState = 'failed';
+          pc.onconnectionstatechange?.();
+        });
+      const first = pc.offers;
+      for (let i = 0; i < 5; i += 1) await fail();
+      expect(pc.offers - first).toBe(GROUP_LINK_RESTART_MAX);
+      // Back to connected: the count starts over.
+      await act(async () => {
+        pc.connectionState = 'connected';
+        pc.onconnectionstatechange?.();
+      });
+      await fail();
+      expect(pc.offers - first).toBe(GROUP_LINK_RESTART_MAX + 1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('on group-back the member who made that link offers again; the other does not', async () => {
     const created: Array<{ connectionState: string; offers: number }> = [];
     vi.stubGlobal(
@@ -178,7 +259,7 @@ describe('a lost socket keeps the group on screen', () => {
               };
             }}
             stream={null}
-            iceServers={[]}
+            ice={() => ({ iceServers: [], iceTransportPolicy: 'all' })}
             translation={noTranslation}
             micOn
             camOn
