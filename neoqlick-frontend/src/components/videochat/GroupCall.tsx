@@ -2,13 +2,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { TranslatedText } from './TranslatedText';
 import type { ChatTranslation } from './translate';
-import {
-  applySenderCaps,
-  GROUP_CAPS,
-  msUntilIceRenewal,
-  rtcConfiguration,
-  type IceConfig,
-} from '@/lib/relay-media';
+import { applySenderCaps, GROUP_CAPS, rtcConfiguration, type IceConfig } from '@/lib/relay-media';
 import { countryFlag } from '@/lib/videochat-options';
 import { useLocalMediaRecovery, useRemoteVideoPaused } from './media-hooks';
 import room from './VideochatRoom.module.css';
@@ -23,10 +17,7 @@ import styles from './GroupCall.module.css';
 export const GROUP_MAX = 4;
 
 type SignalData =
-  | { sdp: { type: 'offer' | 'answer'; sdp: string } }
-  | { candidate: RTCIceCandidateInit }
-  /** The member who did not make this link's offer asks the other to restart ICE. */
-  | { iceRestartRequest: true };
+  { sdp: { type: 'offer' | 'answer'; sdp: string } } | { candidate: RTCIceCandidateInit };
 
 export type GroupProfile = {
   nickname: string | null;
@@ -65,10 +56,6 @@ interface Link {
   pending: RTCIceCandidateInit[];
   /** This side made the offer: the only one that restarts ICE. */
   initiator: boolean;
-  /** Renews the credentials shortly before they expire. */
-  renew?: ReturnType<typeof setTimeout>;
-  /** Puts the newest credentials into the link; the initiator restarts ICE, the other asks. */
-  renewNow?: () => void;
 }
 
 type Line = { id: number; from: string | 'me'; text: string; translated?: string };
@@ -171,7 +158,6 @@ export function GroupCall({
   const closeLink = useCallback((id: string) => {
     const link = links.current.get(id);
     if (!link) return;
-    if (link.renew) clearTimeout(link.renew);
     link.pc.ontrack = null;
     link.pc.onicecandidate = null;
     link.pc.onconnectionstatechange = null;
@@ -206,25 +192,10 @@ export function GroupCall({
   const createLink = useCallback(
     (id: string, initiator: boolean): Link => {
       closeLink(id);
-      const built = ice();
-      const pc = new RTCPeerConnection(rtcConfiguration(built));
+      // The newest credentials, only for a NEW connection: a live one is never reconfigured.
+      const pc = new RTCPeerConnection(rtcConfiguration(ice()));
       const link: Link = { pc, pending: [], initiator };
       links.current.set(id, link);
-      // Still alive 30 minutes before the credentials expire: the newest ones go in and the
-      // member who made this link's offer restarts ICE over them.
-      const renewIn = msUntilIceRenewal(built.expiresAt, Date.now());
-      link.renewNow = () => {
-        if (links.current.get(id) !== link) return;
-        try {
-          pc.setConfiguration(rtcConfiguration(ice()));
-        } catch {
-          return;
-        }
-        if (initiator) restartLink(id, link);
-        // Only the one who made the offer can restart ICE: the other member asks it to.
-        else send({ type: 'group-signal', to: id, data: { iceRestartRequest: true } });
-      };
-      if (renewIn !== undefined) link.renew = setTimeout(link.renewNow, renewIn);
       if (initiator && stream) {
         for (const track of stream.getTracks()) pc.addTrack(track, stream);
       }
@@ -249,11 +220,6 @@ export function GroupCall({
   const onSignal = useCallback(
     async (from: string, data: SignalData) => {
       let link = links.current.get(from);
-      if ('iceRestartRequest' in data) {
-        // The other member's credentials are about to expire: only the initiator restarts ICE.
-        if (link?.initiator) link.renewNow?.();
-        return;
-      }
       if ('sdp' in data) {
         if (data.sdp.type === 'offer') {
           const fresh = !link;
@@ -400,7 +366,6 @@ export function GroupCall({
   useEffect(
     () => () => {
       for (const link of links.current.values()) {
-        if (link.renew) clearTimeout(link.renew);
         link.pc.close();
       }
       links.current.clear();

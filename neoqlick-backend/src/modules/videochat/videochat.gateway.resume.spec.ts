@@ -261,11 +261,9 @@ describe('a call keeps going when a socket closes', () => {
     const data = { candidate: { candidate: 'candidate:1 1 udp 1 1.1.1.1 1 typ relay' } };
     await b.send({ type: 'signal', data });
     expect(a2.count('signal')).toBe(1);
-    // The non-initiator asks for an ICE restart: relayed as is, nothing else.
-    await b.send({ type: 'signal', data: { iceRestartRequest: true } });
-    expect(a2.last('signal')).toEqual({ type: 'signal', data: { iceRestartRequest: true } });
-    await b.send({ type: 'signal', data: { iceRestartRequest: false } });
-    expect(a2.count('signal')).toBe(2);
+    // A restart request is not a signal any more: refused, never relayed.
+    await b.send({ type: 'signal', data: { restart: true } });
+    expect(a2.count('signal')).toBe(1);
     await a2.send({ type: 'chat', text: 'hello again' });
     expect(b.last('chat')).toMatchObject({ text: 'hello again' });
     await vi.advanceTimersByTimeAsync(60_000);

@@ -7,8 +7,6 @@ export type IceServer = { urls: string[]; username?: string; credential?: string
 export type IceConfig = {
   iceServers: IceServer[];
   iceTransportPolicy: 'relay' | 'all';
-  /** When the credentials stop working (ms since the epoch); absent on the first ticket. */
-  expiresAt?: number;
 };
 
 /**
@@ -16,12 +14,7 @@ export type IceConfig = {
  * credentials stay (a `stun:` entry would let the browser learn an address outside the relay).
  * An API that sends no policy is treated as relay when it sent credentials, `all` otherwise.
  */
-export function normalizeIce(
-  servers: IceServer[],
-  policy?: 'relay' | 'all',
-  expiresAt?: number,
-  serverNow?: number,
-): IceConfig {
+export function normalizeIce(servers: IceServer[], policy?: 'relay' | 'all'): IceConfig {
   const relays = servers.filter((server) => server.credential !== undefined);
   const iceTransportPolicy = policy ?? (relays.length > 0 ? 'relay' : 'all');
   const iceServers =
@@ -31,30 +24,7 @@ export function normalizeIce(
           urls: server.urls.filter((u) => !/^stuns?:/.test(u)),
         }))
       : servers;
-  return {
-    iceServers,
-    iceTransportPolicy,
-    expiresAt: localExpiry(expiresAt, serverNow) ?? expiryOf(relays),
-  };
-}
-
-/**
- * The expiry the server sent, on this device's clock: the time left is measured against the
- * server's own `now`, so a clock that is minutes off renews neither too early nor too late.
- */
-export function localExpiry(
-  expiresAt: number | undefined,
-  serverNow: number | undefined,
-  now: number = Date.now(),
-): number | undefined {
-  if (expiresAt === undefined) return undefined;
-  return serverNow === undefined ? expiresAt : now + (expiresAt - serverNow);
-}
-
-/** A TURN username is `<expiry in seconds>:<tag>`: when its credentials stop working (ms). */
-function expiryOf(servers: IceServer[]): number | undefined {
-  const seconds = Number(servers.find((server) => server.username)?.username?.split(':')[0]);
-  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined;
+  return { iceServers, iceTransportPolicy };
 }
 
 /** The one way every Videochat connection is configured. */
@@ -64,15 +34,6 @@ export function rtcConfiguration(ice: IceConfig): RTCConfiguration {
     iceTransportPolicy: ice.iceTransportPolicy,
     bundlePolicy: 'max-bundle',
   };
-}
-
-/** A call still alive this long before its credentials expire renews them (`restartIce`). */
-export const ICE_RENEW_LEAD_MS = 30 * 60_000;
-
-/** Milliseconds until a call should renew its credentials (0: now); `undefined` without expiry. */
-export function msUntilIceRenewal(expiresAt: number | undefined, now: number): number | undefined {
-  if (expiresAt === undefined) return undefined;
-  return Math.max(0, expiresAt - ICE_RENEW_LEAD_MS - now);
 }
 
 /** 1:1 camera: 640x480 at 24 fps preferred, never more than 1280x720 at 30 fps. */

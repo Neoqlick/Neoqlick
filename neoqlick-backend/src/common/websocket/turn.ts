@@ -7,11 +7,11 @@ export interface IceServer {
 }
 
 /**
- * A TURN credential expires 12 hours after the next UTC midnight: 12 to 36 hours of life, and the
+ * A TURN credential expires 24 hours after the next UTC midnight: 24 to 48 hours of life (a call is never renewed mid-call, so it must outlast any call), and the
  * same expiry for every ticket of a person on one UTC day, so the whole username (which coturn's
  * `user-quota` counts) is stable for the day.
  */
-const TURN_GRACE_SECONDS = 12 * 60 * 60;
+const TURN_GRACE_SECONDS = 24 * 60 * 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function turnExpiry(now: number): number {

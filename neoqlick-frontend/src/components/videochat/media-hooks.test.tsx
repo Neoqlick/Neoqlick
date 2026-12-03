@@ -162,6 +162,33 @@ describe('only one hook owns the recovery of a track', () => {
     expect(opened[0]!.tracks[0]!.stop).toHaveBeenCalled();
     expect(stream.tracks.includes(opened[0]!.tracks[0]!)).toBe(false);
   });
+
+  it('a recovery that finishes after the room unmounted stops its new track and adds nothing', async () => {
+    const stream = makeStream();
+    const dead = stream.tracks[0]!;
+    let release: (() => void) | undefined;
+    gum().mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => {
+            const made = makeStream();
+            opened.push(made);
+            resolve(made);
+          };
+        }),
+    );
+    await render({ stream, call: true, group: false });
+    await act(async () => dead.end());
+    // Leaving the group or closing the room: still active as far as its options say.
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await act(async () => release?.());
+    expect(opened[0]!.tracks[0]!.stop).toHaveBeenCalled();
+    expect(stream.tracks.includes(opened[0]!.tracks[0]!)).toBe(false);
+    expect(stream.tracks).toHaveLength(2);
+    expect(stream.tracks[0]).toBe(dead);
+    expect(dead.stop).not.toHaveBeenCalled();
+  });
 });
 
 describe('a device swap in progress', () => {

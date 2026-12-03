@@ -30,7 +30,6 @@ import { switchTrack } from '@/lib/media-switch';
 import {
   applySenderCaps,
   callCaps,
-  msUntilIceRenewal,
   normalizeIce,
   rtcConfiguration,
   VIDEO_CONSTRAINTS,
@@ -67,10 +66,7 @@ type TicketResult =
   | { ok: false; reason: 'suspended' | 'signed-out' | 'unavailable' | 'error' };
 
 type SignalData =
-  | { sdp: { type: 'offer' | 'answer'; sdp: string } }
-  | { candidate: RTCIceCandidateInit }
-  /** The side that did not make the offer asks the other to restart ICE (new credentials). */
-  | { iceRestartRequest: true };
+  { sdp: { type: 'offer' | 'answer'; sdp: string } } | { candidate: RTCIceCandidateInit };
 
 type ServerMessage =
   | { type: 'ready'; refs?: boolean }
@@ -396,8 +392,6 @@ export function VideochatRoom({
   /** The media failed while there was no signaling: the initiator restarts ICE after `resumed`. */
   const iceRestartPending = useRef(false);
   const restartIceNow = useRef<(() => void) | null>(null);
-  /** Puts the newest credentials into the call; the initiator restarts ICE, the other asks. */
-  const renewIceNow = useRef<(() => void) | null>(null);
   /** Starts the restart window's give-up timer (for the side that waits for the other's offer). */
   const armIceGiveUp = useRef<(() => void) | null>(null);
   /** Chat, report, block and like wait for `resumed` (shown disabled). */
@@ -546,8 +540,6 @@ export function VideochatRoom({
   /** The newest ICE set (the ticket's, then the server's `ice` messages): new connections use it. */
   const iceConfig = useRef<IceConfig>({ iceServers: [], iceTransportPolicy: 'all' });
   const getIce = useCallback(() => iceConfig.current, []);
-  /** Renews the credentials of the call shortly before they expire. */
-  const renewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** The remote stream, for the "Video paused" overlay. */
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
   const remotePaused = useRemoteVideoPaused(remoteStream);
@@ -628,7 +620,6 @@ export function VideochatRoom({
     resumeToken.current = null;
     setPartnerAway(false);
     restartIceNow.current = null;
-    renewIceNow.current = null;
     armIceGiveUp.current = null;
     iceRestartPending.current = false;
     resuming.current = false;
@@ -646,8 +637,6 @@ export function VideochatRoom({
     if (iceTimer.current) clearTimeout(iceTimer.current);
     iceTimer.current = null;
     iceRestarts.current = 0;
-    if (renewTimer.current) clearTimeout(renewTimer.current);
-    renewTimer.current = null;
     setRemoteStream(null);
     setPartner(null);
     if (peer.current) {
@@ -868,8 +857,8 @@ export function VideochatRoom({
   const startPeer = useCallback(
     async (initiator: boolean) => {
       closePeer();
-      const built = iceConfig.current;
-      const connection = new RTCPeerConnection(rtcConfiguration(built));
+      // The newest credentials, only for a NEW connection: a live one is never reconfigured.
+      const connection = new RTCPeerConnection(rtcConfiguration(iceConfig.current));
       peer.current = connection;
       peerInitiator.current = initiator;
       iceRestarts.current = 0;
@@ -931,22 +920,6 @@ export function VideochatRoom({
       };
       callTimer.current = setTimeout(giveUp, CALL_TIMEOUT_MS);
       restartIceNow.current = () => void attemptIceRestart();
-      // Still alive 30 minutes before the credentials expire: the newest ones go into the
-      // connection and the initiator restarts ICE over them.
-      const renewIn = msUntilIceRenewal(built.expiresAt, Date.now());
-      const renewNow = () => {
-        if (peer.current !== connection) return;
-        try {
-          connection.setConfiguration(rtcConfiguration(iceConfig.current));
-        } catch {
-          return;
-        }
-        if (initiator) restartIceNow.current?.();
-        // Only the one who made the offer can restart ICE: the other side asks it to.
-        else send({ type: 'signal', data: { iceRestartRequest: true } });
-      };
-      renewIceNow.current = renewNow;
-      if (renewIn !== undefined) renewTimer.current = setTimeout(renewNow, renewIn);
       armIceGiveUp.current = () => {
         if (peer.current !== connection) return;
         if (callTimer.current) clearTimeout(callTimer.current);
@@ -1004,11 +977,6 @@ export function VideochatRoom({
     async (data: SignalData) => {
       const connection = peer.current;
       if (!connection) return;
-      if ('iceRestartRequest' in data) {
-        // The other side's credentials are about to expire: only the initiator restarts ICE.
-        if (peerInitiator.current) renewIceNow.current?.();
-        return;
-      }
       if ('sdp' in data) {
         if (data.sdp.type === 'offer' && connection.signalingState !== 'stable') {
           if (peerInitiator.current) return;
@@ -1195,13 +1163,8 @@ export function VideochatRoom({
           if (peer.current || groupRef.current) resumeToken.current = message.token;
           return;
         case 'ice':
-          // New connections (and the renewal of a call) use the newest credentials.
-          iceConfig.current = normalizeIce(
-            message.iceServers,
-            message.iceTransportPolicy,
-            message.expiresAt,
-            message.now,
-          );
+          // Only a NEW connection uses these; a call in progress is never reconfigured.
+          iceConfig.current = normalizeIce(message.iceServers, message.iceTransportPolicy);
           return;
         case 'resumed':
           resuming.current = false;
@@ -1613,12 +1576,7 @@ export function VideochatRoom({
       return;
     }
     if (reconnectAttempt.current === 0 && !restart.current.active && !kept.current) setNotice(null);
-    iceConfig.current = normalizeIce(
-      result.ticket.iceServers,
-      result.ticket.iceTransportPolicy,
-      result.ticket.expiresAt,
-      result.ticket.now,
-    );
+    iceConfig.current = normalizeIce(result.ticket.iceServers, result.ticket.iceTransportPolicy);
     closingOnPurpose.current = false;
     let ws: WebSocket;
     try {

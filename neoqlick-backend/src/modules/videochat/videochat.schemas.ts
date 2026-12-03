@@ -253,11 +253,6 @@ const candidateSchema = z.object({
 export const signalDataSchema = z.union([
   z.object({ sdp: sdpSchema }).strict(),
   z.object({ candidate: candidateSchema }).strict(),
-  /**
-   * "Restart ICE": sent by the side that is not the initiator when its TURN credentials are about
-   * to expire. Relayed as is; the one who made the offer answers it with an ICE restart.
-   */
-  z.object({ iceRestartRequest: z.literal(true) }).strict(),
 ]);
 export type SignalData = z.infer<typeof signalDataSchema>;
 
