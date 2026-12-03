@@ -86,6 +86,7 @@ set_var JWT_ACCESS_SECRET "$(openssl rand -hex 32)"
 set_var ADULT_BAN_HASH_KEY "$(openssl rand -hex 32)"
 set_var TURN_SECRET "$(openssl rand -hex 32)"
 set_var TURN_URLS "stun:videochat.neoqlick.com:3479,turn:videochat.neoqlick.com:3479?transport=udp,turn:videochat.neoqlick.com:3479?transport=tcp"
+has TURN_USER_KEY || set_var TURN_USER_KEY "$(openssl rand -hex 32)"
 has UMAMI_DB_PASSWORD || set_var UMAMI_DB_PASSWORD "$(openssl rand -hex 24)"
 has UMAMI_APP_SECRET || set_var UMAMI_APP_SECRET "$(openssl rand -hex 32)"
 has UMAMI_PORT || set_var UMAMI_PORT 3040

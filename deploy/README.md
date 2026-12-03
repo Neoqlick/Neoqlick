@@ -18,12 +18,14 @@ media), `_umami-db-data`. `coturn` (video chat's TURN) uses the host network.
 
 **Ports.** Loopback: 3030, 4030, 3040 (free when chosen; the VPS also uses 3000, 3001, 3010, 3011,
 3020, 3900, 3902, 4010, 4011, 5432, 7880-7894, 8026, 8082-8084 and others: `ss -ltnp`). coturn:
-3479/tcp+udp (STUN/TURN; its unused alternate port is 3481) and the relay range 49500-49740/udp. Never
+3479/tcp+udp (STUN/TURN; its unused alternate port is 3481) and the relay range 49500-50499/udp. Never
 touch `/srv/domfeliu` or `/srv/circlesfera*`, nor any other project's folders.
 
 | File | What |
 |---|---|
 | `docker-compose.prod.yml` | The stack: `db`, `backup`, `api`, `web`, `coturn`, `umami-db`, `umami` |
+| `deploy/coturn/turnserver.conf` | coturn's options (mounted read-only; CI starts the pinned image with this same file). Secrets and addresses stay as arguments in the Compose file |
+| `deploy/turn-firewall.sh` | The OUTPUT rule for coturn: installed by root as `/usr/local/sbin/neoqlick-turn-firewall` ("coturn firewall" below) |
 | `deploy/.env.example` | Every setting, documented |
 | `deploy/setup-server.sh` | Once, by the owner (sudo): user, clone, `.env` with new secrets, deploy key, firewall for coturn, Nginx's log folder and its rotation |
 | `deploy/rotate-secrets.sh` | One-off (sudo) for the server set up before the split: new secrets in the existing `.env` |
@@ -154,11 +156,81 @@ Network Firewall):
 | Port | Protocol | What |
 |---|---|---|
 | 3479 | TCP and UDP | STUN/TURN |
-| 49500-49740 | UDP | TURN relay range |
+| 49500-50499 | UDP | TURN relay range (1000 ports; it was 49500-49740) |
 
-With ufw: `sudo ufw allow 3479/tcp && sudo ufw allow 3479/udp && sudo ufw allow 49500:49740/udp`
-(`setup-server.sh` does exactly this when ufw is active). These ports don't overlap with any other
-project's.
+With ufw: `sudo ufw allow 3479/tcp && sudo ufw allow 3479/udp && sudo ufw allow 49500:50499/udp`
+(`setup-server.sh` does exactly this when ufw is active, and drops the old 49500:49740 rule). These
+ports don't overlap with any other project's: check first with `ss -lunp | grep -E ':(49[5-9][0-9]{2}|50[0-4][0-9]{2}) '`
+(it must print nothing that isn't coturn).
+
+### coturn firewall: the OUTPUT rule
+
+coturn shares the VPS's public IPv4 with every other service on the server. A relay may send to its
+own address (relay-to-relay media needs it, so `allowed-peer-ip` is the server's IPv4), which would also
+let a TURN client reach UDP services bound to that address. ufw accepts everything leaving through
+loopback in `/etc/ufw/before.rules` (`-A ufw-before-output -o lo -j ACCEPT`) and a packet from the
+host's address to itself uses `lo`, so `ufw deny out` never sees it. `deploy/turn-firewall.sh` puts two
+rules before that line, in a marked block of `before.rules`:
+
+```
+from <server IPv4> to <server IPv4>, sent by uid 62500 (coturn's `user:` in the Compose file):
+  udp to 49500-50499  -> ACCEPT      (7896/udp joins when the SFU ships)
+  anything else       -> DROP
+```
+
+Only coturn's uid matches, so no other project's process is touched. It is run by **root from a
+root-owned copy**: `/srv/neoqlick` is writable by `nqadmin`, and root never runs a file that a project
+user can edit. Install it from a reviewed commit (an owner or team step, as root; `<commit>` is the merge
+commit of the pull request):
+
+```bash
+sudo -u nqadmin git -C /srv/neoqlick show <commit>:deploy/turn-firewall.sh | sudo tee /usr/local/sbin/neoqlick-turn-firewall >/dev/null
+sudo chown root:root /usr/local/sbin/neoqlick-turn-firewall && sudo chmod 0755 /usr/local/sbin/neoqlick-turn-firewall
+sudo /usr/local/sbin/neoqlick-turn-firewall --server-ip "$(sed -n 's/^SITES_SERVER_IP=//p' /srv/neoqlick/.env)" --dry-run
+sudo /usr/local/sbin/neoqlick-turn-firewall --server-ip "$(sed -n 's/^SITES_SERVER_IP=//p' /srv/neoqlick/.env)"
+```
+
+(`git show` of a commit, not a checkout of the folder, so the copy is exactly the reviewed text.) The
+script validates the new `before.rules` with `iptables-restore --test` before replacing it, keeps the
+old file as `before.rules.neoqlick-bak`, reloads ufw, and is safe to run again. `--remove` takes the
+block out. Check: `sudo iptables -S ufw-before-output | grep owner` shows the two rules before `-o lo`.
+Changing the rule later (the SFU's 7896/udp) means installing the new reviewed copy and running it
+again. A server rebuilt with `setup-server.sh` must repeat this step.
+
+### TURN_USER_KEY (before the first deploy of this change)
+
+The API signs opaque TURN usernames with `TURN_USER_KEY` and Compose refuses to start without it
+(`required variable TURN_USER_KEY is missing`; `deploy.sh` stops earlier and says so), so the key must be
+in `/srv/neoqlick/.env` **before** the release. `.env` belongs to `nqadmin`, so the owner (or a root-owned
+script) appends it once; it never prints the value and keeps an existing one:
+
+```bash
+sudo -u nqadmin sh -c 'cd /srv/neoqlick && if ! grep -q "^TURN_USER_KEY=" .env; then
+  [ -z "$(tail -c1 .env)" ] || echo >> .env
+  printf "TURN_USER_KEY=%s\n" "$(openssl rand -hex 32)" >> .env
+fi; grep -c "^TURN_USER_KEY=." .env'
+```
+
+It must print `1`. A new server gets the key from `setup-server.sh`; `rotate-secrets.sh` adds it when
+missing. Rotating it only changes the usernames from the next ticket on. If the server has a global IPv6
+address (`ip -6 addr show scope global`), add `SITES_SERVER_IPV6=<address>` to `.env` too: coturn denies it as a peer.
+
+### Order for the release that changes coturn
+
+1. Firewall (ufw, passwordless for the main session): `sudo ufw allow 49500:50499/udp`, then
+   `sudo ufw status | grep 49500`. If OVH's Edge firewall is on, allow UDP 49500-50499 there too.
+2. Install the OUTPUT rule (above). The rule matches uid 62500, which no process has yet, so it changes nothing until the deploy.
+3. Append `TURN_USER_KEY` to `.env` (above).
+4. Merge: the deploy recreates `coturn` (calls relayed at that moment drop and reconnect) with the new
+   image, the shared configuration, the wider range and uid 62500.
+5. Check: `docker compose -p neoqlick-prod ps coturn` (running); `ss -lun | grep ':3479 '`;
+   `curl -s http://127.0.0.1:9741/metrics | head -3`; `docker exec neoqlick-prod-coturn-1 id` (uid=62500);
+   `docker logs neoqlick-prod-coturn-1 2>&1 | grep -E ' ERROR |Bad configuration|unrecognized'` (nothing);
+   a Videochat call connects relayed.
+6. Then `sudo ufw delete allow 49500:49740/udp` (the old rule is covered by the new one; skip it if `ufw status` doesn't list it).
+
+`stun:` is still in `TURN_URLS`, so `secure-stun` and TLS (5349, `no-tls` in the configuration) wait for the
+certificate step.
 
 ## Switching the hosts
 
