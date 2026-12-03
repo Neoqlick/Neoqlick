@@ -11,6 +11,7 @@ import { switchTrack } from '@/lib/media-switch';
 import {
   capVideoBitrate,
   isRecoverableLiveClose,
+  LIVE_CAMERA,
   LIVE_COMMENT_MAX,
   LIVE_DISCONNECT_GRACE_MS,
   LIVE_PEER_CONNECT_TIMEOUT_MS,
@@ -49,7 +50,7 @@ type CommentItem = {
 type ViewerItem = { viewerId: string; nickname: string; verified: boolean };
 type FloatingReaction = { id: string; emoji: string };
 
-/** Instagram-style Live Broadcast Studio (camera preview + 1-to-many WebRTC broadcaster). */
+/** Live broadcast studio (camera preview + 1-to-many WebRTC broadcaster). */
 export function LiveStudio({
   locale,
   nickname,
@@ -172,7 +173,7 @@ export function LiveStudio({
       }
       try {
         const local = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 1280 } },
+          video: { facingMode: 'user', ...LIVE_CAMERA },
           audio: true,
         });
         if (abort.signal.aborted || unmountedRef.current) {
@@ -512,7 +513,7 @@ export function LiveStudio({
     setError(null);
     const openCamera = async (facing: 'user' | 'environment') => {
       const fresh = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: facing }, width: { ideal: 720 }, height: { ideal: 1280 } },
+        video: { facingMode: { ideal: facing }, ...LIVE_CAMERA },
         audio: false,
       });
       const track = fresh.getVideoTracks()[0];
@@ -601,11 +602,7 @@ export function LiveStudio({
     setError(null);
     try {
       const fresh = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: facingMode },
-          width: { ideal: 720 },
-          height: { ideal: 1280 },
-        },
+        video: { facingMode: { ideal: facingMode }, ...LIVE_CAMERA },
         audio: false,
       });
       const track = fresh.getVideoTracks()[0];

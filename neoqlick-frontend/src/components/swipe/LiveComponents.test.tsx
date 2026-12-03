@@ -1,6 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { capVideoBitrate, isRecoverableLiveClose, swipeLiveWsUrl } from '@/lib/swipe-live';
+import {
+  capVideoBitrate,
+  isRecoverableLiveClose,
+  LIVE_CAMERA,
+  LIVE_MAX_VIDEO_BITRATE,
+  swipeLiveWsUrl,
+} from '@/lib/swipe-live';
 import { LiveDirectory } from './LiveDirectory';
 import { LiveRings } from './LiveRings';
 import { LiveStudio } from './LiveStudio';
@@ -134,6 +140,17 @@ describe('Swipe Live components', () => {
     } as unknown as RTCPeerConnection;
 
     await capVideoBitrate(fakePc, 450_000);
-    expect(setParameters).toHaveBeenCalledWith({ encodings: [{ maxBitrate: 450_000 }] });
+    expect(setParameters).toHaveBeenCalledWith({
+      encodings: [{ maxBitrate: 450_000, maxFramerate: 15 }],
+    });
+  });
+
+  it('asks the host camera for 360p portrait at 15 fps, and caps each viewer at 350 kbps', () => {
+    expect(LIVE_CAMERA).toEqual({
+      width: { ideal: 360 },
+      height: { ideal: 640 },
+      frameRate: { ideal: 15, max: 15 },
+    });
+    expect(LIVE_MAX_VIDEO_BITRATE).toBe(350_000);
   });
 });

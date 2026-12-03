@@ -3,8 +3,18 @@
 export const LIVE_TITLE_MAX = 80;
 export const LIVE_COMMENT_MAX = 200;
 export const LIVE_POLL_MS = 15_000;
-/** Per-viewer video upload cap (500 kbps) so a mobile host stays stable with up to 20 viewers. */
-export const LIVE_MAX_VIDEO_BITRATE = 500_000;
+/**
+ * Per-viewer video upload cap. The host's phone encodes once per viewer (up to 8): 350 kbps at
+ * 360p/15 fps keeps the upload near 3 Mbps and the phone cool.
+ */
+export const LIVE_MAX_VIDEO_BITRATE = 350_000;
+export const LIVE_MAX_FRAMERATE = 15;
+/** The host's camera: 360×640 portrait at 15 fps (what 8 encodes on a phone sustain). */
+export const LIVE_CAMERA = {
+  width: { ideal: 360 },
+  height: { ideal: 640 },
+  frameRate: { ideal: LIVE_MAX_FRAMERATE, max: LIVE_MAX_FRAMERATE },
+} as const;
 export const LIVE_RECONNECT_MAX = 2;
 export const LIVE_RECONNECT_BASE_MS = 1_200;
 
@@ -38,7 +48,7 @@ export async function capVideoBitrate(
     try {
       const params = sender.getParameters();
       const encodings = params.encodings?.length ? params.encodings : [{}];
-      encodings[0] = { ...encodings[0], maxBitrate };
+      encodings[0] = { ...encodings[0], maxBitrate, maxFramerate: LIVE_MAX_FRAMERATE };
       params.encodings = encodings;
       await sender.setParameters(params);
     } catch {
