@@ -2053,6 +2053,21 @@ describe('a lost socket keeps the call, and a deploy (1012) has its own retry sc
     expect(likeDisabled()).toBe(false);
   });
 
+  it('a call taken back after an API restart has a new reference, and Block uses it', async () => {
+    const NEW_REF = '22222222-2222-4222-8222-222222222222';
+    await inCall();
+    await drop(0, 1012);
+    await advance(8_100);
+    await says(1, { type: 'ready', refs: true });
+    await says(1, { type: 'resumed', ref: NEW_REF, resume: 'tok2' });
+    await click('block');
+    const blocks = sentOn(1).filter((message) => message.type === 'block') as Array<{
+      ref?: string;
+    }>;
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]!.ref).toBe(NEW_REF);
+  });
+
   it('the next loss uses the token of the last resume', async () => {
     await inCall();
     await drop(0);
