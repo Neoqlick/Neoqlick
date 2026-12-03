@@ -1,5 +1,4 @@
 /** Pure rules of Swipe's social switch. */
-import type { SocialFeatureKey } from '../../config/env.schema.js';
 import { slugify } from '../cruising/cruising.rules.js';
 
 export const SOCIAL_FEATURES = ['FLASH', 'NOW', 'LIVE'] as const;
@@ -20,6 +19,8 @@ export interface SocialReady {
 export const READY: Readonly<SocialReady> = { flash: true, now: true, live: true };
 
 export const SOCIAL_READY = Symbol('SOCIAL_READY');
+
+export type SocialFeatureKey = 'flash' | 'now' | 'live';
 
 export const featureKey = (feature: SocialFeature): SocialFeatureKey => {
   if (feature === 'FLASH') return 'flash';

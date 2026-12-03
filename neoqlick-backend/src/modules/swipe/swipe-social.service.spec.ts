@@ -2,7 +2,6 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import type { AppConfigService } from '../../config/app-config.service.js';
-import type { SocialFeatureKey } from '../../config/env.schema.js';
 import type { ActivityService } from '../activity/activity.service.js';
 import type { SwipeSocialRepository } from './swipe-social.repository.js';
 import {
@@ -112,14 +111,9 @@ class FakeRepository {
   );
 }
 
-function setup(options: {
-  ready?: SocialReady;
-  kill?: SocialFeatureKey[];
-}) {
+function setup(options: { ready?: SocialReady }) {
   const repository = new FakeRepository();
-  const config = {
-    socialKill: options.kill ?? [],
-  } as unknown as AppConfigService;
+  const config = {} as unknown as AppConfigService;
   const record = vi.fn(async () => undefined);
   const service = new SwipeSocialService(
     repository as unknown as SwipeSocialRepository,
@@ -147,13 +141,6 @@ describe('what needs no database', () => {
     expect(repository.switches).not.toHaveBeenCalled();
     expect(repository.cityStages).not.toHaveBeenCalled();
     expect(repository.invitedTo).not.toHaveBeenCalled();
-  });
-
-  it('does the same for features killed at boot', async () => {
-    const { repository, service } = setup({ kill: ['flash', 'now', 'live'] });
-    repository.switches.mockRejectedValue(new Error('database down'));
-    expect(await service.social(GUEST)).toEqual({ flash: false, now: false, live: false });
-    expect(repository.switches).not.toHaveBeenCalled();
   });
 });
 
@@ -218,14 +205,6 @@ describe('the stage of Flash', () => {
     repository.cityMap.set('ES-madrid', 'EVERYONE');
     expect(await service.social(ADMIN)).toEqual({ flash: false, now: false, live: false });
     expect(await service.social(GUEST)).toEqual({ flash: false, now: false, live: false });
-  });
-
-  it('is off for a feature in SWIPE_SOCIAL_KILL, whatever the table says, and only that one', async () => {
-    const { service, repository } = setup({ kill: ['flash'] });
-    repository.stages.FLASH = 'EVERYONE';
-    repository.stages.NOW = 'EVERYONE';
-    repository.cityMap.set('ES-madrid', 'EVERYONE');
-    expect(await service.social(GUEST)).toEqual({ flash: false, now: true, live: false });
   });
 
   it('asks the invitations only when the stage is INVITED and the caller is not on the team', async () => {
@@ -305,11 +284,10 @@ describe('setting a stage', () => {
   it('always lets the team put a feature back to OFF', async () => {
     const { service, repository, record } = setup({
       ready: { flash: false, now: false, live: false },
-      kill: ['flash'],
     });
     repository.stages.FLASH = 'EVERYONE';
     const view = await service.setStage(ADMIN, 'FLASH', 'OFF');
-    expect(view).toMatchObject({ stage: 'OFF', effectiveStage: 'OFF', ready: false, killed: true });
+    expect(view).toMatchObject({ stage: 'OFF', effectiveStage: 'OFF', ready: false });
     expect(record).toHaveBeenCalledWith(ADMIN, {
       action: 'swipe.social_switch',
       targetId: 'FLASH',
@@ -318,18 +296,12 @@ describe('setting a stage', () => {
     });
   });
 
-  it('lets every stage through for a ready feature that is not killed', async () => {
+  it('lets every stage through for a ready feature', async () => {
     const { service, repository } = setup({});
     for (const stage of ['TEAM', 'INVITED', 'EVERYONE'] as const) {
       await expect(service.setStage(ADMIN, 'FLASH', stage)).resolves.toMatchObject({ stage });
     }
     expect(repository.stages.FLASH).toBe('EVERYONE');
-  });
-
-  it('refuses a stage above OFF for a killed feature with 409 KILLED', async () => {
-    const { service } = setup({ kill: ['flash'] });
-    const error = await service.setStage(ADMIN, 'FLASH', 'TEAM').catch((e: unknown) => e);
-    expect((error as ConflictException).getResponse()).toMatchObject({ code: 'KILLED' });
   });
 
   it('gates a city like its feature: not ready, then any stage', async () => {
