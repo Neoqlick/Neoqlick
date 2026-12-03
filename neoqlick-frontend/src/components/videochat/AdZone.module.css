@@ -7,13 +7,13 @@
   max-width: 300px;
 }
 
-/* No reserved room (nor the "Ad" label) until the network fills the zone. */
-.ad:has(> ins:empty) {
-  gap: 0;
-}
-
-.ad:has(> ins:empty) > .label {
-  display: none;
+/* A fixed 300x250 box: the page cannot see inside the frame, so it cannot know the fill. */
+.frame {
+  display: block;
+  border: 0;
+  width: 300px;
+  max-width: 100%;
+  height: 250px;
 }
 
 .label {

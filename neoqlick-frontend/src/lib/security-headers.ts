@@ -22,7 +22,7 @@ export const CSP_REPORT_GROUP = 'csp';
 
 /** Apps whose pages show ExoClick's ad zones. */
 export const ADS_APPS: readonly string[] = ['videochat', 'swipe'];
-/** Apps that make calls or live broadcasts: camera, microphone and screen sharing. */
+/** Apps that make calls or live broadcasts: camera and microphone (never screen sharing). */
 export const CALL_APPS: readonly string[] = ['videochat', 'swipe'];
 /** The app whose map may locate the device. */
 export const LOCATING_APPS: readonly string[] = ['cruising'];
@@ -44,31 +44,34 @@ const unique = (values: readonly string[]) =>
 const directives = (entries: Array<[string, readonly string[]]>) =>
   entries.map(([name, values]) => [name, ...unique(values)].join(' ')).join('; ');
 
-/** Third-party hosts of scripts, frames and connections on an app's host. */
-function thirdParties(app: string | null): string[] {
+/**
+ * Third-party hosts an app's page may FRAME: ExoClick's, where ads show. Ads run in their own
+ * cross-origin sandboxed iframe (`AdZone`), so they never reach `script-src`, `connect-src` or
+ * `img-src`: the ad network's code has no way to run in a document that can use the camera.
+ */
+function frameHosts(app: string | null): string[] {
   return app && ADS_APPS.includes(app) ? EXOCLICK_HOSTS : [];
 }
 
-/** Images: remote ones where ads show them, the map's tiles on Cruising. */
+/** Images: only the page's own, plus the map's tiles on Cruising. */
 function imageSources(app: string | null): string[] {
   const base = ["'self'", 'data:', 'blob:'];
   if (app === null) return base;
-  if (ADS_APPS.includes(app)) return [...base, 'https:'];
   if (LOCATING_APPS.includes(app)) return [...base, OSM_TILES];
   return base;
 }
 
 /** Every directive but `script-src` and the reports, shared by both policies. */
 function common(context: CspContext): Array<[string, readonly string[]]> {
-  const extra = thirdParties(context.app);
+  const framed = frameHosts(context.app);
   return [
     ['default-src', ["'self'"]],
     ['style-src', ["'self'", "'unsafe-inline'"]],
     ['img-src', imageSources(context.app)],
     ['font-src', ["'self'"]],
     ['media-src', ["'self'", 'blob:']],
-    ['connect-src', ["'self'", ...(context.sockets ?? []), TURNSTILE, ...extra]],
-    ['frame-src', ["'self'", TURNSTILE, ...extra]],
+    ['connect-src', ["'self'", ...(context.sockets ?? []), TURNSTILE]],
+    ['frame-src', ["'self'", TURNSTILE, ...framed]],
     ['worker-src', ["'self'"]],
     ['manifest-src', ["'self'"]],
     ['object-src', ["'none'"]],
@@ -87,15 +90,7 @@ export function strictCsp(context: CspContext, nonce: string): string {
   const [first, ...rest] = common(context);
   return directives([
     first!,
-    [
-      'script-src',
-      ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", TURNSTILE, ...thirdParties(context.app)],
-    ],
-    // ExoClick's tag puts its click handlers in attributes (`onclick`): only the hosts with ads
-    // allow inline handlers; `<script>` elements still need the nonce there.
-    ...(context.app && ADS_APPS.includes(context.app)
-      ? ([['script-src-attr', ["'unsafe-inline'"]]] as Array<[string, string[]]>)
-      : []),
+    ['script-src', ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", TURNSTILE]],
     ...rest,
     ...(https ? ([['upgrade-insecure-requests', []]] as Array<[string, string[]]>) : []),
     ['report-uri', [CSP_REPORT_PATH]],
@@ -116,7 +111,7 @@ export function previousCsp(context: CspContext, nonce: string): string {
   return directives([
     first!,
     ['script-src-nonce', [`'nonce-${nonce}'`]],
-    ['script-src', ["'self'", "'unsafe-inline'", TURNSTILE, ...thirdParties(context.app)]],
+    ['script-src', ["'self'", "'unsafe-inline'", TURNSTILE]],
     ...rest,
   ]);
 }
@@ -148,14 +143,14 @@ export function makeNonce(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
-/** Everything a page doesn't use is off; passkeys work everywhere. */
+/** Everything a page doesn't use is off (no page shares the screen); passkeys work everywhere. */
 export function permissionsPolicy(app: string | null): string {
   const calls = app !== null && CALL_APPS.includes(app);
   const locates = app !== null && LOCATING_APPS.includes(app);
   return [
     'accelerometer=()',
     `camera=${calls ? '(self)' : '()'}`,
-    `display-capture=${calls ? '(self)' : '()'}`,
+    'display-capture=()',
     `geolocation=${locates ? '(self)' : '()'}`,
     'gyroscope=()',
     'magnetometer=()',
