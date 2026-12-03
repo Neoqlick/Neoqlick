@@ -22,6 +22,7 @@ import {
 } from '@/lib/swipe-live';
 import { swipeProfileHref } from '@/lib/swipe-profile';
 import { useScreenWakeLock } from '@/lib/wake-lock';
+import { createRestartBackoff, isServiceRestart } from '@/lib/ws-restart';
 import { ReportForm } from './ReportForm';
 import styles from './Live.module.css';
 
@@ -88,6 +89,8 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectAttemptsRef = useRef(0);
+  /** After a deploy (1012): its own schedule, not counted against `LIVE_RECONNECT_MAX`. */
+  const restartRef = useRef(createRestartBackoff());
   const tRef = useRef(t);
   useEffect(() => {
     tRef.current = t;
@@ -117,25 +120,34 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
   useEffect(() => {
     const abort = new AbortController();
     reconnectAttemptsRef.current = 0;
+    restartRef.current.reset();
 
     function finish(next: 'ended' | 'kicked' | 'full' | 'busy' | 'unavailable') {
       if (next === 'ended' || next === 'kicked') setEndedAt(Date.now());
       setStatus(next);
     }
 
+    /** The wait before the next try, or null when the tries are used up (the Live ends). */
+    function nextRetryDelay(): number | null {
+      if (restartRef.current.active) return restartRef.current.next();
+      const attempt = reconnectAttemptsRef.current + 1;
+      if (attempt > LIVE_RECONNECT_MAX) return null;
+      reconnectAttemptsRef.current = attempt;
+      return LIVE_RECONNECT_BASE_MS * attempt;
+    }
+
     function queueRetry() {
       if (abort.signal.aborted) return;
-      const attempt = reconnectAttemptsRef.current + 1;
-      if (attempt > LIVE_RECONNECT_MAX) {
+      const delay = nextRetryDelay();
+      if (delay === null) {
         finish('ended');
         return;
       }
-      reconnectAttemptsRef.current = attempt;
       setStatus('reconnecting');
       reconnectTimerRef.current = setTimeout(() => {
         reconnectTimerRef.current = null;
         if (!abort.signal.aborted) void join();
-      }, LIVE_RECONNECT_BASE_MS * attempt);
+      }, delay);
     }
 
     async function join() {
@@ -212,12 +224,11 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
 
       function scheduleReconnect() {
         if (abort.signal.aborted || closed.signal.aborted) return;
-        const attempt = reconnectAttemptsRef.current + 1;
-        if (attempt > LIVE_RECONNECT_MAX) {
+        const delay = nextRetryDelay();
+        if (delay === null) {
           closeRoom('ended');
           return;
         }
-        reconnectAttemptsRef.current = attempt;
         closed.abort();
         stopConnectWatch();
         releasePc();
@@ -226,7 +237,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
         reconnectTimerRef.current = setTimeout(() => {
           reconnectTimerRef.current = null;
           if (!abort.signal.aborted) void join();
-        }, LIVE_RECONNECT_BASE_MS * attempt);
+        }, delay);
       }
 
       /** A fresh peer connection; every handler ignores events of one that was replaced. */
@@ -258,6 +269,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
           if (next.connectionState === 'connected') {
             stopConnectWatch();
             reconnectAttemptsRef.current = 0;
+            restartRef.current.reset();
             setError(null);
             setStatus('live');
           } else if (next.connectionState === 'disconnected') {
@@ -421,6 +433,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
 
       ws.onclose = (event) => {
         if (abort.signal.aborted || closed.signal.aborted) return;
+        if (isServiceRestart(event.code)) restartRef.current.begin();
         if (isRecoverableLiveClose(event.code)) {
           scheduleReconnect();
         } else {

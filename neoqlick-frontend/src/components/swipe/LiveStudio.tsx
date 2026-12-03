@@ -27,6 +27,7 @@ import {
   type LiveReactionKind,
 } from '@/lib/swipe-live';
 import { useScreenWakeLock } from '@/lib/wake-lock';
+import { createRestartBackoff, isServiceRestart } from '@/lib/ws-restart';
 import styles from './Live.module.css';
 
 type LiveStudioProps = {
@@ -104,6 +105,8 @@ export function LiveStudio({
   const peerRebuildsRef = useRef<Map<string, number>>(new Map());
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectAttemptsRef = useRef(0);
+  /** After a deploy (1012): its own schedule, not counted against `LIVE_RECONNECT_MAX`. */
+  const restartRef = useRef(createRestartBackoff());
   const streamIdRef = useRef<string | null>(null);
   const camOffRef = useRef(false);
   const unmountedRef = useRef(false);
@@ -355,6 +358,7 @@ export function LiveStudio({
 
       if (msg.type === 'ready') {
         reconnectAttemptsRef.current = 0;
+        restartRef.current.reset();
         setReconnecting(false);
         if (Array.isArray(msg.viewers)) {
           const list = msg.viewers as ViewerItem[];
@@ -442,43 +446,63 @@ export function LiveStudio({
     ws.onclose = (event) => {
       if (wsRef.current !== ws) return;
       wsRef.current = null;
-      const activeId = streamIdRef.current;
-      if (
-        activeId &&
-        ticketAction &&
-        isRecoverableLiveClose(event.code) &&
-        reconnectAttemptsRef.current < LIVE_RECONNECT_MAX
-      ) {
-        const attempt = reconnectAttemptsRef.current + 1;
-        reconnectAttemptsRef.current = attempt;
-        setReconnecting(true);
-        reconnectTimerRef.current = setTimeout(() => {
-          reconnectTimerRef.current = null;
-          void ticketAction(activeId)
-            .then((res) => {
-              if (unmountedRef.current || !streamIdRef.current) return;
-              if (res.ok) {
-                setError(null);
-                connectHostSocket(res.ticket);
-              } else {
-                setReconnecting(false);
-                stopMediaAndRoom();
-                setEnded(true);
-              }
-            })
-            .catch(() => {
-              if (unmountedRef.current || !streamIdRef.current) return;
-              setReconnecting(false);
-              stopMediaAndRoom();
-              setEnded(true);
-            });
-        }, LIVE_RECONNECT_BASE_MS * attempt);
-        return;
-      }
+      if (isServiceRestart(event.code)) restartRef.current.begin();
+      if (isRecoverableLiveClose(event.code) && scheduleHostReconnect()) return;
       setReconnecting(false);
       stopMediaAndRoom();
       setEnded(true);
     };
+  }
+
+  /**
+   * Brings the host's socket back: after a deploy (1012) on the restart schedule (3 to 8 s, then
+   * jittered 2 to 30 s, for 3 minutes), otherwise `LIVE_RECONNECT_MAX` short tries. False when
+   * there is nothing to come back to or no tries are left.
+   */
+  function scheduleHostReconnect(): boolean {
+    const activeId = streamIdRef.current;
+    if (!activeId || !ticketAction) return false;
+    let delay: number;
+    if (restartRef.current.active) {
+      const wait = restartRef.current.next();
+      if (wait === null) return false;
+      delay = wait;
+    } else {
+      if (reconnectAttemptsRef.current >= LIVE_RECONNECT_MAX) return false;
+      const attempt = reconnectAttemptsRef.current + 1;
+      reconnectAttemptsRef.current = attempt;
+      delay = LIVE_RECONNECT_BASE_MS * attempt;
+    }
+    setReconnecting(true);
+    const giveUp = () => {
+      if (unmountedRef.current || !streamIdRef.current) return;
+      setReconnecting(false);
+      stopMediaAndRoom();
+      setEnded(true);
+    };
+    reconnectTimerRef.current = setTimeout(() => {
+      reconnectTimerRef.current = null;
+      void ticketAction(activeId)
+        .then((res) => {
+          if (unmountedRef.current || !streamIdRef.current) return;
+          if (res.ok) {
+            setError(null);
+            connectHostSocket(res.ticket);
+          } else if (
+            // Only a network error or a 5xx is worth another try; the Live is over (gone), the
+            // host was removed or the account may not go live: that answer is final.
+            !(res.reason === 'error' && restartRef.current.active && scheduleHostReconnect())
+          ) {
+            giveUp();
+          }
+        })
+        .catch(() => {
+          if (unmountedRef.current || !streamIdRef.current) return;
+          // The API is still down (a deploy): the next try is already on the schedule.
+          if (!(restartRef.current.active && scheduleHostReconnect())) giveUp();
+        });
+    }, delay);
+    return true;
   }
 
   function handleStart(event: React.FormEvent) {
@@ -492,6 +516,7 @@ export function LiveStudio({
       }
       streamIdRef.current = result.stream.id;
       reconnectAttemptsRef.current = 0;
+      restartRef.current.reset();
       setStream(result.stream);
       connectHostSocket(result.ticket);
     });

@@ -25,7 +25,7 @@ const noTranslation = {
   translate: async () => null,
 };
 
-async function open() {
+async function open(reconnecting = false) {
   await act(async () => {
     root.render(
       <GroupCall
@@ -47,6 +47,7 @@ async function open() {
         onToggleCam={() => undefined}
         onLeave={() => undefined}
         mirror={false}
+        reconnecting={reconnecting}
       />,
     );
   });
@@ -114,5 +115,146 @@ describe('the group screen hands blocks and reports to the room', () => {
     await press('report');
     await submit();
     expect(text()).toContain('reportNotSent');
+  });
+});
+
+describe('a lost socket keeps the group on screen', () => {
+  const tile = () => host.textContent ?? '';
+  const button = (label: string) =>
+    [...host.querySelectorAll('button')].find((b) => b.textContent === label) as
+      HTMLButtonElement | undefined;
+
+  it('a member whose socket closed shows Reconnecting until they are back, and stays in the group', async () => {
+    await open();
+    await act(async () => handler?.({ type: 'group-reconnecting', memberId: 'm1' }));
+    expect(tile()).toContain('tileReconnecting');
+    expect(tile()).toContain('Ana');
+    await act(async () => handler?.({ type: 'group-back', memberId: 'm1' }));
+    expect(tile()).not.toContain('tileReconnecting');
+    expect(tile()).toContain('Ana');
+  });
+
+  it('on group-back the member who made that link offers again; the other does not', async () => {
+    const created: Array<{ connectionState: string; offers: number }> = [];
+    vi.stubGlobal(
+      'RTCPeerConnection',
+      class {
+        connectionState = 'failed';
+        offers = 0;
+        remoteDescription = null;
+        constructor() {
+          created.push(this);
+        }
+        addTrack() {}
+        close() {}
+        async createOffer() {
+          this.offers += 1;
+          return { type: 'offer', sdp: 'o' };
+        }
+        async setLocalDescription() {}
+      },
+    );
+    try {
+      // Arrival: an offer to each member inside (we made that link's offer).
+      await act(async () => {
+        root.render(
+          <GroupCall
+            group={{
+              groupId: 'g',
+              self: 's',
+              members: [
+                {
+                  memberId: 'm1',
+                  profile: { nickname: 'Ana', gender: null, country: null, language: null },
+                },
+              ],
+            }}
+            send={send}
+            onPress={onPress}
+            subscribe={(next) => {
+              handler = next;
+              return () => {
+                handler = null;
+              };
+            }}
+            stream={null}
+            iceServers={[]}
+            translation={noTranslation}
+            micOn
+            camOn
+            onToggleMic={() => undefined}
+            onToggleCam={() => undefined}
+            onLeave={() => undefined}
+            mirror={false}
+            reconnecting={false}
+          />,
+        );
+      });
+      // A member who joined after us made the offer to us: that link is not ours to offer on.
+      await act(async () =>
+        handler?.({
+          type: 'group-joined',
+          member: {
+            memberId: 'm2',
+            profile: { nickname: 'Bo', gender: null, country: null, language: null },
+          },
+        }),
+      );
+      await act(async () =>
+        handler?.({
+          type: 'group-signal',
+          from: 'm2',
+          data: { sdp: { type: 'offer', sdp: 'x' } },
+        }),
+      );
+      const before = created.map((pc) => pc.offers);
+      await act(async () => handler?.({ type: 'group-reconnecting', memberId: 'm1' }));
+      await act(async () => handler?.({ type: 'group-back', memberId: 'm1' }));
+      await act(async () => handler?.({ type: 'group-back', memberId: 'm2' }));
+      const after = created.map((pc) => pc.offers);
+      // The link of m1 (ours) offered once more; the link of m2 (theirs) did not.
+      expect(after[0]).toBe(before[0]! + 1);
+      expect(after.slice(1)).toEqual(before.slice(1));
+      expect(
+        send.mock.calls.filter(
+          ([m]) =>
+            (m as { type: string; to?: string }).to === 'm1' && JSON.stringify(m).includes('"sdp"'),
+        ).length,
+      ).toBeGreaterThanOrEqual(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('a member who left is not shown as reconnecting any more', async () => {
+    await open();
+    await act(async () => handler?.({ type: 'group-reconnecting', memberId: 'm1' }));
+    await act(async () => handler?.({ type: 'group-left', memberId: 'm1' }));
+    expect(tile()).not.toContain('tileReconnecting');
+    expect(tile()).not.toContain('Ana');
+  });
+
+  it('while our own socket is down block, report, invite and chat wait', async () => {
+    await open(true);
+    expect(button('block')!.disabled).toBe(true);
+    expect(button('report')!.disabled).toBe(true);
+    expect(button('invite')!.disabled).toBe(true);
+    const form = host.querySelector('form')!;
+    const input = form.querySelector('input')!;
+    await act(async () => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      setValue.call(input, 'hello');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('with the socket up the same buttons work', async () => {
+    await open(false);
+    expect(button('block')!.disabled).toBe(false);
+    expect(button('report')!.disabled).toBe(false);
   });
 });

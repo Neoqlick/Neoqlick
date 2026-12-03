@@ -327,6 +327,8 @@ describe('Video chat (e2e)', () => {
       type: 'matched',
       initiator: true,
       ref: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      // The token that takes the call back on a new socket (opaque, never an account).
+      resume: expect.stringMatching(/^[A-Za-z0-9_-]{40,}$/),
       partner: {
         nickname: nick('Ana'),
         gender: 'WOMAN',
@@ -340,6 +342,8 @@ describe('Video chat (e2e)', () => {
       type: 'matched',
       initiator: false,
       ref: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      // The token that takes the call back on a new socket (opaque, never an account).
+      resume: expect.stringMatching(/^[A-Za-z0-9_-]{40,}$/),
       // A new member shows the username until they hide it.
       partner: {
         nickname: nick('Ben'),

@@ -43,6 +43,9 @@ export type GroupContact = {
 export type GroupEvent =
   | { type: 'group-joined'; member: GroupMember }
   | { type: 'group-left'; memberId: string }
+  /** A member's socket closed: they are kept for 30 seconds, then they leave. */
+  | { type: 'group-reconnecting'; memberId: string }
+  | { type: 'group-back'; memberId: string }
   | { type: 'group-signal'; from: string; data: SignalData }
   | { type: 'group-chat'; from: string; text: string }
   | { type: 'group-contacts'; items: GroupContact[] };
@@ -50,6 +53,8 @@ export type GroupEvent =
 interface Link {
   pc: RTCPeerConnection;
   pending: RTCIceCandidateInit[];
+  /** This side made the offer: the only one that restarts ICE. */
+  initiator: boolean;
 }
 
 type Line = { id: number; from: string | 'me'; text: string; translated?: string };
@@ -79,6 +84,7 @@ export function GroupCall({
   onToggleCam,
   onLeave,
   mirror,
+  reconnecting = false,
 }: {
   group: GroupState;
   send: (message: object) => boolean;
@@ -95,6 +101,8 @@ export function GroupCall({
   onToggleCam: () => void;
   onLeave: () => void;
   mirror: boolean;
+  /** Our socket is down and the group is kept: chat, invitations, block and report wait. */
+  reconnecting?: boolean;
 }) {
   const t = useTranslations('Videochat.group');
   const tr = useTranslations('Videochat.room');
@@ -105,6 +113,8 @@ export function GroupCall({
   const [contacts, setContacts] = useState<GroupContact[] | null>(null);
   const [reporting, setReporting] = useState<GroupMember | null>(null);
   const [reportError, setReportError] = useState(false);
+  /** Members whose socket closed and who are expected back (by member id). */
+  const [away, setAway] = useState<Record<string, true>>({});
   const links = useRef(new Map<string, Link>());
   const lineId = useRef(0);
   const localVideo = useRef<HTMLVideoElement>(null);
@@ -140,7 +150,7 @@ export function GroupCall({
     (id: string, initiator: boolean): Link => {
       closeLink(id);
       const pc = new RTCPeerConnection({ iceServers });
-      const link: Link = { pc, pending: [] };
+      const link: Link = { pc, pending: [], initiator };
       links.current.set(id, link);
       if (initiator && stream) {
         for (const track of stream.getTracks()) pc.addTrack(track, stream);
@@ -248,6 +258,27 @@ export function GroupCall({
     }
   }, []);
 
+  // A link whose media failed while nothing could be negotiated (our socket or the member's was
+  // down) is renegotiated by whoever made its offer, once the signaling is back.
+  const restartIfFailed = useCallback(
+    (id: string, link: Link) => {
+      const state = link.pc.connectionState;
+      if (!link.initiator || (state !== 'failed' && state !== 'disconnected')) return;
+      void link.pc
+        .createOffer({ iceRestart: true })
+        .then(async (offer) => {
+          await link.pc.setLocalDescription(offer);
+          send({
+            type: 'group-signal',
+            to: id,
+            data: { sdp: { type: 'offer', sdp: offer.sdp ?? '' } },
+          });
+        })
+        .catch(() => undefined);
+    },
+    [send],
+  );
+
   useEffect(
     () =>
       subscribe((event) => {
@@ -259,8 +290,27 @@ export function GroupCall({
             ]);
             return;
           case 'group-left':
+            setAway((current) => {
+              const next = { ...current };
+              delete next[event.memberId];
+              return next;
+            });
             closeLink(event.memberId);
             setMembers((current) => current.filter((member) => member.memberId !== event.memberId));
+            return;
+          case 'group-reconnecting':
+            setAway((current) => ({ ...current, [event.memberId]: true }));
+            return;
+          case 'group-back':
+            setAway((current) => {
+              const next = { ...current };
+              delete next[event.memberId];
+              return next;
+            });
+            {
+              const link = links.current.get(event.memberId);
+              if (link) restartIfFailed(event.memberId, link);
+            }
             return;
           case 'group-signal':
             void onSignal(event.from, event.data).catch(() => undefined);
@@ -273,8 +323,18 @@ export function GroupCall({
             return;
         }
       }),
-    [addLine, closeLink, onSignal, subscribe],
+    [addLine, closeLink, onSignal, restartIfFailed, subscribe],
   );
+
+  // Taken back after a lost socket: a link whose media failed while nothing could be negotiated
+  // is renegotiated by whoever made its offer.
+  const wasReconnecting = useRef(false);
+  useEffect(() => {
+    const back = wasReconnecting.current && !reconnecting;
+    wasReconnecting.current = reconnecting;
+    if (!back) return;
+    for (const [id, link] of links.current) restartIfFailed(id, link);
+  }, [reconnecting, restartIfFailed]);
 
   // Leaving the group (or the page) closes every connection.
   useEffect(
@@ -292,7 +352,7 @@ export function GroupCall({
   const sendChat = (event: FormEvent) => {
     event.preventDefault();
     const text = draft.trim().slice(0, CHAT_MAX);
-    if (!text) return;
+    if (!text || reconnecting) return;
     send({ type: 'group-chat', text });
     addLine('me', text);
     setDraft('');
@@ -363,6 +423,9 @@ export function GroupCall({
               {!streams[member.memberId] ? (
                 <span className={styles.connecting}>{tr('connecting')}</span>
               ) : null}
+              {away[member.memberId] ? (
+                <output className={styles.connecting}>{tr('tileReconnecting')}</output>
+              ) : null}
               <span className={room.tag}>
                 {member.profile.nickname ?? tr('stranger')}
                 {member.profile.country ? ` ${countryFlag(member.profile.country)}` : ''}
@@ -372,6 +435,7 @@ export function GroupCall({
                   type="button"
                   className={styles.tileButton}
                   onClick={() => onPress({ kind: 'block', memberId: member.memberId })}
+                  disabled={reconnecting}
                 >
                   {tr('block')}
                 </button>
@@ -379,6 +443,7 @@ export function GroupCall({
                   type="button"
                   className={styles.tileButton}
                   onClick={() => openReport(member)}
+                  disabled={reconnecting}
                 >
                   {tr('report')}
                 </button>
@@ -390,7 +455,12 @@ export function GroupCall({
       </div>
 
       <div className={room.controls}>
-        <button type="button" className={room.primary} onClick={openInvite} disabled={full}>
+        <button
+          type="button"
+          className={room.primary}
+          onClick={openInvite}
+          disabled={full || reconnecting}
+        >
           {full ? t('full') : t('invite')}
         </button>
         <button
@@ -485,7 +555,7 @@ export function GroupCall({
             placeholder={tr('chatPlaceholder')}
             autoComplete="off"
           />
-          <button type="submit" className={room.secondary} disabled={!draft.trim()}>
+          <button type="submit" className={room.secondary} disabled={reconnecting || !draft.trim()}>
             {tr('chatSend')}
           </button>
         </form>
