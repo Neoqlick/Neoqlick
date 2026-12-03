@@ -2339,7 +2339,8 @@
       "endNow": "¿Terminar este Ahora ya? Desaparece para todo el mundo.",
       "removeHeld": "¿Retirar este caso retenido del todo? No se puede deshacer.",
       "removePhoto": "¿Retirar esta foto del todo? No se puede deshacer.",
-      "removeTakedown": "¿Retirar el contenido del todo y cerrar esta solicitud? No se puede deshacer."
+      "removeTakedown": "¿Retirar el contenido del todo y cerrar esta solicitud? No se puede deshacer.",
+      "act": "¿Aplicar las acciones elegidas? Una foto o un Flash retirados no se pueden recuperar."
     },
     "snapshotNow": "Ahora",
     "snapshotLive": "Directo",
@@ -3888,7 +3889,11 @@
       "mute": "Silenciar en chats",
       "unmute": "Quitar silencio"
     },
-    "statsLink": "Estadísticas"
+    "statsLink": "Estadísticas",
+    "confirm": {
+      "removeMedia": "¿Retirar esta foto o vídeo del todo? No se puede deshacer.",
+      "removeTakedown": "¿Retirar el contenido del todo y cerrar esta solicitud? No se puede deshacer."
+    }
   },
   "CruisingSpotImport": {
     "importLead": "Un CSV con una fila de cabecera con las columnas name, type, lat, lng, countryCode, city, description y, si quieres, bestTimes, tags, openingHours y tips (en cualquier orden, separadas por comas o por punto y coma), o un FeatureCollection GeoJSON de puntos cuyas properties llevan los mismos campos. El tipo puede ir con su nombre en inglés o en español; las etiquetas (tags) van separadas por | y también pueden ir con su nombre en inglés o en español. Hasta 500 filas y 2 MB. Se omite una fila no válida o con un lugar del mismo tipo a menos de 100 m.",

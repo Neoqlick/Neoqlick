@@ -274,7 +274,7 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
 
       <AdultVerificationQueue locale={locale} />
 
-      <ReviewSuspensions locale={locale} />
+      <ReviewSuspensions locale={locale} retryHref="/admin/videochat" />
 
       <section className={styles.panel}>
         <h2 className={styles.panelTitle}>{t('appealsTitle')}</h2>

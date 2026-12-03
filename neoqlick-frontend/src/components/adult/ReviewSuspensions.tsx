@@ -1,11 +1,13 @@
 import { getTranslations } from 'next-intl/server';
 import { keepReviewAction, shareReviewAction } from '@/app/[locale]/admin/adult/actions';
 import { ActionForm } from '@/components/app/ActionForm';
+import { AdminLoadError } from '@/components/app/AdminLoadError';
 import appStyles from '@/components/app/app.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { ADULT_APP_NAMES, isSeriousCategory, type AdultCategory } from '@/lib/adult';
+import { loadAdmin } from '@/lib/admin-load';
 import { listReviewSuspensions } from '@/lib/api/adult';
 import { formatDateTime } from '@/lib/format';
 import styles from './AdultAdmin.module.css';
@@ -13,10 +15,20 @@ import styles from './AdultAdmin.module.css';
 /**
  * "Review for all 18+ apps": per-app suspensions made before categories existed whose report was
  * MINOR, NON_CONSENSUAL or ILLEGAL. Nothing is shared automatically: the team shares or leaves
- * each. Shown only while the list isn't empty.
+ * each. Shown only while the list isn't empty; a list that could not be loaded says so (a 401 goes to
+ * sign-in), never hides the queue.
  */
-export async function ReviewSuspensions({ locale }: { locale: AppLocale }) {
-  const items = await listReviewSuspensions().catch(() => []);
+export async function ReviewSuspensions({
+  locale,
+  retryHref,
+}: {
+  locale: AppLocale;
+  /** The page to reload when the list could not be loaded. */
+  retryHref: string;
+}) {
+  const loaded = await loadAdmin(locale, listReviewSuspensions());
+  if (!loaded.ok) return <AdminLoadError href={retryHref} />;
+  const items = loaded.data;
   if (items.length === 0) return null;
   const t = await getTranslations({ locale, namespace: 'AdminAdult.review' });
   const tc = await getTranslations({ locale, namespace: 'AdminAdult.categories' });
