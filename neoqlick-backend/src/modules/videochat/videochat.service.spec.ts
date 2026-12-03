@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
-import { turnUserTag } from '../../common/websocket/turn.js';
+import { turnExpiry, turnUserTag } from '../../common/websocket/turn.js';
 import type { ActivityService } from '../activity/activity.service.js';
 import type { MailService } from '../mail/mail.service.js';
 import type { VideochatRepository } from './videochat.repository.js';
@@ -192,7 +192,7 @@ describe('VideochatService', () => {
     const [stun, turn] = svc.iceServers('u1', 1_000_000);
     expect(stun).toEqual({ urls: ['stun:turn.test:3478'] });
     expect(turn?.urls).toEqual(['turn:turn.test:3478?transport=udp']);
-    expect(turn?.username).toBe(`${1_000 + 12 * 3600}:${turnUserTag('k', 'u1', 1_000_000)}`);
+    expect(turn?.username).toBe(`${turnExpiry(1_000_000)}:${turnUserTag('k', 'u1', 1_000_000)}`);
     expect(turn?.username).not.toContain('u1');
     expect(turn?.credential).toBe(
       createHmac('sha1', 's3cret')

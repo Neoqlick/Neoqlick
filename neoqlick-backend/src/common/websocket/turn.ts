@@ -6,8 +6,18 @@ export interface IceServer {
   credential?: string;
 }
 
-/** TURN credentials last this long (a long call keeps working). */
-const TURN_TTL_SECONDS = 12 * 60 * 60;
+/**
+ * A TURN credential expires 12 hours after the next UTC midnight: 12 to 36 hours of life, and the
+ * same expiry for every ticket of a person on one UTC day, so the whole username (which coturn's
+ * `user-quota` counts) is stable for the day.
+ */
+const TURN_GRACE_SECONDS = 12 * 60 * 60;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function turnExpiry(now: number): number {
+  const nextMidnight = (Math.floor(now / DAY_MS) + 1) * DAY_MS;
+  return nextMidnight / 1000 + TURN_GRACE_SECONDS;
+}
 
 /**
  * The opaque part of a TURN username: the first 16 characters of base64url(HMAC-SHA256(key,
@@ -21,7 +31,7 @@ export function turnUserTag(userKey: string, userId: string, now: number): strin
 
 /**
  * STUN as configured; TURN with time-limited credentials (coturn's `use-auth-secret`): the
- * username is `<expiry>:<opaque tag>` (no account id reaches coturn's logs) and the password its
+ * username is `<expiry>:<opaque tag>` (stable for the person's UTC day; no account id reaches coturn's logs) and the password its
  * HMAC-SHA1 with the shared secret. Shared by the web apps that make calls (the video chat).
  */
 export function iceServersFor(
@@ -36,7 +46,7 @@ export function iceServersFor(
   if (stun.length > 0) servers.push({ urls: stun });
   if (turn.length > 0 && secret) {
     const tag = turnUserTag(turnConfig.userKey, who, now);
-    const username = `${Math.floor(now / 1000) + TURN_TTL_SECONDS}:${tag}`;
+    const username = `${turnExpiry(now)}:${tag}`;
     const credential = createHmac('sha1', secret).update(username).digest('base64');
     servers.push({ urls: turn, username, credential });
   }
