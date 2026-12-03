@@ -23,7 +23,9 @@ the account host drops `account`. `src/lib/hosts.ts`, `webapps.ts`, `account-hos
 
 ## Quick start
 
-With the API running (see `../neoqlick-backend`):
+`docker compose up --build -d` from the repository root runs the website with the API (`web`,
+hot reload, http://neoqlick.localhost:3000/en). To run it on the host instead, with the API running
+(see `../neoqlick-backend`):
 
 ```bash
 cd neoqlick-frontend
