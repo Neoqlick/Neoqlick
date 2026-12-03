@@ -642,6 +642,7 @@ describe('Swipe Live broadcasts (e2e)', () => {
     vi.spyOn(config, 'turn', 'get').mockReturnValue({
       urls: ['stun:t.example:3478', 'turn:t.example:3478'],
       secret: 'secret',
+      userKey: 'test-key',
     });
     const relay = await request(server())
       .post(`/v1/swipe/live/${id}/ticket`)

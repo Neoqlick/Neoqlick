@@ -213,13 +213,18 @@ export class AppConfigService {
     return this.siteUrl.replace('://', `://${app}.`);
   }
 
-  /** STUN/TURN for calls: the URLs and coturn's shared secret (TURN needs both). */
-  get turn(): { urls: string[]; secret: string | undefined } {
+  /** STUN/TURN for calls: the URLs, coturn's shared secret and the key of the opaque usernames. */
+  get turn(): { urls: string[]; secret: string | undefined; userKey: string } {
     const urls = (this.get('TURN_URLS') ?? '')
       .split(',')
       .map((url) => url.trim())
       .filter((url) => url.length > 0);
-    return { urls, secret: this.get('TURN_SECRET') };
+    // Production validation guarantees the key whenever TURN is on; the fallback is dev and test only.
+    return {
+      urls,
+      secret: this.get('TURN_SECRET'),
+      userKey: this.get('TURN_USER_KEY') ?? 'dev-only-turn-user-key',
+    };
   }
 
   /** Web Push for the apps' notifications, when both VAPID keys are set. */
