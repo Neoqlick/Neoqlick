@@ -273,6 +273,12 @@ export function LiveStudio({
         await pc.setLocalDescription(offer);
         if (!isCurrent() || !pc.localDescription) return;
         sendSignal(viewerId, { sdp: { type: 'offer', sdp: pc.localDescription.sdp } });
+        // The restart gets the same time to connect as the first offer, then the peer is rebuilt.
+        if (timers.connect) clearTimeout(timers.connect);
+        timers.connect = setTimeout(() => {
+          timers.connect = undefined;
+          if (isCurrent() && pc.connectionState !== 'connected') rebuildPeer(viewerId);
+        }, LIVE_PEER_CONNECT_TIMEOUT_MS);
       } catch (error) {
         if (!isCurrent()) return;
         reportBrowserError(error);
@@ -383,7 +389,12 @@ export function LiveStudio({
             const queued = pendingIceRef.current.get(from) ?? [];
             pendingIceRef.current.delete(from);
             for (const candidate of queued) {
-              await pc.addIceCandidate(new RTCIceCandidate(candidate));
+              // One bad candidate must not drop the others.
+              try {
+                await pc.addIceCandidate(new RTCIceCandidate(candidate));
+              } catch (error) {
+                reportBrowserError(error);
+              }
             }
           } else if (data.candidate) {
             if (!pc.remoteDescription) {
@@ -525,39 +536,92 @@ export function LiveStudio({
         return;
       }
       if (!result.track) {
+        // The old camera was stopped to free the device and none came back: say the camera is off,
+        // so the button can open it again, instead of showing a dead one as on.
+        if (result.released) setCameraOff(true);
         setError(tRef.current('errors.flipFailed'));
         return;
       }
-      const newTrack = result.track;
-      newTrack.enabled = !camOffRef.current;
-
-      for (const pc of peersRef.current.values()) {
-        for (const sender of pc.getSenders()) {
-          if (sender.track?.kind === 'video') {
-            await sender.replaceTrack(newTrack).catch(reportBrowserError);
-          }
-        }
-        void capVideoBitrate(pc);
-      }
-
-      if (unmountedRef.current || mediaRef.current !== current) {
-        newTrack.stop();
-        return;
-      }
-
-      for (const old of current.getVideoTracks()) {
-        current.removeTrack(old);
-        old.stop();
-      }
-      current.addTrack(newTrack);
-
-      if (videoRef.current) {
-        videoRef.current.srcObject = current;
-      }
+      const installed = await installVideoTrack(current, result.track);
+      if (!installed) return;
       if (result.restored) setError(tRef.current('errors.flipFailed'));
       else setFacingMode(nextFacing);
     } catch (error) {
       reportBrowserError(error);
+      setError(tRef.current('errors.flipFailed'));
+    } finally {
+      if (!unmountedRef.current) setSwitchingCam(false);
+    }
+  }
+
+  /** Puts a new camera track in every peer and in the preview; false when the room went away. */
+  async function installVideoTrack(
+    current: MediaStream,
+    newTrack: MediaStreamTrack,
+  ): Promise<boolean> {
+    newTrack.enabled = !camOffRef.current;
+
+    for (const pc of peersRef.current.values()) {
+      for (const sender of pc.getSenders()) {
+        if (sender.track?.kind === 'video') {
+          await sender.replaceTrack(newTrack).catch(reportBrowserError);
+        }
+      }
+      void capVideoBitrate(pc);
+    }
+
+    if (unmountedRef.current || mediaRef.current !== current) {
+      newTrack.stop();
+      return false;
+    }
+
+    for (const old of current.getVideoTracks()) {
+      current.removeTrack(old);
+      old.stop();
+    }
+    current.addTrack(newTrack);
+
+    if (videoRef.current) {
+      videoRef.current.srcObject = current;
+    }
+    return true;
+  }
+
+  function setCameraOff(off: boolean) {
+    camOffRef.current = off;
+    setCamOff(off);
+    for (const track of mediaRef.current?.getVideoTracks() ?? []) track.enabled = !off;
+  }
+
+  /** Turning the camera on after it was lost (a failed flip): open it again. */
+  async function reopenCamera() {
+    const current = mediaRef.current;
+    if (!current || switchingCam || !navigator.mediaDevices?.getUserMedia) return;
+    setSwitchingCam(true);
+    setError(null);
+    try {
+      const fresh = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: facingMode },
+          width: { ideal: 720 },
+          height: { ideal: 1280 },
+        },
+        audio: false,
+      });
+      const track = fresh.getVideoTracks()[0];
+      if (!track) {
+        for (const item of fresh.getTracks()) item.stop();
+        throw new Error('The camera gave no video track');
+      }
+      if (unmountedRef.current || mediaRef.current !== current) {
+        track.stop();
+        return;
+      }
+      setCameraOff(false);
+      if (!(await installVideoTrack(current, track))) return;
+    } catch (error) {
+      reportBrowserError(error);
+      setCameraOff(true);
       setError(tRef.current('errors.flipFailed'));
     } finally {
       if (!unmountedRef.current) setSwitchingCam(false);
@@ -572,9 +636,13 @@ export function LiveStudio({
 
   function toggleCam() {
     const next = !camOff;
-    camOffRef.current = next;
-    setCamOff(next);
-    for (const track of mediaRef.current?.getVideoTracks() ?? []) track.enabled = !next;
+    const tracks = mediaRef.current?.getVideoTracks() ?? [];
+    const dead = tracks.every((track) => track.readyState === 'ended');
+    if (!next && dead) {
+      void reopenCamera();
+      return;
+    }
+    setCameraOff(next);
   }
 
   function handleSendComment(event: React.FormEvent) {

@@ -232,12 +232,18 @@ describe('Swipe Live real-time signaling and playback', () => {
   let gum: ReturnType<typeof vi.fn>;
   let order: string[];
 
-  const track = (kind: string, name: string) =>
-    ({
+  const track = (kind: string, name: string) => {
+    const item = {
       kind,
       enabled: true,
-      stop: vi.fn(() => order.push(`stop ${name}`)),
-    }) as unknown as MediaStreamTrack & { stop: ReturnType<typeof vi.fn> };
+      readyState: 'live' as MediaStreamTrackState,
+      stop: vi.fn(() => {
+        item.readyState = 'ended';
+        order.push(`stop ${name}`);
+      }),
+    };
+    return item as unknown as MediaStreamTrack & { stop: ReturnType<typeof vi.fn> };
+  };
 
   beforeEach(() => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -606,6 +612,33 @@ describe('Swipe Live real-time signaling and playback', () => {
     expect(pc.restartIceCalls).toBe(1);
   });
 
+  it('an ICE restart that does not connect in 15 s rebuilds the peer', async () => {
+    const ws = await hostWithViewers(['v1']);
+    const pc = FakePeerConnection.instances[0]!;
+    await answerFor(ws, 'v1');
+    await act(async () => {
+      pc.emitState('connected');
+      pc.emitState('disconnected');
+    });
+    await advance(5_500);
+    expect(pc.restartIceCalls).toBe(1);
+    expect(FakePeerConnection.instances).toHaveLength(1);
+    await advance(15_000);
+    expect(FakePeerConnection.instances).toHaveLength(2);
+    expect(pc.closed).toBe(true);
+  });
+
+  it('one queued candidate the host peer refuses does not drop the ones after it', async () => {
+    const ws = await hostWithViewers(['v1']);
+    const pc = FakePeerConnection.instances[0]!;
+    await say(ws, { type: 'signal', from: 'v1', data: { candidate: { candidate: 'bad' } } });
+    await say(ws, { type: 'signal', from: 'v1', data: { candidate: { candidate: 'good' } } });
+    vi.spyOn(pc, 'addIceCandidate').mockRejectedValueOnce(new Error('bad candidate'));
+    await answerFor(ws, 'v1');
+    expect(pc.candidates).toEqual([{ candidate: 'good' }]);
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'bad candidate' }));
+  });
+
   it('a failed offer of a replaced peer does not delete the entry of its replacement', async () => {
     const ws = await startHost();
     await act(async () => {
@@ -718,7 +751,7 @@ describe('Swipe Live real-time signaling and playback', () => {
     expect(text()).toContain('Swipe.live.errors.flipFailed');
   });
 
-  it('when even the restore fails the notice shows instead of a silent dead camera', async () => {
+  it('when even the restore fails the camera shows as off, and turning it on opens it again', async () => {
     await hostWithViewers(['v1']);
     gum.mockRejectedValueOnce(busy());
     gum.mockRejectedValueOnce(busy());
@@ -727,6 +760,33 @@ describe('Swipe Live real-time signaling and playback', () => {
       flipButton().click();
     });
     expect(text()).toContain('Swipe.live.errors.flipFailed');
+    expect(videoTrack.stop).toHaveBeenCalled();
+    // A dead camera is not shown as on: the button offers to turn it on.
+    expect(buttonWith('Swipe.live.studio.camOn')).toBeDefined();
+
+    const reopened = track('video', 'reopened');
+    gum.mockResolvedValueOnce(stream(reopened));
+    await act(async () => {
+      buttonWith('Swipe.live.studio.camOn')!.click();
+    });
+    const sender = FakePeerConnection.instances[0]!.senders.find((s) => s.track?.kind === 'video');
+    expect(sender!.track).toBe(reopened);
+    expect(reopened.enabled).toBe(true);
+    expect(buttonWith('Swipe.live.studio.camOff')).toBeDefined();
+  });
+
+  it('turning a working camera off and on again only toggles it, without opening a new one', async () => {
+    await hostWithViewers(['v1']);
+    const calls = gum.mock.calls.length;
+    await act(async () => {
+      buttonWith('Swipe.live.studio.camOff')!.click();
+    });
+    expect(videoTrack.enabled).toBe(false);
+    await act(async () => {
+      buttonWith('Swipe.live.studio.camOn')!.click();
+    });
+    expect(videoTrack.enabled).toBe(true);
+    expect(gum.mock.calls.length).toBe(calls);
   });
 
   // ------------------------------------------------------------------------ viewer
@@ -964,6 +1024,79 @@ describe('Swipe Live real-time signaling and playback', () => {
     expect(fresh.log.indexOf('setRemoteDescription')).toBeLessThan(
       fresh.log.indexOf('addIceCandidate'),
     );
+  });
+
+  it('a queued candidate the peer refuses is reported and the answer still goes out', async () => {
+    const { ws } = await startViewer();
+    await say(ws, { type: 'ready', role: 'viewer', selfId: 'v', viewerCount: 1, hostOnline: true });
+    await candidate(ws, 1);
+    await candidate(ws, 2);
+    const pc = FakePeerConnection.instances[0]!;
+    vi.spyOn(pc, 'addIceCandidate').mockRejectedValueOnce(new Error('bad candidate'));
+    await offer(ws);
+    expect(pc.candidates).toEqual([{ candidate: 'c2' }]);
+    expect(ws.sent).toContainEqual({
+      type: 'signal',
+      data: { sdp: { type: 'answer', sdp: 'v=0-answer' } },
+    });
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'bad candidate' }));
+  });
+
+  it('a viewer that answered but never connects reconnects by itself after 20 s', async () => {
+    const { ws, ticketAction } = await startViewer();
+    await say(ws, { type: 'ready', role: 'viewer', selfId: 'v', viewerCount: 1, hostOnline: true });
+    await offer(ws);
+    const pc = FakePeerConnection.instances[0]!;
+    await act(async () => {
+      pc.emitState('connecting');
+    });
+    await advance(19_000);
+    expect(ws.closed).toBe(false);
+    expect(ticketAction).toHaveBeenCalledTimes(1);
+    await advance(1_500);
+    expect(ws.closed).toBe(true);
+    expect(text()).toContain('Swipe.live.viewer.reconnecting');
+    await advance(5_000);
+    expect(ticketAction).toHaveBeenCalledTimes(2);
+  });
+
+  it('a viewer that connects in time, or heals after a drop, does not reconnect', async () => {
+    const { ws, ticketAction } = await startViewer();
+    await say(ws, { type: 'ready', role: 'viewer', selfId: 'v', viewerCount: 1, hostOnline: true });
+    await offer(ws);
+    const pc = FakePeerConnection.instances[0]!;
+    await advance(10_000);
+    await act(async () => {
+      pc.emitState('connected');
+    });
+    await advance(30_000);
+    await act(async () => {
+      pc.emitState('disconnected');
+    });
+    await advance(10_000);
+    await act(async () => {
+      pc.emitState('connected');
+    });
+    await advance(30_000);
+    expect(ws.closed).toBe(false);
+    expect(ticketAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('a viewer whose connection drops and never heals reconnects after 20 s', async () => {
+    const { ws, ticketAction } = await startViewer();
+    await say(ws, { type: 'ready', role: 'viewer', selfId: 'v', viewerCount: 1, hostOnline: true });
+    await offer(ws);
+    const pc = FakePeerConnection.instances[0]!;
+    await act(async () => {
+      pc.emitState('connected');
+    });
+    await act(async () => {
+      pc.emitState('disconnected');
+    });
+    await advance(20_500);
+    expect(ws.closed).toBe(true);
+    await advance(5_000);
+    expect(ticketAction).toHaveBeenCalledTimes(2);
   });
 
   it('ignores a candidate before the offer and applies it once the remote description is set', async () => {

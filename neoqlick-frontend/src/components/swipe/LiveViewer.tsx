@@ -15,6 +15,7 @@ import {
   LIVE_RECONNECT_BASE_MS,
   LIVE_RECONNECT_MAX,
   LIVE_REPORT_WINDOW_MS,
+  LIVE_VIEWER_CONNECT_TIMEOUT_MS,
   liveRtcConfig,
   swipeLiveWsUrl,
   type LiveReactionKind,
@@ -168,7 +169,23 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
         }
       }
 
+      // Armed when an answer goes out or the connection drops; cleared once it is connected.
+      const connectWatch: { timer: ReturnType<typeof setTimeout> | null } = { timer: null };
+      function stopConnectWatch() {
+        if (connectWatch.timer) clearTimeout(connectWatch.timer);
+        connectWatch.timer = null;
+      }
+      function startConnectWatch(target: RTCPeerConnection) {
+        stopConnectWatch();
+        connectWatch.timer = setTimeout(() => {
+          connectWatch.timer = null;
+          if (pcRef.current !== target || closed.signal.aborted) return;
+          if (target.connectionState !== 'connected') scheduleReconnect();
+        }, LIVE_VIEWER_CONNECT_TIMEOUT_MS);
+      }
+
       function dropPc(target: RTCPeerConnection) {
+        if (pcRef.current === target || pcRef.current === null) stopConnectWatch();
         target.ontrack = null;
         target.onicecandidate = null;
         target.onconnectionstatechange = null;
@@ -183,6 +200,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
 
       function closeRoom(next: 'ended' | 'kicked' | 'full') {
         closed.abort();
+        stopConnectWatch();
         if (reconnectTimerRef.current) {
           clearTimeout(reconnectTimerRef.current);
           reconnectTimerRef.current = null;
@@ -201,6 +219,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
         }
         reconnectAttemptsRef.current = attempt;
         closed.abort();
+        stopConnectWatch();
         releasePc();
         closeSocket();
         setStatus('reconnecting');
@@ -237,11 +256,14 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
         next.onconnectionstatechange = () => {
           if (pcRef.current !== next || closed.signal.aborted) return;
           if (next.connectionState === 'connected') {
+            stopConnectWatch();
             reconnectAttemptsRef.current = 0;
             setError(null);
             setStatus('live');
           } else if (next.connectionState === 'disconnected') {
             setStatus((prev) => (prev === 'live' ? 'reconnecting' : prev));
+            // The host restarts ICE after a few seconds; if nothing heals, reconnect from here.
+            if (!connectWatch.timer) startConnectWatch(next);
           } else if (next.connectionState === 'failed') {
             scheduleReconnect();
           }
@@ -284,7 +306,13 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
         }
         while (pendingIce.length > 0) {
           const queued = pendingIce.shift();
-          if (queued) await target.addIceCandidate(new RTCIceCandidate(queued));
+          if (!queued) continue;
+          // One bad candidate must not stop the answer: the others may still connect.
+          try {
+            await target.addIceCandidate(new RTCIceCandidate(queued));
+          } catch (error) {
+            reportBrowserError(error);
+          }
         }
         const answer = await target.createAnswer();
         await target.setLocalDescription(answer);
@@ -299,6 +327,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
               data: { sdp: { type: 'answer', sdp: target.localDescription.sdp } },
             }),
           );
+          if (target.connectionState !== 'connected') startConnectWatch(target);
         }
       }
 

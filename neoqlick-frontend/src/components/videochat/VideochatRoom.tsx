@@ -1722,9 +1722,13 @@ export function VideochatRoom({
   };
 
   /** Switches camera or microphone by deviceId (during pre-call preview or live call). */
-  const selectDevice = async (kind: 'video' | 'audio', deviceId: string) => {
+  const selectDevice = async (
+    kind: 'video' | 'audio',
+    deviceId: string,
+    options: { reopen?: boolean } = {},
+  ) => {
     const current = stream.current;
-    if (!current || !deviceId || switching) return;
+    if (!current || (!deviceId && !options.reopen) || switching) return;
     setSwitching(true);
     const previousId = kind === 'video' ? selectedVideoId : selectedAudioId;
     const heldTracks = () =>
@@ -1757,6 +1761,9 @@ export function VideochatRoom({
         return;
       }
       if (!result.track) {
+        // The old device was stopped to free it and none came back: show it as off, so its button
+        // opens it again, instead of a dead camera or microphone shown as on.
+        if (result.released) setDeviceOn(kind, false);
         setNotice({ key: 'deviceSwitchFailed', tone: 'error' });
         return;
       }
@@ -1911,18 +1918,41 @@ export function VideochatRoom({
     send({ type: 'join' });
   };
 
+  const setDeviceOn = (kind: 'video' | 'audio', enabled: boolean) => {
+    const tracks =
+      kind === 'video' ? stream.current?.getVideoTracks() : stream.current?.getAudioTracks();
+    for (const track of tracks ?? []) track.enabled = enabled;
+    if (kind === 'video') {
+      camOnRef.current = enabled;
+      setCamOn(enabled);
+    } else {
+      micOnRef.current = enabled;
+      setMicOn(enabled);
+    }
+  };
+
+  /** Turning a device on: if a failed switch left it stopped, open it again first. */
+  const turnDeviceOn = (kind: 'video' | 'audio') => {
+    const tracks =
+      kind === 'video' ? stream.current?.getVideoTracks() : stream.current?.getAudioTracks();
+    const held = tracks ?? [];
+    const dead = held.every((track) => track.readyState === 'ended');
+    setDeviceOn(kind, true);
+    if (dead) {
+      void selectDevice(kind, kind === 'video' ? selectedVideoId : selectedAudioId, {
+        reopen: true,
+      });
+    }
+  };
+
   const toggleMic = () => {
-    const enabled = !micOn;
-    for (const track of stream.current?.getAudioTracks() ?? []) track.enabled = enabled;
-    micOnRef.current = enabled;
-    setMicOn(enabled);
+    if (micOn) setDeviceOn('audio', false);
+    else turnDeviceOn('audio');
   };
 
   const toggleCam = () => {
-    const enabled = !camOn;
-    for (const track of stream.current?.getVideoTracks() ?? []) track.enabled = enabled;
-    camOnRef.current = enabled;
-    setCamOn(enabled);
+    if (camOn) setDeviceOn('video', false);
+    else turnDeviceOn('video');
   };
 
   const sendChat = (event: FormEvent) => {

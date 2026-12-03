@@ -51,6 +51,11 @@ export async function capVideoBitrate(
 export const LIVE_PEER_CONNECT_TIMEOUT_MS = 15_000;
 /** A `disconnected` peer gets this long to heal by itself before one ICE restart (host side). */
 export const LIVE_DISCONNECT_GRACE_MS = 5_000;
+/**
+ * A viewer whose connection is not `connected` this long after it answered an offer, or after it
+ * turned `disconnected`, reconnects by itself: some browsers never reach `failed` (relay refused).
+ */
+export const LIVE_VIEWER_CONNECT_TIMEOUT_MS = 20_000;
 /** A peer younger than this is kept when the server repeats a viewer (ready, then the replay). */
 export const LIVE_PEER_FRESH_MS = 3_000;
 /** Rebuilds of one viewer's peer before the host leaves it to the viewer's own reconnect. */
