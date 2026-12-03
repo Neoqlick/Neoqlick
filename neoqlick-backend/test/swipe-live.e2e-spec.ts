@@ -401,20 +401,24 @@ describe('Swipe Live broadcasts (e2e)', () => {
       .set(suspended.auth)
       .expect(403);
 
-    // Same viewer opening two tabs replaces the first tab and keeps viewerCount at 1.
+    // A person holds one pending viewer ticket: asking again revokes the earlier one.
+    const stale = await request(server())
+      .post(`/v1/swipe/live/${streamId}/ticket`)
+      .set(viewer.auth)
+      .expect(200);
     const t1 = await request(server())
       .post(`/v1/swipe/live/${streamId}/ticket`)
       .set(viewer.auth)
       .expect(200);
-    const t2 = await request(server())
-      .post(`/v1/swipe/live/${streamId}/ticket`)
-      .set(viewer.auth)
-      .expect(200);
-    const t3 = await request(server())
-      .post(`/v1/swipe/live/${streamId}/ticket`)
-      .set(viewer.auth)
-      .expect(200);
+    const staleWs = await openWs(baseWsUrl);
+    try {
+      staleWs.ws.send(JSON.stringify({ type: 'auth', ticket: stale.body.ticket }));
+      expect((await staleWs.next((m) => m.type === 'error')).code).toBe('INVALID_TICKET');
+    } finally {
+      staleWs.ws.close();
+    }
 
+    // Same viewer opening two tabs replaces the first tab and keeps viewerCount at 1.
     const tab1 = await openWs(baseWsUrl);
     const tab2 = await openWs(baseWsUrl);
     let tab1CloseCode: number | null = null;
@@ -425,15 +429,24 @@ describe('Swipe Live broadcasts (e2e)', () => {
       });
     });
 
+    let t3: { body: { ticket: string } };
     try {
       tab1.ws.send(JSON.stringify({ type: 'auth', ticket: t1.body.ticket }));
       const ready1 = await tab1.next((m) => m.type === 'ready');
       expect(ready1.viewerCount).toBe(1);
 
+      const t2 = await request(server())
+        .post(`/v1/swipe/live/${streamId}/ticket`)
+        .set(viewer.auth)
+        .expect(200);
       tab2.ws.send(JSON.stringify({ type: 'auth', ticket: t2.body.ticket }));
       const [ready2] = await Promise.all([tab2.next((m) => m.type === 'ready'), tab1Closed]);
       expect(ready2.viewerCount).toBe(1);
       expect(tab1CloseCode).toBe(4009);
+      t3 = await request(server())
+        .post(`/v1/swipe/live/${streamId}/ticket`)
+        .set(viewer.auth)
+        .expect(200);
     } finally {
       tab1.ws.close();
       tab2.ws.close();
@@ -483,6 +496,18 @@ describe('Swipe Live broadcasts (e2e)', () => {
 
   const report = (member: Member, liveId: string, reason: string) =>
     request(server()).post('/v1/swipe/reports').set(member.auth).send({ liveId, reason });
+
+  const watchable = async (viewer: Member, id: string) => {
+    const card = await request(server()).get(`/v1/swipe/live/${id}`).set(viewer.auth);
+    const list = await request(server()).get('/v1/swipe/live').set(viewer.auth);
+    const listed = list.body.items.some((item: { id: string }) => item.id === id);
+    const ticket = await request(server()).post(`/v1/swipe/live/${id}/ticket`).set(viewer.auth);
+    return [card.status, listed, ticket.status];
+  };
+
+  /** Other tests leave unredeemed tickets (30 s) that the global budget would count. */
+  const clearTickets = () =>
+    (app.get(SwipeLiveService) as unknown as { tickets: Map<string, unknown> }).tickets.clear();
 
   const statusOf = async (id: string) =>
     (await prisma.swipeLiveStream.findUnique({ where: { id } }))?.status;
@@ -661,6 +686,116 @@ describe('Swipe Live broadcasts (e2e)', () => {
     expect([start.status, start.body.code]).toEqual([503, 'LIVE_UNAVAILABLE']);
   });
 
+  it('holds one pending viewer ticket per person, so one account cannot use many budget slots', async () => {
+    const host = await makeMember();
+    const v1 = await makeMember();
+    const v2 = await makeMember();
+    const id = await startLive(host);
+    const config = app.get(AppConfigService);
+    clearTickets();
+    vi.spyOn(config, 'liveRelayViewerBudget', 'get').mockReturnValue(2);
+
+    for (let i = 0; i < 20; i += 1) {
+      await request(server()).post(`/v1/swipe/live/${id}/ticket`).set(v1.auth).expect(200);
+    }
+    await request(server()).post(`/v1/swipe/live/${id}/ticket`).set(v2.auth).expect(200);
+    const third = await request(server())
+      .post(`/v1/swipe/live/${id}/ticket`)
+      .set((await makeMember()).auth);
+    expect([third.status, third.body.code]).toEqual([503, 'LIVE_CAPACITY']);
+  });
+
+  it('does not count a connected viewer twice when they ask for a ticket again', async () => {
+    const host = await makeMember();
+    const viewer = await makeMember();
+    const id = await startLive(host);
+    await join(viewer, id);
+    clearTickets();
+    vi.spyOn(app.get(AppConfigService), 'liveRelayViewerBudget', 'get').mockReturnValue(1);
+    await request(server()).post(`/v1/swipe/live/${id}/ticket`).set(viewer.auth).expect(200);
+    const other = await request(server())
+      .post(`/v1/swipe/live/${id}/ticket`)
+      .set((await makeMember()).auth);
+    expect([other.status, other.body.code]).toEqual([503, 'LIVE_CAPACITY']);
+  });
+
+  describe('a MINOR report about a Live keeps it on air unless it ended it', () => {
+    it("keeps a kicked viewer's review-only MINOR report from hiding or ending the Live", async () => {
+      const host = await makeMember();
+      const kicked = await makeMember();
+      const watcher = await makeMember();
+      const id = await startLive(host);
+      const hostRoom = await join(host, id);
+      const kickedRoom = await join(kicked, id);
+      const joined = await hostRoom.next(
+        (m) => m.type === 'viewer-joined' && m.nickname === kicked.nickname,
+      );
+      hostRoom.ws.send(JSON.stringify({ type: 'kick', viewerId: joined.viewerId }));
+      await kickedRoom.next((m) => m.type === 'kicked');
+      await report(kicked, id, 'MINOR').expect(204);
+      expect(
+        await prisma.swipeReport.count({ where: { reportedId: host.id, status: 'OPEN' } }),
+      ).toBe(1);
+
+      expect(await watchable(watcher, id)).toEqual([200, true, 200]);
+      await app.get(SwipeLiveService).sweep();
+      expect(await statusOf(id)).toBe('LIVE');
+      expect(
+        await app.get(SwipeLiveService).admit({
+          streamId: id,
+          hostId: host.id,
+          userId: host.id,
+          role: 'host',
+          nickname: 'h',
+          verified: false,
+          expiresAt: 0,
+        }),
+      ).toBe('ok');
+    });
+
+    it('keeps a Live the team already reviewed on air after a review-only MINOR report', async () => {
+      const host = await makeMember();
+      const viewer = await makeMember();
+      const watcher = await makeMember();
+      const id = await startLive(host);
+      await join(host, id);
+      await join(viewer, id);
+      await prisma.swipeLiveStream.update({ where: { id }, data: { reviewedAt: new Date() } });
+      await report(viewer, id, 'MINOR').expect(204);
+
+      expect(await watchable(watcher, id)).toEqual([200, true, 200]);
+      await app.get(SwipeLiveService).sweep();
+      expect(await statusOf(id)).toBe('LIVE');
+    });
+
+    it('still hides the Live for an open MINOR report from another source', async () => {
+      const host = await makeMember();
+      const reporter = await makeMember();
+      const watcher = await makeMember();
+      const id = await startLive(host);
+      await join(host, id);
+      await prisma.swipeReport.create({
+        data: { reporterId: reporter.id, reportedId: host.id, about: 'OTHER', reason: 'MINOR' },
+      });
+      expect(await watchable(watcher, id)).toEqual([404, false, 404]);
+      await app.get(SwipeLiveService).sweep();
+      expect(await statusOf(id)).toBe('ENDED_BY_TEAM');
+    });
+
+    it('still refuses to start a Live with any open MINOR report, a Live one included', async () => {
+      const host = await makeMember();
+      const reporter = await makeMember();
+      await prisma.swipeReport.create({
+        data: { reporterId: reporter.id, reportedId: host.id, about: 'LIVE', reason: 'MINOR' },
+      });
+      const start = await request(server())
+        .post('/v1/swipe/live')
+        .set(host.auth)
+        .send({ title: 'Again', audience: 'DECK', consent: true, ackScreenshots: true });
+      expect(start.status).toBe(403);
+    });
+  });
+
   describe('reporting a Live', () => {
     it('is 404 for the host, a Live that is gone, someone who never joined', async () => {
       const host = await makeMember();
@@ -736,6 +871,33 @@ describe('Swipe Live broadcasts (e2e)', () => {
           where: { userId: host.id, kind: 'LIVE_ENDED' },
         }),
       ).toBe(1);
+    });
+
+    it('does not end a Live at once for NON_CONSENSUAL from someone whose report about another Live of this host was dismissed', async () => {
+      const host = await makeMember();
+      const reporter = await makeMember();
+      const clean = await makeMember();
+      const earlier = await prisma.swipeLiveStream.create({
+        data: { hostId: host.id, title: 'Earlier', status: 'ENDED', endedAt: new Date() },
+      });
+      await prisma.swipeReport.create({
+        data: {
+          reporterId: reporter.id,
+          reportedId: host.id,
+          about: 'LIVE',
+          reason: 'OTHER',
+          status: 'DISMISSED',
+          liveSnapshot: { streamId: earlier.id },
+        },
+      });
+      const id = await startLive(host);
+      await join(host, id);
+      await join(reporter, id);
+      await join(clean, id);
+      await report(reporter, id, 'NON_CONSENSUAL').expect(204);
+      expect(await statusOf(id)).toBe('LIVE');
+      await report(clean, id, 'NON_CONSENSUAL').expect(204);
+      expect(await statusOf(id)).toBe('ENDED_BY_TEAM');
     });
 
     it('never ends at once for an attendee who was kicked or blocked, and accepts it for review', async () => {

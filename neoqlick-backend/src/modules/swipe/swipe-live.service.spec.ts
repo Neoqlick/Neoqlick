@@ -198,6 +198,35 @@ describe('SwipeLiveService.sweep', () => {
   });
 });
 
+describe('SwipeLiveService closed rooms', () => {
+  it('forgets who attended a closed room after 30 minutes, with or without comments', async () => {
+    const t = setup();
+    t.hooks.forceEnd.mockReturnValueOnce({
+      attendees: new Set(['a']),
+      kicked: new Set(['k']),
+      transcript: [],
+    } as never);
+    await t.service.endStream(ID, 'host-ended');
+    t.repository.findAnyById.mockResolvedValue({
+      id: ID,
+      hostId: HOST,
+      status: 'ENDED',
+      startedAt: new Date(Date.now() + 1_000),
+      endedAt: new Date(),
+      audience: 'DECK',
+      reviewedAt: null,
+    });
+    t.repository.reportLiveStream.mockResolvedValue(null);
+    await t.service.sweep(new Date(Date.now() + 5 * 60_000));
+    await t.service.reportStream('a', { liveId: ID, reason: 'OTHER', details: null });
+    expect(t.repository.reportLiveStream).toHaveBeenCalledTimes(1);
+
+    await t.service.sweep(new Date(Date.now() + 31 * 60_000));
+    await t.service.reportStream('a', { liveId: ID, reason: 'OTHER', details: null });
+    expect(t.repository.reportLiveStream).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('SwipeLiveService standing events', () => {
   it('ends what the person hosts and drops their viewer sockets', async () => {
     const t = setup();

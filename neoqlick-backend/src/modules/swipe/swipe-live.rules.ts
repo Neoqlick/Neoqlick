@@ -19,8 +19,6 @@ export const LIVE_LIST_MAX = 40;
 export const LIVE_HOST_FIRST_CONNECT_MS = 60_000;
 /** A report on a Live is accepted until this long after it ended (the transcript is kept as long). */
 export const LIVE_REPORT_WINDOW_MS = 30 * 60 * 1000;
-/** Concurrent viewer connections across every Live before a new viewer ticket answers LIVE_CAPACITY. */
-export const LIVE_RELAY_VIEWER_BUDGET_DEFAULT = 80;
 
 export const LIVE_REACTIONS = ['HEART', 'FIRE', 'CLAP', 'WOW', 'LAUGH'] as const;
 export type LiveReactionKind = (typeof LIVE_REACTIONS)[number];
@@ -47,5 +45,6 @@ export function shouldEndLiveOnReport(
   if (stream.status !== 'LIVE' || stream.reviewedAt !== null) return false;
   if (!LIVE_IMMEDIATE_END_REASONS.has(reason)) return false;
   if (reason === 'MINOR') return true;
-  return mayActAtOnce(history, false);
+  // Live only: a dismissed report of this person about any Live of this host also says no.
+  return !history.reporterHadDismissed && mayActAtOnce(history, false);
 }
