@@ -206,8 +206,8 @@ rm -f /tmp/neoqlick-turn-firewall && (umask 077 && git --no-replace-objects cat-
 #    (umask 077 && curl -fsSL https://raw.githubusercontent.com/Neoqlick/Neoqlick/<head-sha>/deploy/turn-firewall.sh -o /tmp/neoqlick-turn-firewall)
 
 # 2. Compare, then install in the same breath (the file is easyfeliu's, mode 0600, in sticky /tmp)
-echo "<reviewed-sha256>  /tmp/neoqlick-turn-firewall" | sha256sum -c - && stat -c '%U %a' /tmp/neoqlick-turn-firewall
-sudo /usr/bin/install -o root -g root -m 0755 /tmp/neoqlick-turn-firewall /usr/local/sbin/neoqlick-turn-firewall
+#    One chained command: nothing is installed unless the hash and the file's owner and mode match.
+echo "<reviewed-sha256>  /tmp/neoqlick-turn-firewall" | sha256sum -c -   && [ "$(stat -c '%U %a' /tmp/neoqlick-turn-firewall)" = "easyfeliu 600" ]   && sudo /usr/bin/install -o root -g root -m 0755 /tmp/neoqlick-turn-firewall /usr/local/sbin/neoqlick-turn-firewall
 
 # 3. Dry run (prints the block and the reservation it would make), then for real
 sudo /usr/local/sbin/neoqlick-turn-firewall --dry-run --server-ip <SITES_SERVER_IP>

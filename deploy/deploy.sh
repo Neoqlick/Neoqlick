@@ -22,13 +22,6 @@ API_PORT="$(setting API_PORT)"
 WEB_PORT="${WEB_PORT:-3030}"
 API_PORT="${API_PORT:-4030}"
 
-# coturn's configuration is a bind-mounted file, which `docker compose up` does not watch. Its hash is a
-# label of the service (docker-compose.prod.yml), so a changed file recreates coturn. Exported here so
-# every compose call of this script sees the same value; a manual `docker compose up` without it
-# would label coturn "unset" and recreate it once.
-COTURN_CONF_SHA256="$(sha256sum deploy/coturn/turnserver.conf | cut -d ' ' -f 1)"
-export COTURN_CONF_SHA256
-
 log() { printf '\n==> %s\n' "$*"; }
 
 [ -f .env ] || {
@@ -108,6 +101,13 @@ if [ -z "$(setting VAPID_PUBLIC_KEY)" ] || [ -z "$(setting VAPID_PRIVATE_KEY)" ]
   echo "Note: no VAPID keys in .env, so push notifications stay off (deploy/README.md, \"Push keys\")."
 fi
 
+# coturn's configuration is a bind-mounted file, which `docker compose up` does not watch. Its hash is a
+# label of the service (docker-compose.prod.yml), so a changed file recreates coturn. Computed after the
+# pull, so the label is the hash of the file this release ships; exported so every compose call below
+# sees the same value (a manual `docker compose up` without it labels coturn "unset" and recreates it).
+COTURN_CONF_SHA256="$(sha256sum deploy/coturn/turnserver.conf | cut -d ' ' -f 1)"
+export COTURN_CONF_SHA256
+
 log "Building images (the running containers keep serving)"
 $COMPOSE build
 
@@ -127,8 +127,9 @@ if ! verify; then
 fi
 
 # coturn must run as uid 62500: the host's OUTPUT rule (deploy/turn-firewall.sh) matches that uid. Read
-# it on the host, not from inside the container.
-turn_uid="$(ps -o uid= -C turnserver | tr -d ' ' | sort -u | paste -sd, -)"
+# it on the host, from our container's own process (other projects run their own turnserver here).
+turn_pid="$(docker inspect -f '{{.State.Pid}}' "$($COMPOSE ps -q coturn)" 2>/dev/null || true)"
+turn_uid="$( [ -n "$turn_pid" ] && [ "$turn_pid" != 0 ] && ps -o uid= -p "$turn_pid" | tr -d ' ' || true)"
 if [ "$turn_uid" != 62500 ]; then
   echo "Warning: turnserver runs as uid '$turn_uid', not 62500: the OUTPUT rule doesn't cover it (deploy/README.md, \"coturn firewall\")."
 fi

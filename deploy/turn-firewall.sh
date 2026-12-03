@@ -103,6 +103,15 @@ fi
 CURRENT_RESERVED="$(sysctl -n "$SYSCTL_KEY" 2>/dev/null || true)"
 OTHERS="$(printf '%s' "$CURRENT_RESERVED" | tr ',' '
 ' | grep -vxF -e "$RESERVED_PORTS" -e '' | paste -sd, - || true)"
+# The kernel prints overlapping or adjacent reservations as one range, so a reservation that touches
+# ours could not be told apart from it (and --remove would drop or keep it by accident): refuse.
+TOUCHING="$(printf '%s' "$OTHERS" | tr ',' '
+' | awk -F- -v lo=49500 -v hi=50499 '
+  NF && $1 != "" { a = $1 + 0; b = (NF > 1 ? $2 : $1) + 0; if (a <= hi + 1 && b >= lo - 1) print }' | paste -sd, -)"
+if [ -n "$TOUCHING" ]; then
+  echo "Refusing: reserved ports $TOUCHING overlap or touch $RESERVED_PORTS; resolve them by hand first." >&2
+  exit 1
+fi
 if [ "$REMOVE" -eq 1 ]; then
   WANT_RESERVED="$OTHERS"
 elif [ -n "$OTHERS" ]; then
