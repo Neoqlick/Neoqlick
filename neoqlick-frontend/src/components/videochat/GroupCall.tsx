@@ -258,6 +258,27 @@ export function GroupCall({
     }
   }, []);
 
+  // A link whose media failed while nothing could be negotiated (our socket or the member's was
+  // down) is renegotiated by whoever made its offer, once the signaling is back.
+  const restartIfFailed = useCallback(
+    (id: string, link: Link) => {
+      const state = link.pc.connectionState;
+      if (!link.initiator || (state !== 'failed' && state !== 'disconnected')) return;
+      void link.pc
+        .createOffer({ iceRestart: true })
+        .then(async (offer) => {
+          await link.pc.setLocalDescription(offer);
+          send({
+            type: 'group-signal',
+            to: id,
+            data: { sdp: { type: 'offer', sdp: offer.sdp ?? '' } },
+          });
+        })
+        .catch(() => undefined);
+    },
+    [send],
+  );
+
   useEffect(
     () =>
       subscribe((event) => {
@@ -286,6 +307,10 @@ export function GroupCall({
               delete next[event.memberId];
               return next;
             });
+            {
+              const link = links.current.get(event.memberId);
+              if (link) restartIfFailed(event.memberId, link);
+            }
             return;
           case 'group-signal':
             void onSignal(event.from, event.data).catch(() => undefined);
@@ -298,7 +323,7 @@ export function GroupCall({
             return;
         }
       }),
-    [addLine, closeLink, onSignal, subscribe],
+    [addLine, closeLink, onSignal, restartIfFailed, subscribe],
   );
 
   // Taken back after a lost socket: a link whose media failed while nothing could be negotiated
@@ -308,22 +333,8 @@ export function GroupCall({
     const back = wasReconnecting.current && !reconnecting;
     wasReconnecting.current = reconnecting;
     if (!back) return;
-    for (const [id, link] of links.current) {
-      const state = link.pc.connectionState;
-      if (!link.initiator || (state !== 'failed' && state !== 'disconnected')) continue;
-      void link.pc
-        .createOffer({ iceRestart: true })
-        .then(async (offer) => {
-          await link.pc.setLocalDescription(offer);
-          send({
-            type: 'group-signal',
-            to: id,
-            data: { sdp: { type: 'offer', sdp: offer.sdp ?? '' } },
-          });
-        })
-        .catch(() => undefined);
-    }
-  }, [reconnecting, send]);
+    for (const [id, link] of links.current) restartIfFailed(id, link);
+  }, [reconnecting, restartIfFailed]);
 
   // Leaving the group (or the page) closes every connection.
   useEffect(

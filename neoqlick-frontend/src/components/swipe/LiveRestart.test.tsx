@@ -233,4 +233,17 @@ describe('a host when the API restarts (1012)', () => {
     await advance(90_000);
     expect(text()).not.toContain('studio.reconnecting');
   });
+
+  it.each(['gone', 'kicked', 'busy', 'unavailable'] as const)(
+    'a final refusal (%s) during the backoff ends it at once, no retries for 3 minutes',
+    async (reason) => {
+      vi.spyOn(Math, 'random').mockReturnValue(0.01);
+      ticketAction.mockResolvedValue({ ok: false, reason });
+      await goLive();
+      await act(async () => FakeSocket.instances[0]!.closedBy(1012));
+      await advance(100_000);
+      expect(ticketAction).toHaveBeenCalledTimes(1);
+      expect(text()).not.toContain('studio.reconnecting');
+    },
+  );
 });

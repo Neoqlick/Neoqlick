@@ -412,6 +412,33 @@ describe('a call keeps going when a socket closes', () => {
     expect(b.count('partner-back')).toBe(1);
   });
 
+  it('accepting a ring on a new socket ends the old kept call at once', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const c = await f.signIn(C);
+    a.drop();
+    const a2 = await f.signIn(A);
+    await c.send({ type: 'call', contactId: A });
+    const callId = (a2.last('incoming') as { callId: string }).callId;
+    expect(b.count('partner-left')).toBe(0);
+    await a2.send({ type: 'answer', callId, accept: true });
+    expect(b.count('partner-left')).toBe(1);
+    expect(f.gateway.ghosts.size).toBe(0);
+  });
+
+  it('accepting a group invitation on a new socket ends the old kept call at once', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const c = await f.signIn(C);
+    a.drop();
+    const a2 = await f.signIn(A);
+    await c.send({ type: 'group-invite', contactId: A });
+    const groupId = (a2.last('group-invited') as { groupId: string }).groupId;
+    await a2.send({ type: 'group-answer', groupId, accept: true });
+    expect(b.count('partner-left')).toBe(1);
+    expect(f.gateway.ghosts.size).toBe(0);
+  });
+
   it('both sides dropping come back one after the other', async () => {
     const f = setup();
     const { a, b } = await f.pair(A, B);
@@ -472,6 +499,10 @@ describe('a call keeps going when a socket closes', () => {
   });
 });
 
+function freshToken(m: string, p: string, i: boolean): string {
+  return sealResume(KEY, { ...CLAIM, c: 'call-x', m, p, i, e: Date.now() + 600_000 });
+}
+
 async function restarted() {
   const old = setup();
   const { a, b } = await old.pair(A, B);
@@ -494,6 +525,12 @@ describe('after the API restarted', () => {
     await b.send({ type: 'resume', token: tokens[1] });
     expect(a.count('resumed')).toBe(1);
     expect(b.count('resumed')).toBe(1);
+    // The first one back heard `partner-reconnecting`, and now hears the partner is back.
+    expect(a.types().filter((t) => t.startsWith('partner-'))).toEqual([
+      'partner-reconnecting',
+      'partner-back',
+    ]);
+    expect(b.count('partner-back')).toBe(0);
     expect(f.gateway.matchmaker.callCount).toBe(1);
     // The refs are new ones of the new server, and negotiation flows.
     const data = { candidate: { candidate: 'candidate:1 1 udp 1 1.1.1.1 1 typ relay' } };
@@ -512,6 +549,14 @@ describe('after the API restarted', () => {
     // The 30 seconds of the boot are over: the late one finds nothing.
     expect(b.count('resume-gone')).toBe(1);
     expect(b.count('resumed')).toBe(0);
+  });
+
+  it('refuses a token issued after the boot: that call was not alive at the restart', async () => {
+    const { f } = await restarted();
+    const a = await f.signIn(A);
+    await a.send({ type: 'resume', token: freshToken(A, B, true) });
+    expect(a.count('resume-gone')).toBe(1);
+    expect(a.count('partner-reconnecting')).toBe(0);
   });
 
   it('refuses a return after the first 30 seconds of the process', async () => {
@@ -591,6 +636,20 @@ describe('a deploy', () => {
       expect(client.socket.closed).toEqual([[1012, 'Service restart']]);
     }
     expect(a.socket.closed).toEqual([]);
+  });
+
+  it('terminates a socket that never answers the close, after about 5 seconds', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    const done = f.gateway.onModuleDestroy() as unknown as Promise<void>;
+    // `a` answers the handshake; `b` never does.
+    a.drop();
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(b.socket.terminate).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_500);
+    await done;
+    expect(b.socket.terminate).toHaveBeenCalledTimes(1);
+    expect(a.socket.terminate).not.toHaveBeenCalled();
   });
 
   it('a socket that closes during the shutdown is not kept', async () => {

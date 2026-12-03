@@ -488,7 +488,11 @@ export function LiveStudio({
           if (res.ok) {
             setError(null);
             connectHostSocket(res.ticket);
-          } else if (!(restartRef.current.active && scheduleHostReconnect())) {
+          } else if (
+            // Only a network error or a 5xx is worth another try; the Live is over (gone), the
+            // host was removed or the account may not go live: that answer is final.
+            !(res.reason === 'error' && restartRef.current.active && scheduleHostReconnect())
+          ) {
             giveUp();
           }
         })
