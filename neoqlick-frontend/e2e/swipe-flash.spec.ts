@@ -2,11 +2,10 @@ import { expect, test, type BrowserContext } from '@playwright/test';
 import { createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag, signIn } from './helpers';
 
 /*
- * Flash is off until its last pull request: for a person it is closed to,
- * Create and My Flashes do not exist. The page answers 404 like any page of Swipe that is off, the
- * bottom bar and the menu have no entry for it, and the browser never asks for anything of Flash.
- * The whole journey (publish, list, block, delete) joins this spec when the switch can be turned
- * on, with the last pull request.
+ * Flash, Now and Live are always on (there is no feature switch): a member who has not entered
+ * Swipe gets the entry step on Create, like on any page of the app, and one who has entered gets
+ * the Flash form and the bottom bar's entry. The browser asks for no Flash media before there is
+ * a Flash to show.
  */
 test.use({
   launchOptions: { executablePath: process.env.E2E_CHROMIUM_PATH || undefined },
@@ -14,7 +13,7 @@ test.use({
 
 const open: BrowserContext[] = [];
 
-test('with Flash closed to a member, Create is a 404 and has no entry anywhere', async ({
+test('Flash is open to a member who entered: the entry step first, then the form and the bar', async ({
   browser,
   request,
   baseURL,
@@ -41,19 +40,29 @@ test('with Flash closed to a member, Create is a 404 and has no entry anywhere',
     await signIn(page, user, '/es/swipe/deck');
     await expect(page).toHaveURL(`${base}/es/deck`);
 
-    const response = await page.goto('/es/create');
-    expect(response?.status()).toBe(404);
-    expect(response?.headers()['cache-control'] ?? '').not.toContain('public');
-    await expect(page.getByRole('heading', { name: 'Flash' })).toHaveCount(0);
+    // Not entered yet: Create is the entry step, with no Flash form.
+    const closed = await page.goto('/es/create');
+    expect(closed?.status()).toBe(200);
+    await expect(page.getByLabel(/Tengo 18 años o más/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Publicar un Flash' })).toHaveCount(0);
 
-    // No tab and no menu entry leads to it, on the deck, at a phone's width as well.
+    await page.getByLabel(/Tengo 18 años o más/).check();
+    await page.getByLabel(/Consiento que Neoqlick trate datos/).check();
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page.getByLabel(/Tengo 18 años o más/)).toBeHidden();
+
+    // Entered: the form and My Flashes, and the bottom bar has the entry, at a phone's width too.
+    const entered = await page.goto('/es/create');
+    expect(entered?.status()).toBe(200);
+    expect(entered?.headers()['cache-control'] ?? '').not.toContain('public');
+    await expect(page.getByRole('heading', { level: 1, name: 'Flash' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Publicar un Flash' })).toBeVisible();
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto('/es/deck');
-    await expect(page.getByRole('link', { name: 'Crear', exact: true })).toHaveCount(0);
-    await expect(page.locator('a[href$="/create"]')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Crear', exact: true })).toBeVisible();
 
-    // And the browser asked for nothing of Flash, here or anywhere else.
-    expect(asked.filter((path) => /flash/i.test(path))).toEqual([]);
+    // Nothing of the Flash media is requested until there is a Flash to show.
+    expect(asked.filter((path) => /flash-file/i.test(path))).toEqual([]);
   } finally {
     await Promise.all(open.splice(0).map((context) => context.close()));
     await deleteNeoqlickUser(request, user);

@@ -228,7 +228,12 @@ test('two people who like each other become contacts and call each other', async
     await expect(dan.getByText('Un contacto te está llamando')).toBeVisible();
     // The call's panel and its buttons are whole and clear of the self view.
     const panel = await dan.getByRole('alertdialog').boundingBox();
-    const own = await dan.locator('video[muted]').locator('xpath=..').boundingBox();
+    // The self view is the muted video: `muted` is a property React sets, never an attribute.
+    const own = await dan.evaluate(() => {
+      const self = [...document.querySelectorAll('video')].find((video) => video.muted);
+      const box = self?.parentElement?.getBoundingClientRect();
+      return box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null;
+    });
     expect(panel && own).toBeTruthy();
     expect(
       panel!.x + panel!.width <= own!.x ||

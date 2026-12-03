@@ -197,6 +197,8 @@ jobs:
           DISK_MIN_GB: '0'
         run: |
           mkdir -p "$MAIL_OUTBOX_DIR"
+          # Kept to start the API again with a different switch (the two-step verification run).
+          export -p > /tmp/nq-e2e/api-env.sh
           nohup npm start > /tmp/nq-e2e/api.log 2>&1 &
           curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://localhost:4000/v1/health
 
@@ -210,6 +212,8 @@ jobs:
           NEXT_PUBLIC_SITE_URL: http://neoqlick.localhost:3000
           PUBLIC_API_URL: http://localhost:4000/v1
           VIDEOCHAT_WS_URL: ws://localhost:4000/v1/videochat/ws
+          # The legal pages (terms, privacy, legal notice) are hidden until an operator is set.
+          LEGAL_OWNER_NAME: Neoqlick E2E
         run: npm run build
 
       - name: Start the website
@@ -219,6 +223,7 @@ jobs:
           NEXT_PUBLIC_SITE_URL: http://neoqlick.localhost:3000
           PUBLIC_API_URL: http://localhost:4000/v1
           VIDEOCHAT_WS_URL: ws://localhost:4000/v1/videochat/ws
+          LEGAL_OWNER_NAME: Neoqlick E2E
         run: |
           nohup npx next start --port 3000 > /tmp/nq-e2e/web.log 2>&1 &
           curl -fsS --retry 30 --retry-delay 2 --retry-connrefused -o /dev/null http://neoqlick.localhost:3000/en
@@ -226,8 +231,24 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
+      # With the switch off (the default outside production) the seeded admin runs the whole suite.
       - name: Browser tests
-        run: npm run test:e2e
+        run: npm run test:e2e -- --grep-invert @admin-2fa
+
+      # Production requires two-step verification of admins: the API starts again with it on and the
+      # spec that sets it up runs alone (global-setup turns it on for the seeded admin first).
+      - name: Start the API again with admin two-step verification required
+        working-directory: neoqlick-backend
+        run: |
+          pkill -f 'dist/main.js' || true
+          sleep 2
+          source /tmp/nq-e2e/api-env.sh
+          export ADMIN_TWO_FACTOR_REQUIRED=true
+          nohup npm start >> /tmp/nq-e2e/api.log 2>&1 &
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://localhost:4000/v1/health
+
+      - name: Browser tests with admin two-step verification
+        run: npm run test:e2e -- --grep @admin-2fa
 
       - name: Keep the reports and the servers' logs
         if: failure()
