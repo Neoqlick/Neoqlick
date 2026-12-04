@@ -15,6 +15,11 @@
   margin: 0;
 }
 
+.hint a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .ok {
   color: var(--text);
   background: var(--surface-soft);

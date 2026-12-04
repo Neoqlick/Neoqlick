@@ -20,7 +20,7 @@ export {
 } from '../videochat/videochat.schemas.js';
 
 /** Version of Swipe's rules; bump it to ask everyone to accept them again. */
-export const SWIPE_TERMS_VERSION = '2026-12-02.3';
+export const SWIPE_TERMS_VERSION = '2026-12-04.1';
 
 /**
  * The first version of the rules that say the age and the country are shown on cards and profile

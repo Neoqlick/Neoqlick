@@ -31,12 +31,12 @@ const open: BrowserContext[] = [];
 
 /**
  * Picks a generated image in a Swipe upload that is already on screen (the photos' one is in the
- * dialog the plus tile opens: the caller opens it), confirms consent, sends it and waits for `sent`.
+ * dialog the plus tile opens: the caller opens it), confirms the tick when there is one (the verification's; a profile photo has none and says so), sends it and waits for `sent`.
  */
 async function upload(
   page: Page,
   pick: string,
-  consent: RegExp,
+  consent: RegExp | null,
   seed: number,
   sent: string,
   send: string,
@@ -49,7 +49,13 @@ async function upload(
     mimeType: 'image/png',
     buffer: testPng(seed),
   });
-  await box.getByLabel(consent).check();
+  if (consent) {
+    await box.getByLabel(consent).check();
+  } else {
+    // No tick at a profile photo: the line under the button points to the terms (6.2.3).
+    await expect(box.getByRole('checkbox')).toHaveCount(0);
+    await expect(box.getByText(/Al subir confirmas la declaración de/)).toBeVisible();
+  }
   await box.getByRole('button', { name: send, exact: true }).click();
   // The page reloads with the new state once the upload is through.
   await expect(page.getByText(sent).first()).toBeVisible({ timeout: 20_000 });
@@ -94,14 +100,7 @@ async function member(
   await page.goto('/es/me');
   // No verification asked first: the photo form is there and the photo is published at once.
   await page.getByRole('button', { name: 'Añadir una foto' }).click();
-  await upload(
-    page,
-    'Elige una foto',
-    /Solo aparezco yo/,
-    seed,
-    'Hecho: tu foto ya está publicada',
-    'Subir',
-  );
+  await upload(page, 'Elige una foto', null, seed, 'Hecho: tu foto ya está publicada', 'Subir');
   return page;
 }
 

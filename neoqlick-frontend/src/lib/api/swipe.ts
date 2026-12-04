@@ -359,7 +359,6 @@ export function getSwipeCard() {
 function imageForm(file: File, album = false, crop?: string): FormData {
   const form = new FormData();
   form.set('file', file, 'photo.jpg');
-  form.set('consent', 'true');
   if (album) form.set('album', 'true');
   // The 3:4 crop (JSON fractions of the photo), passed on as the browser sent it.
   if (crop) form.set('crop', crop);

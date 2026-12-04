@@ -1688,7 +1688,6 @@
         "addToAlbum": "Add to the album",
         "pick": "Choose a photo",
         "pickAlbum": "Choose a photo for the album",
-        "consent": "Only I appear in it, I am 18 or over, I took it or let it be taken, and I want to publish it here.",
         "send": "Upload",
         "sendAlbum": "Send to the album",
         "sent": "Done: your photo is live.",
@@ -1824,7 +1823,8 @@
       "tooManyToday": "You uploaded too many photos today. Come back tomorrow.",
       "error": "We couldn't send it. Try again.",
       "albumFull": "Your private album already has 5 photos. Delete or move one out to upload another.",
-      "rulesChanged": "The rules changed: reload the page and accept them."
+      "rulesChanged": "The rules changed: reload the page and accept them.",
+      "declaration": "By uploading you confirm the declaration in <link>the terms</link>."
     },
     "matches": {
       "title": "Matches",
@@ -1887,7 +1887,9 @@
       "takedown": "If you find a photo of you that you didn't upload, or a photo that shouldn't be here, anyone can ask us to remove it, without an account. It is hidden at once when you give its reference, and we answer within 24 hours.",
       "takedownLink": "Ask for a photo to be removed",
       "rule9Title": "Across the 18+ apps",
-      "rule9": "Swipe shares its safety measures with Cruising and Videochat on the same account: a block, a suspension for minors, non-consent or illegal content, and the verification apply in all three. See the terms of use and the privacy policy."
+      "rule9": "Swipe shares its safety measures with Cruising and Videochat on the same account: a block, a suspension for minors, non-consent or illegal content, and the verification apply in all three. See the terms of use and the privacy policy.",
+      "declarationTitle": "Uploading",
+      "declaration": "By uploading a photo, video or Flash you confirm that only you appear, that you are 18 or older, that you took it or agreed to it being taken, and that you want it here. Anyone who sees a Flash can capture it, and that cannot be prevented."
     },
     "takedown": {
       "title": "Ask for a photo to be removed",
@@ -2027,9 +2029,6 @@
             "hint": "Each person can open it once. It can’t be opened again, even if their connection drops halfway."
           }
         },
-        "ticks": "Before you publish",
-        "consent": "Only I appear in it, I am over 18, I took the photo or consented to it being taken, and I want to publish it here.",
-        "screenshots": "I know that anyone who opens it can take a screenshot.",
         "teamNote": "The team only sees a Flash if it is reported, or while it is hidden, on hold, removed or kept for a review.",
         "submit": "Publish Flash",
         "sending": "Sending…",
@@ -2040,8 +2039,6 @@
       "errors": {
         "noFile": "Choose a photo.",
         "tooBig": "The photo is too large.",
-        "mustConsent": "Tick this box to confirm.",
-        "mustAcknowledge": "Tick this box to confirm that you know.",
         "chooseOne": "Choose an option.",
         "notImage": "Only JPEG, PNG or WebP photos are accepted.",
         "cropTooSmall": "This photo is too small. Choose one at least 300 by 400 pixels.",

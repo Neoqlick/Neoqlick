@@ -1688,7 +1688,6 @@
         "addToAlbum": "Añadir al álbum",
         "pick": "Elige una foto",
         "pickAlbum": "Elige una foto para el álbum",
-        "consent": "Solo aparezco yo, soy mayor de 18 años, la he hecho yo o he dejado que me la hagan, y quiero publicarla aquí.",
         "send": "Subir",
         "sendAlbum": "Enviar al álbum",
         "sent": "Hecho: tu foto ya está publicada.",
@@ -1824,7 +1823,8 @@
       "tooManyToday": "Has subido demasiadas fotos hoy. Vuelve mañana.",
       "error": "No hemos podido enviarla. Inténtalo de nuevo.",
       "albumFull": "Tu álbum privado ya tiene 5 fotos. Borra o saca una para subir otra.",
-      "rulesChanged": "Las normas han cambiado: recarga la página y acéptalas."
+      "rulesChanged": "Las normas han cambiado: recarga la página y acéptalas.",
+      "declaration": "Al subir confirmas la declaración de <link>las condiciones</link>."
     },
     "matches": {
       "title": "Matches",
@@ -1887,7 +1887,9 @@
       "takedown": "Si encuentras una foto tuya que no has subido tú, o una foto que no debería estar aquí, cualquiera puede pedir que la retiremos, sin cuenta. Se oculta al momento si indicas su referencia, y respondemos en 24 horas.",
       "takedownLink": "Pedir la retirada de una foto",
       "rule9Title": "Entre las apps +18",
-      "rule9": "Swipe comparte sus medidas de seguridad con Cruising y Videochat, con la misma cuenta: un bloqueo, una suspensión por menores, falta de consentimiento o contenido ilegal, y la verificación valen en las tres. Consulta las condiciones de uso y la política de privacidad."
+      "rule9": "Swipe comparte sus medidas de seguridad con Cruising y Videochat, con la misma cuenta: un bloqueo, una suspensión por menores, falta de consentimiento o contenido ilegal, y la verificación valen en las tres. Consulta las condiciones de uso y la política de privacidad.",
+      "declarationTitle": "Subir contenido",
+      "declaration": "Al subir una foto, un vídeo o un Flash confirmas que solo apareces tú, que tienes 18 años o más, que la hiciste tú o aceptaste que te la hicieran, y que quieres que esté aquí. Cualquiera que vea un Flash puede capturarlo, y eso no se puede impedir."
     },
     "takedown": {
       "title": "Pedir la retirada de una foto",
@@ -2027,9 +2029,6 @@
             "hint": "Cada persona puede abrirlo una sola vez. No se puede volver a abrir, aunque se corte la conexión a medias."
           }
         },
-        "ticks": "Antes de publicar",
-        "consent": "Solo aparezco yo, tengo más de 18 años, la foto la hice yo o di permiso para que me la hicieran, y quiero publicarla aquí.",
-        "screenshots": "Sé que cualquiera que lo abra puede hacer una captura de pantalla.",
         "teamNote": "El equipo solo ve un Flash si se denuncia, o mientras está oculto, en espera, retirado o guardado para una revisión.",
         "submit": "Publicar Flash",
         "sending": "Enviando…",
@@ -2040,8 +2039,6 @@
       "errors": {
         "noFile": "Elige una foto.",
         "tooBig": "La foto pesa demasiado.",
-        "mustConsent": "Marca esta casilla para confirmarlo.",
-        "mustAcknowledge": "Marca esta casilla para confirmar que lo sabes.",
         "chooseOne": "Elige una opción.",
         "notImage": "Solo aceptamos fotos JPEG, PNG o WebP.",
         "cropTooSmall": "Esta foto es demasiado pequeña. Elige una de al menos 300 por 400 píxeles.",
