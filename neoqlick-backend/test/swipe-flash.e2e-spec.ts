@@ -384,7 +384,28 @@ describe('Flash: publishing (e2e)', () => {
       expect(res.body).toMatchObject({ viewMode: 'ONCE', audience: 'MATCHES' });
     });
 
-    it('answers 400 without the ticks or the choices, or with no image, and keeps nothing', async () => {
+    it('needs no tick (decision 54): none, the old ones with any value, and an unknown field are all ignored', async () => {
+      const ana = await member();
+      const choices = { viewMode: 'WINDOW', audience: 'DECK' };
+      const variants = [
+        choices,
+        { ...choices, consent: 'true', ackScreenshots: 'true' },
+        { ...choices, consent: 'false', ackScreenshots: '' },
+        { ...choices, surprise: 'yes' },
+      ];
+      const statuses: number[] = [];
+      for (const [index, fields] of variants.entries()) {
+        statuses.push((await publish(ana, { file: await jpeg(40 + index), fields })).status);
+        // Three live at most: end each one so the next variant has room.
+        await prisma.swipeFlash.updateMany({
+          where: { ownerId: ana.id, status: 'LIVE' },
+          data: { status: 'EXPIRED' },
+        });
+      }
+      expect(statuses).toEqual([201, 201, 201, 201]);
+    });
+
+    it('answers 400 without the choices, or with no image, and keeps nothing', async () => {
       const ana = await member();
       const file = await jpeg(7);
       const base = {
@@ -396,14 +417,12 @@ describe('Flash: publishing (e2e)', () => {
       const before = await flashFiles();
       const bea = await member();
       const statuses = [
-        (await publish(ana, { file, fields: { ...base, consent: 'false' } })).status,
-        (await publish(ana, { file, fields: { ...base, ackScreenshots: '' } })).status,
         (await publish(ana, { file, fields: { consent: 'true', viewMode: 'WINDOW' } })).status,
         (await publish(bea, { file, fields: { ...base, audience: 'EVERYONE' } })).status,
         (await publish(bea, { fields: base })).status,
         (await publish(bea, { file: Buffer.from('not an image at all') })).status,
       ];
-      expect(statuses).toEqual([400, 400, 400, 400, 400, 400]);
+      expect(statuses).toEqual([400, 400, 400, 400]);
       expect([...(await rowsOf(ana)), ...(await rowsOf(bea))]).toHaveLength(0);
       expect(await flashFiles()).toEqual(before);
     });
