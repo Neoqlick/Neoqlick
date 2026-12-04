@@ -379,13 +379,24 @@ jobs:
           fi
           # The container: unprivileged, no capability, the TURN secret a file only its owner reads.
           c="$(docker ps -q --filter label=com.docker.compose.service=livekit)"
-          test "$(docker exec "$c" id -u)" = 65534
-          test "$(docker exec "$c" ls -ln /run/secrets/turn_secret | awk '{ print $1 " " $3 }')" = "-r-------- 65534"
-          test "$(docker inspect -f '{{.HostConfig.CapDrop}}' "$c")" = "[ALL]"
+          # Every assertion prints what it got before it compares, so a failure names itself.
+          expect() { # expect "what" "wanted" "got"
+            echo "$1: got '$3', want '$2'"
+            if [ "$2" != "$3" ]; then
+              echo "::error::$1: got '$3', want '$2'"
+              exit 1
+            fi
+          }
+          echo "container: '$c'"
+          docker inspect -f '{{.Name}} {{.State.Status}}' "$c"
+          docker exec "$c" ls -ln /run/secrets/ 2>&1 || true
+          expect "uid of the process" 65534 "$(docker exec "$c" id -u 2>&1)"
+          expect "turn secret mode and owner" "-r-------- 65534" "$(docker exec "$c" ls -ln /run/secrets/turn_secret 2>&1 | awk '{ print $1 " " $3 }')"
+          expect "capabilities dropped" "[ALL]" "$(docker inspect -f '{{.HostConfig.CapDrop}}' "$c")"
           # LiveKit sits on two small networks only (the API's and Redis's), not on the stack's default
           # one; and it has a memory limit.
-          test "$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$c" | tr ' ' '\n' | sort | tr '\n' ' ')" = "neoqlick-prod_live neoqlick-prod_sfu "
-          test "$(docker inspect -f '{{.HostConfig.Memory}}' "$c")" = 2147483648
+          expect "networks" "neoqlick-prod_live neoqlick-prod_sfu " "$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$c" | tr ' ' '\n' | sort | tr '\n' ' ')"
+          expect "memory limit" 2147483648 "$(docker inspect -f '{{.HostConfig.Memory}}' "$c")"
 
       - name: Redis refuses everybody without its password, the host included
         run: |
