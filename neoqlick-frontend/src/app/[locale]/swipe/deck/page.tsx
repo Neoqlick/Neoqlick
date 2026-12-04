@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { FlashCircles } from '@/components/swipe/FlashCircles';
+import { FlashTray } from '@/components/swipe/FlashTray';
 import { LiveRings } from '@/components/swipe/LiveRings';
 import styles from '@/components/swipe/Swipe.module.css';
 import { SwipeDeck } from '@/components/swipe/SwipeDeck';
 import { AdZone } from '@/components/videochat/AdZone';
 import { resolveLocale } from '@/i18n/locale';
 import { getSwipeDeck, getSwipeStatus, listMySwipePhotos } from '@/lib/api/swipe';
-import { listFlashCircles, listLiveStreams } from '@/lib/api/swipe-social';
+import { getFlashTray, listLiveStreams, listMyFlashes } from '@/lib/api/swipe-social';
+import { oldestLiveId } from '@/lib/swipe-flash';
+import { requestWebapp } from '@/lib/webapp-request';
 import { hasLivePhoto } from '@/lib/swipe-photos';
 import { requireUser } from '@/lib/auth/session';
 import { blockPersonAction, deckAction, reportAction, undoAction, voteAction } from '../actions';
@@ -26,22 +28,31 @@ export default async function SwipeDeckPage({ params }: PageProps) {
   const gate = await SwipeGate({ locale, status });
   if (gate) return gate;
   const t = await getTranslations({ locale, namespace: 'Swipe.deck' });
-  const [cards, photos, circles, lives] = await Promise.all([
+  const [cards, photos, tray, lives] = await Promise.all([
     getSwipeDeck(),
     // If the list fails, no nudge: better silent than telling someone with photos to add some.
     listMySwipePhotos().catch(() => null),
-    // Circles hide silently on error so the deck always stays usable.
-    listFlashCircles().catch(() => []),
+    // The tray hides silently on error so the deck always stays usable.
+    getFlashTray().catch(() => null),
     listLiveStreams().catch(() => []),
   ]);
+
+  // The tray's own circle opens the author mode on the viewer's oldest live Flash (the tray carries
+  // only a count), so the list is read only when there is one.
+  const ownFlashId =
+    tray && tray.mine.live > 0
+      ? oldestLiveId(await listMyFlashes().catch(() => []), Date.now())
+      : null;
+  const base = (await requestWebapp()) === 'swipe' ? `/${locale}` : `/${locale}/swipe`;
+  const blur = status.profile?.blurPhotos ?? false;
 
   return (
     <>
       <h1 className={styles.srOnly}>{t('title')}</h1>
-      {lives.length > 0 ? (
-        <LiveRings locale={locale} streams={lives} blur={status.profile?.blurPhotos ?? false} />
+      {lives.length > 0 ? <LiveRings locale={locale} streams={lives} blur={blur} /> : null}
+      {tray ? (
+        <FlashTray locale={locale} tray={tray} ownFlashId={ownFlashId} blur={blur} base={base} />
       ) : null}
-      {circles.length > 0 ? <FlashCircles locale={locale} circles={circles} /> : null}
       <SwipeDeck
         locale={locale}
         initial={cards}

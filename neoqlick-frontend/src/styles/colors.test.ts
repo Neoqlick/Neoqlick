@@ -39,6 +39,7 @@ const FIXED_BRAND = [
   'components/layout/AppMenu.module.css: color: var(--color-ink);',
   'components/neoqlick/neoqlick.module.css: color: var(--color-ink);',
   'components/neoqlick/neoqlick.module.css: color: var(--color-blush);',
+  'components/swipe/Flash.module.css: color: var(--color-ink);', // the + badge: ink on coral in both themes
   'components/swipe/ProfileView.module.css: color: var(--color-ink);', // the reveal button, on a white scrim
   'components/swipe/Swipe.module.css: color: var(--color-ink);',
   'components/swipe/Swipe.module.css: color: var(--color-brand);', // stamps on a white scrim
