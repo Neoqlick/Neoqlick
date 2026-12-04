@@ -1,7 +1,14 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type CSSProperties,
+} from 'react';
 import {
   blockFlashAction,
   openFlashAction,
@@ -36,6 +43,10 @@ const REPORT_REASONS = [
   'SPAM',
   'OTHER',
 ] as const;
+
+/** Space kept under the photo, and the least height the frame is squeezed to, in pixels. */
+const FRAME_BOTTOM_GAP = 12;
+const FRAME_MIN_HEIGHT = 160;
 
 type FlashViewerProps = {
   locale: SiteLocale;
@@ -88,10 +99,40 @@ export function FlashViewer({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const openButtonRef = useRef<HTMLButtonElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  // The height left under the headers, so a Flash fits the screen with no scrolling.
+  const [fit, setFit] = useState<number | null>(null);
 
   const showing = openState.status === 'showing' && !dropped ? openState.opened : null;
   const activeReaction =
     showing && reactionInitializedFor === showing.token ? reaction : (showing?.myReaction ?? null);
+
+  // Measures the room under what sits above the photo (the site header, the viewer's own) and
+  // keeps the frame inside it, on every resize and when the toolbar of a phone comes and goes.
+  const shownToken = showing?.token;
+  useEffect(() => {
+    if (!shownToken) return undefined;
+    function measure() {
+      const top = frameRef.current?.parentElement?.getBoundingClientRect().top;
+      if (top === undefined) return;
+      // A bar fixed to the bottom of the screen (Swipe's tab bar on a phone) covers what is under it.
+      let bottom = window.innerHeight;
+      for (const nav of document.querySelectorAll('nav')) {
+        if (getComputedStyle(nav).position !== 'fixed') continue;
+        const bar = nav.getBoundingClientRect();
+        if (bar.top > window.innerHeight / 2) bottom = Math.min(bottom, bar.top);
+      }
+      const room = bottom - (top + window.scrollY) - FRAME_BOTTOM_GAP;
+      setFit(Math.max(FRAME_MIN_HEIGHT, Math.floor(room)));
+    }
+    measure();
+    window.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+    };
+  }, [shownToken, imageError]);
 
   useEffect(() => {
     if (openState.status === 'closed') {
@@ -297,8 +338,12 @@ export function FlashViewer({
               </div>
             ) : (
               <div
+                ref={frameRef}
                 className={styles.viewerFrame}
-                style={photoFrame(9, 16, 'var(--flash-photo-max, 68dvh)')}
+                style={{
+                  ...photoFrame(9, 16, 'var(--flash-photo-max, 68dvh)'),
+                  ...(fit ? ({ '--flash-photo-max': `${fit}px` } as CSSProperties) : {}),
+                }}
               >
                 {/* Private single-use Flash image through our strict no-store BFF route */}
                 {/* oxlint-disable-next-line nextjs/no-img-element */}

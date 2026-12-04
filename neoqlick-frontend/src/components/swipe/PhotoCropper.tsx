@@ -31,7 +31,7 @@ const ZOOM_STEP = 0.25;
 const KEY_STEP = 0.1;
 
 /**
- * A fixed 3:4 window over the photo. The person drags the photo (mouse or touch), pinches, scrolls
+ * A fixed window (3:4, or 9:16 for a Flash) over the photo. The person drags the photo (mouse or touch), pinches, scrolls
  * the wheel, moves the slider or uses the keyboard; the photo always covers the window.
  */
 export function PhotoCropper({

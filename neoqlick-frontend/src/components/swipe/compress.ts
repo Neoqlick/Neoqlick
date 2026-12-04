@@ -1,4 +1,7 @@
-/** Longest side the browser sends, in pixels (the API keeps at most 1600). */
+/**
+ * Longest side the browser sends, in pixels (the API keeps at most 1600). A Flash is shrunk the
+ * same way, so a 9:16 Flash is at most 900x1600, under the API's 1080x1920 cap.
+ */
 export const UPLOAD_SIDE = 1600;
 /** Under the web server's 1 MB request limit, with room for the form fields. */
 export const UPLOAD_BYTES = 900_000;

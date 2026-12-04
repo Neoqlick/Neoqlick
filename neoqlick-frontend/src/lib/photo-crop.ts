@@ -1,5 +1,5 @@
 /**
- * The maths of the 3:4 photo cropper (no DOM, so it is tested alone). Everything is in fractions of
+ * The maths of the photo cropper (3:4 for a photo, 9:16 for a Flash: see `CropSpec`) (no DOM, so it is tested alone). Everything is in fractions of
  * the photo as it is shown, turned the right way up (after EXIF rotation), top-left origin: the
  * same fractions the API's `crop` field takes.
  *
@@ -17,10 +17,17 @@ export type CropSpec = {
   minHeight: number;
 };
 
-/** Swipe's profile and album photos: 3:4, at least 300 by 400. */
+/** Swipe's profile and album photos: 3:4, at least 300 by 400 (3:4 steps by 3x4 px: exact). */
 export const PROFILE_CROP: CropSpec = { w: 3, h: 4, minWidth: 300, minHeight: 400 };
-/** A Flash: 9:16 (portrait, full screen), at least 300 by 534. */
-export const FLASH_CROP: CropSpec = { w: 9, h: 16, minWidth: 300, minHeight: 534 };
+/**
+ * A Flash: 9:16 (portrait, full screen), at least 306 by 544. An exact 9:16 moves in 9x16 px
+ * steps, so 300x534 cannot be reached: the API applies 306x544 to the snapped rectangle, and so
+ * does the website, so a photo it accepts is never refused there.
+ *
+ * The browser shrinks a Flash to 1600 px on its long side before sending (`UPLOAD_SIDE`), so a
+ * Flash is at most 900x1600, under the API's 1080x1920 cap.
+ */
+export const FLASH_CROP: CropSpec = { w: 9, h: 16, minWidth: 306, minHeight: 544 };
 
 /** The window's proportion: width over height. */
 const ratioOf = (spec: CropSpec) => spec.w / spec.h;
@@ -31,7 +38,7 @@ export type CropView = { zoom: number; cx: number; cy: number };
 export type Crop = { x: number; y: number; w: number; h: number };
 export type Size = { width: number; height: number };
 
-/** The biggest 3:4 window on a photo, as fractions of it (zoom 1). */
+/** The biggest window of the spec's proportion (3:4 by default) on a photo, as fractions of it (zoom 1). */
 export function baseCrop(
   { width, height }: Size,
   spec: CropSpec = PROFILE_CROP,
@@ -41,7 +48,7 @@ export function baseCrop(
   return { w: 1, h: width / ratio / height };
 }
 
-/** The room kept over the API's minimum: its snap to 3:4 and its floor can lose a pixel. */
+/** The room kept over the API's minimum: its snap to the proportion and its floor can lose a pixel. */
 export const CROP_MARGIN = 1.02;
 
 /**
