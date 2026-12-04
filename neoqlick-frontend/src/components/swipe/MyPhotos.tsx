@@ -245,6 +245,9 @@ function PhotoDetails({
           src={`/${locale}/swipe/img/${photo.id}`}
           alt={t('photoAlt', { number, status })}
           className={styles.large}
+          // Its proportion before it loads, so the dialog doesn't jump.
+          width={photo.width}
+          height={photo.height}
           draggable={false}
         />
       ) : null}
