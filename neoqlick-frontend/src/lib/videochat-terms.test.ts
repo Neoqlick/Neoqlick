@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import en from '@/messages/en.json';
 import es from '@/messages/es.json';
+import { NEOQLICK_TEXTS } from '@/content/legal/neoqlick-texts';
 import { VIDEOCHAT_TERMS_VERSION } from './videochat-terms';
 
 describe('Videochat terms version', () => {
@@ -14,7 +15,26 @@ describe('Videochat terms version', () => {
   });
 
   it('is dated the same day the rules show', () => {
-    expect(en.Videochat.rules.updated).toBe('Version of 1 December 2026');
-    expect(es.Videochat.rules.updated).toBe('Versión del 1 de diciembre de 2026');
+    expect(en.Videochat.rules.updated).toBe('Version of 4 December 2026');
+    expect(es.Videochat.rules.updated).toBe('Versión del 4 de diciembre de 2026');
+  });
+
+  it('is the one that says the country is shown', () => {
+    expect(VIDEOCHAT_TERMS_VERSION).toBe('2026-12-04.1');
+    expect(en.Videochat.rules.sections[4]!.body).toContain(
+      'The people you talk to see the country you connect from, deduced from your connection and not stored.',
+    );
+    expect(es.Videochat.rules.sections[4]!.body).toContain(
+      'Las personas con las que hablas ven el país desde el que te conectas, deducido de tu conexión y sin guardarlo.',
+    );
+  });
+
+  it('is said in the privacy policy and credited on the legal notice, in every language', () => {
+    for (const [locale, texts] of Object.entries(NEOQLICK_TEXTS)) {
+      const privacy = texts.privacy.sections.map(([, body]) => body).join(' ');
+      expect(privacy, locale).toMatch(/- \*\*Videochat ?:?\*\*/);
+      const legal = texts.legal.sections.map(([, body]) => body).join(' ');
+      expect(legal, locale).toContain('IP Geolocation by [DB-IP](https://db-ip.com)');
+    }
   });
 });

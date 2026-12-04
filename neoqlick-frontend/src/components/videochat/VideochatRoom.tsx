@@ -2708,7 +2708,11 @@ export function VideochatRoom({
         >
           <p id="videochat-group-invite">
             {t('groupInvited', {
-              name: groupInvite.from.nickname ?? t('stranger'),
+              name: `${groupInvite.from.nickname ?? t('stranger')}${
+                groupInvite.from.connectedCountry
+                  ? ` (${countryFlag(groupInvite.from.connectedCountry)} ${countryName(groupInvite.from.connectedCountry, locale)})`
+                  : ''
+              }`,
               count: groupInvite.size,
             })}
           </p>
