@@ -127,7 +127,7 @@ export class SwipeHighlightController {
     @CurrentUser() user: AuthUser,
     @Param({ schema: highlightParamSchema }) params: HighlightParam,
     @Body({ schema: patchHighlightSchema }) body: PatchHighlightInput,
-  ): Promise<{ id: string }> {
+  ): Promise<{ id: string; deleted: boolean }> {
     return this.highlights.update(user.id, params.id, body);
   }
 

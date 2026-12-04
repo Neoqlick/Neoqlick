@@ -873,7 +873,9 @@ export class SwipeFlashModRepository {
           orderBy: { createdAt: 'asc' },
         },
         // "In a Destacado" (6.2.1.20 item 10): the team sees the name of each one the Flash is in.
-        highlightItems: { select: { highlight: { select: { id: true, title: true } } } },
+        highlightItems: {
+          select: { highlight: { select: { id: true, title: true, hiddenByTeam: true } } },
+        },
       },
     });
   }

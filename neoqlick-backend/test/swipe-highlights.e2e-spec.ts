@@ -1478,6 +1478,88 @@ describe('The archive and the Destacados (e2e)', () => {
     });
   });
 
+  describe('a patch that empties a Destacado', () => {
+    it('deletes it with its cover and answers { deleted: true }', async () => {
+      const author = await h.member();
+      const flash = await h.flash(author, { storageKey: await h.storage.write(await picture()) });
+      const { id, key } = await cropped(author, flash);
+      expect(await exists(key)).toBe(true);
+      const res = await call('patch', author, `/swipe/highlights/${id}`).send({
+        remove: [flash.id],
+      });
+      expect([res.status, res.body]).toEqual([200, { id, deleted: true }]);
+      expect(await h.prisma.swipeHighlight.count({ where: { id } })).toBe(0);
+      expect(await exists(key)).toBe(false);
+      // A change that leaves a Flash in it deletes nothing.
+      const a = await h.flash(author);
+      const b = await h.flash(author);
+      const keep = await highlight(author, [a.id, b.id]);
+      const partly = await call('patch', author, `/swipe/highlights/${keep}`).send({
+        remove: [a.id],
+      });
+      expect(partly.body).toEqual({ id: keep, deleted: false });
+    });
+  });
+
+  describe('what the admin panel reads about a kept Flash', () => {
+    it('lists the Destacados of a hidden Flash with their id, name and hidden mark, for admins only', async () => {
+      const author = await h.member();
+      const flash = await archived(author, { status: 'HIDDEN', hiddenCause: 'REPORT' });
+      const id = (
+        await h.prisma.swipeHighlight.create({
+          data: { ownerId: author.id, title: 'Trips', hiddenByTeam: true },
+        })
+      ).id;
+      await h.prisma.swipeHighlightItem.create({ data: { highlightId: id, flashId: flash.id } });
+      const res = await call('get', admin, '/admin/swipe/flashes?status=hidden');
+      expect(res.status).toBe(200);
+      const row = (res.body as { items: { id: string; highlights: unknown[] }[] }).items.find(
+        (item) => item.id === flash.id,
+      );
+      expect(row?.highlights).toEqual([{ id, title: 'Trips', hiddenByTeam: true }]);
+      expect((await call('get', author, '/admin/swipe/flashes?status=hidden')).status).toBe(403);
+    });
+
+    it('adds the archive mark and the Destacados to the Flash of a report, in one read', async () => {
+      const author = await h.member();
+      const reporter = await h.member();
+      const flash = await archived(author);
+      const plain = await h.flash(author, { status: 'EXPIRED', storageKey: null });
+      const id = await highlight(author, [flash.id], 'Trips');
+      const make = (flashId: string) =>
+        h.prisma.swipeReport.create({
+          data: {
+            reporterId: reporter.id,
+            reportedId: author.id,
+            flashId,
+            about: 'FLASH',
+            reason: 'SPAM',
+            transcript: [],
+          },
+        });
+      const kept = await make(flash.id);
+      const bare = await make(plain.id);
+      const res = await call('get', admin, '/admin/swipe/reports?status=OPEN');
+      expect(res.status).toBe(200);
+      const rows = (res.body as { items: { id: string; flash: Record<string, unknown> | null }[] })
+        .items;
+      expect(rows.find((r) => r.id === kept.id)?.flash).toMatchObject({
+        id: flash.id,
+        status: 'EXPIRED',
+        archived: true,
+        highlights: [{ id, title: 'Trips', hiddenByTeam: false }],
+        // What was there before stays.
+        ref: flash.ref,
+        hasFile: true,
+      });
+      expect(rows.find((r) => r.id === bare.id)?.flash).toMatchObject({
+        archived: false,
+        highlights: [],
+      });
+      expect((await call('get', author, '/admin/swipe/reports?status=OPEN')).status).toBe(403);
+    });
+  });
+
   describe('the locks', () => {
     it('makes a Destacado wait for a Flash that is being changed, and reads it again under the lock', async () => {
       const author = await h.member();
