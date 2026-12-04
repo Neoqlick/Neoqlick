@@ -1,0 +1,36 @@
+/* The one avatar of Flash: round, sized by --avatar-size, the photo covering it or the initial. */
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--avatar-size, 2rem);
+  height: var(--avatar-size, 2rem);
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--color-grape);
+  color: var(--color-white);
+  font-family: var(--font-family-display);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.initial {
+  font-size: calc(var(--avatar-size, 2rem) * 0.42);
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/* As the Live rings and the deck: the same face is never clearer here. */
+.blur {
+  filter: blur(18px);
+  transform: scale(1.15);
+}

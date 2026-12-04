@@ -112,6 +112,21 @@ export function oldestLiveId(
 /** The longest a timer may wait (a larger delay fires at once). */
 export const MAX_TIMER_MS = 2_147_483_647;
 
+/** The activity sheet of the viewer (6.2.1.18 rule 23): 20 people a page, "See more" for the rest. */
+export const SHEET_PAGE_SIZE = 20;
+/** The most pages the sheet holds at once (400 people); each refresh reads them all again. */
+export const SHEET_MAX_PAGES = 20;
+
+/** A Flash shows for 24 hours (6.2.1.1): its age is the 24 hours less what is left. */
+const FLASH_LIFE_MS = 24 * 60 * 60 * 1000;
+
+/** Whole hours since one of my own Flashes was published, from the time it ends (never negative). */
+export function ownAgeHours(expiresAt: string, now: number): number {
+  const published = Date.parse(expiresAt) - FLASH_LIFE_MS;
+  if (!Number.isFinite(published)) return 0;
+  return Math.max(0, Math.floor((now - published) / (60 * 60 * 1000)));
+}
+
 /** The most people the API sends in one page of the list of a Flash. */
 export const VIEWERS_PAGE_SIZE = 100;
 /** The most pages of one list the page reads at once: "See more" stops at 2,000 people. */

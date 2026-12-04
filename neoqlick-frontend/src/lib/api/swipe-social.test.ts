@@ -106,6 +106,12 @@ describe('the calls of Flash to the API', () => {
     expect(sent.calls[0]!.options.query).toEqual({ page: 1, pageSize: 100 });
   });
 
+  it('asks for the page size it is given: the activity sheet reads 20 at a time', async () => {
+    sent.answer = { items: [], total: 0, page: 1, pageSize: 20, totalPages: 1 };
+    await listFlashViewers(ID, 1, 20);
+    expect(sent.calls[0]!.options.query).toEqual({ page: 1, pageSize: 20 });
+  });
+
   it('reads further pages up to totalPages and deduplicates people who shifted between snapshots', async () => {
     sent.handler = (_path, options) => {
       const page = (options.query as { page: number }).page;

@@ -74,6 +74,7 @@ const row = (id: string, status: FlashRow['status'], extra: Partial<FlashRow> = 
 const person = (nickname: string, reaction: 'HEART' | 'FIRE' | null = null) => ({
   ref: Buffer.from(nickname).toString('hex').padEnd(24, '0').slice(0, 24),
   nickname,
+  photoId: null,
   reaction,
 });
 const live = (id: string, people: ReturnType<typeof person>[], extra: Partial<FlashRow> = {}) =>

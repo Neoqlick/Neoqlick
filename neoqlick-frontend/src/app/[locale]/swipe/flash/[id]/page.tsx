@@ -14,7 +14,7 @@ import {
 } from '@/lib/api/swipe-social';
 import { requireUser } from '@/lib/auth/session';
 import type { SeqPerson } from '@/lib/flash-viewer-machine';
-import { isLive } from '@/lib/swipe-flash';
+import { isLive, ownAgeHours } from '@/lib/swipe-flash';
 import { requestWebapp } from '@/lib/webapp-request';
 import { SwipeGate } from '../../Gate';
 
@@ -98,22 +98,29 @@ export default async function SwipeFlashPage({
         const live = (await listMyFlashes().catch(() => []))
           .filter((flash) => isLive(flash, now))
           // The list is newest first; the sequence is oldest first.
-          .toReversed()
-          .map((flash) => flash.id);
-        const ids = live.includes(id) ? live : [id];
+          .toReversed();
+        const own = live.some((flash) => flash.id === id)
+          ? live
+          : [{ id, expiresAt: null as string | null }];
         people = [
           {
             key: 'mine',
-            nickname: null,
+            // The viewer's own profile photo and nickname, from the tray's own circle.
+            nickname: tray?.mine.nickname ?? null,
             verified: false,
             fromMatch: false,
-            photoId: null,
+            photoId: tray?.mine.photoId ?? null,
             matchId: null,
             mine: true,
-            flashes: ids.map((own) => ({ id: own, once: false, seen: true, ageHours: null })),
+            flashes: own.map((flash) => ({
+              id: flash.id,
+              once: false,
+              seen: true,
+              ageHours: flash.expiresAt ? ownAgeHours(flash.expiresAt, now) : null,
+            })),
           },
         ];
-        start = { person: 0, flash: ids.indexOf(id) };
+        start = { person: 0, flash: own.findIndex((flash) => flash.id === id) };
       } else if (closed) {
         people = [
           {

@@ -182,6 +182,29 @@ describe('the Flash page', () => {
     expect(listSwipeMatches).not.toHaveBeenCalled();
   });
 
+  it('gives one’s own sequence one’s own profile photo, nickname and age', async () => {
+    state.tray = { ...tray, mine: { photoId: 'my-photo', nickname: 'me', live: 1 } };
+    getClosedFlash.mockResolvedValue({
+      id: id(7),
+      nickname: null,
+      verified: false,
+      once: false,
+      seen: true,
+      fromMatch: false,
+      mine: true,
+    });
+    // Ends in 21 h 30 min: published 2 whole hours ago.
+    const ends = new Date(Date.now() + 21.5 * 3_600_000).toISOString();
+    listMyFlashes.mockResolvedValue([{ id: id(7), status: 'LIVE', expiresAt: ends }]);
+    const { props } = await render(id(7));
+    expect(props.people[0]).toMatchObject({
+      mine: true,
+      photoId: 'my-photo',
+      nickname: 'me',
+      flashes: [{ id: id(7), ageHours: 2 }],
+    });
+  });
+
   it('says it is not available for an id the closed view answers 404, or a garbage id', async () => {
     const { ApiError } = await import('@/lib/api/errors');
     getClosedFlash.mockRejectedValue(new ApiError(404, { title: 'Not found' }));

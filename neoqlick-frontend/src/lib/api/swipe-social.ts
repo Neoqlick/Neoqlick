@@ -32,8 +32,16 @@ export type MyFlash = {
   views: number | null;
 };
 
-/** A person in the list of one of my live Flashes: the name they opened it with, and their reaction. */
-export type FlashViewer = { ref: string; nickname: string; reaction: ReactionKind | null };
+/**
+ * A person in the list of one of my live Flashes: the name they opened it with, their first live
+ * public photo (shown through the checked photo route) and their reaction. No id, no time.
+ */
+export type FlashViewer = {
+  ref: string;
+  nickname: string;
+  photoId: string | null;
+  reaction: ReactionKind | null;
+};
 
 /** One Flash of a person in the tray. `ageHours` is whole hours since publishing; never a time. */
 export type TrayFlash = { id: string; once: boolean; seen: boolean; ageHours: number };
@@ -268,16 +276,21 @@ type ViewersPage = { items: FlashViewer[]; total: number; totalPages: number };
 export type FlashViewers = { items: FlashViewer[]; total: number; pages: number };
 
 /**
- * Who opened one of my live Flashes, by name, with their reaction: the first `pages` pages of 100
- * (one unless the person asked to see more), in the API's order (by name, then by id). Each page
- * is its own snapshot, so a person who moved between two reads is shown once.
+ * Who opened one of my live Flashes, by name, with their photo and reaction: the first `pages`
+ * pages of `pageSize` (100 unless asked otherwise; one page unless the person asked to see more),
+ * in the API's order (newest first by the first opening, then by id). Each page is its own
+ * snapshot, so a person who moved between two reads is shown once.
  */
-export async function listFlashViewers(id: string, pages = 1): Promise<FlashViewers> {
+export async function listFlashViewers(
+  id: string,
+  pages = 1,
+  pageSize = VIEWERS_PAGE_SIZE,
+): Promise<FlashViewers> {
   const read = (page: number) =>
     apiFetch<ViewersPage>(`/swipe/flashes/${encodeURIComponent(id)}/viewers`, {
       auth: 'required',
       forwardClientIp: true,
-      query: { page, pageSize: VIEWERS_PAGE_SIZE },
+      query: { page, pageSize },
     });
   const first = await read(1);
   const wanted = Math.min(Math.max(1, Math.trunc(pages)), VIEWERS_MAX_PAGES, first.totalPages);
