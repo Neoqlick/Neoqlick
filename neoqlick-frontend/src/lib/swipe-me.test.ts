@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { meFragmentTarget } from './me-fragments';
 import {
   focusAfterRemoval,
+  hasOldMark,
   isActivePhoto,
+  isCardFirst,
   photosOfTab,
   seeItHref,
   SWIPE_GAPS,
@@ -150,5 +152,37 @@ describe('the old anchors of /photos', () => {
       meFragmentTarget(SWIPE_ME_FRAGMENTS, '#swipe-photos', (id) => id === 'swipe-photos', all),
     ).toBeNull();
     expect(where('swipe-photos')).toBeNull();
+  });
+});
+
+describe('the old mark', () => {
+  const photo = (id: string, extra = {}) => ({
+    id,
+    status: 'LIVE',
+    inAlbum: false,
+    watermarked: true,
+    createdAt: '2026-11-30T10:00:00.000Z',
+    ...extra,
+  });
+
+  it('applies only to a live photo whose file carries the mark', () => {
+    expect(hasOldMark(photo('a'))).toBe(true);
+    expect(hasOldMark(photo('a', { watermarked: false }))).toBe(false);
+    expect(hasOldMark({ status: 'LIVE' })).toBe(false);
+    for (const status of ['HIDDEN', 'REJECTED', 'PENDING']) {
+      expect(hasOldMark(photo('a', { status }))).toBe(false);
+    }
+  });
+
+  it('knows the first photo of the card: the newest live public one', () => {
+    const old = photo('old');
+    const newer = photo('new', { createdAt: '2026-12-01T10:00:00.000Z' });
+    const hidden = photo('hid', { status: 'HIDDEN', createdAt: '2026-12-03T10:00:00.000Z' });
+    const album = photo('alb', { inAlbum: true, createdAt: '2026-12-03T10:00:00.000Z' });
+    const all = [old, newer, hidden, album];
+    expect(isCardFirst(newer, all)).toBe(true);
+    expect(isCardFirst(old, all)).toBe(false);
+    expect(isCardFirst(album, all)).toBe(false);
+    expect(isCardFirst(hidden, all)).toBe(false);
   });
 });

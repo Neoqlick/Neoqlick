@@ -30,10 +30,25 @@ vi.mock('@/app/[locale]/swipe/actions', () => ({
     return { status: 'success' };
   },
   highlightPhotoAction: async () => ({ status: 'success' }),
+  replacePhotoAction: async () => ({ ok: true }),
 }));
 vi.mock('./PhotoUpload', () => ({
-  PhotoUpload: ({ label, consentLabel }: { label: string; consentLabel?: string }) => (
-    <div data-upload={label} data-tick={consentLabel} />
+  PhotoUpload: ({
+    label,
+    consentLabel,
+    submitLabel,
+    onSent,
+  }: {
+    label: string;
+    consentLabel?: string;
+    submitLabel: string;
+    onSent?: () => void;
+  }) => (
+    <div data-upload={label} data-tick={consentLabel} data-submit={submitLabel}>
+      <button type="button" data-sent onClick={() => onSent?.()}>
+        sent
+      </button>
+    </div>
   ),
 }));
 
@@ -306,5 +321,92 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
     await act(async () => actions.setView?.({ canAdd: false }));
     await act(async () => button('profileView.close').click());
     expect(document.activeElement).toBe(container.querySelector('p[tabindex="-1"]'));
+  });
+
+  describe('photos that still carry the old mark', () => {
+    const marked = (id: string, extra: Partial<MyPhoto> = {}) =>
+      photo(id, { watermarked: true, ...extra });
+    const notice = () => container.querySelector('output[class*="oldMarkNotice"]');
+
+    it('says it once above the grid while a live photo has the mark, and not otherwise', async () => {
+      await render([photo('a'), marked('b')]);
+      expect(text(notice())).toBe('Swipe.me.photos.oldMarkNotice');
+      expect(container.querySelector('output[class*="oldMarkNotice"] button')).toBeNull();
+      expect(notice()?.compareDocumentPosition(container.querySelector('ul')!)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+
+    it('is quiet when no photo is both live and marked (hidden, rejected, in review, unmarked)', async () => {
+      await render([
+        photo('a'),
+        marked('b', { status: 'HIDDEN' }),
+        marked('c', { status: 'REJECTED' }),
+        marked('d', { status: 'PENDING' }),
+        photo('e', { watermarked: false }),
+      ]);
+      expect(notice()).toBeNull();
+      expect(container.textContent).not.toContain('oldMark');
+    });
+
+    it('goes by itself once the marked photo is gone', async () => {
+      await render([marked('a'), photo('b')]);
+      expect(notice()).not.toBeNull();
+      await act(async () => actions.setPhotos!([photo('b')]));
+      expect(notice()).toBeNull();
+    });
+
+    it('puts a badge with words on each marked tile only', async () => {
+      await render([photo('a'), marked('b')]);
+      expect(text(tiles()[0]!)).not.toContain('oldMark');
+      expect(text(tiles()[1]!)).toContain('Swipe.me.photos.oldMark');
+    });
+
+    it('offers Replace in the photo’s dialog, named for the photo, and not for an unmarked one', async () => {
+      await render([photo('a'), marked('b')]);
+      await act(async () => tiles()[0]!.click());
+      expect(button('Swipe.me.photos.replace')).toBeUndefined();
+      await act(async () => button('Swipe.me.photos.cancel')?.click());
+      await act(async () => dialog()!.dispatchEvent(new Event('close')));
+      await act(async () => tiles()[1]!.click());
+      const replace = button('Swipe.me.photos.replace')!;
+      expect(replace.getAttribute('aria-label')).toContain('replaceFor');
+      expect(text(dialog())).toContain('Swipe.me.photos.oldMark');
+    });
+
+    it('opens the upload with its own words, and says the card’s first photo changes only for that one', async () => {
+      await render([
+        marked('old', { createdAt: '2026-11-01T10:00:00.000Z' }),
+        marked('new', { createdAt: '2026-12-01T10:00:00.000Z' }),
+      ]);
+      await act(async () => tiles()[1]!.click());
+      await act(async () => button('Swipe.me.photos.replace')!.click());
+      expect(container.querySelector('[data-submit="Swipe.me.photos.replaceSend"]')).not.toBeNull();
+      expect(text(dialog())).toContain('Swipe.me.photos.replaceHelp');
+      expect(text(dialog())).toContain('Swipe.me.photos.replaceFirst');
+    });
+
+    it('does not say it for a photo that is not the first of the card', async () => {
+      await render([
+        marked('old', { createdAt: '2026-11-01T10:00:00.000Z' }),
+        marked('new', { createdAt: '2026-12-01T10:00:00.000Z' }),
+      ]);
+      await act(async () => tiles()[0]!.click());
+      await act(async () => button('Swipe.me.photos.replace')!.click());
+      expect(text(dialog())).toContain('Swipe.me.photos.replaceHelp');
+      expect(text(dialog())).not.toContain('Swipe.me.photos.replaceFirst');
+    });
+
+    it('announces the replacement once the old photo has left the grid', async () => {
+      await render([marked('a'), photo('b')]);
+      await act(async () => tiles()[0]!.click());
+      await act(async () => button('Swipe.me.photos.replace')!.click());
+      await act(async () => container.querySelector<HTMLButtonElement>('[data-sent]')!.click());
+      await act(async () => actions.setPhotos!([photo('b'), photo('c')]));
+      expect(dialog()).toBeNull();
+      expect(container.querySelector('output[aria-live="polite"]')?.textContent).toBe(
+        'Swipe.me.photos.replaced',
+      );
+    });
   });
 });

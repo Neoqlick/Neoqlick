@@ -250,6 +250,8 @@ function Stage({
   const [urls, setUrls] = useState<Record<string, string>>({});
   const urlsRef = useRef(urls);
   const [reactions, setReactions] = useState<Record<string, ReactionKind | null>>({});
+  // The reference of each Flash that was opened, by Flash id (the report sheet shows it).
+  const [refs, setRefs] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   // What the person is told about one Flash (a reaction sent, a reply sent, a failure): it belongs
   // to that Flash and is not shown on another.
@@ -469,6 +471,7 @@ function Stage({
           };
           dispatch({ t: 'viewed', id: ask.id });
           setReactions((previous) => ({ ...previous, [ask.id]: opened.opened.myReaction }));
+          setRefs((previous) => ({ ...previous, [ask.id]: opened.opened.ref }));
           path = `${fileBaseHref}/${encodeURIComponent(opened.opened.token)}`;
         }
         const response = await fetch(path, { cache: 'no-store', signal: controller.signal });
@@ -1432,6 +1435,9 @@ function Stage({
               ) : null}
               {panel === 'report' ? (
                 <>
+                  {target && refs[target] ? (
+                    <p className={styles.sheetText}>{t('reference', { ref: refs[target] })}</p>
+                  ) : null}
                   <label className={styles.checkRow}>
                     <input
                       type="checkbox"

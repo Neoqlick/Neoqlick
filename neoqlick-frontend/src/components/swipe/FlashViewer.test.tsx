@@ -165,6 +165,7 @@ beforeEach(() => {
     status: 'showing',
     opened: {
       token: `tok-${id}`.padEnd(32, 'x'),
+      ref: `F-${id}`,
       expiresIn: 60,
       width: 1080,
       height: 1920,
@@ -842,6 +843,15 @@ describe('reactions, reply, report and block', () => {
     expect(phase()).toBe('card');
     expect(text()).toContain('"nickname":"ben"');
     expect(viewed()).toEqual(['a1']);
+  });
+
+  it('names the Flash by its reference in the report sheet, for the Flash it was opened on', async () => {
+    await render([ANA, BEN]);
+    await pressOpen();
+    await act(async () => button('Swipe.flash.viewer.more')!.click());
+    expect(text()).not.toContain('Swipe.flash.viewer.reference');
+    await act(async () => button('Swipe.flash.viewer.report')!.click());
+    expect(text()).toContain('Swipe.flash.viewer.reference {"ref":"F-a1"}');
   });
 
   it('after a block the next person’s card shows', async () => {

@@ -6,6 +6,7 @@ import {
   deletePhotoAction,
   highlightPhotoAction,
   movePhotoAction,
+  replacePhotoAction,
   type UploadResult,
 } from '@/app/[locale]/swipe/actions';
 import { Alert } from '@/components/ui/Alert';
@@ -14,7 +15,13 @@ import { formatDate } from '@/lib/format';
 import { photoFrame } from '@/lib/photo-frame';
 import type { SiteLocale } from '@/i18n/routing';
 import { initialFormState, type FormState } from '@/lib/forms';
-import { focusAfterRemoval, REFUSED_IMAGE, showsImage } from '@/lib/swipe-me';
+import {
+  focusAfterRemoval,
+  hasOldMark,
+  isCardFirst,
+  REFUSED_IMAGE,
+  showsImage,
+} from '@/lib/swipe-me';
 import { PhotoUpload } from './PhotoUpload';
 import { ProfileDialog } from './ProfileDialog';
 import styles from './MyPhotos.module.css';
@@ -68,11 +75,12 @@ export function MyPhotos({
   const addTile = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLParagraphElement>(null);
   // What the person asked for, so it can be said once the photo is gone.
-  const [intent, setIntent] = useState<'deleted' | 'moved' | null>(null);
+  const [intent, setIntent] = useState<'deleted' | 'moved' | 'replaced' | null>(null);
   const focused = useRef<Open>(null);
   const [announcement, setAnnouncement] = useState('');
   const opened = open?.kind === 'photo' ? photos.find((photo) => photo.id === open.id) : undefined;
   const stale = open?.kind === 'photo' && !opened;
+  const marked = photos.filter(hasOldMark);
 
   // A photo that left the list (deleted, or moved to the other tab) takes its dialog with it for
   // good, so it cannot open again by itself when the list changes (the moved photo is in the
@@ -105,6 +113,9 @@ export function MyPhotos({
       <p ref={heading} tabIndex={-1} className="visually-hidden">
         {t('count', { count: photos.length })}
       </p>
+      {marked.length > 0 ? (
+        <output className={styles.oldMarkNotice}>{t('oldMarkNotice')}</output>
+      ) : null}
       <ul className={styles.grid}>
         {photos.map((photo, index) => (
           <li key={photo.id}>
@@ -139,6 +150,7 @@ export function MyPhotos({
                   {t(`status.${photo.status}`)}
                 </span>
               )}
+              {hasOldMark(photo) ? <span className={styles.oldMark}>{t('oldMark')}</span> : null}
               {photo.status === 'LIVE' && photo.inAlbum && photo.highlight ? (
                 <span className={styles.badge}>{t('highlightBadge')}</span>
               ) : null}
@@ -175,6 +187,7 @@ export function MyPhotos({
             key={opened.id}
             locale={locale}
             photo={opened}
+            first={isCardFirst(opened, photos)}
             number={photos.indexOf(opened) + 1}
             onIntent={(kind) => {
               setIntent(kind);
@@ -211,6 +224,7 @@ export function MyPhotos({
 function PhotoDetails({
   locale,
   photo,
+  first,
   number,
   onIntent,
   onAnnounce,
@@ -218,14 +232,17 @@ function PhotoDetails({
 }: {
   locale: SiteLocale;
   photo: MyPhoto;
+  /** The first photo of the card. */
+  first: boolean;
   number: number;
-  onIntent: (kind: 'deleted' | 'moved') => void;
+  onIntent: (kind: 'deleted' | 'moved' | 'replaced') => void;
   onAnnounce: (message: string) => void;
   onGone: () => void;
 }) {
   const t = useTranslations('Swipe.me.photos');
   const tu = useTranslations('Swipe.upload');
   const [confirming, setConfirming] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const deleteButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const nextHighlight = useRef<boolean | null>(null);
@@ -277,6 +294,38 @@ function PhotoDetails({
           <dd>{formatDate(photo.createdAt, locale)}</dd>
         </div>
       </dl>
+      {hasOldMark(photo) ? <p className={styles.oldMarkBadge}>{t('oldMark')}</p> : null}
+      {hasOldMark(photo) ? (
+        replacing ? (
+          <section className={styles.replace} aria-labelledby="my-photo-replace">
+            <h3 id="my-photo-replace" className={styles.replaceTitle}>
+              {t('replaceTitle', { number })}
+            </h3>
+            <p className={styles.note}>{t('replaceHelp')}</p>
+            {first ? <p className={styles.note}>{t('replaceFirst')}</p> : null}
+            <PhotoUpload
+              action={replacePhotoAction.bind(null, locale, photo.id)}
+              label={t('pick')}
+              submitLabel={t('replaceSend')}
+              sentLabel={t('replaced')}
+              crop
+              onSent={() => onIntent('replaced')}
+            />
+            <button type="button" className={styles.secondary} onClick={() => setReplacing(false)}>
+              {t('cancel')}
+            </button>
+          </section>
+        ) : (
+          <button
+            type="button"
+            className={styles.secondary}
+            onClick={() => setReplacing(true)}
+            aria-label={t('replaceFor', { number })}
+          >
+            {t('replace')}
+          </button>
+        )
+      ) : null}
       {photo.status === 'REJECTED' ? null : (
         <PhotoAction
           action={movePhotoAction.bind(null, locale, photo.id, !photo.inAlbum)}

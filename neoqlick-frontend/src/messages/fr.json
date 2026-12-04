@@ -944,7 +944,7 @@
     },
     "media": {
       "title": "Mes photos et vidéos",
-      "lead": "Visibles uniquement par les membres entrés dans Cruising, avec un filigrane, et jamais par les moteurs de recherche. Elles sont publiées dès qu’elles sont prêtes et l’équipe les vérifie ensuite.",
+      "lead": "Visibles uniquement par les membres entrés dans Cruising, et jamais par les moteurs de recherche. Elles sont publiées dès qu’elles sont prêtes et l’équipe les vérifie ensuite.",
       "loadError": "Impossible de charger tes photos et vidéos. Recharge la page.",
       "photosCount": "Photos : {count} sur {max}",
       "videosCount": "Vidéos : {count} sur {max}",
@@ -1010,7 +1010,9 @@
         "diskFull": "Nous manquons d’espace pour le moment. Réessaie plus tard.",
         "coverNotLive": "Seule une photo en ligne peut servir de couverture.",
         "error": "Une erreur s’est produite. Réessaie.",
-        "albumFull": "L’autre album est plein. Supprime d’abord quelque chose dedans."
+        "albumFull": "L’autre album est plein. Supprime d’abord quelque chose dedans.",
+        "replaceGone": "Cette photo n’existe plus. Recharge la page.",
+        "replaceChanged": "Cette photo a changé entre-temps. Recharge la page pour la voir telle qu’elle est maintenant."
       },
       "perAlbum": "Les limites de photos et de vidéos s’appliquent par album",
       "albumLabel": "Album de destination",
@@ -1024,7 +1026,14 @@
       },
       "albumEmpty": "Rien dans cet album pour l’instant.",
       "moveToPrivate": "Déplacer vers l’album privé",
-      "moveToPublic": "Déplacer vers l’album public"
+      "moveToPublic": "Déplacer vers l’album public",
+      "oldMarkNotice": "Certaines de tes photos et vidéos affichent encore l’ancien filigrane. Remplace les photos pour le retirer ; pour une vidéo, supprime-la et envoie-la de nouveau.",
+      "oldMark": "Ancien filigrane",
+      "replace": "Remplacer",
+      "replaceFor": "Remplacer la photo {number}",
+      "replacing": "Tu remplaces la photo de réf. {ref} : choisis l’original sur ton appareil.",
+      "sendReplace": "Remplacer la photo",
+      "replaced": "Photo remplacée."
     },
     "gallery": {
       "title": "Photos et vidéos",

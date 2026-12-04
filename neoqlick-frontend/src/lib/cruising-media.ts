@@ -44,8 +44,18 @@ export type MyMedia = {
   height: number | null;
   durationSeconds: number | null;
   failure: string | null;
+  /** The stored file still carries the mark an earlier version burned in (only on my own view). */
+  watermarked?: boolean;
   createdAt: string;
 };
+
+/**
+ * Whether the notice and the Replace action apply to one of my items: it is live (so it has a
+ * file) and its file still carries the old mark. Hidden, failed and processing ones are ignored.
+ */
+export function hasOldMark(item: Pick<MyMedia, 'status' | 'watermarked'>): boolean {
+  return item.status === 'LIVE' && item.watermarked === true;
+}
 
 /** The kind of a file picked in the browser, from its type, or null when it is neither. */
 export function mediaKindOf(file: { type: string }): MediaKind | null {
@@ -118,10 +128,16 @@ export type MediaErrorKey =
   | 'tooLarge'
   | 'tooManyToday'
   | 'diskFull'
+  | 'replaceGone'
+  | 'replaceChanged'
   | 'error';
 
 /** The friendly message for the API's status on an upload or a change (400/403/409/413/429/507). */
-export function mediaErrorKey(status: number): MediaErrorKey {
+export function mediaErrorKey(status: number, replacing = false): MediaErrorKey {
+  // A replacement: 404 is a photo that is not mine or is gone, 409 one that is no longer a live
+  // photo with the old mark (not a full album).
+  if (replacing && status === 404) return 'replaceGone';
+  if (replacing && status === 409) return 'replaceChanged';
   switch (status) {
     case 400:
       return 'invalid';
@@ -209,11 +225,6 @@ export function mediaPosterEndpoint(locale: string, onHost: boolean, id: string)
  */
 export function mediaUploadEndpoint(locale: string): string {
   return `/${locale}/cruising/api/media`;
-}
-
-/** The text on each item over the picture: `@nickname · cruising.neoqlick.com`. */
-export function watermarkText(nickname: string, host = 'cruising.neoqlick.com'): string {
-  return `@${nickname} · ${host}`;
 }
 
 // ---- The proxy of the files --------------------------------------------------------------------
