@@ -408,9 +408,22 @@ networks:
   # Redis and LiveKit only: no route to or from the outside. The host still has an address on the bridge
   # (hence the Redis password); `isolated` removes that where the Docker engine knows it (28 and later;
   # an engine that doesn't ignores the option), and the password never depends on it.
+  #
+  # Both subnets are pinned, in 10.88.x (outside Docker's default pools, so no other project can take
+  # them while they are recreated),
+  # because LiveKit must listen and answer on the `live` address alone: the published media port is
+  # translated to it, and a reply sent from the `sfu` address is never translated back, so every
+  # client that LiveKit then picked that socket for timed out. deploy/livekit/livekit.yaml.template
+  # names the `live` subnet in rtc.ips.includes; the two must match (a CI check compares them).
   sfu:
     internal: true
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config:
+        - subnet: 10.88.28.0/24
   # LiveKit and the API alone: the webhook and the API's calls to the SFU.
-  live: {}
+  live:
+    ipam:
+      config:
+        - subnet: 10.88.27.0/24
