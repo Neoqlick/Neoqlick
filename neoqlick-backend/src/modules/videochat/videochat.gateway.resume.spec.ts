@@ -67,6 +67,7 @@ class Fixture {
       { enabled: false } as never,
       { markActive: vi.fn(), logCall: vi.fn(), countCall: vi.fn() } as never,
       this.events,
+      { country: () => null } as never,
     );
     this.gateway = gateway as unknown as Gateway;
     this.gateway.onApplicationBootstrap();

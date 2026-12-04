@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { Logger, NotFoundException } from '@nestjs/common';
 import { Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdultEvents } from '../adult/adult-events.js';
@@ -23,7 +23,7 @@ function deferred<T>() {
 const PROFILE = {
   nickname: 'nick' as string | null,
   gender: null,
-  country: null,
+  country: null as string | null,
   language: null,
   interests: [],
   verified: false,
@@ -73,8 +73,11 @@ class Fixture {
       this.events.blocked.next({ a, b, sourceApp: 'VIDEOCHAT' });
     }),
   };
+  readonly statistics = { markActive: vi.fn(), logCall: vi.fn(), countCall: vi.fn() };
   readonly gateway: Gateway;
   private ips = 0;
+  /** Country of an address, for the sockets that connect from it. */
+  readonly countries: Record<string, string> = {};
 
   constructor() {
     const gateway = new VideochatGateway(
@@ -86,8 +89,9 @@ class Fixture {
         jwtAccessSecret: 'unit-test-secret-unit-test-secret-1234',
       } as never,
       { enabled: false } as never,
-      { markActive: vi.fn(), logCall: vi.fn(), countCall: vi.fn() } as never,
+      this.statistics as never,
       this.events,
+      { country: (ip: string) => this.countries[ip] ?? null } as never,
     );
     this.gateway = gateway as unknown as Gateway;
     this.gateway.onApplicationBootstrap();
@@ -1934,5 +1938,92 @@ describe('a block whose person is gone', () => {
     expect(a.count('error')).toBe(0);
     expect(a.count('blocked')).toBe(1);
     expect(b.count('partner-left')).toBe(1);
+  });
+});
+
+/** A fixture where the first socket connects from Spain, the second from France, the third from Germany. */
+function abroad() {
+  const f = setup();
+  f.countries['10.0.0.1'] = 'ES';
+  f.countries['10.0.0.2'] = 'FR';
+  f.countries['10.0.0.3'] = 'DE';
+  return f;
+}
+
+describe('the country of connection', () => {
+  it('matched carries the partner connection country, not the profile one', async () => {
+    const f = abroad();
+    // A's profile says Italy and B's says nothing: the connection decides, for both.
+    f.service.connection.mockImplementation(async (userId?: string) => ({
+      allowed: true,
+      prefs: undefined,
+      publicProfile: { ...PROFILE, country: userId === A ? 'IT' : null },
+    }));
+    const { a, b } = await f.pair(A, B);
+    expect(a.last('matched')).toMatchObject({ partner: { connectedCountry: 'FR', country: null } });
+    expect(b.last('matched')).toMatchObject({ partner: { connectedCountry: 'ES', country: 'IT' } });
+  });
+
+  it('is null when the address has no known country', async () => {
+    const f = setup();
+    const { a, b } = await f.pair(A, B);
+    expect(a.last('matched')).toMatchObject({ partner: { connectedCountry: null } });
+    expect(b.last('matched')).toMatchObject({ partner: { connectedCountry: null } });
+  });
+
+  it('calling, incoming and group invitations carry it too', async () => {
+    const f = abroad();
+    const a = await f.signIn(A);
+    const b = await f.signIn(B);
+    await a.send({ type: 'call', contactId: B });
+    expect(a.last('calling')).toMatchObject({ partner: { connectedCountry: 'FR' } });
+    expect(b.last('incoming')).toMatchObject({ partner: { connectedCountry: 'ES' } });
+    const c = await f.signIn(C);
+    const d = await f.signIn(D);
+    await c.send({ type: 'group-invite', contactId: D });
+    expect(d.last('group-invited')).toMatchObject({ from: { connectedCountry: 'DE' } });
+  });
+
+  it('group members carry it', async () => {
+    const f = abroad();
+    const a = await f.signIn(A);
+    const b = await f.signIn(B);
+    await a.send({ type: 'group-invite', contactId: B });
+    const groupId = (b.last('group-invited') as { groupId: string }).groupId;
+    await b.send({ type: 'group-answer', groupId, accept: true });
+    expect(a.last('group-joined')).toMatchObject({
+      member: { profile: { connectedCountry: 'FR' } },
+    });
+    expect(b.last('group')).toMatchObject({
+      members: expect.arrayContaining([
+        expect.objectContaining({ profile: expect.objectContaining({ connectedCountry: 'ES' }) }),
+      ]),
+    });
+  });
+
+  it('is never written, logged or reported anywhere', async () => {
+    const f = abroad();
+    const logged: string[] = [];
+    for (const level of ['log', 'warn', 'error', 'debug', 'verbose', 'fatal'] as const) {
+      vi.spyOn(Logger.prototype, level).mockImplementation((...args: unknown[]) => {
+        logged.push(JSON.stringify(args));
+      });
+    }
+    const { a, b } = await f.pair(A, B);
+    await a.send({ type: 'chat', text: 'hello' });
+    await a.send({ type: 'report', reason: 'HARASSMENT' });
+    await b.send({ type: 'block' });
+    const writes = [
+      f.service.report.mock.calls,
+      f.service.block.mock.calls,
+      f.service.like.mock.calls,
+      f.statistics.logCall.mock.calls,
+      f.statistics.countCall.mock.calls,
+      f.statistics.markActive.mock.calls,
+      logged,
+    ];
+    expect(f.service.report).toHaveBeenCalled();
+    expect(JSON.stringify(writes)).not.toMatch(/\b(ES|FR|DE)\b|10\.0\.0\./);
+    vi.restoreAllMocks();
   });
 });
