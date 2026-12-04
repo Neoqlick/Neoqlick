@@ -9,8 +9,12 @@ import type {
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { lockPair } from '../adult/pair-lock.js';
 import { blockedBetween } from './cruising.repository.js';
+import { isBlockedImage } from '../swipe/swipe-image.js';
 import { isSuspended } from './cruising.rules.js';
 import { ADMIN_LIST_LIMIT } from './cruising.schemas.js';
+
+/** Thrown inside the replacement's transaction to roll it back. */
+class ReplaceConflict extends Error {}
 
 /** Items that hold a place against the limits (a FAILED one doesn't). */
 const ACTIVE: CruisingMediaStatus[] = ['PROCESSING', 'LIVE', 'HIDDEN'];
@@ -72,6 +76,68 @@ export class CruisingMediaRepository {
 
   createMedia(data: Prisma.CruisingMediaUncheckedCreateInput): Promise<CruisingMedia> {
     return this.prisma.cruisingMedia.create({ data });
+  }
+
+  /**
+   * A replacement of a photo that carries the old mark, in one transaction: the member's profile
+   * row is locked `FOR UPDATE` (so two replaces of one member queue), then the old media row, which
+   * is read again. 'gone' when it is not the member's, 'changed' when it is not a LIVE photo with
+   * the old mark any more, 'blocked' when the new image's hash is a blocked one. Otherwise the new
+   * row takes its album, position and cover, and the old row is deleted with a conditional delete
+   * that must remove exactly one row, or everything is rolled back. Returns the old files, to
+   * remove after the commit. Nothing is written when it refuses.
+   */
+  replaceMedia(
+    oldId: string,
+    ownerId: string,
+    data: Prisma.CruisingMediaUncheckedCreateInput,
+  ): Promise<
+    | {
+        kind: 'done';
+        item: CruisingMedia;
+        removed: { storageKey: string | null; posterKey: string | null };
+      }
+    | { kind: 'gone' }
+    | { kind: 'changed' }
+    | { kind: 'blocked' }
+  > {
+    return this.prisma
+      .$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM cruising_profiles WHERE user_id = ${ownerId}::uuid FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM cruising_media WHERE id = ${oldId}::uuid AND owner_id = ${ownerId}::uuid FOR UPDATE`;
+        const old = await tx.cruisingMedia.findFirst({ where: { id: oldId, ownerId } });
+        if (!old) return { kind: 'gone' as const };
+        if (old.status !== 'LIVE' || old.kind !== 'PHOTO' || !old.watermarked) {
+          return { kind: 'changed' as const };
+        }
+        if (data.hash) {
+          const blocked = await tx.cruisingBlockedHash.findMany({ select: { hash: true } });
+          if (
+            isBlockedImage(
+              data.hash,
+              blocked.map((row) => row.hash),
+            )
+          ) {
+            return { kind: 'blocked' as const };
+          }
+        }
+        const item = await tx.cruisingMedia.create({
+          data: { ...data, album: old.album, position: old.position, cover: old.cover },
+        });
+        const { count } = await tx.cruisingMedia.deleteMany({
+          where: { id: oldId, ownerId, status: 'LIVE', watermarked: true },
+        });
+        if (count !== 1) throw new ReplaceConflict();
+        return {
+          kind: 'done' as const,
+          item,
+          removed: { storageKey: old.storageKey, posterKey: old.posterKey },
+        };
+      })
+      .catch((error: unknown) => {
+        if (error instanceof ReplaceConflict) return { kind: 'changed' as const };
+        throw error;
+      });
   }
 
   findMedia(id: string) {

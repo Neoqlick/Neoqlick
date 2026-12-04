@@ -322,8 +322,3 @@ export function normalizeMediaRef(value: string | null | undefined): string | nu
   const ref = (value ?? '').trim().replace(/^#/, '').replace(/\s+/g, '').toUpperCase();
   return REF.test(ref) ? ref : null;
 }
-
-/** The watermark of Cruising's photos and posters. */
-export function cruisingWatermark(nickname: string | null | undefined): string {
-  return `${nickname ? `@${nickname} · ` : ''}cruising.neoqlick.com`;
-}

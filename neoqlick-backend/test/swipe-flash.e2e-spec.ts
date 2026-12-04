@@ -298,7 +298,7 @@ describe('Flash: publishing (e2e)', () => {
   });
 
   describe('publishing', () => {
-    it('stores a WebP with no metadata, cropped to 9:16 at most 1080x1920, with the watermark, and answers MyFlash', async () => {
+    it('stores a WebP with no metadata, cropped to 9:16 at most 1080x1920, with no watermark, and answers MyFlash', async () => {
       const ana = await member();
       const before = await flashFiles();
       const res = await publish(ana, { file: await jpeg(5, 64, 3200, 2400) });
@@ -317,7 +317,7 @@ describe('Flash: publishing (e2e)', () => {
         status: 'LIVE',
         viewMode: 'WINDOW',
         audience: 'DECK',
-        watermarked: true,
+        watermarked: false,
         viewCount: 0,
         reviewedAt: null,
       });
@@ -339,7 +339,7 @@ describe('Flash: publishing (e2e)', () => {
       expect(process.platform === 'win32' ? 0o600 : mode).toBe(0o600);
     });
 
-    it('burns the watermark into the bottom right corner and nowhere else', async () => {
+    it('burns nothing in: the stored pixels equal the processed image', async () => {
       const ana = await member();
       const flat = await sharp({
         create: { width: 800, height: 800, channels: 3, background: { r: 90, g: 90, b: 90 } },
@@ -349,31 +349,9 @@ describe('Flash: publishing (e2e)', () => {
       const res = await publish(ana, { file: flat });
       expect(res.status).toBe(201);
       const [row] = await rowsOf(ana);
-      const stored = await sharp((await storage.readAll(row!.storageKey!))!)
-        .raw()
-        .toBuffer({ resolveWithObject: true });
-      const plain = await sharp(
-        ((await processPhoto(flat, undefined, FLASH_SHAPE)) as ProcessedPhoto).data,
-      )
-        .raw()
-        .toBuffer({ resolveWithObject: true });
-      const { width, channels } = stored.info;
-      const region = (x0: number, y0: number, x1: number, y1: number) => {
-        let sum = 0;
-        let count = 0;
-        for (let y = y0; y < y1; y += 1) {
-          for (let x = x0; x < x1; x += 1) {
-            sum += Math.abs(
-              (stored.data[(y * width + x) * channels] ?? 0) -
-                (plain.data[(y * width + x) * channels] ?? 0),
-            );
-            count += 1;
-          }
-        }
-        return sum / count;
-      };
-      expect(region(0, 0, 225, 400)).toBeLessThan(1);
-      expect(region(225, 770, 450, 800)).toBeGreaterThan(5);
+      const stored = (await storage.readAll(row!.storageKey!))!;
+      const plain = ((await processPhoto(flat, undefined, FLASH_SHAPE)) as ProcessedPhoto).data;
+      expect(stored.equals(plain)).toBe(true);
     });
 
     it('takes ONCE and MATCHES as chosen', async () => {
