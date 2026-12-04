@@ -263,7 +263,8 @@ jobs:
           test "${total:-0}" -ge 70
           grep -q 'Total lost packets 0 ' alloc-a.log
           grep -q 'Total lost packets 0 ' alloc-b.log
-          if docker logs coturn 2>&1 | grep -E 'Quota Reached|486'; then
+          # The refusal itself, not any "486": a bare number also matches timestamps (".486+0000") and ports.
+          if docker logs coturn 2>&1 | grep -E 'Quota Reached|error 486|486 Allocation'; then
             echo "::error::coturn logged a quota refusal"
             exit 1
           fi
@@ -271,3 +272,170 @@ jobs:
       - name: Stop coturn
         if: always()
         run: docker rm -f coturn || true
+
+  # Swipe Live's SFU (architecture 6.2.1.17), started from docker-compose.prod.yml itself (its user,
+  # secret file, health check and ports), with the configuration deploy.sh renders, and driven by a real
+  # WebRTC publisher and subscriber. Light: two containers and one short load test.
+  livekit:
+    name: LiveKit starts, answers and carries WebRTC; rtc.neoqlick.com site
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Scripts are valid shell
+        run: |
+          for f in deploy/livekit/*.sh deploy/rtc-site.sh deploy/tests/rtc-site-in-container.sh; do sh -n "$f"; done
+          shellcheck --severity=warning deploy/livekit/render.sh deploy/rtc-site.sh \
+            deploy/tests/rtc-site-in-container.sh
+
+      - name: rtc-site.sh in a throwaway container (site, proxy paths, no token in any log, hook, roll-back)
+        run: |
+          # Real Nginx and openssl; certbot is a small fake that records its arguments. The test fails
+          # if the site isn't port 80 only before the certificate, a foreign or symlinked site or
+          # webroot is touched, a failed nginx -t isn't rolled back, anything but /rtc, /rtc/validate and
+          # /rtc/v1 is proxied, the WebSocket headers or the query don't reach the upstream, an access
+          # log is written or the token reaches any log, the hook runs for another certificate or
+          # reloads a broken configuration.
+          docker run --rm -v "$PWD/deploy:/deploy:ro" ubuntu:24.04 sh /deploy/tests/rtc-site-in-container.sh
+
+      - name: The rendered configuration is valid and holds no secret
+        run: |
+          ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)"
+          key="NQ$(openssl rand -hex 8)"
+          secret="$(openssl rand -hex 32)"
+          turn_secret="$(openssl rand -hex 32)"
+          cp deploy/.env.example "$RUNNER_TEMP/lk.env"
+          grep -o '[$]{[A-Z_0-9]*:?' docker-compose.prod.yml | sed 's/^[$]{//; s/:?$//' | sort -u |
+            while read -r v; do
+              printf '%s=ci-dummy-0123456789abcdef0123456789abcdef0123456789abcdef\n' "$v" >> "$RUNNER_TEMP/lk.env"
+            done
+          printf 'SITES_SERVER_IP=%s\nLIVEKIT_API_KEY=%s\nLIVEKIT_API_SECRET=%s\nTURN_SECRET=%s\n' \
+            "$ip" "$key" "$secret" "$turn_secret" >> "$RUNNER_TEMP/lk.env"
+          # The very script deploy.sh runs.
+          ENV_FILE="$RUNNER_TEMP/lk.env" sh deploy/livekit/render.sh > "$RUNNER_TEMP/livekit.yaml"
+          cat "$RUNNER_TEMP/livekit.yaml"
+          grep -q "node_ip: $ip" "$RUNNER_TEMP/livekit.yaml"
+          grep -q "api_key: $key" "$RUNNER_TEMP/livekit.yaml"
+          for s in "$secret" "$turn_secret"; do
+            if grep -q "$s" "$RUNNER_TEMP/livekit.yaml"; then
+              echo "::error::a secret is in the rendered configuration"
+              exit 1
+            fi
+          done
+          grep -q 'secret_file: /run/secrets/turn_secret' "$RUNNER_TEMP/livekit.yaml"
+          # A bad value must stop the release instead of reaching the container.
+          if ENV_FILE="$RUNNER_TEMP/lk.env" SITES_SERVER_IP='1.2.3' sh deploy/livekit/render.sh > /dev/null 2>&1; then
+            echo "::error::render.sh accepted a bad address"
+            exit 1
+          fi
+          if ENV_FILE="$RUNNER_TEMP/lk.env" LIVEKIT_API_KEY='bad key' sh deploy/livekit/render.sh > /dev/null 2>&1; then
+            echo "::error::render.sh accepted a bad key"
+            exit 1
+          fi
+          echo "LK_KEY=$key" >> "$GITHUB_ENV"
+          echo "LK_SECRET=$secret" >> "$GITHUB_ENV"
+
+      - name: Start livekit and livekit-redis from the production Compose file
+        run: |
+          # The strict YAML parser of LiveKit (an unknown field is an error) and its checks of the TURN
+          # secret file (not readable by others) and of the key length are part of this start.
+          LIVEKIT_CONFIG="$(ENV_FILE="$RUNNER_TEMP/lk.env" sh deploy/livekit/render.sh)"
+          export LIVEKIT_CONFIG
+          compose="docker compose --env-file $RUNNER_TEMP/lk.env -f docker-compose.prod.yml"
+          $compose up -d --no-build livekit livekit-redis
+          for _ in $(seq 1 30); do
+            s="$($compose ps --format '{{.Service}} {{.Health}}' livekit livekit-redis | sort | tr '\n' ' ')"
+            echo "$s"
+            [ "$s" = "livekit healthy livekit-redis healthy " ] && break
+            sleep 2
+          done
+          test "$s" = "livekit healthy livekit-redis healthy "
+          $compose logs livekit | tail -20
+          if $compose logs livekit | grep -E 'ERROR|could not parse'; then
+            echo "::error::LiveKit logged an error at start"
+            exit 1
+          fi
+
+      - name: LiveKit answers (health, metrics, signalling needs a token) and listens only where it should
+        run: |
+          ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)"
+          test "$(curl -fsS --max-time 5 http://127.0.0.1:7885/)" = OK
+          curl -fsS --max-time 5 http://127.0.0.1:7889/metrics | grep -q '^# HELP'
+          # No token: LiveKit refuses (what the rtc.neoqlick.com site would proxy to).
+          test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:7885/rtc/validate)" = 401
+          # The media ports are on the server's address only, Redis on none; the signalling and
+          # metrics ports are on loopback only.
+          ss -lun | grep -E "$ip:7896\b"
+          ss -ltn | grep -E "$ip:7895\b"
+          ss -ltn | grep -E '127\.0\.0\.1:7885\b'
+          ss -ltn | grep -E '127\.0\.0\.1:7889\b'
+          if ss -ltn | grep -E '\b6379\b'; then
+            echo "::error::Redis is published"
+            exit 1
+          fi
+          if ss -ltn | grep -E '0\.0\.0\.0:(7885|7889|7895)\b'; then
+            echo "::error::a LiveKit port is published on every address"
+            exit 1
+          fi
+          # The container: unprivileged, no capability, the TURN secret a file only its owner reads.
+          c="$(docker ps -q --filter label=com.docker.compose.service=livekit)"
+          # Every assertion prints what it got before it compares, so a failure names itself.
+          expect() { # expect "what" "wanted" "got"
+            echo "$1: got '$3', want '$2'"
+            if [ "$2" != "$3" ]; then
+              echo "::error::$1: got '$3', want '$2'"
+              exit 1
+            fi
+          }
+          echo "container: '$c'"
+          docker inspect -f '{{.Name}} {{.State.Status}}' "$c"
+          docker exec "$c" ls -ln /run/secrets/ 2>&1 || true
+          expect "uid of the process" 65534 "$(docker exec "$c" id -u 2>&1)"
+          expect "turn secret mode and owner" "-r-------- 65534" "$(docker exec "$c" ls -ln /run/secrets/turn_secret 2>&1 | awk '{ print $1 " " $3 }')"
+          expect "capabilities dropped" "[ALL]" "$(docker inspect -f '{{.HostConfig.CapDrop}}' "$c")"
+          # LiveKit sits on two small networks only (the API's and Redis's), not on the stack's default
+          # one; and it has a memory limit.
+          expect "networks" "neoqlick-prod_live neoqlick-prod_sfu " "$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$c" | tr ' ' '\n' | sed '/^$/d' | sort | tr '\n' ' ')"
+          expect "memory limit" 2147483648 "$(docker inspect -f '{{.HostConfig.Memory}}' "$c")"
+
+      - name: Redis refuses everybody without its password, the host included
+        run: |
+          r="$(docker ps -q --filter label=com.docker.compose.service=livekit-redis)"
+          rip="$(docker inspect -f '{{(index .NetworkSettings.Networks "neoqlick-prod_sfu").IPAddress}}' "$r")"
+          echo "Redis is at $rip on the internal network"
+          img="$(sed -n 's/^    image: \(redis:.*\)$/\1/p' docker-compose.prod.yml)"
+          # From the host's network namespace (what any other process of the server has): the bridge
+          # gives the host an address on it, so the connection may open, but it must never answer PONG.
+          out="$(timeout 20 docker run --rm --network host "$img" redis-cli -h "$rip" --no-auth-warning ping 2>&1 || true)"
+          echo "from the host, no password: $out"
+          if echo "$out" | grep -q PONG; then
+            echo "::error::Redis answered the host without a password"
+            exit 1
+          fi
+          # From a container on the same network: NOAUTH without the password, PONG with it.
+          out="$(docker run --rm --network neoqlick-prod_sfu "$img" redis-cli -h livekit-redis ping 2>&1 || true)"
+          echo "$out" | grep -q NOAUTH
+          docker run --rm --network neoqlick-prod_sfu -e REDISCLI_AUTH="$(sed -n 's/^LIVEKIT_REDIS_PASSWORD=//p' "$RUNNER_TEMP/lk.env" | tail -n 1)" \
+            "$img" redis-cli -h livekit-redis ping | grep -q PONG
+
+      - name: A real WebRTC publisher and subscriber (rooms are never auto-created)
+        run: |
+          cli="livekit/livekit-cli:v2.20.2"
+          lk() { docker run --rm --network host "$cli" "$@" --url http://127.0.0.1:7885 --api-key "$LK_KEY" --api-secret "$LK_SECRET"; }
+          # auto_create is false: a join to a room that was not created fails.
+          lk load-test --room nosuch --video-publishers 1 --duration 5s 2>&1 | tee nosuch.log
+          grep -q 'could not connect' nosuch.log
+          lk room create --yes nq-ci-room > /dev/null
+          lk load-test --room nq-ci-room --video-publishers 1 --subscribers 1 --duration 12s 2>&1 | tee load.log
+          grep -q 'subscribed to track' load.log
+          # The subscriber received video through the SFU: a Total row with 1/1 tracks and no error.
+          grep -E 'Total +│ 1/1 ' load.log
+          if grep -E 'could not connect' load.log; then
+            echo "::error::a load-test participant could not connect"
+            exit 1
+          fi
+
+      - name: Stop LiveKit
+        if: always()
+        run: LIVEKIT_CONFIG=unused docker compose --env-file "$RUNNER_TEMP/lk.env" -f docker-compose.prod.yml down -v || true

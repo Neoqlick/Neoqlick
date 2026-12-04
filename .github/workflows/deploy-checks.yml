@@ -42,6 +42,8 @@ jobs:
             while read -r v; do
               printf '%s=ci-dummy-0123456789abcdef0123456789abcdef0123456789abcdef\n' "$v" >> "$RUNNER_TEMP/ci.env"
             done
+          # The SFU's ports are published on the server's address, so Compose validates it (the dummy above isn't one).
+          echo SITES_SERVER_IP=203.0.113.10 >> "$RUNNER_TEMP/ci.env"
           grep -c '^TURN_USER_KEY=' "$RUNNER_TEMP/ci.env"
           docker compose --env-file "$RUNNER_TEMP/ci.env" -f docker-compose.prod.yml config -q
           docker compose -f docker-compose.yml config -q
@@ -52,11 +54,20 @@ jobs:
             exit 1
           fi
           grep -q TURN_USER_KEY "$RUNNER_TEMP/missing.log"
+          # ... and without the SFU's key pair or its rendered configuration.
+          for v in LIVEKIT_API_KEY LIVEKIT_API_SECRET LIVEKIT_REDIS_PASSWORD LIVEKIT_CONFIG; do
+            grep -v "^$v=" "$RUNNER_TEMP/ci.env" > "$RUNNER_TEMP/missing.env"
+            if docker compose --env-file "$RUNNER_TEMP/missing.env" -f docker-compose.prod.yml config -q 2> "$RUNNER_TEMP/missing.log"; then
+              echo "::error::Compose accepted a missing $v"
+              exit 1
+            fi
+            grep -q "$v" "$RUNNER_TEMP/missing.log"
+          done
 
       - name: Shellcheck the deploy scripts
         run: |
           docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 \
-            -x --severity=warning deploy/*.sh deploy/backup/backup.sh .github/scripts/*.sh
+            -x --severity=warning deploy/*.sh deploy/livekit/*.sh deploy/backup/backup.sh .github/scripts/*.sh
 
       - name: Nginx sites pass nginx -t
         run: ./deploy/check-nginx.sh
