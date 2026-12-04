@@ -60,18 +60,179 @@ type FlashViewerProps = {
   backHref: string;
   /** Base path for the single-use Flash image route (`/{locale}/flash-file` or `/{locale}/swipe/flash-file`). */
   fileBaseHref?: string;
+  /** Base path for the author's own Flash image route (`/{locale}/flash-file/own` on the Swipe host). */
+  ownFileBaseHref?: string;
   /** Direct chat link for a match (`/{locale}/matches/{id}` or `/{locale}/swipe/matches/{id}`). */
   chatHref?: string | null;
 };
 
 /**
- * The dedicated Flash viewer page:
+ * Measures the room under what sits above the photo (the site header, the viewer's own) and
+ * returns the height the frame may have, on every resize and when the toolbar of a phone comes
+ * and goes. `active` is whatever is showing (null: nothing to fit).
+ */
+function useFrameFit(
+  frameRef: React.RefObject<HTMLDivElement | null>,
+  active: string | null,
+  imageError: boolean,
+): number | null {
+  const [fit, setFit] = useState<number | null>(null);
+  useEffect(() => {
+    if (!active) return undefined;
+    function measure() {
+      const top = frameRef.current?.parentElement?.getBoundingClientRect().top;
+      if (top === undefined) return;
+      // A bar fixed to the bottom of the screen (Swipe's tab bar on a phone) covers what is under it.
+      let bottom = window.innerHeight;
+      for (const nav of document.querySelectorAll('nav')) {
+        if (getComputedStyle(nav).position !== 'fixed') continue;
+        const bar = nav.getBoundingClientRect();
+        if (bar.top > window.innerHeight / 2) bottom = Math.min(bottom, bar.top);
+      }
+      const room = bottom - (top + window.scrollY) - FRAME_BOTTOM_GAP;
+      setFit(Math.max(FRAME_MIN_HEIGHT, Math.floor(room)));
+    }
+    measure();
+    window.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+    // A header that changes height with no resize of the window (a font that loads) measures again.
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(measure);
+      for (const header of document.querySelectorAll('header')) observer.observe(header);
+      const own = frameRef.current?.closest('section')?.firstElementChild;
+      if (own) observer.observe(own);
+    }
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+      observer?.disconnect();
+    };
+  }, [frameRef, active, imageError]);
+  return fit;
+}
+
+/**
+ * The dedicated Flash viewer page. The author of the Flash gets the author mode (their own file,
+ * nothing recorded, no warning, no reactions); anyone else gets the viewer flow:
  * - Opens only after an explicit POST press (`openFlashAction`), working with or without JS.
  * - Drops the image on `pagehide` and resets to closed on back-forward cache (`pageshow.persisted`).
  * - Escape key and Close button return to Home; focus starts on Open.
  * - Never embeds ads or prefetched links.
  */
-export function FlashViewer({
+export function FlashViewer(props: FlashViewerProps) {
+  if (props.flash?.mine) {
+    return (
+      <AuthorFlash
+        flashId={props.flash.id}
+        backHref={props.backHref}
+        fileBaseHref={props.ownFileBaseHref ?? `/${props.locale}/swipe/flash-file/own`}
+      />
+    );
+  }
+  return <ViewerFlow {...props} />;
+}
+
+/**
+ * The author looking at their own live Flash as the others see it. The image comes straight from
+ * the own-file route: no `openFlashAction`, so nothing is recorded, no list entry, no ONCE spent.
+ */
+function AuthorFlash({
+  flashId,
+  backHref,
+  fileBaseHref,
+}: {
+  flashId: string;
+  backHref: string;
+  fileBaseHref: string;
+}) {
+  const t = useTranslations('Swipe.flash.viewer');
+  const [imageError, setImageError] = useState(false);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const fit = useFrameFit(frameRef, flashId, imageError);
+  const [dropped, setDropped] = useState(false);
+
+  // As in the viewer: Escape leaves, and the image is dropped when the page is hidden or restored.
+  useEffect(() => {
+    function onPageHide() {
+      setDropped(true);
+    }
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) {
+        setDropped(true);
+        window.location.reload();
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
+      window.location.assign(backHref);
+    }
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [backHref]);
+
+  return (
+    <section className={styles.viewerShell} aria-labelledby="flash-viewer-heading">
+      <div className={styles.viewerHeader}>
+        <a href={backHref} className={styles.backLink}>
+          ← {t('back')}
+        </a>
+        <h1 id="flash-viewer-heading" className={styles.viewerAuthor}>
+          <span className={styles.viewerAuthorName}>{t('ownTitle')}</span>
+        </h1>
+        <a href={backHref} className={styles.closeLink} aria-label={t('close')}>
+          ✕
+        </a>
+      </div>
+      <div className={styles.viewerShowing}>
+        <div className={styles.viewerStageCol}>
+          {imageError ? (
+            <div className={styles.viewerCard}>
+              <p className={styles.errorText} role="alert">
+                {t('ownImageError')}
+              </p>
+              <a href={backHref} className={styles.primaryLink}>
+                {t('backHome')}
+              </a>
+            </div>
+          ) : (
+            <>
+              <div
+                ref={frameRef}
+                className={styles.viewerFrame}
+                style={{
+                  ...photoFrame(9, 16, 'var(--flash-photo-max, 68dvh)'),
+                  ...(fit ? ({ '--flash-photo-max': `${fit}px` } as CSSProperties) : {}),
+                }}
+              >
+                {dropped ? null : (
+                  // The author's own Flash through our strict no-store BFF route
+                  // oxlint-disable-next-line nextjs/no-img-element
+                  <img
+                    src={`${fileBaseHref}/${encodeURIComponent(flashId)}`}
+                    alt={t('ownImageAlt')}
+                    className={styles.viewerImage}
+                    draggable={false}
+                    onError={() => setImageError(true)}
+                  />
+                )}
+              </div>
+              <p className={styles.viewerText}>{t('ownCaption')}</p>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ViewerFlow({
   locale,
   flash,
   matchId,
@@ -102,48 +263,13 @@ export function FlashViewer({
   const [pending, startTransition] = useTransition();
   const openButtonRef = useRef<HTMLButtonElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
-  // The height left under the headers, so a Flash fits the screen with no scrolling.
-  const [fit, setFit] = useState<number | null>(null);
 
   const showing = openState.status === 'showing' && !dropped ? openState.opened : null;
   const activeReaction =
     showing && reactionInitializedFor === showing.token ? reaction : (showing?.myReaction ?? null);
 
-  // Measures the room under what sits above the photo (the site header, the viewer's own) and
-  // keeps the frame inside it, on every resize and when the toolbar of a phone comes and goes.
-  const shownToken = showing?.token;
-  useEffect(() => {
-    if (!shownToken) return undefined;
-    function measure() {
-      const top = frameRef.current?.parentElement?.getBoundingClientRect().top;
-      if (top === undefined) return;
-      // A bar fixed to the bottom of the screen (Swipe's tab bar on a phone) covers what is under it.
-      let bottom = window.innerHeight;
-      for (const nav of document.querySelectorAll('nav')) {
-        if (getComputedStyle(nav).position !== 'fixed') continue;
-        const bar = nav.getBoundingClientRect();
-        if (bar.top > window.innerHeight / 2) bottom = Math.min(bottom, bar.top);
-      }
-      const room = bottom - (top + window.scrollY) - FRAME_BOTTOM_GAP;
-      setFit(Math.max(FRAME_MIN_HEIGHT, Math.floor(room)));
-    }
-    measure();
-    window.addEventListener('resize', measure);
-    window.visualViewport?.addEventListener('resize', measure);
-    // A header that changes height with no resize of the window (a font that loads) measures again.
-    let observer: ResizeObserver | undefined;
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(measure);
-      for (const header of document.querySelectorAll('header')) observer.observe(header);
-      const own = frameRef.current?.closest('section')?.firstElementChild;
-      if (own) observer.observe(own);
-    }
-    return () => {
-      window.removeEventListener('resize', measure);
-      window.visualViewport?.removeEventListener('resize', measure);
-      observer?.disconnect();
-    };
-  }, [shownToken, imageError]);
+  // The height left under the headers, so a Flash fits the screen with no scrolling.
+  const fit = useFrameFit(frameRef, showing?.token ?? null, imageError);
 
   useEffect(() => {
     if (openState.status === 'closed') {
@@ -283,7 +409,7 @@ export function FlashViewer({
     );
   }
 
-  const hasSidebar = Boolean(showing && !flash.mine);
+  const hasSidebar = Boolean(showing);
 
   return (
     <section
@@ -309,9 +435,7 @@ export function FlashViewer({
           <span className={styles.viewerAvatarRing} aria-hidden="true">
             <span className={styles.viewerAvatar}>{authorInitial}</span>
           </span>
-          <p className={styles.viewerText}>
-            {flash.mine ? t('ownNote') : t('listedNotice', { nickname: authorName })}
-          </p>
+          <p className={styles.viewerText}>{t('listedNotice', { nickname: authorName })}</p>
           {flash.once ? (
             <p className={styles.warningNote} role="note">
               {t('onceWarning')}
@@ -369,153 +493,138 @@ export function FlashViewer({
             )}
           </div>
 
-          {!flash.mine ? (
-            <div className={styles.viewerSide}>
-              <div className={styles.reactionsBlock}>
-                <p className={styles.reactionsNote}>{t('reactionNotice')}</p>
-                <fieldset className={styles.reactionsRow}>
-                  <legend className="visually-hidden">{t('reactionsLabel')}</legend>
-                  {REACTION_KINDS.map((kind) => {
-                    const pressed = activeReaction === kind;
-                    return (
-                      <button
-                        key={kind}
-                        type="button"
-                        className={`${styles.reactionBtn} ${pressed ? styles.reactionActive : ''}`}
-                        aria-pressed={pressed}
-                        aria-label={tr(kind)}
-                        disabled={pending}
-                        onClick={() => handleReact(kind)}
-                      >
-                        <span className={styles.reactionEmoji} aria-hidden="true">
-                          {REACTION_EMOJI[kind]}
-                        </span>
-                        <span className={styles.reactionName}>{tr(kind)}</span>
-                      </button>
-                    );
-                  })}
-                </fieldset>
-              </div>
-
-              {matchId ? (
-                <form className={styles.replyForm} onSubmit={handleReply}>
-                  <label htmlFor="flash-reply-input" className={styles.label}>
-                    {t('replyLabel', { nickname: authorName })}
-                  </label>
-                  <div className={styles.replyRow}>
-                    <input
-                      id="flash-reply-input"
-                      type="text"
-                      value={replyText}
-                      onChange={(event) => setReplyText(event.target.value)}
-                      maxLength={1000}
-                      placeholder={t('replyPlaceholder')}
-                      autoComplete="off"
-                      className={styles.replyInput}
-                      disabled={pending}
-                    />
+          <div className={styles.viewerSide}>
+            <div className={styles.reactionsBlock}>
+              <p className={styles.reactionsNote}>{t('reactionNotice')}</p>
+              <fieldset className={styles.reactionsRow}>
+                <legend className="visually-hidden">{t('reactionsLabel')}</legend>
+                {REACTION_KINDS.map((kind) => {
+                  const pressed = activeReaction === kind;
+                  return (
                     <button
-                      type="submit"
-                      className={styles.primaryButton}
-                      disabled={pending || !replyText.trim()}
-                    >
-                      {t('replySend')}
-                    </button>
-                  </div>
-                  {replySent && chatHref ? (
-                    <p className={styles.hint}>
-                      <a href={chatHref} className={styles.chatLink}>
-                        {t('openChat')}
-                      </a>
-                    </p>
-                  ) : null}
-                </form>
-              ) : null}
-
-              {feedback ? (
-                <output className={styles.feedback} aria-live="polite">
-                  {feedback}
-                </output>
-              ) : null}
-              {error ? (
-                <p className={styles.errorText} role="alert">
-                  {error}
-                </p>
-              ) : null}
-
-              <div className={styles.viewerActions}>
-                <button
-                  type="button"
-                  className={styles.ghostButton}
-                  onClick={() => setPanel(panel === 'report' ? 'none' : 'report')}
-                >
-                  {t('report')}
-                </button>
-                <button
-                  type="button"
-                  className={styles.ghostButton}
-                  onClick={() => setPanel(panel === 'block' ? 'none' : 'block')}
-                >
-                  {t('block')}
-                </button>
-              </div>
-
-              {panel === 'report' ? (
-                <div className={styles.panelBox}>
-                  <label className={styles.checkRow}>
-                    <input
-                      type="checkbox"
-                      checked={alsoBlock}
-                      onChange={(event) => setAlsoBlock(event.target.checked)}
-                    />
-                    <span>{t('alsoBlock', { nickname: authorName })}</span>
-                  </label>
-                  <ReportForm
-                    reasons={[...REPORT_REASONS]}
-                    onSend={handleReport}
-                    onCancel={() => setPanel('none')}
-                  />
-                </div>
-              ) : null}
-
-              {panel === 'block' ? (
-                <div className={styles.panelBox}>
-                  <p className={styles.viewerText}>{t('blockConfirm', { nickname: authorName })}</p>
-                  <div className={styles.viewerActions}>
-                    <button
+                      key={kind}
                       type="button"
-                      className={styles.dangerButton}
+                      className={`${styles.reactionBtn} ${pressed ? styles.reactionActive : ''}`}
+                      aria-pressed={pressed}
+                      aria-label={tr(kind)}
                       disabled={pending}
-                      onClick={handleBlock}
+                      onClick={() => handleReact(kind)}
                     >
-                      {t('blockYes')}
+                      <span className={styles.reactionEmoji} aria-hidden="true">
+                        {REACTION_EMOJI[kind]}
+                      </span>
+                      <span className={styles.reactionName}>{tr(kind)}</span>
                     </button>
-                    <button
-                      type="button"
-                      className={styles.ghostButton}
-                      disabled={pending}
-                      onClick={() => setPanel('none')}
-                    >
-                      {t('cancel')}
-                    </button>
-                  </div>
-                </div>
-              ) : null}
+                  );
+                })}
+              </fieldset>
             </div>
-          ) : (
-            <>
-              {feedback ? (
-                <output className={styles.feedback} aria-live="polite">
-                  {feedback}
-                </output>
-              ) : null}
-              {error ? (
-                <p className={styles.errorText} role="alert">
-                  {error}
-                </p>
-              ) : null}
-            </>
-          )}
+
+            {matchId ? (
+              <form className={styles.replyForm} onSubmit={handleReply}>
+                <label htmlFor="flash-reply-input" className={styles.label}>
+                  {t('replyLabel', { nickname: authorName })}
+                </label>
+                <div className={styles.replyRow}>
+                  <input
+                    id="flash-reply-input"
+                    type="text"
+                    value={replyText}
+                    onChange={(event) => setReplyText(event.target.value)}
+                    maxLength={1000}
+                    placeholder={t('replyPlaceholder')}
+                    autoComplete="off"
+                    className={styles.replyInput}
+                    disabled={pending}
+                  />
+                  <button
+                    type="submit"
+                    className={styles.primaryButton}
+                    disabled={pending || !replyText.trim()}
+                  >
+                    {t('replySend')}
+                  </button>
+                </div>
+                {replySent && chatHref ? (
+                  <p className={styles.hint}>
+                    <a href={chatHref} className={styles.chatLink}>
+                      {t('openChat')}
+                    </a>
+                  </p>
+                ) : null}
+              </form>
+            ) : null}
+
+            {feedback ? (
+              <output className={styles.feedback} aria-live="polite">
+                {feedback}
+              </output>
+            ) : null}
+            {error ? (
+              <p className={styles.errorText} role="alert">
+                {error}
+              </p>
+            ) : null}
+
+            <div className={styles.viewerActions}>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={() => setPanel(panel === 'report' ? 'none' : 'report')}
+              >
+                {t('report')}
+              </button>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={() => setPanel(panel === 'block' ? 'none' : 'block')}
+              >
+                {t('block')}
+              </button>
+            </div>
+
+            {panel === 'report' ? (
+              <div className={styles.panelBox}>
+                <label className={styles.checkRow}>
+                  <input
+                    type="checkbox"
+                    checked={alsoBlock}
+                    onChange={(event) => setAlsoBlock(event.target.checked)}
+                  />
+                  <span>{t('alsoBlock', { nickname: authorName })}</span>
+                </label>
+                <ReportForm
+                  reasons={[...REPORT_REASONS]}
+                  onSend={handleReport}
+                  onCancel={() => setPanel('none')}
+                />
+              </div>
+            ) : null}
+
+            {panel === 'block' ? (
+              <div className={styles.panelBox}>
+                <p className={styles.viewerText}>{t('blockConfirm', { nickname: authorName })}</p>
+                <div className={styles.viewerActions}>
+                  <button
+                    type="button"
+                    className={styles.dangerButton}
+                    disabled={pending}
+                    onClick={handleBlock}
+                  >
+                    {t('blockYes')}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.ghostButton}
+                    disabled={pending}
+                    onClick={() => setPanel('none')}
+                  >
+                    {t('cancel')}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
       )}
     </section>

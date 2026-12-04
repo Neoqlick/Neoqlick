@@ -350,6 +350,10 @@
   font-size: var(--text-sm);
 }
 
+.viewOwn {
+  margin: 0;
+}
+
 .viewers {
   display: grid;
   gap: var(--space-2);

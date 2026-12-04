@@ -51,6 +51,77 @@ describe('FlashViewer', () => {
     expect(link).not.toBeNull();
   });
 
+  describe('author mode (mine: true)', () => {
+    const ID = '11111111-1111-4111-8111-111111111111';
+    const render = async (once: boolean) => {
+      await act(async () => {
+        root.render(
+          <FlashViewer
+            locale="en"
+            flash={{
+              id: ID,
+              nickname: null,
+              verified: false,
+              once,
+              seen: false,
+              fromMatch: false,
+              mine: true,
+            }}
+            matchId={null}
+            backHref="/en/deck"
+            ownFileBaseHref="/en/flash-file/own"
+          />,
+        );
+      });
+    };
+
+    it('shows the own file in the 9:16 frame at once, never calling the view action', async () => {
+      await render(true);
+      const img = container.querySelector<HTMLImageElement>('img')!;
+      expect(img.getAttribute('src')).toBe(`/en/flash-file/own/${ID}`);
+      expect(img.parentElement!.style.aspectRatio.replaceAll(' ', '')).toBe('9/16');
+      expect(container.textContent).toContain('Swipe.flash.viewer.ownCaption');
+      expect(container.querySelector('button[type="submit"]')).toBeNull();
+      expect(openFlashMock).not.toHaveBeenCalled();
+    });
+
+    it('shows no warning, no ONCE gate, no reactions, report or block', async () => {
+      await render(true);
+      const text = container.textContent ?? '';
+      for (const key of ['listedNotice', 'onceWarning', 'reactionNotice', 'report', 'block']) {
+        expect(text, key).not.toContain(`Swipe.flash.viewer.${key}`);
+      }
+      expect(container.querySelector('fieldset')).toBeNull();
+    });
+
+    it('drops the image on pagehide and leaves on Escape, as the viewer does', async () => {
+      await render(true);
+      const assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, assign, reload: vi.fn() });
+      try {
+        await act(async () => {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        });
+        expect(assign).toHaveBeenCalledWith('/en/deck');
+        await act(async () => {
+          window.dispatchEvent(new Event('pagehide'));
+        });
+        expect(container.querySelector('img')).toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('says so when the file cannot be loaded', async () => {
+      await render(false);
+      await act(async () => {
+        container.querySelector('img')!.dispatchEvent(new Event('error'));
+      });
+      expect(container.textContent).toContain('Swipe.flash.viewer.ownImageError');
+      expect(container.querySelector('img')).toBeNull();
+    });
+  });
+
   it('shows closed state with ONCE warning and focused Open button', async () => {
     await act(async () => {
       root.render(
