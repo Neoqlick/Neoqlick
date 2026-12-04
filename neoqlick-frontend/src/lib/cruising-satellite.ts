@@ -17,7 +17,7 @@ export const MAP_LAYER_STORAGE_KEY = 'nq-map-layer';
  * is one line.
  */
 export const SATELLITE_ATTRIBUTION =
-  'Powered by Esri | Esri, Maxar, Earthstar Geographics, and the GIS User Community';
+  'Powered by Esri | Esri, Vantor, Earthstar Geographics, and the GIS User Community';
 
 /** The token lasts 30 minutes; the map asks for another before that. */
 export const MAP_TOKEN_REFRESH_MS = 25 * 60 * 1000;
@@ -37,7 +37,11 @@ export type SatelliteConfig = {
 };
 
 /** What the API answers to `POST /cruising/map/token`. */
-export type MapTokenResponse = { token: string; expiresAt: string; satellite: boolean };
+export type MapTokenResponse = {
+  token: string | null;
+  expiresAt: string | null;
+  satellite: boolean;
+};
 
 /**
  * The box of a city's or the health map's token: its places' box, a little wider so a single

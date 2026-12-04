@@ -151,7 +151,7 @@ describe('the attribution', () => {
     await vi.waitFor(() => expect(attribution()).toContain(SATELLITE_ATTRIBUTION));
     expect(attribution()).not.toContain('OpenStreetMap');
     expect(SATELLITE_ATTRIBUTION).toBe(
-      'Powered by Esri | Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+      'Powered by Esri | Esri, Vantor, Earthstar Geographics, and the GIS User Community',
     );
     buttons().map.click();
     expect(attribution()).toContain('OpenStreetMap');

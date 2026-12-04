@@ -74,7 +74,8 @@ async function askForToken(config: SatelliteConfig): Promise<MapTokenResponse | 
     });
     if (!response.ok) return null;
     const data = (await response.json()) as Partial<MapTokenResponse>;
-    return typeof data.token === 'string' && typeof data.satellite === 'boolean'
+    return typeof data.satellite === 'boolean' &&
+      (data.satellite ? typeof data.token === 'string' : true)
       ? (data as MapTokenResponse)
       : null;
   } catch {
@@ -167,7 +168,7 @@ function installLayerControl(map: L.Map, base: L.TileLayer, setup: SatelliteSetu
   const refresh = async (): Promise<'ok' | 'paused' | 'failed'> => {
     const fresh = await askForToken(config);
     if (!fresh) return 'failed';
-    if (!fresh.satellite) return 'paused';
+    if (!fresh.satellite || !fresh.token) return 'paused';
     token = fresh.token;
     issuedAt = Date.now();
     satellite.setUrl(satelliteUrl(config, token), true);
