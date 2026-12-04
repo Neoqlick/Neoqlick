@@ -229,55 +229,26 @@ export function isBlockedImage(hash: string, blocked: readonly string[]): boolea
   return blocked.some((other) => isSameImage(hash, other));
 }
 
-function escapeXml(text: string): string {
-  return text.replace(/[<>&"']/g, (char) => `&#${char.charCodeAt(0)};`);
-}
-
 /**
- * Burns `text` (nickname · ref · swipe.neoqlick.com) into the bottom right corner of a stored
- * photo, white with a dark outline so it reads on any background. Returns the new WebP.
- */
-export async function watermark(image: Buffer, text: string): Promise<Buffer> {
-  const { width = 800, height = 800 } = await sharp(image).metadata();
-  const size = Math.max(14, Math.round(Math.min(width, height) / 32));
-  const margin = Math.round(size * 0.8);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-<text x="${width - margin}" y="${height - margin}" text-anchor="end" font-family="DejaVu Sans, sans-serif" font-size="${size}" font-weight="bold" fill="#ffffff" fill-opacity="0.8" stroke="#000000" stroke-opacity="0.55" stroke-width="${Math.max(1, Math.round(size / 10))}" paint-order="stroke">${escapeXml(text)}</text>
-</svg>`;
-  return sharp(image)
-    .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
-    .webp({ quality: 82 })
-    .toBuffer();
-}
-
-/**
- * A Destacado's cover from a stored Flash (6.2.1.20 item 7): a square crop of the stored picture (it
- * already carries its watermark), made a 400x400 WebP, with a small watermark burned again after the
- * crop. 'too-small' when the square is under `COVER_MIN_SIDE` pixels; undefined for a file that is not
- * an image.
+ * A Destacado's cover from a stored Flash: a square crop of the stored picture made a 400x400 WebP,
+ * with no mark burned in. 'too-small' when the square is under `COVER_MIN_SIDE` pixels; undefined
+ * for a file that is not an image.
  */
 export async function makeCover(
   stored: Buffer,
   crop: { x: number; y: number; w: number; h: number },
-  text: string,
 ): Promise<Buffer | 'too-small' | undefined> {
   try {
     const { width, height } = await sharp(stored).metadata();
     if (!width || !height) return undefined;
     const rect = coverRect(crop, width, height);
     if (rect === 'too-small') return 'too-small';
-    const square = await sharp(stored)
+    return await sharp(stored)
       .extract({ left: rect.left, top: rect.top, width: rect.side, height: rect.side })
       .resize(COVER_SIZE, COVER_SIZE, { fit: 'fill' })
       .webp({ quality: 82 })
       .toBuffer();
-    return await watermark(square, text);
   } catch {
     return undefined;
   }
-}
-
-/** The watermark's text for a photo. */
-export function watermarkText(nickname: string | null | undefined, ref: string): string {
-  return `${nickname ? `@${nickname} · ` : ''}${ref} · swipe.neoqlick.com`;
 }

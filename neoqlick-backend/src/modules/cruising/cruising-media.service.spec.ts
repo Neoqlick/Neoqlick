@@ -1,16 +1,16 @@
 import { HttpException } from '@nestjs/common';
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdultEvents } from '../adult/adult-events.js';
 import type { AdultVerificationService } from '../adult/adult-verification.service.js';
 import type { CruisingNotificationsService } from './cruising-notifications.service.js';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import type { ActivityService } from '../activity/activity.service.js';
 import type { MailService } from '../mail/mail.service.js';
-import { dHash, watermark } from '../swipe/swipe-image.js';
+import { dHash, processImage } from '../swipe/swipe-image.js';
 import type { CruisingFfmpeg } from './cruising-ffmpeg.js';
 import type { CruisingMediaRepository } from './cruising-media.repository.js';
 import { CruisingMediaService } from './cruising-media.service.js';
@@ -83,6 +83,8 @@ async function setup() {
         failure: null,
         storageKey: null,
         posterKey: null,
+        // The column's default, as the database writes it.
+        watermarked: false,
         ...data,
       };
       created.push(row);
@@ -93,6 +95,9 @@ async function setup() {
     finishVideo: vi.fn().mockResolvedValue(true),
     failVideo: vi.fn().mockResolvedValue(undefined),
     deleteMedia: vi.fn().mockResolvedValue(undefined),
+    countOpenReportsOnMedia: vi.fn().mockResolvedValue(0),
+    countOpenTakedownsOnMedia: vi.fn().mockResolvedValue(0),
+    replaceMedia: vi.fn(),
     processingIds: vi.fn().mockResolvedValue([]),
     storageKeys: vi.fn().mockResolvedValue(new Set()),
     updateMedia: vi.fn().mockResolvedValue(undefined),
@@ -190,19 +195,15 @@ async function status(promise: Promise<unknown>): Promise<number | 'ok'> {
   }
 }
 
+const replaced = (data: Record<string, unknown>) =>
+  Promise.resolve({
+    kind: 'done',
+    item: { id: MEDIA_ID, cover: true, watermarked: false, ...data, album: 'PUBLIC', position: 3 },
+    removed: { storageKey: 'old.webp', posterKey: null },
+  });
+
 describe('CruisingMediaService', () => {
   let t: Awaited<ReturnType<typeof setup>>;
-
-  // The first text sharp draws on a fresh Windows machine took over 5 seconds in CI (later ones are
-  // milliseconds), so that first one gets its own time here.
-  beforeAll(async () => {
-    await watermark(
-      await sharp({ create: { width: 64, height: 64, channels: 3, background: '#000' } })
-        .webp()
-        .toBuffer(),
-      'warm up',
-    );
-  }, 60_000);
 
   beforeEach(async () => {
     t = await setup();
@@ -251,12 +252,25 @@ describe('CruisingMediaService', () => {
       ).toBe(400);
     });
 
-    it('publish a photo at once, re-encoded and watermarked, counting the day', async () => {
-      const view = await t.service.upload(ME, await t.received(await png('#a00')), 'true', NOW);
-      expect(view).toMatchObject({ kind: 'PHOTO', status: 'LIVE', cover: true, width: 64 });
+    it('publish a photo at once, re-encoded and with no mark burned in, counting the day', async () => {
+      const source = await png('#a00');
+      const view = await t.service.upload(ME, await t.received(source), 'true', NOW);
+      expect(view).toMatchObject({
+        kind: 'PHOTO',
+        status: 'LIVE',
+        cover: true,
+        width: 64,
+        watermarked: false,
+      });
       expect(view.ref).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
-      const stored = await readdir(t.dir);
-      expect(stored.filter((name) => name.endsWith('.webp'))).toHaveLength(1);
+      const stored = (await readdir(t.dir)).filter((name) => name.endsWith('.webp'));
+      expect(stored).toHaveLength(1);
+      // The stored pixels are the processed image's, byte for byte: no overlay.
+      const plain = await processImage(source);
+      expect((await readFile(join(t.dir, stored[0]!))).equals(plain!.data)).toBe(true);
+      expect(t.media.createMedia).toHaveBeenCalledWith(
+        expect.not.objectContaining({ watermarked: true }),
+      );
       expect(t.repo.updateProfile).toHaveBeenCalledWith(ME, { uploads: 1, uploadsSince: NOW });
     });
 
@@ -287,6 +301,109 @@ describe('CruisingMediaService', () => {
     });
   });
 
+  describe('replacing a photo that carries the old mark', () => {
+    const OLD = '33333333-3333-4333-8333-333333333333';
+    const old = (overrides: Record<string, unknown> = {}) => ({
+      id: OLD,
+      ownerId: ME,
+      kind: 'PHOTO',
+      album: 'PUBLIC',
+      status: 'LIVE',
+      watermarked: true,
+      cover: true,
+      position: 3,
+      storageKey: 'old.webp',
+      posterKey: null,
+      ...overrides,
+    });
+    const upload = async () =>
+      t.service.upload(ME, await t.received(await png('#a00')), 'true', NOW, 'PUBLIC', OLD);
+
+    it('takes the old place with every slot full, and removes the old file', async () => {
+      t.media.findMedia.mockResolvedValue(old());
+      t.media.countActive.mockResolvedValue({ photos: 12, videos: 4 });
+      t.media.replaceMedia.mockImplementation((_id: string, _owner: string, data) =>
+        replaced(data),
+      );
+      const remove = vi.spyOn(t.storage, 'remove');
+      const view = await upload();
+      expect(view).toMatchObject({ kind: 'PHOTO', status: 'LIVE', watermarked: false });
+      expect(t.media.replaceMedia).toHaveBeenCalledWith(
+        OLD,
+        ME,
+        expect.not.objectContaining({ watermarked: true }),
+      );
+      expect(t.media.createMedia).not.toHaveBeenCalled();
+      expect(t.media.countActive).not.toHaveBeenCalled();
+      expect(remove).toHaveBeenCalledWith('old.webp');
+      // It counts as one upload of the day.
+      expect(t.repo.updateProfile).toHaveBeenCalledWith(ME, { uploads: 1, uploadsSince: NOW });
+    });
+
+    it.each([
+      ['missing', null, 404],
+      ['someone else', old({ ownerId: '99999999-9999-4999-8999-999999999999' }), 404],
+      ['a video', old({ kind: 'VIDEO' }), 400],
+      ['not live', old({ status: 'HIDDEN' }), 409],
+      ['not marked', old({ watermarked: false }), 409],
+    ])(
+      'answers the early check when the old item is %s, and writes nothing',
+      async (_n, row, code) => {
+        t.media.findMedia.mockResolvedValue(row);
+        expect(await status(upload())).toBe(code);
+        expect(t.media.replaceMedia).not.toHaveBeenCalled();
+        expect(t.repo.updateProfile).not.toHaveBeenCalled();
+        expect((await readdir(t.dir)).filter((name) => name.endsWith('.webp'))).toEqual([]);
+      },
+    );
+
+    it('answers OK and keeps the new file when the old file cannot be removed', async () => {
+      t.media.findMedia.mockResolvedValue(old());
+      t.media.replaceMedia.mockImplementation((_id: string, _owner: string, data) =>
+        replaced(data),
+      );
+      const remove = t.storage.remove.bind(t.storage);
+      vi.spyOn(t.storage, 'remove').mockImplementation((key) =>
+        key === 'old.webp' ? Promise.reject(new Error('EPERM')) : remove(key),
+      );
+      const view = await upload();
+      expect(view).toMatchObject({ kind: 'PHOTO', status: 'LIVE' });
+      expect((await readdir(t.dir)).filter((name) => name.endsWith('.webp'))).toHaveLength(1);
+    });
+
+    it('does not look at open reports: they are no condition (a refusal would reveal one)', async () => {
+      t.media.findMedia.mockResolvedValue(old());
+      t.media.replaceMedia.mockImplementation((_id: string, _owner: string, data) =>
+        replaced(data),
+      );
+      await upload();
+      expect(t.media.countOpenReportsOnMedia).not.toHaveBeenCalled();
+      expect(t.media.countOpenTakedownsOnMedia).not.toHaveBeenCalled();
+    });
+
+    it('refuses a video as the new file', async () => {
+      t.media.findMedia.mockResolvedValue(old());
+      expect(
+        await status(t.service.upload(ME, await t.received(mp4Head), 'true', NOW, 'PUBLIC', OLD)),
+      ).toBe(400);
+      expect(t.media.replaceMedia).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['changed', 409],
+      ['gone', 404],
+      ['blocked', 400],
+    ])('answers %s from the transaction and removes the new file', async (kind, code) => {
+      t.media.findMedia.mockResolvedValue(old());
+      t.media.replaceMedia.mockResolvedValue({ kind });
+      const remove = vi.spyOn(t.storage, 'remove');
+      expect(await status(upload())).toBe(code);
+      expect(remove).not.toHaveBeenCalledWith('old.webp');
+      expect((await readdir(t.dir)).filter((name) => name.endsWith('.webp'))).toEqual([]);
+      expect(t.repo.updateProfile).not.toHaveBeenCalled();
+    });
+  });
+
   describe('videos', () => {
     it('refuse one over 60 seconds', async () => {
       t.ffmpeg.probe.mockResolvedValueOnce({
@@ -300,7 +417,7 @@ describe('CruisingMediaService', () => {
       expect(t.media.createMedia).not.toHaveBeenCalled();
     });
 
-    it('wait PROCESSING, then go LIVE with the MP4 and a watermarked poster', async () => {
+    it('wait PROCESSING, then go LIVE with the MP4 and an unmarked poster', async () => {
       t.media.findMedia.mockResolvedValue({
         id: MEDIA_ID,
         status: 'PROCESSING',
@@ -321,6 +438,10 @@ describe('CruisingMediaService', () => {
       );
       const stored = await readdir(t.dir);
       expect(stored.filter((name) => /\.(mp4|webp)$/.test(name))).toHaveLength(2);
+      // The poster is the processed frame as it is: no mark is burned into it.
+      const posterName = stored.find((name) => name.endsWith('.webp'))!;
+      const plain = await processImage(await png('#335'));
+      expect((await readFile(join(t.dir, posterName))).equals(plain!.data)).toBe(true);
       // The upload and the work output are gone.
       expect(await t.workFiles()).toEqual([]);
     });

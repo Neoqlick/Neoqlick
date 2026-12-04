@@ -57,12 +57,17 @@ export type CaseOutcome =
   | { kind: 'remove'; reason: string; blockReason: SwipeReportReason | null };
 
 export type UploadResult =
-  | { kind: 'done'; photo: SwipePhoto }
+  /** `removedKey`: the file of the photo this one replaced, to remove after the commit (null: it is kept for the team). */
+  | { kind: 'done'; photo: SwipePhoto; removedKey: string | null }
   | { kind: 'not-allowed'; profile: SwipeProfile | null }
   | { kind: 'blocked' }
-  | { kind: 'full'; limit: number }
+  | { kind: 'full'; limit: number; inAlbum: boolean }
   | { kind: 'limit' }
-  | { kind: 'image' };
+  | { kind: 'image' }
+  /** `replaces` is not a live photo with the old mark any more: 409 `PHOTO_CHANGED`. */
+  | { kind: 'changed' }
+  /** `replaces` is not the caller's photo, or does not exist: 404. */
+  | { kind: 'gone' };
 
 export type MoveResult =
   | { kind: 'done'; photo: SwipePhoto }
@@ -96,6 +101,30 @@ async function lockPhoto(tx: Db, photoId: string, ownerId: string): Promise<Swip
     { id: string }[]
   >`SELECT id FROM swipe_photos WHERE id = ${photoId}::uuid AND owner_id = ${ownerId}::uuid FOR UPDATE`;
   return rows.length > 0 ? tx.swipePhoto.findUnique({ where: { id: photoId } }) : null;
+}
+
+/**
+ * The owner's deletion of one of their locked photos: a PENDING or LIVE one with no open case goes
+ * at once (its file's key is returned, to remove after the commit); one that is HIDDEN or REJECTED,
+ * or has an open case, is kept for the team (null) and taken away from everybody else.
+ */
+async function dropOwnPhoto(tx: Db, photo: SwipePhoto, now: Date): Promise<string | null> {
+  const keep =
+    photo.status === 'HIDDEN' || photo.status === 'REJECTED' || (await hasOpenCase(tx, [photo.id]));
+  if (!keep) {
+    await tx.swipePhoto.delete({ where: { id: photo.id } });
+    return photo.storageKey;
+  }
+  await tx.swipePhoto.update({
+    where: { id: photo.id },
+    data: {
+      deletedAt: now,
+      ...(photo.status === 'REJECTED' ? {} : { status: 'HIDDEN' }),
+      // Read under the lock: a report that hid it first makes this false, and it keeps refusing.
+      deletedLive: photo.status === 'LIVE',
+    },
+  });
+  return null;
 }
 
 /**
@@ -356,6 +385,7 @@ export class SwipePhotoRepository {
     ownerId: string,
     inAlbum: boolean,
     now: Date,
+    replaces?: string,
   ): Promise<Extract<UploadResult, { kind: 'blocked' | 'full' | 'limit' }> | null> {
     const [user, shared, minor] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: ownerId }, select: { isActive: true } }),
@@ -363,11 +393,25 @@ export class SwipePhotoRepository {
       this.prisma.swipeReport.count({ where: { reportedId: ownerId, ...minorOpenWhere(now) } }),
     ]);
     if (!user?.isActive || shared > 0 || minor > 0) return { kind: 'blocked' };
-    const limit = inAlbum ? MAX_ALBUM_PHOTOS : MAX_PHOTOS;
+    // A replacement takes the album of the photo it replaces, and that photo is left out of the room
+    // count. One that is not the caller's is left to the transaction, which answers it.
+    const old = replaces
+      ? await this.prisma.swipePhoto.findFirst({
+          where: { id: replaces, ownerId },
+          select: { id: true, inAlbum: true },
+        })
+      : null;
+    const album = old ? old.inAlbum : inAlbum;
+    const limit = album ? MAX_ALBUM_PHOTOS : MAX_PHOTOS;
     const active = await this.prisma.swipePhoto.count({
-      where: { ownerId, inAlbum, status: { in: ['PENDING', 'LIVE'] } },
+      where: {
+        ownerId,
+        inAlbum: album,
+        status: { in: ['PENDING', 'LIVE'] },
+        ...(old ? { id: { not: old.id } } : {}),
+      },
     });
-    if (active >= limit) return { kind: 'full', limit };
+    if (active >= limit) return { kind: 'full', limit, inAlbum: album };
     const profile = await this.prisma.swipeProfile.findUnique({
       where: { userId: ownerId },
       select: { uploadsToday: true, uploadsSince: true },
@@ -382,6 +426,14 @@ export class SwipePhotoRepository {
    * open MINOR report about the person, a nickname, room, the day's uploads (the profile's counter:
    * deleting a photo gives nothing back) and the image against the hashes that refuse it. The photo
    * is LIVE at once and the counter is written with it. Nothing it refuses has written anything.
+   *
+   * With `replaces` the old photo is locked right after the owner's rows (the standard order) and
+   * read again: one that is not the caller's or does not exist is `gone`; one that is deleted, not
+   * LIVE or without the old mark is `changed`. The new image goes through the refused-image rule
+   * first, the room check leaves the old photo out, and the new photo takes its album and its
+   * pinned state. Then the old photo goes by the rule of `deletePhoto`: removed at once, or kept
+   * hidden for the team when a case is open about it. Two replaces of one photo are serialised by
+   * the owner's lock and the second finds it gone or changed. A refusal leaves it as it was.
    */
   createPhoto(
     input: {
@@ -389,10 +441,11 @@ export class SwipePhotoRepository {
       data: Omit<Prisma.SwipePhotoUncheckedCreateInput, 'ownerId'>;
       hash: string;
       inAlbum: boolean;
+      replaces?: string;
     },
     now: Date,
   ): Promise<UploadResult> {
-    const { ownerId, inAlbum } = input;
+    const { ownerId } = input;
     return this.prisma.$transaction(async (tx): Promise<UploadResult> => {
       if (!(await lockOwner(tx, ownerId))) return { kind: 'blocked' };
       const user = await tx.user.findUnique({ where: { id: ownerId }, select: { isActive: true } });
@@ -409,24 +462,44 @@ export class SwipePhotoRepository {
       if (!user?.isActive || shared > 0 || minor > 0 || !profile.nickname) {
         return { kind: 'blocked' };
       }
+      let old: SwipePhoto | null = null;
+      if (input.replaces) {
+        old = await lockPhoto(tx, input.replaces, ownerId);
+        if (!old) return { kind: 'gone' };
+        if (old.deletedAt || old.status !== 'LIVE' || !old.watermarked) return { kind: 'changed' };
+        if (await refusedImage(tx, ownerId, input.hash)) return { kind: 'image' };
+      }
+      const inAlbum = old ? old.inAlbum : input.inAlbum;
       const limit = inAlbum ? MAX_ALBUM_PHOTOS : MAX_PHOTOS;
       const active = await tx.swipePhoto.count({
-        where: { ownerId, inAlbum, status: { in: ['PENDING', 'LIVE'] } },
+        where: {
+          ownerId,
+          inAlbum,
+          status: { in: ['PENDING', 'LIVE'] },
+          ...(old ? { id: { not: old.id } } : {}),
+        },
       });
-      if (active >= limit) return { kind: 'full', limit };
+      if (active >= limit) return { kind: 'full', limit, inAlbum };
       const today = uploadsToday(profile.uploadsToday, profile.uploadsSince, now);
       if (today.count >= UPLOADS_PER_DAY) return { kind: 'limit' };
-      if (await refusedImage(tx, ownerId, input.hash)) return { kind: 'image' };
+      if (!old && (await refusedImage(tx, ownerId, input.hash))) return { kind: 'image' };
       const photo = await tx.swipePhoto.create({
-        data: { ...input.data, ownerId, status: 'LIVE' },
+        data: {
+          ...input.data,
+          inAlbum,
+          ownerId,
+          status: 'LIVE',
+          highlight: old?.highlight ?? false,
+        },
       });
+      const removedKey = old ? await dropOwnPhoto(tx, old, now) : null;
       // Raw on purpose: the ORM would also write `updated_at`, and a profile nobody edits would keep
       // for good a time that says when a photo was last uploaded (as Now's counter).
       await tx.$executeRaw`UPDATE swipe_profiles
         SET uploads_today = ${today.count + 1},
             uploads_since = ${today.since ?? now}::timestamptz
         WHERE user_id = ${ownerId}::uuid`;
-      return { kind: 'done', photo };
+      return { kind: 'done', photo, removedKey };
     });
   }
 
@@ -543,24 +616,8 @@ export class SwipePhotoRepository {
       if (!(await lockOwner(tx, ownerId))) return { kind: 'gone' };
       const photo = await lockPhoto(tx, photoId, ownerId);
       if (!photo || photo.deletedAt) return { kind: 'gone' };
-      const keep =
-        photo.status === 'HIDDEN' ||
-        photo.status === 'REJECTED' ||
-        (await hasOpenCase(tx, [photo.id]));
-      if (!keep) {
-        await tx.swipePhoto.delete({ where: { id: photo.id } });
-        return { kind: 'deleted', key: photo.storageKey };
-      }
-      await tx.swipePhoto.update({
-        where: { id: photo.id },
-        data: {
-          deletedAt: now,
-          ...(photo.status === 'REJECTED' ? {} : { status: 'HIDDEN' }),
-          // Read under the lock: a report that hid it first makes this false, and it keeps refusing.
-          deletedLive: photo.status === 'LIVE',
-        },
-      });
-      return { kind: 'kept' };
+      const key = await dropOwnPhoto(tx, photo, now);
+      return key === null ? { kind: 'kept' } : { kind: 'deleted', key };
     });
   }
 

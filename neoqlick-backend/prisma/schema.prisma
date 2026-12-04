@@ -720,7 +720,7 @@ model SwipePhoto {
   status       SwipePhotoStatus @default(LIVE)
   rejectReason String?          @map("reject_reason")
   likes        Int              @default(0)
-  /// The stored file carries the burnt-in watermark (nickname · ref · swipe.neoqlick.com).
+  /// The stored file carries the old burnt-in watermark (nickname · ref · swipe.neoqlick.com). New photos write false.
   watermarked  Boolean          @default(false)
   /// In the owner's private album: never in the deck, only their matches see it.
   inAlbum      Boolean          @default(false) @map("in_album")
@@ -986,7 +986,7 @@ model SwipeFlash {
   preserveNote  String?                @map("preserve_note") @db.VarChar(1000)
   preservedById String?                @map("preserved_by_id") @db.Uuid
   viewCount     Int                    @default(0) @map("view_count")
-  watermarked   Boolean                @default(true)
+  watermarked   Boolean                @default(false)
   /// Size of the stored file, written at publishing and counted by the archive's capacity cap (6.2.1.20).
   fileBytes     Int?                   @map("file_bytes")
   /// Set when the Flash ended by time and was saved to its author's private archive; cleared when
@@ -1787,9 +1787,9 @@ model CruisingMedia {
   /// PRIVATE items are seen only by the members the owner shared them with.
   album           CruisingMediaAlbum  @default(PUBLIC)
   status          CruisingMediaStatus @default(PROCESSING)
-  /// The photo (WebP, watermarked) or the transcoded video (MP4); null until processed or when FAILED.
+  /// The photo (WebP) or the transcoded video (MP4); null until processed or when FAILED.
   storageKey      String?             @unique @map("storage_key")
-  /// A video's poster frame (WebP, watermarked).
+  /// A video's poster frame (WebP).
   posterKey       String?             @unique @map("poster_key")
   width           Int?
   height          Int?
@@ -1801,6 +1801,8 @@ model CruisingMedia {
   /// The cover photo the member chose (none: the first LIVE photo).
   cover           Boolean             @default(false)
   position        Int                 @default(0)
+  /// The stored file (a photo, a video's poster) carries the old burnt-in mark. True on the rows that had a file when the mark was dropped (LIVE and HIDDEN); new items write false.
+  watermarked     Boolean             @default(false)
   reviewedById    String?             @map("reviewed_by_id") @db.Uuid
   reviewedAt      DateTime?           @map("reviewed_at") @db.Timestamptz(3)
   createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)

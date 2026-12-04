@@ -20,7 +20,7 @@ import {
   type FlashLimits,
 } from './swipe-flash.rules.js';
 import type { PublishFlashInput } from './swipe-flash.schemas.js';
-import { FLASH_SHAPE, processPhoto, watermark, watermarkText } from './swipe-image.js';
+import { FLASH_SHAPE, processPhoto } from './swipe-image.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { FlashStorage } from './swipe.storage.js';
 
@@ -138,8 +138,6 @@ export class SwipeFlashService {
     const state = await this.repository.authorState(userId, now);
     const problem = publishingProblem(state, now);
     if (problem) throw problem;
-    // The nickname is the one just read: the judgement above was made on this very profile.
-    const nickname = state.profile?.nickname;
     if (!data || data.length === 0) {
       throw new BadRequestException('Send the image in a multipart field called "file"');
     }
@@ -168,8 +166,8 @@ export class SwipeFlashService {
     if (await this.repository.refusedImage(userId, image.hash)) throw refusedImageError();
 
     const ref = newFlashRef();
-    // The hash is the clean image's; the stored file carries the watermark.
-    const stored = await watermark(image.data, watermarkText(nickname, ref));
+    // No mark is burned in; the hash is of the whole upload.
+    const stored = image.data;
     const storageKey = await this.storage.write(stored);
     try {
       const result = await this.repository.createWithinLimits(
