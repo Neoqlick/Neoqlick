@@ -58,6 +58,9 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
   const [confirming, setConfirming] = useState<string | null>(null);
   // The marked photo the next upload replaces.
   const [replacing, setReplacing] = useState<string | null>(null);
+  const replaceButtons = useRef(new Map<string, HTMLButtonElement>());
+  // Where the focus goes once a replacement ends: the item's Replace button, else the file input.
+  const focusAfterReplace = useRef<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   const marked = items.filter(hasOldMark);
@@ -76,6 +79,14 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
     return () => clearInterval(timer);
   }, [processing, router]);
 
+  // The button that was focused (Cancel) is gone, and an upload in progress disables the others.
+  useEffect(() => {
+    if (uploading || replacing !== null || focusAfterReplace.current === null) return;
+    const id = focusAfterReplace.current;
+    focusAfterReplace.current = null;
+    (replaceButtons.current.get(id) ?? input.current)?.focus();
+  }, [uploading, replacing]);
+
   function pick(chosen: File | undefined) {
     setMessage(null);
     setFile(chosen ?? null);
@@ -91,6 +102,7 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
   }
 
   function stopReplace() {
+    focusAfterReplace.current = replacing;
     setReplacing(null);
     setFile(null);
     if (input.current) input.current.value = '';
@@ -147,7 +159,13 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
       } else {
         setMessage({ ok: false, text: t(`errors.${mediaErrorKey(status, target !== null)}`) });
         // The photo changed or went meanwhile: show the list as it is now.
-        if (target && (status === 404 || status === 409)) router.refresh();
+        // It can no longer be replaced: leave replace mode and drop the tick, so what was meant
+        // as a replacement can't be sent as a plain upload.
+        if (target && (status === 404 || status === 409)) {
+          stopReplace();
+          setConsent(false);
+          router.refresh();
+        }
       }
     } finally {
       setProgress(null);
@@ -175,7 +193,7 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
       <div className={styles.upload}>
         {target ? (
           <div className={styles.replaceBar}>
-            <p>{t('replacing', { ref: target.ref })}</p>
+            <p id={`${fileId}-replacing`}>{t('replacing', { ref: target.ref })}</p>
             <button
               type="button"
               className={styles.small}
@@ -219,7 +237,7 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
           onChange={(event) => pick(event.target.files?.[0])}
           className={styles.file}
           disabled={uploading}
-          aria-describedby={`${fileId}-hint`}
+          aria-describedby={target ? `${fileId}-replacing ${fileId}-hint` : `${fileId}-hint`}
         />
         <p id={`${fileId}-hint`} className={styles.counts}>
           {t('fileHint', { seconds: MAX_VIDEO_SECONDS })}
@@ -382,6 +400,10 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
                         {hasOldMark(item) && item.kind === 'PHOTO' ? (
                           <button
                             type="button"
+                            ref={(element) => {
+                              if (element) replaceButtons.current.set(item.id, element);
+                              else replaceButtons.current.delete(item.id);
+                            }}
                             className={styles.small}
                             disabled={pending || uploading}
                             onClick={() => startReplace(item.id)}

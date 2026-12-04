@@ -52,7 +52,8 @@ vi.mock('@/lib/api/swipe', async (original) => ({
   onboardSwipe: api.onboardSwipe,
 }));
 vi.mock('@/lib/auth/session', () => ({ getCurrentUser: async () => ({ id: 'u1' }) }));
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+const cache = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
+vi.mock('next/cache', () => cache);
 vi.mock('next-intl/server', () => ({
   getTranslations: async ({ namespace }: { namespace: string }) => {
     return (key: string) => `${namespace}.${key}`;
@@ -139,16 +140,20 @@ describe('replacing a photo that still has the old mark', () => {
     expect(api.replaced).toEqual([]);
   });
 
-  it('says the photo is gone on a 404', async () => {
+  it('says the photo is gone on a 404 and refreshes the page it was on', async () => {
+    cache.revalidatePath.mockClear();
     fail(404);
     expect(await send()).toEqual({ ok: false, message: 'Swipe.upload.replaceGone' });
+    expect(cache.revalidatePath).toHaveBeenCalled();
   });
 
   it('says the photo changed on a PHOTO_CHANGED 409, not that the gallery is full', async () => {
     api.answer = async () => {
       throw new ApiError(409, { code: 'PHOTO_CHANGED' });
     };
+    cache.revalidatePath.mockClear();
     expect(await send()).toEqual({ ok: false, message: 'Swipe.upload.replaceChanged' });
+    expect(cache.revalidatePath).toHaveBeenCalled();
   });
 
   it('keeps the usual answers for the rest: a refused image (400) and too many today (429)', async () => {

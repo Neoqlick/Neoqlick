@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
  * videos. The only mention of a watermark in the code is the notice about the old marks that
  * earlier photos still carry (the `watermarked` field and the texts).
  */
-const root = process.cwd();
+const root = join(import.meta.dirname, '..');
 
 function walk(dir: string): string[] {
   if (!existsSync(dir)) return [];
@@ -19,6 +19,12 @@ function walk(dir: string): string[] {
 
 describe('no overlay over the media', () => {
   const files = walk(join(root, 'src')).filter((file) => !/\.test\.tsx?$/.test(file));
+
+  it('looks at the source files', () => {
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.some((file) => file.endsWith('MediaTile.tsx'))).toBe(true);
+    expect(files.some((file) => file.endsWith('Swipe.module.css'))).toBe(true);
+  });
   const read = (pattern: RegExp) => files.filter((file) => pattern.test(file));
 
   it('has no watermark style in any stylesheet', () => {

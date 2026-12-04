@@ -4,7 +4,6 @@ import {
   focusAfterRemoval,
   hasOldMark,
   isActivePhoto,
-  isCardFirst,
   photosOfTab,
   seeItHref,
   SWIPE_GAPS,
@@ -172,17 +171,5 @@ describe('the old mark', () => {
     for (const status of ['HIDDEN', 'REJECTED', 'PENDING']) {
       expect(hasOldMark(photo('a', { status }))).toBe(false);
     }
-  });
-
-  it('knows the first photo of the card: the newest live public one', () => {
-    const old = photo('old');
-    const newer = photo('new', { createdAt: '2026-12-01T10:00:00.000Z' });
-    const hidden = photo('hid', { status: 'HIDDEN', createdAt: '2026-12-03T10:00:00.000Z' });
-    const album = photo('alb', { inAlbum: true, createdAt: '2026-12-03T10:00:00.000Z' });
-    const all = [old, newer, hidden, album];
-    expect(isCardFirst(newer, all)).toBe(true);
-    expect(isCardFirst(old, all)).toBe(false);
-    expect(isCardFirst(album, all)).toBe(false);
-    expect(isCardFirst(hidden, all)).toBe(false);
   });
 });

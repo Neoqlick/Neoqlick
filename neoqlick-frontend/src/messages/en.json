@@ -1720,8 +1720,8 @@
         "replace": "Replace",
         "replaceFor": "Replace photo {number}",
         "replaceTitle": "Replace photo {number}",
-        "replaceHelp": "Choose the original from your device: the marked file can’t be used. The new photo takes the place of this one.",
-        "replaceFirst": "This is the first photo of your card. When you replace it, the first photo of your card changes.",
+        "replaceHelp": "Choose the original from your device: the marked file can’t be used.",
+        "replaceFirst": "The new photo goes first on your card.",
         "replaceSend": "Upload and replace",
         "replaced": "Photo replaced."
       },

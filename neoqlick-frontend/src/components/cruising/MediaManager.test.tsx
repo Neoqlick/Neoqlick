@@ -162,18 +162,42 @@ describe('MediaManager and the old mark', () => {
     expect(text(container)).toContain('Cruising.media.errors.invalid');
   });
 
-  it('answers a 404 and a 409 of a replacement with their own words, and asks the page again', async () => {
-    await render([marked('a')]);
-    await act(async () => buttons('Cruising.media.replace')[0]!.click());
-    await choose(new File(['x'], 'new.jpg', { type: 'image/jpeg' }));
-    upload.status = 404;
-    await act(async () => button('Cruising.media.sendReplace')!.click());
-    expect(text(container)).toContain('Cruising.media.errors.replaceGone');
-    expect(upload.refresh).toHaveBeenCalledTimes(1);
-    upload.status = 409;
-    await act(async () => button('Cruising.media.sendReplace')!.click());
-    expect(text(container)).toContain('Cruising.media.errors.replaceChanged');
-    expect(text(container)).not.toContain('Cruising.media.errors.limit');
+  it.each([
+    [404, 'replaceGone'],
+    [409, 'replaceChanged'],
+  ])(
+    'answers a %i of a replacement in its own words, leaves replace mode and drops the tick',
+    async (status, key) => {
+      await render([marked('a')]);
+      await act(async () => buttons('Cruising.media.replace')[0]!.click());
+      await choose(new File(['x'], 'new.jpg', { type: 'image/jpeg' }));
+      upload.status = status;
+      await act(async () => button('Cruising.media.sendReplace')!.click());
+      expect(text(container)).toContain(`Cruising.media.errors.${key}`);
+      expect(text(container)).not.toContain('Cruising.media.errors.limit');
+      expect(upload.refresh).toHaveBeenCalledTimes(1);
+      // Back to a plain upload form with nothing ticked or chosen: it cannot be sent by accident.
+      expect(container.querySelector('[class*="replaceBar"]')).toBeNull();
+      expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(
+        false,
+      );
+      expect(button('Cruising.media.send')!.disabled).toBe(true);
+      expect(document.activeElement).toBe(buttons('Cruising.media.replace')[0]);
+    },
+  );
+
+  it('describes the file input by the replace bar while replacing, and gives the focus back on Cancel', async () => {
+    await render([marked('a'), marked('b')]);
+    const hint = fileInput().getAttribute('aria-describedby')!;
+    expect(hint.split(' ')).toHaveLength(1);
+    await act(async () => buttons('Cruising.media.replace')[1]!.click());
+    const ids = fileInput().getAttribute('aria-describedby')!.split(' ');
+    expect(ids).toHaveLength(2);
+    expect(text(document.getElementById(ids[0]!))).toContain('Cruising.media.replacing');
+    await act(async () => button('Cruising.media.cancel')!.click());
+    expect(fileInput().getAttribute('aria-describedby')).toBe(hint);
+    // The Replace button of the photo that was being replaced, not the first one.
+    expect(document.activeElement).toBe(buttons('Cruising.media.replace')[1]);
   });
 
   it('a replacement works when the album is full (it takes the old photo’s place)', async () => {
