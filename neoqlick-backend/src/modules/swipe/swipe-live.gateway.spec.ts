@@ -70,6 +70,7 @@ function setup() {
     endFromGateway: vi.fn(async () => undefined),
     syncViewerCount: vi.fn(async () => undefined),
     blockViewerFromLive: vi.fn(async () => undefined),
+    kickFromSfu: vi.fn(async () => undefined),
     blockedAmong: vi.fn<(userId: string, ids: string[]) => Promise<Set<string>>>(
       async () => new Set<string>(),
     ),
@@ -223,6 +224,75 @@ describe('SwipeLiveGateway', () => {
     const ninth = await t.viewer('v8');
     expect(ninth.of('error')).toEqual([{ type: 'error', code: 'ROOM_FULL' }]);
     expect(ninth.closedWith).toBe(4008);
+  });
+
+  it('SFU Live: the host socket dropping does not end the Live (the media decides), the mesh one does', async () => {
+    const sfu = setup();
+    const away = await sfu.connect({
+      userId: HOST,
+      hostId: HOST,
+      role: 'host',
+      nickname: 'host',
+      sfu: true,
+    });
+    away.close();
+    await vi.advanceTimersByTimeAsync(LIVE_HOST_GRACE_MS * 4);
+    await flush();
+    expect(sfu.live.endFromGateway).not.toHaveBeenCalled();
+
+    const mesh = setup();
+    (await mesh.host()).close();
+    await vi.advanceTimersByTimeAsync(LIVE_HOST_GRACE_MS + 10);
+    await flush();
+    expect(mesh.live.endFromGateway).toHaveBeenCalledTimes(1);
+  });
+
+  it('SFU Live: no 8-viewer room cap (capacity is LIVE_MAX_VIEWERS_TOTAL, checked at the token)', async () => {
+    const t = setup();
+    await t.connect({ userId: HOST, hostId: HOST, role: 'host', nickname: 'host', sfu: true });
+    const sockets = [];
+    for (let i = 0; i < 10; i += 1) {
+      sockets.push(
+        await t.connect({
+          userId: `v${i}`,
+          hostId: HOST,
+          role: 'viewer',
+          nickname: `v${i}`,
+          sfu: true,
+        }),
+      );
+    }
+    expect(sockets.every((socket) => socket.readyState === OPEN)).toBe(true);
+  });
+
+  it('SFU Live: a kick is also stored and sent to the SFU; a mesh kick is not', async () => {
+    const sfu = setup();
+    const hostSocket = await sfu.connect({
+      userId: HOST,
+      hostId: HOST,
+      role: 'host',
+      nickname: 'host',
+      sfu: true,
+    });
+    await sfu.connect({
+      userId: 'v1',
+      hostId: HOST,
+      role: 'viewer',
+      nickname: 'v1',
+      sfu: true,
+    });
+    const joined = hostSocket.of('viewer-joined')[0] as { viewerId: string };
+    sfu.say(hostSocket, { type: 'kick', viewerId: joined.viewerId });
+    await flush();
+    expect(sfu.live.kickFromSfu).toHaveBeenCalledWith(STREAM, 'v1');
+
+    const mesh = setup();
+    const meshHost = await mesh.host();
+    await mesh.viewer('v1');
+    const meshJoined = meshHost.of('viewer-joined')[0] as { viewerId: string };
+    mesh.say(meshHost, { type: 'kick', viewerId: meshJoined.viewerId });
+    await flush();
+    expect(mesh.live.kickFromSfu).not.toHaveBeenCalled();
   });
 
   it('tells a (re)connecting host who is already watching, with ready and a viewer-joined each', async () => {
