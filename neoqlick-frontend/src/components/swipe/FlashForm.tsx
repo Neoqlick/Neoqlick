@@ -47,6 +47,8 @@ export function FlashForm({ action }: FlashFormProps) {
   const { preview, sizes, shrunk, view, tooSmall, maxZoom } = picked;
   // A photo is chosen and still being read and shrunk: it cannot be sent yet.
   const preparing = picked.file !== null && !sizes && !local;
+  // Not sendable: still being read, or it could not be read (until another photo is picked).
+  const notReady = picked.file !== null && !sizes;
   const busy = sending;
   const errors = state.fieldErrors ?? {};
   const audience = FLASH_AUDIENCES.find((one) => one === state.values?.audience) ?? 'DECK';
@@ -207,8 +209,8 @@ export function FlashForm({ action }: FlashFormProps) {
         <button
           type="submit"
           className={buttonClassName({ variant: 'primary', block: true })}
-          disabled={busy || preparing || tooSmall}
-          aria-disabled={busy || preparing || tooSmall}
+          disabled={busy || notReady || tooSmall}
+          aria-disabled={busy || notReady || tooSmall}
         >
           {busy ? t('sending') : t('submit')}
         </button>
