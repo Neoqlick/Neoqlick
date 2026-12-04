@@ -8,8 +8,8 @@ import {
   type ThrottlerModuleOptions,
   type ThrottlerStorage,
 } from '@nestjs/throttler';
-import { COUNT_BY_NETWORK_KEY } from '../decorators/count-by-network.decorator.js';
-import { networkPrefix } from '../network.js';
+import { COUNT_BY_SUBSCRIBER_KEY } from '../decorators/count-by-subscriber.decorator.js';
+import { quotaKey } from '../network.js';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
 import type { AccessTokenPayload } from '../types/auth-user.js';
 import { extractBearerToken } from './jwt-auth.guard.js';
@@ -42,16 +42,16 @@ export class MemberThrottlerGuard extends ThrottlerGuard {
   ): Promise<string> {
     const memberId = context && !this.isPublic(context) ? this.verifiedMemberId(req) : undefined;
     if (memberId) return `user:${memberId}`;
-    if (context && this.countsByNetwork(context)) {
+    if (context && this.countsBySubscriber(context)) {
       const ip = typeof req.ip === 'string' ? req.ip : undefined;
-      return `net:${networkPrefix(ip) ?? ip ?? 'unknown'}`;
+      return `sub:${quotaKey(ip) ?? ip ?? 'unknown'}`;
     }
     return super.getTracker(req);
   }
 
-  private countsByNetwork(context: ExecutionContext): boolean {
+  private countsBySubscriber(context: ExecutionContext): boolean {
     return (
-      this.reflector.getAllAndOverride<boolean | undefined>(COUNT_BY_NETWORK_KEY, [
+      this.reflector.getAllAndOverride<boolean | undefined>(COUNT_BY_SUBSCRIBER_KEY, [
         context.getHandler(),
         context.getClass(),
       ]) === true
