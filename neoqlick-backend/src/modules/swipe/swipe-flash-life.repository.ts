@@ -20,7 +20,9 @@ import { notSuspended } from './swipe.repository.js';
 import {
   listedViewerWhere,
   matchedBranch,
+  ownLiveFlashWhere,
   restBranch,
+  viewableFlashWhere,
   type CircleViewer,
 } from './swipe-flash.viewable.js';
 import { viewerRef, type ReactionKind } from './swipe-flash-view.rules.js';
@@ -63,6 +65,24 @@ export interface CircleRow {
 }
 
 export type { CircleViewer };
+
+/** A Flash in the tray: no author, no file, no time of a view (the service turns `createdAt` into hours). */
+export interface TrayFlashRow {
+  id: string;
+  viewMode: 'WINDOW' | 'ONCE';
+  seen: boolean;
+  createdAt: Date;
+}
+
+/** One person of the tray, grouped by author here: the author's id never leaves the repository. */
+export interface TrayPersonRow {
+  nickname: string | null;
+  verified: boolean;
+  fromMatch: boolean;
+  photoId: string | null;
+  /** Oldest first, at most the cap asked for. */
+  flashes: TrayFlashRow[];
+}
 
 type CircleSelected = {
   id: string;
@@ -147,6 +167,118 @@ export class SwipeFlashLifeRepository {
       ...this.shape(matched).map((row) => ({ fromMatch: true, row })),
       ...this.shape(rest).map((row) => ({ fromMatch: false, row })),
     ];
+  }
+
+  /** The first LIVE public photo of each person (the deck's first photo: newest first). */
+  private async firstPhotoIds(ownerIds: string[]): Promise<Map<string, string>> {
+    const first = new Map<string, string>();
+    if (ownerIds.length === 0) return first;
+    const photos = await this.prisma.swipePhoto.findMany({
+      where: { ownerId: { in: ownerIds }, status: 'LIVE', inAlbum: false, deletedAt: null },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      select: { id: true, ownerId: true },
+    });
+    for (const photo of photos) if (!first.has(photo.ownerId)) first.set(photo.ownerId, photo.id);
+    return first;
+  }
+
+  /**
+   * The tray (`people` of `GET /swipe/flashes`): at most `people` authors, each with at most
+   * `perPerson` Flashes, from the very predicate of `circles`, so a listed Flash is an openable one.
+   * The order is decided in the database, in four steps: matches with an unseen Flash, the others
+   * with one, then the same two with everything seen; inside each, the newest Flash first. An author
+   * is grouped here and nothing that names them leaves: no id, no file key, no time of a view.
+   */
+  async tray(
+    viewer: CircleViewer,
+    now: Date,
+    people: number,
+    perPerson: number,
+  ): Promise<TrayPersonRow[]> {
+    const viewable = viewableFlashWhere(viewer, now, 'EXCLUDE');
+    const unseen: Prisma.SwipeFlashWhereInput = {
+      views: { none: { viewerId: viewer.id, servedAt: { not: null } } },
+    };
+    const hasUnseen: Prisma.SwipeFlashWhereInput = { AND: [viewable, unseen] };
+    const buckets = [
+      { fromMatch: true, unseen: true },
+      { fromMatch: false, unseen: true },
+      { fromMatch: true, unseen: false },
+      { fromMatch: false, unseen: false },
+    ] as const;
+    const chosen: { ownerId: string; fromMatch: boolean }[] = [];
+    for (const bucket of buckets) {
+      const room = people - chosen.length;
+      if (room <= 0) break;
+      const branch = bucket.fromMatch
+        ? matchedBranch(viewer, now, 'EXCLUDE')
+        : restBranch(viewer, now, 'EXCLUDE');
+      const grouped = await this.prisma.swipeFlash.groupBy({
+        by: ['ownerId'],
+        where: {
+          AND: [
+            branch,
+            { owner: { swipeFlashes: bucket.unseen ? { some: hasUnseen } : { none: hasUnseen } } },
+          ],
+        },
+        _max: { createdAt: true },
+        orderBy: [{ _max: { createdAt: 'desc' } }, { ownerId: 'asc' }],
+        take: room,
+      });
+      for (const row of grouped) chosen.push({ ownerId: row.ownerId, fromMatch: bucket.fromMatch });
+    }
+    if (chosen.length === 0) return [];
+    const ownerIds = chosen.map((c) => c.ownerId);
+    const [rows, photos] = await Promise.all([
+      this.prisma.swipeFlash.findMany({
+        where: { AND: [viewable, { ownerId: { in: ownerIds } }] },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          ownerId: true,
+          viewMode: true,
+          createdAt: true,
+          views: { where: { viewerId: viewer.id }, select: { servedAt: true } },
+          owner: {
+            select: {
+              swipeProfile: { select: { nickname: true } },
+              adultVerification: { select: { status: true } },
+            },
+          },
+        },
+      }),
+      this.firstPhotoIds(ownerIds),
+    ]);
+    const byOwner = new Map<string, typeof rows>();
+    for (const row of rows) byOwner.set(row.ownerId, [...(byOwner.get(row.ownerId) ?? []), row]);
+    const out: TrayPersonRow[] = [];
+    for (const { ownerId, fromMatch } of chosen) {
+      const own = byOwner.get(ownerId);
+      if (!own || own.length === 0) continue;
+      out.push({
+        nickname: own[0]!.owner.swipeProfile?.nickname ?? null,
+        verified: own[0]!.owner.adultVerification?.status === 'APPROVED',
+        fromMatch,
+        photoId: photos.get(ownerId) ?? null,
+        // The newest ones, oldest first.
+        flashes: own.slice(-perPerson).map((row) => ({
+          id: row.id,
+          viewMode: row.viewMode,
+          seen: row.views.some((view) => view.servedAt !== null),
+          createdAt: row.createdAt,
+        })),
+      });
+    }
+    return out;
+  }
+
+  /** The caller's own tray circle: their first public photo and how many Flashes are live in time. */
+  async ownTray(userId: string, now: Date): Promise<{ photoId: string | null; live: number }> {
+    const [photos, live] = await Promise.all([
+      this.firstPhotoIds([userId]),
+      this.prisma.swipeFlash.count({ where: ownLiveFlashWhere(userId, now) }),
+    ]);
+    return { photoId: photos.get(userId) ?? null, live };
   }
 
   /** Whether the viewer may use Flash at all: an active account with no shared suspension in force. */

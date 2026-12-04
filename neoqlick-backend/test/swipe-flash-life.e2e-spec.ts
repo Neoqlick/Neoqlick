@@ -626,7 +626,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       for (let i = 0; i <= CIRCLES_MAX; i += 1) await flash(await member());
       const res = await circles(viewer);
       expect(res.body.items).toHaveLength(CIRCLES_MAX);
-      expect(Object.keys(res.body)).toEqual(['items']);
+      expect(Object.keys(res.body).toSorted()).toEqual(['items', 'mine', 'people']);
     });
   });
 

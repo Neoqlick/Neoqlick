@@ -17,6 +17,7 @@ import {
   type Settled,
 } from './swipe-flash-life.repository.js';
 import {
+  ageHours,
   CIRCLES_MAX,
   FLASH_ORPHAN_MIN_AGE_MS,
   authorSees,
@@ -26,6 +27,8 @@ import {
   JOB_MAX_BATCHES,
   MINE_MAX,
   ORPHAN_MAX_PER_RUN,
+  TRAY_FLASHES_MAX,
+  TRAY_PEOPLE_MAX,
 } from './swipe-flash.rules.js';
 import type { MyFlashView } from './swipe-flash.service.js';
 import { circleViewerOf } from './swipe-flash.viewable.js';
@@ -61,6 +64,26 @@ export interface CircleView {
   once: boolean;
   /** The file was served to the caller (a `WINDOW` Flash: an `ONCE` one is then gone from the list). */
   seen: boolean;
+}
+
+/** A person of the tray: no id of theirs, no file, no time of a view; the Flashes oldest first. */
+export interface TrayPerson {
+  nickname: string | null;
+  verified: boolean;
+  fromMatch: boolean;
+  photoId: string | null;
+  /** How many of the listed Flashes the caller has not been served. */
+  unseen: number;
+  /** Whole hours since the newest Flash. */
+  ageHours: number;
+  flashes: { id: string; once: boolean; seen: boolean; ageHours: number }[];
+}
+
+/** The caller's own circle: their first public photo, their name and their live Flashes in time. */
+export interface TrayMine {
+  photoId: string | null;
+  nickname: string | null;
+  live: number;
 }
 
 /**
@@ -131,17 +154,35 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
    * read now: a Flash past its time, an owner who lost standing, a block or a suspension makes it
    * disappear on this very read, with no job involved.
    */
-  async circles(userId: string, now = new Date()): Promise<{ items: CircleView[] }> {
+  async circles(
+    userId: string,
+    now = new Date(),
+  ): Promise<{ items: CircleView[]; people: TrayPerson[]; mine: TrayMine }> {
     const profile = assertAllowedProfile(await this.swipe.findProfile(userId), now);
     // The viewer's own standing: an inactive account or a shared suspension (the deck's gate misses it).
     if (!(await this.repository.viewerAllowed(userId, now))) {
       throw new ForbiddenException('Your account is suspended');
     }
-    const found = await this.repository.circles(
-      circleViewerOf(userId, profile, now),
-      now,
-      CIRCLES_MAX,
-    );
+    const viewer = circleViewerOf(userId, profile, now);
+    const found = await this.repository.circles(viewer, now, CIRCLES_MAX);
+    const [tray, own] = await Promise.all([
+      this.repository.tray(viewer, now, TRAY_PEOPLE_MAX, TRAY_FLASHES_MAX),
+      this.repository.ownTray(userId, now),
+    ]);
+    const people: TrayPerson[] = tray.map((person) => ({
+      nickname: person.nickname,
+      verified: person.verified,
+      fromMatch: person.fromMatch,
+      photoId: person.photoId,
+      unseen: person.flashes.filter((flash) => !flash.seen).length,
+      ageHours: ageHours(person.flashes[person.flashes.length - 1]!.createdAt, now),
+      flashes: person.flashes.map((flash) => ({
+        id: flash.id,
+        once: flash.viewMode === 'ONCE',
+        seen: flash.seen,
+        ageHours: ageHours(flash.createdAt, now),
+      })),
+    }));
     return {
       items: found.map(({ fromMatch, row }) => ({
         id: row.id,
@@ -151,6 +192,8 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
         once: row.viewMode === 'ONCE',
         seen: row.seen,
       })),
+      people,
+      mine: { photoId: own.photoId, nickname: profile.nickname, live: own.live },
     };
   }
 
