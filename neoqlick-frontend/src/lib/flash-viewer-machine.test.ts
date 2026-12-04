@@ -271,7 +271,13 @@ describe('gestures', () => {
     ['a swipe down', { dx: 5, dy: 120, ...screen }, 'close'],
     ['a short swipe', { dx: -40, dy: 0, ...screen }, null],
     ['a short swipe down', { dx: 0, dy: 60, ...screen }, null],
-    ['a swipe up (the sheet is for own Flashes, later)', { dx: 0, dy: -120, ...screen }, null],
+    ['a swipe up (the activity sheet of an own Flash)', { dx: 0, dy: -120, ...screen }, 'activity'],
+    ['a short swipe up', { dx: 0, dy: -60, ...screen }, null],
+    [
+      'a diagonal drag up more horizontal than vertical',
+      { dx: 90, dy: -85, ...screen },
+      'previousPerson',
+    ],
     ['a diagonal drag more vertical than horizontal', { dx: 50, dy: 70, ...screen }, null],
     ['a swipe from 10 px of the left edge', { dx: 120, dy: 0, ...screen, startX: 10 }, null],
     ['a swipe from 10 px of the right edge', { dx: -120, dy: 0, ...screen, startX: 380 }, null],
@@ -628,5 +634,51 @@ describe('the keyboard shift', () => {
     expect(reduce(next, { t: 'ready', id: 'a2' }).say?.kinds).toEqual(['gone', 'step']);
     const after = run(next, { t: 'ready', id: 'a2' }, { t: 'tapNext' }, { t: 'ready', id: 'a3' });
     expect(after.say?.kinds).toEqual(['step']);
+  });
+});
+
+describe('deleting one of my own Flashes', () => {
+  const MINE = person('mine', ['m1', 'm2', 'm3'], { mine: true });
+
+  it('goes on with the next own Flash when the current one is deleted', () => {
+    const shown = playing([MINE]);
+    expect(at(shown)).toBe('mine:m1');
+    const after = reduce(shown, { t: 'afterDelete', id: 'm1' });
+    expect(at(after)).toBe('mine:m2');
+    expect(after.removed).toEqual(['m1']);
+    expect(after.sheet).toBe(false);
+    // The next own Flash is asked for as an own one: the author's route, never a view.
+    expect(request(after)).toMatchObject({ id: 'm2', mine: true });
+  });
+
+  it('leaves the viewer when the last own Flash is deleted', () => {
+    const last = playing([MINE], { person: 0, flash: 2 });
+    expect(reduce(last, { t: 'afterDelete', id: 'm3' }).phase).toBe('end');
+  });
+
+  it('only forgets a Flash that is not the one on screen', () => {
+    const shown = playing([MINE]);
+    const after = reduce(shown, { t: 'afterDelete', id: 'm3' });
+    expect(at(after)).toBe('mine:m1');
+    expect(after.removed).toEqual(['m3']);
+  });
+});
+
+describe('the activity sheet pauses the own Flash and nothing moves under it', () => {
+  const MINE = person('mine', ['m1', 'm2'], { mine: true });
+
+  it('stops the clock while it is open and resumes after', () => {
+    const shown = playing([MINE]);
+    const open = reduce(shown, { t: 'sheet', open: true });
+    expect(running(open)).toBe(false);
+    expect(reduce(open, { t: 'tick', dt: 4000 }).elapsed).toBe(0);
+    expect(reduce(open, { t: 'tapNext' })).toBe(open);
+    expect(running(reduce(open, { t: 'sheet', open: false }))).toBe(true);
+  });
+
+  it('is never a way to open a Flash: the own sequence requests the author route only', () => {
+    const shown = initialState([MINE]);
+    expect(shown.phase).toBe('loading');
+    expect(request(shown)).toMatchObject({ mine: true, reuse: false });
   });
 });

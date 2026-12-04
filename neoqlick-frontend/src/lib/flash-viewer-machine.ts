@@ -113,7 +113,9 @@ export type ViewerEvent =
   | { t: 'visibility'; hidden: boolean }
   | { t: 'reduced'; on: boolean }
   /** A report or a block of Flash `id` went through: on to the next person's card. */
-  | { t: 'afterReport'; id: string };
+  | { t: 'afterReport'; id: string }
+  /** One of my own Flashes was deleted: on to my next one, or out of the viewer. */
+  | { t: 'afterDelete'; id: string };
 
 /** The Flash that is current, or null when the sequence is over. */
 export function currentFlash(state: ViewerState): SeqFlash | null {
@@ -425,6 +427,15 @@ export function reduce(state: ViewerState, event: ViewerEvent): ViewerState {
       const without = remove(leave(base), event.id);
       return enterPerson(without, without.p + 1);
     }
+    case 'afterDelete': {
+      // The Flash is gone for good, whichever is on screen now; if it was the current one the
+      // sequence goes on with the next own Flash, and out of the viewer when there is none.
+      const base = { ...state, sheet: false };
+      if (flash?.id !== event.id) return remove(base, event.id);
+      const without = remove(leave(base), event.id);
+      const at = neighbour(without, 1);
+      return at !== null ? enterFlash(without, at) : enterPerson(without, without.p + 1);
+    }
   }
 }
 
@@ -433,7 +444,15 @@ export function tapZone(ratio: number): 'next' | 'previous' {
   return ratio < PREVIOUS_ZONE ? 'previous' : 'next';
 }
 
-export type Gesture = 'tapNext' | 'tapPrevious' | 'nextPerson' | 'previousPerson' | 'close' | null;
+export type Gesture =
+  | 'tapNext'
+  | 'tapPrevious'
+  | 'nextPerson'
+  | 'previousPerson'
+  | 'close'
+  /** A swipe up: the activity sheet of one's own Flash (the viewer decides whether it applies). */
+  | 'activity'
+  | null;
 
 /**
  * What a finished press was. `ratio` is where it started across the frame, `startX` the distance
@@ -449,7 +468,10 @@ export function classify(input: {
   const { dx, dy, startX, width, ratio } = input;
   const moved = Math.hypot(dx, dy);
   if (moved <= TAP_SLOP_PX) return tapZone(ratio) === 'next' ? 'tapNext' : 'tapPrevious';
-  if (Math.abs(dy) > Math.abs(dx)) return dy >= CLOSE_PX ? 'close' : null;
+  if (Math.abs(dy) > Math.abs(dx)) {
+    if (dy >= CLOSE_PX) return 'close';
+    return dy <= -CLOSE_PX ? 'activity' : null;
+  }
   if (Math.abs(dx) < SWIPE_PX) return null;
   // Inside the edge dead zone the browser keeps the swipe (back); nothing of ours happens.
   if (startX < EDGE_PX || startX > width - EDGE_PX) return null;

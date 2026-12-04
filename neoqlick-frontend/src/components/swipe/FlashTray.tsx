@@ -2,11 +2,12 @@
 
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { FlashTrayData, TrayPerson } from '@/lib/api/swipe-social';
 import { MAX_LIVE_FLASHES } from '@/lib/swipe-flash';
 import styles from './Flash.module.css';
+import { PhotoAvatar } from './PhotoAvatar';
 
 type FlashTrayProps = {
   locale: string;
@@ -27,40 +28,8 @@ export function firstUnseenId(person: TrayPerson): string | null {
 
 /** The first circles are in view at load and load at once; the rest wait until scrolled to. */
 const EAGER_CIRCLES = 5;
-
-function Avatar({
-  locale,
-  photoId,
-  blur,
-  name,
-  lazy,
-}: {
-  locale: string;
-  photoId: string | null;
-  blur: boolean;
-  name: string;
-  lazy: boolean;
-}) {
-  const [failed, setFailed] = useState(false);
-  if (photoId && !failed) {
-    return (
-      // oxlint-disable-next-line nextjs/no-img-element -- private Swipe photo through the BFF route
-      <img
-        src={`/${locale}/swipe/img/${photoId}`}
-        alt=""
-        loading={lazy ? 'lazy' : 'eager'}
-        draggable={false}
-        className={`${styles.circleImg} ${blur ? styles.circleBlur : ''}`}
-        onError={() => setFailed(true)}
-      />
-    );
-  }
-  return (
-    <span className={styles.circleInitial} aria-hidden="true">
-      {name.slice(0, 1).toUpperCase()}
-    </span>
-  );
-}
+/** The ring's size less its 3 px of gradient and the avatar's own 2 px border on each side. */
+const RING_AVATAR = 'calc(var(--ring) - 10px)';
 
 /**
  * The tray above the deck: "Your Flash" first, then one circle per person (6.2.1.18, rules 1 to 6).
@@ -99,12 +68,12 @@ export function FlashTray({ locale, tray, ownFlashId, blur, base }: FlashTrayPro
           >
             <span className={styles.circleRing} aria-hidden="true">
               <span className={styles.circleAvatar}>
-                <Avatar
+                <PhotoAvatar
                   locale={locale}
                   photoId={mine.photoId}
                   blur={blur}
                   name={ownName}
-                  lazy={false}
+                  size={RING_AVATAR}
                 />
               </span>
             </span>
@@ -138,11 +107,12 @@ export function FlashTray({ locale, tray, ownFlashId, blur, base }: FlashTrayPro
               >
                 <span className={styles.circleRing} aria-hidden="true">
                   <span className={styles.circleAvatar}>
-                    <Avatar
+                    <PhotoAvatar
                       locale={locale}
                       photoId={person.photoId}
                       blur={blur}
                       name={name}
+                      size={RING_AVATAR}
                       lazy={index + 1 >= EAGER_CIRCLES}
                     />
                   </span>

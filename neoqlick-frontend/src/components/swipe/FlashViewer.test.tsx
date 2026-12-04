@@ -11,6 +11,9 @@ const reactFlashMock = vi.hoisted(() => vi.fn());
 const replyFlashMock = vi.hoisted(() => vi.fn());
 const reportFlashMock = vi.hoisted(() => vi.fn());
 const blockFlashMock = vi.hoisted(() => vi.fn());
+const viewersMock = vi.hoisted(() => vi.fn());
+const blockViewerMock = vi.hoisted(() => vi.fn());
+const deleteOwnMock = vi.hoisted(() => vi.fn());
 
 vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) =>
@@ -23,6 +26,9 @@ vi.mock('@/app/[locale]/swipe/flash/[id]/actions', () => ({
   replyFlashAction: replyFlashMock,
   reportFlashAction: reportFlashMock,
   blockFlashAction: blockFlashMock,
+  listViewersAction: viewersMock,
+  blockViewerFromSheetAction: blockViewerMock,
+  deleteOwnFlashAction: deleteOwnMock,
 }));
 
 import { FlashViewer } from './FlashViewer';
@@ -55,7 +61,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 
 async function render(
   people: SeqPerson[],
-  extra: { start?: { person: number; flash: number } } = {},
+  extra: { start?: { person: number; flash: number }; blur?: boolean } = {},
 ) {
   await act(async () => {
     root.render(
@@ -63,7 +69,7 @@ async function render(
         locale="en"
         people={people}
         start={extra.start ?? { person: 0, flash: 0 }}
-        blur={false}
+        blur={extra.blur ?? false}
         base="/en"
         backHref="/en/deck"
         fileBaseHref="/en/flash-file"
@@ -170,6 +176,9 @@ beforeEach(() => {
   replyFlashMock.mockResolvedValue({ ok: true });
   reportFlashMock.mockResolvedValue({ ok: true });
   blockFlashMock.mockResolvedValue({ ok: true });
+  viewersMock.mockResolvedValue({ ok: true, items: [], total: 0, pages: 1 });
+  blockViewerMock.mockResolvedValue({ ok: true });
+  deleteOwnMock.mockResolvedValue({ ok: true });
   fetchMock = vi.fn(async () => new Response(new Blob(['x']), { status: 200 }));
   vi.stubGlobal('fetch', fetchMock);
   let counter = 0;
@@ -754,10 +763,308 @@ describe('the author’s own Flashes', () => {
     expect(phase()).toBe('playing');
     expect(text()).not.toContain('Swipe.flash.viewer.cardNotice');
     expect(text()).not.toContain('Swipe.flash.viewer.reactionNotice');
-    expect(button('Swipe.flash.viewer.more')).toBeUndefined();
+    // The menu is the author's: Delete only, never Report or Block of oneself.
+    await act(async () => button('Swipe.flash.viewer.more')!.click());
+    expect(button('Swipe.flash.viewer.delete')).toBeDefined();
+    expect(button('Swipe.flash.viewer.report')).toBeUndefined();
+    expect(button('Swipe.flash.viewer.block')).toBeUndefined();
+    await act(async () => button('Swipe.flash.viewer.cancel')!.click());
     await wait(5000);
     expect(fetched()).toEqual(['/en/flash-file/own/o1', '/en/flash-file/own/o2']);
     expect(openFlashMock).not.toHaveBeenCalled();
+  });
+});
+
+/** The people the sheet lists, newest first as the API answers them. */
+const VIEWERS = [
+  { ref: 'a'.repeat(24), nickname: 'zoe', photoId: 'pz', reaction: 'FIRE' },
+  { ref: 'b'.repeat(24), nickname: 'yan', photoId: null, reaction: null },
+  { ref: 'c'.repeat(24), nickname: 'xia', photoId: 'px', reaction: 'HEART' },
+  { ref: 'd'.repeat(24), nickname: 'wes', photoId: 'pw', reaction: null },
+];
+const activityControl = () =>
+  [...container.querySelectorAll<HTMLElement>('button')].find((element) =>
+    element.getAttribute('aria-label')?.startsWith('Swipe.flash.viewer.activityLabel'),
+  );
+const sheet = () => container.querySelector<HTMLElement>('dialog[data-panel="activity"]');
+
+describe('the activity sheet of one’s own Flash', () => {
+  const OWN = person('mine', ['o1', 'o2'], { mine: true, nickname: 'me', photoId: 'my-photo' });
+
+  async function ownPlaying(list = VIEWERS, total = list.length) {
+    viewersMock.mockResolvedValue({ ok: true, items: list, total, pages: 1 });
+    await render([OWN], { blur: true });
+    await wait(0);
+  }
+
+  it('shows the control with up to three stacked faces and the count, from the first page only', async () => {
+    await ownPlaying();
+    const control = activityControl()!;
+    expect(control).toBeDefined();
+    const faces = [...control.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+    // Three people, the second with no photo: two faces and an initial, never more than three.
+    expect(faces).toEqual(['/en/swipe/img/pz', '/en/swipe/img/px']);
+    expect(control.querySelector('span[class*="stack"]')!.children).toHaveLength(3);
+    expect(control.getAttribute('aria-label')).toBe('Swipe.flash.viewer.activityLabel {"count":4}');
+    expect(control.textContent).toContain('Swipe.flash.viewer.activity');
+    expect(control.textContent).toContain('4');
+    expect(viewersMock).toHaveBeenCalledWith('en', 'o1', 1);
+    expect(sheet()).toBeNull();
+  });
+
+  it('opens from the control: people newest first, their photo, name, reaction and Block, blurred as the viewer asked', async () => {
+    await ownPlaying();
+    await act(async () => activityControl()!.click());
+    const open = sheet()!;
+    expect(open).not.toBeNull();
+    const rows = [...open.querySelectorAll('li')];
+    expect(rows.map((row) => row.querySelector('span[class*="rowName"]')?.textContent)).toEqual([
+      '@zoe',
+      '@yan',
+      '@xia',
+      '@wes',
+    ]);
+    expect(rows[0]!.textContent).toContain('Swipe.flash.viewers.reaction');
+    expect(rows[0]!.textContent).toContain('Swipe.flash.viewers.reactions.FIRE');
+    expect(rows[1]!.querySelector('img')).toBeNull();
+    expect(rows[1]!.textContent).toContain('Y');
+    const img = rows[0]!.querySelector('img')!;
+    expect(img.getAttribute('src')).toBe('/en/swipe/img/pz');
+    expect(img.dataset.blurred).toBe('true');
+    expect(rows[0]!.querySelector('button')!.getAttribute('aria-label')).toBe(
+      'Swipe.flash.viewers.blockLabel {"name":"zoe"}',
+    );
+    expect(document.activeElement).toBe(open.querySelector('h2'));
+    // Nothing of this was a view: only the author's own list was read.
+    expect(openFlashMock).not.toHaveBeenCalled();
+  });
+
+  it('opens by a swipe up and by the key A (only with the focus inside the viewer), not on another person’s Flash', async () => {
+    await ownPlaying();
+    await swipe(200, 200, -150);
+    expect(sheet()).not.toBeNull();
+    await key('Escape');
+    expect(sheet()).toBeNull();
+    // A single-character shortcut must not fire from elsewhere on the page.
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    outside.focus();
+    await key('a');
+    expect(sheet()).toBeNull();
+    outside.remove();
+    surface().focus();
+    await key('a');
+    expect(sheet()).not.toBeNull();
+    await key('Escape');
+    // Another person's Flash: a swipe up and A do nothing.
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render([ANA]);
+    await pressOpen();
+    await swipe(200, 200, -150);
+    await key('a');
+    expect(sheet()).toBeNull();
+    expect(activityControl()).toBeUndefined();
+  });
+
+  it('pauses the Flash while it is open and goes on when it closes', async () => {
+    await ownPlaying();
+    await act(async () => activityControl()!.click());
+    expect(rootEl().dataset.phase).toBe('playing');
+    await wait(8000);
+    expect(fetched()).toEqual(['/en/flash-file/own/o1']);
+    await key('ArrowRight');
+    expect(fetched()).toEqual(['/en/flash-file/own/o1']);
+    await act(async () => button('Swipe.flash.viewer.activityClose')!.click());
+    await wait(5000);
+    expect(fetched()).toEqual(['/en/flash-file/own/o1', '/en/flash-file/own/o2']);
+    expect(openFlashMock).not.toHaveBeenCalled();
+  });
+
+  it('closes by Escape, by the close button, by a swipe down on the sheet’s handle and by a swipe down beside it, giving the focus back to the control', async () => {
+    await ownPlaying();
+    const reopen = async () => {
+      await act(async () => activityControl()!.click());
+      expect(sheet()).not.toBeNull();
+    };
+    await reopen();
+    await key('Escape');
+    expect(sheet()).toBeNull();
+    expect(document.activeElement).toBe(activityControl());
+    await reopen();
+    await act(async () => button('Swipe.flash.viewer.activityClose')!.click());
+    expect(sheet()).toBeNull();
+    expect(document.activeElement).toBe(activityControl());
+    await reopen();
+    const handle = sheet()!.querySelector<HTMLElement>('div[class*="grab"]')!;
+    const press = async (type: string, y: number) =>
+      act(async () => {
+        const event = new Event(type, { bubbles: true });
+        Object.assign(event, { clientX: 100, clientY: y, pointerId: 7, pointerType: 'touch' });
+        handle.dispatchEvent(event);
+      });
+    await press('pointerdown', 300);
+    await press('pointerup', 340);
+    expect(sheet()).not.toBeNull();
+    await press('pointerdown', 300);
+    await press('pointerup', 420);
+    expect(sheet()).toBeNull();
+    expect(document.activeElement).toBe(activityControl());
+    await reopen();
+    // A swipe down on the frame beside the sheet closes the sheet, not the viewer.
+    await swipe(200, 200, 150);
+    expect(sheet()).toBeNull();
+    expect(assign).not.toHaveBeenCalled();
+    expect(phase()).toBe('playing');
+  });
+
+  it('says "Nobody has opened it yet" when the list is empty, and offers See more for the rest', async () => {
+    await ownPlaying([], 0);
+    await act(async () => activityControl()!.click());
+    // The control's name carries the count of zero too.
+    expect(text()).toContain('Swipe.flash.viewers.empty');
+    await act(async () => button('Swipe.flash.viewer.activityClose')!.click());
+    viewersMock.mockResolvedValue({ ok: true, items: VIEWERS, total: 45, pages: 1 });
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render([OWN]);
+    await wait(0);
+    await key('a');
+    const more = button('Swipe.flash.viewers.moreLabel')!;
+    expect(more).toBeDefined();
+    viewersMock.mockClear();
+    await act(async () => more.click());
+    expect(viewersMock).toHaveBeenCalledWith('en', 'o1', 2);
+  });
+
+  it('reads the list again every 15 seconds while it is open and the tab is visible, and not otherwise', async () => {
+    await ownPlaying();
+    // Held still, so the clock does not move on to the next own Flash (which reads its own list).
+    await act(async () => button('Swipe.flash.viewer.pause')!.click());
+    viewersMock.mockClear();
+    await wait(16_000);
+    expect(viewersMock).not.toHaveBeenCalled();
+    await act(async () => activityControl()!.click());
+    viewersMock.mockClear();
+    await wait(15_000);
+    expect(viewersMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await wait(31_000);
+    expect(viewersMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  });
+
+  it('blocks a person from their row after a confirmation, and the row goes', async () => {
+    await ownPlaying();
+    await act(async () => activityControl()!.click());
+    const blockOf = (name: string) => button(`Swipe.flash.viewers.blockLabel {"name":"${name}"}`)!;
+    await act(async () => blockOf('yan').click());
+    expect(blockViewerMock).not.toHaveBeenCalled();
+    expect(text()).toContain('Swipe.flash.viewers.blockQuestion {"name":"yan"}');
+    // Cancel leaves everything as it was.
+    await act(async () => button('Swipe.flash.viewers.cancel')!.click());
+    expect(blockViewerMock).not.toHaveBeenCalled();
+    await act(async () => blockOf('yan').click());
+    // The server's answer after the block: the person is no longer in the list.
+    viewersMock.mockResolvedValue({
+      ok: true,
+      items: VIEWERS.filter((viewer) => viewer.nickname !== 'yan'),
+      total: 3,
+      pages: 1,
+    });
+    await act(async () => button('Swipe.flash.viewers.blockYes')!.click());
+    await wait(0);
+    expect(blockViewerMock).toHaveBeenCalledWith('en', 'o1', 'b'.repeat(24));
+    expect(text()).not.toContain('@yan');
+    expect(text()).toContain('@zoe');
+    expect(openFlashMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the failure of a block and keeps the row', async () => {
+    blockViewerMock.mockResolvedValue({ ok: false, message: 'nope' });
+    await ownPlaying();
+    await act(async () => activityControl()!.click());
+    await act(async () => button('Swipe.flash.viewers.blockLabel {"name":"zoe"}')!.click());
+    await act(async () => button('Swipe.flash.viewers.blockYes')!.click());
+    await wait(0);
+    expect(text()).toContain('nope');
+    expect(text()).toContain('@zoe');
+  });
+
+  it('deletes from the "…" menu only after a confirmation, then goes on with the next own Flash', async () => {
+    await ownPlaying();
+    await act(async () => button('Swipe.flash.viewer.more')!.click());
+    await act(async () => button('Swipe.flash.viewer.delete')!.click());
+    expect(text()).toContain('Swipe.flash.viewer.deleteConfirm');
+    expect(deleteOwnMock).not.toHaveBeenCalled();
+    // Cancel: nothing is deleted.
+    await act(async () => button('Swipe.flash.viewer.cancel')!.click());
+    expect(deleteOwnMock).not.toHaveBeenCalled();
+    await act(async () => button('Swipe.flash.viewer.more')!.click());
+    await act(async () => button('Swipe.flash.viewer.delete')!.click());
+    await act(async () => button('Swipe.flash.viewer.deleteYes')!.click());
+    await wait(0);
+    expect(deleteOwnMock).toHaveBeenCalledWith('en', 'o1');
+    expect(fetched()).toEqual(['/en/flash-file/own/o1', '/en/flash-file/own/o2']);
+    expect(assign).not.toHaveBeenCalled();
+    expect(openFlashMock).not.toHaveBeenCalled();
+  });
+
+  it('leaves for the deck when the last own Flash is deleted, and keeps it when the delete fails', async () => {
+    const single = person('mine', ['o1'], { mine: true, nickname: 'me' });
+    deleteOwnMock.mockResolvedValue({ ok: false, message: 'cannot delete' });
+    viewersMock.mockResolvedValue({ ok: true, items: [], total: 0, pages: 1 });
+    await render([single]);
+    await wait(0);
+    await act(async () => button('Swipe.flash.viewer.more')!.click());
+    await act(async () => button('Swipe.flash.viewer.delete')!.click());
+    await act(async () => button('Swipe.flash.viewer.deleteYes')!.click());
+    await wait(0);
+    expect(text()).toContain('cannot delete');
+    expect(assign).not.toHaveBeenCalled();
+    deleteOwnMock.mockResolvedValue({ ok: true });
+    await act(async () => button('Swipe.flash.viewer.deleteYes')!.click());
+    await wait(0);
+    expect(assign).toHaveBeenCalledWith('/en/deck');
+  });
+});
+
+describe('one avatar in the viewer', () => {
+  it('draws the person’s profile photo through the checked route, in the header and on the card', async () => {
+    await render([person('ana', ['a1'], { photoId: 'photo-ana' })]);
+    const cardImg = container.querySelector('img[src="/en/swipe/img/photo-ana"]');
+    expect(cardImg).not.toBeNull();
+    await pressOpen();
+    const header = container.querySelector('img[src="/en/swipe/img/photo-ana"]');
+    expect(header).not.toBeNull();
+    expect(header!.getAttribute('alt')).toBe('');
+  });
+
+  it('shows one’s own profile photo on one’s own Flashes, and the initial with none', async () => {
+    const OWN = person('mine', ['o1'], { mine: true, nickname: 'me', photoId: 'my-photo' });
+    await render([OWN]);
+    await wait(0);
+    expect(container.querySelector('img[src="/en/swipe/img/my-photo"]')).not.toBeNull();
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render([{ ...OWN, photoId: null }]);
+    await wait(0);
+    expect(container.querySelector('img[src^="/en/swipe/img/"]')).toBeNull();
+    expect(container.textContent).toContain('M');
+  });
+
+  it('blurs the header photo when the viewer asked for it', async () => {
+    await render([person('ana', ['a1'], { photoId: 'photo-ana' })], { blur: true });
+    await pressOpen();
+    const imgs = [...container.querySelectorAll<HTMLImageElement>('img[src^="/en/swipe/img/"]')];
+    expect(imgs.length).toBeGreaterThan(0);
+    expect(imgs.every((img) => img.dataset.blurred === 'true')).toBe(true);
   });
 });
 

@@ -4,6 +4,7 @@ import {
   isLive,
   nextEnd,
   oldestLiveId,
+  ownAgeHours,
   publishRefusal,
   shownStatus,
   type PublishRefusal,
@@ -136,5 +137,14 @@ describe('when a Flash is live', () => {
     expect(oldestLiveId(list, now)).toBe('a');
     expect(oldestLiveId([row('x', 'EXPIRED', '2026-12-02T08:00:00Z')], now)).toBeNull();
     expect(oldestLiveId([], now)).toBeNull();
+  });
+
+  it('gives the age of an own Flash in whole hours from the time it ends (24 h after publishing)', () => {
+    const at = Date.parse('2026-12-02T10:00:00Z');
+    // Ends in 24 h: just published. Ends in 21 h 30 min: 2 whole hours old. Past its end: never negative.
+    expect(ownAgeHours('2026-12-03T10:00:00Z', at)).toBe(0);
+    expect(ownAgeHours('2026-12-03T07:30:00Z', at)).toBe(2);
+    expect(ownAgeHours('2026-12-04T10:00:00Z', at)).toBe(0);
+    expect(ownAgeHours('not a date', at)).toBe(0);
   });
 });
