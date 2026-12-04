@@ -47,6 +47,7 @@ import {
   REACTION_KINDS,
   REFRESH_EVERY_MS,
   SHEET_MAX_PAGES,
+  SHEET_PAGE_SIZE,
   type ReactionKind,
 } from '@/lib/swipe-flash';
 import { PhotoAvatar } from './PhotoAvatar';
@@ -827,7 +828,12 @@ function Stage({
   });
 
   function seeMore() {
-    if (ownFlashId && ownViewers) void loadViewers(ownFlashId, ownViewers.pages + 1);
+    // The next page of what is held, by how many people are held: after a block or a departure
+    // everyone sits one place earlier, and asking for "the page after the last one read" would skip
+    // the person who moved onto it. The de-duplication drops those already held.
+    if (ownFlashId && ownViewers) {
+      void loadViewers(ownFlashId, Math.floor(ownViewers.items.length / SHEET_PAGE_SIZE) + 1);
+    }
   }
 
   function blockViewer(row: FlashViewerRow) {

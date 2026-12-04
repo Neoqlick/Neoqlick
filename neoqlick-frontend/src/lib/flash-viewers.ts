@@ -13,6 +13,12 @@ export function mergeViewers(
 ): { items: FlashViewer[]; reset: boolean } {
   if (firstPage.total < held.total) return { items: firstPage.items, reset: true };
   const onPage = new Set(firstPage.items.map((viewer) => viewer.ref));
+  // More than a page of newcomers since the last read: nothing on page 1 is held, so the people
+  // between would be missing; start again from this page ("See more" brings the rest).
+  const touches = held.items.some((viewer) => onPage.has(viewer.ref));
+  if (held.items.length > 0 && firstPage.items.length > 0 && !touches) {
+    return { items: firstPage.items, reset: true };
+  }
   return {
     items: [...firstPage.items, ...held.items.filter((viewer) => !onPage.has(viewer.ref))],
     reset: false,
