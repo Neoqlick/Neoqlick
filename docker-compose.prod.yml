@@ -115,6 +115,8 @@ services:
       LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-wss://rtc.neoqlick.com}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY in .env (deploy/README.md, "LiveKit keys")}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env (deploy/README.md, "LiveKit keys")}
+      # Viewers across every Live the SFU may carry; beyond it a ticket answers 503 LIVE_CAPACITY. A size, not a switch.
+      LIVE_MAX_VIEWERS_TOTAL: ${LIVE_MAX_VIEWERS_TOTAL:-150}
       # "Someone is waiting" notifications (Web Push); off while the keys are empty. The pair
       # must stay the one the browsers subscribed with.
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
@@ -129,6 +131,10 @@ services:
       UPLOADS_DIR: /app/uploads
       SWIPE_UPLOADS_DIR: /app/swipe-uploads
       CRUISING_UPLOADS_DIR: /app/cruising-uploads
+    # `default` for the database and the website; `live` to reach the SFU (and be reached by its webhook).
+    networks:
+      - default
+      - live
     volumes:
       # Profile photos.
       - uploads-data:/app/uploads
@@ -257,10 +263,19 @@ services:
     # Lets LiveKit close its rooms on a deploy of its own.
     stop_grace_period: 30s
     cpus: "2"
+    # Sized for 150 viewers (LIVE_MAX_VIEWERS_TOTAL) plus the host and up to 3 guests: about 100 MB
+    # of Go runtime and room state plus at most 8 MB for each of about 160 participants (SRTP and DTLS
+    # contexts, NACK and pacing buffers, one forwarded layer) is about 1.4 GB, with 40 percent of garbage
+    # collection headroom 2 GB. An estimate, to check against the admin health numbers; the VPS has 22 GB.
+    # GOMEMLIMIT makes the Go runtime collect before the container is killed.
+    mem_limit: 2g
     environment:
+      GOMEMLIMIT: 1800MiB
       LIVEKIT_CONFIG: ${LIVEKIT_CONFIG:?rendered by deploy.sh from deploy/livekit/livekit.yaml.template}
       # "key: secret": signs the tokens and the webhook; the secret never enters the rendered file.
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY in .env}: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env}"
+      # LiveKit's Redis password (redis.password; there is no file form of it).
+      LIVEKIT_REDIS_PASSWORD: ${LIVEKIT_REDIS_PASSWORD:?set LIVEKIT_REDIS_PASSWORD in .env (deploy/README.md, "LiveKit keys")}
     # coturn's secret for the TURN credentials LiveKit hands out, as a file (only its owner reads it).
     secrets:
       - source: turn_secret
@@ -268,9 +283,11 @@ services:
         uid: "65534"
         gid: "65534"
         mode: 0400
-    # The default network reaches the API (webhook); `sfu` reaches Redis and nothing else.
+    # Two small networks, so LiveKit can reach nothing else of the stack (not db, umami-db or web): `live`
+    # is shared with the API alone (the webhook, and the API's calls to LiveKit; not internal, because
+    # published ports need a routable network) and `sfu` with Redis alone.
     networks:
-      - default
+      - live
       - sfu
     ports:
       - "${SITES_SERVER_IP:?set SITES_SERVER_IP in .env}:7896:7896/udp"
@@ -290,30 +307,30 @@ services:
         max-size: "25m"
         max-file: "14"
 
-  # LiveKit's Redis: no published port, no password. It sits alone with LiveKit on the `sfu` network,
-  # which is `internal` (no route in or out of the host), so only that one container can reach it; its
-  # data (room and node state, nothing personal) is rebuilt by LiveKit and lives in a volume only so a
-  # restart keeps what LiveKit last wrote.
+  # LiveKit's Redis: no published port, and a password. It sits alone with LiveKit on the `sfu` network
+  # (`internal`: no route to or from the outside), but the host still has an address on that bridge and
+  # reaches containers on it, so every other process of the server (other projects included) could
+  # connect: hence the password (LIVEKIT_REDIS_PASSWORD, which LiveKit reads from the same variable; it
+  # can't read it from a file) and, on a Docker that knows it, `gateway_mode_ipv4: isolated` on the
+  # network. Its data (room and node state, nothing personal) is rebuilt by LiveKit and lives in a
+  # volume only so a restart keeps what LiveKit last wrote.
   livekit-redis:
     image: redis:8.12.0-alpine
     restart: unless-stopped
     user: redis
+    environment:
+      # redis-cli (the health check) reads its password from here too.
+      REDISCLI_AUTH: ${LIVEKIT_REDIS_PASSWORD:?set LIVEKIT_REDIS_PASSWORD in .env (deploy/README.md, "LiveKit keys")}
     command:
-      - redis-server
-      - --protected-mode
-      - "no"
-      - --save
-      - "60 1"
-      - --maxmemory
-      - 128mb
-      - --maxmemory-policy
-      - noeviction
+      - sh
+      - -c
+      - exec redis-server --requirepass "$$REDISCLI_AUTH" --save "60 1" --maxmemory 128mb --maxmemory-policy noeviction
     volumes:
       - livekit-redis-data:/data
     networks:
       - sfu
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 3s
       retries: 6
@@ -380,6 +397,12 @@ secrets:
     environment: TURN_SECRET
 
 networks:
-  # Redis and LiveKit only: no route to or from the outside.
+  # Redis and LiveKit only: no route to or from the outside. The host still has an address on the bridge
+  # (hence the Redis password); `isolated` removes that where the Docker engine knows it (28 and later;
+  # an engine that doesn't ignores the option), and the password never depends on it.
   sfu:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  # LiveKit and the API alone: the webhook and the API's calls to the SFU.
+  live: {}

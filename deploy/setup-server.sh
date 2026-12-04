@@ -19,8 +19,7 @@
 #      (the mailbox password, a Turnstile pair, the Web Push keys, the legal operator) is listed at
 #      the end for you to fill in by hand. It prints variable NAMES only, never a value.
 #   5. The GitHub Actions deploy key in ~nqadmin/.ssh/authorized_keys, pinned to deploy/ci-deploy.sh.
-#   6. The firewall for coturn (video chat's TURN): 3479/tcp+udp, 5349/tcp and 49500-50499/udp, and the
-#      SFU's 7895/tcp and 7896/udp, when ufw is
+#   6. The firewall for coturn (video chat's TURN): 3479/tcp+udp, 5349/tcp and 49500-50499/udp, when ufw is
 #      active (and removes the old 49500-49740/udp rule); otherwise it prints the rules to open in
 #      OVH's network firewall. The OUTPUT rule that limits what a relay reaches on the server's own
 #      address needs a root-owned script and is NOT done here (deploy/README.md, "coturn firewall").
@@ -191,6 +190,8 @@ put TURN_USER_KEY "$(secret)"
 # `livekit` service reads it as LIVEKIT_KEYS. The key is a name (letters and digits), the secret 64 hex.
 put LIVEKIT_API_KEY "NQ$(openssl rand -hex 8)"
 put LIVEKIT_API_SECRET "$(secret)"
+put LIVEKIT_REDIS_PASSWORD "$(openssl rand -hex 24)"
+put LIVE_MAX_VIEWERS_TOTAL 150
 put UMAMI_DB_PASSWORD "$(openssl rand -hex 24)"
 put UMAMI_APP_SECRET "$(secret)"
 # Addresses and ports (deploy/.env.example documents each).
@@ -277,17 +278,14 @@ if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: 
   act ufw allow 3479/udp
   act ufw allow 5349/tcp
   act ufw allow 49500:50499/udp
-  # The SFU's media ports, published on the server's address (docker-compose.prod.yml, `livekit`).
-  act ufw allow 7895/tcp
-  act ufw allow 7896/udp
   # The relay range used to end at 49740: that exact rule goes.
   if ufw status 2>/dev/null | grep -q '^49500:49740/udp'; then
     act ufw --force delete allow 49500:49740/udp
   fi
-  [ "$DRY_RUN" -eq 1 ] || echo "ufw: 3479/tcp+udp, 5349/tcp, 49500:50499/udp, 7895/tcp and 7896/udp are open."
+  [ "$DRY_RUN" -eq 1 ] || echo "ufw: 3479/tcp+udp, 5349/tcp and 49500:50499/udp are open (the SFU's 7895 and 7896 are published by Docker, which ufw does not filter)."
 else
   echo "ufw isn't active. If OVH's network firewall is on (OVH manager > Network > Edge Network Firewall),"
-  echo "allow: TCP 3479, TCP 5349, TCP 7895, UDP 3479, UDP 7896 and UDP 49500-50499 from anywhere (and drop UDP 49500-49740)."
+  echo "allow: TCP 3479, TCP 5349, TCP 7895, UDP 3479, UDP 7896 and UDP 49500-50499 from anywhere (7895 and 7896 are the SFU's, published by Docker: only this edge firewall can filter them) (and drop UDP 49500-49740)."
 fi
 echo "Also needed, as root: the OUTPUT rule (README, \"coturn firewall\", deploy/turn-firewall.sh) and the TURNS"
 echo "certificate (README, \"TURNS certificate\", deploy/turn-cert.sh): deploy.sh refuses to release without it."

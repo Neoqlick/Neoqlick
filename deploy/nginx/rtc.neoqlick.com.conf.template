@@ -40,10 +40,10 @@ server {
 
     ssl_certificate /etc/letsencrypt/live/rtc.neoqlick.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/rtc.neoqlick.com/privkey.pem;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_session_timeout 1d;
-    ssl_session_cache shared:neoqlick_rtc_tls:1m;
-    ssl_session_tickets off;
+    # The same TLS settings and DH parameters as the sites certbot configured on this server (certbot's
+    # own root-owned files in /etc/letsencrypt; write_site refuses to write this site without them).
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 
     # The join is a WebSocket upgrade or a short GET: nothing is ever uploaded here.
     client_max_body_size 16k;

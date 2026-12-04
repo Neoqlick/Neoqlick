@@ -165,7 +165,9 @@ Network Firewall):
 | 7895 | TCP | The SFU's media over TCP (`livekit`, on the server's address) |
 | 7896 | UDP | The SFU's media, one muxed port (`livekit`, on the server's address) |
 
-With ufw: `sudo ufw allow 3479/tcp && sudo ufw allow 3479/udp && sudo ufw allow 5349/tcp && sudo ufw allow 49500:50499/udp && sudo ufw allow 7895/tcp && sudo ufw allow 7896/udp`
+**ufw does not filter 7895 and 7896.** `livekit` publishes them through Docker (`ports:`), whose iptables rules are evaluated before ufw's, so a published port is open to everybody whatever `ufw status` says (the same holds for every published port of every project on this server, the loopback ones excepted). Nothing in this repository claims otherwise: the rules above are ufw's only for coturn (host network). What can restrict 7895 and 7896 is OVH's Edge firewall; they must stay open to the internet for the SFU to work, and they carry nothing but LiveKit's authenticated media.
+
+With ufw: `sudo ufw allow 3479/tcp && sudo ufw allow 3479/udp && sudo ufw allow 5349/tcp && sudo ufw allow 49500:50499/udp`
 (`setup-server.sh` does exactly this when ufw is active, and drops the old 49500:49740 rule). These
 ports don't overlap with any other project's: check first with `ss -lunp | grep -E ':(49[5-9][0-9]{2}|50[0-4][0-9]{2}) '`
 (it must print nothing that isn't coturn).
@@ -423,12 +425,14 @@ sudo -u nqadmin sh -c 'cd /srv/neoqlick && [ -z "$(tail -c1 .env)" ] || echo >> 
 add() { grep -q "^$1=." .env || printf "%s=%s\n" "$1" "$2" >> .env; }
 add LIVEKIT_API_KEY "NQ$(openssl rand -hex 8)"
 add LIVEKIT_API_SECRET "$(openssl rand -hex 32)"
+add LIVEKIT_REDIS_PASSWORD "$(openssl rand -hex 24)"
+add LIVE_MAX_VIEWERS_TOTAL 150
 add LIVEKIT_URL http://livekit:7880
 add LIVEKIT_PUBLIC_URL wss://rtc.neoqlick.com
 grep -c "^LIVEKIT_[A-Z_]*=." .env'
 ```
 
-It must print `4`. A new server gets the pair from `setup-server.sh`; `rotate-secrets.sh` regenerates it.
+It must print `5` (the five `LIVEKIT_` names; `LIVE_MAX_VIEWERS_TOTAL` is the sixth line added). A new server gets the pair from `setup-server.sh`; `rotate-secrets.sh` regenerates it.
 Rotating the pair only invalidates tokens of 120 seconds and the webhook signature until the API is
 recreated (`deploy.sh` does both).
 
@@ -445,9 +449,17 @@ directly on the server's address, `7896/udp` (one muxed port) and `7895/tcp`. Th
 BusyBox's `wget` against LiveKit's own `OK` on its HTTP port (the image is Alpine; no shell is run).
 
 Redis is there because LiveKit's mode changes with it (the recording component joins later). It has no
-published port and no password: it sits on the `sfu` network, which is `internal` (no route in or out
-of the host), shared with the `livekit` container alone, so nothing else can reach it; it holds room and
-node state only, and the volume exists so a restart keeps what LiveKit last wrote.
+published port and **a password** (`LIVEKIT_REDIS_PASSWORD`; Redis `--requirepass`, LiveKit reads it from the same
+variable as `redis.password`, which has no file form). It sits on the `sfu` network (shared with `livekit` alone,
+`internal`: no route to or from the outside), but the host keeps an address on every bridge and any process of the
+server (other projects' included) can open a connection to Redis's container address: the password is what stops
+them. `gateway_mode_ipv4: isolated` on that network is set as well where the Docker engine knows it (Engine 28 or
+later; an older engine ignores the option), and nothing depends on it alone. CI checks that the host gets no `PONG`
+and a container on the network gets `NOAUTH` without the password. Redis holds room and node state only (nothing
+personal), and the volume exists so a restart keeps what LiveKit last wrote. `livekit` itself is on two small
+networks, `sfu` (Redis) and `live` (the API: webhook and the API's calls), so it cannot reach `db`, `umami-db` or
+`web`; its memory is limited to 2 GB (about 100 MB base plus at most 8 MB for each of about 160 participants, with
+40 percent headroom: an estimate, idle it uses about 20 MB; check it against the admin health numbers).
 
 **The Nginx site and its certificate** are done by ONE root-owned script, `deploy/rtc-site.sh`, installed
 as `/usr/local/sbin/neoqlick-rtc-site` like the other two (a root-owned copy, never run from
@@ -486,7 +498,8 @@ easyfeliu ALL=(root) NOPASSWD: /usr/bin/install -o root -g root -m 0755 /tmp/neo
 `api.neoqlick.com` denies `/v1/internal/` (the SFU's webhook arrives over the Docker network, never from
 outside): that is in its template. The site already on the server is not rewritten by the release (an
 existing site is never changed by `setup-nginx.sh`); the webhook verifies its signature either way, so the
-only effect of the deny is one door fewer. To apply it, add `location ^~ /v1/internal/ { return 404; }`
+only effect of the deny is one door fewer. To apply it, add `location ~* ^/v1/internal(/|$) { return 404; }` (case-insensitive: the API
+routes are not)
 before `location / {` in `/etc/nginx/sites-available/api.neoqlick.com.conf` (the owner, as root) or run
 `deploy/switch-to-neoqlick.sh` for that host.
 
@@ -515,13 +528,26 @@ does every step but the first (`ssh neoqlick`, as `easyfeliu`).
    sudo /usr/local/sbin/neoqlick-rtc-site --install
    ```
 
-4. **LiveKit keys** into `.env` (the command in "LiveKit keys" above; it must print `4`).
-5. **Firewall:** `sudo ufw allow 7895/tcp && sudo ufw allow 7896/udp` (and OVH's Edge firewall, if on:
-   TCP 7895, UDP 7896). Then the new `turn-firewall.sh` (its rule for 7896/udp; steps 1 to 3 of "coturn
-   firewall" with `<sha256-fw>`, `--dry-run` first), because without it a viewer behind TURN could not reach
-   the SFU through coturn's relay.
-6. **Merge.** The deploy renders the configuration, starts `livekit-redis` and `livekit` and waits until both
-   are healthy. The mesh Live keeps working: nothing in the API uses the SFU until the website asks for it.
+4. **LiveKit keys** into `.env` (the command in "LiveKit keys" above; it must print `5`).
+5. **Firewall.** No `ufw` rule is needed for 7895 and 7896: Docker publishes them and ufw does not filter
+   published ports (see "Firewall" above); if OVH's Edge firewall is on, allow TCP 7895 and UDP 7896 there. Install
+   the new `turn-firewall.sh` (its rule for 7896/udp; steps 1 to 3 of "coturn firewall" with `<sha256-fw>`,
+   `--dry-run` first), because without it a viewer behind TURN could not reach the SFU through coturn's relay.
+6. **Merge, in this order: this pull request (#98) first, with the `LIVEKIT_*` keys already in `.env` (step 4),
+   and the backend pull request (#97) after it.** #98 puts `LIVEKIT_URL`, `LIVEKIT_PUBLIC_URL`, `LIVEKIT_API_KEY`,
+   `LIVEKIT_API_SECRET` and `LIVE_MAX_VIEWERS_TOTAL` into the `api` service's environment (Compose passes them whether
+   or not the API reads them); merged the other way round, #97 would run without its variables and answer 503
+   `LIVE_UNAVAILABLE`. **The first Deploy run after #98 fails, safely, before anything is started; run the Deploy
+   workflow again.** What happens: `ci-deploy.sh` runs the release script on the server (`deploy.sh`, the OLD text);
+   it pulls, which replaces `deploy.sh` and the Compose file on disk, then keeps executing its old text, which never
+   renders `LIVEKIT_CONFIG`, so its `docker compose build` stops on `required variable LIVEKIT_CONFIG` and `set -e`
+   ends it: no image was built from the new files into a running container and `up` never ran, so the old containers
+   keep serving. The checkout is now at the new commit, so the second run (Actions > Deploy > Run workflow, or
+   `ssh neoqlick` then `sudo -u nqadmin /srv/neoqlick/deploy/deploy.sh --no-pull`) runs the new script and releases.
+   From then on a pull that changes `deploy.sh` re-executes the new one (`exec sh deploy/deploy.sh --no-pull`,
+   guarded by `--no-pull`), so this never repeats. The release renders the configuration, starts `livekit-redis` and
+   `livekit` and waits until both are healthy. The mesh Live keeps working: nothing in the API uses the SFU until the
+   website asks for it.
 7. **Verify:**
    - `LIVEKIT_CONFIG="$(sh deploy/livekit/render.sh)" docker compose -f docker-compose.prod.yml ps livekit livekit-redis`
      (both healthy); `curl -s http://127.0.0.1:7885/` prints `OK`; `curl -s http://127.0.0.1:7889/metrics | head -2`;
@@ -539,7 +565,8 @@ Rollback: revert the pull request; the next deploy no longer defines `livekit` a
 them by hand once (`docker rm -f neoqlick-prod-livekit-1 neoqlick-prod-livekit-redis-1`; the volume
 `neoqlick-prod_livekit-redis-data` and the network can stay or go with `docker volume rm` and `docker network rm`
 of their own names). `sudo /usr/local/sbin/neoqlick-rtc-site --remove` takes the site down (and `--purge` the
-certificate); `sudo ufw delete allow 7895/tcp` and `sudo ufw delete allow 7896/udp` close the ports.
+certificate). The ports close when the containers are gone (Docker publishes them; there is no ufw rule to delete,
+and none to add: ufw does not filter published ports).
 
 ## Switching the hosts
 

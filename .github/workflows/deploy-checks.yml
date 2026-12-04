@@ -55,7 +55,7 @@ jobs:
           fi
           grep -q TURN_USER_KEY "$RUNNER_TEMP/missing.log"
           # ... and without the SFU's key pair or its rendered configuration.
-          for v in LIVEKIT_API_KEY LIVEKIT_API_SECRET LIVEKIT_CONFIG; do
+          for v in LIVEKIT_API_KEY LIVEKIT_API_SECRET LIVEKIT_REDIS_PASSWORD LIVEKIT_CONFIG; do
             grep -v "^$v=" "$RUNNER_TEMP/ci.env" > "$RUNNER_TEMP/missing.env"
             if docker compose --env-file "$RUNNER_TEMP/missing.env" -f docker-compose.prod.yml config -q 2> "$RUNNER_TEMP/missing.log"; then
               echo "::error::Compose accepted a missing $v"
