@@ -15,6 +15,13 @@ server {
 
     client_max_body_size 2m;
 
+    # Calls between Neoqlick's own services (the SFU's webhook, arriving over the Docker network) are never
+    # public: the API verifies their signature, and Nginx doesn't even let them through.
+    # Case-insensitive, and the URI is already normalised by Nginx (%-escapes, //, /./ and /../).
+    location ~* ^/v1/internal(/|$) {
+        return 404;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:@API_PORT@;
         proxy_http_version 1.1;
