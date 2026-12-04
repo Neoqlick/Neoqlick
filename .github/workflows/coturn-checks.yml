@@ -324,6 +324,21 @@ jobs:
             fi
           done
           grep -q 'secret_file: /run/secrets/turn_secret' "$RUNNER_TEMP/livekit.yaml"
+          # LiveKit answers from the `live` network's address alone: the subnet the configuration
+          # names must be the one the Compose file pins for `live`.
+          live="$(sed -n '/^  live:/,/subnet:/s/.*subnet: *//p' docker-compose.prod.yml)"
+          sfu="$(sed -n '/^  sfu:/,/subnet:/s/.*subnet: *//p' docker-compose.prod.yml)"
+          echo "subnets in Compose: live '$live', sfu '$sfu'"
+          test -n "$live"
+          test -n "$sfu"
+          # Exactly the entries under rtc.ips.includes: the live subnet is the only one, sfu is not there.
+          includes="$(sed -n '/^  ips:/,/^  [a-z_]*:/{/^      - /p}' "$RUNNER_TEMP/livekit.yaml")"
+          echo "rtc.ips.includes: $includes"
+          test "$includes" = "      - $live"
+          if printf '%s\n' "$includes" | grep -qF -- "$sfu"; then
+            echo "::error::the sfu subnet is in rtc.ips.includes"
+            exit 1
+          fi
           # A bad value must stop the release instead of reaching the container.
           if ENV_FILE="$RUNNER_TEMP/lk.env" SITES_SERVER_IP='1.2.3' sh deploy/livekit/render.sh > /dev/null 2>&1; then
             echo "::error::render.sh accepted a bad address"
@@ -435,6 +450,17 @@ jobs:
             echo "::error::a load-test participant could not connect"
             exit 1
           fi
+
+      - name: LiveKit diagnostics (only when a step above failed)
+        if: failure()
+        run: |
+          # LiveKit must answer UDP from the container address the published port was translated to
+          # (the `live` one); its addresses per network and its own log say whether it did.
+          c="$(docker ps -q --filter label=com.docker.compose.service=livekit)"
+          docker exec "$c" ip -4 addr || true
+          docker exec "$c" ip -4 route || true
+          docker network ls --filter name=neoqlick-prod_ || true
+          LIVEKIT_CONFIG=unused docker compose --env-file "$RUNNER_TEMP/lk.env" -f docker-compose.prod.yml logs --no-color livekit | tail -100 || true
 
       - name: Stop LiveKit
         if: always()
