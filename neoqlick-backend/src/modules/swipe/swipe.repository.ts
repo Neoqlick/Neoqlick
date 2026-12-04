@@ -1401,16 +1401,7 @@ export class SwipeRepository implements AdultAppStore {
     });
   }
 
-  // ---- Watermarks and notifications --------------------------------------------------------------
-
-  /** Photos still stored without the burnt-in watermark (rejected ones have no file). */
-  photosToWatermark(take: number) {
-    return this.prisma.swipePhoto.findMany({
-      where: { watermarked: false, status: { not: 'REJECTED' } },
-      take,
-      include: { owner: { select: { swipeProfile: { select: { nickname: true } } } } },
-    });
-  }
+  // ---- Notifications --------------------------------------------------------------
 
   /** When the newest thing waiting for the team arrived (null: nothing waiting). */
   async newestPendingAt(): Promise<Date | null> {

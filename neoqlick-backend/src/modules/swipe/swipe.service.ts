@@ -126,8 +126,6 @@ const UNREAD_EVERY_MS = 10 * 60 * 1000;
 const UNREAD_LOOKBACK_MS = 7 * DAY_MS;
 /** A chat's partner gets at most one push about new messages in this time. */
 const MESSAGE_PUSH_GAP_MS = 2 * 60 * 1000;
-/** Photos watermarked per background run. */
-const WATERMARK_BATCH = 50;
 /** The one answer to an upload that cannot go on, whatever the cause (it never says which). */
 const CANNOT_ADD_PHOTOS = 'You cannot add photos right now';
 /** Which alert the team gets for a photo reported for a reason that hides it at once. */
@@ -377,14 +375,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     photoJobs();
     this.timers.push(setInterval(photoJobs, PHOTO_JOBS_EVERY_MS).unref());
     const first = setTimeout(() => {
-      void this.purgeKeptPhotos()
-        .then(() => this.cleanupFiles())
-        .then(() => this.watermarkStored());
+      void this.purgeKeptPhotos().then(() => this.cleanupFiles());
       this.timers.push(
         setInterval(() => {
-          void this.purgeKeptPhotos()
-            .then(() => this.cleanupFiles())
-            .then(() => this.watermarkStored());
+          void this.purgeKeptPhotos().then(() => this.cleanupFiles());
         }, CLEANUP_EVERY_MS).unref(),
       );
     }, CLEANUP_FIRST_MS).unref();
@@ -462,31 +456,6 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       this.logger.error(`Swipe unread emails failed: ${String(error)}`);
     }
     return sent;
-  }
-
-  /** Burns the watermark into photos stored before it existed. */
-  async watermarkStored(): Promise<number> {
-    let done = 0;
-    try {
-      for (const photo of await this.repository.photosToWatermark(WATERMARK_BATCH)) {
-        const data = await this.storage.readAll(photo.storageKey);
-        if (!data) {
-          await this.repository.updatePhoto(photo.id, { watermarked: true });
-          continue;
-        }
-        const marked = await watermark(
-          data,
-          watermarkText(photo.owner.swipeProfile?.nickname, photo.ref),
-        );
-        const storageKey = await this.storage.write(marked);
-        await this.repository.updatePhoto(photo.id, { storageKey, watermarked: true });
-        await this.storage.remove(photo.storageKey);
-        done += 1;
-      }
-    } catch (error) {
-      this.logger.error(`Swipe watermarking failed: ${String(error)}`);
-    }
-    return done;
   }
 
   /** Deletes files no photo or profile points to (deleted accounts, failed saves). */
