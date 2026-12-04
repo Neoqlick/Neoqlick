@@ -19,6 +19,13 @@ const optionalUrl = z.preprocess(
     .transform((value) => value?.replace(/\/+$/, '')),
 );
 
+/** An optional whole number that an empty variable (`ESRI_DAILY_TILE_CAP=`) leaves at its default. */
+const capWithDefault = (fallback: number) =>
+  z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.coerce.number().int().min(1).default(fallback),
+  );
+
 const originList = (fallback: string) =>
   z
     .string()
@@ -162,6 +169,23 @@ export const envSchema = z
      * answers 503 LIVE_CAPACITY. Start safe (100 Mbps) and raise it from the admin health numbers.
      */
     LIVE_MAX_VIEWERS_TOTAL: z.coerce.number().int().min(1).default(150),
+    /**
+     * Satellite view (architecture 6.3, decision 61): the ArcGIS Location Platform API key (basemaps
+     * only) the API uses to fetch Esri World Imagery tiles. Held only by the API. Unset: no
+     * satellite tile is served and the token route says `satellite: false`.
+     */
+    ESRI_API_KEY: optionalString,
+    /** Tiles the API fetches from Esri in a UTC day and in a UTC month; over either, satellite pauses. */
+    ESRI_DAILY_TILE_CAP: capWithDefault(40_000),
+    ESRI_MONTHLY_TILE_CAP: capWithDefault(1_200_000),
+    /**
+     * Signs the map tokens (and, later, the place tokens): a secret of its own, never derived from
+     * another one. Without it the satellite view is off even when ESRI_API_KEY is set.
+     */
+    PLACE_TOKEN_SECRET: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.string().min(32).optional(),
+    ),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),

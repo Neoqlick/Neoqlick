@@ -117,6 +117,13 @@ services:
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env (deploy/README.md, "LiveKit keys")}
       # Viewers across every Live the SFU may carry; beyond it a ticket answers 503 LIVE_CAPACITY. A size, not a switch.
       LIVE_MAX_VIEWERS_TOTAL: ${LIVE_MAX_VIEWERS_TOTAL:-150}
+      # Satellite view (architecture 6.3): the ArcGIS Location Platform key (basemaps only) that only the API
+      # holds, the tiles it may fetch from Esri in a UTC day and month, and the secret of the map tokens
+      # (openssl rand -hex 32). Empty: no satellite (the website draws no toggle). Caps empty: 40000 and 1200000.
+      ESRI_API_KEY: ${ESRI_API_KEY:-}
+      ESRI_DAILY_TILE_CAP: ${ESRI_DAILY_TILE_CAP:-}
+      ESRI_MONTHLY_TILE_CAP: ${ESRI_MONTHLY_TILE_CAP:-}
+      PLACE_TOKEN_SECRET: ${PLACE_TOKEN_SECRET:-}
       # "Someone is waiting" notifications (Web Push); off while the keys are empty. The pair
       # must stay the one the browsers subscribed with.
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
