@@ -22,6 +22,7 @@ import {
 } from '../src/modules/swipe/swipe-image.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { FlashStorage } from '../src/modules/swipe/swipe.storage.js';
+import { trayFlashes } from './flash-harness.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 const tag = randomUUID().slice(0, 8);
@@ -458,7 +459,7 @@ describe('Flash: publishing (e2e)', () => {
       const published = (await rowsOf(unverified))[0]!;
       const viewer = await member();
       const res = await request(server()).get('/v1/swipe/flashes').set(viewer.auth);
-      const items = res.body.items as { id: string; verified: boolean }[];
+      const items = trayFlashes(res.body);
       expect(items.find((item) => item.id === published.id)).toMatchObject({ verified: false });
     });
 

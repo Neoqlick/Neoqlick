@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
-import type {
-  CircleRow,
-  SwipeFlashLifeRepository,
-  TrayPersonRow,
-} from './swipe-flash-life.repository.js';
+import type { SwipeFlashLifeRepository, TrayPersonRow } from './swipe-flash-life.repository.js';
 import { SwipeFlashLifeService } from './swipe-flash-life.service.js';
 import { ageHours, TRAY_FLASHES_MAX, TRAY_PEOPLE_MAX } from './swipe-flash.rules.js';
 import type { SwipeRepository } from './swipe.repository.js';
@@ -49,11 +45,10 @@ describe('the tray as the service shapes it', () => {
     suspendedUntil: null,
   };
 
-  function build(rows: TrayPersonRow[], circles: { fromMatch: boolean; row: CircleRow }[] = []) {
+  function build(rows: TrayPersonRow[]) {
     const repository = {
       viewerAllowed: vi.fn(async () => true),
       screen: vi.fn(async () => ({
-        found: circles,
         tray: rows,
         own: { photoId: 'my-photo', live: 2 },
       })),
@@ -96,28 +91,13 @@ describe('the tray as the service shapes it', () => {
       },
     ]);
     expect(body.mine).toStrictEqual({ photoId: 'my-photo', nickname: 'viewer_nick', live: 2 });
-    expect(repository.screen).toHaveBeenCalledWith(expect.anything(), NOW, 30, 30, 3);
+    expect(repository.screen).toHaveBeenCalledWith(expect.anything(), NOW, 30, 3);
   });
 
-  it('answers items exactly as before, from the same rows, and adds nothing to them', async () => {
-    const { service } = build(
-      [],
-      [
-        {
-          fromMatch: true,
-          row: { id: 'a', viewMode: 'ONCE', nickname: 'x', verified: false, seen: false },
-        },
-        {
-          fromMatch: false,
-          row: { id: 'b', viewMode: 'WINDOW', nickname: null, verified: true, seen: true },
-        },
-      ],
-    );
+  it('answers no flat items any more, only people and mine', async () => {
+    const { service } = build([]);
     const body = await service.circles('viewer-id', NOW);
-    expect(JSON.stringify(body.items)).toBe(
-      '[{"id":"a","nickname":"x","verified":false,"fromMatch":true,"once":true,"seen":false},' +
-        '{"id":"b","nickname":null,"verified":true,"fromMatch":false,"once":false,"seen":true}]',
-    );
+    expect(Object.keys(body).toSorted()).toEqual(['mine', 'people']);
     expect(body.people).toEqual([]);
   });
 

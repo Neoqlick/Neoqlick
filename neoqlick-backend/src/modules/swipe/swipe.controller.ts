@@ -67,7 +67,6 @@ import {
 } from './swipe.schemas.js';
 import {
   SwipeFlashLifeService,
-  type CircleView,
   type MineView,
   type TrayMine,
   type TrayPerson,
@@ -296,16 +295,13 @@ export class SwipeController {
   }
 
   /**
-   * The circles: at most 30 Flashes the caller may open, matches first, never the
-   * file (`items`, removed in PR 4 of 6.2.1.18), and the tray grouped per person (`people`, at most
+   * The tray: the Flashes the caller may open, never the file, grouped per person (`people`, at most
    * 30 people of 3 Flashes) with the caller's own circle (`mine`). 409 or 403 without the entry
    * (the same as the deck).
    */
   @Get('flashes')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
-  flashCircles(
-    @CurrentUser() user: AuthUser,
-  ): Promise<{ items: CircleView[]; people: TrayPerson[]; mine: TrayMine }> {
+  flashCircles(@CurrentUser() user: AuthUser): Promise<{ people: TrayPerson[]; mine: TrayMine }> {
     return this.flashLife.circles(user.id);
   }
 
