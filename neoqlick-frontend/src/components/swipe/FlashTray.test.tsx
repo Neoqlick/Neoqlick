@@ -177,6 +177,15 @@ describe('a person', () => {
     );
   });
 
+  it('loads the first circles at once and the ones further along lazily', () => {
+    const many = Array.from({ length: 8 }, (_, i) => person(`P${i}`, { photoId: `p${i}` }));
+    show(tray(many));
+    const modes = Array.from(host.querySelectorAll('img')).map((img) =>
+      img.getAttribute('loading'),
+    );
+    expect(modes).toEqual(['eager', 'eager', 'eager', 'eager', 'lazy', 'lazy', 'lazy', 'lazy']);
+  });
+
   it('gives each link a name made of text and keeps the decorative photo out of it', () => {
     show(tray([person('Ana', { photoId: 'p1' })]));
     expect(linkWith('Ana')!.querySelector('img')!.getAttribute('alt')).toBe('');

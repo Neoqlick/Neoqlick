@@ -25,16 +25,21 @@ export function firstUnseenId(person: TrayPerson): string | null {
   return (flashes.find((flash) => !flash.seen) ?? flashes[0])?.id ?? null;
 }
 
+/** The first circles are in view at load and load at once; the rest wait until scrolled to. */
+const EAGER_CIRCLES = 5;
+
 function Avatar({
   locale,
   photoId,
   blur,
   name,
+  lazy,
 }: {
   locale: string;
   photoId: string | null;
   blur: boolean;
   name: string;
+  lazy: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   if (photoId && !failed) {
@@ -43,6 +48,7 @@ function Avatar({
       <img
         src={`/${locale}/swipe/img/${photoId}`}
         alt=""
+        loading={lazy ? 'lazy' : 'eager'}
         draggable={false}
         className={`${styles.circleImg} ${blur ? styles.circleBlur : ''}`}
         onError={() => setFailed(true)}
@@ -93,7 +99,13 @@ export function FlashTray({ locale, tray, ownFlashId, blur, base }: FlashTrayPro
           >
             <span className={styles.circleRing} aria-hidden="true">
               <span className={styles.circleAvatar}>
-                <Avatar locale={locale} photoId={mine.photoId} blur={blur} name={ownName} />
+                <Avatar
+                  locale={locale}
+                  photoId={mine.photoId}
+                  blur={blur}
+                  name={ownName}
+                  lazy={false}
+                />
               </span>
             </span>
             <span className={styles.circleName}>{t('yours')}</span>
@@ -112,7 +124,7 @@ export function FlashTray({ locale, tray, ownFlashId, blur, base }: FlashTrayPro
             </span>
           ) : null}
         </li>
-        {people.map((person) => {
+        {people.map((person, index) => {
           const id = firstUnseenId(person);
           if (!id) return null;
           const name = person.nickname ?? t('member');
@@ -126,7 +138,13 @@ export function FlashTray({ locale, tray, ownFlashId, blur, base }: FlashTrayPro
               >
                 <span className={styles.circleRing} aria-hidden="true">
                   <span className={styles.circleAvatar}>
-                    <Avatar locale={locale} photoId={person.photoId} blur={blur} name={name} />
+                    <Avatar
+                      locale={locale}
+                      photoId={person.photoId}
+                      blur={blur}
+                      name={name}
+                      lazy={index + 1 >= EAGER_CIRCLES}
+                    />
                   </span>
                 </span>
                 <span className={styles.circleName}>
