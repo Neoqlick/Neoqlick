@@ -200,6 +200,8 @@ function enterPerson(state: ViewerState, p: number, f?: number): ViewerState {
       ready: [],
     };
     if (person.mine) return enterFlash({ ...base, acked: [...state.acked, at] }, first);
+    // A person already acknowledged in this viewer session gets no second card (an ONCE Flash still has its gate).
+    if (state.acked.includes(at)) return enterFlash(base, first);
     return { ...base, phase: 'card', say: say(state, 'card') };
   }
   return { ...state, p: state.people.length, phase: 'end', held: false };

@@ -290,6 +290,24 @@ describe('gestures', () => {
     expect(next.ready).toEqual([]);
   });
 
+  it('shows the warning card once per person per session: no second card on swiping back', () => {
+    const left = reduce(playing(), { t: 'swipePerson', dir: 'next' });
+    const back = reduce(left, { t: 'swipePerson', dir: 'previous' });
+    expect(at(back)).toBe('ana:a1');
+    expect(back.phase).toBe('loading');
+    expect(request(back)).toMatchObject({ id: 'a1' });
+    // Ben was never acknowledged: he still has his card.
+    const ben = reduce(left, { t: 'swipePerson', dir: 'next' });
+    expect(reduce(ben, { t: 'swipePerson', dir: 'previous' }).phase).toBe('card');
+  });
+
+  it('an acknowledged person’s ONCE Flash keeps its gate when swiped back to', () => {
+    const once = person('once', [{ id: 'o1', once: true }, 'o2']);
+    let state = run(initialState([once, BEN]), { t: 'tick', dt: GUARD_MS }, { t: 'open' });
+    state = reduce(state, { t: 'swipePerson', dir: 'next' });
+    expect(reduce(state, { t: 'swipePerson', dir: 'previous' }).phase).toBe('gate');
+  });
+
   it('swiping back from the first person stays, and past the last ends', () => {
     const first = playing();
     expect(reduce(first, { t: 'swipePerson', dir: 'previous' })).toBe(first);
