@@ -45,6 +45,9 @@ import { cityFilterHref, cityTypeFilter, typeCounts } from '@/lib/cruising-place
 import { alertCounts } from '@/lib/cruising-community';
 import { listCruisingSafetyInBox } from '@/lib/api/cruising-community';
 import { roomHref } from '@/lib/cruising-rooms';
+import { getSatelliteConfig } from '@/lib/api/cruising-map';
+import { boundsOf } from '@/lib/cruising-map';
+import { satelliteBox } from '@/lib/cruising-satellite';
 import { requestWebapp } from '@/lib/webapp-request';
 import { webappAlternates, webappPath, webappUrl } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
@@ -292,6 +295,7 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
             alerts={safety ? Object.fromEntries(safety) : undefined}
             spotBase={cruisingPath(locale, '/spots/', onHost)}
             label={t('mapLabel', { city: city.city })}
+            satellite={await getSatelliteConfig(locale, onHost, satelliteBox(boundsOf(spots)))}
           />
         </div>
       ) : null}

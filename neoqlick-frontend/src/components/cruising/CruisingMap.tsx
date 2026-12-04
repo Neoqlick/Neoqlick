@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import type { MapView } from '@/lib/cruising';
+import type { SatelliteConfig } from '@/lib/cruising-satellite';
 import styles from './Cruising.module.css';
 
 function MapLoading() {
@@ -24,6 +25,8 @@ export function CruisingMap(props: {
   spotBase: string;
   proposeBase: string;
   initial: MapView;
+  /** The map token and routes for the Map / Satellite toggle; null draws no toggle. */
+  satellite: SatelliteConfig | null;
 }) {
   return <LeafletMap {...props} />;
 }

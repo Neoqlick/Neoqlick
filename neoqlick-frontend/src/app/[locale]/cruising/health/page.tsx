@@ -5,7 +5,11 @@ import styles from '@/components/cruising/CruisingSafety.module.css';
 import { HealthCentersMap } from '@/components/cruising/HealthCentersMap';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getHealthCenterPlaces, listHealthCenters } from '@/lib/api/cruising-safety';
+import { getSatelliteConfig } from '@/lib/api/cruising-map';
 import { countryName } from '@/lib/cruising';
+import { boundsOf } from '@/lib/cruising-map';
+import { satelliteBox } from '@/lib/cruising-satellite';
+import { requestWebapp } from '@/lib/webapp-request';
 import { groupCenters, healthAnchor, type HealthCenter } from '@/lib/cruising-safety';
 import { webappAlternates, webappPath } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
@@ -60,7 +64,15 @@ export default async function CruisingHealthPage({ params }: PageProps) {
         <p>{t('empty')}</p>
       ) : (
         <>
-          <HealthCentersMap centers={centers} label={t('mapLabel')} />
+          <HealthCentersMap
+            centers={centers}
+            label={t('mapLabel')}
+            satellite={await getSatelliteConfig(
+              locale,
+              (await requestWebapp()) === 'cruising',
+              satelliteBox(boundsOf(centers)),
+            )}
+          />
           <nav aria-label={t('jumpLabel')}>
             <ul className={styles.jump}>
               {groups.map((group) => (
