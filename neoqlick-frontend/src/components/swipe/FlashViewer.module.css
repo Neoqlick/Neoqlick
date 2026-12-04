@@ -270,6 +270,8 @@
 
 .bottom {
   padding-bottom: var(--space-3);
+  /* Lifted by what the keyboard covers (set from visualViewport); the frame stays put. */
+  transform: translateY(calc(-1 * var(--kb-shift, 0px)));
   background: linear-gradient(
     to top,
     color-mix(in srgb, var(--color-night) 82%, transparent),

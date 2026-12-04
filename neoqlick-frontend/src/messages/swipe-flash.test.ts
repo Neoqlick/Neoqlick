@@ -131,6 +131,7 @@ describe('the texts of Flash, create and My Flashes, in Swipe’s two languages'
       said('form.facts.names', en ? /by name/i : /por su nombre/i);
       said('form.teamNote', en ? /only sees/i : /solo ve/i);
       said('viewers.lead', en ? /list is gone/i : /lista desaparece/i);
+      said('viewer.cardNotice', en ? /each Flash/ : /cada Flash/);
       said('mine.stateText.HIDDEN', /provisional/i);
       said('mine.stateText.HIDDEN', en ? /person reviews/i : /persona (lo )?revisa/i);
       // Hidden can also come from the team or a suspension, never claim it was automatic.

@@ -57,12 +57,9 @@ export type Phase =
   | 'end';
 
 /** What the live region says; `n` makes the same sentence announce again. */
-export type Say =
-  | { n: number; kind: 'step' }
-  | { n: number; kind: 'gone' }
-  | { n: number; kind: 'skipped' }
-  | { n: number; kind: 'card' }
-  | { n: number; kind: 'gate' };
+export type SayKind = 'step' | 'gone' | 'skipped' | 'card' | 'gate';
+/** Several kinds join in one announcement (a 404 and the next person's card are both said). */
+export type Say = { n: number; kinds: SayKind[] };
 
 export type ViewerState = {
   people: SeqPerson[];
@@ -88,6 +85,8 @@ export type ViewerState = {
   removed: string[];
   /** ONCE Flashes that were opened: spent, never replayed. */
   spent: string[];
+  /** Flashes whose view was granted (a token was issued): an ONCE one is never viewed again. */
+  viewed: string[];
   /** Flashes whose picture is in memory (the current person's only). */
   ready: string[];
   say: Say | null;
@@ -96,6 +95,7 @@ export type ViewerState = {
 export type ViewerEvent =
   | { t: 'open' }
   | { t: 'skip' }
+  | { t: 'viewed'; id: string }
   | { t: 'ready'; id: string }
   | { t: 'gone'; id: string }
   | { t: 'failed'; id: string }
@@ -112,8 +112,8 @@ export type ViewerEvent =
   | { t: 'sheet'; open: boolean }
   | { t: 'visibility'; hidden: boolean }
   | { t: 'reduced'; on: boolean }
-  /** A report or a block went through: on to the next person's card. */
-  | { t: 'afterReport' };
+  /** A report or a block of Flash `id` went through: on to the next person's card. */
+  | { t: 'afterReport'; id: string };
 
 /** The Flash that is current, or null when the sequence is over. */
 export function currentFlash(state: ViewerState): SeqFlash | null {
@@ -133,12 +133,17 @@ export function liveFlashes(state: ViewerState, person: SeqPerson): SeqFlash[] {
  * What must be fetched now: the current Flash while it is in the `loading` phase, else nothing.
  * This is the only door to the network, and it is shut for every other Flash (rule 13).
  */
-export function request(state: ViewerState): { id: string; attempt: number; mine: boolean } | null {
+export function request(
+  state: ViewerState,
+): { id: string; attempt: number; mine: boolean; reuse: boolean } | null {
   if (state.phase !== 'loading') return null;
   const flash = currentFlash(state);
   const person = currentPerson(state);
   if (!flash || !person) return null;
-  return { id: flash.id, attempt: state.attempt, mine: person.mine };
+  // An ONCE Flash whose view was granted is never viewed again: a retry asks only for its file,
+  // with the token it has (6.2.1.18 rule 15; the API answers 404 to a second view).
+  const reuse = flash.once && state.viewed.includes(flash.id);
+  return { id: flash.id, attempt: state.attempt, mine: person.mine, reuse };
 }
 
 /** Whether the clock is allowed to run the picture's timer. */
@@ -173,19 +178,26 @@ export function fill(state: ViewerState, index: number): number {
   return state.reduced ? 1 : Math.min(1, state.elapsed / PHOTO_MS);
 }
 
-function say(state: ViewerState, kind: Say['kind']): Say {
-  return { n: (state.say?.n ?? 0) + 1, kind };
+function say(state: ViewerState, ...kinds: SayKind[]): Say {
+  return { n: (state.say?.n ?? 0) + 1, kinds };
+}
+
+/** `moved` is where an event led; `kind` is said first, then whatever the move itself says. */
+function saying(state: ViewerState, moved: ViewerState, kind: SayKind): ViewerState {
+  const own = moved.say && moved.say !== state.say ? moved.say.kinds : [];
+  return { ...moved, say: say(state, kind, ...own) };
 }
 
 /** Starts a person's sequence at Flash `f` (the first one in the sequence when omitted). */
 function enterPerson(state: ViewerState, p: number, f?: number): ViewerState {
   for (let at = p; at < state.people.length; at += 1) {
     const person = state.people[at]!;
-    const flashes = liveFlashes(state, person);
+    // Removed Flashes and spent ONCE ones are not played again; a person with none left is skipped.
+    const flashes = liveFlashes(state, person).filter((flash) => !state.spent.includes(flash.id));
     if (flashes.length === 0) continue;
     const wanted = at === p && f !== undefined ? person.flashes[f] : undefined;
     const first =
-      wanted && !state.removed.includes(wanted.id)
+      wanted && flashes.includes(wanted)
         ? person.flashes.indexOf(wanted)
         : person.flashes.indexOf(flashes[0]!);
     const base: ViewerState = {
@@ -282,6 +294,7 @@ export function initialState(
     hidden: false,
     reduced: options.reduced ?? false,
     acked: [],
+    viewed: [],
     removed: [],
     spent: [],
     ready: [],
@@ -294,6 +307,7 @@ export function reduce(state: ViewerState, event: ViewerEvent): ViewerState {
   const flash = currentFlash(state);
   switch (event.t) {
     case 'open': {
+      if (state.sheet) return state;
       if (state.phase === 'card') {
         // A tap that arrives before the warning could be read is ignored.
         if (state.shownFor < GUARD_MS || !flash) return state;
@@ -314,11 +328,16 @@ export function reduce(state: ViewerState, event: ViewerEvent): ViewerState {
       return state;
     }
     case 'skip': {
+      // Nothing moves while a sheet (the menu, a report, the reply box) is in use.
+      if (state.sheet) return state;
       if (state.phase === 'card') return enterPerson(state, state.p + 1);
       // An ONCE Flash that was skipped is not spent, not listed.
-      if (state.phase === 'gate') return { ...next(state), say: say(state, 'skipped') };
+      if (state.phase === 'gate') return saying(state, next(state), 'skipped');
       return state;
     }
+    case 'viewed':
+      if (flash?.id !== event.id || state.viewed.includes(event.id)) return state;
+      return { ...state, viewed: [...state.viewed, event.id] };
     case 'ready': {
       if (state.phase !== 'loading' || flash?.id !== event.id) return state;
       return {
@@ -326,7 +345,14 @@ export function reduce(state: ViewerState, event: ViewerEvent): ViewerState {
         phase: 'playing',
         elapsed: 0,
         ready: state.ready.includes(event.id) ? state.ready : [...state.ready, event.id],
-        say: say(state, 'step'),
+        // A 404 or a skip said just before is still said, then the step of the Flash that came.
+        say: say(
+          state,
+          ...(state.say && !state.say.kinds.includes('step')
+            ? state.say.kinds.filter((kind) => kind === 'gone' || kind === 'skipped')
+            : []),
+          'step',
+        ),
       };
     }
     case 'gone': {
@@ -335,7 +361,7 @@ export function reduce(state: ViewerState, event: ViewerEvent): ViewerState {
       // Without a pause: on to the next Flash of the person, else the next person's card.
       const at = neighbour(without, 1);
       const moved = at !== null ? enterFlash(without, at) : enterPerson(without, without.p + 1);
-      return { ...moved, say: say(state, 'gone') };
+      return saying(state, moved, 'gone');
     }
     case 'failed':
       if (state.phase !== 'loading' || flash?.id !== event.id) return state;
@@ -348,7 +374,8 @@ export function reduce(state: ViewerState, event: ViewerEvent): ViewerState {
       return { ...state, phase: 'loading', attempt: state.attempt + 1 };
     case 'tick': {
       if (state.phase === 'card' || state.phase === 'gate') {
-        return { ...state, shownFor: state.shownFor + event.dt };
+        // The guard counts only while the card or gate is on a visible tab.
+        return state.hidden ? state : { ...state, shownFor: state.shownFor + event.dt };
       }
       if (!running(state)) return state;
       const elapsed = state.elapsed + event.dt;
@@ -356,11 +383,13 @@ export function reduce(state: ViewerState, event: ViewerEvent): ViewerState {
       return { ...state, elapsed };
     }
     case 'tapNext':
+      if (state.sheet) return state;
       // The card is not a tap target; a loading, error or limit frame has nothing to move.
       if (state.phase === 'gate') return reduce(state, { t: 'skip' });
       if (state.phase === 'playing') return next(state);
       return state;
     case 'tapPrevious':
+      if (state.sheet) return state;
       if (state.phase === 'playing' || state.phase === 'gate') return previous(state);
       return state;
     case 'hold':
@@ -368,7 +397,7 @@ export function reduce(state: ViewerState, event: ViewerEvent): ViewerState {
     case 'release':
       return { ...state, held: false };
     case 'swipePerson': {
-      if (state.phase === 'end' || state.phase === 'limit') return state;
+      if (state.sheet || state.phase === 'end' || state.phase === 'limit') return state;
       const left = { ...leave(state), held: false };
       if (event.dir === 'next') return enterPerson(left, state.p + 1);
       if (state.p === 0) return state;
@@ -381,12 +410,19 @@ export function reduce(state: ViewerState, event: ViewerEvent): ViewerState {
     case 'sheet':
       return state.sheet === event.open ? state : { ...state, sheet: event.open };
     case 'visibility':
-      return { ...state, hidden: event.hidden };
+      // Coming back to the tab starts the card's or gate's guard again.
+      return {
+        ...state,
+        hidden: event.hidden,
+        shownFor: !event.hidden && state.hidden ? 0 : state.shownFor,
+      };
     case 'reduced':
       return { ...state, reduced: event.on };
     case 'afterReport': {
-      if (!flash) return state;
-      const without = remove({ ...leave(state), sheet: false }, flash.id);
+      // The Flash that was reported leaves for good, whichever is on screen now.
+      const base = { ...state, sheet: false };
+      if (flash?.id !== event.id) return remove(base, event.id);
+      const without = remove(leave(base), event.id);
       return enterPerson(without, without.p + 1);
     }
   }
@@ -424,4 +460,9 @@ export function classify(input: {
 export function frameSize(width: number, height: number): { width: number; height: number } {
   const w = Math.min(width, (height * 9) / 16);
   return { width: w, height: (w * 16) / 9 };
+}
+
+/** How far up the bottom bar must go so the keyboard does not cover it (pixels, never negative). */
+export function keyboardShift(chromeBottom: number, visibleBottom: number): number {
+  return Math.max(0, Math.round(chromeBottom - visibleBottom));
 }
