@@ -32,7 +32,7 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | W16| host identity left, HOST_AWAY                        | no-op                                            |
  * | W17| viewer identity left                                | attendance not connected                         |
  * | W18| unknown identity left                               | no-op                                            |
- * | W19| host track published, STARTING or HOST_AWAY         | ON_AIR (recording starts here)                   |
+ * | W19| host track published, STARTING or HOST_AWAY         | ON_AIR (recording will start here once built)    |
  * | W20| host track published, ON_AIR                        | no-op                                            |
  * | W21| a non-host identity published                       | no-op                                            |
  * | W22| room_finished while the row is LIVE                 | HOST_AWAY, everyone disconnected                 |

@@ -118,8 +118,8 @@ export type HighlightRefusal = 'ONCE' | 'VIDEO' | 'NOT_KEPT';
 
 /**
  * Whether a Flash of the author may be put in a Destacado (409 otherwise): `ONCE` ones cannot (the
- * author promised once), neither can video ones (not built: `video` is false for every Flash until the
- * videos add the column), and the Flash must be live in time or ended with its file kept
+ * author promised once), neither can video ones (not built: `video` is false for every Flash until
+ * Flash videos are built), and the Flash must be live in time or ended with its file kept
  * (archived or already in a Destacado): a hidden, held, removed or deleted one is out.
  */
 export function highlightRefusal(

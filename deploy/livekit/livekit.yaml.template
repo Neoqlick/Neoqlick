@@ -1,4 +1,4 @@
-# LiveKit's configuration (the SFU of Swipe's Live). Rendered by
+# LiveKit's configuration (the SFU of Swipe's Live, architecture 6.2.1.17). Rendered by
 # deploy/livekit/render.sh into LIVEKIT_CONFIG, which the `livekit` service reads; deploy.sh does it on
 # every release, so a changed file recreates the container. Only two non-secret values are filled in:
 # @SITES_SERVER_IP@ (SITES_SERVER_IP in .env) and @LIVEKIT_API_KEY@ (the key's name, not its secret).
@@ -57,7 +57,7 @@ room:
     - mime: video/vp8
 
 limit:
-  # 100 Mbps in bytes per second; raise it from the admin health numbers.
+  # 100 Mbps in bytes per second (decision 50); raise it from the admin health numbers.
   bytes_per_sec: 12500000
 
 # Signed with the same key pair; the API verifies it and answers only what it can verify.

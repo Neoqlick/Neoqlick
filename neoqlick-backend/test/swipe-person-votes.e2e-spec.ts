@@ -43,7 +43,7 @@ describe('Swipe person votes (e2e)', () => {
     return () => spy.mock.calls.filter((call) => call[0] === userId && call[1] === kind).length;
   }
 
-  describe('row 1: no vote, 1 to 10 live photos: the deck has one card', () => {
+  describe('no vote, 1 to 10 live photos: the deck has one card', () => {
     it('a person with three photos is one card with all of them, newest first', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
@@ -84,7 +84,7 @@ describe('Swipe person votes (e2e)', () => {
     });
   });
 
-  describe('row 2: not in the deck, and a vote is a 404, when the person cannot be seen', () => {
+  describe('not in the deck, and a vote is a 404, when the person cannot be seen', () => {
     const reasons: Array<{
       name: string;
       setup: (owner: Person, viewer: Person, h: Harness) => Promise<string>;
@@ -241,7 +241,7 @@ describe('Swipe person votes (e2e)', () => {
     });
   });
 
-  describe('row 3: a like that is not liked back', () => {
+  describe('a like that is not liked back', () => {
     it('is one row, and no photo they add or delete brings the person back', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
@@ -283,7 +283,7 @@ describe('Swipe person votes (e2e)', () => {
     });
   });
 
-  describe('row 4: a like that is liked back makes one match', () => {
+  describe('a like that is liked back makes one match', () => {
     it('is returned with the vote and told to the other person once', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
@@ -415,7 +415,7 @@ describe('Swipe person votes (e2e)', () => {
     });
   });
 
-  describe('row 7: a vote that already counts changes nothing', () => {
+  describe('a vote that already counts changes nothing', () => {
     it('a like again, with a love or on another photo: recorded false, no love spent', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
@@ -457,7 +457,7 @@ describe('Swipe person votes (e2e)', () => {
     });
   });
 
-  describe('row 8: a love, 3 a day over people', () => {
+  describe('a love, 3 a day over people', () => {
     it('is counted over people (another photo of the same person spends nothing), tells the owner once, comes first', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
@@ -521,7 +521,7 @@ describe('Swipe person votes (e2e)', () => {
     });
   });
 
-  describe('row 9: undo within 10 minutes', () => {
+  describe('undo within 10 minutes', () => {
     it('removes the row, brings the card back with its photos and gives the love back', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
@@ -670,7 +670,7 @@ describe('Swipe person votes (e2e)', () => {
     });
   });
 
-  describe('row 11: a report', () => {
+  describe('a report', () => {
     it('never comes up again, is not undone, and nothing else of the row moves', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
@@ -876,7 +876,7 @@ describe('Swipe person votes (e2e)', () => {
     });
   });
 
-  describe('row 12: a photo deleted, hidden or moved after the vote', () => {
+  describe('a photo deleted, hidden or moved after the vote', () => {
     it('the vote and the match stay, a stale photo is a 404 and the person comes in the next deck', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
@@ -940,7 +940,7 @@ describe('Swipe person votes (e2e)', () => {
     });
   });
 
-  describe('row 13: a match that ended is never made again by a vote', () => {
+  describe('a match that ended is never made again by a vote', () => {
     it('is out of the deck, a vote is recorded false and an undo is a 409; Now may make it again', async () => {
       const country = await h.newCountry();
       const a = await h.member('Ana', { country, onlyCountry: true });
@@ -983,7 +983,7 @@ describe('Swipe person votes (e2e)', () => {
     });
   });
 
-  describe('row 14: block, then unblock', () => {
+  describe('block, then unblock', () => {
     it('the deck is as the votes say', async () => {
       const country = await h.newCountry();
       const viewer = await h.member('Vi', { country, onlyCountry: true });
@@ -1019,7 +1019,7 @@ describe('Swipe person votes (e2e)', () => {
     });
   });
 
-  describe('row 15: an account deleted', () => {
+  describe('an account deleted', () => {
     it('a vote on someone whose account is gone is a 404, never a 500', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
@@ -1050,7 +1050,7 @@ describe('Swipe person votes (e2e)', () => {
     });
   });
 
-  describe('row 16: the old page against this API', () => {
+  describe('the old page against this API', () => {
     it('reads the card, the vote and the undo as before, and my photos with likes at 0', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
