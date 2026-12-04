@@ -75,6 +75,8 @@ sysctl -qw net.ipv4.conf.all.rp_filter=0 net.ipv4.conf.veth0.rp_filter=0
 iptables -t nat -N DOCKERLIKE
 iptables -t nat -A OUTPUT -m addrtype --dst-type LOCAL -j DOCKERLIKE
 iptables -t nat -A DOCKERLIKE -p udp --dport 9999 -j DNAT --to-destination 172.30.0.5:9998
+# The SFU's published media port, mapped the way Docker maps it (same port in the container).
+iptables -t nat -A DOCKERLIKE -p udp --dport 7896 -j DNAT --to-destination 172.30.0.5:7896
 
 # What production has: ufw active, 3479 and the relay range open.
 ufw --force reset >/dev/null
@@ -120,13 +122,14 @@ check "dry run writes no sysctl file" not test -e /etc/sysctl.d/60-neoqlick-cotu
 echo "--- install"
 "$SCRIPT" --server-ip "$IP"
 cat /etc/ufw/before.rules | sed -n '/BEGIN neoqlick/,/END neoqlick/p'
-iptables -S ufw-before-output | grep -c 'uid-owner 62500' | grep -qx 2
+iptables -S ufw-before-output | grep -c 'uid-owner 62500' | grep -qx 3
 check "the backup is the original file" cmp /etc/ufw/before.rules.neoqlick-bak /tmp/before.rules.original
 check "reserved ports keep the earlier ones and add the relay range" \
   test "$(sysctl -n net.ipv4.ip_local_reserved_ports)" = "22,8080,49500-50499"
 check "the reservation is persisted" grep -q '^net.ipv4.ip_local_reserved_ports = 22,8080,49500-50499$' /etc/sysctl.d/60-neoqlick-coturn.conf
 
 check "uid 62500 reaches a listener in the relay range on the own address" reaches 62500 "$IP" 49600
+check "uid 62500 reaches the SFU's port (7896/udp) through Docker's port mapping (DNAT to a container)" reaches 62500 "$IP" 7896 c1 7896
 check "uid 62500 can NOT reach another UDP service on the own address" not reaches 62500 "$IP" 7900
 check "uid 62500 can NOT reach a Docker-style published port (DNAT)" not reaches 62500 "$IP" 9999 c1 9998
 check "root is unaffected (host service)" reaches 0 "$IP" 7900

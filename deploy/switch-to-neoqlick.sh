@@ -33,6 +33,9 @@ ENABLED_DIR="${NGINX_ENABLED_DIR:-/etc/nginx/sites-enabled}"
 LE_DIR="${LETSENCRYPT_DIR:-/etc/letsencrypt}"
 STAMP="$(date +%Y%m%d%H%M%S)"
 COMPOSE="docker compose -f docker-compose.prod.yml"
+# Compose needs LiveKit's rendered configuration even to list services (deploy.sh exports it the same way).
+LIVEKIT_CONFIG="$(sh "$ROOT/deploy/livekit/render.sh" 2>/dev/null || echo unrendered)"
+export LIVEKIT_CONFIG
 
 DRY_RUN=0
 ROLLBACK=0

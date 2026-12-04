@@ -1,0 +1,60 @@
+# LiveKit's configuration (the SFU of Swipe's Live, architecture 6.2.1.17). Rendered by
+# deploy/livekit/render.sh into LIVEKIT_CONFIG, which the `livekit` service reads; deploy.sh does it on
+# every release, so a changed file recreates the container. Only two non-secret values are filled in:
+# @SITES_SERVER_IP@ (SITES_SERVER_IP in .env) and @LIVEKIT_API_KEY@ (the key's name, not its secret).
+# The key pair itself reaches the container as LIVEKIT_KEYS and TURN_SECRET as a Compose secret file,
+# so neither is ever in this file or in the rendered one.
+port: 7880
+log_level: info
+# Prometheus, on the Compose network only (127.0.0.1:7889 on the host for deploy/rt-health.sh).
+prometheus:
+  port: 6789
+
+# Redis changes LiveKit's mode (the recording component joins it later): internal network only.
+redis:
+  address: livekit-redis:6379
+
+rtc:
+  # One muxed UDP port and one TCP port, published on the server's own address only.
+  udp_port: 7896
+  tcp_port: 7895
+  # The address clients are told to connect to: the shared VPS address, nothing discovered.
+  use_external_ip: false
+  node_ip: @SITES_SERVER_IP@
+  # Our coturn, for viewers on networks without UDP: LiveKit hands these out with credentials it signs
+  # from the secret in the file (a Compose secret, mode 0400; LiveKit refuses a file readable by others).
+  turn_servers:
+    - host: turn.neoqlick.com
+      port: 5349
+      protocol: tls
+      secret_file: /run/secrets/turn_secret
+      ttl: 14400
+    - host: turn.neoqlick.com
+      port: 3479
+      protocol: udp
+      secret_file: /run/secrets/turn_secret
+      ttl: 14400
+
+# LiveKit's own TURN server stays off.
+turn:
+  enabled: false
+
+room:
+  # The API creates every room (a token alone never does).
+  auto_create: false
+  empty_timeout: 60
+  departure_timeout: 30
+  enabled_codecs:
+    - mime: audio/opus
+    - mime: video/h264
+    - mime: video/vp8
+
+limit:
+  # 100 Mbps in bytes per second (decision 50); raise it from the admin health numbers.
+  bytes_per_sec: 12500000
+
+# Signed with the same key pair; the API verifies it and answers only what it can verify.
+webhook:
+  api_key: @LIVEKIT_API_KEY@
+  urls:
+    - http://api:4000/v1/internal/livekit/webhook
