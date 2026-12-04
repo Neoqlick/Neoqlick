@@ -98,13 +98,19 @@ export type SwipeNotice = {
 // ---- Member: Flash ---------------------------------------------------------------------------------
 
 /** Publishes a Flash; the two ticks are sent as the API reads them (`"true"`). */
-export function publishFlash(file: File, input: { viewMode: FlashMode; audience: FlashAudience }) {
+export function publishFlash(
+  file: File,
+  input: { viewMode: FlashMode; audience: FlashAudience },
+  /** The 3:4 crop the person chose (JSON, fractions of the photo), as the browser sent it. */
+  crop?: string,
+) {
   const form = new FormData();
   form.set('file', file, 'flash.jpg');
   form.set('consent', 'true');
   form.set('ackScreenshots', 'true');
   form.set('viewMode', input.viewMode);
   form.set('audience', input.audience);
+  if (crop) form.set('crop', crop);
   return apiFetch<Omit<MyFlash, 'views'>>('/swipe/flashes', {
     method: 'POST',
     body: form,

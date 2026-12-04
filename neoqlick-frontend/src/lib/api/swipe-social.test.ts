@@ -85,6 +85,14 @@ describe('the calls of Flash to the API', () => {
     expect(form.get('audience')).toBe('MATCHES');
   });
 
+  it('sends the crop with the Flash only when there is one', async () => {
+    await publishFlash(new File(['x'], 'a.jpg'), { viewMode: 'ONCE', audience: 'MATCHES' });
+    expect((sent.calls[0]!.options.body as FormData).has('crop')).toBe(false);
+    const crop = '{"x":0.1,"y":0,"w":0.5625,"h":1}';
+    await publishFlash(new File(['x'], 'a.jpg'), { viewMode: 'ONCE', audience: 'MATCHES' }, crop);
+    expect((sent.calls[1]!.options.body as FormData).get('crop')).toBe(crop);
+  });
+
   it('reads my Flashes from the route that is never off', async () => {
     sent.answer = { items: [{ id: ID }] };
     expect(await listMyFlashes()).toEqual([{ id: ID }]);

@@ -76,6 +76,47 @@ describe('FlashViewer', () => {
     expect(document.activeElement).toBe(btn);
   });
 
+  it.each([
+    ['4:3', 1600, 1200],
+    ['9:16', 900, 1600],
+    ['3:4', 900, 1200],
+  ])('shows a %s Flash in a 3:4 frame, cropped from the centre, with no bars', async (_n, w, h) => {
+    openFlashMock.mockResolvedValueOnce({
+      status: 'showing',
+      opened: {
+        token: 'a'.repeat(43),
+        expiresIn: 60,
+        width: w,
+        height: h,
+        once: false,
+        myReaction: null,
+      },
+    });
+    await act(async () => {
+      root.render(
+        <FlashViewer
+          locale="en"
+          flash={{
+            id: '11111111-1111-4111-8111-111111111111',
+            nickname: 'alex_90',
+            verified: false,
+            once: false,
+            seen: false,
+            fromMatch: true,
+            mine: false,
+          }}
+          matchId="22222222-2222-4222-8222-222222222222"
+          backHref="/en/deck"
+        />,
+      );
+    });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    });
+    const frame = container.querySelector<HTMLElement>('img')!.parentElement!;
+    expect(frame.style.aspectRatio.replaceAll(' ', '')).toBe('3/4');
+  });
+
   it('opens the image via POST action and drops it on pagehide', async () => {
     openFlashMock.mockResolvedValueOnce({
       status: 'showing',

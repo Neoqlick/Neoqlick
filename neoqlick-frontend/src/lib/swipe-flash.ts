@@ -23,6 +23,7 @@ export type FlashStatus = 'LIVE' | 'EXPIRED' | 'HIDDEN' | 'REMOVED' | 'HELD';
 export type PublishRefusal =
   | 'removedImage'
   | 'notImage'
+  | 'cropTooSmall'
   | 'tooBig'
   | 'cannotPublish'
   | 'suspended'
@@ -47,6 +48,7 @@ export function publishRefusal(
   code: string | undefined,
 ): PublishRefusal {
   const said = detail ?? '';
+  if (status === 400 && code === 'CROP_TOO_SMALL') return 'cropTooSmall';
   if (status === 400) return /removed/i.test(said) ? 'removedImage' : 'notImage';
   if (status === 413) return 'tooBig';
   if (status === 403) return /suspended/i.test(said) ? 'suspended' : 'cannotPublish';

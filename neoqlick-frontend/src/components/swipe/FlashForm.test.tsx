@@ -9,6 +9,9 @@ import { FlashForm } from './FlashForm';
 const state = vi.hoisted(() => ({
   compress: async (file: File): Promise<File> => file,
   compressed: [] as File[],
+  // The photo as shown and as sent (the shrunk file is the one named photo.jpg).
+  shown: { width: 1600, height: 1200 },
+  sent: { width: 1600, height: 1200 },
 }));
 
 vi.mock('next-intl', () => ({
@@ -19,6 +22,7 @@ vi.mock('./compress', () => ({
     state.compressed.push(file);
     return state.compress(file);
   },
+  readPhotoSize: async (file: File) => (file.name === 'photo.jpg' ? state.sent : state.shown),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -73,6 +77,8 @@ describe('the form of a new Flash', () => {
     root = createRoot(container);
     sent.length = 0;
     state.compressed = [];
+    state.shown = { width: 1600, height: 1200 };
+    state.sent = { width: 1600, height: 1200 };
     state.compress = async (file) => new File(['small'], 'photo.jpg', { type: file.type });
     answer = async () => ({ status: 'success', message: 'published' });
     URL.createObjectURL = vi.fn(() => 'blob:preview');
@@ -150,11 +156,76 @@ describe('the form of a new Flash', () => {
     expect(text()).not.toContain('big.png');
   });
 
-  it('shows a preview of the chosen photo', async () => {
+  it('shows the 3:4 cropper as the preview of the chosen photo, not a plain picture', async () => {
     await render();
     await choose(photo());
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:preview');
-    expect(container.querySelector('img')?.getAttribute('alt')).toBe('Swipe.flash.form.preview');
+    expect(container.querySelector('[data-testid="crop-window"]')).not.toBeNull();
+    const images = container.querySelectorAll('img');
+    expect(images).toHaveLength(1);
+    expect(images[0]!.getAttribute('src')).toBe('blob:preview');
+    expect(images[0]!.closest('[data-testid="crop-window"]')).not.toBeNull();
+  });
+
+  it('shrinks the photo once, when it is chosen, and sends that one', async () => {
+    await render();
+    await choose(photo());
+    expect(state.compressed).toHaveLength(1);
+    await tick('consent');
+    await send();
+    expect(state.compressed).toHaveLength(1);
+    expect(await (sent[0]!.get('file') as File).text()).toBe('small');
+  });
+
+  it('sends the crop the person drew, in fractions of the photo', async () => {
+    await render();
+    await choose(photo());
+    await send();
+    // 4:3 photo, untouched: the full-height 3:4 window, centred.
+    expect(JSON.parse(sent[0]!.get('crop') as string)).toEqual({
+      x: 0.21875,
+      y: 0,
+      w: 0.5625,
+      h: 1,
+    });
+    await choose(photo());
+    await act(async () => {
+      container
+        .querySelector('[data-testid="crop-window"]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }));
+    });
+    await send();
+    const zoomed = JSON.parse(sent[1]!.get('crop') as string) as Record<string, number>;
+    expect(zoomed.w).toBeCloseTo(0.45, 5);
+    expect(zoomed.h).toBeCloseTo(0.8, 5);
+    expect(zoomed.x).toBeCloseTo(0.275, 5);
+    expect(zoomed.y).toBeCloseTo(0.1, 5);
+  });
+
+  it('does not send a photo that is too small to crop, and says so', async () => {
+    state.shown = { width: 200, height: 300 };
+    state.sent = { width: 200, height: 300 };
+    await render();
+    await choose(photo());
+    expect(container.querySelector('[data-testid="crop-window"]')).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      'Swipe.flash.errors.cropTooSmall',
+    );
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(
+      true,
+    );
+    await send();
+    expect(sent).toEqual([]);
+  });
+
+  it('does not send a photo that is still being read', async () => {
+    state.compress = () => new Promise(() => {});
+    await render();
+    await choose(photo());
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(
+      true,
+    );
+    await send();
+    expect(sent).toEqual([]);
   });
 
   it('shrinks the photo and sends it with what was chosen and the ticks', async () => {
@@ -169,6 +240,7 @@ describe('the form of a new Flash', () => {
     expect(state.compressed).toHaveLength(1);
     expect(sent).toHaveLength(1);
     const data = sent[0]!;
+    expect(data.get('crop')).toBe('{"x":0.21875,"y":0,"w":0.5625,"h":1}');
     const file = data.get('file') as File;
     expect(file.name).toBe('photo.jpg');
     expect(await file.text()).toBe('small');
