@@ -87,6 +87,9 @@ export function shownStatus(
 /** How often the page asks the server again while a Flash is live and the page is visible. */
 export const REFRESH_EVERY_MS = 15_000;
 
+/** The most LIVE Flashes one author may have (6.2.1.7): at it, the tray draws no + badge. */
+export const MAX_LIVE_FLASHES = 3;
+
 /** The nearest time one of the live Flashes ends, in milliseconds, or null when none is live. */
 export function nextEnd(
   flashes: Pick<MyFlash, 'status' | 'expiresAt'>[],
@@ -96,6 +99,14 @@ export function nextEnd(
     .filter((flash) => isLive(flash, now))
     .map((flash) => Date.parse(flash.expiresAt));
   return ends.length > 0 ? Math.min(...ends) : null;
+}
+
+/** The id of the oldest Flash that is live now in `GET /swipe/flashes/mine`'s newest-first list. */
+export function oldestLiveId(
+  flashes: Pick<MyFlash, 'id' | 'status' | 'expiresAt'>[],
+  now: number,
+): string | null {
+  return flashes.findLast((flash) => isLive(flash, now))?.id ?? null;
 }
 
 /** The longest a timer may wait (a larger delay fires at once). */

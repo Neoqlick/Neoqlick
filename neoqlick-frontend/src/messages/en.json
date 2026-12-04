@@ -2122,8 +2122,11 @@
         "loadError": "We couldn’t load the list. Reload the page in a moment.",
         "cancel": "Cancel"
       },
-      "circles": {
+      "tray": {
         "label": "Flashes",
+        "yours": "Your Flash",
+        "live": "Live",
+        "add": "Add a Flash",
         "member": "Member",
         "new": "New",
         "seen": "Seen",

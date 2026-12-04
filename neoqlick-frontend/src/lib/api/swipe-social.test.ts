@@ -25,7 +25,7 @@ import {
   deleteFlash,
   fetchFlashImage,
   getClosedFlash,
-  listFlashCircles,
+  getFlashTray,
   listFlashViewers,
   listMyFlashes,
   listMyNotices,
@@ -52,7 +52,7 @@ describe('the calls of Flash to the API', () => {
     sent.answer = { items: [], total: 0, totalPages: 1 };
     await publishFlash(new File(['x'], 'a.jpg'), { viewMode: 'WINDOW', audience: 'DECK' });
     await listMyFlashes();
-    await listFlashCircles();
+    await getFlashTray();
     await getClosedFlash(ID);
     await openFlash(ID);
     await reactToFlash(ID, 'HEART');
