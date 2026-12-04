@@ -34,5 +34,8 @@ describe('error reports', () => {
     expect(pathOnly(`/es/swipe/flash/${id}?foo=1`)).toBe('/es/swipe/flash/[id]');
     expect(pathOnly(`/en/flash-file/${token}`)).toBe('/en/flash-file/[token]');
     expect(pathOnly(`/es/swipe/flash-file/${token}#x`)).toBe('/es/swipe/flash-file/[token]');
+    // The author's own file route carries the Flash id: redacted whole, on both hosts.
+    expect(pathOnly(`/es/swipe/flash-file/own/${id}`)).toBe('/es/swipe/flash-file/[token]');
+    expect(pathOnly(`/es/flash-file/own/${id}`)).toBe('/es/flash-file/[token]');
   });
 });

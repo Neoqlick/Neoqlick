@@ -2143,7 +2143,6 @@
         "ownCaption": "This is how others see it.",
         "ownImageError": "Your Flash couldn’t be loaded. It may have ended.",
         "ownImageAlt": "Your Flash",
-        "ownNote": "This is your own Flash.",
         "listedNotice": "When you open it, {nickname} will see your username in their live list while the Flash lasts.",
         "onceWarning": "You can open this once.",
         "open": "Open",

@@ -150,6 +150,33 @@ function AuthorFlash({
   const [imageError, setImageError] = useState(false);
   const frameRef = useRef<HTMLDivElement>(null);
   const fit = useFrameFit(frameRef, flashId, imageError);
+  const [dropped, setDropped] = useState(false);
+
+  // As in the viewer: Escape leaves, and the image is dropped when the page is hidden or restored.
+  useEffect(() => {
+    function onPageHide() {
+      setDropped(true);
+    }
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) {
+        setDropped(true);
+        window.location.reload();
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
+      window.location.assign(backHref);
+    }
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [backHref]);
+
   return (
     <section className={styles.viewerShell} aria-labelledby="flash-viewer-heading">
       <div className={styles.viewerHeader}>
@@ -184,15 +211,17 @@ function AuthorFlash({
                   ...(fit ? ({ '--flash-photo-max': `${fit}px` } as CSSProperties) : {}),
                 }}
               >
-                {/* The author's own Flash through our strict no-store BFF route */}
-                {/* oxlint-disable-next-line nextjs/no-img-element */}
-                <img
-                  src={`${fileBaseHref}/${encodeURIComponent(flashId)}`}
-                  alt={t('ownImageAlt')}
-                  className={styles.viewerImage}
-                  draggable={false}
-                  onError={() => setImageError(true)}
-                />
+                {dropped ? null : (
+                  // The author's own Flash through our strict no-store BFF route
+                  // oxlint-disable-next-line nextjs/no-img-element
+                  <img
+                    src={`${fileBaseHref}/${encodeURIComponent(flashId)}`}
+                    alt={t('ownImageAlt')}
+                    className={styles.viewerImage}
+                    draggable={false}
+                    onError={() => setImageError(true)}
+                  />
+                )}
               </div>
               <p className={styles.viewerText}>{t('ownCaption')}</p>
             </>
@@ -380,7 +409,7 @@ function ViewerFlow({
     );
   }
 
-  const hasSidebar = Boolean(showing && !flash.mine);
+  const hasSidebar = Boolean(showing);
 
   return (
     <section
@@ -406,9 +435,7 @@ function ViewerFlow({
           <span className={styles.viewerAvatarRing} aria-hidden="true">
             <span className={styles.viewerAvatar}>{authorInitial}</span>
           </span>
-          <p className={styles.viewerText}>
-            {flash.mine ? t('ownNote') : t('listedNotice', { nickname: authorName })}
-          </p>
+          <p className={styles.viewerText}>{t('listedNotice', { nickname: authorName })}</p>
           {flash.once ? (
             <p className={styles.warningNote} role="note">
               {t('onceWarning')}
@@ -466,153 +493,138 @@ function ViewerFlow({
             )}
           </div>
 
-          {!flash.mine ? (
-            <div className={styles.viewerSide}>
-              <div className={styles.reactionsBlock}>
-                <p className={styles.reactionsNote}>{t('reactionNotice')}</p>
-                <fieldset className={styles.reactionsRow}>
-                  <legend className="visually-hidden">{t('reactionsLabel')}</legend>
-                  {REACTION_KINDS.map((kind) => {
-                    const pressed = activeReaction === kind;
-                    return (
-                      <button
-                        key={kind}
-                        type="button"
-                        className={`${styles.reactionBtn} ${pressed ? styles.reactionActive : ''}`}
-                        aria-pressed={pressed}
-                        aria-label={tr(kind)}
-                        disabled={pending}
-                        onClick={() => handleReact(kind)}
-                      >
-                        <span className={styles.reactionEmoji} aria-hidden="true">
-                          {REACTION_EMOJI[kind]}
-                        </span>
-                        <span className={styles.reactionName}>{tr(kind)}</span>
-                      </button>
-                    );
-                  })}
-                </fieldset>
-              </div>
-
-              {matchId ? (
-                <form className={styles.replyForm} onSubmit={handleReply}>
-                  <label htmlFor="flash-reply-input" className={styles.label}>
-                    {t('replyLabel', { nickname: authorName })}
-                  </label>
-                  <div className={styles.replyRow}>
-                    <input
-                      id="flash-reply-input"
-                      type="text"
-                      value={replyText}
-                      onChange={(event) => setReplyText(event.target.value)}
-                      maxLength={1000}
-                      placeholder={t('replyPlaceholder')}
-                      autoComplete="off"
-                      className={styles.replyInput}
-                      disabled={pending}
-                    />
+          <div className={styles.viewerSide}>
+            <div className={styles.reactionsBlock}>
+              <p className={styles.reactionsNote}>{t('reactionNotice')}</p>
+              <fieldset className={styles.reactionsRow}>
+                <legend className="visually-hidden">{t('reactionsLabel')}</legend>
+                {REACTION_KINDS.map((kind) => {
+                  const pressed = activeReaction === kind;
+                  return (
                     <button
-                      type="submit"
-                      className={styles.primaryButton}
-                      disabled={pending || !replyText.trim()}
-                    >
-                      {t('replySend')}
-                    </button>
-                  </div>
-                  {replySent && chatHref ? (
-                    <p className={styles.hint}>
-                      <a href={chatHref} className={styles.chatLink}>
-                        {t('openChat')}
-                      </a>
-                    </p>
-                  ) : null}
-                </form>
-              ) : null}
-
-              {feedback ? (
-                <output className={styles.feedback} aria-live="polite">
-                  {feedback}
-                </output>
-              ) : null}
-              {error ? (
-                <p className={styles.errorText} role="alert">
-                  {error}
-                </p>
-              ) : null}
-
-              <div className={styles.viewerActions}>
-                <button
-                  type="button"
-                  className={styles.ghostButton}
-                  onClick={() => setPanel(panel === 'report' ? 'none' : 'report')}
-                >
-                  {t('report')}
-                </button>
-                <button
-                  type="button"
-                  className={styles.ghostButton}
-                  onClick={() => setPanel(panel === 'block' ? 'none' : 'block')}
-                >
-                  {t('block')}
-                </button>
-              </div>
-
-              {panel === 'report' ? (
-                <div className={styles.panelBox}>
-                  <label className={styles.checkRow}>
-                    <input
-                      type="checkbox"
-                      checked={alsoBlock}
-                      onChange={(event) => setAlsoBlock(event.target.checked)}
-                    />
-                    <span>{t('alsoBlock', { nickname: authorName })}</span>
-                  </label>
-                  <ReportForm
-                    reasons={[...REPORT_REASONS]}
-                    onSend={handleReport}
-                    onCancel={() => setPanel('none')}
-                  />
-                </div>
-              ) : null}
-
-              {panel === 'block' ? (
-                <div className={styles.panelBox}>
-                  <p className={styles.viewerText}>{t('blockConfirm', { nickname: authorName })}</p>
-                  <div className={styles.viewerActions}>
-                    <button
+                      key={kind}
                       type="button"
-                      className={styles.dangerButton}
+                      className={`${styles.reactionBtn} ${pressed ? styles.reactionActive : ''}`}
+                      aria-pressed={pressed}
+                      aria-label={tr(kind)}
                       disabled={pending}
-                      onClick={handleBlock}
+                      onClick={() => handleReact(kind)}
                     >
-                      {t('blockYes')}
+                      <span className={styles.reactionEmoji} aria-hidden="true">
+                        {REACTION_EMOJI[kind]}
+                      </span>
+                      <span className={styles.reactionName}>{tr(kind)}</span>
                     </button>
-                    <button
-                      type="button"
-                      className={styles.ghostButton}
-                      disabled={pending}
-                      onClick={() => setPanel('none')}
-                    >
-                      {t('cancel')}
-                    </button>
-                  </div>
-                </div>
-              ) : null}
+                  );
+                })}
+              </fieldset>
             </div>
-          ) : (
-            <>
-              {feedback ? (
-                <output className={styles.feedback} aria-live="polite">
-                  {feedback}
-                </output>
-              ) : null}
-              {error ? (
-                <p className={styles.errorText} role="alert">
-                  {error}
-                </p>
-              ) : null}
-            </>
-          )}
+
+            {matchId ? (
+              <form className={styles.replyForm} onSubmit={handleReply}>
+                <label htmlFor="flash-reply-input" className={styles.label}>
+                  {t('replyLabel', { nickname: authorName })}
+                </label>
+                <div className={styles.replyRow}>
+                  <input
+                    id="flash-reply-input"
+                    type="text"
+                    value={replyText}
+                    onChange={(event) => setReplyText(event.target.value)}
+                    maxLength={1000}
+                    placeholder={t('replyPlaceholder')}
+                    autoComplete="off"
+                    className={styles.replyInput}
+                    disabled={pending}
+                  />
+                  <button
+                    type="submit"
+                    className={styles.primaryButton}
+                    disabled={pending || !replyText.trim()}
+                  >
+                    {t('replySend')}
+                  </button>
+                </div>
+                {replySent && chatHref ? (
+                  <p className={styles.hint}>
+                    <a href={chatHref} className={styles.chatLink}>
+                      {t('openChat')}
+                    </a>
+                  </p>
+                ) : null}
+              </form>
+            ) : null}
+
+            {feedback ? (
+              <output className={styles.feedback} aria-live="polite">
+                {feedback}
+              </output>
+            ) : null}
+            {error ? (
+              <p className={styles.errorText} role="alert">
+                {error}
+              </p>
+            ) : null}
+
+            <div className={styles.viewerActions}>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={() => setPanel(panel === 'report' ? 'none' : 'report')}
+              >
+                {t('report')}
+              </button>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={() => setPanel(panel === 'block' ? 'none' : 'block')}
+              >
+                {t('block')}
+              </button>
+            </div>
+
+            {panel === 'report' ? (
+              <div className={styles.panelBox}>
+                <label className={styles.checkRow}>
+                  <input
+                    type="checkbox"
+                    checked={alsoBlock}
+                    onChange={(event) => setAlsoBlock(event.target.checked)}
+                  />
+                  <span>{t('alsoBlock', { nickname: authorName })}</span>
+                </label>
+                <ReportForm
+                  reasons={[...REPORT_REASONS]}
+                  onSend={handleReport}
+                  onCancel={() => setPanel('none')}
+                />
+              </div>
+            ) : null}
+
+            {panel === 'block' ? (
+              <div className={styles.panelBox}>
+                <p className={styles.viewerText}>{t('blockConfirm', { nickname: authorName })}</p>
+                <div className={styles.viewerActions}>
+                  <button
+                    type="button"
+                    className={styles.dangerButton}
+                    disabled={pending}
+                    onClick={handleBlock}
+                  >
+                    {t('blockYes')}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.ghostButton}
+                    disabled={pending}
+                    onClick={() => setPanel('none')}
+                  >
+                    {t('cancel')}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
       )}
     </section>
