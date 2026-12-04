@@ -1,13 +1,18 @@
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { ActionForm, FormCheckbox } from '@/components/app/ActionForm';
 import styles from '@/components/app/app.module.css';
 import { Badge } from '@/components/ui/Badge';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import type { AdminPhoto, AdminPhotoCopy } from '@/lib/api/swipe';
-import { canPublishPhoto } from '@/lib/swipe-admin';
-import { photoAction } from './actions';
+import type {
+  AdminArchiveUsage,
+  AdminHighlightRef,
+  AdminPhoto,
+  AdminPhotoCopy,
+} from '@/lib/api/swipe';
+import { archiveLevel, archivePercent, canPublishPhoto } from '@/lib/swipe-admin';
+import { highlightModAction, photoAction } from './actions';
 import swipe from './swipe-admin.module.css';
 
 export const imageHref = (locale: string, kind: 'photo' | 'verification', id: string) =>
@@ -26,6 +31,89 @@ export function PhotoMarks({
       {photo.deletedAt ? <Badge tone="warning">{t('deleted')}</Badge> : null}{' '}
       {photo.hiddenByTeam ? <Badge tone="info">{t('team')}</Badge> : null}
     </p>
+  );
+}
+
+/**
+ * "In a Destacado" with the names, and for each one Hide Destacado or Unhide (6.2.1.20 item 10).
+ * Hiding is for a problem with the Destacado's name or cover: its author is told by the API.
+ */
+export function HighlightMarks({
+  locale,
+  highlights,
+}: {
+  locale: AppLocale;
+  highlights: AdminHighlightRef[] | undefined;
+}) {
+  const t = useTranslations('AdminSwipe.highlights');
+  if (!highlights || highlights.length === 0) return null;
+  return (
+    <div className={swipe.highlights} data-testid="highlight-marks">
+      <p>
+        <Badge tone="info">{t('mark', { count: highlights.length })}</Badge>
+      </p>
+      <ul className={swipe.highlightList}>
+        {highlights.map((highlight) => (
+          <li key={highlight.id}>
+            <ActionForm
+              action={highlightModAction.bind(null, locale, highlight.id)}
+              className={`${styles.form} ${swipe.highlightForm}`}
+            >
+              <span>
+                <strong>{highlight.title}</strong>
+                {highlight.hiddenByTeam ? <> · {t('hiddenNow')}</> : null}
+              </span>{' '}
+              <SubmitButton
+                size="sm"
+                variant="outline"
+                name="decision"
+                value={highlight.hiddenByTeam ? 'unhide' : 'hide'}
+                confirm={
+                  highlight.hiddenByTeam
+                    ? t('confirmUnhide', { title: highlight.title })
+                    : t('confirmHide', { title: highlight.title })
+                }
+              >
+                {highlight.hiddenByTeam ? t('unhide') : t('hide')}
+              </SubmitButton>
+            </ActionForm>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** What the archive and the Destacados keep, against the cap: normal, near it, or saving paused. */
+export function ArchiveBanner({ archive }: { archive: AdminArchiveUsage | undefined }) {
+  const t = useTranslations('AdminSwipe.archive');
+  const locale = useLocale();
+  if (!archive) return null;
+  const level = archiveLevel(archive);
+  const percent = archivePercent(archive);
+  const gb = new Intl.NumberFormat(locale === 'es' ? 'es-ES' : 'en-GB', {
+    maximumFractionDigits: 1,
+  });
+  const GIB = 1024 ** 3;
+  return (
+    <div
+      className={`${styles.panel} ${swipe.archive} ${swipe[`archive_${level}`] ?? ''}`}
+      role={level === 'normal' ? 'note' : 'alert'}
+      data-level={level}
+    >
+      <p>
+        <strong>{t('title')}:</strong>{' '}
+        {t('usage', {
+          used: gb.format(archive.usedBytes / GIB),
+          max: gb.format(archive.maxBytes / GIB),
+        })}
+      </p>
+      <progress className={swipe.archiveBar} value={percent} max={100} aria-label={t('title')}>
+        {percent}%
+      </progress>
+      {level === 'paused' ? <p>{t('paused')}</p> : null}
+      {level === 'near' ? <p>{t('near')}</p> : null}
+    </div>
   );
 }
 

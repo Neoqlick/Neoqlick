@@ -2413,6 +2413,20 @@
       "uploaders": "Verified",
       "matches": "Matches"
     },
+    "highlights": {
+      "mark": "In a Destacado ({count})",
+      "hiddenNow": "hidden by the team",
+      "hide": "Hide Destacado",
+      "unhide": "Unhide Destacado",
+      "confirmHide": "Hide the Destacado \"{title}\"? Nobody but its author will see it, and the author is told.",
+      "confirmUnhide": "Show the Destacado \"{title}\" again? Its author is told."
+    },
+    "archive": {
+      "title": "Flash archive",
+      "usage": "{used} GB of {max} GB",
+      "near": "The archive is close to its limit. When it is full, new Flashes stop being saved.",
+      "paused": "The archive is full: saving is paused. New Flashes end as usual and nothing already kept is deleted. Adding to a Destacado answers that the disk is full."
+    },
     "marks": {
       "deleted": "Deleted by its owner, kept until decided",
       "team": "Hidden by the team"

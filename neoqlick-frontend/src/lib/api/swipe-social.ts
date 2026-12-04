@@ -13,7 +13,7 @@ import {
 } from '../swipe-flash';
 import type { NowDuration, NowIntention } from '../swipe-now';
 import { apiFetch } from './client';
-import type { SwipeMessage, SwipeReportReason } from './swipe';
+import type { AdminHighlightRef, SwipeMessage, SwipeReportReason } from './swipe';
 
 /**
  * Swipe's social features, Flash first. Shapes mirror the API's
@@ -402,6 +402,10 @@ export type AdminFlash = {
   preserve: boolean;
   preserveNote: string | null;
   hasFile: boolean;
+  /** Kept in its author's archive. */
+  archived?: boolean;
+  /** The Destacados it is in; empty or absent when none (absent from an old API). */
+  highlights?: AdminHighlightRef[];
   openReports: number;
   openTakedowns: number;
   targetAt: string | null;
@@ -471,6 +475,20 @@ export async function listAdminFlashes(status: 'new' | 'hidden' | 'held'): Promi
       query: { status },
     })
   ).items;
+}
+
+export function hideAdminHighlight(id: string) {
+  return apiFetch<void>(`/admin/swipe/highlights/${encodeURIComponent(id)}/hide`, {
+    method: 'POST',
+    auth: 'required',
+  });
+}
+
+export function unhideAdminHighlight(id: string) {
+  return apiFetch<void>(`/admin/swipe/highlights/${encodeURIComponent(id)}/unhide`, {
+    method: 'POST',
+    auth: 'required',
+  });
 }
 
 export function reviewAdminFlash(id: string) {

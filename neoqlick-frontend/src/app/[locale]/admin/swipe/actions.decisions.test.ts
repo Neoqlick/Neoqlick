@@ -4,6 +4,7 @@ import {
   appealDecisionAction,
   flashModAction,
   heldCaseAction,
+  highlightModAction,
   liveModAction,
   nowModAction,
   photoAction,
@@ -43,6 +44,8 @@ vi.mock('@/lib/api/swipe-social', async (original) => {
     endAdminLive: api.spy('endAdminLive'),
     endAdminNow: api.spy('endAdminNow'),
     hideAdminFlash: api.spy('hideAdminFlash'),
+    hideAdminHighlight: api.spy('hideAdminHighlight'),
+    unhideAdminHighlight: api.spy('unhideAdminHighlight'),
     markAdminLiveReviewed: api.spy('markAdminLiveReviewed'),
     markAdminNowReviewed: api.spy('markAdminNowReviewed'),
     markAdminReportAuthorities: api.spy('markAdminReportAuthorities'),
@@ -89,6 +92,7 @@ const CASES: Case[] = [
     (d) => flashModAction('en', ID, init, d),
     ['reviewed', 'hide', 'restore', 'release', 'remove', 'preserveOn', 'preserveOff'],
   ],
+  ['Destacado', (d) => highlightModAction('en', ID, init, d), ['hide', 'unhide']],
   ['appeal', (d) => appealDecisionAction('en', ID, init, d), ['accept', 'reject']],
   [
     'held case',
@@ -120,6 +124,16 @@ describe.each(CASES)('the %s decision', (_name, act, valid) => {
       expect(state, decision).toMatchObject({ status: 'success' });
       expect(api.calls, decision).toHaveLength(1);
     }
+  });
+});
+
+describe('the Destacado decision reaches the right route', () => {
+  it.each([
+    ['hide', 'hideAdminHighlight'],
+    ['unhide', 'unhideAdminHighlight'],
+  ])('%s calls only %s', async (decision, call) => {
+    await highlightModAction('en', ID, init, form(decision));
+    expect(api.calls).toEqual([call]);
   });
 });
 
