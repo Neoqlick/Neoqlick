@@ -23,6 +23,9 @@ export async function isKept(
  * (a failure leaves a stray file the orphan sweep deletes).
  */
 export async function letGo(db: Prisma.TransactionClient, flashId: string): Promise<string[]> {
+  const touched = (
+    await db.swipeHighlightItem.findMany({ where: { flashId }, select: { highlightId: true } })
+  ).map((row) => row.highlightId);
   await db.swipeHighlightItem.deleteMany({ where: { flashId } });
   await db.swipeFlash.update({ where: { id: flashId }, data: { archivedAt: null } });
   const covers = await db.swipeHighlight.findMany({
@@ -36,6 +39,16 @@ export async function letGo(db: Prisma.TransactionClient, flashId: string): Prom
       data: { coverFlashId: null, coverKey: null, coverBytes: null },
     });
     if (cover.coverKey) keys.push(cover.coverKey);
+  }
+  // A Destacado this left with no Flash goes, with its cover (on every path: the archive's delete, the
+  // author's delete of a Flash, a team removal).
+  const emptied = await db.swipeHighlight.findMany({
+    where: { id: { in: touched }, items: { none: {} } },
+    select: { id: true, coverKey: true },
+  });
+  if (emptied.length > 0) {
+    await db.swipeHighlight.deleteMany({ where: { id: { in: emptied.map((row) => row.id) } } });
+    for (const row of emptied) if (row.coverKey) keys.push(row.coverKey);
   }
   return keys;
 }

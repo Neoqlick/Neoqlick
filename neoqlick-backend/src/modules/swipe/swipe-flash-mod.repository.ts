@@ -225,18 +225,22 @@ async function hideLockedCopies(
     });
   }
   // The same picture in the author's archive (6.2.1.20) is hidden too: it stays ended.
+  // Kept means archived or in a Destacado: with the archive off a Destacado alone keeps a file.
   const archivedIds = otherFlashes
     .filter(
       (other) =>
         other.status === 'EXPIRED' &&
         other.storageKey !== null &&
-        other.archivedAt !== null &&
         isSameImage(other.hash, flash.hash),
     )
     .map((other) => other.id);
   if (archivedIds.length > 0) {
     await tx.swipeFlash.updateMany({
-      where: { id: { in: archivedIds }, status: 'EXPIRED', archivedAt: { not: null } },
+      where: {
+        id: { in: archivedIds },
+        status: 'EXPIRED',
+        OR: [{ archivedAt: { not: null } }, { highlightItems: { some: {} } }],
+      },
       data: { status: 'HIDDEN', hiddenCause: cause },
     });
   }
@@ -479,13 +483,11 @@ export class SwipeFlashModRepository {
         if (withCopies) {
           await hideLockedCopies(tx, flash, otherFlashes, photos, 'REPORT', now);
         }
-      } else if (ended) {
-        // An open case about an ended Flash that still has its file holds the file (planHold).
-        await tx.swipeFlash.update({
-          where: { id: flash.id },
-          data: { status: 'HELD', fileKeepUntil: null },
-        });
       }
+      // A report that does not hide an ended Flash its author keeps leaves it EXPIRED, in the archive
+      // and the Destacados, and the report waits in the team's queue (6.2.1.20, owner's decision):
+      // one false report must not wipe somebody's Destacados. Its file is not deleted meanwhile
+      // (`kept` in `fileMayGo`).
 
       const report = await tx.swipeReport.create({
         data: {

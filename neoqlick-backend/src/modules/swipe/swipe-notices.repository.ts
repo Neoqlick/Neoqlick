@@ -7,6 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { activeWhere } from '../adult/adult.repository.js';
 import { lockAccounts } from '../adult/pair-lock.js';
 import { isSuspended } from './swipe-allowed.js';
+import { restoredStatus } from './swipe-flash-mod.rules.js';
 
 const SIX_MONTHS_MS = 180 * 24 * 60 * 60 * 1000;
 
@@ -14,6 +15,7 @@ export interface NewModerationNotice {
   userId: string;
   kind: SwipeModerationNoticeKind;
   flashRef?: string | null;
+  highlightId?: string | null;
   blockedHash?: string | null;
   reason?: string | null;
   ruleText: string;
@@ -45,6 +47,7 @@ export class SwipeNoticesRepository {
         userId: input.userId,
         kind: input.kind,
         flashRef: input.flashRef ?? null,
+        highlightId: input.highlightId ?? null,
         blockedHash: input.blockedHash ?? null,
         reason: input.automatic ? null : (input.reason ?? null),
         ruleText: input.ruleText.slice(0, 500),
@@ -177,11 +180,14 @@ export class SwipeNoticesRepository {
         if (flash && flash.ownerId === existing.userId) {
           await tx.$queryRaw`SELECT id FROM swipe_flashes WHERE id = ${flash.id}::uuid FOR UPDATE`;
           const fresh = await tx.swipeFlash.findUnique({ where: { id: flash.id } });
+          // A Flash hidden after it had ended (an archived one, 6.2.1.20) comes back as ended, with its
+          // archive date: the same exception as the team's restore, never LIVE.
+          const endedHidden = fresh?.status === 'HIDDEN' && fresh.endedAt !== null;
           if (
             fresh &&
             (fresh.status === 'HIDDEN' || fresh.status === 'REMOVED') &&
             fresh.storageKey !== null &&
-            fresh.expiresAt > now
+            (fresh.expiresAt > now || endedHidden)
           ) {
             const [openReports, openTakedowns, profile, shared] = await Promise.all([
               tx.swipeReport.count({ where: { flashId: fresh.id, status: 'OPEN' }, take: 1 }),
@@ -196,21 +202,37 @@ export class SwipeNoticesRepository {
             if (openReports === 0 && openTakedowns === 0 && !suspended) {
               await tx.swipeFlash.update({
                 where: { id: fresh.id },
-                data: {
-                  status: 'LIVE',
-                  hiddenCause: null,
-                  endedAt: null,
-                  endReason: null,
-                  fileKeepUntil: null,
-                  restoredAt: now,
-                  reviewedAt: now,
-                  reviewedById: actorId,
-                },
+                data: endedHidden
+                  ? {
+                      status: restoredStatus(fresh),
+                      hiddenCause: null,
+                      restoredAt: now,
+                      reviewedAt: now,
+                      reviewedById: actorId,
+                    }
+                  : {
+                      status: 'LIVE',
+                      hiddenCause: null,
+                      endedAt: null,
+                      endReason: null,
+                      fileKeepUntil: null,
+                      restoredAt: now,
+                      reviewedAt: now,
+                      reviewedById: actorId,
+                    },
               });
               restoredFlash = true;
             }
           }
         }
+      }
+
+      // A Destacado the team hid: the accepted appeal shows it again.
+      if (existing.notice.highlightId) {
+        await tx.swipeHighlight.updateMany({
+          where: { id: existing.notice.highlightId, ownerId: existing.userId },
+          data: { hiddenByTeam: false },
+        });
       }
 
       return {

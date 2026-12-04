@@ -187,6 +187,9 @@ export function planRelease(facts: FlashFacts, openCase: boolean, now: Date): Fl
  */
 export function planHold(facts: FlashFacts, openCase: boolean): FlashChange | null {
   if (!openCase || facts.status !== 'EXPIRED' || facts.storageKey === null) return null;
+  // A Flash its author keeps (archive or Destacado, 6.2.1.20) stays as it is under a report that did
+  // not hide it: the report waits in the team's queue (a takedown holds it on its own path).
+  if (facts.kept === true) return null;
   return {
     status: 'HELD',
     endedAt: facts.endedAt ?? facts.expiresAt,
