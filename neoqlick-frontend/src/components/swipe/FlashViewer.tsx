@@ -23,6 +23,7 @@ import {
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { SiteLocale } from '@/i18n/routing';
 import type { FlashViewer as FlashViewerRow } from '@/lib/api/swipe-social';
+import { mergeViewers, refreshDelay } from '@/lib/flash-viewers';
 import {
   canReport,
   classify,
@@ -106,7 +107,10 @@ type ViewersState = {
   items: FlashViewerRow[];
   total: number;
   pages: number;
+  /** The first read failed: nothing to show yet. */
   failed: boolean;
+  /** The last read failed: the list is kept and a small note says so. */
+  refreshFailed: boolean;
 };
 
 type Note = { id: string; feedback: string | null; error: string | null; sent: boolean };
@@ -297,42 +301,82 @@ function Stage({
   const ownFlashId = person?.mine && flash ? flash.id : null;
   const ownViewers = viewers && viewers.flashId === ownFlashId ? viewers : null;
   const ownIdRef = useRef<string | null>(ownFlashId);
-  const pagesRef = useRef(1);
   const openActivityRef = useRef<() => void>(() => undefined);
+  // The control a row's step replaces hands its focus to the one that replaces it (never to the page).
+  const wantedFocus = useRef<string | null>(null);
+  function moveFocusTo(key: string) {
+    wantedFocus.current = key;
+  }
+  useEffect(() => {
+    const key = wantedFocus.current;
+    if (!key) return;
+    wantedFocus.current = null;
+    document.querySelector<HTMLElement>(`[data-focus="${key}"]`)?.focus();
+  }, [menuRow, asking]);
   // The handlers of the window and the timers read the latest of these, never a stale render's.
   useEffect(() => {
     stateRef.current = state;
     urlsRef.current = urls;
     panelRef.current = panel;
     ownIdRef.current = ownFlashId;
-    pagesRef.current = ownViewers?.pages ?? 1;
   });
 
   // ---- The activity sheet's people: read for the Flash on screen (never a view, rule 23). ----
+  /**
+   * Reads one page of the list. Page 1 is the refresh (the number and the newest people, merged into
+   * what is held); a later page is "See more" and is appended. Never more than one page a call, so
+   * the sheet stays far from the 30 reads a minute the route allows. True when it worked.
+   */
   const loadViewers = useCallback(
-    async (id: string, pages: number) => {
-      const result = await listViewersAction(locale, id, pages);
+    async (id: string, page: number): Promise<boolean> => {
+      const result = await listViewersAction(locale, id, page);
       // Whatever arrives after the person moved to another Flash is of no use any more.
-      if (ownIdRef.current !== id) return;
+      if (ownIdRef.current !== id) return true;
       setViewers((previous) => {
         const kept = previous?.flashId === id ? previous : null;
-        if (result.ok) {
+        if (!result.ok) {
+          // The list stays as it was; only a small note says the read failed.
+          return {
+            flashId: id,
+            items: kept?.items ?? [],
+            total: kept?.total ?? 0,
+            pages: kept?.pages ?? 1,
+            failed: kept === null,
+            refreshFailed: true,
+          };
+        }
+        if (!kept) {
           return {
             flashId: id,
             items: result.items,
             total: result.total,
-            pages: result.pages,
+            pages: 1,
             failed: false,
+            refreshFailed: false,
           };
         }
+        if (page === 1) {
+          const merged = mergeViewers(kept, result);
+          return {
+            ...kept,
+            items: merged.items,
+            total: result.total,
+            pages: merged.reset ? 1 : kept.pages,
+            failed: false,
+            refreshFailed: false,
+          };
+        }
+        const seen = new Set(kept.items.map((viewer) => viewer.ref));
         return {
-          flashId: id,
-          items: kept?.items ?? [],
-          total: kept?.total ?? 0,
-          pages: kept?.pages ?? 1,
-          failed: true,
+          ...kept,
+          items: [...kept.items, ...result.items.filter((viewer) => !seen.has(viewer.ref))],
+          total: result.total,
+          pages: page,
+          failed: false,
+          refreshFailed: false,
         };
       });
+      return result.ok;
     },
     [locale],
   );
@@ -340,14 +384,28 @@ function Stage({
   useEffect(() => {
     if (ownFlashId) void loadViewers(ownFlashId, 1);
   }, [ownFlashId, loadViewers]);
-  // While the sheet is open and the tab visible the list is read again, as My Flashes does.
+  // While the sheet is open and the tab visible the FIRST page is read again every 15 seconds (the
+  // number and the newest people), and the wait doubles after each failure. Older pages are only
+  // ever read by "See more".
   const activityOpen = panel === 'activity';
   useEffect(() => {
     if (!activityOpen || !ownFlashId || state.hidden) return undefined;
-    const id = setInterval(() => {
-      if (ownIdRef.current) void loadViewers(ownIdRef.current, pagesRef.current);
-    }, REFRESH_EVERY_MS);
-    return () => clearInterval(id);
+    const run: { failures: number; timer?: ReturnType<typeof setTimeout>; stopped: boolean } = {
+      failures: 0,
+      stopped: false,
+    };
+    const tick = async () => {
+      if (!ownIdRef.current) return;
+      const ok = await loadViewers(ownIdRef.current, 1);
+      if (run.stopped) return;
+      run.failures = ok ? 0 : run.failures + 1;
+      run.timer = setTimeout(tick, refreshDelay(REFRESH_EVERY_MS, run.failures));
+    };
+    run.timer = setTimeout(tick, REFRESH_EVERY_MS);
+    return () => {
+      run.stopped = true;
+      if (run.timer) clearTimeout(run.timer);
+    };
   }, [activityOpen, ownFlashId, state.hidden, loadViewers]);
   // The sheet takes the focus when it opens; closing it gives the focus back to the control.
   useEffect(() => {
@@ -549,7 +607,14 @@ function Stage({
       const root = rootRef.current;
       const frame = frameRef.current;
       if (!root || !frame) return;
-      const leftover = window.innerHeight - frame.getBoundingClientRect().bottom;
+      // What is left under the frame, less the home indicator's inset: the bar keeps its room above it.
+      const probe = document.createElement('div');
+      probe.style.cssText =
+        'position:fixed;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)';
+      root.append(probe);
+      const inset = Number.parseFloat(getComputedStyle(probe).paddingBottom) || 0;
+      probe.remove();
+      const leftover = window.innerHeight - frame.getBoundingClientRect().bottom - inset;
       root.dataset.bar = leftover >= BAR_MIN_PX ? 'below' : 'overlay';
     }
     place();
@@ -620,7 +685,7 @@ function Stage({
       // `A`: the activity sheet of one's own Flash, only while the focus is in the viewer (WCAG 2.1.4).
       if (event.key === 'a' || event.key === 'A') {
         const active = document.activeElement;
-        const inside = !active || active === document.body || rootRef.current?.contains(active);
+        const inside = Boolean(active && rootRef.current?.contains(active));
         if (inside) {
           openActivityRef.current();
           event.preventDefault();
@@ -753,7 +818,7 @@ function Stage({
     setMenuRow(null);
     setSheetError(null);
     setPanel('activity');
-    void loadViewers(shown.id, pagesRef.current);
+    void loadViewers(shown.id, 1);
   }
 
   // The key `A` reads the latest of this, whatever render registered the handler.
@@ -788,7 +853,7 @@ function Stage({
         setStatus(tw('blocked', { name: row.nickname }));
         // The row went with the block: the focus has nowhere to be, so it goes to the title.
         sheetTitleRef.current?.focus();
-        void loadViewers(id, pagesRef.current);
+        void loadViewers(id, 1);
       } else {
         setSheetError(result.message);
       }
@@ -1236,8 +1301,8 @@ function Stage({
               ) : null}
               <button
                 type="button"
-                className={`${styles.heart} ${myReaction ? styles.heartOn : ''}`}
-                aria-pressed={myReaction !== null}
+                className={`${styles.heart} ${myReaction === 'HEART' ? styles.heartOn : ''}`}
+                aria-pressed={myReaction === 'HEART'}
                 aria-label={tr('HEART')}
                 disabled={pending}
                 onClick={() => {
@@ -1245,7 +1310,7 @@ function Stage({
                   react('HEART');
                 }}
               >
-                {myReaction ? Icon.heartOn : Icon.heart}
+                {myReaction === 'HEART' ? Icon.heartOn : Icon.heart}
               </button>
               {barFocus || pickerOpen || replyText ? (
                 <div className={styles.picker}>
@@ -1445,6 +1510,9 @@ function Stage({
                   {sheetError}
                 </p>
               ) : null}
+              {ownViewers?.refreshFailed && ownViewers.items.length > 0 ? (
+                <output className={styles.sheetNote}>{tw('loadError')}</output>
+              ) : null}
               {ownViewers === null ? (
                 <p className={styles.sheetNote}>{t('loading')}</p>
               ) : ownViewers.failed && ownViewers.items.length === 0 ? (
@@ -1478,8 +1546,10 @@ function Stage({
                           type="button"
                           className={styles.rowMenuButton}
                           aria-label={t('rowMore', { name: row.nickname })}
-                          aria-haspopup="true"
+                          aria-expanded="false"
+                          data-focus={`${row.ref}:more`}
                           onClick={() => {
+                            moveFocusTo(`${row.ref}:block`);
                             setMenuRow(row.ref);
                             setAsking(null);
                           }}
@@ -1493,14 +1563,21 @@ function Stage({
                             type="button"
                             className={styles.rowBlock}
                             aria-label={tw('blockLabel', { name: row.nickname })}
-                            onClick={() => setAsking(row.ref)}
+                            data-focus={`${row.ref}:block`}
+                            onClick={() => {
+                              moveFocusTo(`${row.ref}:yes`);
+                              setAsking(row.ref);
+                            }}
                           >
                             {tw('block')}
                           </button>
                           <button
                             type="button"
                             className={styles.rowCancel}
-                            onClick={() => setMenuRow(null)}
+                            onClick={() => {
+                              moveFocusTo(`${row.ref}:more`);
+                              setMenuRow(null);
+                            }}
                           >
                             {tw('cancel')}
                           </button>
@@ -1516,6 +1593,7 @@ function Stage({
                               type="button"
                               className={styles.danger}
                               disabled={blocking !== null}
+                              data-focus={`${row.ref}:yes`}
                               onClick={() => blockViewer(row)}
                             >
                               {blocking === row.ref ? tw('blocking') : tw('blockYes')}
@@ -1525,6 +1603,7 @@ function Stage({
                               className={styles.rowCancel}
                               disabled={blocking !== null}
                               onClick={() => {
+                                moveFocusTo(`${row.ref}:more`);
                                 setAsking(null);
                                 setMenuRow(null);
                               }}

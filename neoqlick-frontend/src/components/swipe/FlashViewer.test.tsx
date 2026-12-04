@@ -700,6 +700,28 @@ describe('reactions, reply, report and block', () => {
     expect(viewed()).toEqual(['a1', 'a2']);
   });
 
+  it('presses the heart only for a heart: another reaction switches to it, and pressing it again removes it', async () => {
+    await render([ANA]);
+    await pressOpen();
+    const heart = () => button('Swipe.flash.viewers.reactions.HEART')!;
+    expect(heart().getAttribute('aria-pressed')).toBe('false');
+    await act(async () => button('Swipe.flash.viewers.reactions.FIRE')?.click());
+    await act(async () => heart().click());
+    await wait(0);
+    await act(async () => button('Swipe.flash.viewers.reactions.FIRE')!.click());
+    await wait(0);
+    // A fire is the reaction now: the heart is not pressed.
+    expect(heart().getAttribute('aria-pressed')).toBe('false');
+    await act(async () => heart().click());
+    await wait(0);
+    expect(reactFlashMock).toHaveBeenLastCalledWith('en', 'a1', 'HEART');
+    expect(heart().getAttribute('aria-pressed')).toBe('true');
+    await act(async () => heart().click());
+    await wait(0);
+    expect(reactFlashMock).toHaveBeenLastCalledWith('en', 'a1', null);
+    expect(heart().getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('keeps a pause control for keyboards that is hidden until focused and still pauses', async () => {
     await render([ANA]);
     await pressOpen();
@@ -734,6 +756,24 @@ describe('reactions, reply, report and block', () => {
     await act(async () => window.dispatchEvent(new Event('resize')));
     expect(rootEl().dataset.bar).toBe('below');
     Object.defineProperty(window, 'innerHeight', { value: 748, configurable: true });
+    await act(async () => window.dispatchEvent(new Event('resize')));
+    expect(rootEl().dataset.bar).toBe('overlay');
+  });
+
+  it('counts the home indicator out of the leftover: the bar keeps its room above it', async () => {
+    Object.defineProperty(window, 'innerHeight', { value: 790, configurable: true });
+    await render([ANA]);
+    // 97 px under the frame and no inset: below.
+    expect(rootEl().dataset.bar).toBe('below');
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(((element: Element) =>
+      element instanceof HTMLElement && element.style.visibility === 'hidden'
+        ? ({ paddingBottom: '34px' } as CSSStyleDeclaration)
+        : real(element)) as typeof window.getComputedStyle);
+    // 97 less a 34 px inset is 63 px: still below. A little lower and it is not.
+    await act(async () => window.dispatchEvent(new Event('resize')));
+    expect(rootEl().dataset.bar).toBe('below');
+    Object.defineProperty(window, 'innerHeight', { value: 780, configurable: true });
     await act(async () => window.dispatchEvent(new Event('resize')));
     expect(rootEl().dataset.bar).toBe('overlay');
   });
@@ -946,6 +986,16 @@ describe('the activity sheet of one’s own Flash', () => {
     expect(activityControl()).toBeUndefined();
   });
 
+  it('does not open on the key A when the focus is on the page body', async () => {
+    await ownPlaying();
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    });
+    expect(sheet()).toBeNull();
+  });
+
   it('pauses the Flash while it is open and goes on when it closes', async () => {
     await ownPlaying();
     await act(async () => activityControl()!.click());
@@ -1037,6 +1087,91 @@ describe('the activity sheet of one’s own Flash', () => {
       Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
     });
+  });
+
+  it('refreshes with the first page only, however many pages "See more" loaded, and merges without repeats', async () => {
+    const person = (n: number) => ({
+      ref: String(n).padStart(24, '0'),
+      nickname: `p${n}`,
+      photoId: null,
+      reaction: null,
+    });
+    // 200 people, 20 a page, newest first: p0 is the newest.
+    let newcomers = 0;
+    viewersMock.mockImplementation(async (_l: string, _id: string, page: number) => ({
+      ok: true,
+      items: Array.from({ length: 20 }, (_, i) => person((page - 1) * 20 + i - newcomers)),
+      total: 200 + newcomers,
+      page,
+      totalPages: 10,
+    }));
+    await render([OWN], { blur: false });
+    await wait(0);
+    await act(async () => activityControl()!.click());
+    for (let page = 2; page <= 9; page += 1) {
+      await act(async () => button('Swipe.flash.viewers.moreLabel')!.click());
+    }
+    expect(viewersMock.mock.calls.map((call) => call[2]).slice(-2)).toEqual([8, 9]);
+    expect(container.querySelectorAll('dialog li')).toHaveLength(180);
+    viewersMock.mockClear();
+    // One person arrives: the first page now starts one earlier and the total is one higher.
+    newcomers = 1;
+    await wait(15_000);
+    expect(viewersMock.mock.calls.map((call) => call[2])).toEqual([1]);
+    await wait(45_000);
+    // Four refreshes in a minute, each of page 1: far from the limit of 30 a minute.
+    expect(viewersMock.mock.calls.map((call) => call[2])).toEqual([1, 1, 1, 1]);
+    const names = [...container.querySelectorAll('dialog li span[class*="rowName"]')].map(
+      (el) => el.textContent,
+    );
+    expect(names[0]).toBe('@p-1');
+    expect(new Set(names).size).toBe(names.length);
+    // The older pages stayed.
+    expect(names).toContain('@p179');
+  });
+
+  it('shows a small error when a refresh fails, keeps the list, and waits twice as long before trying again', async () => {
+    await ownPlaying();
+    await act(async () => activityControl()!.click());
+    viewersMock.mockClear();
+    viewersMock.mockResolvedValue({ ok: false, message: 'down' });
+    await wait(15_000);
+    expect(viewersMock).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('Swipe.flash.viewers.loadError');
+    expect(text()).toContain('@zoe');
+    // Backed off: nothing at the usual 15 s, a read at 30 s.
+    await wait(15_000);
+    expect(viewersMock).toHaveBeenCalledTimes(1);
+    viewersMock.mockResolvedValue({
+      ok: true,
+      items: VIEWERS,
+      total: 4,
+      pages: 1,
+      page: 1,
+      totalPages: 1,
+    });
+    await wait(15_000);
+    expect(viewersMock).toHaveBeenCalledTimes(2);
+    expect(text()).not.toContain('Swipe.flash.viewers.loadError');
+  });
+
+  it('hands the focus to the control that replaces the one pressed in a row', async () => {
+    await ownPlaying();
+    await act(async () => activityControl()!.click());
+    const more = button('Swipe.flash.viewer.rowMore {"name":"zoe"}')!;
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(more.getAttribute('aria-haspopup')).toBeNull();
+    await act(async () => more.click());
+    const block = button('Swipe.flash.viewers.blockLabel {"name":"zoe"}')!;
+    expect(document.activeElement).toBe(block);
+    await act(async () => block.click());
+    expect(document.activeElement).toBe(button('Swipe.flash.viewers.blockYes'));
+    await act(async () => button('Swipe.flash.viewers.cancel')!.click());
+    expect(document.activeElement).toBe(button('Swipe.flash.viewer.rowMore {"name":"zoe"}'));
+    // Cancel from the menu goes back to the same control.
+    await act(async () => button('Swipe.flash.viewer.rowMore {"name":"zoe"}')!.click());
+    await act(async () => button('Swipe.flash.viewers.cancel')!.click());
+    expect(document.activeElement).toBe(button('Swipe.flash.viewer.rowMore {"name":"zoe"}'));
   });
 
   it('blocks a person from their row after a confirmation, and the row goes', async () => {

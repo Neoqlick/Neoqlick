@@ -171,6 +171,29 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
       expect(JSON.stringify(res.body)).not.toMatch(/servedAt|ageMinutes|ageHours|T\d\d:\d\d/);
     });
 
+    it('lists nobody whose file was never served, though the row says listed, and does not count them', async () => {
+      const author = await h.member();
+      const flash = await h.flash(author);
+      const real = await listedAs(flash, 'real');
+      const ghost = await h.member();
+      await h.prisma.swipeFlashView.create({
+        data: {
+          flashId: flash.id,
+          viewerId: ghost.id,
+          servedAt: null,
+          listed: true,
+          viewerName: 'ghost',
+        },
+      });
+      const res = await h.viewers(author, flash.id);
+      expect(res.body.items.map((item: { ref: string }) => item.ref)).toEqual([
+        viewerRef(flash.id, real.id),
+      ]);
+      expect(res.body.total).toBe(1);
+      const mine = (await h.mine(author)).body.items as { views: number }[];
+      expect(mine[0]!.views).toBe(1);
+    });
+
     it('keeps a person where their first serve put them when the file is served to them again', async () => {
       const author = await h.member();
       const flash = await h.flash(author);
@@ -510,7 +533,9 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
       { name: 'HIDDEN by the team', data: { status: 'HIDDEN', hiddenCause: 'TEAM' } },
       { name: 'HIDDEN by a suspension', data: { status: 'HIDDEN', hiddenCause: 'SUSPENSION' } },
       { name: 'HELD', data: { status: 'HELD', hiddenCause: 'REPORT' } },
-      { name: 'REMOVED', data: { status: 'HIDDEN', endedAt: new Date() } },
+      { name: 'REMOVED', data: { status: 'REMOVED', endedAt: new Date() } },
+      // A hidden Flash that has an end time is a case of its own.
+      { name: 'HIDDEN with an end time', data: { status: 'HIDDEN', endedAt: new Date() } },
       {
         name: 'EXPIRED by the author',
         data: { status: 'EXPIRED', endReason: 'AUTHOR', endedAt: new Date() },

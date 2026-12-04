@@ -27,6 +27,7 @@ import {
   getClosedFlash,
   getFlashTray,
   listFlashViewers,
+  listFlashViewersPage,
   listMyFlashes,
   listMyNotices,
   openFlash,
@@ -110,6 +111,17 @@ describe('the calls of Flash to the API', () => {
     sent.answer = { items: [], total: 0, page: 1, pageSize: 20, totalPages: 1 };
     await listFlashViewers(ID, 1, 20);
     expect(sent.calls[0]!.options.query).toEqual({ page: 1, pageSize: 20 });
+  });
+
+  it('reads exactly one page of the sheet, never the pages before it', async () => {
+    sent.answer = { items: [{ ref: 'r' }], total: 45, page: 3, pageSize: 20, totalPages: 3 };
+    expect(await listFlashViewersPage(ID, 3, 20)).toEqual({
+      items: [{ ref: 'r' }],
+      total: 45,
+      totalPages: 3,
+    });
+    expect(sent.calls).toHaveLength(1);
+    expect(sent.calls[0]!.options.query).toEqual({ page: 3, pageSize: 20 });
   });
 
   it('reads further pages up to totalPages and deduplicates people who shifted between snapshots', async () => {

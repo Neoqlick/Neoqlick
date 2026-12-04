@@ -167,6 +167,8 @@ export function ownLiveFlashWhere(viewerId: string, now: Date): Prisma.SwipeFlas
 export function listedViewerWhere(authorId: string, now: Date): Prisma.SwipeFlashViewWhereInput {
   return {
     listed: true,
+    // Served at least once: the list is ordered by that time, and a row with none is not a person who opened it.
+    servedAt: { not: null },
     viewerId: { not: authorId },
     viewer: {
       isActive: true,
