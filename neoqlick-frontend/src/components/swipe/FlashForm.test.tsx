@@ -156,10 +156,14 @@ describe('the form of a new Flash', () => {
     expect(text()).not.toContain('big.png');
   });
 
-  it('shows the 3:4 cropper as the preview of the chosen photo, not a plain picture', async () => {
+  it('shows the 9:16 cropper as the preview of the chosen photo, not a plain picture', async () => {
     await render();
     await choose(photo());
-    expect(container.querySelector('[data-testid="crop-window"]')).not.toBeNull();
+    const cropWindow = container.querySelector<HTMLElement>('[data-testid="crop-window"]')!;
+    expect(cropWindow).not.toBeNull();
+    // A 9:16 window, as a Flash is.
+    expect(cropWindow.style.getPropertyValue('--crop-w')).toBe('9');
+    expect(cropWindow.style.getPropertyValue('--crop-h')).toBe('16');
     const images = container.querySelectorAll('img');
     expect(images).toHaveLength(1);
     expect(images[0]!.getAttribute('src')).toBe('blob:preview');
@@ -180,11 +184,11 @@ describe('the form of a new Flash', () => {
     await render();
     await choose(photo());
     await send();
-    // 4:3 photo, untouched: the full-height 3:4 window, centred.
+    // 4:3 photo, untouched: the full-height 9:16 window, centred.
     expect(JSON.parse(sent[0]!.get('crop') as string)).toEqual({
-      x: 0.21875,
+      x: 0.289063,
       y: 0,
-      w: 0.5625,
+      w: 0.421875,
       h: 1,
     });
     await choose(photo());
@@ -195,9 +199,9 @@ describe('the form of a new Flash', () => {
     });
     await send();
     const zoomed = JSON.parse(sent[1]!.get('crop') as string) as Record<string, number>;
-    expect(zoomed.w).toBeCloseTo(0.45, 5);
+    expect(zoomed.w).toBeCloseTo(0.3375, 5);
     expect(zoomed.h).toBeCloseTo(0.8, 5);
-    expect(zoomed.x).toBeCloseTo(0.275, 5);
+    expect(zoomed.x).toBeCloseTo(0.33125, 5);
     expect(zoomed.y).toBeCloseTo(0.1, 5);
   });
 
@@ -254,7 +258,7 @@ describe('the form of a new Flash', () => {
     expect(state.compressed).toHaveLength(1);
     expect(sent).toHaveLength(1);
     const data = sent[0]!;
-    expect(data.get('crop')).toBe('{"x":0.21875,"y":0,"w":0.5625,"h":1}');
+    expect(data.get('crop')).toBe('{"x":0.289063,"y":0,"w":0.421875,"h":1}');
     const file = data.get('file') as File;
     expect(file.name).toBe('photo.jpg');
     expect(await file.text()).toBe('small');

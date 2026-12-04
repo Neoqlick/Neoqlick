@@ -17,6 +17,7 @@ import { initialFormState, type FormState } from '@/lib/forms';
 import { FLASH_AUDIENCES, FLASH_MODES } from '@/lib/swipe-flash';
 import styles from './Flash.module.css';
 import { PhotoCropper } from './PhotoCropper';
+import { FLASH_CROP } from '@/lib/photo-crop';
 import { useCropPhoto } from './useCropPhoto';
 
 type FlashFormProps = {
@@ -25,7 +26,7 @@ type FlashFormProps = {
 };
 
 /**
- * The form of a new Flash: the photo (shrunk in the browser and cropped to 3:4 by the person, as
+ * The form of a new Flash: the photo (shrunk in the browser and cropped to 9:16 by the person, as
  * Swipe's photos are: the cropper is its preview), who may open it, how, and the two ticks, alongside the plain explanation of how Flash works. It is a plain
  * `<form>` posting to a Server Action, so it also works without JavaScript (the photo is then sent
  * as it is, with no crop, and the server refuses a big one; what the person chose comes back on a
@@ -41,8 +42,13 @@ export function FlashForm({ action }: FlashFormProps) {
   const [, startTransition] = useTransition();
   const [fileName, setFileName] = useState<string | null>(null);
   const [local, setLocal] = useState<string | null>(null);
-  const picked = useCropPhoto(true, (error) =>
-    setLocal(error instanceof Error && error.message === 'Too big' ? te('tooBig') : te('notImage')),
+  const picked = useCropPhoto(
+    true,
+    (error) =>
+      setLocal(
+        error instanceof Error && error.message === 'Too big' ? te('tooBig') : te('notImage'),
+      ),
+    FLASH_CROP,
   );
   const { preview, sizes, shrunk, view, tooSmall, maxZoom } = picked;
   // A photo is chosen and still being read and shrunk: it cannot be sent yet.
@@ -154,6 +160,7 @@ export function FlashForm({ action }: FlashFormProps) {
               maxZoom={maxZoom}
               view={view}
               onChange={picked.setView}
+              spec={FLASH_CROP}
             />
           ) : null}
           {tooSmall ? (

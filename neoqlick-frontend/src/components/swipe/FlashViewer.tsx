@@ -298,7 +298,7 @@ export function FlashViewer({
             ) : (
               <div
                 className={styles.viewerFrame}
-                style={photoFrame(3, 4, 'var(--flash-photo-max, 68dvh)')}
+                style={photoFrame(9, 16, 'var(--flash-photo-max, 68dvh)')}
               >
                 {/* Private single-use Flash image through our strict no-store BFF route */}
                 {/* oxlint-disable-next-line nextjs/no-img-element */}

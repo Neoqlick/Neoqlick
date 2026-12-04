@@ -8,22 +8,37 @@
  * pixel width.
  */
 
+/** What a cropper crops to: the proportion of its window and the API's smallest crop in pixels. */
+export type CropSpec = {
+  /** The window's proportion as whole numbers (3 and 4 for 3:4). */
+  w: number;
+  h: number;
+  minWidth: number;
+  minHeight: number;
+};
+
+/** Swipe's profile and album photos: 3:4, at least 300 by 400. */
+export const PROFILE_CROP: CropSpec = { w: 3, h: 4, minWidth: 300, minHeight: 400 };
+/** A Flash: 9:16 (portrait, full screen), at least 300 by 534. */
+export const FLASH_CROP: CropSpec = { w: 9, h: 16, minWidth: 300, minHeight: 534 };
+
 /** The window's proportion: width over height. */
-export const CROP_RATIO = 3 / 4;
+const ratioOf = (spec: CropSpec) => spec.w / spec.h;
 /** The most the person can zoom in. */
 export const MAX_ZOOM = 5;
-/** The smallest crop the API takes, in pixels of the photo it receives. */
-export const MIN_CROP_WIDTH = 300;
-export const MIN_CROP_HEIGHT = 400;
 
 export type CropView = { zoom: number; cx: number; cy: number };
 export type Crop = { x: number; y: number; w: number; h: number };
 export type Size = { width: number; height: number };
 
 /** The biggest 3:4 window on a photo, as fractions of it (zoom 1). */
-export function baseCrop({ width, height }: Size): { w: number; h: number } {
-  if (width / height > CROP_RATIO) return { w: (CROP_RATIO * height) / width, h: 1 };
-  return { w: 1, h: width / CROP_RATIO / height };
+export function baseCrop(
+  { width, height }: Size,
+  spec: CropSpec = PROFILE_CROP,
+): { w: number; h: number } {
+  const ratio = ratioOf(spec);
+  if (width / height > ratio) return { w: (ratio * height) / width, h: 1 };
+  return { w: 1, h: width / ratio / height };
 }
 
 /** The room kept over the API's minimum: its snap to 3:4 and its floor can lose a pixel. */
@@ -33,19 +48,19 @@ export const CROP_MARGIN = 1.02;
  * The most zoom that keeps the crop at least MIN_CROP_* pixels (plus CROP_MARGIN) of `sent`, the
  * photo the API really gets (after the browser's shrink).
  */
-export function maxZoomFor(shown: Size, sent: Size): number {
-  const base = baseCrop(shown);
+export function maxZoomFor(shown: Size, sent: Size, spec: CropSpec = PROFILE_CROP): number {
+  const base = baseCrop(shown, spec);
   const fit = Math.min(
-    (base.w * sent.width) / (MIN_CROP_WIDTH * CROP_MARGIN),
-    (base.h * sent.height) / (MIN_CROP_HEIGHT * CROP_MARGIN),
+    (base.w * sent.width) / (spec.minWidth * CROP_MARGIN),
+    (base.h * sent.height) / (spec.minHeight * CROP_MARGIN),
   );
   return Math.max(1, Math.min(MAX_ZOOM, fit));
 }
 
 /** Whether even the biggest window is under the API's minimum: the photo is too small. */
-export function isTooSmall(shown: Size, sent: Size): boolean {
-  const base = baseCrop(shown);
-  return base.w * sent.width < MIN_CROP_WIDTH - 0.5 || base.h * sent.height < MIN_CROP_HEIGHT - 0.5;
+export function isTooSmall(shown: Size, sent: Size, spec: CropSpec = PROFILE_CROP): boolean {
+  const base = baseCrop(shown, spec);
+  return base.w * sent.width < spec.minWidth - 0.5 || base.h * sent.height < spec.minHeight - 0.5;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -53,9 +68,14 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /** The view with the zoom within 1..maxZoom and the window kept inside the photo. */
-export function clampView(view: CropView, shown: Size, maxZoom = MAX_ZOOM): CropView {
+export function clampView(
+  view: CropView,
+  shown: Size,
+  maxZoom = MAX_ZOOM,
+  spec: CropSpec = PROFILE_CROP,
+): CropView {
   const zoom = clamp(Number.isFinite(view.zoom) ? view.zoom : 1, 1, Math.max(1, maxZoom));
-  const base = baseCrop(shown);
+  const base = baseCrop(shown, spec);
   const halfW = base.w / zoom / 2;
   const halfH = base.h / zoom / 2;
   return {
@@ -71,9 +91,14 @@ export function initialView(): CropView {
 }
 
 /** The crop a view shows, as the API takes it. */
-export function cropOf(view: CropView, shown: Size, maxZoom = MAX_ZOOM): Crop {
-  const v = clampView(view, shown, maxZoom);
-  const base = baseCrop(shown);
+export function cropOf(
+  view: CropView,
+  shown: Size,
+  maxZoom = MAX_ZOOM,
+  spec: CropSpec = PROFILE_CROP,
+): Crop {
+  const v = clampView(view, shown, maxZoom, spec);
+  const base = baseCrop(shown, spec);
   const w = base.w / v.zoom;
   const h = base.h / v.zoom;
   return { x: v.cx - w / 2, y: v.cy - h / 2, w, h };
@@ -100,9 +125,10 @@ export function panView(
   windowWidth: number,
   shown: Size,
   maxZoom = MAX_ZOOM,
+  spec: CropSpec = PROFILE_CROP,
 ): CropView {
-  const { w, h } = cropOf(view, shown, maxZoom);
-  const windowHeight = windowWidth / CROP_RATIO;
+  const { w, h } = cropOf(view, shown, maxZoom, spec);
+  const windowHeight = windowWidth / ratioOf(spec);
   return clampView(
     {
       zoom: view.zoom,
@@ -111,6 +137,7 @@ export function panView(
     },
     shown,
     maxZoom,
+    spec,
   );
 }
 
@@ -125,11 +152,12 @@ export function zoomView(
   fy: number,
   shown: Size,
   maxZoom = MAX_ZOOM,
+  spec: CropSpec = PROFILE_CROP,
 ): CropView {
-  const before = cropOf(view, shown, maxZoom);
+  const before = cropOf(view, shown, maxZoom, spec);
   const px = before.x + fx * before.w;
   const py = before.y + fy * before.h;
-  const base = baseCrop(shown);
+  const base = baseCrop(shown, spec);
   const next = clamp(zoom, 1, Math.max(1, maxZoom));
   const w = base.w / next;
   const h = base.h / next;
@@ -137,5 +165,6 @@ export function zoomView(
     { zoom: next, cx: px - fx * w + w / 2, cy: py - fy * h + h / 2 },
     shown,
     maxZoom,
+    spec,
   );
 }

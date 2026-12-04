@@ -1,4 +1,4 @@
-/* The 3:4 photo cropper: a fixed window over the photo. Brand tokens only. */
+/* The photo cropper (3:4, or 9:16 for a Flash): a fixed window over the photo. Brand tokens only. */
 
 .cropper {
   display: grid;
@@ -20,8 +20,8 @@
 .window {
   position: relative;
   /* Never taller than the screen allows, so the controls stay in reach. */
-  width: min(100%, 22rem, calc(55dvh * 3 / 4));
-  aspect-ratio: 3 / 4;
+  width: min(100%, 22rem, calc(55dvh * var(--crop-w, 3) / var(--crop-h, 4)));
+  aspect-ratio: var(--crop-w, 3) / var(--crop-h, 4);
   margin-inline: auto;
   overflow: hidden;
   border-radius: var(--radius-md);

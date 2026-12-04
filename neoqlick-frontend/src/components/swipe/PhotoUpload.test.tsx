@@ -124,6 +124,9 @@ describe('PhotoUpload', () => {
       await pickAndConsent();
       expect(window().getAttribute('aria-label')).toBe('cropArea');
       expect(window().getAttribute('tabindex')).toBe('0');
+      // A profile photo stays 3:4.
+      expect(window().style.getPropertyValue('--crop-w')).toBe('3');
+      expect(window().style.getPropertyValue('--crop-h')).toBe('4');
       const help = container.querySelector(
         '#' + CSS.escape(window().getAttribute('aria-describedby')!),
       );
