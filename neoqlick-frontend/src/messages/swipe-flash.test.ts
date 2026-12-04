@@ -111,7 +111,7 @@ describe('the texts of Flash, create and My Flashes, in Swipe’s two languages'
       for (const refusal of refusals) {
         expect(has(flash, `errors.${refusal}`), refusal).toBeTypeOf('string');
       }
-      for (const key of ['noFile', 'mustConsent', 'mustAcknowledge', 'chooseOne', 'tooBig']) {
+      for (const key of ['noFile', 'chooseOne', 'tooBig']) {
         expect(has(flash, `errors.${key}`), key).toBeTypeOf('string');
       }
     },
@@ -128,8 +128,6 @@ describe('the texts of Flash, create and My Flashes, in Swipe’s two languages'
       said('form.facts.unseen', en ? /Nothing is looked at before/ : /No se revisa nada antes/);
       said('form.facts.capture', en ? /screenshot/i : /captura/i);
       said('form.facts.names', en ? /by name/i : /por su nombre/i);
-      said('form.consent', /18/);
-      said('form.screenshots', en ? /screenshot/i : /captura/i);
       said('form.teamNote', en ? /only sees/i : /solo ve/i);
       said('viewers.lead', en ? /list is gone/i : /lista desaparece/i);
       said('mine.stateText.HIDDEN', /provisional/i);

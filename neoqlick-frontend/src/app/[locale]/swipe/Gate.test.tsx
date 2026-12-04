@@ -36,6 +36,12 @@ describe('the entry step of Swipe', () => {
     expect(out).not.toContain('the-api-version');
   });
 
+  it('shows the upload declaration before the person accepts', async () => {
+    const status = { suspended: false, onboarded: false };
+    const out = renderToStaticMarkup(await SwipeGate({ locale: 'en', status: status as never }));
+    expect(out).toContain('rules.declaration');
+  });
+
   it('tells how to report without accepting anything', async () => {
     const status = { suspended: false, onboarded: false };
     const out = renderToStaticMarkup(await SwipeGate({ locale: 'en', status: status as never }));

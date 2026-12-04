@@ -72,15 +72,15 @@ describe('the calls of Flash to the API', () => {
     }
   });
 
-  it('publishes a multipart form with the file, the two ticks, the mode and the audience', async () => {
+  it('publishes a multipart form with the file, no tick, the mode and the audience', async () => {
     await publishFlash(new File(['x'], 'a.jpg'), { viewMode: 'ONCE', audience: 'MATCHES' });
     const { path, options } = sent.calls[0]!;
     expect(path).toBe('/swipe/flashes');
     expect(options.method).toBe('POST');
     const form = options.body as FormData;
     expect(form.get('file')).toBeInstanceOf(File);
-    expect(form.get('consent')).toBe('true');
-    expect(form.get('ackScreenshots')).toBe('true');
+    expect(form.has('consent')).toBe(false);
+    expect(form.has('ackScreenshots')).toBe(false);
     expect(form.get('viewMode')).toBe('ONCE');
     expect(form.get('audience')).toBe('MATCHES');
   });

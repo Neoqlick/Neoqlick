@@ -97,7 +97,7 @@ export type SwipeNotice = {
 
 // ---- Member: Flash ---------------------------------------------------------------------------------
 
-/** Publishes a Flash; the two ticks are sent as the API reads them (`"true"`). */
+/** Publishes a Flash (no ticks: the declaration is the terms', 6.2.3). */
 export function publishFlash(
   file: File,
   input: { viewMode: FlashMode; audience: FlashAudience },
@@ -106,8 +106,6 @@ export function publishFlash(
 ) {
   const form = new FormData();
   form.set('file', file, 'flash.jpg');
-  form.set('consent', 'true');
-  form.set('ackScreenshots', 'true');
   form.set('viewMode', input.viewMode);
   form.set('audience', input.audience);
   if (crop) form.set('crop', crop);

@@ -161,8 +161,7 @@
   font-weight: 600;
 }
 
-.choice,
-.ticks {
+.choice {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -185,8 +184,7 @@
   }
 }
 
-.choice legend,
-.ticks legend {
+.choice legend {
   margin-bottom: var(--space-2);
   padding: 0;
   font-weight: 600;
@@ -1175,4 +1173,9 @@
   color: var(--text);
   font-family: inherit;
   font-size: var(--text-sm);
+}
+
+.hint a {
+  color: inherit;
+  text-decoration: underline;
 }

@@ -32,7 +32,9 @@ vi.mock('@/app/[locale]/swipe/actions', () => ({
   highlightPhotoAction: async () => ({ status: 'success' }),
 }));
 vi.mock('./PhotoUpload', () => ({
-  PhotoUpload: ({ label }: { label: string }) => <div data-upload={label} />,
+  PhotoUpload: ({ label, consentLabel }: { label: string; consentLabel?: string }) => (
+    <div data-upload={label} data-tick={consentLabel} />
+  ),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -251,6 +253,8 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
     expect(container.querySelector('[data-upload]')?.getAttribute('data-upload')).toBe(
       'Swipe.me.photos.pickAlbum',
     );
+    // No tick at an upload: the declaration is in the terms (6.2.3).
+    expect(container.querySelector('[data-upload]')?.hasAttribute('data-tick')).toBe(false);
     await act(async () => button('profileView.close').click());
     expect(document.activeElement).toBe(tiles()[0]);
   });

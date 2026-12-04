@@ -197,7 +197,6 @@ export function MyPhotos({
           <PhotoUpload
             action={uploadAction}
             label={t(album ? 'pickAlbum' : 'pick')}
-            consentLabel={t('consent')}
             submitLabel={t(album ? 'sendAlbum' : 'send')}
             sentLabel={t('sent')}
             crop

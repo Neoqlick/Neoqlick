@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { swipeLegalDocument } from '@/content/legal/swipe';
 import { SWIPE_TERMS_VERSION } from './swipe-terms';
@@ -6,7 +7,33 @@ const OWNER = { name: 'Owner Name', taxId: 'X1234567Z', address: 'Calle 1, Madri
 
 describe('Swipe terms version', () => {
   it("is the API's current version, including Swipe Flash, Now and Live", () => {
-    expect(SWIPE_TERMS_VERSION).toBe('2026-12-02.3');
+    expect(SWIPE_TERMS_VERSION).toBe('2026-12-04.1');
+  });
+
+  it("is the same constant as the API's, which is deployed together with this website", () => {
+    const api = readFileSync(
+      new URL('../../../neoqlick-backend/src/modules/swipe/swipe.schemas.ts', import.meta.url),
+      'utf8',
+    );
+    expect(api).toContain(`export const SWIPE_TERMS_VERSION = '${SWIPE_TERMS_VERSION}';`);
+  });
+
+  it('carries the upload declaration, in both languages, in the terms', () => {
+    expect(swipeLegalDocument('swipe-terms', OWNER, 'en').markdown).toContain(
+      'By uploading a photo, video or Flash you confirm that only you appear, that you are 18 or older',
+    );
+    expect(swipeLegalDocument('swipe-terms', OWNER, 'es').markdown).toContain(
+      'Al subir una foto, un vídeo o un Flash confirmas que solo apareces tú',
+    );
+  });
+
+  it('says in the privacy policy that the art. 9 consent is given at entry, with no tick at each photo', () => {
+    const en = swipeLegalDocument('swipe-privacy', OWNER, 'en').markdown;
+    expect(en).toContain('which you give when you enter Swipe and by filling in your profile.');
+    expect(en).not.toContain('consent box when uploading');
+    const es = swipeLegalDocument('swipe-privacy', OWNER, 'es').markdown;
+    expect(es).toContain('que das al entrar en Swipe y al rellenar tu perfil.');
+    expect(es).not.toContain('casilla de consentimiento al subir');
   });
 
   it('is dated the same day the legal texts show as their last update', () => {
