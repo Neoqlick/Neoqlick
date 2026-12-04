@@ -217,6 +217,8 @@ export const cropFieldSchema = z
 
 /** A profile photo's fields: the common ones and the optional 3:4 `crop`. */
 export const photoUploadFieldsSchema = uploadFieldsSchema.extend({
+  /** Decision 54 (6.2.3): no longer required; an old website still sends it, and it is ignored. */
+  consent: z.string().optional(),
   crop: cropFieldSchema.optional(),
 });
 export type PhotoUploadFields = z.infer<typeof photoUploadFieldsSchema>;

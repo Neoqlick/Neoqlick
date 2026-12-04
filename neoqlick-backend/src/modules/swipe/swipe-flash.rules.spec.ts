@@ -20,7 +20,7 @@ describe('Flash constants', () => {
 describe('the publish fields', () => {
   const ok = { consent: 'true', ackScreenshots: 'true', viewMode: 'ONCE', audience: 'MATCHES' };
 
-  it('need both ticks and both choices', () => {
+  it('need both choices and no tick', () => {
     expect(publishFlashSchema.safeParse(ok).success).toBe(true);
     const without = Object.keys(ok).map(
       (key) =>
@@ -28,8 +28,14 @@ describe('the publish fields', () => {
           Object.fromEntries(Object.entries(ok).filter(([k]) => k !== key)),
         ).success,
     );
-    expect(without).toEqual([false, false, false, false]);
-    expect(publishFlashSchema.safeParse({ ...ok, consent: 'false' }).success).toBe(false);
+    // Decision 54: the two ticks are optional; the two choices are not.
+    expect(without).toEqual([true, true, false, false]);
+    const choices = { viewMode: 'ONCE', audience: 'MATCHES' };
+    expect(publishFlashSchema.safeParse(choices).success).toBe(true);
+    expect(publishFlashSchema.safeParse({ ...ok, consent: 'false' }).success).toBe(true);
+    // An unknown field is ignored, as before: stripped, not refused.
+    const unknown = publishFlashSchema.safeParse({ ...choices, surprise: 'x' });
+    expect(unknown.success && 'surprise' in unknown.data).toBe(false);
     expect(publishFlashSchema.safeParse({ ...ok, viewMode: 'ALWAYS' }).success).toBe(false);
   });
 });

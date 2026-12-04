@@ -110,11 +110,12 @@ const personLimits = {
 const flashBody: ApiBodyOptions = {
   schema: {
     type: 'object',
-    required: ['file', 'consent', 'ackScreenshots', 'viewMode', 'audience'],
+    required: ['file', 'viewMode', 'audience'],
     properties: {
       file: { type: 'string', format: 'binary' },
-      consent: { type: 'string', enum: ['true'] },
-      ackScreenshots: { type: 'string', enum: ['true'] },
+      /** Optional and ignored (decision 54): an old website still sends them. */
+      consent: { type: 'string' },
+      ackScreenshots: { type: 'string' },
       viewMode: { type: 'string', enum: ['WINDOW', 'ONCE'] },
       audience: { type: 'string', enum: ['DECK', 'MATCHES'] },
       /** JSON `{"x":0,"y":0,"w":1,"h":1}`: fractions of the rotated image, snapped to 9:16. */
@@ -246,7 +247,7 @@ export class SwipeController {
     return { items: await this.swipe.myPhotos(user.id) };
   }
 
-  /** A photo, live at once: `consent` ("true") confirms it shows the uploader, an adult, who agrees. */
+  /** A photo, live at once. `consent` is optional and ignored (decision 54, 6.2.3). */
   @Post('photos')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiConsumes('multipart/form-data')
@@ -277,7 +278,7 @@ export class SwipeController {
   }
 
   /**
-   * Publishes a Flash: `consent` and `ackScreenshots` are the two ticks ("true").
+   * Publishes a Flash. `consent` and `ackScreenshots` are optional and ignored (decision 54).
    */
   @Post('flashes')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
