@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { dHash, hashDistance, processPhoto, snapCrop, type ProcessedPhoto } from './swipe-image.js';
-import { photoUploadFieldsSchema } from './swipe.schemas.js';
+import { photoUploadFieldsSchema, uploadFieldsSchema } from './swipe.schemas.js';
 
 async function usable(...args: Parameters<typeof processPhoto>): Promise<ProcessedPhoto> {
   const photo = await processPhoto(...args);
@@ -98,6 +98,21 @@ describe('snapCrop', () => {
 
 const parse = (crop?: string) =>
   photoUploadFieldsSchema.safeParse({ consent: 'true', ...(crop === undefined ? {} : { crop }) });
+describe('the photo fields (decision 54)', () => {
+  it('need no consent: none, any value, and an unknown field are all accepted', () => {
+    expect(photoUploadFieldsSchema.safeParse({}).success).toBe(true);
+    expect(photoUploadFieldsSchema.safeParse({ consent: 'false' }).success).toBe(true);
+    const unknown = photoUploadFieldsSchema.safeParse({ surprise: '1' });
+    expect(unknown.success).toBe(true);
+    expect(unknown.success && 'surprise' in unknown.data).toBe(false);
+  });
+
+  it('leave the verification photo asking for its own consent', () => {
+    expect(uploadFieldsSchema.safeParse({}).success).toBe(false);
+    expect(uploadFieldsSchema.safeParse({ consent: 'true' }).success).toBe(true);
+  });
+});
+
 describe('the crop field', () => {
   it('is optional', () => {
     const result = parse();

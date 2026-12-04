@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { cropFieldSchema } from './swipe.schemas.js';
 
-/** The multipart fields sent with a Flash: both ticks, how it is opened and who may open it. */
+/**
+ * The multipart fields sent with a Flash: how it is opened and who may open it. The two ticks
+ * (decision 54, 6.2.3) are optional and ignored: an old website still sends them.
+ */
 export const publishFlashSchema = z.object({
-  /** The photo consent: only I appear, I am 18+, I took it, I want it here. */
-  consent: z.literal('true'),
-  /** "I know that anyone who sees it can take a screenshot." */
-  ackScreenshots: z.literal('true'),
+  consent: z.string().optional(),
+  ackScreenshots: z.string().optional(),
   viewMode: z.enum(['WINDOW', 'ONCE']),
   audience: z.enum(['DECK', 'MATCHES']),
   /** Optional 9:16 crop, JSON `{"x":0,"y":0,"w":1,"h":1}`; the same parsing as a profile photo's. */
