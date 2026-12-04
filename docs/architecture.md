@@ -42,7 +42,7 @@ Neoqlick shares nothing with any other project: no database, API, accounts, toke
 4. **Validate at the edge.** Every request body, query and param is parsed with a Zod schema (NestJS 12 Standard Schema). Environment variables are validated at boot: the API refuses to start with bad config.
 5. **Modules by domain, layers inside.** Each backend module owns its controller (HTTP), service (use cases), repository (persistence) and schemas.
 6. **Exact dependency versions.** No `^` or `~` in any `package.json`.
-7. **Adults only, and as little data as possible.** The date of birth is checked and never stored (only the year, where an age filter needs it). Photos are re-encoded without metadata. Positions are never stored. Messages and notifications reveal nothing outside the app.
+7. **Adults only, and as little data as possible.** The date of birth is checked and never stored (only the year, where an age filter needs it). Photos are re-encoded without metadata. Location data (a GPS position, or a country or city deduced from the IP) is used only where a feature needs it, decided feature by feature with the owner (owner, 2026-12-04: the earlier blanket "positions are never stored" was not the owner's rule); each feature's section says what is asked for, what is stored and for how long, and features whose sections say they store no position keep doing so until they are respecified. Messages and notifications reveal nothing outside the app.
 8. **Boring infrastructure.** PostgreSQL, Docker Compose, Nginx, one VPS. No managed services required to run it.
 
 ## 3. Tech stack
