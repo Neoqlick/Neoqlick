@@ -490,6 +490,25 @@ in progress end. If a network has no such label, Compose refuses to touch it: ru
 deploy, check that LiveKit's address on `neoqlick-prod_live` is inside 10.88.27.0/24:
 `docker inspect -f '{{(index .NetworkSettings.Networks "neoqlick-prod_live").IPAddress}}' $(docker compose -f docker-compose.prod.yml ps -q livekit)`.
 
+**Service names stop resolving after a network change (incident, 2026-12-04, 17:08 to 17:16 UTC).** The
+release that pinned those subnets made Compose 5.6 (Engine 29) recreate both networks and reconnect the
+containers it did not recreate (`livekit-redis` on `sfu`, `api` on `live`) WITHOUT their service aliases:
+their `DNSNames` held only the container name and id, so LiveKit could not resolve `livekit-redis` ("server
+misbehaving") and crash-looped, and the Deploy run failed (it does fail when LiveKit is not healthy: every
+service must report healthy before a release counts as serving). CI could not see it because it always
+creates fresh networks. Reproduced in a throwaway project with Compose 5.7: after the subnet change no
+service had its own name in `DNSNames`, and explicit `aliases:` in the Compose file did not survive the
+reconnect either. `deploy.sh` now checks after every `up -d` that each container has its service name in
+the DNS names of every network (`docker inspect`); a service without it is recreated with
+`up -d --force-recreate --no-deps <service>` (a recreated container is attached with its aliases), and the
+release fails loudly if the name is still missing. By hand, in `/srv/neoqlick`:
+`docker compose -f docker-compose.prod.yml up -d --force-recreate --no-deps livekit-redis api livekit` (with
+`LIVEKIT_CONFIG` set as deploy.sh does: run `./deploy/deploy.sh --no-pull` instead), or per container
+`docker network disconnect <network> <container>` then
+`docker network connect --alias <service> <network> <container>`, then `docker restart` whatever
+crash-looped. Check with
+`docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{$v.DNSNames}} {{end}}' <container>`.
+
 **The Nginx site and its certificate** are done by ONE root-owned script, `deploy/rtc-site.sh`, installed
 as `/usr/local/sbin/neoqlick-rtc-site` like the other two (a root-owned copy, never run from
 `/srv/neoqlick`). It reads nothing a project user can write and writes the site itself; the reviewed copy
