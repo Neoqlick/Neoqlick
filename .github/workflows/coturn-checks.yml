@@ -395,7 +395,7 @@ jobs:
           expect "capabilities dropped" "[ALL]" "$(docker inspect -f '{{.HostConfig.CapDrop}}' "$c")"
           # LiveKit sits on two small networks only (the API's and Redis's), not on the stack's default
           # one; and it has a memory limit.
-          expect "networks" "neoqlick-prod_live neoqlick-prod_sfu " "$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$c" | tr ' ' '\n' | sort | tr '\n' ' ')"
+          expect "networks" "neoqlick-prod_live neoqlick-prod_sfu " "$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$c" | tr ' ' '\n' | sed '/^$/d' | sort | tr '\n' ' ')"
           expect "memory limit" 2147483648 "$(docker inspect -f '{{.HostConfig.Memory}}' "$c")"
 
       - name: Redis refuses everybody without its password, the host included
