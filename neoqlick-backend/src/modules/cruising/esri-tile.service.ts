@@ -45,14 +45,14 @@ export interface SatelliteTile {
 }
 
 /**
- * Esri World Imagery tiles for the satellite view (architecture 6.3, decision 61). The key stays
+ * Esri World Imagery tiles for the satellite view. The key stays
  * here: a tile is fetched with it server side and handed on, and the key is in no response, header,
  * log or error message. Nothing is written to disk and nothing is cached or shared: Esri's terms
  * let one request's output serve one user, so each tile served is its own request, and only the
  * visitor's browser keeps it (`browserSeconds`). Every tile fetched counts against the daily and monthly caps (kept
  * in the database so a deploy does not reset them), and fetches are spaced to 20 a second.
  *
- * Reusable: the place tiles' `sat` layer (6.2.1.19) calls the same `tile`.
+ * Reusable: the place tiles' `sat` layer calls the same `tile`.
  */
 @Injectable()
 export class EsriTileService {

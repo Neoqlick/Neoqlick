@@ -79,7 +79,7 @@ export type Mutated =
     }
   | { ok: false; problem: HighlightProblem };
 
-/** The Destacados and the archive of Flashes (architecture 6.2.1.20): every read and write of them. */
+/** The Destacados and the archive of Flashes: every read and write of them. */
 @Injectable()
 export class SwipeHighlightRepository {
   constructor(

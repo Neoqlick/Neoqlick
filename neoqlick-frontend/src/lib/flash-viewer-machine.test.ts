@@ -19,7 +19,7 @@ import {
 } from './flash-viewer-machine';
 
 /**
- * The case table of the viewer (6.2.1.18). Every row is a state, an event and what must be true
+ * The case table of the viewer. Every row is a state, an event and what must be true
  * afterwards; `request` is what the component is allowed to fetch.
  */
 

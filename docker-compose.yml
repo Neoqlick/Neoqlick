@@ -67,12 +67,12 @@ services:
       WEBAUTHN_RP_ID: neoqlick.localhost
       # Development-only placeholder, same as .env.example. Production sets its own secret.
       JWT_ACCESS_SECRET: change-me-change-me-change-me-change-me-change-me-change-me
-      # Satellite view (architecture 6.3): empty means off. Put a key in the git-ignored root .env to try it.
+      # Satellite view: empty means off. Put a key in the git-ignored root .env to try it.
       ESRI_API_KEY: ${ESRI_API_KEY:-}
       ESRI_DAILY_TILE_CAP: ${ESRI_DAILY_TILE_CAP:-}
       ESRI_MONTHLY_TILE_CAP: ${ESRI_MONTHLY_TILE_CAP:-}
       PLACE_TOKEN_SECRET: ${PLACE_TOKEN_SECRET:-}
-      # The most the archive and the Destacados of Flashes keep, in GB (architecture 6.2.1.20).
+      # The most the archive and the Destacados of Flashes keep, in GB.
       SWIPE_ARCHIVE_MAX_GB: ${SWIPE_ARCHIVE_MAX_GB:-15}
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"

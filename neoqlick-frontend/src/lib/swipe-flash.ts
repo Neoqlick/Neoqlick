@@ -87,7 +87,7 @@ export function shownStatus(
 /** How often the page asks the server again while a Flash is live and the page is visible. */
 export const REFRESH_EVERY_MS = 15_000;
 
-/** The most LIVE Flashes one author may have (6.2.1.7): at it, the tray draws no + badge. */
+/** The most LIVE Flashes one author may have: at it, the tray draws no + badge. */
 export const MAX_LIVE_FLASHES = 3;
 
 /** The nearest time one of the live Flashes ends, in milliseconds, or null when none is live. */
@@ -112,12 +112,12 @@ export function oldestLiveId(
 /** The longest a timer may wait (a larger delay fires at once). */
 export const MAX_TIMER_MS = 2_147_483_647;
 
-/** The activity sheet of the viewer (6.2.1.18 rule 23): 20 people a page, "See more" for the rest. */
+/** The activity sheet of the viewer: 20 people a page, "See more" for the rest. */
 export const SHEET_PAGE_SIZE = 20;
 /** The most pages the sheet holds at once (400 people); each refresh reads them all again. */
 export const SHEET_MAX_PAGES = 20;
 
-/** A Flash shows for 24 hours (6.2.1.1): its age is the 24 hours less what is left. */
+/** A Flash shows for 24 hours: its age is the 24 hours less what is left. */
 const FLASH_LIFE_MS = 24 * 60 * 60 * 1000;
 
 /** Whole hours since one of my own Flashes was published, from the time it ends (never negative). */

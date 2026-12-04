@@ -121,7 +121,7 @@ function noteOf(id: string, patch: Partial<Omit<Note, 'id'>>): Note {
 }
 
 /**
- * The full-screen Flash viewer (6.2.1.18): one person at a time, their Flashes oldest first, in a
+ * The full-screen Flash viewer: one person at a time, their Flashes oldest first, in a
  * fixed layer over everything. All decisions are the pure machine's (`flash-viewer-machine.ts`);
  * this component feeds it the clock, the pointer, the keys and the server's answers, and fetches
  * only what the machine asks for (`request`): the Flash that is on screen, never the next.
@@ -266,7 +266,7 @@ function Stage({
   // The row of the sheet whose small menu or Block confirmation is open.
   const [menuRow, setMenuRow] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  // The activity sheet of one's own Flash (rule 23): who opened the Flash on screen.
+  // The activity sheet of one's own Flash: who opened the Flash on screen.
   const [viewers, setViewers] = useState<ViewersState | null>(null);
   // The person whose Block is being confirmed, and the one being blocked.
   const [asking, setAsking] = useState<string | null>(null);
@@ -324,7 +324,7 @@ function Stage({
     ownIdRef.current = ownFlashId;
   });
 
-  // ---- The activity sheet's people: read for the Flash on screen (never a view, rule 23). ----
+  // ---- The activity sheet's people: read for the Flash on screen (never a view). ----
   /**
    * Reads one page of the list. Page 1 is the refresh (the number and the newest people, merged into
    * what is held); a later page is "See more" and is appended. Never more than one page a call, so
@@ -435,7 +435,7 @@ function Stage({
     return () => clearInterval(id);
   }, [counting]);
 
-  // ---- The one door to the network: the current Flash, while it is loading (rule 13). ----
+  // ---- The one door to the network: the current Flash, while it is loading. ----
   const asked = request(state);
   const askedKey = asked ? `${asked.id}:${asked.attempt}` : null;
   useEffect(() => {
@@ -500,7 +500,7 @@ function Stage({
   }, [askedKey, locale, fileBaseHref, ownFileBaseHref]);
 
   // The pictures of Flashes that are no longer in memory are released (the person changed, an
-  // ONCE one was left, a Flash was removed): a Blob never outlives its use (rule 27).
+  // ONCE one was left, a Flash was removed): a Blob never outlives its use.
   useEffect(() => {
     const keep = new Set(state.ready);
     const stale = Object.entries(urlsRef.current).filter(([id]) => !keep.has(id));
@@ -580,7 +580,7 @@ function Stage({
     };
   }, []);
 
-  // The bar at the bottom follows the visible viewport when the keyboard opens (rule 8): it is
+  // The bar at the bottom follows the visible viewport when the keyboard opens: it is
   // lifted by what the keyboard covers, and the frame is never resized.
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -634,7 +634,7 @@ function Stage({
     dispatch({ t: 'sheet', open: sheetOpen });
   }, [sheetOpen]);
 
-  // The address follows the Flash on screen (a reload resumes there); it never pushes (rule 26).
+  // The address follows the Flash on screen (a reload resumes there); it never pushes.
   const flashId = flash?.id ?? null;
   useEffect(() => {
     if (!flashId) return;
@@ -710,7 +710,7 @@ function Stage({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // ---- The pointer: tap zones, hold, swipes (6.2.1.18 rule 11). ----
+  // ---- The pointer: tap zones, hold, swipes. ----
   const press = useRef<{
     id: number;
     x: number;
@@ -1026,7 +1026,7 @@ function Stage({
       data-paused={state.paused}
     >
       {/* The gesture layer is a named, focusable group: the keys and the buttons do everything its
-          pointer does (rule 21), so it is the one place these three rules do not fit. */}
+          pointer does, so it is the one place these three rules do not fit. */}
       {/* oxlint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex, jsx-a11y/prefer-tag-over-role */}
       <div
         ref={surfaceRef}

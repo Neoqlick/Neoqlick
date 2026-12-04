@@ -1153,7 +1153,7 @@ describe('Swipe Live real-time signaling and playback', () => {
     expect(text()).toContain('Swipe.live.viewer.unavailable');
   });
 
-  // F13: report after the Live ended or the viewer was removed
+  // A report after the Live ended or the viewer was removed
 
   async function submitReport(reportAction: ReturnType<typeof vi.fn>) {
     await act(async () => {

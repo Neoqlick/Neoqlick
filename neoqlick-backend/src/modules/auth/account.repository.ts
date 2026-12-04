@@ -559,7 +559,7 @@ export class AccountRepository {
           endReason: true,
         },
       }),
-      // The archive (6.2.1.20): the person's own ended Flashes they keep, never a file or another
+      // The archive: the person's own ended Flashes they keep, never a file or another
       // person's id, with the names of the Destacados each is in.
       p.swipeFlash.findMany({
         where: { ownerId: userId, archivedAt: { not: null } },

@@ -32,7 +32,7 @@ const EAGER_CIRCLES = 5;
 const RING_AVATAR = 'calc(var(--ring) - 10px)';
 
 /**
- * The tray above the deck: "Your Flash" first, then one circle per person (6.2.1.18, rules 1 to 6).
+ * The tray above the deck: "Your Flash" first, then one circle per person.
  * Plain `<a>` links, so a viewer is ALWAYS a full page load (never a client navigation carrying the
  * deck's ad script, never prefetched). The server already ordered and capped the people. A return
  * by the browser's Back button (`pageshow` with `persisted`) asks the server for the page again, so

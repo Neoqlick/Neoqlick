@@ -1,5 +1,5 @@
 /**
- * Videochat's media rules (architecture 6.1, "Real-time rules"): every call is relayed, every
+ * Videochat's media rules: every call is relayed, every
  * `RTCPeerConnection` is built the same way, and what a person sends is capped.
  */
 

@@ -10,7 +10,7 @@ const LANGUAGES = { en: en.Swipe, es: es.Swipe } as unknown as Record<string, Tr
 const at = (tree: Tree, path: string): unknown =>
   path.split('.').reduce<unknown>((node, key) => (node as Tree | undefined)?.[key], tree);
 
-describe('the upload declaration (6.2.3)', () => {
+describe('the upload declaration', () => {
   it.each(Object.entries(LANGUAGES))(
     '%s has the declaration and the line under the button',
     (_code, swipe) => {

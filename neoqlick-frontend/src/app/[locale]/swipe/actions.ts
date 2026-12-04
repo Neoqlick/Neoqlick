@@ -222,7 +222,7 @@ async function upload(
   const file = formData.get('file');
   if (!(file instanceof File) || file.size === 0) return { ok: false, message: t('noFile') };
   if (file.size > MAX_FILE_BYTES) return { ok: false, message: t('tooBig') };
-  // Only the verification photo keeps its tick; a profile photo has none (6.2.3).
+  // Only the verification photo keeps its tick; a profile photo has none.
   if (verification && formData.get('consent') !== 'on') {
     return { ok: false, message: t('mustConsent') };
   }

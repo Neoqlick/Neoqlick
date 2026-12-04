@@ -3,7 +3,7 @@ import { cropFieldSchema } from './swipe.schemas.js';
 
 /**
  * The multipart fields sent with a Flash: how it is opened and who may open it. The two ticks
- * (decision 54, 6.2.3) are optional and ignored: an old website still sends them.
+ * are optional and ignored: an old website still sends them.
  */
 export const publishFlashSchema = z.object({
   consent: z.string().optional(),

@@ -1267,7 +1267,7 @@ describe('Now: availability and list (e2e)', () => {
       });
     });
 
-    it('S3: a person with a MINOR report open is not listed to others, or counted', async () => {
+    it('a person with a MINOR report open is not listed to others, or counted', async () => {
       const { viewer, others } = await crowd(5);
       expect((await list(viewer)).body.items).toHaveLength(5);
       await prisma.swipeReport.create({
@@ -1283,7 +1283,7 @@ describe('Now: availability and list (e2e)', () => {
       expect((await list(viewer)).body.items).toHaveLength(5);
     });
 
-    it('S4: says Now, not Flash, to a person without a live photo', async () => {
+    it('says Now, not Flash, to a person without a live photo', async () => {
       const res = await start(await person({ photo: 'NONE' }));
       expect([res.status, res.body.detail]).toEqual([
         403,
@@ -1291,20 +1291,20 @@ describe('Now: availability and list (e2e)', () => {
       ]);
     });
 
-    it('S5: the cities answer the entry gate: 409 not entered, 403 suspended, 200 otherwise', async () => {
+    it('the cities answer the entry gate: 409 not entered, 403 suspended, 200 otherwise', async () => {
       expect((await cities(await person({ entered: false }))).status).toBe(409);
       expect((await cities(await person({ suspended: true }))).status).toBe(403);
       expect((await cities(await person())).status).toBe(200);
     });
 
-    it('S6: a changed filter is a 409 NOW_ACTIVE for anybody who is on', async () => {
+    it('a changed filter is a 409 NOW_ACTIVE for anybody who is on', async () => {
       const ana = await person();
       await on(ana);
       const seek = (value: string[]) => profile(ana, { seeking: value });
       expect((await seek(['WOMAN'])).status).toBe(409);
     });
 
-    it('S8: sending the account value is a change when Swipe mirrors another one', async () => {
+    it('sending the account value is a change when Swipe mirrors another one', async () => {
       const ana = await person();
       await on(ana);
       await prisma.swipeProfile.update({ where: { userId: ana.id }, data: { gender: 'WOMAN' } });
@@ -1312,7 +1312,7 @@ describe('Now: availability and list (e2e)', () => {
       expect([res.status, res.body.code]).toEqual([409, 'NOW_ACTIVE']);
     });
 
-    it('S14: the completion page is under the lock too, for a member who is on without a confirmed age', async () => {
+    it('the completion page is under the lock too, for a member who is on without a confirmed age', async () => {
       const ana = await person();
       await prisma.user.update({ where: { id: ana.id }, data: { adultConfirmedAt: null } });
       await on(ana);
@@ -1337,7 +1337,7 @@ describe('Now: availability and list (e2e)', () => {
       ).toBe(true);
     }, 60_000);
 
-    it('S12: leaves out a card whose photo went in between, and never shows one without', async () => {
+    it('leaves out a card whose photo went in between, and never shows one without', async () => {
       const { viewer } = await crowd(6);
       const repository = app.get(SwipeNowRepository);
       const original = repository.photosOf.bind(repository);

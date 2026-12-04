@@ -182,7 +182,7 @@ export interface SwipeProfileView {
   sameCountry: boolean;
   emailAlerts: boolean;
   blurPhotos: boolean;
-  /** Save my ended Flashes to a private archive (6.2.1.20). */
+  /** Save my ended Flashes to a private archive. */
   keepArchive: boolean;
 }
 
@@ -285,7 +285,7 @@ export interface PersonView {
   /** Highlighted album photos (Destacadas) shown on the profile page. */
   highlights: CardPhoto[];
   /**
-   * The person's Destacados of Flashes the viewer may see (6.2.1.20): a named circle each, with the
+   * The person's Destacados of Flashes the viewer may see: a named circle each, with the
    * count of the Flashes the viewer may see in it. Its own field: `highlights` above is the pinned
    * photos ("Pinned photo") and keeps its name for the website that reads it.
    */
@@ -1025,7 +1025,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   /**
-   * The person's Destacados the viewer may see (6.2.1.20 item 9), as `flashHighlights`: a circle with no
+   * The person's Destacados the viewer may see, as `flashHighlights`: a circle with no
    * Flash the viewer may see is not listed. The page itself is checked by `personShown`. (`highlights`
    * on the page is the pinned photos of the album shelf, "Pinned photo": a different thing.) A name
    * nobody has reads the same with an id nobody has.
@@ -1582,7 +1582,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   }
 
   /**
-   * A report about an ENDED Flash the reporter saw in a Destacado (6.2.1.20): the caller (the
+   * A report about an ENDED Flash the reporter saw in a Destacado: the caller (the
    * Destacado's service) has already checked that they may see it now. It needs no served view, hides
    * a MINOR or NON_CONSENSUAL one at once, holds its file for any other reason, and may also block its
    * author. 404 when the Flash is no longer kept or no longer reportable.
@@ -1650,7 +1650,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
   async overview(now = new Date()) {
     const overview = await this.repository.overview(now);
-    // What the archive and the Destacados of Flashes keep, and whether saving is paused (6.2.1.20).
+    // What the archive and the Destacados of Flashes keep, and whether saving is paused.
     const used = await this.archiveUsage.usedBytes();
     const paused = used >= this.archiveUsage.maxBytes;
     return {

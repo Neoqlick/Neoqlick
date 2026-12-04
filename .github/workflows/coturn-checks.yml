@@ -273,7 +273,7 @@ jobs:
         if: always()
         run: docker rm -f coturn || true
 
-  # Swipe Live's SFU (architecture 6.2.1.17), started from docker-compose.prod.yml itself (its user,
+  # Swipe Live's SFU, started from docker-compose.prod.yml itself (its user,
   # secret file, health check and ports), with the configuration deploy.sh renders, and driven by a real
   # WebRTC publisher and subscriber. Light: two containers and one short load test.
   livekit:

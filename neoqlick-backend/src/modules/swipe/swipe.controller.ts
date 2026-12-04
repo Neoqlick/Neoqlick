@@ -114,7 +114,7 @@ const flashBody: ApiBodyOptions = {
     required: ['file', 'viewMode', 'audience'],
     properties: {
       file: { type: 'string', format: 'binary' },
-      /** Optional and ignored (decision 54): an old website still sends them. */
+      /** Optional and ignored: an old website still sends them. */
       consent: { type: 'string' },
       ackScreenshots: { type: 'string' },
       viewMode: { type: 'string', enum: ['WINDOW', 'ONCE'] },
@@ -248,7 +248,7 @@ export class SwipeController {
     return { items: await this.swipe.myPhotos(user.id) };
   }
 
-  /** A photo, live at once. `consent` is optional and ignored (decision 54, 6.2.3). */
+  /** A photo, live at once. `consent` is optional and ignored. */
   @Post('photos')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiConsumes('multipart/form-data')
@@ -282,7 +282,7 @@ export class SwipeController {
   }
 
   /**
-   * Publishes a Flash. `consent` and `ackScreenshots` are optional and ignored (decision 54).
+   * Publishes a Flash. `consent` and `ackScreenshots` are optional and ignored.
    */
   @Post('flashes')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })

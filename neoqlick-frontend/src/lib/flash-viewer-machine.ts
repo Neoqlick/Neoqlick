@@ -1,10 +1,10 @@
 /**
- * The Flash viewer as a state machine (6.2.1.18): which person and which Flash are on screen,
+ * The Flash viewer as a state machine: which person and which Flash are on screen,
  * whether a card, a gate, a loading frame or the picture shows, and how far the 5 seconds have
  * run. It is pure: the component feeds it events (a tap, a tick of the clock, "the picture is
  * ready", "the server said 404") and does what `request(state)` asks, and nothing more. The one
  * rule it enforces for privacy is that a Flash is requested only when it becomes the current one
- * in the `loading` phase, never before (rule 13).
+ * in the `loading` phase, never before.
  */
 
 /** A photo shows for 5 seconds. */
@@ -133,7 +133,7 @@ export function liveFlashes(state: ViewerState, person: SeqPerson): SeqFlash[] {
 
 /**
  * What must be fetched now: the current Flash while it is in the `loading` phase, else nothing.
- * This is the only door to the network, and it is shut for every other Flash (rule 13).
+ * This is the only door to the network, and it is shut for every other Flash.
  */
 export function request(
   state: ViewerState,
@@ -143,7 +143,7 @@ export function request(
   const person = currentPerson(state);
   if (!flash || !person) return null;
   // An ONCE Flash whose view was granted is never viewed again: a retry asks only for its file,
-  // with the token it has (6.2.1.18 rule 15; the API answers 404 to a second view).
+  // with the token it has (the API answers 404 to a second view).
   const reuse = flash.once && state.viewed.includes(flash.id);
   return { id: flash.id, attempt: state.attempt, mine: person.mine, reuse };
 }
@@ -210,7 +210,7 @@ function enterPerson(state: ViewerState, p: number, f?: number): ViewerState {
       shownFor: 0,
       held: false,
       paused: false,
-      // The previous person's pictures are dropped (rule 16).
+      // The previous person's pictures are dropped.
       ready: [],
     };
     if (person.mine) return enterFlash({ ...base, acked: [...state.acked, at] }, first);

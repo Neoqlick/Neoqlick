@@ -363,7 +363,7 @@ describe('Flash: publishing (e2e)', () => {
       expect(res.body).toMatchObject({ viewMode: 'ONCE', audience: 'MATCHES' });
     });
 
-    it('needs no tick (decision 54): none, the old ones with any value, and an unknown field are all ignored', async () => {
+    it('needs no tick: none, the old ones with any value, and an unknown field are all ignored', async () => {
       const ana = await member();
       const choices = { viewMode: 'WINDOW', audience: 'DECK' };
       const variants = [
