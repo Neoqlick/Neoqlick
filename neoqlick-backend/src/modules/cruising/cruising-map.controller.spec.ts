@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { COUNT_BY_NETWORK_KEY } from '../../common/decorators/count-by-network.decorator.js';
+import { COUNT_BY_SUBSCRIBER_KEY } from '../../common/decorators/count-by-subscriber.decorator.js';
 import { DAY_THROTTLER } from '../../common/throttlers.js';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator.js';
 import { CruisingMapController } from './cruising-map.controller.js';
@@ -25,8 +25,8 @@ describe('the satellite routes', () => {
     expect(limit(proto.tile, DAY_THROTTLER)).toBe(1_500);
     expect(ttl(proto.tile, DAY_THROTTLER)).toBe(86_400_000);
     // The quotas count the network, not the address.
-    expect(Reflect.getMetadata(COUNT_BY_NETWORK_KEY, proto.token)).toBe(true);
-    expect(Reflect.getMetadata(COUNT_BY_NETWORK_KEY, proto.tile)).toBe(true);
+    expect(Reflect.getMetadata(COUNT_BY_SUBSCRIBER_KEY, proto.token)).toBe(true);
+    expect(Reflect.getMetadata(COUNT_BY_SUBSCRIBER_KEY, proto.tile)).toBe(true);
   });
 
   it('write nothing to disk: the tile code does not even import the file system', () => {

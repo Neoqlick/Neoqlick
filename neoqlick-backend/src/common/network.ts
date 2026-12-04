@@ -30,3 +30,21 @@ function expandIPv6(address: string): string[] | null {
   if (groups.length !== 8 || !groups.every((group) => /^[0-9a-f]{1,4}$/i.test(group))) return null;
   return groups.map((group) => group.toLowerCase().padStart(4, '0'));
 }
+
+/**
+ * Who a rate limit counts: the full IPv4 address (an IPv4-mapped IPv6 one is read as IPv4), or the
+ * /64 of an IPv6 address, which is what one home or phone normally gets. Null when it is neither.
+ * Unlike `networkPrefix` (the /24 or /48 a token is bound to) this is narrow, so one heavy user
+ * behind a carrier's shared range does not use up everybody's quota.
+ */
+export function quotaKey(ip: string | undefined): string | null {
+  if (!ip) return null;
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
+  const address = mapped?.[1] ?? ip;
+  if (isIPv4(address)) return `4:${address}`;
+  if (isIPv6(address)) {
+    const groups = expandIPv6(address);
+    return groups ? `6:${groups.slice(0, 4).join(':')}` : null;
+  }
+  return null;
+}
