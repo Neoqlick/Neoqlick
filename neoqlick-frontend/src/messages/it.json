@@ -944,7 +944,7 @@
     },
     "media": {
       "title": "Le mie foto e i miei video",
-      "lead": "Visibili solo ai membri che sono entrati, con una filigrana, e mai ai motori di ricerca. Vengono pubblicati appena pronti e il team li esamina dopo.",
+      "lead": "Visibili solo ai membri che sono entrati, e mai ai motori di ricerca. Vengono pubblicati appena pronti e il team li esamina dopo.",
       "loadError": "Non siamo riusciti a caricare le tue foto e i tuoi video. Ricarica la pagina.",
       "photosCount": "Foto: {count} di {max}",
       "videosCount": "Video: {count} di {max}",
@@ -1010,7 +1010,9 @@
         "diskFull": "Al momento abbiamo poco spazio. Riprova più tardi.",
         "coverNotLive": "Solo una foto pubblicata può essere la copertina.",
         "error": "Qualcosa è andato storto. Riprova.",
-        "albumFull": "L’altro album è pieno. Elimina prima qualcosa lì."
+        "albumFull": "L’altro album è pieno. Elimina prima qualcosa lì.",
+        "replaceGone": "Questa foto non esiste più. Ricarica la pagina.",
+        "replaceChanged": "Questa foto è cambiata nel frattempo. Ricarica la pagina per vederla com’è adesso."
       },
       "perAlbum": "I limiti di foto e video valgono per ogni album",
       "albumLabel": "Album in cui caricare",
@@ -1024,7 +1026,14 @@
       },
       "albumEmpty": "Ancora niente in questo album.",
       "moveToPrivate": "Sposta nell’album privato",
-      "moveToPublic": "Sposta nell’album pubblico"
+      "moveToPublic": "Sposta nell’album pubblico",
+      "oldMarkNotice": "Alcune delle tue foto e dei tuoi video mostrano ancora la vecchia filigrana. Sostituisci le foto per rimuoverla; per un video, eliminalo e caricalo di nuovo.",
+      "oldMark": "Vecchia filigrana",
+      "replace": "Sostituisci",
+      "replaceFor": "Sostituisci la foto {number}",
+      "replacing": "Stai sostituendo la foto con rif. {ref}: scegli l’originale dal tuo dispositivo.",
+      "sendReplace": "Sostituisci la foto",
+      "replaced": "Foto sostituita."
     },
     "gallery": {
       "title": "Foto e video",

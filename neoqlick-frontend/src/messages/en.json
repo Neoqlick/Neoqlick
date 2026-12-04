@@ -1453,7 +1453,7 @@
       "safetyTitle": "Safety",
       "safety1": "Nothing is looked at before it is published. What is reported is looked at by a person. Only the person who uploads a photo may appear in it, and they must clearly be an adult.",
       "safety2": "Any photo can be reported. A photo reported as a minor, without consent or stolen is hidden at once, and a person looks at it.",
-      "safety3": "Photos can't be downloaded and carry a watermark. Camera data and location are removed on upload.",
+      "safety3": "Photos can't be downloaded. Camera data and location are removed on upload.",
       "safety4": "An image we blocked can't be uploaded again.",
       "takedownLink": "Is there a photo of you here without your consent? Ask us to remove it",
       "featuresTitle": "Why Swipe",
@@ -1480,7 +1480,7 @@
         },
         {
           "title": "Privacy first",
-          "body": "Nobody sees your email. Photos carry a watermark, can't be downloaded and lose their camera data and location on upload."
+          "body": "Nobody sees your email. Photos can't be downloaded and lose their camera data and location on upload."
         }
       ],
       "faqTitle": "Frequently asked questions",
@@ -1515,7 +1515,7 @@
         },
         {
           "q": "Can anyone see or download my photos?",
-          "a": "Only signed-in adults who accepted the rules see them. They can't be downloaded and carry a watermark, and your email is never shown."
+          "a": "Only signed-in adults who accepted the rules see them. They can't be downloaded, and your email is never shown."
         },
         {
           "q": "What if I see something that breaks the rules?",
@@ -1714,7 +1714,16 @@
         "highlighting": "Saving…",
         "highlighted": "Pinned as a highlight.",
         "unhighlighted": "Removed from highlights.",
-        "highlightError": "We couldn’t update the highlight. Try again."
+        "highlightError": "We couldn’t update the highlight. Try again.",
+        "oldMarkNotice": "Some of your photos still show the old watermark. Replace them to remove it.",
+        "oldMark": "Old watermark",
+        "replace": "Replace",
+        "replaceFor": "Replace photo {number}",
+        "replaceTitle": "Replace photo {number}",
+        "replaceHelp": "Choose the original from your device: the marked file can’t be used.",
+        "replaceFirst": "The new photo goes first on your card.",
+        "replaceSend": "Upload and replace",
+        "replaced": "Photo replaced."
       },
       "profile": {
         "title": "What others read",
@@ -1826,7 +1835,9 @@
       "error": "We couldn't send it. Try again.",
       "albumFull": "Your private album already has 5 photos. Delete or move one out to upload another.",
       "rulesChanged": "The rules changed: reload the page and accept them.",
-      "declaration": "By uploading you confirm the declaration in <link>the terms</link>."
+      "declaration": "By uploading you confirm the declaration in <link>the terms</link>.",
+      "replaceGone": "That photo is no longer there. Reload the page.",
+      "replaceChanged": "That photo changed meanwhile. Reload the page to see it as it is now."
     },
     "matches": {
       "title": "Matches",
@@ -1884,7 +1895,7 @@
       "rule8Title": "Don't copy",
       "rule8": "Don't take screenshots of or share other people's photos outside Swipe.",
       "privacyTitle": "Your data",
-      "privacy": "Of your date of birth we only keep the year, for the age filter and to show your age (never the year) on your card and profile. Your photos are stored without camera data or location, with your username as a watermark, and are only seen inside Swipe. You can delete any photo whenever you like, and deleting your account deletes them all.",
+      "privacy": "Of your date of birth we only keep the year, for the age filter and to show your age (never the year) on your card and profile. Your photos are stored without camera data or location, and are only seen inside Swipe. You can delete any photo whenever you like, and deleting your account deletes them all.",
       "takedownTitle": "Removing photos",
       "takedown": "If you find a photo of you that you didn't upload, or a photo that shouldn't be here, anyone can ask us to remove it, without an account. It is hidden at once when you give its reference, and we answer within 24 hours.",
       "takedownLink": "Ask for a photo to be removed",
@@ -1895,7 +1906,7 @@
     },
     "takedown": {
       "title": "Ask for a photo to be removed",
-      "lead": "If a photo on Swipe is of you and you didn't upload it, shows a minor or shouldn't be here, tell us. With its reference (shown on the photo as “Ref.”) it is hidden at once. We answer within 24 hours.",
+      "lead": "If a photo on Swipe is of you and you didn't upload it, shows a minor or shouldn't be here, tell us. With its reference (shown under the photo as “Ref.”, or in a Flash's report menu) it is hidden at once. We answer within 24 hours.",
       "email": "Your email",
       "emailHint": "To answer you. We don't share it.",
       "emailInvalid": "Enter a valid email.",
@@ -2199,7 +2210,8 @@
         "announceGone": "A Flash is no longer available.",
         "announceSkipped": "Skipped. It stays unopened.",
         "announceCard": "Flashes by {nickname}. Press Open to start.",
-        "announceGate": "You can open this once. Press Open, or skip it."
+        "announceGate": "You can open this once. Press Open, or skip it.",
+        "reference": "Reference of this Flash: {ref}"
       }
     },
     "notices": {
@@ -3270,7 +3282,7 @@
     },
     "media": {
       "title": "My photos and videos",
-      "lead": "Shown only to members who have entered, with a watermark, and never to search engines. They are published as soon as they are ready and the team reviews them afterwards.",
+      "lead": "Shown only to members who have entered, and never to search engines. They are published as soon as they are ready and the team reviews them afterwards.",
       "loadError": "We couldn't load your photos and videos. Reload the page.",
       "photosCount": "Photos: {count} of {max}",
       "videosCount": "Videos: {count} of {max}",
@@ -3336,7 +3348,9 @@
         "diskFull": "We are short of space right now. Try again later.",
         "coverNotLive": "Only a live photo can be the cover.",
         "error": "Something went wrong. Try again.",
-        "albumFull": "The other album is full. Delete something there first."
+        "albumFull": "The other album is full. Delete something there first.",
+        "replaceGone": "That photo is no longer there. Reload the page.",
+        "replaceChanged": "That photo changed meanwhile. Reload the page to see it as it is now."
       },
       "perAlbum": "The limits of photos and videos are per album",
       "albumLabel": "Album to upload to",
@@ -3350,7 +3364,14 @@
       },
       "albumEmpty": "Nothing in this album yet.",
       "moveToPrivate": "Move to private album",
-      "moveToPublic": "Move to public album"
+      "moveToPublic": "Move to public album",
+      "oldMarkNotice": "Some of your photos and videos still show the old watermark. Replace the photos to remove it; for a video, delete it and upload it again.",
+      "oldMark": "Old watermark",
+      "replace": "Replace",
+      "replaceFor": "Replace photo {number}",
+      "replacing": "Replacing the photo with ref. {ref}: choose the original from your device.",
+      "sendReplace": "Replace photo",
+      "replaced": "Photo replaced."
     },
     "gallery": {
       "title": "Photos and videos",

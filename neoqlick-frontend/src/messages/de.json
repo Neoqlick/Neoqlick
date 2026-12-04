@@ -944,7 +944,7 @@
     },
     "media": {
       "title": "Meine Fotos und Videos",
-      "lead": "Nur für Mitglieder sichtbar, die eingetreten sind, mit Wasserzeichen und nie für Suchmaschinen. Sie werden veröffentlicht, sobald sie bereit sind, und das Team prüft sie danach.",
+      "lead": "Nur für Mitglieder sichtbar, die eingetreten sind, und nie für Suchmaschinen. Sie werden veröffentlicht, sobald sie bereit sind, und das Team prüft sie danach.",
       "loadError": "Wir konnten deine Fotos und Videos nicht laden. Lade die Seite neu.",
       "photosCount": "Fotos: {count} von {max}",
       "videosCount": "Videos: {count} von {max}",
@@ -1010,7 +1010,9 @@
         "diskFull": "Uns fehlt gerade Speicherplatz. Versuch es später noch einmal.",
         "coverNotLive": "Nur ein Foto, das online ist, kann Titelbild sein.",
         "error": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
-        "albumFull": "Das andere Album ist voll. Lösch dort zuerst etwas."
+        "albumFull": "Das andere Album ist voll. Lösch dort zuerst etwas.",
+        "replaceGone": "Dieses Foto gibt es nicht mehr. Lade die Seite neu.",
+        "replaceChanged": "Dieses Foto hat sich inzwischen geändert. Lade die Seite neu, um den aktuellen Stand zu sehen."
       },
       "perAlbum": "Die Limits für Fotos und Videos gelten pro Album",
       "albumLabel": "Album für den Upload",
@@ -1024,7 +1026,14 @@
       },
       "albumEmpty": "Noch nichts in diesem Album.",
       "moveToPrivate": "Ins private Album verschieben",
-      "moveToPublic": "Ins öffentliche Album verschieben"
+      "moveToPublic": "Ins öffentliche Album verschieben",
+      "oldMarkNotice": "Einige deiner Fotos und Videos zeigen noch das alte Wasserzeichen. Ersetze die Fotos, um es zu entfernen; bei einem Video löschst du es und lädst es erneut hoch.",
+      "oldMark": "Altes Wasserzeichen",
+      "replace": "Ersetzen",
+      "replaceFor": "Foto {number} ersetzen",
+      "replacing": "Du ersetzt das Foto mit der Ref. {ref}: Wähle das Original von deinem Gerät.",
+      "sendReplace": "Foto ersetzen",
+      "replaced": "Foto ersetzt."
     },
     "gallery": {
       "title": "Fotos und Videos",

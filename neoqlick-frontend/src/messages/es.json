@@ -1453,7 +1453,7 @@
       "safetyTitle": "Seguridad",
       "safety1": "Nada se mira antes de publicarse. Lo que se denuncia lo mira una persona. Solo puede aparecer quien sube la foto, y tiene que ser claramente adulto.",
       "safety2": "Cualquier foto se puede denunciar. Una foto denunciada por menor de edad, falta de consentimiento o robo se oculta al momento, y una persona la mira.",
-      "safety3": "Las fotos no se pueden descargar y llevan una marca de agua. Quitamos los datos de la cámara y la ubicación al subirlas.",
+      "safety3": "Las fotos no se pueden descargar. Quitamos los datos de la cámara y la ubicación al subirlas.",
       "safety4": "Una imagen que hayamos bloqueado no se puede volver a subir.",
       "takedownLink": "¿Hay una foto tuya sin tu permiso? Pide que la retiremos",
       "featuresTitle": "Por qué Swipe",
@@ -1480,7 +1480,7 @@
         },
         {
           "title": "Privacidad ante todo",
-          "body": "Nadie ve tu correo. Las fotos llevan marca de agua, no se pueden descargar y al subirlas se les quitan los datos de la cámara y la ubicación."
+          "body": "Nadie ve tu correo. Las fotos no se pueden descargar y al subirlas se les quitan los datos de la cámara y la ubicación."
         }
       ],
       "faqTitle": "Preguntas frecuentes",
@@ -1515,7 +1515,7 @@
         },
         {
           "q": "¿Alguien puede ver o descargar mis fotos?",
-          "a": "Solo las ven personas adultas con sesión iniciada que han aceptado las normas. No se pueden descargar, llevan marca de agua y tu correo nunca se muestra."
+          "a": "Solo las ven personas adultas con sesión iniciada que han aceptado las normas. No se pueden descargar y tu correo nunca se muestra."
         },
         {
           "q": "¿Qué hago si veo algo que incumple las normas?",
@@ -1714,7 +1714,16 @@
         "highlighting": "Guardando…",
         "highlighted": "Fijada en destacadas.",
         "unhighlighted": "Quitada de destacadas.",
-        "highlightError": "No pudimos actualizar la foto destacada. Inténtalo de nuevo."
+        "highlightError": "No pudimos actualizar la foto destacada. Inténtalo de nuevo.",
+        "oldMarkNotice": "Algunas de tus fotos aún tienen la marca de agua antigua. Reemplázalas para quitarla.",
+        "oldMark": "Marca de agua antigua",
+        "replace": "Reemplazar",
+        "replaceFor": "Reemplazar la foto {number}",
+        "replaceTitle": "Reemplazar la foto {number}",
+        "replaceHelp": "Elige el original de tu dispositivo: el archivo marcado no sirve.",
+        "replaceFirst": "La foto nueva pasa a ser la primera de tu tarjeta.",
+        "replaceSend": "Subir y reemplazar",
+        "replaced": "Foto reemplazada."
       },
       "profile": {
         "title": "Lo que leen los demás",
@@ -1826,7 +1835,9 @@
       "error": "No hemos podido enviarla. Inténtalo de nuevo.",
       "albumFull": "Tu álbum privado ya tiene 5 fotos. Borra o saca una para subir otra.",
       "rulesChanged": "Las normas han cambiado: recarga la página y acéptalas.",
-      "declaration": "Al subir confirmas la declaración de <link>las condiciones</link>."
+      "declaration": "Al subir confirmas la declaración de <link>las condiciones</link>.",
+      "replaceGone": "Esa foto ya no está. Recarga la página.",
+      "replaceChanged": "Esa foto ha cambiado mientras tanto. Recarga la página para verla como está ahora."
     },
     "matches": {
       "title": "Matches",
@@ -1884,7 +1895,7 @@
       "rule8Title": "No copies",
       "rule8": "No hagas capturas ni compartas fotos de otras personas fuera de Swipe.",
       "privacyTitle": "Tus datos",
-      "privacy": "De tu fecha de nacimiento solo guardamos el año, para el filtro de edad y para mostrar tu edad (nunca el año) en tu tarjeta y en tu perfil. Tus fotos se guardan sin los datos de la cámara ni la ubicación, con tu nombre de usuario como marca de agua, y solo se ven dentro de Swipe. Puedes borrar cualquier foto cuando quieras, y si borras tu cuenta se borran todas.",
+      "privacy": "De tu fecha de nacimiento solo guardamos el año, para el filtro de edad y para mostrar tu edad (nunca el año) en tu tarjeta y en tu perfil. Tus fotos se guardan sin los datos de la cámara ni la ubicación, y solo se ven dentro de Swipe. Puedes borrar cualquier foto cuando quieras, y si borras tu cuenta se borran todas.",
       "takedownTitle": "Retirada de fotos",
       "takedown": "Si encuentras una foto tuya que no has subido tú, o una foto que no debería estar aquí, cualquiera puede pedir que la retiremos, sin cuenta. Se oculta al momento si indicas su referencia, y respondemos en 24 horas.",
       "takedownLink": "Pedir la retirada de una foto",
@@ -1895,7 +1906,7 @@
     },
     "takedown": {
       "title": "Pedir la retirada de una foto",
-      "lead": "Si una foto de Swipe es tuya y no la has subido tú, muestra a un menor o no debería estar aquí, dínoslo. Si escribes su referencia (aparece en la foto como «Ref.»), se oculta al momento. Respondemos en 24 horas.",
+      "lead": "Si una foto de Swipe es tuya y no la has subido tú, muestra a un menor o no debería estar aquí, dínoslo. Si escribes su referencia (aparece bajo la foto como «Ref.», o en el menú de denuncia de un Flash), se oculta al momento. Respondemos en 24 horas.",
       "email": "Tu correo",
       "emailHint": "Para responderte. No se lo damos a nadie.",
       "emailInvalid": "Escribe un correo válido.",
@@ -2199,7 +2210,8 @@
         "announceGone": "Un Flash ya no está disponible.",
         "announceSkipped": "Saltado. Se queda sin abrir.",
         "announceCard": "Flashes de {nickname}. Pulsa Abrir para empezar.",
-        "announceGate": "Solo puedes abrir este una vez. Pulsa Abrir, o sáltalo."
+        "announceGate": "Solo puedes abrir este una vez. Pulsa Abrir, o sáltalo.",
+        "reference": "Referencia de este Flash: {ref}"
       }
     },
     "notices": {
@@ -3270,7 +3282,7 @@
     },
     "media": {
       "title": "Mis fotos y vídeos",
-      "lead": "Solo los ven los miembros que han entrado, con una marca de agua, y nunca los buscadores. Se publican en cuanto están listos y el equipo los revisa después.",
+      "lead": "Solo los ven los miembros que han entrado, y nunca los buscadores. Se publican en cuanto están listos y el equipo los revisa después.",
       "loadError": "No hemos podido cargar tus fotos y vídeos. Recarga la página.",
       "photosCount": "Fotos: {count} de {max}",
       "videosCount": "Vídeos: {count} de {max}",
@@ -3336,7 +3348,9 @@
         "diskFull": "Ahora mismo vamos cortos de espacio. Inténtalo más tarde.",
         "coverNotLive": "Solo una foto publicada puede ser la portada.",
         "error": "Algo ha salido mal. Inténtalo de nuevo.",
-        "albumFull": "El otro álbum está lleno. Borra algo de allí primero."
+        "albumFull": "El otro álbum está lleno. Borra algo de allí primero.",
+        "replaceGone": "Esa foto ya no está. Recarga la página.",
+        "replaceChanged": "Esa foto ha cambiado mientras tanto. Recarga la página para verla como está ahora."
       },
       "perAlbum": "Los límites de fotos y vídeos son por álbum",
       "albumLabel": "Álbum al que subir",
@@ -3350,7 +3364,14 @@
       },
       "albumEmpty": "Todavía no hay nada en este álbum.",
       "moveToPrivate": "Mover al álbum privado",
-      "moveToPublic": "Mover al álbum público"
+      "moveToPublic": "Mover al álbum público",
+      "oldMarkNotice": "Algunas de tus fotos y vídeos aún tienen la marca de agua antigua. Reemplaza las fotos para quitarla; si es un vídeo, bórralo y súbelo de nuevo.",
+      "oldMark": "Marca de agua antigua",
+      "replace": "Reemplazar",
+      "replaceFor": "Reemplazar la foto {number}",
+      "replacing": "Reemplazando la foto con ref. {ref}: elige el original de tu dispositivo.",
+      "sendReplace": "Reemplazar la foto",
+      "replaced": "Foto reemplazada."
     },
     "gallery": {
       "title": "Fotos y vídeos",

@@ -9,27 +9,17 @@ type MediaTileProps = {
   /** A video's still image. */
   poster?: string;
   alt: string;
-  /** `@nickname · cruising.neoqlick.com`, over the picture. */
-  watermark: string;
   refLabel: string;
   /** The "Report" form, rendered by the page. */
   children?: ReactNode;
 };
 
 /**
- * One photo or video of a profile, with a watermark over it. It makes saving it a little harder
- * (no dragging, no context menu, no download button, no picture-in-picture): that deters casual
- * copying, it can't stop a screenshot. Videos start muted, on tap, and load nothing before that.
+ * One photo or video of a profile. It makes saving it a little harder (no dragging, no context
+ * menu, no download button, no picture-in-picture): that deters casual copying, it can't stop a
+ * screenshot. Nothing is drawn over the picture. Videos start muted, on tap, and load nothing before that.
  */
-export function MediaTile({
-  kind,
-  src,
-  poster,
-  alt,
-  watermark,
-  refLabel,
-  children,
-}: MediaTileProps) {
+export function MediaTile({ kind, src, poster, alt, refLabel, children }: MediaTileProps) {
   return (
     <li className={styles.tile}>
       {/* The context menu is where "Save as" lives: it is cancelled for the whole frame. */}
@@ -54,9 +44,6 @@ export function MediaTile({
           // oxlint-disable-next-line nextjs/no-img-element
           <img className={styles.media} src={src} alt={alt} loading="lazy" draggable={false} />
         )}
-        <span className={styles.watermark} aria-hidden="true">
-          {watermark}
-        </span>
       </div>
       <div className={styles.refLine}>
         <span>{refLabel}</span>

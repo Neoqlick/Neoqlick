@@ -76,6 +76,8 @@ export type ClosedFlash = {
 /** What `POST /swipe/flashes/:id/view` answers: a single-use file token valid for 60 s. */
 export type OpenedFlash = {
   token: string;
+  /** The Flash's reference, shown in the report sheet so a removal request can quote it. */
+  ref: string;
   expiresIn: number;
   width: number;
   height: number;

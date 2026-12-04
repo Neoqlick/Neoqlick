@@ -30,10 +30,25 @@ vi.mock('@/app/[locale]/swipe/actions', () => ({
     return { status: 'success' };
   },
   highlightPhotoAction: async () => ({ status: 'success' }),
+  replacePhotoAction: async () => ({ ok: true }),
 }));
 vi.mock('./PhotoUpload', () => ({
-  PhotoUpload: ({ label, consentLabel }: { label: string; consentLabel?: string }) => (
-    <div data-upload={label} data-tick={consentLabel} />
+  PhotoUpload: ({
+    label,
+    consentLabel,
+    submitLabel,
+    onSent,
+  }: {
+    label: string;
+    consentLabel?: string;
+    submitLabel: string;
+    onSent?: () => void;
+  }) => (
+    <div data-upload={label} data-tick={consentLabel} data-submit={submitLabel}>
+      <button type="button" data-sent onClick={() => onSent?.()}>
+        sent
+      </button>
+    </div>
   ),
 }));
 
@@ -66,7 +81,12 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
     )!;
 
   /** Renders the grid with a list the deletes and moves really shorten. */
-  async function render(initial: MyPhoto[], props: { canAdd?: boolean; album?: boolean } = {}) {
+  async function render(
+    initial: MyPhoto[],
+    props: { canAdd?: boolean; album?: boolean } = {},
+    // The photos of both tabs, when the grid shows only one of them.
+    everyone?: MyPhoto[],
+  ) {
     function Harness() {
       const [photos, setPhotos] = useState(initial);
       const [view, setView] = useState(props);
@@ -78,6 +98,7 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
           locale="es"
           photos={photos}
           album={view.album ?? false}
+          anyMarked={(everyone ?? photos).some((one) => one.status === 'LIVE' && one.watermarked)}
           canAdd={view.canAdd ?? true}
           addNote={<p data-note>cannot add</p>}
           rules="What may be uploaded"
@@ -306,5 +327,110 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
     await act(async () => actions.setView?.({ canAdd: false }));
     await act(async () => button('profileView.close').click());
     expect(document.activeElement).toBe(container.querySelector('p[tabindex="-1"]'));
+  });
+
+  describe('photos that still carry the old mark', () => {
+    const marked = (id: string, extra: Partial<MyPhoto> = {}) =>
+      photo(id, { watermarked: true, ...extra });
+    const notice = () => container.querySelector('output[class*="oldMarkNotice"]');
+
+    it('says it once above the grid while a live photo has the mark, and not otherwise', async () => {
+      await render([photo('a'), marked('b')]);
+      expect(text(notice())).toBe('Swipe.me.photos.oldMarkNotice');
+      expect(container.querySelector('output[class*="oldMarkNotice"] button')).toBeNull();
+      expect(notice()?.compareDocumentPosition(container.querySelector('ul')!)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+
+    it('is quiet when no photo is both live and marked (hidden, rejected, in review, unmarked)', async () => {
+      await render([
+        photo('a'),
+        marked('b', { status: 'HIDDEN' }),
+        marked('c', { status: 'REJECTED' }),
+        marked('d', { status: 'PENDING' }),
+        photo('e', { watermarked: false }),
+      ]);
+      expect(notice()).toBeNull();
+      expect(container.textContent).not.toContain('oldMark');
+    });
+
+    it('goes by itself once the marked photo is gone', async () => {
+      await render([marked('a'), photo('b')]);
+      expect(notice()).not.toBeNull();
+      await act(async () => actions.setPhotos!([photo('b')]));
+      expect(notice()).toBeNull();
+    });
+
+    it('puts a badge with words on each marked tile only', async () => {
+      await render([photo('a'), marked('b')]);
+      expect(text(tiles()[0]!)).not.toContain('oldMark');
+      expect(text(tiles()[1]!)).toContain('Swipe.me.photos.oldMark');
+    });
+
+    it('offers Replace in the photo’s dialog, named for the photo, and not for an unmarked one', async () => {
+      await render([photo('a'), marked('b')]);
+      await act(async () => tiles()[0]!.click());
+      expect(button('Swipe.me.photos.replace')).toBeUndefined();
+      await act(async () => button('Swipe.me.photos.cancel')?.click());
+      await act(async () => dialog()!.dispatchEvent(new Event('close')));
+      await act(async () => tiles()[1]!.click());
+      const replace = button('Swipe.me.photos.replace')!;
+      expect(replace.getAttribute('aria-label')).toContain('replaceFor');
+      expect(text(dialog())).toContain('Swipe.me.photos.oldMark');
+    });
+
+    it('opens the upload with its own words and puts the focus on its heading', async () => {
+      await render([marked('a')]);
+      await act(async () => tiles()[0]!.click());
+      await act(async () => button('Swipe.me.photos.replace')!.click());
+      expect(container.querySelector('[data-submit="Swipe.me.photos.replaceSend"]')).not.toBeNull();
+      expect(text(dialog())).toContain('Swipe.me.photos.replaceHelp');
+      expect(text(dialog())).not.toContain('takes the place');
+      const heading = dialog()!.querySelector('h3')!;
+      expect(heading.getAttribute('tabindex')).toBe('-1');
+      expect(document.activeElement).toBe(heading);
+      expect(dialog()!.querySelector('section')!.getAttribute('aria-labelledby')).toBe(heading.id);
+      expect(heading.id).not.toBe('my-photo-replace');
+    });
+
+    it('gives the focus back to Replace when the upload is cancelled', async () => {
+      await render([marked('a')]);
+      await act(async () => tiles()[0]!.click());
+      await act(async () => button('Swipe.me.photos.replace')!.click());
+      await act(async () => button('Swipe.me.photos.cancel')!.click());
+      const replace = button('Swipe.me.photos.replace')!;
+      expect(replace).toBeDefined();
+      expect(document.activeElement).toBe(replace);
+    });
+
+    it('says the new photo goes first on the card for a public photo, and nothing for an album one', async () => {
+      await render([marked('old', { createdAt: '2026-11-01T10:00:00.000Z' }), marked('new')]);
+      await act(async () => tiles()[0]!.click());
+      await act(async () => button('Swipe.me.photos.replace')!.click());
+      expect(text(dialog())).toContain('Swipe.me.photos.replaceFirst');
+      await act(async () => actions.setPhotos!([marked('x', { inAlbum: true })]));
+      await act(async () => tiles()[0]!.click());
+      await act(async () => button('Swipe.me.photos.replace')!.click());
+      expect(text(dialog())).toContain('Swipe.me.photos.replaceHelp');
+      expect(text(dialog())).not.toContain('Swipe.me.photos.replaceFirst');
+    });
+
+    it('says it in a tab whose own photos are clean when the other tab has a marked one', async () => {
+      await render([photo('a')], {}, [photo('a'), marked('b', { inAlbum: true })]);
+      expect(notice()).not.toBeNull();
+    });
+
+    it('announces the replacement once the old photo has left the grid', async () => {
+      await render([marked('a'), photo('b')]);
+      await act(async () => tiles()[0]!.click());
+      await act(async () => button('Swipe.me.photos.replace')!.click());
+      await act(async () => container.querySelector<HTMLButtonElement>('[data-sent]')!.click());
+      await act(async () => actions.setPhotos!([photo('b'), photo('c')]));
+      expect(dialog()).toBeNull();
+      expect(container.querySelector('output[aria-live="polite"]')?.textContent).toBe(
+        'Swipe.me.photos.replaced',
+      );
+    });
   });
 });
