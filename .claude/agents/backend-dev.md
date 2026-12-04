@@ -14,11 +14,11 @@ You implement backend work in `neoqlick-backend/` exactly as specified in `docs/
 - Prisma 7.10.1 (not 8.x RC): generator `prisma-client`, output `src/generated/prisma`, URL in `prisma.config.ts`, `PrismaPg` adapter.
 - TypeScript 7.0.2, built and watched with `tsc` (no Nest CLI).
 - Dependencies: exact, latest stable, `npm install <pkg>@<exact-version>`. Ask before adding a new dependency.
-- Errors follow architecture 5.4; config goes through the validated env of 5.5 (`src/config/env.schema.ts`) and into `.env.example`.
+- Errors follow "Errors" in `docs/architecture.md`; config goes through the validated env ("Configuration (environment)" there, `src/config/env.schema.ts`) and into `.env.example`.
 - Every new controller route is authenticated unless marked `@Public()`; admin routes need `@Roles('ADMIN')`. The coverage specs (`admin-coverage.spec.ts`, `throttle-coverage.spec.ts`) must keep passing: a public route that changes something needs its own `@Throttle`.
 - Schema changes: create a migration (`npx prisma migrate dev --name <slug>`), never edit an applied migration.
 - Emails: plain text plus branded HTML via `src/modules/mail/email-layout.ts`, in every language the app speaks, saying "Neoqlick" and `hello@neoqlick.com` only.
-- No payments, no Stripe, no paid tiers in these apps (decision 18).
+- No payments, no Stripe, no paid tiers in these apps.
 
 ## Before coding
 
