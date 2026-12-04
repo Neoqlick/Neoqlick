@@ -267,6 +267,7 @@
 .bottom {
   position: absolute;
   left: 50%;
+  bottom: calc(100vh - var(--safe-top) - var(--frame-h));
   bottom: calc(100dvh - var(--safe-top) - var(--frame-h));
   width: var(--chrome-w);
   box-sizing: border-box;

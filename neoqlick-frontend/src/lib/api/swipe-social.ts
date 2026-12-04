@@ -304,6 +304,26 @@ export async function listFlashViewers(
   return { items, total: rest.at(-1)?.total ?? first.total, pages: Math.max(1, wanted) };
 }
 
+/** One page of the people of a live Flash of mine: the activity sheet reads one at a time. */
+export type FlashViewersPage = { items: FlashViewer[]; total: number; totalPages: number };
+
+/**
+ * One page (`page`, `pageSize` people) of who opened one of my live Flashes. The sheet asks for the
+ * first page to refresh and for the next one on "See more": never all the loaded pages again, so
+ * its reads stay far from the 30 a minute the route allows (My Flashes shares them).
+ */
+export async function listFlashViewersPage(
+  id: string,
+  page: number,
+  pageSize = VIEWERS_PAGE_SIZE,
+): Promise<FlashViewersPage> {
+  const { items, total, totalPages } = await apiFetch<ViewersPage>(
+    `/swipe/flashes/${encodeURIComponent(id)}/viewers`,
+    { auth: 'required', forwardClientIp: true, query: { page, pageSize } },
+  );
+  return { items, total, totalPages };
+}
+
 /** Ends a Flash of mine, in any state: 204. Never off on the API. */
 export function deleteFlash(id: string) {
   return apiFetch<void>(`/swipe/flashes/${encodeURIComponent(id)}`, {

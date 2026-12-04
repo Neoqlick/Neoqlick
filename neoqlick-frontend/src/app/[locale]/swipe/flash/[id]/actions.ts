@@ -11,7 +11,7 @@ import {
   blockFlashAuthor,
   blockFlashViewer,
   deleteFlash,
-  listFlashViewers,
+  listFlashViewersPage,
   openFlash,
   reactToFlash,
   replyToFlash,
@@ -146,27 +146,36 @@ export async function blockFlashAction(locale: AppLocale, flashId: string): Prom
   }
 }
 
-/** The people of the activity sheet: the first `pages` pages of 20, newest first. */
+/** One page of the people of the activity sheet, newest first. */
 export type ViewersResult =
-  { ok: true; items: FlashViewer[]; total: number; pages: number } | { ok: false; message: string };
+  | { ok: true; items: FlashViewer[]; total: number; page: number; totalPages: number }
+  | { ok: false; message: string };
 
 /**
- * Who opened one of my own live Flashes (`GET /swipe/flashes/:id/viewers`), for the activity sheet
- * (6.2.1.18 rule 23). It only reads the author's own list: it never makes anyone "seen" and never
- * calls the view of a Flash. The API answers 404 for a Flash that is not mine or not live.
+ * One page of who opened one of my own live Flashes (`GET /swipe/flashes/:id/viewers`, 20 a page),
+ * for the activity sheet (6.2.1.18 rule 23). The sheet refreshes with page 1 only and loads older
+ * people one page at a time ("See more"). It only reads the author's own list: it never makes anyone
+ * "seen" and never calls the view of a Flash. The API answers 404 for a Flash that is not mine or
+ * not live.
  */
 export async function listViewersAction(
   locale: AppLocale,
   flashId: string,
-  pages: number,
+  page: number,
 ): Promise<ViewersResult> {
   const safeLocale = localeOrDefault(locale);
   const tw = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewers' });
   if (!UUID.test(flashId)) return { ok: false, message: tw('loadError') };
-  const wanted = Math.min(Math.max(1, Math.trunc(Number(pages)) || 1), SHEET_MAX_PAGES);
+  const wanted = Math.min(Math.max(1, Math.trunc(Number(page)) || 1), SHEET_MAX_PAGES);
   try {
-    const list = await listFlashViewers(flashId, wanted, SHEET_PAGE_SIZE);
-    return { ok: true, items: list.items, total: list.total, pages: list.pages };
+    const list = await listFlashViewersPage(flashId, wanted, SHEET_PAGE_SIZE);
+    return {
+      ok: true,
+      items: list.items,
+      total: list.total,
+      page: wanted,
+      totalPages: list.totalPages,
+    };
   } catch {
     return { ok: false, message: tw('loadError') };
   }

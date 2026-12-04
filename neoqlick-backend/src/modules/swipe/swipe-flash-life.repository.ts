@@ -322,10 +322,10 @@ export class SwipeFlashLifeRepository {
         const total = await tx.swipeFlashView.count({ where });
         const page = await tx.swipeFlashView.findMany({
           where,
-          // Newest first by the first serve (`servedAt` is set once and never moved), a row with
-          // none last, then by id: the order is total, so a page never repeats or skips a person
+          // Newest first by the first serve (`servedAt` is set once and never moved; every listed row
+          // has one), then by id: the order is total, so a page never repeats or skips a person
           // while nobody new arrives. The time itself is never sent.
-          orderBy: [{ servedAt: { sort: 'desc', nulls: 'last' } }, { viewerId: 'asc' }],
+          orderBy: [{ servedAt: 'desc' }, { viewerId: 'asc' }],
           skip,
           take,
           select: { viewerId: true, viewerName: true },
