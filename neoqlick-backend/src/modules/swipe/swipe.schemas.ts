@@ -180,6 +180,47 @@ export const uploadFieldsSchema = z.object({
 });
 export type UploadFields = z.infer<typeof uploadFieldsSchema>;
 
+const finite = z.number().refine(Number.isFinite);
+/** Fractions 0 to 1 of the rotated image, top left origin; a hair over 1 is rounding. */
+export const cropSchema = z
+  .object({
+    x: finite.min(0),
+    y: finite.min(0),
+    w: finite.positive(),
+    h: finite.positive(),
+  })
+  .refine((c) => c.x + c.w <= 1.001 && c.y + c.h <= 1.001, {
+    message: 'The crop must lie inside the image',
+  });
+
+/** `crop` arrives as a JSON string in the multipart form; bad JSON or bad numbers are a 400. */
+const cropFieldSchema = z
+  .string()
+  .max(200)
+  .transform((raw, ctx) => {
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      ctx.issues.push({ code: 'custom', message: 'crop must be JSON', input: raw });
+      return z.NEVER;
+    }
+    const parsed = cropSchema.safeParse(json);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        ctx.issues.push({ code: 'custom', message: issue.message, input: raw, path: issue.path });
+      }
+      return z.NEVER;
+    }
+    return parsed.data;
+  });
+
+/** A profile photo's fields: the common ones and the optional 3:4 `crop`. */
+export const photoUploadFieldsSchema = uploadFieldsSchema.extend({
+  crop: cropFieldSchema.optional(),
+});
+export type PhotoUploadFields = z.infer<typeof photoUploadFieldsSchema>;
+
 export const photoUpdateSchema = z
   .object({
     album: z.boolean().optional(),

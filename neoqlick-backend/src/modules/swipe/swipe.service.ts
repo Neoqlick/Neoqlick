@@ -53,7 +53,7 @@ import {
   type SwipeAlertKind,
   type SwipeNotice,
 } from './swipe-emails.js';
-import { processImage, watermark, watermarkText } from './swipe-image.js';
+import { processPhoto, watermark, watermarkText, type CropFraction } from './swipe-image.js';
 import { hidesCopies, KEPT_PHOTO_MS, REFUSED_PENDING_REASON } from './swipe-photo.rules.js';
 import {
   SwipePhotoRepository,
@@ -718,12 +718,18 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
   // ---- Uploads -----------------------------------------------------------------------------------
 
-  /** Re-encodes an upload, refusing anything that isn't an image. */
-  private async processUpload(data: Buffer | undefined) {
+  /** Re-encodes and crops (3:4) an upload, refusing anything that isn't a usable image. */
+  private async processUpload(data: Buffer | undefined, crop?: CropFraction) {
     if (!data || data.length === 0) {
       throw new BadRequestException('Send the image in a multipart field called "file"');
     }
-    const image = await processImage(data);
+    const image = await processPhoto(data, crop);
+    if (image === 'too-small') {
+      throw new BadRequestException({
+        message: 'The chosen area is too small: at least 300 by 400 pixels',
+        code: 'CROP_TOO_SMALL',
+      });
+    }
     if (!image) throw new BadRequestException('Only PNG, JPEG and WebP photos are accepted');
     return image;
   }
@@ -791,6 +797,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     data: Buffer | undefined,
     now = new Date(),
     inAlbum = false,
+    crop?: CropFraction,
   ): Promise<MyPhotoView> {
     const profile = await this.allowedProfile(userId, now);
     if (!profile.nickname) throw new ForbiddenException(CANNOT_ADD_PHOTOS);
@@ -801,7 +808,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     ]);
     if (full) throw new ForbiddenException(CANNOT_ADD_PHOTOS);
     if (early) throw this.uploadRefusal(early, inAlbum, now);
-    const image = await this.processUpload(data);
+    const image = await this.processUpload(data, crop);
     const ref = newRef();
     // The hash is the clean image's; the stored file carries the watermark.
     const storageKey = await this.storage.write(
@@ -812,6 +819,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         {
           ownerId: userId,
           hash: image.hash,
+          fullHash: image.fullHash,
           inAlbum,
           data: {
             ref,
