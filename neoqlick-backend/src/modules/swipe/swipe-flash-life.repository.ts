@@ -763,8 +763,8 @@ export class SwipeFlashLifeRepository {
   }
 
   /**
-   * Takes the author's own Flashes out of their archive and every Destacado, all in one transaction.
-   * Each goes through the very settle of a single delete, in id order, so two bulk calls never
+   * Takes the author's own Flashes out of their archive and every Destacado, all in one
+   * transaction. Each goes through the very settle of a single delete, in id order, so two bulk calls never
    * wait on each other. Ids that are not the author's, or not in the archive, are
    * skipped without a word. A Destacado emptied by it goes, with its cover. Returns how many
    * Flashes were taken out and what is left to remove from disk after the commit.
