@@ -39,10 +39,17 @@ function build(
     bytes?: Buffer | undefined;
     serve?: boolean | Error;
     react?: boolean;
+    /** What `ownLiveKey` answers, one per call (the last one repeats). */
+    ownKeys?: (string | null)[];
   } = {},
 ) {
   const calls: string[] = [];
+  const ownKeys = [...(options.ownKeys ?? [null])];
   const views = {
+    ownLiveKey: vi.fn(async () => {
+      calls.push('ownKey');
+      return (ownKeys.length > 1 ? ownKeys.shift() : ownKeys[0]) ?? null;
+    }),
     isOwnLive: vi.fn(async () => options.own ?? false),
     open: vi.fn(async () => {
       calls.push('open');
@@ -308,5 +315,58 @@ describe('SwipeFlashViewService.file: nothing is served without its check', () =
     await expect(t.service.file(ME, token, 'GET')).rejects.toBe(down);
     t.views.serve.mockResolvedValueOnce(true);
     expect((await t.service.file(ME, token, 'GET')).length).toBeGreaterThan(0);
+  });
+});
+
+describe('SwipeFlashViewService.ownFile: the author looks at their own Flash', () => {
+  const id = randomUUID();
+
+  it('serves the bytes of a live own Flash every time, with no open, token, serve or reaction', async () => {
+    const { service, views, storage } = build({ ownKeys: ['flash/a.webp'] });
+    for (let i = 0; i < 3; i += 1) {
+      expect((await service.ownFile(ME, id, 'GET', NOW)).toString()).toBe('file');
+    }
+    expect(storage.readAll).toHaveBeenCalledWith('flash/a.webp');
+    for (const never of [views.open, views.serve, views.tokenHead, views.react]) {
+      expect(never).not.toHaveBeenCalled();
+    }
+  });
+
+  it('works with no username (the gate does not ask one)', async () => {
+    const { service } = build({ profile: profile({ nickname: null }), ownKeys: ['k'] });
+    expect((await rejects(service.ownFile(ME, id, 'GET', NOW))).status).toBe(200);
+  });
+
+  it('asks the entry gate first: 409 not entered or old terms, 403 suspended', async () => {
+    for (const [p, status] of [
+      [null, 409],
+      [profile({ termsVersion: 'old' }), 409],
+      [profile({ suspendedAt: new Date(NOW.getTime() - 1000) }), 403],
+    ] as const) {
+      const { service, views } = build({ profile: p, ownKeys: ['k'] });
+      expect((await rejects(service.ownFile(ME, id, 'GET', NOW))).status).toBe(status);
+      expect(views.ownLiveKey).not.toHaveBeenCalled();
+    }
+    const shared = build({ allowed: false, ownKeys: ['k'] });
+    expect((await rejects(shared.service.ownFile(ME, id, 'GET', NOW))).status).toBe(403);
+  });
+
+  it('answers the one 404 for a HEAD, a garbage id, a Flash that is not live or theirs, or a lost file', async () => {
+    const head = build({ ownKeys: ['k'] });
+    expect((await rejects(head.service.ownFile(ME, id, 'HEAD', NOW))).status).toBe(404);
+    expect(head.storage.readAll).not.toHaveBeenCalled();
+    const garbage = build({ ownKeys: ['k'] });
+    expect((await rejects(garbage.service.ownFile(ME, 'nope', 'GET', NOW))).status).toBe(404);
+    expect(garbage.views.ownLiveKey).not.toHaveBeenCalled();
+    const ended = build({ ownKeys: [null] });
+    expect((await rejects(ended.service.ownFile(ME, id, 'GET', NOW))).status).toBe(404);
+    expect(ended.storage.readAll).not.toHaveBeenCalled();
+    const lost = build({ ownKeys: ['k'], bytes: undefined });
+    expect((await rejects(lost.service.ownFile(ME, id, 'GET', NOW))).status).toBe(404);
+  });
+
+  it('sends nothing when the Flash ended while the bytes were read', async () => {
+    const { service } = build({ ownKeys: ['k', null] });
+    expect((await rejects(service.ownFile(ME, id, 'GET', NOW))).status).toBe(404);
   });
 });

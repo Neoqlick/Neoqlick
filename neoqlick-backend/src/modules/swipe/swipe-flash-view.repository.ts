@@ -102,6 +102,18 @@ export class SwipeFlashViewRepository {
   }
 
   /**
+   * The file of the person's own Flash while it is live and in time, read with no lock and writing
+   * nothing: its key, or null for everything else (not theirs, ended, hidden, held, removed, no file).
+   */
+  async ownLiveKey(userId: string, flashId: string, now: Date): Promise<string | null> {
+    const row = await this.prisma.swipeFlash.findFirst({
+      where: { id: flashId, ...ownLiveFlashWhere(userId, now) },
+      select: { storageKey: true },
+    });
+    return row?.storageKey ?? null;
+  }
+
+  /**
    * The closed viewer's facts (`GET /swipe/flashes/:id`): a Flash the person may open now, or the
    * person's own live one, read with no lock and writing nothing. Null for everything else.
    */
