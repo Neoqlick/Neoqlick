@@ -214,6 +214,8 @@ async function upload(
   fullMessage: 'tooMany' | 'albumFull' = 'tooMany',
   /** The shared verification photo: its own refusals (no nickname yet, already sent, not allowed). */
   verification = false,
+  /** A replacement: a 404 or a 409 is about the photo being replaced, not about room. */
+  replacing = false,
 ): Promise<UploadResult> {
   const t = await getTranslations({ locale, namespace: 'Swipe.upload' });
   const tv = await getTranslations({ locale, namespace: 'Swipe.verification.errors' });
@@ -239,6 +241,10 @@ async function upload(
       }
       const blocked = isApiError(error) && /removed/i.test(error.detail ?? '');
       return { ok: false, message: blocked ? t('blocked') : t('notImage') };
+    }
+    if (replacing && status === 404) return { ok: false, message: t('replaceGone') };
+    if (replacing && status === 409 && isApiError(error) && error.code === 'PHOTO_CHANGED') {
+      return { ok: false, message: t('replaceChanged') };
     }
     if (verification && status === 403) return { ok: false, message: tv('notAllowed') };
     if (verification && status === 409) return { ok: false, message: tv('conflict') };
@@ -307,6 +313,27 @@ export async function uploadAlbumPhotoAction(
   formData: FormData,
 ): Promise<UploadResult> {
   return upload(locale, formData, (file, crop) => uploadSwipePhoto(file, true, crop), 'albumFull');
+}
+
+/**
+ * Replaces one of my photos that still carries the old mark by a new upload (the usual crop and
+ * checks). The API gives the new photo the old one's album and removes the old one.
+ */
+export async function replacePhotoAction(
+  locale: AppLocale,
+  id: string,
+  formData: FormData,
+): Promise<UploadResult> {
+  const t = await getTranslations({ locale, namespace: 'Swipe.upload' });
+  if (!UUID.test(id)) return { ok: false, message: t('replaceGone') };
+  return upload(
+    locale,
+    formData,
+    (file, crop) => uploadSwipePhoto(file, false, crop, id),
+    'tooMany',
+    false,
+    true,
+  );
 }
 
 /** Moves one of my photos into (`album`) or out of the private album. */

@@ -198,17 +198,6 @@
   -webkit-touch-callout: none;
 }
 
-.watermark {
-  position: absolute;
-  right: var(--space-2);
-  bottom: var(--space-2);
-  font-family: var(--font-family-mono);
-  font-size: var(--text-xs);
-  color: rgb(255 255 255 / 80%);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
-  pointer-events: none;
-}
-
 .stampLike,
 .stampSkip {
   position: absolute;

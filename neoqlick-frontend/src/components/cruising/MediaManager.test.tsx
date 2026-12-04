@@ -1,0 +1,189 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MyMedia } from '@/lib/cruising-media';
+import { MediaManager } from './MediaManager';
+
+const upload = vi.hoisted(() => ({
+  forms: [] as FormData[],
+  status: 201,
+  refresh: vi.fn(),
+}));
+
+vi.mock('next-intl', () => ({
+  useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) =>
+    `${namespace}.${key}${values ? ` ${JSON.stringify(values)}` : ''}`,
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: upload.refresh }) }));
+vi.mock('@/app/[locale]/cruising/actions', () => ({
+  deleteMediaAction: async () => ({ ok: true }),
+  updateMediaAction: async () => ({ ok: true }),
+}));
+vi.mock('@/components/swipe/compress', () => ({ compressPhoto: async (file: File) => file }));
+vi.mock('./upload', () => ({
+  uploadWithProgress: async (_url: string, form: FormData) => {
+    upload.forms.push(form);
+    return { status: upload.status };
+  },
+  readVideoDuration: async () => 10,
+}));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const limits = { photos: 12, videos: 4, perDay: 20 };
+
+const item = (id: string, extra: Partial<MyMedia> = {}): MyMedia => ({
+  id,
+  ref: `REF-${id}`,
+  kind: 'PHOTO',
+  status: 'LIVE',
+  album: 'PUBLIC',
+  cover: false,
+  position: 0,
+  width: 600,
+  height: 800,
+  durationSeconds: null,
+  failure: null,
+  watermarked: false,
+  createdAt: '2026-11-30T10:00:00.000Z',
+  ...extra,
+});
+const marked = (id: string, extra: Partial<MyMedia> = {}) =>
+  item(id, { watermarked: true, ...extra });
+
+describe('MediaManager and the old mark', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  const text = (el: Element | null) => el?.textContent ?? '';
+  const notice = () => container.querySelector('output[class*="oldMarkNotice"]');
+  const button = (label: string) =>
+    [...container.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+      text(b).includes(label),
+    );
+  const buttons = (label: string) =>
+    [...container.querySelectorAll<HTMLButtonElement>('button')].filter((b) =>
+      text(b).includes(label),
+    );
+  const fileInput = () => container.querySelector<HTMLInputElement>('input[type="file"]')!;
+
+  async function render(items: MyMedia[]) {
+    await act(async () =>
+      root.render(<MediaManager locale="en" onHost={false} items={items} limits={limits} />),
+    );
+  }
+
+  async function choose(file: File) {
+    Object.defineProperty(fileInput(), 'files', { value: [file], configurable: true });
+    await act(async () => fileInput().dispatchEvent(new Event('change', { bubbles: true })));
+    const consent = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    await act(async () => consent.click());
+  }
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    upload.forms.length = 0;
+    upload.status = 201;
+    upload.refresh.mockClear();
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it('shows one notice while a live photo or video has the mark, above the lists', async () => {
+    await render([marked('a'), marked('v', { kind: 'VIDEO', durationSeconds: 5 }), item('c')]);
+    expect(text(notice())).toBe('Cruising.media.oldMarkNotice');
+    expect(container.querySelectorAll('output[class*="oldMarkNotice"]')).toHaveLength(1);
+    expect(notice()?.compareDocumentPosition(container.querySelector('ul')!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('is quiet when no item is both live and marked (hidden, failed, processing, unmarked)', async () => {
+    await render([
+      item('a'),
+      marked('b', { status: 'HIDDEN' }),
+      marked('c', { status: 'FAILED', failure: 'unreadable' }),
+      marked('d', { status: 'PROCESSING', kind: 'VIDEO' }),
+    ]);
+    expect(notice()).toBeNull();
+    expect(container.textContent).not.toContain('oldMark');
+    expect(buttons('Cruising.media.replace')).toHaveLength(0);
+  });
+
+  it('puts a badge with words on each marked item, and Replace on the photos only', async () => {
+    await render([marked('a'), marked('v', { kind: 'VIDEO', durationSeconds: 5 }), item('c')]);
+    const rows = [...container.querySelectorAll('li[class*="item"]')];
+    expect(rows).toHaveLength(3);
+    expect(text(rows[0]!)).toContain('Cruising.media.oldMark');
+    expect(text(rows[1]!)).toContain('Cruising.media.oldMark');
+    expect(text(rows[2]!)).not.toContain('Cruising.media.oldMark');
+    expect(text(rows[0]!)).toContain('Cruising.media.replace');
+    expect(text(rows[1]!)).not.toContain('Cruising.media.replace');
+    expect(text(rows[2]!)).not.toContain('Cruising.media.replace');
+  });
+
+  it('goes by itself once the last marked item is gone', async () => {
+    await render([marked('a')]);
+    expect(notice()).not.toBeNull();
+    await render([item('b')]);
+    expect(notice()).toBeNull();
+  });
+
+  it('uploads a replacement with the id of the photo, in its album, photos only', async () => {
+    await render([marked('a', { album: 'PRIVATE' })]);
+    await act(async () => buttons('Cruising.media.replace')[0]!.click());
+    expect(text(container)).toContain('Cruising.media.replacing {"ref":"REF-a"}');
+    expect(fileInput().getAttribute('accept')).not.toContain('video');
+    await choose(new File(['x'], 'new.jpg', { type: 'image/jpeg' }));
+    await act(async () => button('Cruising.media.sendReplace')!.click());
+    expect(upload.forms).toHaveLength(1);
+    expect(upload.forms[0]!.get('replaces')).toBe('a');
+    expect(upload.forms[0]!.get('album')).toBe('PRIVATE');
+    expect(upload.refresh).toHaveBeenCalled();
+    expect(text(container)).toContain('Cruising.media.replaced');
+  });
+
+  it('a plain upload sends no replaces, and a video is refused in a replacement', async () => {
+    await render([marked('a')]);
+    await choose(new File(['x'], 'new.jpg', { type: 'image/jpeg' }));
+    await act(async () => button('Cruising.media.send')!.click());
+    expect(upload.forms[0]!.get('replaces')).toBeNull();
+
+    upload.forms.length = 0;
+    await act(async () => buttons('Cruising.media.replace')[0]!.click());
+    await choose(new File(['x'], 'clip.mp4', { type: 'video/mp4' }));
+    await act(async () => button('Cruising.media.sendReplace')!.click());
+    expect(upload.forms).toHaveLength(0);
+    expect(text(container)).toContain('Cruising.media.errors.invalid');
+  });
+
+  it('answers a 404 and a 409 of a replacement with their own words, and asks the page again', async () => {
+    await render([marked('a')]);
+    await act(async () => buttons('Cruising.media.replace')[0]!.click());
+    await choose(new File(['x'], 'new.jpg', { type: 'image/jpeg' }));
+    upload.status = 404;
+    await act(async () => button('Cruising.media.sendReplace')!.click());
+    expect(text(container)).toContain('Cruising.media.errors.replaceGone');
+    expect(upload.refresh).toHaveBeenCalledTimes(1);
+    upload.status = 409;
+    await act(async () => button('Cruising.media.sendReplace')!.click());
+    expect(text(container)).toContain('Cruising.media.errors.replaceChanged');
+    expect(text(container)).not.toContain('Cruising.media.errors.limit');
+  });
+
+  it('a replacement works when the album is full (it takes the old photo’s place)', async () => {
+    const full = Array.from({ length: 12 }, (_, index) => item(`p${index}`));
+    await render([marked('a'), ...full]);
+    await choose(new File(['x'], 'new.jpg', { type: 'image/jpeg' }));
+    expect(button('Cruising.media.send')!.disabled).toBe(true);
+    await act(async () => buttons('Cruising.media.replace')[0]!.click());
+    await choose(new File(['x'], 'new.jpg', { type: 'image/jpeg' }));
+    expect(button('Cruising.media.sendReplace')!.disabled).toBe(false);
+    expect(text(container)).not.toContain('Cruising.media.errors.limit');
+  });
+});

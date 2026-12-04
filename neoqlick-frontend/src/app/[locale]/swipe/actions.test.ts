@@ -4,6 +4,7 @@ import { SWIPE_TERMS_VERSION } from '@/lib/swipe-terms';
 import {
   blockPersonAction,
   onboardAction,
+  replacePhotoAction,
   uploadAlbumPhotoAction,
   uploadPhotoAction,
   uploadVerificationAction,
@@ -14,13 +15,15 @@ import {
 const api = vi.hoisted(() => ({
   answer: (async () => ({})) as () => Promise<unknown>,
   voteSwipe: async () => api.answer(),
-  uploadSwipePhoto: async (_file: File, album?: boolean, crop?: string) => {
+  uploadSwipePhoto: async (_file: File, album?: boolean, crop?: string, replaces?: string) => {
     api.crops.push(crop);
     api.albums.push(album);
+    api.replaced.push(replaces);
     return api.answer();
   },
   crops: [] as (string | undefined)[],
   albums: [] as (boolean | undefined)[],
+  replaced: [] as (string | undefined)[],
   blockSwipePerson: async (body: unknown) => {
     api.blocked.push(body);
     return api.answer();
@@ -107,6 +110,61 @@ describe('the tick at an upload', () => {
     data.set('consent', 'on');
     expect(await uploadVerificationAction('en', data)).toEqual({ ok: true });
     expect(api.verified).toHaveLength(1);
+  });
+});
+
+describe('replacing a photo that still has the old mark', () => {
+  const send = () => {
+    const data = new FormData();
+    data.set('file', new File(['x'], 'a.webp', { type: 'image/webp' }));
+    data.set('crop', '{"x":0,"y":0,"w":1,"h":1}');
+    api.replaced.length = 0;
+    return replacePhotoAction('en', PHOTO, data);
+  };
+
+  it('sends the id of the photo it replaces with the new one', async () => {
+    api.answer = async () => ({});
+    expect(await send()).toEqual({ ok: true });
+    expect(api.replaced).toEqual([PHOTO]);
+  });
+
+  it('does not ask the API for an id that is not one', async () => {
+    api.replaced.length = 0;
+    const data = new FormData();
+    data.set('file', new File(['x'], 'a.webp', { type: 'image/webp' }));
+    expect(await replacePhotoAction('en', 'not-an-id', data)).toEqual({
+      ok: false,
+      message: 'Swipe.upload.replaceGone',
+    });
+    expect(api.replaced).toEqual([]);
+  });
+
+  it('says the photo is gone on a 404', async () => {
+    fail(404);
+    expect(await send()).toEqual({ ok: false, message: 'Swipe.upload.replaceGone' });
+  });
+
+  it('says the photo changed on a PHOTO_CHANGED 409, not that the gallery is full', async () => {
+    api.answer = async () => {
+      throw new ApiError(409, { code: 'PHOTO_CHANGED' });
+    };
+    expect(await send()).toEqual({ ok: false, message: 'Swipe.upload.replaceChanged' });
+  });
+
+  it('keeps the usual answers for the rest: a refused image (400) and too many today (429)', async () => {
+    fail(400);
+    expect(await send()).toEqual({ ok: false, message: 'Swipe.upload.notImage' });
+    fail(429);
+    expect(await send()).toEqual({ ok: false, message: 'Swipe.upload.tooManyToday' });
+  });
+
+  it('a plain upload never sends one', async () => {
+    api.answer = async () => ({});
+    const data = new FormData();
+    data.set('file', new File(['x'], 'a.webp', { type: 'image/webp' }));
+    api.replaced.length = 0;
+    await uploadPhotoAction('en', data);
+    expect(api.replaced).toEqual([undefined]);
   });
 });
 

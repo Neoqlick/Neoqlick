@@ -3,6 +3,7 @@ import { MEDIA_REPORT_REASONS, TAKEDOWN_REASONS } from './cruising';
 import {
   canAddMedia,
   forwardableRange,
+  hasOldMark,
   hasProcessing,
   isMediaId,
   isMediaRef,
@@ -18,7 +19,6 @@ import {
   proxiedStatus,
   reportedMedia,
   sameOrigin,
-  watermarkText,
 } from './cruising-media';
 
 describe('media counts and limits', () => {
@@ -69,6 +69,23 @@ describe('errors and failures', () => {
     expect(mediaErrorKey(507)).toBe('diskFull');
     expect(mediaErrorKey(0)).toBe('error');
     expect(mediaErrorKey(500)).toBe('error');
+    expect(mediaErrorKey(404)).toBe('error');
+  });
+
+  it('maps the answers to a replacement', () => {
+    expect(mediaErrorKey(404, true)).toBe('replaceGone');
+    expect(mediaErrorKey(409, true)).toBe('replaceChanged');
+    expect(mediaErrorKey(400, true)).toBe('invalid');
+    expect(mediaErrorKey(429, true)).toBe('tooManyToday');
+  });
+
+  it('knows which items carry the old mark', () => {
+    expect(hasOldMark({ status: 'LIVE', watermarked: true })).toBe(true);
+    expect(hasOldMark({ status: 'LIVE', watermarked: false })).toBe(false);
+    expect(hasOldMark({ status: 'LIVE' })).toBe(false);
+    for (const status of ['HIDDEN', 'PROCESSING', 'FAILED'] as const) {
+      expect(hasOldMark({ status, watermarked: true })).toBe(false);
+    }
   });
 
   it('maps the failure codes, with a generic one', () => {
@@ -90,10 +107,6 @@ describe('addresses', () => {
 
   it('uploads to the route itself, on every host', () => {
     expect(mediaUploadEndpoint('en')).toBe('/en/cruising/api/media');
-  });
-
-  it('writes the watermark', () => {
-    expect(watermarkText('ana_22')).toBe('@ana_22 · cruising.neoqlick.com');
   });
 
   it('checks ids and references', () => {
