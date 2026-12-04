@@ -62,6 +62,8 @@ const REPORT_REASONS = [
 /** The clock's resolution, and the longest step it counts (a throttled tab must not jump). */
 const TICK_MS = 100;
 const MAX_STEP_MS = 250;
+/** Taken off a token's life: the server started its 60 s before the answer reached us. */
+const TOKEN_MARGIN_MS = 5000;
 
 export type FlashViewerStart = { person: number; flash: number };
 
@@ -183,12 +185,12 @@ const Icon = {
   ),
 };
 
-/** Whether a key press or a pointer lands on something that handles it itself. */
 /** A key held down must not activate Open again and again (it would spend an ONCE Flash). */
 function ignoreRepeat(event: React.KeyboardEvent) {
   if (event.repeat) event.preventDefault();
 }
 
+/** Whether a key press or a pointer lands on something that handles it itself. */
 function isTextField(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -240,6 +242,11 @@ function Stage({
   const tokens = useRef<Record<string, { token: string; until: number }>>({});
   // The Flash a sheet (the menu, a report, a block) was opened for: it acts on that one only.
   const [target, setTarget] = useState<string | null>(null);
+  /** The token of a Flash while it still lasts, or null. */
+  function heldToken(id: string): string | null {
+    const held = tokens.current[id];
+    return held && Date.now() < held.until ? held.token : null;
+  }
 
   const person = currentPerson(state);
   const flash = currentFlash(state);
@@ -278,13 +285,11 @@ function Stage({
         let path: string;
         if (ask.mine) {
           path = `${ownFileBaseHref}/${encodeURIComponent(ask.id)}`;
-        } else if (ask.reuse) {
-          // An ONCE Flash was already viewed: the view is never asked again (the API answers 404).
-          // Only its file is fetched again, with the token it has while that lasts; after that it
-          // is gone (a spent ONCE image is not reopened, 6.2.1.5).
-          const held = tokens.current[ask.id];
-          if (!held || Date.now() >= held.until) return dispatch({ t: 'gone', id: ask.id });
-          path = `${fileBaseHref}/${encodeURIComponent(held.token)}`;
+        } else if (ask.reuse && heldToken(ask.id)) {
+          // An ONCE Flash was already viewed: while its token lasts only its file is fetched again
+          // (a second view of a live token answers 404). After that the view is asked once more
+          // and the server decides: a token that was never served is re-issued, else 404 (gone).
+          path = `${fileBaseHref}/${encodeURIComponent(heldToken(ask.id)!)}`;
         } else {
           const opened = await openFlashAction(locale, ask.id);
           if (controller.signal.aborted) return;
@@ -299,14 +304,18 @@ function Stage({
           }
           tokens.current[ask.id] = {
             token: opened.opened.token,
-            until: Date.now() + opened.opened.expiresIn * 1000,
+            // A margin for the time between the server issuing the token and this answer arriving.
+            until: Date.now() + opened.opened.expiresIn * 1000 - TOKEN_MARGIN_MS,
           };
           dispatch({ t: 'viewed', id: ask.id });
           setReactions((previous) => ({ ...previous, [ask.id]: opened.opened.myReaction }));
           path = `${fileBaseHref}/${encodeURIComponent(opened.opened.token)}`;
         }
         const response = await fetch(path, { cache: 'no-store', signal: controller.signal });
-        if (response.status === 404 && ask.mine) return dispatch({ t: 'gone', id: ask.id });
+        // 404: an own Flash that ended, or a reused token that was already served.
+        if (response.status === 404 && (ask.mine || ask.reuse)) {
+          return dispatch({ t: 'gone', id: ask.id });
+        }
         if (!response.ok) {
           setMessage(null);
           return dispatch({ t: 'failed', id: ask.id });

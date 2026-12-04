@@ -808,16 +808,55 @@ describe('ONCE: a retry, and a way back', () => {
     expect(fetched()[0]).toBe(fetched()[1]);
   });
 
-  it('after the token has run out the Flash is gone: no new view, on to the next', async () => {
+  it('after the token has run out (less a 5 s margin) the view is asked again and the server decides', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
+    await render([CAT]);
+    await pressOpen();
+    await pressOpen();
+    await wait(54_000);
+    await act(async () => button('Swipe.flash.viewer.retry')!.click());
+    await wait(0);
+    // Still inside the margin: the token is reused, no new view.
+    expect(viewed()).toEqual(['c1']);
+    await act(async () => root.unmount());
+    root = createRoot(container);
+  });
+
+  it('a token past its life (60 s less the margin) asks the view again: re-issued, it plays', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
+    await render([CAT]);
+    await pressOpen();
+    await pressOpen();
+    await wait(56_000);
+    await act(async () => button('Swipe.flash.viewer.retry')!.click());
+    await wait(0);
+    expect(viewed()).toEqual(['c1', 'c1']);
+    expect(phase()).toBe('playing');
+  });
+
+  it('an expired token the server answers 404 is gone: on to the next', async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
     await render([CAT]);
     await pressOpen();
     await pressOpen();
     await wait(61_000);
+    openFlashMock.mockResolvedValueOnce({ status: 'gone' });
     await act(async () => button('Swipe.flash.viewer.retry')!.click());
     await wait(0);
-    expect(viewed()).toEqual(['c1', 'c2']);
+    expect(viewed()).toEqual(['c1', 'c1', 'c2']);
     expect(container.querySelector('output')!.textContent).toContain('announceGone');
+  });
+
+  it('a 404 on the file with a reused token means it was served: gone, not “Try again”', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    await render([CAT]);
+    await pressOpen();
+    await pressOpen();
+    await act(async () => button('Swipe.flash.viewer.retry')!.click());
+    await wait(0);
+    expect(phase()).not.toBe('error');
+    expect(viewed()).toEqual(['c1', 'c2']);
   });
 
   it('a spent ONCE Flash has no gate when swiped back to: the next Flash, no second view', async () => {
