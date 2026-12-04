@@ -13,7 +13,31 @@ function config(extra: Record<string, string> = {}): AppConfigService {
   return new AppConfigService(new ConfigService(env as unknown as Record<string, unknown>));
 }
 
+const LIVEKIT = {
+  LIVEKIT_URL: 'http://livekit:7880',
+  LIVEKIT_PUBLIC_URL: 'wss://rtc.neoqlick.com/',
+  LIVEKIT_API_KEY: 'key',
+  LIVEKIT_API_SECRET: 'secret',
+};
+
 describe('AppConfigService', () => {
+  it('requires the SFU settings in production and reads them elsewhere when all are set', () => {
+    expect(() => config({ NODE_ENV: 'production' })).toThrow(/LIVEKIT_URL: required in production/);
+    expect(() => config({ NODE_ENV: 'production', ...LIVEKIT, LIVEKIT_API_KEY: '' })).toThrow(
+      /LIVEKIT_API_KEY/,
+    );
+    expect(config().livekit).toBeNull();
+    expect(config({ ...LIVEKIT, LIVEKIT_API_SECRET: '' }).livekit).toBeNull();
+    expect(config(LIVEKIT).livekit).toEqual({
+      url: 'http://livekit:7880',
+      publicUrl: 'wss://rtc.neoqlick.com',
+      apiKey: 'key',
+      apiSecret: 'secret',
+    });
+    expect(config().liveMaxViewersTotal).toBe(150);
+    expect(config({ LIVE_MAX_VIEWERS_TOTAL: '40' }).liveMaxViewersTotal).toBe(40);
+  });
+
   it('derives the account host and the apps from SITE_URL', () => {
     const c = config();
     expect(c.siteUrl).toBe('https://neoqlick.com');
@@ -36,7 +60,7 @@ describe('AppConfigService', () => {
 
   it('uses neoqlick.com as the passkey relying party in production only', () => {
     expect(config().webauthnRpId).toBe('localhost');
-    expect(config({ NODE_ENV: 'production' }).webauthnRpId).toBe('neoqlick.com');
+    expect(config({ NODE_ENV: 'production', ...LIVEKIT }).webauthnRpId).toBe('neoqlick.com');
     expect(config({ WEBAUTHN_RP_ID: 'account.localhost' }).webauthnRpId).toBe('account.localhost');
   });
 

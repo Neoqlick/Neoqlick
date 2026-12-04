@@ -11,6 +11,19 @@ import type { SwipeNoticesService } from './swipe-notices.service.js';
 import type { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 
+import type { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
+
+/** The SFU is not involved in the mesh rules these specs cover. */
+const fakeSfu = () =>
+  ({
+    registerEnder: vi.fn(),
+    isSfu: vi.fn(async () => false),
+    closeRoom: vi.fn(async () => undefined),
+    reconcile: vi.fn(async () => undefined),
+    onBlock: vi.fn(async () => undefined),
+    removeUser: vi.fn(async () => undefined),
+  }) as unknown as SwipeLiveSfuService;
+
 const HOST = 'host';
 const ID = 'stream-1';
 
@@ -38,6 +51,7 @@ function setup() {
     { record: vi.fn(async () => undefined) } as unknown as ActivityService,
     {} as AdultSafetyService,
     events,
+    fakeSfu(),
   );
   const hooks = {
     forceEnd: vi.fn(() => null),
@@ -341,6 +355,7 @@ function budgetSetup(budget: number) {
     { record: vi.fn(async () => undefined) } as unknown as ActivityService,
     {} as AdultSafetyService,
     new AdultEvents(),
+    fakeSfu(),
   );
   service.registerRoomHooks(t.hooks as LiveRoomHooks);
   return { service, hooks: t.hooks };
