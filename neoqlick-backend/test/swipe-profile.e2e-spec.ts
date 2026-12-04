@@ -110,7 +110,7 @@ describe('Swipe: a person page (e2e)', () => {
     'bio',
     'canVote',
     'country',
-    'destacados',
+    'flashHighlights',
     'gender',
     'highlights',
     'interests',

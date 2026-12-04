@@ -20,6 +20,10 @@ import type { AuthUser } from '../../common/types/auth-user.js';
 import {
   archiveQuerySchema,
   createHighlightSchema,
+  deleteArchivedSchema,
+  deleteWholeArchiveSchema,
+  type DeleteArchivedInput,
+  type DeleteWholeArchiveInput,
   highlightItemParamSchema,
   highlightParamSchema,
   patchHighlightSchema,
@@ -67,6 +71,27 @@ export class SwipeHighlightController {
     @Req() req: { method: string },
   ): Promise<StreamableFile> {
     return webp(await this.highlights.archiveFile(user.id, params.id, req.method));
+  }
+
+  /** Several at once (1 to 50 ids, in one transaction): the caller's own only, the others are skipped. */
+  @Post('archive/delete')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  deleteArchived(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: deleteArchivedSchema }) body: DeleteArchivedInput,
+  ): Promise<{ deleted: number }> {
+    return this.highlights.deleteArchived(user.id, body.ids);
+  }
+
+  /** The whole archive, with `{ confirm: "DELETE_ARCHIVE" }`; an emptied Destacado goes with its cover. */
+  @Delete('archive')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  deleteWholeArchive(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: deleteWholeArchiveSchema }) _body: DeleteWholeArchiveInput,
+  ): Promise<{ deleted: number }> {
+    return this.highlights.deleteWholeArchive(user.id);
   }
 
   /** Takes a Flash out of the archive and every Destacado: 204 for anything, idempotent. */
