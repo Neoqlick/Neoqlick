@@ -536,8 +536,8 @@ does every step but the first (`ssh neoqlick`, as `easyfeliu`).
 6. **Merge, in this order: this pull request (#98) first, with the `LIVEKIT_*` keys already in `.env` (step 4),
    and the backend pull request (#97) after it.** #98 puts `LIVEKIT_URL`, `LIVEKIT_PUBLIC_URL`, `LIVEKIT_API_KEY`,
    `LIVEKIT_API_SECRET` and `LIVE_MAX_VIEWERS_TOTAL` into the `api` service's environment (Compose passes them whether
-   or not the API reads them); merged the other way round, #97 would run without its variables and answer 503
-   `LIVE_UNAVAILABLE`. **The first Deploy run after #98 fails, safely, before anything is started; run the Deploy
+   or not the API reads them); merged the other way round, #97's API would start without those variables, which it
+   requires in production, and refuse to boot: the API would be down until #98 is deployed. **The first Deploy run after #98 fails, safely, before anything is started; run the Deploy
    workflow again.** What happens: `ci-deploy.sh` runs the release script on the server (`deploy.sh`, the OLD text);
    it pulls, which replaces `deploy.sh` and the Compose file on disk, then keeps executing its old text, which never
    renders `LIVEKIT_CONFIG`, so its `docker compose build` stops on `required variable LIVEKIT_CONFIG` and `set -e`
