@@ -1053,7 +1053,14 @@ describe('the activity sheet of one’s own Flash', () => {
     // The control's name carries the count of zero too.
     expect(text()).toContain('Swipe.flash.viewers.empty');
     await act(async () => button('Swipe.flash.viewer.activityClose')!.click());
-    viewersMock.mockResolvedValue({ ok: true, items: VIEWERS, total: 45, pages: 1 });
+    // A full first page of 20 and 45 in all, as the API answers.
+    const firstPage = Array.from({ length: 20 }, (_, i) => ({
+      ref: String(i).padStart(24, '0'),
+      nickname: `q${i}`,
+      photoId: null,
+      reaction: null,
+    }));
+    viewersMock.mockResolvedValue({ ok: true, items: firstPage, total: 45, pages: 1 });
     await act(async () => root.unmount());
     root = createRoot(container);
     await render([OWN]);
@@ -1128,6 +1135,50 @@ describe('the activity sheet of one’s own Flash', () => {
     expect(new Set(names).size).toBe(names.length);
     // The older pages stayed.
     expect(names).toContain('@p179');
+  });
+
+  it('asks for the next page by how many people are held, so a block does not skip anyone', async () => {
+    const person = (n: number) => ({
+      ref: String(n).padStart(24, '0'),
+      nickname: `p${n}`,
+      photoId: null,
+      reaction: null,
+    });
+    let everyone = Array.from({ length: 100 }, (_, i) => person(i));
+    viewersMock.mockImplementation(async (_l: string, _id: string, page: number) => ({
+      ok: true,
+      items: everyone.slice((page - 1) * 20, page * 20),
+      total: everyone.length,
+      page,
+      totalPages: Math.ceil(everyone.length / 20),
+    }));
+    blockViewerMock.mockImplementation(async (_l: string, _id: string, ref: string) => {
+      everyone = everyone.filter((viewer) => viewer.ref !== ref);
+      return { ok: true };
+    });
+    await render([OWN]);
+    await wait(0);
+    await act(async () => activityControl()!.click());
+    for (let i = 0; i < 2; i += 1) {
+      await act(async () => button('Swipe.flash.viewers.moreLabel')!.click());
+    }
+    expect(container.querySelectorAll('dialog li')).toHaveLength(60);
+    await act(async () => button('Swipe.flash.viewer.rowMore {"name":"p10"}')!.click());
+    await act(async () => button('Swipe.flash.viewers.blockLabel {"name":"p10"}')!.click());
+    await act(async () => button('Swipe.flash.viewers.blockYes')!.click());
+    await wait(0);
+    // Everyone after p10 moved one place earlier on the server: p60 is now the 60th, on page 3.
+    await act(async () => button('Swipe.flash.viewers.moreLabel')!.click());
+    const names = () =>
+      [...container.querySelectorAll('dialog li span[class*="rowName"]')].map(
+        (el) => el.textContent,
+      );
+    expect(names()).toContain('@p60');
+    while (button('Swipe.flash.viewers.moreLabel')) {
+      await act(async () => button('Swipe.flash.viewers.moreLabel')!.click());
+    }
+    const expected = Array.from({ length: 100 }, (_, i) => `@p${i}`).filter((n) => n !== '@p10');
+    expect([...names()].toSorted()).toEqual(expected.toSorted());
   });
 
   it('shows a small error when a refresh fails, keeps the list, and waits twice as long before trying again', async () => {

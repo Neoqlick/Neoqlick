@@ -23,6 +23,12 @@ describe('merging the first page into the sheet', () => {
     expect(merged).toEqual({ items: [v('a'), v('c')], reset: true });
   });
 
+  it('restarts from the first page when more than a page of people arrived and nothing is shared', () => {
+    const held = { items: [v('a'), v('b')], total: 2 };
+    const page = Array.from({ length: 20 }, (_, i) => v(`n${i}`));
+    expect(mergeViewers(held, { items: page, total: 30 })).toEqual({ items: page, reset: true });
+  });
+
   it('changes nothing when nobody is new', () => {
     const held = { items: [v('a'), v('b')], total: 2 };
     expect(mergeViewers(held, held).items).toEqual(held.items);
