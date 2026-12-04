@@ -5,6 +5,7 @@ import { resolveCruisingLocale } from '@/i18n/locale';
 import { CruisingMap } from '@/components/cruising/CruisingMap';
 import { OnboardingTour } from '@/components/cruising/OnboardingTour';
 import { getCruisingOverview, getCruisingStatus, type CruisingStatus } from '@/lib/api/cruising';
+import { getSatelliteConfig } from '@/lib/api/cruising-map';
 import { getCurrentUser } from '@/lib/auth/session';
 import { alertsEndpoint } from '@/lib/cruising-community';
 import { boundsOf } from '@/lib/cruising-map';
@@ -60,6 +61,8 @@ export default async function CruisingMapPage({ params, searchParams }: PageProp
   // here, so it is fitted before the first tile is asked for (a stored view of the tab wins in the
   // browser). The call starts now and is awaited after the session and status calls it runs beside.
   const overview = asked.located ? null : getCruisingOverview();
+  // The map token of the Map / Satellite toggle (null draws no toggle); asked beside the rest.
+  const satellite = getSatelliteConfig(locale, onHost);
   // "Active now" is only for members who have entered; signed out, nothing about
   // presence is asked for.
   let entered = false;
@@ -106,6 +109,7 @@ export default async function CruisingMapPage({ params, searchParams }: PageProp
         spotBase={cruisingPath(locale, '/spots/', onHost)}
         proposeBase={cruisingPath(locale, '/new', onHost)}
         initial={initial}
+        satellite={await satellite}
       />
     </>
   );
