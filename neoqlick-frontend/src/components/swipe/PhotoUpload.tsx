@@ -24,6 +24,8 @@ type PhotoUploadProps = {
   sentLabel: string;
   /** A Swipe profile photo: the person crops it to 3:4 before it is sent. */
   crop?: boolean;
+  /** Called once the photo was accepted, before the page asks again. */
+  onSent?: () => void;
 };
 
 /** Picks a photo, shows it, shrinks it in the browser and sends it (with the tick, if it has one). */
@@ -34,6 +36,7 @@ export function PhotoUpload({
   submitLabel,
   sentLabel,
   crop = false,
+  onSent,
 }: PhotoUploadProps) {
   const t = useTranslations('Swipe.upload');
   const router = useRouter();
@@ -67,6 +70,7 @@ export function PhotoUpload({
       if (crop && picked.cropValue) form.set('crop', picked.cropValue);
       const result = await action(form);
       if (result.ok) {
+        onSent?.();
         // Emptying the form clears the message: the answer is written after it.
         pick(undefined);
         setMessage({ ok: true, text: sentLabel });

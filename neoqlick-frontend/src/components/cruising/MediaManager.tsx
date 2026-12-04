@@ -7,6 +7,7 @@ import { deleteMediaAction, updateMediaAction } from '@/app/[locale]/cruising/ac
 import { compressPhoto } from '@/components/swipe/compress';
 import {
   canAddMedia,
+  hasOldMark,
   hasProcessing,
   MAX_PHOTO_BYTES,
   MAX_VIDEO_BYTES,
@@ -40,7 +41,9 @@ type MediaManagerProps = {
  * My photos and videos in their two albums (the public profile and the private one shared from a
  * conversation): upload to one (with the consent each time and a progress bar), status, order,
  * cover, move to the other album and delete. The limits are per album. While something is
- * processing the page asks again every few seconds.
+ * processing the page asks again every few seconds. A live photo that still carries the mark an
+ * earlier version burned in says so and can be replaced by a new upload (a video is deleted and
+ * uploaded again).
  */
 export function MediaManager({ locale, onHost, items, limits }: MediaManagerProps) {
   const t = useTranslations('Cruising.media');
@@ -53,13 +56,22 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
   const [progress, setProgress] = useState<number | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  // The marked photo the next upload replaces.
+  const [replacing, setReplacing] = useState<string | null>(null);
+  const replaceButtons = useRef(new Map<string, HTMLButtonElement>());
+  // Where the focus goes once a replacement ends: the item's Replace button, else the file input.
+  const focusAfterReplace = useRef<string | null>(null);
   const [pending, startTransition] = useTransition();
 
+  const marked = items.filter(hasOldMark);
+  // Only while that photo is still a live, marked one (a refresh may have changed it).
+  const target = replacing ? (marked.find((item) => item.id === replacing) ?? null) : null;
   const counts = mediaCounts(items, album);
   const processing = hasProcessing(items);
   const uploading = progress !== null;
   const kind = file ? mediaKindOf(file) : null;
-  const full = kind !== null && !canAddMedia(kind, counts, limits);
+  // A replacement takes the place of its photo, so the limits do not apply to it.
+  const full = !target && kind !== null && !canAddMedia(kind, counts, limits);
 
   useEffect(() => {
     if (!processing) return;
@@ -67,13 +79,38 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
     return () => clearInterval(timer);
   }, [processing, router]);
 
+  // The button that was focused (Cancel) is gone, and an upload in progress disables the others.
+  useEffect(() => {
+    if (uploading || replacing !== null || focusAfterReplace.current === null) return;
+    const id = focusAfterReplace.current;
+    focusAfterReplace.current = null;
+    (replaceButtons.current.get(id) ?? input.current)?.focus();
+  }, [uploading, replacing]);
+
   function pick(chosen: File | undefined) {
     setMessage(null);
     setFile(chosen ?? null);
   }
 
+  function startReplace(id: string) {
+    setMessage(null);
+    setFile(null);
+    setConsent(false);
+    if (input.current) input.current.value = '';
+    setReplacing(id);
+    input.current?.focus();
+  }
+
+  function stopReplace() {
+    focusAfterReplace.current = replacing;
+    setReplacing(null);
+    setFile(null);
+    if (input.current) input.current.value = '';
+  }
+
   async function upload() {
-    if (!file || !kind) {
+    // Only a photo is replaced.
+    if (!file || !kind || (target && kind !== 'PHOTO')) {
       setMessage({ ok: false, text: t('errors.invalid') });
       return;
     }
@@ -105,17 +142,30 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
       }
       const form = new FormData();
       form.set('consent', 'true');
-      form.set('album', album);
+      form.set('album', target ? target.album : album);
+      if (target) form.set('replaces', target.id);
       form.set('file', toSend, toSend.name);
       const { status } = await uploadWithProgress(mediaUploadEndpoint(locale), form, setProgress);
       if (status >= 200 && status < 300) {
-        setMessage({ ok: true, text: t(kind === 'VIDEO' ? 'sentVideo' : 'sentPhoto') });
+        setMessage({
+          ok: true,
+          text: t(target ? 'replaced' : kind === 'VIDEO' ? 'sentVideo' : 'sentPhoto'),
+        });
+        setReplacing(null);
         setFile(null);
         setConsent(false);
         if (input.current) input.current.value = '';
         router.refresh();
       } else {
-        setMessage({ ok: false, text: t(`errors.${mediaErrorKey(status)}`) });
+        setMessage({ ok: false, text: t(`errors.${mediaErrorKey(status, target !== null)}`) });
+        // The photo changed or went meanwhile: show the list as it is now.
+        // It can no longer be replaced: leave replace mode and drop the tick, so what was meant
+        // as a replacement can't be sent as a plain upload.
+        if (target && (status === 404 || status === 409)) {
+          stopReplace();
+          setConsent(false);
+          router.refresh();
+        }
       }
     } finally {
       setProgress(null);
@@ -141,7 +191,20 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
       </p>
 
       <div className={styles.upload}>
-        <fieldset className={styles.albumChoice}>
+        {target ? (
+          <div className={styles.replaceBar}>
+            <p id={`${fileId}-replacing`}>{t('replacing', { ref: target.ref })}</p>
+            <button
+              type="button"
+              className={styles.small}
+              onClick={stopReplace}
+              disabled={uploading}
+            >
+              {t('cancel')}
+            </button>
+          </div>
+        ) : null}
+        <fieldset className={styles.albumChoice} disabled={target !== null}>
           <legend className={styles.fieldLabel}>{t('albumLabel')}</legend>
           {MEDIA_ALBUMS.map((value) => (
             <label key={value} className={styles.albumOption}>
@@ -149,7 +212,7 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
                 type="radio"
                 name={`${fileId}-album`}
                 value={value}
-                checked={album === value}
+                checked={(target ? target.album : album) === value}
                 onChange={() => setAlbum(value)}
                 disabled={uploading}
               />
@@ -166,11 +229,15 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
           ref={input}
           id={fileId}
           type="file"
-          accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
+          accept={
+            target
+              ? 'image/jpeg,image/png,image/webp'
+              : 'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm'
+          }
           onChange={(event) => pick(event.target.files?.[0])}
           className={styles.file}
           disabled={uploading}
-          aria-describedby={`${fileId}-hint`}
+          aria-describedby={target ? `${fileId}-replacing ${fileId}-hint` : `${fileId}-hint`}
         />
         <p id={`${fileId}-hint`} className={styles.counts}>
           {t('fileHint', { seconds: MAX_VIDEO_SECONDS })}
@@ -191,7 +258,7 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
           onClick={() => void upload()}
           disabled={!file || !consent || uploading || full}
         >
-          {uploading ? t('sending') : t('send')}
+          {uploading ? t('sending') : target ? t('sendReplace') : t('send')}
         </button>
         {uploading ? (
           <div>
@@ -210,6 +277,9 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
       </div>
 
       {items.length === 0 ? <p className={styles.empty}>{t('empty')}</p> : null}
+      {marked.length > 0 ? (
+        <output className={styles.oldMarkNotice}>{t('oldMarkNotice')}</output>
+      ) : null}
       {MEDIA_ALBUMS.map((each) => {
         const albumItems = items.filter((item) => item.album === each);
         const albumCounts = mediaCounts(items, each);
@@ -256,6 +326,9 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
                         </span>
                         {item.cover ? ` · ${t('cover')}` : ''}
                       </p>
+                      {hasOldMark(item) ? (
+                        <p className={styles.oldMarkBadge}>{t('oldMark')}</p>
+                      ) : null}
                       <p className={styles.counts}>
                         <span>{t('ref', { ref: item.ref })}</span>
                         {item.durationSeconds !== null ? (
@@ -324,6 +397,21 @@ export function MediaManager({ locale, onHost, items, limits }: MediaManagerProp
                         >
                           {t(item.album === 'PUBLIC' ? 'moveToPrivate' : 'moveToPublic')}
                         </button>
+                        {hasOldMark(item) && item.kind === 'PHOTO' ? (
+                          <button
+                            type="button"
+                            ref={(element) => {
+                              if (element) replaceButtons.current.set(item.id, element);
+                              else replaceButtons.current.delete(item.id);
+                            }}
+                            className={styles.small}
+                            disabled={pending || uploading}
+                            onClick={() => startReplace(item.id)}
+                            aria-label={t('replaceFor', { number: index + 1 })}
+                          >
+                            {t('replace')}
+                          </button>
+                        ) : null}
                         {confirming === item.id ? (
                           <>
                             <button

@@ -944,7 +944,7 @@
     },
     "media": {
       "title": "As minhas fotos e vídeos",
-      "lead": "Mostrados apenas a membros que entraram, com marca de água, e nunca aos motores de pesquisa. São publicados assim que estão prontos e a equipa revê-os depois.",
+      "lead": "Mostrados apenas a membros que entraram, e nunca aos motores de pesquisa. São publicados assim que estão prontos e a equipa revê-os depois.",
       "loadError": "Não conseguimos carregar as tuas fotos e vídeos. Recarrega a página.",
       "photosCount": "Fotos: {count} de {max}",
       "videosCount": "Vídeos: {count} de {max}",
@@ -1010,7 +1010,9 @@
         "diskFull": "Estamos com pouco espaço neste momento. Tenta novamente mais tarde.",
         "coverNotLive": "Só uma foto publicada pode ser a capa.",
         "error": "Algo correu mal. Tenta novamente.",
-        "albumFull": "O outro álbum está cheio. Elimina primeiro alguma coisa lá."
+        "albumFull": "O outro álbum está cheio. Elimina primeiro alguma coisa lá.",
+        "replaceGone": "Esta foto já não existe. Recarrega a página.",
+        "replaceChanged": "Esta foto mudou entretanto. Recarrega a página para a veres como está agora."
       },
       "perAlbum": "Os limites de fotos e vídeos são por álbum",
       "albumLabel": "Álbum para onde carregar",
@@ -1024,7 +1026,14 @@
       },
       "albumEmpty": "Ainda não há nada neste álbum.",
       "moveToPrivate": "Mover para o álbum privado",
-      "moveToPublic": "Mover para o álbum público"
+      "moveToPublic": "Mover para o álbum público",
+      "oldMarkNotice": "Algumas das tuas fotos e vídeos ainda têm a marca de água antiga. Substitui as fotos para a retirar; num vídeo, apaga-o e carrega-o de novo.",
+      "oldMark": "Marca de água antiga",
+      "replace": "Substituir",
+      "replaceFor": "Substituir a foto {number}",
+      "replacing": "Estás a substituir a foto com ref. {ref}: escolhe o original no teu dispositivo.",
+      "sendReplace": "Substituir a foto",
+      "replaced": "Foto substituída."
     },
     "gallery": {
       "title": "Fotos e vídeos",

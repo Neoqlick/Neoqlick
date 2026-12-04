@@ -114,6 +114,14 @@ export function photosOfTab<T extends PhotoLike>(photos: readonly T[], tab: Swip
 export const isActivePhoto = (photo: Pick<PhotoLike, 'status'>) =>
   photo.status === 'PENDING' || photo.status === 'LIVE';
 
+/**
+ * Whether the notice and the Replace action apply to a photo: it is live (so it has a file) and
+ * the file still carries the mark an earlier version burned in. Hidden, rejected and in-review
+ * photos are ignored.
+ */
+export const hasOldMark = (photo: { status: string; watermarked?: boolean }) =>
+  photo.status === 'LIVE' && photo.watermarked === true;
+
 /** Only a photo the owner can see shows its image; the others show their state. */
 export const showsImage = isActivePhoto;
 

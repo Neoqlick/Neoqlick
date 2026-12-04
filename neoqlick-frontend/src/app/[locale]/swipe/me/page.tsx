@@ -20,6 +20,7 @@ import {
   type MyPhoto,
 } from '@/lib/api/swipe';
 import {
+  hasOldMark,
   isActivePhoto,
   photosOfTab,
   seeItHref,
@@ -77,6 +78,7 @@ export default async function SwipeMePage({ params, searchParams }: PageProps) {
   const seeIt = seeItHref(profile.nickname);
 
   const inTab = photos ? photosOfTab(photos, tab) : [];
+  const anyMarked = photos ? photos.some(hasOldMark) : false;
   const activeInTab = inTab.filter(isActivePhoto).length;
   const max = tab === 'album' ? MAX_ALBUM_PHOTOS : MAX_PUBLIC_PHOTOS;
   const canAdd = status.canUpload && activeInTab < max;
@@ -216,6 +218,7 @@ export default async function SwipeMePage({ params, searchParams }: PageProps) {
             locale={locale}
             photos={inTab}
             album={album}
+            anyMarked={anyMarked}
             canAdd={canAdd}
             addNote={addNote}
             rules={t('photos.rules')}

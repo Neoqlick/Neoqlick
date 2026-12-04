@@ -91,6 +91,8 @@ export type MyPhoto = {
   inAlbum: boolean;
   /** Pinned as a profile highlight (LIVE album photo). */
   highlight?: boolean;
+  /** The stored file still carries the mark an earlier version burned in (only on my own view). */
+  watermarked?: boolean;
   createdAt: string;
 };
 
@@ -366,19 +368,21 @@ export function getSwipeCard() {
   return apiFetch<SwipePerson>('/swipe/me/card', { auth: 'required', forwardClientIp: true });
 }
 
-function imageForm(file: File, album = false, crop?: string): FormData {
+function imageForm(file: File, album = false, crop?: string, replaces?: string): FormData {
   const form = new FormData();
   form.set('file', file, 'photo.jpg');
   if (album) form.set('album', 'true');
   // The 3:4 crop (JSON fractions of the photo), passed on as the browser sent it.
   if (crop) form.set('crop', crop);
+  // One of my own photos with the old mark that this upload replaces.
+  if (replaces) form.set('replaces', replaces);
   return form;
 }
 
-export function uploadSwipePhoto(file: File, album = false, crop?: string) {
+export function uploadSwipePhoto(file: File, album = false, crop?: string, replaces?: string) {
   return apiFetch<MyPhoto>('/swipe/photos', {
     method: 'POST',
-    body: imageForm(file, album, crop),
+    body: imageForm(file, album, crop, replaces),
     auth: 'required',
     forwardClientIp: true,
     signal: AbortSignal.timeout(30_000),

@@ -1,12 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import type { CruisingMemberMedia } from '@/lib/api/cruising';
-import {
-  mediaFileEndpoint,
-  mediaPosterEndpoint,
-  watermarkText,
-  type MediaAlbum,
-} from '@/lib/cruising-media';
+import { mediaFileEndpoint, mediaPosterEndpoint, type MediaAlbum } from '@/lib/cruising-media';
 import { requestWebapp } from '@/lib/webapp-request';
 import styles from './CruisingMedia.module.css';
 import { MediaTile } from './MediaTile';
@@ -27,8 +22,8 @@ type MemberGalleryProps = {
 };
 
 /**
- * The photos and videos of a profile's album, each with its reference, its watermark and a
- * "Report". The private album is only ever given to the member it was shared with.
+ * The photos and videos of a profile's album, each with its reference and a "Report". The
+ * private album is only ever given to the member it was shared with.
  */
 export async function MemberGallery({
   locale,
@@ -61,7 +56,6 @@ export async function MemberGallery({
               nickname,
               number: index + 1,
             })}
-            watermark={watermarkText(nickname)}
             refLabel={t('ref', { ref: item.ref })}
           >
             {own ? null : <ReportDetails locale={locale} kind="media" id={item.id} />}

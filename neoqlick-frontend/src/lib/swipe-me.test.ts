@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { meFragmentTarget } from './me-fragments';
 import {
   focusAfterRemoval,
+  hasOldMark,
   isActivePhoto,
   photosOfTab,
   seeItHref,
@@ -150,5 +151,25 @@ describe('the old anchors of /photos', () => {
       meFragmentTarget(SWIPE_ME_FRAGMENTS, '#swipe-photos', (id) => id === 'swipe-photos', all),
     ).toBeNull();
     expect(where('swipe-photos')).toBeNull();
+  });
+});
+
+describe('the old mark', () => {
+  const photo = (id: string, extra = {}) => ({
+    id,
+    status: 'LIVE',
+    inAlbum: false,
+    watermarked: true,
+    createdAt: '2026-11-30T10:00:00.000Z',
+    ...extra,
+  });
+
+  it('applies only to a live photo whose file carries the mark', () => {
+    expect(hasOldMark(photo('a'))).toBe(true);
+    expect(hasOldMark(photo('a', { watermarked: false }))).toBe(false);
+    expect(hasOldMark({ status: 'LIVE' })).toBe(false);
+    for (const status of ['HIDDEN', 'REJECTED', 'PENDING']) {
+      expect(hasOldMark(photo('a', { status }))).toBe(false);
+    }
   });
 });

@@ -1,11 +1,12 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   deletePhotoAction,
   highlightPhotoAction,
   movePhotoAction,
+  replacePhotoAction,
   type UploadResult,
 } from '@/app/[locale]/swipe/actions';
 import { Alert } from '@/components/ui/Alert';
@@ -14,7 +15,7 @@ import { formatDate } from '@/lib/format';
 import { photoFrame } from '@/lib/photo-frame';
 import type { SiteLocale } from '@/i18n/routing';
 import { initialFormState, type FormState } from '@/lib/forms';
-import { focusAfterRemoval, REFUSED_IMAGE, showsImage } from '@/lib/swipe-me';
+import { focusAfterRemoval, hasOldMark, REFUSED_IMAGE, showsImage } from '@/lib/swipe-me';
 import { PhotoUpload } from './PhotoUpload';
 import { ProfileDialog } from './ProfileDialog';
 import styles from './MyPhotos.module.css';
@@ -28,6 +29,8 @@ type MyPhotosProps = {
   photos: MyPhoto[];
   /** The tab: the album's photos move out of it, the public ones into it. */
   album: boolean;
+  /** Whether any live photo, in either tab, still carries the old mark (the notice). */
+  anyMarked: boolean;
   /** Whether a new photo can be added here (allowed, and below the limit). */
   canAdd: boolean;
   /** Why not, in words (full, or no username yet): shown where the tile would be. */
@@ -57,6 +60,7 @@ export function MyPhotos({
   locale,
   photos,
   album,
+  anyMarked,
   canAdd,
   addNote,
   rules,
@@ -68,7 +72,7 @@ export function MyPhotos({
   const addTile = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLParagraphElement>(null);
   // What the person asked for, so it can be said once the photo is gone.
-  const [intent, setIntent] = useState<'deleted' | 'moved' | null>(null);
+  const [intent, setIntent] = useState<'deleted' | 'moved' | 'replaced' | null>(null);
   const focused = useRef<Open>(null);
   const [announcement, setAnnouncement] = useState('');
   const opened = open?.kind === 'photo' ? photos.find((photo) => photo.id === open.id) : undefined;
@@ -105,6 +109,7 @@ export function MyPhotos({
       <p ref={heading} tabIndex={-1} className="visually-hidden">
         {t('count', { count: photos.length })}
       </p>
+      {anyMarked ? <output className={styles.oldMarkNotice}>{t('oldMarkNotice')}</output> : null}
       <ul className={styles.grid}>
         {photos.map((photo, index) => (
           <li key={photo.id}>
@@ -139,6 +144,7 @@ export function MyPhotos({
                   {t(`status.${photo.status}`)}
                 </span>
               )}
+              {hasOldMark(photo) ? <span className={styles.oldMark}>{t('oldMark')}</span> : null}
               {photo.status === 'LIVE' && photo.inAlbum && photo.highlight ? (
                 <span className={styles.badge}>{t('highlightBadge')}</span>
               ) : null}
@@ -219,13 +225,24 @@ function PhotoDetails({
   locale: SiteLocale;
   photo: MyPhoto;
   number: number;
-  onIntent: (kind: 'deleted' | 'moved') => void;
+  onIntent: (kind: 'deleted' | 'moved' | 'replaced') => void;
   onAnnounce: (message: string) => void;
   onGone: () => void;
 }) {
   const t = useTranslations('Swipe.me.photos');
   const tu = useTranslations('Swipe.upload');
   const [confirming, setConfirming] = useState(false);
+  const [replacing, setReplacing] = useState(false);
+  const replaceId = useId();
+  const replaceButton = useRef<HTMLButtonElement>(null);
+  const replaceHeading = useRef<HTMLHeadingElement>(null);
+  // Opening the section or cancelling it takes the focused button away: focus follows.
+  const replaceFocus = useRef<'heading' | 'button' | null>(null);
+  useEffect(() => {
+    if (replaceFocus.current === 'heading') replaceHeading.current?.focus();
+    if (replaceFocus.current === 'button') replaceButton.current?.focus();
+    replaceFocus.current = null;
+  }, [replacing]);
   const deleteButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const nextHighlight = useRef<boolean | null>(null);
@@ -277,6 +294,49 @@ function PhotoDetails({
           <dd>{formatDate(photo.createdAt, locale)}</dd>
         </div>
       </dl>
+      {hasOldMark(photo) ? <p className={styles.oldMarkBadge}>{t('oldMark')}</p> : null}
+      {hasOldMark(photo) ? (
+        replacing ? (
+          <section className={styles.replace} aria-labelledby={replaceId}>
+            <h3 id={replaceId} ref={replaceHeading} tabIndex={-1} className={styles.replaceTitle}>
+              {t('replaceTitle', { number })}
+            </h3>
+            <p className={styles.note}>{t('replaceHelp')}</p>
+            {photo.inAlbum ? null : <p className={styles.note}>{t('replaceFirst')}</p>}
+            <PhotoUpload
+              action={replacePhotoAction.bind(null, locale, photo.id)}
+              label={t('pick')}
+              submitLabel={t('replaceSend')}
+              sentLabel={t('replaced')}
+              crop
+              onSent={() => onIntent('replaced')}
+            />
+            <button
+              type="button"
+              className={styles.secondary}
+              onClick={() => {
+                replaceFocus.current = 'button';
+                setReplacing(false);
+              }}
+            >
+              {t('cancel')}
+            </button>
+          </section>
+        ) : (
+          <button
+            type="button"
+            className={styles.secondary}
+            ref={replaceButton}
+            onClick={() => {
+              replaceFocus.current = 'heading';
+              setReplacing(true);
+            }}
+            aria-label={t('replaceFor', { number })}
+          >
+            {t('replace')}
+          </button>
+        )
+      ) : null}
       {photo.status === 'REJECTED' ? null : (
         <PhotoAction
           action={movePhotoAction.bind(null, locale, photo.id, !photo.inAlbum)}
