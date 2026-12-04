@@ -17,6 +17,7 @@ import {
 } from '@/lib/api/swipe-social';
 import { requireUser } from '@/lib/auth/session';
 import { isLive, nextEnd } from '@/lib/swipe-flash';
+import { requestWebapp } from '@/lib/webapp-request';
 import { SwipeGate } from '../Gate';
 import { publishFlashAction } from './actions';
 
@@ -66,6 +67,8 @@ export default async function SwipeCreatePage({
   const gate = await SwipeGate({ locale, status });
   const t = await getTranslations({ locale, namespace: 'Swipe.flash' });
   const now = Date.now();
+  const viewBaseHref =
+    (await requestWebapp()) === 'swipe' ? `/${locale}/flash` : `/${locale}/swipe/flash`;
 
   if (gate) {
     const mine = await listMyFlashes().catch(() => null);
@@ -92,6 +95,7 @@ export default async function SwipeCreatePage({
             flashes={rows}
             endsAt={nextEnd(rows, now)}
             withViewers={false}
+            viewBaseHref={viewBaseHref}
           />
         </section>
       </MeShell>
@@ -138,7 +142,12 @@ export default async function SwipeCreatePage({
         ) : rows.length === 0 ? (
           <p className={meStyles.muted}>{t('mine.empty')}</p>
         ) : (
-          <MyFlashes locale={locale} flashes={rows} endsAt={nextEnd(rows, now)} />
+          <MyFlashes
+            locale={locale}
+            flashes={rows}
+            endsAt={nextEnd(rows, now)}
+            viewBaseHref={viewBaseHref}
+          />
         )}
       </section>
     </MeShell>

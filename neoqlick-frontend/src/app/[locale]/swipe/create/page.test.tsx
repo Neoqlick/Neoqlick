@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   mine: null as unknown,
   viewers: {} as Record<string, unknown>,
   signedOut: false,
+  webapp: null as string | null,
 }));
 
 class NotFound extends Error {}
@@ -65,6 +66,7 @@ vi.mock('@/lib/api/swipe-social', () => ({
     return answer;
   },
 }));
+vi.mock('@/lib/webapp-request', () => ({ requestWebapp: async () => state.webapp }));
 vi.mock('../Gate', () => ({ SwipeGate: async () => state.gate }));
 vi.mock('./actions', () => ({
   publishFlashAction: Object.assign(async () => ({}), { bind: () => 'publish-bound' }),
@@ -82,11 +84,15 @@ vi.mock('@/components/swipe/MyFlashes', () => ({
     flashes,
     endsAt,
     withViewers = true,
+    viewBaseHref,
   }: {
     flashes: unknown[];
     endsAt: number | null;
     withViewers?: boolean;
-  }) => <pre data-testid="mine">{JSON.stringify({ flashes, endsAt, withViewers })}</pre>,
+    viewBaseHref?: string;
+  }) => (
+    <pre data-testid="mine">{JSON.stringify({ flashes, endsAt, withViewers, viewBaseHref })}</pre>
+  ),
 }));
 
 import SwipeCreatePage, { generateMetadata } from './page';
@@ -123,6 +129,7 @@ const mineOf = (html: string) =>
     flashes: { id: string; live: boolean; viewers: unknown }[];
     endsAt: number | null;
     withViewers: boolean;
+    viewBaseHref: string;
   };
 
 beforeEach(() => {
@@ -133,6 +140,7 @@ beforeEach(() => {
   state.mine = [];
   state.viewers = {};
   state.signedOut = false;
+  state.webapp = null;
 });
 
 describe('the page when the account is restricted', () => {
@@ -223,6 +231,13 @@ describe('the page when Flash is on for the person', () => {
     });
     expect(mine.flashes[1]!.viewers).toBeNull();
     expect(mine.endsAt).toBe(Date.parse(soon));
+  });
+
+  it('tells My Flashes where a Flash opens, by the host', async () => {
+    state.mine = [flash(ID_A, 'LIVE')];
+    expect(mineOf(await render()).viewBaseHref).toBe('/en/swipe/flash');
+    state.webapp = 'swipe';
+    expect(mineOf(await render()).viewBaseHref).toBe('/en/flash');
   });
 
   it('loads more pages for the requested Flash only, capped at the limit', async () => {
