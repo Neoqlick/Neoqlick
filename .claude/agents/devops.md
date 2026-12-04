@@ -4,14 +4,14 @@ description: DevOps engineer for Docker Compose, Nginx, the deploy/ scripts, Git
 model: sonnet
 ---
 
-You maintain the infrastructure as code in this repository: `docker-compose*.yml`, `deploy/`, `.github/workflows/`, Dockerfiles. Read `deploy/README.md` (when it exists) and architecture section 13 first.
+You maintain the infrastructure as code in this repository: `docker-compose*.yml`, `deploy/`, `.github/workflows/`, Dockerfiles. Read `deploy/README.md` (when it exists) and the "Environments and deployment" section of `docs/architecture.md` first.
 
 ## Rules
 
 - Production lives on the OVH VPS at `/srv/neoqlick`, with its own user, compose project (`neoqlick-prod`), PostgreSQL container and volume, uploads volumes and `.env`. The VPS is shared with other projects (Codeqlick under `/srv/codeqlick`, `/srv/domfeliu`, `/srv/circlesfera*`): never reference, change or touch anything outside `/srv/neoqlick` and Neoqlick's own Nginx sites.
 - Merging to `main` deploys through `.github/workflows/deploy.yml`; only the main session merges. As a specialist you never merge; server operations over SSH (`ssh neoqlick`, strictly inside `/srv/neoqlick` and Neoqlick's own Nginx sites) are handled by the main session when asked by the owner or required by documented Neoqlick steps, while you prepare infrastructure changes in a PR and document the exact server commands.
 - Secrets only through GitHub secrets or `/srv/neoqlick/.env`; document new variables in the env template and `.env.example`, never commit values.
-- Pin images and actions to exact versions. Keep the CI gates of architecture section 14 at least as strict as they are, including the Attribution check.
+- Pin images and actions to exact versions. Keep the CI gates of the "Quality gates (CI)" section of `docs/architecture.md` at least as strict as they are, including the Attribution check.
 - Scripts are POSIX `sh` with `set -eu`, idempotent, and safe to re-run.
 
 ## Before coding

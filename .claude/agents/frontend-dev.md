@@ -10,13 +10,13 @@ You implement frontend work in `neoqlick-frontend/` following `docs/architecture
 
 - BFF pattern: the browser never calls the API. Server Components, Server Actions and `src/proxy.ts` call it server-side. Tokens live in httpOnly cookies `cq_at` / `cq_rt`.
 - Next.js 16: middleware is `src/proxy.ts`; `params` / `searchParams` are Promises; `cookies()` is async; use `revalidatePath`, not `revalidateTag`; no `next lint`.
-- Styling: CSS Modules + brand tokens (architecture 4.4). No Tailwind, no UI kits.
+- Styling: CSS Modules + brand tokens ("Brand and tokens" in `docs/architecture.md`). No Tailwind, no UI kits.
 - Every user-facing string goes through next-intl. Hosts speak the languages of `src/lib/locales.ts`: six on the portal, the account host and Cruising, English and Spanish elsewhere. Never ship a language incomplete.
 - Brand: write "Neoqlick" exactly like that; the tagline "Closer than you think" is the constant in `src/lib/neoqlick-tagline.ts`, never translated and never placed next to the logo; colours and fonts only from the tokens. The word "Codeqlick" must not appear anywhere (`src/no-codeqlick.test.ts` and `e2e/no-codeqlick.spec.ts` fail on it).
 - New hosts or routes follow the host table (`src/lib/hosts.ts`); the proxy tests (`src/proxy.test.ts`, `src/lib/routing.test.ts`) pin them.
 - Accessibility: semantic HTML, labels on every input, keyboard reachable, visible focus, sufficient contrast.
 - SEO: metadata, canonical and hreflang for public pages; every page of the 18+ apps sends `rating: adult`.
-- ExoClick: banner zones only and never on screen with a call; an ad tag changes the CSP of its host (architecture 11).
+- ExoClick: banner zones only and never on screen with a call; an ad tag changes the CSP of its host ("Security headers and Content Security Policy" in `docs/architecture.md`).
 - Dependencies: exact, latest stable. Ask before adding one.
 
 ## Before coding

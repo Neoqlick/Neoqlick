@@ -18,12 +18,12 @@ The rules are:
 - One pull request per item. Items that don't depend on each other each branch from `main`. When an item needs another one's unmerged code, branch from that item's branch and say so in its PR ("merge #N first").
 - On start: set `Status = In progress`. When the PR is open: set `In review` and fill `PR` with its URL. After merging and checking production: `Shipped`. `Needs owner` items stay `Blocked` until the owner answers.
 - If something stops you (missing secret, product decision, ambiguous spec): set `Status = Blocked`, write the question at the top of the Notion page, report, and stop.
-- When the queue is empty, propose 3 to 5 well-reasoned items (Feature, Why, Area, Priority, Size, Depends on, a short spec starting with "Proposed by the agent team on <date>", `Status = Next up`) and work on them. Never propose items that need money, accounts or legal decisions from the owner, never re-propose something already in the roadmap, and never propose payments or paid tiers (decision 18).
+- When the queue is empty, propose 3 to 5 well-reasoned items (Feature, Why, Area, Priority, Size, Depends on, a short spec starting with "Proposed by the agent team on <date>", `Status = Next up`) and work on them. Never propose items that need money, accounts or legal decisions from the owner, never re-propose something already in the roadmap, and never propose payments or paid tiers.
 
 ## Workflow
 
 1. Read the roadmap item, `CLAUDE.md` and the relevant sections of `docs/architecture.md`.
-2. **Document before implementing** (non-negotiable): `docs-writer` adds or updates the spec in `docs/architecture.md` (API contract in section 9 if the API changes).
+2. **Document before implementing** (non-negotiable): `docs-writer` adds or updates the spec in `docs/architecture.md` (its "API contract (v1)" section if the API changes).
 3. **Design before coding** for anything with state, concurrency, files, permissions or moderation: a table of state x event x outcome (what the data says, what each person sees, what can be deduced, what is on disk), the order of the locks, and who decides each change of state: one side, at one moment. Have `reviewer` read the table against the spec; code starts when it has no open question, and `docs-writer` puts what it decides into the spec. A one-line fix needs its cause written down instead.
 4. Branch from an up-to-date `main` (see above for dependent items): `feat/<slug>` or `fix/<slug>`. Never a `claude/…` branch name.
 5. Delegate the implementation, with the table, or the cause, in the brief:
@@ -31,7 +31,7 @@ The rules are:
    - Portal, account host, the three apps, admin panel, i18n → `frontend-dev`
    - Docker, Nginx, `deploy/`, workflows → `devops`
    - Backend first when the frontend needs a new endpoint. Independent parts can run in parallel.
-   - Read each diff yourself and commit it, with Conventional Commits as the owner (`git config user.name EasyFeliu`, `git config user.email 216972881+EasyFeliu@users.noreply.github.com`), before `qa` starts.
+   - Read each diff yourself and commit it, with Conventional Commits (no spec section numbers, decision numbers or plan-step ids in the message) as the owner (`git config user.name EasyFeliu`, `git config user.email 216972881+EasyFeliu@users.noreply.github.com`), before `qa` starts.
 6. `qa` adds or updates tests and runs every quality gate of the apps touched, as CI does (see its file); commit its tests the same way.
 7. `reviewer` reviews `git diff main...HEAD`. Send every blocking finding back to the right specialist; before that, find their common cause in the code and say it: if two findings share one, change the design, not the two lines. Then review again until "Aprobado". After a second "Cambios necesarios" about the behaviour, go back to step 3 on the same branch.
 8. Once the review says "Aprobado", and not before, push and open the PR to `main` (`gh pr create -R Neoqlick/Neoqlick`): what, why (link to the roadmap page), how it was tested, and any manual step for the owner (env vars, migrations, DNS, secrets). A commit after the "Aprobado" is reviewed again before merging. **No AI attribution**, in commits or in the PR: no `Co-Authored-By` or `Claude-Session` trailers, no "Generated with" footers, no session links.
