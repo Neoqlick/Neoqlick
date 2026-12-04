@@ -45,6 +45,9 @@ import { cityFilterHref, cityTypeFilter, typeCounts } from '@/lib/cruising-place
 import { alertCounts } from '@/lib/cruising-community';
 import { listCruisingSafetyInBox } from '@/lib/api/cruising-community';
 import { roomHref } from '@/lib/cruising-rooms';
+import { getSatelliteConfig } from '@/lib/api/cruising-map';
+import { boundsOf } from '@/lib/cruising-map';
+import { satelliteBox } from '@/lib/cruising-satellite';
 import { requestWebapp } from '@/lib/webapp-request';
 import { webappAlternates, webappPath, webappUrl } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
@@ -179,6 +182,11 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
   const types = typeCounts(city.items);
   const unrated = spots.filter((spot) => spot.ratingCount === 0);
   const onHost = (await requestWebapp()) === 'cruising';
+  // The map token (null draws no toggle), asked beside the page's other calls, not in the JSX.
+  const satellite =
+    spots.length > 0
+      ? getSatelliteConfig(locale, onHost, satelliteBox(boundsOf(spots)))
+      : Promise.resolve(null);
   const t = await getTranslations({ locale, namespace: 'Cruising.places' });
   const tt = await getTranslations({ locale, namespace: 'Cruising.types' });
   const tm = await getTranslations({ locale, namespace: 'Cruising.spot' });
@@ -292,6 +300,7 @@ export default async function CruisingCityPage({ params, searchParams }: PagePro
             alerts={safety ? Object.fromEntries(safety) : undefined}
             spotBase={cruisingPath(locale, '/spots/', onHost)}
             label={t('mapLabel', { city: city.city })}
+            satellite={await satellite}
           />
         </div>
       ) : null}

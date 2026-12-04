@@ -2,12 +2,15 @@
 
 import { useEffect, useRef } from 'react';
 import type { HealthCenter } from '@/lib/cruising-safety';
+import type { SatelliteConfig } from '@/lib/cruising-satellite';
 import styles from './CruisingSafety.module.css';
 import { createMap, L, MARKER_SIZE } from './leaflet-shared';
+import { useSatelliteSetup } from './useSatelliteSetup';
 
 type LeafletHealthMapProps = {
   centers: HealthCenter[];
   label: string;
+  satellite: SatelliteConfig | null;
 };
 
 /** A marker with a cross, so it reads as a health centre without relying on colour. */
@@ -41,13 +44,14 @@ function popup(center: HealthCenter): HTMLElement {
 }
 
 /** The testing centres' map: every centre, framed to fit them all. */
-export default function LeafletHealthMap({ centers, label }: LeafletHealthMapProps) {
+export default function LeafletHealthMap({ centers, label, satellite }: LeafletHealthMapProps) {
   const container = useRef<HTMLElement>(null);
+  const satelliteRef = useSatelliteSetup(satellite);
 
   useEffect(() => {
     const element = container.current;
     if (!element) return;
-    const map = createMap(element, [40.4, -3.7], 4);
+    const map = createMap(element, [40.4, -3.7], 4, null, satelliteRef.current);
     map.scrollWheelZoom.disable();
     const icon = centerIcon();
     for (const center of centers) {
@@ -64,7 +68,7 @@ export default function LeafletHealthMap({ centers, label }: LeafletHealthMapPro
     return () => {
       map.remove();
     };
-  }, [centers]);
+  }, [centers, satelliteRef]);
 
   return <section ref={container} className={styles.centerMap} aria-label={label} />;
 }

@@ -5,9 +5,11 @@ import { useEffect, useRef } from 'react';
 import type { CruisingSpotSummary } from '@/lib/api/cruising';
 import type { CruisingSpotType } from '@/lib/cruising';
 import { boundsOf } from '@/lib/cruising-map';
+import type { SatelliteConfig } from '@/lib/cruising-satellite';
 import styles from './Cruising.module.css';
 import { createMap } from './leaflet-shared';
 import { createSpotLayer, type SpotLayer } from './spot-layer';
+import { useSatelliteSetup } from './useSatelliteSetup';
 
 type LeafletCityMapProps = {
   spots: CruisingSpotSummary[];
@@ -17,6 +19,7 @@ type LeafletCityMapProps = {
   alerts?: Record<string, number>;
   spotBase: string;
   label: string;
+  satellite: SatelliteConfig | null;
 };
 
 /** A city's small map: its places with the big map's markers and grouping, fitted to them. */
@@ -26,8 +29,10 @@ export default function LeafletCityMap({
   alerts,
   spotBase,
   label,
+  satellite,
 }: LeafletCityMapProps) {
   const t = useTranslations('Cruising.map');
+  const satelliteRef = useSatelliteSetup(satellite);
   const tt = useTranslations('Cruising.types');
   const container = useRef<HTMLElement>(null);
   const layerRef = useRef<SpotLayer | null>(null);
@@ -59,7 +64,7 @@ export default function LeafletCityMap({
     const element = container.current;
     const bounds = boundsOf(spotsRef.current);
     if (!element || !bounds) return;
-    const map = createMap(element, [bounds.south, bounds.west], 12, bounds);
+    const map = createMap(element, [bounds.south, bounds.west], 12, bounds, satelliteRef.current);
     // A page to read: the wheel scrolls the page, not the map.
     map.scrollWheelZoom.disable();
     const layer = createSpotLayer(map, { spotBase, text: () => textRef.current });
@@ -69,7 +74,7 @@ export default function LeafletCityMap({
       layer.destroy();
       map.remove();
     };
-  }, [places, spotBase]);
+  }, [places, spotBase, satelliteRef]);
 
   // The markers: the places and what they carry, redrawn when either changes.
   useEffect(() => {

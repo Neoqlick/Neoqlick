@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import type { CruisingSpotSummary } from '@/lib/api/cruising';
+import type { SatelliteConfig } from '@/lib/cruising-satellite';
 import styles from './Cruising.module.css';
 
 // Loaded in the browser only (Leaflet reads `window`), and only on a city's page.
@@ -17,6 +18,8 @@ export function CityMap(props: {
   alerts?: Record<string, number>;
   spotBase: string;
   label: string;
+  /** The map token and routes for the Map / Satellite toggle; null draws no toggle. */
+  satellite: SatelliteConfig | null;
 }) {
   return <LeafletCityMap {...props} />;
 }
