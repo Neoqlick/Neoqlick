@@ -477,8 +477,18 @@ later; an older engine ignores the option), and nothing depends on it alone. CI 
 and a container on the network gets `NOAUTH` without the password. Redis holds room and node state only (nothing
 personal), and the volume exists so a restart keeps what LiveKit last wrote. `livekit` itself is on two small
 networks, `sfu` (Redis) and `live` (the API: webhook and the API's calls), so it cannot reach `db`, `umami-db` or
-`web`; its memory is limited to 2 GB (about 100 MB base plus at most 8 MB for each of about 160 participants, with
+`web`. Its subnets are pinned (`live` 10.88.27.0/24, `sfu` 10.88.28.0/24, outside Docker's default pools so no other project can take them) and `rtc.ips.includes` in the LiveKit template lists the `live` one alone: with both addresses LiveKit answered some clients from the `sfu` address, which the published port's translation never maps back, and their connection timed out. Its memory is limited to 2 GB (about 100 MB base plus at most 8 MB for each of about 160 participants, with
 40 percent headroom: an estimate, idle it uses about 20 MB; check it against the admin health numbers).
+
+**First deploy of the pinned subnets.** The networks `neoqlick-prod_live` and `neoqlick-prod_sfu` existed
+with automatic subnets (172.27.0.0/16 and 172.28.0.0/16). Compose v2.24 or later (the server has v5.6.0)
+sees the changed network configuration through the `com.docker.compose.config-hash` label and recreates
+both networks by itself on `up -d`: `api`, `livekit` and `livekit-redis` restart for a moment and the Lives
+in progress end. If a network has no such label, Compose refuses to touch it: run once, in
+`/srv/neoqlick`, `docker compose -f docker-compose.prod.yml stop api livekit livekit-redis`, then
+`docker network rm neoqlick-prod_live neoqlick-prod_sfu`, then `up -d` (or the Deploy workflow). After the
+deploy, check that LiveKit's address on `neoqlick-prod_live` is inside 10.88.27.0/24:
+`docker inspect -f '{{(index .NetworkSettings.Networks "neoqlick-prod_live").IPAddress}}' $(docker compose -f docker-compose.prod.yml ps -q livekit)`.
 
 **The Nginx site and its certificate** are done by ONE root-owned script, `deploy/rtc-site.sh`, installed
 as `/usr/local/sbin/neoqlick-rtc-site` like the other two (a root-owned copy, never run from

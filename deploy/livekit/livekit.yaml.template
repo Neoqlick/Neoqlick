@@ -21,6 +21,13 @@ rtc:
   # The address clients are told to connect to: the shared VPS address, nothing discovered.
   use_external_ip: false
   node_ip: @SITES_SERVER_IP@
+  # Listen, advertise and answer on the `live` network's address alone (the subnet pinned in
+  # docker-compose.prod.yml). The container also sits on `sfu`; with both addresses LiveKit
+  # sometimes answered from the `sfu` one, which the published port's translation never maps back,
+  # and the client's connection timed out.
+  ips:
+    includes:
+      - 10.88.27.0/24
   # Our coturn, for viewers on networks without UDP: LiveKit hands these out with credentials it signs
   # from the secret in the file (a Compose secret, mode 0400; LiveKit refuses a file readable by others).
   turn_servers:
