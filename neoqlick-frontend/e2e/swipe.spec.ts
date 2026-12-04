@@ -52,7 +52,7 @@ async function upload(
   if (consent) {
     await box.getByLabel(consent).check();
   } else {
-    // No tick at a profile photo: the line under the button points to the terms (6.2.3).
+    // No tick at a profile photo: the line under the button points to the terms.
     await expect(box.getByRole('checkbox')).toHaveCount(0);
     await expect(box.getByText(/Al subir confirmas la declaración de/)).toBeVisible();
   }

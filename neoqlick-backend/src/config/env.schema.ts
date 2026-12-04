@@ -138,7 +138,7 @@ export const envSchema = z
     DISK_LOW_GB: z.coerce.number().min(0).default(30),
     DISK_MIN_GB: z.coerce.number().min(0).default(15),
     /**
-     * The most the private archive and the Destacados of Flashes may keep, in GB (6.2.1.20): the sum
+     * The most the private archive and the Destacados of Flashes may keep, in GB: the sum
      * of the kept Flash files and the covers. A capacity limit, not a switch: over it new Flashes are
      * not archived and adding to a Destacado answers 507; nothing already kept is deleted.
      */
@@ -161,7 +161,7 @@ export const envSchema = z
      */
     LIVE_RELAY_VIEWER_BUDGET: z.coerce.number().int().min(1).default(40),
     /**
-     * The SFU (LiveKit, 6.2.1.17): where the API reaches it (`http://livekit:7880`), where browsers
+     * The SFU (LiveKit): where the API reaches it (`http://livekit:7880`), where browsers
      * reach it (`wss://rtc.neoqlick.com`) and the key pair that signs tokens and verifies webhooks.
      * All four are required in production; elsewhere unset means a Live that asks for the SFU answers
      * 503 LIVE_UNAVAILABLE. They configure where the SFU is, not whether it is used.
@@ -176,7 +176,7 @@ export const envSchema = z
      */
     LIVE_MAX_VIEWERS_TOTAL: z.coerce.number().int().min(1).default(150),
     /**
-     * Satellite view (architecture 6.3, decision 61): the ArcGIS Location Platform API key (basemaps
+     * Satellite view: the ArcGIS Location Platform API key (basemaps
      * only) the API uses to fetch Esri World Imagery tiles. Held only by the API. Unset: no
      * satellite tile is served and the token route says `satellite: false`.
      */

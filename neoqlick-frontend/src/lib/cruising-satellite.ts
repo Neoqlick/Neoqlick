@@ -1,5 +1,5 @@
 /**
- * The Map / Satellite view of Cruising's maps (architecture 6.3, decision 61), the parts that need
+ * The Map / Satellite view of Cruising's maps, the parts that need
  * neither Leaflet nor the server: what the browser remembers, the attribution, how a tile's
  * address is checked and what a tile response may carry. The key lives only in the API.
  */

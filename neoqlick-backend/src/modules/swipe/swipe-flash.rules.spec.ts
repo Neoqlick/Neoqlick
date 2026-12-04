@@ -28,7 +28,7 @@ describe('the publish fields', () => {
           Object.fromEntries(Object.entries(ok).filter(([k]) => k !== key)),
         ).success,
     );
-    // Decision 54: the two ticks are optional; the two choices are not.
+    // The two ticks are optional; the two choices are not.
     expect(without).toEqual([true, true, false, false]);
     const choices = { viewMode: 'ONCE', audience: 'MATCHES' };
     expect(publishFlashSchema.safeParse(choices).success).toBe(true);

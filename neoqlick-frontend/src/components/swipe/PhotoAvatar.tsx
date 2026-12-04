@@ -19,7 +19,7 @@ type PhotoAvatarProps = {
 };
 
 /**
- * The one avatar of Flash (6.2.1.18 rule 1): the tray's circles, the viewer's header and card, and
+ * The one avatar of Flash: the tray's circles, the viewer's header and card, and
  * the activity sheet's rows all draw a person with it. It shows the person's profile photo through
  * the website's checked route `/swipe/img/[id]` (which answers 404 for a photo the viewer may not
  * see, and then the initial shows instead), respects `blurPhotos`, and is decorative: the person's

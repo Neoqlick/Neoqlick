@@ -203,7 +203,7 @@ describe('Swipe (e2e)', () => {
     expect(ok.body.profile).toMatchObject({ nickname: nick('Carla'), birthYear: 1990 });
   });
 
-  it('needs no consent tick on a photo (decision 54) but still on the verification photo', async () => {
+  it('needs no consent tick on a photo but still on the verification photo', async () => {
     const dora = await person('Dora');
     await uploader(dora, 'WOMAN', 30);
     const send = async (path: string, seed: number, fields: Record<string, string>) => {

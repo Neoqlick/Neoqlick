@@ -87,7 +87,7 @@ async function lockFlash(tx: Db, flashId: string): Promise<SwipeFlash | null> {
 
 /**
  * Locks all of an owner's Flashes in ascending id order and optionally all of their
- * photos in ascending id order BEFORE any step 5 write, strictly obeying.
+ * photos in ascending id order BEFORE any write, strictly obeying.
  */
 async function lockOwnerGroup(
   tx: Db,
@@ -224,7 +224,7 @@ async function hideLockedCopies(
       data: { status: 'HIDDEN', hiddenCause: cause },
     });
   }
-  // The same picture in the author's archive (6.2.1.20) is hidden too: it stays ended.
+  // The same picture in the author's archive is hidden too: it stays ended.
   // Kept means archived or in a Destacado: with the archive off a Destacado alone keeps a file.
   const archivedIds = otherFlashes
     .filter(
@@ -424,7 +424,7 @@ export class SwipeFlashModRepository {
     },
     now: Date,
     /**
-     * `ended`: the report is about an ended Flash that its author keeps (archive or Destacado, 6.2.1.20),
+     * `ended`: the report is about an ended Flash that its author keeps (archive or Destacado),
      * seen through a Destacado: it needs no served view (nothing is listed) and the file is `EXPIRED`.
      */
     ended = false,
@@ -485,7 +485,7 @@ export class SwipeFlashModRepository {
         }
       }
       // A report that does not hide an ended Flash its author keeps leaves it EXPIRED, in the archive
-      // and the Destacados, and the report waits in the team's queue (6.2.1.20, owner's decision):
+      // and the Destacados, and the report waits in the team's queue:
       // one false report must not wipe somebody's Destacados. Its file is not deleted meanwhile
       // (`kept` in `fileMayGo`).
 
@@ -872,7 +872,7 @@ export class SwipeFlashModRepository {
           select: { id: true, reason: true, createdAt: true },
           orderBy: { createdAt: 'asc' },
         },
-        // "In a Destacado" (6.2.1.20 item 10): the team sees the name of each one the Flash is in.
+        // "In a Destacado": the team sees the name of each one the Flash is in.
         highlightItems: {
           select: { highlight: { select: { id: true, title: true, hiddenByTeam: true } } },
         },
@@ -1215,7 +1215,7 @@ export class SwipeFlashModRepository {
       where: {
         status: 'HELD',
         preserve: false,
-        // A Flash its author keeps (archive or Destacado, 6.2.1.20) waits for a decision: its file
+        // A Flash its author keeps (archive or Destacado) waits for a decision: its file
         // is not released by the clock.
         archivedAt: null,
         highlightItems: { none: {} },

@@ -143,7 +143,7 @@ export function canAutoRestoreFlash(
     status: SwipeFlashStatus;
     hiddenCause: SwipeFlashHiddenCause | null;
     expiresAt: Date;
-    /** Set on a Flash that had already ended when it was hidden (an archived one, 6.2.1.20). */
+    /** Set on a Flash that had already ended when it was hidden (an archived one). */
     endedAt?: Date | null;
   },
   remainingHidingCase: boolean,
@@ -160,7 +160,7 @@ export function canAutoRestoreFlash(
 
 /**
  * The status a hidden Flash comes back to: `LIVE`, or `EXPIRED` (with its archive date) when it had
- * already ended by time when it was hidden (6.2.1.20): a restore never makes an ended Flash live.
+ * already ended by time when it was hidden: a restore never makes an ended Flash live.
  */
 export function restoredStatus(flash: { endedAt: Date | null }): 'LIVE' | 'EXPIRED' {
   return flash.endedAt ? 'EXPIRED' : 'LIVE';

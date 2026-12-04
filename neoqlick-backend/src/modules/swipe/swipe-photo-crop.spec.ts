@@ -98,7 +98,7 @@ describe('snapCrop', () => {
 
 const parse = (crop?: string) =>
   photoUploadFieldsSchema.safeParse({ consent: 'true', ...(crop === undefined ? {} : { crop }) });
-describe('the photo fields (decision 54)', () => {
+describe('the photo fields', () => {
   it('need no consent: none, any value, and an unknown field are all accepted', () => {
     expect(photoUploadFieldsSchema.safeParse({}).success).toBe(true);
     expect(photoUploadFieldsSchema.safeParse({ consent: 'false' }).success).toBe(true);

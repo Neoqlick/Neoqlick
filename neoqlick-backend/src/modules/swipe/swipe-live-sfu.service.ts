@@ -78,8 +78,8 @@ export function toSfuEvent(event: WebhookEvent): SfuEvent {
 }
 
 /**
- * Swipe Live on the SFU: rooms, tokens, the webhook, kicks and the reconcile (architecture
- * 6.2.1.17; the case table is in `swipe-live-sfu.rules.ts`). It never ends a Live itself: it asks
+ * Swipe Live on the SFU: rooms, tokens, the webhook, kicks and the reconcile (the case
+ * table is in `swipe-live-sfu.rules.ts`). It never ends a Live itself: it asks
  * the owner of the Live's lifecycle (`SwipeLiveService`) through the registered `ender`.
  */
 @Injectable()

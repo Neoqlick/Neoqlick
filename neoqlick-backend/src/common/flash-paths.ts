@@ -25,7 +25,7 @@ export function reduceFlashUrl(url: string): string {
   );
   if (!match) return url;
   const segments = (match[2] ?? '').split('/').filter(Boolean);
-  // The archive and the Destacados (6.2.1.20): every id, whatever follows it, is one `[redacted]`.
+  // The archive and the Destacados: every id, whatever follows it, is one `[redacted]`.
   const family = match[1]?.toLowerCase();
   if (family === 'archive' || family === 'highlights') {
     const [first] = segments;

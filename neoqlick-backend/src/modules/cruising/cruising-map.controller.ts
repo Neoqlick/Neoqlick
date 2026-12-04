@@ -27,7 +27,7 @@ import { parseTile } from './map-tiles.rules.js';
 import { SatelliteLimitFilter } from './satellite-limit.filter.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Per visitor's address (architecture 6.3). */
+/** Per visitor's address. */
 export const SATELLITE_TILES_PER_MINUTE = 600;
 export const SATELLITE_TILES_PER_DAY = 1_500;
 export const MAP_TOKENS_PER_HOUR = 6;
@@ -39,7 +39,7 @@ export interface MapTokenView {
   expiresAt: string | null;
 }
 
-/** The satellite view's two public routes (architecture 6.3, decision 61). */
+/** The satellite view's two public routes. */
 @ApiTags('cruising')
 @Public()
 @Controller('cruising/map')

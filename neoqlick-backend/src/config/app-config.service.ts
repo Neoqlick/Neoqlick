@@ -55,7 +55,7 @@ export class AppConfigService {
     return { url, publicUrl: publicUrl.replace(/\/+$/, ''), apiKey, apiSecret };
   }
 
-  /** The Esri key and the two tile caps (6.3), or null when no key is set. */
+  /** The Esri key and the two tile caps, or null when no key is set. */
   get esri(): { apiKey: string; dailyCap: number; monthlyCap: number } | null {
     const apiKey = this.get('ESRI_API_KEY');
     if (!apiKey) return null;
@@ -198,7 +198,7 @@ export class AppConfigService {
     return this.get('SWIPE_UPLOADS_DIR');
   }
 
-  /** The country database of the video chat (architecture 6.1). */
+  /** The country database of the video chat. */
   get geoipDbPath(): string {
     return this.get('GEOIP_DB_PATH');
   }

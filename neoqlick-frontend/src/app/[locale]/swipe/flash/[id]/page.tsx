@@ -50,7 +50,7 @@ function trayPeople(tray: FlashTrayData): SeqPerson[] {
 }
 
 /**
- * Dedicated Flash viewer page (6.2.1.18 rule 25). `id` is where viewing starts: a person's Flash
+ * Dedicated Flash viewer page. `id` is where viewing starts: a person's Flash
  * found in the tray (their sequence and the people after them come from the tray), one's own
  * (their own live Flashes) or, outside the tray, the closed view's one-Flash sequence.
  * Never renders an ad zone, never prefetched, loaded fresh via plain `<a>`.

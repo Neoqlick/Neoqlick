@@ -13,7 +13,7 @@ import {
 import { bootFlash, type FlashHarness, type Person } from './flash-harness.js';
 
 /**
- * A Flash is cropped to exactly 9:16 at upload, like a story's frame (decision 52), and keeps ONE
+ * A Flash is cropped to exactly 9:16 at upload, like a story's frame, and keeps ONE
  * fingerprint: the whole uploaded image's, taken before the crop.
  */
 

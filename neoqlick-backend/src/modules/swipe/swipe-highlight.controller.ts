@@ -41,7 +41,7 @@ const webp = (bytes: Buffer) =>
   new StreamableFile(bytes, { type: 'image/webp', length: bytes.length });
 
 /**
- * The archive and the Destacados of Flashes (architecture 6.2.1.20). Every answer carries
+ * The archive and the Destacados of Flashes. Every answer carries
  * `no-store, private` and no referrer (`flashPrivateHeaders` reads the paths), and no id of these
  * routes reaches a log. The author's own reads work while suspended and on old terms, as My Flashes does.
  */

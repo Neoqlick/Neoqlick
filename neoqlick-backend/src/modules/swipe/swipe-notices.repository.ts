@@ -180,7 +180,7 @@ export class SwipeNoticesRepository {
         if (flash && flash.ownerId === existing.userId) {
           await tx.$queryRaw`SELECT id FROM swipe_flashes WHERE id = ${flash.id}::uuid FOR UPDATE`;
           const fresh = await tx.swipeFlash.findUnique({ where: { id: flash.id } });
-          // A Flash hidden after it had ended (an archived one, 6.2.1.20) comes back as ended, with its
+          // A Flash hidden after it had ended (an archived one) comes back as ended, with its
           // archive date: the same exception as the team's restore, never LIVE.
           const endedHidden = fresh?.status === 'HIDDEN' && fresh.endedAt !== null;
           if (

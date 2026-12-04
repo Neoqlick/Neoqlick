@@ -13,8 +13,8 @@ function texts(node: unknown, path = ''): Array<[string, string]> {
   return [];
 }
 
-// Design references (owner decisions O1-O12, build steps like A13 or W2, numbered decisions and
-// architecture sections) belong to the docs, never to what people read on screen.
+// Internal design references (numbered owner decisions, build steps, case-table rows, numbered
+// sections of the docs) never belong to what people read on screen.
 const INTERNAL =
   /\b(?:O\d{1,2}|[ABWFZ]\d{1,2}[ab]?)\b|\bdecisi[oó]n \d+|\bsection \d+\.\d|\bsecci[oó]n \d+\.\d/i;
 

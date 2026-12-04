@@ -192,7 +192,7 @@ put LIVEKIT_API_KEY "NQ$(openssl rand -hex 8)"
 put LIVEKIT_API_SECRET "$(secret)"
 put LIVEKIT_REDIS_PASSWORD "$(openssl rand -hex 24)"
 put LIVE_MAX_VIEWERS_TOTAL 150
-# Signs the satellite view's map tokens (6.3); a secret of its own. ESRI_API_KEY is the owner's, set by hand.
+# Signs the satellite view's map tokens; a secret of its own. ESRI_API_KEY is the owner's, set by hand.
 put PLACE_TOKEN_SECRET "$(secret)"
 put UMAMI_DB_PASSWORD "$(openssl rand -hex 24)"
 put UMAMI_APP_SECRET "$(secret)"
