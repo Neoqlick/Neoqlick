@@ -8,7 +8,14 @@ import { PhotoUpload } from './PhotoUpload';
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
-vi.mock('./compress', () => ({ compressPhoto: async (file: File) => file }));
+const size = vi.hoisted(() => ({
+  shown: { width: 1600, height: 1200 },
+  sent: { width: 1600, height: 1200 },
+}));
+vi.mock('./compress', () => ({
+  compressPhoto: async (file: File) => file,
+  readPhotoSize: async () => size,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -16,6 +23,21 @@ describe('PhotoUpload', () => {
   let container: HTMLDivElement;
   let root: Root;
   const action = vi.fn<(form: FormData) => Promise<UploadResult>>();
+
+  async function mount(crop: boolean) {
+    await act(async () => {
+      root.render(
+        <PhotoUpload
+          action={action}
+          label="Photo"
+          consentLabel="I agree"
+          submitLabel="Upload"
+          sentLabel="It is live"
+          crop={crop}
+        />,
+      );
+    });
+  }
 
   beforeEach(async () => {
     vi.stubGlobal('URL', { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} });
@@ -72,5 +94,95 @@ describe('PhotoUpload', () => {
     expect(container.querySelector('output')?.textContent).toBe('No');
     expect(container.querySelector('img')).not.toBeNull();
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  describe('with a crop', () => {
+    async function pickAndConsent() {
+      const picker = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(picker, 'files', {
+        configurable: true,
+        value: [new File(['x'], 'x.webp', { type: 'image/webp' })],
+      });
+      await act(async () => {
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await act(async () =>
+        container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(),
+      );
+    }
+    const sendButton = () => [...container.querySelectorAll('button')].at(-1)!;
+    const window = () => container.querySelector<HTMLElement>('[data-testid="crop-window"]')!;
+
+    it('shows a named 3:4 window with instructions and a labelled zoom slider', async () => {
+      await mount(true);
+      expect(container.querySelector('[data-testid="crop-window"]')).toBeNull();
+      await pickAndConsent();
+      expect(window().getAttribute('aria-label')).toBe('cropArea');
+      expect(window().getAttribute('tabindex')).toBe('0');
+      const help = container.querySelector(
+        '#' + CSS.escape(window().getAttribute('aria-describedby')!),
+      );
+      expect(help?.textContent).toBe('cropHelp');
+      const slider = container.querySelector<HTMLInputElement>('input[type="range"]')!;
+      expect(container.querySelector(`label[for="${slider.id}"]`)?.textContent).toContain(
+        'cropZoom',
+      );
+    });
+
+    it('sends the consent and the centred crop of the photo as it is shown', async () => {
+      action.mockResolvedValue({ ok: true });
+      await mount(true);
+      await pickAndConsent();
+      await act(async () => sendButton().click());
+      const form = action.mock.calls[0]![0];
+      expect(form.get('consent')).toBe('on');
+      const crop = JSON.parse(String(form.get('crop')));
+      // 1600x1200: the 3:4 window is 900x1200, centred.
+      expect(crop.w).toBeCloseTo(0.5625, 5);
+      expect(crop.h).toBe(1);
+      expect(crop.x).toBeCloseTo(0.21875, 5);
+      expect(crop.y).toBe(0);
+    });
+
+    it('sends where the arrow keys moved the photo to, and the zoom keys', async () => {
+      action.mockResolvedValue({ ok: true });
+      await mount(true);
+      await pickAndConsent();
+      await act(async () => {
+        window().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        window().dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }));
+      });
+      await act(async () => sendButton().click());
+      const crop = JSON.parse(String(action.mock.calls[0]![0].get('crop')));
+      expect(crop.w).toBeCloseTo(0.5625 / 1.25, 5);
+      expect(crop.h).toBeCloseTo(1 / 1.25, 5);
+      // Zoomed to 1.25 the window can move: it is right of where it would be if only centred.
+      expect(crop.x + crop.w / 2).toBeGreaterThan(0.5);
+    });
+
+    it('does not send a photo smaller than the API takes, and says why', async () => {
+      Object.assign(size, {
+        shown: { width: 400, height: 300 },
+        sent: { width: 400, height: 300 },
+      });
+      try {
+        await mount(true);
+        await pickAndConsent();
+        expect(container.textContent).toContain('cropTooSmall');
+        expect(sendButton().disabled).toBe(true);
+      } finally {
+        Object.assign(size, {
+          shown: { width: 1600, height: 1200 },
+          sent: { width: 1600, height: 1200 },
+        });
+      }
+    });
+
+    it('sends no crop for a photo that is not a profile photo (the verification)', async () => {
+      action.mockResolvedValue({ ok: true });
+      await mount(false);
+      await upload();
+      expect(action.mock.calls[0]![0].has('crop')).toBe(false);
+    });
   });
 });

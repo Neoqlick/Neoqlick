@@ -1805,6 +1805,13 @@
     },
     "upload": {
       "preview": "Preview",
+      "cropTitle": "Choose what shows",
+      "cropArea": "Photo frame, 3 by 4",
+      "cropHelp": "Move and zoom the photo to choose what shows. Drag it or use the arrow keys to move it; pinch, scroll, use the slider or press plus and minus to zoom.",
+      "cropZoom": "Zoom",
+      "cropZoomIn": "Zoom in",
+      "cropZoomOut": "Zoom out",
+      "cropTooSmall": "This photo is too small. Choose one at least 300 by 400 pixels.",
       "sending": "Sending…",
       "sentToTeam": "Sent. The team will look at it soon.",
       "noFile": "Choose a photo.",

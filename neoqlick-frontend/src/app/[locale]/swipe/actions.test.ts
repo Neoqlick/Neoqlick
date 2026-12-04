@@ -7,7 +7,11 @@ import { blockPersonAction, onboardAction, uploadPhotoAction, voteAction } from 
 const api = vi.hoisted(() => ({
   answer: (async () => ({})) as () => Promise<unknown>,
   voteSwipe: async () => api.answer(),
-  uploadSwipePhoto: async () => api.answer(),
+  uploadSwipePhoto: async (_file: File, _album?: boolean, crop?: string) => {
+    api.crops.push(crop);
+    return api.answer();
+  },
+  crops: [] as (string | undefined)[],
   blockSwipePerson: async (body: unknown) => {
     api.blocked.push(body);
     return api.answer();
@@ -58,6 +62,31 @@ describe('voting on the person whose photo is on screen', () => {
   ])('answers an API status %i as %j (404 gone, 429 no love left)', async (status, expected) => {
     fail(status);
     expect(await voteAction(PHOTO, true, true)).toEqual(expected);
+  });
+});
+
+describe('uploading with a crop', () => {
+  const send = (crop?: string) => {
+    const data = new FormData();
+    data.set('file', new File(['x'], 'a.webp', { type: 'image/webp' }));
+    data.set('consent', 'on');
+    if (crop !== undefined) data.set('crop', crop);
+    api.crops.length = 0;
+    api.answer = async () => ({});
+    return uploadPhotoAction('en', data);
+  };
+
+  it('passes the crop to the API unchanged', async () => {
+    const crop = '{"x":0.1,"y":0,"w":0.5625,"h":1}';
+    expect(await send(crop)).toEqual({ ok: true });
+    expect(api.crops).toEqual([crop]);
+  });
+
+  it('sends none when there is none, or when it is not a short text', async () => {
+    for (const crop of [undefined, '', 'x'.repeat(201)]) {
+      await send(crop);
+      expect(api.crops).toEqual([undefined]);
+    }
   });
 });
 

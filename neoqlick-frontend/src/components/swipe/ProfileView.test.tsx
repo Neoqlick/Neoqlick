@@ -106,13 +106,13 @@ describe('ProfileView: what a profile shows, and nothing it asks for', () => {
     expect(container.querySelector('article')?.getAttribute('aria-labelledby')).toBe('name');
   });
 
-  it('gives each photo a frame of its own proportion, so no photo has bars or is cropped', async () => {
+  it('gives every photo a 3:4 frame, also a 4:3 one (it is cropped from the centre)', async () => {
     await render(profile());
     const frame = container.querySelector<HTMLElement>('article > div')!;
-    expect(frame.style.aspectRatio).toBe('600 / 800');
+    expect(frame.style.aspectRatio).toBe('3 / 4');
     await click(container.querySelector('button[aria-label="Swipe.deck.photoNext"]'));
     expect(shown()).toBe('p2');
-    expect(frame.style.aspectRatio).toBe('800 / 600');
+    expect(frame.style.aspectRatio).toBe('3 / 4');
   });
 
   it('goes to the next and the previous photo, round, with a counter and the next one loaded ahead', async () => {

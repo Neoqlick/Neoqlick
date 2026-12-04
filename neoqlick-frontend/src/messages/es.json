@@ -1805,6 +1805,13 @@
     },
     "upload": {
       "preview": "Vista previa",
+      "cropTitle": "Elige qué se ve",
+      "cropArea": "Marco de la foto, 3 por 4",
+      "cropHelp": "Mueve y amplía la foto para elegir qué se ve. Arrástrala o usa las flechas para moverla; pellizca, usa la rueda, el control deslizante o las teclas más y menos para ampliar.",
+      "cropZoom": "Ampliación",
+      "cropZoomIn": "Ampliar",
+      "cropZoomOut": "Reducir",
+      "cropTooSmall": "Esta foto es demasiado pequeña. Elige una de al menos 300 por 400 píxeles.",
       "sending": "Enviando…",
       "sentToTeam": "Enviada. El equipo la mirará pronto.",
       "noFile": "Elige una foto.",

@@ -119,11 +119,9 @@ export function SwipeDeck({
   const photos = card ? cardPhotos(card) : [];
   const photoIndex = card && shown.card === card.id ? Math.min(shown.index, photos.length - 1) : 0;
   const photo = photos[photoIndex];
-  // The card is as wide as its photo's frame (lib/photo-frame): a tall photo narrows the whole card,
+  // The card is as wide as its 3:4 photo frame (lib/photo-frame): under the height cap it narrows,
   // so nothing of the card shows beside the photo.
-  const frame = card
-    ? photoFrame(photo?.width ?? card.width, photo?.height ?? card.height, '70dvh')
-    : undefined;
+  const frame = card ? photoFrame(3, 4, '70dvh') : undefined;
   // Only the next photo is loaded ahead.
   const preload = photos.length > 1 ? photos[(photoIndex + 1) % photos.length] : undefined;
 
@@ -446,7 +444,7 @@ export function SwipeDeck({
           }}
           onContextMenu={(event) => event.preventDefault()}
         >
-          {/* The frame takes the shown photo's own shape: no bars, nothing cropped (lib/photo-frame). */}
+          {/* A 3:4 frame (lib/photo-frame): the photo covers it, no bars. */}
           <div
             className={styles.photoFrame}
             style={{ aspectRatio: frame?.aspectRatio }}
