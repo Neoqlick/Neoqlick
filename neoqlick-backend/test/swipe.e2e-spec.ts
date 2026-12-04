@@ -24,9 +24,9 @@ type Person = { id: string; auth: { Authorization: string } };
 
 /** A JPEG with a pattern of its own (`seed`), so each one hashes differently. */
 async function jpeg(seed: number): Promise<Buffer> {
-  // 300x400 is the smallest photo a profile accepts (3:4); the pattern is a 64x48 one, enlarged.
-  const width = 300;
-  const height = 400;
+  // Not 3:4 on purpose, so every upload is really cropped (the centred 375x500); a 64x48 pattern, enlarged.
+  const width = 600;
+  const height = 500;
   const pixels = Buffer.alloc(width * height * 3);
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {

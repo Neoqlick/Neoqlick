@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { hashDistance, processPhoto, snapCrop, type ProcessedPhoto } from './swipe-image.js';
+import { dHash, hashDistance, processPhoto, snapCrop, type ProcessedPhoto } from './swipe-image.js';
 import { photoUploadFieldsSchema } from './swipe.schemas.js';
 
 async function usable(...args: Parameters<typeof processPhoto>): Promise<ProcessedPhoto> {
@@ -195,20 +195,66 @@ describe('processPhoto', () => {
     expect([photo!.width, photo!.height]).toEqual([1200, 1600]);
   });
 
+  it.each([
+    // Orientation 6 turns the stored left (red) to the top, 8 turns it to the bottom.
+    [6, 'top', 'red'],
+    [6, 'bottom', 'blue'],
+    [8, 'top', 'blue'],
+    [8, 'bottom', 'red'],
+  ] as const)(
+    'cuts an off-centre crop of the rotated picture (orientation %i, %s)',
+    async (orientation, part, colour) => {
+      // Stored 1600x1200: red left half, blue right half; shown 1200x1600 after the rotation.
+      const pixels = Buffer.alloc(1600 * 1200 * 3);
+      for (let i = 0; i < 1600 * 1200; i += 1) {
+        const red = i % 1600 < 800;
+        pixels[i * 3] = red ? 230 : 20;
+        pixels[i * 3 + 2] = red ? 20 : 230;
+      }
+      const source = await sharp(pixels, { raw: { width: 1600, height: 1200, channels: 3 } })
+        .jpeg({ quality: 95 })
+        .withMetadata({ orientation })
+        .toBuffer();
+      const crop =
+        part === 'top' ? { x: 0.1, y: 0, w: 0.8, h: 0.4 } : { x: 0.1, y: 0.6, w: 0.8, h: 0.4 };
+      const photo = await usable(source, crop);
+      // 960x640 px -> k = 160: 480x640, 3:4.
+      expect([photo.width, photo.height]).toEqual([480, 640]);
+      const { data, info } = await sharp(photo.data)
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      for (const [fx, fy] of [
+        [0.5, 0.5],
+        [0.1, 0.1],
+        [0.9, 0.9],
+      ] as const) {
+        const at = (Math.floor(info.height * fy) * info.width + Math.floor(info.width * fx)) * 3;
+        const [r, , b] = [data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0];
+        expect(colour === 'red' ? r > b + 100 : b > r + 100).toBe(true);
+      }
+    },
+  );
+
   it('refuses a crop under 300x400, junk, and what is not an image', async () => {
     expect(await processPhoto(await picture(1600, 1200), { x: 0, y: 0, w: 0.1, h: 0.1 })).toBe(
       'too-small',
     );
-    expect(await processPhoto(await picture(250, 300))).toBe('too-small');
+    expect(await processPhoto(await picture(250, 300))).toBeUndefined();
+    expect(await processPhoto(await picture(250, 300), { x: 0, y: 0, w: 1, h: 1 })).toBe(
+      'too-small',
+    );
     expect(await processPhoto(Buffer.from('<svg/>'))).toBeUndefined();
   });
 
-  it('hashes the whole image apart from the crop', async () => {
+  it('fingerprints the whole uploaded image, whatever the crop', async () => {
     const source = await textured(1200, 1600);
     const whole = await usable(source);
     const part = await usable(source, { x: 0, y: 0, w: 0.5, h: 0.5 });
-    expect(whole!.fullHash).toBe(part!.fullHash);
-    expect(hashDistance(whole!.hash, whole!.fullHash)).toBeLessThanOrEqual(6);
-    expect(hashDistance(part!.hash, part!.fullHash)).toBeGreaterThan(6);
+    const other = await usable(source, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 });
+    expect(part.hash).toBe(whole.hash);
+    expect(other.hash).toBe(whole.hash);
+    // The crop's own picture looks nothing like it: hashing the crop would have lost the image.
+    expect(hashDistance(await dHash(part.data), whole.hash)).toBeGreaterThan(6);
   });
 });

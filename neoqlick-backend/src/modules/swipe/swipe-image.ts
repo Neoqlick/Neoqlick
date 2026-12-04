@@ -96,15 +96,17 @@ export function snapCrop(
   };
 }
 
-export interface ProcessedPhoto extends ProcessedImage {
-  /** dHash of the whole rotated image, before the crop: refused images are checked against it too. */
-  fullHash: string;
-}
+/**
+ * A processed profile photo. Its `hash` is the fingerprint of the WHOLE uploaded image (rotated,
+ * before the crop), the one fingerprint that is stored: whatever framing of an image is uploaded,
+ * it is the same image to the refused-image rule, the blocks, the copies and the Flash checks.
+ */
+export type ProcessedPhoto = ProcessedImage;
 
 /**
  * A profile photo: orientation applied, cropped to exactly 3:4 (see `snapCrop`), at most
  * 1200x1600 and never enlarged, WebP without metadata. Returns undefined for anything that isn't a
- * decodable PNG, JPEG or WebP image, and 'too-small' when the crop is under 300x400 px.
+ * decodable PNG, JPEG or WebP image, and 'too-small' when the crop sent with it is under 300x400 px.
  */
 export async function processPhoto(
   input: Buffer,
@@ -119,9 +121,16 @@ export async function processPhoto(
     const sideways = (meta.orientation ?? 1) >= 5;
     const imageWidth = (sideways ? meta.height : meta.width) ?? 0;
     const imageHeight = (sideways ? meta.width : meta.height) ?? 0;
+    if (imageWidth < 1 || imageHeight < 1) return undefined;
     const rect = snapCrop(imageWidth, imageHeight, crop);
-    if (!rect) return 'too-small';
-    const fullHash = await hashPixels(source().rotate());
+    // A crop the website sent is too small to use; an image that is small on its own (an old
+    // website sends none) is just not a usable photo.
+    if (!rect) return crop ? 'too-small' : undefined;
+    // The fingerprint of the whole image, taken exactly as `processImage` and a Flash take it (of
+    // the re-encoded whole image), so a photo, a Flash and an old photo of the same image match.
+    const whole = await processImage(input);
+    if (!whole) return undefined;
+    const hash = whole.hash;
     let pipeline = source().rotate().extract(rect);
     if (rect.width > PHOTO_MAX_WIDTH) {
       pipeline = pipeline.resize(PHOTO_MAX_WIDTH, PHOTO_MAX_HEIGHT, { fit: 'fill' });
@@ -129,7 +138,7 @@ export async function processPhoto(
     const { data, info } = await pipeline
       .webp({ quality: 82 })
       .toBuffer({ resolveWithObject: true });
-    return { data, width: info.width, height: info.height, hash: await dHash(data), fullHash };
+    return { data, width: info.width, height: info.height, hash };
   } catch {
     return undefined;
   }

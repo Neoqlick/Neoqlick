@@ -12,6 +12,7 @@ import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
 import {
+  dHash,
   hashDistance,
   processPhoto,
   type ProcessedPhoto,
@@ -170,24 +171,17 @@ describe('Swipe photo crop (e2e)', () => {
     const crop = { x: 0, y: 0, w: 0.4, h: 0.6 };
     const whole = await usable(image);
     const part = await usable(image, crop);
-    // The crop alone is far from the blocked hash: only the whole image's hash can refuse it.
-    expect(hashDistance(whole!.fullHash, part!.hash)).toBeGreaterThan(6);
-    blockedHashes.push(whole!.fullHash, part!.hash);
-    await prisma.swipeBlockedHash.create({
-      data: { hash: whole!.fullHash, reason: 'SPAM' },
-    });
+    // The crop's own picture is far from the image's fingerprint: hashing it would let it through.
+    expect(hashDistance(await dHash(part.data), whole.hash)).toBeGreaterThan(6);
+    blockedHashes.push(whole.hash);
+    await prisma.swipeBlockedHash.create({ data: { hash: whole.hash, reason: 'SPAM' } });
     const refused = await post(image, { crop: JSON.stringify(crop) }).expect(400);
     expect(JSON.stringify(refused.body)).toContain('This image was removed from Swipe');
-    // The same without the crop, and a crop with its own hash blocked, are refused alike.
     await post(image).expect(400);
     await prisma.swipeBlockedHash.deleteMany({ where: { hash: { in: blockedHashes } } });
-    await prisma.swipeBlockedHash.create({
-      data: { hash: part!.hash, reason: 'SPAM' },
-    });
-    await post(image, { crop: JSON.stringify(crop) }).expect(400);
-    await prisma.swipeBlockedHash.deleteMany({ where: { hash: { in: blockedHashes } } });
+    // Unblocked, it goes in, and the stored fingerprint is the whole image's.
     const ok = await post(image, { crop: JSON.stringify(crop) }).expect(201);
     const row = await prisma.swipePhoto.findUniqueOrThrow({ where: { id: ok.body.id } });
-    expect(row.hash).toBe(part!.hash);
+    expect(row.hash).toBe(whole.hash);
   });
 });

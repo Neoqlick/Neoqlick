@@ -819,7 +819,6 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         {
           ownerId: userId,
           hash: image.hash,
-          fullHash: image.fullHash,
           inAlbum,
           data: {
             ref,
