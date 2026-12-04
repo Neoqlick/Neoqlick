@@ -344,7 +344,7 @@ describe('Swipe person votes (e2e)', () => {
     });
   });
 
-  describe('rows 5 and 6: a pass comes back after 30 days, and then the new vote replaces it', () => {
+  describe('a pass comes back after 30 days, and then the new vote replaces it', () => {
     it('stays away for 30 days whatever photos they add, then comes up and can be voted', async () => {
       const { viewer, owner } = await scene();
       const bea = await owner('Bea');
