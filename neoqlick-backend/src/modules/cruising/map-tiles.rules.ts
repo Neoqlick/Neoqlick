@@ -1,4 +1,3 @@
-import { isIPv4, isIPv6 } from 'node:net';
 import type { Bbox } from './cruising.rules.js';
 
 /** The zoom levels the satellite route serves (architecture 6.3). */
@@ -55,37 +54,6 @@ export function growBbox(box: Bbox, degrees: number): Bbox {
     maxLng: Math.min(180, box.maxLng + degrees),
     maxLat: Math.min(90, box.maxLat + degrees),
   };
-}
-
-/**
- * The network a visitor's address belongs to: the /24 of an IPv4 address and the /48 of an IPv6
- * one (an IPv4-mapped IPv6 address is read as the IPv4 one). Null when it is neither.
- */
-export function networkPrefix(ip: string | undefined): string | null {
-  if (!ip) return null;
-  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
-  const address = mapped?.[1] ?? ip;
-  if (isIPv4(address)) return `4:${address.split('.').slice(0, 3).join('.')}`;
-  if (isIPv6(address)) {
-    const groups = expandIPv6(address);
-    return groups ? `6:${groups.slice(0, 3).join(':')}` : null;
-  }
-  return null;
-}
-
-/** The eight 16-bit groups of an IPv6 address, as four hex digits each. */
-function expandIPv6(address: string): string[] | null {
-  const bare = address.split('%')[0] ?? address;
-  const [head, tail, ...rest] = bare.split('::');
-  if (rest.length > 0) return null;
-  const left = head === undefined || head === '' ? [] : head.split(':');
-  const right = tail === undefined || tail === '' ? [] : tail.split(':');
-  const missing = 8 - left.length - right.length;
-  if (tail === undefined ? missing !== 0 : missing < 1) return null;
-  const zeros = tail === undefined ? [] : Array<string>(missing).fill('0');
-  const groups = [...left, ...zeros, ...right];
-  if (groups.length !== 8 || !groups.every((group) => /^[0-9a-f]{1,4}$/i.test(group))) return null;
-  return groups.map((group) => group.toLowerCase().padStart(4, '0'));
 }
 
 /** The UTC day (`2026-12-04`) and month (`2026-12`) a moment falls in: the keys of the counters. */

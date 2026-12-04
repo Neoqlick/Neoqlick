@@ -3,7 +3,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { signToken, verifyToken } from '../../common/signed-token.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { Bbox } from './cruising.rules.js';
-import { growBbox, networkPrefix, tileTouches, type TileCoords } from './map-tiles.rules.js';
+import { networkPrefix } from '../../common/network.js';
+import { growBbox, tileTouches, type TileCoords } from './map-tiles.rules.js';
 
 /** The HMAC's own domain prefix (6.3): a map token never verifies as any other kind of token. */
 export const MAP_TOKEN_DOMAIN = 'neoqlick:map-token:v1';
