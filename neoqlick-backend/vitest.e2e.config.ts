@@ -7,6 +7,11 @@ import { defineConfig } from 'vitest/config';
 // the migrations applied (`npx prisma migrate deploy`). CI provides one as a service.
 const env = (name: string, fallback: string): string => process.env[name] ?? fallback;
 
+// The upload folders belong to this run alone. A fixed folder in tmpdir is shared by every e2e run on
+// the machine (two branches tested at once), and specs that count the files in it (the "published at
+// once" races) then count the other run's uploads.
+const run = `${process.pid}`;
+
 export default defineConfig({
   plugins: [swc.vite({ module: { type: 'es6' } })],
   test: {
@@ -35,9 +40,12 @@ export default defineConfig({
       SMTP_SECURE: env('SMTP_SECURE', 'false'),
       MAIL_FROM: env('MAIL_FROM', 'Neoqlick <hello@neoqlick.com>'),
       TEAM_NOTIFY_TO: env('LEADS_NOTIFY_TO', 'hello@neoqlick.com'),
-      UPLOADS_DIR: env('UPLOADS_DIR', join(tmpdir(), 'neoqlick-e2e-uploads')),
-      SWIPE_UPLOADS_DIR: env('SWIPE_UPLOADS_DIR', join(tmpdir(), 'neoqlick-e2e-swipe')),
-      CRUISING_UPLOADS_DIR: env('CRUISING_UPLOADS_DIR', join(tmpdir(), 'neoqlick-e2e-cruising')),
+      UPLOADS_DIR: env('UPLOADS_DIR', join(tmpdir(), `neoqlick-e2e-uploads-${run}`)),
+      SWIPE_UPLOADS_DIR: env('SWIPE_UPLOADS_DIR', join(tmpdir(), `neoqlick-e2e-swipe-${run}`)),
+      CRUISING_UPLOADS_DIR: env(
+        'CRUISING_UPLOADS_DIR',
+        join(tmpdir(), `neoqlick-e2e-cruising-${run}`),
+      ),
       LOG_LEVEL: env('LOG_LEVEL', 'silent'),
     },
   },
