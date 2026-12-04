@@ -35,7 +35,21 @@ describe('the 9:16 crop of a Flash, beside the 3:4 of a photo', () => {
     expect(ratio(zoomed, landscape)).toBeCloseTo(9 / 16, 10);
   });
 
-  it('takes the minimum of 300 by 534 for the zoom cap and the too-small check', () => {
+  it('flags a 301x536 source as too small for a Flash: the API takes 306x544 at least', () => {
+    const source = { width: 301, height: 536 };
+    expect(isTooSmall(source, source, FLASH_CROP)).toBe(true);
+    expect(isTooSmall({ width: 306, height: 544 }, { width: 306, height: 544 }, FLASH_CROP)).toBe(
+      false,
+    );
+  });
+
+  it('keeps the profile photo at an exact 3:4 with 300 by 400', () => {
+    expect(PROFILE_CROP.minWidth / PROFILE_CROP.minHeight).toBe(3 / 4);
+    expect(isTooSmall({ width: 300, height: 400 }, { width: 300, height: 400 })).toBe(false);
+    expect(isTooSmall({ width: 299, height: 400 }, { width: 299, height: 400 })).toBe(true);
+  });
+
+  it('takes the minimum of 306 by 544 for the zoom cap and the too-small check', () => {
     expect(isTooSmall({ width: 600, height: 1000 }, { width: 600, height: 1000 }, FLASH_CROP)).toBe(
       false,
     );
@@ -48,7 +62,7 @@ describe('the 9:16 crop of a Flash, beside the 3:4 of a photo', () => {
       { width: 1080, height: 1920 },
       FLASH_CROP,
     );
-    expect(zoom).toBeCloseTo(1920 / (534 * 1.02), 5);
+    expect(zoom).toBeCloseTo(1920 / (544 * 1.02), 5);
   });
 });
 
