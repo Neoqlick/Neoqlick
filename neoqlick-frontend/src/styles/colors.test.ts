@@ -40,6 +40,11 @@ const FIXED_BRAND = [
   'components/neoqlick/neoqlick.module.css: color: var(--color-ink);',
   'components/neoqlick/neoqlick.module.css: color: var(--color-blush);',
   'components/swipe/Flash.module.css: color: var(--color-ink);', // the + badge: ink on coral in both themes
+  // The full-screen viewer is a night layer over a photo in both themes: white on night, never swapped.
+  'components/swipe/FlashViewer.module.css: background: var(--color-white);',
+  'components/swipe/FlashViewer.module.css: background: color-mix(in srgb, var(--color-white) 14%, transparent);',
+  'components/swipe/FlashViewer.module.css: background: color-mix(in srgb, var(--color-white) 35%, transparent);',
+  'components/swipe/FlashViewer.module.css: color: var(--color-ink);', // the Match pill: ink on coral
   'components/swipe/ProfileView.module.css: color: var(--color-ink);', // the reveal button, on a white scrim
   'components/swipe/Swipe.module.css: color: var(--color-ink);',
   'components/swipe/Swipe.module.css: color: var(--color-brand);', // stamps on a white scrim

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { parse, TYPE } from '@formatjs/icu-messageformat-parser';
 import { describe, expect, it } from 'vitest';
 import {
@@ -166,5 +167,21 @@ describe('the texts of Flash, create and My Flashes, in Swipe’s two languages'
     expect(en.Swipe.flash.title).toBe('Flash');
     expect(es.Swipe.flash.title).toBe('Flash');
     expect(es.Swipe.flash.mine.title).toBe('Mis Flashes');
+  });
+
+  it('the viewer uses every text of Swipe.flash.viewer and no text that is missing', () => {
+    const sources = [
+      '../components/swipe/FlashViewer.tsx',
+      '../app/[locale]/swipe/flash/[id]/actions.ts',
+      '../app/[locale]/swipe/flash/[id]/page.tsx',
+    ].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'));
+    const used = new Set(
+      sources.flatMap((source) =>
+        [...source.matchAll(/\bt\(\s*'([A-Za-z]+)'/g)].map((match) => match[1]!),
+      ),
+    );
+    const defined = new Set(Object.keys(en.Swipe.flash.viewer));
+    expect([...used].filter((key) => !defined.has(key)).toSorted()).toEqual([]);
+    expect([...defined].filter((key) => !used.has(key)).toSorted()).toEqual([]);
   });
 });

@@ -20,22 +20,19 @@ import { REACTION_KINDS, type ReactionKind } from '@/lib/swipe-flash';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type OpenFlashState =
-  | { status: 'closed' }
+/** What pressing Open on one Flash answers: the token of its file, or why there is none. */
+export type OpenFlashResult =
   | { status: 'showing'; opened: OpenedFlash }
   | { status: 'gone' }
+  | { status: 'limit'; message: string }
   | { status: 'error'; message: string };
 
 /**
- * Opens a Flash after an explicit POST press.
- * Works with or without JavaScript via `<form action={...}>` + `useActionState`.
+ * Opens one Flash (`POST /swipe/flashes/:id/view`, which lists the viewer for the author). The
+ * viewer calls it only for the Flash that is on screen, after the person pressed Open: never for
+ * the next one, so nobody is listed for a Flash they did not reach (6.2.1.18 rule 13).
  */
-export async function openFlashAction(
-  locale: AppLocale,
-  id: string,
-  _previous: OpenFlashState,
-  _formData: FormData,
-): Promise<OpenFlashState> {
+export async function openFlashAction(locale: AppLocale, id: string): Promise<OpenFlashResult> {
   const safeLocale = localeOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewer' });
   if (!UUID.test(id)) return { status: 'gone' };
@@ -46,7 +43,7 @@ export async function openFlashAction(
     if (isAccountIncomplete(error)) redirectToCompletion(safeLocale, 'swipe');
     if (isApiError(error)) {
       if (error.status === 404) return { status: 'gone' };
-      if (error.status === 429) return { status: 'error', message: t('tooManyOpens') };
+      if (error.status === 429) return { status: 'limit', message: t('tooManyOpens') };
     }
     return { status: 'error', message: t('openError') };
   }
