@@ -194,7 +194,14 @@ export type AdminSwipeOverview = {
   matches: number;
   suspended: number;
   unreviewedNowLines?: number;
+  /** What the archive and the Destacados keep, against the cap (absent from an old API). */
+  archive?: AdminArchiveUsage;
 };
+
+export type AdminArchiveUsage = { usedBytes: number; maxBytes: number; paused: boolean };
+
+/** A Destacado a reported or held Flash is in (6.2.1.20 item 10). */
+export type AdminHighlightRef = { id: string; title: string; hiddenByTeam: boolean };
 
 export type AdminPhoto = {
   id: string;
@@ -268,6 +275,9 @@ export type AdminReport = {
     ref: string;
     status: string;
     hasFile: boolean;
+    /** Absent from an old API. */
+    archived?: boolean;
+    highlights?: AdminHighlightRef[];
   } | null;
   /** Other people's photos of the same image, for the team to look at (absent from an old API). */
   copies?: AdminPhotoCopy[];

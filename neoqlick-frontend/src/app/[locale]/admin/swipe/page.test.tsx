@@ -3,10 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
   photos: vi.fn(async (_status: string): Promise<unknown[]> => []),
+  reports: [] as unknown[],
+  archive: undefined as unknown,
 }));
 
 vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
+  useLocale: () => 'en',
 }));
 vi.mock('@/i18n/locale', () => ({ resolveLocale: (locale: string) => locale }));
 vi.mock('next-intl/server', () => ({
@@ -18,6 +21,7 @@ vi.mock('next-intl/server', () => ({
 vi.mock('@/lib/api/swipe', async (original) => ({
   ...(await original<object>()),
   getAdminSwipeOverview: async () => ({
+    archive: api.archive,
     members: 1,
     uploaders: 1,
     pendingVerifications: 2,
@@ -28,11 +32,12 @@ vi.mock('@/lib/api/swipe', async (original) => ({
     suspended: 0,
   }),
   listAdminSwipePhotos: api.photos,
-  listAdminSwipeReports: async () => [],
+  listAdminSwipeReports: async () => api.reports,
   listAdminSwipeTakedowns: async () => [],
   listAdminSwipeSuspensions: async () => [],
 }));
 vi.mock('./actions', () => ({
+  highlightModAction: Object.assign(vi.fn(), { bind: () => vi.fn() }),
   liftAction: vi.fn(),
   photoAction: Object.assign(vi.fn(), { bind: () => vi.fn() }),
   reportAction: vi.fn(),
@@ -57,8 +62,18 @@ vi.mock('@/components/app/ActionForm', () => ({
   FormTextarea: () => null,
 }));
 vi.mock('@/components/ui/SubmitButton', () => ({
-  SubmitButton: ({ value, children }: { value?: string; children: React.ReactNode }) => (
-    <button value={value}>{children}</button>
+  SubmitButton: ({
+    value,
+    confirm,
+    children,
+  }: {
+    value?: string;
+    confirm?: string;
+    children: React.ReactNode;
+  }) => (
+    <button value={value} data-confirm={confirm}>
+      {children}
+    </button>
   ),
 }));
 vi.mock('@/i18n/navigation', () => ({
@@ -92,7 +107,61 @@ const photo = (status: string, extra: object = {}) => ({
   ...extra,
 });
 
-beforeEach(() => api.photos.mockClear());
+beforeEach(() => {
+  api.photos.mockClear();
+  api.reports = [];
+  api.archive = undefined;
+});
+
+const GIB = 1024 ** 3;
+
+describe('the overview shows the archive banner', () => {
+  it('has none from an old API', async () => {
+    expect(await render()).not.toContain('data-level');
+  });
+  it.each([
+    [3 * GIB, false, 'normal'],
+    [14 * GIB, false, 'near'],
+    [15 * GIB, true, 'paused'],
+  ])('%d bytes, paused %s: %s', async (usedBytes, paused, level) => {
+    api.archive = { usedBytes, maxBytes: 15 * GIB, paused };
+    expect(await render()).toContain(`data-level="${level}"`);
+  });
+});
+
+describe('the report queue marks a reported Flash in a Destacado', () => {
+  const report = (flashExtra: object) => ({
+    id: 'r1',
+    reason: 'MINOR',
+    createdAt: '2026-12-01T00:00:00Z',
+    status: 'OPEN',
+    photo: null,
+    flash: { id: 'f1', ref: 'FL1', status: 'HIDDEN', hasFile: false, ...flashExtra },
+    transcript: [],
+    reporter: null,
+    reported: {
+      id: 'u1',
+      name: 'Ana',
+      email: 'a@example.com',
+      nickname: 'ana',
+      suspended: false,
+      reports: 1,
+    },
+  });
+  it('shows the mark, the names and Unhide for a hidden one', async () => {
+    api.reports = [
+      report({ archived: true, highlights: [{ id: 'h1', title: 'Summer', hiddenByTeam: true }] }),
+    ];
+    const out = await render('reports');
+    expect(out).toContain('data-testid="highlight-marks"');
+    expect(out).toContain('Summer');
+    expect(out).toContain('value="unhide"');
+  });
+  it('shows no mark when the Flash is in none', async () => {
+    api.reports = [report({ highlights: [] })];
+    expect(await render('reports')).not.toContain('highlight-marks');
+  });
+});
 
 describe('the Swipe panel: photos are not approved before they are published', () => {
   it('has no queue of photos and no counter of them; the queue tab is the verifications', async () => {

@@ -18,6 +18,29 @@ export function comparesWithVerification(reason: string): boolean {
   return reason === 'MINOR' || reason === 'NON_CONSENSUAL' || reason === 'STOLEN';
 }
 
+/** The archive is "near" its cap from this share of it. */
+export const ARCHIVE_NEAR_SHARE = 0.9;
+
+export type ArchiveLevel = 'normal' | 'near' | 'paused';
+
+/** What the overview's disk banner says: paused wins, then near the cap, else normal. */
+export function archiveLevel(usage: {
+  usedBytes: number;
+  maxBytes: number;
+  paused: boolean;
+}): ArchiveLevel {
+  if (usage.paused) return 'paused';
+  return usage.maxBytes > 0 && usage.usedBytes / usage.maxBytes >= ARCHIVE_NEAR_SHARE
+    ? 'near'
+    : 'normal';
+}
+
+/** The bar's fill, 0 to 100. */
+export function archivePercent(usage: { usedBytes: number; maxBytes: number }): number {
+  if (usage.maxBytes <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.round((usage.usedBytes / usage.maxBytes) * 100)));
+}
+
 export type PhotoConflict = 'deleted' | 'case' | 'changed';
 
 /** Which of the API's 409s on a photo decision this is, by its `code` (an old API sends none). */

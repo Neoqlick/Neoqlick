@@ -43,6 +43,7 @@ vi.mock('./actions', () => {
     addNowCityAction: action,
     appealDecisionAction: action,
     flashModAction: action,
+    highlightModAction: action,
     heldCaseAction: action,
     liveModAction: action,
     nowModAction: action,
@@ -127,6 +128,39 @@ beforeEach(() => {
   api.items = [];
   api.redirect.mockClear();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+
+describe('the Flash queue marks a Flash in a Destacado', () => {
+  const flash = (highlights?: unknown) => ({
+    id: 'f1',
+    ref: 'FL1',
+    status: 'EXPIRED',
+    hiddenCause: null,
+    viewMode: 'WINDOW',
+    audience: 'DECK',
+    createdAt: '2026-12-01T00:00:00Z',
+    targetAt: null,
+    daysLeft: null,
+    preserve: false,
+    preserveNote: null,
+    hasFile: false,
+    highlights,
+    owner: { id: 'u1', name: 'Ana', email: 'a@example.com', nickname: 'ana' },
+  });
+
+  it('shows the mark, the name and Hide', async () => {
+    api.items = [flash([{ id: 'h1', title: 'Summer', hiddenByTeam: false }])];
+    const html = await render(AdminFlashesTab({ locale: 'en', bucket: 'hidden' }));
+    expect(html).toContain('data-testid="highlight-marks"');
+    expect(html).toContain('Summer');
+    expect(html).toContain('value="hide"');
+  });
+
+  it('shows no mark for a Flash in no Destacado', async () => {
+    api.items = [flash([]), flash(undefined)];
+    const html = await render(AdminFlashesTab({ locale: 'en', bucket: 'hidden' }));
+    expect(html).not.toContain('highlight-marks');
+  });
 });
 
 describe.each(TABS)('the %s queue', (_name, tab, empty, retry) => {
