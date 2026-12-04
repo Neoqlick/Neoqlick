@@ -436,6 +436,25 @@ It must print `5` (the five `LIVEKIT_` names; `LIVE_MAX_VIEWERS_TOTAL` is the si
 Rotating the pair only invalidates tokens of 120 seconds and the webhook signature until the API is
 recreated (`deploy.sh` does both).
 
+### Satellite view: `ESRI_API_KEY` and `PLACE_TOKEN_SECRET` (architecture 6.3)
+
+The API proxies Esri World Imagery tiles with a key only it holds. Satellite is on only when **both**
+`ESRI_API_KEY` (the owner's ArcGIS Location Platform key, basemap privilege only; set by the owner on the
+server as `nqadmin`, never in chat or a repository) and `PLACE_TOKEN_SECRET` (a secret of its own) are in
+`/srv/neoqlick/.env`; with either missing the API runs and the website draws no toggle. The secret is added
+once, without printing it, and a value already there is kept:
+
+```bash
+sudo -u nqadmin sh -c 'cd /srv/neoqlick && [ -z "$(tail -c1 .env)" ] || echo >> .env
+grep -q "^PLACE_TOKEN_SECRET=." .env || printf "PLACE_TOKEN_SECRET=%s\n" "$(openssl rand -hex 32)" >> .env
+grep -c "^PLACE_TOKEN_SECRET=." .env'
+```
+
+It must print `1`. Optional `ESRI_DAILY_TILE_CAP` (default 40000) and `ESRI_MONTHLY_TILE_CAP` (default 1200000) are the
+tiles the API may fetch from Esri in a UTC day and in a UTC month; Esri's free allowance is 2,000,000 basemap tiles
+a month. The counts are in the database (`esri_tile_usage`), so a deploy does not reset them. Run the Deploy workflow
+so the API restarts with the variables.
+
 ### `rtc.neoqlick.com`: Swipe Live's SFU
 
 The SFU is the `livekit` service (with `livekit-redis`, alone on the internal Compose network `sfu`). Its

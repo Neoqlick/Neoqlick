@@ -15,6 +15,10 @@ import {
   CruisingMediaAdminController,
   CruisingMediaController,
 } from './cruising-media.controller.js';
+import { CruisingMapController } from './cruising-map.controller.js';
+import { EsriTileService } from './esri-tile.service.js';
+import { EsriUsageRepository } from './esri-usage.repository.js';
+import { MapTokenService } from './map-token.service.js';
 import { CruisingMediaRepository } from './cruising-media.repository.js';
 import { CruisingMediaService } from './cruising-media.service.js';
 import { CruisingMediaStorage } from './cruising-media.storage.js';
@@ -82,8 +86,12 @@ import { CruisingService } from './cruising.service.js';
     CruisingNotificationsController,
     CruisingOnboardingController,
     CruisingStatsAdminController,
+    CruisingMapController,
   ],
   providers: [
+    EsriTileService,
+    EsriUsageRepository,
+    MapTokenService,
     CruisingService,
     CruisingSocialService,
     CruisingInsightsService,
