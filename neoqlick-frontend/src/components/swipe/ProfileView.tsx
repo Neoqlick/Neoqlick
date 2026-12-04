@@ -31,12 +31,6 @@ type ProfileViewProps = {
 };
 
 /**
- * A person's profile: their photos (previous and next, as on the card), name, badge, age, gender,
- * country, interests and bio, and "loves you". It only shows what it is given: it asks for
- * nothing and knows nothing of the deck, so the dialog on the deck, the page of the address and,
- * later, "My profile" are the same view.
- */
-/**
  * The frame takes the shown photo's own proportion, so a photo is never cropped (its watermark stays
  * whole) and never framed by bars. A photo taller than the space allowed is narrowed instead of
  * letterboxed: the width is capped at the maximum height times the photo's ratio.
@@ -47,6 +41,13 @@ export function photoFrame(width: number, height: number): CSSProperties {
     width: `min(100%, calc(var(--profile-photo-max, min(70dvh, 40rem)) * ${width} / ${height}))`,
   };
 }
+
+/**
+ * A person's profile: their photos (previous and next, as on the card), name, badge, age, gender,
+ * country, interests and bio, and "loves you". It only shows what it is given: it asks for
+ * nothing and knows nothing of the deck, so the dialog on the deck, the page of the address and,
+ * later, "My profile" are the same view.
+ */
 
 export function ProfileView({
   locale,
