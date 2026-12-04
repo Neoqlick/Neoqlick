@@ -25,6 +25,7 @@ import {
   newViewerIdentity,
   SFU_ATTENDANCE_KEEP_MS,
   SFU_EVENT_KEEP_MS,
+  SFU_PHASE_GRACE_MS,
   SFU_TOKEN_TTL_SECONDS,
   sfuTimeout,
   type SfuEvent,
@@ -36,7 +37,18 @@ export interface SfuAccess {
   token: string;
 }
 
-type Ender = (streamId: string, reason: 'host-never-connected' | 'host-left') => Promise<unknown>;
+/** Ends the Live only if it is still in `guard.phase` since before `guard.before` (one conditional write). */
+type Ender = (
+  streamId: string,
+  reason: 'host-never-connected' | 'host-left',
+  guard: { phase: SwipeLiveSfuPhase; before: Date },
+) => Promise<unknown>;
+
+/** When a room was created: milliseconds when LiveKit says them, else whole seconds. */
+export function roomCreatedAt(room?: { creationTime?: bigint; creationTimeMs?: bigint }): Date {
+  const ms = Number(room?.creationTimeMs ?? 0n);
+  return new Date(ms > 0 ? ms : Number(room?.creationTime ?? 0n) * 1000);
+}
 
 const unavailable = () =>
   new ServiceUnavailableException({
@@ -59,7 +71,7 @@ export function toSfuEvent(event: WebhookEvent): SfuEvent {
     kind: KINDS[event.event] ?? 'other',
     room: event.room?.name ?? '',
     sid: event.room?.sid ?? '',
-    roomCreatedAt: new Date(Number(event.room?.creationTime ?? 0n) * 1000),
+    roomCreatedAt: roomCreatedAt(event.room),
     identity: event.participant?.identity || null,
     at: new Date(Number(event.createdAt) * 1000),
   };
@@ -117,7 +129,7 @@ export class SwipeLiveSfuService {
       });
       await this.repository.syncRoom(
         streamId,
-        { sid: room.sid, createdAt: new Date(Number(room.creationTime) * 1000) },
+        { sid: room.sid, createdAt: roomCreatedAt(room) },
         null,
         null,
       );
@@ -201,6 +213,10 @@ export class SwipeLiveSfuService {
    */
   async hostAccess(streamId: string, nickname: string, now = new Date()): Promise<SfuAccess> {
     this.requireSfu();
+    // A Live that ended (or was never ours) gets no room made for it.
+    if (!(await this.repository.activeSfuStream(streamId))) {
+      throw new NotFoundException('Live stream not found');
+    }
     await this.ensureRoom(streamId);
     const identity = newHostIdentity();
     const previous = await this.repository.claimHostIdentity(streamId, identity);
@@ -320,6 +336,15 @@ export class SwipeLiveSfuService {
    * It repeats whatever a lost webhook or a failed removal left undone.
    */
   async reconcile(now = new Date()): Promise<void> {
+    // The database's own housekeeping does not depend on the SFU being up.
+    try {
+      await this.repository.cleanup(
+        new Date(now.getTime() - SFU_ATTENDANCE_KEEP_MS),
+        new Date(now.getTime() - SFU_EVENT_KEEP_MS),
+      );
+    } catch (error) {
+      this.logger.warn(`SFU housekeeping failed: ${String(error)}`);
+    }
     const rooms = this.rooms;
     if (!rooms) return;
     let listed;
@@ -336,12 +361,18 @@ export class SwipeLiveSfuService {
     for (const row of active) {
       try {
         const room = byName.get(row.id);
-        const changed = room
+        const seen = room
           ? await this.reconcileRoom(rooms, row, room, now)
-          : await this.markAway(row, now);
+          : { changed: await this.markAway(row, now), row };
         // A phase that changed this round starts its grace now: only an unchanged one can be over.
-        const end = changed ? null : sfuTimeout(row, now);
-        if (end && this.ender) await this.ender(row.id, end);
+        const end = seen.changed ? null : sfuTimeout(seen.row, now);
+        // The write itself checks the phase again: a host who published since the read keeps the Live.
+        if (end && this.ender && seen.row.phase) {
+          await this.ender(row.id, end, {
+            phase: seen.row.phase,
+            before: new Date(now.getTime() - SFU_PHASE_GRACE_MS),
+          });
+        }
       } catch (error) {
         this.logger.warn(`SFU reconcile of Live ${row.id} failed: ${String(error)}`);
       }
@@ -353,11 +384,6 @@ export class SwipeLiveSfuService {
         await this.safeDeleteRoom(room.name);
       }
     }
-
-    await this.repository.cleanup(
-      new Date(now.getTime() - SFU_ATTENDANCE_KEEP_MS),
-      new Date(now.getTime() - SFU_EVENT_KEEP_MS),
-    );
   }
 
   /** K12: the Live is on air and its room is gone. True when that changed the phase. */
@@ -366,16 +392,17 @@ export class SwipeLiveSfuService {
     return row.phase !== 'HOST_AWAY';
   }
 
-  /** True when the phase changed. */
+  /** Whether the phase changed, and the row as read for the decision. */
   private async reconcileRoom(
     rooms: LiveKitRooms,
     listedRow: ActiveSfuStream,
-    room: { sid: string; creationTime: bigint },
+    room: { sid: string; creationTime: bigint; creationTimeMs?: bigint },
     now: Date,
-  ): Promise<boolean> {
-    // The host identity is read again: a host token issued since the list must not be taken for a stranger.
+  ): Promise<{ changed: boolean; row: ActiveSfuStream }> {
+    // The participants first, the row after: a host token issued while the SFU answered is in the row,
+    // so its identity is not taken for a stranger (the other order removed and revoked the new host).
+    const participants = await rooms.listParticipants(listedRow.id);
     const row = (await this.repository.activeSfuStream(listedRow.id)) ?? listedRow;
-    const participants = await rooms.listParticipants(row.id);
     const attendance = await this.repository.attendanceOfStream(row.id);
     const known = new Map(attendance.map((a) => [a.identity, a]));
     const userIds = attendance.map((a) => a.userId);
@@ -408,10 +435,10 @@ export class SwipeLiveSfuService {
 
     await this.repository.syncRoom(
       row.id,
-      { sid: room.sid, createdAt: new Date(Number(room.creationTime) * 1000) },
+      { sid: room.sid, createdAt: roomCreatedAt(room) },
       stay,
       to ? { to, now } : null,
     );
-    return to !== null;
+    return { changed: to !== null, row };
   }
 }

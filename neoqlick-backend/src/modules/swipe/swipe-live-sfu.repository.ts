@@ -12,6 +12,9 @@ import {
   type SfuStreamState,
 } from './swipe-live-sfu.rules.js';
 
+/** `joinedAt` of a row that no longer counts for capacity (the epoch: older than any pending window). */
+const RELEASED = new Date(0);
+
 const STREAM_STATE = {
   status: true,
   sfuRoom: true,
@@ -144,6 +147,8 @@ export class SwipeLiveSfuRepository {
             where: { streamId: event.room, identity: event.identity },
             data: {
               connected: decision.attendance.connected,
+              // Gone: the pending window of its token is over with it.
+              ...(decision.attendance.connected ? {} : { joinedAt: RELEASED }),
               ...(decision.stampIdentity ? { eventAt: event.at } : {}),
             },
           });
@@ -243,7 +248,9 @@ export class SwipeLiveSfuRepository {
               userId: input.userId,
               identity: { in: elsewhere.map((row) => row.identity) },
             },
-            data: { connected: false },
+            // Released: a row the person leaves no longer counts as pending either (one account
+            // hopping between Lives holds one slot, not one per Live for 120 s).
+            data: { connected: false, joinedAt: RELEASED },
           });
         }
         await tx.swipeLiveAttendance.upsert({

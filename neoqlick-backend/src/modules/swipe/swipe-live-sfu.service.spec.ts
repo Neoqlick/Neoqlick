@@ -4,7 +4,7 @@ import type { SwipeLiveRepository } from './swipe-live.repository.js';
 import type { LiveKitReceiver, LiveKitRooms } from './swipe-live-sfu.providers.js';
 import type { ActiveSfuStream, SwipeLiveSfuRepository } from './swipe-live-sfu.repository.js';
 import { decideSfuEvent } from './swipe-live-sfu.rules.js';
-import { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
+import { roomCreatedAt, SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 
 const ROOM = '11111111-1111-4111-8111-111111111111';
 const HOST = 'host-user';
@@ -55,7 +55,7 @@ function setup(over: { configured?: boolean; cap?: number } = {}) {
     identityOwner: vi.fn(async () => null as { userId: string; hostId: string } | null),
     applyEvent: vi.fn(),
     activeSfuStreams: vi.fn(async () => [] as ActiveSfuStream[]),
-    activeSfuStream: vi.fn(async () => null as ActiveSfuStream | null),
+    activeSfuStream: vi.fn(async () => stream() as ActiveSfuStream | null),
     attendanceOfStream: vi.fn(
       async () =>
         [] as { userId: string; identity: string; connected: boolean; kickedAt: Date | null }[],
@@ -189,6 +189,13 @@ describe('SwipeLiveSfuService tokens (K1, K2, K4 to K8)', () => {
       status: 404,
       code: undefined,
     });
+  });
+
+  it('a Live that is no longer on air gets no room made for its host token', async () => {
+    const t = setup();
+    t.repository.activeSfuStream.mockResolvedValue(null);
+    expect(await code(t.service.hostAccess(ROOM, 'Ana'))).toEqual({ status: 404, code: undefined });
+    expect(t.rooms.createRoom).not.toHaveBeenCalled();
   });
 
   it('K8: a viewer token subscribes only, is hidden, cannot publish or send data', async () => {
@@ -380,7 +387,10 @@ describe('SwipeLiveSfuService reconcile (K12, K13, T1, T2)', () => {
       stream({ phase: 'HOST_AWAY', phaseAt: new Date(NOW.getTime() - 61_000) }),
     ]);
     await t.service.reconcile(NOW);
-    expect(t.ender).toHaveBeenCalledWith(ROOM, 'host-left');
+    expect(t.ender).toHaveBeenCalledWith(ROOM, 'host-left', {
+      phase: 'HOST_AWAY',
+      before: new Date(NOW.getTime() - 60_000),
+    });
   });
 
   it('T1: a STARTING Live whose room is empty for 60 s ends host-never-connected', async () => {
@@ -390,7 +400,10 @@ describe('SwipeLiveSfuService reconcile (K12, K13, T1, T2)', () => {
     t.repository.activeSfuStream.mockResolvedValue(row);
     t.rooms.listRooms.mockResolvedValue([{ name: ROOM, sid: 'RM_1', creationTime: 1_000n }]);
     await t.service.reconcile(NOW);
-    expect(t.ender).toHaveBeenCalledWith(ROOM, 'host-never-connected');
+    expect(t.ender).toHaveBeenCalledWith(ROOM, 'host-never-connected', {
+      phase: 'STARTING',
+      before: new Date(NOW.getTime() - 60_000),
+    });
   });
 
   it('a STARTING Live whose host is publishing is ON_AIR and is not ended', async () => {
@@ -406,6 +419,18 @@ describe('SwipeLiveSfuService reconcile (K12, K13, T1, T2)', () => {
       now: NOW,
     });
     expect(t.ender).not.toHaveBeenCalled();
+  });
+
+  it('lists the participants before it reads the row, so a host token issued meanwhile is not a stranger', async () => {
+    const t = setup();
+    const row = stream();
+    t.repository.activeSfuStreams.mockResolvedValue([row]);
+    t.repository.activeSfuStream.mockResolvedValue(row);
+    t.rooms.listRooms.mockResolvedValue([{ name: ROOM, sid: 'RM_1', creationTime: 1_000n }]);
+    await t.service.reconcile(NOW);
+    const listedAt = t.rooms.listParticipants.mock.invocationCallOrder[0]!;
+    const readAt = t.repository.activeSfuStream.mock.invocationCallOrder[0]!;
+    expect(listedAt).toBeLessThan(readAt);
   });
 
   it('removes unknown, kicked, blocked and out-of-standing identities, keeps the allowed', async () => {
@@ -484,6 +509,11 @@ describe('SwipeLiveSfuService reconcile (K12, K13, T1, T2)', () => {
     await t.service.reconcile(NOW);
     expect(t.repository.markHostAway).not.toHaveBeenCalled();
     expect(t.rooms.deleteRoom).not.toHaveBeenCalled();
+    // The attendance of ended Lives is still deleted: the database does not wait for the SFU.
+    expect(t.repository.cleanup).toHaveBeenCalledWith(
+      new Date(NOW.getTime() - 30 * 60_000),
+      new Date(NOW.getTime() - 24 * 3_600_000),
+    );
   });
 });
 
@@ -571,5 +601,16 @@ describe('SwipeLiveSfuService.handleWebhook', () => {
     expect(seenAllowed).toBe(false);
     expect(t.rooms.removeParticipant).toHaveBeenCalledWith(ROOM, 'v_a', expect.anything());
     void decideSfuEvent;
+  });
+});
+
+describe('roomCreatedAt', () => {
+  it('orders rooms by milliseconds when LiveKit gives them, else by seconds', () => {
+    expect(roomCreatedAt({ creationTime: 1_000n, creationTimeMs: 1_000_123n }).getTime()).toBe(
+      1_000_123,
+    );
+    expect(roomCreatedAt({ creationTime: 1_000n, creationTimeMs: 0n }).getTime()).toBe(1_000_000);
+    expect(roomCreatedAt({ creationTime: 1_000n }).getTime()).toBe(1_000_000);
+    expect(roomCreatedAt(undefined).getTime()).toBe(0);
   });
 });

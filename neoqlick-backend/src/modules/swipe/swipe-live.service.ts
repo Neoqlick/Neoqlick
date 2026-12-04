@@ -228,9 +228,26 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       }),
     );
     // The SFU asks for an end (the host never came, or did not come back) through here.
-    this.sfu.registerEnder((id, reason) =>
-      this.endStreamSafely(id, 'host-ended', { endReason: reason }),
-    );
+    // The write is conditional on the phase the clock saw: a host who published meanwhile keeps the
+    // Live, and then nothing closes (the room closes only for a Live that really ended).
+    this.sfu.registerEnder(async (id, reason, guard) => {
+      try {
+        const now = new Date();
+        const ended = await this.repository.endLive(id, {
+          status: 'ENDED',
+          endReason: reason,
+          now,
+          sfuGuard: guard,
+        });
+        if (!ended) return null;
+        this.closeStreamRoom(id, 'host-ended');
+        void this.metrics.record('live.ended', now);
+        return ended;
+      } catch (error) {
+        this.logger.error(`Could not end Live ${id}: ${String(error)}`);
+        return null;
+      }
+    });
 
     if (this.config.isTest) return;
 
