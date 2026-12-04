@@ -1720,8 +1720,8 @@
         "replace": "Reemplazar",
         "replaceFor": "Reemplazar la foto {number}",
         "replaceTitle": "Reemplazar la foto {number}",
-        "replaceHelp": "Elige el original de tu dispositivo: el archivo marcado no sirve. La foto nueva ocupa el lugar de esta.",
-        "replaceFirst": "Esta es la primera foto de tu tarjeta. Al reemplazarla, la primera foto de tu tarjeta cambia.",
+        "replaceHelp": "Elige el original de tu dispositivo: el archivo marcado no sirve.",
+        "replaceFirst": "La foto nueva pasa a ser la primera de tu tarjeta.",
         "replaceSend": "Subir y reemplazar",
         "replaced": "Foto reemplazada."
       },

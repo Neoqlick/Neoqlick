@@ -122,24 +122,6 @@ export const isActivePhoto = (photo: Pick<PhotoLike, 'status'>) =>
 export const hasOldMark = (photo: { status: string; watermarked?: boolean }) =>
   photo.status === 'LIVE' && photo.watermarked === true;
 
-/**
- * Whether a photo is the first one of the card: the newest live public photo (a card shows
- * photos newest first). Replacing it changes the card's first photo.
- */
-export function isCardFirst(
-  photo: { id: string; status: string; inAlbum: boolean; createdAt: string },
-  photos: readonly { id: string; status: string; inAlbum: boolean; createdAt: string }[],
-): boolean {
-  if (photo.status !== 'LIVE' || photo.inAlbum) return false;
-  return !photos.some(
-    (other) =>
-      other.id !== photo.id &&
-      other.status === 'LIVE' &&
-      !other.inAlbum &&
-      Date.parse(other.createdAt) > Date.parse(photo.createdAt),
-  );
-}
-
 /** Only a photo the owner can see shows its image; the others show their state. */
 export const showsImage = isActivePhoto;
 

@@ -81,7 +81,12 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
     )!;
 
   /** Renders the grid with a list the deletes and moves really shorten. */
-  async function render(initial: MyPhoto[], props: { canAdd?: boolean; album?: boolean } = {}) {
+  async function render(
+    initial: MyPhoto[],
+    props: { canAdd?: boolean; album?: boolean } = {},
+    // The photos of both tabs, when the grid shows only one of them.
+    everyone?: MyPhoto[],
+  ) {
     function Harness() {
       const [photos, setPhotos] = useState(initial);
       const [view, setView] = useState(props);
@@ -93,6 +98,7 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
           locale="es"
           photos={photos}
           album={view.album ?? false}
+          anyMarked={(everyone ?? photos).some((one) => one.status === 'LIVE' && one.watermarked)}
           canAdd={view.canAdd ?? true}
           addNote={<p data-note>cannot add</p>}
           rules="What may be uploaded"
@@ -374,27 +380,45 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
       expect(text(dialog())).toContain('Swipe.me.photos.oldMark');
     });
 
-    it('opens the upload with its own words, and says the card’s first photo changes only for that one', async () => {
-      await render([
-        marked('old', { createdAt: '2026-11-01T10:00:00.000Z' }),
-        marked('new', { createdAt: '2026-12-01T10:00:00.000Z' }),
-      ]);
-      await act(async () => tiles()[1]!.click());
+    it('opens the upload with its own words and puts the focus on its heading', async () => {
+      await render([marked('a')]);
+      await act(async () => tiles()[0]!.click());
       await act(async () => button('Swipe.me.photos.replace')!.click());
       expect(container.querySelector('[data-submit="Swipe.me.photos.replaceSend"]')).not.toBeNull();
       expect(text(dialog())).toContain('Swipe.me.photos.replaceHelp');
-      expect(text(dialog())).toContain('Swipe.me.photos.replaceFirst');
+      expect(text(dialog())).not.toContain('takes the place');
+      const heading = dialog()!.querySelector('h3')!;
+      expect(heading.getAttribute('tabindex')).toBe('-1');
+      expect(document.activeElement).toBe(heading);
+      expect(dialog()!.querySelector('section')!.getAttribute('aria-labelledby')).toBe(heading.id);
+      expect(heading.id).not.toBe('my-photo-replace');
     });
 
-    it('does not say it for a photo that is not the first of the card', async () => {
-      await render([
-        marked('old', { createdAt: '2026-11-01T10:00:00.000Z' }),
-        marked('new', { createdAt: '2026-12-01T10:00:00.000Z' }),
-      ]);
+    it('gives the focus back to Replace when the upload is cancelled', async () => {
+      await render([marked('a')]);
+      await act(async () => tiles()[0]!.click());
+      await act(async () => button('Swipe.me.photos.replace')!.click());
+      await act(async () => button('Swipe.me.photos.cancel')!.click());
+      const replace = button('Swipe.me.photos.replace')!;
+      expect(replace).toBeDefined();
+      expect(document.activeElement).toBe(replace);
+    });
+
+    it('says the new photo goes first on the card for a public photo, and nothing for an album one', async () => {
+      await render([marked('old', { createdAt: '2026-11-01T10:00:00.000Z' }), marked('new')]);
+      await act(async () => tiles()[0]!.click());
+      await act(async () => button('Swipe.me.photos.replace')!.click());
+      expect(text(dialog())).toContain('Swipe.me.photos.replaceFirst');
+      await act(async () => actions.setPhotos!([marked('x', { inAlbum: true })]));
       await act(async () => tiles()[0]!.click());
       await act(async () => button('Swipe.me.photos.replace')!.click());
       expect(text(dialog())).toContain('Swipe.me.photos.replaceHelp');
       expect(text(dialog())).not.toContain('Swipe.me.photos.replaceFirst');
+    });
+
+    it('says it in a tab whose own photos are clean when the other tab has a marked one', async () => {
+      await render([photo('a')], {}, [photo('a'), marked('b', { inAlbum: true })]);
+      expect(notice()).not.toBeNull();
     });
 
     it('announces the replacement once the old photo has left the grid', async () => {

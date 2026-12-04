@@ -22,7 +22,8 @@ type MemberGalleryProps = {
 };
 
 /**
- * The photos and videos of a profile's album, each with its reference and a "Report". The private album is only ever given to the member it was shared with.
+ * The photos and videos of a profile's album, each with its reference and a "Report". The
+ * private album is only ever given to the member it was shared with.
  */
 export async function MemberGallery({
   locale,

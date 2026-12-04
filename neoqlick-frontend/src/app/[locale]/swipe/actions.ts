@@ -242,8 +242,12 @@ async function upload(
       const blocked = isApiError(error) && /removed/i.test(error.detail ?? '');
       return { ok: false, message: blocked ? t('blocked') : t('notImage') };
     }
-    if (replacing && status === 404) return { ok: false, message: t('replaceGone') };
+    if (replacing && status === 404) {
+      refreshMe(locale);
+      return { ok: false, message: t('replaceGone') };
+    }
     if (replacing && status === 409 && isApiError(error) && error.code === 'PHOTO_CHANGED') {
+      refreshMe(locale);
       return { ok: false, message: t('replaceChanged') };
     }
     if (verification && status === 403) return { ok: false, message: tv('notAllowed') };
