@@ -103,6 +103,7 @@ describe('the photo fields (decision 54)', () => {
     expect(photoUploadFieldsSchema.safeParse({}).success).toBe(true);
     expect(photoUploadFieldsSchema.safeParse({ consent: 'false' }).success).toBe(true);
     const unknown = photoUploadFieldsSchema.safeParse({ surprise: '1' });
+    expect(unknown.success).toBe(true);
     expect(unknown.success && 'surprise' in unknown.data).toBe(false);
   });
 
