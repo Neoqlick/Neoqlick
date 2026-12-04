@@ -164,11 +164,14 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
       throw new ForbiddenException('Your account is suspended');
     }
     const viewer = circleViewerOf(userId, profile, now);
-    const found = await this.repository.circles(viewer, now, CIRCLES_MAX);
-    const [tray, own] = await Promise.all([
-      this.repository.tray(viewer, now, TRAY_PEOPLE_MAX, TRAY_FLASHES_MAX),
-      this.repository.ownTray(userId, now),
-    ]);
+    // One snapshot: items, people and mine are read together and never disagree.
+    const { found, tray, own } = await this.repository.screen(
+      viewer,
+      now,
+      CIRCLES_MAX,
+      TRAY_PEOPLE_MAX,
+      TRAY_FLASHES_MAX,
+    );
     const people: TrayPerson[] = tray.map((person) => ({
       nickname: person.nickname,
       verified: person.verified,
