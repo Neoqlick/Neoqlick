@@ -154,6 +154,30 @@ describe('the calls of Flash to the API', () => {
     });
   });
 
+  it('fetchFlashImage with requireWebp passes a webp on and answers 502 for anything else', async () => {
+    const answer = (type: string | null) =>
+      new Response(new Uint8Array([1]), {
+        status: 200,
+        headers: type ? { 'Content-Type': type } : {},
+      });
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(answer('image/webp'))
+      .mockResolvedValueOnce(answer('text/html'))
+      .mockResolvedValueOnce(answer(null));
+    try {
+      const ok = await fetchFlashImage('/swipe/flashes/x/file', { requireWebp: true });
+      expect(ok.status).toBe(200);
+      for (const _ of [1, 2]) {
+        const bad = await fetchFlashImage('/swipe/flashes/x/file', { requireWebp: true });
+        expect(bad.status).toBe(502);
+        expect(bad.headers.get('Cache-Control')).toBe('no-store, private');
+      }
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it('fetchFlashImage sends strict no-store, no-referrer, nosniff and noindex headers on 401 and 200', async () => {
     sent.cookieToken = undefined;
     const unauth = await fetchFlashImage('/swipe/flash-files/tok');
