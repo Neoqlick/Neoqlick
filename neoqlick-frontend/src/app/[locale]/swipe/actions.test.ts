@@ -1,13 +1,25 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
 import { SWIPE_TERMS_VERSION } from '@/lib/swipe-terms';
-import { blockPersonAction, onboardAction, uploadPhotoAction, voteAction } from './actions';
+import {
+  blockPersonAction,
+  onboardAction,
+  uploadAlbumPhotoAction,
+  uploadPhotoAction,
+  voteAction,
+} from './actions';
 
 // A plain function, not `vi.fn`: Vitest would report the rejections it records as unhandled.
 const api = vi.hoisted(() => ({
   answer: (async () => ({})) as () => Promise<unknown>,
   voteSwipe: async () => api.answer(),
-  uploadSwipePhoto: async () => api.answer(),
+  uploadSwipePhoto: async (_file: File, album?: boolean, crop?: string) => {
+    api.crops.push(crop);
+    api.albums.push(album);
+    return api.answer();
+  },
+  crops: [] as (string | undefined)[],
+  albums: [] as (boolean | undefined)[],
   blockSwipePerson: async (body: unknown) => {
     api.blocked.push(body);
     return api.answer();
@@ -58,6 +70,67 @@ describe('voting on the person whose photo is on screen', () => {
   ])('answers an API status %i as %j (404 gone, 429 no love left)', async (status, expected) => {
     fail(status);
     expect(await voteAction(PHOTO, true, true)).toEqual(expected);
+  });
+});
+
+describe('uploading with a crop', () => {
+  const send = (crop?: string) => {
+    const data = new FormData();
+    data.set('file', new File(['x'], 'a.webp', { type: 'image/webp' }));
+    data.set('consent', 'on');
+    if (crop !== undefined) data.set('crop', crop);
+    api.crops.length = 0;
+    api.answer = async () => ({});
+    return uploadPhotoAction('en', data);
+  };
+
+  it('passes the crop to the API unchanged', async () => {
+    const crop = '{"x":0.1,"y":0,"w":0.5625,"h":1}';
+    expect(await send(crop)).toEqual({ ok: true });
+    expect(api.crops).toEqual([crop]);
+  });
+
+  it('sends the album flag together with the crop for the private album', async () => {
+    const data = new FormData();
+    data.set('file', new File(['x'], 'a.webp', { type: 'image/webp' }));
+    data.set('consent', 'on');
+    data.set('crop', '{"x":0,"y":0,"w":1,"h":1}');
+    api.crops.length = 0;
+    api.albums.length = 0;
+    api.answer = async () => ({});
+    expect(await uploadAlbumPhotoAction('en', data)).toEqual({ ok: true });
+    expect(api.albums).toEqual([true]);
+    expect(api.crops).toEqual(['{"x":0,"y":0,"w":1,"h":1}']);
+  });
+
+  it('answers a 400 CROP_TOO_SMALL with its own text, and any other 400 with notImage', async () => {
+    const data = () => {
+      const form = new FormData();
+      form.set('file', new File(['x'], 'a.webp', { type: 'image/webp' }));
+      form.set('consent', 'on');
+      return form;
+    };
+    api.answer = async () => {
+      throw new ApiError(400, { detail: 'Too small', code: 'CROP_TOO_SMALL' });
+    };
+    expect(await uploadPhotoAction('en', data())).toEqual({
+      ok: false,
+      message: 'Swipe.upload.cropTooSmall',
+    });
+    api.answer = async () => {
+      throw new ApiError(400, { detail: 'Not an image' });
+    };
+    expect(await uploadPhotoAction('en', data())).toEqual({
+      ok: false,
+      message: 'Swipe.upload.notImage',
+    });
+  });
+
+  it('sends none when there is none, or when it is not a short text', async () => {
+    for (const crop of [undefined, '', 'x'.repeat(201)]) {
+      await send(crop);
+      expect(api.crops).toEqual([undefined]);
+    }
   });
 });
 

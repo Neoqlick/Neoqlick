@@ -40,11 +40,23 @@ export function ProfileDialog({ labelledBy, onClose, children }: ProfileDialogPr
   });
   useEffect(() => {
     const element = dialog.current;
-    function onClick(event: MouseEvent) {
-      if (event.target === element) close.current();
+    // Only a press that also began on the backdrop closes it: a drag that starts in the content
+    // (the photo cropper) and ends over the backdrop must not.
+    const press = { onBackdrop: false };
+    function onDown(event: PointerEvent) {
+      press.onBackdrop = event.target === element;
     }
+    function onClick(event: MouseEvent) {
+      const began = press.onBackdrop;
+      press.onBackdrop = false;
+      if (event.target === element && began) close.current();
+    }
+    element?.addEventListener('pointerdown', onDown);
     element?.addEventListener('click', onClick);
-    return () => element?.removeEventListener('click', onClick);
+    return () => {
+      element?.removeEventListener('pointerdown', onDown);
+      element?.removeEventListener('click', onClick);
+    };
   }, []);
 
   return (

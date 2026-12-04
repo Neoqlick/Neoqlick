@@ -12,6 +12,16 @@ export function fitWithin(width: number, height: number, maxSide: number) {
   };
 }
 
+/** The size of a photo as the browser shows it: turned the right way up (EXIF). */
+export async function readPhotoSize(file: File): Promise<{ width: number; height: number }> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  try {
+    return { width: bitmap.width, height: bitmap.height };
+  } finally {
+    bitmap.close();
+  }
+}
+
 function toBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
 }
