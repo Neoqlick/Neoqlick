@@ -51,6 +51,14 @@ export const FLASH_ROW_KEEP_MS = 30 * DAY_MS;
 export const FLASH_ORPHAN_MIN_AGE_MS = HOUR_MS;
 /** Circles returned, no paging. */
 export const CIRCLES_MAX = 30;
+/** People in the tray (`people` of `GET /swipe/flashes`), and Flashes of each: the live limit. */
+export const TRAY_PEOPLE_MAX = 30;
+export const TRAY_FLASHES_MAX = 3;
+
+/** The whole hours since a Flash was published: 0 is under one hour, never negative, never exact. */
+export function ageHours(createdAt: Date, now: Date): number {
+  return Math.max(0, Math.floor((now.getTime() - createdAt.getTime()) / HOUR_MS));
+}
 /** Rows of the author's own list: 5 a day for 30 days is 150, a screenful is enough. */
 export const MINE_MAX = 100;
 /** One batch of a job, and how many batches one run takes at most. */
