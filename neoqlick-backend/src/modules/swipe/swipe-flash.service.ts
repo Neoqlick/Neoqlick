@@ -169,9 +169,8 @@ export class SwipeFlashService {
 
     const ref = newFlashRef();
     // The hash is the clean image's; the stored file carries the watermark.
-    const storageKey = await this.storage.write(
-      await watermark(image.data, watermarkText(nickname, ref)),
-    );
+    const stored = await watermark(image.data, watermarkText(nickname, ref));
+    const storageKey = await this.storage.write(stored);
     try {
       const result = await this.repository.createWithinLimits(
         {
@@ -181,6 +180,7 @@ export class SwipeFlashService {
           width: image.width,
           height: image.height,
           hash: image.hash,
+          fileBytes: stored.length,
           viewMode: fields.viewMode,
           audience: fields.audience,
         },

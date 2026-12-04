@@ -11,6 +11,7 @@ const stored: PatchableProfile = {
   sameCountry: false,
   emailAlerts: true,
   blurPhotos: false,
+  keepArchive: true,
   country: 'ES',
 };
 

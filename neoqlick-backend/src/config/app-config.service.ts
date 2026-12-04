@@ -219,6 +219,11 @@ export class AppConfigService {
     return { lowBytes: this.get('DISK_LOW_GB') * gb, minBytes: this.get('DISK_MIN_GB') * gb };
   }
 
+  /** The capacity of the archive and the Destacados of Flashes, in bytes (`SWIPE_ARCHIVE_MAX_GB`). */
+  get swipeArchiveMaxBytes(): number {
+    return Math.floor(this.get('SWIPE_ARCHIVE_MAX_GB') * 1024 ** 3);
+  }
+
   /** Origins allowed to open the video chat's WebSocket: VIDEOCHAT_ORIGINS plus its own host. */
   get videochatOrigins(): string[] {
     const configured = this.get('VIDEOCHAT_ORIGINS');

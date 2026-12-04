@@ -30,6 +30,8 @@ export interface NewFlash {
   width: number;
   height: number;
   hash: string;
+  /** The size of the stored file: the archive's capacity counts it (6.2.1.20). */
+  fileBytes?: number;
   viewMode: 'WINDOW' | 'ONCE';
   audience: 'DECK' | 'MATCHES';
 }

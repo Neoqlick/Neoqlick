@@ -67,6 +67,7 @@ import {
   type UserIdParam,
   type VerificationDecision,
 } from './swipe.schemas.js';
+import { SwipeHighlightService } from './swipe-highlight.service.js';
 import { SwipeService } from './swipe.service.js';
 
 /** Swipe's moderation: verification photos, the photos (live, hidden, rejected), reports and removal requests. */
@@ -83,6 +84,7 @@ export class SwipeAdminController {
     private readonly heldCases: SwipeHeldCasesService,
     private readonly now: SwipeNowService,
     private readonly live: SwipeLiveService,
+    private readonly highlights: SwipeHighlightService,
   ) {}
 
   @Get('overview')
@@ -245,6 +247,16 @@ export class SwipeAdminController {
     @Param({ schema: idParamSchema }) params: IdParam,
   ): Promise<void> {
     return this.flashMod.hide(user, params.id);
+  }
+
+  /** Hides a Destacado for a problem with its name or cover; its author is told. */
+  @Post('highlights/:id/hide')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  hideHighlight(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<void> {
+    return this.highlights.hide(user, params.id);
   }
 
   @Post('flashes/:id/restore')

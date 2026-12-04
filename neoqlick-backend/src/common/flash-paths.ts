@@ -4,7 +4,7 @@
  * every log. What reaches a log line, an error group or a mail is the reduced
  * path, never the original.
  */
-const FLASH_URL = /^\/v1\/swipe\/(flashes|flash-files)(?=[/?#]|$)/i;
+const FLASH_URL = /^\/v1\/swipe\/(flashes|flash-files|highlights|archive)(?=[/?#]|$)/i;
 
 /** Whether the URL is one of Flash's member routes (any case: the router does not mind it). */
 export function isFlashUrl(url: string | undefined): boolean {
@@ -20,9 +20,21 @@ const KNOWN_ACTIONS = new Set(['view', 'viewers', 'reaction', 'highlight', 'file
  * A URL that is not Flash's comes back as it came.
  */
 export function reduceFlashUrl(url: string): string {
-  const match = /^\/v1\/swipe\/(flashes|flash-files)(?=[/?#]|$)([^?#]*)/i.exec(url);
+  const match = /^\/v1\/swipe\/(flashes|flash-files|highlights|archive)(?=[/?#]|$)([^?#]*)/i.exec(
+    url,
+  );
   if (!match) return url;
   const segments = (match[2] ?? '').split('/').filter(Boolean);
+  // The archive and the Destacados (6.2.1.20): every id, whatever follows it, is one `[redacted]`.
+  const family = match[1]?.toLowerCase();
+  if (family === 'archive' || family === 'highlights') {
+    const [first] = segments;
+    if (first === undefined) return `/v1/swipe/${family}`;
+    if (family === 'highlights' && segments.length === 1 && first.toLowerCase() === 'mine') {
+      return '/v1/swipe/highlights/mine';
+    }
+    return `/v1/swipe/${family}/[redacted]`;
+  }
   if (match[1]?.toLowerCase() === 'flash-files') {
     return segments.length > 0 ? '/v1/swipe/flash-files/[redacted]' : '/v1/swipe/flash-files';
   }
