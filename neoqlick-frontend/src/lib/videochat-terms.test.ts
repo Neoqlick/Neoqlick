@@ -38,6 +38,17 @@ describe('Videochat terms version', () => {
     );
   });
 
+  it('the FAQ answer on who sees what says the country is the one you connect from', () => {
+    const answer = (faq: { q: string; a: string }[]) =>
+      faq.find((item) => item.a.includes('gender') || item.a.includes('género'))!.a;
+    expect(answer(en.Videochat.landing.faq)).toContain(
+      'your gender, language and interests if you give them, and the country you connect from.',
+    );
+    expect(answer(es.Videochat.landing.faq)).toContain(
+      'tu género, idioma e intereses si los indicas, y el país desde el que te conectas.',
+    );
+  });
+
   it('is said in the privacy policy and credited on the legal notice, in every language', () => {
     for (const [locale, texts] of Object.entries(NEOQLICK_TEXTS)) {
       const privacy = texts.privacy.sections.map(([, body]) => body).join(' ');
