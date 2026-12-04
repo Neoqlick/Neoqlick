@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { countryName } from '@/lib/cruising';
 import { profileFacts } from '@/lib/swipe-profile';
@@ -36,6 +36,18 @@ type ProfileViewProps = {
  * nothing and knows nothing of the deck, so the dialog on the deck, the page of the address and,
  * later, "My profile" are the same view.
  */
+/**
+ * The frame takes the shown photo's own proportion, so a photo is never cropped (its watermark stays
+ * whole) and never framed by bars. A photo taller than the space allowed is narrowed instead of
+ * letterboxed: the width is capped at the maximum height times the photo's ratio.
+ */
+export function photoFrame(width: number, height: number): CSSProperties {
+  return {
+    aspectRatio: `${width} / ${height}`,
+    width: `min(100%, calc(var(--profile-photo-max, min(70dvh, 40rem)) * ${width} / ${height}))`,
+  };
+}
+
 export function ProfileView({
   locale,
   person,
@@ -78,10 +90,7 @@ export function ProfileView({
   return (
     <article className={styles.view} aria-labelledby={headingId}>
       {photo ? (
-        <div
-          className={styles.frame}
-          style={{ aspectRatio: `${photos[0]!.width} / ${photos[0]!.height}` }}
-        >
+        <div className={styles.frame} style={photoFrame(photo.width, photo.height)}>
           {/* Private image through this site's route (BFF): next/image can't fetch it. */}
           {/* oxlint-disable-next-line nextjs/no-img-element */}
           <img

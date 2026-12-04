@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ProfileView } from './ProfileView';
+import { photoFrame, ProfileView } from './ProfileView';
 import type { ProfileData } from './logic';
 
 vi.mock('next-intl', () => ({
@@ -106,13 +106,20 @@ describe('ProfileView: what a profile shows, and nothing it asks for', () => {
     expect(container.querySelector('article')?.getAttribute('aria-labelledby')).toBe('name');
   });
 
-  it('keeps the frame of the first photo for every photo, so nothing moves', async () => {
+  it('gives each photo a frame of its own proportion, so no photo has bars or is cropped', async () => {
     await render(profile());
     const frame = container.querySelector<HTMLElement>('article > div')!;
     expect(frame.style.aspectRatio).toBe('600 / 800');
     await click(container.querySelector('button[aria-label="Swipe.deck.photoNext"]'));
-    expect(frame.style.aspectRatio).toBe('600 / 800');
     expect(shown()).toBe('p2');
+    expect(frame.style.aspectRatio).toBe('800 / 600');
+  });
+
+  it('narrows a photo taller than the space allowed instead of framing it with bars', () => {
+    expect(photoFrame(600, 800)).toEqual({
+      aspectRatio: '600 / 800',
+      width: 'min(100%, calc(var(--profile-photo-max, min(70dvh, 40rem)) * 600 / 800))',
+    });
   });
 
   it('goes to the next and the previous photo, round, with a counter and the next one loaded ahead', async () => {
