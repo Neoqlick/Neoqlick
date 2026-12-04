@@ -649,18 +649,93 @@ describe('reactions, reply, report and block', () => {
     matchId: '22222222-2222-4222-8222-222222222222',
   });
 
-  it('shows the six reactions and the sentence only on an opened Flash, and sends one', async () => {
-    await render([ANA]);
+  it('shows only the pill and the heart by default, and the six reactions with the sentence only while the bar has the focus', async () => {
+    await render([MATCH]);
     expect(text()).not.toContain('Swipe.flash.viewer.reactionNotice');
     await pressOpen();
+    // By default: the rounded pill and a heart, no six buttons and no sentence.
+    expect(container.querySelector('input[type="text"]')).not.toBeNull();
+    expect(button('Swipe.flash.viewers.reactions.HEART')).toBeDefined();
+    expect(button('Swipe.flash.viewers.reactions.FIRE')).toBeUndefined();
+    expect(text()).not.toContain('Swipe.flash.viewer.reactionNotice');
+    expect(button('Swipe.flash.viewer.replySend')).toBeUndefined();
+    const input = container.querySelector<HTMLInputElement>('input[type="text"]')!;
+    await act(async () => input.focus());
     expect(text()).toContain('Swipe.flash.viewer.reactionNotice');
+    expect(button('Swipe.flash.viewers.reactions.FIRE')).toBeDefined();
     await act(async () => button('Swipe.flash.viewers.reactions.FIRE')!.click());
     await wait(0);
-    expect(reactFlashMock).toHaveBeenCalledWith('en', 'a1', 'FIRE');
-    expect(button('Swipe.flash.viewers.reactions.FIRE')!.getAttribute('aria-pressed')).toBe('true');
+    expect(reactFlashMock).toHaveBeenCalledWith('en', 'm1', 'FIRE');
+    // Focus leaves the bar: they go away again.
+    await act(async () => input.blur());
+    expect(button('Swipe.flash.viewers.reactions.FIRE')).toBeUndefined();
+  });
+
+  it('shows the Send button only when there is text', async () => {
+    await render([MATCH]);
+    await pressOpen();
+    const input = container.querySelector<HTMLInputElement>('input[type="text"]')!;
+    expect(button('Swipe.flash.viewer.replySend')).toBeUndefined();
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      setter.call(input, 'hi');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(button('Swipe.flash.viewer.replySend')).toBeDefined();
+  });
+
+  it('sends a quick like with the heart for anyone, and opens the six to change it', async () => {
+    await render([ANA]);
+    await pressOpen();
+    expect(container.querySelector('input[type="text"]')).toBeNull();
+    await act(async () => button('Swipe.flash.viewers.reactions.HEART')!.click());
+    await wait(0);
+    expect(reactFlashMock).toHaveBeenCalledWith('en', 'a1', 'HEART');
+    expect(button('Swipe.flash.viewers.reactions.FIRE')).toBeDefined();
+    await act(async () => button('Swipe.flash.viewers.reactions.FIRE')!.click());
+    await wait(0);
+    expect(reactFlashMock).toHaveBeenLastCalledWith('en', 'a1', 'FIRE');
     // The timer keeps running while reacting.
     await wait(5000);
     expect(viewed()).toEqual(['a1', 'a2']);
+  });
+
+  it('keeps a pause control for keyboards that is hidden until focused and still pauses', async () => {
+    await render([ANA]);
+    await pressOpen();
+    const pause = button('Swipe.flash.viewer.pause')!;
+    expect(pause.className).toContain('hiddenPause');
+    expect(pause.tabIndex).toBe(0);
+    await act(async () => pause.click());
+    expect(rootEl().dataset.paused).toBe('true');
+    await wait(8000);
+    expect(viewed()).toEqual(['a1']);
+    expect(button('Swipe.flash.viewer.play')).toBeDefined();
+  });
+
+  it('has only the "…" and the close as visible header controls', async () => {
+    await render([ANA]);
+    await pressOpen();
+    const visible = [...container.querySelectorAll<HTMLElement>('[class*="actions"] > *')].filter(
+      (element) => !element.className.includes('hiddenPause'),
+    );
+    expect(visible.map((element) => element.getAttribute('aria-label'))).toEqual([
+      'Swipe.flash.viewer.more',
+      'Swipe.flash.viewer.close',
+    ]);
+  });
+
+  it('puts the bottom bar below the frame when 56 px or more is left there, and over it otherwise', async () => {
+    Object.defineProperty(window, 'innerHeight', { value: 844, configurable: true });
+    await render([ANA]);
+    // The frame ends at 693: 151 px of leftover.
+    expect(rootEl().dataset.bar).toBe('below');
+    Object.defineProperty(window, 'innerHeight', { value: 749, configurable: true });
+    await act(async () => window.dispatchEvent(new Event('resize')));
+    expect(rootEl().dataset.bar).toBe('below');
+    Object.defineProperty(window, 'innerHeight', { value: 748, configurable: true });
+    await act(async () => window.dispatchEvent(new Event('resize')));
+    expect(rootEl().dataset.bar).toBe('overlay');
   });
 
   it('offers the reply box only for a match, pausing while it has the focus', async () => {
@@ -831,9 +906,13 @@ describe('the activity sheet of one’s own Flash', () => {
     const img = rows[0]!.querySelector('img')!;
     expect(img.getAttribute('src')).toBe('/en/swipe/img/pz');
     expect(img.dataset.blurred).toBe('true');
+    // A light "⋯" per row: Block is one step further, behind it and a confirmation.
     expect(rows[0]!.querySelector('button')!.getAttribute('aria-label')).toBe(
-      'Swipe.flash.viewers.blockLabel {"name":"zoe"}',
+      'Swipe.flash.viewer.rowMore {"name":"zoe"}',
     );
+    expect(button('Swipe.flash.viewers.blockLabel {"name":"zoe"}')).toBeUndefined();
+    expect(open.querySelector('h2')!.textContent).toContain('Swipe.flash.viewer.activity');
+    expect(open.textContent).toContain('Swipe.flash.viewer.seenBy {"count":4}');
     expect(document.activeElement).toBe(open.querySelector('h2'));
     // Nothing of this was a view: only the author's own list was read.
     expect(openFlashMock).not.toHaveBeenCalled();
@@ -964,12 +1043,15 @@ describe('the activity sheet of one’s own Flash', () => {
     await ownPlaying();
     await act(async () => activityControl()!.click());
     const blockOf = (name: string) => button(`Swipe.flash.viewers.blockLabel {"name":"${name}"}`)!;
+    const menuOf = (name: string) => button(`Swipe.flash.viewer.rowMore {"name":"${name}"}`)!;
+    await act(async () => menuOf('yan').click());
     await act(async () => blockOf('yan').click());
     expect(blockViewerMock).not.toHaveBeenCalled();
     expect(text()).toContain('Swipe.flash.viewers.blockQuestion {"name":"yan"}');
     // Cancel leaves everything as it was.
     await act(async () => button('Swipe.flash.viewers.cancel')!.click());
     expect(blockViewerMock).not.toHaveBeenCalled();
+    await act(async () => menuOf('yan').click());
     await act(async () => blockOf('yan').click());
     // The server's answer after the block: the person is no longer in the list.
     viewersMock.mockResolvedValue({
@@ -990,6 +1072,7 @@ describe('the activity sheet of one’s own Flash', () => {
     blockViewerMock.mockResolvedValue({ ok: false, message: 'nope' });
     await ownPlaying();
     await act(async () => activityControl()!.click());
+    await act(async () => button('Swipe.flash.viewer.rowMore {"name":"zoe"}')!.click());
     await act(async () => button('Swipe.flash.viewers.blockLabel {"name":"zoe"}')!.click());
     await act(async () => button('Swipe.flash.viewers.blockYes')!.click());
     await wait(0);

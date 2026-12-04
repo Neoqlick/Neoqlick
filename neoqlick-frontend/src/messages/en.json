@@ -2184,6 +2184,8 @@
         "activity": "Activity",
         "activityLabel": "Activity: {count, plural, =0 {nobody has opened it yet} one {# person has opened it} other {# people have opened it}}",
         "activityClose": "Close the list",
+        "seenBy": "Seen by {count}",
+        "rowMore": "More options for @{name}",
         "delete": "Delete Flash",
         "deleteConfirm": "Delete this Flash? It ends now and its picture is removed. This can’t be undone.",
         "deleteYes": "Yes, delete",
