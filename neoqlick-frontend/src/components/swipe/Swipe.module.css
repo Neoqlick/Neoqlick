@@ -172,7 +172,9 @@
 
 .photoFrame {
   position: relative;
+  /* Width and proportion come from the shown photo (lib/photo-frame); centred when narrowed. */
   width: 100%;
+  margin-inline: auto;
   max-height: 70dvh;
   background: var(--color-ink);
 }
@@ -181,7 +183,8 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  /* The frame has the photo's own proportion, so cover fills it without cropping. */
+  object-fit: cover;
   pointer-events: none;
   -webkit-touch-callout: none;
 }
