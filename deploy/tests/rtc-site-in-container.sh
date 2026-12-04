@@ -30,7 +30,8 @@ LIVE=/etc/letsencrypt/live/rtc.neoqlick.com
 WEBROOT=/var/www/neoqlick-acme
 LOGS=/var/log/nginx/neoqlick
 
-mkdir -p "$LOGS" /etc/letsencrypt/renewal
+mkdir -p /etc/letsencrypt/renewal
+# No log folder: a server set up before setup-server.sh made it has none, and the script makes it.
 install -m 0755 /deploy/rtc-site.sh "$SELF"
 # certbot's own files, which every site it configured includes (stand-ins; nginx needs valid directives).
 openssl dhparam -dsaparam -out /etc/letsencrypt/ssl-dhparams.pem 2048 2>/dev/null
@@ -192,6 +193,8 @@ ok "/rtc, /rtc/validate, /rtc/v1 and /rtc/v1/validate proxied with their query a
 
 echo "=== the access token is in no log"
 for f in "$LOGS"/*access*; do [ ! -e "$f" ] || die "an access log exists"; done
+[ "$(stat -c '%U:%G %a' "$LOGS")" = "root:$(id -gn www-data) 750" ] || die "log folder made wrongly: $(stat -c '%U:%G %a' "$LOGS")"
+ok "the missing log folder was made as root:$(id -gn www-data) 750"
 killall -q python3 || true
 sleep 1
 https -o /dev/null 'https://rtc.neoqlick.com/rtc/validate?access_token=SECRETTOKEN123' || true
