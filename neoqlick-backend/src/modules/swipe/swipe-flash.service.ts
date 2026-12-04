@@ -20,7 +20,7 @@ import {
   type FlashLimits,
 } from './swipe-flash.rules.js';
 import type { PublishFlashInput } from './swipe-flash.schemas.js';
-import { processImage, watermark, watermarkText } from './swipe-image.js';
+import { FLASH_SHAPE, processPhoto, watermark, watermarkText } from './swipe-image.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { FlashStorage } from './swipe.storage.js';
 
@@ -155,7 +155,14 @@ export class SwipeFlashService {
     if (counts.day >= this.limits.perDay) throw this.limitError('DAY');
     if (counts.server >= this.limits.serverCap) throw this.limitError('SERVER');
 
-    const image = await processImage(data);
+    // One fingerprint: the whole uploaded image's, taken before the crop. The file is 9:16.
+    const image = await processPhoto(data, fields.crop, FLASH_SHAPE);
+    if (image === 'too-small') {
+      throw new BadRequestException({
+        message: 'The chosen area is too small: at least 306 by 544 pixels',
+        code: 'CROP_TOO_SMALL',
+      });
+    }
     if (!image) throw new BadRequestException('Only PNG, JPEG and WebP photos are accepted');
     // The early read; the insert reads the same rule again under the author's locks.
     if (await this.repository.refusedImage(userId, image.hash)) throw refusedImageError();
