@@ -111,7 +111,10 @@
 
 .large {
   display: block;
-  width: 100%;
+  /* Its own proportion (auto width under both caps): no bars at the sides. */
+  width: auto;
+  max-width: 100%;
+  margin-inline: auto;
   max-height: min(50dvh, 28rem);
   object-fit: contain;
   border-radius: var(--radius-md);

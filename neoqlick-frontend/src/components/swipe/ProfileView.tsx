@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { countryName } from '@/lib/cruising';
+import { photoFrame } from '@/lib/photo-frame';
 import { profileFacts } from '@/lib/swipe-profile';
 import { stepPhoto, type ProfileData } from './logic';
 import styles from './ProfileView.module.css';
@@ -36,6 +37,10 @@ type ProfileViewProps = {
  * nothing and knows nothing of the deck, so the dialog on the deck, the page of the address and,
  * later, "My profile" are the same view.
  */
+
+/** The tallest a profile photo may be; the dialog and "My profile" lower it with the variable. */
+const PROFILE_PHOTO_MAX = 'var(--profile-photo-max, min(70dvh, 40rem))';
+
 export function ProfileView({
   locale,
   person,
@@ -80,7 +85,7 @@ export function ProfileView({
       {photo ? (
         <div
           className={styles.frame}
-          style={{ aspectRatio: `${photos[0]!.width} / ${photos[0]!.height}` }}
+          style={photoFrame(photo.width, photo.height, PROFILE_PHOTO_MAX)}
         >
           {/* Private image through this site's route (BFF): next/image can't fetch it. */}
           {/* oxlint-disable-next-line nextjs/no-img-element */}

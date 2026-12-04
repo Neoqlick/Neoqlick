@@ -6,6 +6,7 @@ import { Link } from '@/i18n/navigation';
 import type { VoteResult } from '@/app/[locale]/swipe/actions';
 import type { SwipeCard } from '@/lib/api/swipe';
 import { countryName } from '@/lib/cruising';
+import { photoFrame } from '@/lib/photo-frame';
 import { profileFacts, swipeProfileHref } from '@/lib/swipe-profile';
 import {
   cardPhotoIds,
@@ -440,10 +441,10 @@ export function SwipeDeck({
           }}
           onContextMenu={(event) => event.preventDefault()}
         >
-          {/* The frame keeps the first photo's shape for every photo: nothing moves when it changes. */}
+          {/* The frame takes the shown photo's own shape: no bars, nothing cropped (lib/photo-frame). */}
           <div
             className={styles.photoFrame}
-            style={{ aspectRatio: `${card.width} / ${card.height}` }}
+            style={photoFrame(photo?.width ?? card.width, photo?.height ?? card.height, '70dvh')}
             data-profile-tap
           >
             {/* Private image through this site's route (BFF): next/image can't fetch it. */}
