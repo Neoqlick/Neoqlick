@@ -221,6 +221,20 @@ describe('Swipe (e2e)', () => {
       .set(carla.auth)
       .attach('file', await jpeg(34), 'photo.jpg');
     expect(bare.status).toBe(400);
+    // And with the tick it goes through (a person of their own, so Carla stays unverified).
+    const eva = await person('Tickless');
+    await onboard(eva).expect(200);
+    await request(server())
+      .put('/v1/swipe/profile')
+      .set(eva.auth)
+      .send({ gender: 'WOMAN', seeking: [], interests: ['flirting'] })
+      .expect(200);
+    await request(server())
+      .post('/v1/swipe/verification')
+      .set(eva.auth)
+      .field('consent', 'true')
+      .attach('file', await jpeg(35), 'photo.jpg')
+      .expect(201);
   });
 
   it('lets anybody who entered upload, live at once, and re-encodes without metadata', async () => {

@@ -35,6 +35,7 @@ describe('the publish fields', () => {
     expect(publishFlashSchema.safeParse({ ...ok, consent: 'false' }).success).toBe(true);
     // An unknown field is ignored, as before: stripped, not refused.
     const unknown = publishFlashSchema.safeParse({ ...choices, surprise: 'x' });
+    expect(unknown.success).toBe(true);
     expect(unknown.success && 'surprise' in unknown.data).toBe(false);
     expect(publishFlashSchema.safeParse({ ...ok, viewMode: 'ALWAYS' }).success).toBe(false);
   });
