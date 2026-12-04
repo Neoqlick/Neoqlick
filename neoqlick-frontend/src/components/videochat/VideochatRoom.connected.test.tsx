@@ -258,6 +258,20 @@ describe('the line that opens a conversation', () => {
     expect(systemLines()[0]).toContain('nickname=Bob');
   });
 
+  it('a call with no connection country rings without one, and the match brings it', async () => {
+    await start();
+    const partner = { nickname: 'Ana', gender: null, country: 'FR', language: null };
+    await says({ type: 'calling', callId: 'c1', partner: { ...partner, connectedCountry: null } });
+    expect(text()).toContain('calling(name=Ana)');
+    expect(text()).not.toContain('Spain');
+    expect(text()).not.toContain('France');
+    expect(systemLines()).toEqual([]);
+    await says(match({ nickname: 'Ana', connectedCountry: 'ES' }));
+    expect(systemLines()).toEqual([
+      `connectedWith(nickname=Ana,flag=${countryFlag('ES')},country=Spain)`,
+    ]);
+  });
+
   it('is never sent over the socket', async () => {
     await start();
     await says(match({ nickname: 'Ana', connectedCountry: 'ES' }));
