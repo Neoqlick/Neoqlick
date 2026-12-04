@@ -60,6 +60,30 @@ export function satelliteBox(
   };
 }
 
+/** How far outside its box the API serves a city's or the health map's token (degrees). */
+export const TOKEN_BOX_MARGIN = 0.5;
+
+/**
+ * The area a token serves as Leaflet corners (`[lat, lng]` south-west and north-east): the
+ * page's box plus the API's margin. Null for the free map, which pans anywhere. The layer asks for
+ * no tile outside it, so panning away never produces a refused request.
+ */
+export function tokenBounds(bbox: string | null): [[number, number], [number, number]] | null {
+  const parts = bbox?.split(',').map(Number);
+  if (!parts || parts.length !== 4 || !parts.every(Number.isFinite)) return null;
+  const [minLng, minLat, maxLng, maxLat] = parts as [number, number, number, number];
+  return [
+    [minLat - TOKEN_BOX_MARGIN, minLng - TOKEN_BOX_MARGIN],
+    [maxLat + TOKEN_BOX_MARGIN, maxLng + TOKEN_BOX_MARGIN],
+  ];
+}
+
+/** The seconds a 429 asks for (`Retry-After`), kept between 1 and 30; 2 when it says nothing. */
+export function retryDelaySeconds(header: string | null): number {
+  const seconds = header && /^\d{1,4}$/.test(header) ? Number(header) : 2;
+  return Math.min(30, Math.max(1, seconds));
+}
+
 /** The remembered layer; Map when nothing is stored or the storage is blocked. */
 export function readStoredLayer(): MapLayerName {
   try {
@@ -109,6 +133,9 @@ export function satelliteResponseHeaders(upstream: Headers): Headers {
   if (type?.startsWith('image/')) headers.set('Content-Type', type);
   headers.set('Cache-Control', upstream.get('Cache-Control') ?? 'private, no-store');
   if (upstream.get('X-Satellite') === 'paused') headers.set('X-Satellite', 'paused');
+  // Seconds only: how long a quota's 429 asks the map to wait before one more try.
+  const wait = upstream.get('Retry-After');
+  if (wait && /^\d{1,4}$/.test(wait)) headers.set('Retry-After', wait);
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('X-Robots-Tag', 'noindex');
   return headers;

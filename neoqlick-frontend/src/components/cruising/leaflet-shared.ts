@@ -6,8 +6,10 @@ import {
   isPausedResponse,
   MAP_TOKEN_REFRESH_MS,
   readStoredLayer,
+  retryDelaySeconds,
   SATELLITE_ATTRIBUTION,
   SATELLITE_MAX_ZOOM,
+  tokenBounds,
   writeStoredLayer,
   type MapLayerName,
   type MapTokenResponse,
@@ -50,6 +52,8 @@ export type SatelliteLabels = {
   satellite: string;
   /** Shown in a polite live region when satellite pauses under an open map. */
   paused: string;
+  /** Shown when satellite cannot be had for another reason (a failed refresh, a refused token). */
+  unavailable: string;
 };
 
 /** What a map needs to offer Satellite: the page's token and routes, and the control's texts. */
@@ -99,10 +103,18 @@ function installLayerControl(map: L.Map, base: L.TileLayer, setup: SatelliteSetu
   let lastProbe = 0;
   let destroyed = false;
 
+  /** Whether this token already had its one refresh after a 404. */
+  let rescued = false;
+  /** Tiles already tried once more after a plain 429. */
+  const retried = new WeakSet<object>();
+
+  const area = tokenBounds(config.bbox);
   const satellite = L.tileLayer(satelliteUrl(config, token), {
     maxZoom: MAP_MAX_ZOOM,
     maxNativeZoom: SATELLITE_MAX_ZOOM,
     attribution: SATELLITE_ATTRIBUTION,
+    // A city's or the health map's token serves only its box: no tile is asked for outside it.
+    ...(area ? { bounds: L.latLngBounds(area) } : {}),
   });
 
   const box = document.createElement('div');
@@ -157,12 +169,15 @@ function installLayerControl(map: L.Map, base: L.TileLayer, setup: SatelliteSetu
   };
 
   /** Satellite is paused: back to Map by itself, said in the live region, nothing remembered. */
-  const pause = () => {
+  const fallBack = (text: string) => {
     sequence += 1;
     clearTimeout(refreshTimer);
     show('map');
-    notice.textContent = labels.paused;
+    notice.textContent = text;
   };
+  const pause = () => fallBack(labels.paused);
+  /** Satellite cannot be had right now (a refresh failed or the token is refused): Map, said so. */
+  const unavailable = () => fallBack(labels.unavailable);
 
   /** A fresh token for the layer's next tiles; 'paused' when the API no longer offers satellite. */
   const refresh = async (): Promise<'ok' | 'paused' | 'failed'> => {
@@ -171,6 +186,7 @@ function installLayerControl(map: L.Map, base: L.TileLayer, setup: SatelliteSetu
     if (!fresh.satellite || !fresh.token) return 'paused';
     token = fresh.token;
     issuedAt = Date.now();
+    rescued = false;
     satellite.setUrl(satelliteUrl(config, token), true);
     return 'ok';
   };
@@ -215,13 +231,37 @@ function installLayerControl(map: L.Map, base: L.TileLayer, setup: SatelliteSetu
     const now = Date.now();
     if (destroyed || current !== 'satellite' || now - lastProbe < PROBE_EVERY_MS) return;
     lastProbe = now;
-    const src = (event.tile as HTMLImageElement).src;
+    const tile = event.tile as HTMLImageElement;
+    const src = tile.src;
     fetch(src, { cache: 'no-store' })
       .then(async (response) => {
         if (destroyed || current !== 'satellite') return;
         if (isPausedResponse(response.status, response.headers.get('X-Satellite'))) pause();
-        else if (response.status === 404) {
-          if ((await refresh()) === 'paused') pause();
+        else if (response.status === 429) {
+          // A quota, not the pause: that tile is asked for once more after the time the API gives.
+          if (retried.has(tile)) return;
+          retried.add(tile);
+          const wait = retryDelaySeconds(response.headers.get('Retry-After'));
+          setTimeout(() => {
+            if (!destroyed && current === 'satellite') tile.src = src;
+          }, wait * 1000);
+        } else if (response.status === 404) {
+          // A token that ran out gets ONE new token; a second refusal of the same token (the tile
+          // count, say) or a refresh that fails is Satellite gone for now: Map, and said so.
+          if (rescued) {
+            unavailable();
+            return;
+          }
+          rescued = true;
+          const result = await refresh();
+          if (destroyed || current !== 'satellite') return;
+          if (result === 'paused') pause();
+          else if (result === 'failed') unavailable();
+          else {
+            // The refresh reset the flag; this token has had its one rescue.
+            rescued = true;
+            satellite.redraw();
+          }
         }
       })
       .catch(() => undefined);

@@ -2658,6 +2658,7 @@
       "layerMap": "Mapa",
       "layerSatellite": "Satélite",
       "satellitePaused": "El satélite está en pausa por hoy. Mostrando el mapa.",
+      "satelliteUnavailable": "El satélite no está disponible ahora. Mostrando el mapa.",
       "locateDenied": "No hemos podido obtener tu posición. Comprueba que tu navegador lo permite en este sitio, o mueve el mapa a mano.",
       "locateUnsupported": "Tu navegador no puede dar su posición. Mueve el mapa a mano.",
       "loading": "Cargando lugares…",
