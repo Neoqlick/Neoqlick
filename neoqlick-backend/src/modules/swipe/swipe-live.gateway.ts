@@ -370,7 +370,8 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
         if (left && other !== room) this.broadcastViewerCount(other);
       }
 
-      if (room.viewers.size >= LIVE_MAX_VIEWERS) {
+      // The mesh's room cap; an SFU Live is capped by LIVE_MAX_VIEWERS_TOTAL when the token is issued.
+      if (!payload.sfu && room.viewers.size >= LIVE_MAX_VIEWERS) {
         this.send(conn, { type: 'error', code: 'ROOM_FULL' });
         conn.socket.close(4008, 'Room full');
         return;
@@ -482,6 +483,11 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     const targetUserId = target.session.userId;
     const targetNickname = target.session.nickname;
     room.kickedUsers.add(targetUserId);
+    // An SFU Live: the kick is stored (new tickets answer 403) and the participant is removed.
+    if (conn.session.sfu) {
+      const streamId = room.streamId;
+      this.background('sfu kick', () => this.live.kickFromSfu(streamId, targetUserId));
+    }
 
     for (const [id, viewer] of room.viewers) {
       if (viewer.session?.userId === targetUserId) {
@@ -514,6 +520,8 @@ export class SwipeLiveGateway implements OnApplicationBootstrap, OnModuleDestroy
     if (conn.session.role === 'host' && room.host?.id === conn.id) {
       room.host = null;
       room.hostLastDisconnectAt = Date.now();
+      // An SFU Live follows the media: the host has 60 s from `participant_left`, not this socket's grace.
+      if (conn.session.sfu) return;
       const hostUserId = conn.session.userId;
       room.hostGraceTimer = setTimeout(() => {
         if (!room.host && this.rooms.has(room.streamId)) {

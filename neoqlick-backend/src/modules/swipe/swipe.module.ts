@@ -20,6 +20,10 @@ import { SwipeLiveController } from './swipe-live.controller.js';
 import { SwipeLiveGateway } from './swipe-live.gateway.js';
 import { SwipeLiveRepository } from './swipe-live.repository.js';
 import { SwipeLiveService } from './swipe-live.service.js';
+import { SwipeLiveSfuController } from './swipe-live-sfu.controller.js';
+import { livekitProviders } from './swipe-live-sfu.providers.js';
+import { SwipeLiveSfuRepository } from './swipe-live-sfu.repository.js';
+import { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 import { SwipeNowController } from './swipe-now.controller.js';
 import { SwipeNowRepository } from './swipe-now.repository.js';
 import { SwipeNowService } from './swipe-now.service.js';
@@ -44,6 +48,7 @@ import { FlashStorage, SwipeStorage } from './swipe.storage.js';
     SwipeSocialAdminController,
     SwipeNowController,
     SwipeLiveController,
+    SwipeLiveSfuController,
   ],
   providers: [
     SwipeService,
@@ -59,6 +64,9 @@ import { FlashStorage, SwipeStorage } from './swipe.storage.js';
     SwipeLiveService,
     SwipeLiveRepository,
     SwipeLiveGateway,
+    SwipeLiveSfuService,
+    SwipeLiveSfuRepository,
+    ...livekitProviders,
     SwipeFlashLifeService,
     SwipeFlashLifeRepository,
     SwipeFlashModService,

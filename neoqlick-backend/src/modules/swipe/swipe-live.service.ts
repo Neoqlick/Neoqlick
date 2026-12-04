@@ -42,6 +42,8 @@ import {
   type LiveTranscriptLine,
 } from './swipe-live.repository.js';
 import type { StartLiveInput } from './swipe-live.schemas.js';
+import { SFU_MAX_DURATION_MS } from './swipe-live-sfu.rules.js';
+import { SwipeLiveSfuService, type SfuAccess } from './swipe-live-sfu.service.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 
@@ -64,6 +66,8 @@ export interface LiveCardView {
   startedAt: string;
   fromMatch: boolean;
   mine: boolean;
+  /** Runs on the SFU: the website joins with the LiveKit token of the ticket (else the mesh). */
+  sfu: boolean;
   host: {
     nickname: string;
     verified: boolean;
@@ -75,9 +79,12 @@ export interface LiveTicketView {
   ticket: string;
   expiresIn: number;
   role: 'host' | 'viewer';
-  iceServers: IceServer[];
+  /** Mesh only: an SFU Live has neither this nor the policy (the SFU has its own TURN). */
+  iceServers?: IceServer[];
   /** `relay` whenever TURN is configured (neither side learns the other's IP); `all` only in dev. */
-  iceTransportPolicy: 'relay' | 'all';
+  iceTransportPolicy?: 'relay' | 'all';
+  /** A Live on the SFU: where and with what to join it (no `iceServers`: the SFU has its own TURN). */
+  livekit?: SfuAccess;
 }
 
 export interface AdminLiveView {
@@ -102,6 +109,8 @@ export interface LiveTicketPayload {
   role: 'host' | 'viewer';
   nickname: string;
   verified: boolean;
+  /** The Live runs on the SFU: no mesh signaling, no viewer cap of the room, no WebSocket grace. */
+  sfu?: boolean;
   expiresAt: number;
 }
 
@@ -168,6 +177,7 @@ const toCard = (row: LiveRowWithHost, viewerId: string, fromMatch: boolean): Liv
   startedAt: row.startedAt.toISOString(),
   fromMatch,
   mine: row.hostId === viewerId,
+  sfu: row.sfuRoom != null,
   host: {
     nickname: row.host.swipeProfile?.nickname ?? '—',
     verified: row.host.adultVerification?.status === 'APPROVED',
@@ -198,6 +208,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     private readonly activity: ActivityService,
     private readonly safety: AdultSafetyService,
     private readonly events: AdultEvents,
+    private readonly sfu: SwipeLiveSfuService,
   ) {}
 
   registerRoomHooks(hooks: LiveRoomHooks): void {
@@ -211,11 +222,39 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       }),
       this.events.blocked.subscribe(({ a, b }) => {
         this.hooks?.handleBlock(a, b);
+        this.sfu.onBlock(a, b).catch((error: unknown) => {
+          this.logger.error(`Removing a blocked person from the SFU failed: ${String(error)}`);
+        });
       }),
     );
+    // The SFU asks for an end (the host never came, or did not come back) through here.
+    // The write is conditional on the phase the clock saw: a host who published meanwhile keeps the
+    // Live, and then nothing closes (the room closes only for a Live that really ended).
+    this.sfu.registerEnder(async (id, reason, guard) => {
+      try {
+        const now = new Date();
+        const ended = await this.repository.endLive(id, {
+          status: 'ENDED',
+          endReason: reason,
+          now,
+          sfuGuard: guard,
+        });
+        if (!ended) return null;
+        this.closeStreamRoom(id, 'host-ended');
+        void this.metrics.record('live.ended', now);
+        return ended;
+      } catch (error) {
+        this.logger.error(`Could not end Live ${id}: ${String(error)}`);
+        return null;
+      }
+    });
 
     if (this.config.isTest) return;
 
+    // Boot: the rooms of the SFU and the Lives on air are made to agree (it also runs every minute).
+    this.sfu.reconcile().catch((error: unknown) => {
+      this.logger.error(`SFU reconcile at boot failed: ${String(error)}`);
+    });
     this.every(EXPIRE_EVERY_MS, () => this.sweep());
 
     this.every(CLEANUP_EVERY_MS, async () => {
@@ -267,6 +306,10 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   /** Closes the room (whatever the database says) and remembers what it held for the reports. */
   private closeStreamRoom(streamId: string, reason: string): void {
     this.revokeTicketsForStream(streamId);
+    // K11: an SFU Live's room goes with it (a no-op for the mesh); a lost call is repeated by the sweep.
+    this.sfu.closeRoom(streamId).catch((error: unknown) => {
+      this.logger.error(`Closing the SFU room of Live ${streamId} failed: ${String(error)}`);
+    });
     const info = this.hooks?.forceEnd(streamId, reason) ?? null;
     const previous = this.closed.get(streamId);
     this.closed.set(streamId, {
@@ -370,6 +413,12 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   private async onStanding(event: AdultStandingEvent): Promise<void> {
     try {
       this.revokeTicketsOfUser(event.userId);
+      // K10: out of every SFU room, in whatever role.
+      await this.sfu.removeUser(event.userId).catch((error: unknown) => {
+        this.logger.error(
+          `Removing a person out of standing from the SFU failed: ${String(error)}`,
+        );
+      });
       const text =
         event.cause === 'SUSPENDED'
           ? 'Account suspended'
@@ -406,7 +455,11 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     this.sweepTickets(nowMs);
     this.pruneClosed(nowMs);
 
-    for (const id of await this.repository.expiredIds(new Date(nowMs - LIVE_MAX_DURATION_MS))) {
+    const expired = await this.repository.expiredIds(
+      new Date(nowMs - LIVE_MAX_DURATION_MS),
+      new Date(nowMs - SFU_MAX_DURATION_MS),
+    );
+    for (const id of expired) {
       await this.endStreamSafely(id, 'time-limit', { now });
     }
 
@@ -433,6 +486,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         });
         continue;
       }
+      // An SFU Live follows the media (the reconcile below), not the chat socket.
+      if (row.sfuRoom) continue;
       const room = roomOf.get(row.id);
       if (room?.hostConnected) continue;
       const away = room?.hostLastDisconnectAt ?? null;
@@ -453,6 +508,9 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       const out = new Set(viewerIds.filter((id) => !inGoodStanding.has(id)));
       if (out.size > 0) this.hooks?.dropViewers(out, 'standing');
     }
+
+    // The SFU's rooms and attendance agree with the rows; the host's 60 s grace is applied here.
+    await this.sfu.reconcile(now);
   }
 
   // ---- Visibility --------------------------------------------------------------------------------
@@ -517,7 +575,9 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   async start(user: AuthUser, input: StartLiveInput, now = new Date()): Promise<LiveCardView> {
-    this.iceConfig(user.id, now);
+    // K1: a Live that asks for the SFU needs it (it has its own TURN); the mesh needs ours.
+    if (input.sfu) this.sfu.assertAvailable();
+    else this.iceConfig(user.id, now);
     const state = await this.flash.authorState(user.id, now);
     const problem = publishingProblem(state, now, LIVE_PUBLISHING);
     if (problem) throw problem;
@@ -531,7 +591,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     }
 
     const result = await this.repository.createStream(
-      { hostId: user.id, title: input.title, audience: input.audience },
+      { hostId: user.id, title: input.title, audience: input.audience, sfu: input.sfu },
       LIVE_STARTS_PER_DAY,
       now,
     );
@@ -547,6 +607,20 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
         'You have started Live as often as you can today: try again tomorrow',
         HttpStatus.TOO_MANY_REQUESTS,
       );
+    }
+
+    if (input.sfu) {
+      // K2: no room, no Live: the row ends `sfu-error` and the host hears 503.
+      try {
+        await this.sfu.ensureRoom(result.stream.id);
+      } catch (error) {
+        await this.endStreamSafely(result.stream.id, 'sfu-error', {
+          hostId: user.id,
+          endReason: 'sfu-error',
+          now,
+        });
+        throw error;
+      }
     }
 
     void this.metrics.record('live.started', now);
@@ -575,7 +649,9 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
   /** Issues a single-use 30 s WebSocket ticket + TURN credentials for a live room. */
   async issueTicket(user: AuthUser, id: string, now = new Date()): Promise<LiveTicketView> {
-    const ice = this.iceConfig(user.id, now);
+    // A Live on the SFU does not use our TURN or the mesh's relay budget; its rows are asked first.
+    const onSfu = await this.sfu.isSfu(id);
+    const ice = onSfu ? null : this.iceConfig(user.id, now);
     const state = await this.flash.authorState(user.id, now);
     if (!state.exists || !state.active) {
       throw new ForbiddenException('Account is not active');
@@ -592,10 +668,24 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
 
     const isHost = stream.hostId === user.id;
     if (!isHost) {
-      if (this.hooks?.isKicked(stream.id, user.id)) {
+      if (
+        this.hooks?.isKicked(stream.id, user.id) ||
+        (onSfu && (await this.sfu.wasKicked(stream.id, user.id)))
+      ) {
         throw new ForbiddenException('You were removed from this Live stream');
       }
       if (!(await this.visibleTo(user.id, stream, now)).visible) throw notFound();
+    }
+
+    // K4 to K8: the SFU token first, so a refusal (capacity, kick, 503) leaves no ticket behind.
+    let livekit: SfuAccess | undefined;
+    if (onSfu) {
+      livekit = isHost
+        ? await this.sfu.hostAccess(stream.id, nickname, now)
+        : await this.sfu.viewerAccess(stream.id, user.id, now);
+    }
+
+    if (!isHost && !onSfu) {
       this.sweepTickets(now.getTime());
       // One pending viewer ticket per person, and one Live at a time: the budget counts the others'
       // tickets and sockets; the caller's own sockets (in this room or another) are the ones their
@@ -628,6 +718,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       role: isHost ? 'host' : 'viewer',
       nickname,
       verified: state.verified,
+      sfu: onSfu,
       expiresAt: now.getTime() + LIVE_TICKET_TTL_MS,
     });
 
@@ -635,8 +726,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       ticket: token,
       expiresIn: Math.floor(LIVE_TICKET_TTL_MS / 1000),
       role: isHost ? 'host' : 'viewer',
-      iceServers: ice.iceServers,
-      iceTransportPolicy: ice.iceTransportPolicy,
+      ...(ice ? { iceServers: ice.iceServers, iceTransportPolicy: ice.iceTransportPolicy } : {}),
+      ...(livekit ? { livekit } : {}),
     };
   }
 
@@ -648,6 +739,11 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     this.tickets.delete(key);
     if (payload.expiresAt <= nowMs) return null;
     return payload;
+  }
+
+  /** K9: the host removed a viewer of an SFU Live: no new token, out of the room. */
+  kickFromSfu(streamId: string, userId: string): Promise<void> {
+    return this.sfu.kick(streamId, userId);
   }
 
   /** Shared 3-app block invoked when a host kicks and blocks a viewer from the Live room. */
@@ -696,8 +792,16 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     if (stream.endedAt && now.getTime() - stream.endedAt.getTime() > LIVE_REPORT_WINDOW_MS) {
       return null;
     }
-    const attendance = this.attendance(stream, reporterId);
+    // On the SFU, who was in the Live is in the database: it survives a restart (never `unknown`).
+    const attendance: LiveAttendance = stream.sfuRoom
+      ? (await this.sfu.attended(stream.id, reporterId))
+        ? 'yes'
+        : 'no'
+      : this.attendance(stream, reporterId);
     if (attendance === 'no') return null;
+    const kicked = stream.sfuRoom
+      ? await this.sfu.wasKicked(stream.id, reporterId)
+      : this.wasKicked(stream.id, reporterId);
     if (attendance === 'unknown' && !(await this.visibleTo(reporterId, stream, now)).visible) {
       return null;
     }
@@ -706,7 +810,7 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
       attendance === 'yes' &&
       stream.status === 'LIVE' &&
       LIVE_IMMEDIATE_END_REASONS.has(input.reason) &&
-      !this.wasKicked(stream.id, reporterId) &&
+      !kicked &&
       !(await this.repository.isBlockedBetween(reporterId, stream.hostId));
     const inRoom = this.hooks?.transcriptOf(input.liveId) ?? [];
     const transcript =

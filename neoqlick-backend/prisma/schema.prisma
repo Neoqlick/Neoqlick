@@ -112,6 +112,7 @@ model User {
   swipeAppealsReviewed       SwipeAppeal[]               @relation("SwipeAppealReviewer")
   swipeAvailability          SwipeAvailability?
   swipeLiveStreams           SwipeLiveStream[]
+  swipeLiveAttendance        SwipeLiveAttendance[]
   cruisingProfile            CruisingProfile?
   cruisingSpots              CruisingSpot[]
   cruisingReviews            CruisingReview[]
@@ -1183,11 +1184,68 @@ model SwipeLiveStream {
   endReason   String?            @map("end_reason") @db.VarChar(300)
   reviewedAt  DateTime?          @map("reviewed_at") @db.Timestamptz(3)
 
-  host User @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  /// The SFU room (= the Live's id), set only when the start asked for the SFU (6.2.1.17); null: the mesh.
+  sfuRoom      String?            @map("sfu_room") @db.VarChar(64)
+  /// The room's current `sid` and the time that room was created: events of an older room are ignored.
+  sfuSid       String?            @map("sfu_sid") @db.VarChar(64)
+  sfuSidAt     DateTime?          @map("sfu_sid_at") @db.Timestamptz(3)
+  /// The host's identity in the room: a new host token replaces it (and removes the old one).
+  hostIdentity String?            @map("host_identity") @db.VarChar(64)
+  sfuPhase     SwipeLiveSfuPhase? @map("sfu_phase")
+  sfuPhaseAt   DateTime?          @map("sfu_phase_at") @db.Timestamptz(3)
+  /// `createdAt` of the last room or host webhook event applied (they are ordered by it).
+  sfuEventAt   DateTime?          @map("sfu_event_at") @db.Timestamptz(3)
+
+  host       User                  @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  attendance SwipeLiveAttendance[]
 
   @@index([status, startedAt])
   @@index([hostId, status])
   @@map("swipe_live_streams")
+}
+
+enum SwipeLiveSfuPhase {
+  STARTING
+  ON_AIR
+  HOST_AWAY
+}
+
+enum SwipeLiveRole {
+  VIEWER
+  GUEST
+  MODERATOR
+}
+
+/// Who is in a Live on the SFU, by opaque identity: replaces the room's memory for reports, kicks and capacity. Deleted 30 minutes after the Live ends.
+model SwipeLiveAttendance {
+  streamId  String        @map("stream_id") @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  role      SwipeLiveRole @default(VIEWER)
+  identity  String        @db.VarChar(64)
+  /// When the person's current token was issued (a pending join counts for capacity for its 120 s).
+  joinedAt  DateTime      @default(now()) @map("joined_at") @db.Timestamptz(3)
+  connected Boolean       @default(false)
+  kickedAt  DateTime?     @map("kicked_at") @db.Timestamptz(3)
+  /// `createdAt` of the last participant webhook event applied for this identity.
+  eventAt   DateTime?     @map("event_at") @db.Timestamptz(3)
+
+  stream SwipeLiveStream @relation(fields: [streamId], references: [id], onDelete: Cascade)
+  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([streamId, userId])
+  @@unique([streamId, identity])
+  @@index([userId])
+  @@index([streamId, connected])
+  @@map("swipe_live_attendance")
+}
+
+/// LiveKit webhook events already applied (idempotent by event id); pruned after a day.
+model SwipeLiveSfuEvent {
+  id         String   @id @db.VarChar(64)
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@index([receivedAt])
+  @@map("swipe_live_sfu_events")
 }
 
 /// Statement of reasons to the affected member (DSA art. 17).
