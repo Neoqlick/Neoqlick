@@ -54,10 +54,10 @@ import { isSuspended } from './cruising.rules.js';
 import { CruisingRepository } from './cruising.repository.js';
 import type { MediaPatch } from './cruising.schemas.js';
 
-/** The orphan cleanup: first run a minute after start, then every 6 hours. */
 /** The 409 of a replacement whose old photo is not a live photo with the old mark any more. */
 const REPLACE_CHANGED = 'The item to replace changed meanwhile: look at it again';
 
+/** The orphan cleanup: first run a minute after start, then every 6 hours. */
 const CLEANUP_FIRST_MS = 60_000;
 const CLEANUP_EVERY_MS = 6 * 60 * 60 * 1000;
 /** A file nothing points to is deleted once it is this old (an upload may still be saving it). */
@@ -535,22 +535,20 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   /**
    * Stores the new photo: a plain insert, or, for a replacement, the one transaction that checks the
    * old photo again under its locks, inserts the new one in its album, position and cover and
-   * deletes the old row; the old files go after it. A refusal leaves the old photo as it was.
+   * deletes the old row; it answers the old files, which the caller removes after the commit. A refusal leaves the old photo as it was.
    */
   private async insertPhoto(
     data: Prisma.CruisingMediaUncheckedCreateInput,
     old: CruisingMedia | null,
-  ): Promise<CruisingMedia> {
-    if (!old) return this.media.createMedia(data);
+  ): Promise<{ item: CruisingMedia; removed: (string | null)[] }> {
+    if (!old) return { item: await this.media.createMedia(data), removed: [] };
     const done = await this.media.replaceMedia(old.id, old.ownerId, data);
     if (done.kind === 'gone') throw new NotFoundException('Not found');
     if (done.kind === 'changed') throw new ConflictException(REPLACE_CHANGED);
     if (done.kind === 'blocked') {
       throw new BadRequestException('This image was removed from Cruising and cannot be uploaded');
     }
-    await this.storage.remove(done.removed.storageKey);
-    await this.storage.remove(done.removed.posterKey);
-    return done.item;
+    return { item: done.item, removed: [done.removed.storageKey, done.removed.posterKey] };
   }
 
   private async savePhoto(
@@ -567,8 +565,9 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
     }
     // No mark is burned in; the hash is of the whole upload.
     const storageKey = await this.storage.write(image.data);
+    let stored: { item: CruisingMedia; removed: (string | null)[] };
     try {
-      return await this.insertPhoto(
+      stored = await this.insertPhoto(
         {
           ref: await this.uniqueRef(),
           ownerId: userId,
@@ -579,7 +578,8 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
           width: image.width,
           height: image.height,
           hash: image.hash,
-          position: await this.media.nextPosition(userId),
+          // A replacement takes its old photo's position.
+          position: old ? 0 : await this.media.nextPosition(userId),
           createdAt: now,
         },
         old,
@@ -588,6 +588,14 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
       await this.storage.remove(storageKey);
       throw error;
     }
+    // The row is committed: a file that cannot be removed is logged (the orphan sweep takes it) and
+    // never turns the answer into a 500 or removes the new file.
+    for (const key of stored.removed) {
+      await this.storage.remove(key).catch((removeError: unknown) => {
+        this.logger.error(`Could not remove ${String(key)}: ${String(removeError)}`);
+      });
+    }
+    return stored.item;
   }
 
   private async queueVideo(

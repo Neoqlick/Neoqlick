@@ -766,7 +766,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       case 'blocked':
         return new ForbiddenException(CANNOT_ADD_PHOTOS);
       case 'full':
-        return this.roomError(inAlbum, result.limit);
+        return this.roomError(result.inAlbum, result.limit);
       case 'limit':
         return new HttpException(
           'Too many uploads today: try again tomorrow',
