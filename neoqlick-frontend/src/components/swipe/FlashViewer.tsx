@@ -13,6 +13,7 @@ import {
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { SiteLocale } from '@/i18n/routing';
 import type { ClosedFlash } from '@/lib/api/swipe-social';
+import { photoFrame } from '@/lib/photo-frame';
 import { REACTION_KINDS, type ReactionKind } from '@/lib/swipe-flash';
 import { ReportForm } from './ReportForm';
 import styles from './Flash.module.css';
@@ -297,7 +298,7 @@ export function FlashViewer({
             ) : (
               <div
                 className={styles.viewerFrame}
-                style={{ aspectRatio: `${showing.width} / ${showing.height}` }}
+                style={photoFrame(showing.width, showing.height, 'var(--flash-photo-max, 68dvh)')}
               >
                 {/* Private single-use Flash image through our strict no-store BFF route */}
                 {/* oxlint-disable-next-line nextjs/no-img-element */}

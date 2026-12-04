@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { photoFrame, ProfileView } from './ProfileView';
+import { ProfileView } from './ProfileView';
 import type { ProfileData } from './logic';
 
 vi.mock('next-intl', () => ({
@@ -113,16 +113,6 @@ describe('ProfileView: what a profile shows, and nothing it asks for', () => {
     await click(container.querySelector('button[aria-label="Swipe.deck.photoNext"]'));
     expect(shown()).toBe('p2');
     expect(frame.style.aspectRatio).toBe('800 / 600');
-  });
-
-  // jsdom drops a width written with min()/calc()/var(), so the rendered element can't show it; the
-  // frame's style is photoFrame of the photo on screen (the test above proves it follows the photo).
-  it('narrows a photo taller than the space allowed instead of framing it with bars', () => {
-    expect(photoFrame(600, 800)).toEqual({
-      aspectRatio: '600 / 800',
-      width: 'min(100%, calc(var(--profile-photo-max, min(70dvh, 40rem)) * 600 / 800))',
-    });
-    expect(photoFrame(800, 600).width).toContain('* 800 / 600');
   });
 
   it('goes to the next and the previous photo, round, with a counter and the next one loaded ahead', async () => {
