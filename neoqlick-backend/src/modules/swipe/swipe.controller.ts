@@ -45,6 +45,7 @@ import {
   pushUnsubscribeSchema,
   reportSchema,
   takedownSchema,
+  photoUploadFieldsSchema,
   uploadFieldsSchema,
   usernameParamSchema,
   voteSchema,
@@ -52,6 +53,7 @@ import {
   type MessageInput,
   type MessagesQuery,
   type OnboardingInput,
+  type PhotoUploadFields,
   type PhotoUpdateInput,
   type PushSubscriptionInput,
   type PushUnsubscribeInput,
@@ -246,14 +248,30 @@ export class SwipeController {
   @Post('photos')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiConsumes('multipart/form-data')
-  @ApiBody(fileBody)
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        ...fileBody.schema.properties,
+        album: { type: 'string' },
+        /** JSON `{"x":0,"y":0,"w":1,"h":1}`: fractions of the rotated image, snapped to 3:4. */
+        crop: { type: 'string' },
+      },
+    },
+  })
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
   uploadPhoto(
     @CurrentUser() user: AuthUser,
     @UploadedFile() file: { buffer: Buffer } | undefined,
-    @Body({ schema: uploadFieldsSchema }) fields: UploadFields,
+    @Body({ schema: photoUploadFieldsSchema }) fields: PhotoUploadFields,
   ): Promise<MyPhotoView> {
-    return this.swipe.uploadPhoto(user.id, file?.buffer, new Date(), fields.album === 'true');
+    return this.swipe.uploadPhoto(
+      user.id,
+      file?.buffer,
+      new Date(),
+      fields.album === 'true',
+      fields.crop,
+    );
   }
 
   /**
