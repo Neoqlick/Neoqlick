@@ -345,6 +345,21 @@ export class SwipeController {
   }
 
   /**
+   * The author looks at their own `LIVE` Flash: the WebP, whole, every time. Not a view (no token, no
+   * row, no list entry, nothing spent). 404 for everything else; entry gate as the other Flash routes.
+   */
+  @Get('flashes/:id/file')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  async ownFlashFile(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: flashIdParamSchema }) params: FlashIdParam,
+    @Req() req: { method: string },
+  ): Promise<StreamableFile> {
+    const bytes = await this.flashViews.ownFile(user.id, params.id, req.method);
+    return new StreamableFile(bytes, { type: 'image/webp', length: bytes.length });
+  }
+
+  /**
    * The author's own list for one Flash, live and by name: who it was served to, with their
    * reaction, a page of 20 (at most 100). 404 for everything that is not their own `LIVE` Flash in
    * time. No entry gate (it works on old terms too).

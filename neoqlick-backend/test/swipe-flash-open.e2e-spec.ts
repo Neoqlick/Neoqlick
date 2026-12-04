@@ -403,6 +403,96 @@ describe('Flash: opening and serving (e2e)', () => {
       expect((await h.closed(other, flash.id)).status).toBe(409);
     });
 
+    describe('the author looks at their own Flash (GET /swipe/flashes/:id/file, not a view)', () => {
+      it('serves the file every time while it is LIVE, whole, never stored, and records no view', async () => {
+        const owner = await h.member();
+        const viewer = await h.member();
+        const flash = await h.flash(owner, { viewMode: 'ONCE' });
+        for (let i = 0; i < 3; i += 1) {
+          const res = await h.ownFile(owner, flash.id);
+          expect(res.status).toBe(200);
+          expect(res.headers['content-type']).toContain('image/webp');
+          expect(res.headers['cache-control']).toBe('no-store, private');
+          expect(Buffer.from(res.body as Buffer).equals(flash.bytes)).toBe(true);
+        }
+        expect(await h.prisma.swipeFlashView.count({ where: { flashId: flash.id } })).toBe(0);
+        expect((await h.reload(flash.id))?.viewCount).toBe(0);
+        expect((await h.viewers(owner, flash.id)).body).toMatchObject({ total: 0 });
+        // The ONCE Flash is still unspent for everybody else: they open it once, as always.
+        const opened = await h.open(viewer, flash.id);
+        expect(opened.status).toBe(200);
+        const body = opened.body as { token: string };
+        expect((await h.file(viewer, body.token)).status).toBe(200);
+        expect((await h.open(viewer, flash.id)).status).toBe(404);
+        expect((await h.viewers(owner, flash.id)).body).toMatchObject({ total: 1 });
+        expect((await h.ownFile(owner, flash.id)).status).toBe(200);
+        expect(await h.prisma.swipeFlashView.count({ where: { flashId: flash.id } })).toBe(1);
+        expect((await h.reload(flash.id))?.viewCount).toBe(0);
+      });
+
+      it('needs no username', async () => {
+        const owner = await h.member({ nickname: false });
+        const flash = await h.flash(owner);
+        expect((await h.ownFile(owner, flash.id)).status).toBe(200);
+      });
+
+      it('is a 404 once the Flash is hidden, held, ended, removed, past its time or has no file', async () => {
+        const owner = await h.member();
+        const rows = [
+          await h.flash(owner, { status: 'HIDDEN' }),
+          await h.flash(owner, { status: 'HELD' }),
+          await h.flash(owner, { status: 'EXPIRED' }),
+          await h.flash(owner, { status: 'REMOVED' }),
+          await h.flash(owner, { expiresAt: new Date(Date.now() - 1000) }),
+          await h.flash(owner, { file: false }),
+        ];
+        for (const row of rows) expect((await h.ownFile(owner, row.id)).status).toBe(404);
+        const live = await h.flash(owner);
+        expect((await h.ownFile(owner, live.id)).status).toBe(200);
+        await h.del(owner, live.id);
+        expect((await h.ownFile(owner, live.id)).status).toBe(404);
+      });
+
+      it('is the same empty 404 for somebody else, an unknown id and a garbage id', async () => {
+        const owner = await h.member();
+        const other = await h.member();
+        const flash = await h.flash(owner);
+        const answers = [
+          await h.ownFile(other, flash.id),
+          await h.ownFile(other, randomUUID()),
+          await h.ownFile(other, 'garbage'),
+        ];
+        for (const res of answers) expect(res.status).toBe(404);
+        for (const res of answers) expect(same(res.body)).toEqual(same(answers[0]!.body));
+        // The author's own answer for the same Flash differs only by being theirs.
+        expect((await h.ownFile(owner, flash.id)).status).toBe(200);
+        expect(await h.prisma.swipeFlashView.count({ where: { flashId: flash.id } })).toBe(0);
+      });
+
+      it('asks the entry gate and takes no HEAD', async () => {
+        const gated = [
+          [{ entered: false }, 409],
+          [{ terms: 'old' }, 409],
+          [{ suspended: true }, 403],
+          [{ active: false }, 403],
+        ] as const;
+        for (const [options, status] of gated) {
+          const owner = await h.member(options);
+          const flash = await h.flash(owner);
+          expect((await h.ownFile(owner, flash.id)).status).toBe(status);
+        }
+        const owner = await h.member();
+        const flash = await h.flash(owner);
+        const head = await request(h.app.getHttpServer())
+          .head(`/v1/swipe/flashes/${flash.id}/file`)
+          .set(owner.auth);
+        expect(head.status).toBe(404);
+        expect(
+          (await request(h.app.getHttpServer()).get(`/v1/swipe/flashes/${flash.id}/file`)).status,
+        ).toBe(401);
+      });
+    });
+
     it.each([
       ['has not entered Swipe', { entered: false }, 409],
       ['is on an older version of the terms', { terms: 'old' }, 409],

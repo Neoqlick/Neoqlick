@@ -206,6 +206,17 @@ export async function bootFlash() {
         res.on('data', (chunk: Buffer) => chunks.push(chunk));
         res.on('end', () => done(null, Buffer.concat(chunks)));
       });
+  /** The author's own file (`GET /swipe/flashes/:id/file`): no token, no view. */
+  const ownFile = (who: Person, id: string) =>
+    request(server())
+      .get(`/v1/swipe/flashes/${id}/file`)
+      .set(who.auth)
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      });
   const del = (who: Person, id: string) =>
     request(server()).delete(`/v1/swipe/flashes/${id}`).set(who.auth);
 
@@ -364,6 +375,7 @@ export async function bootFlash() {
     open,
     openRaw,
     file,
+    ownFile,
     del,
     tokenOf,
     serve,
