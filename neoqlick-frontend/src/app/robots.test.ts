@@ -28,6 +28,11 @@ describe('robots.txt', () => {
       '/*/swipe/',
       '/*/flash/',
       '/*/flash-file/',
+      '/*/highlight/',
+      '/*/highlight-file/',
+      '/*/highlight-cover/',
+      '/*/archive',
+      '/*/archive-file/',
       '/*/create',
       '/*/now',
       '/*/notices',
@@ -47,7 +52,15 @@ describe('robots.txt', () => {
   it('adds nothing of Flash or Now to the other hosts', async () => {
     for (const other of ['cruising.neoqlick.com', 'videochat.neoqlick.com', 'neoqlick.com']) {
       const list = await disallowed(other);
-      for (const path of ['/*/flash/', '/*/flash-file/', '/*/create', '/*/now', '/*/notices']) {
+      for (const path of [
+        '/*/flash/',
+        '/*/flash-file/',
+        '/*/highlight/',
+        '/*/archive',
+        '/*/create',
+        '/*/now',
+        '/*/notices',
+      ]) {
         expect(list, other).not.toContain(path);
       }
     }

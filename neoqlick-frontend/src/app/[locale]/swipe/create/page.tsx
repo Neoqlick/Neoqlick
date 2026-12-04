@@ -137,6 +137,9 @@ export default async function SwipeCreatePage({
         <h2 id="flash-mine" className={meStyles.panelTitle}>
           {t('mine.title')}
         </h2>
+        <p>
+          <Link href="/swipe/archive">{t('mine.archiveLink')} →</Link>
+        </p>
         {rows === null ? (
           <p role="alert">{t('mine.loadError')}</p>
         ) : rows.length === 0 ? (

@@ -18,6 +18,13 @@ vi.mock('@/i18n/navigation', () => ({
     </a>
   ),
 }));
+// The circles' editor reads and writes through Server Actions and refreshes the page.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock('@/app/[locale]/swipe/highlight/actions', () => ({
+  readHighlightAction: async () => ({ ok: true, items: [] }),
+  editHighlightAction: async () => ({ ok: true, deleted: false }),
+  deleteHighlightAction: async () => ({ ok: true }),
+}));
 vi.mock('./ReportForm', () => ({
   ReportForm: ({ onSend }: { onSend: (reason: string, details: string) => Promise<void> }) => (
     <button type="button" data-testid="send-report" onClick={() => void onSend('SPAM', '')}>
@@ -66,6 +73,7 @@ describe("PersonPage: a person's address", () => {
         <PersonPage
           locale="en"
           person={person}
+          base="/en"
           blur={false}
           superLikesLeft={3}
           voteAction={voteAction}
@@ -213,6 +221,55 @@ describe("PersonPage: a person's address", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
       'Swipe.profileView.blockError',
     );
+  });
+
+  describe('the Destacado circles above the photos', () => {
+    const HIGHLIGHT = '7b2f5c2e-3a4d-4e6f-8a9b-0c1d2e3f4a5c';
+    const circles = [{ id: HIGHLIGHT, title: 'Trip', count: 3 }];
+
+    it("shows one circle for each of the person's Destacados, before the photos, as a plain link to the viewer", async () => {
+      await render(base({ flashHighlights: circles }));
+      const link = container.querySelector(`a[href="/en/highlight/${HIGHLIGHT}"]`);
+      expect(link).not.toBeNull();
+      expect(link?.getAttribute('aria-label')).toContain('"title":"Trip"');
+      expect(link?.getAttribute('aria-label')).toContain('"count":3');
+      // The cover goes through the BFF route, and the circle is above the photos.
+      expect(link?.querySelector('img')?.getAttribute('src')).toBe(
+        `/en/highlight-cover/${HIGHLIGHT}`,
+      );
+      const section = container.querySelector('section[aria-labelledby="swipe-highlights-title"]')!;
+      expect(
+        section.compareDocumentPosition(container.querySelector('h1')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("draws nothing when the person has none, and gives another person's circles no New and no edit", async () => {
+      await render(base());
+      expect(
+        container.querySelector('section[aria-labelledby="swipe-highlights-title"]'),
+      ).toBeNull();
+      await clear();
+      await render(base({ flashHighlights: circles }));
+      expect(container.querySelector('a[href^="/en/archive"]')).toBeNull();
+      expect(container.querySelector('button[aria-haspopup="dialog"]')).toBeNull();
+    });
+
+    it('on my own page: a New circle to the Archive screen in selection mode, and a "…" to edit each', async () => {
+      await render(base({ mine: true, canVote: false, flashHighlights: circles }));
+      expect(container.querySelector('a[href="/en/archive?select=1"]')).not.toBeNull();
+      const more = container.querySelector('button[aria-haspopup="dialog"]');
+      expect(more?.getAttribute('aria-label')).toContain('"title":"Trip"');
+      await click(more);
+      expect(document.querySelector('dialog')).not.toBeNull();
+      expect(document.querySelector('dialog')?.textContent).toContain('Swipe.highlights.saveName');
+      expect(document.querySelector('dialog')?.textContent).toContain('Swipe.highlights.delete');
+    });
+
+    it('even with none yet, my own page has the New circle', async () => {
+      await render(base({ mine: true, canVote: false }));
+      expect(container.querySelector('a[href="/en/archive?select=1"]')).not.toBeNull();
+    });
   });
 
   it('shows my own page as others see it, with a link to edit it and nothing to do to myself', async () => {

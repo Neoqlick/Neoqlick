@@ -100,8 +100,12 @@ export default async function SwipeFlashPage({
           // The list is newest first; the sequence is oldest first.
           .toReversed();
         const own = live.some((flash) => flash.id === id)
-          ? live
-          : [{ id, expiresAt: null as string | null }];
+          ? live.map((flash) => ({
+              id: flash.id,
+              expiresAt: flash.expiresAt as string | null,
+              once: flash.viewMode === 'ONCE',
+            }))
+          : [{ id, expiresAt: null as string | null, once: closed.once }];
         people = [
           {
             key: 'mine',
@@ -114,7 +118,9 @@ export default async function SwipeFlashPage({
             mine: true,
             flashes: own.map((flash) => ({
               id: flash.id,
-              once: false,
+              // The author's own ONCE Flash is not opened through a gate (it is theirs), but the
+              // Highlight button needs to know it: an ONCE Flash cannot be in a Destacado.
+              once: flash.once,
               seen: true,
               ageHours: flash.expiresAt ? ownAgeHours(flash.expiresAt, now) : null,
             })),

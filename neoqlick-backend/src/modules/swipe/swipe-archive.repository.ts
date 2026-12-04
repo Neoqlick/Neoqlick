@@ -84,7 +84,7 @@ export class SwipeArchiveRepository {
    */
   async verdict(
     db: Db,
-    flash: { ownerId: string; fileBytes: number | null },
+    flash: { ownerId: string; fileBytes: number | null; viewMode?: string },
   ): Promise<ArchiveVerdict> {
     const profile = await db.swipeProfile.findUnique({
       where: { userId: flash.ownerId },
@@ -92,6 +92,7 @@ export class SwipeArchiveRepository {
     });
     if (!profile) return 'NO_TERMS';
     return archiveVerdict({
+      viewMode: flash.viewMode,
       keepArchive: profile.keepArchive,
       termsVersion: profile.termsVersion,
       from: this.termsFrom,

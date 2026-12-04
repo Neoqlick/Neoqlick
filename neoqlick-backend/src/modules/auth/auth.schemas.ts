@@ -182,6 +182,7 @@ export const RESERVED_USERNAMES = new Set([
   // reads this list.
   'account',
   'app',
+  'archive',
   'auth',
   'avatar',
   'contacts',
@@ -190,6 +191,7 @@ export const RESERVED_USERNAMES = new Set([
   'favorites',
   'flash',
   'health',
+  'highlight',
   'img',
   'legal',
   'locales',

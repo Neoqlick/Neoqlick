@@ -7,7 +7,7 @@ const OWNER = { name: 'Owner Name', taxId: 'X1234567Z', address: 'Calle 1, Madri
 
 describe('Swipe terms version', () => {
   it("is the API's current version, including Swipe Flash, Now and Live", () => {
-    expect(SWIPE_TERMS_VERSION).toBe('2026-12-04.1');
+    expect(SWIPE_TERMS_VERSION).toBe('2026-12-04.2');
   });
 
   it("is the same constant as the API's, which is deployed together with this website", () => {
@@ -16,6 +16,19 @@ describe('Swipe terms version', () => {
       'utf8',
     );
     expect(api).toContain(`export const SWIPE_TERMS_VERSION = '${SWIPE_TERMS_VERSION}';`);
+  });
+
+  it('is the version from which the API archives (ARCHIVE_TERMS_FROM): the terms that tell about the archive are the ones accepted', () => {
+    const rules = readFileSync(
+      new URL(
+        '../../../neoqlick-backend/src/modules/swipe/swipe-archive.rules.ts',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    expect(rules).toContain(
+      `export const ARCHIVE_TERMS_FROM_DEFAULT: string | null = '${SWIPE_TERMS_VERSION}';`,
+    );
   });
 
   it('carries the upload declaration, in both languages, in the terms', () => {

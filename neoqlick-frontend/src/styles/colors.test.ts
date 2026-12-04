@@ -45,6 +45,7 @@ const FIXED_BRAND = [
   'components/swipe/FlashViewer.module.css: background: color-mix(in srgb, var(--color-white) 14%, transparent);',
   'components/swipe/FlashViewer.module.css: background: color-mix(in srgb, var(--color-white) 35%, transparent);',
   'components/swipe/FlashViewer.module.css: color: var(--color-ink);', // the Match pill: ink on coral
+  'components/swipe/Highlights.module.css: color: var(--color-ink);', // the "In a Highlight" badge: ink on coral
   'components/swipe/ProfileView.module.css: color: var(--color-ink);', // the reveal button, on a white scrim
   'components/swipe/Swipe.module.css: color: var(--color-ink);',
   'components/swipe/Swipe.module.css: color: var(--color-brand);', // stamps on a white scrim

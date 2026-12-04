@@ -715,7 +715,7 @@ export class SwipeFlashLifeRepository {
           // under the Flash's lock, so the file is never between "ended" and "kept" for the job to
           // delete. The author's switch and terms are read now, from the locked profile.
           if (
-            endsIntoArchive(step, before, change.status, change.endReason) &&
+            endsIntoArchive(step, before, change.status, change.endReason, flash.viewMode) &&
             (await this.archive.verdict(tx, flash)) === 'ARCHIVE'
           ) {
             flash = await tx.swipeFlash.update({ where: { id }, data: { archivedAt: now } });

@@ -18,10 +18,11 @@ export const ARCHIVE_USAGE_CACHE_MS = 60_000;
 /**
  * The first version of Swipe's terms that tells people about the archive. Nothing is archived (and
  * nothing is put in a Destacado) for a person who has not accepted a version from this one on; unset
- * means nothing is archived at all. The website's release sets it with the new terms version.
+ * means nothing is archived at all. It is the terms version of the release that tells people about
+ * the archive, `SWIPE_TERMS_VERSION` of that release (a test keeps them together).
  * A constant, not a switch.
  */
-export const ARCHIVE_TERMS_FROM_DEFAULT: string | null = null;
+export const ARCHIVE_TERMS_FROM_DEFAULT: string | null = '2026-12-04.2';
 
 /** The injection token of `ARCHIVE_TERMS_FROM`, so a test can give it a value. */
 export const ARCHIVE_TERMS_FROM = Symbol('ARCHIVE_TERMS_FROM');
@@ -42,10 +43,12 @@ export function termsAtLeast(version: string | null | undefined, from: string | 
   return Number(a[2]) >= Number(b[2]);
 }
 
-export type ArchiveVerdict = 'ARCHIVE' | 'SWITCH_OFF' | 'NO_TERMS' | 'FULL';
+export type ArchiveVerdict = 'ARCHIVE' | 'SWITCH_OFF' | 'NO_TERMS' | 'FULL' | 'ONCE';
 
 export interface ArchiveFacts {
   keepArchive: boolean;
+  /** `ONCE` Flashes are never archived: they are meant to be seen once. */
+  viewMode?: string;
   termsVersion: string | null;
   from: string | null;
   /** The bytes kept now (files and covers) and the size of this file (null: not recorded, counts 0). */
@@ -60,6 +63,7 @@ export interface ArchiveFacts {
  * is not spent (over it archiving pauses; nothing already kept is deleted).
  */
 export function archiveVerdict(facts: ArchiveFacts): ArchiveVerdict {
+  if (facts.viewMode === 'ONCE') return 'ONCE';
   if (!termsAtLeast(facts.termsVersion, facts.from)) return 'NO_TERMS';
   if (!facts.keepArchive) return 'SWITCH_OFF';
   if (facts.usedBytes + (facts.fileBytes ?? 0) > facts.maxBytes) return 'FULL';
@@ -80,8 +84,10 @@ export function endsIntoArchive(
   before: string,
   becomes: string,
   endReason: string | null,
+  viewMode = 'WINDOW',
 ): boolean {
   return (
+    viewMode !== 'ONCE' &&
     step.kind === 'END' &&
     step.trigger === 'TIME' &&
     step.authorId === undefined &&

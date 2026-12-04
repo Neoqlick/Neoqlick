@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARCHIVE_TERMS_FROM_DEFAULT,
   archiveVerdict,
   coverRect,
   endsIntoArchive,
@@ -15,7 +16,7 @@ import {
   patchHighlightSchema,
   reportItemSchema,
 } from './swipe-highlight.schemas.js';
-import { blockPersonSchema } from './swipe.schemas.js';
+import { blockPersonSchema, SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 import { fileMayGo, type FlashFacts } from './swipe-flash.rules.js';
 import {
   canAutoRestoreFlash,
@@ -68,6 +69,15 @@ const flashFacts = (extra: Partial<FlashFacts> = {}): FlashFacts => ({
   ...extra,
 });
 
+describe('ARCHIVE_TERMS_FROM_DEFAULT', () => {
+  it('is the terms version that tells people about the archive: the one the API asks everyone to accept', () => {
+    expect(ARCHIVE_TERMS_FROM_DEFAULT).toBe(SWIPE_TERMS_VERSION);
+    expect(termsAtLeast(SWIPE_TERMS_VERSION, ARCHIVE_TERMS_FROM_DEFAULT)).toBe(true);
+    // Whoever accepted the version before it (the one without the archive) is not archived.
+    expect(termsAtLeast('2026-12-04.1', ARCHIVE_TERMS_FROM_DEFAULT)).toBe(false);
+  });
+});
+
 describe('archiveVerdict', () => {
   it('archives with the switch on, the terms accepted and room', () => {
     expect(archiveVerdict(archiveFacts())).toBe('ARCHIVE');
@@ -94,6 +104,21 @@ describe('archiveVerdict', () => {
     expect(archiveVerdict(archiveFacts({ termsVersion: null, keepArchive: false }))).toBe(
       'NO_TERMS',
     );
+  });
+});
+
+describe('ONCE Flashes are never archived', () => {
+  it('archiveVerdict refuses a ONCE Flash whatever the switch, the terms and the room say', () => {
+    expect(archiveVerdict(archiveFacts({ viewMode: 'ONCE' }))).toBe('ONCE');
+    expect(archiveVerdict(archiveFacts({ viewMode: 'WINDOW' }))).toBe('ARCHIVE');
+    expect(archiveVerdict(archiveFacts())).toBe('ARCHIVE');
+  });
+
+  it('endsIntoArchive does not let a ONCE Flash end into the archive', () => {
+    const time = { kind: 'END', trigger: 'TIME' };
+    expect(endsIntoArchive(time, 'LIVE', 'EXPIRED', 'TIME', 'ONCE')).toBe(false);
+    expect(endsIntoArchive(time, 'LIVE', 'EXPIRED', 'TIME', 'WINDOW')).toBe(true);
+    expect(endsIntoArchive(time, 'LIVE', 'EXPIRED', 'TIME')).toBe(true);
   });
 });
 

@@ -41,7 +41,15 @@ export function isExpectedServerError(error: unknown): boolean {
  */
 export function pathOnly(path: string): string {
   const clean = path.replace(/[?#].*$/, '');
-  return clean
-    .replace(/(\/(?:swipe\/)?)flash-file\/(?:own\/)?[^/]+/i, '$1flash-file/[token]')
-    .replace(/(\/(?:swipe\/)?)flash\/[^/]+/i, '$1flash/[id]');
+  return (
+    clean
+      .replace(/(\/(?:swipe\/)?)flash-file\/(?:own\/)?[^/]+/i, '$1flash-file/[token]')
+      .replace(/(\/(?:swipe\/)?)flash\/[^/]+/i, '$1flash/[id]')
+      // A Destacado's ids and the archive's: whose Flash was looked at is not for the logs either.
+      .replace(/(\/(?:swipe\/)?)highlight-file\/[^/]+(?:\/[^/]+)?/i, '$1highlight-file/[id]')
+      .replace(/(\/(?:swipe\/)?)highlight-cover\/[^/]+/i, '$1highlight-cover/[id]')
+      .replace(/(\/(?:swipe\/)?)highlight\/[^/]+/i, '$1highlight/[id]')
+      .replace(/(\/(?:swipe\/)?)archive-file\/[^/]+/i, '$1archive-file/[id]')
+      .replace(/(\/(?:swipe\/)?)archive\/[^/]+/i, '$1archive/[id]')
+  );
 }

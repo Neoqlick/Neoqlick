@@ -47,7 +47,15 @@ const nextConfig: NextConfig = {
       })),
       // Flash viewer pages: never cached, never indexed, `strict-origin` so
       // Server Action POSTs still carry a real Origin header.
-      ...['/:locale/swipe/flash/:path*', '/:locale/flash/:path*'].map((source) => ({
+      ...[
+        '/:locale/swipe/flash/:path*',
+        '/:locale/flash/:path*',
+        // The Destacado's viewer and the archive's: the same private viewer.
+        '/:locale/swipe/highlight/:path*',
+        '/:locale/highlight/:path*',
+        '/:locale/swipe/archive/:path*',
+        '/:locale/archive/:path*',
+      ].map((source) => ({
         source,
         headers: [
           { key: 'Cache-Control', value: 'no-store, private' },
@@ -56,7 +64,16 @@ const nextConfig: NextConfig = {
         ],
       })),
       // Flash file routes: never cached, never indexed, strict no-referrer.
-      ...['/:locale/swipe/flash-file/:path*', '/:locale/flash-file/:path*'].map((source) => ({
+      ...[
+        '/:locale/swipe/flash-file/:path*',
+        '/:locale/flash-file/:path*',
+        '/:locale/swipe/archive-file/:path*',
+        '/:locale/archive-file/:path*',
+        '/:locale/swipe/highlight-file/:path*',
+        '/:locale/highlight-file/:path*',
+        '/:locale/swipe/highlight-cover/:path*',
+        '/:locale/highlight-cover/:path*',
+      ].map((source) => ({
         source,
         headers: [
           { key: 'Cache-Control', value: 'no-store, private' },

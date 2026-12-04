@@ -10,6 +10,7 @@ import { getSwipePerson, getSwipeStatus } from '@/lib/api/swipe';
 import { requireUser } from '@/lib/auth/session';
 import { isNickname, normalizeNickname } from '@/lib/cruising';
 import { profileHref } from '@/lib/profile-address';
+import { requestWebapp } from '@/lib/webapp-request';
 import { webappOrigin } from '@/lib/webapp-seo';
 import { blockPersonAction, reportAction, voteAction } from '../../actions';
 import { SwipeGate } from '../../Gate';
@@ -73,6 +74,7 @@ export default async function SwipePersonPage({ params }: PageProps) {
     <PersonPage
       locale={locale}
       person={person}
+      base={(await requestWebapp()) === 'swipe' ? `/${locale}` : `/${locale}/swipe`}
       blur={status.profile?.blurPhotos ?? false}
       superLikesLeft={status.superLikesLeft}
       voteAction={voteAction}

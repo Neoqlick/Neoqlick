@@ -3,6 +3,7 @@ import { MeFragmentRedirect } from '@/components/app/MeFragmentRedirect';
 import { MeShell } from '@/components/app/MeShell';
 import { WeekStats } from '@/components/app/WeekStats';
 import { AccountSettingsLink } from '@/components/account/AccountSettingsLink';
+import { HighlightCircles } from '@/components/swipe/HighlightCircles';
 import { MyPhotos } from '@/components/swipe/MyPhotos';
 import { ProfileView } from '@/components/swipe/ProfileView';
 import styles from '@/components/app/MeSections.module.css';
@@ -32,6 +33,7 @@ import {
   swipeMeTab,
 } from '@/lib/swipe-me';
 import { hasLivePhoto } from '@/lib/swipe-photos';
+import { requestWebapp } from '@/lib/webapp-request';
 import { uploadAlbumPhotoAction, uploadPhotoAction } from '../actions';
 import { loadSwipeMe, swipeMeMetadata } from './shell';
 
@@ -190,6 +192,20 @@ export default async function SwipeMePage({ params, searchParams }: PageProps) {
           </ul>
         </section>
       ) : null}
+
+      {/* The Destacados of Flashes: circles, "New" and the editor of each; the archive is
+          one step away. */}
+      <div className={styles.panel}>
+        <HighlightCircles
+          locale={locale}
+          circles={card?.flashHighlights ?? []}
+          mine
+          base={(await requestWebapp()) === 'swipe' ? `/${locale}` : `/${locale}/swipe`}
+        />
+        <p>
+          <Link href="/swipe/archive">{t('archiveLink')} →</Link>
+        </p>
+      </div>
 
       <section
         id={album ? 'swipe-album' : 'swipe-photos'}
