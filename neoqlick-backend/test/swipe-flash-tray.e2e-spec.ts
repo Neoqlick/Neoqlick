@@ -15,13 +15,6 @@ interface TrayPerson {
 }
 
 interface Tray {
-  items: {
-    id: string;
-    nickname: string | null;
-    fromMatch: boolean;
-    once: boolean;
-    seen: boolean;
-  }[];
   people: TrayPerson[];
   mine: { photoId: string | null; nickname: string | null; live: number };
 }
@@ -34,7 +27,7 @@ const ago = (hours: number) => new Date(Date.now() - hours * HOUR);
 /**
  * `people` and `mine` of `GET /swipe/flashes` (6.2.1.18), end to end against the real database:
  * the grouping per author, the order, the caps, the photo, what is never counted, `ONCE` against
- * `WINDOW`, the caller's own circle and `items` as it always was.
+ * `WINDOW`, the caller's own circle; the flat `items` is gone.
  */
 describe('Flash tray: people and mine of GET /swipe/flashes (e2e)', () => {
   let h: FlashHarness;
@@ -249,8 +242,6 @@ describe('Flash tray: people and mine of GET /swipe/flashes (e2e)', () => {
       }
       const body = await tray(viewer);
       expect(body.people).toHaveLength(30);
-      // `items` stays at its own 30 Flashes.
-      expect(body.items).toHaveLength(30);
       expect(nicknames(body)).toEqual(made.slice(0, 30).map((p) => p.nickname));
     });
 
@@ -310,7 +301,6 @@ describe('Flash tray: people and mine of GET /swipe/flashes (e2e)', () => {
       const kept = await h.flash(far, { audience: 'MATCHES' });
       const body = await tray(viewer);
       expect(flashIds(body)).toEqual([kept.id]);
-      expect(body.items.map((item) => item.id)).toEqual([kept.id]);
       void author;
     });
   });
@@ -461,14 +451,13 @@ describe('Flash tray: people and mine of GET /swipe/flashes (e2e)', () => {
       ],
     ];
 
-    it.each(HIDDEN)('a Flash %s is absent and the same as in items', async (_name, build) => {
+    it.each(HIDDEN)('a Flash %s is absent from the tray', async (_name, build) => {
       const w = await world();
       await build(w);
       const visibleAuthor = await w.author();
       const visible = await h.flash(visibleAuthor);
       const body = await tray(w.viewer);
       expect(flashIds(body)).toEqual([visible.id]);
-      expect(body.items.map((item) => item.id)).toEqual([visible.id]);
     });
 
     it('a hidden Flash next to a visible one of the same author is not counted', async () => {
@@ -493,7 +482,6 @@ describe('Flash tray: people and mine of GET /swipe/flashes (e2e)', () => {
       await h.flash(await author(), { status: 'HIDDEN' });
       const body = await tray(viewer);
       expect(body.people).toEqual([]);
-      expect(body.items).toEqual([]);
     });
 
     it('drops a person from the tray on the next read once they lose standing', async () => {
@@ -507,7 +495,6 @@ describe('Flash tray: people and mine of GET /swipe/flashes (e2e)', () => {
       });
       const body = await tray(viewer);
       expect(body.people).toEqual([]);
-      expect(body.items).toEqual([]);
     });
 
     it('shows a match whose Flash is for matches only, and not a stranger of the same kind', async () => {
@@ -599,9 +586,8 @@ describe('Flash tray: people and mine of GET /swipe/flashes (e2e)', () => {
       await photo(viewer, { createdAt: ago(0.5), inAlbum: true });
       const body = await tray(viewer);
       expect(body.mine).toEqual({ photoId: own.id, nickname: viewer.nickname, live: 2 });
-      // Never in the viewer's own tray, and not in `items` either.
+      // Never in the viewer's own tray.
       expect(body.people).toEqual([]);
-      expect(body.items).toEqual([]);
     });
 
     it('has the same count as GET /swipe/flashes/mine for the LIVE ones', async () => {
@@ -634,7 +620,6 @@ describe('Flash tray: people and mine of GET /swipe/flashes (e2e)', () => {
       for (const res of [none, barred]) {
         expect(res.body.people).toBeUndefined();
         expect(res.body.mine).toBeUndefined();
-        expect(res.body.items).toBeUndefined();
       }
     });
 
@@ -655,93 +640,33 @@ describe('Flash tray: people and mine of GET /swipe/flashes (e2e)', () => {
     });
   });
 
-  // ---- One predicate, and `items` as it was -----------------------------------------------------------
+  // ---- One predicate -----------------------------------------------------------
 
   describe('one predicate', () => {
-    it('has the Flashes of people exactly the ones of items, in a mixed deck', async () => {
+    it('lists the Flashes of a mixed deck and none of a blocked, hidden or spent ONCE one', async () => {
       const { viewer, author } = await world();
       const m = await author();
       await h.match(viewer, m);
       const blocked = await author();
       await h.block(viewer, blocked);
+      const other = await author();
       const ids: string[] = [];
-      for (const owner of [m, await author(), await author(), blocked]) {
+      for (const owner of [m, other, blocked]) {
         ids.push((await h.flash(owner, { createdAt: ago(2) })).id);
         ids.push((await h.flash(owner, { viewMode: 'ONCE', createdAt: ago(1) })).id);
       }
       await h.flash(await author(), { status: 'HIDDEN' });
       await serveRow(viewer, ids[1]!);
-      await serveRow(viewer, ids[2]!);
       const body = await tray(viewer);
-      expect(new Set(flashIds(body))).toEqual(new Set(body.items.map((item) => item.id)));
-      expect(flashIds(body).length).toBe(body.items.length);
+      expect(new Set(flashIds(body))).toEqual(new Set([ids[0]!, ids[2]!, ids[3]!]));
     });
 
-    it('leaves items exactly as it was: the same keys, values and order, nothing added', async () => {
+    it('answers only people and mine: the flat items is gone', async () => {
       const { viewer, author } = await world();
-      const friend = await author();
-      const stranger = await author();
-      await h.match(viewer, friend);
-      const matched = await h.flash(friend, { createdAt: ago(5) });
-      const once = await h.flash(stranger, { viewMode: 'ONCE', createdAt: ago(3) });
-      const seen = await h.flash(stranger, { createdAt: ago(4) });
-      await serveRow(viewer, seen.id);
+      await h.flash(await author());
       const res = await h.circles(viewer);
-      expect(Object.keys(res.body).toSorted()).toEqual(['items', 'mine', 'people']);
-      expect(res.body.items).toStrictEqual([
-        {
-          id: matched.id,
-          nickname: friend.nickname,
-          verified: false,
-          fromMatch: true,
-          once: false,
-          seen: false,
-        },
-        {
-          id: once.id,
-          nickname: stranger.nickname,
-          verified: false,
-          fromMatch: false,
-          once: true,
-          seen: false,
-        },
-        {
-          id: seen.id,
-          nickname: stranger.nickname,
-          verified: false,
-          fromMatch: false,
-          once: false,
-          seen: true,
-        },
-      ]);
-      expect(JSON.stringify(res.body.items)).toBe(
-        JSON.stringify([
-          {
-            id: matched.id,
-            nickname: friend.nickname,
-            verified: false,
-            fromMatch: true,
-            once: false,
-            seen: false,
-          },
-          {
-            id: once.id,
-            nickname: stranger.nickname,
-            verified: false,
-            fromMatch: false,
-            once: true,
-            seen: false,
-          },
-          {
-            id: seen.id,
-            nickname: stranger.nickname,
-            verified: false,
-            fromMatch: false,
-            once: false,
-            seen: true,
-          },
-        ]),
-      );
+      expect(res.status).toBe(200);
+      expect(Object.keys(res.body).toSorted()).toEqual(['mine', 'people']);
     });
   });
 });

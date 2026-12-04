@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import {
   useEffect,
+  useCallback,
   useReducer,
   useRef,
   useState,
@@ -11,6 +12,9 @@ import {
 } from 'react';
 import {
   blockFlashAction,
+  blockViewerFromSheetAction,
+  deleteOwnFlashAction,
+  listViewersAction,
   openFlashAction,
   reactFlashAction,
   replyFlashAction,
@@ -18,12 +22,15 @@ import {
 } from '@/app/[locale]/swipe/flash/[id]/actions';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { SiteLocale } from '@/i18n/routing';
+import type { FlashViewer as FlashViewerRow } from '@/lib/api/swipe-social';
+import { mergeViewers, refreshDelay } from '@/lib/flash-viewers';
 import {
   canReport,
   classify,
   currentFlash,
   currentPerson,
   fill,
+  CLOSE_PX,
   GUARD_MS,
   HOLD_MS,
   initialState,
@@ -36,7 +43,14 @@ import {
   type SeqPerson,
   type ViewerState,
 } from '@/lib/flash-viewer-machine';
-import { REACTION_KINDS, type ReactionKind } from '@/lib/swipe-flash';
+import {
+  REACTION_KINDS,
+  REFRESH_EVERY_MS,
+  SHEET_MAX_PAGES,
+  SHEET_PAGE_SIZE,
+  type ReactionKind,
+} from '@/lib/swipe-flash';
+import { PhotoAvatar } from './PhotoAvatar';
 import { ReportForm } from './ReportForm';
 import styles from './FlashViewer.module.css';
 
@@ -64,6 +78,8 @@ const TICK_MS = 100;
 const MAX_STEP_MS = 250;
 /** Taken off a token's life: the server started its 60 s before the answer reached us. */
 const TOKEN_MARGIN_MS = 5000;
+/** The leftover under the frame that is enough for the bottom bar to sit there. */
+const BAR_MIN_PX = 56;
 
 export type FlashViewerStart = { person: number; flash: number };
 
@@ -84,7 +100,19 @@ type FlashViewerProps = {
   ownFileBaseHref: string;
 };
 
-type Panel = 'none' | 'menu' | 'report' | 'block';
+type Panel = 'none' | 'menu' | 'report' | 'block' | 'delete' | 'activity';
+
+/** The people of one own Flash's activity sheet, as the server last answered. */
+type ViewersState = {
+  flashId: string;
+  items: FlashViewerRow[];
+  total: number;
+  pages: number;
+  /** The first read failed: nothing to show yet. */
+  failed: boolean;
+  /** The last read failed: the list is kept and a small note says so. */
+  refreshFailed: boolean;
+};
 
 type Note = { id: string; feedback: string | null; error: string | null; sent: boolean };
 
@@ -123,38 +151,38 @@ function ageText(t: ReturnType<typeof useTranslations>, ageHours: number | null)
   return ageHours <= 0 ? t('ageNow') : t('ageHours', { hours: ageHours });
 }
 
-function Avatar({
-  locale,
-  person,
-  blur,
-  className,
-}: {
-  locale: string;
-  person: SeqPerson;
-  blur: boolean;
-  className: string;
-}) {
-  const [failed, setFailed] = useState(false);
-  const name = person.nickname ?? '?';
-  return (
-    <span className={className} aria-hidden="true">
-      {person.photoId && !failed ? (
-        // oxlint-disable-next-line nextjs/no-img-element -- private Swipe photo through the BFF route
-        <img
-          src={`/${locale}/swipe/img/${person.photoId}`}
-          alt=""
-          draggable={false}
-          className={`${styles.avatarImg} ${blur ? styles.blur : ''}`}
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        name.slice(0, 1).toUpperCase()
-      )}
-    </span>
-  );
-}
-
 const Icon = {
+  heart: (
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
+      <path
+        d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  heartOn: (
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
+      <path
+        d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"
+        fill="currentColor"
+      />
+    </svg>
+  ),
+  eye: (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+      <path
+        d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="12" r="3" fill="currentColor" />
+    </svg>
+  ),
   pause: (
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
       <path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />
@@ -213,6 +241,7 @@ function Stage({
   const t = useTranslations('Swipe.flash.viewer');
   const tv = useTranslations('Swipe');
   const tr = useTranslations('Swipe.flash.viewers.reactions');
+  const tw = useTranslations('Swipe.flash.viewers');
 
   const [state, dispatch] = useReducer(reduce, undefined, () => initialState(people, start));
   const stateRef = useRef<ViewerState>(state);
@@ -229,7 +258,20 @@ function Stage({
   const [alsoBlock, setAlsoBlock] = useState(false);
   const [replyText, setReplyText] = useState('');
   const [replyFocused, setReplyFocused] = useState(false);
+  // The six reactions float above the pill while focus is in the bar, or after the heart was pressed.
+  const [barFocus, setBarFocus] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // The row of the sheet whose small menu or Block confirmation is open.
+  const [menuRow, setMenuRow] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // The activity sheet of one's own Flash (rule 23): who opened the Flash on screen.
+  const [viewers, setViewers] = useState<ViewersState | null>(null);
+  // The person whose Block is being confirmed, and the one being blocked.
+  const [asking, setAsking] = useState<string | null>(null);
+  const [blocking, setBlocking] = useState<string | null>(null);
+  const [sheetError, setSheetError] = useState<string | null>(null);
+  // What the live region says beyond the steps (a person blocked, a Flash deleted).
+  const [status, setStatus] = useState<string | null>(null);
 
   const rootRef = useRef<HTMLElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -237,7 +279,11 @@ function Stage({
   const openRef = useRef<HTMLButtonElement>(null);
   const leaving = useRef(false);
   const moreRef = useRef<HTMLButtonElement>(null);
+  const activityRef = useRef<HTMLButtonElement>(null);
+  const sheetTitleRef = useRef<HTMLHeadingElement>(null);
+  const grab = useRef<{ id: number; y: number } | null>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
+  const composeRef = useRef<HTMLDivElement>(null);
   // The token each opened Flash was given and when it ends: an ONCE Flash's retry reuses it.
   const tokens = useRef<Record<string, { token: string; until: number }>>({});
   // The Flash a sheet (the menu, a report, a block) was opened for: it acts on that one only.
@@ -250,14 +296,128 @@ function Stage({
 
   const person = currentPerson(state);
   const flash = currentFlash(state);
-  const authorName = person?.mine ? t('ownTitle') : (person?.nickname ?? t('member'));
+  const authorName = person?.nickname ?? (person?.mine ? t('ownTitle') : t('member'));
   const panelRef = useRef(panel);
+  // The own Flash on screen: the one the activity control and sheet are about.
+  const ownFlashId = person?.mine && flash ? flash.id : null;
+  const ownViewers = viewers && viewers.flashId === ownFlashId ? viewers : null;
+  const ownIdRef = useRef<string | null>(ownFlashId);
+  const openActivityRef = useRef<() => void>(() => undefined);
+  // The control a row's step replaces hands its focus to the one that replaces it (never to the page).
+  const wantedFocus = useRef<string | null>(null);
+  function moveFocusTo(key: string) {
+    wantedFocus.current = key;
+  }
+  useEffect(() => {
+    const key = wantedFocus.current;
+    if (!key) return;
+    wantedFocus.current = null;
+    document.querySelector<HTMLElement>(`[data-focus="${key}"]`)?.focus();
+  }, [menuRow, asking]);
   // The handlers of the window and the timers read the latest of these, never a stale render's.
   useEffect(() => {
     stateRef.current = state;
     urlsRef.current = urls;
     panelRef.current = panel;
+    ownIdRef.current = ownFlashId;
   });
+
+  // ---- The activity sheet's people: read for the Flash on screen (never a view, rule 23). ----
+  /**
+   * Reads one page of the list. Page 1 is the refresh (the number and the newest people, merged into
+   * what is held); a later page is "See more" and is appended. Never more than one page a call, so
+   * the sheet stays far from the 30 reads a minute the route allows. True when it worked.
+   */
+  const loadViewers = useCallback(
+    async (id: string, page: number): Promise<boolean> => {
+      const result = await listViewersAction(locale, id, page);
+      // Whatever arrives after the person moved to another Flash is of no use any more.
+      if (ownIdRef.current !== id) return true;
+      setViewers((previous) => {
+        const kept = previous?.flashId === id ? previous : null;
+        if (!result.ok) {
+          // The list stays as it was; only a small note says the read failed.
+          return {
+            flashId: id,
+            items: kept?.items ?? [],
+            total: kept?.total ?? 0,
+            pages: kept?.pages ?? 1,
+            failed: kept === null,
+            refreshFailed: true,
+          };
+        }
+        if (!kept) {
+          return {
+            flashId: id,
+            items: result.items,
+            total: result.total,
+            pages: 1,
+            failed: false,
+            refreshFailed: false,
+          };
+        }
+        if (page === 1) {
+          const merged = mergeViewers(kept, result);
+          return {
+            ...kept,
+            items: merged.items,
+            total: result.total,
+            pages: merged.reset ? 1 : kept.pages,
+            failed: false,
+            refreshFailed: false,
+          };
+        }
+        const seen = new Set(kept.items.map((viewer) => viewer.ref));
+        return {
+          ...kept,
+          items: [...kept.items, ...result.items.filter((viewer) => !seen.has(viewer.ref))],
+          total: result.total,
+          pages: page,
+          failed: false,
+          refreshFailed: false,
+        };
+      });
+      return result.ok;
+    },
+    [locale],
+  );
+  // The control's avatars and count: the first page, once per own Flash that comes on screen.
+  useEffect(() => {
+    if (ownFlashId) void loadViewers(ownFlashId, 1);
+  }, [ownFlashId, loadViewers]);
+  // While the sheet is open and the tab visible the FIRST page is read again every 15 seconds (the
+  // number and the newest people), and the wait doubles after each failure. Older pages are only
+  // ever read by "See more".
+  const activityOpen = panel === 'activity';
+  useEffect(() => {
+    if (!activityOpen || !ownFlashId || state.hidden) return undefined;
+    const run: { failures: number; timer?: ReturnType<typeof setTimeout>; stopped: boolean } = {
+      failures: 0,
+      stopped: false,
+    };
+    const tick = async () => {
+      if (!ownIdRef.current) return;
+      const ok = await loadViewers(ownIdRef.current, 1);
+      if (run.stopped) return;
+      run.failures = ok ? 0 : run.failures + 1;
+      run.timer = setTimeout(tick, refreshDelay(REFRESH_EVERY_MS, run.failures));
+    };
+    run.timer = setTimeout(tick, REFRESH_EVERY_MS);
+    return () => {
+      run.stopped = true;
+      if (run.timer) clearTimeout(run.timer);
+    };
+  }, [activityOpen, ownFlashId, state.hidden, loadViewers]);
+  // The sheet takes the focus when it opens; closing it gives the focus back to the control.
+  useEffect(() => {
+    if (activityOpen) sheetTitleRef.current?.focus();
+  }, [activityOpen]);
+  // What was said fades from the live region once it was read.
+  useEffect(() => {
+    if (!status) return undefined;
+    const id = setTimeout(() => setStatus(null), 5000);
+    return () => clearTimeout(id);
+  }, [status]);
 
   // ---- The clock: only while there is something to count (the guard, the picture's 5 s). ----
   const counting = state.phase === 'card' || state.phase === 'gate' || running(state);
@@ -441,6 +601,30 @@ function Stage({
     };
   }, []);
 
+  // Where the bottom bar sits: in the dark leftover below the frame when there are at least 56 px
+  // of it, else over the foot of the photo (always so on desktop, where the frame fills the height).
+  useEffect(() => {
+    function place() {
+      const root = rootRef.current;
+      const frame = frameRef.current;
+      if (!root || !frame) return;
+      // What is left under the frame, less the home indicator's inset: the bar keeps its room above it.
+      const probe = document.createElement('div');
+      probe.style.cssText =
+        'position:fixed;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px)';
+      root.append(probe);
+      const inset = Number.parseFloat(getComputedStyle(probe).paddingBottom) || 0;
+      probe.remove();
+      const leftover = window.innerHeight - frame.getBoundingClientRect().bottom - inset;
+      root.dataset.bar = leftover >= BAR_MIN_PX ? 'below' : 'overlay';
+    }
+    place();
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('resize', place);
+    };
+  }, []);
+
   // A sheet, the menu or the reply box in use stops the timer.
   const sheetOpen = panel !== 'none' || replyFocused;
   useEffect(() => {
@@ -482,10 +666,16 @@ function Stage({
       if (event.isComposing || event.keyCode === 229) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === 'Escape') {
-        if (isTextField(event.target) && panelRef.current === 'none') return;
+        if (isTextField(event.target) && panelRef.current === 'none') {
+          // Escape in the pill: the six reactions go away (and the pill lets go of the focus).
+          (event.target as HTMLElement).blur();
+          setPickerOpen(false);
+          return;
+        }
         if (panelRef.current !== 'none') {
+          const was = panelRef.current;
           setPanel('none');
-          moreRef.current?.focus();
+          (was === 'activity' ? activityRef : moreRef).current?.focus();
         } else dispatch({ t: 'close' });
         event.preventDefault();
         return;
@@ -493,6 +683,16 @@ function Stage({
       if (isTextField(event.target)) return;
       const onControl =
         event.target instanceof HTMLElement && Boolean(event.target.closest('button, a, summary'));
+      // `A`: the activity sheet of one's own Flash, only while the focus is in the viewer (WCAG 2.1.4).
+      if (event.key === 'a' || event.key === 'A') {
+        const active = document.activeElement;
+        const inside = Boolean(active && rootRef.current?.contains(active));
+        if (inside) {
+          openActivityRef.current();
+          event.preventDefault();
+        }
+        return;
+      }
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         const forward = event.key === 'ArrowRight';
         if (event.shiftKey) dispatch({ t: 'swipePerson', dir: forward ? 'next' : 'previous' });
@@ -532,6 +732,7 @@ function Stage({
     ) {
       return;
     }
+    setPickerOpen(false);
     if (press.current) return;
     const rect = frameRef.current?.getBoundingClientRect();
     const ratio = rect && rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5;
@@ -584,18 +785,116 @@ function Stage({
       width: window.innerWidth,
       ratio: current.ratio,
     });
-    if (gesture === 'tapNext') dispatch({ t: 'tapNext' });
+    // A tap on the frame beside the open sheet closes it (the machine ignores taps meanwhile).
+    if (panelRef.current === 'activity' && (gesture === 'tapNext' || gesture === 'tapPrevious')) {
+      closePanel();
+    } else if (gesture === 'tapNext') dispatch({ t: 'tapNext' });
     else if (gesture === 'tapPrevious') dispatch({ t: 'tapPrevious' });
     else if (gesture === 'nextPerson') dispatch({ t: 'swipePerson', dir: 'next' });
     else if (gesture === 'previousPerson') dispatch({ t: 'swipePerson', dir: 'previous' });
-    else if (gesture === 'close') dispatch({ t: 'close' });
+    else if (gesture === 'close') {
+      // With the sheet open a swipe down closes the sheet, not the viewer.
+      if (panelRef.current === 'activity') closePanel();
+      else dispatch({ t: 'close' });
+    } else if (gesture === 'activity') openActivity();
   }
 
   // ---- What the buttons do. ----
   // Closing the sheet gives the focus back to the button that opened it.
   function closePanel() {
+    const was = panelRef.current;
     setPanel('none');
-    moreRef.current?.focus();
+    (was === 'activity' ? activityRef : moreRef).current?.focus();
+  }
+
+  /** Opens the activity sheet on one's own Flash: a swipe up, the control or the key `A`. */
+  function openActivity() {
+    const current = stateRef.current;
+    const own = currentPerson(current);
+    const shown = currentFlash(current);
+    if (!own?.mine || !shown || panelRef.current !== 'none') return;
+    if (current.phase !== 'playing' && current.phase !== 'loading') return;
+    setTarget(shown.id);
+    setAsking(null);
+    setMenuRow(null);
+    setSheetError(null);
+    setPanel('activity');
+    void loadViewers(shown.id, 1);
+  }
+
+  // The key `A` reads the latest of this, whatever render registered the handler.
+  useEffect(() => {
+    openActivityRef.current = openActivity;
+  });
+
+  function seeMore() {
+    // The next page of what is held, by how many people are held: after a block or a departure
+    // everyone sits one place earlier, and asking for "the page after the last one read" would skip
+    // the person who moved onto it. The de-duplication drops those already held.
+    if (ownFlashId && ownViewers) {
+      void loadViewers(ownFlashId, Math.floor(ownViewers.items.length / SHEET_PAGE_SIZE) + 1);
+    }
+  }
+
+  function blockViewer(row: FlashViewerRow) {
+    if (!ownFlashId || blocking) return;
+    const id = ownFlashId;
+    setBlocking(row.ref);
+    setSheetError(null);
+    startTransition(async () => {
+      const result = await blockViewerFromSheetAction(locale, id, row.ref);
+      setBlocking(null);
+      if (result.ok) {
+        setAsking(null);
+        setMenuRow(null);
+        setViewers((previous) =>
+          previous?.flashId === id
+            ? {
+                ...previous,
+                items: previous.items.filter((item) => item.ref !== row.ref),
+                total: Math.max(0, previous.total - 1),
+              }
+            : previous,
+        );
+        setStatus(tw('blocked', { name: row.nickname }));
+        // The row went with the block: the focus has nowhere to be, so it goes to the title.
+        sheetTitleRef.current?.focus();
+        void loadViewers(id, 1);
+      } else {
+        setSheetError(result.message);
+      }
+    });
+  }
+
+  function deleteOwn() {
+    if (!target || pending) return;
+    const id = target;
+    setNote(null);
+    startTransition(async () => {
+      const result = await deleteOwnFlashAction(locale, id);
+      if (result.ok) {
+        setPanel('none');
+        setStatus(t('deleted'));
+        dispatch({ t: 'afterDelete', id });
+      } else {
+        setNote(noteOf(id, { error: result.message }));
+      }
+    });
+  }
+
+  /** A swipe down on the sheet's handle closes it. */
+  function grabDown(event: ReactPointerEvent<HTMLDivElement>) {
+    grab.current = { id: event.pointerId, y: event.clientY };
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Capture is a convenience: the press still ends on the handle.
+    }
+  }
+  function grabUp(event: ReactPointerEvent<HTMLDivElement>) {
+    const start = grab.current;
+    grab.current = null;
+    if (start && start.id === event.pointerId && event.clientY - start.y >= CLOSE_PX) closePanel();
   }
 
   function react(kind: ReactionKind) {
@@ -755,7 +1054,14 @@ function Stage({
 
           {state.phase === 'card' && person ? (
             <div className={styles.card}>
-              <Avatar locale={locale} person={person} blur={blur} className={styles.cardAvatar} />
+              <PhotoAvatar
+                locale={locale}
+                photoId={person.photoId}
+                name={authorName}
+                blur={blur}
+                size="6rem"
+                className={styles.cardAvatar}
+              />
               <h1 className={styles.cardName}>
                 {authorName}
                 {person.verified ? <VerifiedBadge label={tv('verified')} /> : null}
@@ -789,7 +1095,14 @@ function Stage({
 
           {state.phase === 'gate' && person ? (
             <div className={styles.card}>
-              <Avatar locale={locale} person={person} blur={blur} className={styles.cardAvatar} />
+              <PhotoAvatar
+                locale={locale}
+                photoId={person.photoId}
+                name={authorName}
+                blur={blur}
+                size="6rem"
+                className={styles.cardAvatar}
+              />
               <h1 className={styles.cardName}>{authorName}</h1>
               <p id="flash-gate-notice" className={styles.warning} role="note">
                 {t('onceWarning')}
@@ -864,7 +1177,13 @@ function Stage({
           <div className={styles.header}>
             {person ? (
               <div className={styles.who}>
-                <Avatar locale={locale} person={person} blur={blur} className={styles.avatar} />
+                <PhotoAvatar
+                  locale={locale}
+                  photoId={person.photoId}
+                  name={authorName}
+                  blur={blur}
+                  size="2rem"
+                />
                 <div className={styles.whoText}>
                   <span className={styles.name}>
                     {authorName}
@@ -873,43 +1192,39 @@ function Stage({
                       <span className={styles.pill}>{t('matchBadge')}</span>
                     ) : null}
                   </span>
-                  {person.mine ? (
-                    <span className={styles.age}>{t('ownCaption')}</span>
-                  ) : age ? (
-                    <span className={styles.age}>{age}</span>
-                  ) : null}
+                  {age ? <span className={styles.age}>{age}</span> : null}
                 </div>
               </div>
             ) : null}
             <div className={styles.actions}>
+              {/* Holding the screen and Space pause too, and the live region says each step: this
+                  control is for keyboards and screen readers, and shows only while focused. */}
               <button
                 type="button"
-                className={styles.iconButton}
+                className={`${styles.iconButton} ${styles.hiddenPause}`}
                 aria-label={state.paused ? t('play') : t('pause')}
                 onClick={() => dispatch({ t: 'togglePause' })}
               >
                 {state.paused ? Icon.play : Icon.pause}
               </button>
-              {!person?.mine ? (
-                <button
-                  type="button"
-                  className={styles.iconButton}
-                  aria-label={t('more')}
-                  ref={moreRef}
-                  aria-haspopup="dialog"
-                  aria-expanded={panel !== 'none'}
-                  onClick={() => {
-                    if (panel === 'none') {
-                      setTarget(flash?.id ?? null);
-                      setPanel('menu');
-                    } else {
-                      setPanel('none');
-                    }
-                  }}
-                >
-                  {Icon.more}
-                </button>
-              ) : null}
+              <button
+                type="button"
+                className={styles.iconButton}
+                aria-label={t('more')}
+                ref={moreRef}
+                aria-haspopup="dialog"
+                aria-expanded={panel !== 'none' && panel !== 'activity'}
+                onClick={() => {
+                  if (panel === 'none') {
+                    setTarget(flash?.id ?? null);
+                    setPanel('menu');
+                  } else {
+                    setPanel('none');
+                  }
+                }}
+              >
+                {Icon.more}
+              </button>
               <a href={backHref} className={styles.iconButton} aria-label={t('close')}>
                 {Icon.close}
               </a>
@@ -918,54 +1233,113 @@ function Stage({
         </div>
 
         <div className={styles.bottom}>
-          {reportable && !person?.mine ? (
-            <div className={styles.reactions}>
-              <p className={styles.reactionNote}>{t('reactionNotice')}</p>
-              <fieldset className={styles.reactionRow}>
-                <legend className="visually-hidden">{t('reactionsLabel')}</legend>
-                {REACTION_KINDS.map((kind) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    className={`${styles.reaction} ${myReaction === kind ? styles.reactionOn : ''}`}
-                    aria-pressed={myReaction === kind}
-                    aria-label={tr(kind)}
-                    disabled={pending}
-                    onClick={() => react(kind)}
-                  >
-                    <span aria-hidden="true">{REACTION_EMOJI[kind]}</span>
-                  </button>
-                ))}
-              </fieldset>
+          {person?.mine && state.phase !== 'limit' && state.phase !== 'end' ? (
+            <div className={styles.ownBar}>
+              <button
+                ref={activityRef}
+                type="button"
+                className={styles.activity}
+                aria-haspopup="dialog"
+                aria-expanded={panel === 'activity'}
+                aria-label={t('activityLabel', { count: ownViewers?.total ?? 0 })}
+                onClick={openActivity}
+              >
+                <span className={styles.stack} aria-hidden="true">
+                  {(ownViewers?.items ?? []).slice(0, 3).map((row) => (
+                    <PhotoAvatar
+                      key={row.ref}
+                      locale={locale}
+                      photoId={row.photoId}
+                      name={row.nickname}
+                      blur={blur}
+                      size="1.75rem"
+                      className={styles.stacked}
+                    />
+                  ))}
+                </span>
+                <span className={styles.activityText} aria-hidden="true">
+                  {t('activity')}
+                  {ownViewers ? (
+                    <span className={styles.activityCount}>{ownViewers.total}</span>
+                  ) : null}
+                </span>
+              </button>
+              {/* The place of "Highlight" (Destacados): it ships with its own pull requests, so no
+                  button is drawn for it yet. */}
             </div>
           ) : null}
 
-          {reportable && matchId ? (
-            <form className={styles.reply} onSubmit={reply}>
-              <label htmlFor="flash-reply-input" className="visually-hidden">
-                {t('replyLabel', { nickname: authorName })}
-              </label>
-              <input
-                id="flash-reply-input"
-                type="text"
-                value={replyText}
-                onChange={(event) => setReplyText(event.target.value)}
-                onFocus={() => setReplyFocused(true)}
-                onBlur={() => setReplyFocused(false)}
-                maxLength={1000}
-                placeholder={t('replyPlaceholder')}
-                autoComplete="off"
-                className={styles.replyInput}
-                disabled={pending}
-              />
+          {reportable && !person?.mine ? (
+            <div
+              ref={composeRef}
+              className={styles.compose}
+              onFocus={() => setBarFocus(true)}
+              onBlur={(event) => {
+                if (!composeRef.current?.contains(event.relatedTarget as Node | null)) {
+                  setBarFocus(false);
+                }
+              }}
+            >
+              {matchId ? (
+                <form className={styles.reply} onSubmit={reply}>
+                  <label htmlFor="flash-reply-input" className="visually-hidden">
+                    {t('replyLabel', { nickname: authorName })}
+                  </label>
+                  <input
+                    id="flash-reply-input"
+                    type="text"
+                    value={replyText}
+                    onChange={(event) => setReplyText(event.target.value)}
+                    onFocus={() => setReplyFocused(true)}
+                    onBlur={() => setReplyFocused(false)}
+                    maxLength={1000}
+                    placeholder={t('replyPlaceholder')}
+                    autoComplete="off"
+                    className={styles.replyInput}
+                    disabled={pending}
+                  />
+                  {replyText.trim() ? (
+                    <button type="submit" className={styles.replySend} disabled={pending}>
+                      {t('replySend')}
+                    </button>
+                  ) : null}
+                </form>
+              ) : null}
               <button
-                type="submit"
-                className={styles.replySend}
-                disabled={pending || !replyText.trim()}
+                type="button"
+                className={`${styles.heart} ${myReaction === 'HEART' ? styles.heartOn : ''}`}
+                aria-pressed={myReaction === 'HEART'}
+                aria-label={tr('HEART')}
+                disabled={pending}
+                onClick={() => {
+                  setPickerOpen(true);
+                  react('HEART');
+                }}
               >
-                {t('replySend')}
+                {myReaction === 'HEART' ? Icon.heartOn : Icon.heart}
               </button>
-            </form>
+              {barFocus || pickerOpen || replyText ? (
+                <div className={styles.picker}>
+                  <p className={styles.reactionNote}>{t('reactionNotice')}</p>
+                  <fieldset className={styles.reactionRow}>
+                    <legend className="visually-hidden">{t('reactionsLabel')}</legend>
+                    {REACTION_KINDS.map((kind) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        className={`${styles.reaction} ${myReaction === kind ? styles.reactionOn : ''}`}
+                        aria-pressed={myReaction === kind}
+                        aria-label={tr(kind)}
+                        disabled={pending}
+                        onClick={() => react(kind)}
+                      >
+                        <span aria-hidden="true">{REACTION_EMOJI[kind]}</span>
+                      </button>
+                    ))}
+                  </fieldset>
+                </div>
+              ) : null}
+            </div>
           ) : null}
 
           {feedback ? (
@@ -988,78 +1362,286 @@ function Stage({
           ) : null}
         </div>
 
-        {panel !== 'none' && person ? (
-          <dialog open className={styles.sheet} aria-label={t('more')} data-panel={panel}>
-            {panel === 'menu' ? (
-              <>
-                <p className={styles.sheetText}>{t('cardNotice', { nickname: authorName })}</p>
-                <div className={styles.sheetActions}>
-                  {reportable ? (
-                    <>
-                      <button
-                        type="button"
-                        className={styles.ghost}
-                        onClick={() => setPanel('report')}
-                      >
-                        {t('report')}
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.ghost}
-                        onClick={() => setPanel('block')}
-                      >
-                        {t('block')}
-                      </button>
-                    </>
-                  ) : null}
-                  <button type="button" className={styles.ghost} onClick={closePanel}>
-                    {t('cancel')}
-                  </button>
-                </div>
-              </>
-            ) : null}
-            {panel === 'report' ? (
-              <>
-                <label className={styles.checkRow}>
-                  <input
-                    type="checkbox"
-                    checked={alsoBlock}
-                    onChange={(event) => setAlsoBlock(event.target.checked)}
-                  />
-                  <span>{t('alsoBlock', { nickname: authorName })}</span>
-                </label>
-                <ReportForm reasons={[...REPORT_REASONS]} onSend={report} onCancel={closePanel} />
-              </>
-            ) : null}
-            {panel === 'block' ? (
-              <>
-                <p className={styles.sheetText}>{t('blockConfirm', { nickname: authorName })}</p>
+        <div className={styles.sheetHost}>
+          {panel !== 'none' && panel !== 'activity' && person ? (
+            <dialog open className={styles.sheet} aria-label={t('more')} data-panel={panel}>
+              {panel === 'menu' && person.mine ? (
                 <div className={styles.sheetActions}>
                   <button
                     type="button"
                     className={styles.danger}
-                    disabled={pending}
-                    onClick={block}
+                    onClick={() => setPanel('delete')}
                   >
-                    {t('blockYes')}
+                    {t('delete')}
                   </button>
-                  <button
-                    type="button"
-                    className={styles.ghost}
-                    disabled={pending}
-                    onClick={closePanel}
-                  >
+                  <button type="button" className={styles.ghost} onClick={closePanel}>
                     {t('cancel')}
                   </button>
                 </div>
-              </>
-            ) : null}
-          </dialog>
-        ) : null}
+              ) : null}
+              {panel === 'delete' ? (
+                <>
+                  <p className={styles.sheetText}>{t('deleteConfirm')}</p>
+                  <div className={styles.sheetActions}>
+                    <button
+                      type="button"
+                      className={styles.danger}
+                      disabled={pending}
+                      onClick={deleteOwn}
+                    >
+                      {t('deleteYes')}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.ghost}
+                      disabled={pending}
+                      onClick={closePanel}
+                    >
+                      {t('cancel')}
+                    </button>
+                  </div>
+                </>
+              ) : null}
+              {panel === 'menu' && !person.mine ? (
+                <>
+                  <p className={styles.sheetText}>{t('cardNotice', { nickname: authorName })}</p>
+                  <div className={styles.sheetActions}>
+                    {reportable ? (
+                      <>
+                        <button
+                          type="button"
+                          className={styles.ghost}
+                          onClick={() => setPanel('report')}
+                        >
+                          {t('report')}
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.ghost}
+                          onClick={() => setPanel('block')}
+                        >
+                          {t('block')}
+                        </button>
+                      </>
+                    ) : null}
+                    <button type="button" className={styles.ghost} onClick={closePanel}>
+                      {t('cancel')}
+                    </button>
+                  </div>
+                </>
+              ) : null}
+              {panel === 'report' ? (
+                <>
+                  <label className={styles.checkRow}>
+                    <input
+                      type="checkbox"
+                      checked={alsoBlock}
+                      onChange={(event) => setAlsoBlock(event.target.checked)}
+                    />
+                    <span>{t('alsoBlock', { nickname: authorName })}</span>
+                  </label>
+                  <ReportForm reasons={[...REPORT_REASONS]} onSend={report} onCancel={closePanel} />
+                </>
+              ) : null}
+              {panel === 'block' ? (
+                <>
+                  <p className={styles.sheetText}>{t('blockConfirm', { nickname: authorName })}</p>
+                  <div className={styles.sheetActions}>
+                    <button
+                      type="button"
+                      className={styles.danger}
+                      disabled={pending}
+                      onClick={block}
+                    >
+                      {t('blockYes')}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.ghost}
+                      disabled={pending}
+                      onClick={closePanel}
+                    >
+                      {t('cancel')}
+                    </button>
+                  </div>
+                </>
+              ) : null}
+            </dialog>
+          ) : null}
+
+          {panel === 'activity' && person?.mine ? (
+            <dialog
+              open
+              className={`${styles.sheet} ${styles.activitySheet}`}
+              aria-labelledby="flash-activity-title"
+              data-panel="activity"
+            >
+              {/* The handle: a swipe down on it closes the sheet (the close button and Escape do too). */}
+              <div
+                className={styles.grab}
+                onPointerDown={grabDown}
+                onPointerUp={grabUp}
+                onPointerCancel={() => {
+                  grab.current = null;
+                }}
+              >
+                <span className={styles.grabBar} aria-hidden="true" />
+              </div>
+              <div className={styles.sheetHead}>
+                <div className={styles.sheetHeadText}>
+                  <h2
+                    id="flash-activity-title"
+                    ref={sheetTitleRef}
+                    tabIndex={-1}
+                    className={styles.sheetTitle}
+                  >
+                    {Icon.eye}
+                    {t('activity')}
+                  </h2>
+                  {ownViewers ? (
+                    <p className={styles.sheetCount}>{t('seenBy', { count: ownViewers.total })}</p>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  className={styles.iconButton}
+                  aria-label={t('activityClose')}
+                  onClick={closePanel}
+                >
+                  {Icon.close}
+                </button>
+              </div>
+              {sheetError ? (
+                <p className={styles.errorBar} role="alert">
+                  {sheetError}
+                </p>
+              ) : null}
+              {ownViewers?.refreshFailed && ownViewers.items.length > 0 ? (
+                <output className={styles.sheetNote}>{tw('loadError')}</output>
+              ) : null}
+              {ownViewers === null ? (
+                <p className={styles.sheetNote}>{t('loading')}</p>
+              ) : ownViewers.failed && ownViewers.items.length === 0 ? (
+                <p className={styles.sheetNote} role="alert">
+                  {tw('loadError')}
+                </p>
+              ) : ownViewers.items.length === 0 ? (
+                <p className={styles.sheetNote}>{tw('empty')}</p>
+              ) : (
+                <ul className={styles.rows}>
+                  {ownViewers.items.map((row) => (
+                    <li key={row.ref} className={styles.row}>
+                      <PhotoAvatar
+                        locale={locale}
+                        photoId={row.photoId}
+                        name={row.nickname}
+                        blur={blur}
+                        size="2.5rem"
+                      />
+                      <div className={styles.rowText}>
+                        <span className={styles.rowName}>@{row.nickname}</span>
+                        {row.reaction ? (
+                          <span className={styles.rowReaction}>
+                            <span aria-hidden="true">{REACTION_EMOJI[row.reaction]}</span>{' '}
+                            {tw('reaction', { kind: tw(`reactions.${row.reaction}`) })}
+                          </span>
+                        ) : null}
+                      </div>
+                      {menuRow === row.ref ? null : (
+                        <button
+                          type="button"
+                          className={styles.rowMenuButton}
+                          aria-label={t('rowMore', { name: row.nickname })}
+                          aria-expanded="false"
+                          data-focus={`${row.ref}:more`}
+                          onClick={() => {
+                            moveFocusTo(`${row.ref}:block`);
+                            setMenuRow(row.ref);
+                            setAsking(null);
+                          }}
+                        >
+                          {Icon.more}
+                        </button>
+                      )}
+                      {menuRow === row.ref && asking !== row.ref ? (
+                        <div className={styles.sheetActions}>
+                          <button
+                            type="button"
+                            className={styles.rowBlock}
+                            aria-label={tw('blockLabel', { name: row.nickname })}
+                            data-focus={`${row.ref}:block`}
+                            onClick={() => {
+                              moveFocusTo(`${row.ref}:yes`);
+                              setAsking(row.ref);
+                            }}
+                          >
+                            {tw('block')}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.rowCancel}
+                            onClick={() => {
+                              moveFocusTo(`${row.ref}:more`);
+                              setMenuRow(null);
+                            }}
+                          >
+                            {tw('cancel')}
+                          </button>
+                        </div>
+                      ) : null}
+                      {asking === row.ref ? (
+                        <div className={styles.rowConfirm}>
+                          <p className={styles.rowQuestion}>
+                            {tw('blockQuestion', { name: row.nickname })}
+                          </p>
+                          <div className={styles.sheetActions}>
+                            <button
+                              type="button"
+                              className={styles.danger}
+                              disabled={blocking !== null}
+                              data-focus={`${row.ref}:yes`}
+                              onClick={() => blockViewer(row)}
+                            >
+                              {blocking === row.ref ? tw('blocking') : tw('blockYes')}
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.rowCancel}
+                              disabled={blocking !== null}
+                              onClick={() => {
+                                moveFocusTo(`${row.ref}:more`);
+                                setAsking(null);
+                                setMenuRow(null);
+                              }}
+                            >
+                              {tw('cancel')}
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {ownViewers &&
+              ownViewers.total > ownViewers.items.length &&
+              ownViewers.pages < SHEET_MAX_PAGES ? (
+                <button
+                  type="button"
+                  className={styles.rowCancel}
+                  aria-label={tw('moreLabel')}
+                  onClick={seeMore}
+                >
+                  {tw('more')}
+                </button>
+              ) : null}
+            </dialog>
+          ) : null}
+        </div>
       </div>
 
       <output className="visually-hidden" aria-live="polite">
-        {feedback ?? announced}
+        {status ?? feedback ?? announced}
       </output>
     </section>
   );

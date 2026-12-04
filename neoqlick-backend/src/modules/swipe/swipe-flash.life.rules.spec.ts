@@ -10,7 +10,6 @@ import {
   planEnd,
   planRelease,
   rowMayGo,
-  CIRCLES_MAX,
   FAILED_ROW_ASIDE_MS,
   FLASH_ORPHAN_MIN_AGE_MS,
   JOB_BATCH,
@@ -253,7 +252,6 @@ describe('the numbers of the spec', () => {
     expect(JOB_BATCH * JOB_MAX_BATCHES).toBe(1000);
     expect(ORPHAN_MAX_PER_RUN).toBe(1000);
     expect(MINE_MAX).toBe(100);
-    expect(CIRCLES_MAX).toBe(30);
     expect(FLASH_HELD_TERM_MS).toBe(30 * 24 * HOUR);
     expect(FLASH_ROW_KEEP_MS).toBe(30 * 24 * HOUR);
     expect(FLASH_ORPHAN_MIN_AGE_MS).toBe(HOUR);

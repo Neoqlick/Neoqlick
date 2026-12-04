@@ -32,8 +32,16 @@ export type MyFlash = {
   views: number | null;
 };
 
-/** A person in the list of one of my live Flashes: the name they opened it with, and their reaction. */
-export type FlashViewer = { ref: string; nickname: string; reaction: ReactionKind | null };
+/**
+ * A person in the list of one of my live Flashes: the name they opened it with, their first live
+ * public photo (shown through the checked photo route) and their reaction. No id, no time.
+ */
+export type FlashViewer = {
+  ref: string;
+  nickname: string;
+  photoId: string | null;
+  reaction: ReactionKind | null;
+};
 
 /** One Flash of a person in the tray. `ageHours` is whole hours since publishing; never a time. */
 export type TrayFlash = { id: string; once: boolean; seen: boolean; ageHours: number };
@@ -268,16 +276,21 @@ type ViewersPage = { items: FlashViewer[]; total: number; totalPages: number };
 export type FlashViewers = { items: FlashViewer[]; total: number; pages: number };
 
 /**
- * Who opened one of my live Flashes, by name, with their reaction: the first `pages` pages of 100
- * (one unless the person asked to see more), in the API's order (by name, then by id). Each page
- * is its own snapshot, so a person who moved between two reads is shown once.
+ * Who opened one of my live Flashes, by name, with their photo and reaction: the first `pages`
+ * pages of `pageSize` (100 unless asked otherwise; one page unless the person asked to see more),
+ * in the API's order (newest first by the first opening, then by id). Each page is its own
+ * snapshot, so a person who moved between two reads is shown once.
  */
-export async function listFlashViewers(id: string, pages = 1): Promise<FlashViewers> {
+export async function listFlashViewers(
+  id: string,
+  pages = 1,
+  pageSize = VIEWERS_PAGE_SIZE,
+): Promise<FlashViewers> {
   const read = (page: number) =>
     apiFetch<ViewersPage>(`/swipe/flashes/${encodeURIComponent(id)}/viewers`, {
       auth: 'required',
       forwardClientIp: true,
-      query: { page, pageSize: VIEWERS_PAGE_SIZE },
+      query: { page, pageSize },
     });
   const first = await read(1);
   const wanted = Math.min(Math.max(1, Math.trunc(pages)), VIEWERS_MAX_PAGES, first.totalPages);
@@ -289,6 +302,26 @@ export async function listFlashViewers(id: string, pages = 1): Promise<FlashView
     .flatMap((page) => page.items)
     .filter((viewer) => !seen.has(viewer.ref) && Boolean(seen.add(viewer.ref)));
   return { items, total: rest.at(-1)?.total ?? first.total, pages: Math.max(1, wanted) };
+}
+
+/** One page of the people of a live Flash of mine: the activity sheet reads one at a time. */
+export type FlashViewersPage = { items: FlashViewer[]; total: number; totalPages: number };
+
+/**
+ * One page (`page`, `pageSize` people) of who opened one of my live Flashes. The sheet asks for the
+ * first page to refresh and for the next one on "See more": never all the loaded pages again, so
+ * its reads stay far from the 30 a minute the route allows (My Flashes shares them).
+ */
+export async function listFlashViewersPage(
+  id: string,
+  page: number,
+  pageSize = VIEWERS_PAGE_SIZE,
+): Promise<FlashViewersPage> {
+  const { items, total, totalPages } = await apiFetch<ViewersPage>(
+    `/swipe/flashes/${encodeURIComponent(id)}/viewers`,
+    { auth: 'required', forwardClientIp: true, query: { page, pageSize } },
+  );
+  return { items, total, totalPages };
 }
 
 /** Ends a Flash of mine, in any state: 204. Never off on the API. */

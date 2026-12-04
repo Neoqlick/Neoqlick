@@ -18,7 +18,6 @@ import {
 } from './swipe-flash-life.repository.js';
 import {
   ageHours,
-  CIRCLES_MAX,
   FLASH_ORPHAN_MIN_AGE_MS,
   authorSees,
   authorStatus,
@@ -55,17 +54,6 @@ const CATCH_UP_EVERY_MS = HOUR_MS;
 const CLEANUP_FIRST_MS = 10 * MINUTE_MS;
 const CLEANUP_EVERY_MS = 12 * HOUR_MS;
 
-/** A circle: someone's Flash the viewer may open. Never the file. */
-export interface CircleView {
-  id: string;
-  nickname: string | null;
-  verified: boolean;
-  fromMatch: boolean;
-  once: boolean;
-  /** The file was served to the caller (a `WINDOW` Flash: an `ONCE` one is then gone from the list). */
-  seen: boolean;
-}
-
 /** A person of the tray: no id of theirs, no file, no time of a view; the Flashes oldest first. */
 export interface TrayPerson {
   nickname: string | null;
@@ -93,10 +81,12 @@ export interface TrayMine {
  */
 export type MineView = MyFlashView & { views: number | null };
 
-/** A person in the author's list: the name they opened the Flash with, and their reaction. */
+/** A person in the author's list: the name they opened the Flash with, their photo and their reaction. */
 export interface ViewerView {
   ref: string;
   nickname: string;
+  /** The person's first LIVE public photo (loaded through the checked photo route), or null. */
+  photoId: string | null;
   reaction: ReactionKind | null;
 }
 
@@ -157,18 +147,17 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
   async circles(
     userId: string,
     now = new Date(),
-  ): Promise<{ items: CircleView[]; people: TrayPerson[]; mine: TrayMine }> {
+  ): Promise<{ people: TrayPerson[]; mine: TrayMine }> {
     const profile = assertAllowedProfile(await this.swipe.findProfile(userId), now);
     // The viewer's own standing: an inactive account or a shared suspension (the deck's gate misses it).
     if (!(await this.repository.viewerAllowed(userId, now))) {
       throw new ForbiddenException('Your account is suspended');
     }
     const viewer = circleViewerOf(userId, profile, now);
-    // One snapshot: items, people and mine are read together and never disagree.
-    const { found, tray, own } = await this.repository.screen(
+    // One snapshot: people and mine are read together and never disagree.
+    const { tray, own } = await this.repository.screen(
       viewer,
       now,
-      CIRCLES_MAX,
       TRAY_PEOPLE_MAX,
       TRAY_FLASHES_MAX,
     );
@@ -187,14 +176,6 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
       })),
     }));
     return {
-      items: found.map(({ fromMatch, row }) => ({
-        id: row.id,
-        nickname: row.nickname,
-        verified: row.verified,
-        fromMatch,
-        once: row.viewMode === 'ONCE',
-        seen: row.seen,
-      })),
       people,
       mine: { photoId: own.photoId, nickname: profile.nickname, live: own.live },
     };

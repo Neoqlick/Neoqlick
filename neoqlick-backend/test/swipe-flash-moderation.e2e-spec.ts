@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Role } from '../src/generated/prisma/client.js';
 import { SwipeFlashLifeService } from '../src/modules/swipe/swipe-flash-life.service.js';
-import { bootFlash, HOUR, type FlashHarness, type Person } from './flash-harness.js';
+import { bootFlash, HOUR, trayFlashes, type FlashHarness, type Person } from './flash-harness.js';
 
 const DAY = 24 * HOUR;
 
@@ -62,7 +62,7 @@ describe('Flash moderation, reports & takedowns (e2e)', () => {
 
     // Viewer1's view is marked reportedAt so circles hide it from viewer1
     const v1Circles = await request(h.server()).get('/v1/swipe/flashes').set(viewer1.auth);
-    expect(v1Circles.body.items.map((i: { id: string }) => i.id)).not.toContain(flash.id);
+    expect(trayFlashes(v1Circles.body).map((i) => i.id)).not.toContain(flash.id);
 
     // NON_CONSENSUAL hides LIVE Flash at once
     await request(h.server())
