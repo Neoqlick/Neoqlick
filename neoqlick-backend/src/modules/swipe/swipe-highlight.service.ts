@@ -29,7 +29,7 @@ import type {
   PatchHighlightInput,
   ReportItemInput,
 } from './swipe-highlight.schemas.js';
-import { makeCover, watermarkText } from './swipe-image.js';
+import { makeCover } from './swipe-image.js';
 import { SwipeRepository } from './swipe.repository.js';
 import { SwipeService } from './swipe.service.js';
 import { FlashStorage } from './swipe.storage.js';
@@ -287,7 +287,7 @@ export class SwipeHighlightService {
     return { items: await this.highlights.mine(userId) };
   }
 
-  /** A cover cut from one of the author's Flashes: its own file in `flash/`, 400x400 with a watermark. */
+  /** A cover cut from one of the author's Flashes: its own file in `flash/`, 400x400, no mark. */
   private async coverFrom(
     userId: string,
     cover: NonNullable<CreateHighlightInput['cover']>,
@@ -299,7 +299,7 @@ export class SwipeHighlightService {
     if (!source) throw problemError('NOT_OWN');
     const stored = await this.storage.readAll(source.storageKey);
     if (!stored) throw problemError('NOT_KEPT');
-    const made = await makeCover(stored, cover.crop, watermarkText(source.nickname, source.ref));
+    const made = await makeCover(stored, cover.crop);
     if (made === 'too-small') {
       throw new BadRequestException({
         message: 'The chosen area is too small for a cover',

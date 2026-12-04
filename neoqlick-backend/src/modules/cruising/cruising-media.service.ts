@@ -17,12 +17,12 @@ import type { ReadStream } from 'node:fs';
 import { toAccountLocale } from '../../common/schemas/common.schemas.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { AppConfigService } from '../../config/app-config.service.js';
-import type { CruisingMedia, CruisingProfile } from '../../generated/prisma/client.js';
+import type { CruisingMedia, CruisingProfile, Prisma } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { AdultEvents, type AdultVerificationEvent } from '../adult/adult-events.js';
 import { AdultVerificationService } from '../adult/adult-verification.service.js';
-import { isBlockedImage, processImage, watermark } from '../swipe/swipe-image.js';
+import { isBlockedImage, processImage } from '../swipe/swipe-image.js';
 import { newRef } from '../swipe/swipe.service.js';
 import { detectImageType } from '../../common/storage/image-type.js';
 import { cruisingNoticeEmail, type CruisingNotice } from './cruising-emails.js';
@@ -31,7 +31,6 @@ import { CruisingMediaRepository, type AdminMediaQueue } from './cruising-media.
 import {
   canSeeMedia,
   coverOf,
-  cruisingWatermark,
   detectVideoType,
   hasRoom,
   MAX_PHOTO_BYTES,
@@ -56,6 +55,9 @@ import { CruisingRepository } from './cruising.repository.js';
 import type { MediaPatch } from './cruising.schemas.js';
 
 /** The orphan cleanup: first run a minute after start, then every 6 hours. */
+/** The 409 of a replacement whose old photo is not a live photo with the old mark any more. */
+const REPLACE_CHANGED = 'The item to replace changed meanwhile: look at it again';
+
 const CLEANUP_FIRST_MS = 60_000;
 const CLEANUP_EVERY_MS = 6 * 60 * 60 * 1000;
 /** A file nothing points to is deleted once it is this old (an upload may still be saving it). */
@@ -88,6 +90,8 @@ export interface MyMediaView {
   height: number | null;
   durationSeconds: number | null;
   failure: string | null;
+  /** The stored file (a photo, a video's poster) still carries the old burnt-in mark. */
+  watermarked: boolean;
   createdAt: string;
 }
 
@@ -226,7 +230,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
   }
 
   /**
-   * Transcodes a waiting video: H.264/AAC MP4 ≤ 720p ≤ 60 s without metadata, plus a watermarked
+   * Transcodes a waiting video: H.264/AAC MP4 ≤ 720p ≤ 60 s without metadata, plus an unmarked
    * WebP poster whose hash is checked against the blocked images. LIVE when done, FAILED (file
    * deleted) when it can't be read.
    */
@@ -254,10 +258,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
           failure = 'blocked';
           throw new Error('A removed image');
         }
-        const nickname = item.owner.cruisingProfile?.nickname;
-        posterKey = await this.storage.write(
-          await watermark(poster.data, cruisingWatermark(nickname)),
-        );
+        posterKey = await this.storage.write(poster.data);
         videoKey = await this.storage.adopt(output, 'mp4');
         const done = await this.media.finishVideo(id, {
           storageKey: videoKey,
@@ -407,6 +408,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
       height: item.height,
       durationSeconds: item.durationSeconds,
       failure: item.failure,
+      watermarked: item.watermarked,
       createdAt: item.createdAt.toISOString(),
     };
   }
@@ -441,6 +443,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
     consent: string | undefined,
     now = new Date(),
     album: MediaAlbum = 'PUBLIC',
+    replaces?: string,
   ): Promise<MyMediaView> {
     try {
       const profile = await this.allowed(userId, now);
@@ -468,7 +471,9 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
       if (kind === 'PHOTO' && file.size > MAX_PHOTO_BYTES) {
         throw new PayloadTooLargeException('Photos up to 10 MB');
       }
-      await this.needRoom(userId, kind, album);
+      // A replacement takes the place (album, position, cover) of its old photo: no room is needed.
+      const old = replaces ? await this.replaceable(userId, replaces, kind) : null;
+      if (!old) await this.needRoom(userId, kind, album);
       const allowance = useDailyAllowance(
         profile.uploads,
         profile.uploadsSince,
@@ -483,7 +488,7 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
       }
       const item =
         kind === 'PHOTO'
-          ? await this.savePhoto(userId, profile.nickname, file, now, album)
+          ? await this.savePhoto(userId, file, now, album, old)
           : await this.queueVideo(userId, file, now, album);
       await this.repository.updateProfile(userId, {
         uploads: allowance.count,
@@ -510,36 +515,75 @@ export class CruisingMediaService implements OnApplicationBootstrap, OnApplicati
     }
   }
 
+  /**
+   * The photo an upload replaces, for the early checks (the insert reads it again under its lock):
+   * one that is not the member's or does not exist is a 404; a video, or a video as the new file,
+   * is a 400 (only photos are replaced); one that is not LIVE or has no old mark is a 409.
+   */
+  private async replaceable(userId: string, id: string, kind: MediaKind): Promise<CruisingMedia> {
+    const old = await this.media.findMedia(id);
+    if (!old || old.ownerId !== userId) throw new NotFoundException('Not found');
+    if (old.kind !== 'PHOTO' || kind !== 'PHOTO') {
+      throw new BadRequestException(
+        'Only photos can be replaced: delete a video and upload it again',
+      );
+    }
+    if (old.status !== 'LIVE' || !old.watermarked) throw new ConflictException(REPLACE_CHANGED);
+    return old;
+  }
+
+  /**
+   * Stores the new photo: a plain insert, or, for a replacement, the one transaction that checks the
+   * old photo again under its locks, inserts the new one in its album, position and cover and
+   * deletes the old row; the old files go after it. A refusal leaves the old photo as it was.
+   */
+  private async insertPhoto(
+    data: Prisma.CruisingMediaUncheckedCreateInput,
+    old: CruisingMedia | null,
+  ): Promise<CruisingMedia> {
+    if (!old) return this.media.createMedia(data);
+    const done = await this.media.replaceMedia(old.id, old.ownerId, data);
+    if (done.kind === 'gone') throw new NotFoundException('Not found');
+    if (done.kind === 'changed') throw new ConflictException(REPLACE_CHANGED);
+    if (done.kind === 'blocked') {
+      throw new BadRequestException('This image was removed from Cruising and cannot be uploaded');
+    }
+    await this.storage.remove(done.removed.storageKey);
+    await this.storage.remove(done.removed.posterKey);
+    return done.item;
+  }
+
   private async savePhoto(
     userId: string,
-    nickname: string,
     file: ReceivedFile,
     now: Date,
     album: MediaAlbum,
+    old: CruisingMedia | null,
   ): Promise<CruisingMedia> {
     const image = await processImage(await readFile(file.path));
     if (!image) throw new BadRequestException('Only PNG, JPEG and WebP photos are accepted');
     if (isBlockedImage(image.hash, await this.media.blockedHashes())) {
       throw new BadRequestException('This image was removed from Cruising and cannot be uploaded');
     }
-    // The hash is the clean image's; the stored file carries the watermark.
-    const storageKey = await this.storage.write(
-      await watermark(image.data, cruisingWatermark(nickname)),
-    );
+    // No mark is burned in; the hash is of the whole upload.
+    const storageKey = await this.storage.write(image.data);
     try {
-      return await this.media.createMedia({
-        ref: await this.uniqueRef(),
-        ownerId: userId,
-        kind: 'PHOTO',
-        album,
-        status: 'LIVE',
-        storageKey,
-        width: image.width,
-        height: image.height,
-        hash: image.hash,
-        position: await this.media.nextPosition(userId),
-        createdAt: now,
-      });
+      return await this.insertPhoto(
+        {
+          ref: await this.uniqueRef(),
+          ownerId: userId,
+          kind: 'PHOTO',
+          album,
+          status: 'LIVE',
+          storageKey,
+          width: image.width,
+          height: image.height,
+          hash: image.hash,
+          position: await this.media.nextPosition(userId),
+          createdAt: now,
+        },
+        old,
+      );
     } catch (error) {
       await this.storage.remove(storageKey);
       throw error;

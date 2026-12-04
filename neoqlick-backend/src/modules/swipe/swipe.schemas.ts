@@ -222,6 +222,8 @@ export const photoUploadFieldsSchema = uploadFieldsSchema.extend({
   /** Decision 54 (6.2.3): no longer required; an old website still sends it, and it is ignored. */
   consent: z.string().optional(),
   crop: cropFieldSchema.optional(),
+  /** The id of one's own photo that still carries the old mark and is replaced by this one. */
+  replaces: z.uuid().optional(),
 });
 export type PhotoUploadFields = z.infer<typeof photoUploadFieldsSchema>;
 

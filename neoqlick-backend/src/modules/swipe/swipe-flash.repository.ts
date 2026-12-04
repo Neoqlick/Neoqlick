@@ -157,7 +157,6 @@ export class SwipeFlashRepository {
         data: {
           ...data,
           status: 'LIVE',
-          watermarked: true,
           createdAt: now,
           expiresAt: new Date(now.getTime() + FLASH_LIFETIME_MS),
         },

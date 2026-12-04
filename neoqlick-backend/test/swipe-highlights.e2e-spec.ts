@@ -770,7 +770,10 @@ describe('The archive and the Destacados (e2e)', () => {
       expect(await items(stranger, id)).toEqual([deck.id]);
       const read = await call('get', stranger, `/swipe/highlights/${id}`);
       expect(read.body).toMatchObject({ title: 'Both', nickname: author.nickname });
-      expect((read.body as { items: { ageDays: number }[] }).items[0]?.ageDays).toBe(1);
+      const first = (read.body as { items: { ageDays: number; ref: string }[] }).items[0];
+      expect(first?.ageDays).toBe(1);
+      // The reference is there for the report sheet and the removal form.
+      expect(first?.ref).toBe(deck.ref);
       // The file of an item: bytes, no store, no referrer, and the MATCHES one is not theirs to read.
       const file = await bin(stranger, `/swipe/highlights/${id}/items/${deck.id}/file`);
       expect(file.status).toBe(200);

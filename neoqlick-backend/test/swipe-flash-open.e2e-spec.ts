@@ -642,10 +642,17 @@ describe('Flash: opening and serving (e2e)', () => {
         'height',
         'myReaction',
         'once',
+        'ref',
         'token',
         'width',
       ]);
-      expect(res.body).toMatchObject({ expiresIn: 60, width: 7, height: 9, once: true });
+      expect(res.body).toMatchObject({
+        ref: flash.ref,
+        expiresIn: 60,
+        width: 7,
+        height: 9,
+        once: true,
+      });
       expect(res.body.myReaction).toBeNull();
       const row = await h.viewRow(flash.id, viewer.id);
       expect(res.body.token).toMatch(/^[A-Za-z0-9_-]{43}$/);

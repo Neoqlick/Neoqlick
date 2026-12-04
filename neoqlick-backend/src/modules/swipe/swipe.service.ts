@@ -56,7 +56,7 @@ import {
   type SwipeAlertKind,
   type SwipeNotice,
 } from './swipe-emails.js';
-import { processPhoto, watermark, watermarkText, type CropFraction } from './swipe-image.js';
+import { processPhoto, type CropFraction } from './swipe-image.js';
 import { hidesCopies, KEPT_PHOTO_MS, REFUSED_PENDING_REASON } from './swipe-photo.rules.js';
 import {
   SwipePhotoRepository,
@@ -218,6 +218,8 @@ export interface MyPhotoView {
   inAlbum: boolean;
   /** Pinned as a highlight (Destacada) on the profile page. */
   highlight: boolean;
+  /** The stored file still carries the old burnt-in mark: the owner may replace it. */
+  watermarked: boolean;
   createdAt: string;
 }
 
@@ -772,6 +774,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         );
       case 'image':
         return new BadRequestException('This image was removed from Swipe and cannot be uploaded');
+      case 'gone':
+        return new NotFoundException('Photo not found');
+      case 'changed':
+        return photoConflict('PHOTO_CHANGED', 'The photo to replace changed meanwhile');
     }
   }
 
@@ -786,35 +792,35 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     now = new Date(),
     inAlbum = false,
     crop?: CropFraction,
+    replaces?: string,
   ): Promise<MyPhotoView> {
     const profile = await this.allowedProfile(userId, now);
     if (!profile.nickname) throw new ForbiddenException(CANNOT_ADD_PHOTOS);
     // What can refuse it is read first, cheaply: nothing is processed for an upload that cannot go on.
     const [full, early] = await Promise.all([
       this.diskFull(),
-      this.photoStore.refusalBefore(userId, inAlbum, now),
+      this.photoStore.refusalBefore(userId, inAlbum, now, replaces),
     ]);
     if (full) throw new ForbiddenException(CANNOT_ADD_PHOTOS);
     if (early) throw this.uploadRefusal(early, inAlbum, now);
     const image = await this.processUpload(data, crop);
     const ref = newRef();
-    // The hash is the clean image's; the stored file carries the watermark.
-    const storageKey = await this.storage.write(
-      await watermark(image.data, watermarkText(profile.nickname, ref)),
-    );
+    // No mark is burned in; the hash is of the whole upload.
+    const storageKey = await this.storage.write(image.data);
     try {
       const result = await this.photoStore.createPhoto(
         {
           ownerId: userId,
           hash: image.hash,
           inAlbum,
+          replaces,
           data: {
             ref,
             storageKey,
             width: image.width,
             height: image.height,
             hash: image.hash,
-            watermarked: true,
+            watermarked: false,
             inAlbum,
             createdAt: now,
           },
@@ -822,6 +828,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         now,
       );
       if (result.kind !== 'done') throw this.uploadRefusal(result, inAlbum, now);
+      // The replaced photo's row went in the transaction: its file goes now.
+      if (result.removedKey) await this.dropFiles([result.removedKey]);
       return this.myPhotoView(result.photo);
     } catch (error) {
       // A refused upload answers its own error: a file that cannot be removed is logged (the orphan
@@ -845,6 +853,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       height: photo.height,
       inAlbum: photo.inAlbum,
       highlight: photo.highlight,
+      watermarked: photo.watermarked,
       createdAt: photo.createdAt.toISOString(),
     };
   }

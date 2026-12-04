@@ -423,6 +423,8 @@ export const mediaUploadFieldsSchema = z.object({
   consent: z.string().max(10).optional(),
   /** The private album instead of the profile. */
   album: z.enum(MEDIA_ALBUMS).default('PUBLIC'),
+  /** One's own item that still carries the old mark and is replaced by this upload. */
+  replaces: z.uuid().optional(),
 });
 export type MediaUploadFields = z.infer<typeof mediaUploadFieldsSchema>;
 

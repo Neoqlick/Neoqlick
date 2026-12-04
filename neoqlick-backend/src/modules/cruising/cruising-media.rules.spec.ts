@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   canSeeMedia,
   coverOf,
-  cruisingWatermark,
   detectVideoType,
   hasRoom,
   mediaHidesAtOnce,
@@ -247,10 +246,5 @@ describe('Cruising media rules', () => {
     expect(normalizeMediaRef('K7QM2XP')).toBeNull();
     expect(normalizeMediaRef('K7QM2XP0')).toBeNull();
     expect(normalizeMediaRef(undefined)).toBeNull();
-  });
-
-  it('watermarks with the nickname and the host', () => {
-    expect(cruisingWatermark('pier_fan')).toBe('@pier_fan · cruising.neoqlick.com');
-    expect(cruisingWatermark(null)).toBe('cruising.neoqlick.com');
   });
 });

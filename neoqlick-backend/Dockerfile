@@ -25,8 +25,8 @@ RUN npm ci
 # only provides Node and a first copy of the dependencies. See docker-compose.yml.
 FROM deps AS dev
 ENV NODE_ENV=development
-# ffmpeg/ffprobe for Cruising's videos and the font of the photos' watermark, as in production.
-RUN apk add --no-cache font-dejavu ffmpeg
+# ffmpeg/ffprobe for Cruising's videos, as in production.
+RUN apk add --no-cache ffmpeg
 # Outside /app: the bind mount in development does not hide it.
 COPY --from=geoip /geoip/dbip-country-lite.mmdb /opt/geoip/dbip-country-lite.mmdb
 # Lets the start command detect a changed lockfile and reinstall into the node_modules volume.
@@ -66,9 +66,8 @@ COPY --from=build --chown=node:node /app/src/generated ./src/generated
 # mounted on them start out owned by `node`.
 RUN mkdir uploads swipe-uploads cruising-uploads \
   && chown node:node uploads swipe-uploads cruising-uploads
-# A font for the watermark Swipe and Cruising burn into their photos (sharp renders it from SVG
-# text), and ffmpeg/ffprobe for Cruising's videos.
-RUN apk add --no-cache font-dejavu ffmpeg
+# ffmpeg/ffprobe for Cruising's videos.
+RUN apk add --no-cache ffmpeg
 # The video chat's country database (GEOIP_DB_PATH default).
 COPY --from=geoip /geoip/dbip-country-lite.mmdb /opt/geoip/dbip-country-lite.mmdb
 
