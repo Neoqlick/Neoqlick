@@ -7,13 +7,15 @@ import {
   initialView,
   isTooSmall,
   maxZoomFor,
+  PROFILE_CROP,
+  type CropSpec,
   type CropView,
   type Size,
 } from '@/lib/photo-crop';
 import { compressPhoto, readPhotoSize } from './compress';
 
 /**
- * The state both 3:4 croppers share (a Swipe photo and a Flash): the picked photo and its blob
+ * The state both croppers share (a Swipe photo at 3:4 and a Flash at 9:16, by `spec`): the picked photo and its blob
  * preview, the photo shrunk at pick time (the cap needs the size that is really sent), its sizes,
  * the zoom cap from them and the cropper's view. A slow read of an earlier pick never lands on a
  * later one, and every preview's address is freed when it is replaced or the component goes.
@@ -21,7 +23,11 @@ import { compressPhoto, readPhotoSize } from './compress';
  * With `enabled` off it only keeps the picked file and its preview (no shrinking, no sizes).
  * `onError` hears why a photo could not be prepared (the browser could not read or shrink it).
  */
-export function useCropPhoto(enabled: boolean, onError: (error: unknown) => void) {
+export function useCropPhoto(
+  enabled: boolean,
+  onError: (error: unknown) => void,
+  spec: CropSpec = PROFILE_CROP,
+) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   // The photo's size as shown (after EXIF rotation) and as sent, once read.
@@ -75,10 +81,10 @@ export function useCropPhoto(enabled: boolean, onError: (error: unknown) => void
     [enabled],
   );
 
-  const tooSmall = sizes ? isTooSmall(sizes.shown, sizes.sent) : false;
-  const maxZoom = sizes ? maxZoomFor(sizes.shown, sizes.sent) : 1;
+  const tooSmall = sizes ? isTooSmall(sizes.shown, sizes.sent, spec) : false;
+  const maxZoom = sizes ? maxZoomFor(sizes.shown, sizes.sent, spec) : 1;
   /** The `crop` field of the form, as drawn by the cropper (null until the photo is read). */
-  const cropValue = sizes ? cropField(cropOf(view, sizes.shown, maxZoom)) : null;
+  const cropValue = sizes ? cropField(cropOf(view, sizes.shown, maxZoom, spec)) : null;
 
   return { file, preview, sizes, shrunk, view, setView, tooSmall, maxZoom, cropValue, pick };
 }

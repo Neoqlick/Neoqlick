@@ -921,7 +921,7 @@
 
 .viewerFrame {
   /* Always 3:4 (lib/photo-frame), as Swipe's photos: no bars; centred when narrowed. */
-  --flash-photo-max: 68dvh;
+  --flash-photo-max: 76dvh;
   width: 100%;
   margin-inline: auto;
   max-height: var(--flash-photo-max);
@@ -936,7 +936,7 @@
 
 @media (min-width: 56rem) {
   .viewerFrame {
-    --flash-photo-max: 78dvh;
+    --flash-photo-max: 84dvh;
   }
 }
 
