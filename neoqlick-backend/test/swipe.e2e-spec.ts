@@ -203,6 +203,40 @@ describe('Swipe (e2e)', () => {
     expect(ok.body.profile).toMatchObject({ nickname: nick('Carla'), birthYear: 1990 });
   });
 
+  it('needs no consent tick on a photo (decision 54) but still on the verification photo', async () => {
+    const dora = await person('Dora');
+    await uploader(dora, 'WOMAN', 30);
+    const send = async (path: string, seed: number, fields: Record<string, string>) => {
+      let req = request(server()).post(path).set(dora.auth);
+      for (const [key, value] of Object.entries(fields)) req = req.field(key, value);
+      return req.attach('file', await jpeg(seed), 'photo.jpg');
+    };
+    // None, the old tick with any value, and an unknown field: all accepted, none read.
+    expect((await send('/v1/swipe/photos', 31, {})).status).toBe(201);
+    expect((await send('/v1/swipe/photos', 32, { consent: 'true' })).status).toBe(201);
+    expect((await send('/v1/swipe/photos', 33, { consent: 'no', surprise: '1' })).status).toBe(201);
+    // The verification photo keeps its own tick (Carla has none sent yet, so only the tick refuses).
+    const bare = await request(server())
+      .post('/v1/swipe/verification')
+      .set(carla.auth)
+      .attach('file', await jpeg(34), 'photo.jpg');
+    expect(bare.status).toBe(400);
+    // And with the tick it goes through (a person of their own, so Carla stays unverified).
+    const eva = await person('Tickless');
+    await onboard(eva).expect(200);
+    await request(server())
+      .put('/v1/swipe/profile')
+      .set(eva.auth)
+      .send({ gender: 'WOMAN', seeking: [], interests: ['flirting'] })
+      .expect(200);
+    await request(server())
+      .post('/v1/swipe/verification')
+      .set(eva.auth)
+      .field('consent', 'true')
+      .attach('file', await jpeg(35), 'photo.jpg')
+      .expect(201);
+  });
+
   it('lets anybody who entered upload, live at once, and re-encodes without metadata', async () => {
     // Carla has not sent a verification photo: it is no reason.
     const first = await upload(carla, '/v1/swipe/photos', 9, 201);
