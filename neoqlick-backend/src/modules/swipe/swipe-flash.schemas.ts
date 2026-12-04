@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cropFieldSchema } from './swipe.schemas.js';
 
 /** The multipart fields sent with a Flash: both ticks, how it is opened and who may open it. */
 export const publishFlashSchema = z.object({
@@ -8,6 +9,8 @@ export const publishFlashSchema = z.object({
   ackScreenshots: z.literal('true'),
   viewMode: z.enum(['WINDOW', 'ONCE']),
   audience: z.enum(['DECK', 'MATCHES']),
+  /** Optional 9:16 crop, JSON `{"x":0,"y":0,"w":1,"h":1}`; the same parsing as a profile photo's. */
+  crop: cropFieldSchema.optional(),
 });
 export type PublishFlashInput = z.infer<typeof publishFlashSchema>;
 

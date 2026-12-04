@@ -14,7 +14,12 @@ import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { SwipeFlashRepository } from '../src/modules/swipe/swipe-flash.repository.js';
 import { DEFAULT_FLASH_LIMITS, FLASH_LIMITS } from '../src/modules/swipe/swipe-flash.rules.js';
-import { processImage } from '../src/modules/swipe/swipe-image.js';
+import {
+  FLASH_SHAPE,
+  processImage,
+  processPhoto,
+  type ProcessedPhoto,
+} from '../src/modules/swipe/swipe-image.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { FlashStorage } from '../src/modules/swipe/swipe.storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -30,19 +35,24 @@ const FAR_HASH = 'a5a5a5a5a5a5a5a5';
 
 type Person = { id: string; auth: { Authorization: string } };
 
-/** A JPEG with a pattern of its own (`seed`) and EXIF data that must not reach the file. */
-async function jpeg(seed: number, side = 64): Promise<Buffer> {
-  const pixels = Buffer.alloc(side * side * 3);
-  for (let y = 0; y < side; y += 1) {
-    for (let x = 0; x < side; x += 1) {
-      const i = (y * side + x) * 3;
-      const v = ((x * (seed + 3)) ^ (y * (seed * 7 + 1))) & 0xff;
+/**
+ * A JPEG with a pattern of its own (`seed`) and EXIF data that must not reach the file. Not 9:16 on
+ * purpose (1000x800): every upload is really cropped. The pattern is `side`x`side` cells, enlarged.
+ */
+async function jpeg(seed: number, side = 64, width = 1000, height = 800): Promise<Buffer> {
+  const pixels = Buffer.alloc(width * height * 3);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = (y * width + x) * 3;
+      const gx = Math.floor((x * side) / width);
+      const gy = Math.floor((y * side) / height);
+      const v = ((gx * (seed + 3)) ^ (gy * (seed * 7 + 1))) & 0xff;
       pixels[i] = v;
       pixels[i + 1] = (v * seed) & 0xff;
       pixels[i + 2] = 255 - v;
     }
   }
-  return sharp(pixels, { raw: { width: side, height: side, channels: 3 } })
+  return sharp(pixels, { raw: { width, height, channels: 3 } })
     .jpeg()
     .withMetadata({ exif: { IFD0: { Copyright: 'secret-camera' } } })
     .toBuffer();
@@ -287,10 +297,10 @@ describe('Flash: publishing (e2e)', () => {
   });
 
   describe('publishing', () => {
-    it('stores a WebP with no metadata, at most 1600 px, with the watermark, and answers MyFlash', async () => {
+    it('stores a WebP with no metadata, cropped to 9:16 at most 1080x1920, with the watermark, and answers MyFlash', async () => {
       const ana = await member();
       const before = await flashFiles();
-      const res = await publish(ana, { file: await jpeg(5, 2400) });
+      const res = await publish(ana, { file: await jpeg(5, 64, 3200, 2400) });
       expect([res.status, res.body.detail]).toEqual([201, undefined]);
       expect(res.body).toEqual({
         id: expect.any(String),
@@ -319,8 +329,8 @@ describe('Flash: publishing (e2e)', () => {
       expect([meta.format, meta.exif, meta.width, meta.height]).toEqual([
         'webp',
         undefined,
-        1600,
-        1600,
+        1080,
+        1920,
       ]);
       expect(bytes.includes(Buffer.from('secret-camera'))).toBe(false);
       const mode = (await stat(storage.path(row!.storageKey!))).mode & 0o777;
@@ -341,7 +351,9 @@ describe('Flash: publishing (e2e)', () => {
       const stored = await sharp((await storage.readAll(row!.storageKey!))!)
         .raw()
         .toBuffer({ resolveWithObject: true });
-      const plain = await sharp((await processImage(flat))!.data)
+      const plain = await sharp(
+        ((await processPhoto(flat, undefined, FLASH_SHAPE)) as ProcessedPhoto).data,
+      )
         .raw()
         .toBuffer({ resolveWithObject: true });
       const { width, channels } = stored.info;
@@ -359,8 +371,8 @@ describe('Flash: publishing (e2e)', () => {
         }
         return sum / count;
       };
-      expect(region(0, 0, 400, 400)).toBeLessThan(1);
-      expect(region(400, 700, 800, 800)).toBeGreaterThan(5);
+      expect(region(0, 0, 225, 400)).toBeLessThan(1);
+      expect(region(225, 770, 450, 800)).toBeGreaterThan(5);
     });
 
     it('takes ONCE and MATCHES as chosen', async () => {

@@ -194,7 +194,7 @@ export const cropSchema = z
   });
 
 /** `crop` arrives as a JSON string in the multipart form; bad JSON or bad numbers are a 400. */
-const cropFieldSchema = z
+export const cropFieldSchema = z
   .string()
   .max(200)
   .transform((raw, ctx) => {
