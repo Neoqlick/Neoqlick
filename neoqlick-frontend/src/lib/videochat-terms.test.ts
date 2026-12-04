@@ -29,6 +29,15 @@ describe('Videochat terms version', () => {
     );
   });
 
+  it('the rules no longer say the profile country is shown', () => {
+    expect(en.Videochat.rules.sections[4]!.body).toContain(
+      'your gender, language and interests if you give them',
+    );
+    expect(es.Videochat.rules.sections[4]!.body).toContain(
+      'tu género, idioma e intereses si los indicas',
+    );
+  });
+
   it('is said in the privacy policy and credited on the legal notice, in every language', () => {
     for (const [locale, texts] of Object.entries(NEOQLICK_TEXTS)) {
       const privacy = texts.privacy.sections.map(([, body]) => body).join(' ');
