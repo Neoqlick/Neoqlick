@@ -162,13 +162,13 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
     expect(container.querySelectorAll('button[disabled]')).toHaveLength(1); // only the undo
   });
 
-  it('gives the frame the proportion of the photo on screen, so no photo has bars', async () => {
+  it('gives every photo a 3:4 frame, also a 4:3 one (it is cropped from the centre)', async () => {
     await render();
     const frame = () => container.querySelector<HTMLElement>('[data-profile-tap]')!;
-    expect(frame().style.aspectRatio).toBe('600 / 800');
+    expect(frame().style.aspectRatio).toBe('3 / 4');
     await click(byLabel('Swipe.deck.photoNext'));
     expect(shown()).toBe('a2');
-    expect(frame().style.aspectRatio).toBe('800 / 600');
+    expect(frame().style.aspectRatio).toBe('3 / 4');
   });
 
   it('has its own keys for the photos; the arrows still vote', async () => {

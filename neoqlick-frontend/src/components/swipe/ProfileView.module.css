@@ -8,7 +8,7 @@
 
 .frame {
   position: relative;
-  /* Width and proportion come from the shown photo (photoFrame); centred when it is narrowed. */
+  /* Always 3:4 (photoFrame); narrowed under the height cap, then centred. */
   width: 100%;
   margin-inline: auto;
   /* The dialog asks for a lower photo, so its buttons stay in reach. */
@@ -22,7 +22,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  /* The frame has the photo's own proportion, so cover fills it without cropping. */
+  /* The frame is 3:4: a photo of another shape (an older one) is cropped from the centre. */
   object-fit: cover;
   pointer-events: none;
   -webkit-touch-callout: none;

@@ -1,0 +1,113 @@
+/* The 3:4 photo cropper: a fixed window over the photo. Brand tokens only. */
+
+.cropper {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-h3);
+}
+
+.help {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.window {
+  position: relative;
+  /* Never taller than the screen allows, so the controls stay in reach. */
+  width: min(100%, 22rem, calc(55dvh * 3 / 4));
+  aspect-ratio: 3 / 4;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-ink);
+  cursor: grab;
+  /* The crop area only: a finger drag moves the photo and does not scroll the page. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.window:active {
+  cursor: grabbing;
+}
+
+.window:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.image {
+  position: absolute;
+  display: block;
+  max-width: none;
+  /* The photo is turned the right way up from its EXIF (the default, spelled out). */
+  image-orientation: from-image;
+  pointer-events: none;
+  -webkit-touch-callout: none;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(100%, 22rem);
+  margin-inline: auto;
+}
+
+.step {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-h3);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.step:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.step:hover:not(:disabled) {
+  border-color: var(--link);
+}
+
+.step:focus-visible,
+.slider:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.sliderLabel {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.sliderText {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.slider {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--color-brand);
+  /* Dragging the slider must not scroll the page either. */
+  touch-action: none;
+}

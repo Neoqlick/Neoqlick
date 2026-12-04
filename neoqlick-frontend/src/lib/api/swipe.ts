@@ -356,18 +356,20 @@ export function getSwipeCard() {
   return apiFetch<SwipePerson>('/swipe/me/card', { auth: 'required', forwardClientIp: true });
 }
 
-function imageForm(file: File, album = false): FormData {
+function imageForm(file: File, album = false, crop?: string): FormData {
   const form = new FormData();
   form.set('file', file, 'photo.jpg');
   form.set('consent', 'true');
   if (album) form.set('album', 'true');
+  // The 3:4 crop (JSON fractions of the photo), passed on as the browser sent it.
+  if (crop) form.set('crop', crop);
   return form;
 }
 
-export function uploadSwipePhoto(file: File, album = false) {
+export function uploadSwipePhoto(file: File, album = false, crop?: string) {
   return apiFetch<MyPhoto>('/swipe/photos', {
     method: 'POST',
-    body: imageForm(file, album),
+    body: imageForm(file, album, crop),
     auth: 'required',
     forwardClientIp: true,
     signal: AbortSignal.timeout(30_000),
