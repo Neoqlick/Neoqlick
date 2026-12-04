@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import { detectImageType } from '../../common/storage/image-type.js';
 
 /** Longest side of a stored photo, in pixels. */
@@ -37,12 +37,114 @@ export async function processImage(input: Buffer): Promise<ProcessedImage | unde
   }
 }
 
+/** A stored profile photo is exactly 3:4 (width:height), at most this many pixels wide... */
+export const PHOTO_MAX_WIDTH = 1200;
+/** ...and this many tall. */
+export const PHOTO_MAX_HEIGHT = 1600;
+/** A crop smaller than this is refused: the photo would be too small to show. */
+export const PHOTO_MIN_WIDTH = 300;
+export const PHOTO_MIN_HEIGHT = 400;
+
+/** A crop as the website sends it: fractions 0 to 1 of the rotated image, top left origin. */
+export interface CropFraction {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A rectangle of pixels. */
+export interface PixelRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The pixel rectangle that a crop (or, without one, the whole image) becomes: clamped inside the
+ * image, then snapped to exactly 3:4 (width 3k, height 4k) around its own centre, the longer side
+ * shrunk, and moved back inside the image. Undefined when it is smaller than 300x400 px.
+ */
+export function snapCrop(
+  imageWidth: number,
+  imageHeight: number,
+  crop?: CropFraction,
+): PixelRect | undefined {
+  const fraction = crop ?? { x: 0, y: 0, w: 1, h: 1 };
+  const left = Math.min(Math.max(fraction.x * imageWidth, 0), imageWidth);
+  const top = Math.min(Math.max(fraction.y * imageHeight, 0), imageHeight);
+  const right = Math.min((fraction.x + fraction.w) * imageWidth, imageWidth);
+  const bottom = Math.min((fraction.y + fraction.h) * imageHeight, imageHeight);
+  const width = right - left;
+  const height = bottom - top;
+  const k = Math.floor(Math.min(width / 3, height / 4));
+  if (!(k >= 1) || 3 * k < PHOTO_MIN_WIDTH || 4 * k < PHOTO_MIN_HEIGHT) return undefined;
+  const snapped = { width: 3 * k, height: 4 * k };
+  const centreX = left + width / 2;
+  const centreY = top + height / 2;
+  return {
+    ...snapped,
+    left: Math.min(
+      Math.max(Math.round(centreX - snapped.width / 2), 0),
+      imageWidth - snapped.width,
+    ),
+    top: Math.min(
+      Math.max(Math.round(centreY - snapped.height / 2), 0),
+      imageHeight - snapped.height,
+    ),
+  };
+}
+
+export interface ProcessedPhoto extends ProcessedImage {
+  /** dHash of the whole rotated image, before the crop: refused images are checked against it too. */
+  fullHash: string;
+}
+
+/**
+ * A profile photo: orientation applied, cropped to exactly 3:4 (see `snapCrop`), at most
+ * 1200x1600 and never enlarged, WebP without metadata. Returns undefined for anything that isn't a
+ * decodable PNG, JPEG or WebP image, and 'too-small' when the crop is under 300x400 px.
+ */
+export async function processPhoto(
+  input: Buffer,
+  crop?: CropFraction,
+): Promise<ProcessedPhoto | 'too-small' | undefined> {
+  const type = detectImageType(input);
+  if (type !== 'png' && type !== 'jpg' && type !== 'webp') return undefined;
+  try {
+    const source = () => sharp(input, { limitInputPixels: MAX_INPUT_PIXELS });
+    // The size after the rotation: a sideways orientation (5 to 8) swaps width and height.
+    const meta = await source().metadata();
+    const sideways = (meta.orientation ?? 1) >= 5;
+    const imageWidth = (sideways ? meta.height : meta.width) ?? 0;
+    const imageHeight = (sideways ? meta.width : meta.height) ?? 0;
+    const rect = snapCrop(imageWidth, imageHeight, crop);
+    if (!rect) return 'too-small';
+    const fullHash = await hashPixels(source().rotate());
+    let pipeline = source().rotate().extract(rect);
+    if (rect.width > PHOTO_MAX_WIDTH) {
+      pipeline = pipeline.resize(PHOTO_MAX_WIDTH, PHOTO_MAX_HEIGHT, { fit: 'fill' });
+    }
+    const { data, info } = await pipeline
+      .webp({ quality: 82 })
+      .toBuffer({ resolveWithObject: true });
+    return { data, width: info.width, height: info.height, hash: await dHash(data), fullHash };
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Difference hash: the image as 9×8 greys, one bit per pixel brighter than its right neighbour.
  * Survives resizing and re-compression, so a removed image uploaded again is recognised.
  */
-export async function dHash(image: Buffer): Promise<string> {
-  const pixels = await sharp(image).greyscale().resize(9, 8, { fit: 'fill' }).raw().toBuffer();
+export function dHash(image: Buffer): Promise<string> {
+  return hashPixels(sharp(image));
+}
+
+async function hashPixels(image: Sharp): Promise<string> {
+  const pixels = await image.greyscale().resize(9, 8, { fit: 'fill' }).raw().toBuffer();
   let hash = 0n;
   for (let row = 0; row < 8; row += 1) {
     for (let col = 0; col < 8; col += 1) {

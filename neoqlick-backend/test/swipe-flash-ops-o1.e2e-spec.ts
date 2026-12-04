@@ -15,7 +15,7 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & held cases 
   beforeAll(async () => {
     h = await bootFlash();
     png = await sharp({
-      create: { width: 16, height: 16, channels: 3, background: { r: 80, g: 140, b: 220 } },
+      create: { width: 300, height: 400, channels: 3, background: { r: 80, g: 140, b: 220 } },
     })
       .png()
       .toBuffer();
@@ -194,7 +194,7 @@ describe('Flash notices, appeals, suspensions, metrics, highlights & held cases 
       .expect(201);
 
     const png2 = await sharp({
-      create: { width: 16, height: 16, channels: 3, background: { r: 220, g: 40, b: 90 } },
+      create: { width: 300, height: 400, channels: 3, background: { r: 220, g: 40, b: 90 } },
     })
       .png()
       .toBuffer();

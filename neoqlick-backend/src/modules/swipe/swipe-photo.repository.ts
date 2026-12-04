@@ -387,7 +387,10 @@ export class SwipePhotoRepository {
     input: {
       ownerId: string;
       data: Omit<Prisma.SwipePhotoUncheckedCreateInput, 'ownerId'>;
+      /** The crop's hash: the one stored. */
       hash: string;
+      /** The whole image's hash, before the crop: refused too, so a crop cannot hide a blocked image. */
+      fullHash?: string;
       inAlbum: boolean;
     },
     now: Date,
@@ -417,6 +420,9 @@ export class SwipePhotoRepository {
       const today = uploadsToday(profile.uploadsToday, profile.uploadsSince, now);
       if (today.count >= UPLOADS_PER_DAY) return { kind: 'limit' };
       if (await refusedImage(tx, ownerId, input.hash)) return { kind: 'image' };
+      if (input.fullHash && (await refusedImage(tx, ownerId, input.fullHash))) {
+        return { kind: 'image' };
+      }
       const photo = await tx.swipePhoto.create({
         data: { ...input.data, ownerId, status: 'LIVE' },
       });
