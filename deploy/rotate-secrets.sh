@@ -10,9 +10,10 @@
 # It reads and writes only /srv/neoqlick/.env (a copy is kept as .env.bak-rotate-<time>, mode 600):
 # no other project's file, no container. It prints variable NAMES, never a value.
 #
-#   Regenerated (new random values):  JWT_ACCESS_SECRET, ADULT_BAN_HASH_KEY, TURN_SECRET
+#   Regenerated (new random values):  JWT_ACCESS_SECRET, ADULT_BAN_HASH_KEY, TURN_SECRET, LIVEKIT_API_KEY
+#                                      and LIVEKIT_API_SECRET (the SFU's pair)
 #   Added when missing: UMAMI_DB_PASSWORD, UMAMI_APP_SECRET, UMAMI_PORT (port 3040), UMAMI_URL
-#   Set:                               TURN_URLS (own coturn: 3479 and TURNS 5349), SITES_SERVER_IP when it is missing
+#   Set:                               LIVEKIT_URL, LIVEKIT_PUBLIC_URL, TURN_URLS (own coturn: 3479 and TURNS 5349), SITES_SERVER_IP when it is missing
 #   Removed:                           UMAMI_WEBSITE_ID (it belonged to another Umami: make Neoqlick's own
 #                                      after Umami's first login)
 #   Kept as they are:                  the mailbox (SMTP_*, MAIL_FROM), VAPID_*, TURNSTILE_*,
@@ -87,6 +88,12 @@ set_var ADULT_BAN_HASH_KEY "$(openssl rand -hex 32)"
 set_var TURN_SECRET "$(openssl rand -hex 32)"
 set_var TURN_URLS "turn:turn.neoqlick.com:3479?transport=udp,turns:turn.neoqlick.com:5349?transport=tcp"
 has TURN_USER_KEY || set_var TURN_USER_KEY "$(openssl rand -hex 32)"
+# The SFU's key pair (Swipe Live), regenerated together: a name of letters and digits and a 64-hex secret.
+set_var LIVEKIT_API_KEY "NQ$(openssl rand -hex 8)"
+set_var LIVEKIT_API_SECRET "$(openssl rand -hex 32)"
+set_var LIVEKIT_REDIS_PASSWORD "$(openssl rand -hex 24)"
+set_var LIVEKIT_URL http://livekit:7880
+set_var LIVEKIT_PUBLIC_URL wss://rtc.neoqlick.com
 has UMAMI_DB_PASSWORD || set_var UMAMI_DB_PASSWORD "$(openssl rand -hex 24)"
 has UMAMI_APP_SECRET || set_var UMAMI_APP_SECRET "$(openssl rand -hex 32)"
 has UMAMI_PORT || set_var UMAMI_PORT 3040
