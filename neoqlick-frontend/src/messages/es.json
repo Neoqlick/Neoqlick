@@ -2005,7 +2005,6 @@
         "choosePhoto": "Elegir foto",
         "changePhoto": "Cambiar foto",
         "pickHint": "JPEG, PNG o WebP. Se reduce de tamaño en tu dispositivo antes de enviarla.",
-        "preview": "Vista previa de tu Flash",
         "audience": {
           "legend": "Quién puede abrirlo",
           "DECK": {
@@ -2045,6 +2044,7 @@
         "mustAcknowledge": "Marca esta casilla para confirmar que lo sabes.",
         "chooseOne": "Elige una opción.",
         "notImage": "Solo aceptamos fotos JPEG, PNG o WebP.",
+        "cropTooSmall": "Esta foto es demasiado pequeña. Elige una de al menos 300 por 400 píxeles.",
         "removedImage": "Esta imagen se retiró de Swipe y no puede volver a subirse.",
         "cannotPublish": "Ahora mismo no puedes publicar un Flash.",
         "suspended": "Tu cuenta está suspendida, así que no puedes publicar un Flash.",

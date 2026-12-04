@@ -93,6 +93,7 @@ describe('the texts of Flash, create and My Flashes, in Swipe’s two languages'
         [
           [400, 'removed'],
           [400, ''],
+          [400, 'The crop is too small', 'CROP_TOO_SMALL'],
           [413, ''],
           [403, 'suspended'],
           [403, ''],
@@ -103,7 +104,9 @@ describe('the texts of Flash, create and My Flashes, in Swipe’s two languages'
           [429, ''],
           [507, ''],
           [503, ''],
-        ].map(([status, detail]) => publishRefusal(status as number, detail as string, undefined)),
+        ].map(([status, detail, code]) =>
+          publishRefusal(status as number, detail as string, code as string | undefined),
+        ),
       );
       for (const refusal of refusals) {
         expect(has(flash, `errors.${refusal}`), refusal).toBeTypeOf('string');

@@ -4,17 +4,9 @@ import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { UploadResult } from '@/app/[locale]/swipe/actions';
-import {
-  cropField,
-  cropOf,
-  initialView,
-  isTooSmall,
-  maxZoomFor,
-  type CropView,
-  type Size,
-} from '@/lib/photo-crop';
-import { compressPhoto, readPhotoSize } from './compress';
+import { compressPhoto } from './compress';
 import { PhotoCropper } from './PhotoCropper';
+import { useCropPhoto } from './useCropPhoto';
 import styles from './Swipe.module.css';
 
 type PhotoUploadProps = {
@@ -42,51 +34,16 @@ export function PhotoUpload({
   const router = useRouter();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
-  // The photo's size as shown (after EXIF rotation) and as sent, once read; and the cropper's view.
-  const [sizes, setSizes] = useState<{ shown: Size; sent: Size } | null>(null);
-  // The shrunk photo that is sent (when it is cropped, shrunk first: the cap needs its real size).
-  const [shrunk, setShrunk] = useState<File | null>(null);
-  const [view, setView] = useState<CropView>(initialView);
-  // The latest pick: a slow read of an earlier photo must not land on a later one.
-  const latest = useRef(0);
+  const picked = useCropPhoto(crop, () => setMessage({ ok: false, text: t('notImage') }));
+  const { file, preview, sizes, shrunk, view, tooSmall, maxZoom } = picked;
 
   function pick(chosen: File | undefined) {
     setMessage(null);
-    if (preview) URL.revokeObjectURL(preview);
-    setFile(chosen ?? null);
-    setPreview(chosen ? URL.createObjectURL(chosen) : null);
-    setSizes(null);
-    setShrunk(null);
-    setView(initialView());
-    latest.current += 1;
-    if (!crop || !chosen) return;
-    const mine = latest.current;
-    // Shrink first, then measure what will really be sent: the browser may go under 1600 px.
-    compressPhoto(chosen)
-      .then(async (small) => ({
-        small,
-        shown: await readPhotoSize(chosen),
-        sent: await readPhotoSize(small),
-      }))
-      .then(
-        (read) => {
-          if (mine !== latest.current) return;
-          setShrunk(read.small);
-          setSizes({ shown: read.shown, sent: read.sent });
-        },
-        () => {
-          if (mine === latest.current) setMessage({ ok: false, text: t('notImage') });
-        },
-      );
+    picked.pick(chosen);
   }
-
-  const tooSmall = sizes ? isTooSmall(sizes.shown, sizes.sent) : false;
-  const maxZoom = sizes ? maxZoomFor(sizes.shown, sizes.sent) : 1;
 
   function send() {
     if (!file) return;
@@ -101,7 +58,7 @@ export function PhotoUpload({
       const form = new FormData();
       form.set('file', small);
       form.set('consent', consent ? 'on' : '');
-      if (crop && sizes) form.set('crop', cropField(cropOf(view, sizes.shown, maxZoom)));
+      if (crop && picked.cropValue) form.set('crop', picked.cropValue);
       const result = await action(form);
       if (result.ok) {
         // Emptying the form clears the message: the answer is written after it.
@@ -135,7 +92,7 @@ export function PhotoUpload({
           shown={sizes.shown}
           maxZoom={maxZoom}
           view={view}
-          onChange={setView}
+          onChange={picked.setView}
         />
       ) : null}
       {crop && tooSmall ? <p className={styles.error}>{t('cropTooSmall')}</p> : null}

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   baseCrop,
+  FLASH_CROP,
+  PROFILE_CROP,
   clampView,
   cropField,
   cropOf,
@@ -18,6 +20,51 @@ const rotated = { width: landscape.height, height: landscape.width };
 
 const ratio = (c: { w: number; h: number }, s: { width: number; height: number }) =>
   (c.w * s.width) / (c.h * s.height);
+
+describe('the 9:16 crop of a Flash, beside the 3:4 of a photo', () => {
+  it('is 3:4 with 300 by 400 unless a spec says otherwise', () => {
+    expect(PROFILE_CROP).toEqual({ w: 3, h: 4, minWidth: 300, minHeight: 400 });
+    expect(baseCrop(landscape)).toEqual(baseCrop(landscape, PROFILE_CROP));
+  });
+
+  it('is the biggest 9:16 window, and its crop is 9:16 in pixels', () => {
+    expect(baseCrop(landscape, FLASH_CROP)).toEqual({ w: 0.421875, h: 1 });
+    const crop = cropOf(initialView(), portrait, 5, FLASH_CROP);
+    expect(ratio(crop, portrait)).toBeCloseTo(9 / 16, 10);
+    const zoomed = cropOf({ zoom: 2, cx: 0.5, cy: 0.5 }, landscape, 5, FLASH_CROP);
+    expect(ratio(zoomed, landscape)).toBeCloseTo(9 / 16, 10);
+  });
+
+  it('flags a 301x536 source as too small for a Flash: the API takes 306x544 at least', () => {
+    const source = { width: 301, height: 536 };
+    expect(isTooSmall(source, source, FLASH_CROP)).toBe(true);
+    expect(isTooSmall({ width: 306, height: 544 }, { width: 306, height: 544 }, FLASH_CROP)).toBe(
+      false,
+    );
+  });
+
+  it('keeps the profile photo at an exact 3:4 with 300 by 400', () => {
+    expect(PROFILE_CROP.minWidth / PROFILE_CROP.minHeight).toBe(3 / 4);
+    expect(isTooSmall({ width: 300, height: 400 }, { width: 300, height: 400 })).toBe(false);
+    expect(isTooSmall({ width: 299, height: 400 }, { width: 299, height: 400 })).toBe(true);
+  });
+
+  it('takes the minimum of 306 by 544 for the zoom cap and the too-small check', () => {
+    expect(isTooSmall({ width: 600, height: 1000 }, { width: 600, height: 1000 }, FLASH_CROP)).toBe(
+      false,
+    );
+    // 3:4 would fit 300x400 in this photo; 9:16 gives 281x500: too small for a Flash.
+    const small = { width: 500, height: 500 };
+    expect(isTooSmall(small, small)).toBe(false);
+    expect(isTooSmall(small, small, FLASH_CROP)).toBe(true);
+    const zoom = maxZoomFor(
+      { width: 1080, height: 1920 },
+      { width: 1080, height: 1920 },
+      FLASH_CROP,
+    );
+    expect(zoom).toBeCloseTo(1920 / (544 * 1.02), 5);
+  });
+});
 
 describe('baseCrop', () => {
   it('is the biggest 3:4 window: full height of a wide photo, full width of a tall one', () => {

@@ -1,8 +1,16 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef } from 'react';
-import { cropOf, panView, zoomView, type CropView, type Size } from '@/lib/photo-crop';
+import { useEffect, useId, useRef, type CSSProperties } from 'react';
+import {
+  cropOf,
+  panView,
+  PROFILE_CROP,
+  zoomView,
+  type CropSpec,
+  type CropView,
+  type Size,
+} from '@/lib/photo-crop';
 import styles from './PhotoCropper.module.css';
 
 type PhotoCropperProps = {
@@ -13,6 +21,8 @@ type PhotoCropperProps = {
   maxZoom: number;
   view: CropView;
   onChange: (view: CropView) => void;
+  /** The proportion and minimum of the crop: 3:4 for a Swipe photo (the default), 9:16 for a Flash. */
+  spec?: CropSpec;
 };
 
 /** One zoom step of the buttons and of + and -. */
@@ -21,10 +31,17 @@ const ZOOM_STEP = 0.25;
 const KEY_STEP = 0.1;
 
 /**
- * A fixed 3:4 window over the photo. The person drags the photo (mouse or touch), pinches, scrolls
+ * A fixed window (3:4, or 9:16 for a Flash) over the photo. The person drags the photo (mouse or touch), pinches, scrolls
  * the wheel, moves the slider or uses the keyboard; the photo always covers the window.
  */
-export function PhotoCropper({ src, shown, maxZoom, view, onChange }: PhotoCropperProps) {
+export function PhotoCropper({
+  src,
+  shown,
+  maxZoom,
+  view,
+  onChange,
+  spec = PROFILE_CROP,
+}: PhotoCropperProps) {
   const t = useTranslations('Swipe.upload');
   const helpId = useId();
   const sliderId = useId();
@@ -35,7 +52,7 @@ export function PhotoCropper({ src, shown, maxZoom, view, onChange }: PhotoCropp
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
 
-  const crop = cropOf(view, shown, maxZoom);
+  const crop = cropOf(view, shown, maxZoom, spec);
 
   function apply(next: CropView) {
     current.current = next;
@@ -59,13 +76,13 @@ export function PhotoCropper({ src, shown, maxZoom, view, onChange }: PhotoCropp
       const factor = Math.exp((-event.deltaY * unit) / 300);
       const fx = (event.clientX - rect.left) / rect.width;
       const fy = (event.clientY - rect.top) / rect.height;
-      apply(zoomView(current.current, current.current.zoom * factor, fx, fy, shown, maxZoom));
+      apply(zoomView(current.current, current.current.zoom * factor, fx, fy, shown, maxZoom, spec));
     }
     node.addEventListener('wheel', onWheel, { passive: false });
     return () => node.removeEventListener('wheel', onWheel);
     // `apply` only reads refs and the stable props below.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, maxZoom]);
+  }, [shown, maxZoom, spec]);
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -98,6 +115,7 @@ export function PhotoCropper({ src, shown, maxZoom, view, onChange }: PhotoCropp
           fy,
           shown,
           maxZoom,
+          spec,
         ),
       );
       return;
@@ -110,6 +128,7 @@ export function PhotoCropper({ src, shown, maxZoom, view, onChange }: PhotoCropp
         rect.width,
         shown,
         maxZoom,
+        spec,
       ),
     );
   }
@@ -121,7 +140,7 @@ export function PhotoCropper({ src, shown, maxZoom, view, onChange }: PhotoCropp
   }
 
   function zoomBy(delta: number) {
-    apply(zoomView(current.current, current.current.zoom + delta, 0.5, 0.5, shown, maxZoom));
+    apply(zoomView(current.current, current.current.zoom + delta, 0.5, 0.5, shown, maxZoom, spec));
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -137,7 +156,7 @@ export function PhotoCropper({ src, shown, maxZoom, view, onChange }: PhotoCropp
     if (move) {
       event.preventDefault();
       // A window 100 units wide: the step is a share of it.
-      apply(panView(current.current, move[0], move[1], 100, shown, maxZoom));
+      apply(panView(current.current, move[0], move[1], 100, shown, maxZoom, spec));
     } else if (event.key === '+' || event.key === '=') {
       event.preventDefault();
       zoomBy(ZOOM_STEP);
@@ -158,6 +177,7 @@ export function PhotoCropper({ src, shown, maxZoom, view, onChange }: PhotoCropp
       <div
         ref={area}
         className={styles.window}
+        style={{ '--crop-w': spec.w, '--crop-h': spec.h } as CSSProperties}
         role="application"
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         tabIndex={0}
@@ -209,7 +229,17 @@ export function PhotoCropper({ src, shown, maxZoom, view, onChange }: PhotoCropp
             aria-valuetext={`${Math.round(view.zoom * 100)}%`}
             disabled={maxZoom <= 1}
             onChange={(event) =>
-              apply(zoomView(current.current, Number(event.target.value), 0.5, 0.5, shown, maxZoom))
+              apply(
+                zoomView(
+                  current.current,
+                  Number(event.target.value),
+                  0.5,
+                  0.5,
+                  shown,
+                  maxZoom,
+                  spec,
+                ),
+              )
             }
           />
         </label>

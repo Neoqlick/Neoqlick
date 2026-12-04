@@ -27,6 +27,13 @@ describe('what each answer of POST /swipe/flashes says', () => {
       undefined,
       'notImage',
     ],
+    [
+      '400 for a crop under the minimum',
+      400,
+      'The crop is too small',
+      'CROP_TOO_SMALL',
+      'cropTooSmall',
+    ],
     ['413 for a file over the limit', 413, undefined, undefined, 'tooBig'],
     ['403 suspended', 403, 'Your account is suspended', undefined, 'suspended'],
     [

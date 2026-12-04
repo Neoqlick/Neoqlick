@@ -32,10 +32,15 @@ export async function publishFlashAction(
 ): Promise<FormState> {
   const safeLocale = localeOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.errors' });
-  const values = formValues(formData, ['locale']);
+  const values = formValues(formData, ['locale', 'crop']);
   const file = formData.get('file');
   const mode = FLASH_MODES.find((one) => one === formData.get('viewMode'));
   const audience = FLASH_AUDIENCES.find((one) => one === formData.get('audience'));
+
+  // The 3:4 crop the person chose (JSON, fractions of the photo): the API checks and applies it.
+  const chosen = formData.get('crop');
+  const crop =
+    typeof chosen === 'string' && chosen.length > 0 && chosen.length <= 200 ? chosen : undefined;
 
   const fieldErrors: Record<string, string> = {};
   if (!(file instanceof File) || file.size === 0) fieldErrors.file = t('noFile');
@@ -47,7 +52,7 @@ export async function publishFlashAction(
   if (Object.keys(fieldErrors).length > 0) return { status: 'error', fieldErrors, values };
 
   try {
-    await publishFlash(file as File, { viewMode: mode!, audience: audience! });
+    await publishFlash(file as File, { viewMode: mode!, audience: audience! }, crop);
   } catch (error) {
     const refusal = isApiError(error)
       ? publishRefusal(error.status, error.detail, error.code)
