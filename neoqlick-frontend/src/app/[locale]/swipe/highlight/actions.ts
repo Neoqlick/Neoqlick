@@ -18,13 +18,13 @@ import {
 } from '@/lib/api/swipe-highlights';
 import {
   HIGHLIGHT_ITEMS_MAX,
+  idList,
+  isId,
   highlightRefusal,
   titleOf,
   type HighlightRefusal,
   type MyHighlight,
 } from '@/lib/swipe-highlights';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type Refused = { ok: false; refusal: HighlightRefusal; message: string };
 export type Done<T = object> = ({ ok: true } & T) | Refused;
@@ -44,17 +44,20 @@ function badInput(locale: AppLocale): Promise<Refused> {
   return refusalOf(locale, null);
 }
 
-function cleanCrop(crop: CoverCrop | undefined): CoverCrop | undefined | 'bad' {
-  if (crop === undefined) return undefined;
-  const numbers = [crop.x, crop.y, crop.w, crop.h];
-  if (!numbers.every((n) => typeof n === 'number' && Number.isFinite(n))) return 'bad';
-  if (crop.x < 0 || crop.y < 0 || crop.w <= 0 || crop.h <= 0) return 'bad';
-  if (crop.x + crop.w > 1.001 || crop.y + crop.h > 1.001) return 'bad';
-  return { x: crop.x, y: crop.y, w: crop.w, h: crop.h };
+function cleanCrop(value: unknown): CoverCrop | undefined | 'bad' {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'object' || value === null) return 'bad';
+  const crop = value as Record<string, unknown>;
+  const { x, y, w, h } = crop;
+  if (![x, y, w, h].every((n) => typeof n === 'number' && Number.isFinite(n))) return 'bad';
+  const [cx, cy, cw, ch] = [x, y, w, h] as number[];
+  if (cx! < 0 || cy! < 0 || cw! <= 0 || ch! <= 0) return 'bad';
+  if (cx! + cw! > 1.001 || cy! + ch! > 1.001) return 'bad';
+  return { x: cx!, y: cy!, w: cw!, h: ch! };
 }
 
-function coverOf(flashId: string, crop: CoverCrop | undefined): CoverInput | null {
-  if (!UUID.test(flashId)) return null;
+function coverOf(flashId: unknown, crop: unknown): CoverInput | null {
+  if (!isId(flashId)) return null;
   const clean = cleanCrop(crop);
   if (clean === 'bad') return null;
   return clean ? { flashId, crop: clean } : { flashId };
@@ -83,17 +86,10 @@ export async function createHighlightAction(
   input: { title: string; flashIds: string[]; coverFlashId: string; crop?: CoverCrop },
 ): Promise<Done<{ id: string; title: string }>> {
   const safeLocale = localeOrDefault(locale);
-  const ids = [...new Set(input.flashIds)];
+  if (typeof input !== 'object' || input === null) return badInput(safeLocale);
+  const ids = idList(input.flashIds, HIGHLIGHT_ITEMS_MAX);
   const cover = coverOf(input.coverFlashId, input.crop);
-  if (
-    ids.length === 0 ||
-    ids.length > HIGHLIGHT_ITEMS_MAX ||
-    !ids.every((id) => UUID.test(id)) ||
-    !cover ||
-    !ids.includes(cover.flashId)
-  ) {
-    return badInput(safeLocale);
-  }
+  if (!ids || !cover || !ids.includes(cover.flashId)) return badInput(safeLocale);
   const title = titleOf(input.title);
   try {
     const { id } = await createHighlight({ title, flashIds: ids, cover });
@@ -111,15 +107,8 @@ export async function addToHighlightAction(
   flashIds: string[],
 ): Promise<Done> {
   const safeLocale = localeOrDefault(locale);
-  const ids = [...new Set(flashIds)];
-  if (
-    !UUID.test(highlightId) ||
-    ids.length === 0 ||
-    ids.length > HIGHLIGHT_ITEMS_MAX ||
-    !ids.every((id) => UUID.test(id))
-  ) {
-    return badInput(safeLocale);
-  }
+  const ids = idList(flashIds, HIGHLIGHT_ITEMS_MAX);
+  if (!isId(highlightId) || !ids) return badInput(safeLocale);
   try {
     await updateHighlight(highlightId, { add: ids });
     refresh(safeLocale);
@@ -136,7 +125,7 @@ export async function editHighlightAction(
   edit: { title?: string; coverFlashId?: string; crop?: CoverCrop; remove?: string[] },
 ): Promise<Done<{ deleted: boolean }>> {
   const safeLocale = localeOrDefault(locale);
-  if (!UUID.test(highlightId)) return badInput(safeLocale);
+  if (!isId(highlightId) || typeof edit !== 'object' || edit === null) return badInput(safeLocale);
   const patch: Parameters<typeof updateHighlight>[1] = {};
   if (edit.title !== undefined) patch.title = titleOf(edit.title);
   if (edit.coverFlashId !== undefined) {
@@ -145,10 +134,9 @@ export async function editHighlightAction(
     patch.cover = cover;
   }
   if (edit.remove !== undefined) {
-    if (edit.remove.length === 0 || !edit.remove.every((id) => UUID.test(id))) {
-      return badInput(safeLocale);
-    }
-    patch.remove = [...new Set(edit.remove)];
+    const remove = idList(edit.remove, HIGHLIGHT_ITEMS_MAX);
+    if (!remove) return badInput(safeLocale);
+    patch.remove = remove;
   }
   if (Object.keys(patch).length === 0) return badInput(safeLocale);
   try {
@@ -164,7 +152,7 @@ export async function editHighlightAction(
 /** Deletes a Destacado: no Flash goes with it, they fall back to the archive rules. */
 export async function deleteHighlightAction(locale: AppLocale, highlightId: string): Promise<Done> {
   const safeLocale = localeOrDefault(locale);
-  if (!UUID.test(highlightId)) return badInput(safeLocale);
+  if (!isId(highlightId)) return badInput(safeLocale);
   try {
     await deleteHighlight(highlightId);
     refresh(safeLocale);
@@ -180,7 +168,7 @@ export async function readHighlightAction(
   highlightId: string,
 ): Promise<Done<{ items: { id: string }[] }>> {
   const safeLocale = localeOrDefault(locale);
-  if (!UUID.test(highlightId)) return badInput(safeLocale);
+  if (!isId(highlightId)) return badInput(safeLocale);
   try {
     const view = await getHighlight(highlightId);
     return { ok: true, items: view.items.map((item) => ({ id: item.id })) };
@@ -201,15 +189,15 @@ export async function reportHighlightItemAction(
 ): Promise<ViewerResult> {
   const safeLocale = localeOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewer' });
-  const reason = SWIPE_REPORT_REASONS.find((r) => r === input.reason) as
+  const reason = SWIPE_REPORT_REASONS.find((r) => r === input?.reason) as
     SwipeReportReason | undefined;
-  if (!UUID.test(highlightId) || !UUID.test(flashId) || !reason) {
+  if (!isId(highlightId) || !isId(flashId) || !reason) {
     return { ok: false, message: t('reportError') };
   }
   try {
     await reportHighlightItem(highlightId, flashId, {
       reason,
-      details: input.details?.trim() || undefined,
+      details: typeof input.details === 'string' ? input.details.trim() || undefined : undefined,
       block: input.block === true,
     });
     revalidatePath(`/${safeLocale}/swipe/deck`);
@@ -226,7 +214,7 @@ export async function blockHighlightAction(
 ): Promise<ViewerResult> {
   const safeLocale = localeOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewer' });
-  if (!UUID.test(highlightId)) return { ok: false, message: t('blockError') };
+  if (!isId(highlightId)) return { ok: false, message: t('blockError') };
   try {
     await blockHighlightAuthor(highlightId);
     revalidatePath(`/${safeLocale}/swipe/deck`);

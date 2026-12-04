@@ -1662,6 +1662,50 @@ describe('Highlight (Destacados, 6.2.1.20)', () => {
     });
   });
 
+  describe('the activity sheet is the live own Flash’s alone', () => {
+    const activity = () => container.querySelector('dialog[data-panel="activity"]');
+    const sources = [
+      ['the archive', person('archive', ['x1'], { mine: true, source: { kind: 'archive' } })],
+      [
+        'a Destacado (even the author’s own)',
+        person('someone', ['f1'], {
+          mine: true,
+          source: { kind: 'highlight', highlightId: 'h1', own: true },
+        }),
+      ],
+    ] as const;
+
+    it.each(sources)('%s never opens it by a swipe up', async (_name, seq) => {
+      await render([seq]);
+      await wait(0);
+      await swipe(200, 200, -150);
+      expect(activity()).toBeNull();
+      expect(viewersMock).not.toHaveBeenCalled();
+    });
+
+    it.each(sources)('%s never opens it by the key A', async (_name, seq) => {
+      await render([seq]);
+      await wait(0);
+      surface().focus();
+      await key('a');
+      await key('A');
+      expect(activity()).toBeNull();
+      expect(viewersMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the author of a Destacado', () => {
+    it('has nothing to report or block of their own Destacado', async () => {
+      await render([
+        person('me', ['f1'], { source: { kind: 'highlight', highlightId: 'h1', own: true } }),
+      ]);
+      await wait(0);
+      await act(async () => button('Swipe.flash.viewer.more')!.click());
+      expect(button('Swipe.flash.viewer.report')).toBeUndefined();
+      expect(button('Swipe.flash.viewer.block')).toBeUndefined();
+    });
+  });
+
   describe('a Destacado being watched', () => {
     it('plays at once with no card, no view and no warning, through the Destacado’s route', async () => {
       await render([HIGHLIGHT_SEQ()], { followAddress: false });

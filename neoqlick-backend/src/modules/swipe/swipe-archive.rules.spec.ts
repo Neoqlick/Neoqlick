@@ -107,6 +107,21 @@ describe('archiveVerdict', () => {
   });
 });
 
+describe('ONCE Flashes are never archived (6.2.1.20 item 3)', () => {
+  it('archiveVerdict refuses a ONCE Flash whatever the switch, the terms and the room say', () => {
+    expect(archiveVerdict(archiveFacts({ viewMode: 'ONCE' }))).toBe('ONCE');
+    expect(archiveVerdict(archiveFacts({ viewMode: 'WINDOW' }))).toBe('ARCHIVE');
+    expect(archiveVerdict(archiveFacts())).toBe('ARCHIVE');
+  });
+
+  it('endsIntoArchive does not let a ONCE Flash end into the archive', () => {
+    const time = { kind: 'END', trigger: 'TIME' };
+    expect(endsIntoArchive(time, 'LIVE', 'EXPIRED', 'TIME', 'ONCE')).toBe(false);
+    expect(endsIntoArchive(time, 'LIVE', 'EXPIRED', 'TIME', 'WINDOW')).toBe(true);
+    expect(endsIntoArchive(time, 'LIVE', 'EXPIRED', 'TIME')).toBe(true);
+  });
+});
+
 describe('endsIntoArchive', () => {
   const time = { kind: 'END', trigger: 'TIME' };
   it('archives only a LIVE Flash that ended by its time', () => {

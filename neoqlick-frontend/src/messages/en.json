@@ -2485,6 +2485,7 @@
       "empty": "Nothing here yet. Flashes that end are saved here.",
       "firstPage": "Back to the first page.",
       "highlightMax": "You can put up to {max} Flashes in a Highlight at once.",
+      "onceNoHighlight": "A Flash that could be opened once cannot be put in a Highlight. Unselect it to continue.",
       "selectLabel": "Select the Flash of {date}",
       "openLabel": "Open the Flash of {date}",
       "inHighlight": "In a Highlight",

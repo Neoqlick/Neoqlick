@@ -61,6 +61,23 @@ describe('Swipe privacy text about Live broadcasts', () => {
     );
   });
 
+  it('says the team can see the archive if it is reported, and that Photon gets what you type', () => {
+    const en = swipeLegalDocument('swipe-privacy', OWNER, 'en').markdown;
+    const es = swipeLegalDocument('swipe-privacy', OWNER, 'es').markdown;
+    expect(en).toContain(
+      'Nobody else sees your archive, except the team if it is reported, and it keeps no views',
+    );
+    expect(es).toContain(
+      'Nadie más ve tu archivo, salvo el equipo si se denuncia, y no guarda vistas',
+    );
+    expect(en).toContain(
+      'When you ask for nearby places for a Flash or search for one, the OpenStreetMap search service we use (Photon) receives the rounded position and what you type.',
+    );
+    expect(es).toContain(
+      'Cuando pides lugares cercanos para un Flash o buscas uno, el servicio de búsqueda de OpenStreetMap que usamos (Photon) recibe la posición redondeada y lo que escribes.',
+    );
+  });
+
   it('keeps the Activity list whole: the relay sentence comes after it, never inside it', () => {
     const en = swipeLegalDocument('swipe-privacy', OWNER, 'en').markdown;
     expect(en).toContain(

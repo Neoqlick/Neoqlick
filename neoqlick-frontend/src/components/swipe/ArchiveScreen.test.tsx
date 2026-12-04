@@ -254,6 +254,23 @@ describe('selecting, Delete and Highlight', () => {
     expect(checkboxes()).toHaveLength(0);
   });
 
+  it('Highlight is off, with the reason, while the selection has an old ONCE Flash', async () => {
+    const rows = items(3);
+    rows[1] = { ...rows[1]!, viewMode: 'ONCE' };
+    await render({ items: rows });
+    await click(button('Swipe.archive.select'));
+    await click(checkboxes()[0]);
+    expect(button('Swipe.highlights.button')!.disabled).toBe(false);
+    await click(checkboxes()[1]);
+    expect(button('Swipe.highlights.button')!.disabled).toBe(true);
+    expect(container.textContent).toContain('Swipe.archive.onceNoHighlight');
+    // Delete stays: the person can still get rid of it.
+    expect(button('Swipe.archive.delete')!.disabled).toBe(false);
+    await click(checkboxes()[1]);
+    expect(button('Swipe.highlights.button')!.disabled).toBe(false);
+    expect(container.textContent).not.toContain('Swipe.archive.onceNoHighlight');
+  });
+
   it('Highlight takes at most 30 Flashes at once, and asks to accept the rules on 409 ARCHIVE_TERMS', async () => {
     await render({ items: items(40) });
     await click(button('Swipe.archive.select'));

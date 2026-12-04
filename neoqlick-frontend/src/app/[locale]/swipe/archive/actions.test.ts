@@ -61,6 +61,14 @@ describe('deleteArchivedAction', () => {
     ).toMatchObject({ ok: true, deleted: 50 });
   });
 
+  it('returns the error, never a throw, for anything that is not an array of ids', async () => {
+    const failure = { ok: false, message: 'Swipe.archive.deleteError' };
+    for (const ids of [undefined, null, 'x', 5, {}, [1], [null], [{}]] as never[]) {
+      expect(await deleteArchivedAction('en', ids), JSON.stringify(ids)).toEqual(failure);
+    }
+    expect(api.deleteArchived).not.toHaveBeenCalled();
+  });
+
   it('says a failure and refreshes nothing', async () => {
     api.deleteArchived.mockRejectedValue(new Error('down'));
     expect(await deleteArchivedAction('en', [id(1)])).toEqual({

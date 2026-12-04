@@ -10,6 +10,8 @@ import {
   HIGHLIGHT_DEFAULT_TITLE,
   HIGHLIGHT_TITLE_MAX,
   highlightRefusal,
+  idList,
+  isId,
   initialOf,
   titleOf,
   toggled,
@@ -82,6 +84,51 @@ describe('the name', () => {
     expect(initialOf('   ')).toBe('?');
     // One whole character, not half of an emoji.
     expect(initialOf('😀 fun')).toBe('😀');
+  });
+});
+
+describe('what a Server Action takes from the browser', () => {
+  const ID = '0b1f5c2e-3a4d-4e6f-8a9b-0c1d2e3f4a5b';
+  it('idList: ids once each, or null for anything else (never a throw)', () => {
+    expect(idList([ID, ID], 30)).toEqual([ID]);
+    for (const bad of [
+      undefined,
+      null,
+      'x',
+      ID,
+      {},
+      5,
+      [],
+      [1],
+      [ID, 'nope'],
+      [{ toString: () => ID }],
+    ]) {
+      expect(idList(bad, 30), JSON.stringify(bad)).toBeNull();
+    }
+  });
+
+  it('idList: at most the API’s number (30 in a Destacado, 50 in a deletion), counted before the repeats go', () => {
+    const many = (n: number) =>
+      Array.from({ length: n }, (_, i) => `${String(i).padStart(8, '0')}${ID.slice(8)}`);
+    expect(idList(many(30), 30)).toHaveLength(30);
+    expect(idList(many(31), 30)).toBeNull();
+    expect(idList(many(50), 50)).toHaveLength(50);
+    expect(idList(many(51), 50)).toBeNull();
+    expect(
+      idList(
+        Array.from({ length: 51 }, () => ID),
+        50,
+      ),
+    ).toBeNull();
+  });
+
+  it('isId and titleOf take any value', () => {
+    expect(isId(ID)).toBe(true);
+    expect(isId(undefined)).toBe(false);
+    expect(isId(['a'])).toBe(false);
+    expect(titleOf(undefined)).toBe('Highlights');
+    expect(titleOf(42)).toBe('Highlights');
+    expect(titleOf({})).toBe('Highlights');
   });
 });
 

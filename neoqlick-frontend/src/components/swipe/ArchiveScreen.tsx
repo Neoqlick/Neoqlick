@@ -144,6 +144,8 @@ export function ArchiveScreen({
   }
 
   const tooManyToHighlight = selected.length > HIGHLIGHT_ITEMS_MAX;
+  // An old row that can be opened once cannot be in a Destacado (the API answers 409).
+  const hasOnce = items.some((item) => item.viewMode === 'ONCE' && selected.includes(item.id));
 
   return (
     <div className={styles.archive}>
@@ -181,7 +183,7 @@ export function ArchiveScreen({
               <button
                 type="button"
                 className={styles.primary}
-                disabled={selected.length === 0 || tooManyToHighlight || pending}
+                disabled={selected.length === 0 || tooManyToHighlight || hasOnce || pending}
                 onClick={() => setAsk('picker')}
               >
                 {th('button')}
@@ -209,6 +211,8 @@ export function ArchiveScreen({
       {selecting && tooManyToHighlight ? (
         <p className={styles.pickerLead}>{t('highlightMax', { max: HIGHLIGHT_ITEMS_MAX })}</p>
       ) : null}
+
+      {selecting && hasOnce ? <p className={styles.pickerLead}>{t('onceNoHighlight')}</p> : null}
 
       {message ? <output>{message}</output> : null}
       {error ? (

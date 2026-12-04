@@ -88,6 +88,16 @@ describe('the Destacado’s viewer page (/swipe/highlight/[id])', () => {
     expect((await render(H)).props.backHref).toBe('/en/me');
   });
 
+  it('flags the viewer as the author only for their own Destacado (nothing to report or block)', async () => {
+    expect((await render(H)).props.people[0].source).toEqual({
+      kind: 'highlight',
+      highlightId: H,
+      own: false,
+    });
+    state.myNickname = 'ana_88';
+    expect((await render(H)).props.people[0].source.own).toBe(true);
+  });
+
   it('is "not available" for a Destacado that is gone, hidden or empty for this viewer: the one 404', async () => {
     getHighlight.mockRejectedValue(new ApiError(404, { title: 'Not Found' }));
     const { props } = await render(H);

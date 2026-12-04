@@ -102,9 +102,26 @@ export function archiveAgeDays(endedAt: string, now: number): number | null {
   return Math.max(0, Math.floor((now - (ended - DAY_MS)) / DAY_MS));
 }
 
-/** The name as the API will take it: trimmed, and the default when nothing is left. */
-export function titleOf(typed: string): string {
-  const clean = typed.trim().slice(0, HIGHLIGHT_TITLE_MAX);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Whether a value that came from the browser is an id (a Server Action takes anything). */
+export function isId(value: unknown): value is string {
+  return typeof value === 'string' && UUID.test(value);
+}
+
+/**
+ * A list of ids from the browser, once each, or null when it is not an array of ids, is empty or is
+ * longer than the API takes (`max`: 30 for a Destacado, 50 for a deletion from the archive).
+ */
+export function idList(value: unknown, max: number): string[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > max) return null;
+  if (!value.every(isId)) return null;
+  return [...new Set<string>(value)];
+}
+
+/** The name as the API will take it: trimmed, and the default when nothing (or no text) is left. */
+export function titleOf(typed: unknown): string {
+  const clean = (typeof typed === 'string' ? typed : '').trim().slice(0, HIGHLIGHT_TITLE_MAX);
   return clean === '' ? HIGHLIGHT_DEFAULT_TITLE : clean;
 }
 

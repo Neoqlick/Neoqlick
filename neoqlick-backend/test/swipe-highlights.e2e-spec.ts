@@ -156,6 +156,19 @@ describe('The archive and the Destacados (e2e)', () => {
   // ---- What ends into the archive ---------------------------------------------------------------
 
   describe('a Flash that ends', () => {
+    it('is NOT archived when it can be opened once: its file goes as before, whatever the switch and the terms', async () => {
+      const author = await h.member();
+      const flash = await due(author, { viewMode: 'ONCE' });
+      await life.expireFlashes();
+      const row = await h.reload(flash.id);
+      expect(row).toMatchObject({ status: 'EXPIRED', archivedAt: null, storageKey: null });
+      expect(await exists(flash.storageKey)).toBe(false);
+      // The one next to it, opened as often as they like, is archived.
+      const window = await due(author);
+      await life.expireFlashes();
+      expect((await h.reload(window.id))?.archivedAt).not.toBeNull();
+    });
+
     it('is archived when it ends by time, its author keeps an archive and accepted the terms', async () => {
       const author = await h.member();
       const flash = await due(author);

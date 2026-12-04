@@ -40,7 +40,13 @@ export type SeqFlash = {
  * (watched by anybody who may see them: no card, no view, no list, no reaction) or the author's own
  * **archive** (the author's mode: the Highlight button, no activity sheet).
  */
-export type SeqSource = { kind: 'highlight'; highlightId: string } | { kind: 'archive' };
+export type SeqSource =
+  | {
+      kind: 'highlight';
+      highlightId: string;
+      /** The viewer is the Destacado's author: nothing to report or block. */ own?: boolean;
+    }
+  | { kind: 'archive' };
 
 /** One person of the tray (or the author's own Flashes), their Flashes oldest first. */
 export type SeqPerson = {
@@ -192,7 +198,8 @@ export function running(state: ViewerState): boolean {
 /** Whether a Report or Block may be offered: only while an opened Flash is on screen. */
 export function canReport(state: ViewerState): boolean {
   const person = currentPerson(state);
-  return state.phase === 'playing' && Boolean(person) && !person?.mine;
+  const own = person?.source?.kind === 'highlight' && person.source.own === true;
+  return state.phase === 'playing' && Boolean(person) && !person?.mine && !own;
 }
 
 /** A progress bar's fill, 0 to 1, for the Flash at `index` of the current person. */

@@ -52,7 +52,7 @@ export default async function SwipeArchiveViewerPage({
   const page = parsePage((await searchParams).page);
   const now = Date.now();
 
-  let flashes: { id: string; ageDays: number | null }[] = [];
+  let flashes: { id: string; ageDays: number | null; once: boolean }[] = [];
   let start = 0;
   if (UUID.test(id)) {
     const archive = await getArchivePage(page).catch((error: unknown) => {
@@ -60,11 +60,15 @@ export default async function SwipeArchiveViewerPage({
       return null;
     });
     const items = archive?.items ?? [];
-    flashes = items.map((item) => ({ id: item.id, ageDays: archiveAgeDays(item.endedAt, now) }));
+    flashes = items.map((item) => ({
+      id: item.id,
+      ageDays: archiveAgeDays(item.endedAt, now),
+      once: item.viewMode === 'ONCE',
+    }));
     start = flashes.findIndex((flash) => flash.id === id);
     if (start < 0) {
       // Not on that page (an old link): the Flash alone; the API says 404 when it is not theirs.
-      flashes = [{ id, ageDays: null }];
+      flashes = [{ id, ageDays: null, once: false }];
       start = 0;
     }
   }
@@ -85,7 +89,7 @@ export default async function SwipeArchiveViewerPage({
             source: { kind: 'archive' },
             flashes: flashes.map((flash) => ({
               id: flash.id,
-              once: false,
+              once: flash.once,
               seen: true,
               ageHours: null,
               ageDays: flash.ageDays,

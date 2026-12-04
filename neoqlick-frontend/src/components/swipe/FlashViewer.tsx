@@ -867,7 +867,7 @@ function Stage({
     const current = stateRef.current;
     const own = currentPerson(current);
     const shown = currentFlash(current);
-    if (!own?.mine || !shown || panelRef.current !== 'none') return;
+    if (!own?.mine || own.source || !shown || panelRef.current !== 'none') return;
     if (current.phase !== 'playing' && current.phase !== 'loading') return;
     setTarget(shown.id);
     setAsking(null);

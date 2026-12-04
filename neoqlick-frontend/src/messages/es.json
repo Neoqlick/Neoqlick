@@ -2485,6 +2485,7 @@
       "empty": "Aquí no hay nada todavía. Los Flashes que terminan se guardan aquí.",
       "firstPage": "Volver a la primera página.",
       "highlightMax": "Puedes poner hasta {max} Flashes a la vez en un Destacado.",
+      "onceNoHighlight": "Un Flash que se podía abrir una sola vez no se puede poner en un Destacado. Quítalo de la selección para continuar.",
       "selectLabel": "Seleccionar el Flash del {date}",
       "openLabel": "Abrir el Flash del {date}",
       "inHighlight": "En un Destacado",

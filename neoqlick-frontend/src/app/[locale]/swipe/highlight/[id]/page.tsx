@@ -70,7 +70,7 @@ export default async function SwipeHighlightPage({
           photoId: null,
           matchId: null,
           mine: false,
-          source: { kind: 'highlight', highlightId: view.id },
+          source: { kind: 'highlight', highlightId: view.id, own: mine },
           flashes: view.items.map((item) => ({
             id: item.id,
             once: false,

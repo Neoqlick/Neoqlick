@@ -166,6 +166,62 @@ describe('createHighlightAction', () => {
   });
 });
 
+describe('input that did not come from our page returns an error instead of throwing', () => {
+  const bad = [undefined, null, 'x', 5, {}, [1], [null], ['nope']] as never[];
+
+  it('create: not an object, ids that are not an array of ids, a crop that is not four numbers', async () => {
+    for (const input of bad) {
+      expect(await createHighlightAction('en', input), JSON.stringify(input)).toMatchObject({
+        ok: false,
+      });
+    }
+    for (const flashIds of bad) {
+      const result = await createHighlightAction('en', { title: 'x', flashIds, coverFlashId: F1 });
+      expect(result).toMatchObject({ ok: false });
+    }
+    for (const crop of [null, 'x', 5, [], { x: '0', y: 0, w: 1, h: 1 }] as never[]) {
+      const result = await createHighlightAction('en', {
+        title: 'x',
+        flashIds: [F1],
+        coverFlashId: F1,
+        crop,
+      });
+      expect(result, JSON.stringify(crop)).toMatchObject({ ok: false });
+    }
+    expect(api.createHighlight).not.toHaveBeenCalled();
+  });
+
+  it('create: a name that is not text is the default name, not a throw', async () => {
+    await createHighlightAction('en', { title: 7 as never, flashIds: [F1], coverFlashId: F1 });
+    expect(api.createHighlight.mock.calls[0]![0].title).toBe('Highlights');
+  });
+
+  it('add and edit: bad lists, more than the API takes (30), a missing edit', async () => {
+    for (const ids of bad) {
+      expect(await addToHighlightAction('en', H, ids)).toMatchObject({ ok: false });
+      expect(await editHighlightAction('en', H, { remove: ids })).toMatchObject({ ok: false });
+    }
+    const thirtyOne = Array.from(
+      { length: 31 },
+      (_, i) => `${String(i).padStart(8, '0')}${F1.slice(8)}`,
+    );
+    expect(await addToHighlightAction('en', H, thirtyOne)).toMatchObject({ ok: false });
+    expect(await editHighlightAction('en', H, { remove: thirtyOne })).toMatchObject({ ok: false });
+    for (const edit of [null, undefined, 'x', 5] as never[]) {
+      expect(await editHighlightAction('en', H, edit)).toMatchObject({ ok: false });
+    }
+    expect(await editHighlightAction('en', H, { title: 5 as never })).toMatchObject({ ok: true });
+    expect(api.updateHighlight).toHaveBeenCalledTimes(1);
+  });
+
+  it('report: no input at all is the error text', async () => {
+    expect(await reportHighlightItemAction('en', H, F1, undefined as never)).toEqual({
+      ok: false,
+      message: 'Swipe.flash.viewer.reportError',
+    });
+  });
+});
+
 describe('addToHighlightAction', () => {
   it('adds the Flashes to the Destacado (once each)', async () => {
     expect(await addToHighlightAction('en', H, [F1, F2, F1])).toEqual({ ok: true });

@@ -5,9 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import { localeOrDefault } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
 import { deleteArchived, deleteWholeArchiveStep } from '@/lib/api/swipe-highlights';
-import { ARCHIVE_DELETE_MAX } from '@/lib/swipe-highlights';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { ARCHIVE_DELETE_MAX, idList } from '@/lib/swipe-highlights';
 
 export type ArchiveResult =
   { ok: true; deleted: number; more: boolean } | { ok: false; message: string };
@@ -27,14 +25,9 @@ export async function deleteArchivedAction(
 ): Promise<ArchiveResult> {
   const safeLocale = localeOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.archive' });
-  const unique = [...new Set(ids)];
-  if (
-    unique.length === 0 ||
-    unique.length > ARCHIVE_DELETE_MAX ||
-    !unique.every((id) => UUID.test(id))
-  ) {
-    return { ok: false, message: t('deleteError') };
-  }
+  // Whatever the browser sent: an array of 1 to 50 ids, or an error (never a throw).
+  const unique = idList(ids, ARCHIVE_DELETE_MAX);
+  if (!unique) return { ok: false, message: t('deleteError') };
   try {
     const { deleted } = await deleteArchived(unique);
     refresh(safeLocale);

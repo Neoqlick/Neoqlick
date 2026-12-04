@@ -596,6 +596,13 @@ describe('a Destacado and the archive (6.2.1.20)', () => {
     expect(canReport(run(initialState([highlight]), { t: 'ready', id: 'h1' }))).toBe(true);
   });
 
+  it('cannot be reported or blocked by the Destacado’s own author, only by another viewer', () => {
+    const own = person('me', ['h1'], {
+      source: { kind: 'highlight', highlightId: 'H', own: true },
+    });
+    expect(canReport(run(initialState([own]), { t: 'ready', id: 'h1' }))).toBe(false);
+  });
+
   it('the archive is the author’s mode: no card, no gate, the author’s route, and nothing to report', () => {
     const state = initialState([archive]);
     expect(state.phase).toBe('loading');

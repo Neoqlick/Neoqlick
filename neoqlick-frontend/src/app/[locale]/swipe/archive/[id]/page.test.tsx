@@ -76,6 +76,24 @@ describe('the archive viewer page (/swipe/archive/[id])', () => {
     expect(props.people[0].flashes.every((flash: { once: boolean }) => !flash.once)).toBe(true);
   });
 
+  it('keeps the ONCE flag of an old row, so the viewer offers no Highlight on it', async () => {
+    getArchivePage.mockResolvedValue({
+      items: [
+        { id: id(1), ref: 'R1', endedAt: ended(1), viewMode: 'ONCE', audience: 'DECK' },
+        { id: id(2), ref: 'R2', endedAt: ended(2), viewMode: 'WINDOW', audience: 'DECK' },
+      ],
+      page: 1,
+      totalPages: 1,
+      paused: false,
+      pausedReason: null,
+    });
+    const { props } = await render(id(1));
+    expect(props.people[0].flashes.map((flash: { once: boolean }) => flash.once)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
   it('says how many days old each Flash is', async () => {
     const { props } = await render(id(1));
     expect(props.people[0].flashes.map((flash: { ageDays: number }) => flash.ageDays)).toEqual([
