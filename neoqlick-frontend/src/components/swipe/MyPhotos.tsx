@@ -11,12 +11,16 @@ import {
 import { Alert } from '@/components/ui/Alert';
 import type { MyPhoto } from '@/lib/api/swipe';
 import { formatDate } from '@/lib/format';
+import { photoFrame } from '@/lib/photo-frame';
 import type { SiteLocale } from '@/i18n/routing';
 import { initialFormState, type FormState } from '@/lib/forms';
 import { focusAfterRemoval, REFUSED_IMAGE, showsImage } from '@/lib/swipe-me';
 import { PhotoUpload } from './PhotoUpload';
 import { ProfileDialog } from './ProfileDialog';
 import styles from './MyPhotos.module.css';
+
+/** The tallest the large photo of the dialog may be (the same cap as `.large`'s max-height). */
+const LARGE_PHOTO_MAX = 'min(50dvh, 28rem)';
 
 type MyPhotosProps = {
   locale: SiteLocale;
@@ -245,6 +249,9 @@ function PhotoDetails({
           src={`/${locale}/swipe/img/${photo.id}`}
           alt={t('photoAlt', { number, status })}
           className={styles.large}
+          // Its own proportion and width from the start (lib/photo-frame): no bars, and the dialog
+          // keeps the photo's place while it loads.
+          style={photoFrame(photo.width, photo.height, LARGE_PHOTO_MAX)}
           draggable={false}
         />
       ) : null}

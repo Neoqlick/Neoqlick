@@ -160,6 +160,12 @@
 
 .card {
   position: relative;
+  /* As wide as its photo (set inline from lib/photo-frame); centred when a tall photo narrows it.
+     Never narrower than the vote row needs (about 16rem): only a very short screen (a phone held
+     sideways) reaches the floor, and there the photo grows taller instead of the buttons clipping. */
+  width: 100%;
+  min-width: min(100%, 17rem);
+  margin-inline: auto;
   background: var(--surface-raised);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -172,10 +178,8 @@
 
 .photoFrame {
   position: relative;
-  /* Width and proportion come from the shown photo (lib/photo-frame); centred when narrowed. */
+  /* The card has the photo's width; the frame fills it with the photo's own proportion. */
   width: 100%;
-  margin-inline: auto;
-  max-height: 70dvh;
   background: var(--color-ink);
 }
 

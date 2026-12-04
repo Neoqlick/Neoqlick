@@ -30,7 +30,9 @@ vi.mock('./ReportForm', () => ({
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function photo(id: string) {
-  return { id, ref: id.toUpperCase(), width: 600, height: 800 };
+  // The second photo of a person is landscape: the frame must follow the photo on screen.
+  const landscape = id.endsWith('2');
+  return { id, ref: id.toUpperCase(), width: landscape ? 800 : 600, height: landscape ? 600 : 800 };
 }
 
 /** A card of a person with these photo ids (the first is the card's own). */
@@ -158,6 +160,15 @@ describe('SwipeDeck: a card is a person with all their photos', () => {
     // It goes round, so no button is ever disabled (a focused one would lose focus).
     expect(shown()).toBe('a3');
     expect(container.querySelectorAll('button[disabled]')).toHaveLength(1); // only the undo
+  });
+
+  it('gives the frame the proportion of the photo on screen, so no photo has bars', async () => {
+    await render();
+    const frame = () => container.querySelector<HTMLElement>('[data-profile-tap]')!;
+    expect(frame().style.aspectRatio).toBe('600 / 800');
+    await click(byLabel('Swipe.deck.photoNext'));
+    expect(shown()).toBe('a2');
+    expect(frame().style.aspectRatio).toBe('800 / 600');
   });
 
   it('has its own keys for the photos; the arrows still vote', async () => {
