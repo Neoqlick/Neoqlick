@@ -52,8 +52,6 @@ function form(fields: Record<string, string | File | null> = {}): FormData {
   const data = new FormData();
   const all = {
     file: new File(['x'], 'flash.jpg', { type: 'image/jpeg' }),
-    consent: 'on',
-    ackScreenshots: 'on',
     viewMode: 'WINDOW',
     audience: 'DECK',
     ...fields,
@@ -102,8 +100,6 @@ describe('publishing a Flash', () => {
   it.each([
     ['no photo', { file: null }, 'file', 'noFile'],
     ['an empty photo', { file: new File([], 'a.jpg') }, 'file', 'noFile'],
-    ['the consent tick missing', { consent: null }, 'consent', 'mustConsent'],
-    ['the screenshots tick missing', { ackScreenshots: null }, 'ackScreenshots', 'mustAcknowledge'],
     ['no mode', { viewMode: null }, 'viewMode', 'chooseOne'],
     ['a mode that is not one', { viewMode: 'FOREVER' }, 'viewMode', 'chooseOne'],
     ['no audience', { audience: null }, 'audience', 'chooseOne'],
@@ -115,6 +111,17 @@ describe('publishing a Flash', () => {
     expect(api.calls).toEqual([]);
   });
 
+  it('needs no tick: a form with none publishes, and one with the old ticks is not read for them', async () => {
+    for (const fields of [{}, { consent: 'on', ackScreenshots: 'on' }] as Record<
+      string,
+      string
+    >[]) {
+      api.calls = [];
+      expect((await publish(form(fields))).status).toBe('success');
+      expect(api.calls).toHaveLength(1);
+    }
+  });
+
   it('refuses a photo over the limit before sending it', async () => {
     const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.jpg');
     const result = await publish(form({ file: big }));
@@ -123,9 +130,8 @@ describe('publishing a Flash', () => {
   });
 
   it('gives back what was chosen after a refusal, and never the photo', async () => {
-    const result = await publish(form({ viewMode: 'ONCE', audience: 'MATCHES', consent: null }));
+    const result = await publish(form({ viewMode: 'ONCE', audience: 'MATCHES', file: null }));
     expect(result.values).toEqual({
-      ackScreenshots: 'on',
       viewMode: 'ONCE',
       audience: 'MATCHES',
     });

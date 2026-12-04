@@ -878,9 +878,9 @@ describe('Swipe: a person page (e2e)', () => {
     });
   });
 
-  it('the terms are 2026-12-02.3, and a website that still sends 2026-12-02.2 cannot accept them', async () => {
+  it('the terms are 2026-12-04.1, and a website that still sends 2026-12-02.3 cannot accept them', async () => {
     const { SWIPE_TERMS_VERSION } = await import('../src/modules/swipe/swipe.schemas.js');
-    expect(SWIPE_TERMS_VERSION).toBe('2026-12-02.3');
+    expect(SWIPE_TERMS_VERSION).toBe('2026-12-04.1');
     const who = await member('tv');
     await h.prisma.swipeProfile.update({
       where: { userId: who.id },
@@ -889,9 +889,9 @@ describe('Swipe: a person page (e2e)', () => {
     const res = await request(h.server())
       .put('/v1/swipe/me')
       .set(who.auth)
-      .send({ acceptTerms: true, consentSpecialData: true, termsVersion: '2026-12-02.2' });
+      .send({ acceptTerms: true, consentSpecialData: true, termsVersion: '2026-12-02.3' });
     expect(res.status).toBe(409);
     const status = await request(h.server()).get('/v1/swipe/me').set(who.auth).expect(200);
-    expect(status.body).toMatchObject({ onboarded: false, termsVersion: '2026-12-02.3' });
+    expect(status.body).toMatchObject({ onboarded: false, termsVersion: '2026-12-04.1' });
   });
 });

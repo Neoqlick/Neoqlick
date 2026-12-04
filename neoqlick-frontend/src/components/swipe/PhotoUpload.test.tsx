@@ -6,7 +6,20 @@ import type { UploadResult } from '@/app/[locale]/swipe/actions';
 import { PhotoUpload } from './PhotoUpload';
 
 const refresh = vi.hoisted(() => vi.fn());
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', () => ({
+  useTranslations: () =>
+    Object.assign((key: string) => key, {
+      rich: (key: string, parts: Record<string, (chunks: string) => React.ReactNode>) => [
+        key,
+        ...Object.values(parts).map((part, index) => <span key={index}>{part('the terms')}</span>),
+      ],
+    }),
+}));
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 const compressed = vi.hoisted(() => [] as File[]);
 const size = vi.hoisted(() => ({
@@ -29,13 +42,13 @@ describe('PhotoUpload', () => {
   let root: Root;
   const action = vi.fn<(form: FormData) => Promise<UploadResult>>();
 
-  async function mount(crop: boolean) {
+  async function mount(crop: boolean, tick = true) {
     await act(async () => {
       root.render(
         <PhotoUpload
           action={action}
           label="Photo"
-          consentLabel="I agree"
+          consentLabel={tick ? 'I agree' : undefined}
           submitLabel="Upload"
           sentLabel="It is live"
           crop={crop}
@@ -99,6 +112,65 @@ describe('PhotoUpload', () => {
     expect(container.querySelector('output')?.textContent).toBe('No');
     expect(container.querySelector('img')).not.toBeNull();
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  describe('the verification photo (it keeps its tick)', () => {
+    it('shows the tick, keeps the button off until it is ticked, and sends consent', async () => {
+      action.mockResolvedValue({ ok: true });
+      const tick = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+      expect(tick).not.toBeNull();
+      expect(container.querySelector('label')!.parentElement!.textContent).toContain('I agree');
+      expect(container.querySelector('a[href="/swipe/terms-of-use"]')).toBeNull();
+      const picker = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(picker, 'files', {
+        configurable: true,
+        value: [new File(['x'], 'x.webp', { type: 'image/webp' })],
+      });
+      await act(async () => {
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      const button = container.querySelector('button')!;
+      expect(button.disabled).toBe(true);
+      await act(async () => tick.click());
+      expect(button.disabled).toBe(false);
+      await act(async () => button.click());
+      expect(action.mock.calls[0]![0].get('consent')).toBe('on');
+    });
+  });
+
+  describe('a profile photo (no tick: the terms carry the declaration)', () => {
+    async function pick() {
+      const picker = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(picker, 'files', {
+        configurable: true,
+        value: [new File(['x'], 'x.webp', { type: 'image/webp' })],
+      });
+      await act(async () => {
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
+
+    it('has no checkbox and says, with a link, that uploading confirms the declaration', async () => {
+      await mount(true, false);
+      expect(container.querySelector('input[type="checkbox"]')).toBeNull();
+      expect(container.textContent).toContain('declaration');
+      expect(container.querySelector('a[href="/swipe/terms-of-use"]')).not.toBeNull();
+      // The line sits right under the file button, before the preview and the send button.
+      const html = container.innerHTML;
+      expect(html.indexOf('type="file"')).toBeLessThan(html.indexOf('declaration'));
+      expect(html.indexOf('declaration')).toBeLessThan(html.indexOf('<button'));
+    });
+
+    it('can be sent as soon as a photo is picked, and sends no consent', async () => {
+      action.mockResolvedValue({ ok: true });
+      await mount(true, false);
+      await pick();
+      const button = [...container.querySelectorAll('button')].at(-1)!;
+      expect(button.disabled).toBe(false);
+      await act(async () => button.click());
+      expect(action).toHaveBeenCalledTimes(1);
+      expect(action.mock.calls[0]![0].has('consent')).toBe(false);
+    });
   });
 
   describe('with a crop', () => {

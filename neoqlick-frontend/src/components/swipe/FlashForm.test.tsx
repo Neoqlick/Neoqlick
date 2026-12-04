@@ -15,7 +15,18 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('next-intl', () => ({
-  useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
+  useTranslations: (namespace: string) =>
+    Object.assign((key: string) => `${namespace}.${key}`, {
+      rich: (key: string, parts: Record<string, (chunks: string) => React.ReactNode>) => [
+        `${namespace}.${key}`,
+        ...Object.values(parts).map((part, index) => <span key={index}>{part('the terms')}</span>),
+      ],
+    }),
+}));
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
 }));
 vi.mock('./compress', () => ({
   compressPhoto: async (file: File) => {
@@ -61,10 +72,6 @@ describe('the form of a new Flash', () => {
     });
   }
 
-  async function tick(name: string) {
-    await act(async () => field(name).click());
-  }
-
   async function send() {
     await act(async () => {
       form().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -90,26 +97,27 @@ describe('the form of a new Flash', () => {
     container.remove();
   });
 
-  it('asks for the photo, who may open it, how, and the two ticks, each with a label', async () => {
+  it('asks for the photo, who may open it and how, each with a label, and has no tick', async () => {
     await render();
-    for (const name of ['file', 'consent', 'ackScreenshots']) {
-      const input = field(name);
-      expect(container.querySelector(`label[for="${input.id}"]`), name).not.toBeNull();
-    }
+    expect(container.querySelector(`label[for="${field('file').id}"]`)).not.toBeNull();
     const legends = [...container.querySelectorAll('fieldset > legend')].map((l) => l.textContent);
-    expect(legends).toEqual([
-      'Swipe.flash.form.audience.legend',
-      'Swipe.flash.form.mode.legend',
-      'Swipe.flash.form.ticks',
-    ]);
+    expect(legends).toEqual(['Swipe.flash.form.audience.legend', 'Swipe.flash.form.mode.legend']);
+    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
+    expect(field('consent')).toBeNull();
+    expect(field('ackScreenshots')).toBeNull();
     expect(checked('audience')).toBe('DECK');
     expect(checked('viewMode')).toBe('WINDOW');
-    expect(field('consent').checked).toBe(false);
-    expect(field('ackScreenshots').checked).toBe(false);
     // Every choice says in plain words what it means.
     for (const key of ['audience.DECK', 'audience.MATCHES', 'mode.WINDOW', 'mode.ONCE']) {
       expect(text()).toContain(`Swipe.flash.form.${key}.hint`);
     }
+  });
+
+  it('says the capture warning above and links the declaration under the form, as plain text', async () => {
+    await render();
+    expect(text()).toContain('Swipe.flash.form.facts.capture');
+    expect(text()).toContain('Swipe.upload.declaration');
+    expect(container.querySelector('a[href="/swipe/terms-of-use"]')).not.toBeNull();
   });
 
   it('says the key facts before the photo, and the team’s next to the button', async () => {
@@ -118,9 +126,7 @@ describe('the form of a new Flash', () => {
       expect(text()).toContain(`Swipe.flash.form.facts.${key}`);
     }
     const html = container.innerHTML;
-    expect(html.indexOf('form.teamNote')).toBeGreaterThan(
-      html.indexOf('>Swipe.flash.form.screenshots<'),
-    );
+    expect(html.indexOf('form.teamNote')).toBeGreaterThan(html.indexOf('Swipe.upload.declaration'));
     expect(html.indexOf('form.teamNote')).toBeLessThan(html.indexOf('>Swipe.flash.form.submit<'));
   });
 
@@ -128,14 +134,15 @@ describe('the form of a new Flash', () => {
     const markup = renderToStaticMarkup(<FlashForm action={action} />);
     expect(markup).toContain('<form');
     expect(markup).toContain('type="file"');
-    for (const name of ['file', 'audience', 'viewMode', 'consent', 'ackScreenshots']) {
+    for (const name of ['file', 'audience', 'viewMode']) {
       expect(markup, name).toContain(`name="${name}"`);
     }
+    for (const name of ['consent', 'ackScreenshots']) {
+      expect(markup, name).not.toContain(`name="${name}"`);
+    }
     expect(markup).toContain('type="submit"');
-    // The ticks are not pre-ticked: only the two default choices are checked.
+    // Only the two default choices are checked.
     expect(markup.match(/checked=""/g)).toHaveLength(2);
-    expect(markup).not.toMatch(/name="(consent|ackScreenshots)"[^>]*checked/);
-    expect(markup).not.toMatch(/checked[^>]*name="(consent|ackScreenshots)"/);
   });
 
   it('uses an own localised file button instead of the browser’s native text and shows the chosen name', async () => {
@@ -149,8 +156,6 @@ describe('the form of a new Flash', () => {
     expect(label.textContent).toBe('Swipe.flash.form.changePhoto');
     expect(text()).toContain('big.png');
 
-    await tick('consent');
-    await tick('ackScreenshots');
     await send();
     expect(label.textContent).toBe('Swipe.flash.form.choosePhoto');
     expect(text()).not.toContain('big.png');
@@ -174,7 +179,6 @@ describe('the form of a new Flash', () => {
     await render();
     await choose(photo());
     expect(state.compressed).toHaveLength(1);
-    await tick('consent');
     await send();
     expect(state.compressed).toHaveLength(1);
     expect(await (sent[0]!.get('file') as File).text()).toBe('small');
@@ -246,11 +250,9 @@ describe('the form of a new Flash', () => {
     expect(sent).toEqual([]);
   });
 
-  it('shrinks the photo and sends it with what was chosen and the ticks', async () => {
+  it('shrinks the photo and sends it with what was chosen and no tick', async () => {
     await render();
     await choose(photo());
-    await tick('consent');
-    await tick('ackScreenshots');
     await act(async () =>
       container.querySelector<HTMLInputElement>('input[name="viewMode"][value="ONCE"]')!.click(),
     );
@@ -262,8 +264,8 @@ describe('the form of a new Flash', () => {
     const file = data.get('file') as File;
     expect(file.name).toBe('photo.jpg');
     expect(await file.text()).toBe('small');
-    expect(data.get('consent')).toBe('on');
-    expect(data.get('ackScreenshots')).toBe('on');
+    expect(data.has('consent')).toBe(false);
+    expect(data.has('ackScreenshots')).toBe(false);
     expect(data.get('audience')).toBe('DECK');
     expect(data.get('viewMode')).toBe('ONCE');
   });
@@ -318,7 +320,6 @@ describe('the form of a new Flash', () => {
     });
     await render();
     await choose(photo());
-    await tick('consent');
     await act(async () =>
       container.querySelector<HTMLInputElement>('input[name="audience"][value="MATCHES"]')!.click(),
     );
@@ -326,7 +327,6 @@ describe('the form of a new Flash', () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(
       'Swipe.flash.errors.liveFull',
     );
-    expect(field('consent').checked).toBe(true);
     expect(checked('audience')).toBe('MATCHES');
     expect(container.querySelector('img')).not.toBeNull();
   });
@@ -336,8 +336,6 @@ describe('the form of a new Flash', () => {
       status: 'error',
       fieldErrors: {
         file: 'Swipe.flash.errors.noFile',
-        consent: 'Swipe.flash.errors.mustConsent',
-        ackScreenshots: 'Swipe.flash.errors.mustAcknowledge',
       },
       values: {},
     });
@@ -349,20 +347,13 @@ describe('the form of a new Flash', () => {
     expect(container.querySelector('#' + CSS.escape(described.at(-1)!))?.textContent).toBe(
       'Swipe.flash.errors.noFile',
     );
-    expect(field('consent').getAttribute('aria-invalid')).toBe('true');
-    expect(field('ackScreenshots').getAttribute('aria-invalid')).toBe('true');
-    expect(text()).toContain('Swipe.flash.errors.mustConsent');
-    expect(text()).toContain('Swipe.flash.errors.mustAcknowledge');
   });
 
   it('says it is published, empties the form and drops the preview', async () => {
     await render();
     await choose(photo());
-    await tick('consent');
-    await tick('ackScreenshots');
     await send();
     expect(container.querySelector('[role="status"]')?.textContent).toBe('published');
-    expect(field('consent').checked).toBe(false);
     expect(container.querySelector('img')).toBeNull();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview');
   });

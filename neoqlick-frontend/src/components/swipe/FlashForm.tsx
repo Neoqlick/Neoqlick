@@ -11,7 +11,7 @@ import {
   type FormEvent,
 } from 'react';
 import { Alert } from '@/components/ui/Alert';
-import { Checkbox } from '@/components/ui/Field';
+import { Link } from '@/i18n/navigation';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { initialFormState, type FormState } from '@/lib/forms';
 import { FLASH_AUDIENCES, FLASH_MODES } from '@/lib/swipe-flash';
@@ -27,15 +27,16 @@ type FlashFormProps = {
 
 /**
  * The form of a new Flash: the photo (shrunk in the browser and cropped to 9:16 by the person, as
- * Swipe's photos are: the cropper is its preview), who may open it, how, and the two ticks, alongside the plain explanation of how Flash works. It is a plain
+ * Swipe's photos are: the cropper is its preview), who may open it and how, alongside the plain explanation of how Flash works. It is a plain
  * `<form>` posting to a Server Action, so it also works without JavaScript (the photo is then sent
  * as it is, with no crop, and the server refuses a big one; what the person chose comes back on a
  * refusal); with JavaScript the photo is shrunk and cropped first and the answer is read in place,
- * with everything the person chose and the photo kept after a refusal. The two ticks are asked again each time: nothing keeps them.
+ * with everything the person chose and the photo kept after a refusal.
  */
 export function FlashForm({ action }: FlashFormProps) {
   const t = useTranslations('Swipe.flash.form');
   const te = useTranslations('Swipe.flash.errors');
+  const tu = useTranslations('Swipe.upload');
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const [state, run, sending] = useActionState(action, initialFormState);
@@ -195,21 +196,15 @@ export function FlashForm({ action }: FlashFormProps) {
           error={errors.viewMode}
         />
 
-        <fieldset className={styles.ticks}>
-          <legend>{t('ticks')}</legend>
-          <Checkbox
-            name="consent"
-            id={`${id}-consent`}
-            label={t('consent')}
-            error={errors.consent}
-          />
-          <Checkbox
-            name="ackScreenshots"
-            id={`${id}-screenshots`}
-            label={t('screenshots')}
-            error={errors.ackScreenshots}
-          />
-        </fieldset>
+        <p className={styles.hint}>
+          {tu.rich('declaration', {
+            link: (chunks) => (
+              <Link href="/swipe/terms-of-use" target="_blank">
+                {chunks}
+              </Link>
+            ),
+          })}
+        </p>
 
         <p className={styles.hint}>{t('teamNote')}</p>
 

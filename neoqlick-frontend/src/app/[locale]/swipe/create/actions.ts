@@ -45,8 +45,6 @@ export async function publishFlashAction(
   const fieldErrors: Record<string, string> = {};
   if (!(file instanceof File) || file.size === 0) fieldErrors.file = t('noFile');
   else if (file.size > MAX_FILE_BYTES) fieldErrors.file = t('tooBig');
-  if (formData.get('consent') !== 'on') fieldErrors.consent = t('mustConsent');
-  if (formData.get('ackScreenshots') !== 'on') fieldErrors.ackScreenshots = t('mustAcknowledge');
   if (!mode) fieldErrors.viewMode = t('chooseOne');
   if (!audience) fieldErrors.audience = t('chooseOne');
   if (Object.keys(fieldErrors).length > 0) return { status: 'error', fieldErrors, values };
