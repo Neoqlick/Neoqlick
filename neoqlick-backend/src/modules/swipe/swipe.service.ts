@@ -1859,6 +1859,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
               hiddenCause: report.flash.hiddenCause,
               hasFile: report.flash.storageKey !== null,
               expiresAt: report.flash.expiresAt.toISOString(),
+              archived: report.flash.archivedAt !== null,
+              highlights: report.flash.highlightItems.map((item) => item.highlight),
             }
           : null,
         // Other people's photos of the same image: for the team to look at (MINOR, NON_CONSENSUAL).

@@ -1316,6 +1316,11 @@ export class SwipeRepository implements AdultAppStore {
             hiddenCause: true,
             storageKey: true,
             expiresAt: true,
+            // "In the archive / in a Destacado" (6.2.1.20 item 10), read with the page, no extra query.
+            archivedAt: true,
+            highlightItems: {
+              select: { highlight: { select: { id: true, title: true, hiddenByTeam: true } } },
+            },
           },
         },
       },

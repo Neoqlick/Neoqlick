@@ -74,6 +74,8 @@ export type Mutated =
       staleKeys: string[];
       /** Flashes that lost their last keeper: the service settles their file. */
       unkept: string[];
+      /** A change that took the last Flash out: the Destacado went, with its cover. */
+      deleted?: boolean;
     }
   | { ok: false; problem: HighlightProblem };
 
@@ -552,6 +554,23 @@ export class SwipeHighlightRepository {
                 data: { position: index },
               });
             }
+          }
+
+          // Removing every Flash empties the Destacado: it goes, with its cover, as on every other path.
+          if (edit.remove && edit.remove.length > 0 && heldIds.length === 0) {
+            if (highlight.coverKey) staleKeys.push(highlight.coverKey);
+            await tx.swipeHighlight.delete({ where: { id: highlightId } });
+            added.bytes -= highlight.coverBytes ?? 0;
+            return {
+              ok: true,
+              id: highlightId,
+              staleKeys,
+              unkept: await this.unkeptAmong(
+                tx,
+                before.filter((id) => !heldIds.includes(id)),
+              ),
+              deleted: true,
+            };
           }
 
           const data: Prisma.SwipeHighlightUncheckedUpdateInput = {};
