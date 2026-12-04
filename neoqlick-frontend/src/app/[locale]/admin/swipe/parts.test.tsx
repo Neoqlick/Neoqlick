@@ -2,26 +2,48 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', () => ({
-  useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
+  useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) =>
+    values ? `${namespace}.${key}:${JSON.stringify(values)}` : `${namespace}.${key}`,
+  useLocale: () => 'en',
 }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
   ),
 }));
-vi.mock('./actions', () => ({ photoAction: Object.assign(vi.fn(), { bind: () => vi.fn() }) }));
+vi.mock('./actions', () => ({
+  photoAction: Object.assign(vi.fn(), { bind: () => vi.fn() }),
+  highlightModAction: Object.assign(vi.fn(), { bind: () => vi.fn() }),
+}));
 vi.mock('@/components/app/ActionForm', () => ({
   ActionForm: ({ children }: { children: React.ReactNode }) => <form>{children}</form>,
   FormCheckbox: () => null,
   FormInput: () => null,
 }));
 vi.mock('@/components/ui/SubmitButton', () => ({
-  SubmitButton: ({ value, children }: { value: string; children: React.ReactNode }) => (
-    <button value={value}>{children}</button>
+  SubmitButton: ({
+    value,
+    confirm,
+    children,
+  }: {
+    value: string;
+    confirm?: string;
+    children: React.ReactNode;
+  }) => (
+    <button value={value} data-confirm={confirm}>
+      {children}
+    </button>
   ),
 }));
 
-import { CaseCopies, CaseImages, PhotoDecision, PhotoMarks } from './parts';
+import {
+  ArchiveBanner,
+  CaseCopies,
+  CaseImages,
+  HighlightMarks,
+  PhotoDecision,
+  PhotoMarks,
+} from './parts';
 
 const html = (node: React.ReactElement) => renderToStaticMarkup(node);
 
@@ -39,6 +61,75 @@ describe('PhotoMarks', () => {
   it('marks nothing for a photo with neither, or from an old API', () => {
     expect(html(<PhotoMarks photo={{ deletedAt: null, hiddenByTeam: false }} />)).toBe('');
     expect(html(<PhotoMarks photo={{}} />)).toBe('');
+  });
+});
+
+describe('HighlightMarks', () => {
+  const shown = { id: 'h1', title: 'Summer', hiddenByTeam: false };
+  const hidden = { id: 'h2', title: 'Trips', hiddenByTeam: true };
+
+  it('marks a Flash that is in a Destacado, with the count and the names', () => {
+    const out = html(<HighlightMarks locale="en" highlights={[shown, hidden]} />);
+    expect(out).toContain('AdminSwipe.highlights.mark:{&quot;count&quot;:2}');
+    expect(out).toContain('Summer');
+    expect(out).toContain('Trips');
+  });
+
+  it('offers Hide on a shown Destacado and Unhide on a hidden one, each with its confirm', () => {
+    const out = html(<HighlightMarks locale="en" highlights={[shown, hidden]} />);
+    expect(out).toMatch(
+      /value="hide" data-confirm="AdminSwipe\.highlights\.confirmHide[^"]*Summer/,
+    );
+    expect(out).toMatch(
+      /value="unhide" data-confirm="AdminSwipe\.highlights\.confirmUnhide[^"]*Trips/,
+    );
+    expect(out.match(/value="hide"/g)).toHaveLength(1);
+    expect(out.match(/value="unhide"/g)).toHaveLength(1);
+    expect(out).toContain('AdminSwipe.highlights.hiddenNow');
+  });
+
+  it('shows nothing for a Flash in no Destacado, or from an old API', () => {
+    expect(html(<HighlightMarks locale="en" highlights={[]} />)).toBe('');
+    expect(html(<HighlightMarks locale="en" highlights={undefined} />)).toBe('');
+  });
+});
+
+const GIB = 1024 ** 3;
+const usage = (gb: number, paused = false) => ({
+  usedBytes: gb * GIB,
+  maxBytes: 15 * GIB,
+  paused,
+});
+
+describe('ArchiveBanner', () => {
+  it('says normal use with a bar and the GB used of the maximum', () => {
+    const out = html(<ArchiveBanner archive={usage(3)} />);
+    expect(out).toContain('data-level="normal"');
+    expect(out).toContain('role="note"');
+    expect(out).toContain('value="20"');
+    expect(out).toContain('{&quot;used&quot;:&quot;3&quot;,&quot;max&quot;:&quot;15&quot;}');
+    expect(out).not.toContain('archive.near');
+    expect(out).not.toContain('archive.paused');
+  });
+
+  it('warns when it is near the cap', () => {
+    const out = html(<ArchiveBanner archive={usage(14)} />);
+    expect(out).toContain('data-level="near"');
+    expect(out).toContain('role="alert"');
+    expect(out).toContain('AdminSwipe.archive.near');
+    expect(out).not.toContain('archive.paused');
+  });
+
+  it('warns that saving is paused, whatever the bar says', () => {
+    const out = html(<ArchiveBanner archive={usage(15, true)} />);
+    expect(out).toContain('data-level="paused"');
+    expect(out).toContain('role="alert"');
+    expect(out).toContain('value="100"');
+    expect(out).toContain('AdminSwipe.archive.paused');
+  });
+
+  it('shows nothing from an old API', () => {
+    expect(html(<ArchiveBanner archive={undefined} />)).toBe('');
   });
 });
 

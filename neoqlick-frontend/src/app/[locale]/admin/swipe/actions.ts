@@ -25,6 +25,7 @@ import {
   endAdminLive,
   endAdminNow,
   hideAdminFlash,
+  hideAdminHighlight,
   markAdminLiveReviewed,
   markAdminNowReviewed,
   markAdminReportAuthorities,
@@ -36,6 +37,7 @@ import {
   removeAdminFlash,
   restoreAdminFlash,
   reviewAdminFlash,
+  unhideAdminHighlight,
 } from '@/lib/api/swipe-social';
 import type { FormState } from '@/lib/forms';
 import { photoConflict } from '@/lib/swipe-admin';
@@ -171,6 +173,20 @@ export async function flashModAction(
       reason: reason.slice(0, 300),
       blockImage: formData.get('blockImage') === 'on',
     }),
+  );
+}
+
+/** Hide or show a Destacado (name or cover problem); the author is told by the API. */
+export async function highlightModAction(
+  locale: AppLocale,
+  highlightId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const picked = await decisionOf(locale, formData, ['hide', 'unhide']);
+  if (!picked.ok) return picked.state;
+  return run(locale, formData, () =>
+    picked.value === 'hide' ? hideAdminHighlight(highlightId) : unhideAdminHighlight(highlightId),
   );
 }
 

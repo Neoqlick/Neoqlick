@@ -30,7 +30,14 @@ import {
   takedownAction,
   takedownOpenCaseAction,
 } from './actions';
-import { CaseCopies, CaseImages, PhotoDecision, PhotoMarks } from './parts';
+import {
+  ArchiveBanner,
+  CaseCopies,
+  CaseImages,
+  HighlightMarks,
+  PhotoDecision,
+  PhotoMarks,
+} from './parts';
 import {
   AdminAppealsTab,
   AdminFlashesTab,
@@ -130,6 +137,8 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
         }
       />
 
+      <ArchiveBanner archive={overview.archive} />
+
       <div className={styles.panel} role="note">
         <strong>{t('ruleTitle')}</strong> {t('rule')}
       </div>
@@ -203,6 +212,9 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                     </>
                   ) : null}
                 </p>
+                {report.flash ? (
+                  <HighlightMarks locale={locale} highlights={report.flash.highlights} />
+                ) : null}
                 <p>
                   {t('reported')}:{' '}
                   <Link href={`/admin/adult/users/${report.reported.id}`}>

@@ -2413,6 +2413,20 @@
       "uploaders": "Verificados",
       "matches": "Matches"
     },
+    "highlights": {
+      "mark": "En un Destacado ({count})",
+      "hiddenNow": "oculto por el equipo",
+      "hide": "Ocultar Destacado",
+      "unhide": "Mostrar Destacado",
+      "confirmHide": "¿Ocultar el Destacado \"{title}\"? Nadie salvo su autor lo verá y el autor recibe un aviso.",
+      "confirmUnhide": "¿Volver a mostrar el Destacado \"{title}\"? Su autor recibe un aviso."
+    },
+    "archive": {
+      "title": "Archivo de Flash",
+      "usage": "{used} GB de {max} GB",
+      "near": "El archivo está cerca de su límite. Cuando se llene, los Flashes nuevos dejarán de guardarse.",
+      "paused": "El archivo está lleno: el guardado está en pausa. Los Flashes nuevos terminan como siempre y no se borra nada de lo guardado. Añadir a un Destacado responde que el disco está lleno."
+    },
     "marks": {
       "deleted": "Borrada por su dueño, conservada hasta decidir",
       "team": "Oculta por el equipo"

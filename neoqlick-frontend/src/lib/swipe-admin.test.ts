@@ -1,7 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import en from '@/messages/en.json';
 import es from '@/messages/es.json';
-import { canPublishPhoto, comparesWithVerification, photoConflict } from './swipe-admin';
+import {
+  archiveLevel,
+  archivePercent,
+  canPublishPhoto,
+  comparesWithVerification,
+  photoConflict,
+} from './swipe-admin';
+
+describe('archiveLevel and archivePercent', () => {
+  const max = 15 * 1024 ** 3;
+  it('is normal below 90 %, near from 90 %, and paused whenever the API says so', () => {
+    expect(archiveLevel({ usedBytes: 0.5 * max, maxBytes: max, paused: false })).toBe('normal');
+    expect(archiveLevel({ usedBytes: 0.9 * max, maxBytes: max, paused: false })).toBe('near');
+    expect(archiveLevel({ usedBytes: 0.1 * max, maxBytes: max, paused: true })).toBe('paused');
+  });
+  it('does not divide by a zero cap', () => {
+    expect(archiveLevel({ usedBytes: 5, maxBytes: 0, paused: false })).toBe('normal');
+    expect(archivePercent({ usedBytes: 5, maxBytes: 0 })).toBe(0);
+  });
+  it('rounds and clamps the bar', () => {
+    expect(archivePercent({ usedBytes: max / 3, maxBytes: max })).toBe(33);
+    expect(archivePercent({ usedBytes: 2 * max, maxBytes: max })).toBe(100);
+  });
+});
 
 describe('comparesWithVerification', () => {
   it('only where seeing whether it is the same person helps', () => {
