@@ -217,6 +217,20 @@ describe('the form of a new Flash', () => {
     expect(sent).toEqual([]);
   });
 
+  it('turns the button off after a photo could not be read, until another is picked', async () => {
+    state.compress = async () => {
+      throw new Error('not an image');
+    };
+    await render();
+    await choose(photo());
+    const button = () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(button().disabled).toBe(true);
+    state.compress = async (file) => new File(['small'], 'photo.jpg', { type: file.type });
+    await choose(photo());
+    expect(button().disabled).toBe(false);
+  });
+
   it('does not send a photo that is still being read', async () => {
     state.compress = () => new Promise(() => {});
     await render();

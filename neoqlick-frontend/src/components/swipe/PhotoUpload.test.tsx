@@ -8,13 +8,17 @@ import { PhotoUpload } from './PhotoUpload';
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+const compressed = vi.hoisted(() => [] as File[]);
 const size = vi.hoisted(() => ({
   shown: { width: 1600, height: 1200 },
   sent: { width: 1600, height: 1200 },
 }));
 vi.mock('./compress', () => ({
   // The shrunk photo is a new file, so the measure tells it from the picked one.
-  compressPhoto: async () => new File(['s'], 'small.jpg', { type: 'image/jpeg' }),
+  compressPhoto: async (file: File) => {
+    compressed.push(file);
+    return new File(['s'], 'small.jpg', { type: 'image/jpeg' });
+  },
   readPhotoSize: async (file: File) => (file.name === 'small.jpg' ? size.sent : size.shown),
 }));
 
@@ -208,6 +212,16 @@ describe('PhotoUpload', () => {
           sent: { width: 1600, height: 1200 },
         });
       }
+    });
+
+    it('does not shrink a photo at pick time when it is not cropped: once, at send', async () => {
+      action.mockResolvedValue({ ok: true });
+      await mount(false);
+      compressed.length = 0;
+      await pickAndConsent();
+      expect(compressed).toHaveLength(0);
+      await act(async () => sendButton().click());
+      expect(compressed).toHaveLength(1);
     });
 
     it('sends no crop for a photo that is not a profile photo (the verification)', async () => {
