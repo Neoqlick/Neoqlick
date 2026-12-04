@@ -27,42 +27,42 @@ enum Locale {
 }
 
 model User {
-  id                 String    @id @default(uuid()) @db.Uuid
-  email              String    @unique
-  passwordHash       String    @map("password_hash")
+  id                 String         @id @default(uuid()) @db.Uuid
+  email              String         @unique
+  passwordHash       String         @map("password_hash")
   name               String
   /// Optional unique username (lower-cased, shown as @name); freed when changed or deleted.
-  username           String?   @unique
+  username           String?        @unique
   /// Year of birth, asked once at sign-up (the date is never stored); the apps read it from here.
-  birthYear          Int?      @map("birth_year")
+  birthYear          Int?           @map("birth_year")
   /// When the age was confirmed at sign-up (or corrected later).
-  adultConfirmedAt   DateTime? @map("adult_confirmed_at") @db.Timestamptz(3)
+  adultConfirmedAt   DateTime?      @map("adult_confirmed_at") @db.Timestamptz(3)
   /// Shared by the three apps; optional.
   gender             AccountGender?
   /// ISO 3166-1 alpha-2, shared by the three apps; optional.
-  country            String?   @db.VarChar(2)
+  country            String?        @db.VarChar(2)
   /// Profile photo (file name under UPLOADS_DIR/avatars); never shown in the 18+ apps.
-  avatarKey          String?   @map("avatar_key")
-  role               Role      @default(CLIENT)
-  isActive           Boolean   @default(true) @map("is_active")
+  avatarKey          String?        @map("avatar_key")
+  role               Role           @default(CLIENT)
+  isActive           Boolean        @default(true) @map("is_active")
   /// Language of the emails the platform sends this user (welcome, project updates).
-  locale             Locale    @default(EN)
+  locale             Locale         @default(EN)
   /// Two-step verification: the authenticator secret, encrypted (see secret-box.ts). Set while
   /// setting it up; it only counts once `totpEnabledAt` is set.
-  totpSecret         String?   @map("totp_secret")
-  totpEnabledAt      DateTime? @map("totp_enabled_at") @db.Timestamptz(3)
+  totpSecret         String?        @map("totp_secret")
+  totpEnabledAt      DateTime?      @map("totp_enabled_at") @db.Timestamptz(3)
   /// Last accepted time step, so a code can't be used twice.
-  totpLastStep       Int?      @map("totp_last_step")
+  totpLastStep       Int?           @map("totp_last_step")
   /// SHA-256 of each unused recovery code.
-  totpRecoveryHashes String[]  @default([]) @map("totp_recovery_hashes")
+  totpRecoveryHashes String[]       @default([]) @map("totp_recovery_hashes")
   /// The Neoqlick app the person signed up from (`videochat`, `swipe`, `cruising`; see webapps.ts).
   /// Null: signed up on the account host.
-  signupApp          String?   @map("signup_app")
+  signupApp          String?        @map("signup_app")
   /// The version of the account terms accepted at sign-up, and when.
-  termsVersion       String?   @map("terms_version")
-  termsAcceptedAt    DateTime? @map("terms_accepted_at") @db.Timestamptz(3)
-  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  termsVersion       String?        @map("terms_version")
+  termsAcceptedAt    DateTime?      @map("terms_accepted_at") @db.Timestamptz(3)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sessions                   Session[]
   passkeys                   Passkey[]
@@ -105,6 +105,7 @@ model User {
   swipeFlashes               SwipeFlash[]                @relation("SwipeFlashOwner")
   swipeFlashesReviewed       SwipeFlash[]                @relation("SwipeFlashReviewer")
   swipeFlashesPreserved      SwipeFlash[]                @relation("SwipeFlashPreserver")
+  swipeHighlights            SwipeHighlight[]            @relation("SwipeHighlightOwner")
   swipeFlashViews            SwipeFlashView[]
   swipeFlashReactions        SwipeFlashReaction[]
   swipeModerationNotices     SwipeModerationNotice[]
@@ -673,6 +674,8 @@ model SwipeProfile {
   emailAlerts        Boolean                 @default(true) @map("email_alerts")
   /// Photos shown blurred until tapped.
   blurPhotos         Boolean                 @default(false) @map("blur_photos")
+  /// Save the person's ended Flashes to a private archive (6.2.1.20): on by default, their own choice.
+  keepArchive        Boolean                 @default(true) @map("keep_archive")
   verificationStatus SwipeVerificationStatus @default(NONE) @map("verification_status")
   /// File of the verification photo (private storage), while there is one.
   verificationKey    String?                 @map("verification_key")
@@ -820,15 +823,15 @@ model SwipeMatch {
 
 /// A text message between two matches (text only: no images, nothing to moderate before).
 model SwipeMessage {
-  id        String   @id @default(uuid()) @db.Uuid
-  matchId   String   @map("match_id") @db.Uuid
-  senderId  String   @map("sender_id") @db.Uuid
-  text      String   @db.VarChar(1000)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id         String   @id @default(uuid()) @db.Uuid
+  matchId    String   @map("match_id") @db.Uuid
+  senderId   String   @map("sender_id") @db.Uuid
+  text       String   @db.VarChar(1000)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   /// The Flash this message answers; null once that row is gone.
-  flashId    String? @map("flash_id") @db.Uuid
+  flashId    String?  @map("flash_id") @db.Uuid
   /// Stays true after the Flash row is gone: the chat still says "Reply to a Flash".
-  flashReply Boolean @default(false) @map("flash_reply")
+  flashReply Boolean  @default(false) @map("flash_reply")
 
   match  SwipeMatch  @relation(fields: [matchId], references: [id], onDelete: Cascade)
   sender User        @relation(fields: [senderId], references: [id], onDelete: Cascade)
@@ -957,51 +960,97 @@ model SwipeBlockedHash {
 
 /// A Flash: one photo that ends 24 hours after it is published.
 model SwipeFlash {
-  id            String                @id @default(uuid()) @db.Uuid
+  id            String                 @id @default(uuid()) @db.Uuid
   /// `F` and 9 characters: 10 long, so it never equals a photo's 8.
-  ref           String                @unique @db.VarChar(12)
-  ownerId       String                @map("owner_id") @db.Uuid
+  ref           String                 @unique @db.VarChar(12)
+  ownerId       String                 @map("owner_id") @db.Uuid
   /// Null once the file is deleted.
-  storageKey    String?               @unique @map("storage_key")
+  storageKey    String?                @unique @map("storage_key")
   width         Int
   height        Int
   /// dHash of the clean image, kept for the row's 30 days.
-  hash          String                @db.VarChar(16)
-  viewMode      SwipeFlashViewMode    @map("view_mode")
+  hash          String                 @db.VarChar(16)
+  viewMode      SwipeFlashViewMode     @map("view_mode")
   audience      SwipeFlashAudience
-  status        SwipeFlashStatus      @default(LIVE)
+  status        SwipeFlashStatus       @default(LIVE)
   hiddenCause   SwipeFlashHiddenCause? @map("hidden_cause")
-  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
-  expiresAt     DateTime              @map("expires_at") @db.Timestamptz(3)
-  endedAt       DateTime?             @map("ended_at") @db.Timestamptz(3)
-  endReason     SwipeFlashEndReason?  @map("end_reason")
-  reviewedAt    DateTime?             @map("reviewed_at") @db.Timestamptz(3)
-  reviewedById  String?               @map("reviewed_by_id") @db.Uuid
-  restoredAt    DateTime?             @map("restored_at") @db.Timestamptz(3)
-  fileKeepUntil DateTime?             @map("file_keep_until") @db.Timestamptz(3)
-  preserve      Boolean               @default(false)
-  preserveNote  String?               @map("preserve_note") @db.VarChar(1000)
-  preservedById String?               @map("preserved_by_id") @db.Uuid
-  viewCount     Int                   @default(0) @map("view_count")
-  watermarked   Boolean               @default(true)
+  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt     DateTime               @map("expires_at") @db.Timestamptz(3)
+  endedAt       DateTime?              @map("ended_at") @db.Timestamptz(3)
+  endReason     SwipeFlashEndReason?   @map("end_reason")
+  reviewedAt    DateTime?              @map("reviewed_at") @db.Timestamptz(3)
+  reviewedById  String?                @map("reviewed_by_id") @db.Uuid
+  restoredAt    DateTime?              @map("restored_at") @db.Timestamptz(3)
+  fileKeepUntil DateTime?              @map("file_keep_until") @db.Timestamptz(3)
+  preserve      Boolean                @default(false)
+  preserveNote  String?                @map("preserve_note") @db.VarChar(1000)
+  preservedById String?                @map("preserved_by_id") @db.Uuid
+  viewCount     Int                    @default(0) @map("view_count")
+  watermarked   Boolean                @default(true)
+  /// Size of the stored file, written at publishing and counted by the archive's capacity cap (6.2.1.20).
+  fileBytes     Int?                   @map("file_bytes")
+  /// Set when the Flash ended by time and was saved to its author's private archive; cleared when
+  /// the author deletes it from the archive. The file is kept while this is set or an item points to it.
+  archivedAt    DateTime?              @map("archived_at") @db.Timestamptz(3)
 
-  owner       User            @relation("SwipeFlashOwner", fields: [ownerId], references: [id], onDelete: Cascade)
-  reviewedBy  User?           @relation("SwipeFlashReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  preservedBy User?           @relation("SwipeFlashPreserver", fields: [preservedById], references: [id], onDelete: SetNull)
-  reports     SwipeReport[]
-  takedowns   SwipeTakedown[]
-  views       SwipeFlashView[]
-  reactions   SwipeFlashReaction[]
-  replies     SwipeMessage[]
+  owner          User                 @relation("SwipeFlashOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  reviewedBy     User?                @relation("SwipeFlashReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  preservedBy    User?                @relation("SwipeFlashPreserver", fields: [preservedById], references: [id], onDelete: SetNull)
+  reports        SwipeReport[]
+  takedowns      SwipeTakedown[]
+  views          SwipeFlashView[]
+  reactions      SwipeFlashReaction[]
+  replies        SwipeMessage[]
+  highlightItems SwipeHighlightItem[]
+  coverOf        SwipeHighlight[]     @relation("SwipeHighlightCover")
 
   @@index([status, expiresAt])
   @@index([status, fileKeepUntil])
+  @@index([ownerId, archivedAt])
   @@index([ownerId, createdAt])
   @@index([status, reviewedAt, createdAt])
   @@index([hash])
   @@index([reviewedById])
   @@index([preservedById])
   @@map("swipe_flashes")
+}
+
+/// A Destacado: a named collection of its author's ended Flashes (6.2.1.20).
+model SwipeHighlight {
+  id           String   @id @default(uuid()) @db.Uuid
+  ownerId      String   @map("owner_id") @db.Uuid
+  title        String   @db.VarChar(24)
+  /// The Flash the cover is, or was cut from; null when the Flash is gone.
+  coverFlashId String?  @map("cover_flash_id") @db.Uuid
+  /// The cover's own file (a 400x400 crop) in `flash/`; null when the cover is a Flash itself.
+  coverKey     String?  @unique @map("cover_key")
+  coverBytes   Int?     @map("cover_bytes")
+  position     Int      @default(0)
+  /// Hidden by the team: nobody but the author reads it.
+  hiddenByTeam Boolean  @default(false) @map("hidden_by_team")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner      User                 @relation("SwipeHighlightOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  coverFlash SwipeFlash?          @relation("SwipeHighlightCover", fields: [coverFlashId], references: [id], onDelete: SetNull)
+  items      SwipeHighlightItem[]
+
+  @@index([ownerId, position])
+  @@index([coverFlashId])
+  @@map("swipe_highlights")
+}
+
+/// A Flash in a Destacado. The Flash's file is kept while an item points to it.
+model SwipeHighlightItem {
+  highlightId String @map("highlight_id") @db.Uuid
+  flashId     String @map("flash_id") @db.Uuid
+  position    Int    @default(0)
+
+  highlight SwipeHighlight @relation(fields: [highlightId], references: [id], onDelete: Cascade)
+  flash     SwipeFlash     @relation(fields: [flashId], references: [id], onDelete: Cascade)
+
+  @@id([highlightId, flashId])
+  @@index([flashId])
+  @@map("swipe_highlight_items")
 }
 
 /// One person's opening of one Flash. Deleted when the Flash ends; no
@@ -1099,19 +1148,19 @@ enum SwipeNowIntention {
 /// A person who is on in Now: one at a time, gone when it ends. `id` is a fresh handle per
 /// activation; cards, reports and interests use it, never the user id.
 model SwipeAvailability {
-  userId     String              @id @map("user_id") @db.Uuid
-  id         String              @unique @default(uuid()) @db.Uuid
-  cityId     String              @map("city_id") @db.VarChar(90)
+  userId     String            @id @map("user_id") @db.Uuid
+  id         String            @unique @default(uuid()) @db.Uuid
+  cityId     String            @map("city_id") @db.VarChar(90)
   intention  SwipeNowIntention
-  line       String?             @db.VarChar(80)
-  startedAt  DateTime            @default(now()) @map("started_at") @db.Timestamptz(3)
-  expiresAt  DateTime            @map("expires_at") @db.Timestamptz(3)
-  hiddenAt   DateTime?           @map("hidden_at") @db.Timestamptz(3)
-  reviewedAt DateTime?           @map("reviewed_at") @db.Timestamptz(3)
+  line       String?           @db.VarChar(80)
+  startedAt  DateTime          @default(now()) @map("started_at") @db.Timestamptz(3)
+  expiresAt  DateTime          @map("expires_at") @db.Timestamptz(3)
+  hiddenAt   DateTime?         @map("hidden_at") @db.Timestamptz(3)
+  reviewedAt DateTime?         @map("reviewed_at") @db.Timestamptz(3)
 
-  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  choicesMade  SwipeNowChoice[] @relation("NowViewer")
-  choicesGot   SwipeNowChoice[] @relation("NowTarget")
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  choicesMade SwipeNowChoice[] @relation("NowViewer")
+  choicesGot  SwipeNowChoice[] @relation("NowTarget")
 
   @@index([cityId, expiresAt])
   @@index([expiresAt])
@@ -1135,10 +1184,10 @@ model SwipeNowChoice {
 
 /// The team's list of cities where Now can open: `<countryCode>-<slug>`.
 model SwipeNowCity {
-  id          String           @id @db.VarChar(90)
-  countryCode String           @map("country_code") @db.VarChar(2)
-  name        String           @db.VarChar(120)
-  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  id          String   @id @db.VarChar(90)
+  countryCode String   @map("country_code") @db.VarChar(2)
+  name        String   @db.VarChar(120)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([countryCode])
   @@map("swipe_now_cities")

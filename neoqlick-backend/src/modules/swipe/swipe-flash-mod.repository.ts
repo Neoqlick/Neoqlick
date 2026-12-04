@@ -22,10 +22,13 @@ import {
   FLASH_TAKEDOWN_HIDE,
   isSeriousFlashReason,
   reportHistory,
+  restoredStatus,
+  shouldHideEndedFlashOnReport,
   shouldHideFlashOnReport,
   shouldHideFlashOnTakedown,
   teamRestoreProblem,
 } from './swipe-flash-mod.rules.js';
+import { isKept, letGo } from './swipe-flash-keep.js';
 import { fileMayGo, FLASH_HELD_TERM_MS } from './swipe-flash.rules.js';
 import { COPY_REASONS, hidesCopies, isSameImage } from './swipe-photo.rules.js';
 import { HIDE_AT_ONCE } from './swipe.schemas.js';
@@ -221,6 +224,22 @@ async function hideLockedCopies(
       data: { status: 'HIDDEN', hiddenCause: cause },
     });
   }
+  // The same picture in the author's archive (6.2.1.20) is hidden too: it stays ended.
+  const archivedIds = otherFlashes
+    .filter(
+      (other) =>
+        other.status === 'EXPIRED' &&
+        other.storageKey !== null &&
+        other.archivedAt !== null &&
+        isSameImage(other.hash, flash.hash),
+    )
+    .map((other) => other.id);
+  if (archivedIds.length > 0) {
+    await tx.swipeFlash.updateMany({
+      where: { id: { in: archivedIds }, status: 'EXPIRED', archivedAt: { not: null } },
+      data: { status: 'HIDDEN', hiddenCause: cause },
+    });
+  }
   const photoIds = photos
     .filter(
       (other) =>
@@ -260,7 +279,7 @@ async function restoreLockedCopies(
       await tx.swipeFlash.update({
         where: { id: other.id },
         data: {
-          status: 'LIVE',
+          status: restoredStatus(other),
           hiddenCause: null,
           restoredAt: now,
           reviewedAt: now,
@@ -342,6 +361,10 @@ async function applyFlashRemoval(
     },
   });
 
+  // A removed Flash leaves the archive and every Destacado, and a cover made from it is cleared (its
+  // own file is a stray the orphan sweep deletes: no row points to it any more).
+  await letGo(tx as Prisma.TransactionClient, flash.id);
+
   let blockedHash: string | null = null;
   if (shouldBlock) {
     await tx.swipeBlockedHash.upsert({
@@ -396,6 +419,11 @@ export class SwipeFlashModRepository {
       details: string | null;
     },
     now: Date,
+    /**
+     * `ended`: the report is about an ended Flash that its author keeps (archive or Destacado, 6.2.1.20),
+     * seen through a Destacado: it needs no served view (nothing is listed) and the file is `EXPIRED`.
+     */
+    ended = false,
   ): Promise<FlashReportResult | null> {
     const found = await this.prisma.swipeFlash.findUnique({
       where: { id: input.flashId },
@@ -411,18 +439,24 @@ export class SwipeFlashModRepository {
         ? await lockOwnerGroup(tx, found.ownerId, input.flashId, true)
         : { flash: await lockFlash(tx, input.flashId), otherFlashes: [], photos: [] };
       if (!flash || flash.ownerId !== found.ownerId) return null;
-      if ((flash.status !== 'LIVE' && flash.status !== 'HIDDEN') || flash.expiresAt <= now) {
-        return null;
-      }
-
-      // Step 5: lock the view row FOR UPDATE so a concurrent `deleteEndedViews` cannot race.
-      const lockedView = await tx.$queryRaw<
-        { served_at: Date | null; author_name: string | null }[]
-      >`SELECT served_at, author_name FROM swipe_flash_views
+      let view: { served_at: Date | null; author_name: string | null } | undefined;
+      if (ended) {
+        // Re-read under the lock: it still has its file and its author still keeps it.
+        if (flash.status !== 'EXPIRED' || flash.storageKey === null) return null;
+        if (!(await isKept(tx, flash))) return null;
+      } else {
+        if ((flash.status !== 'LIVE' && flash.status !== 'HIDDEN') || flash.expiresAt <= now) {
+          return null;
+        }
+        // Step 5: lock the view row FOR UPDATE so a concurrent `deleteEndedViews` cannot race.
+        const lockedView = await tx.$queryRaw<
+          { served_at: Date | null; author_name: string | null }[]
+        >`SELECT served_at, author_name FROM swipe_flash_views
         WHERE flash_id = ${flash.id}::uuid AND viewer_id = ${input.reporterId}::uuid
         FOR UPDATE`;
-      const view = lockedView[0];
-      if (!view?.served_at) return null;
+        view = lockedView[0];
+        if (!view?.served_at) return null;
+      }
 
       const dismissed = await tx.swipeReport.findMany({
         where: { flashId: flash.id, status: 'DISMISSED' },
@@ -434,7 +468,9 @@ export class SwipeFlashModRepository {
         input.reason,
       );
 
-      const hid = shouldHideFlashOnReport(flash, input.reason, history, now);
+      const hid = ended
+        ? shouldHideEndedFlashOnReport(flash, input.reason, history)
+        : shouldHideFlashOnReport(flash, input.reason, history, now);
       if (hid) {
         await tx.swipeFlash.update({
           where: { id: flash.id },
@@ -443,6 +479,12 @@ export class SwipeFlashModRepository {
         if (withCopies) {
           await hideLockedCopies(tx, flash, otherFlashes, photos, 'REPORT', now);
         }
+      } else if (ended) {
+        // An open case about an ended Flash that still has its file holds the file (planHold).
+        await tx.swipeFlash.update({
+          where: { id: flash.id },
+          data: { status: 'HELD', fileKeepUntil: null },
+        });
       }
 
       const report = await tx.swipeReport.create({
@@ -458,16 +500,18 @@ export class SwipeFlashModRepository {
         },
       });
 
-      await tx.swipeFlashView.update({
-        where: { flashId_viewerId: { flashId: flash.id, viewerId: input.reporterId } },
-        data: { reportedAt: now },
-      });
+      if (view) {
+        await tx.swipeFlashView.update({
+          where: { flashId_viewerId: { flashId: flash.id, viewerId: input.reporterId } },
+          data: { reportedAt: now },
+        });
+      }
 
       return {
         report,
         ownerId: flash.ownerId,
         flashRef: flash.ref,
-        authorName: view.author_name,
+        authorName: view?.author_name ?? null,
         hid,
       };
     });
@@ -608,7 +652,7 @@ export class SwipeFlashModRepository {
             await tx.swipeFlash.update({
               where: { id: flash.id },
               data: {
-                status: 'LIVE',
+                status: restoredStatus(flash),
                 hiddenCause: null,
                 restoredAt: now,
                 reviewedAt: now,
@@ -627,13 +671,15 @@ export class SwipeFlashModRepository {
           }
         }
         if (flash.status === 'HELD' && !open && !flash.preserve) {
-          const removeKey = flash.storageKey;
+          // An archived Flash (or one in a Destacado) keeps its file when the hold is over.
+          const keep = await isKept(tx, flash);
+          const removeKey = keep ? null : flash.storageKey;
           await tx.swipeFlash.update({
             where: { id: flash.id },
             data: {
               status: 'EXPIRED',
               fileKeepUntil: now,
-              storageKey: null,
+              ...(keep ? {} : { storageKey: null }),
               reviewedAt: now,
               reviewedById: actorId,
             },
@@ -745,7 +791,7 @@ export class SwipeFlashModRepository {
           await tx.swipeFlash.update({
             where: { id: flash.id },
             data: {
-              status: 'LIVE',
+              status: restoredStatus(flash),
               hiddenCause: null,
               restoredAt: now,
               reviewedAt: now,
@@ -759,13 +805,14 @@ export class SwipeFlashModRepository {
         }
       }
       if (flash.status === 'HELD' && !open && !flash.preserve) {
-        const removeKey = flash.storageKey;
+        const keep = await isKept(tx, flash);
+        const removeKey = keep ? null : flash.storageKey;
         await tx.swipeFlash.update({
           where: { id: flash.id },
           data: {
             status: 'EXPIRED',
             fileKeepUntil: now,
-            storageKey: null,
+            ...(keep ? {} : { storageKey: null }),
             reviewedAt: now,
             reviewedById: actorId,
           },
@@ -823,6 +870,8 @@ export class SwipeFlashModRepository {
           select: { id: true, reason: true, createdAt: true },
           orderBy: { createdAt: 'asc' },
         },
+        // "In a Destacado" (6.2.1.20 item 10): the team sees the name of each one the Flash is in.
+        highlightItems: { select: { highlight: { select: { id: true, title: true } } } },
       },
     });
   }
@@ -888,7 +937,7 @@ export class SwipeFlashModRepository {
       const updated = await tx.swipeFlash.update({
         where: { id: flash.id },
         data: {
-          status: 'LIVE',
+          status: restoredStatus(flash),
           hiddenCause: null,
           restoredAt: now,
           reviewedAt: now,
@@ -946,13 +995,14 @@ export class SwipeFlashModRepository {
           message: 'Decide the open reports and removal requests about it first',
         };
       }
-      const removeKey = flash.storageKey;
+      const keep = await isKept(tx, flash);
+      const removeKey = keep ? null : flash.storageKey;
       const updated = await tx.swipeFlash.update({
         where: { id: flash.id },
         data: {
           status: 'EXPIRED',
           fileKeepUntil: now,
-          storageKey: null,
+          ...(keep ? {} : { storageKey: null }),
           reviewedAt: now,
           reviewedById: actorId,
         },
@@ -1161,6 +1211,10 @@ export class SwipeFlashModRepository {
       where: {
         status: 'HELD',
         preserve: false,
+        // A Flash its author keeps (archive or Destacado, 6.2.1.20) waits for a decision: its file
+        // is not released by the clock.
+        archivedAt: null,
+        highlightItems: { none: {} },
         OR: [{ endedAt: { lte: cutoff } }, { endedAt: null, expiresAt: { lte: cutoff } }],
         reports: {
           some: {
@@ -1209,10 +1263,15 @@ export class SwipeFlashModRepository {
           let released = false;
           let removeKey: string | null = null;
           if (!(await hasAnyOpenCase(tx, flash.id))) {
-            removeKey = flash.storageKey;
+            const keep = await isKept(tx, flash);
+            removeKey = keep ? null : flash.storageKey;
             await tx.swipeFlash.update({
               where: { id: flash.id },
-              data: { status: 'EXPIRED', fileKeepUntil: now, storageKey: null },
+              data: {
+                status: 'EXPIRED',
+                fileKeepUntil: now,
+                ...(keep ? {} : { storageKey: null }),
+              },
             });
             released = true;
           }

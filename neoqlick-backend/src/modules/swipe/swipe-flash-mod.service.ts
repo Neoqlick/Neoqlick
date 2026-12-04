@@ -77,6 +77,8 @@ export class SwipeFlashModService {
         preserve: row.preserve,
         preserveNote: row.preserveNote,
         hasFile: row.storageKey !== null,
+        archived: row.archivedAt !== null,
+        highlights: row.highlightItems.map((item) => item.highlight),
         openReports: row.reports.length,
         openTakedowns: row.takedowns.length,
         targetAt: target?.targetAt.toISOString() ?? null,

@@ -81,6 +81,12 @@ export interface FlashFacts {
   storageKey: string | null;
   fileKeepUntil: Date | null;
   preserve: boolean;
+  /**
+   * The file is in its author's private archive (`archivedAt` set) or an item of a Destacado points
+   * to it (6.2.1.20). Read by the caller under the Flash's lock; absent means not kept. It keeps the
+   * file of an `EXPIRED` Flash only: a removal ends it.
+   */
+  kept?: boolean;
 }
 
 /** What a transition writes. The key is cleared separately, by `fileMayGo`. */
@@ -195,6 +201,8 @@ export function planHold(facts: FlashFacts, openCase: boolean): FlashChange | nu
  * over. Nothing else ever deletes a Flash file.
  */
 export function fileMayGo(facts: FlashFacts, openCase: boolean, now: Date): boolean {
+  // The archive and the Destacados (6.2.1.20): an ended Flash that its author keeps is not deleted.
+  if (facts.kept === true && facts.status === 'EXPIRED') return false;
   return (
     facts.storageKey !== null &&
     (facts.status === 'EXPIRED' || facts.status === 'REMOVED') &&
