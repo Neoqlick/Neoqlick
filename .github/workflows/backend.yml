@@ -90,6 +90,18 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The pinned DB-IP country file of the Dockerfile: a dead URL or a wrong hash fails the pull
+      # request, not the deploy; and the real file's shape is read once.
+      - name: Country database (pinned file, checksum, shape)
+        run: |
+          month="$(sed -n 's/^ARG GEOIP_MONTH=//p' Dockerfile)"
+          sha="$(sed -n 's/^ARG GEOIP_SHA256=//p' Dockerfile)"
+          test -n "$month" && test -n "$sha"
+          curl -fsSL -o "$RUNNER_TEMP/geoip.gz" "https://download.db-ip.com/free/dbip-country-lite-${month}.mmdb.gz"
+          echo "${sha}  $RUNNER_TEMP/geoip.gz" | sha256sum -c -
+          gunzip -c "$RUNNER_TEMP/geoip.gz" > "$RUNNER_TEMP/geoip.mmdb"
+          GEOIP_TEST_DB="$RUNNER_TEMP/geoip.mmdb" npx vitest run src/modules/videochat/geo-country.file.spec.ts
+
   # The same checks on Windows, checked out as a Windows machine does (core.autocrlf=true): line
   # endings, path separators and other platform differences the Ubuntu job can't see.
   windows:
