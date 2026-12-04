@@ -27,6 +27,7 @@ import { FlashStorage } from './swipe.storage.js';
 /** What `POST /swipe/flashes/:id/view` answers. */
 export interface OpenView {
   token: string;
+  ref: string;
   expiresIn: number;
   width: number;
   height: number;
@@ -111,6 +112,7 @@ export class SwipeFlashViewService {
     if (!opened) throw new NotFoundException();
     return {
       token: opened.token,
+      ref: opened.ref,
       expiresIn: TOKEN_EXPIRES_IN,
       width: opened.width,
       height: opened.height,

@@ -52,7 +52,12 @@ import { CruisingService } from './cruising.service.js';
 const fileBody = {
   schema: {
     type: 'object',
-    properties: { file: { type: 'string', format: 'binary' }, consent: { type: 'string' } },
+    properties: {
+      file: { type: 'string', format: 'binary' },
+      consent: { type: 'string' },
+      /** On `POST /cruising/media`: one's own item with the old mark that this upload replaces. */
+      replaces: { type: 'string', format: 'uuid' },
+    },
   },
 } as const;
 
@@ -134,7 +139,14 @@ export class CruisingMediaController {
     @UploadedFile() file: ReceivedFile | undefined,
     @Body({ schema: mediaUploadFieldsSchema }) fields: MediaUploadFields,
   ): Promise<MyMediaView> {
-    return this.media.upload(user.id, file, fields.consent, new Date(), fields.album);
+    return this.media.upload(
+      user.id,
+      file,
+      fields.consent,
+      new Date(),
+      fields.album,
+      fields.replaces,
+    );
   }
 
   @Patch('media/:id')

@@ -260,6 +260,8 @@ export class SwipeController {
         album: { type: 'string' },
         /** JSON `{"x":0,"y":0,"w":1,"h":1}`: fractions of the rotated image, snapped to 3:4. */
         crop: { type: 'string' },
+        /** The id of one's own photo that carries the old mark: this upload replaces it. */
+        replaces: { type: 'string', format: 'uuid' },
       },
     },
   })
@@ -275,6 +277,7 @@ export class SwipeController {
       new Date(),
       fields.album === 'true',
       fields.crop,
+      fields.replaces,
     );
   }
 

@@ -1,14 +1,7 @@
 import sharp from 'sharp';
-import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  dHash,
-  hashDistance,
-  isBlockedImage,
-  MAX_SIDE,
-  processImage,
-  watermark,
-  watermarkText,
-} from './swipe-image.js';
+import { describe, expect, it } from 'vitest';
+import { hashDistance, isBlockedImage, MAX_SIDE, makeCover, processImage } from './swipe-image.js';
+import { coverRect } from './swipe-archive.rules.js';
 import { normalizeRef } from './swipe.schemas.js';
 import { isSuspended, newRef } from './swipe.service.js';
 
@@ -70,45 +63,30 @@ describe('helpers', () => {
   });
 });
 
-describe('watermark', () => {
-  // The first text sharp draws on a fresh Windows machine took over 5 seconds in CI (later ones are
-  // milliseconds), so that first one gets its own time here.
-  beforeAll(async () => {
-    await watermark(
-      await sharp({ create: { width: 64, height: 64, channels: 3, background: '#000' } })
-        .webp()
-        .toBuffer(),
-      'warm up',
-    );
-  }, 60_000);
-
-  it('keeps the size and still matches the clean image', async () => {
-    const clean = await sharp({
-      create: { width: 400, height: 300, channels: 3, background: { r: 200, g: 120, b: 160 } },
-    })
-      .webp()
+describe('makeCover', () => {
+  it('cuts a 400x400 WebP whose pixels are the plain crop: nothing is burned in', async () => {
+    const stored = await gradient(540, 960);
+    const crop = { x: 0.1, y: 0.2, w: 0.8, h: 0.45 };
+    const cover = await makeCover(stored, crop);
+    expect(Buffer.isBuffer(cover)).toBe(true);
+    const info = await sharp(cover as Buffer).metadata();
+    expect([info.width, info.height, info.format]).toEqual([400, 400, 'webp']);
+    const rect = coverRect(crop, 540, 960);
+    if (rect === 'too-small') throw new Error('the test crop is too small');
+    const plain = await sharp(stored)
+      .extract({ left: rect.left, top: rect.top, width: rect.side, height: rect.side })
+      .resize(400, 400, { fit: 'fill' })
+      .webp({ quality: 82 })
       .toBuffer();
-    const marked = await watermark(clean, watermarkText('ana', 'K7QM2XPA'));
-    const info = await sharp(marked).metadata();
-    expect([info.width, info.height, info.format]).toEqual([400, 300, 'webp']);
-    expect(marked.equals(clean)).toBe(false);
-    expect(hashDistance(await dHash(marked), await dHash(clean))).toBeLessThanOrEqual(6);
-    expect(watermarkText(null, 'K7QM2XPA')).toBe('K7QM2XPA · swipe.neoqlick.com');
+    expect((cover as Buffer).equals(plain)).toBe(true);
   });
 
-  it('draws a Flash reference with no nickname: the text is the reference and the host, nothing else', async () => {
-    const ref = 'FK7QM2XPAB';
-    expect(watermarkText(undefined, ref)).toBe('FK7QM2XPAB · swipe.neoqlick.com');
-    expect(watermarkText('', ref)).toBe('FK7QM2XPAB · swipe.neoqlick.com');
-    expect(watermarkText('ana', ref)).toBe('@ana · FK7QM2XPAB · swipe.neoqlick.com');
-    const clean = await sharp({
-      create: { width: 400, height: 300, channels: 3, background: { r: 90, g: 90, b: 90 } },
-    })
-      .webp()
-      .toBuffer();
-    const marked = await watermark(clean, watermarkText(undefined, ref));
-    const info = await sharp(marked).metadata();
-    expect([info.width, info.height, info.format]).toEqual([400, 300, 'webp']);
-    expect(marked.equals(clean)).toBe(false);
+  it('refuses a square under the minimum and a file that is not an image', async () => {
+    expect(await makeCover(await gradient(540, 960), { x: 0, y: 0, w: 0.1, h: 0.05 })).toBe(
+      'too-small',
+    );
+    expect(
+      await makeCover(Buffer.from('not an image'), { x: 0, y: 0, w: 1, h: 1 }),
+    ).toBeUndefined();
   });
 });

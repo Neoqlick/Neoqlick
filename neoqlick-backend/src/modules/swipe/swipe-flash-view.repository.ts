@@ -32,6 +32,8 @@ export interface ClosedFlash {
 
 export interface OpenedFlash {
   token: string;
+  /** The Flash's reference, for the report sheet and the removal form. */
+  ref: string;
   width: number;
   height: number;
   once: boolean;
@@ -217,7 +219,7 @@ export class SwipeFlashViewRepository {
       if (!(await this.allowed(tx, viewerId, flashId, locked.own, now))) return null;
       const flash = await tx.swipeFlash.findUniqueOrThrow({
         where: { id: flashId },
-        select: { viewMode: true, width: true, height: true },
+        select: { ref: true, viewMode: true, width: true, height: true },
       });
       const once = flash.viewMode === 'ONCE' && !locked.own;
       const token = await this.issue(tx, flashId, viewerId, once, now);
@@ -228,6 +230,7 @@ export class SwipeFlashViewRepository {
       });
       return {
         token,
+        ref: flash.ref,
         width: flash.width,
         height: flash.height,
         once: flash.viewMode === 'ONCE',

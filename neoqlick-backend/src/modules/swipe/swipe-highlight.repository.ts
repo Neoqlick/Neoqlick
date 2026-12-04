@@ -241,7 +241,7 @@ export class SwipeHighlightRepository {
     id: string;
     title: string;
     nickname: string | null;
-    items: { id: string; ageDays: number }[];
+    items: { id: string; ref: string; ageDays: number }[];
   } | null> {
     const found = await this.itemWhere(viewer, highlightId, now);
     if (!found) return null;
@@ -249,7 +249,7 @@ export class SwipeHighlightRepository {
       this.prisma.swipeHighlightItem.findMany({
         where: { highlightId, flash: found.where },
         orderBy: [{ position: 'asc' }, { flashId: 'asc' }],
-        select: { flash: { select: { id: true, createdAt: true } } },
+        select: { flash: { select: { id: true, ref: true, createdAt: true } } },
       }),
       this.prisma.swipeProfile.findUnique({
         where: { userId: found.ownerId },
@@ -263,6 +263,7 @@ export class SwipeHighlightRepository {
       nickname: owner?.nickname ?? null,
       items: items.map((item) => ({
         id: item.flash.id,
+        ref: item.flash.ref,
         ageDays: Math.max(0, Math.floor((now.getTime() - item.flash.createdAt.getTime()) / DAY_MS)),
       })),
     };
