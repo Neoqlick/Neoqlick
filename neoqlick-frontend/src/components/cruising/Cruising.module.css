@@ -1316,3 +1316,67 @@ button.marker {
 .cityMap:global(.leaflet-container) :global(.leaflet-popup-content a) {
   color: var(--link-strong);
 }
+
+/*
+ * The Map / Satellite toggle (leaflet-shared.ts): two real buttons in a group, top right, over the
+ * tiles. 44 px targets, the page's focus ring inside the button, and a notice under them that
+ * takes no room until it has text (its live region stays in the page).
+ */
+.layerControl {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-2);
+  max-width: min(18rem, 70vw);
+}
+
+.layerGroup {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+}
+
+.layerButton {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.layerButton:hover {
+  background: var(--surface-soft);
+}
+
+.layerButton[aria-pressed='true'] {
+  background: var(--link-strong);
+  color: var(--surface-raised);
+}
+
+.layerButton:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+.layerButton[aria-pressed='true']:focus-visible {
+  outline-color: var(--surface-raised);
+}
+
+.layerNotice {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: var(--text-sm);
+}
+
+.layerNotice:empty {
+  padding: 0;
+}

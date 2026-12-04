@@ -20,11 +20,13 @@ import {
 } from '@/lib/cruising';
 import { alertCounts } from '@/lib/cruising-community';
 import { createViewMemory, pickInitialView, readStoredView } from '@/lib/cruising-map';
+import type { SatelliteConfig } from '@/lib/cruising-satellite';
 import styles from './Cruising.module.css';
 import community from './CruisingCommunity.module.css';
 import { createMap, L, prefersReducedMotion, TYPE_GLYPH } from './leaflet-shared';
 import { MapSearch } from './MapSearch';
 import { createSpotLayer, type SpotLayer } from './spot-layer';
+import { useSatelliteSetup } from './useSatelliteSetup';
 
 type LeafletMapProps = {
   /** The BFF route that answers with the spots in a box (never the API itself). */
@@ -45,6 +47,8 @@ type LeafletMapProps = {
   spotBase: string;
   proposeBase: string;
   initial: MapView;
+  /** The map token and routes for the Map / Satellite toggle; null draws no toggle. */
+  satellite: SatelliteConfig | null;
 };
 
 type Load = { status: 'loading' | 'ready' | 'error'; truncated: boolean };
@@ -70,8 +74,10 @@ export default function LeafletMap({
   spotBase,
   proposeBase,
   initial,
+  satellite,
 }: LeafletMapProps) {
   const t = useTranslations('Cruising.map');
+  const satelliteRef = useSatelliteSetup(satellite);
   const tt = useTranslations('Cruising.types');
   const tg = useTranslations('Cruising.tags');
   const filterId = useId();
@@ -146,7 +152,7 @@ export default function LeafletMap({
       },
       readStoredView(),
     );
-    const map = createMap(element, view.center, view.zoom, view.bounds);
+    const map = createMap(element, view.center, view.zoom, view.bounds, satelliteRef.current);
     const layer = createSpotLayer(map, { spotBase, text: () => labelsRef.current });
     mapRef.current = map;
     layerRef.current = layer;
@@ -323,6 +329,7 @@ export default function LeafletMap({
     north,
     east,
     startLocated,
+    satelliteRef,
   ]);
 
   // The markers, whenever the spots in view change.
