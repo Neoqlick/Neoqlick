@@ -34,6 +34,20 @@ export const patchHighlightSchema = z
   });
 export type PatchHighlightInput = z.infer<typeof patchHighlightSchema>;
 
+/** `POST /swipe/archive/delete`: 1 to 50 unique ids. */
+export const deleteArchivedSchema = z.strictObject({
+  ids: z
+    .array(z.uuid())
+    .min(1)
+    .max(50)
+    .refine((ids) => new Set(ids).size === ids.length, { message: 'The ids must be unique' }),
+});
+export type DeleteArchivedInput = z.infer<typeof deleteArchivedSchema>;
+
+/** `DELETE /swipe/archive`: the whole archive, only with the confirmation word. */
+export const deleteWholeArchiveSchema = z.strictObject({ confirm: z.literal('DELETE_ARCHIVE') });
+export type DeleteWholeArchiveInput = z.infer<typeof deleteWholeArchiveSchema>;
+
 /** `GET /swipe/archive?page=`. */
 export const archiveQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(100_000).default(1),

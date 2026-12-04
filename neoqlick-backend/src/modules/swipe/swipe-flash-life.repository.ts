@@ -651,8 +651,20 @@ export class SwipeFlashLifeRepository {
     step: FlashStep,
     options: { at?: Date; skipLocked?: boolean } = {},
   ): Promise<Settled> {
-    return this.prisma.$transaction(
-      async (tx) => {
+    return this.prisma.$transaction((tx) => this.settleIn(tx, id, step, options), {
+      timeout: 15_000,
+    });
+  }
+
+  /** `settle` inside a transaction the caller owns (the bulk deletion runs many in one). */
+  private async settleIn(
+    tx: Prisma.TransactionClient,
+    id: string,
+    step: FlashStep,
+    options: { at?: Date; skipLocked?: boolean } = {},
+  ): Promise<Settled> {
+    {
+      {
         const authorId =
           step.kind === 'END' || step.kind === 'UNARCHIVE' ? step.authorId : undefined;
         const ownerId = await this.lock(tx, id, authorId, options.skipLocked ?? false);
@@ -728,8 +740,69 @@ export class SwipeFlashLifeRepository {
           changed = true;
         }
         return { found: true, changed, status: flash.status, removeKey, coverKeys };
+      }
+    }
+  }
+
+  /**
+   * Takes the author's own Flashes out of their archive and every Destacado, all in one transaction
+   * (6.2.1.20, bulk deletion): each through the very settle of a single delete, in id order, so two
+   * bulk calls never wait on each other. Ids that are not the author's, or not in the archive, are
+   * skipped without a word. A Destacado emptied by it goes, with its cover. Returns how many
+   * Flashes were taken out and what is left to remove from disk after the commit.
+   */
+  async unarchiveMany(
+    authorId: string,
+    ids: string[],
+    at?: Date,
+  ): Promise<{ count: number; keys: string[] }> {
+    const sorted = [...new Set(ids)].toSorted();
+    return this.prisma.$transaction(
+      async (tx) => {
+        const own = await tx.swipeFlash.findMany({
+          where: { id: { in: sorted }, ownerId: authorId, archivedAt: { not: null } },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+        });
+        const touched = (
+          await tx.swipeHighlightItem.findMany({
+            where: { flashId: { in: own.map((row) => row.id) } },
+            select: { highlightId: true },
+          })
+        ).map((row) => row.highlightId);
+        const keys: string[] = [];
+        let count = 0;
+        for (const { id } of own) {
+          const settled = await this.settleIn(tx, id, { kind: 'UNARCHIVE', authorId }, { at });
+          if (!settled.found) continue;
+          count += 1;
+          if (settled.removeKey) keys.push(settled.removeKey);
+          keys.push(...settled.coverKeys);
+        }
+        const emptied = await tx.swipeHighlight.findMany({
+          where: { id: { in: [...new Set(touched)] }, items: { none: {} } },
+          select: { id: true, coverKey: true },
+        });
+        if (emptied.length > 0) {
+          await tx.swipeHighlight.deleteMany({
+            where: { id: { in: emptied.map((row) => row.id) } },
+          });
+          for (const row of emptied) if (row.coverKey) keys.push(row.coverKey);
+        }
+        return { count, keys };
       },
-      { timeout: 15_000 },
+      { timeout: 30_000 },
     );
+  }
+
+  /** The ids of the author's archive, a slice of them (the whole archive goes slice by slice). */
+  async archivedIds(authorId: string, take: number): Promise<string[]> {
+    const rows = await this.prisma.swipeFlash.findMany({
+      where: { ownerId: authorId, archivedAt: { not: null } },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+      take,
+    });
+    return rows.map((row) => row.id);
   }
 }

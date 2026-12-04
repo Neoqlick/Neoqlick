@@ -288,7 +288,7 @@ export interface PersonView {
    * count of the Flashes the viewer may see in it. Its own field: `highlights` above is the pinned
    * photos ("Pinned photo") and keeps its name for the website that reads it.
    */
-  destacados?: { id: string; title: string; count: number }[];
+  flashHighlights?: { id: string; title: string; count: number }[];
   mine?: true;
 }
 
@@ -729,7 +729,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       throw new NotFoundException('Profile not found');
     return {
       ...this.personView(facts, 'mine', now),
-      destacados: await this.destacadosOf(viewer, facts, now),
+      flashHighlights: await this.flashHighlightsOf(viewer, facts, now),
     };
   }
 
@@ -1028,10 +1028,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     const shown = personShown(facts, userId, now);
     // The person's Destacados are read whatever the answer (and dropped unless there is a page): a
     // page that is shown and one that is not cost the same reads, as the rule of this route says.
-    const destacados = await this.destacadosOf(viewer, facts, now);
+    const flashHighlights = await this.flashHighlightsOf(viewer, facts, now);
     // My own page and a living match's are not a search: they are neither counted nor cut.
     if (shown === 'mine' || shown === 'match') {
-      return { ...this.personView(facts, shown, now), destacados };
+      return { ...this.personView(facts, shown, now), flashHighlights };
     }
     const spent = missesToday(viewer.profileMisses, viewer.profileMissesSince, now);
     if (spent.count >= PROFILE_MISSES_PER_DAY) throw tooManyMisses();
@@ -1041,16 +1041,16 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       }
       throw new NotFoundException('Profile not found');
     }
-    return { ...this.personView(facts, shown, now), destacados };
+    return { ...this.personView(facts, shown, now), flashHighlights };
   }
 
   /**
-   * The person's Destacados the viewer may see (6.2.1.20 item 9), as `destacados`: a circle with no
+   * The person's Destacados the viewer may see (6.2.1.20 item 9), as `flashHighlights`: a circle with no
    * Flash the viewer may see is not listed. The page itself is checked by `personShown`. (`highlights`
    * on the page is the pinned photos of the album shelf, "Pinned photo": a different thing.) A name
    * nobody has reads the same with an id nobody has.
    */
-  private destacadosOf(viewer: SwipeProfile, facts: PersonFacts, now: Date) {
+  private flashHighlightsOf(viewer: SwipeProfile, facts: PersonFacts, now: Date) {
     return this.highlights.circlesOf(
       circleViewerOf(viewer.userId, viewer, now),
       facts.owner?.id ?? NO_OWNER,

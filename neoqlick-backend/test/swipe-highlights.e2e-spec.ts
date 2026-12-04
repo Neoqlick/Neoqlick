@@ -138,6 +138,7 @@ describe('The archive and the Destacados (e2e)', () => {
   const report = (who: Person, id: string, flashId: string, body: object) =>
     call('post', who, `/swipe/highlights/${id}/items/${flashId}/report`).send(body);
   const block = (who: Person, body: object) => call('post', who, '/swipe/people/block').send(body);
+  const whole = (who: Person, body: object) => call('delete', who, '/swipe/archive').send(body);
 
   // ---- What ends into the archive ---------------------------------------------------------------
 
@@ -390,6 +391,92 @@ describe('The archive and the Destacados (e2e)', () => {
       expect(await exists(flash.storageKey)).toBe(false);
       expect(await h.prisma.swipeHighlightItem.count({ where: { highlightId: id } })).toBe(1);
       expect(await exists(other.storageKey)).toBe(true);
+    });
+
+    it('deletes several at once: the author’s own only, others skipped silently, an emptied Destacado goes with its cover', async () => {
+      const author = await h.member();
+      const stranger = await h.member();
+      const a = await archived(author, { storageKey: await h.storage.write(await picture()) });
+      const b = await archived(author);
+      const keep = await archived(author);
+      const foreign = await archived(stranger);
+      const emptied = (
+        await call('post', author, '/swipe/highlights').send({
+          flashIds: [a.id],
+          cover: { flashId: a.id, crop: { x: 0, y: 0.1, w: 1, h: 0.5625 } },
+        })
+      ).body as { id: string };
+      const partly = await highlight(author, [b.id, keep.id]);
+      const cover = (await h.prisma.swipeHighlight.findUniqueOrThrow({ where: { id: emptied.id } }))
+        .coverKey;
+      const del = (who: Person, ids: string[]) =>
+        call('post', who, '/swipe/archive/delete').send({ ids });
+      expect((await del(author, [a.id, b.id, foreign.id, UNKNOWN])).body).toEqual({ deleted: 2 });
+      expect(await h.reload(a.id)).toMatchObject({ archivedAt: null, storageKey: null });
+      expect(await h.reload(b.id)).toMatchObject({ archivedAt: null, storageKey: null });
+      expect((await h.reload(foreign.id))?.archivedAt).not.toBeNull();
+      expect(await exists(foreign.storageKey)).toBe(true);
+      expect(await exists(cover)).toBe(false);
+      expect(await h.prisma.swipeHighlight.count({ where: { id: emptied.id } })).toBe(0);
+      expect(await h.prisma.swipeHighlightItem.count({ where: { highlightId: partly } })).toBe(1);
+      expect((await del(author, [a.id])).body).toEqual({ deleted: 0 });
+      // The bad bodies.
+      expect((await del(author, [])).status).toBe(400);
+      expect((await del(author, [keep.id, keep.id])).status).toBe(400);
+      expect(
+        (
+          await del(
+            author,
+            Array.from({ length: 51 }, () => randomUUID()),
+          )
+        ).status,
+      ).toBe(400);
+      expect((await del(author, ['nope'])).status).toBe(400);
+      expect((await call('post', author, '/swipe/archive/delete').send({})).status).toBe(400);
+    });
+
+    it('deletes the whole archive only when confirmed, slice by slice, and nobody else’s', async () => {
+      const author = await h.member();
+      const stranger = await h.member();
+      await h.prisma.swipeFlash.createMany({
+        data: Array.from({ length: 52 }, () => ({
+          ref: `FA${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
+          ownerId: author.id,
+          width: 3,
+          height: 4,
+          hash: 'a5a5a5a5a5a5a5a5',
+          viewMode: 'WINDOW' as const,
+          audience: 'DECK' as const,
+          status: 'EXPIRED' as const,
+          createdAt: new Date(Date.now() - 30 * HOUR),
+          expiresAt: new Date(Date.now() - 6 * HOUR),
+          endedAt: new Date(Date.now() - 6 * HOUR),
+          archivedAt: new Date(Date.now() - 5 * HOUR),
+        })),
+      });
+      const withFile = await archived(author, {
+        storageKey: await h.storage.write(await picture()),
+      });
+      const other = await archived(stranger);
+      const second = await archived(author);
+      const id = await highlight(author, [second.id, withFile.id]);
+      expect((await whole(author, {})).status).toBe(400);
+      expect((await whole(author, { confirm: 'yes' })).status).toBe(400);
+      expect(
+        await h.prisma.swipeFlash.count({
+          where: { ownerId: author.id, archivedAt: { not: null } },
+        }),
+      ).toBe(54);
+      expect((await whole(author, { confirm: 'DELETE_ARCHIVE' })).body).toEqual({ deleted: 54 });
+      expect(
+        await h.prisma.swipeFlash.count({
+          where: { ownerId: author.id, archivedAt: { not: null } },
+        }),
+      ).toBe(0);
+      expect(await exists(withFile.storageKey)).toBe(false);
+      expect(await h.prisma.swipeHighlight.count({ where: { id } })).toBe(0);
+      expect((await h.reload(other.id))?.archivedAt).not.toBeNull();
+      expect((await whole(author, { confirm: 'DELETE_ARCHIVE' })).body).toEqual({ deleted: 0 });
     });
 
     it('keeps the file HELD, and in the archive, while a case is open (the settle path of a delete)', async () => {
@@ -758,13 +845,13 @@ describe('The archive and the Destacados (e2e)', () => {
       const stranger = await h.member();
       const page = async (who: Person) =>
         (await call('get', who, `/swipe/people/${author.nickname}`)).body as {
-          destacados?: { id: string; title: string; count: number }[];
+          flashHighlights?: { id: string; title: string; count: number }[];
         };
-      expect((await page(match)).destacados).toEqual([{ id, title: 'Both', count: 2 }]);
-      expect((await page(stranger)).destacados).toEqual([{ id, title: 'Both', count: 1 }]);
-      expect((await page(author)).destacados).toEqual([{ id, title: 'Both', count: 2 }]);
+      expect((await page(match)).flashHighlights).toEqual([{ id, title: 'Both', count: 2 }]);
+      expect((await page(stranger)).flashHighlights).toEqual([{ id, title: 'Both', count: 1 }]);
+      expect((await page(author)).flashHighlights).toEqual([{ id, title: 'Both', count: 2 }]);
       await h.prisma.swipeFlash.update({ where: { id: deck.id }, data: { audience: 'MATCHES' } });
-      expect((await page(stranger)).destacados).toEqual([]);
+      expect((await page(stranger)).flashHighlights).toEqual([]);
     });
 
     it('is read by the stranger only with the entry, and by its author at any time', async () => {
@@ -799,7 +886,7 @@ describe('The archive and the Destacados (e2e)', () => {
       expect((await bin(viewer, `/swipe/highlights/${id}/cover`)).status).toBe(404);
       expect(((await items(author, id)) as string[]).length).toBe(2);
       const page = await call('get', viewer, `/swipe/people/${author.nickname}`);
-      expect((page.body as { destacados?: unknown[] }).destacados ?? []).toEqual([]);
+      expect((page.body as { flashHighlights?: unknown[] }).flashHighlights ?? []).toEqual([]);
       expect(await h.prisma.swipeModerationNotice.count({ where: { userId: author.id } })).toBe(1);
     });
 
@@ -1048,7 +1135,11 @@ describe('The archive and the Destacados (e2e)', () => {
       expect(res.status).toBe(200);
       const swipe = (
         res.body as {
-          swipe: { profile: { keepArchive: boolean }; archive: unknown[]; destacados: unknown[] };
+          swipe: {
+            profile: { keepArchive: boolean };
+            archive: unknown[];
+            flashHighlights: unknown[];
+          };
         }
       ).swipe;
       expect(swipe.profile.keepArchive).toBe(true);
@@ -1057,10 +1148,10 @@ describe('The archive and the Destacados (e2e)', () => {
           ref: flash.ref,
           viewMode: 'WINDOW',
           audience: 'DECK',
-          destacados: ['Memories'],
+          flashHighlights: ['Memories'],
         }),
       ]);
-      expect(swipe.destacados).toEqual([
+      expect(swipe.flashHighlights).toEqual([
         expect.objectContaining({ title: 'Memories', position: 0, flashRefs: [flash.ref] }),
       ]);
       const text = JSON.stringify(res.body);

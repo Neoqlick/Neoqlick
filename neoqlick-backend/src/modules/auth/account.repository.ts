@@ -676,9 +676,9 @@ export class AccountRepository {
               liveStreams: swipeLiveStreams,
               archive: swipeArchive.map(({ highlightItems, ...flash }) => ({
                 ...flash,
-                destacados: highlightItems.map((item) => item.highlight.title),
+                flashHighlights: highlightItems.map((item) => item.highlight.title),
               })),
-              destacados: swipeHighlights.map(({ items, ...highlight }) => ({
+              flashHighlights: swipeHighlights.map(({ items, ...highlight }) => ({
                 ...highlight,
                 flashRefs: items.map((item) => item.flash.ref),
               })),

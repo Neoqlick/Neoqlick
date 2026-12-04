@@ -34,6 +34,9 @@ import { SwipeRepository } from './swipe.repository.js';
 import { SwipeService } from './swipe.service.js';
 import { FlashStorage } from './swipe.storage.js';
 
+/** The Flashes one transaction of the bulk deletion takes out. */
+const ARCHIVE_DELETE_SLICE = 50;
+
 const PROBLEMS: Record<HighlightProblem, [HttpStatus, string, string]> = {
   NOT_FOUND: [HttpStatus.NOT_FOUND, 'Destacado not found', 'HIGHLIGHT_NOT_FOUND'],
   TERMS: [HttpStatus.CONFLICT, 'Accept the new rules first', 'ARCHIVE_TERMS'],
@@ -215,6 +218,32 @@ export class SwipeHighlightService {
     const settled = await this.life.settle(id, { kind: 'UNARCHIVE', authorId: userId }, { at });
     await this.removeFiles([settled.removeKey, ...settled.coverKeys]);
     this.archive.forget();
+  }
+
+  /**
+   * `POST /swipe/archive/delete`: several at once, in one transaction, the author's own only (any other
+   * id is skipped and tells nothing). Returns how many left the archive.
+   */
+  async deleteArchived(userId: string, ids: string[], at?: Date): Promise<{ deleted: number }> {
+    const done = await this.life.unarchiveMany(userId, ids, at);
+    await this.removeFiles(done.keys);
+    this.archive.forget();
+    return { deleted: done.count };
+  }
+
+  /** `DELETE /swipe/archive`: the whole archive, 50 at a time (each slice is one transaction). */
+  async deleteWholeArchive(userId: string, at?: Date): Promise<{ deleted: number }> {
+    let deleted = 0;
+    for (;;) {
+      const ids = await this.life.archivedIds(userId, ARCHIVE_DELETE_SLICE);
+      if (ids.length === 0) break;
+      const done = await this.life.unarchiveMany(userId, ids, at);
+      await this.removeFiles(done.keys);
+      deleted += done.count;
+      if (done.count === 0) break;
+    }
+    this.archive.forget();
+    return { deleted };
   }
 
   // ---- The author's Destacados -------------------------------------------------------------------

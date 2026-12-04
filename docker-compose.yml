@@ -72,6 +72,8 @@ services:
       ESRI_DAILY_TILE_CAP: ${ESRI_DAILY_TILE_CAP:-}
       ESRI_MONTHLY_TILE_CAP: ${ESRI_MONTHLY_TILE_CAP:-}
       PLACE_TOKEN_SECRET: ${PLACE_TOKEN_SECRET:-}
+      # The most the archive and the Destacados of Flashes keep, in GB (architecture 6.2.1.20).
+      SWIPE_ARCHIVE_MAX_GB: ${SWIPE_ARCHIVE_MAX_GB:-15}
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       MAIL_FROM: Neoqlick <hello@neoqlick.com>
