@@ -22,6 +22,7 @@ export function useSatelliteSetup(
           map: t('layerMap'),
           satellite: t('layerSatellite'),
           paused: t('satellitePaused'),
+          unavailable: t('satelliteUnavailable'),
         },
       }
     : null;

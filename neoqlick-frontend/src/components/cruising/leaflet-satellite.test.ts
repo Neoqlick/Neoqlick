@@ -18,6 +18,7 @@ const labels = {
   map: 'Map',
   satellite: 'Satellite',
   paused: 'Satellite is paused for today. Showing the map.',
+  unavailable: "Satellite isn't available right now. Showing the map.",
 };
 const setup: SatelliteSetup = { config, labels };
 
@@ -259,6 +260,111 @@ describe('a refresh that says satellite is off', () => {
     await vi.waitFor(() => expect(buttons().map.getAttribute('aria-pressed')).toBe('true'));
     expect(notice().textContent).toBe('Satellite is paused for today. Showing the map.');
     expect(hasLayer('/satellite/')).toBe(false);
+  });
+});
+
+describe("a city map's token", () => {
+  it('limits the satellite layer to the token box plus 0.5 degrees, so no tile outside is asked for', async () => {
+    open({ config: { ...config, bbox: '-4.5,36.6,-4.3,36.8' }, labels });
+    buttons().satellite.click();
+    await vi.waitFor(() => expect(hasLayer('/satellite/')).toBe(true));
+    const bounds = (satelliteLayer().options as { bounds?: L.LatLngBounds }).bounds;
+    expect(bounds?.getSouthWest()).toMatchObject({ lat: 36.1, lng: -5 });
+    expect(bounds?.getNorthEast()).toMatchObject({ lat: 37.3, lng: -3.8 });
+  });
+
+  it('leaves the free map unbounded', async () => {
+    open();
+    buttons().satellite.click();
+    await vi.waitFor(() => expect(hasLayer('/satellite/')).toBe(true));
+    expect((satelliteLayer().options as { bounds?: unknown }).bounds ?? null).toBeNull();
+  });
+});
+
+describe('a tile the API refuses with 404', () => {
+  const tokenCalls = () =>
+    fetchMock.mock.calls.filter(([url]) => String(url).includes('map-token'));
+
+  function answer(token: Response | (() => Response)) {
+    fetchMock.mockImplementation(async (input) =>
+      String(input).includes('map-token')
+        ? typeof token === 'function'
+          ? token()
+          : token
+        : new Response(null, { status: 404 }),
+    );
+  }
+
+  it('gets ONE new token, and a second refusal falls back to Map instead of asking again', async () => {
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    open();
+    buttons().satellite.click();
+    await vi.waitFor(() => expect(hasLayer('/satellite/')).toBe(true));
+    answer(() =>
+      Response.json({ token: 'again.token-0123456789', expiresAt: 'x', satellite: true }),
+    );
+    await failATile();
+    await vi.waitFor(() => expect(tokenCalls()).toHaveLength(1));
+    expect(buttons().satellite.getAttribute('aria-pressed')).toBe('true');
+    // Well after the probe's pause, the new token's tile is refused too.
+    now += 60_000;
+    await failATile();
+    await vi.waitFor(() => expect(buttons().map.getAttribute('aria-pressed')).toBe('true'));
+    expect(tokenCalls()).toHaveLength(1);
+    expect(notice().textContent).toBe("Satellite isn't available right now. Showing the map.");
+    expect(hasLayer('/satellite/')).toBe(false);
+    vi.restoreAllMocks();
+  });
+
+  it('falls back to Map, saying it is unavailable (not paused), when the refresh fails', async () => {
+    open();
+    buttons().satellite.click();
+    await vi.waitFor(() => expect(hasLayer('/satellite/')).toBe(true));
+    answer(() => new Response(null, { status: 502 }));
+    await failATile();
+    await vi.waitFor(() => expect(buttons().map.getAttribute('aria-pressed')).toBe('true'));
+    expect(notice().textContent).toBe("Satellite isn't available right now. Showing the map.");
+    expect(hasLayer('tile.openstreetmap.org')).toBe(true);
+  });
+});
+
+describe('a plain 429 (a quota)', () => {
+  it('tries that tile once more after Retry-After, and no more', async () => {
+    open();
+    buttons().satellite.click();
+    await vi.waitFor(() => expect(hasLayer('/satellite/')).toBe(true));
+    fetchMock.mockResolvedValue(
+      new Response(null, { status: 429, headers: { 'Retry-After': '3' } }),
+    );
+    const writes: string[] = [];
+    const tile = {
+      get src() {
+        return '/es/cruising/api/satellite/3/1/2?t=x';
+      },
+      set src(value: string) {
+        writes.push(value);
+      },
+    };
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const fail = () =>
+      satelliteLayer().fire('tileerror', { tile: tile as unknown as HTMLImageElement });
+    fail();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(2900);
+    expect(writes).toEqual([]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(writes).toEqual(['/es/cruising/api/satellite/3/1/2?t=x']);
+    // It fails again: not tried a second time.
+    now += 60_000;
+    fail();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(writes).toHaveLength(1);
+    expect(buttons().satellite.getAttribute('aria-pressed')).toBe('true');
+    vi.restoreAllMocks();
   });
 });
 

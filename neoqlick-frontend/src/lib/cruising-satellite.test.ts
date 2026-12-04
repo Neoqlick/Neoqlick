@@ -5,10 +5,12 @@ import {
   isTokenShape,
   MAP_LAYER_STORAGE_KEY,
   readStoredLayer,
+  retryDelaySeconds,
   satelliteBox,
   satelliteResponseHeaders,
   satelliteStatus,
   tilePart,
+  tokenBounds,
   writeStoredLayer,
 } from './cruising-satellite';
 
@@ -120,6 +122,39 @@ describe('what a tile response carries', () => {
     expect(satelliteStatus(429)).toBe(429);
     for (const status of [201, 301, 400, 401, 403, 500, 503])
       expect(satelliteStatus(status)).toBe(502);
+  });
+});
+
+describe('the area a token serves', () => {
+  it('is the box plus 0.5 degrees as Leaflet corners, and nothing for the free map', () => {
+    expect(tokenBounds('-4.5,36.6,-4.3,36.8')).toEqual([
+      [36.1, -5],
+      [37.3, -3.8],
+    ]);
+    expect(tokenBounds(null)).toBeNull();
+    expect(tokenBounds('1,2,3')).toBeNull();
+    expect(tokenBounds('a,b,c,d')).toBeNull();
+  });
+});
+
+describe('Retry-After', () => {
+  it('is passed on as seconds only', () => {
+    expect(satelliteResponseHeaders(new Headers({ 'Retry-After': '7' })).get('Retry-After')).toBe(
+      '7',
+    );
+    for (const bad of ['Wed, 21 Oct 2026 07:28:00 GMT', '-1', '1.5', '99999']) {
+      expect(satelliteResponseHeaders(new Headers({ 'Retry-After': bad })).has('Retry-After')).toBe(
+        false,
+      );
+    }
+  });
+
+  it('is waited for between 1 and 30 seconds, 2 when absent', () => {
+    expect(retryDelaySeconds('5')).toBe(5);
+    expect(retryDelaySeconds('0')).toBe(1);
+    expect(retryDelaySeconds('600')).toBe(30);
+    expect(retryDelaySeconds(null)).toBe(2);
+    expect(retryDelaySeconds('soon')).toBe(2);
   });
 });
 

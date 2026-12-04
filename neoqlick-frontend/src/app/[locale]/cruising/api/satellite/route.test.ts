@@ -88,11 +88,14 @@ describe('GET /{locale}/cruising/api/satellite/[z]/[x]/[y]', () => {
     expect(response.headers.get('Cache-Control')).not.toMatch(/public|s-maxage/);
   });
 
-  it('answers a plain 429 (a quota) without the pause header', async () => {
-    upstream.mockResolvedValue(new Response(null, { status: 429 }));
+  it("answers a plain 429 (a quota) without the pause header, with the API's Retry-After", async () => {
+    upstream.mockResolvedValue(
+      new Response(null, { status: 429, headers: { 'Retry-After': '12' } }),
+    );
     const response = await ask('3', '1', '1');
     expect(response.status).toBe(429);
     expect(response.headers.has('X-Satellite')).toBe(false);
+    expect(response.headers.get('Retry-After')).toBe('12');
   });
 
   it("passes the API's 404 and turns anything else into a 502", async () => {
