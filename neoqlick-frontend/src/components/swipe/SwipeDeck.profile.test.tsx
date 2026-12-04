@@ -420,11 +420,32 @@ describe('SwipeDeck: a person’s profile in a dialog, from the card', () => {
     expect(dialog()).toBeNull();
   });
 
+  const pointerDown = async (element: Element | null) => {
+    await act(async () => {
+      element!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    });
+  };
+
   it('closes on a click on the backdrop and not on a click inside', async () => {
     await render();
     await click(link());
     await click(dialog()!.querySelector('h2'));
     expect(dialog()).not.toBeNull();
+    await pointerDown(dialog());
+    await click(dialog());
+    expect(dialog()).toBeNull();
+  });
+
+  it('does not close when a press began inside and the click ends on the backdrop (a drag)', async () => {
+    await render();
+    await click(link());
+    // As a drag that starts in the photo cropper and ends over the backdrop: the click lands on
+    // the dialog, but the press began on its content.
+    await pointerDown(dialog()!.querySelector('h2'));
+    await click(dialog());
+    expect(dialog()).not.toBeNull();
+    // A later, real click on the backdrop still closes it.
+    await pointerDown(dialog());
     await click(dialog());
     expect(dialog()).toBeNull();
   });

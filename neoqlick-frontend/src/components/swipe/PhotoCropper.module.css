@@ -6,6 +6,11 @@
   min-width: 0;
 }
 
+.title {
+  margin: 0;
+  font-size: var(--text-h3);
+}
+
 .help {
   margin: 0;
   color: var(--text-muted);
@@ -71,7 +76,12 @@
   cursor: pointer;
 }
 
-.step:hover {
+.step:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.step:hover:not(:disabled) {
   border-color: var(--link);
 }
 
