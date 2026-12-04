@@ -112,7 +112,7 @@ EOF
     return 0
   fi
   cat <<EOF
-# $DOMAIN: the signalling endpoints of Neoqlick's own LiveKit SFU (Swipe Live).
+# $DOMAIN: the signalling endpoints of Neoqlick's own LiveKit SFU (Swipe Live, architecture 6.2.1.17).
 # Only the paths livekit-client uses to join are proxied (to the loopback port the \`livekit\` service
 # publishes, 127.0.0.1:7885); LiveKit's Twirp API (/twirp) and everything else answer 404 here and stay
 # private inside the Docker network. The media itself (7896/udp, 7895/tcp) never goes through Nginx.

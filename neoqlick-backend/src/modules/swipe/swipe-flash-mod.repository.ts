@@ -87,7 +87,7 @@ async function lockFlash(tx: Db, flashId: string): Promise<SwipeFlash | null> {
 
 /**
  * Locks all of an owner's Flashes in ascending id order and optionally all of their
- * photos in ascending id order BEFORE any write, strictly obeying.
+ * photos in ascending id order BEFORE any write, strictly obeying the lock order.
  */
 async function lockOwnerGroup(
   tx: Db,
