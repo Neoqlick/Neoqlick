@@ -3,7 +3,7 @@ import { countrySchema } from '../../common/countries.js';
 import { SUSPENSION_CATEGORIES } from '../adult/adult.rules.js';
 
 /** Version of the rules and terms people accept; bump it to ask everyone to accept them again. */
-export const VIDEOCHAT_TERMS_VERSION = '2026-12-04.1';
+export const VIDEOCHAT_TERMS_VERSION = '2026-12-01.1';
 
 /** Explicit content between adults is allowed, so nudity is not a reason (see schema.prisma). */
 export const REPORT_REASONS = [
