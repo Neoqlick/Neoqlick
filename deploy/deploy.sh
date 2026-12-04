@@ -13,7 +13,7 @@ set -eu
 
 cd "$(dirname "$0")/.."
 COMPOSE="docker compose -f docker-compose.prod.yml"
-SERVICES="db api web backup umami-db umami"
+SERVICES="db api web backup umami-db umami livekit-redis livekit"
 
 # Values as configured in .env, with the same defaults as docker-compose.prod.yml.
 setting() { sed -n "s/^$1=//p" .env 2>/dev/null | tail -n 1; }
@@ -46,6 +46,16 @@ done
   echo "TURN_USER_KEY isn't in .env: append one (deploy/README.md, \"TURN_USER_KEY\") and run this again." >&2
   exit 1
 }
+
+# The SFU's key pair signs the API's Live tokens and the SFU's webhooks; Compose refuses to start without it. New
+# variables on a server set up earlier, and rotate-secrets.sh would regenerate every secret, so the
+# one-off command that appends only these is in deploy/README.md ("LiveKit keys").
+for name in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
+  [ -n "$(setting "$name")" ] || {
+    echo "$name isn't in .env: append the LiveKit keys (deploy/README.md, \"LiveKit keys\") and run this again." >&2
+    exit 1
+  }
+done
 
 # coturn serves TURNS from the certificate that /usr/local/sbin/neoqlick-turn-cert placed in
 # /etc/neoqlick/turn-certs (root:62500, 0750; mounted at /certs). nqadmin can't read that folder, so
@@ -118,6 +128,16 @@ fi
 COTURN_CONF_SHA256="$(sha256sum deploy/coturn/turnserver.conf | cut -d ' ' -f 1)"
 export COTURN_CONF_SHA256
 
+# LiveKit's configuration is rendered from the template of this release (the server's address and the
+# key's name; no secret) and handed to the container as LIVEKIT_CONFIG: a changed template or setting
+# is a changed environment, so Compose recreates the container by itself. Exported for the same reason
+# as above. A value that doesn't validate stops the release before anything is built.
+LIVEKIT_CONFIG="$(sh deploy/livekit/render.sh)" || {
+  echo "deploy/livekit/render.sh couldn't render LiveKit's configuration (SITES_SERVER_IP and LIVEKIT_API_KEY in .env)." >&2
+  exit 1
+}
+export LIVEKIT_CONFIG
+
 log "Building images (the running containers keep serving)"
 $COMPOSE build
 
@@ -131,7 +151,7 @@ if ! verify; then
   if ! verify; then
     log "RELEASE FAILED: the site is not serving"
     $COMPOSE ps -a
-    $COMPOSE logs --tail 40 api web
+    $COMPOSE logs --tail 40 api web livekit
     exit 1
   fi
 fi

@@ -108,6 +108,13 @@ services:
       # Live viewer connections across every Live (about four relay ports each); raise it only after
       # widening coturn's relay range and its firewall rule.
       LIVE_RELAY_VIEWER_BUDGET: ${LIVE_RELAY_VIEWER_BUDGET:-40}
+      # Swipe Live's SFU (the `livekit` service): where the API reaches it, where browsers do
+      # (rtc.neoqlick.com, deploy/README.md "rtc.neoqlick.com") and the key pair that signs tokens and
+      # verifies webhooks (the same pair the SFU reads as LIVEKIT_KEYS).
+      LIVEKIT_URL: ${LIVEKIT_URL:-http://livekit:7880}
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-wss://rtc.neoqlick.com}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY in .env (deploy/README.md, "LiveKit keys")}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env (deploy/README.md, "LiveKit keys")}
       # "Someone is waiting" notifications (Web Push); off while the keys are empty. The pair
       # must stay the one the browsers subscribed with.
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
@@ -225,6 +232,97 @@ services:
         max-size: "25m"
         max-file: "14"
 
+  # Swipe Live's SFU (architecture 6.2.1.17): one container of its own, so an API deploy never cuts a
+  # Live's media. Configuration: deploy/livekit/livekit.yaml.template, rendered by deploy.sh into
+  # LIVEKIT_CONFIG (Compose refuses to run without it: use deploy.sh, or
+  # `LIVEKIT_CONFIG="$(sh deploy/livekit/render.sh)" docker compose -f docker-compose.prod.yml ...`).
+  # Published: the muxed media port 7896/udp and 7895/tcp on the server's address only (the firewall
+  # and the OUTPUT rule of deploy/turn-firewall.sh allow them), signalling on 127.0.0.1:7885 for the
+  # rtc.neoqlick.com Nginx site, Prometheus on 127.0.0.1:7889. 7881, 7891, 7893 (TCP) and 7882, 7892,
+  # 7894 (UDP) belong to other projects. The image is Alpine with BusyBox: the health check runs
+  # BusyBox's wget without a shell, against LiveKit's own "OK" on its HTTP port.
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    restart: unless-stopped
+    depends_on:
+      livekit-redis:
+        condition: service_healthy
+    # An unprivileged user and no capabilities (not read_only: Compose copies the TURN secret file in, which a
+    # read-only filesystem refuses). The configuration is an environment variable.
+    user: "65534:65534"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # Lets LiveKit close its rooms on a deploy of its own.
+    stop_grace_period: 30s
+    cpus: "2"
+    environment:
+      LIVEKIT_CONFIG: ${LIVEKIT_CONFIG:?rendered by deploy.sh from deploy/livekit/livekit.yaml.template}
+      # "key: secret": signs the tokens and the webhook; the secret never enters the rendered file.
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?set LIVEKIT_API_KEY in .env}: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env}"
+    # coturn's secret for the TURN credentials LiveKit hands out, as a file (only its owner reads it).
+    secrets:
+      - source: turn_secret
+        target: turn_secret
+        uid: "65534"
+        gid: "65534"
+        mode: 0400
+    # The default network reaches the API (webhook); `sfu` reaches Redis and nothing else.
+    networks:
+      - default
+      - sfu
+    ports:
+      - "${SITES_SERVER_IP:?set SITES_SERVER_IP in .env}:7896:7896/udp"
+      - "${SITES_SERVER_IP}:7895:7895/tcp"
+      - "127.0.0.1:7885:7880"
+      - "127.0.0.1:7889:6789"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7880/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 15s
+    # Docker logs rotate by size only: at most 14 files of 25 MB per service.
+    logging:
+      driver: json-file
+      options:
+        max-size: "25m"
+        max-file: "14"
+
+  # LiveKit's Redis: no published port, no password. It sits alone with LiveKit on the `sfu` network,
+  # which is `internal` (no route in or out of the host), so only that one container can reach it; its
+  # data (room and node state, nothing personal) is rebuilt by LiveKit and lives in a volume only so a
+  # restart keeps what LiveKit last wrote.
+  livekit-redis:
+    image: redis:8.12.0-alpine
+    restart: unless-stopped
+    user: redis
+    command:
+      - redis-server
+      - --protected-mode
+      - "no"
+      - --save
+      - "60 1"
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - livekit-redis-data:/data
+    networks:
+      - sfu
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    logging:
+      driver: json-file
+      options:
+        max-size: "25m"
+        max-file: "14"
+
   # Cookieless analytics (Umami) with its own database, apart from the platform's. The site reaches
   # it inside this stack's Docker network (UMAMI_URL=http://umami:3000); the dashboard listens on
   # 127.0.0.1 only and Nginx serves it at stats.neoqlick.com.
@@ -272,3 +370,16 @@ volumes:
   cruising-data:
   # Umami's database: page-view statistics.
   umami-db-data:
+  # LiveKit's Redis state (see the `livekit-redis` service).
+  livekit-redis-data:
+
+# coturn's shared secret, mounted as a file in the `livekit` service (LiveKit signs TURN credentials
+# from it; the secret is never in the rendered configuration).
+secrets:
+  turn_secret:
+    environment: TURN_SECRET
+
+networks:
+  # Redis and LiveKit only: no route to or from the outside.
+  sfu:
+    internal: true
