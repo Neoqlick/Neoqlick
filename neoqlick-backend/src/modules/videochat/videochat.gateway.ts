@@ -1404,7 +1404,13 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.rings.set(callId, { id: callId, from: connection, to: other, timer, toWasWaiting });
     connection.ring = callId;
     other.ring = callId;
-    this.send(connection, { type: 'calling', callId, partner: this.partnerProfile(other) });
+    // No country while it rings: ringing and cancelling must not show where someone is. It comes
+    // with `matched` once the call connects.
+    this.send(connection, {
+      type: 'calling',
+      callId,
+      partner: { ...this.partnerProfile(other), connectedCountry: null },
+    });
     this.send(other, { type: 'incoming', callId, partner: this.partnerProfile(connection) });
   }
 
