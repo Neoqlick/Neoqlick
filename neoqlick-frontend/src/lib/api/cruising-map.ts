@@ -23,7 +23,8 @@ export async function requestMapToken(bbox: string | null): Promise<MapTokenResp
       body: bbox ? { bbox } : {},
       forwardClientIp: true,
     });
-    return typeof result?.token === 'string' && typeof result.satellite === 'boolean'
+    return typeof result?.satellite === 'boolean' &&
+      (!result.satellite || typeof result.token === 'string')
       ? result
       : null;
   } catch {
@@ -42,7 +43,7 @@ export async function getSatelliteConfig(
 ): Promise<SatelliteConfig | null> {
   const bbox = box ? formatBbox(box) : null;
   const issued = await requestMapToken(bbox);
-  if (!issued?.satellite) return null;
+  if (!issued?.satellite || !issued.token) return null;
   return {
     token: issued.token,
     tileBase: cruisingPath(locale, '/api/satellite', onHost),

@@ -77,6 +77,17 @@ describe('GET /{locale}/cruising/api/satellite/[z]/[x]/[y]', () => {
     expect(await response.text()).toBe('');
   });
 
+  it('passes a private Cache-Control through unchanged, never public and never s-maxage', async () => {
+    upstream.mockResolvedValue(
+      new Response('IMG', {
+        headers: { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=900' },
+      }),
+    );
+    const response = await ask('3', '1', '1');
+    expect(response.headers.get('Cache-Control')).toBe('private, max-age=900');
+    expect(response.headers.get('Cache-Control')).not.toMatch(/public|s-maxage/);
+  });
+
   it('answers a plain 429 (a quota) without the pause header', async () => {
     upstream.mockResolvedValue(new Response(null, { status: 429 }));
     const response = await ask('3', '1', '1');
