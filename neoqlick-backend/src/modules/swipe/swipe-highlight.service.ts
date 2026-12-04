@@ -91,11 +91,6 @@ export class SwipeHighlightService {
 
   // ---- The team ----------------------------------------------------------------------------------
 
-  /**
-   * `POST /admin/swipe/highlights/:id/hide` (6.2.1.20 item 10): a problem with the name or the cover.
-   * Nobody but the author reads the Destacado afterwards; the author gets a notice with the reason
-   * (the same statement of reasons as a hidden Flash).
-   */
   /** `POST /admin/swipe/highlights/:id/unhide`: the team shows it again, with the same audit and a notice. */
   async unhide(actor: AuthUser, id: string, now = new Date()): Promise<void> {
     if (!isUuid(id)) throw new NotFoundException('Destacado not found');
@@ -121,6 +116,11 @@ export class SwipeHighlightService {
     );
   }
 
+  /**
+   * `POST /admin/swipe/highlights/:id/hide` (6.2.1.20 item 10): a problem with the name or the cover.
+   * Nobody but the author reads the Destacado afterwards; the author gets a notice with the reason
+   * (the same statement of reasons as a hidden Flash).
+   */
   async hide(actor: AuthUser, id: string, now = new Date()): Promise<void> {
     if (!isUuid(id)) throw new NotFoundException('Destacado not found');
     const hidden = await this.highlights.hide(id);
@@ -355,7 +355,7 @@ export class SwipeHighlightService {
     id: string,
     input: PatchHighlightInput,
     now = new Date(),
-  ): Promise<{ id: string }> {
+  ): Promise<{ id: string; deleted: boolean }> {
     await this.gate(userId, now);
     if (!isUuid(id)) throw problemError('NOT_FOUND');
     if (input.title !== undefined) this.checkTitle(input.title);
@@ -377,7 +377,7 @@ export class SwipeHighlightService {
     if (!result || !result.ok) throw problemError(result ? result.problem : 'NOT_FOUND');
     await this.removeFiles(result.staleKeys);
     await this.settleUnkept(result.unkept);
-    return { id: result.id };
+    return { id: result.id, deleted: result.deleted === true };
   }
 
   /** `DELETE /swipe/highlights/:id`: 204 for anything; no gate (a person may always delete). */
