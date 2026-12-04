@@ -12,10 +12,10 @@ export type { Harness, Person };
 
 /** A JPEG with a pattern of its own (`seed`), so each one hashes differently. */
 export async function jpeg(seed: number): Promise<Buffer> {
-  // 300x400 is the smallest photo a profile accepts (3:4). The pattern is the one of a 64x48
+  // Not 3:4 on purpose: every upload is really cropped (the centred 375x500). The pattern is a 64x48
   // picture, enlarged, so the hashes of different seeds stay as far apart as they were.
-  const width = 300;
-  const height = 400;
+  const width = 600;
+  const height = 500;
   const pixels = Buffer.alloc(width * height * 3);
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
