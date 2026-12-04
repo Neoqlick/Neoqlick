@@ -188,8 +188,8 @@ export async function searchSectionAction(
 }
 
 /**
- * Privacy: whether photos start blurred and whether ended Flashes are saved to the private archive
- *. The archive switch is sent only when the form says it carried it (`keepArchiveShown`):
+ * Privacy: whether photos start blurred and whether ended Flashes are saved to the private
+ * archive. The archive switch is sent only when the form says it carried it (`keepArchiveShown`):
  * a page loaded before this release has no such box, and its form must not turn the archive off.
  */
 export async function privacySectionAction(
