@@ -9,16 +9,26 @@ import { isAccountIncomplete, isApiError } from '@/lib/api/errors';
 import { SWIPE_REPORT_REASONS, type SwipeReportReason } from '@/lib/api/swipe';
 import {
   blockFlashAuthor,
+  blockFlashViewer,
+  deleteFlash,
+  listFlashViewersPage,
   openFlash,
   reactToFlash,
   replyToFlash,
   reportFlash,
   unreactToFlash,
+  type FlashViewer,
   type OpenedFlash,
 } from '@/lib/api/swipe-social';
-import { REACTION_KINDS, type ReactionKind } from '@/lib/swipe-flash';
+import {
+  REACTION_KINDS,
+  SHEET_MAX_PAGES,
+  SHEET_PAGE_SIZE,
+  type ReactionKind,
+} from '@/lib/swipe-flash';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VIEWER_REF = /^[0-9a-f]{24}$/;
 
 /** What pressing Open on one Flash answers: the token of its file, or why there is none. */
 export type OpenFlashResult =
@@ -134,4 +144,74 @@ export async function blockFlashAction(locale: AppLocale, flashId: string): Prom
   } catch {
     return { ok: false, message: t('blockError') };
   }
+}
+
+/** One page of the people of the activity sheet, newest first. */
+export type ViewersResult =
+  | { ok: true; items: FlashViewer[]; total: number; page: number; totalPages: number }
+  | { ok: false; message: string };
+
+/**
+ * One page of who opened one of my own live Flashes (`GET /swipe/flashes/:id/viewers`, 20 a page),
+ * for the activity sheet (6.2.1.18 rule 23). The sheet refreshes with page 1 only and loads older
+ * people one page at a time ("See more"). It only reads the author's own list: it never makes anyone
+ * "seen" and never calls the view of a Flash. The API answers 404 for a Flash that is not mine or
+ * not live.
+ */
+export async function listViewersAction(
+  locale: AppLocale,
+  flashId: string,
+  page: number,
+): Promise<ViewersResult> {
+  const safeLocale = localeOrDefault(locale);
+  const tw = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewers' });
+  if (!UUID.test(flashId)) return { ok: false, message: tw('loadError') };
+  const wanted = Math.min(Math.max(1, Math.trunc(Number(page)) || 1), SHEET_MAX_PAGES);
+  try {
+    const list = await listFlashViewersPage(flashId, wanted, SHEET_PAGE_SIZE);
+    return {
+      ok: true,
+      items: list.items,
+      total: list.total,
+      page: wanted,
+      totalPages: list.totalPages,
+    };
+  } catch {
+    return { ok: false, message: tw('loadError') };
+  }
+}
+
+/** Blocks a person of the list of my own Flash, in the three apps (their account id is never sent). */
+export async function blockViewerFromSheetAction(
+  locale: AppLocale,
+  flashId: string,
+  viewerRef: string,
+): Promise<ActionResult> {
+  const safeLocale = localeOrDefault(locale);
+  const tw = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewers' });
+  if (!UUID.test(flashId) || !VIEWER_REF.test(viewerRef)) {
+    return { ok: false, message: tw('blockError') };
+  }
+  try {
+    await blockFlashViewer(flashId, viewerRef);
+  } catch {
+    return { ok: false, message: tw('blockError') };
+  }
+  revalidatePath(`/${safeLocale}/swipe/create`);
+  return { ok: true };
+}
+
+/** Ends one of my own Flashes from the viewer (`DELETE /swipe/flashes/:id`): the file goes. */
+export async function deleteOwnFlashAction(locale: AppLocale, id: string): Promise<ActionResult> {
+  const safeLocale = localeOrDefault(locale);
+  const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewer' });
+  if (!UUID.test(id)) return { ok: false, message: t('deleteError') };
+  try {
+    await deleteFlash(id);
+  } catch {
+    return { ok: false, message: t('deleteError') };
+  }
+  revalidatePath(`/${safeLocale}/swipe/create`);
+  revalidatePath(`/${safeLocale}/swipe/deck`);
+  return { ok: true };
 }

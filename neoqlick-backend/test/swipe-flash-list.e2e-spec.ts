@@ -9,6 +9,7 @@ import { blockRef } from '../src/modules/adult/adult.rules.js';
 import { SwipeFlashLifeRepository } from '../src/modules/swipe/swipe-flash-life.repository.js';
 import { SwipeFlashLifeService } from '../src/modules/swipe/swipe-flash-life.service.js';
 import { REACTION_KINDS, viewerRef } from '../src/modules/swipe/swipe-flash-view.rules.js';
+import { SwipeStorage } from '../src/modules/swipe/swipe.storage.js';
 import { bootFlash, HOUR, same, times, type FlashHarness, type Person } from './flash-harness.js';
 
 type Made = Awaited<ReturnType<FlashHarness['flash']>>;
@@ -26,6 +27,9 @@ async function statements(work: () => Promise<unknown>): Promise<number> {
     spy.mockRestore();
   }
 }
+
+/** `hours` ago. */
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * HOUR);
 
 const past = () => new Date(Date.now() - 2 * HOUR);
 
@@ -64,18 +68,35 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
   }
 
   /** A row of the list written directly, with the name it was opened with. */
-  async function listedAs(flash: Made, name: string, id?: string) {
+  async function listedAs(flash: Made, name: string, id?: string, servedAt: Date | null = null) {
     const viewer = await h.member();
     await h.prisma.swipeFlashView.create({
       data: {
         flashId: flash.id,
         viewerId: id ?? viewer.id,
-        servedAt: new Date(),
+        servedAt: servedAt ?? new Date(),
         listed: true,
         viewerName: name,
       },
     });
     return viewer;
+  }
+
+  /** A LIVE public photo of a person (what the tray shows as theirs). */
+  async function photoOf(owner: Person, extra: Record<string, unknown> = {}) {
+    const key = await h.app.get(SwipeStorage).write(Buffer.from(`photo-${randomUUID()}`));
+    return h.prisma.swipePhoto.create({
+      data: {
+        ref: `S${randomUUID().replaceAll('-', '').slice(0, 7).toUpperCase()}`,
+        ownerId: owner.id,
+        storageKey: key,
+        width: 10,
+        height: 10,
+        hash: 'f0f0f0f00f0f0f0f',
+        status: 'LIVE',
+        ...extra,
+      },
+    });
   }
 
   const served = async (
@@ -108,21 +129,22 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
         'totalPages',
       ]);
       expect(res.body).toMatchObject({ page: 1, pageSize: 20, total: 2, totalPages: 1 });
-      const byName = new Map<string, { ref: string; nickname: string; reaction: string | null }>(
-        res.body.items.map((item: { nickname: string }) => [item.nickname, item]),
-      );
+      const byName = new Map<
+        string,
+        { ref: string; nickname: string; photoId: string | null; reaction: string | null }
+      >(res.body.items.map((item: { nickname: string }) => [item.nickname, item]));
       for (const person of people) {
         const item = byName.get(person.nickname!);
-        expect(Object.keys(item!).toSorted()).toEqual(['nickname', 'reaction', 'ref']);
+        expect(Object.keys(item!).toSorted()).toEqual(['nickname', 'photoId', 'reaction', 'ref']);
         expect(item!.ref).toBe(viewerRef(flash.id, person.id));
         expect(item!.ref).toMatch(/^[0-9a-f]{24}$/);
       }
       expect(byName.get(people[0]!.nickname!)?.reaction).toBe('FIRE');
       expect(byName.get(people[1]!.nickname!)?.reaction).toBeNull();
-      // No id, no time, no photo, no link of anybody.
+      // No id, no time and no link of anybody (the photo id is the photo's, not the person's).
       const text = JSON.stringify(res.body);
       for (const person of [author, ...people]) expect(text).not.toContain(person.id);
-      expect(text).not.toMatch(/servedAt|tokenHash|createdAt|viewerId|reportedAt/);
+      expect(text).not.toMatch(/servedAt|viewedAt|tokenHash|createdAt|viewerId|reportedAt/);
     });
 
     it('gives the same references for the id of the Flash in capitals', async () => {
@@ -132,19 +154,84 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
       expect(upper.body.items[0].ref).toBe(viewerRef(flash.id, people[0]!.id));
     });
 
-    it('orders by the name they opened it with, then by id, whatever order they came in', async () => {
+    it('orders newest first by the first serve, then by id, and never sends the time', async () => {
       const author = await h.member();
       const flash = await h.flash(author);
-      const first = await listedAs(flash, 'cora');
-      const second = await listedAs(flash, 'abel');
-      const third = await listedAs(flash, 'abel');
-      const fourth = await listedAs(flash, 'bea');
+      const newest = await listedAs(flash, 'zed', undefined, hoursAgo(1));
+      const older = await listedAs(flash, 'abel', undefined, hoursAgo(3));
+      const tied = hoursAgo(2);
+      const tieA = await listedAs(flash, 'mia', undefined, tied);
+      const tieB = await listedAs(flash, 'mia', undefined, tied);
       const res = await h.viewers(author, flash.id);
-      const equal = [second.id, third.id].toSorted();
+      const tie = [tieA.id, tieB.id].toSorted();
       expect(res.body.items.map((item: { ref: string }) => item.ref)).toEqual(
-        [...equal, fourth.id, first.id].map((id) => viewerRef(flash.id, id)),
+        [newest.id, ...tie, older.id].map((id) => viewerRef(flash.id, id)),
       );
-      expect(names(res.body)).toEqual(['abel', 'abel', 'bea', 'cora']);
+      // The time itself never leaves.
+      expect(JSON.stringify(res.body)).not.toMatch(/servedAt|ageMinutes|ageHours|T\d\d:\d\d/);
+    });
+
+    it('lists nobody whose file was never served, though the row says listed, and does not count them', async () => {
+      const author = await h.member();
+      const flash = await h.flash(author);
+      const real = await listedAs(flash, 'real');
+      const ghost = await h.member();
+      await h.prisma.swipeFlashView.create({
+        data: {
+          flashId: flash.id,
+          viewerId: ghost.id,
+          servedAt: null,
+          listed: true,
+          viewerName: 'ghost',
+        },
+      });
+      const res = await h.viewers(author, flash.id);
+      expect(res.body.items.map((item: { ref: string }) => item.ref)).toEqual([
+        viewerRef(flash.id, real.id),
+      ]);
+      expect(res.body.total).toBe(1);
+      const mine = (await h.mine(author)).body.items as { views: number }[];
+      expect(mine[0]!.views).toBe(1);
+    });
+
+    it('keeps a person where their first serve put them when the file is served to them again', async () => {
+      const author = await h.member();
+      const flash = await h.flash(author);
+      const first = await h.member();
+      await h.serve(first, flash.id);
+      const second = await h.member();
+      await h.serve(second, flash.id);
+      const order = async () =>
+        (await h.viewers(author, flash.id)).body.items.map((item: { ref: string }) => item.ref);
+      const expected = [second.id, first.id].map((id) => viewerRef(flash.id, id));
+      expect(await order()).toEqual(expected);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      // The first person opens it again: still the older one, not moved to the top.
+      await h.serve(first, flash.id);
+      expect(await order()).toEqual(expected);
+    });
+
+    it('gives each person their first LIVE public photo, or null, and never one hidden from the deck', async () => {
+      const author = await h.member();
+      const flash = await h.flash(author);
+      const none = await listedAs(flash, 'none');
+      const two = await listedAs(flash, 'two');
+      const hidden = await listedAs(flash, 'hidden');
+      await photoOf(two, { createdAt: new Date(Date.now() - 3 * HOUR) });
+      const newest = await photoOf(two, { createdAt: new Date(Date.now() - 1 * HOUR) });
+      await photoOf(two, { createdAt: new Date(Date.now() - 0.5 * HOUR), inAlbum: true });
+      await photoOf(two, { createdAt: new Date(Date.now() - 0.2 * HOUR), status: 'HIDDEN' });
+      await photoOf(hidden, { inAlbum: true });
+      await photoOf(hidden, { deletedAt: new Date() });
+      const res = await h.viewers(author, flash.id);
+      const photoOfName = (name: string) =>
+        res.body.items.find((item: { nickname: string }) => item.nickname === name).photoId;
+      expect([photoOfName('none'), photoOfName('two'), photoOfName('hidden')]).toEqual([
+        null,
+        newest.id,
+        null,
+      ]);
+      void none;
     });
 
     it('pages: 20 by default, up to 100, the pages whole and apart, and a 400 beyond', async () => {
@@ -447,6 +534,8 @@ describe('Flash: the live list, its number and the reactions (e2e)', () => {
       { name: 'HIDDEN by a suspension', data: { status: 'HIDDEN', hiddenCause: 'SUSPENSION' } },
       { name: 'HELD', data: { status: 'HELD', hiddenCause: 'REPORT' } },
       { name: 'REMOVED', data: { status: 'REMOVED', endedAt: new Date() } },
+      // A hidden Flash that has an end time is a case of its own.
+      { name: 'HIDDEN with an end time', data: { status: 'HIDDEN', endedAt: new Date() } },
       {
         name: 'EXPIRED by the author',
         data: { status: 'EXPIRED', endReason: 'AUTHOR', endedAt: new Date() },

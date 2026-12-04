@@ -19,7 +19,6 @@ import { SwipeFlashLifeService } from '../src/modules/swipe/swipe-flash-life.ser
 import { AdultSafetyService } from '../src/modules/adult/adult-safety.service.js';
 import type { AuthUser } from '../src/common/types/auth-user.js';
 import {
-  CIRCLES_MAX,
   DEFAULT_FLASH_LIMITS,
   FLASH_HELD_TERM_MS,
   FLASH_LIMITS,
@@ -28,7 +27,9 @@ import {
   JOB_MAX_BATCHES,
   MINE_MAX,
   ORPHAN_MAX_PER_RUN,
+  TRAY_PEOPLE_MAX,
 } from '../src/modules/swipe/swipe-flash.rules.js';
+import { trayFlashes } from './flash-harness.js';
 import { SwipeRepository } from '../src/modules/swipe/swipe.repository.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { FlashStorage } from '../src/modules/swipe/swipe.storage.js';
@@ -298,7 +299,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
   const circleIds = async (who: Person) => {
     const res = await circles(who);
     expect([res.status, res.body.detail]).toEqual([200, undefined]);
-    return (res.body.items as { id: string }[]).map((item) => item.id);
+    return trayFlashes(res.body).map((item) => item.id);
   };
 
   /** A disk with room, and this file's own folder for the files. */
@@ -386,7 +387,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       const viewer = await member();
       const row = await flash(owner, { viewMode: 'ONCE' });
       const res = await circles(viewer);
-      const item = (res.body.items as Record<string, unknown>[]).find((one) => one.id === row.id);
+      const item = trayFlashes(res.body).find((one) => one.id === row.id);
       expect(item).toEqual({
         id: row.id,
         nickname: `life${counter - 1}_${tag}`,
@@ -468,7 +469,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       for (const [name, who] of Object.entries(owners)) rows[name] = (await flash(who)).id;
       const res = await circles(viewer);
       expect([res.status, res.body.detail]).toEqual([200, undefined]);
-      const items = res.body.items as { id: string; verified: boolean }[];
+      const items = trayFlashes(res.body);
       const badge = (name: string) => [
         name,
         items.find((item) => item.id === rows[name])?.verified,
@@ -611,7 +612,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       const strangerFlash = await flash(stranger, { createdAt: new Date(Date.now() - HOUR) });
       const friendFlash = await flash(friend, { createdAt: new Date(Date.now() - 5 * HOUR) });
       const res = await circles(viewer);
-      const items = res.body.items as { id: string; fromMatch: boolean }[];
+      const items = trayFlashes(res.body);
       const mineOnly = items.filter((item) => [friendFlash.id, strangerFlash.id].includes(item.id));
       expect(mineOnly.map((item) => [item.id, item.fromMatch])).toEqual([
         [friendFlash.id, true],
@@ -623,10 +624,10 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
 
     it('returns at most 30, with no paging', async () => {
       const viewer = await member();
-      for (let i = 0; i <= CIRCLES_MAX; i += 1) await flash(await member());
+      for (let i = 0; i <= TRAY_PEOPLE_MAX; i += 1) await flash(await member());
       const res = await circles(viewer);
-      expect(res.body.items).toHaveLength(CIRCLES_MAX);
-      expect(Object.keys(res.body).toSorted()).toEqual(['items', 'mine', 'people']);
+      expect(res.body.people).toHaveLength(TRAY_PEOPLE_MAX);
+      expect(Object.keys(res.body).toSorted()).toEqual(['mine', 'people']);
     });
   });
 
@@ -1615,7 +1616,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       const viewer = await member();
       const row = await flash(owner);
       const idsAt = async (at: Date) =>
-        (await life.circles(viewer.id, at)).items.map((item) => item.id);
+        (await life.circles(viewer.id, at)).people.flatMap((p) => p.flashes.map((f) => f.id));
       expect(await idsAt(new Date(row.expiresAt.getTime() - 1))).toContain(row.id);
       expect(await idsAt(row.expiresAt)).not.toContain(row.id);
     });
@@ -1630,7 +1631,7 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
       const viewer = await member();
       const row = await flash(owner);
       const idsAt = async (at: Date) =>
-        (await life.circles(viewer.id, at)).items.map((item) => item.id);
+        (await life.circles(viewer.id, at)).people.flatMap((p) => p.flashes.map((f) => f.id));
       expect(await idsAt(new Date(until.getTime() - 1))).not.toContain(row.id);
       expect(await idsAt(until)).toContain(row.id);
     });

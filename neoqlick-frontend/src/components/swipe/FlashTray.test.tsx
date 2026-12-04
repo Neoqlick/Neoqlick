@@ -170,9 +170,9 @@ describe('a person', () => {
     show(data, { blur: true });
     const imgs = Array.from(host.querySelectorAll('img'));
     expect(imgs).toHaveLength(2);
-    expect(imgs.every((img) => img.className.includes('circleBlur'))).toBe(true);
+    expect(imgs.every((img) => img.dataset.blurred === 'true')).toBe(true);
     show(data, { blur: false });
-    expect(Array.from(host.querySelectorAll('img')).some((i) => i.className.includes('Blur'))).toBe(
+    expect(Array.from(host.querySelectorAll('img')).some((i) => i.dataset.blurred === 'true')).toBe(
       false,
     );
   });
