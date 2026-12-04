@@ -27,8 +27,9 @@
 # as their original destination and must keep flowing). Both go BEFORE the `-o lo` line, and match
 # only coturn's user (uid 62500, set as `user:` in docker-compose.prod.yml, so no other process):
 #
-#   original destination = the server's IPv4, udp port 49500-50499 (the relay range;
-#   7896/udp joins when the SFU ships)                                                   -> ACCEPT
+#   original destination = the server's IPv4, udp port 49500-50499 (the relay range)    -> ACCEPT
+#   original destination = the server's IPv4, udp port 7896 (the SFU's muxed media port:
+#   a client behind TURN reaches LiveKit through its relay)                              -> ACCEPT
 #   original destination = the server's IPv4, anything else                              -> DROP
 #
 # The same run reserves the relay range, so that no other program is handed one of its ports as an
@@ -44,6 +45,7 @@ set -eu
 RULES=/etc/ufw/before.rules
 COTURN_UID=62500
 RELAY_PORTS=49500:50499
+SFU_PORT=7896
 RESERVED_PORTS=49500-50499
 SYSCTL_KEY=net.ipv4.ip_local_reserved_ports
 SYSCTL_FILE=/etc/sysctl.d/60-neoqlick-coturn.conf
@@ -88,10 +90,11 @@ if [ "$REMOVE" -eq 0 ]; then
   [ "$(grep -cxF -- "$ANCHOR" "$WORK")" -eq 1 ] || fail "expected exactly one '$ANCHOR' line in $RULES; not changing anything"
   NEW="$(mktemp)"
   trap 'rm -f "$WORK" "$NEW"' EXIT
-  awk -v b="$BEGIN" -v e="$END" -v a="$ANCHOR" -v ip="$SERVER_IP" -v uid="$COTURN_UID" -v ports="$RELAY_PORTS" '
+  awk -v b="$BEGIN" -v e="$END" -v a="$ANCHOR" -v ip="$SERVER_IP" -v uid="$COTURN_UID" -v ports="$RELAY_PORTS" -v sfu="$SFU_PORT" '
     $0 == a {
       print b
       print "-A ufw-before-output -p udp -m conntrack --ctdir ORIGINAL --ctorigdst " ip " --ctorigdstport " ports " -m owner --uid-owner " uid " -j ACCEPT"
+      print "-A ufw-before-output -p udp -m conntrack --ctdir ORIGINAL --ctorigdst " ip " --ctorigdstport " sfu " -m owner --uid-owner " uid " -j ACCEPT"
       print "-A ufw-before-output -m conntrack --ctdir ORIGINAL --ctorigdst " ip " -m owner --uid-owner " uid " -j DROP"
       print e
     }
@@ -168,5 +171,5 @@ echo "$SYSCTL_KEY = $(sysctl -n "$SYSCTL_KEY")"
 if [ "$REMOVE" -eq 1 ]; then
   echo "Removed."
 else
-  echo "Installed: coturn (uid $COTURN_UID) may send to $SERVER_IP (original destination) only on udp $RELAY_PORTS."
+  echo "Installed: coturn (uid $COTURN_UID) may send to $SERVER_IP (original destination) only on udp $RELAY_PORTS and $SFU_PORT."
 fi
