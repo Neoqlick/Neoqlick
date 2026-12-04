@@ -7,6 +7,7 @@ import {
   frameSize,
   GUARD_MS,
   initialState,
+  keyboardShift,
   PHOTO_MS,
   reduce,
   request,
@@ -357,7 +358,7 @@ describe('ONCE Flashes in a sequence', () => {
       expect(at(skipped)).toBe('cat:c2');
       expect(skipped.spent).toEqual([]);
       expect(skipped.phase).toBe('loading');
-      expect(skipped.say?.kind).toBe('skipped');
+      expect(skipped.say?.kinds).toEqual(['skipped']);
     }
   });
 
@@ -392,12 +393,56 @@ describe('ONCE Flashes in a sequence', () => {
     expect(fill(state, 0)).toBe(1);
   });
 
-  it('an error after an ONCE open keeps its retry: the same Flash is requested again', () => {
-    const open = run(gate(), { t: 'tick', dt: GUARD_MS }, { t: 'open' }, { t: 'failed', id: 'c1' });
+  it('an error after an ONCE open retries the file only: the view is never asked again', () => {
+    const open = run(
+      gate(),
+      { t: 'tick', dt: GUARD_MS },
+      { t: 'open' },
+      { t: 'viewed', id: 'c1' },
+      { t: 'failed', id: 'c1' },
+    );
     expect(open.phase).toBe('error');
     const retry = reduce(open, { t: 'retry' });
-    expect(request(retry)).toMatchObject({ id: 'c1' });
+    expect(request(retry)).toMatchObject({ id: 'c1', reuse: true });
     expect(retry.attempt).toBe(open.attempt + 1);
+  });
+
+  it('a WINDOW Flash that failed asks for a new view on retry', () => {
+    const loading = run(initialState([ANA]), { t: 'tick', dt: GUARD_MS }, { t: 'open' });
+    const failed = run(loading, { t: 'viewed', id: 'a1' }, { t: 'failed', id: 'a1' });
+    expect(request(reduce(failed, { t: 'retry' }))).toMatchObject({ id: 'a1', reuse: false });
+  });
+
+  it('a spent ONCE Flash is not entered again: back to the person lands on the next one', () => {
+    let state = run(
+      initialState([CAT, BEN]),
+      { t: 'tick', dt: GUARD_MS },
+      { t: 'open' },
+      { t: 'tick', dt: GUARD_MS },
+      { t: 'open' },
+      { t: 'viewed', id: 'c1' },
+      { t: 'ready', id: 'c1' },
+    );
+    state = reduce(state, { t: 'swipePerson', dir: 'next' });
+    const back = reduce(state, { t: 'swipePerson', dir: 'previous' });
+    expect(at(back)).toBe('cat:c2');
+    expect(back.phase).toBe('loading');
+    expect(request(back)).toMatchObject({ id: 'c2' });
+  });
+
+  it('a person whose Flashes are all spent or removed is skipped', () => {
+    const only = person('only', [{ id: 'x1', once: true }]);
+    let state = run(
+      initialState([only, BEN]),
+      { t: 'tick', dt: GUARD_MS },
+      { t: 'open' },
+      { t: 'tick', dt: GUARD_MS },
+      { t: 'open' },
+      { t: 'ready', id: 'x1' },
+    );
+    state = reduce(state, { t: 'swipePerson', dir: 'next' });
+    expect(reduce(state, { t: 'swipePerson', dir: 'previous' }).phase).toBe('card');
+    expect(at(reduce(state, { t: 'swipePerson', dir: 'previous' }))).toBe('ben:b1');
   });
 });
 
@@ -408,7 +453,7 @@ describe('failures and the end of a sequence', () => {
     expect(at(state)).toBe('ana:a2');
     expect(state.phase).toBe('loading');
     expect(state.removed).toEqual(['a1']);
-    expect(state.say?.kind).toBe('gone');
+    expect(state.say?.kinds).toEqual(['gone']);
   });
 
   it('a 404 on a person’s last Flash goes to the next person’s card', () => {
@@ -463,7 +508,7 @@ describe('report and block', () => {
   });
 
   it('after either, the next person’s card shows, never the same author’s next Flash', () => {
-    const state = reduce(playing(), { t: 'afterReport' });
+    const state = reduce(playing(), { t: 'afterReport', id: 'a1' });
     expect(state.phase).toBe('card');
     expect(at(state)).toBe('ben:b1');
     expect(state.removed).toEqual(['a1']);
@@ -471,7 +516,7 @@ describe('report and block', () => {
   });
 
   it('with no person left it goes back to the deck', () => {
-    expect(reduce(playing([ANA]), { t: 'afterReport' }).phase).toBe('end');
+    expect(reduce(playing([ANA]), { t: 'afterReport', id: 'a1' }).phase).toBe('end');
   });
 });
 
@@ -508,5 +553,80 @@ describe('the frame', () => {
     expect(size.width).toBeLessThanOrEqual(w);
     expect(size.height).toBeLessThanOrEqual(h + 0.5);
     expect(size.width / size.height).toBeCloseTo(9 / 16, 5);
+  });
+});
+
+describe('while a sheet is open', () => {
+  it.each([
+    { t: 'tapNext' },
+    { t: 'tapPrevious' },
+    { t: 'swipePerson', dir: 'next' },
+    { t: 'swipePerson', dir: 'previous' },
+  ] satisfies ViewerEvent[])('ignores %j: nothing moves, nothing is asked', (event) => {
+    const state = run(playing([ANA, BEN], { person: 1, flash: 0 }), { t: 'sheet', open: true });
+    expect(reduce(state, event)).toBe(state);
+  });
+
+  it('ignores Skip and Open on a card and a gate', () => {
+    const card = run(
+      initialState([ANA, BEN]),
+      { t: 'tick', dt: GUARD_MS },
+      { t: 'sheet', open: true },
+    );
+    expect(reduce(card, { t: 'skip' })).toBe(card);
+    expect(reduce(card, { t: 'open' })).toBe(card);
+  });
+
+  it('a report acts on the Flash it was opened for, even if another is on screen', () => {
+    const state = run(playing(), { t: 'tapNext' });
+    const after = reduce(state, { t: 'afterReport', id: 'a1' });
+    expect(after.removed).toEqual(['a1']);
+    expect(at(after)).toBe('ana:a2');
+  });
+});
+
+describe('the guard and the tab', () => {
+  it('does not count while the tab is hidden and starts again when it is visible', () => {
+    const card = run(
+      initialState([ANA]),
+      { t: 'tick', dt: 300 },
+      { t: 'visibility', hidden: true },
+    );
+    expect(reduce(card, { t: 'tick', dt: 60_000 }).shownFor).toBe(300);
+    const back = reduce(card, { t: 'visibility', hidden: false });
+    expect(back.shownFor).toBe(0);
+    expect(reduce(run(back, { t: 'tick', dt: GUARD_MS - 1 }), { t: 'open' }).phase).toBe('card');
+    expect(run(back, { t: 'tick', dt: GUARD_MS }, { t: 'open' }).phase).toBe('loading');
+  });
+});
+
+describe('announcements', () => {
+  it('a 404 that ends a person’s sequence says both it and the next person’s card', () => {
+    const solo = person('solo', ['s1']);
+    const loading = run(initialState([solo, BEN]), { t: 'tick', dt: GUARD_MS }, { t: 'open' });
+    expect(reduce(loading, { t: 'gone', id: 's1' }).say?.kinds).toEqual(['gone', 'card']);
+  });
+
+  it('skipping a gate says it and the next Flash’s step or gate', () => {
+    const skipped = reduce(run(initialState([CAT]), { t: 'tick', dt: GUARD_MS }, { t: 'open' }), {
+      t: 'skip',
+    });
+    expect(skipped.say?.kinds).toEqual(['skipped']);
+  });
+});
+
+describe('the keyboard shift', () => {
+  it('is what the keyboard covers, never negative', () => {
+    expect(keyboardShift(693, 500)).toBe(193);
+    expect(keyboardShift(693, 844)).toBe(0);
+    expect(keyboardShift(693.4, 693)).toBe(0);
+  });
+
+  it('the “gone” said before a Flash is still said when the next one is ready', () => {
+    const loading = run(initialState([ANA]), { t: 'tick', dt: GUARD_MS }, { t: 'open' });
+    const next = reduce(loading, { t: 'gone', id: 'a1' });
+    expect(reduce(next, { t: 'ready', id: 'a2' }).say?.kinds).toEqual(['gone', 'step']);
+    const after = run(next, { t: 'ready', id: 'a2' }, { t: 'tapNext' }, { t: 'ready', id: 'a3' });
+    expect(after.say?.kinds).toEqual(['step']);
   });
 });

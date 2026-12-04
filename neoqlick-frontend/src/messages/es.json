@@ -2175,7 +2175,7 @@
         "blockError": "No pudimos bloquear a esta persona. Inténtalo de nuevo.",
         "cancel": "Cancelar",
         "label": "Visor de Flash",
-        "cardNotice": "Cuando abras un Flash, {nickname} verá tu nombre de usuario en su lista en directo mientras dure.",
+        "cardNotice": "Por cada Flash que abras, {nickname} verá tu nombre de usuario en su lista en directo mientras dure.",
         "cardCount": "{count, plural, one {# Flash} other {# Flashes}}",
         "skip": "Saltar",
         "loading": "Cargando…",

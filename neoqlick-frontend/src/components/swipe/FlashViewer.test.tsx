@@ -760,3 +760,153 @@ describe('the author’s own Flashes', () => {
     expect(openFlashMock).not.toHaveBeenCalled();
   });
 });
+
+describe('a sheet in use', () => {
+  it('keeps arrows and taps from moving, and a report is about the Flash it was opened on', async () => {
+    await render([ANA]);
+    await pressOpen();
+    await act(async () => button('Swipe.flash.viewer.more')!.click());
+    await act(async () => button('Swipe.flash.viewer.report')!.click());
+    await key('ArrowRight');
+    await tap(300);
+    await swipe(300, 100);
+    expect(viewed()).toEqual(['a1']);
+    expect(phase()).toBe('playing');
+    const reason = container.querySelector<HTMLInputElement>('input[type="radio"]')!;
+    await act(async () => reason.click());
+    await act(async () => {
+      [...container.querySelectorAll<HTMLButtonElement>('button[type="submit"]')].at(-1)!.click();
+    });
+    await wait(0);
+    expect(reportFlashMock.mock.calls[0]![1]).toBe('a1');
+  });
+
+  it('gives the focus back to More when it closes', async () => {
+    await render([ANA]);
+    await pressOpen();
+    await act(async () => button('Swipe.flash.viewer.more')!.click());
+    await act(async () => button('Swipe.flash.viewer.cancel')!.click());
+    expect(document.activeElement).toBe(button('Swipe.flash.viewer.more'));
+    await act(async () => button('Swipe.flash.viewer.more')!.click());
+    await key('Escape');
+    expect(document.activeElement).toBe(button('Swipe.flash.viewer.more'));
+  });
+});
+
+describe('ONCE: a retry, and a way back', () => {
+  it('retries only the file with the token it has: the view is asked once', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
+    await render([CAT]);
+    await pressOpen();
+    await pressOpen();
+    expect(phase()).toBe('error');
+    await act(async () => button('Swipe.flash.viewer.retry')!.click());
+    await wait(0);
+    expect(phase()).toBe('playing');
+    expect(viewed()).toEqual(['c1']);
+    expect(fetched()).toHaveLength(2);
+    expect(fetched()[0]).toBe(fetched()[1]);
+  });
+
+  it('after the token has run out the Flash is gone: no new view, on to the next', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
+    await render([CAT]);
+    await pressOpen();
+    await pressOpen();
+    await wait(61_000);
+    await act(async () => button('Swipe.flash.viewer.retry')!.click());
+    await wait(0);
+    expect(viewed()).toEqual(['c1', 'c2']);
+    expect(container.querySelector('output')!.textContent).toContain('announceGone');
+  });
+
+  it('a spent ONCE Flash has no gate when swiped back to: the next Flash, no second view', async () => {
+    await render([CAT, BEN]);
+    await pressOpen();
+    await pressOpen();
+    await swipe(300, 100);
+    expect(phase()).toBe('card');
+    await swipe(100, 300);
+    await wait(0);
+    expect(phase()).not.toBe('gate');
+    expect(viewed()).toEqual(['c1', 'c2']);
+  });
+});
+
+describe('the guard and the keys held down', () => {
+  it('does not count while the tab is hidden and restarts when it is back', async () => {
+    await render([ANA]);
+    await wait(300);
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+    await wait(10_000);
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+    await wait(499);
+    await act(async () => button('Swipe.flash.viewer.open')!.click());
+    expect(openFlashMock).not.toHaveBeenCalled();
+    await wait(1);
+    await act(async () => button('Swipe.flash.viewer.open')!.click());
+    await wait(0);
+    expect(viewed()).toEqual(['a1']);
+  });
+
+  it('ignores the auto-repeat of a held key on Open (card and gate)', async () => {
+    await render([CAT]);
+    await wait(600);
+    const press = (repeat: boolean) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        repeat,
+        bubbles: true,
+        cancelable: true,
+      });
+      button('Swipe.flash.viewer.open')!.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press(true)).toBe(true);
+    expect(press(false)).toBe(false);
+    await act(async () => button('Swipe.flash.viewer.open')!.click());
+    await wait(600);
+    expect(phase()).toBe('gate');
+    expect(press(true)).toBe(true);
+  });
+});
+
+describe('announcements', () => {
+  it('a 404 and the next person’s card are both announced', async () => {
+    openFlashMock.mockResolvedValueOnce({ status: 'gone' });
+    await render([person('solo', ['s1']), BEN]);
+    await pressOpen();
+    const said = container.querySelector('output')!.textContent ?? '';
+    expect(said).toContain('announceGone');
+    expect(said).toContain('announceCard');
+  });
+});
+
+describe('the keyboard and the bar at the bottom', () => {
+  it('lifts the bottom bar by what the keyboard covers, follows it, and stops on unmount', async () => {
+    const viewport = Object.assign(new EventTarget(), { height: 844, offsetTop: 0 });
+    const remove = vi.spyOn(viewport, 'removeEventListener');
+    Object.defineProperty(window, 'visualViewport', { value: viewport, configurable: true });
+    await render([ANA]);
+    const shift = () => rootEl().style.getPropertyValue('--kb-shift');
+    expect(shift()).toBe('0px');
+    // The chrome ends at 693 (the mocked rect); the keyboard leaves 500 px visible.
+    viewport.height = 500;
+    await act(async () => viewport.dispatchEvent(new Event('resize')));
+    expect(shift()).toBe('193px');
+    viewport.offsetTop = 40;
+    await act(async () => viewport.dispatchEvent(new Event('scroll')));
+    expect(shift()).toBe('153px');
+    viewport.height = 844;
+    viewport.offsetTop = 0;
+    await act(async () => viewport.dispatchEvent(new Event('resize')));
+    expect(shift()).toBe('0px');
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    expect(remove).toHaveBeenCalledWith('resize', expect.any(Function));
+    expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function));
+    Object.defineProperty(window, 'visualViewport', { value: undefined, configurable: true });
+  });
+});

@@ -2175,7 +2175,7 @@
         "blockError": "We couldn’t block them. Try again.",
         "cancel": "Cancel",
         "label": "Flash viewer",
-        "cardNotice": "When you open a Flash, {nickname} will see your username in their live list while it lasts.",
+        "cardNotice": "For each Flash you open, {nickname} will see your username in their live list while it lasts.",
         "cardCount": "{count, plural, one {# Flash} other {# Flashes}}",
         "skip": "Skip",
         "loading": "Loading…",

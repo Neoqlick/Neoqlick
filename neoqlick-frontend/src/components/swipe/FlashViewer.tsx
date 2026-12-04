@@ -27,6 +27,7 @@ import {
   GUARD_MS,
   HOLD_MS,
   initialState,
+  keyboardShift,
   liveFlashes,
   reduce,
   request,
@@ -183,6 +184,11 @@ const Icon = {
 };
 
 /** Whether a key press or a pointer lands on something that handles it itself. */
+/** A key held down must not activate Open again and again (it would spend an ONCE Flash). */
+function ignoreRepeat(event: React.KeyboardEvent) {
+  if (event.repeat) event.preventDefault();
+}
+
 function isTextField(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -228,6 +234,12 @@ function Stage({
   const frameRef = useRef<HTMLDivElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
   const leaving = useRef(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const chromeRef = useRef<HTMLDivElement>(null);
+  // The token each opened Flash was given and when it ends: an ONCE Flash's retry reuses it.
+  const tokens = useRef<Record<string, { token: string; until: number }>>({});
+  // The Flash a sheet (the menu, a report, a block) was opened for: it acts on that one only.
+  const [target, setTarget] = useState<string | null>(null);
 
   const person = currentPerson(state);
   const flash = currentFlash(state);
@@ -266,6 +278,13 @@ function Stage({
         let path: string;
         if (ask.mine) {
           path = `${ownFileBaseHref}/${encodeURIComponent(ask.id)}`;
+        } else if (ask.reuse) {
+          // An ONCE Flash was already viewed: the view is never asked again (the API answers 404).
+          // Only its file is fetched again, with the token it has while that lasts; after that it
+          // is gone (a spent ONCE image is not reopened, 6.2.1.5).
+          const held = tokens.current[ask.id];
+          if (!held || Date.now() >= held.until) return dispatch({ t: 'gone', id: ask.id });
+          path = `${fileBaseHref}/${encodeURIComponent(held.token)}`;
         } else {
           const opened = await openFlashAction(locale, ask.id);
           if (controller.signal.aborted) return;
@@ -278,6 +297,11 @@ function Stage({
             setMessage(opened.message);
             return dispatch({ t: 'failed', id: ask.id });
           }
+          tokens.current[ask.id] = {
+            token: opened.opened.token,
+            until: Date.now() + opened.opened.expiresIn * 1000,
+          };
+          dispatch({ t: 'viewed', id: ask.id });
           setReactions((previous) => ({ ...previous, [ask.id]: opened.opened.myReaction }));
           path = `${fileBaseHref}/${encodeURIComponent(opened.opened.token)}`;
         }
@@ -384,6 +408,30 @@ function Stage({
     };
   }, []);
 
+  // The bar at the bottom follows the visible viewport when the keyboard opens (rule 8): it is
+  // lifted by what the keyboard covers, and the frame is never resized.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return undefined;
+    function follow() {
+      const root = rootRef.current;
+      const chrome = chromeRef.current;
+      if (!viewport || !root || !chrome) return;
+      const shift = keyboardShift(
+        chrome.getBoundingClientRect().bottom,
+        viewport.offsetTop + viewport.height,
+      );
+      root.style.setProperty('--kb-shift', `${shift}px`);
+    }
+    follow();
+    viewport.addEventListener('resize', follow);
+    viewport.addEventListener('scroll', follow);
+    return () => {
+      viewport.removeEventListener('resize', follow);
+      viewport.removeEventListener('scroll', follow);
+    };
+  }, []);
+
   // A sheet, the menu or the reply box in use stops the timer.
   const sheetOpen = panel !== 'none' || replyFocused;
   useEffect(() => {
@@ -426,8 +474,10 @@ function Stage({
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === 'Escape') {
         if (isTextField(event.target) && panelRef.current === 'none') return;
-        if (panelRef.current !== 'none') setPanel('none');
-        else dispatch({ t: 'close' });
+        if (panelRef.current !== 'none') {
+          setPanel('none');
+          moreRef.current?.focus();
+        } else dispatch({ t: 'close' });
         event.preventDefault();
         return;
       }
@@ -533,6 +583,12 @@ function Stage({
   }
 
   // ---- What the buttons do. ----
+  // Closing the sheet gives the focus back to the button that opened it.
+  function closePanel() {
+    setPanel('none');
+    moreRef.current?.focus();
+  }
+
   function react(kind: ReactionKind) {
     if (!flash || pending || !canReport(state)) return;
     const current = reactions[flash.id] ?? null;
@@ -573,28 +629,28 @@ function Stage({
   }
 
   async function report(reason: string, details: string): Promise<void> {
-    if (!flash || !canReport(state)) return;
-    const id = flash.id;
+    if (!target || !canReport(state)) return;
+    const id = target;
     setNote(null);
     const result = await reportFlashAction(locale, id, { reason, details, block: alsoBlock });
     if (result.ok) {
       setPanel('none');
       setAlsoBlock(false);
-      dispatch({ t: 'afterReport' });
+      dispatch({ t: 'afterReport', id });
       return;
     }
     setNote(noteOf(id, { error: result.message }));
   }
 
   function block() {
-    if (!flash || pending || !canReport(state)) return;
-    const id = flash.id;
+    if (!target || pending || !canReport(state)) return;
+    const id = target;
     setNote(null);
     startTransition(async () => {
       const result = await blockFlashAction(locale, id);
       if (result.ok) {
         setPanel('none');
-        dispatch({ t: 'afterReport' });
+        dispatch({ t: 'afterReport', id });
       } else {
         setNote(noteOf(id, { error: result.message }));
       }
@@ -609,32 +665,30 @@ function Stage({
   // ---- What is said to a screen reader, at each step. ----
   const liveList = person ? liveFlashes(state, person) : [];
   const position = flash ? liveList.findIndex((entry) => entry.id === flash.id) + 1 : 0;
-  let announced = '';
-  if (person && flash && state.say) {
-    const values = { index: position, total: liveList.length, nickname: authorName };
-    switch (state.say.kind) {
-      case 'step':
-        announced =
-          flash.ageHours === null
+  const announced = (state.say?.kinds ?? [])
+    .map((kind) => {
+      if (!person) return '';
+      const values = { index: position, total: liveList.length, nickname: authorName };
+      switch (kind) {
+        case 'step':
+          if (!flash) return '';
+          return flash.ageHours === null
             ? t('stepNoAge', values)
             : flash.ageHours <= 0
               ? t('stepNow', values)
               : t('stepAgo', { ...values, hours: flash.ageHours });
-        break;
-      case 'gone':
-        announced = t('announceGone');
-        break;
-      case 'skipped':
-        announced = t('announceSkipped');
-        break;
-      case 'card':
-        announced = t('announceCard', { nickname: authorName });
-        break;
-      case 'gate':
-        announced = t('announceGate');
-        break;
-    }
-  }
+        case 'gone':
+          return t('announceGone');
+        case 'skipped':
+          return t('announceSkipped');
+        case 'card':
+          return t('announceCard', { nickname: authorName });
+        case 'gate':
+          return t('announceGate');
+      }
+    })
+    .filter(Boolean)
+    .join(' ');
 
   const reportable = canReport(state);
   const age = flash ? ageText(t, flash.ageHours) : null;
@@ -710,6 +764,7 @@ function Stage({
                 aria-disabled={guarded}
                 aria-describedby="flash-card-notice"
                 onClick={pressOpen}
+                onKeyDown={ignoreRepeat}
               >
                 {t('open')}
               </button>
@@ -737,6 +792,7 @@ function Stage({
                 aria-disabled={guarded}
                 aria-describedby="flash-gate-notice"
                 onClick={pressOpen}
+                onKeyDown={ignoreRepeat}
               >
                 {t('open')}
               </button>
@@ -779,7 +835,7 @@ function Stage({
       </div>
 
       {/* oxlint-enable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex, jsx-a11y/prefer-tag-over-role */}
-      <div className={styles.chrome}>
+      <div ref={chromeRef} className={styles.chrome}>
         <div className={styles.top}>
           {person && state.phase !== 'limit' ? (
             <div className={styles.bars} aria-hidden="true">
@@ -830,9 +886,17 @@ function Stage({
                   type="button"
                   className={styles.iconButton}
                   aria-label={t('more')}
+                  ref={moreRef}
                   aria-haspopup="dialog"
                   aria-expanded={panel !== 'none'}
-                  onClick={() => setPanel(panel === 'none' ? 'menu' : 'none')}
+                  onClick={() => {
+                    if (panel === 'none') {
+                      setTarget(flash?.id ?? null);
+                      setPanel('menu');
+                    } else {
+                      setPanel('none');
+                    }
+                  }}
                 >
                   {Icon.more}
                 </button>
@@ -939,7 +1003,7 @@ function Stage({
                       </button>
                     </>
                   ) : null}
-                  <button type="button" className={styles.ghost} onClick={() => setPanel('none')}>
+                  <button type="button" className={styles.ghost} onClick={closePanel}>
                     {t('cancel')}
                   </button>
                 </div>
@@ -955,11 +1019,7 @@ function Stage({
                   />
                   <span>{t('alsoBlock', { nickname: authorName })}</span>
                 </label>
-                <ReportForm
-                  reasons={[...REPORT_REASONS]}
-                  onSend={report}
-                  onCancel={() => setPanel('none')}
-                />
+                <ReportForm reasons={[...REPORT_REASONS]} onSend={report} onCancel={closePanel} />
               </>
             ) : null}
             {panel === 'block' ? (
@@ -978,7 +1038,7 @@ function Stage({
                     type="button"
                     className={styles.ghost}
                     disabled={pending}
-                    onClick={() => setPanel('none')}
+                    onClick={closePanel}
                   >
                     {t('cancel')}
                   </button>
