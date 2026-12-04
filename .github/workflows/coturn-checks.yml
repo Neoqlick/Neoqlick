@@ -263,7 +263,8 @@ jobs:
           test "${total:-0}" -ge 70
           grep -q 'Total lost packets 0 ' alloc-a.log
           grep -q 'Total lost packets 0 ' alloc-b.log
-          if docker logs coturn 2>&1 | grep -E 'Quota Reached|486'; then
+          # The refusal itself, not any "486": a bare number also matches timestamps (".486+0000") and ports.
+          if docker logs coturn 2>&1 | grep -E 'Quota Reached|error 486|486 Allocation'; then
             echo "::error::coturn logged a quota refusal"
             exit 1
           fi
