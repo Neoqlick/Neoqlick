@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import type {
   Prisma,
   SwipeFlashAudience,
+  SwipeLiveSfuPhase,
   SwipeLiveStatus,
   SwipeLiveStream,
   SwipeReport,
@@ -79,6 +80,11 @@ export interface EndLiveWrite {
   /** The team's decision counts as a review. */
   reviewed?: boolean;
   now: Date;
+  /**
+   * An SFU Live ended by the clock: only if it is still in this phase since before `before`, decided
+   * in the same statement as the write (a host who published meanwhile keeps the Live).
+   */
+  sfuGuard?: { phase: SwipeLiveSfuPhase; before: Date };
 }
 
 export interface EndedLive {
@@ -370,7 +376,14 @@ export class SwipeLiveRepository {
   /** The one write that ends a Live: only while it is LIVE; null when it was not (or not the host's). */
   async endLive(id: string, write: EndLiveWrite): Promise<EndedLive | null> {
     const { count } = await this.prisma.swipeLiveStream.updateMany({
-      where: { id, status: 'LIVE', ...(write.hostId ? { hostId: write.hostId } : {}) },
+      where: {
+        id,
+        status: 'LIVE',
+        ...(write.hostId ? { hostId: write.hostId } : {}),
+        ...(write.sfuGuard
+          ? { sfuPhase: write.sfuGuard.phase, sfuPhaseAt: { lte: write.sfuGuard.before } }
+          : {}),
+      },
       data: {
         status: write.status,
         endedAt: write.now,

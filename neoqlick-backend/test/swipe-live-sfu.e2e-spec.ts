@@ -788,4 +788,81 @@ describe('Swipe Live on the SFU (e2e)', () => {
     await live.sweep(new Date(Date.now() + 31 * 60_000));
     expect(await attendance(id, viewer.id)).toBeNull();
   });
+
+  it('attendance is deleted after 30 minutes even while the SFU is down', async () => {
+    const host = await makeMember();
+    const viewer = await makeMember();
+    const id = await startSfu(host);
+    await ticket(viewer, id).expect(200);
+    await request(server()).post(`/v1/swipe/live/${id}/end`).set(host.auth).expect(204);
+    rooms.listRooms.mockRejectedValue(new Error('livekit down'));
+    await live.sweep(new Date(Date.now() + 31 * 60_000));
+    expect(await attendance(id, viewer.id)).toBeNull();
+  });
+
+  it('a host who published after the reconcile read the row keeps the Live (the end is conditional)', async () => {
+    const host = await makeMember();
+    const id = await startSfu(host);
+    const hostIdentity = claims((await ticket(host, id).expect(200)).body.livekit.token).sub;
+    await prisma.swipeLiveStream.update({
+      where: { id },
+      data: { sfuPhaseAt: new Date(Date.now() - 61_000) },
+    });
+    rooms.listRooms.mockResolvedValue([{ name: id, sid: 'RM_1', creationTime: 1_000n }]);
+    // The host's track lands after the row was read, before the clock would end the Live.
+    const repository = app.get(SwipeLiveSfuRepository);
+    const original = repository.attendanceOfStream.bind(repository);
+    const spy = vi.spyOn(repository, 'attendanceOfStream').mockImplementation(async (streamId) => {
+      if (streamId === id) {
+        await webhook(evt('track_published', id, { identity: hostIdentity, at: 2_100 })).expect(
+          204,
+        );
+      }
+      return original(streamId);
+    });
+    try {
+      await live.sweep(new Date());
+    } finally {
+      spy.mockRestore();
+    }
+    const after = await row(id);
+    expect(after.status).toBe('LIVE');
+    expect(after.sfuPhase).toBe('ON_AIR');
+    expect(rooms.deleteRoom).not.toHaveBeenCalledWith(id);
+  });
+
+  it('a host token issued while the SFU lists the room is not removed as a stranger', async () => {
+    const host = await makeMember();
+    const id = await startSfu(host);
+    await ticket(host, id).expect(200);
+    rooms.listRooms.mockResolvedValue([{ name: id, sid: 'RM_1', creationTime: 1_000n }]);
+    let fresh = '';
+    rooms.listParticipants.mockImplementation(async () => {
+      fresh = claims((await ticket(host, id).expect(200)).body.livekit.token).sub;
+      return [{ identity: fresh, tracks: [{}] }];
+    });
+    await live.sweep(new Date());
+    expect(fresh).toMatch(/^h_/);
+    expect(removed().filter((entry) => entry.endsWith(`:${fresh}`))).toEqual([]);
+    expect((await row(id)).hostIdentity).toBe(fresh);
+  });
+
+  it('one account hopping across Lives holds one slot of the capacity, not one per Live', async () => {
+    const repository = app.get(SwipeLiveSfuRepository);
+    const hopper = await makeMember();
+    const others = await Promise.all([makeMember(), makeMember(), makeMember()]);
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i += 1) ids.push(await startSfu(await makeMember()));
+    const now = new Date();
+    const admit = (userId: string, streamId: string, identity: string) =>
+      repository.admitViewer({ streamId, userId, identity, cap: CAP, now });
+    for (const [index, streamId] of ids.entries()) {
+      expect(await admit(hopper.id, streamId, `v_hop_${index}`)).toMatchObject({ ok: true });
+    }
+    const last = ids[4]!;
+    // CAP is 3: the hopper counts once, so two more fit and the next does not.
+    expect(await admit(others[0]!.id, last, 'v_o1')).toMatchObject({ ok: true });
+    expect(await admit(others[1]!.id, last, 'v_o2')).toMatchObject({ ok: true });
+    expect(await admit(others[2]!.id, last, 'v_o3')).toEqual({ full: true });
+  });
 });
