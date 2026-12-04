@@ -97,7 +97,7 @@ export async function bootFlash(boot: { archiveFrom?: string | null } = {}) {
   let builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(FLASH_LIMITS)
     .useValue({ ...DEFAULT_FLASH_LIMITS });
-  // The first terms version that archives (6.2.1.20): unset (the default) archives nothing.
+  // The first terms version that archives: unset (the default) archives nothing.
   if ('archiveFrom' in boot) {
     builder = builder.overrideProvider(ARCHIVE_TERMS_FROM).useValue(boot.archiveFrom ?? null);
   }

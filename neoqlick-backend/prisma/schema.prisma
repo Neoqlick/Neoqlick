@@ -674,7 +674,7 @@ model SwipeProfile {
   emailAlerts        Boolean                 @default(true) @map("email_alerts")
   /// Photos shown blurred until tapped.
   blurPhotos         Boolean                 @default(false) @map("blur_photos")
-  /// Save the person's ended Flashes to a private archive (6.2.1.20): on by default, their own choice.
+  /// Save the person's ended Flashes to a private archive: on by default, their own choice.
   keepArchive        Boolean                 @default(true) @map("keep_archive")
   verificationStatus SwipeVerificationStatus @default(NONE) @map("verification_status")
   /// File of the verification photo (private storage), while there is one.
@@ -987,7 +987,7 @@ model SwipeFlash {
   preservedById String?                @map("preserved_by_id") @db.Uuid
   viewCount     Int                    @default(0) @map("view_count")
   watermarked   Boolean                @default(false)
-  /// Size of the stored file, written at publishing and counted by the archive's capacity cap (6.2.1.20).
+  /// Size of the stored file, written at publishing and counted by the archive's capacity cap.
   fileBytes     Int?                   @map("file_bytes")
   /// Set when the Flash ended by time and was saved to its author's private archive; cleared when
   /// the author deletes it from the archive. The file is kept while this is set or an item points to it.
@@ -1015,7 +1015,7 @@ model SwipeFlash {
   @@map("swipe_flashes")
 }
 
-/// A Destacado: a named collection of its author's ended Flashes (6.2.1.20).
+/// A Destacado: a named collection of its author's ended Flashes.
 model SwipeHighlight {
   id           String   @id @default(uuid()) @db.Uuid
   ownerId      String   @map("owner_id") @db.Uuid
@@ -1233,7 +1233,7 @@ model SwipeLiveStream {
   endReason   String?            @map("end_reason") @db.VarChar(300)
   reviewedAt  DateTime?          @map("reviewed_at") @db.Timestamptz(3)
 
-  /// The SFU room (= the Live's id), set only when the start asked for the SFU (6.2.1.17); null: the mesh.
+  /// The SFU room (= the Live's id), set only when the start asked for the SFU; null: the mesh.
   sfuRoom      String?            @map("sfu_room") @db.VarChar(64)
   /// The room's current `sid` and the time that room was created: events of an older room are ignored.
   sfuSid       String?            @map("sfu_sid") @db.VarChar(64)
@@ -1304,7 +1304,7 @@ model SwipeModerationNotice {
   kind        SwipeModerationNoticeKind
   flashRef    String?                   @map("flash_ref") @db.VarChar(12)
   blockedHash String?                   @map("blocked_hash") @db.VarChar(16)
-  /// The Destacado a team hide was about (6.2.1.20): an accepted appeal shows it again.
+  /// The Destacado a team hide was about: an accepted appeal shows it again.
   highlightId String?                   @map("highlight_id") @db.Uuid
   /// Null while an automatic hide awaits human review (so viewers cannot be deduced).
   reason      String?                   @db.VarChar(300)
@@ -2462,7 +2462,7 @@ model AdultSuspensionReview {
   @@map("adult_suspension_reviews")
 }
 
-/// Tiles the API fetched from Esri (satellite view, architecture 6.3), per UTC day (`2026-12-04`)
+/// Tiles the API fetched from Esri (satellite view), per UTC day (`2026-12-04`)
 /// and per UTC month (`2026-12`), so the daily and monthly caps survive a deploy. One row per
 /// period; a row is a few bytes and nothing deletes it.
 model EsriTileUsage {

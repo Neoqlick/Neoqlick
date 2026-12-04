@@ -6,7 +6,7 @@ import type { Bbox } from './cruising.rules.js';
 import { networkPrefix } from '../../common/network.js';
 import { growBbox, tileTouches, type TileCoords } from './map-tiles.rules.js';
 
-/** The HMAC's own domain prefix (6.3): a map token never verifies as any other kind of token. */
+/** The HMAC's own domain prefix: a map token never verifies as any other kind of token. */
 export const MAP_TOKEN_DOMAIN = 'neoqlick:map-token:v1';
 /** A token lives 30 minutes; the map asks for a new one before that. */
 export const MAP_TOKEN_TTL_SECONDS = 30 * 60;
@@ -47,7 +47,7 @@ function isPayload(value: unknown): value is MapTokenPayload {
 }
 
 /**
- * The map token of the satellite view (architecture 6.3): an HMAC-SHA256 of `{ scope, exp, nonce,
+ * The map token of the satellite view: an HMAC-SHA256 of `{ scope, exp, nonce,
  * ipPrefix, bbox? }`, valid 30 minutes, bound to the visitor's network, good for 600 tiles (counted
  * per nonce in memory) and, for a city's map, only for tiles touching its box.
  */

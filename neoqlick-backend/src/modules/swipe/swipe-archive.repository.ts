@@ -12,8 +12,8 @@ import {
 type Db = PrismaService | Prisma.TransactionClient;
 
 /**
- * What the archive and the Destacados of Flashes keep, and whether one more Flash is saved
- * (architecture 6.2.1.20). The capacity is one number for everybody: the sum of the kept Flash files
+ * What the archive and the Destacados of Flashes keep, and whether one more Flash is saved.
+ * The capacity is one number for everybody: the sum of the kept Flash files
  * and the covers, read in one statement and remembered for a minute (a capacity limit is a size, so a
  * minute of drift is fine).
  */

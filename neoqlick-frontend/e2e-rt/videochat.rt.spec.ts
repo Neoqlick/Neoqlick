@@ -23,7 +23,7 @@ import {
  * The video chat with two real browsers, a fake camera and a real coturn: the media of a call must
  * cross the relay, and a call must outlive its WebSocket.
  *
- * The video chat asks for `iceTransportPolicy: 'relay'` itself (decision 46), and the tests assert
+ * The video chat asks for `iceTransportPolicy: 'relay'` itself, and the tests assert
  * it: a call that went host to host would fail here.
  *
  * The page connects straight to the API (`ws://localhost:4000/v1/videochat/ws`, the build's

@@ -1,4 +1,4 @@
-/** Pure rules of the private archive and the Destacados of Flashes (architecture 6.2.1.20). */
+/** Pure rules of the private archive and the Destacados of Flashes. */
 
 /** At most this many Destacados per person, Flashes in one, and distinct Flashes across all of them. */
 export const HIGHLIGHTS_MAX = 10;
@@ -18,8 +18,8 @@ export const ARCHIVE_USAGE_CACHE_MS = 60_000;
 /**
  * The first version of Swipe's terms that tells people about the archive. Nothing is archived (and
  * nothing is put in a Destacado) for a person who has not accepted a version from this one on; unset
- * means nothing is archived at all. The website's release sets it with the new terms version
- * (6.2.1.20 item 5). A constant, not a switch.
+ * means nothing is archived at all. The website's release sets it with the new terms version.
+ * A constant, not a switch.
  */
 export const ARCHIVE_TERMS_FROM_DEFAULT: string | null = null;
 
@@ -119,7 +119,7 @@ export type HighlightRefusal = 'ONCE' | 'VIDEO' | 'NOT_KEPT';
 /**
  * Whether a Flash of the author may be put in a Destacado (409 otherwise): `ONCE` ones cannot (the
  * author promised once), neither can video ones (not built: `video` is false for every Flash until the
- * videos of 6.2.2 add the column), and the Flash must be live in time or ended with its file kept
+ * videos add the column), and the Flash must be live in time or ended with its file kept
  * (archived or already in a Destacado): a hidden, held, removed or deleted one is out.
  */
 export function highlightRefusal(

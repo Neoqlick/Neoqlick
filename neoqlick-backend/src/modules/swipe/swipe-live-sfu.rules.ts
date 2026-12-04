@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
 
 /**
- * Pure rules of Swipe Live on the SFU (LiveKit, architecture 6.2.1.17). Only rows with `sfuRoom`
+ * Pure rules of Swipe Live on the SFU (LiveKit). Only rows with `sfuRoom`
  * come here; rows without it keep the mesh rules of `swipe-live.rules.ts`.
  *
  * CASE TABLE (written before the code; every row has a unit test in swipe-live-sfu.rules.spec.ts
@@ -32,7 +32,7 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | W16| host identity left, HOST_AWAY                        | no-op                                            |
  * | W17| viewer identity left                                | attendance not connected                         |
  * | W18| unknown identity left                               | no-op                                            |
- * | W19| host track published, STARTING or HOST_AWAY         | ON_AIR (recording starts here from RT9)          |
+ * | W19| host track published, STARTING or HOST_AWAY         | ON_AIR (recording starts here)                   |
  * | W20| host track published, ON_AIR                        | no-op                                            |
  * | W21| a non-host identity published                       | no-op                                            |
  * | W22| room_finished while the row is LIVE                 | HOST_AWAY, everyone disconnected                 |

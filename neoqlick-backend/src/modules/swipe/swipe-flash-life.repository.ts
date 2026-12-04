@@ -46,7 +46,7 @@ export type FlashStep =
   /** The row itself, 30 days after the end. */
   | { kind: 'ROW' }
   /**
-   * The author takes an ended Flash out of their archive and every Destacado (6.2.1.20): through
+   * The author takes an ended Flash out of their archive and every Destacado: through
    * the same locks and the same file rules as deleting a Flash, so a case that needs the file keeps it.
    */
   | { kind: 'UNARCHIVE'; authorId: string };
@@ -383,7 +383,7 @@ export class SwipeFlashLifeRepository {
 
   /**
    * `LIVE` or `HIDDEN` Flashes whose time has passed, the oldest first. A `HIDDEN` one that had
-   * already ended when it was hidden (an archived Flash hidden by a report, 6.2.1.20: `endedAt` set)
+   * already ended when it was hidden (an archived Flash hidden by a report: `endedAt` set)
    * stays as it is until the team decides.
    */
   async dueEnds(now: Date, take: number, exclude: string[]): Promise<string[]> {
@@ -411,7 +411,7 @@ export class SwipeFlashLifeRepository {
           OR: [{ fileKeepUntil: null }, { fileKeepUntil: { lte: now } }],
           id: { notIn: exclude },
           // EXPIRED stays in whatever its cases: the plan holds it. REMOVED with a case can do nothing.
-          // An EXPIRED one its author keeps (archive or Destacado, 6.2.1.20) is not due.
+          // An EXPIRED one its author keeps (archive or Destacado) is not due.
           AND: [
             {
               OR: [
@@ -711,7 +711,7 @@ export class SwipeFlashLifeRepository {
           const before = flash.status;
           flash = await this.write(tx, id, change);
           changed = true;
-          // The archive (6.2.1.20): a Flash that ends by its time is saved in this very transaction,
+          // The archive: a Flash that ends by its time is saved in this very transaction,
           // under the Flash's lock, so the file is never between "ended" and "kept" for the job to
           // delete. The author's switch and terms are read now, from the locked profile.
           if (
@@ -764,7 +764,7 @@ export class SwipeFlashLifeRepository {
 
   /**
    * Takes the author's own Flashes out of their archive and every Destacado, all in one transaction
-   * (6.2.1.20, bulk deletion): each through the very settle of a single delete, in id order, so two
+   * Each goes through the very settle of a single delete, in id order, so two
    * bulk calls never wait on each other. Ids that are not the author's, or not in the archive, are
    * skipped without a word. A Destacado emptied by it goes, with its cover. Returns how many
    * Flashes were taken out and what is left to remove from disk after the commit.

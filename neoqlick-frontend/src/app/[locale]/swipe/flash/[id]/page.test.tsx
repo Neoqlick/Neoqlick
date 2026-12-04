@@ -97,7 +97,7 @@ describe('the Flash page', () => {
     ]);
     expect(props.people[0].flashes[1]).toMatchObject({ once: true, ageHours: 2 });
     expect(props.blur).toBe(true);
-    // 6.2.1.18 rule 25: the closed view is one more call only for an id outside the tray.
+    // The closed view is one more call only for an id outside the tray.
     expect(getClosedFlash).not.toHaveBeenCalled();
   });
 

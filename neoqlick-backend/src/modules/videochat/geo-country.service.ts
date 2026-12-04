@@ -43,8 +43,8 @@ const MAPPED = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i;
 const ISO_ALPHA2 = /^[A-Z]{2}$/;
 
 /**
- * The country a connection comes from, looked up in a local database (DB-IP "IP to Country Lite",
- * architecture 6.1). A pure lookup: nothing is stored or logged, and the address never leaves the
+ * The country a connection comes from, looked up in a local database (DB-IP "IP to Country Lite").
+ * A pure lookup: nothing is stored or logged, and the address never leaves the
  * server. Without a database every answer is null.
  */
 @Injectable()

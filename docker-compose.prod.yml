@@ -117,7 +117,7 @@ services:
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env (deploy/README.md, "LiveKit keys")}
       # Viewers across every Live the SFU may carry; beyond it a ticket answers 503 LIVE_CAPACITY. A size, not a switch.
       LIVE_MAX_VIEWERS_TOTAL: ${LIVE_MAX_VIEWERS_TOTAL:-150}
-      # Satellite view (architecture 6.3): the ArcGIS Location Platform key (basemaps only) that only the API
+      # Satellite view: the ArcGIS Location Platform key (basemaps only) that only the API
       # holds, the tiles it may fetch from Esri in a UTC day and month, and the secret of the map tokens
       # (openssl rand -hex 32). Empty: no satellite (the website draws no toggle). Caps empty: 40000 and 1200000.
       ESRI_API_KEY: ${ESRI_API_KEY:-}
@@ -246,7 +246,7 @@ services:
         max-size: "25m"
         max-file: "14"
 
-  # Swipe Live's SFU (architecture 6.2.1.17): one container of its own, so an API deploy never cuts a
+  # Swipe Live's SFU: one container of its own, so an API deploy never cuts a
   # Live's media. Configuration: deploy/livekit/livekit.yaml.template, rendered by deploy.sh into
   # LIVEKIT_CONFIG (Compose refuses to run without it: use deploy.sh, or
   # `LIVEKIT_CONFIG="$(sh deploy/livekit/render.sh)" docker compose -f docker-compose.prod.yml ...`).

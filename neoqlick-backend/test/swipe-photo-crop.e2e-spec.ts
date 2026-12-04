@@ -21,7 +21,7 @@ import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 /**
- * The profile photo is cropped to exactly 3:4 at upload (decision 52): `crop` is optional, the
+ * The profile photo is cropped to exactly 3:4 at upload: `crop` is optional, the
  * default is the centred 3:4, and the refused-image rule looks at the whole image and at the crop.
  */
 const tag = randomUUID().slice(0, 8);

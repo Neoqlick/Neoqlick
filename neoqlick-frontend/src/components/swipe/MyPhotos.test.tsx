@@ -274,7 +274,7 @@ describe('MyPhotos: a grid of three, a dialog per photo', () => {
     expect(container.querySelector('[data-upload]')?.getAttribute('data-upload')).toBe(
       'Swipe.me.photos.pickAlbum',
     );
-    // No tick at an upload: the declaration is in the terms (6.2.3).
+    // No tick at an upload: the declaration is in the terms.
     expect(container.querySelector('[data-upload]')?.hasAttribute('data-tick')).toBe(false);
     await act(async () => button('profileView.close').click());
     expect(document.activeElement).toBe(tiles()[0]);

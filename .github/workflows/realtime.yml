@@ -1,6 +1,6 @@
 name: Realtime
 
-# Real WebRTC through a real coturn, in a real browser (architecture 14, "real-browser job"). The
+# Real WebRTC through a real coturn, in a real browser. The
 # Playwright job of frontend.yml uses fake media and no TURN; this one starts coturn with the
 # SAME deploy/coturn/turnserver.conf as production, the API and the website, and drives two or more
 # Chromium instances with a fake camera: a 1:1 video chat relayed by coturn, a Swipe Live with its

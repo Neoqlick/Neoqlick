@@ -40,7 +40,7 @@ export type OpenFlashResult =
 /**
  * Opens one Flash (`POST /swipe/flashes/:id/view`, which lists the viewer for the author). The
  * viewer calls it only for the Flash that is on screen, after the person pressed Open: never for
- * the next one, so nobody is listed for a Flash they did not reach (6.2.1.18 rule 13).
+ * the next one, so nobody is listed for a Flash they did not reach.
  */
 export async function openFlashAction(locale: AppLocale, id: string): Promise<OpenFlashResult> {
   const safeLocale = localeOrDefault(locale);
@@ -153,7 +153,7 @@ export type ViewersResult =
 
 /**
  * One page of who opened one of my own live Flashes (`GET /swipe/flashes/:id/viewers`, 20 a page),
- * for the activity sheet (6.2.1.18 rule 23). The sheet refreshes with page 1 only and loads older
+ * for the activity sheet. The sheet refreshes with page 1 only and loads older
  * people one page at a time ("See more"). It only reads the author's own list: it never makes anyone
  * "seen" and never calls the view of a Flash. The API answers 404 for a Flash that is not mine or
  * not live.

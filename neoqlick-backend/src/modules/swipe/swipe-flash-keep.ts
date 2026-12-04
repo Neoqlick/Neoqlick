@@ -1,5 +1,5 @@
 /**
- * What keeps the file of an ended Flash (architecture 6.2.1.20): it is in its author's private
+ * What keeps the file of an ended Flash: it is in its author's private
  * archive (`archivedAt`) or an item of a Destacado points to it. Read under the Flash's lock by every
  * path that could delete the file, so the archive, the expiry job and the moderation paths agree.
  */

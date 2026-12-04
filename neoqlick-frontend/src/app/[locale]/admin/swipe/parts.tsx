@@ -35,7 +35,7 @@ export function PhotoMarks({
 }
 
 /**
- * "In a Destacado" with the names, and for each one Hide Destacado or Unhide (6.2.1.20 item 10).
+ * "In a Destacado" with the names, and for each one Hide Destacado or Unhide.
  * Hiding is for a problem with the Destacado's name or cover: its author is told by the API.
  */
 export function HighlightMarks({

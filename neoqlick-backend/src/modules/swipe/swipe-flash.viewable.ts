@@ -181,7 +181,7 @@ export function listedViewerWhere(authorId: string, now: Date): Prisma.SwipeFlas
 }
 
 /**
- * The ended Flashes of a Destacado that the viewer may see now (architecture 6.2.1.20 item 9): the
+ * The ended Flashes of a Destacado that the viewer may see now: the
  * Flash is `EXPIRED` and still has its file (a hidden, held or removed one has left), the audience of
  * the Flash itself still applies (`DECK` by the viewer's filters, `MATCHES` by a match, the reported
  * pair), the owner is in good standing with no block either way, and the viewer has not reported it.

@@ -149,7 +149,7 @@ export const profilePatchSchema = z
     sameCountry: z.boolean().optional(),
     emailAlerts: z.boolean().optional(),
     blurPhotos: z.boolean().optional(),
-    /** Save my ended Flashes to a private archive (6.2.1.20): new Flashes only, the old stay. */
+    /** Save my ended Flashes to a private archive: new Flashes only, the old stay. */
     keepArchive: z.boolean().optional(),
   })
   .superRefine((value, ctx) => {
@@ -219,7 +219,7 @@ export const cropFieldSchema = z
 
 /** A profile photo's fields: the common ones and the optional 3:4 `crop`. */
 export const photoUploadFieldsSchema = uploadFieldsSchema.extend({
-  /** Decision 54 (6.2.3): no longer required; an old website still sends it, and it is ignored. */
+  /** No longer required; an old website still sends it, and it is ignored. */
   consent: z.string().optional(),
   crop: cropFieldSchema.optional(),
   /** The id of one's own photo that still carries the old mark and is replaced by this one. */
@@ -293,7 +293,7 @@ export const blockPersonSchema = z
     photoId: z.uuid().optional(),
     matchId: z.uuid().optional(),
     flashId: z.uuid().optional(),
-    /** A Destacado the caller may see now (6.2.1.20): blocks its author. */
+    /** A Destacado the caller may see now: blocks its author. */
     highlightId: z.uuid().optional(),
     viewerRef: z
       .string()

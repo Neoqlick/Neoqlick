@@ -25,7 +25,7 @@ const flashIds = (body: Tray) => body.people.flatMap((person) => person.flashes.
 const ago = (hours: number) => new Date(Date.now() - hours * HOUR);
 
 /**
- * `people` and `mine` of `GET /swipe/flashes` (6.2.1.18), end to end against the real database:
+ * `people` and `mine` of `GET /swipe/flashes`, end to end against the real database:
  * the grouping per author, the order, the caps, the photo, what is never counted, `ONCE` against
  * `WINDOW`, the caller's own circle; the flat `items` is gone.
  */

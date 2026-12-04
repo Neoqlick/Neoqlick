@@ -116,7 +116,7 @@ export type SwipeNotice = {
 
 // ---- Member: Flash ---------------------------------------------------------------------------------
 
-/** Publishes a Flash (no ticks: the declaration is the terms', 6.2.3). */
+/** Publishes a Flash (no ticks: the declaration is the terms'). */
 export function publishFlash(
   file: File,
   input: { viewMode: FlashMode; audience: FlashAudience },

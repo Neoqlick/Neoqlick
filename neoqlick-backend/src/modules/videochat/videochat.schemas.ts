@@ -147,7 +147,7 @@ export type VideochatSettingsView = Omit<VideochatSettings, 'nickname' | 'gender
 
 /**
  * What a partner sees of someone in a call: their profile and the country they connect from
- * (from their address, in memory only, null when unknown; architecture 6.1).
+ * (from their address, in memory only, null when unknown).
  */
 export type PartnerProfile = PublicProfile & { connectedCountry: string | null };
 

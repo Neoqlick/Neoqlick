@@ -73,7 +73,7 @@ function problemError(problem: HighlightProblem): HttpException {
   return new HttpException({ message, code }, status);
 }
 
-/** The author's archive and Destacados of Flashes, as the routes of 6.2.1.20 need them. */
+/** The author's archive and Destacados of Flashes, as its routes need them. */
 @Injectable()
 export class SwipeHighlightService {
   private readonly logger = new Logger(SwipeHighlightService.name);
@@ -117,7 +117,7 @@ export class SwipeHighlightService {
   }
 
   /**
-   * `POST /admin/swipe/highlights/:id/hide` (6.2.1.20 item 10): a problem with the name or the cover.
+   * `POST /admin/swipe/highlights/:id/hide`: a problem with the name or the cover.
    * Nobody but the author reads the Destacado afterwards; the author gets a notice with the reason
    * (the same statement of reasons as a hidden Flash).
    */
@@ -215,7 +215,7 @@ export class SwipeHighlightService {
 
   async archivePage(userId: string, page: number) {
     const { items, total } = await this.highlights.archivePage(userId, page);
-    // Saving is paused when the capacity is spent: the screen says so (6.2.1.20 item 4).
+    // Saving is paused when the capacity is spent: the screen says so.
     const pause = await this.archive.pause();
     return {
       paused: pause.paused,

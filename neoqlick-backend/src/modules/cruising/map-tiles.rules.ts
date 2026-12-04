@@ -1,6 +1,6 @@
 import type { Bbox } from './cruising.rules.js';
 
-/** The zoom levels the satellite route serves (architecture 6.3). */
+/** The zoom levels the satellite route serves. */
 export const SAT_MIN_ZOOM = 1;
 export const SAT_MAX_ZOOM = 18;
 

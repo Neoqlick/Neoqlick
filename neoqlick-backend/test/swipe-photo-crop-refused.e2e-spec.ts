@@ -11,7 +11,7 @@ import {
 import { bootHidden, type Hidden } from './hidden-harness.js';
 
 /**
- * A photo's one fingerprint is the whole uploaded image's, taken before the crop (decision 52): the
+ * A photo's one fingerprint is the whole uploaded image's, taken before the crop: the
  * one rule of the refused image, the blocks and the copies see the image, whatever its framing.
  */
 

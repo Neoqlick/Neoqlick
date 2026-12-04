@@ -28,7 +28,7 @@ const picture = () =>
     .webp()
     .toBuffer();
 
-/** The archive and the Destacados of Flashes (architecture 6.2.1.20), against a real database. */
+/** The archive and the Destacados of Flashes, against a real database. */
 describe('The archive and the Destacados (e2e)', () => {
   let h: FlashHarness;
   let life: SwipeFlashLifeService;

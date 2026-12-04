@@ -202,7 +202,7 @@ export type AdminSwipeOverview = {
 
 export type AdminArchiveUsage = { usedBytes: number; maxBytes: number; paused: boolean };
 
-/** A Destacado a reported or held Flash is in (6.2.1.20 item 10). */
+/** A Destacado a reported or held Flash is in. */
 export type AdminHighlightRef = { id: string; title: string; hiddenByTeam: boolean };
 
 export type AdminPhoto = {

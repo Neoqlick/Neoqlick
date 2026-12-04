@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# ---- Country database (architecture 6.1) ---------------------------------------------------
+# ---- Country database ---------------------------------------------------
 # DB-IP "IP to Country Lite" (CC BY 4.0, attribution on the legal pages): free, no account or key.
 # The pinned month and its checksum change together in the monthly refresh; a mismatch or a file
 # that is gone fails the build.
