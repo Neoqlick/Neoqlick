@@ -220,39 +220,38 @@ describe('Satellite tiles (e2e)', () => {
       expect((await tile(CITY_TILE, box, '203.0.113.9')).status).toBe(200);
     });
 
-    it('serves one token 600 tiles and refuses the 601st with 404', async () => {
+    it('answers 429 with X-Satellite: paused past 600 tiles a minute from one network, whatever its addresses', async () => {
       const created = await boot({});
       fastUpstream(created);
       const t = await issue('203.0.113.5');
       for (let i = 0; i < 600; i++) {
-        // Spread over the network's addresses so the per-address minute quota is not what ends it.
-        const res = await tile('12/1/1', t, `203.0.113.${(i % 200) + 10}`);
+        const res = await tile('12/2/2', t, `203.0.113.${(i % 200) + 10}`);
         expect(res.status).toBe(200);
       }
-      const last = await tile('12/1/1', t, '203.0.113.250');
-      expect(last.status).toBe(404);
-      expect(upstreamCalls).toHaveLength(600);
-    }, 60_000);
-
-    it('answers 429 with X-Satellite: paused past 600 tiles a minute from one address', async () => {
-      const created = await boot({});
-      fastUpstream(created);
-      const t = await issue('203.0.113.5');
-      for (let i = 0; i < 600; i++) {
-        const res = await tile('12/2/2', t, '203.0.113.5');
-        expect(res.status).toBe(200);
-      }
-      const over = await tile('12/2/2', t, '203.0.113.5');
+      const over = await tile('12/2/2', t, '203.0.113.250');
       expect(over.status).toBe(429);
       expect(over.headers['x-satellite']).toBe('paused');
       expect(over.headers['content-type']).toContain('application/problem+json');
     }, 60_000);
 
-    it('gives 6 tokens an hour to an address, then 429', async () => {
+    it('gives 6 tokens an hour to a network, then 429', async () => {
       await boot({});
       for (let i = 0; i < 6; i++) expect((await token('203.0.113.60')).status).toBe(200);
       expect((await token('203.0.113.60')).status).toBe(429);
-      expect((await token('203.0.113.61')).status).toBe(200);
+      expect((await token('203.0.114.61')).status).toBe(200);
+    });
+
+    it('counts the quotas per network: addresses of one IPv6 /48 or IPv4 /24 share one', async () => {
+      await boot({});
+      for (let i = 0; i < 6; i++) {
+        expect((await token(`2001:db8:abcd:${i}::${i + 1}`)).status).toBe(200);
+      }
+      // A seventh address of the same /48 is over the token quota; another /48 is not.
+      expect((await token('2001:db8:abcd:ffff::9')).status).toBe(429);
+      expect((await token('2001:db8:abce::1')).status).toBe(200);
+      for (let i = 0; i < 6; i++) expect((await token(`203.0.113.${i + 100}`)).status).toBe(200);
+      expect((await token('203.0.113.250')).status).toBe(429);
+      expect((await token('203.0.114.5')).status).toBe(200);
     });
 
     it('rejects a bbox that is not a box', async () => {

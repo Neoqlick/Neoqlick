@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { COUNT_BY_NETWORK_KEY } from '../../common/decorators/count-by-network.decorator.js';
 import { DAY_THROTTLER } from '../../common/throttlers.js';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator.js';
 import { CruisingMapController } from './cruising-map.controller.js';
@@ -23,6 +24,9 @@ describe('the satellite routes', () => {
     expect(ttl(proto.tile, 'default')).toBe(60_000);
     expect(limit(proto.tile, DAY_THROTTLER)).toBe(1_500);
     expect(ttl(proto.tile, DAY_THROTTLER)).toBe(86_400_000);
+    // The quotas count the network, not the address.
+    expect(Reflect.getMetadata(COUNT_BY_NETWORK_KEY, proto.token)).toBe(true);
+    expect(Reflect.getMetadata(COUNT_BY_NETWORK_KEY, proto.tile)).toBe(true);
   });
 
   it('write nothing to disk: the tile code does not even import the file system', () => {
@@ -32,6 +36,7 @@ describe('the satellite routes', () => {
       'esri-usage.repository.ts',
       'map-token.service.ts',
       'map-tiles.rules.ts',
+      '../../common/network.ts',
       'satellite-limit.filter.ts',
     ]) {
       const source = readFileSync(join(import.meta.dirname, file), 'utf8');

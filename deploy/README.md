@@ -446,8 +446,7 @@ once, without printing it, and a value already there is kept:
 
 ```bash
 sudo -u nqadmin sh -c 'cd /srv/neoqlick && [ -z "$(tail -c1 .env)" ] || echo >> .env
-grep -q "^PLACE_TOKEN_SECRET=." .env || printf "PLACE_TOKEN_SECRET=%s
-" "$(openssl rand -hex 32)" >> .env
+grep -q "^PLACE_TOKEN_SECRET=." .env || printf "PLACE_TOKEN_SECRET=%s\n" "$(openssl rand -hex 32)" >> .env
 grep -c "^PLACE_TOKEN_SECRET=." .env'
 ```
 

@@ -17,6 +17,7 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
+import { CountByNetwork } from '../../common/decorators/count-by-network.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { DAY_THROTTLER } from '../../common/throttlers.js';
 import { mapTokenSchema, type MapTokenInput } from './cruising-map.schemas.js';
@@ -53,9 +54,12 @@ export class CruisingMapController {
    * address forwarded (`forwardClientIp`); the token is bound to that address's network.
    */
   @Post('token')
+  @CountByNetwork()
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
-  @Throttle({ default: { limit: MAP_TOKENS_PER_HOUR, ttl: 60 * 60_000 } })
+  @Throttle({
+    default: { limit: MAP_TOKENS_PER_HOUR, ttl: 60 * 60_000 },
+  })
   async token(
     @Body({ schema: mapTokenSchema }) body: MapTokenInput,
     @Req() req: Request,
@@ -68,6 +72,7 @@ export class CruisingMapController {
 
   /** One satellite tile (zoom 1 to 18). Without a good token, or without the key: 404. */
   @Get('satellite/:z/:x/:y')
+  @CountByNetwork()
   @UseFilters(SatelliteLimitFilter)
   @Throttle({
     default: { limit: SATELLITE_TILES_PER_MINUTE, ttl: 60_000 },
