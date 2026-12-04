@@ -245,6 +245,23 @@ describe('when satellite is paused', () => {
   });
 });
 
+describe('a refresh that says satellite is off', () => {
+  it('has a null token and expiry, and still pauses: it is not a failed refresh', async () => {
+    open();
+    buttons().satellite.click();
+    await vi.waitFor(() => expect(hasLayer('/satellite/')).toBe(true));
+    fetchMock.mockImplementation(async (input) =>
+      String(input).includes('map-token')
+        ? Response.json({ token: null, expiresAt: null, satellite: false })
+        : new Response(null, { status: 404 }),
+    );
+    await failATile();
+    await vi.waitFor(() => expect(buttons().map.getAttribute('aria-pressed')).toBe('true'));
+    expect(notice().textContent).toBe('Satellite is paused for today. Showing the map.');
+    expect(hasLayer('/satellite/')).toBe(false);
+  });
+});
+
 describe('the token', () => {
   it('is asked for again, through the same-origin route, before it runs out', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
