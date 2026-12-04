@@ -29,7 +29,7 @@ Neoqlick is its own product, split off in November 2026 from another product of 
 - Styling: CSS Modules + brand tokens. No Tailwind or UI kits.
 - Lint with oxlint, format with Prettier (`singleQuote`, `trailingComma: all`, `printWidth: 100`). Lint warnings fail CI like errors (`--deny-warnings`), and CI also runs on Windows: fix warnings, don't leave them.
 - **No payments.** No Stripe, no paid tiers, no payment origins in the CSP (decision 18).
-- **Adults only, minimal data.** The date of birth is checked and never stored; no photo leaves the server without an access check; positions are never stored (architecture 2 and 6).
+- **Adults only, minimal data.** The date of birth is checked and never stored; no photo leaves the server without an access check (architecture 2 and 6). Location data (GPS or IP-derived) is decided feature by feature with the owner: what is asked for, what is stored and for how long (owner, 2026-12-04); a feature's spec says it before its code.
 - **Document before implementing:** a feature's spec goes into `docs/architecture.md` (and its row into the Neoqlick roadmap in Notion) before its code.
 - Commits: Conventional Commits. Work on branches, open PRs to `main` (`gh pr create -R Neoqlick/Neoqlick`).
 - **No AI attribution** (decision 25): no `Co-Authored-By: Claude…` or `Claude-Session:` trailers, no "Generated with/by Claude Code" footers or session links in commits, pull requests or comments, and no `claude/…` branch names. Commit as the owner: `git config user.name EasyFeliu` and `git config user.email 216972881+EasyFeliu@users.noreply.github.com`. `.claude/settings.json` turns the footers off and the **Attribution** CI check blocks the merge otherwise.
