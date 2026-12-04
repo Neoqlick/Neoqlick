@@ -94,6 +94,24 @@ describe('FlashViewer', () => {
       expect(container.querySelector('fieldset')).toBeNull();
     });
 
+    it('drops the image on pagehide and leaves on Escape, as the viewer does', async () => {
+      await render(true);
+      const assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, assign, reload: vi.fn() });
+      try {
+        await act(async () => {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        });
+        expect(assign).toHaveBeenCalledWith('/en/deck');
+        await act(async () => {
+          window.dispatchEvent(new Event('pagehide'));
+        });
+        expect(container.querySelector('img')).toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('says so when the file cannot be loaded', async () => {
       await render(false);
       await act(async () => {

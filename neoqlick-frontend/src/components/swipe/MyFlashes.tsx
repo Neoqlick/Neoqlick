@@ -139,7 +139,7 @@ function FlashItem({
         </div>
       </dl>
       <p className={styles.state}>{t(`stateText.${status}`, { email: CONTACT_EMAIL })}</p>
-      {flash.live ? (
+      {flash.live && withViewers ? (
         // A plain link to the viewer (author mode there): it needs no script and is never prefetched.
         <p className={styles.viewOwn}>
           <a

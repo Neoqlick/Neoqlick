@@ -139,19 +139,24 @@ describe('My Flashes', () => {
       expect(item('c').querySelector('a[href*="/flash/"]')).toBeNull();
     });
 
-    it('offers it with the lists of people off too, and on the Swipe host path it is given', async () => {
-      await act(async () =>
-        root.render(
-          <MyFlashes
-            locale="en"
-            flashes={[live('a', [])]}
-            endsAt={null}
-            withViewers={false}
-            viewBaseHref="/en/flash"
-          />,
-        ),
-      );
+    it('offers it on the host path it is given, and not while the person cannot publish', async () => {
+      const render2 = (withViewers: boolean) =>
+        act(async () =>
+          root.render(
+            <MyFlashes
+              locale="en"
+              flashes={[live('a', [])]}
+              endsAt={null}
+              withViewers={withViewers}
+              viewBaseHref="/en/flash"
+            />,
+          ),
+        );
+      await render2(true);
       expect(item('a').querySelector('a[href="/en/flash/a"]')).not.toBeNull();
+      // Gated (suspended, old terms): the API would answer 409 or 403, so no link.
+      await render2(false);
+      expect(item('a').querySelector('a[href*="/flash/"]')).toBeNull();
     });
   });
 
