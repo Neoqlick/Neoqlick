@@ -45,6 +45,9 @@ describe('Flash member routes', () => {
     expect(reduceFlashUrl(`/V1/SWIPE/FLASHES/${id}/VIEWERS`)).toBe(
       '/v1/swipe/flashes/[redacted]/viewers',
     );
+    expect(reduceFlashUrl(`/v1/swipe/flashes/${id}/file`)).toBe(
+      '/v1/swipe/flashes/[redacted]/file',
+    );
     expect(reduceFlashUrl(`/v1/swipe/flashes/${id}/unknown-action`)).toBe(
       '/v1/swipe/flashes/[redacted]',
     );

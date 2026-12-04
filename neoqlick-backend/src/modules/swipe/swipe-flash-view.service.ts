@@ -141,6 +141,30 @@ export class SwipeFlashViewService {
   }
 
   /**
+   * `GET /swipe/flashes/:id/file`: the author looks at their own Flash. Not a view: no token, no
+   * `SwipeFlashView` row, no list entry, no `ackListed`, no count of the 60 opens an hour, nothing
+   * spent (an `ONCE` Flash stays unspent for others), and it works every time while the Flash is
+   * `LIVE` and in time. The entry gate applies (409, 403) as for every use of Flash; a username is
+   * not needed. Everything else (not theirs, ended, hidden, held, removed, no file, a garbage id, a
+   * `HEAD`) is the one empty 404. The file is read whole, and the Flash is checked again after the
+   * bytes were read, so an end in between sends nothing.
+   */
+  async ownFile(userId: string, id: string, method: string, now = new Date()): Promise<Buffer> {
+    await this.gate(userId, now);
+    if (method.toUpperCase() === 'HEAD' || !isUuid(id)) throw new NotFoundException();
+    const key = await this.views.ownLiveKey(userId, id, now);
+    if (!key) throw new NotFoundException();
+    const bytes = await this.storage.readAll(key);
+    if (!bytes) {
+      this.logger.warn('A Flash file could not be read');
+      throw new NotFoundException();
+    }
+    if ((await this.views.ownLiveKey(userId, id, new Date())) !== key)
+      throw new NotFoundException();
+    return bytes;
+  }
+
+  /**
    * `GET /swipe/flash-files/:token`: the bytes of the file, once. Everything that can be checked
    * cheaply is checked first and nothing is spent by a refusal; the bytes are read before the
    * transaction (it holds a connection for as long as it lasts, never for a disk) and returned
