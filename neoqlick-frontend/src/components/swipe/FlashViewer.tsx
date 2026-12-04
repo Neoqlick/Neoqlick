@@ -321,7 +321,7 @@ function Stage({
     const html = document.documentElement;
     const previousOverflow = html.style.overflow;
     html.style.overflow = 'hidden';
-    const inerted: HTMLElement[] = [];
+    const inerted: [HTMLElement, string | null][] = [];
     // The site header, the tab bar and the footer are still in the page: out of reach and out of
     // the reading order while the viewer is open.
     for (let node: HTMLElement | null = root; node && node !== document.body;) {
@@ -330,14 +330,19 @@ function Stage({
         if (sibling !== node && sibling instanceof HTMLElement && !sibling.inert) {
           if (['SCRIPT', 'STYLE', 'LINK'].includes(sibling.tagName)) continue;
           sibling.inert = true;
-          inerted.push(sibling);
+          inerted.push([sibling, sibling.getAttribute('aria-hidden')]);
+          sibling.setAttribute('aria-hidden', 'true');
         }
       }
       node = parent;
     }
     return () => {
       html.style.overflow = previousOverflow;
-      for (const element of inerted) element.inert = false;
+      for (const [element, hidden] of inerted) {
+        element.inert = false;
+        if (hidden === null) element.removeAttribute('aria-hidden');
+        else element.setAttribute('aria-hidden', hidden);
+      }
     };
   }, []);
 

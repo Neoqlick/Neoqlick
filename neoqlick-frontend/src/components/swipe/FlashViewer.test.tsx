@@ -216,6 +216,26 @@ describe('the viewer as a full-screen sequence', () => {
     header.remove();
   });
 
+  it('keeps the header, footer and tab bar behind inert and aria-hidden, and gives them back', async () => {
+    const behind = ['header', 'nav', 'footer'].map((tag) => {
+      const element = document.createElement(tag);
+      document.body.appendChild(element);
+      return element;
+    });
+    behind[1]!.setAttribute('aria-hidden', 'false');
+    await render([ANA]);
+    for (const element of behind) {
+      expect(element.inert, element.tagName).toBe(true);
+      expect(element.getAttribute('aria-hidden'), element.tagName).toBe('true');
+    }
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    for (const element of behind) expect(element.inert, element.tagName).toBe(false);
+    expect(behind[0]!.hasAttribute('aria-hidden')).toBe(false);
+    expect(behind[1]!.getAttribute('aria-hidden')).toBe('false');
+    for (const element of behind) element.remove();
+  });
+
   it('ignores Open in the first 500 ms, then asks for that one Flash only', async () => {
     await render([ANA, BEN]);
     const open = button('Swipe.flash.viewer.open')!;
@@ -368,7 +388,19 @@ describe('taps, hold and swipes', () => {
     expect(text()).toContain('"nickname":"ben"');
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:flash-1');
     await swipe(150, 300);
-    expect(text()).toContain('"nickname":"ana"');
+    // Ana was acknowledged in this session: no second card, her Flash is asked for again.
+    expect(phase()).not.toBe('card');
+    expect(text()).not.toContain('cardNotice');
+    expect(viewed()).toEqual(['a1', 'a1']);
+  });
+
+  it('a person never acknowledged still gets the card when swiped back to', async () => {
+    await render([ANA, BEN, CAT]);
+    await swipe(300, 150);
+    await swipe(300, 150);
+    await swipe(150, 300);
+    expect(phase()).toBe('card');
+    expect(text()).toContain('"nickname":"ben"');
   });
 
   it('keeps a 24 px edge dead zone on both sides', async () => {
