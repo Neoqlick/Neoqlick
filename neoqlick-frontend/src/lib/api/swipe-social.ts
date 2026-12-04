@@ -35,15 +35,24 @@ export type MyFlash = {
 /** A person in the list of one of my live Flashes: the name they opened it with, and their reaction. */
 export type FlashViewer = { ref: string; nickname: string; reaction: ReactionKind | null };
 
-/** A circle on the deck: someone's live Flash the viewer may open. Never the file. */
-export type FlashCircle = {
-  id: string;
+/** One Flash of a person in the tray. `ageHours` is whole hours since publishing; never a time. */
+export type TrayFlash = { id: string; once: boolean; seen: boolean; ageHours: number };
+
+/** A person in the tray: no author id, the Flashes oldest first. `photoId` is the first live photo. */
+export type TrayPerson = {
   nickname: string | null;
   verified: boolean;
   fromMatch: boolean;
-  once: boolean;
-  seen: boolean;
+  photoId: string | null;
+  unseen: number;
+  ageHours: number;
+  flashes: TrayFlash[];
 };
+
+/** The viewer's own circle: their photo, their name and how many of their Flashes are live. */
+export type TrayMine = { photoId: string | null; nickname: string | null; live: number };
+
+export type FlashTrayData = { people: TrayPerson[]; mine: TrayMine };
 
 /** What the closed viewer shows before pressing Open (writes nothing). */
 export type ClosedFlash = {
@@ -128,14 +137,13 @@ export async function listMyFlashes(): Promise<MyFlash[]> {
   ).items;
 }
 
-/** Circles for the deck (at most 30, matches first). 404 while Flash is closed to the person. */
-export async function listFlashCircles(): Promise<FlashCircle[]> {
-  return (
-    await apiFetch<{ items: FlashCircle[] }>('/swipe/flashes', {
-      auth: 'required',
-      forwardClientIp: true,
-    })
-  ).items;
+/** The tray for the deck (`people` and `mine` of `GET /swipe/flashes`). 404 while Flash is closed. */
+export async function getFlashTray(): Promise<FlashTrayData> {
+  const { people, mine } = await apiFetch<FlashTrayData>('/swipe/flashes', {
+    auth: 'required',
+    forwardClientIp: true,
+  });
+  return { people, mine };
 }
 
 /** Closed viewer details (`GET /swipe/flashes/:id`). Writes nothing and makes no view entry. */

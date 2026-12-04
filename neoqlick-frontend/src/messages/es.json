@@ -2124,8 +2124,11 @@
         "loadError": "No hemos podido cargar la lista. Recarga la página en un momento.",
         "cancel": "Cancelar"
       },
-      "circles": {
+      "tray": {
         "label": "Flashes",
+        "yours": "Tu Flash",
+        "live": "Activo",
+        "add": "Añadir un Flash",
         "member": "Persona",
         "new": "Nuevo",
         "seen": "Visto",
