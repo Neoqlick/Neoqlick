@@ -111,8 +111,10 @@
 
 .large {
   display: block;
-  /* Its own proportion (auto width under both caps): no bars at the sides. */
+  /* Its own proportion (auto width and height under both caps; the width/height attributes only
+     reserve the shape while it loads): no bars at the sides or at the top and bottom. */
   width: auto;
+  height: auto;
   max-width: 100%;
   margin-inline: auto;
   max-height: min(50dvh, 28rem);
