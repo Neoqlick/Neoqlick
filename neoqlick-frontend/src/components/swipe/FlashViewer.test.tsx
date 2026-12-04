@@ -120,6 +120,153 @@ describe('FlashViewer', () => {
     },
   );
 
+  describe('the frame is sized to the room under the headers', () => {
+    const observers: { callback: () => void; observed: Element[]; disconnect: () => void }[] = [];
+    let innerHeight = 800;
+    let navTop: number | null = null;
+    let header: HTMLElement;
+    let nav: HTMLElement | null = null;
+    const removed: string[] = [];
+
+    const rect = (top: number) =>
+      ({ top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top }) as DOMRect;
+    const frame = () => container.querySelector('img')!.parentElement!;
+    const fit = () => frame().style.getPropertyValue('--flash-photo-max');
+
+    async function show() {
+      openFlashMock.mockResolvedValueOnce({
+        status: 'showing',
+        opened: {
+          token: 'c'.repeat(43),
+          expiresIn: 60,
+          width: 900,
+          height: 1600,
+          once: true,
+          myReaction: null,
+        },
+      });
+      await act(async () => {
+        root.render(
+          <FlashViewer
+            locale="en"
+            flash={{
+              id: '11111111-1111-4111-8111-111111111111',
+              nickname: 'alex_90',
+              verified: false,
+              once: true,
+              seen: false,
+              fromMatch: false,
+              mine: false,
+            }}
+            matchId={null}
+            backHref="/en/deck"
+          />,
+        );
+      });
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+      });
+    }
+
+    beforeEach(() => {
+      innerHeight = 800;
+      navTop = null;
+      observers.length = 0;
+      removed.length = 0;
+      vi.stubGlobal('innerHeight', innerHeight);
+      Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => innerHeight });
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const stage = container.querySelector('img')?.parentElement?.parentElement;
+        if (this === stage) return rect(100);
+        if (this === nav) return rect(navTop ?? 0);
+        return rect(0);
+      });
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          entry = { callback: () => {}, observed: [] as Element[], disconnect: () => {} };
+          constructor(callback: () => void) {
+            this.entry.callback = callback;
+            this.entry.disconnect = () => removed.push('observer');
+            observers.push(this.entry);
+          }
+          observe(element: Element) {
+            this.entry.observed.push(element);
+          }
+          disconnect() {
+            this.entry.disconnect();
+          }
+        },
+      );
+      const originalRemove = window.removeEventListener.bind(window);
+      vi.spyOn(window, 'removeEventListener').mockImplementation(((
+        type: string,
+        listener: EventListenerOrEventListenerObject,
+        options?: boolean | EventListenerOptions,
+      ) => {
+        removed.push(type);
+        originalRemove(type, listener, options);
+      }) as typeof window.removeEventListener);
+      header = document.createElement('header');
+      document.body.append(header);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+      header.remove();
+      nav?.remove();
+      nav = null;
+    });
+
+    it('sets the height left under the headers, and again on a resize', async () => {
+      await show();
+      // 800 - 100 (where the photo starts) - 12 (the gap under it)
+      expect(fit()).toBe('688px');
+      innerHeight = 600;
+      await act(async () => {
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(fit()).toBe('488px');
+    });
+
+    it('stops above a bar fixed to the bottom of the screen', async () => {
+      nav = document.createElement('nav');
+      nav.style.position = 'fixed';
+      document.body.append(nav);
+      navTop = 736;
+      await show();
+      expect(fit()).toBe('624px');
+    });
+
+    it('never squeezes the frame under 160 px', async () => {
+      innerHeight = 200;
+      await show();
+      expect(fit()).toBe('160px');
+    });
+
+    it('measures again when a header changes height with no window resize, and lets go on unmount', async () => {
+      await show();
+      expect(observers).toHaveLength(1);
+      expect(observers[0]!.observed).toContain(header);
+      innerHeight = 500;
+      await act(async () => observers[0]!.callback());
+      expect(fit()).toBe('388px');
+      await act(async () => root.unmount());
+      expect(removed).toContain('resize');
+      expect(removed).toContain('observer');
+      root = createRoot(container);
+    });
+
+    it('works where ResizeObserver does not exist', async () => {
+      vi.stubGlobal('ResizeObserver', undefined);
+      await show();
+      expect(fit()).toBe('688px');
+    });
+  });
+
   it('opens the image via POST action and drops it on pagehide', async () => {
     openFlashMock.mockResolvedValueOnce({
       status: 'showing',

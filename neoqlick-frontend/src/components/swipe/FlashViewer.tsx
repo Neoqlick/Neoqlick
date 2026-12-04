@@ -46,6 +46,8 @@ const REPORT_REASONS = [
 
 /** Space kept under the photo, and the least height the frame is squeezed to, in pixels. */
 const FRAME_BOTTOM_GAP = 12;
+// On the smallest landscape phones the headers leave less than this, so the frame can end a
+// little below the screen: an accepted trade (a photo under 160 px would be of no use).
 const FRAME_MIN_HEIGHT = 160;
 
 type FlashViewerProps = {
@@ -128,9 +130,18 @@ export function FlashViewer({
     measure();
     window.addEventListener('resize', measure);
     window.visualViewport?.addEventListener('resize', measure);
+    // A header that changes height with no resize of the window (a font that loads) measures again.
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(measure);
+      for (const header of document.querySelectorAll('header')) observer.observe(header);
+      const own = frameRef.current?.closest('section')?.firstElementChild;
+      if (own) observer.observe(own);
+    }
     return () => {
       window.removeEventListener('resize', measure);
       window.visualViewport?.removeEventListener('resize', measure);
+      observer?.disconnect();
     };
   }, [shownToken, imageError]);
 
