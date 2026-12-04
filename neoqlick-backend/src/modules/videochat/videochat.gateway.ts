@@ -13,6 +13,7 @@ import type { Subscription } from 'rxjs';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { clientIp, ownUpgrade, rejectUpgrade, WS_PATHS } from '../../common/websocket/websocket.js';
+import { GeoCountryService } from './geo-country.service.js';
 import { hasFilters, Matchmaker, WindowLimiter, type Participant } from './matchmaker.js';
 import {
   clientMessageSchema,
@@ -22,6 +23,7 @@ import {
   type GroupContact,
   type GroupInviteEndReason,
   type GroupMember,
+  type PartnerProfile,
   type PublicProfile,
   type ReportReason,
   type ServerMessage,
@@ -176,6 +178,8 @@ interface Connection {
   ring?: string;
   /** What partners see of this person. */
   profile?: PublicProfile;
+  /** The country this socket connects from (looked up once, in memory only, never stored). */
+  connectedCountry: string | null;
   call?: CallLog;
   /** The call that ended last, for a report or block right after it. */
   last?: { userId: string; call: CallLog; endedAt: number; nickname?: string | null };
@@ -260,6 +264,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     private readonly push: VideochatPushService,
     private readonly statistics: VideochatStatsService,
     private readonly adult: AdultEvents,
+    private readonly geo: GeoCountryService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -374,6 +379,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       id: randomUUID(),
       socket,
       ip,
+      connectedCountry: this.geo.country(ip),
       alive: true,
       groupInvites: new Set(),
       writing: new Set(),
@@ -870,18 +876,17 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       this.remember(initiator.participant.userId, other.participant.userId);
       this.remember(other.participant.userId, initiator.participant.userId);
     }
-    const anonymous = ANONYMOUS;
     this.send(initiator, {
       type: 'matched',
       initiator: true,
-      partner: other.profile ?? anonymous,
+      partner: this.partnerProfile(other),
       ref: this.openRef(initiator, other, call),
       resume: this.issueToken(initiator),
     });
     this.send(other, {
       type: 'matched',
       initiator: false,
-      partner: initiator.profile ?? anonymous,
+      partner: this.partnerProfile(initiator),
       ref: this.openRef(other, initiator, call),
       resume: this.issueToken(other),
     });
@@ -1399,8 +1404,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.rings.set(callId, { id: callId, from: connection, to: other, timer, toWasWaiting });
     connection.ring = callId;
     other.ring = callId;
-    this.send(connection, { type: 'calling', callId, partner: other.profile ?? ANONYMOUS });
-    this.send(other, { type: 'incoming', callId, partner: connection.profile ?? ANONYMOUS });
+    this.send(connection, { type: 'calling', callId, partner: this.partnerProfile(other) });
+    this.send(other, { type: 'incoming', callId, partner: this.partnerProfile(connection) });
   }
 
   /** The contact accepts (the call starts; the caller makes the offer) or declines. */
@@ -1459,7 +1464,12 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
   // --- Group calls ---------------------------------------------------------------------------
 
   private memberOf(connection: Connection): GroupMember {
-    return { memberId: connection.id, profile: connection.profile ?? ANONYMOUS };
+    return { memberId: connection.id, profile: this.partnerProfile(connection) };
+  }
+
+  /** What a partner sees of this person: the profile and the country they connect from. */
+  private partnerProfile(connection: Connection): PartnerProfile {
+    return { ...(connection.profile ?? ANONYMOUS), connectedCountry: connection.connectedCountry };
   }
 
   /** Leaves 1:1 calls, rings and the queue (to start or join a group). */
@@ -1556,7 +1566,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.send(other, {
       type: 'group-invited',
       groupId,
-      from: connection.profile ?? ANONYMOUS,
+      from: this.partnerProfile(connection),
       size: group.members.size,
     });
   }

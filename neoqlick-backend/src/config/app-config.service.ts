@@ -182,6 +182,11 @@ export class AppConfigService {
     return this.get('SWIPE_UPLOADS_DIR');
   }
 
+  /** The country database of the video chat (architecture 6.1). */
+  get geoipDbPath(): string {
+    return this.get('GEOIP_DB_PATH');
+  }
+
   /** Cruising's photos and videos. */
   get cruisingUploadsDir(): string {
     return this.get('CRUISING_UPLOADS_DIR');

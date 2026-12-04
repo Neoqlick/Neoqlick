@@ -1,5 +1,18 @@
 # syntax=docker/dockerfile:1
 
+# ---- Country database (architecture 6.1) ---------------------------------------------------
+# DB-IP "IP to Country Lite" (CC BY 4.0, attribution on the legal pages): free, no account or key.
+# The pinned month and its checksum change together in the monthly refresh; a mismatch or a file
+# that is gone fails the build.
+FROM node:24-alpine AS geoip
+ARG GEOIP_MONTH=2026-12
+ARG GEOIP_SHA256=377db6bea7629904eace4bfc84291d1bf9008bc05c71a1b24af2ffa37b10c521
+RUN mkdir /geoip \
+  && wget -q -O /geoip/db.gz "https://download.db-ip.com/free/dbip-country-lite-${GEOIP_MONTH}.mmdb.gz" \
+  && echo "${GEOIP_SHA256}  /geoip/db.gz" | sha256sum -c - \
+  && gunzip -c /geoip/db.gz > /geoip/dbip-country-lite.mmdb \
+  && rm /geoip/db.gz
+
 # ---- Dependencies --------------------------------------------------------------------------
 FROM node:24-alpine AS deps
 WORKDIR /app
@@ -14,6 +27,8 @@ FROM deps AS dev
 ENV NODE_ENV=development
 # ffmpeg/ffprobe for Cruising's videos and the font of the photos' watermark, as in production.
 RUN apk add --no-cache font-dejavu ffmpeg
+# Outside /app: the bind mount in development does not hide it.
+COPY --from=geoip /geoip/dbip-country-lite.mmdb /opt/geoip/dbip-country-lite.mmdb
 # Lets the start command detect a changed lockfile and reinstall into the node_modules volume.
 RUN cp package-lock.json node_modules/.installed-lock && chown -R node:node /app
 USER node
@@ -54,6 +69,8 @@ RUN mkdir uploads swipe-uploads cruising-uploads \
 # A font for the watermark Swipe and Cruising burn into their photos (sharp renders it from SVG
 # text), and ffmpeg/ffprobe for Cruising's videos.
 RUN apk add --no-cache font-dejavu ffmpeg
+# The video chat's country database (GEOIP_DB_PATH default).
+COPY --from=geoip /geoip/dbip-country-lite.mmdb /opt/geoip/dbip-country-lite.mmdb
 
 USER node
 EXPOSE 4000
