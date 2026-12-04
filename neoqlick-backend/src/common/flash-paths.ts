@@ -12,7 +12,7 @@ export function isFlashUrl(url: string | undefined): boolean {
 }
 
 /** What the member routes may add after an id, and still be said in a log. */
-const KNOWN_ACTIONS = new Set(['view', 'viewers', 'reaction', 'highlight']);
+const KNOWN_ACTIONS = new Set(['view', 'viewers', 'reaction', 'highlight', 'file']);
 
 /**
  * The path with every id and token replaced and the query string dropped: `/v1/swipe/flashes`,
