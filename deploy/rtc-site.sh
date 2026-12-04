@@ -216,11 +216,27 @@ prepare_webroot() {
   fi
 }
 
+# ensure_log_dir: the folder the site logs its errors to. A server set up before deploy/setup-server.sh
+# made it has none, so it is made here the same way (root with the workers' group, mode 750, as
+# deploy/nginx-lib.sh does); /var/log/nginx is root's, so no project user can plant anything there.
+# An existing folder is used as it is, unless it is a link or not a directory.
+ensure_log_dir() {
+  if [ -L "$LOG_DIR" ] || { [ -e "$LOG_DIR" ] && [ ! -d "$LOG_DIR" ]; }; then
+    fail "$LOG_DIR is a link or not a directory; not touching it"
+  fi
+  [ -d "$LOG_DIR" ] && return 0
+  worker="$(sed -n 's/^[[:space:]]*user[[:space:]][[:space:]]*\([A-Za-z0-9_.-]*\).*/\1/p' /etc/nginx/nginx.conf 2>/dev/null | head -n 1)"
+  [ -n "$worker" ] || worker=www-data
+  group="$(id -gn "$worker" 2>/dev/null)" || fail "can't tell the group of Nginx's workers ($worker)"
+  install -d -o root -g "$group" -m 0750 "$LOG_DIR"
+  log "made $LOG_DIR (root:$group 0750)"
+}
+
 # write_site: the form that fits what exists (the full site once there is a certificate).
 write_site() {
   site_is_ours || fail "$AVAILABLE exists and isn't written by this script; not touching it"
   enabled_is_ours || fail "$ENABLED exists and isn't a link to $AVAILABLE; not touching it"
-  [ -d "$LOG_DIR" ] && [ ! -L "$LOG_DIR" ] || fail "$LOG_DIR is missing (deploy/setup-server.sh makes it); the site logs its errors there"
+  ensure_log_dir
   prepare_webroot
   form=acme
   if [ -s "$LIVE/fullchain.pem" ] && [ -s "$LIVE/privkey.pem" ]; then
