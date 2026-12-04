@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AdultModule } from '../adult/adult.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { VideochatPhotoStorage } from '../swipe/swipe.storage.js';
+import { GeoCountryService } from './geo-country.service.js';
 import { VideochatAdminController } from './videochat-admin.controller.js';
 import { VideochatController, VideochatPublicController } from './videochat.controller.js';
 import { VideochatGateway } from './videochat.gateway.js';
@@ -20,6 +21,7 @@ import { VideochatSuspiciousService } from './videochat-suspicious.service.js';
     VideochatService,
     VideochatRepository,
     VideochatGateway,
+    GeoCountryService,
     VideochatPushService,
     VideochatStatsService,
     VideochatStatsRepository,

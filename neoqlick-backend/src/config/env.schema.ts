@@ -83,6 +83,8 @@ export const envSchema = z
     SWIPE_UPLOADS_DIR: z.string().min(1).default('./swipe-uploads'),
     /** Cruising's photos and videos: private, never served by name. */
     CRUISING_UPLOADS_DIR: z.string().min(1).default('./cruising-uploads'),
+    /** DB-IP country database (.mmdb) the video chat reads; missing: no country is shown. */
+    GEOIP_DB_PATH: z.string().min(1).default('/opt/geoip/dbip-country-lite.mmdb'),
     /** Version of Cruising's rules, terms and privacy policy; a new value asks every member to accept again. */
     CRUISING_TERMS_VERSION: z.string().min(1).max(40).default('2026-11-30.1'),
     /** Version of the account terms a sign-up accepts (Legal). */

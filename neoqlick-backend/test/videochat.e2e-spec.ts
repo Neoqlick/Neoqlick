@@ -365,6 +365,8 @@ describe('Video chat (e2e)', () => {
         language: 'es',
         interests: ['music', 'travel'],
         verified: false,
+        // The test connects from loopback: no country.
+        connectedCountry: null,
       },
     });
     expect(await ana.next('matched')).toEqual({
@@ -381,6 +383,7 @@ describe('Video chat (e2e)', () => {
         language: null,
         interests: [],
         verified: false,
+        connectedCountry: null,
       },
     });
 

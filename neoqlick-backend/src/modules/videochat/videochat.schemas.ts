@@ -145,6 +145,12 @@ export type VideochatSettingsView = Omit<VideochatSettings, 'nickname' | 'gender
   country: string | null;
 };
 
+/**
+ * What a partner sees of someone in a call: their profile and the country they connect from
+ * (from their address, in memory only, null when unknown; architecture 6.1).
+ */
+export type PartnerProfile = PublicProfile & { connectedCountry: string | null };
+
 /** What a partner sees of someone during a call. */
 export interface PublicProfile {
   nickname: string | null;
@@ -326,7 +332,7 @@ export type ServerMessage =
    */
   | { type: 'waiting'; others: number; filtered: boolean; widened: boolean }
   /** `ref`: this call's opaque reference for this connection (it names no account). */
-  | { type: 'matched'; initiator: boolean; partner: PublicProfile; ref: string; resume?: string }
+  | { type: 'matched'; initiator: boolean; partner: PartnerProfile; ref: string; resume?: string }
   | { type: 'signal'; data: SignalData }
   | { type: 'chat'; text: string }
   | { type: 'typing'; on: boolean }
@@ -340,8 +346,8 @@ export type ServerMessage =
   /** We liked each other: contacts now. */
   | { type: 'mutual'; nickname: string | null }
   /** Ringing a contact; `incoming` is what they get. */
-  | { type: 'calling'; callId: string; partner: PublicProfile }
-  | { type: 'incoming'; callId: string; partner: PublicProfile }
+  | { type: 'calling'; callId: string; partner: PartnerProfile }
+  | { type: 'incoming'; callId: string; partner: PartnerProfile }
   | { type: 'call-ended'; callId: string; reason: CallEndReason }
   /** People connected to the video chat now. */
   | { type: 'online'; count: number }
@@ -350,7 +356,7 @@ export type ServerMessage =
   | { type: 'group-joined'; member: GroupMember }
   | { type: 'group-left'; memberId: string }
   /** A contact invites me to their group of `size` people. */
-  | { type: 'group-invited'; groupId: string; from: PublicProfile; size: number }
+  | { type: 'group-invited'; groupId: string; from: PartnerProfile; size: number }
   | {
       type: 'group-invite-ended';
       groupId: string;
@@ -388,7 +394,7 @@ export type ServerMessage =
 /** Someone in a group, as the others see them (the id is per connection, not the account's). */
 export interface GroupMember {
   memberId: string;
-  profile: PublicProfile;
+  profile: PartnerProfile;
 }
 
 /** A contact and whether they can be invited to a group now. */
