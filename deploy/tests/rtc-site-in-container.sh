@@ -32,6 +32,9 @@ LOGS=/var/log/nginx/neoqlick
 
 mkdir -p "$LOGS" /etc/letsencrypt/renewal
 install -m 0755 /deploy/rtc-site.sh "$SELF"
+# certbot's own files, which every site it configured includes (stand-ins; nginx needs valid directives).
+openssl dhparam -dsaparam -out /etc/letsencrypt/ssl-dhparams.pem 2048 2>/dev/null
+printf 'ssl_session_cache shared:le_nginx_SSL:10m;\nssl_session_timeout 1440m;\nssl_session_tickets off;\nssl_protocols TLSv1.2 TLSv1.3;\nssl_prefer_server_ciphers off;\n' >/etc/letsencrypt/options-ssl-nginx.conf
 rm -f /etc/nginx/sites-enabled/default
 
 # Fake certbot: records the arguments; `certonly` makes a self-signed certificate (kept when it exists,
@@ -149,6 +152,14 @@ echo hi >"$WEBROOT/secret"
 [ "$(stat -c '%U %a' "$WEBROOT")" = "root 755" ] || die "webroot mode"
 ! grep -q 'listen.*443' "$SITE" || die "443 before the certificate"
 ok "exact certbot arguments; the site serves the challenge only, no 443"
+
+echo "=== without certbot's TLS files the TLS site is refused, and written once they are there"
+mv /etc/letsencrypt/options-ssl-nginx.conf /tmp/options.keep
+if "$SELF" --install >/tmp/o 2>&1; then die "wrote the TLS site without options-ssl-nginx.conf"; fi
+grep -q 'options-ssl-nginx.conf is missing' /tmp/o || { cat /tmp/o; die "wrong message"; }
+! grep -q 'listen 443' "$SITE" || die "443 written without the files"
+mv /tmp/options.keep /etc/letsencrypt/options-ssl-nginx.conf
+ok "refused with a clear message; the port 80 site stays"
 
 echo "=== --install"
 "$SELF" --install

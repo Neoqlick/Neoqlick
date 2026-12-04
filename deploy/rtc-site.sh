@@ -44,6 +44,8 @@ AVAILABLE="/etc/nginx/sites-available/$SITE_NAME"
 ENABLED="/etc/nginx/sites-enabled/$SITE_NAME"
 LOG_DIR=/var/log/nginx/neoqlick
 LIVE="/etc/letsencrypt/live/$DOMAIN"
+TLS_OPTIONS=/etc/letsencrypt/options-ssl-nginx.conf
+TLS_DHPARAMS=/etc/letsencrypt/ssl-dhparams.pem
 RENEWAL="/etc/letsencrypt/renewal/$DOMAIN.conf"
 UPSTREAM=127.0.0.1:7885
 MARK='# managed by /usr/local/sbin/neoqlick-rtc-site, do not edit'
@@ -137,10 +139,10 @@ server {
 
     ssl_certificate $LIVE/fullchain.pem;
     ssl_certificate_key $LIVE/privkey.pem;
-    ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_session_timeout 1d;
-    ssl_session_cache shared:neoqlick_rtc_tls:1m;
-    ssl_session_tickets off;
+    # The same TLS settings and DH parameters as the sites certbot configured on this server (certbot's
+    # own root-owned files in /etc/letsencrypt; write_site refuses to write this site without them).
+    include $TLS_OPTIONS;
+    ssl_dhparam $TLS_DHPARAMS;
 
     # The join is a WebSocket upgrade or a short GET: nothing is ever uploaded here.
     client_max_body_size 16k;
@@ -221,7 +223,14 @@ write_site() {
   [ -d "$LOG_DIR" ] && [ ! -L "$LOG_DIR" ] || fail "$LOG_DIR is missing (deploy/setup-server.sh makes it); the site logs its errors there"
   prepare_webroot
   form=acme
-  if [ -s "$LIVE/fullchain.pem" ] && [ -s "$LIVE/privkey.pem" ]; then form=full; fi
+  if [ -s "$LIVE/fullchain.pem" ] && [ -s "$LIVE/privkey.pem" ]; then
+    form=full
+    # certbot's files of the other sites; real files, not links, owned by root.
+    for f in "$TLS_OPTIONS" "$TLS_DHPARAMS"; do
+      [ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c %u "$f")" = 0 ] ||
+        fail "$f is missing, a link or not root's: the other sites include it (certbot's nginx plugin makes it); not writing the TLS site"
+    done
+  fi
   new="$(mktemp)"
   render_site "$form" >"$new"
   had_available=0

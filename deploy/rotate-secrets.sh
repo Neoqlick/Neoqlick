@@ -91,6 +91,7 @@ has TURN_USER_KEY || set_var TURN_USER_KEY "$(openssl rand -hex 32)"
 # The SFU's key pair (Swipe Live), regenerated together: a name of letters and digits and a 64-hex secret.
 set_var LIVEKIT_API_KEY "NQ$(openssl rand -hex 8)"
 set_var LIVEKIT_API_SECRET "$(openssl rand -hex 32)"
+set_var LIVEKIT_REDIS_PASSWORD "$(openssl rand -hex 24)"
 set_var LIVEKIT_URL http://livekit:7880
 set_var LIVEKIT_PUBLIC_URL wss://rtc.neoqlick.com
 has UMAMI_DB_PASSWORD || set_var UMAMI_DB_PASSWORD "$(openssl rand -hex 24)"

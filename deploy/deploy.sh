@@ -12,6 +12,8 @@
 set -eu
 
 cd "$(dirname "$0")/.."
+# The script that is running, before the pull replaces it on disk (see the re-exec after the pull).
+SELF_SHA="$(sha256sum deploy/deploy.sh | cut -d ' ' -f 1)"
 COMPOSE="docker compose -f docker-compose.prod.yml"
 SERVICES="db api web backup umami-db umami livekit-redis livekit"
 
@@ -50,7 +52,7 @@ done
 # The SFU's key pair signs the API's Live tokens and the SFU's webhooks; Compose refuses to start without it. New
 # variables on a server set up earlier, and rotate-secrets.sh would regenerate every secret, so the
 # one-off command that appends only these is in deploy/README.md ("LiveKit keys").
-for name in LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
+for name in LIVEKIT_API_KEY LIVEKIT_API_SECRET LIVEKIT_REDIS_PASSWORD; do
   [ -n "$(setting "$name")" ] || {
     echo "$name isn't in .env: append the LiveKit keys (deploy/README.md, \"LiveKit keys\") and run this again." >&2
     exit 1
@@ -110,6 +112,15 @@ if [ "${1:-}" != "--no-pull" ]; then
       log "main can't be fast-forwarded and no commit of it has these files: not releasing"
       exit 1
     fi
+  fi
+  # sh reads a script as it runs, and the pull may have replaced this very file: what follows would be
+  # the OLD text of the release script (its checks, its Compose variables) applied to the NEW files.
+  # When the pull changed deploy.sh, run the new one from the top; --no-pull skips this block, so it
+  # can't loop. (The first release after this guard was added still runs the old text: README, "A
+  # release that changes deploy.sh".)
+  if [ "$(sha256sum deploy/deploy.sh | cut -d ' ' -f 1)" != "$SELF_SHA" ]; then
+    log "deploy/deploy.sh changed in the pull: continuing with the new one"
+    exec sh deploy/deploy.sh --no-pull
   fi
 fi
 log "Releasing $(git log --oneline -1)"

@@ -378,10 +378,34 @@ jobs:
             exit 1
           fi
           # The container: unprivileged, no capability, the TURN secret a file only its owner reads.
-          c="$(docker compose --env-file "$RUNNER_TEMP/lk.env" -f docker-compose.prod.yml ps -q livekit)"
+          c="$(docker ps -q --filter label=com.docker.compose.service=livekit)"
           test "$(docker exec "$c" id -u)" = 65534
           test "$(docker exec "$c" ls -ln /run/secrets/turn_secret | awk '{ print $1 " " $3 }')" = "-r-------- 65534"
           test "$(docker inspect -f '{{.HostConfig.CapDrop}}' "$c")" = "[ALL]"
+          # LiveKit sits on two small networks only (the API's and Redis's), not on the stack's default
+          # one; and it has a memory limit.
+          test "$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$c" | tr ' ' '\n' | sort | tr '\n' ' ')" = "neoqlick-prod_live neoqlick-prod_sfu "
+          test "$(docker inspect -f '{{.HostConfig.Memory}}' "$c")" = 2147483648
+
+      - name: Redis refuses everybody without its password, the host included
+        run: |
+          r="$(docker ps -q --filter label=com.docker.compose.service=livekit-redis)"
+          rip="$(docker inspect -f '{{(index .NetworkSettings.Networks "neoqlick-prod_sfu").IPAddress}}' "$r")"
+          echo "Redis is at $rip on the internal network"
+          img="$(sed -n 's/^    image: \(redis:.*\)$/\1/p' docker-compose.prod.yml)"
+          # From the host's network namespace (what any other process of the server has): the bridge
+          # gives the host an address on it, so the connection may open, but it must never answer PONG.
+          out="$(timeout 20 docker run --rm --network host "$img" redis-cli -h "$rip" --no-auth-warning ping 2>&1 || true)"
+          echo "from the host, no password: $out"
+          if echo "$out" | grep -q PONG; then
+            echo "::error::Redis answered the host without a password"
+            exit 1
+          fi
+          # From a container on the same network: NOAUTH without the password, PONG with it.
+          out="$(docker run --rm --network neoqlick-prod_sfu "$img" redis-cli -h livekit-redis ping 2>&1 || true)"
+          echo "$out" | grep -q NOAUTH
+          docker run --rm --network neoqlick-prod_sfu -e REDISCLI_AUTH="$(sed -n 's/^LIVEKIT_REDIS_PASSWORD=//p' "$RUNNER_TEMP/lk.env" | tail -n 1)" \
+            "$img" redis-cli -h livekit-redis ping | grep -q PONG
 
       - name: A real WebRTC publisher and subscriber (rooms are never auto-created)
         run: |
@@ -402,4 +426,4 @@ jobs:
 
       - name: Stop LiveKit
         if: always()
-        run: docker compose --env-file "$RUNNER_TEMP/lk.env" -f docker-compose.prod.yml down -v || true
+        run: LIVEKIT_CONFIG=unused docker compose --env-file "$RUNNER_TEMP/lk.env" -f docker-compose.prod.yml down -v || true

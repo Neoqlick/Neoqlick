@@ -17,7 +17,8 @@ server {
 
     # Calls between Neoqlick's own services (the SFU's webhook, arriving over the Docker network) are never
     # public: the API verifies their signature, and Nginx doesn't even let them through.
-    location ^~ /v1/internal/ {
+    # Case-insensitive, and the URI is already normalised by Nginx (%-escapes, //, /./ and /../).
+    location ~* ^/v1/internal(/|$) {
         return 404;
     }
 
