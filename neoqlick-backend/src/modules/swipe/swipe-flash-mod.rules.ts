@@ -143,6 +143,8 @@ export function canAutoRestoreFlash(
     status: SwipeFlashStatus;
     hiddenCause: SwipeFlashHiddenCause | null;
     expiresAt: Date;
+    /** Set on a Flash that had already ended when it was hidden (an archived one, 6.2.1.20). */
+    endedAt?: Date | null;
   },
   remainingHidingCase: boolean,
   ownerSuspended: boolean,
@@ -150,22 +152,47 @@ export function canAutoRestoreFlash(
 ): boolean {
   if (flash.status !== 'HIDDEN') return false;
   if (flash.hiddenCause !== 'REPORT' && flash.hiddenCause !== 'TAKEDOWN') return false;
-  if (flash.expiresAt <= now || ownerSuspended || remainingHidingCase) return false;
+  if ((flash.expiresAt <= now && !flash.endedAt) || ownerSuspended || remainingHidingCase) {
+    return false;
+  }
   return true;
 }
 
 /**
- * Team restore guard: only HIDDEN, not expired, no open report or takedown, owner not
- * suspended.
+ * The status a hidden Flash comes back to: `LIVE`, or `EXPIRED` (with its archive date) when it had
+ * already ended by time when it was hidden (6.2.1.20): a restore never makes an ended Flash live.
+ */
+export function restoredStatus(flash: { endedAt: Date | null }): 'LIVE' | 'EXPIRED' {
+  return flash.endedAt ? 'EXPIRED' : 'LIVE';
+}
+
+/**
+ * Whether a member report hides an ENDED Flash that is kept for its author (archived or in a
+ * Destacado) at once: the same abuse rule as for a live one (`shouldHideFlashOnReport`).
+ */
+export function shouldHideEndedFlashOnReport(
+  flash: { status: SwipeFlashStatus; restoredAt: Date | null },
+  reason: SwipeReportReason,
+  history: ReportHistory,
+): boolean {
+  if (flash.status !== 'EXPIRED') return false;
+  if (!FLASH_HIDE_AT_ONCE.includes(reason)) return false;
+  if (reason === 'MINOR') return true;
+  return mayActAtOnce(history, flash.restoredAt !== null);
+}
+
+/**
+ * Team restore guard: only HIDDEN, not expired (unless it had already ended when it was hidden: it
+ * returns as ended), no open report or takedown, owner not suspended.
  */
 export function teamRestoreProblem(
-  flash: { status: SwipeFlashStatus; expiresAt: Date },
+  flash: { status: SwipeFlashStatus; expiresAt: Date; endedAt?: Date | null },
   hasOpenCase: boolean,
   ownerSuspended: boolean,
   now: Date,
 ): string | null {
   if (flash.status !== 'HIDDEN') return 'Only hidden Flashes can be restored';
-  if (flash.expiresAt <= now) return 'This Flash has already expired';
+  if (flash.expiresAt <= now && !flash.endedAt) return 'This Flash has already expired';
   if (hasOpenCase) return 'Decide the open reports and removal requests about it first';
   if (ownerSuspended) return 'Cannot restore a Flash while its owner is suspended';
   return null;

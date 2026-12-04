@@ -1,6 +1,11 @@
 import { Module } from '@nestjs/common';
 import { AdultModule } from '../adult/adult.module.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { ARCHIVE_TERMS_FROM, ARCHIVE_TERMS_FROM_DEFAULT } from './swipe-archive.rules.js';
+import { SwipeArchiveRepository } from './swipe-archive.repository.js';
+import { SwipeHighlightController } from './swipe-highlight.controller.js';
+import { SwipeHighlightRepository } from './swipe-highlight.repository.js';
+import { SwipeHighlightService } from './swipe-highlight.service.js';
 import { SwipeFlashLifeRepository } from './swipe-flash-life.repository.js';
 import { SwipeFlashLifeService } from './swipe-flash-life.service.js';
 import { SwipeFlashModRepository } from './swipe-flash-mod.repository.js';
@@ -44,6 +49,7 @@ import { FlashStorage, SwipeStorage } from './swipe.storage.js';
   controllers: [
     SwipePublicController,
     SwipeController,
+    SwipeHighlightController,
     SwipeAdminController,
     SwipeSocialAdminController,
     SwipeNowController,
@@ -67,6 +73,10 @@ import { FlashStorage, SwipeStorage } from './swipe.storage.js';
     SwipeLiveSfuService,
     SwipeLiveSfuRepository,
     ...livekitProviders,
+    SwipeHighlightService,
+    SwipeHighlightRepository,
+    SwipeArchiveRepository,
+    { provide: ARCHIVE_TERMS_FROM, useValue: ARCHIVE_TERMS_FROM_DEFAULT },
     SwipeFlashLifeService,
     SwipeFlashLifeRepository,
     SwipeFlashModService,

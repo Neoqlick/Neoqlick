@@ -153,6 +153,8 @@ export class AccountRepository {
       swipeNotices,
       swipeAppeals,
       swipeLiveStreams,
+      swipeArchive,
+      swipeHighlights,
     ] = await Promise.all([
       p.user.findUniqueOrThrow({
         where: { id: userId },
@@ -241,6 +243,7 @@ export class AccountRepository {
           sameCountry: true,
           emailAlerts: true,
           blurPhotos: true,
+          keepArchive: true,
           adultConfirmedAt: true,
           termsVersion: true,
           termsAcceptedAt: true,
@@ -556,6 +559,34 @@ export class AccountRepository {
           endReason: true,
         },
       }),
+      // The archive (6.2.1.20): the person's own ended Flashes they keep, never a file or another
+      // person's id, with the names of the Destacados each is in.
+      p.swipeFlash.findMany({
+        where: { ownerId: userId, archivedAt: { not: null } },
+        orderBy: { archivedAt: 'asc' },
+        select: {
+          ref: true,
+          createdAt: true,
+          endedAt: true,
+          archivedAt: true,
+          viewMode: true,
+          audience: true,
+          highlightItems: { select: { highlight: { select: { title: true } } } },
+        },
+      }),
+      p.swipeHighlight.findMany({
+        where: { ownerId: userId },
+        orderBy: [{ position: 'asc' }, { id: 'asc' }],
+        select: {
+          title: true,
+          position: true,
+          createdAt: true,
+          items: {
+            orderBy: [{ position: 'asc' }, { flashId: 'asc' }],
+            select: { flash: { select: { ref: true } } },
+          },
+        },
+      }),
     ]);
     // The Flashes the person opened that they could open now (never who opened theirs, never a time).
     const swipeFlashesOpened = swipe ? await this.openedFlashes(userId, swipe) : [];
@@ -626,7 +657,9 @@ export class AccountRepository {
         swipeAvailability ||
         swipeNotices.length > 0 ||
         swipeAppeals.length > 0 ||
-        swipeLiveStreams.length > 0
+        swipeLiveStreams.length > 0 ||
+        swipeArchive.length > 0 ||
+        swipeHighlights.length > 0
           ? {
               profile: swipe,
               photos: swipePhotos,
@@ -641,6 +674,14 @@ export class AccountRepository {
               notices: swipeNotices,
               appeals: swipeAppeals,
               liveStreams: swipeLiveStreams,
+              archive: swipeArchive.map(({ highlightItems, ...flash }) => ({
+                ...flash,
+                flashHighlights: highlightItems.map((item) => item.highlight.title),
+              })),
+              flashHighlights: swipeHighlights.map(({ items, ...highlight }) => ({
+                ...highlight,
+                flashRefs: items.map((item) => item.flash.ref),
+              })),
             }
           : null,
       cruising: cruising

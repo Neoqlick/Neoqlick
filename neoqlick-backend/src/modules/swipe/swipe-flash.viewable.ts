@@ -179,3 +179,42 @@ export function listedViewerWhere(authorId: string, now: Date): Prisma.SwipeFlas
     },
   };
 }
+
+/**
+ * The ended Flashes of a Destacado that the viewer may see now (architecture 6.2.1.20 item 9): the
+ * Flash is `EXPIRED` and still has its file (a hidden, held or removed one has left), the audience of
+ * the Flash itself still applies (`DECK` by the viewer's filters, `MATCHES` by a match, the reported
+ * pair), the owner is in good standing with no block either way, and the viewer has not reported it.
+ * Nothing about a view: viewing a Destacado records nothing. The author's own are `ownEndedFlashWhere`.
+ */
+export function highlightFlashWhere(viewer: CircleViewer, now: Date): Prisma.SwipeFlashWhereInput {
+  return {
+    status: 'EXPIRED',
+    storageKey: { not: null },
+    ownerId: { not: viewer.id },
+    reports: { none: { reporterId: viewer.id } },
+    OR: [
+      {
+        AND: [
+          { owner: visibleOwner(viewer.id, now) },
+          { owner: matchedWith(viewer.id) },
+          { OR: [{ audience: 'MATCHES' }, { audience: 'DECK', owner: deckOwner(viewer) }] },
+        ],
+      },
+      {
+        audience: 'DECK',
+        AND: [
+          { owner: visibleOwner(viewer.id, now) },
+          { owner: { NOT: matchedWith(viewer.id) } },
+          { owner: deckOwner(viewer) },
+          { owner: reportedPairWith(viewer.id) },
+        ],
+      },
+    ],
+  };
+}
+
+/** The author's own ended Flashes that still have their file: all of them, whatever the audience. */
+export function ownEndedFlashWhere(ownerId: string): Prisma.SwipeFlashWhereInput {
+  return { ownerId, status: 'EXPIRED', storageKey: { not: null } };
+}

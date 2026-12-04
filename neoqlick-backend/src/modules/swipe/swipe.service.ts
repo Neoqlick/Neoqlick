@@ -33,6 +33,9 @@ import { SwipeNowService } from './swipe-now.service.js';
 import { SwipeFlashModRepository } from './swipe-flash-mod.repository.js';
 import { isFlashRef } from './swipe-flash-mod.rules.js';
 import { SwipeFlashViewRepository } from './swipe-flash-view.repository.js';
+import { SwipeArchiveRepository } from './swipe-archive.repository.js';
+import { SwipeHighlightRepository } from './swipe-highlight.repository.js';
+import { circleViewerOf } from './swipe-flash.viewable.js';
 import { SwipeLiveService } from './swipe-live.service.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
@@ -151,6 +154,8 @@ export function newRef(): string {
 const USERNAME = /^[a-z0-9_.]{1,100}$/;
 /** A name nobody has (not a valid one: usernames are 3 to 20 characters). */
 const NO_USERNAME = '!';
+/** An account id nobody has: what the Destacados of a name nobody has are read with. */
+const NO_OWNER = '00000000-0000-0000-0000-000000000000';
 
 /** Over the day's lookups of names that found nobody: the same answer for any name. */
 function tooManyMisses(): HttpException {
@@ -179,6 +184,8 @@ export interface SwipeProfileView {
   sameCountry: boolean;
   emailAlerts: boolean;
   blurPhotos: boolean;
+  /** Save my ended Flashes to a private archive (6.2.1.20). */
+  keepArchive: boolean;
 }
 
 export interface SwipeStatus {
@@ -277,6 +284,12 @@ export interface PersonView {
   photos: CardPhoto[];
   /** Highlighted album photos (Destacadas) shown on the profile page. */
   highlights: CardPhoto[];
+  /**
+   * The person's Destacados of Flashes the viewer may see (6.2.1.20): a named circle each, with the
+   * count of the Flashes the viewer may see in it. Its own field: `highlights` above is the pinned
+   * photos ("Pinned photo") and keeps its name for the website that reads it.
+   */
+  flashHighlights?: { id: string; title: string; count: number }[];
   mine?: true;
 }
 
@@ -354,6 +367,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     private readonly notices: SwipeNoticesService,
     private readonly metrics: SwipeSocialMetricsService,
     private readonly adultEvents: AdultEvents,
+    private readonly highlights: SwipeHighlightRepository,
+    private readonly archiveUsage: SwipeArchiveRepository,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -614,6 +629,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
             sameCountry: profile.sameCountry,
             emailAlerts: profile.emailAlerts,
             blurPhotos: profile.blurPhotos,
+            keepArchive: profile.keepArchive,
           }
         : null,
       verification: {
@@ -709,11 +725,14 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
   /** `GET /swipe/me/card`: my own page as others see it, without that route's limits or misses. */
   async myCard(userId: string, now = new Date()): Promise<PersonView> {
-    await this.allowedProfile(userId, now);
+    const viewer = await this.allowedProfile(userId, now);
     const facts = await this.repository.personFacts(userId, { id: userId }, now);
     if (personShown(facts, userId, now) !== 'mine')
       throw new NotFoundException('Profile not found');
-    return this.personView(facts, 'mine', now);
+    return {
+      ...this.personView(facts, 'mine', now),
+      flashHighlights: await this.flashHighlightsOf(viewer, facts, now),
+    };
   }
 
   // ---- Uploads -----------------------------------------------------------------------------------
@@ -1009,8 +1028,13 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       now,
     );
     const shown = personShown(facts, userId, now);
+    // The person's Destacados are read whatever the answer (and dropped unless there is a page): a
+    // page that is shown and one that is not cost the same reads, as the rule of this route says.
+    const flashHighlights = await this.flashHighlightsOf(viewer, facts, now);
     // My own page and a living match's are not a search: they are neither counted nor cut.
-    if (shown === 'mine' || shown === 'match') return this.personView(facts, shown, now);
+    if (shown === 'mine' || shown === 'match') {
+      return { ...this.personView(facts, shown, now), flashHighlights };
+    }
     const spent = missesToday(viewer.profileMisses, viewer.profileMissesSince, now);
     if (spent.count >= PROFILE_MISSES_PER_DAY) throw tooManyMisses();
     if (!shown) {
@@ -1019,7 +1043,21 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       }
       throw new NotFoundException('Profile not found');
     }
-    return this.personView(facts, shown, now);
+    return { ...this.personView(facts, shown, now), flashHighlights };
+  }
+
+  /**
+   * The person's Destacados the viewer may see (6.2.1.20 item 9), as `flashHighlights`: a circle with no
+   * Flash the viewer may see is not listed. The page itself is checked by `personShown`. (`highlights`
+   * on the page is the pinned photos of the album shelf, "Pinned photo": a different thing.) A name
+   * nobody has reads the same with an id nobody has.
+   */
+  private flashHighlightsOf(viewer: SwipeProfile, facts: PersonFacts, now: Date) {
+    return this.highlights.circlesOf(
+      circleViewerOf(viewer.userId, viewer, now),
+      facts.owner?.id ?? NO_OWNER,
+      now,
+    );
   }
 
   private personView(facts: PersonFacts, shown: PersonShown, now: Date): PersonView {
@@ -1071,6 +1109,27 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     }
     if (input.flashId) {
       await this.blockFromFlash(userId, input.flashId, input.viewerRef);
+      return;
+    }
+    if (input.highlightId) {
+      // A Destacado lists nobody and no file is spent, so the block needs no served view: it tells
+      // nothing the viewer could not already see (they can see the circle and its author's page).
+      const profile = await this.enteredProfile(userId, now);
+      const author = await this.highlights.visibleAuthor(
+        circleViewerOf(userId, profile, now),
+        input.highlightId,
+        now,
+      );
+      if (!author) {
+        // Repeating a block is 204 (the block itself hides the Destacado); anything else the caller
+        // cannot see is the page's own 404.
+        const ownerId = await this.highlights.ownerOf(input.highlightId);
+        if (ownerId && ownerId !== userId && (await this.repository.hasBlocked(userId, ownerId))) {
+          return;
+        }
+        throw new NotFoundException('Person not found');
+      }
+      await this.blockOrGone(userId, author.ownerId, author.nickname);
       return;
     }
     const photo = await this.repository.photoOwner(input.photoId as string);
@@ -1544,6 +1603,60 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     return { id: request.id };
   }
 
+  /**
+   * A report about an ENDED Flash the reporter saw in a Destacado (6.2.1.20): the caller (the
+   * Destacado's service) has already checked that they may see it now. It needs no served view, hides
+   * a MINOR or NON_CONSENSUAL one at once, holds its file for any other reason, and may also block its
+   * author. 404 when the Flash is no longer kept or no longer reportable.
+   */
+  async reportEndedFlash(
+    userId: string,
+    input: { flashId: string; reason: ReportInput['reason']; details?: string; block?: boolean },
+    now = new Date(),
+  ): Promise<void> {
+    if (
+      (await this.repository.countReportsSince(userId, new Date(now.getTime() - DAY_MS))) >=
+      REPORTS_PER_DAY
+    ) {
+      throw new HttpException('Too many reports today', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    const result = await this.flashMod.reportFlash(
+      {
+        reporterId: userId,
+        flashId: input.flashId,
+        reason: input.reason,
+        details: input.details || null,
+      },
+      now,
+      true,
+    );
+    if (!result) throw new NotFoundException('Flash not found');
+    void this.metrics.record(`flash.reported.${input.reason.toLowerCase()}`, now);
+    if (result.hid) {
+      await this.notices.recordNotice(
+        {
+          userId: result.ownerId,
+          kind: 'FLASH_HIDDEN',
+          flashRef: result.flashRef,
+          reason: null,
+          ruleText: 'Swipe rules on Flash content',
+          automatic: true,
+          facts: `Flash ${result.flashRef} was reported for a possible breach of the rules and hidden until a person reviews it.`,
+        },
+        { now },
+      );
+    }
+    if (input.block) {
+      try {
+        await this.safety.block(userId, result.ownerId, 'SWIPE');
+      } catch (error) {
+        if (!(error instanceof NotFoundException)) throw error;
+      }
+    }
+    const alert = REPORT_ALERTS[input.reason];
+    if (alert) this.alert(alert, result.report.id, 'photo');
+  }
+
   private alert(kind: SwipeAlertKind, id: string, about: 'photo' | 'chat' = 'photo'): void {
     if (!this.config.teamNotifyTo) return;
     this.sendMail(swipeAlertEmail(this.config.teamNotifyTo, kind, id, this.config.siteUrl, about));
@@ -1557,8 +1670,15 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
   // ---- Admin -------------------------------------------------------------------------------------
 
-  overview(now = new Date()) {
-    return this.repository.overview(now);
+  async overview(now = new Date()) {
+    const overview = await this.repository.overview(now);
+    // What the archive and the Destacados of Flashes keep, and whether saving is paused (6.2.1.20).
+    const used = await this.archiveUsage.usedBytes();
+    const paused = used >= this.archiveUsage.maxBytes;
+    return {
+      ...overview,
+      archive: { usedBytes: used, maxBytes: this.archiveUsage.maxBytes, paused },
+    };
   }
 
   async photos(status: 'PENDING' | 'LIVE' | 'REJECTED' | 'HIDDEN' = 'LIVE') {

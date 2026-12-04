@@ -138,6 +138,12 @@ export const envSchema = z
     DISK_LOW_GB: z.coerce.number().min(0).default(30),
     DISK_MIN_GB: z.coerce.number().min(0).default(15),
     /**
+     * The most the private archive and the Destacados of Flashes may keep, in GB (6.2.1.20): the sum
+     * of the kept Flash files and the covers. A capacity limit, not a switch: over it new Flashes are
+     * not archived and adding to a Destacado answers 507; nothing already kept is deleted.
+     */
+    SWIPE_ARCHIVE_MAX_GB: z.coerce.number().positive().default(15),
+    /**
      * Neoqlick's operator for its emails' footer (Legal): the trade name and the owner's data.
      * The legal pages render only when a holder name is set.
      */
