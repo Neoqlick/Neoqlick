@@ -111,12 +111,13 @@
 
 .large {
   display: block;
-  /* Its own proportion (auto width under both caps): no bars at the sides. */
-  width: auto;
-  max-width: 100%;
+  /* Width and proportion come from the photo (set inline from lib/photo-frame), so the box has the
+     photo's shape before it loads and no bars after; centred when a tall photo narrows it. */
+  width: 100%;
+  height: auto;
   margin-inline: auto;
   max-height: min(50dvh, 28rem);
-  object-fit: contain;
+  object-fit: cover;
   border-radius: var(--radius-md);
   background: var(--color-ink);
 }

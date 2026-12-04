@@ -119,6 +119,11 @@ export function SwipeDeck({
   const photos = card ? cardPhotos(card) : [];
   const photoIndex = card && shown.card === card.id ? Math.min(shown.index, photos.length - 1) : 0;
   const photo = photos[photoIndex];
+  // The card is as wide as its photo's frame (lib/photo-frame): a tall photo narrows the whole card,
+  // so nothing of the card shows beside the photo.
+  const frame = card
+    ? photoFrame(photo?.width ?? card.width, photo?.height ?? card.height, '70dvh')
+    : undefined;
   // Only the next photo is loaded ahead.
   const preload = photos.length > 1 ? photos[(photoIndex + 1) % photos.length] : undefined;
 
@@ -430,7 +435,7 @@ export function SwipeDeck({
         <div
           key={card.id}
           className={styles.card}
-          style={{ transform: `translateX(${dx}px) rotate(${dx / 20}deg)` }}
+          style={{ width: frame?.width, transform: `translateX(${dx}px) rotate(${dx / 20}deg)` }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -444,7 +449,7 @@ export function SwipeDeck({
           {/* The frame takes the shown photo's own shape: no bars, nothing cropped (lib/photo-frame). */}
           <div
             className={styles.photoFrame}
-            style={photoFrame(photo?.width ?? card.width, photo?.height ?? card.height, '70dvh')}
+            style={{ aspectRatio: frame?.aspectRatio }}
             data-profile-tap
           >
             {/* Private image through this site's route (BFF): next/image can't fetch it. */}
