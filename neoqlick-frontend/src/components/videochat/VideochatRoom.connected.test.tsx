@@ -159,6 +159,7 @@ afterEach(async () => {
 
 const says = (message: object) => act(async () => FakeSocket.instances[0]!.serverSays(message));
 const sentTypes = () => FakeSocket.instances[0]!.sent.map((line) => JSON.parse(line).type);
+const text = () => host.textContent ?? '';
 const lines = () => [...host.querySelectorAll('p')].map((p) => p.textContent ?? '');
 const systemLines = () => lines().filter((line) => line.startsWith('connectedWith'));
 const tag = () => host.querySelector('span[class*="tag"]')?.textContent ?? '';
@@ -262,5 +263,35 @@ describe('the line that opens a conversation', () => {
     await says(match({ nickname: 'Ana', connectedCountry: 'ES' }));
     expect(sentTypes()).not.toContain('chat');
     expect(FakeSocket.instances[0]!.sent.join('')).not.toContain('connectedWith');
+  });
+
+  it('a group invitation shows where the inviter connects from, not their profile country', async () => {
+    await start();
+    await says({
+      type: 'group-invited',
+      groupId: 'g',
+      size: 2,
+      from: {
+        nickname: 'Ana',
+        country: 'FR',
+        connectedCountry: 'ES',
+        gender: null,
+        language: null,
+      },
+    });
+    expect(text()).toContain(`Ana (${countryFlag('ES')} Spain)`);
+    expect(text()).not.toContain('France');
+  });
+
+  it('a group invitation without a connection country shows only the name', async () => {
+    await start();
+    await says({
+      type: 'group-invited',
+      groupId: 'g',
+      size: 2,
+      from: { nickname: 'Ana', country: 'FR', gender: null, language: null },
+    });
+    expect(text()).toContain('name=Ana,');
+    expect(text()).not.toContain('France');
   });
 });

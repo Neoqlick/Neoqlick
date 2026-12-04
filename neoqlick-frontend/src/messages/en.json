@@ -815,7 +815,7 @@
     },
     "rules": {
       "title": "Video chat rules",
-      "updated": "Version of 1 December 2026",
+      "updated": "Version of 4 December 2026",
       "intro": "Neoqlick's video chat is an adult service. By entering you accept these rules. If you break them, we suspend your access.",
       "sections": [
         {
@@ -836,7 +836,7 @@
         },
         {
           "title": "5. Privacy",
-          "body": "Video and audio always go through Neoqlick's relay server, encrypted, so the other person never sees your IP address, and they are never recorded. Nobody sees your real name or email. The people you talk to, whom you don't know, and your contacts see your username, the same one you have in Cruising and Swipe, so they could look for you there. You can hide it whenever you like in Privacy, inside My profile: it counts from the next time you enter the room. If you had already entered before this version of the rules, your username stays hidden or shown as you had it. They also see your gender, country, language and interests if you give them, and your Verified badge. We keep your account, when you confirmed your age and accepted these rules, your blocks, and reports, which include the last text messages of that call. Your date of birth is not stored: only its year is kept on your account.",
+          "body": "Video and audio always go through Neoqlick's relay server, encrypted, so the other person never sees your IP address, and they are never recorded. Nobody sees your real name or email. The people you talk to, whom you don't know, and your contacts see your username, the same one you have in Cruising and Swipe, so they could look for you there. You can hide it whenever you like in Privacy, inside My profile: it counts from the next time you enter the room. If you had already entered before this version of the rules, your username stays hidden or shown as you had it. They also see your gender, country, language and interests if you give them, and your Verified badge. We keep your account, when you confirmed your age and accepted these rules, your blocks, and reports, which include the last text messages of that call. Your date of birth is not stored: only its year is kept on your account. The people you talk to see the country you connect from, deduced from your connection and not stored.",
           "link": "Show or hide my username in Privacy"
         },
         {
