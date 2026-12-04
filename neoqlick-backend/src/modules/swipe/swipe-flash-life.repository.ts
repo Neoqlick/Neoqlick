@@ -17,6 +17,9 @@ import {
   type FlashFacts,
 } from './swipe-flash.rules.js';
 import { notSuspended } from './swipe.repository.js';
+import { endsIntoArchive } from './swipe-archive.rules.js';
+import { SwipeArchiveRepository } from './swipe-archive.repository.js';
+import { isKept, letGo } from './swipe-flash-keep.js';
 import {
   listedViewerWhere,
   matchedBranch,
@@ -41,7 +44,12 @@ export type FlashStep =
   /** No status change: only the file, if it may go now. */
   | { kind: 'FILE' }
   /** The row itself, 30 days after the end. */
-  | { kind: 'ROW' };
+  | { kind: 'ROW' }
+  /**
+   * The author takes an ended Flash out of their archive and every Destacado (6.2.1.20): through
+   * the same locks and the same file rules as deleting a Flash, so a case that needs the file keeps it.
+   */
+  | { kind: 'UNARCHIVE'; authorId: string };
 
 export interface Settled {
   /** False when the Flash is gone, belongs to someone else, or another worker holds its lock. */
@@ -51,9 +59,20 @@ export interface Settled {
   status: FlashFacts['status'] | null;
   /** The key whose row has just been cleared and whose file must now be removed. */
   removeKey: string | null;
+  /** Covers' own files cleared in the same transaction: removed after the commit as well. */
+  coverKeys: string[];
+  /** The bytes just saved to the archive (the capacity's remembered figure takes them). */
+  archivedBytes: number;
 }
 
-const NOTHING: Settled = { found: false, changed: false, status: null, removeKey: null };
+const NOTHING: Settled = {
+  found: false,
+  changed: false,
+  status: null,
+  removeKey: null,
+  coverKeys: [],
+  archivedBytes: 0,
+};
 
 /** A Flash in the tray: no author, no file, no time of a view (the service turns `createdAt` into hours). */
 export interface TrayFlashRow {
@@ -88,7 +107,10 @@ const noOpenCase = {
  */
 @Injectable()
 export class SwipeFlashLifeRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly archive: SwipeArchiveRepository,
+  ) {}
 
   // ---- Reads -------------------------------------------------------------------------------------
 
@@ -359,12 +381,16 @@ export class SwipeFlashLifeRepository {
     return rows.map((row) => row.id);
   }
 
-  /** `LIVE` or `HIDDEN` Flashes whose time has passed, the oldest first. */
+  /**
+   * `LIVE` or `HIDDEN` Flashes whose time has passed, the oldest first. A `HIDDEN` one that had
+   * already ended when it was hidden (an archived Flash hidden by a report, 6.2.1.20: `endedAt` set)
+   * stays as it is until the team decides.
+   */
   async dueEnds(now: Date, take: number, exclude: string[]): Promise<string[]> {
     return this.ids(
       await this.prisma.swipeFlash.findMany({
         where: {
-          status: { in: ['LIVE', 'HIDDEN'] },
+          OR: [{ status: 'LIVE' }, { status: 'HIDDEN', endedAt: null }],
           expiresAt: { lte: now },
           id: { notIn: exclude },
         },
@@ -385,7 +411,15 @@ export class SwipeFlashLifeRepository {
           OR: [{ fileKeepUntil: null }, { fileKeepUntil: { lte: now } }],
           id: { notIn: exclude },
           // EXPIRED stays in whatever its cases: the plan holds it. REMOVED with a case can do nothing.
-          AND: [{ OR: [{ status: 'EXPIRED' }, { status: 'REMOVED', ...noOpenCase }] }],
+          // An EXPIRED one its author keeps (archive or Destacado, 6.2.1.20) is not due.
+          AND: [
+            {
+              OR: [
+                { status: 'EXPIRED', archivedAt: null, highlightItems: { none: {} } },
+                { status: 'REMOVED', ...noOpenCase },
+              ],
+            },
+          ],
         },
         orderBy: { createdAt: 'asc' },
         take,
@@ -534,7 +568,9 @@ export class SwipeFlashLifeRepository {
     const rows = await this.prisma.$queryRaw<{ storageKey: string }[]>`
       SELECT storage_key AS "storageKey" FROM swipe_flashes WHERE storage_key = ANY(${keys}::text[])
       UNION
-      SELECT storage_key AS "storageKey" FROM swipe_held_cases WHERE storage_key = ANY(${keys}::text[])`;
+      SELECT storage_key AS "storageKey" FROM swipe_held_cases WHERE storage_key = ANY(${keys}::text[])
+      UNION
+      SELECT cover_key AS "storageKey" FROM swipe_highlights WHERE cover_key = ANY(${keys}::text[])`;
     return new Set(rows.map((row) => row.storageKey));
   }
 
@@ -618,20 +654,45 @@ export class SwipeFlashLifeRepository {
     step: FlashStep,
     options: { at?: Date; skipLocked?: boolean } = {},
   ): Promise<Settled> {
-    return this.prisma.$transaction(
-      async (tx) => {
-        const authorId = step.kind === 'END' ? step.authorId : undefined;
+    const settled = await this.prisma.$transaction((tx) => this.settleIn(tx, id, step, options), {
+      timeout: 15_000,
+    });
+    // After the commit, so a rolled-back archive never counts: the figure stays exact within the minute.
+    if (settled.archivedBytes > 0) this.archive.add(settled.archivedBytes);
+    return settled;
+  }
+
+  /** `settle` inside a transaction the caller owns (the bulk deletion runs many in one). */
+  private async settleIn(
+    tx: Prisma.TransactionClient,
+    id: string,
+    step: FlashStep,
+    options: { at?: Date; skipLocked?: boolean } = {},
+  ): Promise<Settled> {
+    {
+      {
+        const authorId =
+          step.kind === 'END' || step.kind === 'UNARCHIVE' ? step.authorId : undefined;
         const ownerId = await this.lock(tx, id, authorId, options.skipLocked ?? false);
         if (!ownerId) return NOTHING;
         const now = options.at ?? new Date();
         let flash = await tx.swipeFlash.findUniqueOrThrow({ where: { id } });
         const openCase = await this.openCase(tx, id);
         let changed = false;
+        const coverKeys: string[] = [];
+        let archivedBytes = 0;
 
         if (step.kind === 'ROW') {
           if (!rowMayGo(asFacts(flash), openCase, now)) return { ...NOTHING, found: true };
           await tx.swipeFlash.delete({ where: { id } });
-          return { found: true, changed: true, status: null, removeKey: null };
+          return {
+            found: true,
+            changed: true,
+            status: null,
+            removeKey: null,
+            coverKeys,
+            archivedBytes: 0,
+          };
         }
 
         // What the author no longer sees answers as if it did not exist: a 204 here would tell apart the
@@ -645,10 +706,21 @@ export class SwipeFlashLifeRepository {
         }
         if (step.kind === 'RELEASE') change = planRelease(asFacts(flash), openCase, now);
         // Whatever the step, a file that a case needs is never left under a status that deletes it.
-        change ??= planHold(asFacts(flash), openCase);
+        change ??= planHold({ ...asFacts(flash), kept: await isKept(tx, flash) }, openCase);
         if (change) {
+          const before = flash.status;
           flash = await this.write(tx, id, change);
           changed = true;
+          // The archive (6.2.1.20): a Flash that ends by its time is saved in this very transaction,
+          // under the Flash's lock, so the file is never between "ended" and "kept" for the job to
+          // delete. The author's switch and terms are read now, from the locked profile.
+          if (
+            endsIntoArchive(step, before, change.status, change.endReason) &&
+            (await this.archive.verdict(tx, flash)) === 'ARCHIVE'
+          ) {
+            flash = await tx.swipeFlash.update({ where: { id }, data: { archivedAt: now } });
+            archivedBytes = flash.fileBytes ?? 0;
+          }
         } else if (
           step.kind === 'TERM' &&
           flash.status === 'HELD' &&
@@ -663,15 +735,92 @@ export class SwipeFlashLifeRepository {
           changed = true;
         }
 
+        // Ended by the author, by a lost standing, or taken out of the archive: it leaves the archive
+        // and every Destacado, and a cover made from it goes (the file then follows its own rules).
+        const lets =
+          step.kind === 'UNARCHIVE' ||
+          (step.kind === 'END' && step.trigger !== 'TIME') ||
+          (step.kind === 'LOST_STANDING' && change !== null);
+        if (lets && (await isKept(tx, flash))) {
+          coverKeys.push(...(await letGo(tx, id)));
+          flash = { ...flash, archivedAt: null };
+          changed = true;
+          // Nobody keeps it now: a case that was waiting beside the archive holds the file.
+          const hold = planHold(asFacts(flash), openCase);
+          if (hold) flash = await this.write(tx, id, hold);
+        }
+
         let removeKey: string | null = null;
-        if (fileMayGo(asFacts(flash), openCase, now)) {
+        const kept = await isKept(tx, flash);
+        if (fileMayGo({ ...asFacts(flash), kept }, openCase, now)) {
           removeKey = flash.storageKey;
           flash = await tx.swipeFlash.update({ where: { id }, data: { storageKey: null } });
           changed = true;
         }
-        return { found: true, changed, status: flash.status, removeKey };
+        return { found: true, changed, status: flash.status, removeKey, coverKeys, archivedBytes };
+      }
+    }
+  }
+
+  /**
+   * Takes the author's own Flashes out of their archive and every Destacado, all in one transaction
+   * (6.2.1.20, bulk deletion): each through the very settle of a single delete, in id order, so two
+   * bulk calls never wait on each other. Ids that are not the author's, or not in the archive, are
+   * skipped without a word. A Destacado emptied by it goes, with its cover. Returns how many
+   * Flashes were taken out and what is left to remove from disk after the commit.
+   */
+  async unarchiveMany(
+    authorId: string,
+    ids: string[],
+    at?: Date,
+  ): Promise<{ count: number; keys: string[] }> {
+    const sorted = [...new Set(ids)].toSorted();
+    return this.prisma.$transaction(
+      async (tx) => {
+        const own = await tx.swipeFlash.findMany({
+          where: { id: { in: sorted }, ownerId: authorId, archivedAt: { not: null } },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+        });
+        const touched = (
+          await tx.swipeHighlightItem.findMany({
+            where: { flashId: { in: own.map((row) => row.id) } },
+            select: { highlightId: true },
+          })
+        ).map((row) => row.highlightId);
+        const keys: string[] = [];
+        let count = 0;
+        for (const { id } of own) {
+          const settled = await this.settleIn(tx, id, { kind: 'UNARCHIVE', authorId }, { at });
+          if (!settled.found) continue;
+          count += 1;
+          if (settled.removeKey) keys.push(settled.removeKey);
+          keys.push(...settled.coverKeys);
+        }
+        const emptied = await tx.swipeHighlight.findMany({
+          where: { id: { in: [...new Set(touched)] }, items: { none: {} } },
+          select: { id: true, coverKey: true },
+        });
+        if (emptied.length > 0) {
+          await tx.swipeHighlight.deleteMany({
+            where: { id: { in: emptied.map((row) => row.id) } },
+          });
+          for (const row of emptied) if (row.coverKey) keys.push(row.coverKey);
+        }
+        return { count, keys };
       },
-      { timeout: 15_000 },
+      { timeout: 30_000 },
     );
+  }
+
+  /** The ids of the author's archive, a slice of them (the whole archive goes slice by slice). */
+  async archivedIds(authorId: string, take: number): Promise<string[]> {
+    const rows = await this.prisma.swipeFlash.findMany({
+      where: { ownerId: authorId, archivedAt: { not: null } },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+      take,
+    });
+    return rows.map((row) => row.id);
   }
 }

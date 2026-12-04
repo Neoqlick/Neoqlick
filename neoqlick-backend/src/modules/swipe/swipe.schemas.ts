@@ -149,6 +149,8 @@ export const profilePatchSchema = z
     sameCountry: z.boolean().optional(),
     emailAlerts: z.boolean().optional(),
     blurPhotos: z.boolean().optional(),
+    /** Save my ended Flashes to a private archive (6.2.1.20): new Flashes only, the old stay. */
+    keepArchive: z.boolean().optional(),
   })
   .superRefine((value, ctx) => {
     // Both or none: the range is one value, never half of one.
@@ -289,6 +291,8 @@ export const blockPersonSchema = z
     photoId: z.uuid().optional(),
     matchId: z.uuid().optional(),
     flashId: z.uuid().optional(),
+    /** A Destacado the caller may see now (6.2.1.20): blocks its author. */
+    highlightId: z.uuid().optional(),
     viewerRef: z
       .string()
       .regex(/^[0-9a-f]{24}$/)
@@ -296,8 +300,13 @@ export const blockPersonSchema = z
   })
   .strict()
   .refine(
-    (value) => (value.photoId ? 1 : 0) + (value.matchId ? 1 : 0) + (value.flashId ? 1 : 0) === 1,
-    { message: 'Block by a photo, a match or a Flash, one of them' },
+    (value) =>
+      (value.photoId ? 1 : 0) +
+        (value.matchId ? 1 : 0) +
+        (value.flashId ? 1 : 0) +
+        (value.highlightId ? 1 : 0) ===
+      1,
+    { message: 'Block by a photo, a match, a Flash or a Destacado, one of them' },
   )
   .refine((value) => !value.viewerRef || !!value.flashId, {
     message: 'A viewer reference goes with its Flash',

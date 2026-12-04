@@ -58,6 +58,8 @@ export const ACTIVITY_ACTIONS = [
   'swipe.social_city',
   'swipe.flash_reviewed',
   'swipe.flash_hidden',
+  'swipe.highlight_hidden',
+  'swipe.highlight_unhidden',
   'swipe.flash_restored',
   'swipe.flash_removed',
   'swipe.flash_released',

@@ -246,6 +246,12 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
 
   /** Removes a file whose row no longer points to it; a failure is logged, the sweep deletes it later. */
   private async removeFile(settled: Settled): Promise<boolean> {
+    // The covers' own files cleared with it (6.2.1.20): best effort, the orphan sweep deletes a stray.
+    for (const key of settled.coverKeys) {
+      await this.storage.remove(key).catch((error: unknown) => {
+        this.logger.error(`Could not remove cover ${key}: ${String(error)}`);
+      });
+    }
     if (!settled.removeKey) return false;
     try {
       await this.storage.remove(settled.removeKey);

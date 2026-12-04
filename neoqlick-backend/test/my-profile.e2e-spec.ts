@@ -1067,6 +1067,7 @@ describe('My profile: the API (e2e)', () => {
       'bio',
       'canVote',
       'country',
+      'flashHighlights',
       'gender',
       'highlights',
       'interests',

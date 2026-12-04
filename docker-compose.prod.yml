@@ -134,6 +134,7 @@ services:
       # Cruising's disk guard: uploads are warned about, then refused, under these free GB.
       DISK_LOW_GB: ${DISK_LOW_GB:-30}
       DISK_MIN_GB: ${DISK_MIN_GB:-15}
+      SWIPE_ARCHIVE_MAX_GB: ${SWIPE_ARCHIVE_MAX_GB:-15}
       # Private media: served only through the API, on their own volumes.
       UPLOADS_DIR: /app/uploads
       SWIPE_UPLOADS_DIR: /app/swipe-uploads

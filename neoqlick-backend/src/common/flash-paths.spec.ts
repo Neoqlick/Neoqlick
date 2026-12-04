@@ -33,6 +33,28 @@ describe('Flash member routes', () => {
     expect(isFlashUrl(undefined)).toBe(false);
   });
 
+  it('keeps the archive and the Destacados out of every log, like the Flash routes', () => {
+    const id = '3f8a2b1c-0d4e-4f5a-8b6c-7d8e9f0a1b2c';
+    for (const url of [
+      '/v1/swipe/archive',
+      `/v1/swipe/archive/${id}/file`,
+      '/v1/swipe/highlights/mine',
+      `/v1/swipe/highlights/${id}/items/${id}/file`,
+    ]) {
+      expect(isFlashUrl(url)).toBe(true);
+    }
+    expect(isFlashUrl('/v1/swipe/archives')).toBe(false);
+    expect(isFlashUrl('/v1/swipe/highlights-x')).toBe(false);
+    expect(reduceFlashUrl('/v1/swipe/archive?page=3')).toBe('/v1/swipe/archive');
+    expect(reduceFlashUrl(`/v1/swipe/archive/${id}/file`)).toBe('/v1/swipe/archive/[redacted]');
+    expect(reduceFlashUrl('/v1/swipe/highlights')).toBe('/v1/swipe/highlights');
+    expect(reduceFlashUrl('/v1/swipe/highlights/mine')).toBe('/v1/swipe/highlights/mine');
+    expect(reduceFlashUrl(`/v1/swipe/highlights/${id}`)).toBe('/v1/swipe/highlights/[redacted]');
+    expect(reduceFlashUrl(`/V1/SWIPE/HIGHLIGHTS/${id}/items/${id}/file?x=1`)).toBe(
+      '/v1/swipe/highlights/[redacted]',
+    );
+  });
+
   it('reduces every id and token, and the query, and says what is known', () => {
     const id = '3f8a2b1c-0d4e-4f5a-8b6c-7d8e9f0a1b2c';
     expect(reduceFlashUrl('/v1/swipe/flashes')).toBe('/v1/swipe/flashes');

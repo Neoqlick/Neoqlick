@@ -13,6 +13,7 @@ import { configureApp } from '../src/app.setup.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role, type Prisma } from '../src/generated/prisma/client.js';
 import { lockPair } from '../src/modules/adult/pair-lock.js';
+import { ARCHIVE_TERMS_FROM } from '../src/modules/swipe/swipe-archive.rules.js';
 import { DEFAULT_FLASH_LIMITS, FLASH_LIMITS } from '../src/modules/swipe/swipe-flash.rules.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { FlashStorage } from '../src/modules/swipe/swipe.storage.js';
@@ -89,14 +90,18 @@ export const same = ({ status, title, detail, type }: Record<string, unknown>) =
 });
 
 /** The app, as the specs of opening and serving need it, and its helpers. */
-export async function bootFlash() {
+export async function bootFlash(boot: { archiveFrom?: string | null } = {}) {
   const tag = randomUUID().slice(0, 8);
   let counter = 0;
   const uploads = await mkdtemp(join(tmpdir(), 'neoqlick-flashopen-'));
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+  let builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(FLASH_LIMITS)
-    .useValue({ ...DEFAULT_FLASH_LIMITS })
-    .compile();
+    .useValue({ ...DEFAULT_FLASH_LIMITS });
+  // The first terms version that archives (6.2.1.20): unset (the default) archives nothing.
+  if ('archiveFrom' in boot) {
+    builder = builder.overrideProvider(ARCHIVE_TERMS_FROM).useValue(boot.archiveFrom ?? null);
+  }
+  const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
   configureApp(app);
   await app.init();
