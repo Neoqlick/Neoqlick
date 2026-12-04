@@ -24,7 +24,7 @@ Neoqlick is its own product, split off in November 2026 from another product of 
 - Backend validation uses **Zod 4 via NestJS 12 Standard Schema**: `@Body({ schema })` + global `StandardSchemaValidationPipe`. Not class-validator.
 - Backend layers: controller → service → repository → PrismaService. Only repositories touch Prisma.
 - Prisma 7: generator `prisma-client` with output `src/generated/prisma`, no `url` in `schema.prisma`, URL in `prisma.config.ts`, `PrismaClient` needs the `PrismaPg` adapter.
-- Frontend: **BFF pattern**: the browser never calls the API; Server Components, Server Actions and `src/proxy.ts` call it server-side. Tokens live in httpOnly cookies `cq_at` / `cq_rt` (the `cq_` prefix is historical). The video chat's WebSocket is the one direct connection, authorised by a single-use ticket.
+- Frontend: **BFF pattern**: the browser never calls the API; Server Components, Server Actions and `src/proxy.ts` call it server-side. Tokens live in httpOnly cookies `cq_at` / `cq_rt` (the `cq_` prefix is historical). The browser's direct connections are the video chat's and Swipe's WebSockets (authorised by a single-use ticket) and, with the move to LiveKit (architecture 13), the SFU at `rtc.neoqlick.com` (a token of 120 s from the API; decision 48).
 - Next.js 16: middleware is **`src/proxy.ts`**, `params`/`searchParams` are Promises, `cookies()` is async, use `revalidatePath` (not `revalidateTag`), no `next lint` (we use oxlint). Read `neoqlick-frontend/AGENTS.md` before using a Next.js API.
 - Styling: CSS Modules + brand tokens. No Tailwind or UI kits.
 - Lint with oxlint, format with Prettier (`singleQuote`, `trailingComma: all`, `printWidth: 100`). Lint warnings fail CI like errors (`--deny-warnings`), and CI also runs on Windows: fix warnings, don't leave them.
@@ -76,6 +76,7 @@ Run checks with `npm run lint`, `npm run format:check`, `npm run typecheck`, `np
 1. **Start from scratch:** Neoqlick has no data to move (decision 28); the owner registers again.
 2. **Owner tasks outside the code:** the OVH mailbox `hello@neoqlick.com` with SPF, DKIM and DMARC; Neoqlick's ExoClick zones (Swipe's IDs are empty); Turnstile hostnames; VAPID keys; the operator's legal variables. **Optional:** widen coturn's TURN relay range (now `49500-49740/udp`, 241 ports shared by Videochat and Swipe's Directos; about 60 relayed connections in all, at about four ports each) in the coturn configuration and the server firewall, then raise `LIVE_RELAY_VIEWER_BUDGET` (default 40). Architecture 6.2.1.17.
 3. **Planned apps work** (not built, architecture 7): one inbox and notification centre, calls from a conversation, linked profiles.
+   **Planned real-time move (owner, 2026-12-04; spec in architecture 6.1, 6.2.1.17, 13 and decisions 62 to 64):** all media on LiveKit in this order: Lives RT7/RT8, Videochat on LiveKit, LiveKit's own TURN, then coturn is removed in checked steps (a few of them are owner or root steps).
 4. **The Neoqlick roadmap in Notion** has everything planned, starting with growth. Swipe's Flash, Ahora (Now) and Directos (Live) are shipped and on for everyone: no feature switches (decision 42).
 
 ## Production
