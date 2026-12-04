@@ -436,7 +436,7 @@ It must print `5` (the five `LIVEKIT_` names; `LIVE_MAX_VIEWERS_TOTAL` is the si
 Rotating the pair only invalidates tokens of 120 seconds and the webhook signature until the API is
 recreated (`deploy.sh` does both).
 
-### Satellite view: `ESRI_API_KEY` and `PLACE_TOKEN_SECRET` (architecture 6.3)
+### Satellite view: `ESRI_API_KEY` and `PLACE_TOKEN_SECRET` ("Cruising" in `docs/architecture.md`)
 
 The API proxies Esri World Imagery tiles with a key only it holds. Satellite is on only when **both**
 `ESRI_API_KEY` (the owner's ArcGIS Location Platform key, basemap privilege only; set by the owner on the
@@ -559,7 +559,7 @@ does every step but the first (`ssh neoqlick`, as `easyfeliu`).
 
 1. **Owner:** add the sudoers line above (and check with `sudo visudo -c`).
 2. **Read-only checks.** `getent hosts rtc.neoqlick.com` is the server's IPv4 (the team adds the `A` record
-   with the OVH API credential, decision 51). Nothing listens on our ports:
+   with the OVH API credential). Nothing listens on our ports:
    `ss -lunH 'sport = :7896'` and `ss -ltnH 'sport = :7895 or sport = :7885 or sport = :7889'` print nothing.
    Note `docker compose version`: the TURN secret reaches `livekit` as a file with uid 65534 and mode 0400,
    which CI proves on the runner's Compose. If the server's Compose ignored that mode (it warns "mode is not
