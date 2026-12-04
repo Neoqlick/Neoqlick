@@ -61,6 +61,8 @@ export interface Settled {
   removeKey: string | null;
   /** Covers' own files cleared in the same transaction: removed after the commit as well. */
   coverKeys: string[];
+  /** The bytes just saved to the archive (the capacity's remembered figure takes them). */
+  archivedBytes: number;
 }
 
 const NOTHING: Settled = {
@@ -69,6 +71,7 @@ const NOTHING: Settled = {
   status: null,
   removeKey: null,
   coverKeys: [],
+  archivedBytes: 0,
 };
 
 /** A Flash in the tray: no author, no file, no time of a view (the service turns `createdAt` into hours). */
@@ -651,9 +654,12 @@ export class SwipeFlashLifeRepository {
     step: FlashStep,
     options: { at?: Date; skipLocked?: boolean } = {},
   ): Promise<Settled> {
-    return this.prisma.$transaction((tx) => this.settleIn(tx, id, step, options), {
+    const settled = await this.prisma.$transaction((tx) => this.settleIn(tx, id, step, options), {
       timeout: 15_000,
     });
+    // After the commit, so a rolled-back archive never counts: the figure stays exact within the minute.
+    if (settled.archivedBytes > 0) this.archive.add(settled.archivedBytes);
+    return settled;
   }
 
   /** `settle` inside a transaction the caller owns (the bulk deletion runs many in one). */
@@ -674,11 +680,19 @@ export class SwipeFlashLifeRepository {
         const openCase = await this.openCase(tx, id);
         let changed = false;
         const coverKeys: string[] = [];
+        let archivedBytes = 0;
 
         if (step.kind === 'ROW') {
           if (!rowMayGo(asFacts(flash), openCase, now)) return { ...NOTHING, found: true };
           await tx.swipeFlash.delete({ where: { id } });
-          return { found: true, changed: true, status: null, removeKey: null, coverKeys };
+          return {
+            found: true,
+            changed: true,
+            status: null,
+            removeKey: null,
+            coverKeys,
+            archivedBytes: 0,
+          };
         }
 
         // What the author no longer sees answers as if it did not exist: a 204 here would tell apart the
@@ -692,7 +706,7 @@ export class SwipeFlashLifeRepository {
         }
         if (step.kind === 'RELEASE') change = planRelease(asFacts(flash), openCase, now);
         // Whatever the step, a file that a case needs is never left under a status that deletes it.
-        change ??= planHold(asFacts(flash), openCase);
+        change ??= planHold({ ...asFacts(flash), kept: await isKept(tx, flash) }, openCase);
         if (change) {
           const before = flash.status;
           flash = await this.write(tx, id, change);
@@ -705,6 +719,7 @@ export class SwipeFlashLifeRepository {
             (await this.archive.verdict(tx, flash)) === 'ARCHIVE'
           ) {
             flash = await tx.swipeFlash.update({ where: { id }, data: { archivedAt: now } });
+            archivedBytes = flash.fileBytes ?? 0;
           }
         } else if (
           step.kind === 'TERM' &&
@@ -730,6 +745,9 @@ export class SwipeFlashLifeRepository {
           coverKeys.push(...(await letGo(tx, id)));
           flash = { ...flash, archivedAt: null };
           changed = true;
+          // Nobody keeps it now: a case that was waiting beside the archive holds the file.
+          const hold = planHold(asFacts(flash), openCase);
+          if (hold) flash = await this.write(tx, id, hold);
         }
 
         let removeKey: string | null = null;
@@ -739,7 +757,7 @@ export class SwipeFlashLifeRepository {
           flash = await tx.swipeFlash.update({ where: { id }, data: { storageKey: null } });
           changed = true;
         }
-        return { found: true, changed, status: flash.status, removeKey, coverKeys };
+        return { found: true, changed, status: flash.status, removeKey, coverKeys, archivedBytes };
       }
     }
   }

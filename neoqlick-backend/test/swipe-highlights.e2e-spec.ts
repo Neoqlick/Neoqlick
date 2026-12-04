@@ -1,10 +1,12 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
+import * as argon2 from 'argon2';
 import sharp from 'sharp';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
+import { MailService } from '../src/modules/mail/mail.service.js';
 import { SwipeArchiveRepository } from '../src/modules/swipe/swipe-archive.repository.js';
 import { SwipeFlashLifeRepository } from '../src/modules/swipe/swipe-flash-life.repository.js';
 import { SwipeFlashLifeService } from '../src/modules/swipe/swipe-flash-life.service.js';
@@ -138,6 +140,17 @@ describe('The archive and the Destacados (e2e)', () => {
   const report = (who: Person, id: string, flashId: string, body: object) =>
     call('post', who, `/swipe/highlights/${id}/items/${flashId}/report`).send(body);
   const block = (who: Person, body: object) => call('post', who, '/swipe/people/block').send(body);
+
+  /** A Destacado of one Flash with a cover cut from it: its id and the cover's own file. */
+  const cropped = async (author: Person, flash: { id: string }) => {
+    const res = await call('post', author, '/swipe/highlights').send({
+      flashIds: [flash.id],
+      cover: { flashId: flash.id, crop: { x: 0, y: 0.1, w: 1, h: 0.5625 } },
+    });
+    const id = (res.body as { id: string }).id;
+    const key = (await h.prisma.swipeHighlight.findUniqueOrThrow({ where: { id } })).coverKey;
+    return { id, key };
+  };
   const whole = (who: Person, body: object) => call('delete', who, '/swipe/archive').send(body);
 
   // ---- What ends into the archive ---------------------------------------------------------------
@@ -467,7 +480,10 @@ describe('The archive and the Destacados (e2e)', () => {
           where: { ownerId: author.id, archivedAt: { not: null } },
         }),
       ).toBe(54);
-      expect((await whole(author, { confirm: 'DELETE_ARCHIVE' })).body).toEqual({ deleted: 54 });
+      expect((await whole(author, { confirm: 'DELETE_ARCHIVE' })).body).toEqual({
+        deleted: 54,
+        more: false,
+      });
       expect(
         await h.prisma.swipeFlash.count({
           where: { ownerId: author.id, archivedAt: { not: null } },
@@ -476,7 +492,10 @@ describe('The archive and the Destacados (e2e)', () => {
       expect(await exists(withFile.storageKey)).toBe(false);
       expect(await h.prisma.swipeHighlight.count({ where: { id } })).toBe(0);
       expect((await h.reload(other.id))?.archivedAt).not.toBeNull();
-      expect((await whole(author, { confirm: 'DELETE_ARCHIVE' })).body).toEqual({ deleted: 0 });
+      expect((await whole(author, { confirm: 'DELETE_ARCHIVE' })).body).toEqual({
+        deleted: 0,
+        more: false,
+      });
     });
 
     it('keeps the file HELD, and in the archive, while a case is open (the settle path of a delete)', async () => {
@@ -941,18 +960,32 @@ describe('The archive and the Destacados (e2e)', () => {
       });
     });
 
-    it('holds the file for another reason and takes it off the Destacado until decided', async () => {
+    it('leaves a kept Flash EXPIRED and visible under a non-serious report, which waits in the team queue', async () => {
       const author = await h.member();
       const viewer = await h.member();
       const flash = await archived(author);
       const id = await highlight(author, [flash.id]);
       expect((await report(viewer, id, flash.id, { reason: 'SPAM' })).status).toBe(204);
       expect(await h.reload(flash.id)).toMatchObject({
-        status: 'HELD',
+        status: 'EXPIRED',
         storageKey: flash.storageKey,
       });
+      expect(
+        await h.prisma.swipeReport.count({ where: { flashId: flash.id, status: 'OPEN' } }),
+      ).toBe(1);
+      // The jobs do not hold or delete it, and a stranger still sees it in the Destacado.
+      await life.expireFlashes();
+      await life.flashCatchUp();
+      // Not even a settle of its file (what the jobs and a delete run) turns it into a hold.
+      await h.app.get(SwipeFlashLifeRepository).settle(flash.id, { kind: 'FILE' });
+      expect((await h.reload(flash.id))?.status).toBe('EXPIRED');
       expect(await exists(flash.storageKey)).toBe(true);
-      expect((await call('get', await h.member(), `/swipe/highlights/${id}`)).status).toBe(404);
+      expect(await items(await h.member(), id)).toEqual([flash.id]);
+      // The reporter alone no longer sees it.
+      expect(await items(viewer, id)).toBe(404);
+      // The team's queue lists the report.
+      const queue = await call('get', admin, '/admin/swipe/reports?status=OPEN');
+      expect(JSON.stringify(queue.body)).toContain(flash.ref);
     });
 
     it('gives an archived Flash its file back in the archive when the case is dismissed, never deleting it', async () => {
@@ -961,7 +994,8 @@ describe('The archive and the Destacados (e2e)', () => {
       const flash = await archived(author);
       const id = await highlight(author, [flash.id]);
       await report(viewer, id, flash.id, { reason: 'SPAM' });
-      expect((await h.reload(flash.id))?.status).toBe('HELD');
+      // A takedown (a formal request) holds it, and the dismissal brings it back.
+      await h.prisma.swipeFlash.update({ where: { id: flash.id }, data: { status: 'HELD' } });
       const open = await h.prisma.swipeReport.findFirstOrThrow({ where: { flashId: flash.id } });
       expect((await call('post', admin, `/admin/swipe/reports/${open.id}/dismiss`)).status).toBe(
         204,
@@ -997,6 +1031,7 @@ describe('The archive and the Destacados (e2e)', () => {
       });
       const id = await highlight(author, [flash.id]);
       await report(viewer, id, flash.id, { reason: 'SPAM' });
+      await h.prisma.swipeFlash.update({ where: { id: flash.id }, data: { status: 'HELD' } });
       await h.prisma.swipeReport.create({
         data: {
           reporterId: viewer.id,
@@ -1169,7 +1204,15 @@ describe('The archive and the Destacados (e2e)', () => {
       const id = (created.body as { id: string }).id;
       const cover = (await h.prisma.swipeHighlight.findUniqueOrThrow({ where: { id } })).coverKey;
       expect(await exists(cover)).toBe(true);
-      await h.prisma.user.delete({ where: { id: author.id } });
+      // The real path: DELETE /auth/me with the password, which detaches cases and cascades.
+      const password = 'Correct-Horse-12345';
+      await h.prisma.user.update({
+        where: { id: author.id },
+        data: { passwordHash: await argon2.hash(password, { type: argon2.argon2id }) },
+      });
+      vi.spyOn(h.app.get(MailService), 'send').mockResolvedValue(undefined);
+      expect((await call('delete', author, '/auth/me').send({ password })).status).toBe(204);
+      expect(await h.prisma.user.count({ where: { id: author.id } })).toBe(0);
       expect(await h.prisma.swipeHighlight.count({ where: { id } })).toBe(0);
       expect(await h.prisma.swipeFlash.count({ where: { id: flash.id } })).toBe(0);
       // The sweep that follows an account's deletion removes the files nothing points to.
@@ -1197,6 +1240,243 @@ describe('The archive and the Destacados (e2e)', () => {
   });
 
   // ---- The locks --------------------------------------------------------------------------------
+
+  // ---- The review's fixes -----------------------------------------------------------------------
+
+  describe('a serious report and the copies a Destacado alone keeps', () => {
+    it('hides a copy of the picture kept only by a Destacado, as it hides an archived one', async () => {
+      const author = await h.member();
+      const viewer = await h.member();
+      await call('patch', author, '/swipe/profile').send({ keepArchive: false });
+      const live = await h.flash(author);
+      await h.serve(viewer, live.id);
+      const byItem = await h.flash(author);
+      await highlight(author, [byItem.id]);
+      await endedUnarchived(byItem.id);
+      const inArchive = await archived(author);
+      const nobodyKeeps = await h.flash(author, {
+        status: 'EXPIRED',
+        expiresAt: new Date(Date.now() - 6 * HOUR),
+        endedAt: new Date(Date.now() - 6 * HOUR),
+      });
+      const res = await call('post', viewer, '/swipe/reports').send({
+        flashId: live.id,
+        reason: 'MINOR',
+      });
+      expect(res.status).toBe(204);
+      expect((await h.reload(live.id))?.status).toBe('HIDDEN');
+      expect((await h.reload(byItem.id))?.status).toBe('HIDDEN');
+      expect((await h.reload(inArchive.id))?.status).toBe('HIDDEN');
+      expect((await h.reload(nobodyKeeps.id))?.status).toBe('EXPIRED');
+    });
+  });
+
+  describe('appeals and the team’s unhide', () => {
+    it('brings an archived Flash back as EXPIRED with its archive, never LIVE', async () => {
+      const author = await h.member();
+      const viewer = await h.member();
+      const flash = await archived(author);
+      const id = await highlight(author, [flash.id]);
+      await report(viewer, id, flash.id, { reason: 'MINOR' });
+      await h.prisma.swipeReport.updateMany({
+        where: { flashId: flash.id },
+        data: { status: 'ACTIONED' },
+      });
+      const archivedAt = (await h.reload(flash.id))?.archivedAt;
+      const notice = await h.prisma.swipeModerationNotice.findFirstOrThrow({
+        where: { userId: author.id, kind: 'FLASH_HIDDEN' },
+      });
+      const appeal = await call('post', author, '/swipe/appeals').send({
+        noticeId: notice.id,
+        message: 'It was not',
+      });
+      expect(appeal.status).toBe(201);
+      const open = await h.prisma.swipeAppeal.findFirstOrThrow({ where: { noticeId: notice.id } });
+      expect(
+        (await call('post', admin, `/admin/swipe/appeals/${open.id}/accept`).send({})).status,
+      ).toBe(204);
+      const row = await h.reload(flash.id);
+      expect(row).toMatchObject({
+        status: 'EXPIRED',
+        hiddenCause: null,
+        storageKey: flash.storageKey,
+      });
+      expect(row?.endedAt).not.toBeNull();
+      expect(row?.archivedAt).toEqual(archivedAt);
+    });
+
+    it('shows a Destacado the team hid again when the appeal is accepted, and by the unhide route', async () => {
+      const author = await h.member();
+      const viewer = await h.member();
+      const flash = await archived(author);
+      const id = await highlight(author, [flash.id]);
+      expect((await call('post', admin, `/admin/swipe/highlights/${id}/hide`)).status).toBe(204);
+      expect(await items(viewer, id)).toBe(404);
+      const notice = await h.prisma.swipeModerationNotice.findFirstOrThrow({
+        where: { userId: author.id },
+      });
+      expect(notice.highlightId).toBe(id);
+      await call('post', author, '/swipe/appeals').send({ noticeId: notice.id, message: 'Please' });
+      const open = await h.prisma.swipeAppeal.findFirstOrThrow({ where: { noticeId: notice.id } });
+      await call('post', admin, `/admin/swipe/appeals/${open.id}/accept`).send({});
+      expect(await items(viewer, id)).toEqual([flash.id]);
+      // The unhide route: admin only, 404 for nothing, audited, the author told.
+      await call('post', admin, `/admin/swipe/highlights/${id}/hide`);
+      expect(await items(viewer, id)).toBe(404);
+      expect((await call('post', viewer, `/admin/swipe/highlights/${id}/unhide`)).status).toBe(403);
+      expect((await call('post', admin, `/admin/swipe/highlights/${UNKNOWN}/unhide`)).status).toBe(
+        404,
+      );
+      expect((await call('post', admin, `/admin/swipe/highlights/${id}/unhide`)).status).toBe(204);
+      expect(await items(viewer, id)).toEqual([flash.id]);
+      expect(
+        await h.prisma.activityLog.count({
+          where: { action: 'swipe.highlight_unhidden', targetId: id },
+        }),
+      ).toBe(1);
+      expect(
+        await h.prisma.swipeModerationNotice.count({
+          where: { userId: author.id, kind: 'FLASH_RESTORED' },
+        }),
+      ).toBe(1);
+    });
+  });
+
+  describe('the capacity', () => {
+    it('says on the archive page and in the admin overview when saving is paused', async () => {
+      const author = await h.member();
+      await archived(author);
+      const config = h.app.get(AppConfigService);
+      h.app.get(SwipeArchiveRepository).forget();
+      const open = await call('get', author, '/swipe/archive');
+      expect(open.body).toMatchObject({ paused: false, pausedReason: null });
+      vi.spyOn(config, 'swipeArchiveMaxBytes', 'get').mockReturnValue(1);
+      h.app.get(SwipeArchiveRepository).forget();
+      const spent = await call('get', author, '/swipe/archive');
+      expect(spent.body).toMatchObject({ paused: true, pausedReason: 'CAP' });
+      const overview = await call('get', admin, '/admin/swipe/overview');
+      expect(overview.body).toMatchObject({
+        archive: { maxBytes: 1, paused: true, usedBytes: expect.any(Number) },
+      });
+    });
+
+    it('stays exact within the minute: a second Flash ending right after the first does not overshoot', async () => {
+      const author = await h.member();
+      const repo = h.app.get(SwipeArchiveRepository);
+      repo.forget();
+      const used = await repo.usedBytes(h.prisma, Date.now() + 10 * DAY);
+      repo.forget();
+      vi.spyOn(h.app.get(AppConfigService), 'swipeArchiveMaxBytes', 'get').mockReturnValue(
+        used + 1500,
+      );
+      const first = await due(author, { expiresAt: new Date(Date.now() - 3 * HOUR) });
+      const second = await due(author, { expiresAt: new Date(Date.now() - 2 * HOUR) });
+      await life.expireFlashes();
+      expect((await h.reload(first.id))?.archivedAt).not.toBeNull();
+      expect(await h.reload(second.id)).toMatchObject({ archivedAt: null, storageKey: null });
+    });
+
+    it('checks the capacity when only the cover crop changes, and the Flash is the author’s own', async () => {
+      const author = await h.member();
+      const stranger = await h.member();
+      const flash = await archived(author, { storageKey: await h.storage.write(await picture()) });
+      const foreign = await archived(stranger, {
+        storageKey: await h.storage.write(await picture()),
+      });
+      const id = await highlight(author, [flash.id]);
+      const crop = { x: 0, y: 0.1, w: 1, h: 0.5625 };
+      const files = async () => (await h.storage.list()).length;
+      const before = await files();
+      const repo = h.app.get(SwipeArchiveRepository);
+      repo.forget();
+      const used = await repo.usedBytes(h.prisma, Date.now() + 10 * DAY);
+      repo.forget();
+      vi.spyOn(h.app.get(AppConfigService), 'swipeArchiveMaxBytes', 'get').mockReturnValue(
+        used + 10,
+      );
+      const full = await call('patch', author, `/swipe/highlights/${id}`).send({
+        cover: { flashId: flash.id, crop },
+      });
+      expect(full.status).toBe(507);
+      expect(await files()).toBe(before);
+      vi.restoreAllMocks();
+      h.arrange();
+      repo.forget();
+      const foreignCover = await call('patch', author, `/swipe/highlights/${id}`).send({
+        cover: { flashId: foreign.id, crop },
+      });
+      expect(foreignCover.status).toBe(409);
+      expect(await files()).toBe(before);
+      expect(
+        (
+          await call('patch', author, `/swipe/highlights/${id}`).send({
+            cover: { flashId: flash.id, crop },
+          })
+        ).status,
+      ).toBe(200);
+    });
+
+    it('deletes the whole archive in bounded calls, saying when there is more', async () => {
+      const author = await h.member();
+      await h.prisma.swipeFlash.createMany({
+        data: Array.from({ length: 205 }, () => ({
+          ref: `FB${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
+          ownerId: author.id,
+          width: 3,
+          height: 4,
+          hash: 'a5a5a5a5a5a5a5a5',
+          viewMode: 'WINDOW' as const,
+          audience: 'DECK' as const,
+          status: 'EXPIRED' as const,
+          createdAt: new Date(Date.now() - 30 * HOUR),
+          expiresAt: new Date(Date.now() - 6 * HOUR),
+          endedAt: new Date(Date.now() - 6 * HOUR),
+          archivedAt: new Date(Date.now() - 5 * HOUR),
+        })),
+      });
+      expect((await whole(author, { confirm: 'DELETE_ARCHIVE' })).body).toEqual({
+        deleted: 200,
+        more: true,
+      });
+      expect((await whole(author, { confirm: 'DELETE_ARCHIVE' })).body).toEqual({
+        deleted: 5,
+        more: false,
+      });
+    });
+  });
+
+  describe('an emptied Destacado goes, with its cover, on every path', () => {
+    it('when the single archive delete takes its last Flash', async () => {
+      const author = await h.member();
+      const flash = await archived(author, { storageKey: await h.storage.write(await picture()) });
+      const { id, key } = await cropped(author, flash);
+      expect((await call('delete', author, `/swipe/archive/${flash.id}`)).status).toBe(204);
+      expect(await h.prisma.swipeHighlight.count({ where: { id } })).toBe(0);
+      expect(await exists(key)).toBe(false);
+    });
+
+    it('when the author deletes the Flash', async () => {
+      const author = await h.member();
+      const flash = await h.flash(author, { storageKey: await h.storage.write(await picture()) });
+      const { id, key } = await cropped(author, flash);
+      expect((await h.del(author, flash.id)).status).toBe(204);
+      expect(await h.prisma.swipeHighlight.count({ where: { id } })).toBe(0);
+      expect(await exists(key)).toBe(false);
+    });
+
+    it('when the team removes the Flash', async () => {
+      const author = await h.member();
+      const flash = await archived(author, { storageKey: await h.storage.write(await picture()) });
+      const { id, key } = await cropped(author, flash);
+      const removed = await call('post', admin, `/admin/swipe/flashes/${flash.id}/remove`).send({
+        reason: 'test',
+      });
+      expect(removed.status).toBe(204);
+      expect(await h.prisma.swipeHighlight.count({ where: { id } })).toBe(0);
+      await life.sweepOrphans(new Date(Date.now() + 3 * HOUR));
+      expect(await exists(key)).toBe(false);
+    });
+  });
 
   describe('the locks', () => {
     it('makes a Destacado wait for a Flash that is being changed, and reads it again under the lock', async () => {

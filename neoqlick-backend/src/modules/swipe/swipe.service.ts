@@ -33,6 +33,7 @@ import { SwipeNowService } from './swipe-now.service.js';
 import { SwipeFlashModRepository } from './swipe-flash-mod.repository.js';
 import { isFlashRef } from './swipe-flash-mod.rules.js';
 import { SwipeFlashViewRepository } from './swipe-flash-view.repository.js';
+import { SwipeArchiveRepository } from './swipe-archive.repository.js';
 import { SwipeHighlightRepository } from './swipe-highlight.repository.js';
 import { circleViewerOf } from './swipe-flash.viewable.js';
 import { SwipeLiveService } from './swipe-live.service.js';
@@ -367,6 +368,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     private readonly metrics: SwipeSocialMetricsService,
     private readonly adultEvents: AdultEvents,
     private readonly highlights: SwipeHighlightRepository,
+    private readonly archiveUsage: SwipeArchiveRepository,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -1668,8 +1670,15 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
 
   // ---- Admin -------------------------------------------------------------------------------------
 
-  overview(now = new Date()) {
-    return this.repository.overview(now);
+  async overview(now = new Date()) {
+    const overview = await this.repository.overview(now);
+    // What the archive and the Destacados of Flashes keep, and whether saving is paused (6.2.1.20).
+    const used = await this.archiveUsage.usedBytes();
+    const paused = used >= this.archiveUsage.maxBytes;
+    return {
+      ...overview,
+      archive: { usedBytes: used, maxBytes: this.archiveUsage.maxBytes, paused },
+    };
   }
 
   async photos(status: 'PENDING' | 'LIVE' | 'REJECTED' | 'HIDDEN' = 'LIVE') {

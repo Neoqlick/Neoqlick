@@ -259,6 +259,16 @@ export class SwipeAdminController {
     return this.highlights.hide(user, params.id);
   }
 
+  /** Shows a hidden Destacado again; its author is told. */
+  @Post('highlights/:id/unhide')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  unhideHighlight(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<void> {
+    return this.highlights.unhide(user, params.id);
+  }
+
   @Post('flashes/:id/restore')
   @HttpCode(HttpStatus.NO_CONTENT)
   restoreFlash(

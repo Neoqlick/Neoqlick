@@ -90,7 +90,7 @@ export class SwipeHighlightController {
   deleteWholeArchive(
     @CurrentUser() user: AuthUser,
     @Body({ schema: deleteWholeArchiveSchema }) _body: DeleteWholeArchiveInput,
-  ): Promise<{ deleted: number }> {
+  ): Promise<{ deleted: number; more: boolean }> {
     return this.highlights.deleteWholeArchive(user.id);
   }
 

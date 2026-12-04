@@ -386,6 +386,7 @@ export class SwipeHighlightRepository {
     flashIds: string[],
     now: Date,
     coverBytes: number,
+    added: { bytes: number },
   ): Promise<HighlightProblem | null> {
     const have = await tx.swipeHighlightItem.findMany({
       where: { highlightId },
@@ -440,6 +441,7 @@ export class SwipeHighlightRepository {
     for (const id of fresh) distinct.add(id);
     if (distinct.size > HIGHLIGHT_DISTINCT_MAX) return 'LIMIT';
     if (!(await this.archive.fits(newBytes, tx))) return 'FULL';
+    added.bytes += newBytes;
     let position = nextPosition(have.map((row) => row.position));
     for (const id of fresh) {
       await tx.swipeHighlightItem.create({ data: { highlightId, flashId: id, position } });
@@ -454,7 +456,8 @@ export class SwipeHighlightRepository {
     input: { title: string; flashIds: string[]; cover: CoverChange | null },
     now: Date,
   ): Promise<Mutated> {
-    return this.prisma
+    const added = { bytes: 0 };
+    const result = await this.prisma
       .$transaction(
         async (tx): Promise<Mutated> => {
           if (!(await this.lockOwner(tx, ownerId))) return { ok: false, problem: 'NOT_FOUND' };
@@ -484,6 +487,7 @@ export class SwipeHighlightRepository {
             flashIds,
             now,
             input.cover?.bytes ?? 0,
+            added,
           );
           // A problem rolls the whole transaction back: the Destacado is not left half made.
           if (problem) throw new Refused(problem);
@@ -495,6 +499,8 @@ export class SwipeHighlightRepository {
         if (error instanceof Refused) return { ok: false, problem: error.problem } as const;
         throw error;
       });
+    if (result.ok) this.archive.add(added.bytes);
+    return result;
   }
 
   /** `PATCH /swipe/highlights/:id`. */
@@ -504,13 +510,14 @@ export class SwipeHighlightRepository {
     edit: HighlightEdit,
     now: Date,
   ): Promise<Mutated> {
-    return this.prisma
+    const added = { bytes: 0 };
+    const result = await this.prisma
       .$transaction(
         async (tx): Promise<Mutated> => {
           if (!(await this.lockOwner(tx, ownerId))) return { ok: false, problem: 'NOT_FOUND' };
           const highlight = await tx.swipeHighlight.findFirst({
             where: { id: highlightId, ownerId },
-            select: { id: true, coverFlashId: true, coverKey: true },
+            select: { id: true, coverFlashId: true, coverKey: true, coverBytes: true },
           });
           if (!highlight) return { ok: false, problem: 'NOT_FOUND' };
           const staleKeys: string[] = [];
@@ -523,14 +530,7 @@ export class SwipeHighlightRepository {
 
           if (edit.add && edit.add.length > 0) {
             if (!(await this.archive.mayKeep(tx, ownerId))) throw new Refused('TERMS');
-            const problem = await this.addItems(
-              tx,
-              ownerId,
-              highlightId,
-              edit.add,
-              now,
-              edit.cover?.bytes ?? 0,
-            );
+            const problem = await this.addItems(tx, ownerId, highlightId, edit.add, now, 0, added);
             if (problem) throw new Refused(problem);
           }
           if (edit.remove && edit.remove.length > 0) {
@@ -569,6 +569,13 @@ export class SwipeHighlightRepository {
             data.coverKey = null;
             data.coverBytes = null;
           }
+          if ('coverBytes' in data) {
+            // A new cover file counts against the capacity, with or without added Flashes, and the
+            // old one is given back.
+            const delta = ((data.coverBytes as number | null) ?? 0) - (highlight.coverBytes ?? 0);
+            if (delta > 0 && !(await this.archive.fits(delta, tx))) throw new Refused('FULL');
+            added.bytes += delta;
+          }
           if (Object.keys(data).length > 0) {
             await tx.swipeHighlight.update({ where: { id: highlightId }, data });
           }
@@ -581,6 +588,8 @@ export class SwipeHighlightRepository {
         if (error instanceof Refused) return { ok: false, problem: error.problem } as const;
         throw error;
       });
+    if (result.ok) this.archive.add(added.bytes);
+    return result;
   }
 
   /** `DELETE /swipe/highlights/:id`: idempotent; the Flashes fall back to the archive rules. */
@@ -617,10 +626,13 @@ export class SwipeHighlightRepository {
   }
 
   /** The team hides a Destacado (name or cover): nobody but its author reads it. */
-  async hide(highlightId: string): Promise<{ ownerId: string; title: string } | null> {
+  async hide(
+    highlightId: string,
+    hidden = true,
+  ): Promise<{ ownerId: string; title: string } | null> {
     const row = await this.prisma.swipeHighlight.updateMany({
       where: { id: highlightId },
-      data: { hiddenByTeam: true },
+      data: { hiddenByTeam: hidden },
     });
     if (row.count === 0) return null;
     const found = await this.prisma.swipeHighlight.findUnique({

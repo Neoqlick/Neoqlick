@@ -1304,6 +1304,8 @@ model SwipeModerationNotice {
   kind        SwipeModerationNoticeKind
   flashRef    String?                   @map("flash_ref") @db.VarChar(12)
   blockedHash String?                   @map("blocked_hash") @db.VarChar(16)
+  /// The Destacado a team hide was about (6.2.1.20): an accepted appeal shows it again.
+  highlightId String?                   @map("highlight_id") @db.Uuid
   /// Null while an automatic hide awaits human review (so viewers cannot be deduced).
   reason      String?                   @db.VarChar(300)
   ruleText    String                    @map("rule_text") @db.VarChar(500)

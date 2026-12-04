@@ -36,6 +36,23 @@ export class SwipeArchiveRepository {
     this.cached = null;
   }
 
+  /**
+   * Adds (or, negative, takes away) bytes to the remembered figure once a change has committed, so the
+   * capacity stays exact between two readings of the database.
+   */
+  add(bytes: number): void {
+    if (this.cached)
+      this.cached = { at: this.cached.at, bytes: Math.max(0, this.cached.bytes + bytes) };
+  }
+
+  /** Whether archiving is paused: the capacity is spent. */
+  async pause(db: Db = this.prisma): Promise<{ paused: boolean; reason: 'CAP' | null }> {
+    const used = await this.usedBytes(db);
+    return used >= this.maxBytes
+      ? { paused: true, reason: 'CAP' }
+      : { paused: false, reason: null };
+  }
+
   /** The bytes kept now: Flash files that are archived or in a Destacado, and the covers' own files. */
   async usedBytes(db: Db = this.prisma, now = Date.now()): Promise<number> {
     if (this.cached && now - this.cached.at < ARCHIVE_USAGE_CACHE_MS && now >= this.cached.at) {

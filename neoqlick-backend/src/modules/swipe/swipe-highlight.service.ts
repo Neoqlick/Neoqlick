@@ -36,6 +36,8 @@ import { FlashStorage } from './swipe.storage.js';
 
 /** The Flashes one transaction of the bulk deletion takes out. */
 const ARCHIVE_DELETE_SLICE = 50;
+/** The most one call of the whole-archive deletion takes out (four slices). */
+export const ARCHIVE_DELETE_CALL_MAX = 200;
 
 const PROBLEMS: Record<HighlightProblem, [HttpStatus, string, string]> = {
   NOT_FOUND: [HttpStatus.NOT_FOUND, 'Destacado not found', 'HIGHLIGHT_NOT_FOUND'],
@@ -94,6 +96,31 @@ export class SwipeHighlightService {
    * Nobody but the author reads the Destacado afterwards; the author gets a notice with the reason
    * (the same statement of reasons as a hidden Flash).
    */
+  /** `POST /admin/swipe/highlights/:id/unhide`: the team shows it again, with the same audit and a notice. */
+  async unhide(actor: AuthUser, id: string, now = new Date()): Promise<void> {
+    if (!isUuid(id)) throw new NotFoundException('Destacado not found');
+    const shown = await this.highlights.hide(id, false);
+    if (!shown) throw new NotFoundException('Destacado not found');
+    await this.activity.record(actor, {
+      action: 'swipe.highlight_unhidden',
+      targetId: id,
+      targetLabel: shown.title,
+    });
+    await this.notices.recordNotice(
+      {
+        userId: shown.ownerId,
+        kind: 'FLASH_RESTORED',
+        flashRef: null,
+        highlightId: id,
+        reason: null,
+        ruleText: 'Swipe moderation review',
+        automatic: false,
+        facts: `Your Destacado "${shown.title}" was shown again after human review.`,
+      },
+      { now },
+    );
+  }
+
   async hide(actor: AuthUser, id: string, now = new Date()): Promise<void> {
     if (!isUuid(id)) throw new NotFoundException('Destacado not found');
     const hidden = await this.highlights.hide(id);
@@ -108,6 +135,7 @@ export class SwipeHighlightService {
         userId: hidden.ownerId,
         kind: 'FLASH_HIDDEN',
         flashRef: null,
+        highlightId: id,
         reason: 'Hidden by the moderation team for review',
         ruleText: 'Swipe rules on Flash content',
         automatic: false,
@@ -187,7 +215,11 @@ export class SwipeHighlightService {
 
   async archivePage(userId: string, page: number) {
     const { items, total } = await this.highlights.archivePage(userId, page);
+    // Saving is paused when the capacity is spent: the screen says so (6.2.1.20 item 4).
+    const pause = await this.archive.pause();
     return {
+      paused: pause.paused,
+      pausedReason: pause.reason,
       items: items.map((row) => ({
         id: row.id,
         ref: row.ref,
@@ -231,10 +263,13 @@ export class SwipeHighlightService {
     return { deleted: done.count };
   }
 
-  /** `DELETE /swipe/archive`: the whole archive, 50 at a time (each slice is one transaction). */
-  async deleteWholeArchive(userId: string, at?: Date): Promise<{ deleted: number }> {
+  /**
+   * `DELETE /swipe/archive`: the whole archive, 50 at a time (each slice is one transaction), at most
+   * `ARCHIVE_DELETE_CALL_MAX` per call so one request never runs for long: `more` says to call again.
+   */
+  async deleteWholeArchive(userId: string, at?: Date): Promise<{ deleted: number; more: boolean }> {
     let deleted = 0;
-    for (;;) {
+    while (deleted < ARCHIVE_DELETE_CALL_MAX) {
       const ids = await this.life.archivedIds(userId, ARCHIVE_DELETE_SLICE);
       if (ids.length === 0) break;
       const done = await this.life.unarchiveMany(userId, ids, at);
@@ -243,7 +278,7 @@ export class SwipeHighlightService {
       if (done.count === 0) break;
     }
     this.archive.forget();
-    return { deleted };
+    return { deleted, more: (await this.life.archivedIds(userId, 1)).length > 0 };
   }
 
   // ---- The author's Destacados -------------------------------------------------------------------
