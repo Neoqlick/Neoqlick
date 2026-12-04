@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import {
   EsriTileService,
-  MAX_CACHED_TILES,
   SatelliteBusyException,
   SatellitePausedException,
 } from './esri-tile.service.js';
@@ -109,50 +108,34 @@ describe('EsriTileService', () => {
     expect(service().configured).toBe(false);
   });
 
-  it('keeps a tile in memory for as long as Esri says, then asks again', async () => {
-    const s = service();
-    await s.tile({ z: 3, x: 1, y: 1 });
-    await s.tile({ z: 3, x: 1, y: 1 });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(usage.day).toBe(1);
-    vi.setSystemTime(new Date('2026-12-04T11:00:01Z'));
-    await s.tile({ z: 3, x: 1, y: 1 });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('does not keep a tile Esri says not to keep, or says nothing about', async () => {
-    fetchMock.mockImplementation(() => Promise.resolve(image({ 'cache-control': 'no-store' })));
+  it('keeps no cache: the same tile asked twice is two requests to Esri, each counted', async () => {
     const s = service();
     await get(s, { z: 3, x: 1, y: 1 });
     await get(s, { z: 3, x: 1, y: 1 });
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    fetchMock.mockImplementation(() => Promise.resolve(image({})));
-    await get(s, { z: 3, x: 2, y: 2 });
-    await get(s, { z: 3, x: 2, y: 2 });
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(usage.day).toBe(2);
   });
 
-  it(`keeps at most ${MAX_CACHED_TILES} tiles, the oldest leaving first`, async () => {
+  it('does not share one fetch between two visitors waiting for the same tile', async () => {
     const s = service();
-    for (let x = 0; x < MAX_CACHED_TILES + 1; x++) {
-      const pending = s.tile({ z: 12, x, y: 0 });
-      await vi.advanceTimersByTimeAsync(100);
-      await pending;
-    }
-    expect(fetchMock).toHaveBeenCalledTimes(MAX_CACHED_TILES + 1);
-    await s.tile({ z: 12, x: MAX_CACHED_TILES, y: 0 });
-    expect(fetchMock).toHaveBeenCalledTimes(MAX_CACHED_TILES + 1);
-    const again = s.tile({ z: 12, x: 0, y: 0 });
+    const both = Promise.all([s.tile({ z: 4, x: 4, y: 4 }), s.tile({ z: 4, x: 4, y: 4 })]);
     await vi.advanceTimersByTimeAsync(100);
-    await again;
-    expect(fetchMock).toHaveBeenCalledTimes(MAX_CACHED_TILES + 2);
+    await both;
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(usage.day).toBe(2);
   });
 
-  it('asks Esri once for the same tile wanted by two visitors at the same time', async () => {
+  it('tells the browser to keep a tile as long as Esri says, at most a day, and not otherwise', async () => {
     const s = service();
-    await Promise.all([s.tile({ z: 4, x: 4, y: 4 }), s.tile({ z: 4, x: 4, y: 4 })]);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(usage.day).toBe(1);
+    const keep = async (headers: Record<string, string>, x: number) => {
+      fetchMock.mockImplementationOnce(() => Promise.resolve(image(headers)));
+      return (await get(s, { z: 3, x, y: 1 })).browserSeconds;
+    };
+    expect(await keep({ 'cache-control': 'max-age=3600' }, 1)).toBe(3600);
+    expect(await keep({ 'cache-control': 'public, max-age=999999' }, 2)).toBe(86_400);
+    expect(await keep({ 'cache-control': 'no-store' }, 3)).toBe(0);
+    expect(await keep({ 'cache-control': 'private' }, 4)).toBe(0);
+    expect(await keep({}, 5)).toBe(0);
   });
 
   it('spaces the fetches to 20 a second and says busy beyond a short queue', async () => {
@@ -179,7 +162,7 @@ describe('EsriTileService', () => {
     await s.tile({ z: 6, x: 2, y: 2 });
     await vi.advanceTimersByTimeAsync(100);
     await expect(s.tile({ z: 6, x: 3, y: 3 })).rejects.toBeInstanceOf(SatellitePausedException);
-    // Paused for everyone, even for a tile the memory cache holds.
+    // Paused for everyone, a tile asked before included.
     await expect(s.tile({ z: 6, x: 1, y: 1 })).rejects.toBeInstanceOf(SatellitePausedException);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(await s.available()).toBe(false);

@@ -13,8 +13,6 @@ import {
 /** Esri World Imagery as an ArcGIS Location Platform API key with the basemap privilege reads it. */
 const UPSTREAM =
   'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile';
-/** At most this many tiles are kept in memory (nothing is written to disk). */
-export const MAX_CACHED_TILES = 200;
 /** Tiles fetched from Esri a second, across every visitor. */
 export const UPSTREAM_PER_SECOND = 20;
 /** A request waits at most this long for its slot before it is told to retry. */
@@ -46,15 +44,12 @@ export interface SatelliteTile {
   browserSeconds: number;
 }
 
-interface CachedTile extends SatelliteTile {
-  expiresAt: number;
-}
-
 /**
  * Esri World Imagery tiles for the satellite view (architecture 6.3, decision 61). The key stays
  * here: a tile is fetched with it server side and handed on, and the key is in no response, header,
- * log or error message. Nothing is written to disk; a small memory cache keeps tiles as long as
- * Esri's `Cache-Control` says. Every tile fetched counts against the daily and monthly caps (kept
+ * log or error message. Nothing is written to disk and nothing is cached or shared: Esri's terms
+ * let one request's output serve one user, so each tile served is its own request, and only the
+ * visitor's browser keeps it (`browserSeconds`). Every tile fetched counts against the daily and monthly caps (kept
  * in the database so a deploy does not reset them), and fetches are spaced to 20 a second.
  *
  * Reusable: the place tiles' `sat` layer (6.2.1.19) calls the same `tile`.
@@ -62,8 +57,6 @@ interface CachedTile extends SatelliteTile {
 @Injectable()
 export class EsriTileService {
   private readonly logger = new Logger(EsriTileService.name);
-  private readonly cache = new Map<string, CachedTile>();
-  private readonly inFlight = new Map<string, Promise<SatelliteTile>>();
   private readonly pacer = new UpstreamPacer(UPSTREAM_PER_SECOND, MAX_WAIT_MS);
   /** Until when a reached cap keeps satellite paused (the end of its UTC day or month). */
   private pausedUntil = 0;
@@ -93,33 +86,16 @@ export class EsriTileService {
   }
 
   /**
-   * One tile, from the memory cache or from Esri. Throws `SatellitePausedException` over a cap,
+   * One tile, fetched from Esri for this request alone. Throws `SatellitePausedException` over a cap,
    * `SatelliteBusyException` when Esri's 20 a second is taken, `BadGatewayException` when Esri
    * does not return a tile (its message never carries the URL or the key).
    */
   async tile(tile: TileCoords): Promise<SatelliteTile> {
     const esri = this.config.esri;
     if (!esri) throw new BadGatewayException('Satellite is not available');
-    const key = `${tile.z}/${tile.x}/${tile.y}`;
-    // Paused is paused for everyone, tiles in the cache included: the map falls back as a whole.
     if (this.pausedUntil > Date.now()) throw new SatellitePausedException();
-
-    const cached = this.cache.get(key);
-    if (cached) {
-      if (cached.expiresAt > Date.now()) {
-        // Most recently used goes last, so the oldest is the first to leave.
-        this.cache.delete(key);
-        this.cache.set(key, cached);
-        return cached;
-      }
-      this.cache.delete(key);
-    }
-
-    const pending = this.inFlight.get(key);
-    if (pending) return pending;
-    const fetching = this.fetchCounted(key, tile, esri).finally(() => this.inFlight.delete(key));
-    this.inFlight.set(key, fetching);
-    return fetching;
+    // No cache and no sharing of a fetch: each tile served is its own request to Esri.
+    return this.fetchCounted(`${tile.z}/${tile.x}/${tile.y}`, tile, esri);
   }
 
   private async fetchCounted(
@@ -144,9 +120,7 @@ export class EsriTileService {
     }
 
     try {
-      const fetched = await this.fetchUpstream(tile, esri.apiKey);
-      this.keep(key, fetched.tile, fetched.keepSeconds);
-      return fetched.tile;
+      return await this.fetchUpstream(tile, esri.apiKey);
     } catch (error) {
       // Esri returned no tile, so none is counted.
       await this.usage.release(periods).catch(() => undefined);
@@ -157,10 +131,7 @@ export class EsriTileService {
     }
   }
 
-  private async fetchUpstream(
-    { z, x, y }: TileCoords,
-    apiKey: string,
-  ): Promise<{ tile: SatelliteTile; keepSeconds: number }> {
+  private async fetchUpstream({ z, x, y }: TileCoords, apiKey: string): Promise<SatelliteTile> {
     const response = await fetch(`${UPSTREAM}/${z}/${y}/${x}?token=${encodeURIComponent(apiKey)}`, {
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       redirect: 'error',
@@ -177,24 +148,10 @@ export class EsriTileService {
 
     const keep = keepSeconds(response.headers.get('cache-control'), response.headers.get('age'));
     return {
-      keepSeconds: keep,
-      tile: {
-        body,
-        contentType: contentType.split(';')[0]!.trim().toLowerCase(),
-        browserSeconds: Math.min(keep, MAX_BROWSER_SECONDS),
-      },
+      body,
+      contentType: contentType.split(';')[0]!.trim().toLowerCase(),
+      browserSeconds: Math.min(keep, MAX_BROWSER_SECONDS),
     };
-  }
-
-  private keep(key: string, tile: SatelliteTile, seconds: number): void {
-    if (seconds <= 0) return;
-    this.cache.delete(key);
-    this.cache.set(key, { ...tile, expiresAt: Date.now() + seconds * 1000 });
-    while (this.cache.size > MAX_CACHED_TILES) {
-      const oldest = this.cache.keys().next().value;
-      if (oldest === undefined) break;
-      this.cache.delete(oldest);
-    }
   }
 }
 
