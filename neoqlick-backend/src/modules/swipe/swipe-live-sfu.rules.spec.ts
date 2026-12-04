@@ -1,0 +1,327 @@
+import { describe, expect, it } from 'vitest';
+import {
+  decideSfuEvent,
+  isHostIdentity,
+  isSfuRoomName,
+  newHostIdentity,
+  newViewerIdentity,
+  SFU_PHASE_GRACE_MS,
+  sfuHasRoom,
+  sfuTimeout,
+  type SfuAttendanceState,
+  type SfuEvent,
+  type SfuStreamState,
+} from './swipe-live-sfu.rules.js';
+
+const ROOM = '11111111-1111-4111-8111-111111111111';
+const T0 = new Date('2026-12-04T10:00:00Z');
+const at = (seconds: number): Date => new Date(T0.getTime() + seconds * 1000);
+
+const stream = (over: Partial<SfuStreamState> = {}): SfuStreamState => ({
+  status: 'LIVE',
+  sfuRoom: ROOM,
+  sfuSid: 'RM_1',
+  sfuSidAt: at(0),
+  hostIdentity: 'h_host',
+  phase: 'ON_AIR',
+  phaseAt: at(0),
+  eventAt: null,
+  ...over,
+});
+const viewer = (over: Partial<SfuAttendanceState> = {}): SfuAttendanceState => ({
+  kickedAt: null,
+  eventAt: null,
+  ...over,
+});
+const event = (over: Partial<SfuEvent>): SfuEvent => ({
+  id: 'EV_1',
+  kind: 'participant_joined',
+  room: ROOM,
+  sid: 'RM_1',
+  roomCreatedAt: at(0),
+  identity: 'v_a',
+  at: at(10),
+  ...over,
+});
+
+describe('decideSfuEvent (case table W1 to W24)', () => {
+  it('W1: no row, or a row without sfuRoom, is ignored', () => {
+    expect(decideSfuEvent(null, null, true, event({}))).toEqual({ ignored: 'no-room' });
+    expect(decideSfuEvent(stream({ sfuRoom: null }), null, true, event({}))).toEqual({
+      ignored: 'no-room',
+    });
+  });
+
+  it('W2: an event of an older room than the stored sid is ignored', () => {
+    const d = decideSfuEvent(
+      stream({ sfuSid: 'RM_2', sfuSidAt: at(100) }),
+      viewer(),
+      true,
+      event({ sid: 'RM_1', roomCreatedAt: at(0) }),
+    );
+    expect(d).toEqual({ ignored: 'older-room' });
+  });
+
+  it('W3: a newer room is adopted and everyone is marked disconnected', () => {
+    const d = decideSfuEvent(
+      stream({ sfuSid: 'RM_1', sfuSidAt: at(0) }),
+      viewer(),
+      true,
+      event({ sid: 'RM_2', roomCreatedAt: at(100), at: at(101) }),
+    );
+    expect(d.adopt).toEqual({ sid: 'RM_2', at: at(100), reset: true });
+    expect(d.attendance).toEqual({ connected: true });
+  });
+
+  it('W3: the first sid is adopted without a reset', () => {
+    const d = decideSfuEvent(
+      stream({ sfuSid: null, sfuSidAt: null }),
+      null,
+      true,
+      event({ kind: 'room_started', identity: null }),
+    );
+    expect(d.adopt).toEqual({ sid: 'RM_1', at: at(0), reset: false });
+  });
+
+  it('W4: a late join to an ended row removes the identity', () => {
+    expect(decideSfuEvent(stream({ status: 'ENDED' }), viewer(), true, event({}))).toEqual({
+      removeIdentity: true,
+    });
+  });
+
+  it('W5: a room started for an ended row is deleted', () => {
+    const d = decideSfuEvent(
+      stream({ status: 'ENDED_BY_TEAM' }),
+      null,
+      true,
+      event({ kind: 'room_started', identity: null }),
+    );
+    expect(d).toEqual({ deleteRoom: true });
+  });
+
+  it('W6: anything else for an ended row is a no-op', () => {
+    for (const kind of ['participant_left', 'track_published', 'room_finished'] as const) {
+      expect(decideSfuEvent(stream({ status: 'ENDED' }), viewer(), true, event({ kind }))).toEqual({
+        ignored: 'ended',
+      });
+    }
+  });
+
+  it('W7: an event older than the last applied is ignored (participant, host and room level)', () => {
+    expect(
+      decideSfuEvent(
+        stream(),
+        viewer({ eventAt: at(20) }),
+        true,
+        event({ kind: 'participant_left', at: at(10) }),
+      ),
+    ).toEqual({ ignored: 'stale' });
+    expect(
+      decideSfuEvent(
+        stream({ eventAt: at(20) }),
+        null,
+        true,
+        event({ kind: 'participant_left', identity: 'h_host', at: at(10) }),
+      ),
+    ).toEqual({ ignored: 'stale' });
+    expect(
+      decideSfuEvent(
+        stream({ eventAt: at(20) }),
+        null,
+        true,
+        event({ kind: 'room_finished', identity: null, at: at(10) }),
+      ),
+    ).toEqual({ ignored: 'stale' });
+  });
+
+  it('W7: an event in the same second as the last applied is applied, not lost', () => {
+    const d = decideSfuEvent(
+      stream(),
+      viewer({ eventAt: at(10) }),
+      true,
+      event({ kind: 'participant_left', at: at(10) }),
+    );
+    expect(d.attendance).toEqual({ connected: false });
+  });
+
+  it('W8: the host joining while HOST_AWAY goes back ON_AIR', () => {
+    const d = decideSfuEvent(
+      stream({ phase: 'HOST_AWAY' }),
+      null,
+      false,
+      event({ identity: 'h_host' }),
+    );
+    expect(d.phase).toBe('ON_AIR');
+    expect(d.removeIdentity).toBeUndefined();
+  });
+
+  it('W9: the host joining while STARTING or ON_AIR changes no phase', () => {
+    for (const phase of ['STARTING', 'ON_AIR'] as const) {
+      const d = decideSfuEvent(stream({ phase }), null, false, event({ identity: 'h_host' }));
+      expect(d.phase).toBeUndefined();
+      expect(d.removeIdentity).toBeUndefined();
+    }
+  });
+
+  it('W10: another host identity (a replaced token) is removed', () => {
+    const d = decideSfuEvent(stream(), null, false, event({ identity: 'h_old' }));
+    expect(d.removeIdentity).toBe(true);
+    expect(d.attendance).toBeUndefined();
+  });
+
+  it('W11: an unknown identity (overwritten by a second token) is removed', () => {
+    expect(decideSfuEvent(stream(), null, true, event({ identity: 'v_zzz' })).removeIdentity).toBe(
+      true,
+    );
+  });
+
+  it('W12: a kicked identity is removed again', () => {
+    const d = decideSfuEvent(stream(), viewer({ kickedAt: at(5) }), true, event({}));
+    expect(d.removeIdentity).toBe(true);
+    expect(d.attendance).toBeUndefined();
+  });
+
+  it('W13: someone no longer allowed (standing, block with the host) is removed', () => {
+    const d = decideSfuEvent(stream(), viewer(), false, event({}));
+    expect(d.removeIdentity).toBe(true);
+    expect(d.attendance).toBeUndefined();
+  });
+
+  it('W14: an allowed viewer becomes connected', () => {
+    const d = decideSfuEvent(stream(), viewer(), true, event({}));
+    expect(d).toEqual({ attendance: { connected: true }, stampIdentity: true });
+  });
+
+  it('W15: the host leaving from STARTING or ON_AIR goes HOST_AWAY', () => {
+    for (const phase of ['STARTING', 'ON_AIR'] as const) {
+      const d = decideSfuEvent(
+        stream({ phase }),
+        null,
+        true,
+        event({ kind: 'participant_left', identity: 'h_host' }),
+      );
+      expect(d.phase).toBe('HOST_AWAY');
+    }
+  });
+
+  it('W16: the host leaving while HOST_AWAY changes nothing', () => {
+    const d = decideSfuEvent(
+      stream({ phase: 'HOST_AWAY' }),
+      null,
+      true,
+      event({ kind: 'participant_left', identity: 'h_host' }),
+    );
+    expect(d.phase).toBeUndefined();
+  });
+
+  it('W17: a viewer leaving is marked disconnected', () => {
+    const d = decideSfuEvent(stream(), viewer(), true, event({ kind: 'participant_left' }));
+    expect(d.attendance).toEqual({ connected: false });
+  });
+
+  it('W18: an unknown identity leaving is a no-op', () => {
+    expect(decideSfuEvent(stream(), null, true, event({ kind: 'participant_left' }))).toEqual({
+      ignored: 'noop',
+    });
+  });
+
+  it('W19: the host publishing from STARTING or HOST_AWAY goes ON_AIR', () => {
+    for (const phase of ['STARTING', 'HOST_AWAY'] as const) {
+      const d = decideSfuEvent(
+        stream({ phase }),
+        null,
+        true,
+        event({ kind: 'track_published', identity: 'h_host' }),
+      );
+      expect(d.phase).toBe('ON_AIR');
+    }
+  });
+
+  it('W20: the host publishing while ON_AIR changes no phase', () => {
+    const d = decideSfuEvent(
+      stream(),
+      null,
+      true,
+      event({ kind: 'track_published', identity: 'h_host' }),
+    );
+    expect(d.phase).toBeUndefined();
+  });
+
+  it('W21: a track of a non-host identity is a no-op', () => {
+    expect(
+      decideSfuEvent(
+        stream({ phase: 'STARTING' }),
+        viewer(),
+        true,
+        event({ kind: 'track_published' }),
+      ),
+    ).toEqual({ ignored: 'noop' });
+  });
+
+  it('W22: room_finished while LIVE sends the host away and disconnects everyone', () => {
+    const d = decideSfuEvent(
+      stream(),
+      null,
+      true,
+      event({ kind: 'room_finished', identity: null }),
+    );
+    expect(d.phase).toBe('HOST_AWAY');
+    expect(d.disconnectAll).toBe(true);
+  });
+
+  it('W23: room_started adopts the sid only', () => {
+    const d = decideSfuEvent(
+      stream({ sfuSid: null, sfuSidAt: null, phase: 'STARTING' }),
+      null,
+      true,
+      event({ kind: 'room_started', identity: null }),
+    );
+    expect(d.phase).toBeUndefined();
+    expect(d.adopt?.sid).toBe('RM_1');
+  });
+
+  it('W24: other events (egress, track_unpublished) are no-ops', () => {
+    expect(decideSfuEvent(stream(), null, true, event({ kind: 'other', identity: null }))).toEqual({
+      ignored: 'unhandled',
+    });
+  });
+});
+
+describe('sfuTimeout (T1 to T3)', () => {
+  it('T1: STARTING without a host track for 60 s ends host-never-connected', () => {
+    expect(sfuTimeout({ phase: 'STARTING', phaseAt: at(0) }, at(60))).toBe('host-never-connected');
+    expect(sfuTimeout({ phase: 'STARTING', phaseAt: at(0) }, at(59))).toBeNull();
+  });
+
+  it('T2: HOST_AWAY for 60 s ends host-left', () => {
+    expect(sfuTimeout({ phase: 'HOST_AWAY', phaseAt: at(0) }, at(60))).toBe('host-left');
+    expect(SFU_PHASE_GRACE_MS).toBe(60_000);
+  });
+
+  it('T3: ON_AIR never times out, and a row without a phase (the mesh) neither', () => {
+    expect(sfuTimeout({ phase: 'ON_AIR', phaseAt: at(0) }, at(100_000))).toBeNull();
+    expect(sfuTimeout({ phase: null, phaseAt: null }, at(100_000))).toBeNull();
+  });
+});
+
+describe('identities and capacity', () => {
+  it('identities are opaque, per call, and tell the host from a viewer (K4, K8)', () => {
+    const a = newHostIdentity();
+    expect(a).toMatch(/^h_[A-Za-z0-9_-]{16}$/);
+    expect(isHostIdentity(a)).toBe(true);
+    expect(newHostIdentity()).not.toBe(a);
+    const v = newViewerIdentity();
+    expect(v).toMatch(/^v_/);
+    expect(isHostIdentity(v)).toBe(false);
+  });
+
+  it('only a UUID is one of our rooms', () => {
+    expect(isSfuRoomName(ROOM)).toBe(true);
+    expect(isSfuRoomName('test-room')).toBe(false);
+  });
+
+  it('K6: the last slot is taken, the next viewer is over capacity', () => {
+    expect(sfuHasRoom(149, 150)).toBe(true);
+    expect(sfuHasRoom(150, 150)).toBe(false);
+  });
+});

@@ -1,0 +1,616 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { AppConfigService } from '../../config/app-config.service.js';
+import type { SwipeLiveRepository } from './swipe-live.repository.js';
+import type { LiveKitReceiver, LiveKitRooms } from './swipe-live-sfu.providers.js';
+import type { ActiveSfuStream, SwipeLiveSfuRepository } from './swipe-live-sfu.repository.js';
+import { decideSfuEvent } from './swipe-live-sfu.rules.js';
+import { roomCreatedAt, SwipeLiveSfuService } from './swipe-live-sfu.service.js';
+
+const ROOM = '11111111-1111-4111-8111-111111111111';
+const HOST = 'host-user';
+const VIEWER = 'viewer-user';
+const NOW = new Date('2026-12-04T10:00:00Z');
+
+const CFG = {
+  url: 'http://livekit:7880',
+  publicUrl: 'wss://rtc.example',
+  apiKey: 'k',
+  apiSecret: 's'.repeat(32),
+};
+
+function claims(jwt: string) {
+  const payload = JSON.parse(Buffer.from(jwt.split('.')[1]!, 'base64url').toString()) as {
+    sub: string;
+    name?: string;
+    exp: number;
+    nbf: number;
+    video: Record<string, unknown>;
+  };
+  return payload;
+}
+
+function setup(over: { configured?: boolean; cap?: number } = {}) {
+  const rooms = {
+    createRoom: vi.fn(async () => ({ sid: 'RM_1', creationTime: 1_000n })),
+    deleteRoom: vi.fn(async () => undefined),
+    removeParticipant: vi.fn(async () => undefined),
+    listRooms: vi.fn(async () => [] as { name: string; sid: string; creationTime: bigint }[]),
+    listParticipants: vi.fn(async () => [] as { identity: string; tracks: unknown[] }[]),
+  };
+  const receiver = { receive: vi.fn() };
+  const repository = {
+    syncRoom: vi.fn(async () => undefined),
+    isSfu: vi.fn(async () => true),
+    claimHostIdentity: vi.fn(async () => null as string | null | false),
+    admitViewer: vi.fn(async () => ({ ok: true, previous: [] }) as unknown),
+    kick: vi.fn(async () => null as string | null),
+    wasKicked: vi.fn(async () => false),
+    attended: vi.fn(async () => true),
+    attendanceWithHost: vi.fn(
+      async (_hostId: string, _userId: string) => [] as { streamId: string; identity: string }[],
+    ),
+    attendanceOfUser: vi.fn(
+      async (_userId: string) => [] as { streamId: string; identity: string }[],
+    ),
+    identityOwner: vi.fn(async () => null as { userId: string; hostId: string } | null),
+    applyEvent: vi.fn(),
+    activeSfuStreams: vi.fn(async () => [] as ActiveSfuStream[]),
+    activeSfuStream: vi.fn(async () => stream() as ActiveSfuStream | null),
+    attendanceOfStream: vi.fn(
+      async () =>
+        [] as { userId: string; identity: string; connected: boolean; kickedAt: Date | null }[],
+    ),
+    markHostAway: vi.fn(async () => undefined),
+    cleanup: vi.fn(async () => undefined),
+  };
+  const live = {
+    allowedViewers: vi.fn(async (ids: string[]) => new Set(ids)),
+    isBlockedBetween: vi.fn(async () => false),
+    blockedAmong: vi.fn(async () => new Set<string>()),
+  };
+  const config = {
+    livekit: over.configured === false ? null : CFG,
+    liveMaxViewersTotal: over.cap ?? 150,
+  } as unknown as AppConfigService;
+  const service = new SwipeLiveSfuService(
+    config,
+    repository as unknown as SwipeLiveSfuRepository,
+    live as unknown as SwipeLiveRepository,
+    over.configured === false ? null : (rooms as unknown as LiveKitRooms),
+    over.configured === false ? null : (receiver as unknown as LiveKitReceiver),
+  );
+  const ender = vi.fn(async () => undefined);
+  service.registerEnder(ender);
+  return { service, rooms, receiver, repository, live, ender };
+}
+
+const code = async (promise: Promise<unknown>) => {
+  try {
+    await promise;
+  } catch (error) {
+    const response = (error as { getResponse?: () => unknown }).getResponse?.();
+    return {
+      status: (error as { getStatus?: () => number }).getStatus?.(),
+      code: (response as { code?: string } | undefined)?.code,
+    };
+  }
+  return null;
+};
+
+describe('SwipeLiveSfuService tokens (K1, K2, K4 to K8)', () => {
+  it('K1: without the SFU configured, a Live that asks for it answers 503 LIVE_UNAVAILABLE', async () => {
+    const t = setup({ configured: false });
+    expect(await code(Promise.resolve().then(() => t.service.assertAvailable()))).toEqual({
+      status: 503,
+      code: 'LIVE_UNAVAILABLE',
+    });
+    expect(await code(t.service.hostAccess(ROOM, 'Ana'))).toEqual({
+      status: 503,
+      code: 'LIVE_UNAVAILABLE',
+    });
+    expect(await code(t.service.viewerAccess(ROOM, VIEWER))).toEqual({
+      status: 503,
+      code: 'LIVE_UNAVAILABLE',
+    });
+  });
+
+  it('K2: a failing createRoom is a 503 and no token is made', async () => {
+    const t = setup();
+    t.rooms.createRoom.mockRejectedValue(new Error('livekit down'));
+    expect(await code(t.service.ensureRoom(ROOM))).toEqual({
+      status: 503,
+      code: 'LIVE_UNAVAILABLE',
+    });
+    expect(await code(t.service.hostAccess(ROOM, 'Ana'))).toEqual({
+      status: 503,
+      code: 'LIVE_UNAVAILABLE',
+    });
+    expect(t.repository.claimHostIdentity).not.toHaveBeenCalled();
+  });
+
+  it('ensureRoom names the room with the Live and stores the sid it got', async () => {
+    const t = setup({ cap: 40 });
+    await t.service.ensureRoom(ROOM);
+    expect(t.rooms.createRoom).toHaveBeenCalledWith({
+      name: ROOM,
+      emptyTimeout: 60,
+      departureTimeout: 30,
+      maxParticipants: 45,
+    });
+    expect(t.repository.syncRoom).toHaveBeenCalledWith(
+      ROOM,
+      { sid: 'RM_1', createdAt: new Date(1_000_000) },
+      null,
+      null,
+    );
+  });
+
+  it('K4: the host token publishes camera and microphone only, lasts 120 s and has no data', async () => {
+    const t = setup();
+    const access = await t.service.hostAccess(ROOM, 'Ana', NOW);
+    expect(access.url).toBe('wss://rtc.example');
+    const c = claims(access.token);
+    expect(c.sub).toMatch(/^h_[A-Za-z0-9_-]{16}$/);
+    expect(c.name).toBe('Ana');
+    expect(c.exp - c.nbf).toBe(120);
+    expect(c.video).toMatchObject({
+      roomJoin: true,
+      room: ROOM,
+      canPublish: true,
+      canSubscribe: false,
+      canPublishData: false,
+      canUpdateOwnMetadata: false,
+    });
+    // Camera and microphone: nothing else (no screen share)
+    expect(c.video.canPublishSources).toEqual(['camera', 'microphone']);
+    expect(c.video.hidden).toBeUndefined();
+    expect(t.repository.claimHostIdentity).toHaveBeenCalledWith(ROOM, c.sub);
+  });
+
+  it('K4: a new host token removes and revokes the old host identity', async () => {
+    const t = setup();
+    t.repository.claimHostIdentity.mockResolvedValue('h_old');
+    await t.service.hostAccess(ROOM, 'Ana', NOW);
+    expect(t.rooms.removeParticipant).toHaveBeenCalledWith(ROOM, 'h_old', {
+      revokeTokenTs: BigInt(NOW.getTime() / 1000),
+    });
+  });
+
+  it('K4: no first host identity means nothing to remove', async () => {
+    const t = setup();
+    await t.service.hostAccess(ROOM, 'Ana', NOW);
+    expect(t.rooms.removeParticipant).not.toHaveBeenCalled();
+  });
+
+  it('K4: a Live that is not on air has no host token (404), and the room is not left behind', async () => {
+    const t = setup();
+    t.repository.claimHostIdentity.mockResolvedValue(false);
+    expect(await code(t.service.hostAccess(ROOM, 'Ana'))).toEqual({
+      status: 404,
+      code: undefined,
+    });
+  });
+
+  it('a Live that is no longer on air gets no room made for its host token', async () => {
+    const t = setup();
+    t.repository.activeSfuStream.mockResolvedValue(null);
+    expect(await code(t.service.hostAccess(ROOM, 'Ana'))).toEqual({ status: 404, code: undefined });
+    expect(t.rooms.createRoom).not.toHaveBeenCalled();
+  });
+
+  it('K8: a viewer token subscribes only, is hidden, cannot publish or send data', async () => {
+    const t = setup();
+    const access = await t.service.viewerAccess(ROOM, VIEWER, NOW);
+    const c = claims(access.token);
+    expect(c.sub).toMatch(/^v_[A-Za-z0-9_-]{16}$/);
+    expect(c.name).toBeUndefined();
+    expect(c.exp - c.nbf).toBe(120);
+    expect(c.video).toMatchObject({
+      roomJoin: true,
+      room: ROOM,
+      canPublish: false,
+      canSubscribe: true,
+      canPublishData: false,
+      hidden: true,
+    });
+    expect(t.repository.admitViewer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        streamId: ROOM,
+        userId: VIEWER,
+        identity: c.sub,
+        cap: 150,
+        now: NOW,
+      }),
+    );
+  });
+
+  it('K8: every viewer token has a new identity', async () => {
+    const t = setup();
+    const a = claims((await t.service.viewerAccess(ROOM, VIEWER)).token).sub;
+    const b = claims((await t.service.viewerAccess(ROOM, VIEWER)).token).sub;
+    expect(a).not.toBe(b);
+  });
+
+  it('K5: a kicked person gets 403; a Live that ended meanwhile gets 404', async () => {
+    const t = setup();
+    t.repository.admitViewer.mockResolvedValue({ kicked: true });
+    expect(await code(t.service.viewerAccess(ROOM, VIEWER))).toEqual({
+      status: 403,
+      code: undefined,
+    });
+    t.repository.admitViewer.mockResolvedValue({ gone: true });
+    expect(await code(t.service.viewerAccess(ROOM, VIEWER))).toEqual({
+      status: 404,
+      code: undefined,
+    });
+  });
+
+  it('K6: over capacity answers 503 LIVE_CAPACITY and no token', async () => {
+    const t = setup();
+    t.repository.admitViewer.mockResolvedValue({ full: true });
+    expect(await code(t.service.viewerAccess(ROOM, VIEWER))).toEqual({
+      status: 503,
+      code: 'LIVE_CAPACITY',
+    });
+  });
+
+  it('K7: the identities the person had (this Live or another) are removed and revoked', async () => {
+    const t = setup();
+    t.repository.admitViewer.mockResolvedValue({
+      ok: true,
+      previous: [
+        { streamId: ROOM, identity: 'v_old' },
+        { streamId: '22222222-2222-4222-8222-222222222222', identity: 'v_other' },
+      ],
+    });
+    await t.service.viewerAccess(ROOM, VIEWER, NOW);
+    const revoke = { revokeTokenTs: BigInt(NOW.getTime() / 1000) };
+    expect(t.rooms.removeParticipant).toHaveBeenCalledWith(ROOM, 'v_old', revoke);
+    expect(t.rooms.removeParticipant).toHaveBeenCalledWith(
+      '22222222-2222-4222-8222-222222222222',
+      'v_other',
+      revoke,
+    );
+  });
+
+  it('a failing removal never fails the ticket', async () => {
+    const t = setup();
+    t.repository.admitViewer.mockResolvedValue({
+      ok: true,
+      previous: [{ streamId: ROOM, identity: 'v_old' }],
+    });
+    t.rooms.removeParticipant.mockRejectedValue(new Error('not found'));
+    await expect(t.service.viewerAccess(ROOM, VIEWER)).resolves.toMatchObject({
+      url: CFG.publicUrl,
+    });
+  });
+});
+
+describe('SwipeLiveSfuService moderation (K9 to K11)', () => {
+  it('K9: a kick stores it and removes the participant with a revocation', async () => {
+    const t = setup();
+    t.repository.kick.mockResolvedValue('v_a');
+    await t.service.kick(ROOM, VIEWER, NOW);
+    expect(t.repository.kick).toHaveBeenCalledWith(ROOM, VIEWER, NOW);
+    expect(t.rooms.removeParticipant).toHaveBeenCalledWith(ROOM, 'v_a', {
+      revokeTokenTs: BigInt(NOW.getTime() / 1000),
+    });
+  });
+
+  it('K9: kicking someone with no identity removes nothing', async () => {
+    const t = setup();
+    await t.service.kick(ROOM, VIEWER, NOW);
+    expect(t.rooms.removeParticipant).not.toHaveBeenCalled();
+  });
+
+  it('K10: a block removes the person from the host rooms, in both directions', async () => {
+    const t = setup();
+    t.repository.attendanceWithHost.mockImplementation(async (hostId: string) =>
+      hostId === HOST ? [{ streamId: ROOM, identity: 'v_a' }] : [],
+    );
+    await t.service.onBlock(VIEWER, HOST);
+    expect(t.repository.attendanceWithHost).toHaveBeenCalledWith(HOST, VIEWER);
+    expect(t.repository.attendanceWithHost).toHaveBeenCalledWith(VIEWER, HOST);
+    expect(t.rooms.removeParticipant).toHaveBeenCalledWith(ROOM, 'v_a', expect.anything());
+  });
+
+  it('K10: a person out of standing leaves every room', async () => {
+    const t = setup();
+    t.repository.attendanceOfUser.mockResolvedValue([
+      { streamId: ROOM, identity: 'v_a' },
+      { streamId: '22222222-2222-4222-8222-222222222222', identity: 'v_b' },
+    ]);
+    await t.service.removeUser(VIEWER);
+    expect(t.rooms.removeParticipant).toHaveBeenCalledTimes(2);
+  });
+
+  it('K11: ending an SFU Live deletes its room; a mesh Live does not touch the SFU', async () => {
+    const t = setup();
+    await t.service.closeRoom(ROOM);
+    expect(t.rooms.deleteRoom).toHaveBeenCalledWith(ROOM);
+    t.rooms.deleteRoom.mockClear();
+    t.repository.isSfu.mockResolvedValue(false);
+    await t.service.closeRoom(ROOM);
+    expect(t.rooms.deleteRoom).not.toHaveBeenCalled();
+  });
+
+  it('K11: a failing deleteRoom is logged, never thrown (the reconcile deletes it later)', async () => {
+    const t = setup();
+    t.rooms.deleteRoom.mockRejectedValue(new Error('down'));
+    await expect(t.service.closeRoom(ROOM)).resolves.toBeUndefined();
+  });
+});
+
+const rowOf = (userId: string, identity: string, kickedAt: Date | null = null) => ({
+  userId,
+  identity,
+  connected: false,
+  kickedAt,
+});
+
+const parsed = (over: Record<string, unknown> = {}) => ({
+  id: 'EV_1',
+  event: 'participant_joined',
+  createdAt: 1_000n,
+  room: { name: ROOM, sid: 'RM_1', creationTime: 900n },
+  participant: { identity: 'v_a' },
+  ...over,
+});
+
+const stream = (over: Partial<ActiveSfuStream> = {}): ActiveSfuStream => ({
+  id: ROOM,
+  hostId: HOST,
+  startedAt: new Date(NOW.getTime() - 600_000),
+  status: 'LIVE',
+  sfuRoom: ROOM,
+  sfuSid: 'RM_1',
+  sfuSidAt: new Date(1_000_000),
+  hostIdentity: 'h_host',
+  phase: 'ON_AIR',
+  phaseAt: new Date(NOW.getTime() - 300_000),
+  eventAt: null,
+  ...over,
+});
+
+describe('SwipeLiveSfuService reconcile (K12, K13, T1, T2)', () => {
+  it('K12: a Live on air without a room goes HOST_AWAY, and the 60 s grace is not skipped', async () => {
+    const t = setup();
+    t.repository.activeSfuStreams.mockResolvedValue([stream()]);
+    await t.service.reconcile(NOW);
+    expect(t.repository.markHostAway).toHaveBeenCalledWith(ROOM, NOW);
+    expect(t.ender).not.toHaveBeenCalled();
+  });
+
+  it('T2: a Live already HOST_AWAY for 60 s without a room ends host-left', async () => {
+    const t = setup();
+    t.repository.activeSfuStreams.mockResolvedValue([
+      stream({ phase: 'HOST_AWAY', phaseAt: new Date(NOW.getTime() - 61_000) }),
+    ]);
+    await t.service.reconcile(NOW);
+    expect(t.ender).toHaveBeenCalledWith(ROOM, 'host-left', {
+      phase: 'HOST_AWAY',
+      before: new Date(NOW.getTime() - 60_000),
+    });
+  });
+
+  it('T1: a STARTING Live whose room is empty for 60 s ends host-never-connected', async () => {
+    const t = setup();
+    const row = stream({ phase: 'STARTING', phaseAt: new Date(NOW.getTime() - 61_000) });
+    t.repository.activeSfuStreams.mockResolvedValue([row]);
+    t.repository.activeSfuStream.mockResolvedValue(row);
+    t.rooms.listRooms.mockResolvedValue([{ name: ROOM, sid: 'RM_1', creationTime: 1_000n }]);
+    await t.service.reconcile(NOW);
+    expect(t.ender).toHaveBeenCalledWith(ROOM, 'host-never-connected', {
+      phase: 'STARTING',
+      before: new Date(NOW.getTime() - 60_000),
+    });
+  });
+
+  it('a STARTING Live whose host is publishing is ON_AIR and is not ended', async () => {
+    const t = setup();
+    const row = stream({ phase: 'STARTING', phaseAt: new Date(NOW.getTime() - 61_000) });
+    t.repository.activeSfuStreams.mockResolvedValue([row]);
+    t.repository.activeSfuStream.mockResolvedValue(row);
+    t.rooms.listRooms.mockResolvedValue([{ name: ROOM, sid: 'RM_1', creationTime: 1_000n }]);
+    t.rooms.listParticipants.mockResolvedValue([{ identity: 'h_host', tracks: [{}] }]);
+    await t.service.reconcile(NOW);
+    expect(t.repository.syncRoom).toHaveBeenCalledWith(ROOM, expect.anything(), new Set(), {
+      to: 'ON_AIR',
+      now: NOW,
+    });
+    expect(t.ender).not.toHaveBeenCalled();
+  });
+
+  it('lists the participants before it reads the row, so a host token issued meanwhile is not a stranger', async () => {
+    const t = setup();
+    const row = stream();
+    t.repository.activeSfuStreams.mockResolvedValue([row]);
+    t.repository.activeSfuStream.mockResolvedValue(row);
+    t.rooms.listRooms.mockResolvedValue([{ name: ROOM, sid: 'RM_1', creationTime: 1_000n }]);
+    await t.service.reconcile(NOW);
+    const listedAt = t.rooms.listParticipants.mock.invocationCallOrder[0]!;
+    const readAt = t.repository.activeSfuStream.mock.invocationCallOrder[0]!;
+    expect(listedAt).toBeLessThan(readAt);
+  });
+
+  it('removes unknown, kicked, blocked and out-of-standing identities, keeps the allowed', async () => {
+    const t = setup();
+    const row = stream();
+    t.repository.activeSfuStreams.mockResolvedValue([row]);
+    t.repository.activeSfuStream.mockResolvedValue(row);
+    t.rooms.listRooms.mockResolvedValue([{ name: ROOM, sid: 'RM_1', creationTime: 1_000n }]);
+    t.rooms.listParticipants.mockResolvedValue([
+      { identity: 'h_host', tracks: [{}] },
+      { identity: 'h_old', tracks: [] },
+      { identity: 'v_unknown', tracks: [] },
+      { identity: 'v_kicked', tracks: [] },
+      { identity: 'v_blocked', tracks: [] },
+      { identity: 'v_out', tracks: [] },
+      { identity: 'v_ok', tracks: [] },
+    ]);
+    t.repository.attendanceOfStream.mockResolvedValue([
+      rowOf('u-kicked', 'v_kicked', NOW),
+      rowOf('u-blocked', 'v_blocked'),
+      rowOf('u-out', 'v_out'),
+      rowOf('u-ok', 'v_ok'),
+    ]);
+    t.live.allowedViewers.mockResolvedValue(new Set(['u-kicked', 'u-blocked', 'u-ok']));
+    t.live.blockedAmong.mockResolvedValue(new Set(['u-blocked']));
+    await t.service.reconcile(NOW);
+    const removed = (t.rooms.removeParticipant.mock.calls as unknown as string[][])
+      .map((call) => call[1])
+      .toSorted();
+    expect(removed).toEqual(['h_old', 'v_blocked', 'v_kicked', 'v_out', 'v_unknown']);
+    expect(t.repository.syncRoom).toHaveBeenCalledWith(
+      ROOM,
+      { sid: 'RM_1', createdAt: new Date(1_000_000) },
+      new Set(['v_ok']),
+      null,
+    );
+  });
+
+  it('a host who left an ON_AIR room goes HOST_AWAY', async () => {
+    const t = setup();
+    const row = stream();
+    t.repository.activeSfuStreams.mockResolvedValue([row]);
+    t.repository.activeSfuStream.mockResolvedValue(row);
+    t.rooms.listRooms.mockResolvedValue([{ name: ROOM, sid: 'RM_1', creationTime: 1_000n }]);
+    await t.service.reconcile(NOW);
+    expect(t.repository.syncRoom).toHaveBeenCalledWith(ROOM, expect.anything(), new Set(), {
+      to: 'HOST_AWAY',
+      now: NOW,
+    });
+  });
+
+  it('K13: a room of ours without a Live on air is deleted; a room that is not ours is left', async () => {
+    const t = setup();
+    t.rooms.listRooms.mockResolvedValue([
+      { name: ROOM, sid: 'RM_1', creationTime: 1_000n },
+      { name: 'someone-elses-room', sid: 'RM_2', creationTime: 1_000n },
+    ]);
+    await t.service.reconcile(NOW);
+    expect(t.rooms.deleteRoom).toHaveBeenCalledTimes(1);
+    expect(t.rooms.deleteRoom).toHaveBeenCalledWith(ROOM);
+  });
+
+  it('prunes attendance of Lives ended 30 minutes ago and webhook ids of a day ago', async () => {
+    const t = setup();
+    await t.service.reconcile(NOW);
+    expect(t.repository.cleanup).toHaveBeenCalledWith(
+      new Date(NOW.getTime() - 30 * 60_000),
+      new Date(NOW.getTime() - 24 * 3_600_000),
+    );
+  });
+
+  it('does nothing and deletes nothing when the SFU cannot be listed', async () => {
+    const t = setup();
+    t.rooms.listRooms.mockRejectedValue(new Error('down'));
+    t.repository.activeSfuStreams.mockResolvedValue([stream()]);
+    await t.service.reconcile(NOW);
+    expect(t.repository.markHostAway).not.toHaveBeenCalled();
+    expect(t.rooms.deleteRoom).not.toHaveBeenCalled();
+    // The attendance of ended Lives is still deleted: the database does not wait for the SFU.
+    expect(t.repository.cleanup).toHaveBeenCalledWith(
+      new Date(NOW.getTime() - 30 * 60_000),
+      new Date(NOW.getTime() - 24 * 3_600_000),
+    );
+  });
+});
+
+describe('SwipeLiveSfuService.handleWebhook', () => {
+  it('an unsigned or tampered call is 401 and nothing is written', async () => {
+    const t = setup();
+    t.receiver.receive.mockRejectedValue(new Error('invalid authorization header'));
+    expect(await code(t.service.handleWebhook('{}', 'nope'))).toEqual({
+      status: 401,
+      code: undefined,
+    });
+    expect(t.repository.applyEvent).not.toHaveBeenCalled();
+  });
+
+  it('hands the raw body and the header to the receiver', async () => {
+    const t = setup();
+    t.receiver.receive.mockResolvedValue(parsed({ event: 'room_started', participant: undefined }));
+    t.repository.applyEvent.mockResolvedValue({ duplicate: true });
+    await t.service.handleWebhook('{"a":1}', 'Bearer x', NOW);
+    expect(t.receiver.receive).toHaveBeenCalledWith('{"a":1}', 'Bearer x');
+  });
+
+  it('a duplicate event does nothing more', async () => {
+    const t = setup();
+    t.receiver.receive.mockResolvedValue(parsed());
+    t.repository.applyEvent.mockResolvedValue({ duplicate: true });
+    await t.service.handleWebhook('{}', 'x', NOW);
+    expect(t.rooms.removeParticipant).not.toHaveBeenCalled();
+    expect(t.rooms.deleteRoom).not.toHaveBeenCalled();
+  });
+
+  it('removes the identity the decision says (W10 to W13) and deletes the room it says (W5)', async () => {
+    const t = setup();
+    t.receiver.receive.mockResolvedValue(parsed());
+    t.repository.applyEvent.mockResolvedValue({
+      duplicate: false,
+      decision: { removeIdentity: true },
+    });
+    await t.service.handleWebhook('{}', 'x', NOW);
+    expect(t.rooms.removeParticipant).toHaveBeenCalledWith(ROOM, 'v_a', {
+      revokeTokenTs: BigInt(NOW.getTime() / 1000),
+    });
+
+    t.receiver.receive.mockResolvedValue(parsed({ event: 'room_started', participant: undefined }));
+    t.repository.applyEvent.mockResolvedValue({ duplicate: false, decision: { deleteRoom: true } });
+    await t.service.handleWebhook('{}', 'x', NOW);
+    expect(t.rooms.deleteRoom).toHaveBeenCalledWith(ROOM);
+  });
+
+  it('decides with the event as LiveKit sent it, in seconds, and whether the person may stay', async () => {
+    const t = setup();
+    t.receiver.receive.mockResolvedValue(parsed());
+    t.repository.identityOwner.mockResolvedValue({ userId: VIEWER, hostId: HOST });
+    t.live.isBlockedBetween.mockResolvedValue(true);
+    let seenAllowed: boolean | null = null;
+    t.repository.applyEvent.mockImplementation(
+      async (event: unknown, _now: Date, decide: (...args: unknown[]) => unknown) => {
+        const state = {
+          status: 'LIVE',
+          sfuRoom: ROOM,
+          sfuSid: 'RM_1',
+          sfuSidAt: new Date(900_000),
+          hostIdentity: 'h_host',
+          phase: 'ON_AIR',
+          phaseAt: null,
+          eventAt: null,
+        };
+        const decision = decide(state, { kickedAt: null, eventAt: null }) as {
+          removeIdentity?: boolean;
+        };
+        seenAllowed = !decision.removeIdentity;
+        expect(event).toMatchObject({
+          id: 'EV_1',
+          kind: 'participant_joined',
+          room: ROOM,
+          identity: 'v_a',
+          at: new Date(1_000_000),
+          roomCreatedAt: new Date(900_000),
+        });
+        return { duplicate: false, decision };
+      },
+    );
+    await t.service.handleWebhook('{}', 'x', NOW);
+    // A block between the person and the host: the join is undone (W13).
+    expect(seenAllowed).toBe(false);
+    expect(t.rooms.removeParticipant).toHaveBeenCalledWith(ROOM, 'v_a', expect.anything());
+    void decideSfuEvent;
+  });
+});
+
+describe('roomCreatedAt', () => {
+  it('orders rooms by milliseconds when LiveKit gives them, else by seconds', () => {
+    expect(roomCreatedAt({ creationTime: 1_000n, creationTimeMs: 1_000_123n }).getTime()).toBe(
+      1_000_123,
+    );
+    expect(roomCreatedAt({ creationTime: 1_000n, creationTimeMs: 0n }).getTime()).toBe(1_000_000);
+    expect(roomCreatedAt({ creationTime: 1_000n }).getTime()).toBe(1_000_000);
+    expect(roomCreatedAt(undefined).getTime()).toBe(0);
+  });
+});

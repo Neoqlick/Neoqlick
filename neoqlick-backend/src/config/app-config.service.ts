@@ -40,6 +40,21 @@ export class AppConfigService {
     return this.get('LIVE_RELAY_VIEWER_BUDGET');
   }
 
+  /** Viewers across every Live on the SFU (`LIVE_MAX_VIEWERS_TOTAL`). */
+  get liveMaxViewersTotal(): number {
+    return this.get('LIVE_MAX_VIEWERS_TOTAL');
+  }
+
+  /** The SFU's address and keys, or null when any is unset (only outside production). */
+  get livekit(): { url: string; publicUrl: string; apiKey: string; apiSecret: string } | null {
+    const url = this.get('LIVEKIT_URL');
+    const publicUrl = this.get('LIVEKIT_PUBLIC_URL');
+    const apiKey = this.get('LIVEKIT_API_KEY');
+    const apiSecret = this.get('LIVEKIT_API_SECRET');
+    if (!url || !publicUrl || !apiKey || !apiSecret) return null;
+    return { url, publicUrl: publicUrl.replace(/\/+$/, ''), apiKey, apiSecret };
+  }
+
   get port(): number {
     return this.get('PORT');
   }

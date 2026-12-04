@@ -14,6 +14,8 @@ export const startLiveSchema = z.strictObject({
   audience: z.enum(AUDIENCES).default('DECK'),
   consent: z.literal(true),
   ackScreenshots: z.literal(true),
+  /** The website asks for the SFU; without it the Live is a mesh Live (6.2.1.17). */
+  sfu: z.boolean().default(false),
 });
 export type StartLiveInput = z.infer<typeof startLiveSchema>;
 

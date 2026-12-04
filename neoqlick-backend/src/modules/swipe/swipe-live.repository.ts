@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type {
   Prisma,
   SwipeFlashAudience,
+  SwipeLiveSfuPhase,
   SwipeLiveStatus,
   SwipeLiveStream,
   SwipeReport,
@@ -65,6 +67,8 @@ export interface LiveRowAny {
   startedAt: Date;
   endedAt: Date | null;
   reviewedAt: Date | null;
+  /** Set when the Live runs on the SFU (its room is the Live's id); null: the mesh. */
+  sfuRoom: string | null;
 }
 
 /** What ending a Live writes (only while the row is still LIVE). */
@@ -76,6 +80,11 @@ export interface EndLiveWrite {
   /** The team's decision counts as a review. */
   reviewed?: boolean;
   now: Date;
+  /**
+   * An SFU Live ended by the clock: only if it is still in this phase since before `before`, decided
+   * in the same statement as the write (a host who published meanwhile keeps the Live).
+   */
+  sfuGuard?: { phase: SwipeLiveSfuPhase; before: Date };
 }
 
 export interface EndedLive {
@@ -93,6 +102,8 @@ export interface LiveRowWithHost {
   peakViewers: number;
   startedAt: Date;
   reviewedAt: Date | null;
+  /** Set when the Live runs on the SFU (its room is the Live's id); null: the mesh. */
+  sfuRoom: string | null;
   host: {
     id: string;
     email: string;
@@ -112,7 +123,7 @@ export class SwipeLiveRepository {
 
   /** Creates a new LIVE stream if the host does not already have one active and is under the daily cap. */
   async createStream(
-    input: { hostId: string; title: string; audience: SwipeFlashAudience },
+    input: { hostId: string; title: string; audience: SwipeFlashAudience; sfu?: boolean },
     dailyCap: number,
     now: Date,
   ): Promise<{ stream: SwipeLiveStream } | { active: true } | { limit: true }> {
@@ -132,13 +143,17 @@ export class SwipeLiveRepository {
         });
         if (startedToday >= dailyCap) return { limit: true as const };
 
+        // An SFU row: its room is named with its own id, and the host has 60 s to publish.
+        const id = randomUUID();
         const stream = await tx.swipeLiveStream.create({
           data: {
+            id,
             hostId: input.hostId,
             title: input.title,
             audience: input.audience,
             status: 'LIVE',
             startedAt: now,
+            ...(input.sfu ? { sfuRoom: id, sfuPhase: 'STARTING', sfuPhaseAt: now } : {}),
           },
         });
         return { stream };
@@ -158,6 +173,7 @@ export class SwipeLiveRepository {
         peakViewers: true,
         startedAt: true,
         reviewedAt: true,
+        sfuRoom: true,
         host: {
           select: {
             id: true,
@@ -228,6 +244,7 @@ export class SwipeLiveRepository {
         peakViewers: true,
         startedAt: true,
         reviewedAt: true,
+        sfuRoom: true,
         host: {
           select: {
             id: true,
@@ -290,6 +307,7 @@ export class SwipeLiveRepository {
         startedAt: true,
         endedAt: true,
         reviewedAt: true,
+        sfuRoom: true,
       },
     });
   }
@@ -321,10 +339,12 @@ export class SwipeLiveRepository {
   }
 
   /** The Lives on air now, for the sweep. */
-  activeStreams(): Promise<{ id: string; hostId: string; startedAt: Date }[]> {
+  activeStreams(): Promise<
+    { id: string; hostId: string; startedAt: Date; sfuRoom?: string | null }[]
+  > {
     return this.prisma.swipeLiveStream.findMany({
       where: { status: 'LIVE' },
-      select: { id: true, hostId: true, startedAt: true },
+      select: { id: true, hostId: true, startedAt: true, sfuRoom: true },
       take: 1000,
     });
   }
@@ -337,9 +357,16 @@ export class SwipeLiveRepository {
     return rows.map((row) => row.id);
   }
 
-  async expiredIds(cutoff: Date): Promise<string[]> {
+  /** Lives past their time: the mesh's at `cutoff`, an SFU Live's (longer) at `sfuCutoff`. */
+  async expiredIds(cutoff: Date, sfuCutoff: Date = cutoff): Promise<string[]> {
     const rows = await this.prisma.swipeLiveStream.findMany({
-      where: { status: 'LIVE', startedAt: { lte: cutoff } },
+      where: {
+        status: 'LIVE',
+        OR: [
+          { sfuRoom: null, startedAt: { lte: cutoff } },
+          { sfuRoom: { not: null }, startedAt: { lte: sfuCutoff } },
+        ],
+      },
       select: { id: true },
       take: 100,
     });
@@ -349,7 +376,14 @@ export class SwipeLiveRepository {
   /** The one write that ends a Live: only while it is LIVE; null when it was not (or not the host's). */
   async endLive(id: string, write: EndLiveWrite): Promise<EndedLive | null> {
     const { count } = await this.prisma.swipeLiveStream.updateMany({
-      where: { id, status: 'LIVE', ...(write.hostId ? { hostId: write.hostId } : {}) },
+      where: {
+        id,
+        status: 'LIVE',
+        ...(write.hostId ? { hostId: write.hostId } : {}),
+        ...(write.sfuGuard
+          ? { sfuPhase: write.sfuGuard.phase, sfuPhaseAt: { lte: write.sfuGuard.before } }
+          : {}),
+      },
       data: {
         status: write.status,
         endedAt: write.now,
@@ -514,6 +548,7 @@ export class SwipeLiveRepository {
         peakViewers: true,
         startedAt: true,
         reviewedAt: true,
+        sfuRoom: true,
         host: {
           select: {
             id: true,

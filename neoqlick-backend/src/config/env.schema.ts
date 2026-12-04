@@ -145,11 +145,38 @@ export const envSchema = z
      * ticket answers 503 LIVE_CAPACITY.
      */
     LIVE_RELAY_VIEWER_BUDGET: z.coerce.number().int().min(1).default(40),
+    /**
+     * The SFU (LiveKit, 6.2.1.17): where the API reaches it (`http://livekit:7880`), where browsers
+     * reach it (`wss://rtc.neoqlick.com`) and the key pair that signs tokens and verifies webhooks.
+     * All four are required in production; elsewhere unset means a Live that asks for the SFU answers
+     * 503 LIVE_UNAVAILABLE. They configure where the SFU is, not whether it is used.
+     */
+    LIVEKIT_URL: optionalUrl,
+    LIVEKIT_PUBLIC_URL: optionalString,
+    LIVEKIT_API_KEY: optionalString,
+    LIVEKIT_API_SECRET: optionalString,
+    /**
+     * A capacity, not a switch: viewers across every Live on the SFU. Beyond it a viewer ticket
+     * answers 503 LIVE_CAPACITY. Start safe (100 Mbps) and raise it from the admin health numbers.
+     */
+    LIVE_MAX_VIEWERS_TOTAL: z.coerce.number().int().min(1).default(150),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
   })
   .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production') {
+      for (const name of [
+        'LIVEKIT_URL',
+        'LIVEKIT_PUBLIC_URL',
+        'LIVEKIT_API_KEY',
+        'LIVEKIT_API_SECRET',
+      ] as const) {
+        if (!env[name]) {
+          ctx.addIssue({ code: 'custom', path: [name], message: 'required in production' });
+        }
+      }
+    }
     if (env.NODE_ENV === 'production' && env.TURN_SECRET && !env.TURN_USER_KEY) {
       ctx.addIssue({
         code: 'custom',

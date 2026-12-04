@@ -41,6 +41,7 @@
     "disposable-email-domains-js": "1.26.0",
     "dotenv": "18.0.9",
     "helmet": "8.3.0",
+    "livekit-server-sdk": "2.20.1",
     "nestjs-pino": "5.3.1",
     "nodemailer": "10.3.1",
     "pg": "8.23.1",

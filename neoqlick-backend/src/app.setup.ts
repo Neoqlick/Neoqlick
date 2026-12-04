@@ -4,10 +4,15 @@ import helmet, { type HelmetOptions } from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter.js';
 import { largeJsonBody } from './common/large-json-body.js';
+import { rawBody } from './common/raw-body.js';
 import { AppConfigService } from './config/app-config.service.js';
 import { IMPORT_BODY_LIMIT } from './modules/cruising/cruising.schemas.js';
 import { ErrorsService } from './modules/errors/errors.service.js';
 import { flashPrivateHeaders } from './modules/swipe/swipe-flash.headers.js';
+import {
+  LIVEKIT_WEBHOOK_LIMIT,
+  LIVEKIT_WEBHOOK_PATH,
+} from './modules/swipe/swipe-live-sfu.controller.js';
 
 /**
  * The API's protective headers. It answers JSON, so its policy
@@ -53,6 +58,8 @@ export function configureApp(app: NestExpressApplication): void {
   app.use(
     largeJsonBody(/^\/v1\/admin\/cruising\/(spots|health-centers)\/import$/, IMPORT_BODY_LIMIT),
   );
+  // LiveKit's webhooks are signed over their exact bytes and come as `application/webhook+json`.
+  app.use(rawBody(LIVEKIT_WEBHOOK_PATH, LIVEKIT_WEBHOOK_LIMIT));
   app.setGlobalPrefix('v1');
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   app.useGlobalFilters(new ProblemDetailsFilter(app.get(ErrorsService, { strict: false })));
