@@ -6,7 +6,15 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { OPENS_PER_HOUR } from '../src/modules/swipe/swipe-flash-view.rules.js';
 import { SwipeFlashViewService } from '../src/modules/swipe/swipe-flash-view.service.js';
-import { bootFlash, HOUR, same, times, type FlashHarness, type Person } from './flash-harness.js';
+import {
+  bootFlash,
+  HOUR,
+  same,
+  times,
+  trayFlashes,
+  type FlashHarness,
+  type Person,
+} from './flash-harness.js';
 
 type Made = Awaited<ReturnType<FlashHarness['flash']>>;
 
@@ -325,7 +333,7 @@ describe('Flash: opening and serving (e2e)', () => {
   describe('who can open', () => {
     it.each(CASES)('$name', async ({ build, openable }) => {
       const { viewer, flash } = await build(h);
-      const listed = ((await h.circles(viewer)).body.items as { id: string }[]).some(
+      const listed = trayFlashes((await h.circles(viewer)).body).some(
         (item) => item.id === flash.id,
       );
       const opened = await h.open(viewer, flash.id);
@@ -348,7 +356,7 @@ describe('Flash: opening and serving (e2e)', () => {
       await h.match(viewer, owner);
       const matched = await h.flash(owner);
       const others = await h.flash(stranger);
-      const items = (await h.circles(viewer)).body.items as { id: string; fromMatch: boolean }[];
+      const items = trayFlashes((await h.circles(viewer)).body);
       expect(items.filter((item) => item.id === matched.id)).toEqual([
         {
           id: matched.id,
@@ -367,7 +375,7 @@ describe('Flash: opening and serving (e2e)', () => {
     it('lets the author open their own Flash although it is not in their circles', async () => {
       const owner = await h.member();
       const flash = await h.flash(owner, { viewMode: 'ONCE' });
-      const listed = ((await h.circles(owner)).body.items as { id: string }[]).map((i) => i.id);
+      const listed = trayFlashes((await h.circles(owner)).body).map((i) => i.id);
       expect(listed).not.toContain(flash.id);
       for (let i = 0; i < 2; i += 1) {
         const token = await h.tokenOf(owner, flash.id);
@@ -1124,10 +1132,7 @@ describe('Flash: opening and serving (e2e)', () => {
       const once = await h.flash(owner, { viewMode: 'ONCE' });
       const seenOf = async () =>
         Object.fromEntries(
-          ((await h.circles(viewer)).body.items as { id: string; seen: boolean }[]).map((item) => [
-            item.id,
-            item.seen,
-          ]),
+          trayFlashes((await h.circles(viewer)).body).map((item) => [item.id, item.seen]),
         );
       expect(await seenOf()).toEqual({ [window.id]: false, [once.id]: false });
       // An opening that was not served is not "seen".

@@ -55,17 +55,6 @@ export interface Settled {
 
 const NOTHING: Settled = { found: false, changed: false, status: null, removeKey: null };
 
-export interface CircleRow {
-  id: string;
-  viewMode: 'WINDOW' | 'ONCE';
-  nickname: string | null;
-  verified: boolean;
-  /** The file was served to the viewer at least once (a `WINDOW` Flash; an `ONCE` one is then gone). */
-  seen: boolean;
-}
-
-export type { CircleViewer };
-
 /** A Flash in the tray: no author, no file, no time of a view (the service turns `createdAt` into hours). */
 export interface TrayFlashRow {
   id: string;
@@ -83,16 +72,6 @@ export interface TrayPersonRow {
   /** Oldest first, at most the cap asked for. */
   flashes: TrayFlashRow[];
 }
-
-type CircleSelected = {
-  id: string;
-  viewMode: 'WINDOW' | 'ONCE';
-  views: { servedAt: Date | null }[];
-  owner: {
-    swipeProfile: { nickname: string | null } | null;
-    adultVerification: { status: string } | null;
-  };
-};
 
 const asFacts = (flash: SwipeFlash): FlashFacts => flash;
 
@@ -113,63 +92,6 @@ export class SwipeFlashLifeRepository {
 
   // ---- Reads -------------------------------------------------------------------------------------
 
-  private shape(rows: CircleSelected[]): CircleRow[] {
-    return rows.map((row) => ({
-      id: row.id,
-      viewMode: row.viewMode,
-      nickname: row.owner.swipeProfile?.nickname ?? null,
-      verified: row.owner.adultVerification?.status === 'APPROVED',
-      seen: row.views.some((view) => view.servedAt !== null),
-    }));
-  }
-
-  /**
-   * The Flashes the viewer may open now, at most `take`, never the file: `LIVE` and not past its
-   * time, whatever a job has done. The owner's matches come first. `DECK` needs the viewer's
-   * filters to fit the owner (photos or none), `MATCHES` needs a match; both need a block-free pair, an
-   * owner in good standing and not the viewer themselves.
-   */
-  async circles(
-    viewer: CircleViewer,
-    now: Date,
-    take: number,
-    db: Db = this.prisma,
-  ): Promise<{ fromMatch: boolean; row: CircleRow }[]> {
-    const select = {
-      id: true,
-      viewMode: true,
-      views: { where: { viewerId: viewer.id }, select: { servedAt: true } },
-      owner: {
-        select: {
-          swipeProfile: { select: { nickname: true } },
-          adultVerification: { select: { status: true } },
-        },
-      },
-    } as const;
-    const order = [{ createdAt: 'desc' }, { id: 'asc' }] as const;
-    // The two branches of the predicate the opening reads (swipe-flash.viewable.ts): what is
-    // listed here is what can be opened, an ONCE one already seen being neither.
-    const matched = await db.swipeFlash.findMany({
-      where: matchedBranch(viewer, now, 'EXCLUDE'),
-      orderBy: [...order],
-      take,
-      select,
-    });
-    const rest =
-      matched.length >= take
-        ? []
-        : await db.swipeFlash.findMany({
-            where: restBranch(viewer, now, 'EXCLUDE'),
-            orderBy: [...order],
-            take: take - matched.length,
-            select,
-          });
-    return [
-      ...this.shape(matched).map((row) => ({ fromMatch: true, row })),
-      ...this.shape(rest).map((row) => ({ fromMatch: false, row })),
-    ];
-  }
-
   /** The first LIVE public photo of each person (the deck's first photo: newest first). */
   private async firstPhotoIds(ownerIds: string[], db: Db): Promise<Map<string, string>> {
     const first = new Map<string, string>();
@@ -187,12 +109,11 @@ export class SwipeFlashLifeRepository {
 
   /**
    * What `GET /swipe/flashes` reads, in ONE repeatable-read snapshot (as the list of viewers is), so
-   * `items`, `people` and `mine` are read at the same instant and never disagree.
+   * `people` and `mine` are read at the same instant and never disagree.
    */
-  screen(viewer: CircleViewer, now: Date, take: number, people: number, perPerson: number) {
+  screen(viewer: CircleViewer, now: Date, people: number, perPerson: number) {
     return this.prisma.$transaction(
       async (tx) => ({
-        found: await this.circles(viewer, now, take, tx),
         tray: await this.tray(viewer, now, people, perPerson, tx),
         own: await this.ownTray(viewer.id, now, tx),
       }),
@@ -369,8 +290,9 @@ export class SwipeFlashLifeRepository {
   /**
    * The author's list of one Flash, a page of it: null for everything but their own Flash that is
    * `LIVE`, in time and whose author is in standing. The people are the ones of `listedViewerWhere`,
-   * by the name they opened it with (never their current one), then by id; their reactions come in
-   * one more query for the whole page, so the number of queries never depends on the number of people.
+   * by the name they opened it with (never their current one), newest first by the time of their
+   * first serve (which is never sent out) and then by id; their reactions and photos come in one
+   * more query each for the whole page, so the number of queries never depends on the number of people.
    */
   async viewersOf(
     ownerId: string,
@@ -380,7 +302,12 @@ export class SwipeFlashLifeRepository {
     take: number,
   ): Promise<{
     total: number;
-    items: { ref: string; nickname: string; reaction: ReactionKind | null }[];
+    items: {
+      ref: string;
+      nickname: string;
+      photoId: string | null;
+      reaction: ReactionKind | null;
+    }[];
   } | null> {
     // One snapshot for the whole page: the Flash, the author's standing, the number, the page and the
     // reactions are read together, so the number is the length of the list that is shown.
@@ -395,7 +322,10 @@ export class SwipeFlashLifeRepository {
         const total = await tx.swipeFlashView.count({ where });
         const page = await tx.swipeFlashView.findMany({
           where,
-          orderBy: [{ viewerName: 'asc' }, { viewerId: 'asc' }],
+          // Newest first by the first serve (`servedAt` is set once and never moved), a row with
+          // none last, then by id: the order is total, so a page never repeats or skips a person
+          // while nobody new arrives. The time itself is never sent.
+          orderBy: [{ servedAt: { sort: 'desc', nulls: 'last' } }, { viewerId: 'asc' }],
           skip,
           take,
           select: { viewerId: true, viewerName: true },
@@ -405,11 +335,16 @@ export class SwipeFlashLifeRepository {
           select: { userId: true, kind: true },
         });
         const kinds = new Map(reactions.map((row) => [row.userId, row.kind]));
+        const photos = await this.firstPhotoIds(
+          page.map((row) => row.viewerId),
+          tx,
+        );
         return {
           total,
           items: page.map((row) => ({
             ref: viewerRef(flash.id, row.viewerId),
             nickname: row.viewerName ?? '',
+            photoId: photos.get(row.viewerId) ?? null,
             reaction: kinds.get(row.viewerId) ?? null,
           })),
         };

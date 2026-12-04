@@ -49,8 +49,6 @@ export const FLASH_HELD_TERM_MS = 30 * DAY_MS;
 export const FLASH_ROW_KEEP_MS = 30 * DAY_MS;
 /** A file in `flash/` that no row points to is deleted only when it is older than this. */
 export const FLASH_ORPHAN_MIN_AGE_MS = HOUR_MS;
-/** Circles returned, no paging. */
-export const CIRCLES_MAX = 30;
 /** People in the tray (`people` of `GET /swipe/flashes`), and Flashes of each: the live limit. */
 export const TRAY_PEOPLE_MAX = 30;
 export const TRAY_FLASHES_MAX = 3;

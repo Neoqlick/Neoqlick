@@ -24,6 +24,34 @@ const FAR_HASH = 'a5a5a5a5a5a5a5a5';
 /** `count` copies of a value, for what a list of answers must equal. */
 export const times = <T>(count: number, value: T): T[] =>
   Array.from({ length: count }, () => value);
+/** One Flash of the tray, as the removed flat `items` listed it: a person's fields beside each Flash. */
+export interface TrayFlash {
+  id: string;
+  nickname: string | null;
+  verified: boolean;
+  fromMatch: boolean;
+  once: boolean;
+  seen: boolean;
+}
+/** The Flashes of `GET /swipe/flashes` (`people`), flattened in the order of the tray. */
+export const trayFlashes = (body: {
+  people: {
+    nickname: string | null;
+    verified: boolean;
+    fromMatch: boolean;
+    flashes: { id: string; once: boolean; seen: boolean }[];
+  }[];
+}): TrayFlash[] =>
+  body.people.flatMap((person) =>
+    person.flashes.map((flash) => ({
+      id: flash.id,
+      nickname: person.nickname,
+      verified: person.verified,
+      fromMatch: person.fromMatch,
+      once: flash.once,
+      seen: flash.seen,
+    })),
+  );
 export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export type Gender = 'WOMAN' | 'MAN' | 'NONBINARY';
