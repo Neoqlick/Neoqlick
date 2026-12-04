@@ -33,6 +33,7 @@ import {
   liveModAction,
   nowModAction,
 } from './actions';
+import { HighlightMarks } from './parts';
 import swipe from './swipe-admin.module.css';
 
 export function AdminSocialHealthBanner({
@@ -106,6 +107,7 @@ export async function AdminFlashesTab({
               {flash.daysLeft !== null ? ` · ${ts('daysLeft', { days: flash.daysLeft })}` : ''}
               {flash.preserve ? ` · ${ts('preserved')}` : ''}
             </p>
+            <HighlightMarks locale={locale} highlights={flash.highlights} />
             {flash.hasFile ? (
               <p>
                 <a
