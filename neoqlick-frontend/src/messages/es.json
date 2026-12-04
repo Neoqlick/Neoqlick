@@ -606,7 +606,7 @@
         },
         {
           "q": "¿Quién ve mi nombre o mi correo?",
-          "a": "Tu nombre real y tu correo, nadie. La otra persona ve tu vídeo, tu nombre de usuario (el mismo que tienes en Cruising y Swipe) salvo que lo ocultes en Privacidad, dentro de Mi perfil, y tu género, país, idioma e intereses si los indicas."
+          "a": "Tu nombre real y tu correo, nadie. La otra persona ve tu vídeo, tu nombre de usuario (el mismo que tienes en Cruising y Swipe) salvo que lo ocultes en Privacidad, dentro de Mi perfil, tu género, idioma e intereses si los indicas, y el país desde el que te conectas."
         },
         {
           "q": "¿Se graban las videollamadas?",
@@ -695,6 +695,8 @@
       "chatPlaceholder": "Escribe un mensaje…",
       "chatSend": "Enviar",
       "chatEmpty": "Saluda: los mensajes solo se ven durante esta llamada.",
+      "connectedWith": "Te has conectado con {nickname}, de {flag} {country}",
+      "connectedWithoutCountry": "Te has conectado con {nickname}",
       "chatMe": "Tú",
       "chatThem": "Otra persona",
       "reportTitle": "Reportar a esta persona",
@@ -813,7 +815,7 @@
     },
     "rules": {
       "title": "Normas del videochat",
-      "updated": "Versión del 1 de diciembre de 2026",
+      "updated": "Versión del 4 de diciembre de 2026",
       "intro": "El videochat de Neoqlick es un servicio para adultos. Al entrar aceptas estas normas. Si las incumples, suspendemos tu acceso.",
       "sections": [
         {
@@ -834,7 +836,7 @@
         },
         {
           "title": "5. Privacidad",
-          "body": "El vídeo y el audio pasan siempre por el servidor de retransmisión de Neoqlick, cifrados, así que la otra persona nunca ve tu dirección IP, y no se graban. Nadie ve tu nombre real ni tu correo. Las personas con las que hablas, que no conoces, y tus contactos ven tu nombre de usuario, el mismo que tienes en Cruising y Swipe, así que podrían buscarte allí. Puedes ocultarlo cuando quieras en Privacidad, dentro de Mi perfil: se aplica la próxima vez que entres en la sala. Si ya habías entrado antes de esta versión de las normas, tu nombre de usuario sigue oculto o visible, como lo tenías. También ven tu género, país, idioma e intereses si los indicas, y tu insignia de Verificado. Guardamos tu cuenta, cuándo confirmaste tu edad y aceptaste estas normas, tus bloqueos y los reportes, que incluyen los últimos mensajes de texto de esa llamada. La fecha de nacimiento no se guarda: en tu cuenta solo queda su año.",
+          "body": "El vídeo y el audio pasan siempre por el servidor de retransmisión de Neoqlick, cifrados, así que la otra persona nunca ve tu dirección IP, y no se graban. Nadie ve tu nombre real ni tu correo. Las personas con las que hablas, que no conoces, y tus contactos ven tu nombre de usuario, el mismo que tienes en Cruising y Swipe, así que podrían buscarte allí. Puedes ocultarlo cuando quieras en Privacidad, dentro de Mi perfil: se aplica la próxima vez que entres en la sala. Si ya habías entrado antes de esta versión de las normas, tu nombre de usuario sigue oculto o visible, como lo tenías. También ven tu género, idioma e intereses si los indicas, y tu insignia de Verificado. Guardamos tu cuenta, cuándo confirmaste tu edad y aceptaste estas normas, tus bloqueos y los reportes, que incluyen los últimos mensajes de texto de esa llamada. La fecha de nacimiento no se guarda: en tu cuenta solo queda su año. Las personas con las que hablas ven el país desde el que te conectas, deducido de tu conexión y sin guardarlo.",
           "link": "Mostrar u ocultar mi nombre de usuario en Privacidad"
         },
         {

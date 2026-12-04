@@ -382,6 +382,19 @@
   color: var(--text);
 }
 
+.lineSystem {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  justify-self: center;
+  text-align: center;
+  max-width: 90%;
+  overflow-wrap: anywhere;
+  font-family: var(--font-family-mono);
+  font-size: var(--text-sm);
+  font-style: italic;
+  color: var(--text-muted);
+}
+
 .lineWho {
   font-family: var(--font-family-mono);
   font-size: 0.7rem;
