@@ -25,7 +25,7 @@ type HighlightEditorProps = {
 type Mode = 'main' | 'cover' | 'delete';
 
 /**
- * The editor of one of the author's Destacados, from its circle's "…" (6.2.1.20 item 7): rename it,
+ * The editor of one of the author's Destacados, from its circle's "…": rename it,
  * change its cover, take Flashes out of it, delete it. Deleting a Destacado deletes no Flash (they
  * fall back to the archive rules), and taking out its last Flash deletes it (the API says so). A
  * native modal `<dialog>`: Escape closes it and the focus is trapped and returned by the browser.

@@ -33,10 +33,12 @@ export type SeqFlash = {
   seen: boolean;
   ageHours: number | null;
   ageDays?: number | null;
+  /** The Flash's reference, when the sequence knows it up front (a Destacado's items). */
+  ref?: string;
 };
 
 /**
- * Where a sequence that is not the tray comes from (6.2.1.20): the Flashes of a **Destacado**
+ * Where a sequence that is not the tray comes from: the Flashes of a **Destacado**
  * (watched by anybody who may see them: no card, no view, no list, no reaction) or the author's own
  * **archive** (the author's mode: the Highlight button, no activity sheet).
  */

@@ -103,6 +103,15 @@ describe('the words of the feature', () => {
       expect(language.Swipe.me.privacy.keepArchive).toBeTruthy();
       expect(language.Swipe.me.privacy.keepArchiveHint).toBeTruthy();
       expect(language.Swipe.flash.form.archiveNote).toBeTruthy();
+    }
+    // Once-only Flashes are never archived: the note must say so.
+    expect(en.Swipe.flash.form.archiveNote).toBe(
+      'When it ends, its picture is saved to your private archive until you delete it, unless it can be opened once or you turned the archive off in your privacy settings.',
+    );
+    expect(es.Swipe.flash.form.archiveNote).toBe(
+      'Cuando termine, su imagen se guarda en tu archivo privado hasta que la borres, salvo si es de una sola vista o has desactivado el archivo en tu privacidad.',
+    );
+    for (const language of [en, es]) {
       expect(language.Swipe.me.archiveLink).toBeTruthy();
       expect(language.Swipe.flash.mine.archiveLink).toBeTruthy();
     }

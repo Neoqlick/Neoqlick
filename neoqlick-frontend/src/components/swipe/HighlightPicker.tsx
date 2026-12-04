@@ -38,7 +38,7 @@ type HighlightPickerProps = {
 type Step = 'list' | 'title' | 'cover';
 
 /**
- * The picker of Destacados (6.2.1.20 item 7): the author's Destacados as circles to add the Flash
+ * The picker of Destacados: the author's Destacados as circles to add the Flash
  * (or the chosen Flashes) to, and "+ New": its name, then the cover (one of the Flashes, cut to a
  * square with the existing cropper, or the whole picture). The result is told by `onDone`.
  */

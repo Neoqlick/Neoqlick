@@ -16,7 +16,7 @@ import { SwipeGate } from '../../Gate';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The viewer draws under the notch and the home bar, as the Flash viewer does (6.2.1.18 rule 8). */
+/** The viewer draws under the notch and the home bar, as the Flash viewer does. */
 export const viewport: Viewport = { viewportFit: 'cover' };
 
 export async function generateMetadata({
@@ -30,7 +30,7 @@ export async function generateMetadata({
 }
 
 /**
- * One archived Flash in the author's viewer (6.2.1.20): the Flashes of the archive page the person
+ * One archived Flash in the author's viewer: the Flashes of the archive page the person
  * came from, newest first, starting at this one. Private to the author (the API answers 404 for
  * anyone else's), a plain page load and no ad. The Highlight button and Delete are the author's.
  */

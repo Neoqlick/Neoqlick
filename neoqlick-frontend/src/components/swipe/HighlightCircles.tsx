@@ -19,7 +19,7 @@ type HighlightCirclesProps = {
 };
 
 /**
- * The row of Destacado circles above the photos (6.2.1.20 item 8): the cover and the name of each.
+ * The row of Destacado circles above the photos: the cover and the name of each.
  * A circle is a plain `<a>` to `highlight/<id>`: the viewer is always a full page load, like the
  * Flash viewer, never a client navigation carrying a page's scripts. On one's own page there is a
  * "New" circle (it opens the Archive screen to choose Flashes) and each circle has a "…" for its editor.

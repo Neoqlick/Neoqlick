@@ -4,7 +4,7 @@ import { apiFetch } from './client';
 import type { SwipeReportReason } from './swipe';
 
 /**
- * The archive and the Destacados of Flashes (architecture 6.2.1.20). The author's own reads work
+ * The archive and the Destacados of Flashes. The author's own reads work
  * while suspended or on old terms; the writes answer 409 `ARCHIVE_TERMS` until the new rules are
  * accepted. Every call sets `forwardClientIp`: the API limits per visitor. The files go through
  * the website's own routes (`fetchFlashImage`), never to the browser from here.
@@ -105,7 +105,7 @@ export type HighlightView = {
   id: string;
   title: string;
   nickname: string | null;
-  items: { id: string; ageDays: number }[];
+  items: { id: string; ref: string; ageDays: number }[];
 };
 
 export function getHighlight(id: string) {

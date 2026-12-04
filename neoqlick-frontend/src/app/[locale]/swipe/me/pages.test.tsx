@@ -471,7 +471,7 @@ describe('Swipe, My profile: the home', () => {
     expect(await home()).not.toMatch(/exoclick|data-zone|adzone/i);
   });
 
-  it('has the Destacado circles of my card with the New circle, and a link to the archive (6.2.1.20)', async () => {
+  it('has the Destacado circles of my card with the New circle, and a link to the archive', async () => {
     state.card = {
       nickname: 'ana_88',
       age: 33,

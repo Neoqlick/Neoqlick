@@ -193,7 +193,7 @@ export default async function SwipeMePage({ params, searchParams }: PageProps) {
         </section>
       ) : null}
 
-      {/* The Destacados of Flashes (6.2.1.20): circles, "New" and the editor of each; the archive is
+      {/* The Destacados of Flashes: circles, "New" and the editor of each; the archive is
           one step away. */}
       <div className={styles.panel}>
         <HighlightCircles

@@ -1,7 +1,7 @@
 import type { CropSpec } from './photo-crop';
 
 /**
- * Pure rules of the archive and the Destacados of Flashes (architecture 6.2.1.20): what the
+ * Pure rules of the archive and the Destacados of Flashes: what the
  * picker, the archive screen and the circles decide. The actions and the components share them.
  * (The API's field `highlights` is the pinned photos, "Pinned photo"; Destacados are `flashHighlights`.)
  */

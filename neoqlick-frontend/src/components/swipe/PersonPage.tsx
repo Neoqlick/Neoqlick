@@ -100,7 +100,7 @@ export function PersonPage({
           {tp('mineLead')}
         </p>
       ) : null}
-      {/* The Destacados of Flashes, above the photos: a circle each (6.2.1.20 item 8). */}
+      {/* The Destacados of Flashes, above the photos: a circle each. */}
       <HighlightCircles
         locale={locale}
         circles={person.flashHighlights ?? []}

@@ -546,7 +546,7 @@ describe('the author’s own Flashes', () => {
   });
 });
 
-describe('a Destacado and the archive (6.2.1.20)', () => {
+describe('a Destacado and the archive', () => {
   const highlight = person('ana', ['h1', 'h2'], {
     source: { kind: 'highlight', highlightId: 'H' },
   });

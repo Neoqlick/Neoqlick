@@ -24,7 +24,7 @@ export async function generateMetadata({
 }
 
 /**
- * The Archive (6.2.1.20): the author's ended Flashes, kept privately for them alone until they
+ * The Archive: the author's ended Flashes, kept privately for them alone until they
  * delete them. A grid by date; a Flash opens in the viewer in the author's mode; several can be
  * chosen to put in a Destacado or to delete, and the whole archive can be deleted. Nobody else sees
  * this page, and it carries no ad.

@@ -223,7 +223,7 @@ describe("PersonPage: a person's address", () => {
     );
   });
 
-  describe('the Destacado circles above the photos (6.2.1.20 item 8)', () => {
+  describe('the Destacado circles above the photos', () => {
     const HIGHLIGHT = '7b2f5c2e-3a4d-4e6f-8a9b-0c1d2e3f4a5c';
     const circles = [{ id: HIGHLIGHT, title: 'Trip', count: 3 }];
 

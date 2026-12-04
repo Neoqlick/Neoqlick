@@ -315,6 +315,11 @@ function Stage({
 
   const person = currentPerson(state);
   const flash = currentFlash(state);
+  // The reference the report sheet names: the one the open call returned or, in a Destacado, the one
+  // its items carry.
+  const reportRef =
+    (target ? refs[target] : undefined) ??
+    (target ? person?.flashes.find((item) => item.id === target)?.ref : undefined);
   const authorName = person?.nickname ?? (person?.mine ? t('ownTitle') : t('member'));
   const panelRef = useRef(panel);
   // Where the sequence comes from: a Destacado (anybody's, no card, no list) or the author's archive.
@@ -1563,8 +1568,8 @@ function Stage({
               ) : null}
               {panel === 'report' ? (
                 <>
-                  {target && refs[target] ? (
-                    <p className={styles.sheetText}>{t('reference', { ref: refs[target] })}</p>
+                  {reportRef ? (
+                    <p className={styles.sheetText}>{t('reference', { ref: reportRef })}</p>
                   ) : null}
                   <label className={styles.checkRow}>
                     <input

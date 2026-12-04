@@ -2051,7 +2051,7 @@
         "preparing": "Preparing the photo…",
         "published": "Published. It is live now and ends in 24 hours. You will find it below.",
         "nicknameFirst": "Before you publish, choose a username in <link>your account’s profile</link>.",
-        "archiveNote": "When it ends, its picture is saved to your private archive until you delete it, unless you turned the archive off in your privacy settings."
+        "archiveNote": "When it ends, its picture is saved to your private archive until you delete it, unless it can be opened once or you turned the archive off in your privacy settings."
       },
       "errors": {
         "noFile": "Choose a photo.",

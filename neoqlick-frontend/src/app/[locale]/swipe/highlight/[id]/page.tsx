@@ -13,7 +13,7 @@ import { SwipeGate } from '../../Gate';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The viewer draws under the notch and the home bar, as the Flash viewer does (6.2.1.18 rule 8). */
+/** The viewer draws under the notch and the home bar, as the Flash viewer does. */
 export const viewport: Viewport = { viewportFit: 'cover' };
 
 export async function generateMetadata({
@@ -27,7 +27,7 @@ export async function generateMetadata({
 }
 
 /**
- * A Destacado in the full-screen viewer (6.2.1.20 item 8): the Flashes this viewer may see, in the
+ * A Destacado in the full-screen viewer: the Flashes this viewer may see, in the
  * author's order, with the viewer's bars, gestures and keys. Nothing is recorded and nobody is
  * listed (so there is no card and no warning, one line says nobody is told), and there is no
  * reaction or reply; the viewer can report and block. At the end it goes back to the profile. A
@@ -77,6 +77,7 @@ export default async function SwipeHighlightPage({
             seen: true,
             ageHours: null,
             ageDays: item.ageDays,
+            ref: item.ref,
           })),
         },
       ]

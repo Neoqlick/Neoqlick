@@ -35,7 +35,7 @@ type HighlightCoverStepProps = {
 };
 
 /**
- * The cover of a Destacado (6.2.1.20 item 7): one of its Flashes (a choice when there are several),
+ * The cover of a Destacado: one of its Flashes (a choice when there are several),
  * cut to a square with the existing cropper, or the whole picture. The crop is the API's: four
  * fractions of the stored picture, which makes the 400x400 cover on the server.
  */

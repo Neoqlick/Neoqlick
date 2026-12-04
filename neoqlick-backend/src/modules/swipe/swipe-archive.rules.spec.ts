@@ -107,7 +107,7 @@ describe('archiveVerdict', () => {
   });
 });
 
-describe('ONCE Flashes are never archived (6.2.1.20 item 3)', () => {
+describe('ONCE Flashes are never archived', () => {
   it('archiveVerdict refuses a ONCE Flash whatever the switch, the terms and the room say', () => {
     expect(archiveVerdict(archiveFacts({ viewMode: 'ONCE' }))).toBe('ONCE');
     expect(archiveVerdict(archiveFacts({ viewMode: 'WINDOW' }))).toBe('ARCHIVE');

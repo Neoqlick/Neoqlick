@@ -253,4 +253,4 @@ export function swipeLegalDocument(
         updated: UPDATED[locale],
         markdown: `${privacy(owner, locale)}\n\n${adultSafetySection('privacy', locale, MAIL)}`,
       };
-} 
+}

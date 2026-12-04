@@ -45,8 +45,8 @@ beforeEach(() => {
     title: 'Trip',
     nickname: 'ana_88',
     items: [
-      { id: F1, ageDays: 3 },
-      { id: F2, ageDays: 5 },
+      { id: F1, ref: 'F-one', ageDays: 3 },
+      { id: F2, ref: 'F-two', ageDays: 5 },
     ],
   });
 });
@@ -64,8 +64,8 @@ describe('the Destacado’s viewer page (/swipe/highlight/[id])', () => {
       source: { kind: 'highlight', highlightId: H },
     });
     expect(props.people[0].flashes).toEqual([
-      { id: F1, once: false, seen: true, ageHours: null, ageDays: 3 },
-      { id: F2, once: false, seen: true, ageHours: null, ageDays: 5 },
+      { id: F1, once: false, seen: true, ageHours: null, ageDays: 3, ref: 'F-one' },
+      { id: F2, once: false, seen: true, ageHours: null, ageDays: 5, ref: 'F-two' },
     ]);
     expect(props.start).toEqual({ person: 0, flash: 0 });
     expect(props.blur).toBe(true);

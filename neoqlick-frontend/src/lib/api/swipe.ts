@@ -49,7 +49,7 @@ export type SwipeProfile = {
   sameCountry: boolean;
   emailAlerts: boolean;
   blurPhotos: boolean;
-  /** Save my ended Flashes to a private archive (6.2.1.20; absent from an older API). */
+  /** Save my ended Flashes to a private archive (absent from an older API). */
   keepArchive?: boolean;
 };
 

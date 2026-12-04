@@ -65,7 +65,7 @@ function Modal({
 }
 
 /**
- * The Archive screen (6.2.1.20 item 11): the author's ended Flashes, newest first, 24 a page, in a
+ * The Archive screen: the author's ended Flashes, newest first, 24 a page, in a
  * grid. A tile opens the viewer in the author's mode (a plain `<a>`: a full page load, like every
  * viewer); "Select" turns the tiles into checkboxes for Delete (up to 50) and Highlight (up to 30);
  * "Delete whole archive" asks first and goes on, 200 Flashes a call, while the API says there is

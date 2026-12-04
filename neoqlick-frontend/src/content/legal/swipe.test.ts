@@ -22,7 +22,7 @@ describe('Swipe privacy text about Live broadcasts', () => {
     expect(es).toContain('(incluidos los metadatos de tus Directos, ');
   });
 
-  it('tells, in both languages, that an ended Flash is saved to a private archive, what a Destacado is and how long they are kept (6.2.1.20 item 5)', () => {
+  it('tells, in both languages, that an ended Flash is saved to a private archive, what a Destacado is and how long they are kept', () => {
     const terms = {
       en: swipeLegalDocument('swipe-terms', OWNER, 'en').markdown,
       es: swipeLegalDocument('swipe-terms', OWNER, 'es').markdown,
@@ -52,7 +52,7 @@ describe('Swipe privacy text about Live broadcasts', () => {
     expect(privacy.es).not.toContain('la imagen del Flash caducado o borrado también se elimina');
   });
 
-  it('carries the place sentence of 6.2.1.19 rule 6a in the privacy policy, in both languages', () => {
+  it('carries the place sentence in the privacy policy, in both languages', () => {
     expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').markdown).toContain(
       'If you add a place to a Flash, we ask your device for its location once to suggest nearby places. The position is rounded to about 100 m and sent to our server and to the OpenStreetMap search service we use (Photon); it is not stored. Only the place you choose is saved with the Flash, and everyone who can see the Flash can see the place and open its page.',
     );

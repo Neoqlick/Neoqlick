@@ -47,7 +47,7 @@ export type ArchiveVerdict = 'ARCHIVE' | 'SWITCH_OFF' | 'NO_TERMS' | 'FULL' | 'O
 
 export interface ArchiveFacts {
   keepArchive: boolean;
-  /** `ONCE` Flashes are never archived: they are meant to be seen once (6.2.1.20 item 3). */
+  /** `ONCE` Flashes are never archived: they are meant to be seen once. */
   viewMode?: string;
   termsVersion: string | null;
   from: string | null;

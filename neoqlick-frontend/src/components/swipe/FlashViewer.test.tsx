@@ -1536,15 +1536,19 @@ describe('announcements', () => {
   });
 });
 
-describe('Highlight (Destacados, 6.2.1.20)', () => {
+describe('Highlight (Destacados)', () => {
   const OWN = person('mine', ['o1', 'o2'], { mine: true, nickname: 'me' });
   const highlightButton = () => button('Swipe.highlights.buttonLabel');
   const picker = () => container.querySelector<HTMLElement>('dialog[data-panel="highlight"]');
-  const HIGHLIGHT_SEQ = (extra = {}) =>
-    person('someone', ['f1', 'f2'], {
+  const HIGHLIGHT_SEQ = (extra = {}) => {
+    const seq = person('someone', ['f1', 'f2'], {
       source: { kind: 'highlight', highlightId: 'h1' },
       ...extra,
     });
+    // A Destacado's items carry their reference.
+    seq.flashes = seq.flashes.map((item) => ({ ...item, ref: `F-${item.id}` }));
+    return seq;
+  };
 
   it('is in the own bar of the author’s own live Flash: a heart in a circle and its label, beside the activity control', async () => {
     await render([OWN]);
@@ -1758,6 +1762,15 @@ describe('Highlight (Destacados, 6.2.1.20)', () => {
       await wait(0);
       expect(blockHighlightMock).toHaveBeenCalledWith('en', 'h1');
       expect(blockFlashMock).not.toHaveBeenCalled();
+    });
+
+    it('names the Flash by its reference in the report sheet, from the Destacado’s item', async () => {
+      await render([HIGHLIGHT_SEQ()]);
+      await wait(0);
+      await act(async () => button('Swipe.flash.viewer.more')!.click());
+      expect(text()).not.toContain('Swipe.flash.viewer.reference');
+      await act(async () => button('Swipe.flash.viewer.report')!.click());
+      expect(text()).toContain('Swipe.flash.viewer.reference {"ref":"F-f1"}');
     });
 
     it('says how many days old a Flash is, and leaves the address alone (it is the Destacado’s id)', async () => {

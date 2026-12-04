@@ -903,7 +903,7 @@
   color: var(--text-muted);
 }
 
-/* ---- Highlight (Destacados, 6.2.1.20): the right end of the own bar, and its picker. ---------- */
+/* ---- Highlight (Destacados): the right end of the own bar, and its picker. ---------- */
 
 /* A heart in a circle and the label, white over the dark foot of the frame. */
 .highlightButton {

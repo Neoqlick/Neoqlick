@@ -2051,7 +2051,7 @@
         "preparing": "Preparando la foto…",
         "published": "Publicado. Ya está activo y termina en 24 horas. Lo verás abajo.",
         "nicknameFirst": "Antes de publicar, elige un nombre de usuario en <link>el perfil de tu cuenta</link>.",
-        "archiveNote": "Cuando termine, su imagen se guarda en tu archivo privado hasta que la borres, salvo que hayas desactivado el archivo en tu privacidad."
+        "archiveNote": "Cuando termine, su imagen se guarda en tu archivo privado hasta que la borres, salvo si es de una sola vista o has desactivado el archivo en tu privacidad."
       },
       "errors": {
         "noFile": "Elige una foto.",
