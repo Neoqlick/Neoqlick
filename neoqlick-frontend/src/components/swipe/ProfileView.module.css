@@ -30,7 +30,8 @@
 
 .blurred {
   filter: blur(28px);
-  transform: scale(1.08);
+  /* Large enough that the blur's soft edge stays outside the frame, also on narrow frames. */
+  transform: scale(1.2);
 }
 
 .preload {
