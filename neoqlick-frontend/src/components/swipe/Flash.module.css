@@ -520,6 +520,9 @@
 /* ---- Story Circles Tray on the Deck ------------------------------------------------------- */
 
 .circlesNav {
+  /* The verified badge's hidden label is absolutely placed: this keeps it inside the scroller. */
+  position: relative;
+  --ring: 4rem;
   width: 100%;
   max-width: 44rem;
   margin: 0 auto var(--space-4);
@@ -584,8 +587,8 @@
 .circleRing {
   display: grid;
   place-items: center;
-  width: 4rem;
-  height: 4rem;
+  width: var(--ring);
+  height: var(--ring);
   border-radius: 50%;
   padding: 3px;
   background: linear-gradient(135deg, var(--color-brand), var(--color-accent));
@@ -593,9 +596,8 @@
 }
 
 @media (min-width: 48rem) {
-  .circleRing {
-    width: 4.25rem;
-    height: 4.25rem;
+  .circlesNav {
+    --ring: 4.25rem;
   }
 }
 
@@ -621,6 +623,67 @@
 .circleSeen .circleAvatar {
   background: var(--surface-app);
   color: var(--text-muted);
+}
+
+.circleImg {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.circleBlur {
+  filter: blur(18px); /* as the Live rings: the same face is never clearer here */
+}
+
+.circleInitial {
+  display: grid;
+  place-items: center;
+}
+
+.circleAvatar {
+  overflow: hidden;
+}
+
+.circleOwn {
+  position: relative;
+}
+
+/* The + badge: a 44 px target centred on the ring's lower right; the mark inside is smaller. */
+.circlePlus {
+  position: absolute;
+  /* Centred on the ring's lower-right point at 45 degrees: 0.354 of its size from the centre. */
+  inset-inline-start: calc(50% + var(--ring) * 0.354 - 1.375rem);
+  inset-block-start: calc(var(--space-1) + var(--ring) * 0.854 - 1.375rem);
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+}
+
+.circlePlusStatic {
+  pointer-events: none;
+}
+
+.circlePlus:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.circlePlusMark {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-ink);
+  font-weight: 700;
+  line-height: 1;
 }
 
 .circleName {

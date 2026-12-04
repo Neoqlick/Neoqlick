@@ -3,6 +3,7 @@ import {
   canDelete,
   isLive,
   nextEnd,
+  oldestLiveId,
   publishRefusal,
   shownStatus,
   type PublishRefusal,
@@ -118,5 +119,22 @@ describe('when a Flash is live', () => {
     expect(nextEnd(list, now)).toBe(Date.parse('2026-12-01T15:00:00Z'));
     expect(nextEnd([flash('HIDDEN', '2026-12-01T12:30:00Z')], now)).toBeNull();
     expect(nextEnd([], now)).toBeNull();
+  });
+
+  it('opens the own circle of the tray on the oldest live Flash of the newest-first list', () => {
+    const row = (id: string, status: 'LIVE' | 'HIDDEN' | 'EXPIRED', expiresAt: string) => ({
+      id,
+      status,
+      expiresAt,
+    });
+    const list = [
+      row('c', 'LIVE', '2026-12-02T10:00:00Z'),
+      row('b', 'HIDDEN', '2026-12-02T09:00:00Z'),
+      row('a', 'LIVE', '2026-12-02T08:00:00Z'),
+      row('z', 'LIVE', '2026-12-01T11:00:00Z'),
+    ];
+    expect(oldestLiveId(list, now)).toBe('a');
+    expect(oldestLiveId([row('x', 'EXPIRED', '2026-12-02T08:00:00Z')], now)).toBeNull();
+    expect(oldestLiveId([], now)).toBeNull();
   });
 });
