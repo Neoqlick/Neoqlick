@@ -1976,8 +1976,13 @@ describe('the country of connection', () => {
     const a = await f.signIn(A);
     const b = await f.signIn(B);
     await a.send({ type: 'call', contactId: B });
-    expect(a.last('calling')).toMatchObject({ partner: { connectedCountry: 'FR' } });
+    // The caller learns nothing while it rings (ring and cancel must not locate anyone)...
+    expect(a.last('calling')).toMatchObject({ partner: { connectedCountry: null } });
     expect(b.last('incoming')).toMatchObject({ partner: { connectedCountry: 'ES' } });
+    // ...and gets it with `matched` once the call connects.
+    const callId = (b.last('incoming') as { callId: string }).callId;
+    await b.send({ type: 'answer', callId, accept: true });
+    expect(a.last('matched')).toMatchObject({ partner: { connectedCountry: 'FR' } });
     const c = await f.signIn(C);
     const d = await f.signIn(D);
     await c.send({ type: 'group-invite', contactId: D });
