@@ -117,6 +117,8 @@ const flashBody: ApiBodyOptions = {
       ackScreenshots: { type: 'string', enum: ['true'] },
       viewMode: { type: 'string', enum: ['WINDOW', 'ONCE'] },
       audience: { type: 'string', enum: ['DECK', 'MATCHES'] },
+      /** JSON `{"x":0,"y":0,"w":1,"h":1}`: fractions of the rotated image, snapped to 9:16. */
+      crop: { type: 'string' },
     },
   },
 };

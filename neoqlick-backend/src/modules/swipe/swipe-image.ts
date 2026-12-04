@@ -45,6 +45,39 @@ export const PHOTO_MAX_HEIGHT = 1600;
 export const PHOTO_MIN_WIDTH = 300;
 export const PHOTO_MIN_HEIGHT = 400;
 
+/**
+ * The frame an upload is cropped to: the ratio as two whole numbers (width 3k, height 4k pixels),
+ * the most it is stored at (never enlarged) and the least a crop may be.
+ */
+export interface CropShape {
+  ratioWidth: number;
+  ratioHeight: number;
+  maxWidth: number;
+  maxHeight: number;
+  minWidth: number;
+  minHeight: number;
+}
+
+/** Profile and album photos: 3:4, at most 1200x1600, at least 300x400. */
+export const PHOTO_SHAPE: CropShape = {
+  ratioWidth: 3,
+  ratioHeight: 4,
+  maxWidth: PHOTO_MAX_WIDTH,
+  maxHeight: PHOTO_MAX_HEIGHT,
+  minWidth: PHOTO_MIN_WIDTH,
+  minHeight: PHOTO_MIN_HEIGHT,
+};
+
+/** Flashes: 9:16 like a story, at most 1080x1920, at least 306x544: the least exact 9:16 that is 300 wide. */
+export const FLASH_SHAPE: CropShape = {
+  ratioWidth: 9,
+  ratioHeight: 16,
+  maxWidth: 1080,
+  maxHeight: 1920,
+  minWidth: 306,
+  minHeight: 544,
+};
+
 /** A crop as the website sends it: fractions 0 to 1 of the rotated image, top left origin. */
 export interface CropFraction {
   x: number;
@@ -70,6 +103,7 @@ export function snapCrop(
   imageWidth: number,
   imageHeight: number,
   crop?: CropFraction,
+  shape: CropShape = PHOTO_SHAPE,
 ): PixelRect | undefined {
   const fraction = crop ?? { x: 0, y: 0, w: 1, h: 1 };
   const left = Math.min(Math.max(fraction.x * imageWidth, 0), imageWidth);
@@ -78,9 +112,15 @@ export function snapCrop(
   const bottom = Math.min((fraction.y + fraction.h) * imageHeight, imageHeight);
   const width = right - left;
   const height = bottom - top;
-  const k = Math.floor(Math.min(width / 3, height / 4));
-  if (!(k >= 1) || 3 * k < PHOTO_MIN_WIDTH || 4 * k < PHOTO_MIN_HEIGHT) return undefined;
-  const snapped = { width: 3 * k, height: 4 * k };
+  const k = Math.floor(Math.min(width / shape.ratioWidth, height / shape.ratioHeight));
+  if (
+    !(k >= 1) ||
+    shape.ratioWidth * k < shape.minWidth ||
+    shape.ratioHeight * k < shape.minHeight
+  ) {
+    return undefined;
+  }
+  const snapped = { width: shape.ratioWidth * k, height: shape.ratioHeight * k };
   const centreX = left + width / 2;
   const centreY = top + height / 2;
   return {
@@ -97,20 +137,22 @@ export function snapCrop(
 }
 
 /**
- * A processed profile photo. Its `hash` is the fingerprint of the WHOLE uploaded image (rotated,
+ * A processed profile photo or Flash. Its `hash` is the fingerprint of the WHOLE uploaded image (rotated,
  * before the crop), the one fingerprint that is stored: whatever framing of an image is uploaded,
  * it is the same image to the refused-image rule, the blocks, the copies and the Flash checks.
  */
 export type ProcessedPhoto = ProcessedImage;
 
 /**
- * A profile photo: orientation applied, cropped to exactly 3:4 (see `snapCrop`), at most
- * 1200x1600 and never enlarged, WebP without metadata. Returns undefined for anything that isn't a
- * decodable PNG, JPEG or WebP image, and 'too-small' when the crop sent with it is under 300x400 px.
+ * A profile photo (3:4, at most 1200x1600) or, with `FLASH_SHAPE`, a Flash (9:16, at most
+ * 1080x1920): orientation applied, cropped to exactly that ratio (see `snapCrop`), never
+ * enlarged, WebP without metadata. Returns undefined for anything that isn't a decodable PNG, JPEG
+ * or WebP image, and 'too-small' when the crop sent with it is under the shape's minimum.
  */
 export async function processPhoto(
   input: Buffer,
   crop?: CropFraction,
+  shape: CropShape = PHOTO_SHAPE,
 ): Promise<ProcessedPhoto | 'too-small' | undefined> {
   const type = detectImageType(input);
   if (type !== 'png' && type !== 'jpg' && type !== 'webp') return undefined;
@@ -122,7 +164,7 @@ export async function processPhoto(
     const imageWidth = (sideways ? meta.height : meta.width) ?? 0;
     const imageHeight = (sideways ? meta.width : meta.height) ?? 0;
     if (imageWidth < 1 || imageHeight < 1) return undefined;
-    const rect = snapCrop(imageWidth, imageHeight, crop);
+    const rect = snapCrop(imageWidth, imageHeight, crop, shape);
     // A crop the website sent is too small to use; an image that is small on its own (an old
     // website sends none) is just not a usable photo.
     if (!rect) return crop ? 'too-small' : undefined;
@@ -132,8 +174,8 @@ export async function processPhoto(
     if (!whole) return undefined;
     const hash = whole.hash;
     let pipeline = source().rotate().extract(rect);
-    if (rect.width > PHOTO_MAX_WIDTH) {
-      pipeline = pipeline.resize(PHOTO_MAX_WIDTH, PHOTO_MAX_HEIGHT, { fit: 'fill' });
+    if (rect.width > shape.maxWidth) {
+      pipeline = pipeline.resize(shape.maxWidth, shape.maxHeight, { fit: 'fill' });
     }
     const { data, info } = await pipeline
       .webp({ quality: 82 })

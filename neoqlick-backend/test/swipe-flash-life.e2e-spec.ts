@@ -56,10 +56,12 @@ const same = ({ status, title, detail, type }: Record<string, unknown>) => ({
 const past = () => ({ expiresAt: new Date(Date.now() - 2 * HOUR) });
 
 async function jpeg(seed: number): Promise<Buffer> {
+  // 64x64 pixels, enlarged to 1000x800: a Flash is cropped to 9:16 and needs at least 306x544.
   const side = 64;
   const pixels = Buffer.alloc(side * side * 3);
   for (let i = 0; i < pixels.length; i += 1) pixels[i] = (i * (seed + 3) + (i >> 5) * seed) & 0xff;
   return sharp(pixels, { raw: { width: side, height: side, channels: 3 } })
+    .resize(1000, 800, { kernel: 'nearest' })
     .jpeg()
     .toBuffer();
 }

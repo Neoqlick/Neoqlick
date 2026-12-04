@@ -33,3 +33,27 @@ describe('the publish fields', () => {
     expect(publishFlashSchema.safeParse({ ...ok, viewMode: 'ALWAYS' }).success).toBe(false);
   });
 });
+
+describe('the publish fields: crop', () => {
+  const ok = { consent: 'true', ackScreenshots: 'true', viewMode: 'ONCE', audience: 'MATCHES' };
+
+  it('is optional and parsed as a photo crop is', () => {
+    const none = publishFlashSchema.safeParse(ok);
+    expect(none.success && none.data.crop).toBeUndefined();
+    const parsed = publishFlashSchema.safeParse({ ...ok, crop: '{"x":0.1,"y":0,"w":0.8,"h":1}' });
+    expect(parsed.success && parsed.data.crop).toEqual({ x: 0.1, y: 0, w: 0.8, h: 1 });
+  });
+
+  it('refuses bad JSON, missing, negative, empty or outside numbers', () => {
+    for (const crop of [
+      'nope',
+      '{"x":0}',
+      '{"x":-0.1,"y":0,"w":1,"h":1}',
+      '{"x":0,"y":0,"w":0,"h":1}',
+      '{"x":0.5,"y":0,"w":0.6,"h":1}',
+      'a'.repeat(201),
+    ]) {
+      expect(publishFlashSchema.safeParse({ ...ok, crop }).success).toBe(false);
+    }
+  });
+});
