@@ -129,6 +129,37 @@ describe('My Flashes', () => {
     container.remove();
   });
 
+  describe('the way to see my own Flash', () => {
+    it('offers View on a LIVE Flash only, as a plain link to the viewer', async () => {
+      await render([live('a', []), row('b', 'EXPIRED'), row('c', 'REMOVED')]);
+      const link = item('a').querySelector<HTMLAnchorElement>('a[href="/en/swipe/flash/a"]');
+      expect(link).not.toBeNull();
+      expect(text(link)).toContain('mine.view');
+      expect(item('b').querySelector('a[href*="/flash/"]')).toBeNull();
+      expect(item('c').querySelector('a[href*="/flash/"]')).toBeNull();
+    });
+
+    it('offers it on the host path it is given, and not while the person cannot publish', async () => {
+      const render2 = (withViewers: boolean) =>
+        act(async () =>
+          root.render(
+            <MyFlashes
+              locale="en"
+              flashes={[live('a', [])]}
+              endsAt={null}
+              withViewers={withViewers}
+              viewBaseHref="/en/flash"
+            />,
+          ),
+        );
+      await render2(true);
+      expect(item('a').querySelector('a[href="/en/flash/a"]')).not.toBeNull();
+      // Gated (suspended, old terms): the API would answer 409 or 403, so no link.
+      await render2(false);
+      expect(item('a').querySelector('a[href*="/flash/"]')).toBeNull();
+    });
+  });
+
   describe('each state the author is told', () => {
     it('LIVE: named by when it ends, reference as metadata, who opened it, and the way to delete it', async () => {
       await render([live('a', [person('ana_88')])]);

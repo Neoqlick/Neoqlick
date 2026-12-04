@@ -42,6 +42,6 @@ export function isExpectedServerError(error: unknown): boolean {
 export function pathOnly(path: string): string {
   const clean = path.replace(/[?#].*$/, '');
   return clean
-    .replace(/(\/(?:swipe\/)?)flash-file\/[^/]+/i, '$1flash-file/[token]')
+    .replace(/(\/(?:swipe\/)?)flash-file\/(?:own\/)?[^/]+/i, '$1flash-file/[token]')
     .replace(/(\/(?:swipe\/)?)flash\/[^/]+/i, '$1flash/[id]');
 }

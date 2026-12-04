@@ -160,7 +160,10 @@ export function openFlash(id: string) {
  * Fetches a Flash image (viewer token or admin file) with strict no-store, no-referrer and noindex
  * headers. Separate from `fetchSwipeImage`, which allows 5-minute caching.
  */
-export async function fetchFlashImage(path: string): Promise<Response> {
+export async function fetchFlashImage(
+  path: string,
+  options: { requireWebp?: boolean } = {},
+): Promise<Response> {
   const baseHeaders = {
     'Cache-Control': 'no-store, private',
     'Referrer-Policy': 'no-referrer',
@@ -179,6 +182,11 @@ export async function fetchFlashImage(path: string): Promise<Response> {
   });
   if (!response.ok || !response.body) {
     return new Response(null, { status: response.status, headers: baseHeaders });
+  }
+  // The author's own file is passed on only when the API says it is a webp image.
+  if (options.requireWebp && !response.headers.get('content-type')?.startsWith('image/webp')) {
+    await response.body.cancel();
+    return new Response(null, { status: 502, headers: baseHeaders });
   }
   return new Response(response.body, {
     status: 200,

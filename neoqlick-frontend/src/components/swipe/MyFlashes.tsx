@@ -33,6 +33,8 @@ type MyFlashesProps = {
    * closed to them, a suspension, rules to accept), when only the states and the delete are left.
    */
   withViewers?: boolean;
+  /** Where a Flash opens: `/{locale}/flash` on the Swipe host, `/{locale}/swipe/flash` elsewhere. */
+  viewBaseHref?: string;
 };
 
 /**
@@ -42,7 +44,13 @@ type MyFlashesProps = {
  * page is visible, once more when the nearest one ends, and not at all after that: an ended Flash
  * shows no list and no number.
  */
-export function MyFlashes({ locale, flashes, endsAt, withViewers = true }: MyFlashesProps) {
+export function MyFlashes({
+  locale,
+  flashes,
+  endsAt,
+  withViewers = true,
+  viewBaseHref,
+}: MyFlashesProps) {
   const [announcement, setAnnouncement] = useState('');
   // Space out auto-refresh when a list is expanded past page 1 so polling stays well under the API's 30/min limit.
   const maxPages = Math.max(1, ...flashes.map((flash) => flash.viewers?.pages ?? 1));
@@ -60,6 +68,7 @@ export function MyFlashes({ locale, flashes, endsAt, withViewers = true }: MyFla
               locale={locale}
               flash={flash}
               withViewers={withViewers}
+              viewBaseHref={viewBaseHref ?? `/${locale}/swipe/flash`}
               announce={setAnnouncement}
             />
           </li>
@@ -76,11 +85,13 @@ function FlashItem({
   locale,
   flash,
   withViewers,
+  viewBaseHref,
   announce,
 }: {
   locale: SiteLocale;
   flash: FlashRow;
   withViewers: boolean;
+  viewBaseHref: string;
   announce: (text: string) => void;
 }) {
   const t = useTranslations('Swipe.flash.mine');
@@ -128,6 +139,18 @@ function FlashItem({
         </div>
       </dl>
       <p className={styles.state}>{t(`stateText.${status}`, { email: CONTACT_EMAIL })}</p>
+      {flash.live && withViewers ? (
+        // A plain link to the viewer (author mode there): it needs no script and is never prefetched.
+        <p className={styles.viewOwn}>
+          <a
+            href={`${viewBaseHref}/${encodeURIComponent(flash.id)}`}
+            className={styles.moreLink}
+            aria-label={t('viewLabel', { when })}
+          >
+            {t('view')}
+          </a>
+        </p>
+      ) : null}
       {flash.live && withViewers ? (
         <Viewers locale={locale} flash={flash} announce={announce} />
       ) : null}
