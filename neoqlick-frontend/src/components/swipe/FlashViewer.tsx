@@ -76,6 +76,8 @@ const TICK_MS = 100;
 const MAX_STEP_MS = 250;
 /** Taken off a token's life: the server started its 60 s before the answer reached us. */
 const TOKEN_MARGIN_MS = 5000;
+/** The leftover under the frame that is enough for the bottom bar to sit there. */
+const BAR_MIN_PX = 56;
 
 export type FlashViewerStart = { person: number; flash: number };
 
@@ -145,6 +147,37 @@ function ageText(t: ReturnType<typeof useTranslations>, ageHours: number | null)
 }
 
 const Icon = {
+  heart: (
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
+      <path
+        d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+  heartOn: (
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
+      <path
+        d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"
+        fill="currentColor"
+      />
+    </svg>
+  ),
+  eye: (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+      <path
+        d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="12" r="3" fill="currentColor" />
+    </svg>
+  ),
   pause: (
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
       <path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" />
@@ -220,6 +253,11 @@ function Stage({
   const [alsoBlock, setAlsoBlock] = useState(false);
   const [replyText, setReplyText] = useState('');
   const [replyFocused, setReplyFocused] = useState(false);
+  // The six reactions float above the pill while focus is in the bar, or after the heart was pressed.
+  const [barFocus, setBarFocus] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // The row of the sheet whose small menu or Block confirmation is open.
+  const [menuRow, setMenuRow] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   // The activity sheet of one's own Flash (rule 23): who opened the Flash on screen.
   const [viewers, setViewers] = useState<ViewersState | null>(null);
@@ -240,6 +278,7 @@ function Stage({
   const sheetTitleRef = useRef<HTMLHeadingElement>(null);
   const grab = useRef<{ id: number; y: number } | null>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
+  const composeRef = useRef<HTMLDivElement>(null);
   // The token each opened Flash was given and when it ends: an ONCE Flash's retry reuses it.
   const tokens = useRef<Record<string, { token: string; until: number }>>({});
   // The Flash a sheet (the menu, a report, a block) was opened for: it acts on that one only.
@@ -503,6 +542,23 @@ function Stage({
     };
   }, []);
 
+  // Where the bottom bar sits: in the dark leftover below the frame when there are at least 56 px
+  // of it, else over the foot of the photo (always so on desktop, where the frame fills the height).
+  useEffect(() => {
+    function place() {
+      const root = rootRef.current;
+      const frame = frameRef.current;
+      if (!root || !frame) return;
+      const leftover = window.innerHeight - frame.getBoundingClientRect().bottom;
+      root.dataset.bar = leftover >= BAR_MIN_PX ? 'below' : 'overlay';
+    }
+    place();
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('resize', place);
+    };
+  }, []);
+
   // A sheet, the menu or the reply box in use stops the timer.
   const sheetOpen = panel !== 'none' || replyFocused;
   useEffect(() => {
@@ -544,7 +600,12 @@ function Stage({
       if (event.isComposing || event.keyCode === 229) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === 'Escape') {
-        if (isTextField(event.target) && panelRef.current === 'none') return;
+        if (isTextField(event.target) && panelRef.current === 'none') {
+          // Escape in the pill: the six reactions go away (and the pill lets go of the focus).
+          (event.target as HTMLElement).blur();
+          setPickerOpen(false);
+          return;
+        }
         if (panelRef.current !== 'none') {
           const was = panelRef.current;
           setPanel('none');
@@ -605,6 +666,7 @@ function Stage({
     ) {
       return;
     }
+    setPickerOpen(false);
     if (press.current) return;
     const rect = frameRef.current?.getBoundingClientRect();
     const ratio = rect && rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5;
@@ -688,6 +750,7 @@ function Stage({
     if (current.phase !== 'playing' && current.phase !== 'loading') return;
     setTarget(shown.id);
     setAsking(null);
+    setMenuRow(null);
     setSheetError(null);
     setPanel('activity');
     void loadViewers(shown.id, pagesRef.current);
@@ -712,6 +775,7 @@ function Stage({
       setBlocking(null);
       if (result.ok) {
         setAsking(null);
+        setMenuRow(null);
         setViewers((previous) =>
           previous?.flashId === id
             ? {
@@ -1062,9 +1126,11 @@ function Stage({
               </div>
             ) : null}
             <div className={styles.actions}>
+              {/* Holding the screen and Space pause too, and the live region says each step: this
+                  control is for keyboards and screen readers, and shows only while focused. */}
               <button
                 type="button"
-                className={styles.iconButton}
+                className={`${styles.iconButton} ${styles.hiddenPause}`}
                 aria-label={state.paused ? t('play') : t('pause')}
                 onClick={() => dispatch({ t: 'togglePause' })}
               >
@@ -1133,53 +1199,76 @@ function Stage({
           ) : null}
 
           {reportable && !person?.mine ? (
-            <div className={styles.reactions}>
-              <p className={styles.reactionNote}>{t('reactionNotice')}</p>
-              <fieldset className={styles.reactionRow}>
-                <legend className="visually-hidden">{t('reactionsLabel')}</legend>
-                {REACTION_KINDS.map((kind) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    className={`${styles.reaction} ${myReaction === kind ? styles.reactionOn : ''}`}
-                    aria-pressed={myReaction === kind}
-                    aria-label={tr(kind)}
+            <div
+              ref={composeRef}
+              className={styles.compose}
+              onFocus={() => setBarFocus(true)}
+              onBlur={(event) => {
+                if (!composeRef.current?.contains(event.relatedTarget as Node | null)) {
+                  setBarFocus(false);
+                }
+              }}
+            >
+              {matchId ? (
+                <form className={styles.reply} onSubmit={reply}>
+                  <label htmlFor="flash-reply-input" className="visually-hidden">
+                    {t('replyLabel', { nickname: authorName })}
+                  </label>
+                  <input
+                    id="flash-reply-input"
+                    type="text"
+                    value={replyText}
+                    onChange={(event) => setReplyText(event.target.value)}
+                    onFocus={() => setReplyFocused(true)}
+                    onBlur={() => setReplyFocused(false)}
+                    maxLength={1000}
+                    placeholder={t('replyPlaceholder')}
+                    autoComplete="off"
+                    className={styles.replyInput}
                     disabled={pending}
-                    onClick={() => react(kind)}
-                  >
-                    <span aria-hidden="true">{REACTION_EMOJI[kind]}</span>
-                  </button>
-                ))}
-              </fieldset>
-            </div>
-          ) : null}
-
-          {reportable && matchId ? (
-            <form className={styles.reply} onSubmit={reply}>
-              <label htmlFor="flash-reply-input" className="visually-hidden">
-                {t('replyLabel', { nickname: authorName })}
-              </label>
-              <input
-                id="flash-reply-input"
-                type="text"
-                value={replyText}
-                onChange={(event) => setReplyText(event.target.value)}
-                onFocus={() => setReplyFocused(true)}
-                onBlur={() => setReplyFocused(false)}
-                maxLength={1000}
-                placeholder={t('replyPlaceholder')}
-                autoComplete="off"
-                className={styles.replyInput}
-                disabled={pending}
-              />
+                  />
+                  {replyText.trim() ? (
+                    <button type="submit" className={styles.replySend} disabled={pending}>
+                      {t('replySend')}
+                    </button>
+                  ) : null}
+                </form>
+              ) : null}
               <button
-                type="submit"
-                className={styles.replySend}
-                disabled={pending || !replyText.trim()}
+                type="button"
+                className={`${styles.heart} ${myReaction ? styles.heartOn : ''}`}
+                aria-pressed={myReaction !== null}
+                aria-label={tr('HEART')}
+                disabled={pending}
+                onClick={() => {
+                  setPickerOpen(true);
+                  react('HEART');
+                }}
               >
-                {t('replySend')}
+                {myReaction ? Icon.heartOn : Icon.heart}
               </button>
-            </form>
+              {barFocus || pickerOpen || replyText ? (
+                <div className={styles.picker}>
+                  <p className={styles.reactionNote}>{t('reactionNotice')}</p>
+                  <fieldset className={styles.reactionRow}>
+                    <legend className="visually-hidden">{t('reactionsLabel')}</legend>
+                    {REACTION_KINDS.map((kind) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        className={`${styles.reaction} ${myReaction === kind ? styles.reactionOn : ''}`}
+                        aria-pressed={myReaction === kind}
+                        aria-label={tr(kind)}
+                        disabled={pending}
+                        onClick={() => react(kind)}
+                      >
+                        <span aria-hidden="true">{REACTION_EMOJI[kind]}</span>
+                      </button>
+                    ))}
+                  </fieldset>
+                </div>
+              ) : null}
+            </div>
           ) : null}
 
           {feedback ? (
@@ -1202,235 +1291,268 @@ function Stage({
           ) : null}
         </div>
 
-        {panel !== 'none' && panel !== 'activity' && person ? (
-          <dialog open className={styles.sheet} aria-label={t('more')} data-panel={panel}>
-            {panel === 'menu' && person.mine ? (
-              <div className={styles.sheetActions}>
-                <button type="button" className={styles.danger} onClick={() => setPanel('delete')}>
-                  {t('delete')}
-                </button>
-                <button type="button" className={styles.ghost} onClick={closePanel}>
-                  {t('cancel')}
-                </button>
-              </div>
-            ) : null}
-            {panel === 'delete' ? (
-              <>
-                <p className={styles.sheetText}>{t('deleteConfirm')}</p>
+        <div className={styles.sheetHost}>
+          {panel !== 'none' && panel !== 'activity' && person ? (
+            <dialog open className={styles.sheet} aria-label={t('more')} data-panel={panel}>
+              {panel === 'menu' && person.mine ? (
                 <div className={styles.sheetActions}>
                   <button
                     type="button"
                     className={styles.danger}
-                    disabled={pending}
-                    onClick={deleteOwn}
+                    onClick={() => setPanel('delete')}
                   >
-                    {t('deleteYes')}
+                    {t('delete')}
                   </button>
-                  <button
-                    type="button"
-                    className={styles.ghost}
-                    disabled={pending}
-                    onClick={closePanel}
-                  >
-                    {t('cancel')}
-                  </button>
-                </div>
-              </>
-            ) : null}
-            {panel === 'menu' && !person.mine ? (
-              <>
-                <p className={styles.sheetText}>{t('cardNotice', { nickname: authorName })}</p>
-                <div className={styles.sheetActions}>
-                  {reportable ? (
-                    <>
-                      <button
-                        type="button"
-                        className={styles.ghost}
-                        onClick={() => setPanel('report')}
-                      >
-                        {t('report')}
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.ghost}
-                        onClick={() => setPanel('block')}
-                      >
-                        {t('block')}
-                      </button>
-                    </>
-                  ) : null}
                   <button type="button" className={styles.ghost} onClick={closePanel}>
                     {t('cancel')}
                   </button>
                 </div>
-              </>
-            ) : null}
-            {panel === 'report' ? (
-              <>
-                <label className={styles.checkRow}>
-                  <input
-                    type="checkbox"
-                    checked={alsoBlock}
-                    onChange={(event) => setAlsoBlock(event.target.checked)}
-                  />
-                  <span>{t('alsoBlock', { nickname: authorName })}</span>
-                </label>
-                <ReportForm reasons={[...REPORT_REASONS]} onSend={report} onCancel={closePanel} />
-              </>
-            ) : null}
-            {panel === 'block' ? (
-              <>
-                <p className={styles.sheetText}>{t('blockConfirm', { nickname: authorName })}</p>
-                <div className={styles.sheetActions}>
-                  <button
-                    type="button"
-                    className={styles.danger}
-                    disabled={pending}
-                    onClick={block}
-                  >
-                    {t('blockYes')}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.ghost}
-                    disabled={pending}
-                    onClick={closePanel}
-                  >
-                    {t('cancel')}
-                  </button>
-                </div>
-              </>
-            ) : null}
-          </dialog>
-        ) : null}
-
-        {panel === 'activity' && person?.mine ? (
-          <dialog
-            open
-            className={`${styles.sheet} ${styles.activitySheet}`}
-            aria-labelledby="flash-activity-title"
-            data-panel="activity"
-          >
-            {/* The handle: a swipe down on it closes the sheet (the close button and Escape do too). */}
-            <div
-              className={styles.grab}
-              onPointerDown={grabDown}
-              onPointerUp={grabUp}
-              onPointerCancel={() => {
-                grab.current = null;
-              }}
-            >
-              <span className={styles.grabBar} aria-hidden="true" />
-            </div>
-            <div className={styles.sheetHead}>
-              <div className={styles.sheetHeadText}>
-                <h2
-                  id="flash-activity-title"
-                  ref={sheetTitleRef}
-                  tabIndex={-1}
-                  className={styles.sheetTitle}
-                >
-                  {tw('title')}
-                </h2>
-                {ownViewers && ownViewers.items.length > 0 ? (
-                  <p className={styles.sheetCount}>{tw('count', { count: ownViewers.total })}</p>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                className={styles.iconButton}
-                aria-label={t('activityClose')}
-                onClick={closePanel}
-              >
-                {Icon.close}
-              </button>
-            </div>
-            {sheetError ? (
-              <p className={styles.errorBar} role="alert">
-                {sheetError}
-              </p>
-            ) : null}
-            {ownViewers === null ? (
-              <p className={styles.sheetNote}>{t('loading')}</p>
-            ) : ownViewers.failed && ownViewers.items.length === 0 ? (
-              <p className={styles.sheetNote} role="alert">
-                {tw('loadError')}
-              </p>
-            ) : ownViewers.items.length === 0 ? (
-              <p className={styles.sheetNote}>{tw('empty')}</p>
-            ) : (
-              <ul className={styles.rows}>
-                {ownViewers.items.map((row) => (
-                  <li key={row.ref} className={styles.row}>
-                    <PhotoAvatar
-                      locale={locale}
-                      photoId={row.photoId}
-                      name={row.nickname}
-                      blur={blur}
-                      size="2.5rem"
+              ) : null}
+              {panel === 'delete' ? (
+                <>
+                  <p className={styles.sheetText}>{t('deleteConfirm')}</p>
+                  <div className={styles.sheetActions}>
+                    <button
+                      type="button"
+                      className={styles.danger}
+                      disabled={pending}
+                      onClick={deleteOwn}
+                    >
+                      {t('deleteYes')}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.ghost}
+                      disabled={pending}
+                      onClick={closePanel}
+                    >
+                      {t('cancel')}
+                    </button>
+                  </div>
+                </>
+              ) : null}
+              {panel === 'menu' && !person.mine ? (
+                <>
+                  <p className={styles.sheetText}>{t('cardNotice', { nickname: authorName })}</p>
+                  <div className={styles.sheetActions}>
+                    {reportable ? (
+                      <>
+                        <button
+                          type="button"
+                          className={styles.ghost}
+                          onClick={() => setPanel('report')}
+                        >
+                          {t('report')}
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.ghost}
+                          onClick={() => setPanel('block')}
+                        >
+                          {t('block')}
+                        </button>
+                      </>
+                    ) : null}
+                    <button type="button" className={styles.ghost} onClick={closePanel}>
+                      {t('cancel')}
+                    </button>
+                  </div>
+                </>
+              ) : null}
+              {panel === 'report' ? (
+                <>
+                  <label className={styles.checkRow}>
+                    <input
+                      type="checkbox"
+                      checked={alsoBlock}
+                      onChange={(event) => setAlsoBlock(event.target.checked)}
                     />
-                    <div className={styles.rowText}>
-                      <span className={styles.rowName}>@{row.nickname}</span>
-                      {row.reaction ? (
-                        <span className={styles.rowReaction}>
-                          <span aria-hidden="true">{REACTION_EMOJI[row.reaction]}</span>{' '}
-                          {tw('reaction', { kind: tw(`reactions.${row.reaction}`) })}
-                        </span>
-                      ) : null}
-                    </div>
-                    {asking === row.ref ? null : (
-                      <button
-                        type="button"
-                        className={styles.rowBlock}
-                        aria-label={tw('blockLabel', { name: row.nickname })}
-                        onClick={() => setAsking(row.ref)}
-                      >
-                        {tw('block')}
-                      </button>
-                    )}
-                    {asking === row.ref ? (
-                      <div className={styles.rowConfirm}>
-                        <p className={styles.rowQuestion}>
-                          {tw('blockQuestion', { name: row.nickname })}
-                        </p>
+                    <span>{t('alsoBlock', { nickname: authorName })}</span>
+                  </label>
+                  <ReportForm reasons={[...REPORT_REASONS]} onSend={report} onCancel={closePanel} />
+                </>
+              ) : null}
+              {panel === 'block' ? (
+                <>
+                  <p className={styles.sheetText}>{t('blockConfirm', { nickname: authorName })}</p>
+                  <div className={styles.sheetActions}>
+                    <button
+                      type="button"
+                      className={styles.danger}
+                      disabled={pending}
+                      onClick={block}
+                    >
+                      {t('blockYes')}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.ghost}
+                      disabled={pending}
+                      onClick={closePanel}
+                    >
+                      {t('cancel')}
+                    </button>
+                  </div>
+                </>
+              ) : null}
+            </dialog>
+          ) : null}
+
+          {panel === 'activity' && person?.mine ? (
+            <dialog
+              open
+              className={`${styles.sheet} ${styles.activitySheet}`}
+              aria-labelledby="flash-activity-title"
+              data-panel="activity"
+            >
+              {/* The handle: a swipe down on it closes the sheet (the close button and Escape do too). */}
+              <div
+                className={styles.grab}
+                onPointerDown={grabDown}
+                onPointerUp={grabUp}
+                onPointerCancel={() => {
+                  grab.current = null;
+                }}
+              >
+                <span className={styles.grabBar} aria-hidden="true" />
+              </div>
+              <div className={styles.sheetHead}>
+                <div className={styles.sheetHeadText}>
+                  <h2
+                    id="flash-activity-title"
+                    ref={sheetTitleRef}
+                    tabIndex={-1}
+                    className={styles.sheetTitle}
+                  >
+                    {Icon.eye}
+                    {t('activity')}
+                  </h2>
+                  {ownViewers ? (
+                    <p className={styles.sheetCount}>{t('seenBy', { count: ownViewers.total })}</p>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  className={styles.iconButton}
+                  aria-label={t('activityClose')}
+                  onClick={closePanel}
+                >
+                  {Icon.close}
+                </button>
+              </div>
+              {sheetError ? (
+                <p className={styles.errorBar} role="alert">
+                  {sheetError}
+                </p>
+              ) : null}
+              {ownViewers === null ? (
+                <p className={styles.sheetNote}>{t('loading')}</p>
+              ) : ownViewers.failed && ownViewers.items.length === 0 ? (
+                <p className={styles.sheetNote} role="alert">
+                  {tw('loadError')}
+                </p>
+              ) : ownViewers.items.length === 0 ? (
+                <p className={styles.sheetNote}>{tw('empty')}</p>
+              ) : (
+                <ul className={styles.rows}>
+                  {ownViewers.items.map((row) => (
+                    <li key={row.ref} className={styles.row}>
+                      <PhotoAvatar
+                        locale={locale}
+                        photoId={row.photoId}
+                        name={row.nickname}
+                        blur={blur}
+                        size="2.5rem"
+                      />
+                      <div className={styles.rowText}>
+                        <span className={styles.rowName}>@{row.nickname}</span>
+                        {row.reaction ? (
+                          <span className={styles.rowReaction}>
+                            <span aria-hidden="true">{REACTION_EMOJI[row.reaction]}</span>{' '}
+                            {tw('reaction', { kind: tw(`reactions.${row.reaction}`) })}
+                          </span>
+                        ) : null}
+                      </div>
+                      {menuRow === row.ref ? null : (
+                        <button
+                          type="button"
+                          className={styles.rowMenuButton}
+                          aria-label={t('rowMore', { name: row.nickname })}
+                          aria-haspopup="true"
+                          onClick={() => {
+                            setMenuRow(row.ref);
+                            setAsking(null);
+                          }}
+                        >
+                          {Icon.more}
+                        </button>
+                      )}
+                      {menuRow === row.ref && asking !== row.ref ? (
                         <div className={styles.sheetActions}>
                           <button
                             type="button"
-                            className={styles.danger}
-                            disabled={blocking !== null}
-                            onClick={() => blockViewer(row)}
+                            className={styles.rowBlock}
+                            aria-label={tw('blockLabel', { name: row.nickname })}
+                            onClick={() => setAsking(row.ref)}
                           >
-                            {blocking === row.ref ? tw('blocking') : tw('blockYes')}
+                            {tw('block')}
                           </button>
                           <button
                             type="button"
                             className={styles.rowCancel}
-                            disabled={blocking !== null}
-                            onClick={() => setAsking(null)}
+                            onClick={() => setMenuRow(null)}
                           >
                             {tw('cancel')}
                           </button>
                         </div>
-                      </div>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {ownViewers &&
-            ownViewers.total > ownViewers.items.length &&
-            ownViewers.pages < SHEET_MAX_PAGES ? (
-              <button
-                type="button"
-                className={styles.rowCancel}
-                aria-label={tw('moreLabel')}
-                onClick={seeMore}
-              >
-                {tw('more')}
-              </button>
-            ) : null}
-          </dialog>
-        ) : null}
+                      ) : null}
+                      {asking === row.ref ? (
+                        <div className={styles.rowConfirm}>
+                          <p className={styles.rowQuestion}>
+                            {tw('blockQuestion', { name: row.nickname })}
+                          </p>
+                          <div className={styles.sheetActions}>
+                            <button
+                              type="button"
+                              className={styles.danger}
+                              disabled={blocking !== null}
+                              onClick={() => blockViewer(row)}
+                            >
+                              {blocking === row.ref ? tw('blocking') : tw('blockYes')}
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.rowCancel}
+                              disabled={blocking !== null}
+                              onClick={() => {
+                                setAsking(null);
+                                setMenuRow(null);
+                              }}
+                            >
+                              {tw('cancel')}
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {ownViewers &&
+              ownViewers.total > ownViewers.items.length &&
+              ownViewers.pages < SHEET_MAX_PAGES ? (
+                <button
+                  type="button"
+                  className={styles.rowCancel}
+                  aria-label={tw('moreLabel')}
+                  onClick={seeMore}
+                >
+                  {tw('more')}
+                </button>
+              ) : null}
+            </dialog>
+          ) : null}
+        </div>
       </div>
 
       <output className="visually-hidden" aria-live="polite">

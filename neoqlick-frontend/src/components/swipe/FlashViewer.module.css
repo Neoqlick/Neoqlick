@@ -2,14 +2,17 @@
    largest box inside the visible viewport, the controls drawn over it. */
 
 .root {
-  /* The frame: width min(100vw, 100dvh * 9/16) and the matching height. `vh` first, for a browser
-     with no `dvh`. */
-  --frame-w: min(100vw, calc(100vh * 9 / 16));
-  --frame-h: min(100vh, calc(100vw * 16 / 9));
-  --frame-w: min(100vw, calc(100dvh * 9 / 16));
-  --frame-h: min(100dvh, calc(100vw * 16 / 9));
+  /* The frame is the largest 9:16 box that fits the screen under the safe-area inset, anchored at
+     the TOP (not centred): on a phone taller than 9:16 the leftover is below it, where the bottom
+     bar sits on the dark background (`data-bar="below"`); with under about 56 px left the bar
+     overlays the photo instead (`data-bar="overlay"`). `vh` first, for a browser with no `dvh`. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --avail-h: calc(100vh - var(--safe-top));
+  --avail-h: calc(100dvh - var(--safe-top));
+  --frame-w: min(100vw, calc(var(--avail-h) * 9 / 16));
+  --frame-h: calc(var(--frame-w) * 16 / 9);
   /* Controls are never narrower than a phone's width, so a frame squeezed by a short screen (a
-     phone on its side) still has room for six 44 px reactions. */
+     phone on its side) still has room for the bottom bar's controls. */
   --chrome-w: max(var(--frame-w), min(100vw, 22.5rem));
 
   position: fixed;
@@ -42,10 +45,11 @@
 .frame {
   position: absolute;
   left: 50%;
-  top: 50%;
+  top: var(--safe-top);
   width: var(--frame-w);
   height: var(--frame-h);
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
+  border-radius: 8px;
   background: var(--color-ink);
   overflow: hidden;
 }
@@ -202,6 +206,7 @@
 .primary:focus-visible,
 .secondary:focus-visible,
 .iconButton:focus-visible,
+.heart:focus-visible,
 .reaction:focus-visible,
 .replySend:focus-visible,
 .chatLink:focus-visible,
@@ -221,17 +226,8 @@
 
 .chrome {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: var(--chrome-w);
-  height: var(--frame-h);
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  inset: 0;
   pointer-events: none;
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
-    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
 /* Holding the screen hides the controls and keeps the picture clear. */
@@ -240,8 +236,8 @@
   visibility: hidden;
 }
 
-/* Soft dark gradients at the top and the bottom of the frame, so white text reads on any photo
-   (a white one included); both are drawn under the controls and let the picture show through. */
+/* Soft dark gradient at the top of the frame, so white text reads on any photo (a white one
+   included); it is drawn under the controls and lets the picture show through. */
 .top,
 .bottom {
   display: flex;
@@ -251,8 +247,13 @@
 }
 
 .top {
-  padding-top: var(--space-2);
+  position: absolute;
+  top: var(--safe-top);
+  left: 50%;
+  width: var(--chrome-w);
+  transform: translateX(-50%);
   padding-bottom: var(--space-8);
+  border-radius: 8px 8px 0 0;
   background: linear-gradient(
     to bottom,
     color-mix(in srgb, var(--color-night) 90%, transparent) 0%,
@@ -261,17 +262,32 @@
   );
 }
 
+/* The bottom bar. Overlay (the default, and always on desktop): over the foot of the frame with
+   its own soft gradient. Below: in the dark leftover under the frame, no gradient. */
 .bottom {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100dvh - var(--safe-top) - var(--frame-h));
+  width: var(--chrome-w);
+  box-sizing: border-box;
   padding-top: var(--space-8);
-  padding-bottom: var(--space-3);
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
   /* Lifted by what the keyboard covers (set from visualViewport); the frame stays put. */
-  transform: translateY(calc(-1 * var(--kb-shift, 0px)));
+  transform: translate(-50%, calc(-1 * var(--kb-shift, 0px)));
   background: linear-gradient(
     to top,
     color-mix(in srgb, var(--color-night) 86%, transparent) 0%,
     color-mix(in srgb, var(--color-night) 55%, transparent) 60%,
     transparent 100%
   );
+}
+
+.root[data-bar='below'] .bottom {
+  top: calc(var(--safe-top) + var(--frame-h));
+  bottom: 0;
+  justify-content: center;
+  padding-top: var(--space-1);
+  background: none;
 }
 
 /* Thin white segments at the very top with small gaps; the done ones full, the current filling. */
@@ -333,12 +349,15 @@
 }
 
 .pill {
+  flex: none;
   padding: 0 var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--color-white) 55%, transparent);
   border-radius: var(--radius-pill);
-  background: var(--color-accent);
-  color: var(--color-ink);
-  font-size: var(--text-xs);
-  font-weight: 700;
+  background: color-mix(in srgb, var(--color-white) 14%, transparent);
+  color: var(--color-white);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 /* The age is the lighter weight beside the bold name: "ana  3 h". */
@@ -367,29 +386,91 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--color-night) 55%, transparent);
+  background: transparent;
   color: var(--color-white);
   cursor: pointer;
   text-decoration: none;
+  /* Plain white icons with no disc behind them: the shadow keeps them legible on any photo. */
+  filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--color-night) 80%, transparent));
 }
 
-.iconButton:hover {
-  background: color-mix(in srgb, var(--color-night) 80%, transparent);
+/* The pause control is for keyboards and screen readers (holding the screen and Space pause
+   too): out of sight until it takes the focus. */
+.hiddenPause {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.reactions,
+.hiddenPause:focus-visible {
+  position: static;
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+  clip-path: none;
+}
+
+.compose,
 .reply,
 .feedback,
 .errorBar {
   pointer-events: auto;
 }
 
+/* The pill and the quick like. The six reactions float above them while the pill is focused or
+   typed in (or the heart was pressed). */
+.compose {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.picker {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + var(--space-2));
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-night) 88%, transparent);
+}
+
+.heart {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-white);
+  cursor: pointer;
+  filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--color-night) 80%, transparent));
+}
+
+.heartOn {
+  color: var(--color-accent);
+}
+
+.heart:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .reactionNote {
-  margin: 0 0 var(--space-1);
+  margin: 0;
   font-size: var(--text-xs);
   color: var(--color-muted-on-ink);
   text-align: center;
-  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-night) 80%, transparent);
 }
 
 .reactionRow {
@@ -428,6 +509,8 @@
 
 .reply {
   display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
   gap: var(--space-2);
 }
 
@@ -488,6 +571,16 @@
 }
 
 /* ---- The sheet: the menu, the report and the block, over the bottom of the frame. ---------- */
+
+.sheetHost {
+  position: absolute;
+  top: var(--safe-top);
+  bottom: 0;
+  left: 50%;
+  width: var(--chrome-w);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
 
 .sheet {
   position: absolute;
@@ -646,6 +739,9 @@
 }
 
 .sheetTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
   font-family: var(--font-family-display);
   font-size: var(--text-h3);
@@ -703,6 +799,29 @@
 .rowReaction {
   color: var(--color-muted-on-ink);
   font-size: var(--text-meta);
+}
+
+.rowMenuButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-muted-on-ink);
+  cursor: pointer;
+}
+
+.rowMenuButton:hover {
+  color: var(--color-white);
+}
+
+.rowMenuButton:focus-visible {
+  outline: 3px solid var(--color-white);
+  outline-offset: 2px;
 }
 
 .rowBlock,
