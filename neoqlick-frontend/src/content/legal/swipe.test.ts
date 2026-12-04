@@ -10,7 +10,7 @@ describe('Swipe privacy text about Live broadcasts', () => {
     expect(en).toMatch(/never sees a viewer's IP address and a viewer never sees the host's/);
     expect(en).toContain('nothing is recorded');
     expect(en).toContain('transcript of the last comments is kept only if someone reports it');
-    expect(en).toContain('(including the metadata of your Live broadcasts)');
+    expect(en).toContain('(including the metadata of your Live broadcasts, ');
 
     const es = swipeLegalDocument('swipe-privacy', OWNER, 'es').markdown;
     expect(es).toContain('pasan por el servidor de retransmisión de Neoqlick');
@@ -19,7 +19,46 @@ describe('Swipe privacy text about Live broadcasts', () => {
     expect(es).toContain(
       'la transcripción de los últimos comentarios solo se conserva si alguien lo denuncia',
     );
-    expect(es).toContain('(incluidos los metadatos de tus Directos)');
+    expect(es).toContain('(incluidos los metadatos de tus Directos, ');
+  });
+
+  it('tells, in both languages, that an ended Flash is saved to a private archive, what a Destacado is and how long they are kept (6.2.1.20 item 5)', () => {
+    const terms = {
+      en: swipeLegalDocument('swipe-terms', OWNER, 'en').markdown,
+      es: swipeLegalDocument('swipe-terms', OWNER, 'es').markdown,
+    };
+    const privacy = {
+      en: swipeLegalDocument('swipe-privacy', OWNER, 'en').markdown,
+      es: swipeLegalDocument('swipe-privacy', OWNER, 'es').markdown,
+    };
+    const archiveEn =
+      'A Flash is shown for 24 hours; its picture is then saved to your private archive until you delete it or delete your account, unless you turn the archive off; it is never shown to anyone else unless you put it in a Highlight.';
+    const archiveEs =
+      'Un Flash se muestra durante 24 horas; después su imagen se guarda en tu archivo privado hasta que la borres o borres tu cuenta, salvo que desactives el archivo; nunca se muestra a nadie más salvo que la pongas en un Destacado.';
+    expect(terms.en).toContain(archiveEn);
+    expect(privacy.en).toContain(archiveEn);
+    expect(terms.es).toContain(archiveEs);
+    expect(privacy.es).toContain(archiveEs);
+    expect(terms.en).toContain('only stops saving new Flashes');
+    expect(terms.es).toContain('solo detiene el guardado de los Flashes nuevos');
+    expect(privacy.en).toContain(
+      'Your archive and your Highlights are kept until you delete them or delete your account.',
+    );
+    expect(privacy.es).toContain(
+      'Tu archivo y tus Destacados se guardan hasta que los borres o borres tu cuenta.',
+    );
+    // The old promise that every ended Flash image is deleted is no longer true.
+    expect(privacy.en).not.toContain('the expired or deleted Flash image is also deleted');
+    expect(privacy.es).not.toContain('la imagen del Flash caducado o borrado también se elimina');
+  });
+
+  it('carries the place sentence of 6.2.1.19 rule 6a in the privacy policy, in both languages', () => {
+    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').markdown).toContain(
+      'If you add a place to a Flash, we ask your device for its location once to suggest nearby places. The position is rounded to about 100 m and sent to our server and to the OpenStreetMap search service we use (Photon); it is not stored. Only the place you choose is saved with the Flash, and everyone who can see the Flash can see the place and open its page.',
+    );
+    expect(swipeLegalDocument('swipe-privacy', OWNER, 'es').markdown).toContain(
+      'Si añades un lugar a un Flash, pedimos a tu dispositivo su ubicación una vez para sugerirte lugares cercanos. La posición se redondea a unos 100 m y se envía a nuestro servidor y al servicio de búsqueda de OpenStreetMap que usamos (Photon); no se guarda. Solo se guarda con el Flash el lugar que eliges, y todas las personas que pueden ver el Flash pueden ver el lugar y abrir su página.',
+    );
   });
 
   it('keeps the Activity list whole: the relay sentence comes after it, never inside it', () => {

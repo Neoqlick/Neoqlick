@@ -903,12 +903,75 @@
   color: var(--text-muted);
 }
 
+/* ---- Highlight (Destacados, 6.2.1.20): the right end of the own bar, and its picker. ---------- */
+
+/* A heart in a circle and the label, white over the dark foot of the frame. */
+.highlightButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-white);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: 700;
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-night) 85%, transparent);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.highlightButton:hover {
+  background: color-mix(in srgb, var(--color-night) 45%, transparent);
+}
+
+.highlightButton:focus-visible {
+  outline: 3px solid var(--color-white);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--color-night);
+}
+
+.highlightIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 2px solid var(--color-white);
+  border-radius: 50%;
+}
+
+.highlightIcon svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+/* The one line a Destacado's viewer shows: nothing is recorded about who watched. */
+.highlightNote {
+  margin: 0;
+  color: var(--color-muted-on-ink);
+  font-size: var(--text-meta);
+  text-align: center;
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-night) 85%, transparent);
+}
+
+/* The picker is a bottom sheet of the viewer, in the app's light surface. */
+.pickerSheet {
+  max-height: 88%;
+  gap: var(--space-3);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .barFill {
     transition: none;
   }
 
   .activity,
+  .highlightButton,
   .rowBlock,
   .rowCancel {
     transition: none;

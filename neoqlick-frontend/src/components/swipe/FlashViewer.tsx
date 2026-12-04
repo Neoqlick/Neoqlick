@@ -20,6 +20,11 @@ import {
   replyFlashAction,
   reportFlashAction,
 } from '@/app/[locale]/swipe/flash/[id]/actions';
+import { deleteArchivedAction } from '@/app/[locale]/swipe/archive/actions';
+import {
+  blockHighlightAction,
+  reportHighlightItemAction,
+} from '@/app/[locale]/swipe/highlight/actions';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { SiteLocale } from '@/i18n/routing';
 import type { FlashViewer as FlashViewerRow } from '@/lib/api/swipe-social';
@@ -50,6 +55,8 @@ import {
   SHEET_PAGE_SIZE,
   type ReactionKind,
 } from '@/lib/swipe-flash';
+import { canHighlight } from '@/lib/swipe-highlights';
+import { HighlightPicker } from './HighlightPicker';
 import { PhotoAvatar } from './PhotoAvatar';
 import { ReportForm } from './ReportForm';
 import styles from './FlashViewer.module.css';
@@ -98,9 +105,14 @@ type FlashViewerProps = {
   fileBaseHref: string;
   /** Base path of the author's own Flash image route. */
   ownFileBaseHref: string;
+  /**
+   * Whether the address follows the Flash on screen (a reload resumes there). A Destacado's address
+   * is the Destacado's id, which a Flash's must never replace.
+   */
+  followAddress?: boolean;
 };
 
-type Panel = 'none' | 'menu' | 'report' | 'block' | 'delete' | 'activity';
+type Panel = 'none' | 'menu' | 'report' | 'block' | 'delete' | 'activity' | 'highlight';
 
 /** The people of one own Flash's activity sheet, as the server last answered. */
 type ViewersState = {
@@ -237,8 +249,10 @@ function Stage({
   backHref,
   fileBaseHref,
   ownFileBaseHref,
+  followAddress = true,
 }: FlashViewerProps) {
   const t = useTranslations('Swipe.flash.viewer');
+  const th = useTranslations('Swipe.highlights');
   const tv = useTranslations('Swipe');
   const tr = useTranslations('Swipe.flash.viewers.reactions');
   const tw = useTranslations('Swipe.flash.viewers');
@@ -274,6 +288,8 @@ function Stage({
   const [sheetError, setSheetError] = useState<string | null>(null);
   // What the live region says beyond the steps (a person blocked, a Flash deleted).
   const [status, setStatus] = useState<string | null>(null);
+  // The API said the new rules are not accepted yet (409 ARCHIVE_TERMS): no Highlight until then.
+  const [termsNeeded, setTermsNeeded] = useState(false);
 
   const rootRef = useRef<HTMLElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -282,6 +298,7 @@ function Stage({
   const leaving = useRef(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const activityRef = useRef<HTMLButtonElement>(null);
+  const highlightRef = useRef<HTMLButtonElement>(null);
   const sheetTitleRef = useRef<HTMLHeadingElement>(null);
   const grab = useRef<{ id: number; y: number } | null>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
@@ -300,8 +317,17 @@ function Stage({
   const flash = currentFlash(state);
   const authorName = person?.nickname ?? (person?.mine ? t('ownTitle') : t('member'));
   const panelRef = useRef(panel);
-  // The own Flash on screen: the one the activity control and sheet are about.
-  const ownFlashId = person?.mine && flash ? flash.id : null;
+  // Where the sequence comes from: a Destacado (anybody's, no card, no list) or the author's archive.
+  const source = person?.source ?? null;
+  const highlightSource = source?.kind === 'highlight' ? source : null;
+  const inArchive = source?.kind === 'archive';
+  // The own LIVE Flash on screen: the one the activity control and sheet are about (the archive has
+  // no views and no list: it keeps none).
+  const ownFlashId = person?.mine && !source && flash ? flash.id : null;
+  // The Highlight button: on the author's own Flash (live or archived), never on an ONCE one.
+  const mayHighlight =
+    Boolean(person?.mine && flash) &&
+    canHighlight({ own: true, once: flash?.once ?? false, termsNeeded });
   const ownViewers = viewers && viewers.flashId === ownFlashId ? viewers : null;
   const ownIdRef = useRef<string | null>(ownFlashId);
   const openActivityRef = useRef<() => void>(() => undefined);
@@ -445,7 +471,13 @@ function Stage({
     (async () => {
       try {
         let path: string;
-        if (ask.mine) {
+        if (ask.source?.kind === 'highlight') {
+          // A Destacado: no token, nothing opened, spent or listed; the API checks the access on
+          // every call and answers 404 when the Flash is not for this viewer any more.
+          path = `${base}/highlight-file/${encodeURIComponent(ask.source.highlightId)}/${encodeURIComponent(ask.id)}`;
+        } else if (ask.source?.kind === 'archive') {
+          path = `${base}/archive-file/${encodeURIComponent(ask.id)}`;
+        } else if (ask.mine) {
           path = `${ownFileBaseHref}/${encodeURIComponent(ask.id)}`;
         } else if (ask.reuse && heldToken(ask.id)) {
           // An ONCE Flash was already viewed: while its token lasts only its file is fetched again
@@ -476,7 +508,7 @@ function Stage({
         }
         const response = await fetch(path, { cache: 'no-store', signal: controller.signal });
         // 404: an own Flash that ended, or a reused token that was already served.
-        if (response.status === 404 && (ask.mine || ask.reuse)) {
+        if (response.status === 404 && (ask.mine || ask.reuse || ask.source)) {
           return dispatch({ t: 'gone', id: ask.id });
         }
         if (!response.ok) {
@@ -497,7 +529,7 @@ function Stage({
       }
     })();
     return () => controller.abort();
-  }, [askedKey, locale, fileBaseHref, ownFileBaseHref]);
+  }, [askedKey, locale, fileBaseHref, ownFileBaseHref, base]);
 
   // The pictures of Flashes that are no longer in memory are released (the person changed, an
   // ONCE one was left, a Flash was removed): a Blob never outlives its use.
@@ -637,7 +669,7 @@ function Stage({
   // The address follows the Flash on screen (a reload resumes there); it never pushes.
   const flashId = flash?.id ?? null;
   useEffect(() => {
-    if (!flashId) return;
+    if (!flashId || !followAddress) return;
     const parts = window.location.pathname.split('/');
     parts[parts.length - 1] = encodeURIComponent(flashId);
     try {
@@ -649,7 +681,7 @@ function Stage({
     } catch {
       // A browser that refuses it keeps the address it has.
     }
-  }, [flashId]);
+  }, [flashId, followAddress]);
 
   // Focus: Open on a card or a gate; otherwise the viewer's surface, unless a control has it.
   useEffect(() => {
@@ -678,7 +710,12 @@ function Stage({
         if (panelRef.current !== 'none') {
           const was = panelRef.current;
           setPanel('none');
-          (was === 'activity' ? activityRef : moreRef).current?.focus();
+          (was === 'activity'
+            ? activityRef
+            : was === 'highlight'
+              ? highlightRef
+              : moreRef
+          ).current?.focus();
         } else dispatch({ t: 'close' });
         event.preventDefault();
         return;
@@ -807,7 +844,22 @@ function Stage({
   function closePanel() {
     const was = panelRef.current;
     setPanel('none');
-    (was === 'activity' ? activityRef : moreRef).current?.focus();
+    (was === 'activity'
+      ? activityRef
+      : was === 'highlight'
+        ? highlightRef
+        : moreRef
+    ).current?.focus();
+  }
+
+  /** Opens the picker of Destacados for the own Flash on screen (it pauses the timer like a sheet). */
+  function openHighlight() {
+    const current = stateRef.current;
+    const shown = currentFlash(current);
+    if (!shown || panelRef.current !== 'none') return;
+    if (current.phase !== 'playing' && current.phase !== 'loading') return;
+    setTarget(shown.id);
+    setPanel('highlight');
   }
 
   /** Opens the activity sheet on one's own Flash: a swipe up, the control or the key `A`. */
@@ -874,7 +926,12 @@ function Stage({
     const id = target;
     setNote(null);
     startTransition(async () => {
-      const result = await deleteOwnFlashAction(locale, id);
+      // An archived Flash leaves the archive (and every Destacado); a live one ends (its file goes).
+      const result = inArchive
+        ? await deleteArchivedAction(locale, [id]).then((done) =>
+            done.ok ? { ok: true as const } : { ok: false as const, message: done.message },
+          )
+        : await deleteOwnFlashAction(locale, id);
       if (result.ok) {
         setPanel('none');
         setStatus(t('deleted'));
@@ -943,7 +1000,10 @@ function Stage({
     if (!target || !canReport(state)) return;
     const id = target;
     setNote(null);
-    const result = await reportFlashAction(locale, id, { reason, details, block: alsoBlock });
+    const input = { reason, details, block: alsoBlock };
+    const result = highlightSource
+      ? await reportHighlightItemAction(locale, highlightSource.highlightId, id, input)
+      : await reportFlashAction(locale, id, input);
     if (result.ok) {
       setPanel('none');
       setAlsoBlock(false);
@@ -958,7 +1018,9 @@ function Stage({
     const id = target;
     setNote(null);
     startTransition(async () => {
-      const result = await blockFlashAction(locale, id);
+      const result = highlightSource
+        ? await blockHighlightAction(locale, highlightSource.highlightId)
+        : await blockFlashAction(locale, id);
       if (result.ok) {
         setPanel('none');
         dispatch({ t: 'afterReport', id });
@@ -1002,7 +1064,14 @@ function Stage({
     .join(' ');
 
   const reportable = canReport(state);
-  const age = flash ? ageText(t, flash.ageHours) : null;
+  // A Destacado's or an archived Flash is some days old, not hours.
+  const age = !flash
+    ? null
+    : flash.ageDays !== undefined && flash.ageDays !== null
+      ? flash.ageDays <= 0
+        ? th('ageToday')
+        : th('ageDays', { days: flash.ageDays })
+      : ageText(t, flash.ageHours);
   const guarded = state.shownFor < GUARD_MS;
   const matchId = person?.matchId ?? null;
   const currentUrl = flash ? urls[flash.id] : undefined;
@@ -1238,41 +1307,64 @@ function Stage({
         <div className={styles.bottom}>
           {person?.mine && state.phase !== 'limit' && state.phase !== 'end' ? (
             <div className={styles.ownBar}>
-              <button
-                ref={activityRef}
-                type="button"
-                className={styles.activity}
-                aria-haspopup="dialog"
-                aria-expanded={panel === 'activity'}
-                aria-label={t('activityLabel', { count: ownViewers?.total ?? 0 })}
-                onClick={openActivity}
-              >
-                <span className={styles.stack} aria-hidden="true">
-                  {(ownViewers?.items ?? []).slice(0, 3).map((row) => (
-                    <PhotoAvatar
-                      key={row.ref}
-                      locale={locale}
-                      photoId={row.photoId}
-                      name={row.nickname}
-                      blur={blur}
-                      size="1.75rem"
-                      className={styles.stacked}
-                    />
-                  ))}
-                </span>
-                <span className={styles.activityText} aria-hidden="true">
-                  {t('activity')}
-                  {ownViewers ? (
-                    <span className={styles.activityCount}>{ownViewers.total}</span>
-                  ) : null}
-                </span>
-              </button>
-              {/* The place of "Highlight" (Destacados): it ships with its own pull requests, so no
-                  button is drawn for it yet. */}
+              {/* The archive keeps no views and no list: there is no activity control there. */}
+              {ownFlashId ? (
+                <button
+                  ref={activityRef}
+                  type="button"
+                  className={styles.activity}
+                  aria-haspopup="dialog"
+                  aria-expanded={panel === 'activity'}
+                  aria-label={t('activityLabel', { count: ownViewers?.total ?? 0 })}
+                  onClick={openActivity}
+                >
+                  <span className={styles.stack} aria-hidden="true">
+                    {(ownViewers?.items ?? []).slice(0, 3).map((row) => (
+                      <PhotoAvatar
+                        key={row.ref}
+                        locale={locale}
+                        photoId={row.photoId}
+                        name={row.nickname}
+                        blur={blur}
+                        size="1.75rem"
+                        className={styles.stacked}
+                      />
+                    ))}
+                  </span>
+                  <span className={styles.activityText} aria-hidden="true">
+                    {t('activity')}
+                    {ownViewers ? (
+                      <span className={styles.activityCount}>{ownViewers.total}</span>
+                    ) : null}
+                  </span>
+                </button>
+              ) : null}
+              {/* The place of "Highlight" (Destacados), the right end of the bar: a heart in a
+                  circle and its label. Not on an ONCE Flash, not before the new rules are accepted. */}
+              {mayHighlight ? (
+                <button
+                  ref={highlightRef}
+                  type="button"
+                  className={styles.highlightButton}
+                  aria-haspopup="dialog"
+                  aria-expanded={panel === 'highlight'}
+                  aria-label={th('buttonLabel')}
+                  onClick={openHighlight}
+                >
+                  <span className={styles.highlightIcon} aria-hidden="true">
+                    {Icon.heart}
+                  </span>
+                  <span aria-hidden="true">{th('button')}</span>
+                </button>
+              ) : null}
             </div>
           ) : null}
 
-          {reportable && !person?.mine ? (
+          {highlightSource && state.phase !== 'limit' && state.phase !== 'end' ? (
+            <p className={styles.highlightNote}>{th('nobodyTold')}</p>
+          ) : null}
+
+          {reportable && !person?.mine && !highlightSource ? (
             <div
               ref={composeRef}
               className={styles.compose}
@@ -1366,7 +1458,39 @@ function Stage({
         </div>
 
         <div className={styles.sheetHost}>
-          {panel !== 'none' && panel !== 'activity' && person ? (
+          {panel === 'highlight' && person?.mine && target ? (
+            <dialog
+              open
+              className={`${styles.sheet} ${styles.pickerSheet}`}
+              aria-labelledby="flash-highlight-title"
+              data-panel="highlight"
+            >
+              <HighlightPicker
+                locale={locale}
+                flashIds={[target]}
+                fileHref={(id) =>
+                  inArchive
+                    ? `${base}/archive-file/${encodeURIComponent(id)}`
+                    : `${ownFileBaseHref}/${encodeURIComponent(id)}`
+                }
+                coverHref={(id) => `${base}/highlight-cover/${encodeURIComponent(id)}`}
+                headingId="flash-highlight-title"
+                onClose={closePanel}
+                onTermsNeeded={() => {
+                  setTermsNeeded(true);
+                  setPanel('none');
+                  setNote(noteOf(target, { error: th('errors.terms') }));
+                }}
+                onDone={(message) => {
+                  setPanel('none');
+                  setNote(noteOf(target, { feedback: message }));
+                  setStatus(message);
+                }}
+              />
+            </dialog>
+          ) : null}
+
+          {panel !== 'none' && panel !== 'activity' && panel !== 'highlight' && person ? (
             <dialog open className={styles.sheet} aria-label={t('more')} data-panel={panel}>
               {panel === 'menu' && person.mine ? (
                 <div className={styles.sheetActions}>
@@ -1384,7 +1508,9 @@ function Stage({
               ) : null}
               {panel === 'delete' ? (
                 <>
-                  <p className={styles.sheetText}>{t('deleteConfirm')}</p>
+                  <p className={styles.sheetText}>
+                    {inArchive ? th('deleteArchiveConfirm') : t('deleteConfirm')}
+                  </p>
                   <div className={styles.sheetActions}>
                     <button
                       type="button"
@@ -1407,7 +1533,9 @@ function Stage({
               ) : null}
               {panel === 'menu' && !person.mine ? (
                 <>
-                  <p className={styles.sheetText}>{t('cardNotice', { nickname: authorName })}</p>
+                  <p className={styles.sheetText}>
+                    {highlightSource ? th('nobodyTold') : t('cardNotice', { nickname: authorName })}
+                  </p>
                   <div className={styles.sheetActions}>
                     {reportable ? (
                       <>

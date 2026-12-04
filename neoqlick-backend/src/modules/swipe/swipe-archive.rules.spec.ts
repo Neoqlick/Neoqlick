@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARCHIVE_TERMS_FROM_DEFAULT,
   archiveVerdict,
   coverRect,
   endsIntoArchive,
@@ -15,7 +16,7 @@ import {
   patchHighlightSchema,
   reportItemSchema,
 } from './swipe-highlight.schemas.js';
-import { blockPersonSchema } from './swipe.schemas.js';
+import { blockPersonSchema, SWIPE_TERMS_VERSION } from './swipe.schemas.js';
 import { fileMayGo, type FlashFacts } from './swipe-flash.rules.js';
 import {
   canAutoRestoreFlash,
@@ -66,6 +67,15 @@ const flashFacts = (extra: Partial<FlashFacts> = {}): FlashFacts => ({
   fileKeepUntil: null,
   preserve: false,
   ...extra,
+});
+
+describe('ARCHIVE_TERMS_FROM_DEFAULT', () => {
+  it('is the terms version that tells people about the archive: the one the API asks everyone to accept', () => {
+    expect(ARCHIVE_TERMS_FROM_DEFAULT).toBe(SWIPE_TERMS_VERSION);
+    expect(termsAtLeast(SWIPE_TERMS_VERSION, ARCHIVE_TERMS_FROM_DEFAULT)).toBe(true);
+    // Whoever accepted the version before it (the one without the archive) is not archived.
+    expect(termsAtLeast('2026-12-04.1', ARCHIVE_TERMS_FROM_DEFAULT)).toBe(false);
+  });
 });
 
 describe('archiveVerdict', () => {

@@ -18,10 +18,11 @@ export const ARCHIVE_USAGE_CACHE_MS = 60_000;
 /**
  * The first version of Swipe's terms that tells people about the archive. Nothing is archived (and
  * nothing is put in a Destacado) for a person who has not accepted a version from this one on; unset
- * means nothing is archived at all. The website's release sets it with the new terms version.
+ * means nothing is archived at all. It is the terms version of the release that tells people about
+ * the archive, `SWIPE_TERMS_VERSION` of that release (a test keeps them together).
  * A constant, not a switch.
  */
-export const ARCHIVE_TERMS_FROM_DEFAULT: string | null = null;
+export const ARCHIVE_TERMS_FROM_DEFAULT: string | null = '2026-12-04.2';
 
 /** The injection token of `ARCHIVE_TERMS_FROM`, so a test can give it a value. */
 export const ARCHIVE_TERMS_FROM = Symbol('ARCHIVE_TERMS_FROM');

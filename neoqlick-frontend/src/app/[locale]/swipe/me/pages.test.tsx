@@ -49,7 +49,10 @@ vi.mock('@/i18n/navigation', () => ({
   ),
 }));
 vi.mock('@/lib/auth/session', () => ({ requireUser: async () => ({ username: 'ana_88' }) }));
-vi.mock('@/lib/webapp-request', () => ({ appPath: async (path: string) => path }));
+vi.mock('@/lib/webapp-request', () => ({
+  appPath: async (path: string) => path,
+  requestWebapp: async () => 'swipe',
+}));
 vi.mock('@/lib/account-links', () => ({
   accountUrl: (_locale: string, path = '') => `https://account.test${path}`,
 }));
@@ -108,13 +111,15 @@ vi.mock('@/components/app/ActionForm', () => ({
     name,
     hint,
     className,
+    defaultChecked,
   }: {
     name: string;
     hint?: ReactNode;
     className?: string;
+    defaultChecked?: boolean;
   }) => (
     <div className={className}>
-      <input type="checkbox" name={name} />
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} />
       {hint}
     </div>
   ),
@@ -165,6 +170,23 @@ vi.mock('@/components/swipe/ProfileView', () => ({
     <article data-card={person.nickname} data-level={headingLevel} data-blur={String(blur)}>
       {children}
     </article>
+  ),
+}));
+vi.mock('@/components/swipe/HighlightCircles', () => ({
+  HighlightCircles: ({
+    circles,
+    mine,
+    base,
+  }: {
+    circles: Array<{ id: string }>;
+    mine: boolean;
+    base: string;
+  }) => (
+    <section
+      data-circles={circles.map((circle) => circle.id).join(',')}
+      data-mine={String(mine)}
+      data-base={base}
+    />
   ),
 }));
 vi.mock('@/components/swipe/MyPhotos', () => ({
@@ -448,13 +470,40 @@ describe('Swipe, My profile: the home', () => {
   it('never carries an ad', async () => {
     expect(await home()).not.toMatch(/exoclick|data-zone|adzone/i);
   });
+
+  it('has the Destacado circles of my card with the New circle, and a link to the archive (6.2.1.20)', async () => {
+    state.card = {
+      nickname: 'ana_88',
+      age: 33,
+      photos: [],
+      interests: [],
+      verified: false,
+      flashHighlights: [
+        { id: 'h1', title: 'Trip', count: 2 },
+        { id: 'h2', title: 'Beach', count: 1 },
+      ],
+    };
+    const out = await home();
+    expect(out).toContain('data-circles="h1,h2"');
+    expect(out).toContain('data-mine="true"');
+    // On the Swipe host the viewer is at /<locale>/highlight/<id>.
+    expect(out).toContain('data-base="/en"');
+    expect(out).toContain('href="/swipe/archive"');
+    expect(out).toContain('Swipe.me.archiveLink');
+  });
+
+  it('keeps the circles panel (New) when the card has none or could not be read', async () => {
+    expect(await home()).toContain('data-circles=""');
+    state.card = null;
+    expect(await home()).toContain('data-circles=""');
+  });
 });
 
 describe('Swipe, My profile: the sections', () => {
   it.each([
     ['Edit profile', SwipeMeProfilePage, 'profile', ['bio']],
     ['What I look for', SwipeMeSearchPage, 'search', ['ageMin', 'ageMax', 'sameCountry']],
-    ['Privacy', SwipeMePrivacyPage, 'privacy', ['blurPhotos']],
+    ['Privacy', SwipeMePrivacyPage, 'privacy', ['blurPhotos', 'keepArchive']],
     ['Notifications', SwipeMeNotificationsPage, 'notifications', ['emailAlerts']],
   ] as const)(
     '%s has one form, its own Save, and its own fields',
@@ -468,6 +517,20 @@ describe('Swipe, My profile: the sections', () => {
       expect(out).toContain('data-leave="Swipe.me.leave"');
     },
   );
+
+  it('Privacy: "Save to archive" shows the saved choice (on unless the API says off) and tells the action it was shown', async () => {
+    const checked = (out: string) => /<input[^>]*name="keepArchive"[^>]*checked/.test(out);
+    state.profile = profile({ keepArchive: false });
+    const off = await page(SwipeMePrivacyPage as never);
+    expect(checked(off)).toBe(false);
+    expect(off).toContain('name="keepArchiveShown"');
+    state.profile = profile({ keepArchive: true });
+    expect(checked(await page(SwipeMePrivacyPage as never))).toBe(true);
+    // An API from before the switch sends none: the archive is on.
+    state.profile = profile();
+    expect(checked(await page(SwipeMePrivacyPage as never))).toBe(true);
+    expect(await page(SwipeMePrivacyPage as never)).toContain('Swipe.me.privacy.keepArchiveHint');
+  });
 
   it('has one heading level 1 and the sub-navigation with the page current', async () => {
     const out = await page(SwipeMePrivacyPage as never);

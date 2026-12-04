@@ -232,14 +232,30 @@ describe('securityHeaders', () => {
         Object.fromEntries(rule.headers.map(({ key, value }) => [key, value])),
       ]),
     );
-    for (const source of ['/:locale/swipe/flash/:path*', '/:locale/flash/:path*']) {
+    for (const source of [
+      '/:locale/swipe/flash/:path*',
+      '/:locale/flash/:path*',
+      '/:locale/swipe/highlight/:path*',
+      '/:locale/highlight/:path*',
+      '/:locale/swipe/archive/:path*',
+      '/:locale/archive/:path*',
+    ]) {
       expect(bySource.get(source), source).toMatchObject({
         'Cache-Control': 'no-store, private',
         'Referrer-Policy': 'strict-origin',
         'X-Robots-Tag': 'noindex',
       });
     }
-    for (const source of ['/:locale/swipe/flash-file/:path*', '/:locale/flash-file/:path*']) {
+    for (const source of [
+      '/:locale/swipe/flash-file/:path*',
+      '/:locale/flash-file/:path*',
+      '/:locale/swipe/archive-file/:path*',
+      '/:locale/archive-file/:path*',
+      '/:locale/swipe/highlight-file/:path*',
+      '/:locale/highlight-file/:path*',
+      '/:locale/swipe/highlight-cover/:path*',
+      '/:locale/highlight-cover/:path*',
+    ]) {
       expect(bySource.get(source), source).toMatchObject({
         'Cache-Control': 'no-store, private',
         'Referrer-Policy': 'no-referrer',

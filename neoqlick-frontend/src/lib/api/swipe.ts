@@ -4,6 +4,7 @@ import { ACCESS_COOKIE } from '@/lib/auth/constants';
 import { env } from '@/lib/env';
 import type { AlsoReportedData } from '../adult';
 import type { SwipeCountry } from '../countries';
+import type { HighlightCircle } from '../swipe-highlights';
 import type { Interest } from '../videochat-interests';
 import { apiFetch } from './client';
 
@@ -48,6 +49,8 @@ export type SwipeProfile = {
   sameCountry: boolean;
   emailAlerts: boolean;
   blurPhotos: boolean;
+  /** Save my ended Flashes to a private archive (6.2.1.20; absent from an older API). */
+  keepArchive?: boolean;
 };
 
 /**
@@ -65,6 +68,7 @@ export type SwipeProfilePatch = {
   sameCountry?: boolean;
   emailAlerts?: boolean;
   blurPhotos?: boolean;
+  keepArchive?: boolean;
 };
 
 export type SwipeStatus = {
@@ -149,8 +153,10 @@ export type SwipePerson = {
   canVote: boolean;
   matchId: string | null;
   photos: SwipeCardPhoto[];
-  /** Pinned highlight photos (absent from an older API). */
+  /** The pinned photos of the album shelf, "Pinned photo" in the UI (absent from an older API). */
   highlights?: SwipeCardPhoto[];
+  /** The person's Destacados of Flashes this viewer may see (absent from an older API). */
+  flashHighlights?: HighlightCircle[];
   mine?: true;
 };
 

@@ -4,15 +4,19 @@ import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import type { VoteResult } from '@/app/[locale]/swipe/actions';
 import { Link, useRouter } from '@/i18n/navigation';
+import type { SiteLocale } from '@/i18n/routing';
 import type { SwipePerson } from '@/lib/api/swipe';
+import { HighlightCircles } from './HighlightCircles';
 import { voteOutcome } from './logic';
 import { ProfileSafety } from './ProfileSafety';
 import { ProfileView } from './ProfileView';
 import styles from './Swipe.module.css';
 
 type PersonPageProps = {
-  locale: string;
+  locale: SiteLocale;
   person: SwipePerson;
+  /** `/<locale>` on the Swipe host, `/<locale>/swipe` elsewhere: where `highlight/<id>` lives. */
+  base: string;
   /** Photos start blurred until revealed (the viewer's setting). */
   blur: boolean;
   /** "Love" left today. */
@@ -36,6 +40,7 @@ type PersonPageProps = {
 export function PersonPage({
   locale,
   person,
+  base,
   blur,
   superLikesLeft,
   voteAction,
@@ -95,6 +100,13 @@ export function PersonPage({
           {tp('mineLead')}
         </p>
       ) : null}
+      {/* The Destacados of Flashes, above the photos: a circle each (6.2.1.20 item 8). */}
+      <HighlightCircles
+        locale={locale}
+        circles={person.flashHighlights ?? []}
+        mine={Boolean(person.mine)}
+        base={base}
+      />
       <ProfileView
         locale={locale}
         person={person}

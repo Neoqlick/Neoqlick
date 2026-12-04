@@ -14,6 +14,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role, type Prisma } from '../src/generated/prisma/client.js';
+import { ARCHIVE_TERMS_FROM } from '../src/modules/swipe/swipe-archive.rules.js';
 import { SwipeFlashLifeRepository } from '../src/modules/swipe/swipe-flash-life.repository.js';
 import { SwipeFlashLifeService } from '../src/modules/swipe/swipe-flash-life.service.js';
 import { AdultSafetyService } from '../src/modules/adult/adult-safety.service.js';
@@ -323,6 +324,10 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(FLASH_LIMITS)
       .useValue({ ...DEFAULT_FLASH_LIMITS })
+      // This spec is the 24-hour life: nothing is archived (the archive has its own spec,
+      // `swipe-highlights.e2e-spec.ts`), whatever terms version the release asks for.
+      .overrideProvider(ARCHIVE_TERMS_FROM)
+      .useValue(null)
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ bufferLogs: true });
     configureApp(app);

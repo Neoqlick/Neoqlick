@@ -187,13 +187,21 @@ export async function searchSectionAction(
   });
 }
 
-/** Privacy: whether photos start blurred. */
+/**
+ * Privacy: whether photos start blurred and whether ended Flashes are saved to the private archive
+ * (6.2.1.20). The archive switch is sent only when the form says it carried it (`keepArchiveShown`):
+ * a page loaded before this release has no such box, and its form must not turn the archive off.
+ */
 export async function privacySectionAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
   const locale = localeOrDefault(formData.get('locale'));
-  return saveSection(locale, formData, { blurPhotos: formData.get('blurPhotos') === 'on' });
+  const body: SwipeProfilePatch = { blurPhotos: formData.get('blurPhotos') === 'on' };
+  if (formData.get('keepArchiveShown') === '1') {
+    body.keepArchive = formData.get('keepArchive') === 'on';
+  }
+  return saveSection(locale, formData, body);
 }
 
 /** Notifications: the emails (this device's push is its own switch). */

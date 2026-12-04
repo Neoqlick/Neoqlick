@@ -207,6 +207,8 @@ export function FlashForm({ action }: FlashFormProps) {
         </p>
 
         <p className={styles.hint}>{t('teamNote')}</p>
+        {/* 6.2.1.20 item 1: the share step says in one line that the ended Flash is kept privately. */}
+        <p className={styles.hint}>{t('archiveNote')}</p>
 
         <button
           type="submit"

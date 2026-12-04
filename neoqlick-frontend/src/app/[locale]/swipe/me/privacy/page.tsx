@@ -36,6 +36,16 @@ export default async function SwipeMePrivacyPage({
             hint={t('privacy.blurPhotosHint')}
             defaultChecked={status.profile.blurPhotos}
           />
+          {/* Save to archive (6.2.1.20): on unless the API says it is off. The marker tells the action
+              that this page carried the switch: a page loaded before this one has no switch, and its
+              form must never turn the archive off by leaving it out. */}
+          <input type="hidden" name="keepArchiveShown" value="1" />
+          <FormCheckbox
+            name="keepArchive"
+            label={t('privacy.keepArchive')}
+            hint={t('privacy.keepArchiveHint')}
+            defaultChecked={status.profile.keepArchive ?? true}
+          />
           <SubmitButton pendingLabel={t('save.saving')}>{t('save.button')}</SubmitButton>
         </ActionForm>
       </section>

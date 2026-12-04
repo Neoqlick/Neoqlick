@@ -38,4 +38,19 @@ describe('error reports', () => {
     expect(pathOnly(`/es/swipe/flash-file/own/${id}`)).toBe('/es/swipe/flash-file/[token]');
     expect(pathOnly(`/es/flash-file/own/${id}`)).toBe('/es/flash-file/[token]');
   });
+
+  it('redacts the ids of a Destacado, of the archive and of their files, on both host forms', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const other = '22222222-2222-4222-8222-222222222222';
+    expect(pathOnly(`/en/highlight/${id}`)).toBe('/en/highlight/[id]');
+    expect(pathOnly(`/es/swipe/highlight/${id}`)).toBe('/es/swipe/highlight/[id]');
+    expect(pathOnly(`/es/swipe/highlight-file/${id}/${other}`)).toBe(
+      '/es/swipe/highlight-file/[id]',
+    );
+    expect(pathOnly(`/en/highlight-cover/${id}`)).toBe('/en/highlight-cover/[id]');
+    expect(pathOnly(`/en/archive-file/${id}`)).toBe('/en/archive-file/[id]');
+    expect(pathOnly(`/es/swipe/archive/${id}?page=2`)).toBe('/es/swipe/archive/[id]');
+    // The archive screen itself carries no id.
+    expect(pathOnly('/es/swipe/archive?page=2')).toBe('/es/swipe/archive');
+  });
 });

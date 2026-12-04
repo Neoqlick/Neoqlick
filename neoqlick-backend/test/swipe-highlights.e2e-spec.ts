@@ -348,6 +348,37 @@ describe('The archive and the Destacados (e2e)', () => {
     });
   });
 
+  describe('the real configuration: archiving starts with the terms version of this release', () => {
+    it('archives the Flash of an author who accepted the new terms, and not one who accepted the version before', async () => {
+      const real = await bootFlash({ realArchiveFrom: true });
+      try {
+        const accepted = await real.member();
+        const before = await real.member({ terms: '2026-12-04.1' });
+        const ended = async (author: Person) =>
+          real.flash(author, {
+            createdAt: new Date(Date.now() - 26 * HOUR),
+            expiresAt: new Date(Date.now() - 2 * HOUR),
+          });
+        const kept = await ended(accepted);
+        const gone = await ended(before);
+        await real.app.get(SwipeFlashLifeService).expireFlashes();
+        expect(await real.reload(kept.id)).toMatchObject({
+          status: 'EXPIRED',
+          archivedAt: expect.any(Date),
+          storageKey: expect.any(String),
+        });
+        expect(await real.reload(gone.id)).toMatchObject({
+          status: 'EXPIRED',
+          archivedAt: null,
+          storageKey: null,
+        });
+      } finally {
+        await real.clean();
+        await real.close();
+      }
+    });
+  });
+
   // ---- The archive screen ----------------------------------------------------------------------
 
   describe('the author’s archive', () => {

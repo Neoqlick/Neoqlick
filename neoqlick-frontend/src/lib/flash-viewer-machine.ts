@@ -23,8 +23,24 @@ export const TAP_SLOP_PX = 10;
 /** The left part of the frame that means "previous"; the rest means "next". */
 export const PREVIOUS_ZONE = 0.3;
 
-/** One Flash of a person in the sequence. `ageHours` is whole hours; null when not known. */
-export type SeqFlash = { id: string; once: boolean; seen: boolean; ageHours: number | null };
+/**
+ * One Flash of a person in the sequence. `ageHours` is whole hours; null when not known. A
+ * Destacado's or an archived Flash has `ageDays` instead (whole days since publishing).
+ */
+export type SeqFlash = {
+  id: string;
+  once: boolean;
+  seen: boolean;
+  ageHours: number | null;
+  ageDays?: number | null;
+};
+
+/**
+ * Where a sequence that is not the tray comes from (6.2.1.20): the Flashes of a **Destacado**
+ * (watched by anybody who may see them: no card, no view, no list, no reaction) or the author's own
+ * **archive** (the author's mode: the Highlight button, no activity sheet).
+ */
+export type SeqSource = { kind: 'highlight'; highlightId: string } | { kind: 'archive' };
 
 /** One person of the tray (or the author's own Flashes), their Flashes oldest first. */
 export type SeqPerson = {
@@ -37,8 +53,15 @@ export type SeqPerson = {
   matchId: string | null;
   /** The viewer's own Flashes: no card, no gate, the author route, no view. */
   mine: boolean;
+  /** Set for a Destacado's or the archive's sequence; the tray's people have none. */
+  source?: SeqSource;
   flashes: SeqFlash[];
 };
+
+/** A Destacado is watched with no card: nothing is listed, so there is no warning to give. */
+export function hasNoCard(person: SeqPerson): boolean {
+  return person.mine || person.source?.kind === 'highlight';
+}
 
 export type Phase =
   /** The person's warning card: only Open (or Skip) moves on. */
@@ -137,7 +160,7 @@ export function liveFlashes(state: ViewerState, person: SeqPerson): SeqFlash[] {
  */
 export function request(
   state: ViewerState,
-): { id: string; attempt: number; mine: boolean; reuse: boolean } | null {
+): { id: string; attempt: number; mine: boolean; reuse: boolean; source: SeqSource | null } | null {
   if (state.phase !== 'loading') return null;
   const flash = currentFlash(state);
   const person = currentPerson(state);
@@ -145,7 +168,13 @@ export function request(
   // An ONCE Flash whose view was granted is never viewed again: a retry asks only for its file,
   // with the token it has (the API answers 404 to a second view).
   const reuse = flash.once && state.viewed.includes(flash.id);
-  return { id: flash.id, attempt: state.attempt, mine: person.mine, reuse };
+  return {
+    id: flash.id,
+    attempt: state.attempt,
+    mine: person.mine,
+    reuse,
+    source: person.source ?? null,
+  };
 }
 
 /** Whether the clock is allowed to run the picture's timer. */
@@ -213,7 +242,7 @@ function enterPerson(state: ViewerState, p: number, f?: number): ViewerState {
       // The previous person's pictures are dropped.
       ready: [],
     };
-    if (person.mine) return enterFlash({ ...base, acked: [...state.acked, at] }, first);
+    if (hasNoCard(person)) return enterFlash({ ...base, acked: [...state.acked, at] }, first);
     // A person already acknowledged in this viewer session gets no second card (an ONCE Flash still has its gate).
     if (state.acked.includes(at)) return enterFlash(base, first);
     return { ...base, phase: 'card', say: say(state, 'card') };
