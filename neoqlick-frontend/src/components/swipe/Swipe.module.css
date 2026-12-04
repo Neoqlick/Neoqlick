@@ -178,7 +178,7 @@
 
 .photoFrame {
   position: relative;
-  /* The card has the photo's width; the frame fills it with the photo's own proportion. */
+  /* The card has the frame's width; the frame is 3:4 (set in the component). */
   width: 100%;
   background: var(--color-ink);
 }

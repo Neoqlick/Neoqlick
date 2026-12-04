@@ -200,6 +200,7 @@ export function MyPhotos({
             consentLabel={t('consent')}
             submitLabel={t(album ? 'sendAlbum' : 'send')}
             sentLabel={t('sent')}
+            crop
           />
         </ProfileDialog>
       ) : null}
@@ -249,9 +250,9 @@ function PhotoDetails({
           src={`/${locale}/swipe/img/${photo.id}`}
           alt={t('photoAlt', { number, status })}
           className={styles.large}
-          // Its own proportion and width from the start (lib/photo-frame): no bars, and the dialog
-          // keeps the photo's place while it loads.
-          style={photoFrame(photo.width, photo.height, LARGE_PHOTO_MAX)}
+          // A 3:4 frame from the start (lib/photo-frame): no bars, and the dialog keeps the photo's
+          // place while it loads.
+          style={photoFrame(3, 4, LARGE_PHOTO_MAX)}
           draggable={false}
         />
       ) : null}

@@ -83,10 +83,7 @@ export function ProfileView({
   return (
     <article className={styles.view} aria-labelledby={headingId}>
       {photo ? (
-        <div
-          className={styles.frame}
-          style={photoFrame(photo.width, photo.height, PROFILE_PHOTO_MAX)}
-        >
+        <div className={styles.frame} style={photoFrame(3, 4, PROFILE_PHOTO_MAX)}>
           {/* Private image through this site's route (BFF): next/image can't fetch it. */}
           {/* oxlint-disable-next-line nextjs/no-img-element */}
           <img

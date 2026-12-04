@@ -210,7 +210,7 @@ export type UploadResult = { ok: true } | { ok: false; message: string };
 async function upload(
   locale: AppLocale,
   formData: FormData,
-  send: (file: File) => Promise<unknown>,
+  send: (file: File, crop?: string) => Promise<unknown>,
   fullMessage: 'tooMany' | 'albumFull' = 'tooMany',
   /** The shared verification photo: its own refusals (no nickname yet, already sent, not allowed). */
   verification = false,
@@ -221,8 +221,12 @@ async function upload(
   if (!(file instanceof File) || file.size === 0) return { ok: false, message: t('noFile') };
   if (file.size > MAX_FILE_BYTES) return { ok: false, message: t('tooBig') };
   if (formData.get('consent') !== 'on') return { ok: false, message: t('mustConsent') };
+  // The 3:4 crop the person chose (JSON, fractions of the photo): the API checks and applies it.
+  const chosen = formData.get('crop');
+  const crop =
+    typeof chosen === 'string' && chosen.length > 0 && chosen.length <= 200 ? chosen : undefined;
   try {
-    await send(file);
+    await send(file, crop);
   } catch (error) {
     const status = isApiError(error) ? error.status : 0;
     if (status === 400) {
@@ -287,7 +291,7 @@ export async function uploadPhotoAction(
   locale: AppLocale,
   formData: FormData,
 ): Promise<UploadResult> {
-  return upload(locale, formData, uploadSwipePhoto);
+  return upload(locale, formData, (file, crop) => uploadSwipePhoto(file, false, crop));
 }
 
 /** Uploads a photo to the private album (only matches see it): published at once too. */
@@ -295,7 +299,7 @@ export async function uploadAlbumPhotoAction(
   locale: AppLocale,
   formData: FormData,
 ): Promise<UploadResult> {
-  return upload(locale, formData, (file) => uploadSwipePhoto(file, true), 'albumFull');
+  return upload(locale, formData, (file, crop) => uploadSwipePhoto(file, true, crop), 'albumFull');
 }
 
 /** Moves one of my photos into (`album`) or out of the private album. */
