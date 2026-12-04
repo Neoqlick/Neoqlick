@@ -1,12 +1,20 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { FlashViewer } from '@/components/swipe/FlashViewer';
+import { FlashViewer, type FlashViewerStart } from '@/components/swipe/FlashViewer';
 import { resolveLocale } from '@/i18n/locale';
 import { redirectToCompletion } from '@/lib/account-complete';
 import { isAccountIncomplete, isApiError } from '@/lib/api/errors';
 import { getSwipeStatus, listSwipeMatches } from '@/lib/api/swipe';
-import { getClosedFlash, type ClosedFlash } from '@/lib/api/swipe-social';
+import {
+  getClosedFlash,
+  getFlashTray,
+  listMyFlashes,
+  type ClosedFlash,
+  type FlashTrayData,
+} from '@/lib/api/swipe-social';
 import { requireUser } from '@/lib/auth/session';
+import type { SeqPerson } from '@/lib/flash-viewer-machine';
+import { isLive } from '@/lib/swipe-flash';
 import { requestWebapp } from '@/lib/webapp-request';
 import { SwipeGate } from '../../Gate';
 
@@ -22,9 +30,30 @@ export async function generateMetadata({
   return { title: t('title'), robots: { index: false, follow: false } };
 }
 
+/** The tray's people as the viewer's sequence (no author id, no time: the tray carries none). */
+function trayPeople(tray: FlashTrayData): SeqPerson[] {
+  return tray.people.map((person) => ({
+    key: person.flashes[0]?.id ?? person.nickname ?? '',
+    nickname: person.nickname,
+    verified: person.verified,
+    fromMatch: person.fromMatch,
+    photoId: person.photoId,
+    matchId: null,
+    mine: false,
+    flashes: person.flashes.map((flash) => ({
+      id: flash.id,
+      once: flash.once,
+      seen: flash.seen,
+      ageHours: flash.ageHours,
+    })),
+  }));
+}
+
 /**
- * Dedicated Flash viewer page.
- * Never renders an ad zone, never prefetched, loaded fresh via plain `<a>` from the deck's circles.
+ * Dedicated Flash viewer page (6.2.1.18 rule 25). `id` is where viewing starts: a person's Flash
+ * found in the tray (their sequence and the people after them come from the tray), one's own
+ * (their own live Flashes) or, outside the tray, the closed view's one-Flash sequence.
+ * Never renders an ad zone, never prefetched, loaded fresh via plain `<a>`.
  */
 export default async function SwipeFlashPage({
   params,
@@ -39,44 +68,94 @@ export default async function SwipeFlashPage({
   if (gate) return gate;
 
   const onSwipeHost = (await requestWebapp()) === 'swipe';
-  const backHref = onSwipeHost ? `/${locale}/deck` : `/${locale}/swipe/deck`;
-  const fileBaseHref = onSwipeHost ? `/${locale}/flash-file` : `/${locale}/swipe/flash-file`;
+  const base = onSwipeHost ? `/${locale}` : `/${locale}/swipe`;
+  const blur = status.profile?.blurPhotos ?? false;
 
-  const ownFileBaseHref = onSwipeHost
-    ? `/${locale}/flash-file/own`
-    : `/${locale}/swipe/flash-file/own`;
+  let people: SeqPerson[] = [];
+  let start: FlashViewerStart = { person: 0, flash: 0 };
 
-  let flash: ClosedFlash | null = null;
   if (UUID.test(id)) {
-    try {
-      flash = await getClosedFlash(id);
-    } catch (error) {
+    const tray = await getFlashTray().catch((error: unknown) => {
       if (isAccountIncomplete(error)) redirectToCompletion(locale, 'swipe');
-      if (!isApiError(error) || error.status !== 404) throw error;
+      return null;
+    });
+    const fromTray = tray ? trayPeople(tray) : [];
+    const person = fromTray.findIndex((entry) => entry.flashes.some((flash) => flash.id === id));
+    if (person >= 0) {
+      people = fromTray;
+      start = { person, flash: fromTray[person]!.flashes.findIndex((flash) => flash.id === id) };
+    } else {
+      // An id outside the tray (beyond the 30 people, or a link from a chat card): the closed view.
+      let closed: ClosedFlash | null = null;
+      try {
+        closed = await getClosedFlash(id);
+      } catch (error) {
+        if (isAccountIncomplete(error)) redirectToCompletion(locale, 'swipe');
+        if (!isApiError(error) || error.status !== 404) throw error;
+      }
+      if (closed?.mine) {
+        const now = Date.now();
+        const live = (await listMyFlashes().catch(() => []))
+          .filter((flash) => isLive(flash, now))
+          // The list is newest first; the sequence is oldest first.
+          .toReversed()
+          .map((flash) => flash.id);
+        const ids = live.includes(id) ? live : [id];
+        people = [
+          {
+            key: 'mine',
+            nickname: null,
+            verified: false,
+            fromMatch: false,
+            photoId: null,
+            matchId: null,
+            mine: true,
+            flashes: ids.map((own) => ({ id: own, once: false, seen: true, ageHours: null })),
+          },
+        ];
+        start = { person: 0, flash: ids.indexOf(id) };
+      } else if (closed) {
+        people = [
+          {
+            key: closed.id,
+            nickname: closed.nickname,
+            verified: closed.verified,
+            fromMatch: closed.fromMatch,
+            photoId: null,
+            matchId: null,
+            mine: false,
+            flashes: [{ id: closed.id, once: closed.once, seen: closed.seen, ageHours: null }],
+          },
+          ...fromTray,
+        ];
+      }
     }
   }
 
-  let matchId: string | null = null;
-  if (flash && flash.fromMatch && !flash.mine && flash.nickname) {
+  // A reply goes only to a match: the conversation is found by the nickname, as before.
+  if (people.some((person) => person.fromMatch && person.nickname)) {
     const matches = await listSwipeMatches().catch(() => []);
-    matchId = matches.find((m) => m.partner.nickname === flash?.nickname)?.id ?? null;
+    people = people.map((person) =>
+      person.fromMatch && person.nickname
+        ? {
+            ...person,
+            matchId:
+              matches.find((match) => match.partner.nickname === person.nickname)?.id ?? null,
+          }
+        : person,
+    );
   }
-
-  const chatHref = matchId
-    ? onSwipeHost
-      ? `/${locale}/matches/${matchId}`
-      : `/${locale}/swipe/matches/${matchId}`
-    : null;
 
   return (
     <FlashViewer
       locale={locale}
-      flash={flash}
-      matchId={matchId}
-      backHref={backHref}
-      fileBaseHref={fileBaseHref}
-      ownFileBaseHref={ownFileBaseHref}
-      chatHref={chatHref}
+      people={people}
+      start={start}
+      blur={blur}
+      base={base}
+      backHref={`${base}/deck`}
+      fileBaseHref={`${base}/flash-file`}
+      ownFileBaseHref={`${base}/flash-file/own`}
     />
   );
 }
