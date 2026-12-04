@@ -52,9 +52,11 @@ describe('the tray as the service shapes it', () => {
   function build(rows: TrayPersonRow[], circles: { fromMatch: boolean; row: CircleRow }[] = []) {
     const repository = {
       viewerAllowed: vi.fn(async () => true),
-      circles: vi.fn(async () => circles),
-      tray: vi.fn(async () => rows),
-      ownTray: vi.fn(async () => ({ photoId: 'my-photo', live: 2 })),
+      screen: vi.fn(async () => ({
+        found: circles,
+        tray: rows,
+        own: { photoId: 'my-photo', live: 2 },
+      })),
     };
     const service = new SwipeFlashLifeService(
       repository as unknown as SwipeFlashLifeRepository,
@@ -94,7 +96,7 @@ describe('the tray as the service shapes it', () => {
       },
     ]);
     expect(body.mine).toStrictEqual({ photoId: 'my-photo', nickname: 'viewer_nick', live: 2 });
-    expect(repository.tray).toHaveBeenCalledWith(expect.anything(), NOW, 30, 3);
+    expect(repository.screen).toHaveBeenCalledWith(expect.anything(), NOW, 30, 30, 3);
   });
 
   it('answers items exactly as before, from the same rows, and adds nothing to them', async () => {
@@ -123,7 +125,6 @@ describe('the tray as the service shapes it', () => {
     const { service, repository } = build([]);
     repository.viewerAllowed.mockResolvedValue(false);
     await expect(service.circles('viewer-id', NOW)).rejects.toMatchObject({ status: 403 });
-    expect(repository.tray).not.toHaveBeenCalled();
-    expect(repository.ownTray).not.toHaveBeenCalled();
+    expect(repository.screen).not.toHaveBeenCalled();
   });
 });

@@ -271,6 +271,50 @@ describe('Flash tray: people and mine of GET /swipe/flashes (e2e)', () => {
     });
   });
 
+  describe('the block follows the Flashes that are returned', () => {
+    it('puts an author with 4 live Flashes, the unseen one beyond the cap, in the seen block with unseen 0', async () => {
+      const { viewer, author } = await world();
+      const racer = await author();
+      const fresh = await author();
+      // The oldest is the only unseen one and falls outside the 3 returned.
+      const oldest = await h.flash(racer, { createdAt: ago(9) });
+      for (const hours of [4, 3, 2]) {
+        await serveRow(viewer, (await h.flash(racer, { createdAt: ago(hours) })).id);
+      }
+      await h.flash(fresh, { createdAt: ago(30) });
+      const body = await tray(viewer);
+      expect(nicknames(body)).toEqual([fresh.nickname, racer.nickname]);
+      expect(body.people.map((p) => p.unseen)).toEqual([1, 0]);
+      expect(flashIds(body)).not.toContain(oldest.id);
+    });
+
+    it('puts an author whose visible Flashes are all seen, with a newer HIDDEN or HELD one, in the seen block', async () => {
+      const { viewer, author } = await world();
+      const quiet = await author();
+      const fresh = await author();
+      await serveRow(viewer, (await h.flash(quiet, { createdAt: ago(6) })).id);
+      await h.flash(quiet, { createdAt: ago(0.5), status: 'HIDDEN' });
+      await h.flash(quiet, { createdAt: ago(0.4), status: 'HELD' });
+      await h.flash(fresh, { createdAt: ago(20) });
+      const body = await tray(viewer);
+      expect(nicknames(body)).toEqual([fresh.nickname, quiet.nickname]);
+      expect(body.people[1]).toMatchObject({ unseen: 0, ageHours: 6 });
+    });
+
+    it('leaves out a match whose DECK Flash is outside the viewer filters, and keeps their MATCHES one', async () => {
+      const { viewer, author } = await world();
+      const far = await h.member({ country: await h.newCountry() });
+      await h.match(viewer, far);
+      await h.flash(far, { audience: 'DECK' });
+      expect((await tray(viewer)).people).toEqual([]);
+      const kept = await h.flash(far, { audience: 'MATCHES' });
+      const body = await tray(viewer);
+      expect(flashIds(body)).toEqual([kept.id]);
+      expect(body.items.map((item) => item.id)).toEqual([kept.id]);
+      void author;
+    });
+  });
+
   // ---- The photo ---------------------------------------------------------------------------------------
 
   describe('the photo of the person', () => {
