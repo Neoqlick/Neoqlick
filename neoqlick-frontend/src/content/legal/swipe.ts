@@ -7,7 +7,7 @@ import { neoqlickOwnerLines } from './neoqlick';
 /** Swipe's own terms of use and privacy policy. */
 export type SwipeLegalPage = 'swipe-terms' | 'swipe-privacy';
 
-const UPDATED = { es: '2 de diciembre de 2026', en: '2 December 2026' } as const;
+const UPDATED = { es: '4 de diciembre de 2026', en: '4 December 2026' } as const;
 const MAIL = `[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})`;
 
 function terms(owner: LegalOwner, locale: SiteLocale): string {
@@ -33,6 +33,7 @@ Necesitas una cuenta verificada por correo. Eres responsable de lo que hagas con
 - Las fotos se publican en cuanto las subes: el equipo no mira nada antes. Guardamos cada una con tu nombre de usuario, su referencia y swipe.neoqlick.com como marca de agua.
 - Otros miembros de Swipe ven en tu tarjeta y en tu perfil (swipe.neoqlick.com/tu-usuario) tu nombre de usuario, la insignia, tus fotos, tu edad, género y país, intereses y frase; nunca el año en que naciste ni lo que buscas. Puedes bloquear a cualquier persona desde su perfil.
 - Sigues siendo dueño de tus fotos. Nos das permiso, no exclusivo y gratuito, para guardarlas, marcarlas y mostrarlas a otros miembros dentro de Swipe mientras no las borres. Puedes borrarlas cuando quieras.
+- Al subir una foto, un vídeo o un Flash confirmas que solo apareces tú, que tienes 18 años o más, que la hiciste tú o aceptaste que te la hicieran, y que quieres que esté aquí. Cualquiera que vea un Flash puede capturarlo, y eso no se puede impedir.
 
 ## Flash
 
@@ -96,6 +97,7 @@ You need an account with a verified email. You are responsible for what you do w
 - Photos are published as soon as you upload them: the team looks at nothing beforehand. We store each one with your username, its reference and swipe.neoqlick.com as a watermark.
 - Other Swipe members see on your card and on your profile (swipe.neoqlick.com/your-username) your username, the badge, your photos, your age, gender and country, interests and sentence; never the year you were born or whom you look for. You can block anyone from their profile.
 - You still own your photos. You give us a free, non-exclusive permission to store, mark and show them to other members inside Swipe until you delete them. You can delete them whenever you like.
+- By uploading a photo, video or Flash you confirm that only you appear, that you are 18 or older, that you took it or agreed to it being taken, and that you want it here. Anyone who sees a Flash can capture it, and that cannot be prevented.
 
 ## Flash
 
@@ -147,7 +149,7 @@ ${neoqlickOwnerLines(owner, locale)}
 
 ## Datos especialmente protegidos
 
-Las fotos íntimas y lo que indicas sobre a quién quieres ver revelan aspectos de tu **vida sexual u orientación sexual**, datos de categoría especial (artículo 9 del RGPD). Solo los tratamos con tu **consentimiento explícito** (artículo 9.2.a), que das al entrar en Swipe y al marcar la casilla de consentimiento al subir cada foto y al rellenar tu perfil. Puedes retirarlo cuando quieras borrando la foto, el dato o tu cuenta.
+Las fotos íntimas y lo que indicas sobre a quién quieres ver revelan aspectos de tu **vida sexual u orientación sexual**, datos de categoría especial (artículo 9 del RGPD). Solo los tratamos con tu **consentimiento explícito** (artículo 9.2.a), que das al entrar en Swipe y al rellenar tu perfil. Puedes retirarlo cuando quieras borrando la foto, el dato o tu cuenta.
 
 ## Qué datos tratamos y para qué
 
@@ -186,7 +188,7 @@ ${neoqlickOwnerLines(owner, locale)}
 
 ## Specially protected data
 
-Intimate photos and what you say about whom you want to see reveal your **sex life or sexual orientation**, special category data (article 9 GDPR). We only process them with your **explicit consent** (article 9.2.a), which you give when you enter Swipe, by ticking the consent box when uploading each photo and by filling in your profile. You can withdraw it at any time by deleting the photo, the detail or your account.
+Intimate photos and what you say about whom you want to see reveal your **sex life or sexual orientation**, special category data (article 9 GDPR). We only process them with your **explicit consent** (article 9.2.a), which you give when you enter Swipe and by filling in your profile. You can withdraw it at any time by deleting the photo, the detail or your account.
 
 ## What data we process and why
 

@@ -47,6 +47,7 @@ export async function SwipeGate({ locale, status }: { locale: AppLocale; status:
       <ActionForm action={onboardAction} className={adult.form}>
         <input type="hidden" name="locale" value={locale} />
         <input type="hidden" name="termsVersion" value={SWIPE_TERMS_VERSION} />
+        <p className={adult.muted}>{t('rules.declaration')}</p>
         <FormCheckbox name="acceptTerms" label={t('onboarding.accept')} required />
         <FormCheckbox
           name="consentSpecialData"

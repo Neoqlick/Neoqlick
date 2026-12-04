@@ -6,6 +6,7 @@ import {
   onboardAction,
   uploadAlbumPhotoAction,
   uploadPhotoAction,
+  uploadVerificationAction,
   voteAction,
 } from './actions';
 
@@ -30,6 +31,15 @@ const api = vi.hoisted(() => ({
     return api.answer();
   },
   onboarded: [] as unknown[],
+  verified: [] as File[],
+  uploadAdultVerification: async (_app: string, file: File) => {
+    api.verified.push(file);
+    return api.answer();
+  },
+}));
+vi.mock('@/lib/api/adult', async (original) => ({
+  ...(await original<object>()),
+  uploadAdultVerification: api.uploadAdultVerification,
 }));
 vi.mock('@/lib/api/swipe', async (original) => ({
   ...(await original<object>()),
@@ -73,11 +83,37 @@ describe('voting on the person whose photo is on screen', () => {
   });
 });
 
+describe('the tick at an upload', () => {
+  const file = () => new File(['x'], 'a.webp', { type: 'image/webp' });
+
+  it('is not needed for a profile photo or an album photo (the terms carry the declaration)', async () => {
+    api.answer = async () => ({});
+    const data = new FormData();
+    data.set('file', file());
+    expect(await uploadPhotoAction('en', data)).toEqual({ ok: true });
+    expect(await uploadAlbumPhotoAction('en', data)).toEqual({ ok: true });
+  });
+
+  it('is still needed for the verification photo', async () => {
+    api.answer = async () => ({});
+    api.verified.length = 0;
+    const data = new FormData();
+    data.set('file', file());
+    expect(await uploadVerificationAction('en', data)).toEqual({
+      ok: false,
+      message: 'Swipe.upload.mustConsent',
+    });
+    expect(api.verified).toHaveLength(0);
+    data.set('consent', 'on');
+    expect(await uploadVerificationAction('en', data)).toEqual({ ok: true });
+    expect(api.verified).toHaveLength(1);
+  });
+});
+
 describe('uploading with a crop', () => {
   const send = (crop?: string) => {
     const data = new FormData();
     data.set('file', new File(['x'], 'a.webp', { type: 'image/webp' }));
-    data.set('consent', 'on');
     if (crop !== undefined) data.set('crop', crop);
     api.crops.length = 0;
     api.answer = async () => ({});
@@ -93,7 +129,6 @@ describe('uploading with a crop', () => {
   it('sends the album flag together with the crop for the private album', async () => {
     const data = new FormData();
     data.set('file', new File(['x'], 'a.webp', { type: 'image/webp' }));
-    data.set('consent', 'on');
     data.set('crop', '{"x":0,"y":0,"w":1,"h":1}');
     api.crops.length = 0;
     api.albums.length = 0;
@@ -107,7 +142,6 @@ describe('uploading with a crop', () => {
     const data = () => {
       const form = new FormData();
       form.set('file', new File(['x'], 'a.webp', { type: 'image/webp' }));
-      form.set('consent', 'on');
       return form;
     };
     api.answer = async () => {
@@ -138,7 +172,6 @@ describe('uploading when the API answers 403', () => {
   const upload = () => {
     const data = new FormData();
     data.set('file', new File(['x'], 'a.webp', { type: 'image/webp' }));
-    data.set('consent', 'on');
     return uploadPhotoAction('en', data);
   };
 
@@ -161,7 +194,6 @@ describe('uploading when the API answers 409', () => {
   const upload = () => {
     const data = new FormData();
     data.set('file', new File(['x'], 'a.webp', { type: 'image/webp' }));
-    data.set('consent', 'on');
     return uploadPhotoAction('en', data);
   };
 
