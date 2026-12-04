@@ -2408,3 +2408,14 @@ model AdultSuspensionReview {
   @@index([status])
   @@map("adult_suspension_reviews")
 }
+
+/// Tiles the API fetched from Esri (satellite view, architecture 6.3), per UTC day (`2026-12-04`)
+/// and per UTC month (`2026-12`), so the daily and monthly caps survive a deploy. One row per
+/// period; a row is a few bytes and nothing deletes it.
+model EsriTileUsage {
+  period    String   @id @db.VarChar(10)
+  tiles     Int      @default(0)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@map("esri_tile_usage")
+}

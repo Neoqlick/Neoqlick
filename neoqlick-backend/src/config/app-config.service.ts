@@ -55,6 +55,22 @@ export class AppConfigService {
     return { url, publicUrl: publicUrl.replace(/\/+$/, ''), apiKey, apiSecret };
   }
 
+  /** The Esri key and the two tile caps (6.3), or null when no key is set. */
+  get esri(): { apiKey: string; dailyCap: number; monthlyCap: number } | null {
+    const apiKey = this.get('ESRI_API_KEY');
+    if (!apiKey) return null;
+    return {
+      apiKey,
+      dailyCap: this.get('ESRI_DAILY_TILE_CAP'),
+      monthlyCap: this.get('ESRI_MONTHLY_TILE_CAP'),
+    };
+  }
+
+  /** The secret of the map and place tokens (`PLACE_TOKEN_SECRET`); undefined when unset. */
+  get placeTokenSecret(): string | undefined {
+    return this.get('PLACE_TOKEN_SECRET');
+  }
+
   get port(): number {
     return this.get('PORT');
   }
