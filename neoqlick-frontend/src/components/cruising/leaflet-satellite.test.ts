@@ -356,7 +356,8 @@ describe('a plain 429 (a quota)', () => {
     await vi.advanceTimersByTimeAsync(2900);
     expect(writes).toEqual([]);
     await vi.advanceTimersByTimeAsync(200);
-    expect(writes).toEqual(['/es/cruising/api/satellite/3/1/2?t=x']);
+    // With the token the layer has by then.
+    expect(writes).toEqual(['/es/cruising/api/satellite/3/1/2?t=first.token-0123456789']);
     // It fails again: not tried a second time.
     now += 60_000;
     fail();
@@ -365,6 +366,161 @@ describe('a plain 429 (a quota)', () => {
     expect(writes).toHaveLength(1);
     expect(buttons().satellite.getAttribute('aria-pressed')).toBe('true');
     vi.restoreAllMocks();
+  });
+});
+
+/** A tile as Leaflet hands it over: an address that records what it is set to. */
+function fakeTile(src: string) {
+  const writes: string[] = [];
+  return {
+    writes,
+    tile: {
+      get src() {
+        return src;
+      },
+      set src(value: string) {
+        writes.push(value);
+      },
+    } as unknown as HTMLImageElement,
+  };
+}
+
+describe('choosing Satellite again after a fallback', () => {
+  it('always asks for a fresh token, even though the old one had its rescue', async () => {
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    open();
+    buttons().satellite.click();
+    await vi.waitFor(() => expect(hasLayer('/satellite/')).toBe(true));
+    let issued = 0;
+    fetchMock.mockImplementation(async (input) =>
+      String(input).includes('map-token')
+        ? Response.json({
+            token: `fresh.token-${String((issued += 1)).padStart(10, '0')}`,
+            expiresAt: 'x',
+            satellite: true,
+          })
+        : new Response(null, { status: 404 }),
+    );
+    // The token's one rescue, then a second refusal: back to Map.
+    await failATile();
+    await vi.waitFor(() => expect(issued).toBe(1));
+    now += 60_000;
+    await failATile();
+    await vi.waitFor(() => expect(buttons().map.getAttribute('aria-pressed')).toBe('true'));
+    expect(notice().textContent).toBe("Satellite isn't available right now. Showing the map.");
+    // The visitor asks again: a new token is asked for at once, and Satellite is shown with it.
+    buttons().satellite.click();
+    await vi.waitFor(() => expect(buttons().satellite.getAttribute('aria-pressed')).toBe('true'));
+    expect(issued).toBe(2);
+    expect(satelliteLayer().getTileUrl({ x: 1, y: 2, z: 3 } as L.Coords)).toContain(
+      't=fresh.token-0000000002',
+    );
+    expect(notice().textContent).toBe('');
+    // ... and that token has its own rescue left.
+    now += 60_000;
+    await failATile();
+    await vi.waitFor(() => expect(issued).toBe(3));
+    expect(buttons().satellite.getAttribute('aria-pressed')).toBe('true');
+    vi.restoreAllMocks();
+  });
+
+  it('stays on Map, saying so, when no fresh token can be had', async () => {
+    open();
+    buttons().satellite.click();
+    await vi.waitFor(() => expect(hasLayer('/satellite/')).toBe(true));
+    fetchMock.mockImplementation(async (input) =>
+      String(input).includes('map-token')
+        ? new Response(null, { status: 502 })
+        : new Response(null, { status: 404 }),
+    );
+    await failATile();
+    await vi.waitFor(() => expect(buttons().map.getAttribute('aria-pressed')).toBe('true'));
+    buttons().satellite.click();
+    await vi.waitFor(() => expect(notice().textContent).toContain('right now'));
+    expect(buttons().map.getAttribute('aria-pressed')).toBe('true');
+    expect(hasLayer('/satellite/')).toBe(false);
+  });
+});
+
+describe('after a refresh', () => {
+  it('reloads only the tiles that failed, each with the new token, and none that loaded', async () => {
+    open();
+    buttons().satellite.click();
+    await vi.waitFor(() => expect(hasLayer('/satellite/')).toBe(true));
+    const redraw = vi.spyOn(satelliteLayer(), 'redraw');
+    fetchMock.mockImplementation(async (input) =>
+      String(input).includes('map-token')
+        ? Response.json({ token: 'new.token-0123456789', expiresAt: 'x', satellite: true })
+        : new Response(null, { status: 404 }),
+    );
+    const a = fakeTile('/es/cruising/api/satellite/3/1/2?t=first.token-0123456789');
+    const b = fakeTile('/es/cruising/api/satellite/3/2/2?t=first.token-0123456789');
+    const loaded = fakeTile('/es/cruising/api/satellite/3/3/2?t=first.token-0123456789');
+    const layer = satelliteLayer();
+    layer.fire('tileerror', { tile: loaded.tile });
+    layer.fire('tileload', { tile: loaded.tile });
+    layer.fire('tileerror', { tile: b.tile });
+    layer.fire('tileerror', { tile: a.tile });
+    await vi.waitFor(() => expect(a.writes).toHaveLength(1));
+    expect(a.writes).toEqual(['/es/cruising/api/satellite/3/1/2?t=new.token-0123456789']);
+    expect(b.writes).toEqual(['/es/cruising/api/satellite/3/2/2?t=new.token-0123456789']);
+    expect(loaded.writes).toEqual([]);
+    expect(redraw).not.toHaveBeenCalled();
+  });
+});
+
+describe('the retries after a plain 429', () => {
+  async function onSatellite() {
+    open();
+    buttons().satellite.click();
+    await vi.waitFor(() => expect(hasLayer('/satellite/')).toBe(true));
+    fetchMock.mockResolvedValue(
+      new Response(null, { status: 429, headers: { 'Retry-After': '3' } }),
+    );
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  }
+  const src = (n: number) => `/es/cruising/api/satellite/3/${n}/2?t=first.token-0123456789`;
+
+  it('gives every tile that failed its own single retry, not only the one that was checked', async () => {
+    await onSatellite();
+    const tiles = [1, 2, 3].map((n) => fakeTile(src(n)));
+    const layer = satelliteLayer();
+    // The first is checked; the others fail while its answer is on the way and right after it.
+    layer.fire('tileerror', { tile: tiles[0]?.tile });
+    layer.fire('tileerror', { tile: tiles[1]?.tile });
+    await vi.advanceTimersByTimeAsync(0);
+    layer.fire('tileerror', { tile: tiles[2]?.tile });
+    await vi.advanceTimersByTimeAsync(3100);
+    for (const { writes } of tiles) expect(writes).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    for (const { writes } of tiles) expect(writes).toHaveLength(1);
+  });
+
+  it('cancels them when the layer is switched to Map', async () => {
+    await onSatellite();
+    const tiles = [1, 2].map((n) => fakeTile(src(n)));
+    for (const { tile } of tiles) satelliteLayer().fire('tileerror', { tile });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    buttons().map.click();
+    // No timer is left behind: the retries are cleared, not just made harmless.
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(10_000);
+    for (const { writes } of tiles) expect(writes).toEqual([]);
+  });
+
+  it('cancels them when the map is removed', async () => {
+    await onSatellite();
+    const tiles = [1, 2].map((n) => fakeTile(src(n)));
+    for (const { tile } of tiles) satelliteLayer().fire('tileerror', { tile });
+    await vi.advanceTimersByTimeAsync(0);
+    const timers = vi.getTimerCount();
+    map?.remove();
+    map = null;
+    expect(vi.getTimerCount()).toBeLessThan(timers);
+    await vi.advanceTimersByTimeAsync(10_000);
+    for (const { writes } of tiles) expect(writes).toEqual([]);
   });
 });
 

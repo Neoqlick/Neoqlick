@@ -64,6 +64,13 @@ const PROBE_EVERY_MS = 10_000;
 /** A failed refresh is tried again after this long. */
 const RETRY_MS = 60_000;
 
+/** The same tile's address with another token. */
+function withToken(src: string, token: string): string {
+  const url = new URL(src, window.location.href);
+  url.searchParams.set('t', token);
+  return `${url.pathname}${url.search}`;
+}
+
 function satelliteUrl(config: SatelliteConfig, token: string): string {
   return `${config.tileBase}/{z}/{x}/{y}?t=${encodeURIComponent(token)}`;
 }
@@ -107,6 +114,14 @@ function installLayerControl(map: L.Map, base: L.TileLayer, setup: SatelliteSetu
   let rescued = false;
   /** Tiles already tried once more after a plain 429. */
   const retried = new WeakSet<object>();
+  /** The pending retries; cleared when the layer is left or the map is removed. */
+  const retryTimers = new Set<ReturnType<typeof setTimeout>>();
+  /** The tiles on screen that failed and have not loaded since: what a new token reloads. */
+  const failed = new Set<HTMLImageElement>();
+  /** Until when a plain 429 told the map to wait (a quota: every failing tile waits for it). */
+  let quotaUntil = 0;
+  /** Whether the map went back to Map by itself: the next choice of Satellite needs a new token. */
+  let fellBackToMap = false;
 
   const area = tokenBounds(config.bbox);
   const satellite = L.tileLayer(satelliteUrl(config, token), {
@@ -155,6 +170,22 @@ function installLayerControl(map: L.Map, base: L.TileLayer, setup: SatelliteSetu
   };
   control.addTo(map);
 
+  const clearRetries = () => {
+    for (const timer of retryTimers) clearTimeout(timer);
+    retryTimers.clear();
+  };
+
+  /** One more try of a tile, once, after `ms`, with the token the layer has by then. */
+  const scheduleRetry = (tile: HTMLImageElement, ms: number) => {
+    if (retried.has(tile)) return;
+    retried.add(tile);
+    const timer = setTimeout(() => {
+      retryTimers.delete(timer);
+      if (!destroyed && current === 'satellite') tile.src = withToken(tile.src, token);
+    }, ms);
+    retryTimers.add(timer);
+  };
+
   const show = (layer: MapLayerName) => {
     if (layer === current) return;
     if (layer === 'satellite') {
@@ -163,6 +194,7 @@ function installLayerControl(map: L.Map, base: L.TileLayer, setup: SatelliteSetu
     } else {
       base.addTo(map);
       map.removeLayer(satellite);
+      clearRetries();
     }
     current = layer;
     render();
@@ -173,6 +205,7 @@ function installLayerControl(map: L.Map, base: L.TileLayer, setup: SatelliteSetu
     sequence += 1;
     clearTimeout(refreshTimer);
     show('map');
+    fellBackToMap = true;
     notice.textContent = text;
   };
   const pause = () => fallBack(labels.paused);
@@ -212,14 +245,21 @@ function installLayerControl(map: L.Map, base: L.TileLayer, setup: SatelliteSetu
       if (remember) writeStoredLayer('map');
       return;
     }
-    if (Date.now() - issuedAt >= MAP_TOKEN_REFRESH_MS) {
+    // After a fallback the visitor asks again: always with a fresh token (the old one may be the
+    // very thing that was refused), and if none can be had it stays on Map, saying so.
+    if (fellBackToMap || Date.now() - issuedAt >= MAP_TOKEN_REFRESH_MS) {
       const result = await refresh();
       if (destroyed || mine !== sequence) return;
       if (result === 'paused') {
         pause();
         return;
       }
+      if (result === 'failed' && fellBackToMap) {
+        unavailable();
+        return;
+      }
     }
+    fellBackToMap = false;
     show('satellite');
     if (remember) writeStoredLayer('satellite');
     scheduleRefresh(Math.max(RETRY_MS, MAP_TOKEN_REFRESH_MS - (Date.now() - issuedAt)));
@@ -229,22 +269,27 @@ function installLayerControl(map: L.Map, base: L.TileLayer, setup: SatelliteSetu
   // 429 + `X-Satellite: paused` is the pause; a 404 is a token that ran out (ask for another).
   satellite.on('tileerror', (event: L.TileErrorEvent) => {
     const now = Date.now();
-    if (destroyed || current !== 'satellite' || now - lastProbe < PROBE_EVERY_MS) return;
-    lastProbe = now;
     const tile = event.tile as HTMLImageElement;
+    if (destroyed || current !== 'satellite') return;
+    failed.add(tile);
+    // The API already said to wait: this tile waits too, then tries once more.
+    if (quotaUntil > now) {
+      scheduleRetry(tile, quotaUntil - now);
+      return;
+    }
+    if (now - lastProbe < PROBE_EVERY_MS) return;
+    lastProbe = now;
     const src = tile.src;
     fetch(src, { cache: 'no-store' })
       .then(async (response) => {
         if (destroyed || current !== 'satellite') return;
         if (isPausedResponse(response.status, response.headers.get('X-Satellite'))) pause();
         else if (response.status === 429) {
-          // A quota, not the pause: that tile is asked for once more after the time the API gives.
-          if (retried.has(tile)) return;
-          retried.add(tile);
-          const wait = retryDelaySeconds(response.headers.get('Retry-After'));
-          setTimeout(() => {
-            if (!destroyed && current === 'satellite') tile.src = src;
-          }, wait * 1000);
+          // A quota, not the pause: every tile that failed is asked for once more after the time
+          // the API gives, and so is each one that fails while that time runs.
+          const wait = retryDelaySeconds(response.headers.get('Retry-After')) * 1000;
+          quotaUntil = Date.now() + wait;
+          for (const failedTile of failed) scheduleRetry(failedTile, wait);
         } else if (response.status === 404) {
           // A token that ran out gets ONE new token; a second refusal of the same token (the tile
           // count, say) or a refresh that fails is Satellite gone for now: Map, and said so.
@@ -258,18 +303,25 @@ function installLayerControl(map: L.Map, base: L.TileLayer, setup: SatelliteSetu
           if (result === 'paused') pause();
           else if (result === 'failed') unavailable();
           else {
-            // The refresh reset the flag; this token has had its one rescue.
+            // The refresh reset the flag; this token has had its one rescue. Only the tiles that
+            // failed are asked for again (each one is a request to Esri), with the new token.
             rescued = true;
-            satellite.redraw();
+            for (const failedTile of failed) failedTile.src = withToken(failedTile.src, token);
+            failed.clear();
           }
         }
       })
       .catch(() => undefined);
   });
 
+  satellite.on('tileload tileunload', (event) => {
+    failed.delete((event as L.TileEvent).tile as HTMLImageElement);
+  });
+
   map.on('unload', () => {
     destroyed = true;
     clearTimeout(refreshTimer);
+    clearRetries();
   });
 
   render();
