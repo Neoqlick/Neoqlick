@@ -86,6 +86,64 @@ serving() {
     curl -fsS -o /dev/null --max-time 10 "http://127.0.0.1:$API_PORT/v1/health"
 }
 
+# Prints the services whose container lacks its own service name in the DNS names of one of its
+# networks. When Compose recreates a network (its subnet or options changed) it reconnects the
+# containers it does not recreate WITHOUT their service alias (Compose 5.6 and 5.7 with Engine 29,
+# reproduced; explicit `aliases:` in the Compose file don't survive it either), so `livekit-redis`
+# or `api` stops resolving and LiveKit crash-loops. Fresh networks (CI, a new server) never show it.
+# A container on no network, or an engine that reports no DNS names, is not judged.
+services_missing_alias() {
+  ids="$($COMPOSE ps -q)" || return 1
+  out=""
+  for id in $ids; do
+    info="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.oneoff"}} {{index .Config.Labels "com.docker.compose.service"}}' "$id")" || return 1
+    # A one-off container (`run --rm api ...`) has no alias by design: never recreate it.
+    case "$info" in
+      "True "*) continue ;;
+    esac
+    svc="${info#* }"
+    [ -n "$svc" ] || continue
+    nets="$(docker inspect -f '{{range $net, $conf := .NetworkSettings.Networks}}{{if $conf.DNSNames}}{{$net}}:{{range $conf.DNSNames}},{{.}}{{end}},{{"\n"}}{{end}}{{end}}' "$id")" || return 1
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      case "$line" in
+        *",$svc,"*) ;;
+        *) out="$out$svc
+" ;;
+      esac
+    done <<EOF
+$nets
+EOF
+  done
+  printf '%s' "$out" | sort -u
+}
+
+# After a start: every service must resolve under its own name on every network; if not, recreate
+# exactly those services (a recreated container is attached with its aliases) and check again. A
+# failing `ps` or `inspect` stops the release, it doesn't pass as "nothing missing".
+ensure_aliases() {
+  missing="$(services_missing_alias)" || {
+    log "RELEASE FAILED: couldn't read the containers' DNS names from Docker"
+    exit 1
+  }
+  [ -n "$missing" ] || return 0
+  missing="$(printf '%s' "$missing" | tr '\n' ' ')"
+  log "Services without their DNS alias on a network (Compose reconnected them): ${missing% }: recreating them"
+  # shellcheck disable=SC2086
+  $COMPOSE up -d --force-recreate --no-deps $missing || true
+  sleep 5
+  found="$(services_missing_alias)" || {
+    log "RELEASE FAILED: couldn't read the containers' DNS names from Docker"
+    exit 1
+  }
+  if [ -n "$found" ]; then
+    log "RELEASE FAILED: still no DNS alias for: $(printf '%s' "$found" | tr '\n' ' ')(deploy/README.md, \"Service names stop resolving after a network change\")"
+    $COMPOSE ps -a
+    # shellcheck disable=SC2086
+    $COMPOSE logs --tail 40 $found
+    exit 1
+  fi
+}
 # Waits up to three minutes for every service to be healthy and both endpoints to answer.
 verify() {
   attempts=0
@@ -154,11 +212,13 @@ $COMPOSE build
 
 log "Starting the new containers (the API migrates the database when it starts)"
 $COMPOSE up -d || true
+ensure_aliases
 
 log "Waiting for every service to be healthy and the site and API to answer"
 if ! verify; then
   log "Not serving yet: starting the stack again"
   $COMPOSE up -d || true
+  ensure_aliases
   if ! verify; then
     log "RELEASE FAILED: the site is not serving"
     $COMPOSE ps -a
