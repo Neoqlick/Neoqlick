@@ -9,7 +9,8 @@ import { configureApp } from '../src/app.setup.js';
 import { signToken } from '../src/common/signed-token.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { MAP_TOKEN_DOMAIN } from '../src/modules/cruising/map-token.service.js';
-import { usagePeriods } from '../src/modules/cruising/map-tiles.rules.js';
+import { UpstreamPacer, usagePeriods } from '../src/modules/cruising/map-tiles.rules.js';
+import { EsriTileService } from '../src/modules/cruising/esri-tile.service.js';
 import { EsriUsageRepository } from '../src/modules/cruising/esri-usage.repository.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -23,6 +24,11 @@ const CITY = '2.1,41.3,2.2,41.4';
 const CITY_TILE = '10/518/382';
 
 type Caps = { dailyCap: number; monthlyCap: number };
+
+/** Lifts the 20 a second spacing, so 600 tiles take no half minute (it has its own unit test). */
+function fastUpstream(created: NestExpressApplication): void {
+  Object.assign(created.get(EsriTileService), { pacer: new UpstreamPacer(100_000, 2_000) });
+}
 
 describe('Satellite tiles (e2e)', () => {
   let app: NestExpressApplication | undefined;
@@ -137,7 +143,7 @@ describe('Satellite tiles (e2e)', () => {
   });
 
   describe('with the key', () => {
-    it('hands out a token, proxies a tile with the key kept server side, and caches it', async () => {
+    it('hands out a token, proxies a tile with the key kept server side, and keeps no cache', async () => {
       await boot({});
       await resetCounters();
       const res = await token('203.0.113.5');
@@ -159,17 +165,18 @@ describe('Satellite tiles (e2e)', () => {
       expect(url.pathname).toBe('/arcgis/rest/services/World_Imagery/MapServer/tile/5/9/7');
       expect(url.searchParams.get('token')).toBe(KEY);
 
+      // Nothing is shared: the same tile again is its own request to Esri.
       const again = await tile('5/7/9', res.body.token as string, '203.0.113.5');
       expect(again.status).toBe(200);
-      expect(upstreamCalls).toHaveLength(1);
+      expect(upstreamCalls).toHaveLength(2);
 
-      // What the caps count, in the database: one tile fetched.
+      // What the caps count, in the database: two tiles fetched.
       const { day, month } = usagePeriods(new Date());
       const rows = await prisma.esriTileUsage.findMany({ orderBy: { period: 'asc' } });
       expect(rows.map((r) => [r.period, r.tiles])).toEqual(
         [
-          [day, 1],
-          [month, 1],
+          [day, 2],
+          [month, 2],
         ].toSorted((a, b) => String(a[0]).localeCompare(String(b[0]))),
       );
     });
@@ -214,7 +221,8 @@ describe('Satellite tiles (e2e)', () => {
     });
 
     it('serves one token 600 tiles and refuses the 601st with 404', async () => {
-      await boot({});
+      const created = await boot({});
+      fastUpstream(created);
       const t = await issue('203.0.113.5');
       for (let i = 0; i < 600; i++) {
         // Spread over the network's addresses so the per-address minute quota is not what ends it.
@@ -223,11 +231,12 @@ describe('Satellite tiles (e2e)', () => {
       }
       const last = await tile('12/1/1', t, '203.0.113.250');
       expect(last.status).toBe(404);
-      expect(upstreamCalls).toHaveLength(1);
+      expect(upstreamCalls).toHaveLength(600);
     }, 60_000);
 
     it('answers 429 with X-Satellite: paused past 600 tiles a minute from one address', async () => {
-      await boot({});
+      const created = await boot({});
+      fastUpstream(created);
       const t = await issue('203.0.113.5');
       for (let i = 0; i < 600; i++) {
         const res = await tile('12/2/2', t, '203.0.113.5');
@@ -289,7 +298,7 @@ describe('Satellite tiles (e2e)', () => {
       const over = await tile('7/3/3', t, '203.0.113.5');
       expect(over.status).toBe(429);
       expect(over.headers['x-satellite']).toBe('paused');
-      // A tile already in memory is paused too, and a new page draws no toggle.
+      // A tile asked before is paused too, and a new page draws no toggle.
       const cached = await tile('7/1/1', t, '203.0.113.5');
       expect(cached.status).toBe(429);
       expect(cached.headers['x-satellite']).toBe('paused');
