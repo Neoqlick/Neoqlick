@@ -154,7 +154,7 @@ describe('no text still says that the name is hidden until it is shown', () => {
       const document = neoqlickLegalDocument('privacy', { name: 'Owner' }, locale);
       expect(document.markdown).toContain(words[locale]);
       expect(document.updated).toMatch(
-        /^1(er|\.)? .*(December|diciembre|décembre|Dezember|dicembre|dezembro).*2026$/,
+        /^[14](er|\.)? .*(December|diciembre|décembre|Dezember|dicembre|dezembro).*2026$/,
       );
     },
   );

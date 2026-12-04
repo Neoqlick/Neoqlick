@@ -150,7 +150,14 @@ test('two people meet in the video chat, talk and move on', async ({
     await ben.getByRole('button', { name: 'Activar cámara y empezar' }).click();
     await inCall(ana);
     await inCall(ben);
-    await expect(ben.getByText(`ana_${tag}`)).toBeVisible();
+    // Her name is on the tag over the video, and the chat opens with one system line. On CI the
+    // connection is a private or loopback address, so there is no country: the line has no ", de".
+    await expect(
+      ben.locator('span[class*="_tag"]').filter({ hasText: `ana_${tag}` }),
+    ).toBeVisible();
+    await expect(
+      ben.getByRole('region', { name: 'Chat' }).getByText(/^Te has conectado con /),
+    ).toHaveText(`Te has conectado con ana_${tag}`);
     // Ben sees the interests Ana picked.
     await expect(ben.getByRole('list', { name: 'Sus intereses' })).toContainText('Música');
     await expect(ben.getByRole('list', { name: 'Sus intereses' })).toContainText('Viajar');

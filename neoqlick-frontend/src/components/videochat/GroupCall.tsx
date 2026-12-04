@@ -23,6 +23,8 @@ export type GroupProfile = {
   nickname: string | null;
   gender: 'WOMAN' | 'MAN' | 'NONBINARY' | null;
   country: string | null;
+  /** Where their connection is (from the IP, by the API); the only country shown. */
+  connectedCountry?: string | null;
   language: string | null;
   interests?: string[];
 };
@@ -473,7 +475,9 @@ export function GroupCall({
               ) : null}
               <span className={room.tag}>
                 {member.profile.nickname ?? tr('stranger')}
-                {member.profile.country ? ` ${countryFlag(member.profile.country)}` : ''}
+                {member.profile.connectedCountry
+                  ? ` ${countryFlag(member.profile.connectedCountry)}`
+                  : ''}
               </span>
               <div className={styles.tileActions}>
                 <button
