@@ -606,7 +606,7 @@
         },
         {
           "q": "¿Quién ve mi nombre o mi correo?",
-          "a": "Tu nombre real y tu correo, nadie. La otra persona ve tu vídeo, tu nombre de usuario (el mismo que tienes en Cruising y Swipe) salvo que lo ocultes en Privacidad, dentro de Mi perfil, y tu género, país, idioma e intereses si los indicas."
+          "a": "Tu nombre real y tu correo, nadie. La otra persona ve tu vídeo, tu nombre de usuario (el mismo que tienes en Cruising y Swipe) salvo que lo ocultes en Privacidad, dentro de Mi perfil, tu género, idioma e intereses si los indicas, y el país desde el que te conectas."
         },
         {
           "q": "¿Se graban las videollamadas?",

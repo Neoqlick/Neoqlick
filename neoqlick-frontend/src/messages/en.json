@@ -606,7 +606,7 @@
         },
         {
           "q": "Who sees my name or email?",
-          "a": "Your real name and email, nobody. The other person sees your video, your username (the same one you have in Cruising and Swipe) unless you hide it in Privacy, inside My profile, and your gender, country, language and interests if you give them."
+          "a": "Your real name and email, nobody. The other person sees your video, your username (the same one you have in Cruising and Swipe) unless you hide it in Privacy, inside My profile, your gender, language and interests if you give them, and the country you connect from."
         },
         {
           "q": "Are the video calls recorded?",
