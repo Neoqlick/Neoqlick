@@ -695,6 +695,8 @@
       "chatPlaceholder": "Type a message…",
       "chatSend": "Send",
       "chatEmpty": "Say hi: messages only show during this call.",
+      "connectedWith": "You're now connected with {nickname}, from {flag} {country}",
+      "connectedWithoutCountry": "You're now connected with {nickname}",
       "chatMe": "You",
       "chatThem": "Stranger",
       "reportTitle": "Report this person",

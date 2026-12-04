@@ -138,6 +138,11 @@ type PartnerProfile = {
   nickname: string | null;
   gender: 'WOMAN' | 'MAN' | 'NONBINARY' | null;
   country: string | null;
+  /**
+   * Where their connection is (the API derives it from the IP; never stored, nobody can hide it).
+   * The only country shown in the call. Absent with an API that does not send it yet.
+   */
+  connectedCountry?: string | null;
   language: string | null;
   interests?: string[];
   /** Their verification photo was approved by the team. */
@@ -276,9 +281,14 @@ function chime(): void {
 
 type ChatLine = {
   id: number;
-  from: 'me' | 'them';
+  from: 'me' | 'them' | 'system';
   text: string;
   reaction?: boolean;
+  /**
+   * A system line ("You're now connected with X, from Y"): never sent, never from a person, and
+   * shown only in this browser. Kept as data so the text follows the page's language.
+   */
+  connected?: { nickname: string | null; country: string | null };
   /** The text in the page's language (chat translation). */
   translated?: string;
 };
@@ -1113,7 +1123,20 @@ export function VideochatRoom({
           setLiked(false);
           setOthersWaiting(0);
           setCanWiden(false);
-          setChat([]);
+          // One system line opens each conversation, as the partner's profile arrives with the
+          // match. `resumed` never comes here, so a dropped socket adds no second line.
+          lineId.current += 1;
+          setChat([
+            {
+              id: lineId.current,
+              from: 'system',
+              text: '',
+              connected: {
+                nickname: message.partner?.nickname ?? null,
+                country: message.partner?.connectedCountry ?? null,
+              },
+            },
+          ]);
           setNotice(null);
           setHadPartner(true);
           setPhase('connecting');
@@ -2643,8 +2666,8 @@ export function VideochatRoom({
               {partner?.nickname ?? t('stranger')}
               {partner?.verified ? <VerifiedBadge label={tv('verified')} /> : null}
               {partner?.gender ? ` · ${tg(partner.gender)}` : ''}
-              {partner?.country
-                ? ` · ${countryFlag(partner.country)} ${countryName(partner.country, locale)}`
+              {partner?.connectedCountry
+                ? ` · ${countryFlag(partner.connectedCountry)} ${countryName(partner.connectedCountry, locale)}`
                 : ''}
               {partner?.language ? ` · ${languageName(partner.language, locale)}` : ''}
             </span>
@@ -2849,24 +2872,40 @@ export function VideochatRoom({
 
           <section className={styles.chat} aria-label={t('chatLabel')}>
             <div className={styles.chatLog} aria-live="polite">
-              {chat.length === 0 ? <p className={styles.chatEmpty}>{t('chatEmpty')}</p> : null}
-              {chat.map((line) => (
-                <p
-                  key={line.id}
-                  className={`${line.from === 'me' ? styles.lineMe : styles.lineThem}${
-                    line.reaction ? ` ${styles.lineReaction}` : ''
-                  }`}
-                >
-                  <span className={styles.lineWho}>
-                    {line.from === 'me' ? t('chatMe') : t('chatThem')}
-                  </span>
-                  {line.reaction ? (
-                    line.text
-                  ) : (
-                    <TranslatedText text={line.text} translated={line.translated} />
-                  )}
-                </p>
-              ))}
+              {chat.every((line) => line.from === 'system') ? (
+                <p className={styles.chatEmpty}>{t('chatEmpty')}</p>
+              ) : null}
+              {chat.map((line) =>
+                line.from === 'system' && line.connected ? (
+                  <p key={line.id} className={styles.lineSystem}>
+                    {line.connected.country
+                      ? t('connectedWith', {
+                          nickname: line.connected.nickname ?? t('stranger'),
+                          flag: countryFlag(line.connected.country),
+                          country: countryName(line.connected.country, locale),
+                        })
+                      : t('connectedWithoutCountry', {
+                          nickname: line.connected.nickname ?? t('stranger'),
+                        })}
+                  </p>
+                ) : (
+                  <p
+                    key={line.id}
+                    className={`${line.from === 'me' ? styles.lineMe : styles.lineThem}${
+                      line.reaction ? ` ${styles.lineReaction}` : ''
+                    }`}
+                  >
+                    <span className={styles.lineWho}>
+                      {line.from === 'me' ? t('chatMe') : t('chatThem')}
+                    </span>
+                    {line.reaction ? (
+                      line.text
+                    ) : (
+                      <TranslatedText text={line.text} translated={line.translated} />
+                    )}
+                  </p>
+                ),
+              )}
               {partnerTyping && phase === 'connected' ? (
                 <p className={styles.typing}>{t('typing')}</p>
               ) : null}
