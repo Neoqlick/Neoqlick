@@ -230,6 +230,10 @@ async function upload(
   } catch (error) {
     const status = isApiError(error) ? error.status : 0;
     if (status === 400) {
+      // The crop is under what the API takes (the browser's cap should prevent it): its own text.
+      if (isApiError(error) && error.code === 'CROP_TOO_SMALL') {
+        return { ok: false, message: t('cropTooSmall') };
+      }
       const blocked = isApiError(error) && /removed/i.test(error.detail ?? '');
       return { ok: false, message: blocked ? t('blocked') : t('notImage') };
     }

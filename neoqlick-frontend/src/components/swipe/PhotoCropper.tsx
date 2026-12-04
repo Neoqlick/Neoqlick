@@ -127,10 +127,11 @@ export function PhotoCropper({ src, shown, maxZoom, view, onChange }: PhotoCropp
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const step = KEY_STEP * 100;
     const moves: Record<string, [number, number]> = {
-      ArrowLeft: [step, 0],
-      ArrowRight: [-step, 0],
-      ArrowUp: [0, step],
-      ArrowDown: [0, -step],
+      // The photo moves the way the key points, as when it is dragged.
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
     };
     const move = moves[event.key];
     if (move) {
@@ -148,6 +149,7 @@ export function PhotoCropper({ src, shown, maxZoom, view, onChange }: PhotoCropp
 
   return (
     <div className={styles.cropper}>
+      <h3 className={styles.title}>{t('cropTitle')}</h3>
       <p id={helpId} className={styles.help}>
         {t('cropHelp')}
       </p>
@@ -189,6 +191,7 @@ export function PhotoCropper({ src, shown, maxZoom, view, onChange }: PhotoCropp
           type="button"
           className={styles.step}
           onClick={() => zoomBy(-ZOOM_STEP)}
+          disabled={view.zoom <= 1}
           aria-label={t('cropZoomOut')}
         >
           −
@@ -203,6 +206,7 @@ export function PhotoCropper({ src, shown, maxZoom, view, onChange }: PhotoCropp
             max={maxZoom}
             step={0.01}
             value={view.zoom}
+            aria-valuetext={`${Math.round(view.zoom * 100)}%`}
             disabled={maxZoom <= 1}
             onChange={(event) =>
               apply(zoomView(current.current, Number(event.target.value), 0.5, 0.5, shown, maxZoom))
@@ -213,6 +217,7 @@ export function PhotoCropper({ src, shown, maxZoom, view, onChange }: PhotoCropp
           type="button"
           className={styles.step}
           onClick={() => zoomBy(ZOOM_STEP)}
+          disabled={view.zoom >= maxZoom}
           aria-label={t('cropZoomIn')}
         >
           +

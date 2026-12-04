@@ -49,6 +49,8 @@ export function PhotoUpload({
   const [pending, startTransition] = useTransition();
   // The photo's size as shown (after EXIF rotation) and as sent, once read; and the cropper's view.
   const [sizes, setSizes] = useState<{ shown: Size; sent: Size } | null>(null);
+  // The shrunk photo that is sent (when it is cropped, shrunk first: the cap needs its real size).
+  const [shrunk, setShrunk] = useState<File | null>(null);
   const [view, setView] = useState<CropView>(initialView);
   // The latest pick: a slow read of an earlier photo must not land on a later one.
   const latest = useRef(0);
@@ -59,18 +61,28 @@ export function PhotoUpload({
     setFile(chosen ?? null);
     setPreview(chosen ? URL.createObjectURL(chosen) : null);
     setSizes(null);
+    setShrunk(null);
     setView(initialView());
     latest.current += 1;
     if (!crop || !chosen) return;
     const mine = latest.current;
-    readPhotoSize(chosen).then(
-      (read) => {
-        if (mine === latest.current) setSizes(read);
-      },
-      () => {
-        if (mine === latest.current) setMessage({ ok: false, text: t('notImage') });
-      },
-    );
+    // Shrink first, then measure what will really be sent: the browser may go under 1600 px.
+    compressPhoto(chosen)
+      .then(async (small) => ({
+        small,
+        shown: await readPhotoSize(chosen),
+        sent: await readPhotoSize(small),
+      }))
+      .then(
+        (read) => {
+          if (mine !== latest.current) return;
+          setShrunk(read.small);
+          setSizes({ shown: read.shown, sent: read.sent });
+        },
+        () => {
+          if (mine === latest.current) setMessage({ ok: false, text: t('notImage') });
+        },
+      );
   }
 
   const tooSmall = sizes ? isTooSmall(sizes.shown, sizes.sent) : false;
@@ -81,7 +93,7 @@ export function PhotoUpload({
     startTransition(async () => {
       let small: File;
       try {
-        small = await compressPhoto(file);
+        small = crop && shrunk ? shrunk : await compressPhoto(file);
       } catch {
         setMessage({ ok: false, text: t('notImage') });
         return;

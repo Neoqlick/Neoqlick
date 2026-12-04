@@ -12,14 +12,11 @@ export function fitWithin(width: number, height: number, maxSide: number) {
   };
 }
 
-/** The size of a photo as it is shown and sent: turned the right way up, shrunk to UPLOAD_SIDE. */
-export async function readPhotoSize(
-  file: File,
-): Promise<{ shown: { width: number; height: number }; sent: { width: number; height: number } }> {
+/** The size of a photo as the browser shows it: turned the right way up (EXIF). */
+export async function readPhotoSize(file: File): Promise<{ width: number; height: number }> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   try {
-    const shown = { width: bitmap.width, height: bitmap.height };
-    return { shown, sent: fitWithin(shown.width, shown.height, UPLOAD_SIDE) };
+    return { width: bitmap.width, height: bitmap.height };
   } finally {
     bitmap.close();
   }

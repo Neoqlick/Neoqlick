@@ -139,11 +139,23 @@ describe('zoomView', () => {
 describe('the API’s minimum crop', () => {
   const sent = { width: 1600, height: 1200 };
   it('caps the zoom so the crop stays at 300x400 of the photo sent', () => {
-    // At zoom 1 the crop is 900x1200: the most zoom is 3 (300 wide).
-    expect(maxZoomFor(landscape, sent)).toBeCloseTo(3, 10);
+    // At zoom 1 the crop is 900x1200: the most zoom is 3 / 1.02 (300 wide, plus the margin).
+    expect(maxZoomFor(landscape, sent)).toBeCloseTo(3 / 1.02, 10);
     const top = cropOf({ zoom: maxZoomFor(landscape, sent), cx: 0.5, cy: 0.5 }, landscape);
-    expect(top.w * sent.width).toBeGreaterThanOrEqual(300 - 1e-9);
-    expect(top.h * sent.height).toBeGreaterThanOrEqual(400 - 1e-9);
+    expect(top.w * sent.width).toBeGreaterThanOrEqual(300 * 1.02 - 1e-9);
+    expect(top.h * sent.height).toBeGreaterThanOrEqual(400 * 1.02 - 1e-9);
+  });
+
+  it('takes the cap from the size really sent, also when the browser shrank it to 1024', () => {
+    const big = { width: 4000, height: 3000 };
+    const shrunk = { width: 1024, height: 768 };
+    const zoom = maxZoomFor(big, shrunk);
+    const crop = cropOf({ zoom, cx: 0.5, cy: 0.5 }, big);
+    expect(crop.w * shrunk.width).toBeGreaterThanOrEqual(300);
+    expect(crop.h * shrunk.height).toBeGreaterThanOrEqual(400);
+    // Capped by the 1600 px assumption it would be 3 and the crop 192x...: under the minimum.
+    expect(zoom).toBeLessThan(maxZoomFor(big, { width: 1600, height: 1200 }));
+    expect(crop.w * shrunk.width).toBeLessThan(300 * 1.03);
   });
 
   it('is 1 for a photo with no room, and flags a photo too small for any window', () => {

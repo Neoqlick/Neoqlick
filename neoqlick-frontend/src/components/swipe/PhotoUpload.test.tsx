@@ -13,8 +13,9 @@ const size = vi.hoisted(() => ({
   sent: { width: 1600, height: 1200 },
 }));
 vi.mock('./compress', () => ({
-  compressPhoto: async (file: File) => file,
-  readPhotoSize: async () => size,
+  // The shrunk photo is a new file, so the measure tells it from the picked one.
+  compressPhoto: async () => new File(['s'], 'small.jpg', { type: 'image/jpeg' }),
+  readPhotoSize: async (file: File) => (file.name === 'small.jpg' ? size.sent : size.shown),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -149,15 +150,46 @@ describe('PhotoUpload', () => {
       await mount(true);
       await pickAndConsent();
       await act(async () => {
-        window().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        window().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
         window().dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }));
       });
       await act(async () => sendButton().click());
       const crop = JSON.parse(String(action.mock.calls[0]![0].get('crop')));
       expect(crop.w).toBeCloseTo(0.5625 / 1.25, 5);
       expect(crop.h).toBeCloseTo(1 / 1.25, 5);
-      // Zoomed to 1.25 the window can move: it is right of where it would be if only centred.
+      // The photo moved left (as when dragged left), so the window shows more of its right.
       expect(crop.x + crop.w / 2).toBeGreaterThan(0.5);
+    });
+
+    it('caps the zoom by the size of the shrunk photo, and sends that photo', async () => {
+      action.mockResolvedValue({ ok: true });
+      const keep = { shown: size.shown, sent: size.sent };
+      Object.assign(size, {
+        shown: { width: 4000, height: 3000 },
+        sent: { width: 1024, height: 768 },
+      });
+      try {
+        await mount(true);
+        await pickAndConsent();
+        const slider = container.querySelector<HTMLInputElement>('input[type="range"]')!;
+        const max = Number(slider.max);
+        expect(max).toBeCloseTo((1024 * 0.5625) / (300 * 1.02), 5);
+        expect(slider.getAttribute('aria-valuetext')).toBe('100%');
+        // Zoom to the cap with the key, then send: the crop still has 300x400 of the sent photo.
+        for (let i = 0; i < 20; i += 1) {
+          await act(async () => {
+            window().dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }));
+          });
+        }
+        await act(async () => sendButton().click());
+        const form = action.mock.calls[0]![0];
+        expect((form.get('file') as File).name).toBe('small.jpg');
+        const crop = JSON.parse(String(form.get('crop')));
+        expect(crop.w * 1024).toBeGreaterThanOrEqual(300);
+        expect(crop.h * 768).toBeGreaterThanOrEqual(400);
+      } finally {
+        Object.assign(size, keep);
+      }
     });
 
     it('does not send a photo smaller than the API takes, and says why', async () => {

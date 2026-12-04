@@ -26,12 +26,18 @@ export function baseCrop({ width, height }: Size): { w: number; h: number } {
   return { w: 1, h: width / CROP_RATIO / height };
 }
 
-/** The most zoom that keeps the crop at least MIN_CROP_* pixels of `sent` (the photo the API gets). */
+/** The room kept over the API's minimum: its snap to 3:4 and its floor can lose a pixel. */
+export const CROP_MARGIN = 1.02;
+
+/**
+ * The most zoom that keeps the crop at least MIN_CROP_* pixels (plus CROP_MARGIN) of `sent`, the
+ * photo the API really gets (after the browser's shrink).
+ */
 export function maxZoomFor(shown: Size, sent: Size): number {
   const base = baseCrop(shown);
   const fit = Math.min(
-    (base.w * sent.width) / MIN_CROP_WIDTH,
-    (base.h * sent.height) / MIN_CROP_HEIGHT,
+    (base.w * sent.width) / (MIN_CROP_WIDTH * CROP_MARGIN),
+    (base.h * sent.height) / (MIN_CROP_HEIGHT * CROP_MARGIN),
   );
   return Math.max(1, Math.min(MAX_ZOOM, fit));
 }

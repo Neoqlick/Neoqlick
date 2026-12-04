@@ -111,8 +111,8 @@
 
 .large {
   display: block;
-  /* Width and proportion come from the photo (set inline from lib/photo-frame), so the box has the
-     photo's shape before it loads and no bars after; centred when a tall photo narrows it. */
+  /* Width and proportion (3:4) are set inline from lib/photo-frame, so the box has its shape before
+     the photo loads and no bars after; centred when it is narrowed. */
   width: 100%;
   height: auto;
   margin-inline: auto;
