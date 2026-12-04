@@ -15,8 +15,9 @@ import { Checkbox } from '@/components/ui/Field';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { initialFormState, type FormState } from '@/lib/forms';
 import { FLASH_AUDIENCES, FLASH_MODES } from '@/lib/swipe-flash';
-import { compressPhoto } from './compress';
 import styles from './Flash.module.css';
+import { PhotoCropper } from './PhotoCropper';
+import { useCropPhoto } from './useCropPhoto';
 
 type FlashFormProps = {
   /** The Server Action that publishes (bound to the language): it runs with or without JavaScript. */
@@ -24,12 +25,12 @@ type FlashFormProps = {
 };
 
 /**
- * The form of a new Flash: the photo (shrunk in the browser as Swipe's photos are), who may open
- * it, how, and the two ticks, alongside the plain explanation of how Flash works. It is a plain
+ * The form of a new Flash: the photo (shrunk in the browser and cropped to 3:4 by the person, as
+ * Swipe's photos are: the cropper is its preview), who may open it, how, and the two ticks, alongside the plain explanation of how Flash works. It is a plain
  * `<form>` posting to a Server Action, so it also works without JavaScript (the photo is then sent
- * as it is, and the server refuses a big one; what the person chose comes back on a refusal); with
- * JavaScript the photo is shrunk first and the answer is read in place, with everything the person
- * chose and the photo kept after a refusal. The two ticks are asked again each time: nothing keeps them.
+ * as it is, with no crop, and the server refuses a big one; what the person chose comes back on a
+ * refusal); with JavaScript the photo is shrunk and cropped first and the answer is read in place,
+ * with everything the person chose and the photo kept after a refusal. The two ticks are asked again each time: nothing keeps them.
  */
 export function FlashForm({ action }: FlashFormProps) {
   const t = useTranslations('Swipe.flash.form');
@@ -38,61 +39,52 @@ export function FlashForm({ action }: FlashFormProps) {
   const form = useRef<HTMLFormElement>(null);
   const [state, run, sending] = useActionState(action, initialFormState);
   const [, startTransition] = useTransition();
-  const [preview, setPreview] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
-  const [preparing, setPreparing] = useState(false);
   const [local, setLocal] = useState<string | null>(null);
-  const busy = preparing || sending;
+  const picked = useCropPhoto(true, (error) =>
+    setLocal(error instanceof Error && error.message === 'Too big' ? te('tooBig') : te('notImage')),
+  );
+  const { preview, sizes, shrunk, view, tooSmall, maxZoom } = picked;
+  // A photo is chosen and still being read and shrunk: it cannot be sent yet.
+  const preparing = picked.file !== null && !sizes && !local;
+  const busy = sending;
   const errors = state.fieldErrors ?? {};
   const audience = FLASH_AUDIENCES.find((one) => one === state.values?.audience) ?? 'DECK';
   const viewMode = FLASH_MODES.find((one) => one === state.values?.viewMode) ?? 'WINDOW';
 
-  // A published Flash empties the form, the chosen file name and the preview of its photo.
+  // A published Flash empties the form, the chosen file name and the photo (its blob is freed).
   const [seen, setSeen] = useState(state);
   if (seen !== state) {
     setSeen(state);
-    if (state.status === 'success') {
-      setPreview(null);
-      setFileName(null);
-    }
+    if (state.status === 'success') setFileName(null);
   }
+  const forget = picked.pick;
   useEffect(() => {
-    if (state.status === 'success') form.current?.reset();
-  }, [state]);
-  // Every preview has its address freed when it is replaced or the form goes.
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
+    if (state.status !== 'success') return;
+    form.current?.reset();
+    forget(undefined);
+  }, [state, forget]);
 
   function pick(file: File | undefined) {
     setLocal(null);
     setFileName(file ? file.name : null);
-    setPreview(file ? URL.createObjectURL(file) : null);
+    picked.pick(file);
   }
 
-  // With JavaScript the photo is shrunk first and the form is sent from here; without it the
-  // browser posts the form to the action as it is.
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  // With JavaScript the photo goes as it was shrunk when it was chosen, with the crop the person
+  // drew, and the form is sent from here; without it the browser posts the form to the action.
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const file = data.get('file');
-    setLocal(null);
     if (file instanceof File && file.size > 0) {
-      setPreparing(true);
-      try {
-        data.set('file', await compressPhoto(file));
-      } catch (error) {
-        setPreparing(false);
-        setLocal(
-          error instanceof Error && error.message === 'Too big' ? te('tooBig') : te('notImage'),
-        );
-        return;
-      }
-      setPreparing(false);
+      // Not read yet, unreadable or too small to crop: the person already sees why (or the button
+      // is off while it is read); nothing is sent.
+      if (!shrunk || !picked.cropValue || tooSmall) return;
+      data.set('file', shrunk);
+      data.set('crop', picked.cropValue);
     }
+    setLocal(null);
     startTransition(() => run(data));
   }
 
@@ -153,10 +145,19 @@ export function FlashForm({ action }: FlashFormProps) {
               {errors.file}
             </p>
           ) : null}
-          {preview ? (
-            // A local preview (blob: URL): next/image can't optimise it.
-            // oxlint-disable-next-line nextjs/no-img-element
-            <img src={preview} alt={t('preview')} className={styles.preview} />
+          {preview && sizes && !tooSmall ? (
+            <PhotoCropper
+              src={preview}
+              shown={sizes.shown}
+              maxZoom={maxZoom}
+              view={view}
+              onChange={picked.setView}
+            />
+          ) : null}
+          {tooSmall ? (
+            <p role="alert" className={styles.error}>
+              {te('cropTooSmall')}
+            </p>
           ) : null}
         </div>
 
@@ -206,8 +207,8 @@ export function FlashForm({ action }: FlashFormProps) {
         <button
           type="submit"
           className={buttonClassName({ variant: 'primary', block: true })}
-          disabled={busy}
-          aria-disabled={busy}
+          disabled={busy || preparing || tooSmall}
+          aria-disabled={busy || preparing || tooSmall}
         >
           {busy ? t('sending') : t('submit')}
         </button>

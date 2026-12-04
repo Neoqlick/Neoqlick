@@ -82,6 +82,23 @@ describe('publishing a Flash', () => {
     expect(api.revalidated).toEqual(['/en/swipe/create']);
   });
 
+  it('passes the 3:4 crop on to the API as the browser sent it, and drops a missing or huge one', async () => {
+    const crop = '{"x":0.1,"y":0,"w":0.5625,"h":1}';
+    await publish(form({ crop }));
+    expect(api.calls[0]![3]).toBe(crop);
+    await publish(form());
+    expect(api.calls[1]![3]).toBeUndefined();
+    await publish(form({ crop: 'x'.repeat(201) }));
+    expect(api.calls[2]![3]).toBeUndefined();
+  });
+
+  it('answers a crop under what the API takes with its own text', async () => {
+    fail(400, 'The crop is too small', 'CROP_TOO_SMALL');
+    const result = await publish(form({ crop: '{"x":0,"y":0,"w":0.1,"h":0.1}' }));
+    expect(result).toMatchObject({ status: 'error', message: 'Swipe.flash.errors.cropTooSmall' });
+    expect(result.values).not.toHaveProperty('crop');
+  });
+
   it.each([
     ['no photo', { file: null }, 'file', 'noFile'],
     ['an empty photo', { file: new File([], 'a.jpg') }, 'file', 'noFile'],
