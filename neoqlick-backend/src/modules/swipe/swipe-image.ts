@@ -230,9 +230,9 @@ export function isBlockedImage(hash: string, blocked: readonly string[]): boolea
 }
 
 /**
- * A Destacado's cover from a stored Flash (6.2.1.20 item 7): a square crop of the stored picture made
- * a 400x400 WebP, with no mark burned in. 'too-small' when the square is under `COVER_MIN_SIDE` pixels; undefined for a file that is not
- * an image.
+ * A Destacado's cover from a stored Flash: a square crop of the stored picture made a 400x400 WebP,
+ * with no mark burned in. 'too-small' when the square is under `COVER_MIN_SIDE` pixels; undefined
+ * for a file that is not an image.
  */
 export async function makeCover(
   stored: Buffer,

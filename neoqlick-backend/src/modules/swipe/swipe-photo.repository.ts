@@ -61,7 +61,7 @@ export type UploadResult =
   | { kind: 'done'; photo: SwipePhoto; removedKey: string | null }
   | { kind: 'not-allowed'; profile: SwipeProfile | null }
   | { kind: 'blocked' }
-  | { kind: 'full'; limit: number }
+  | { kind: 'full'; limit: number; inAlbum: boolean }
   | { kind: 'limit' }
   | { kind: 'image' }
   /** `replaces` is not a live photo with the old mark any more: 409 `PHOTO_CHANGED`. */
@@ -411,7 +411,7 @@ export class SwipePhotoRepository {
         ...(old ? { id: { not: old.id } } : {}),
       },
     });
-    if (active >= limit) return { kind: 'full', limit };
+    if (active >= limit) return { kind: 'full', limit, inAlbum: album };
     const profile = await this.prisma.swipeProfile.findUnique({
       where: { userId: ownerId },
       select: { uploadsToday: true, uploadsSince: true },
@@ -479,7 +479,7 @@ export class SwipePhotoRepository {
           ...(old ? { id: { not: old.id } } : {}),
         },
       });
-      if (active >= limit) return { kind: 'full', limit };
+      if (active >= limit) return { kind: 'full', limit, inAlbum };
       const today = uploadsToday(profile.uploadsToday, profile.uploadsSince, now);
       if (today.count >= UPLOADS_PER_DAY) return { kind: 'limit' };
       if (!old && (await refusedImage(tx, ownerId, input.hash))) return { kind: 'image' };

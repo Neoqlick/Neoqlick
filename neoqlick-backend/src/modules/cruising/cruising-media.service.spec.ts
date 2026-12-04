@@ -357,6 +357,20 @@ describe('CruisingMediaService', () => {
       },
     );
 
+    it('answers OK and keeps the new file when the old file cannot be removed', async () => {
+      t.media.findMedia.mockResolvedValue(old());
+      t.media.replaceMedia.mockImplementation((_id: string, _owner: string, data) =>
+        replaced(data),
+      );
+      const remove = t.storage.remove.bind(t.storage);
+      vi.spyOn(t.storage, 'remove').mockImplementation((key) =>
+        key === 'old.webp' ? Promise.reject(new Error('EPERM')) : remove(key),
+      );
+      const view = await upload();
+      expect(view).toMatchObject({ kind: 'PHOTO', status: 'LIVE' });
+      expect((await readdir(t.dir)).filter((name) => name.endsWith('.webp'))).toHaveLength(1);
+    });
+
     it('does not look at open reports: they are no condition (a refusal would reveal one)', async () => {
       t.media.findMedia.mockResolvedValue(old());
       t.media.replaceMedia.mockImplementation((_id: string, _owner: string, data) =>
