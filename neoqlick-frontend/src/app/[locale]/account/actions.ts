@@ -13,8 +13,15 @@ import { patchSwipeProfile, SWIPE_GENDERS } from '@/lib/api/swipe';
 import { setCruisingVisits } from '@/lib/api/cruising-notifications';
 import { updateCruisingProfile } from '@/lib/api/cruising';
 import { isApiError, isNowActive } from '@/lib/api/errors';
-import { setVideochatPeakAlerts } from '@/lib/api/videochat';
+import {
+  getNotificationPreferences,
+  patchNotificationPreferences,
+  removePushDevice,
+} from '@/lib/api/notifications';
+import { API_APPS, kindPushes } from '@/lib/notifications';
+import { deviceIdSchema, kindsInputSchema, settingsInputSchema } from '@/lib/notifications-input';
 import { formBoolean, formString, type FormState } from '@/lib/forms';
+import { z } from 'zod';
 
 /**
  * The account site's own actions: the language of the emails
@@ -111,16 +118,16 @@ export async function emailLanguageAction(
   return done(locale, () => updateMe({ locale: value }));
 }
 
-/** Cruising: alerts by email, favourites by email and notification, showing my visits. */
+/** Cruising: alerts by email, favourites by email, showing my visits. */
 export async function cruisingNotificationsAction(
   locale: AppLocale,
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
   return done(locale, async () => {
+    // The push for the favourites' kinds is a per-kind switch of the centre (below), not here.
     await updateCruisingProfile({
       emailAlerts: formBoolean(formData, 'emailAlerts'),
-      favoriteAlerts: formBoolean(formData, 'favoriteAlerts'),
       favoriteEmails: formBoolean(formData, 'favoriteEmails'),
     });
     await setCruisingVisits(formBoolean(formData, 'showVisits'));
@@ -142,11 +149,130 @@ export async function swipeNotificationsAction(
   );
 }
 
-/** The video chat's peak time alerts. */
-export async function videochatNotificationsAction(
+/** Every Server Action below answers for the notification centre's settings of the account. */
+const appSchema = z.enum(API_APPS);
+
+/**
+ * Quiet hours and the daily limit (`PATCH /notifications/preferences`). The browser's own IANA
+ * zone comes with the form (never the IP or a position); turning quiet hours on needs it, and the
+ * API says so with a 400 when it is missing.
+ */
+export async function notificationSettingsAction(
   locale: AppLocale,
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  return done(locale, () => setVideochatPeakAlerts(formBoolean(formData, 'peakAlerts')));
+  const t = await getTranslations({ locale, namespace: 'Notifications.settings' });
+  const parsed = settingsInputSchema.safeParse({
+    quietEnabled: formBoolean(formData, 'quietEnabled'),
+    quietFrom: formString(formData, 'quietFrom'),
+    quietTo: formString(formData, 'quietTo'),
+    dailyLimit: formString(formData, 'dailyLimit'),
+    timeZone: formString(formData, 'timeZone') || undefined,
+  });
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const field = String(issue.path[0] ?? '');
+      if (field === 'dailyLimit') fieldErrors.dailyLimit = t('limitInvalid');
+      else if (field === 'quietFrom' || field === 'quietTo') fieldErrors[field] = t('timeInvalid');
+    }
+    if (Object.keys(fieldErrors).length === 0) return { status: 'error', message: t('error') };
+    return { status: 'error', fieldErrors };
+  }
+  try {
+    await patchNotificationPreferences({ settings: parsed.data });
+  } catch (error) {
+    if (isApiError(error) && error.status === 401) redirect(`/${locale}/login`);
+    if (isApiError(error) && error.status === 400 && parsed.data.quietEnabled) {
+      return { status: 'error', message: t('needsZone') };
+    }
+    return { status: 'error', message: t('error') };
+  }
+  revalidatePath(`/${locale}`, 'layout');
+  return { status: 'success', message: t('saved') };
+}
+
+/**
+ * The centre and push switches of one app's kinds. A mandatory kind's centre switch is shown on
+ * and disabled, so it is not in the form: the server's own list says which kinds are mandatory and
+ * which never push, and only what the person may change is sent.
+ */
+export async function notificationKindsAction(
+  locale: AppLocale,
+  app: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const t = await getTranslations({ locale, namespace: 'Notifications.settings' });
+  const which = appSchema.safeParse(app);
+  if (!which.success) return { status: 'error', message: t('error') };
+  try {
+    const current = await getNotificationPreferences();
+    const kinds = current.kinds
+      .filter((kind) => kind.app === which.data)
+      .map((kind) => ({
+        app: kind.app,
+        kind: kind.kind,
+        ...(kind.mandatory ? {} : { centre: formBoolean(formData, `centre:${kind.kind}`) }),
+        ...(kindPushes(kind.app, kind.kind)
+          ? { push: formBoolean(formData, `push:${kind.kind}`) }
+          : {}),
+      }));
+    const checked = kindsInputSchema.safeParse(kinds);
+    if (!checked.success) return { status: 'error', message: t('error') };
+    await patchNotificationPreferences({ kinds: checked.data });
+  } catch (error) {
+    if (isApiError(error) && error.status === 401) redirect(`/${locale}/login`);
+    return { status: 'error', message: t('error') };
+  }
+  revalidatePath(`/${locale}`, 'layout');
+  return { status: 'success', message: t('saved') };
+}
+
+/**
+ * Turns an app's push off for the account (`PATCH /notifications/preferences`, `apps`): its
+ * devices are deleted and no kind choice changes. Turning it on is done on the app's own host.
+ */
+export async function appPushOffAction(
+  locale: AppLocale,
+  app: string,
+  _previous: FormState,
+  _formData: FormData,
+): Promise<FormState> {
+  const t = await getTranslations({ locale, namespace: 'Notifications.settings' });
+  const which = appSchema.safeParse(app);
+  if (!which.success) return { status: 'error', message: t('error') };
+  return settle(locale, t('pushOffDone'), t('error'), () =>
+    patchNotificationPreferences({ apps: { [which.data]: { pushOn: false } } }),
+  );
+}
+
+/** Removes one device (`DELETE /notifications/push/:id`); the website never adds it back. */
+export async function removeDeviceAction(
+  locale: AppLocale,
+  id: string,
+  _previous: FormState,
+  _formData: FormData,
+): Promise<FormState> {
+  const t = await getTranslations({ locale, namespace: 'Notifications.settings' });
+  const parsed = deviceIdSchema.safeParse(id);
+  if (!parsed.success) return { status: 'error', message: t('error') };
+  return settle(locale, t('removed'), t('error'), () => removePushDevice(parsed.data));
+}
+
+async function settle(
+  locale: AppLocale,
+  success: string,
+  failure: string,
+  work: () => Promise<unknown>,
+): Promise<FormState> {
+  try {
+    await work();
+  } catch (error) {
+    if (isApiError(error) && error.status === 401) redirect(`/${locale}/login`);
+    return { status: 'error', message: failure };
+  }
+  revalidatePath(`/${locale}`, 'layout');
+  return { status: 'success', message: success };
 }

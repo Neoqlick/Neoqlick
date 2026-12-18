@@ -488,3 +488,43 @@ describe('Videochat: My profile', () => {
     );
   });
 });
+
+describe('the notification centre on the apps’ hosts', () => {
+  const visit = (host: string, path: string, signedIn = true, dest = 'document') =>
+    proxy(
+      new NextRequest(`http://${host}${path}`, {
+        headers: {
+          host,
+          'sec-fetch-dest': dest,
+          ...(signedIn ? { cookie: 'cq_at=token' } : {}),
+        },
+      }),
+    );
+
+  it.each(['cruising', 'swipe', 'videochat'])(
+    'serves /notifications of %s as its own page, signed in only, and never indexed by a sign-in loop',
+    async (app) => {
+      const host = `${app}.neoqlick.com`;
+      const page = `/en/${app}/notifications`;
+      expect(
+        (await visit(host, '/en/notifications')).headers.get('x-middleware-rewrite'),
+      ).toContain(page);
+      const signedOut = await visit(host, '/en/notifications', false);
+      const location = new URL(signedOut.headers.get('location')!);
+      expect(location.pathname).toBe('/en/login');
+      expect(location.searchParams.get('next')).toBe(page);
+    },
+  );
+
+  it.each(['cruising', 'swipe', 'videochat', 'account'])(
+    'serves the bell’s route handler of %s from its own folder, and never a root /api path',
+    async (app) => {
+      const host = `${app}.neoqlick.com`;
+      const handler = await visit(host, '/en/api/notifications', true, 'empty');
+      expect(handler.headers.get('x-middleware-rewrite')).toContain(`/en/${app}/api/notifications`);
+      // The proxy's matcher leaves a root /api path alone: no session refresh, no host routing.
+      const root = await visit(host, '/api/notifications', true, 'empty');
+      expect(root.headers.get('x-middleware-rewrite') ?? '').not.toContain('/api/notifications');
+    },
+  );
+});

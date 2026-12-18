@@ -192,7 +192,7 @@ export async function AppMenu({ app, locale, config, user, verified, locales }: 
         <LocaleSwitcher variant="inline" locales={locales} />
         {/* Signed out, signing in and up is on the card at the top. */}
         {user ? (
-          <form action={logoutAction}>
+          <form action={logoutAction} data-push-signout="">
             <input type="hidden" name="locale" value={locale} />
             <SubmitButton variant="outline" size="sm" block>
               {t(`${ns}.signOut`)}

@@ -7,14 +7,10 @@ import styles from '@/components/cruising/CruisingProfile.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { InstallApp } from '@/components/videochat/InstallApp';
 import { PushToggle } from '@/components/videochat/PushToggle';
-import { siteLocale } from '@/i18n/routing';
 import { getCruisingVisits } from '@/lib/api/cruising-notifications';
-import {
-  cruisingPushSubscribeAction,
-  cruisingPushUnsubscribeAction,
-  emailAlertsAction,
-  favoriteSettingsAction,
-} from '../../actions';
+import { getPushState } from '@/lib/api/notifications';
+import { emailAlertsAction, favoriteSettingsAction } from '../../actions';
+import { cruisingPushSubscribeAction, cruisingPushUnsubscribeAction } from '../../push-actions';
 import { visitsSettingsAction } from '../../notifications-actions';
 import { loadMe, MeFrame, meMetadata } from '../shell';
 
@@ -35,6 +31,7 @@ export default async function CruisingMeNotificationsPage({
   const tp = await getTranslations({ locale, namespace: 'Cruising.push' });
   const tvs = await getTranslations({ locale, namespace: 'Cruising.visits' });
   const visits = await getCruisingVisits().catch(() => null);
+  const push = await getPushState('CRUISING');
   const panel = `${card.card} ${card.panel}`;
 
   return (
@@ -50,10 +47,12 @@ export default async function CruisingMeNotificationsPage({
           {tp('title')}
         </h2>
         <p className={styles.muted}>{tp('lead')}</p>
-        {status.pushPublicKey ? (
+        {push ? (
           <PushToggle
-            publicKey={status.pushPublicKey}
-            locale={siteLocale(locale)}
+            publicKey={push.publicKey}
+            pushOn={push.pushOn}
+            hasDevice={push.hasDevice}
+            locale={locale}
             serviceWorker="/cruising-sw.js"
             namespace="Cruising.push"
             subscribeAction={cruisingPushSubscribeAction}

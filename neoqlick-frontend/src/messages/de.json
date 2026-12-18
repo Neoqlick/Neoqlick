@@ -140,6 +140,135 @@
       "appsLabel": "Neoqlick-Apps"
     }
   },
+  "Notifications": {
+    "bell": "Benachrichtigungen",
+    "bellUnread": "Benachrichtigungen, {count, plural, one {# ungelesen} other {# ungelesen}}",
+    "bellMany": "Benachrichtigungen, mehr als 99 ungelesen",
+    "newAnnouncement": "{count, plural, one {# neue Benachrichtigung} other {# neue Benachrichtigungen}}",
+    "title": "Benachrichtigungen",
+    "lead": "Was in den letzten 30 Tagen passiert ist, in jeder App, die du nutzt. Wenn du einen Eintrag öffnest, gilt er als gelesen.",
+    "scopeLabel": "Welche Benachrichtigungen",
+    "scopeApp": "Nur {app}",
+    "scopeAll": "Alle Apps",
+    "markAllRead": "Alle als gelesen markieren",
+    "marking": "Wird markiert…",
+    "unread": "Neu",
+    "today": "Heute",
+    "earlier": "Früher",
+    "emptyTitle": "Noch nichts",
+    "emptyBody": {
+      "cruising": "Nachrichten, Zwinkern und Neuigkeiten zu deinen Lieblingsorten erscheinen hier.",
+      "swipe": "Neue Matches, Nachrichten und Loves erscheinen hier.",
+      "videochat": "Anrufe, Einladungen und wartende Personen erscheinen hier."
+    },
+    "emptyAction": "Zurück zur App",
+    "errorTitle": "Wir konnten deine Benachrichtigungen nicht laden",
+    "errorBody": "Versuch es gleich noch einmal.",
+    "refresh": "Erneut versuchen",
+    "newest": "Neueste",
+    "loadMore": "Mehr laden",
+    "settingsLink": "Einstellungen für Benachrichtigungen",
+    "kinds": {
+      "CRUISING": {
+        "MESSAGE": "{hasName, select, true {{name} hat dir eine Nachricht geschickt} other {Du hast eine neue Nachricht}}",
+        "WINK": "{count, plural, one {Jemand hat dir zugezwinkert} other {# Mitglieder haben dir zugezwinkert}}",
+        "VISITS": "{count, plural, one {Jemand hat heute dein Profil besucht} other {# Mitglieder haben heute dein Profil besucht}}",
+        "FAVORITE_ACTIVITY": "Jemand ist an einem deiner Lieblingsorte",
+        "MEETUP_PLANNED": "An einem deiner Lieblingsorte wurde ein Treffen geplant",
+        "MEETUP_CANCELLED": "Ein Treffen, bei dem du dabei warst, wurde abgesagt",
+        "SAFETY_ALERT": "Sicherheitshinweis an einem deiner Lieblingsorte",
+        "ALBUM_SHARED": "{hasName, select, true {{name} hat sein privates Album mit dir geteilt} other {Jemand hat sein privates Album mit dir geteilt}}",
+        "SPOT_PUBLISHED": "Dein Ort wurde veröffentlicht",
+        "SPOT_REJECTED": "Dein Ort wurde nicht veröffentlicht",
+        "SPOT_REMOVED": "Dein Ort wurde entfernt",
+        "MEDIA_REMOVED": "Eines deiner Fotos oder Videos wurde entfernt",
+        "VERIFICATION_DECIDED": "Deine Verifizierung wurde geprüft"
+      },
+      "SWIPE": {
+        "MESSAGE": "{hasName, select, true {{name} hat dir eine Nachricht geschickt} other {Du hast eine neue Nachricht}}",
+        "MATCH": "{hasName, select, true {Du und {name} habt ein Match} other {Du hast ein neues Match}}",
+        "LOVED": "{hasName, select, true {{name} hat dir ein Love geschickt} other {Jemand hat dir ein Love geschickt}}",
+        "LIVE_STARTED": "{hasName, select, true {{name} hat ein Live gestartet} other {Jemand hat ein Live gestartet}}",
+        "LIVE_REMINDER": "{hasName, select, true {Das Live von {name} beginnt gleich} other {Ein Live, an das du erinnert werden wolltest, beginnt gleich}}"
+      },
+      "VIDEOCHAT": {
+        "WAITING": "Jemand wartet im Videochat",
+        "PEAK_TIME": "Im Videochat sind gerade viele Leute online",
+        "INCOMING_CALL": "{hasName, select, true {{name} ruft dich an} other {Jemand ruft dich an}}",
+        "GROUP_INVITE": "{hasName, select, true {{name} hat dich zu einem Gruppenanruf eingeladen} other {Du wurdest zu einem Gruppenanruf eingeladen}}"
+      }
+    },
+    "verification": {
+      "APPROVED": "Du bist verifiziert",
+      "REJECTED": "Dein Verifizierungsfoto wurde nicht akzeptiert",
+      "WITHDRAWN": "Dein Verifiziert-Abzeichen wurde entzogen"
+    },
+    "push": {
+      "offHere": "Push ist für dein Konto eingeschaltet, auf diesem Gerät aber aus.",
+      "enableHere": "Auf diesem Gerät einschalten"
+    },
+    "settings": {
+      "appTitle": "{app}: Benachrichtigungen",
+      "pushOn": "Push-Benachrichtigungen sind für diese App eingeschaltet.",
+      "pushOff": "Push-Benachrichtigungen sind für diese App ausgeschaltet.",
+      "pushTurnOff": "Push für {app} ausschalten",
+      "pushTurnOnIn": "Push für ein Gerät in {app} einschalten",
+      "pushOffDone": "Push ist aus und die Geräte dieser App wurden entfernt.",
+      "centre": "Im Benachrichtigungscenter anzeigen",
+      "push": "Einen Push an meine Geräte senden",
+      "mandatory": "Wird immer angezeigt: Das sind Entscheidungen des Teams zu deinen Inhalten, deshalb lässt sich nur der Push ausschalten.",
+      "saved": "Gespeichert.",
+      "error": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
+      "quietTitle": "Ruhezeiten und Tageslimit",
+      "quietLead": "Ruhezeiten halten Pushes zurück, bis sie enden; Anrufe, Einladungen und Sicherheitshinweise kommen immer durch. Sie sind aus, bis du sie einschaltest.",
+      "quietEnabled": "Ruhezeiten einschalten",
+      "quietFrom": "Von",
+      "quietTo": "Bis",
+      "limit": "Tageslimit für Pushes",
+      "limitHint": "Zwischen 5 und 100 pro Tag. Automatische Benachrichtigungen stoppen, sobald es erreicht ist; Nachrichten, Anrufe und Sicherheitshinweise werden nie zurückgehalten.",
+      "limitInvalid": "Gib eine Zahl von 5 bis 100 ein.",
+      "timeInvalid": "Gib eine Uhrzeit wie 23:00 ein.",
+      "needsZone": "Ruhezeiten brauchen deine Zeitzone, die dein Browser sendet: Schalte JavaScript ein und versuch es noch einmal.",
+      "devicesTitle": "Geräte",
+      "devicesLead": "Browser und installierte Apps, die Pushes erhalten. Push wird in der App auf dem jeweiligen Gerät eingeschaltet.",
+      "devicesNone": "Noch keine Geräte.",
+      "devicesError": "Die Geräte konnten nicht geladen werden.",
+      "device": "{app}, hinzugefügt am {date}",
+      "remove": "Entfernen",
+      "removed": "Gerät entfernt.",
+      "deviceShows": "Ein Push nennt nie die App, eine Person oder den Inhalt, nur dass du etwas Neues hast. Dein Gerät oder Browser kann trotzdem anzeigen, welche Website oder installierte App ihn gesendet hat.",
+      "kindNames": {
+        "CRUISING": {
+          "MESSAGE": "Nachrichten",
+          "WINK": "Zwinkern",
+          "VISITS": "Besuche deines Profils",
+          "FAVORITE_ACTIVITY": "Aktivität an deinen Lieblingsorten",
+          "MEETUP_PLANNED": "Geplante Treffen an deinen Lieblingsorten",
+          "MEETUP_CANCELLED": "Abgesagte Treffen",
+          "SAFETY_ALERT": "Sicherheitshinweise an deinen Lieblingsorten",
+          "ALBUM_SHARED": "Mit dir geteilte private Alben",
+          "SPOT_PUBLISHED": "Dein Ort wurde veröffentlicht",
+          "SPOT_REJECTED": "Dein Ort wurde nicht veröffentlicht",
+          "SPOT_REMOVED": "Dein Ort wurde entfernt",
+          "MEDIA_REMOVED": "Ein Foto oder Video von dir wurde entfernt",
+          "VERIFICATION_DECIDED": "Deine Verifizierung wurde geprüft"
+        },
+        "SWIPE": {
+          "MESSAGE": "Nachrichten",
+          "MATCH": "Neue Matches",
+          "LOVED": "Loves",
+          "LIVE_STARTED": "Ein Live beginnt",
+          "LIVE_REMINDER": "Erinnerungen an Lives"
+        },
+        "VIDEOCHAT": {
+          "WAITING": "Jemand wartet",
+          "PEAK_TIME": "Stoßzeit",
+          "INCOMING_CALL": "Eingehende Anrufe",
+          "GROUP_INVITE": "Einladungen zu Gruppenanrufen"
+        }
+      }
+    }
+  },
   "LocaleSwitcher": {
     "label": "Sprache",
     "en": "English",
@@ -3095,43 +3224,11 @@
       "profileNeedsNickname": "Du brauchst zuerst einen Benutzernamen (wähle ihn im Profil deines Kontos), um Fotos hinzuzufügen oder dich verifizieren zu lassen."
     },
     "notifications": {
-      "title": "Benachrichtigungen",
-      "lead": "Was in den letzten 30 Tagen passiert ist. Push-Benachrichtigungen und E-Mails bleiben so, wie du sie eingestellt hast.",
-      "bell": "Benachrichtigungen",
-      "bellUnread": "Benachrichtigungen, {count, plural, one {# ungelesen} other {# ungelesen}}",
       "viewsLabel": "Ansichten der Benachrichtigungen",
       "tabAll": "Alle",
       "tabAllUnread": "Alle ({count} neu)",
       "tabWinks": "Zwinkern",
-      "tabVisitors": "Besucher",
-      "markAllRead": "Alle als gelesen markieren",
-      "marking": "Wird markiert…",
-      "allRead": "Alle Benachrichtigungen sind gelesen.",
-      "unread": "Neu:",
-      "emptyTitle": "Noch nichts",
-      "emptyBody": "Nachrichten, Zwinkern und Neuigkeiten zu deinen Lieblingsorten erscheinen hier.",
-      "emptyAction": "Karte erkunden",
-      "error": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
-      "kinds": {
-        "MESSAGE": "Neue Nachrichten in einer Unterhaltung",
-        "WINK": "{count, plural, one {Jemand hat dir zugezwinkert} other {# Mitglieder haben dir zugezwinkert}}",
-        "VISITS": "{count, plural, one {Jemand hat heute dein Profil besucht} other {# Mitglieder haben heute dein Profil besucht}}",
-        "FAVORITE_ACTIVITY": "Jemand ist an einem deiner Lieblingsorte",
-        "MEETUP_PLANNED": "An einem deiner Lieblingsorte wurde ein Treffen geplant",
-        "MEETUP_CANCELLED": "Ein Treffen, bei dem du dabei bist, wurde abgesagt",
-        "SAFETY_ALERT": "Sicherheitswarnung an einem deiner Lieblingsorte",
-        "ALBUM_SHARED": "Jemand hat sein privates Album mit dir geteilt",
-        "SPOT_PUBLISHED": "Dein Ort wurde veröffentlicht",
-        "SPOT_REJECTED": "Dein Ort wurde nicht veröffentlicht",
-        "SPOT_REMOVED": "Dein Ort wurde entfernt",
-        "MEDIA_REMOVED": "Eines deiner Fotos oder Videos wurde entfernt",
-        "VERIFICATION_DECIDED": "Deine Verifizierung wurde geprüft"
-      },
-      "verification": {
-        "APPROVED": "Du bist verifiziert",
-        "REJECTED": "Dein Verifizierungsfoto wurde nicht akzeptiert",
-        "WITHDRAWN": "Dein Abzeichen „Verifiziert“ wurde entzogen"
-      }
+      "tabVisitors": "Besucher"
     },
     "winks": {
       "title": "Erhaltenes Zwinkern",
@@ -3454,14 +3551,12 @@
       "lead": "Was wir über dich speichern, als Datei, und das Schließen deines Kontos."
     },
     "notifications": {
-      "lead": "Alle optionalen E-Mails und Hinweise, App für App. Benachrichtigungen auf einem Gerät schaltest du in der jeweiligen App ein.",
+      "lead": "Jede optionale E-Mail und wie dich die Benachrichtigungen jeder App erreichen. Push wird für ein Gerät in der jeweiligen App eingeschaltet.",
       "none": "Keine der Apps, die du nutzt, verschickt optionale E-Mails.",
       "cruisingEmailAlerts": "E-Mails zu meinen Nachrichten und meinen Spots",
       "cruisingFavoriteEmails": "Eine tägliche E-Mail zu meinen Lieblingsspots",
-      "cruisingFavoriteAlerts": "Benachrichtigungen zu meinen Lieblingsspots",
       "cruisingShowVisits": "Zeigen, wer mein Profil besucht (und andere meine Besuche sehen lassen)",
       "swipeEmailAlerts": "E-Mails zu neuen Matches und Nachrichten",
-      "videochatPeakAlerts": "Hinweise, wenn viele Leute online sind",
       "push": "Push-Benachrichtigungen schaltest du auf jedem Gerät in der jeweiligen App ein oder aus. Eine Push-Benachrichtigung nennt nie die App, eine Person oder den Inhalt, nur dass es etwas Neues für dich gibt; dein Gerät kann trotzdem anzeigen, welche Website oder installierte App sie gesendet hat."
     },
     "apps": {

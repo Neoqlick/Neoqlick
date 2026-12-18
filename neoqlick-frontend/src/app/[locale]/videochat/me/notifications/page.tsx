@@ -4,6 +4,7 @@ import { LeaveGuard } from '@/components/app/LeaveGuard';
 import styles from '@/components/app/MeSections.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { PushToggle } from '@/components/videochat/PushToggle';
+import { getPushState } from '@/lib/api/notifications';
 import { notificationsSectionAction } from '../../me-actions';
 import { loadVideochatMe, VideochatMeFrame, videochatMeMetadata } from '../shell';
 
@@ -17,10 +18,11 @@ export default async function VideochatMeNotificationsPage({ params }: PageProps
   const { locale, status } = await loadVideochatMe(params, 'notifications');
   const t = await getTranslations({ locale, namespace: 'Videochat.me' });
   const tp = await getTranslations({ locale, namespace: 'Videochat.push' });
+  const push = await getPushState('VIDEOCHAT');
 
   return (
     <VideochatMeFrame locale={locale} section="notifications" accepted={status.onboarded}>
-      {status.pushPublicKey ? (
+      {push ? (
         <>
           <section id="videochat-push" className={styles.panel} aria-labelledby="videochat-me-push">
             <h2 id="videochat-me-push" className={styles.panelTitle}>
@@ -30,7 +32,12 @@ export default async function VideochatMeNotificationsPage({ params }: PageProps
             {status.onboarded ? null : (
               <p className={styles.hint}>{t('notifications.afterAccepting')}</p>
             )}
-            <PushToggle publicKey={status.pushPublicKey} locale={locale} />
+            <PushToggle
+              publicKey={push.publicKey}
+              pushOn={push.pushOn}
+              hasDevice={push.hasDevice}
+              locale={locale}
+            />
           </section>
           <section className={styles.panel} aria-labelledby="videochat-me-peak">
             <h2 id="videochat-me-peak" className={styles.panelTitle}>

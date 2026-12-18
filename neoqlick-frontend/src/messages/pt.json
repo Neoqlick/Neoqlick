@@ -140,6 +140,135 @@
       "appsLabel": "Apps da Neoqlick"
     }
   },
+  "Notifications": {
+    "bell": "Notificações",
+    "bellUnread": "Notificações, {count, plural, one {# por ler} other {# por ler}}",
+    "bellMany": "Notificações, mais de 99 por ler",
+    "newAnnouncement": "{count, plural, one {# notificação nova} other {# notificações novas}}",
+    "title": "Notificações",
+    "lead": "O que aconteceu nos últimos 30 dias, em cada app que usas. Abrir uma entrada marca-a como lida.",
+    "scopeLabel": "Que notificações",
+    "scopeApp": "Só {app}",
+    "scopeAll": "Todas as apps",
+    "markAllRead": "Marcar todas como lidas",
+    "marking": "A marcar…",
+    "unread": "Nova",
+    "today": "Hoje",
+    "earlier": "Antes",
+    "emptyTitle": "Ainda nada",
+    "emptyBody": {
+      "cruising": "As mensagens, piscadelas e novidades sobre os teus locais favoritos vão aparecer aqui.",
+      "swipe": "Os novos matches, mensagens e «adoro» vão aparecer aqui.",
+      "videochat": "As chamadas, os convites e as pessoas à espera vão aparecer aqui."
+    },
+    "emptyAction": "Voltar à app",
+    "errorTitle": "Não conseguimos carregar as tuas notificações",
+    "errorBody": "Tenta novamente daqui a um momento.",
+    "refresh": "Tentar novamente",
+    "newest": "As mais recentes",
+    "loadMore": "Carregar mais",
+    "settingsLink": "Definições das notificações",
+    "kinds": {
+      "CRUISING": {
+        "MESSAGE": "{hasName, select, true {{name} enviou-te uma mensagem} other {Tens uma mensagem nova}}",
+        "WINK": "{count, plural, one {Alguém piscou-te o olho} other {# membros piscaram-te o olho}}",
+        "VISITS": "{count, plural, one {Alguém visitou o teu perfil hoje} other {# membros visitaram o teu perfil hoje}}",
+        "FAVORITE_ACTIVITY": "Está alguém num dos teus locais favoritos",
+        "MEETUP_PLANNED": "Foi planeado um encontro num dos teus locais favoritos",
+        "MEETUP_CANCELLED": "Um encontro a que te juntaste foi cancelado",
+        "SAFETY_ALERT": "Alerta de segurança num dos teus locais favoritos",
+        "ALBUM_SHARED": "{hasName, select, true {{name} partilhou o álbum privado contigo} other {Alguém partilhou o álbum privado contigo}}",
+        "SPOT_PUBLISHED": "O teu local foi publicado",
+        "SPOT_REJECTED": "O teu local não foi publicado",
+        "SPOT_REMOVED": "O teu local foi removido",
+        "MEDIA_REMOVED": "Uma das tuas fotos ou um dos teus vídeos foi removido",
+        "VERIFICATION_DECIDED": "A tua verificação foi analisada"
+      },
+      "SWIPE": {
+        "MESSAGE": "{hasName, select, true {{name} enviou-te uma mensagem} other {Tens uma mensagem nova}}",
+        "MATCH": "{hasName, select, true {Tu e {name} fizeram match} other {Tens um novo match}}",
+        "LOVED": "{hasName, select, true {{name} enviou-te um «adoro»} other {Alguém enviou-te um «adoro»}}",
+        "LIVE_STARTED": "{hasName, select, true {{name} iniciou um Direto} other {Alguém iniciou um Direto}}",
+        "LIVE_REMINDER": "{hasName, select, true {O Direto de {name} vai começar} other {Vai começar um Direto de que querias ser lembrado}}"
+      },
+      "VIDEOCHAT": {
+        "WAITING": "Alguém está à espera no videochat",
+        "PEAK_TIME": "Há muita gente online no videochat",
+        "INCOMING_CALL": "{hasName, select, true {{name} está a ligar-te} other {Alguém está a ligar-te}}",
+        "GROUP_INVITE": "{hasName, select, true {{name} convidou-te para uma chamada em grupo} other {Foste convidado para uma chamada em grupo}}"
+      }
+    },
+    "verification": {
+      "APPROVED": "Estás verificado",
+      "REJECTED": "A tua foto de verificação não foi aceite",
+      "WITHDRAWN": "O teu selo de verificado foi retirado"
+    },
+    "push": {
+      "offHere": "O push está ativo na tua conta, mas desativado neste dispositivo.",
+      "enableHere": "Ativar neste dispositivo"
+    },
+    "settings": {
+      "appTitle": "{app}: notificações",
+      "pushOn": "As notificações push estão ativas para esta app.",
+      "pushOff": "As notificações push estão desativadas para esta app.",
+      "pushTurnOff": "Desativar o push de {app}",
+      "pushTurnOnIn": "Ativar o push de um dispositivo em {app}",
+      "pushOffDone": "O push está desativado e os dispositivos desta app foram removidos.",
+      "centre": "Mostrar no centro de notificações",
+      "push": "Enviar um push para os meus dispositivos",
+      "mandatory": "Mostrada sempre: são decisões da equipa sobre o teu conteúdo, por isso só se pode desativar o push.",
+      "saved": "Guardado.",
+      "error": "Algo correu mal. Tenta novamente.",
+      "quietTitle": "Horas de silêncio e limite diário",
+      "quietLead": "As horas de silêncio retêm os push até terminarem; as chamadas, os convites e os alertas de segurança chegam sempre. Estão desativadas até as ativares.",
+      "quietEnabled": "Ativar as horas de silêncio",
+      "quietFrom": "Das",
+      "quietTo": "Às",
+      "limit": "Limite diário de push",
+      "limitHint": "Entre 5 e 100 por dia. As notificações automáticas param quando é atingido; as mensagens, as chamadas e os alertas de segurança nunca são retidos.",
+      "limitInvalid": "Escreve um número de 5 a 100.",
+      "timeInvalid": "Escreve uma hora como 23:00.",
+      "needsZone": "As horas de silêncio precisam do teu fuso horário, que o navegador envia: ativa o JavaScript e tenta novamente.",
+      "devicesTitle": "Dispositivos",
+      "devicesLead": "Navegadores e apps instaladas que recebem push. O push de um dispositivo ativa-se na app, nesse dispositivo.",
+      "devicesNone": "Ainda não há dispositivos.",
+      "devicesError": "Não foi possível carregar os dispositivos.",
+      "device": "{app}, adicionado em {date}",
+      "remove": "Remover",
+      "removed": "Dispositivo removido.",
+      "deviceShows": "Um push nunca nomeia a app, uma pessoa nem o conteúdo, só que tens algo novo. O teu dispositivo ou navegador pode mesmo assim mostrar que site ou app instalada o enviou.",
+      "kindNames": {
+        "CRUISING": {
+          "MESSAGE": "Mensagens",
+          "WINK": "Piscadelas",
+          "VISITS": "Visitas ao teu perfil",
+          "FAVORITE_ACTIVITY": "Atividade nos teus locais favoritos",
+          "MEETUP_PLANNED": "Encontros planeados nos teus locais favoritos",
+          "MEETUP_CANCELLED": "Encontros cancelados",
+          "SAFETY_ALERT": "Alertas de segurança nos teus locais favoritos",
+          "ALBUM_SHARED": "Álbuns privados partilhados contigo",
+          "SPOT_PUBLISHED": "O teu local foi publicado",
+          "SPOT_REJECTED": "O teu local não foi publicado",
+          "SPOT_REMOVED": "O teu local foi removido",
+          "MEDIA_REMOVED": "Uma foto ou um vídeo teu foi removido",
+          "VERIFICATION_DECIDED": "A tua verificação foi analisada"
+        },
+        "SWIPE": {
+          "MESSAGE": "Mensagens",
+          "MATCH": "Novos matches",
+          "LOVED": "«Adoro»",
+          "LIVE_STARTED": "Começa um Direto",
+          "LIVE_REMINDER": "Lembretes de Diretos"
+        },
+        "VIDEOCHAT": {
+          "WAITING": "Alguém está à espera",
+          "PEAK_TIME": "Hora de ponta",
+          "INCOMING_CALL": "Chamadas recebidas",
+          "GROUP_INVITE": "Convites para chamadas em grupo"
+        }
+      }
+    }
+  },
   "LocaleSwitcher": {
     "label": "Idioma",
     "en": "English",
@@ -3095,43 +3224,11 @@
       "profileNeedsNickname": "Primeiro precisas de um nome de utilizador (escolhe-o no perfil da tua conta) para adicionares fotos ou te verificares."
     },
     "notifications": {
-      "title": "Notificações",
-      "lead": "O que aconteceu nos últimos 30 dias. As notificações push e os emails ficam como os configuraste.",
-      "bell": "Notificações",
-      "bellUnread": "Notificações, {count, plural, one {# por ler} other {# por ler}}",
       "viewsLabel": "Vistas das notificações",
       "tabAll": "Todas",
       "tabAllUnread": "Todas ({count} novas)",
       "tabWinks": "Piscadelas",
-      "tabVisitors": "Visitantes",
-      "markAllRead": "Marcar todas como lidas",
-      "marking": "A marcar…",
-      "allRead": "Todas as notificações estão lidas.",
-      "unread": "Nova:",
-      "emptyTitle": "Ainda nada",
-      "emptyBody": "As mensagens, piscadelas e novidades sobre os teus locais favoritos vão aparecer aqui.",
-      "emptyAction": "Explorar o mapa",
-      "error": "Algo correu mal. Tenta novamente.",
-      "kinds": {
-        "MESSAGE": "Mensagens novas numa conversa",
-        "WINK": "{count, plural, one {Alguém piscou-te o olho} other {# membros piscaram-te o olho}}",
-        "VISITS": "{count, plural, one {Alguém visitou o teu perfil hoje} other {# membros visitaram o teu perfil hoje}}",
-        "FAVORITE_ACTIVITY": "Está alguém num dos teus locais favoritos",
-        "MEETUP_PLANNED": "Foi planeado um encontro num dos teus locais favoritos",
-        "MEETUP_CANCELLED": "Um encontro a que te juntaste foi cancelado",
-        "SAFETY_ALERT": "Alerta de segurança num dos teus locais favoritos",
-        "ALBUM_SHARED": "Alguém partilhou contigo o seu álbum privado",
-        "SPOT_PUBLISHED": "O teu local foi publicado",
-        "SPOT_REJECTED": "O teu local não foi publicado",
-        "SPOT_REMOVED": "O teu local foi removido",
-        "MEDIA_REMOVED": "Uma das tuas fotos ou vídeos foi removida",
-        "VERIFICATION_DECIDED": "A tua verificação foi revista"
-      },
-      "verification": {
-        "APPROVED": "Estás verificado",
-        "REJECTED": "A tua foto de verificação não foi aceite",
-        "WITHDRAWN": "O teu selo de Verificado foi retirado"
-      }
+      "tabVisitors": "Visitantes"
     },
     "winks": {
       "title": "Piscadelas recebidas",
@@ -3454,14 +3551,12 @@
       "lead": "O que guardamos sobre ti, num ficheiro, e o encerramento da tua conta."
     },
     "notifications": {
-      "lead": "Todos os emails e alertas opcionais, app a app. As notificações num dispositivo ativam-se em cada app.",
+      "lead": "Cada email opcional e a forma como as notificações de cada app te chegam. O push de um dispositivo ativa-se dentro de cada app.",
       "none": "Nenhuma das apps que usas envia emails opcionais.",
       "cruisingEmailAlerts": "Emails sobre as minhas mensagens e os meus spots",
       "cruisingFavoriteEmails": "Um email diário sobre os meus spots favoritos",
-      "cruisingFavoriteAlerts": "Notificações sobre os meus spots favoritos",
       "cruisingShowVisits": "Mostrar quem visita o meu perfil (e deixar que os outros vejam as minhas visitas)",
       "swipeEmailAlerts": "Emails sobre novos matches e mensagens",
-      "videochatPeakAlerts": "Alertas quando há muita gente online",
       "push": "As notificações push ativam-se ou desativam-se em cada dispositivo, dentro de cada app. Uma notificação push nunca nomeia a app, uma pessoa nem o conteúdo, só que tens algo novo; o teu dispositivo pode mostrar na mesma qual o site ou a app instalada que a enviou."
     },
     "apps": {

@@ -1,0 +1,100 @@
+/* The notification centre's page on each app's host. Brand tokens only. */
+
+.page {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.heading {
+  font-family: var(--font-family-display);
+  font-size: var(--text-h1);
+  margin: 0;
+}
+
+.scope {
+  margin: var(--space-2) 0;
+}
+
+.day {
+  font-family: var(--font-family-display);
+  font-size: var(--text-h3);
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+.list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.entryNew {
+  border-color: var(--link);
+  background: var(--surface-soft);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: 44px;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.link:hover {
+  color: var(--link-strong);
+}
+
+.link:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.newTag {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-dark);
+  color: var(--color-white);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.appTag {
+  color: var(--text-muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--text-sm);
+}
+
+.time {
+  color: var(--text-muted);
+  font-size: var(--text-ui);
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.settings {
+  margin-top: var(--space-5);
+  color: var(--text-muted);
+  font-size: var(--text-ui);
+}

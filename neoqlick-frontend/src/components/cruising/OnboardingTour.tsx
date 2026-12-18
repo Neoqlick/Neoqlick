@@ -2,13 +2,14 @@ import { getTranslations } from 'next-intl/server';
 import {
   cruisingPushSubscribeAction,
   cruisingPushUnsubscribeAction,
-} from '@/app/[locale]/cruising/actions';
+} from '@/app/[locale]/cruising/push-actions';
 import { finishTourAction } from '@/app/[locale]/cruising/onboarding-actions';
 import { PushToggle } from '@/components/videochat/PushToggle';
 import { Link } from '@/i18n/navigation';
-import { siteLocale, type AppLocale } from '@/i18n/routing';
+import type { AppLocale } from '@/i18n/routing';
 import { listCruisingFavorites, type CruisingStatus } from '@/lib/api/cruising';
 import { listCruisingSuggestions } from '@/lib/api/cruising-stats';
+import { getPushState } from '@/lib/api/notifications';
 import { accountUrl } from '@/lib/account-links';
 import { formatRating, spotHref, type Bbox } from '@/lib/cruising';
 import { meHref } from '@/lib/cruising-profile';
@@ -36,9 +37,10 @@ export async function OnboardingTour({
   const ts = await getTranslations({ locale, namespace: 'Cruising.spot' });
   const tp = await getTranslations({ locale, namespace: 'Cruising.push' });
   const profile = status.profile;
-  const [suggestions, favorites] = await Promise.all([
+  const [suggestions, favorites, push] = await Promise.all([
     listCruisingSuggestions(near).catch(() => null),
     listCruisingFavorites().catch(() => []),
+    getPushState('CRUISING'),
   ]);
   const saved = new Set(favorites.map((favorite) => favorite.spot.id));
 
@@ -98,10 +100,12 @@ export async function OnboardingTour({
       content: (
         <>
           <p>{tp('lead')}</p>
-          {status.pushPublicKey ? (
+          {push ? (
             <PushToggle
-              publicKey={status.pushPublicKey}
-              locale={siteLocale(locale)}
+              publicKey={push.publicKey}
+              pushOn={push.pushOn}
+              hasDevice={push.hasDevice}
+              locale={locale}
               serviceWorker="/cruising-sw.js"
               namespace="Cruising.push"
               subscribeAction={cruisingPushSubscribeAction}

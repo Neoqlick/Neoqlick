@@ -13,7 +13,7 @@ vi.mock('next-intl/server', () => ({
       `${namespace}.${key}`,
 }));
 // The tour's pushes and finish are the only actions it may import: the profile's action is gone.
-vi.mock('@/app/[locale]/cruising/actions', () => ({
+vi.mock('@/app/[locale]/cruising/push-actions', () => ({
   cruisingPushSubscribeAction: vi.fn(),
   cruisingPushUnsubscribeAction: vi.fn(),
 }));
@@ -21,6 +21,7 @@ vi.mock('@/app/[locale]/cruising/onboarding-actions', () => ({
   finishTourAction: { bind: () => 'finish-action' },
 }));
 vi.mock('@/lib/api/cruising', () => ({ listCruisingFavorites }));
+vi.mock('@/lib/api/notifications', () => ({ getPushState: async () => null }));
 vi.mock('@/lib/api/cruising-stats', () => ({ listCruisingSuggestions }));
 vi.mock('@/lib/account-links', () => ({
   accountUrl: (_locale: string, path = '') => `https://account.test/es${path}`,

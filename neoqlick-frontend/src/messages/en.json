@@ -314,14 +314,12 @@
       "lead": "What we keep about you, as a file, and closing your account."
     },
     "notifications": {
-      "lead": "Every optional email and alert, app by app. Turning on notifications on a device happens in each app.",
+      "lead": "Every optional email, and how each app's notifications reach you. Push is turned on for a device inside each app.",
       "none": "None of the apps you use sends optional emails.",
       "cruisingEmailAlerts": "Emails about my messages and my spots",
       "cruisingFavoriteEmails": "A daily email about my favourite spots",
-      "cruisingFavoriteAlerts": "Notifications about my favourite spots",
       "cruisingShowVisits": "Show who visits my profile (and let others see my visits)",
       "swipeEmailAlerts": "Emails about new matches and messages",
-      "videochatPeakAlerts": "Alerts when many people are online",
       "push": "Push notifications are turned on or off on each device, inside each app. A push never names the app, a person or the content, only that you have something new; your device may still show which site or installed app sent it."
     },
     "apps": {
@@ -1434,6 +1432,135 @@
       "contact": "Contact",
       "portal": "Neoqlick",
       "appsLabel": "Neoqlick apps"
+    }
+  },
+  "Notifications": {
+    "bell": "Notifications",
+    "bellUnread": "Notifications, {count, plural, one {# unread} other {# unread}}",
+    "bellMany": "Notifications, more than 99 unread",
+    "newAnnouncement": "{count, plural, one {# new notification} other {# new notifications}}",
+    "title": "Notifications",
+    "lead": "What happened in the last 30 days, in every app you use. Opening an entry marks it as read.",
+    "scopeLabel": "Which notifications",
+    "scopeApp": "{app} only",
+    "scopeAll": "All apps",
+    "markAllRead": "Mark all as read",
+    "marking": "Marking…",
+    "unread": "New",
+    "today": "Today",
+    "earlier": "Earlier",
+    "emptyTitle": "Nothing yet",
+    "emptyBody": {
+      "cruising": "Messages, winks and news about your favourite spots will show up here.",
+      "swipe": "New matches, messages and loves will show up here.",
+      "videochat": "Calls, invitations and people waiting will show up here."
+    },
+    "emptyAction": "Back to the app",
+    "errorTitle": "We could not load your notifications",
+    "errorBody": "Try again in a moment.",
+    "refresh": "Try again",
+    "newest": "Newest",
+    "loadMore": "Load more",
+    "settingsLink": "Notification settings",
+    "kinds": {
+      "CRUISING": {
+        "MESSAGE": "{hasName, select, true {{name} sent you a message} other {You have a new message}}",
+        "WINK": "{count, plural, one {Someone winked at you} other {# members winked at you}}",
+        "VISITS": "{count, plural, one {Someone visited your profile today} other {# members visited your profile today}}",
+        "FAVORITE_ACTIVITY": "Someone is at one of your favourite spots",
+        "MEETUP_PLANNED": "A meetup was planned at one of your favourite spots",
+        "MEETUP_CANCELLED": "A meetup you joined was cancelled",
+        "SAFETY_ALERT": "Safety alert at one of your favourite spots",
+        "ALBUM_SHARED": "{hasName, select, true {{name} shared their private album with you} other {Someone shared their private album with you}}",
+        "SPOT_PUBLISHED": "Your spot was published",
+        "SPOT_REJECTED": "Your spot wasn't published",
+        "SPOT_REMOVED": "Your spot was removed",
+        "MEDIA_REMOVED": "One of your photos or videos was removed",
+        "VERIFICATION_DECIDED": "Your verification was reviewed"
+      },
+      "SWIPE": {
+        "MESSAGE": "{hasName, select, true {{name} sent you a message} other {You have a new message}}",
+        "MATCH": "{hasName, select, true {You and {name} matched} other {You have a new match}}",
+        "LOVED": "{hasName, select, true {{name} sent you a love} other {Someone sent you a love}}",
+        "LIVE_STARTED": "{hasName, select, true {{name} started a Live} other {Someone started a Live}}",
+        "LIVE_REMINDER": "{hasName, select, true {The Live of {name} is starting} other {A Live you asked about is starting}}"
+      },
+      "VIDEOCHAT": {
+        "WAITING": "Someone is waiting in the video chat",
+        "PEAK_TIME": "Many people are online in the video chat",
+        "INCOMING_CALL": "{hasName, select, true {{name} is calling you} other {Someone is calling you}}",
+        "GROUP_INVITE": "{hasName, select, true {{name} invited you to a group call} other {You were invited to a group call}}"
+      }
+    },
+    "verification": {
+      "APPROVED": "You're verified",
+      "REJECTED": "Your verification photo wasn't accepted",
+      "WITHDRAWN": "Your Verified badge was withdrawn"
+    },
+    "push": {
+      "offHere": "Push is on for your account, but off on this device.",
+      "enableHere": "Turn on for this device"
+    },
+    "settings": {
+      "appTitle": "{app}: notifications",
+      "pushOn": "Push notifications are on for this app.",
+      "pushOff": "Push notifications are off for this app.",
+      "pushTurnOff": "Turn off push for {app}",
+      "pushTurnOnIn": "Turn on push for a device in {app}",
+      "pushOffDone": "Push is off and this app's devices were removed.",
+      "centre": "Show in the notification centre",
+      "push": "Send a push to my devices",
+      "mandatory": "Always shown: these are the team's decisions about your content, so only the push can be turned off.",
+      "saved": "Saved.",
+      "error": "Something went wrong. Try again.",
+      "quietTitle": "Quiet hours and daily limit",
+      "quietLead": "Quiet hours hold pushes until they end; calls, invitations and safety alerts always come through. They are off until you turn them on.",
+      "quietEnabled": "Turn on quiet hours",
+      "quietFrom": "From",
+      "quietTo": "To",
+      "limit": "Daily push limit",
+      "limitHint": "Between 5 and 100 a day. Automated notifications stop once it is reached; messages, calls and safety alerts are never held.",
+      "limitInvalid": "Enter a number from 5 to 100.",
+      "timeInvalid": "Enter a time such as 23:00.",
+      "needsZone": "Quiet hours need your time zone, which your browser sends: turn on JavaScript and try again.",
+      "devicesTitle": "Devices",
+      "devicesLead": "Browsers and installed apps that receive pushes. Push is turned on for a device inside the app, on that device.",
+      "devicesNone": "No devices yet.",
+      "devicesError": "The devices could not be loaded.",
+      "device": "{app}, added {date}",
+      "remove": "Remove",
+      "removed": "Device removed.",
+      "deviceShows": "A push never names the app, a person or the content, only that you have something new. Your device or browser may still show which site or installed app sent it.",
+      "kindNames": {
+        "CRUISING": {
+          "MESSAGE": "Messages",
+          "WINK": "Winks",
+          "VISITS": "Visits to your profile",
+          "FAVORITE_ACTIVITY": "Activity at your favourite spots",
+          "MEETUP_PLANNED": "Meetups planned at your favourite spots",
+          "MEETUP_CANCELLED": "Meetups cancelled",
+          "SAFETY_ALERT": "Safety alerts at your favourite spots",
+          "ALBUM_SHARED": "Private albums shared with you",
+          "SPOT_PUBLISHED": "Your spot was published",
+          "SPOT_REJECTED": "Your spot wasn't published",
+          "SPOT_REMOVED": "Your spot was removed",
+          "MEDIA_REMOVED": "A photo or video of yours was removed",
+          "VERIFICATION_DECIDED": "Your verification was reviewed"
+        },
+        "SWIPE": {
+          "MESSAGE": "Messages",
+          "MATCH": "New matches",
+          "LOVED": "Loves",
+          "LIVE_STARTED": "A Live starts",
+          "LIVE_REMINDER": "Live reminders"
+        },
+        "VIDEOCHAT": {
+          "WAITING": "Someone is waiting",
+          "PEAK_TIME": "Peak time",
+          "INCOMING_CALL": "Incoming calls",
+          "GROUP_INVITE": "Group call invitations"
+        }
+      }
     }
   },
   "SwipeTabs": {
@@ -3867,43 +3994,11 @@
       "profileNeedsNickname": "You need a username first (choose it in your account’s profile) to add photos or get verified."
     },
     "notifications": {
-      "title": "Notifications",
-      "lead": "What happened in the last 30 days. Push notifications and emails stay as you set them.",
-      "bell": "Notifications",
-      "bellUnread": "Notifications, {count, plural, one {# unread} other {# unread}}",
       "viewsLabel": "Notification views",
       "tabAll": "All",
       "tabAllUnread": "All ({count} new)",
       "tabWinks": "Winks",
-      "tabVisitors": "Visitors",
-      "markAllRead": "Mark all as read",
-      "marking": "Marking…",
-      "allRead": "All notifications are read.",
-      "unread": "New:",
-      "emptyTitle": "Nothing yet",
-      "emptyBody": "Messages, winks and news about your favourite spots will show up here.",
-      "emptyAction": "Explore the map",
-      "error": "Something went wrong. Try again.",
-      "kinds": {
-        "MESSAGE": "New messages in a conversation",
-        "WINK": "{count, plural, one {Someone winked at you} other {# members winked at you}}",
-        "VISITS": "{count, plural, one {Someone visited your profile today} other {# members visited your profile today}}",
-        "FAVORITE_ACTIVITY": "Someone is at one of your favourite spots",
-        "MEETUP_PLANNED": "A meetup was planned at one of your favourite spots",
-        "MEETUP_CANCELLED": "A meetup you joined was cancelled",
-        "SAFETY_ALERT": "Safety alert at one of your favourite spots",
-        "ALBUM_SHARED": "Someone shared their private album with you",
-        "SPOT_PUBLISHED": "Your spot was published",
-        "SPOT_REJECTED": "Your spot wasn't published",
-        "SPOT_REMOVED": "Your spot was removed",
-        "MEDIA_REMOVED": "One of your photos or videos was removed",
-        "VERIFICATION_DECIDED": "Your verification was reviewed"
-      },
-      "verification": {
-        "APPROVED": "You're verified",
-        "REJECTED": "Your verification photo wasn't accepted",
-        "WITHDRAWN": "Your Verified badge was withdrawn"
-      }
+      "tabVisitors": "Visitors"
     },
     "winks": {
       "title": "Winks received",

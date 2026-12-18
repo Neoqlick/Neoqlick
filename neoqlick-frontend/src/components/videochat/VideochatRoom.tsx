@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from 'react';
+import { useRealtimeBusy } from '@/components/notifications/busy';
 import { Link } from '@/i18n/navigation';
 import { AdZone } from './AdZone';
 import {
@@ -445,6 +446,8 @@ export function VideochatRoom({
   useEffect(() => {
     translationRef.current = translation;
   }, [translation]);
+  // The bell's polling waits while the camera and the call are on.
+  useRealtimeBusy(phase !== 'idle' || group !== null);
   /** Liked the current (or last) partner. */
   const [liked, setLiked] = useState(false);
   const [chat, setChat] = useState<ChatLine[]>([]);
