@@ -251,6 +251,25 @@ It must print `1`. A new server gets the key from `setup-server.sh`; `rotate-sec
 missing. Rotating it only changes the usernames from the next ticket on. If the server has a global IPv6
 address (`ip -6 addr show scope global`), add `SITES_SERVER_IPV6=<address>` to `.env` too: coturn denies it as a peer.
 
+### SFU_IDENTITY_KEY (before the first deploy of the shared SFU module)
+
+The API derives the stable, opaque identity of a person in an SFU room with `SFU_IDENTITY_KEY` (a secret of its own,
+at least 32 characters) and Compose refuses to start without it (`deploy.sh` stops earlier and says so), so the key
+must be in `/srv/neoqlick/.env` **before** the release. Nothing uses it yet when it ships, but the API refuses to boot
+in production without it. `.env` belongs to `nqadmin`, so the main session appends it once; it never prints the value
+and keeps an existing one:
+
+```bash
+sudo -u nqadmin sh -c 'cd /srv/neoqlick && if ! grep -q "^SFU_IDENTITY_KEY=" .env; then
+  [ -z "$(tail -c1 .env)" ] || echo >> .env
+  printf "SFU_IDENTITY_KEY=%s\n" "$(openssl rand -hex 32)" >> .env
+fi; grep -c "^SFU_IDENTITY_KEY=." .env'
+```
+
+It must print `1`. A new server gets the key from `setup-server.sh`; `rotate-secrets.sh` adds it when missing and never
+replaces one. Changing it later only changes the identities of rooms created afterwards, but a person already in a
+room would get a new identity on a rejoin, so it is never rotated while calls or Lives run.
+
 ### TURNS certificate: `turn.neoqlick.com` on 5349
 
 coturn serves TLS (TURNS) on 5349 at `turn.neoqlick.com` (DNS `A` record to the server's IPv4, already

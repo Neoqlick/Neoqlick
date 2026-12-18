@@ -59,6 +59,14 @@ for name in LIVEKIT_API_KEY LIVEKIT_API_SECRET LIVEKIT_REDIS_PASSWORD; do
   }
 done
 
+# SFU_IDENTITY_KEY keys the stable, opaque identity of a person in an SFU room and Compose refuses to start
+# without it. Like TURN_USER_KEY it is new on a server set up earlier, and rotate-secrets.sh would regenerate
+# every secret, so the one-off command that appends only this one is in deploy/README.md ("SFU_IDENTITY_KEY").
+[ -n "$(setting SFU_IDENTITY_KEY)" ] || {
+  echo "SFU_IDENTITY_KEY isn't in .env: append one (deploy/README.md, \"SFU_IDENTITY_KEY\") and run this again." >&2
+  exit 1
+}
+
 # coturn serves TURNS from the certificate that /usr/local/sbin/neoqlick-turn-cert placed in
 # /etc/neoqlick/turn-certs (root:62500, 0750; mounted at /certs). nqadmin can't read that folder, so
 # deploy/check-turn-certs.sh reads it from a throwaway container run as coturn's own uid (62500). A

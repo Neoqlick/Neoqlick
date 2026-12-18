@@ -12,7 +12,7 @@
 #
 #   Regenerated (new random values):  JWT_ACCESS_SECRET, ADULT_BAN_HASH_KEY, TURN_SECRET, LIVEKIT_API_KEY
 #                                      and LIVEKIT_API_SECRET (the SFU's pair)
-#   Added when missing: UMAMI_DB_PASSWORD, UMAMI_APP_SECRET, UMAMI_PORT (port 3040), UMAMI_URL
+#   Added when missing: SFU_IDENTITY_KEY, UMAMI_DB_PASSWORD, UMAMI_APP_SECRET, UMAMI_PORT (port 3040), UMAMI_URL
 #   Set:                               LIVEKIT_URL, LIVEKIT_PUBLIC_URL, TURN_URLS (own coturn: 3479 and TURNS 5349), SITES_SERVER_IP when it is missing
 #   Removed:                           UMAMI_WEBSITE_ID (it belonged to another Umami: make Neoqlick's own
 #                                      after Umami's first login)
@@ -92,6 +92,8 @@ has TURN_USER_KEY || set_var TURN_USER_KEY "$(openssl rand -hex 32)"
 set_var LIVEKIT_API_KEY "NQ$(openssl rand -hex 8)"
 set_var LIVEKIT_API_SECRET "$(openssl rand -hex 32)"
 set_var LIVEKIT_REDIS_PASSWORD "$(openssl rand -hex 24)"
+# Never regenerated: a new key would give a person in a running room a new identity on rejoin.
+has SFU_IDENTITY_KEY || set_var SFU_IDENTITY_KEY "$(openssl rand -hex 32)"
 set_var LIVEKIT_URL http://livekit:7880
 set_var LIVEKIT_PUBLIC_URL wss://rtc.neoqlick.com
 has UMAMI_DB_PASSWORD || set_var UMAMI_DB_PASSWORD "$(openssl rand -hex 24)"
