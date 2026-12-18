@@ -1,0 +1,146 @@
+import { z } from 'zod';
+import type { AdultApp } from '../../generated/prisma/enums.js';
+
+/**
+ * Every kind of notification of the three apps, with the rules that belong to the kind. A kind is
+ * checked here, in code: a new one is a change to this list and not a migration.
+ */
+export interface KindSpec {
+  app: AdultApp;
+  kind: string;
+  /** Whether its push is on until the person changes it. */
+  pushDefault: boolean;
+  /** Counts toward and is held by the person's daily limit (automated rules, events in bursts). */
+  limited: boolean;
+  /** Someone waits for an answer now, or it is about safety: ignores quiet hours and the limit. */
+  urgent: boolean;
+  /** The team's decisions: always in the centre, the person may only turn the push off. */
+  mandatory: boolean;
+  /** An unread one counts what happened: a new event adds to `data.count`. */
+  counted: boolean;
+  /** Whether the event is caused by one person the recipient may be told about (`actorId`). */
+  actor: boolean;
+  /** What `data` may hold: ids, counts and flags, never a text, a name or a place. */
+  data: z.ZodType<Record<string, string | number | boolean>>;
+  /** The key that folds unread rows into one, from the data and the day (null: never folds). */
+  group: (data: Record<string, unknown>, day: string) => string | null;
+}
+
+const id = z.uuid();
+const count = z.number().int().min(1).max(1_000_000);
+const none = z.strictObject({});
+const noGroup = () => null;
+
+type Overrides = Partial<Omit<KindSpec, 'app' | 'kind'>>;
+
+function spec(app: AdultApp, kind: string, overrides: Overrides = {}): KindSpec {
+  return {
+    app,
+    kind,
+    pushDefault: true,
+    limited: false,
+    urgent: false,
+    mandatory: false,
+    counted: false,
+    actor: false,
+    data: none,
+    group: noGroup,
+    ...overrides,
+  };
+}
+
+const text = (value: unknown) => (typeof value === 'string' ? value : null);
+
+/** A team decision about the person's own content: always in the centre, never held. */
+const decision = (kind: string, data: KindSpec['data'] = none) =>
+  spec('CRUISING', kind, { mandatory: true, data });
+
+export const CATALOGUE: readonly KindSpec[] = [
+  // Cruising
+  spec('CRUISING', 'MESSAGE', {
+    actor: true,
+    data: z.strictObject({ conversationId: id }),
+    group: (data) => (text(data.conversationId) ? `message:${text(data.conversationId)}` : null),
+  }),
+  spec('CRUISING', 'WINK', {
+    limited: true,
+    counted: true,
+    data: z.strictObject({ count }),
+    group: () => 'wink',
+  }),
+  spec('CRUISING', 'FAVORITE_ACTIVITY', {
+    limited: true,
+    data: z.strictObject({ spotId: id }),
+    group: (data) => (text(data.spotId) ? `favorite:${text(data.spotId)}` : null),
+  }),
+  spec('CRUISING', 'MEETUP_PLANNED', { limited: true, data: z.strictObject({ spotId: id }) }),
+  spec('CRUISING', 'MEETUP_CANCELLED', {
+    limited: true,
+    actor: true,
+    data: z.strictObject({ meetupId: id }),
+  }),
+  spec('CRUISING', 'ALBUM_SHARED', {
+    limited: true,
+    actor: true,
+    data: z.strictObject({ conversationId: id }),
+  }),
+  spec('CRUISING', 'SAFETY_ALERT', { urgent: true, data: z.strictObject({ spotId: id }) }),
+  spec('CRUISING', 'VISITS', {
+    pushDefault: false,
+    counted: true,
+    data: z.strictObject({ count }),
+    group: (_data, day) => `visits:${day}`,
+  }),
+  decision('SPOT_PUBLISHED', z.strictObject({ spotId: id })),
+  decision('SPOT_REJECTED', z.strictObject({ spotId: id })),
+  decision('SPOT_REMOVED', z.strictObject({ spotId: id })),
+  decision('MEDIA_REMOVED'),
+  decision(
+    'VERIFICATION_DECIDED',
+    z.strictObject({ status: z.enum(['APPROVED', 'REJECTED', 'WITHDRAWN']) }),
+  ),
+  // Swipe
+  spec('SWIPE', 'MESSAGE', {
+    actor: true,
+    data: z.strictObject({ matchId: id }),
+    group: (data) => (text(data.matchId) ? `message:${text(data.matchId)}` : null),
+  }),
+  spec('SWIPE', 'MATCH', { limited: true, actor: true, data: z.strictObject({ matchId: id }) }),
+  spec('SWIPE', 'LOVED', { limited: true, actor: true }),
+  spec('SWIPE', 'LIVE_STARTED', {
+    pushDefault: false,
+    limited: true,
+    actor: true,
+    data: z.strictObject({ liveId: id }),
+  }),
+  spec('SWIPE', 'LIVE_REMINDER', {
+    limited: true,
+    actor: true,
+    data: z.strictObject({ liveId: id }),
+  }),
+  // Videochat
+  spec('VIDEOCHAT', 'WAITING', {
+    pushDefault: false,
+    limited: true,
+    group: (_data, day) => `waiting:${day}`,
+  }),
+  spec('VIDEOCHAT', 'PEAK_TIME', {
+    pushDefault: false,
+    limited: true,
+    group: (_data, day) => `peak:${day}`,
+  }),
+  spec('VIDEOCHAT', 'INCOMING_CALL', { urgent: true, actor: true }),
+  spec('VIDEOCHAT', 'GROUP_INVITE', { urgent: true, actor: true }),
+];
+
+const BY_KEY = new Map(CATALOGUE.map((entry) => [`${entry.app}:${entry.kind}`, entry]));
+
+/** The rules of a kind of an app; undefined when the app has no such kind. */
+export function kindSpec(app: AdultApp, kind: string): KindSpec | undefined {
+  return BY_KEY.get(`${app}:${kind}`);
+}
+
+/** The kinds of one app, in the catalogue's order. */
+export function kindsOf(app: AdultApp): KindSpec[] {
+  return CATALOGUE.filter((entry) => entry.app === app);
+}
