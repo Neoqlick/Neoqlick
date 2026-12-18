@@ -288,6 +288,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       this.adult.standing.subscribe(({ userId, scope, cause }) => {
         if (scope === 'ALL' && cause !== 'SUSPENDED') this.suspended(userId);
       }),
+      this.adult.blocking.subscribe(({ a, b }) => this.addBlock(a, b)),
       this.adult.blocked.subscribe(({ a, b }) => this.blockedElsewhere(a, b)),
     ];
   }

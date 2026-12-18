@@ -313,8 +313,11 @@ describe('CruisingCommunityService: meetups', () => {
     await expect(service.attend(ME, MEETUP, false, NOW)).rejects.toBeInstanceOf(ConflictException);
     repo.hiddenIds.mockResolvedValueOnce([HOST]);
     await expect(service.attend(ME, MEETUP, false, NOW)).rejects.toBeInstanceOf(NotFoundException);
+    // A block that lands between the check and the write, seen under the lock.
+    community.attend.mockResolvedValueOnce('blocked');
+    await expect(service.attend(ME, MEETUP, false, NOW)).rejects.toBeInstanceOf(NotFoundException);
     await service.attend(ME, MEETUP, true, NOW);
-    expect(community.attend).toHaveBeenLastCalledWith(MEETUP, ME, true, null, NOW);
+    expect(community.attend).toHaveBeenLastCalledWith(MEETUP, HOST, ME, true, null, NOW);
   });
 
   it('lets only the host cancel, and tells attendees without naming anything', async () => {

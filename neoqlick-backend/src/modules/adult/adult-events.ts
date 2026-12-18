@@ -9,6 +9,12 @@ export interface AdultBlockedEvent {
   sourceApp: AdultApp;
 }
 
+/** A block between two people is being written: it holds the pair's lock and is not committed. */
+export interface AdultBlockingEvent {
+  a: string;
+  b: string;
+}
+
 /** The verification of an account was decided or withdrawn. */
 export interface AdultVerificationEvent {
   userId: string;
@@ -35,6 +41,13 @@ export interface AdultStandingEvent {
 @Injectable()
 export class AdultEvents {
   readonly blocked = new Subject<AdultBlockedEvent>();
+  /**
+   * Sent before the commit, while the block holds the pair's lock: what lives in memory stops
+   * making new contact between the two at once, so nothing starts in the gap before `blocked`.
+   * Unlike the others it is not sent after a commit. It is never taken back: a block that then
+   * fails to commit leaves the two apart in memory until they reconnect, as an unblock does.
+   */
+  readonly blocking = new Subject<AdultBlockingEvent>();
   readonly suspended = new Subject<string>();
   /** Suspension (shared or Swipe-only), deactivation or deletion: see `AdultStandingEvent`. */
   readonly standing = new Subject<AdultStandingEvent>();
