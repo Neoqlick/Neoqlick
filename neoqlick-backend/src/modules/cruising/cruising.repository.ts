@@ -20,6 +20,7 @@ import type {
   Db,
   ProfileSuspension,
 } from '../adult/adult-app-store.js';
+import { activeWhere } from '../adult/adult.repository.js';
 import { lockPair } from '../adult/pair-lock.js';
 import { conversationPair, roundRating, type Bbox } from './cruising.rules.js';
 import type { SpotTag } from './cruising-insights.rules.js';
@@ -254,6 +255,13 @@ export class CruisingRepository implements AdultAppStore {
 
   findProfileByNickname(nickname: string): Promise<CruisingProfile | null> {
     return this.prisma.cruisingProfile.findUnique({ where: { nickname } });
+  }
+
+  /** Whether a serious suspension shared with the other apps is in force for the account. */
+  async hasSharedSuspension(userId: string, now: Date): Promise<boolean> {
+    return (
+      (await this.prisma.adultSuspension.count({ where: { userId, ...activeWhere(now) } })) > 0
+    );
   }
 
   /** Who to tell about something, with their language and Cruising switches. */

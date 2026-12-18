@@ -8,6 +8,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Put,
   Query,
   StreamableFile,
   UploadedFile,
@@ -22,6 +23,7 @@ import type { AuthUser } from '../../common/types/auth-user.js';
 import { privateImage } from '../swipe/swipe.controller.js';
 import { MAX_UPLOAD_BYTES } from '../swipe/swipe.schemas.js';
 import { AdultAdminService } from './adult-admin.service.js';
+import { AdultLinkService, type AdultLinksView } from './adult-link.service.js';
 import { AdultSafetyService, type AdultBlockView } from './adult-safety.service.js';
 import {
   AdultVerificationService,
@@ -30,6 +32,8 @@ import {
 import {
   appQuerySchema,
   bannedEmailSchema,
+  linkAppParamSchema,
+  linkSettingSchema,
   blockRefParamSchema,
   liftSuspensionSchema,
   reviewParamSchema,
@@ -41,6 +45,8 @@ import {
   type AppQuery,
   type BannedEmailInput,
   type BlockRefParam,
+  type LinkAppParam,
+  type LinkSettingInput,
   type LiftSuspensionInput,
   type ReviewParam,
   type SharedSuspensionInput,
@@ -57,6 +63,7 @@ export class AdultController {
   constructor(
     private readonly safety: AdultSafetyService,
     private readonly verification: AdultVerificationService,
+    private readonly links: AdultLinkService,
   ) {}
 
   /** The account's verification (the badge is the account's, in the three apps). */
@@ -108,6 +115,28 @@ export class AdultController {
     @Param({ schema: blockRefParamSchema }) params: BlockRefParam,
   ): Promise<void> {
     return this.safety.unblockRef(user.id, params.ref);
+  }
+
+  /** My "Also on" switches and whether the link shows now: nothing about anybody else. */
+  @Get('links')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Header('Cache-Control', 'no-store, private')
+  linkSettings(@CurrentUser() user: AuthUser): Promise<AdultLinksView> {
+    return this.links.view(user.id);
+  }
+
+  /** Turns one switch on (with the version of the text) or off; no entry gate, no event. */
+  @Put('links/:app')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  setLink(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: linkAppParamSchema }) params: LinkAppParam,
+    @Body({ schema: linkSettingSchema }) body: LinkSettingInput,
+  ): Promise<void> {
+    return body.enabled
+      ? this.links.enable(user.id, params.app, body.textVersion)
+      : this.links.disable(user.id, params.app);
   }
 }
 

@@ -1064,6 +1064,7 @@ describe('My profile: the API (e2e)', () => {
   describe('GET /swipe/me/card', () => {
     const KEYS = [
       'age',
+      'alsoOn',
       'bio',
       'canVote',
       'country',

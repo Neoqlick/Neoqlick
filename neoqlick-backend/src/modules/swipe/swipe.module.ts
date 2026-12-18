@@ -42,6 +42,7 @@ import { SwipeController, SwipePublicController } from './swipe.controller.js';
 import { SwipeRepository } from './swipe.repository.js';
 import { SwipeService } from './swipe.service.js';
 import { FlashStorage, SwipeStorage } from './swipe.storage.js';
+import { SwipeProfileOpenable } from './swipe-profile-openable.js';
 
 /** Swipe at swipe.neoqlick.com. */
 @Module({
@@ -57,6 +58,7 @@ import { FlashStorage, SwipeStorage } from './swipe.storage.js';
     SwipeLiveSfuController,
   ],
   providers: [
+    SwipeProfileOpenable,
     SwipeService,
     SwipePushService,
     SwipeRepository,

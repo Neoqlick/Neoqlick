@@ -23,6 +23,8 @@ import { ActivityService } from '../activity/activity.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { AdultAdminService, type AlsoReported } from '../adult/adult-admin.service.js';
 import { AdultEvents } from '../adult/adult-events.js';
+import { AdultLinkService } from '../adult/adult-link.service.js';
+import type { AlsoOn } from '../adult/adult-links.rules.js';
 import { AdultSafetyService } from '../adult/adult-safety.service.js';
 import { AdultVerificationService } from '../adult/adult-verification.service.js';
 import { isSeriousCategory, type SuspensionCategory } from '../adult/adult.rules.js';
@@ -290,6 +292,8 @@ export interface PersonView {
    * photos ("Pinned photo") and keeps its name for the website that reads it.
    */
   flashHighlights?: { id: string; title: string; count: number }[];
+  /** The opt-in row of Linked profiles: the person's profile in the other app, when shown. */
+  alsoOn: AlsoOn[];
   mine?: true;
 }
 
@@ -369,6 +373,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     private readonly adultEvents: AdultEvents,
     private readonly highlights: SwipeHighlightRepository,
     private readonly archiveUsage: SwipeArchiveRepository,
+    private readonly links: AdultLinkService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -703,6 +708,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     return {
       ...this.personView(facts, 'mine', now),
       flashHighlights: await this.flashHighlightsOf(viewer, facts, now),
+      // A preview of what others see.
+      alsoOn: await this.links.alsoOn(userId, userId, 'SWIPE', now),
     };
   }
 
@@ -1009,9 +1016,12 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     // The person's Destacados are read whatever the answer (and dropped unless there is a page): a
     // page that is shown and one that is not cost the same reads, as the rule of this route says.
     const flashHighlights = await this.flashHighlightsOf(viewer, facts, now);
+    // The Linked profiles row is read the same way: whatever the answer, so that a page that is
+    // shown and one that is not cost the same reads (a name nobody has reads with an id nobody has).
+    const alsoOn = await this.links.alsoOn(userId, facts.owner?.id ?? NO_OWNER, 'SWIPE', now);
     // My own page and a living match's are not a search: they are neither counted nor cut.
     if (shown === 'mine' || shown === 'match') {
-      return { ...this.personView(facts, shown, now), flashHighlights };
+      return { ...this.personView(facts, shown, now), flashHighlights, alsoOn };
     }
     const spent = missesToday(viewer.profileMisses, viewer.profileMissesSince, now);
     if (spent.count >= PROFILE_MISSES_PER_DAY) throw tooManyMisses();
@@ -1021,7 +1031,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       }
       throw new NotFoundException('Profile not found');
     }
-    return { ...this.personView(facts, shown, now), flashHighlights };
+    return { ...this.personView(facts, shown, now), flashHighlights, alsoOn };
   }
 
   /**
@@ -1038,9 +1048,13 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     );
   }
 
-  private personView(facts: PersonFacts, shown: PersonShown, now: Date): PersonView {
+  private personView(
+    facts: PersonFacts,
+    shown: PersonShown,
+    now: Date,
+  ): Omit<PersonView, 'alsoOn' | 'flashHighlights'> {
     const profile = facts.owner!.profile!;
-    const view: PersonView = {
+    const view: Omit<PersonView, 'alsoOn' | 'flashHighlights'> = {
       nickname: profile.nickname!,
       verified: facts.owner!.verified,
       age: showsAgeAndCountry(profile.termsVersion) ? ageFromYear(profile.birthYear, now) : null,

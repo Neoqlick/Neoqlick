@@ -57,6 +57,7 @@ describe('SwipeService scheduled jobs', () => {
       { on: vi.fn() } as never,
       dependency('highlights'),
       dependency('archiveUsage'),
+      dependency('links'),
     );
     service.onApplicationBootstrap();
     await vi.advanceTimersByTimeAsync(25 * 60 * 60 * 1000);

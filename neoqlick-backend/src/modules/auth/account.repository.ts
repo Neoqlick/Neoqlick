@@ -597,7 +597,7 @@ export class AccountRepository {
       orderBy: { createdAt: 'asc' as const },
       select: { blockedId: true, sourceApp: true, createdAt: true },
     };
-    const [adultVerification, adultSuspensions, adultBlocks] = await Promise.all([
+    const [adultVerification, adultSuspensions, adultBlocks, adultLinks] = await Promise.all([
       p.adultVerification.findUnique({
         where: { userId },
         select: {
@@ -626,6 +626,12 @@ export class AccountRepository {
         p.swipeBlock.findMany(blockSelect),
         p.videochatBlock.findMany(blockSelect),
       ]),
+      // The "Also on" switches that are on: the app, when and the version of the text.
+      p.adultLinkSetting.findMany({
+        where: { userId },
+        orderBy: { app: 'asc' },
+        select: { app: true, enabledAt: true, textVersion: true },
+      }),
     ]);
     // A block is in the three tables: one row per person blocked, with the app it was made in.
     const blocks = new Map<string, { sourceApp: string | null; createdAt: Date }>();
@@ -715,11 +721,12 @@ export class AccountRepository {
           }
         : null,
       adult:
-        adultVerification || adultSuspensions.length > 0 || blocks.size > 0
+        adultVerification || adultSuspensions.length > 0 || blocks.size > 0 || adultLinks.length > 0
           ? {
               verification: adultVerification,
               suspensions: adultSuspensions,
               blocks: [...blocks.values()],
+              links: adultLinks,
             }
           : null,
     };

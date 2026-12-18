@@ -11,6 +11,7 @@ import type { MailMessage, MailService } from '../mail/mail.service.js';
 import type { CruisingMediaRepository } from './cruising-media.repository.js';
 import type { CruisingNotificationsService } from './cruising-notifications.service.js';
 import type { CruisingPushService } from './cruising-push.service.js';
+import type { AdultLinkService } from '../adult/adult-link.service.js';
 import type { AdultSafetyService } from '../adult/adult-safety.service.js';
 import type { CruisingWinksService } from './cruising-winks.service.js';
 import type { CruisingRepository } from './cruising.repository.js';
@@ -165,6 +166,8 @@ function build() {
     unblockByCurrentName: vi.fn().mockResolvedValue(true),
     blocks: vi.fn().mockResolvedValue({ items: [] }),
   };
+  // Linked profiles: nothing linked unless a test says so.
+  const links = { alsoOn: vi.fn().mockResolvedValue([]) };
   const service = new CruisingSocialService(
     repo as unknown as CruisingRepository,
     mediaRepo as unknown as CruisingMediaRepository,
@@ -174,8 +177,9 @@ function build() {
     notifications as unknown as CruisingNotificationsService,
     winks as unknown as CruisingWinksService,
     safety as unknown as AdultSafetyService,
+    links as unknown as AdultLinkService,
   );
-  return { service, repo, sent, push, notifications, winks, safety };
+  return { service, repo, sent, push, notifications, winks, safety, links };
 }
 
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -280,6 +284,7 @@ describe('CruisingSocialService', () => {
         badges: [],
         contributions: { spotsLive: 0, helpfulReceived: 0, reviewsWritten: 0 },
         winked: false,
+        alsoOn: [],
       });
     });
 

@@ -157,6 +157,7 @@ model User {
   notificationSettings       NotificationSettings?
   notificationAppSettings    NotificationAppSetting[]
   adultVerification          AdultVerification?          @relation("AdultVerified")
+  adultLinkSettings          AdultLinkSetting[]          @relation("AdultLinkSettings")
   adultVerificationsDecided  AdultVerification[]         @relation("AdultVerificationDecider")
   adultSuspensions           AdultSuspension[]           @relation("AdultSuspended")
   adultSuspensionsMade       AdultSuspension[]           @relation("AdultSuspensionBy")
@@ -2477,6 +2478,28 @@ enum AdultSuspensionReviewStatus {
 /// One verification per account: a photo of the person holding a paper with their
 /// name in the app they send it from, "Neoqlick" and the date. APPROVED gives the badge in the
 /// three apps; the approved photo is kept privately while the verification stands.
+/// The apps a person may link their profiles from: Cruising and Swipe, the two with a profile page
+/// of others. Videochat has none.
+enum LinkApp {
+  CRUISING
+  SWIPE
+}
+
+/// "Also on ..." linked profiles: one row per app, only while the switch is on (turning it off
+/// deletes the row). `textVersion` is the consent text the person saw when turning it on.
+model AdultLinkSetting {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  app         LinkApp
+  enabledAt   DateTime @default(now()) @map("enabled_at") @db.Timestamptz(3)
+  textVersion String   @map("text_version") @db.VarChar(20)
+
+  user User @relation("AdultLinkSettings", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, app])
+  @@map("adult_link_settings")
+}
+
 model AdultVerification {
   userId          String                  @id @map("user_id") @db.Uuid
   status          AdultVerificationStatus @default(NONE)
