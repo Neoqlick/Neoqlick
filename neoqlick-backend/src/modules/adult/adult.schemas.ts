@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SUSPENSION_DURATIONS } from '../videochat/videochat.schemas.js';
+import { LINK_APPS } from './adult-links.rules.js';
 import { ADULT_APPS, SERIOUS_CATEGORIES, SUSPENSION_CATEGORIES } from './adult.rules.js';
 
 export const adultAppSchema = z.enum(ADULT_APPS);
@@ -46,3 +47,14 @@ export type LiftSuspensionInput = z.infer<typeof liftSuspensionSchema>;
 
 export const bannedEmailSchema = z.object({ email: z.email().max(254) });
 export type BannedEmailInput = z.infer<typeof bannedEmailSchema>;
+
+/** `:app` of the "Also on" switches: only the apps with a profile page of others. */
+export const linkAppParamSchema = z.object({ app: z.enum(LINK_APPS) });
+export type LinkAppParam = z.infer<typeof linkAppParamSchema>;
+
+/** Turning on needs the version of the text shown; turning off needs nothing. */
+export const linkSettingSchema = z.discriminatedUnion('enabled', [
+  z.object({ enabled: z.literal(true), textVersion: z.string().max(40).optional() }),
+  z.object({ enabled: z.literal(false) }),
+]);
+export type LinkSettingInput = z.infer<typeof linkSettingSchema>;

@@ -4,6 +4,9 @@ import { CruisingRepository } from '../cruising/cruising.repository.js';
 import { SwipeRepository } from '../swipe/swipe.repository.js';
 import { SwipeStorage, VideochatPhotoStorage } from '../swipe/swipe.storage.js';
 import { VideochatRepository } from '../videochat/videochat.repository.js';
+import { AdultLinkRepository } from './adult-link.repository.js';
+import { AdultLinkService } from './adult-link.service.js';
+import { PROFILE_OPENABLE, ProfileOpenableRegistry } from './profile-openable.js';
 import { AdultAdminService } from './adult-admin.service.js';
 import { AdultEvents } from './adult-events.js';
 import { AdultSafetyService } from './adult-safety.service.js';
@@ -26,6 +29,9 @@ import { AdultVerificationStorage } from './adult.storage.js';
     AdultSafetyService,
     AdultVerificationService,
     AdultAdminService,
+    AdultLinkRepository,
+    AdultLinkService,
+    { provide: PROFILE_OPENABLE, useClass: ProfileOpenableRegistry },
     AdultVerificationStorage,
     CruisingRepository,
     SwipeRepository,
@@ -34,6 +40,13 @@ import { AdultVerificationStorage } from './adult.storage.js';
     SwipeStorage,
     VideochatPhotoStorage,
   ],
-  exports: [AdultEvents, AdultSafetyService, AdultVerificationService, AdultAdminService],
+  exports: [
+    AdultEvents,
+    AdultSafetyService,
+    AdultVerificationService,
+    AdultAdminService,
+    AdultLinkService,
+    PROFILE_OPENABLE,
+  ],
 })
 export class AdultModule {}

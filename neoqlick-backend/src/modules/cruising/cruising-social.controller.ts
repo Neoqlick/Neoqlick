@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -60,6 +61,7 @@ export class CruisingSocialController {
   constructor(private readonly social: CruisingSocialService) {}
 
   @Get('members/:nickname')
+  @Header('Cache-Control', 'no-store, private')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   member(
     @CurrentUser() user: AuthUser,

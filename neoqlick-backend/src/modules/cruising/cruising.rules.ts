@@ -192,6 +192,26 @@ export function isSuspended(
   return !profile.suspendedUntil || profile.suspendedUntil > now;
 }
 
+/**
+ * Whether `viewerId` may open the page of a member: they have a nickname, are not suspended and
+ * are not hidden from the viewer by a block either way (`hiddenIds` is the viewer's). One rule for
+ * the member page and for `profileOpenableBy` of the linked profiles.
+ */
+export function memberPageOpen(
+  target: {
+    userId: string;
+    nickname: string | null;
+    suspendedAt: Date | null;
+    suspendedUntil: Date | null;
+  } | null,
+  viewerId: string,
+  hiddenIds: readonly string[],
+  now: Date,
+): boolean {
+  if (!target?.nickname || isSuspended(target, now)) return false;
+  return target.userId === viewerId || !hiddenIds.includes(target.userId);
+}
+
 /** Nicknames nobody can take: the team's, the platform's and the generic words of the app. */
 export function isReservedNickname(nickname: string): boolean {
   return RESERVED_USERNAMES.has(nickname.toLowerCase().replace(/[._]/g, ''));

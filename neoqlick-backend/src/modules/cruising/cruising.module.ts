@@ -54,6 +54,7 @@ import { CruisingWinksService } from './cruising-winks.service.js';
 import { CruisingController, CruisingPublicController } from './cruising.controller.js';
 import { CruisingRepository } from './cruising.repository.js';
 import { CruisingService } from './cruising.service.js';
+import { CruisingProfileOpenable } from './cruising-profile-openable.js';
 
 /** Cruising at cruising.neoqlick.com. */
 @Module({
@@ -91,6 +92,7 @@ import { CruisingService } from './cruising.service.js';
     CruisingMapController,
   ],
   providers: [
+    CruisingProfileOpenable,
     EsriTileService,
     EsriUsageRepository,
     MapTokenService,

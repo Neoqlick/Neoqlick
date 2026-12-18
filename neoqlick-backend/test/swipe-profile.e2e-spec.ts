@@ -107,6 +107,7 @@ describe('Swipe: a person page (e2e)', () => {
 
   const PAGE_KEYS = [
     'age',
+    'alsoOn',
     'bio',
     'canVote',
     'country',

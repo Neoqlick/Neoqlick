@@ -14,6 +14,8 @@ import { toAccountLocale, type AccountLocale } from '../../common/schemas/common
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { CruisingProfile } from '../../generated/prisma/client.js';
 import { MailService } from '../mail/mail.service.js';
+import { AdultLinkService } from '../adult/adult-link.service.js';
+import type { AlsoOn } from '../adult/adult-links.rules.js';
 import { AdultSafetyService } from '../adult/adult-safety.service.js';
 import { sharesContact } from '../swipe/swipe-chat-guard.js';
 import { cruisingNoticeEmail } from './cruising-emails.js';
@@ -32,6 +34,7 @@ import {
   contactStillBlocked,
   isSuspended,
   isUniqueViolation,
+  memberPageOpen,
   MAX_FAVORITES,
   MAX_PUSH_SUBSCRIPTIONS,
   type AlertChannel,
@@ -112,6 +115,8 @@ export interface CruisingMember {
   contributions: ContributorCounters;
   /** I winked at them in the last day. */
   winked: boolean;
+  /** The opt-in row of Linked profiles: their profile in the other app, when shown. */
+  alsoOn: AlsoOn[];
 }
 
 /** What a member gave the directory, shown on their profile (profile pages). */
@@ -174,6 +179,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     private readonly notifications: CruisingNotificationsService,
     private readonly winks: CruisingWinksService,
     private readonly safety: AdultSafetyService,
+    private readonly links: AdultLinkService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -325,11 +331,9 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
   /** A member by nickname, unless unknown, suspended or hidden by a block either way. */
   private async visible(userId: string, nickname: string, now: Date): Promise<CruisingProfile> {
     const target = await this.repository.findProfileByNickname(nickname);
-    if (!target || isSuspended(target, now)) throw new NotFoundException('Member not found');
-    if (
-      target.userId !== userId &&
-      (await this.repository.hiddenIds(userId)).includes(target.userId)
-    ) {
+    if (!target) throw new NotFoundException('Member not found');
+    // The one rule of the page, shared with `profileOpenableBy` of the linked profiles.
+    if (!memberPageOpen(target, userId, await this.repository.hiddenIds(userId), now)) {
       throw new NotFoundException('Member not found');
     }
     return target;
@@ -357,6 +361,8 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
       contributions: countersOf(target),
       winked:
         target.userId !== userId && (await this.winks.winkedToday(userId, target.userId, now)),
+      // After the page's own access check; on my own page a preview of what others see.
+      alsoOn: await this.links.alsoOn(userId, target.userId, 'CRUISING', now),
     };
   }
 
