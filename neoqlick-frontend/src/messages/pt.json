@@ -32,6 +32,45 @@
     "retry": "Tentar novamente",
     "home": "Voltar ao início"
   },
+  "LinkedProfiles": {
+    "page": {
+      "nav": "Perfis ligados",
+      "overview": "Escolhe se se vê que estás também noutra app da Neoqlick.",
+      "title": "Perfis ligados",
+      "lead": "Mostra, em cada um dos teus perfis, uma ligação para o teu perfil na outra app. Os dois interruptores estão desligados até os ativares.",
+      "whoTitle": "Quem vai ver",
+      "whoBody": "Qualquer pessoa que consiga ver esse perfil, incluindo pessoas com quem nunca falaste. Vão saber que usas as duas apps, e o Cruising é a mais sensível das duas. Não passa mais nada: nem foto, nem bio, nem distintivo.",
+      "bothNeeded": "A ligação só aparece quando os dois interruptores estão ativados. Se desligares um, a ligação desaparece dos dois perfis ao mesmo tempo.",
+      "loadError": "Não conseguimos ler os teus interruptores. Tenta de novo daqui a pouco.",
+      "consent": "Qualquer pessoa que consiga ver o teu perfil {app} vai ver que estás também em {other}, com uma ligação para o teu perfil {other}, e vice-versa. Isto mostra que usas as duas apps. Podes desligá-lo quando quiseres e desaparece de imediato.",
+      "switch": "Mostrar no meu perfil {app} que estou também em {other}",
+      "state": {
+        "notEntered": "Indisponível: ainda não criaste o teu perfil {app}.",
+        "off": "Desligado: ninguém vê nenhuma ligação.",
+        "waitingOther": "Ainda não aparece: ativa também {other}.",
+        "hidden": "Ainda não aparece: um dos teus dois perfis não pode ser aberto por outras pessoas neste momento (por exemplo, o Swipe precisa de uma foto pública ativa).",
+        "shown": "Aparece: quem consegue ver o teu perfil vê a ligação."
+      },
+      "openApp": "Abre {app} para criares o teu perfil",
+      "sample": "É assim que aparece no teu perfil {app}:",
+      "stored": "Guardamos o interruptor, a data e a versão do texto enquanto estiver ativado, e apagamo-los quando o desligas ou apagas a tua conta. Não guardamos nenhum histórico desta escolha.",
+      "errors": {
+        "textChanged": "O texto junto ao interruptor mudou. Lê-o de novo e ativa-o se concordares.",
+        "notEntered": "Cria primeiro o teu perfil nessa app.",
+        "unavailable": "Não podes ativá-lo enquanto a tua conta estiver suspensa ou não tiveres aceitado os termos atuais da app. Desligá-lo é sempre possível."
+      }
+    },
+    "row": {
+      "label": "Também em",
+      "link": "Perfil {app} de {nickname}",
+      "manage": "Escolhe onde estás ligado"
+    },
+    "settings": {
+      "title": "Perfis ligados",
+      "lead": "Escolhe se quem vê o teu perfil do Cruising vê também que estás no Swipe, e vice-versa. Desligado até o ativares.",
+      "open": "Abrir perfis ligados"
+    }
+  },
   "NotFound": {
     "metaTitle": "Página não encontrada",
     "eyebrow": "Erro 404",

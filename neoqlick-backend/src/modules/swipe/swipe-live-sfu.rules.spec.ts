@@ -9,9 +9,9 @@ import {
   sfuHasRoom,
   sfuTimeout,
   type SfuAttendanceState,
-  type SfuEvent,
   type SfuStreamState,
 } from './swipe-live-sfu.rules.js';
+import type { SfuEvent } from '../../common/sfu/sfu-event.js';
 
 const ROOM = '11111111-1111-4111-8111-111111111111';
 const T0 = new Date('2026-12-04T10:00:00Z');

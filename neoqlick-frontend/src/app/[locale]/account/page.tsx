@@ -18,6 +18,7 @@ export default async function AccountOverviewPage({
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: 'AccountSite' });
   const ta = await getTranslations({ locale, namespace: 'Account' });
+  const tl = await getTranslations({ locale, namespace: 'LinkedProfiles.page' });
   const [twoFactor, passkeys, sessions, apps] = await Promise.all([
     getTwoFactorStatus(),
     listPasskeys().catch(() => ({ items: [] })),
@@ -28,6 +29,7 @@ export default async function AccountOverviewPage({
   const cards = [
     { href: '/inbox', title: t('nav.inbox'), body: t('overview.inbox') },
     { href: '/profile', title: t('nav.profile'), body: t('overview.profile') },
+    { href: '/linked-profiles', title: tl('nav'), body: tl('overview') },
     {
       href: '/security',
       title: t('nav.security'),

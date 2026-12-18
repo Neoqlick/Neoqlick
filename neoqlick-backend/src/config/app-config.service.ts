@@ -55,6 +55,16 @@ export class AppConfigService {
     return { url, publicUrl: publicUrl.replace(/\/+$/, ''), apiKey, apiSecret };
   }
 
+  /** The key of the SFU's stable identities (`SFU_IDENTITY_KEY`), or null when unset (only outside production). */
+  get sfuIdentityKey(): string | null {
+    return this.get('SFU_IDENTITY_KEY') ?? null;
+  }
+
+  /** The SFU's one capacity budget in units (`SFU_BUDGET_UNITS`). */
+  get sfuBudgetUnits(): number {
+    return this.get('SFU_BUDGET_UNITS');
+  }
+
   /** The Esri key and the two tile caps, or null when no key is set. */
   get esri(): { apiKey: string; dailyCap: number; monthlyCap: number } | null {
     const apiKey = this.get('ESRI_API_KEY');

@@ -27,6 +27,7 @@ export default async function CruisingMePrivacyPage({ params, searchParams }: Pa
   const { locale, status } = context;
   const query = await searchParams;
   const t = await getTranslations({ locale, namespace: 'Cruising.me' });
+  const tl = await getTranslations({ locale, namespace: 'LinkedProfiles.settings' });
   const profile = status.profile;
   const blocks = await listAdultBlocks('CRUISING').catch(() => []);
   const panel = `${card.card} ${card.panel}`;
@@ -70,6 +71,18 @@ export default async function CruisingMePrivacyPage({ params, searchParams }: Pa
           )}
         </section>
       ) : null}
+
+      <section id="me-links" className={panel} aria-labelledby="me-links-title">
+        <h2 id="me-links-title" className={card.title}>
+          {tl('title')}
+        </h2>
+        <p className={styles.muted}>{tl('lead')}</p>
+        <p>
+          <a href={accountUrl(locale, '/linked-profiles')} className={styles.link}>
+            {tl('open')}
+          </a>
+        </p>
+      </section>
 
       <section id="me-data" className={panel} aria-labelledby="me-data-title">
         <h2 id="me-data-title" className={card.title}>

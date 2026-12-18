@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { ACCESS_COOKIE } from '@/lib/auth/constants';
 import { clientHeaders } from '@/lib/auth/refresh';
 import { env } from '@/lib/env';
+import type { AlsoOnEntry } from '@/lib/linked-profiles';
 import {
   forwardableRange,
   mediaResponseHeaders,
@@ -457,6 +458,8 @@ export type CruisingMember = {
   contributions?: CruisingContributions;
   /** I winked at them in the last day. */
   winked?: boolean;
+  /** "Also on ...": the other app's profile, only when both switches are on (absent from an older API). */
+  alsoOn?: AlsoOnEntry[];
 };
 
 export type CruisingCheckIn = {

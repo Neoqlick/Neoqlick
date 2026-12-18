@@ -121,6 +121,11 @@ services:
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?set LIVEKIT_API_SECRET in .env (deploy/README.md, "LiveKit keys")}
       # Viewers across every Live the SFU may carry; beyond it a ticket answers 503 LIVE_CAPACITY. A size, not a switch.
       LIVE_MAX_VIEWERS_TOTAL: ${LIVE_MAX_VIEWERS_TOTAL:-150}
+      # Keys the stable, opaque identity of a person in an SFU room (a secret of its own). Required:
+      # compose refuses to start without it (deploy/README.md says how to add it before the deploy).
+      SFU_IDENTITY_KEY: ${SFU_IDENTITY_KEY:?set SFU_IDENTITY_KEY in .env (openssl rand -hex 32)}
+      # The SFU's one capacity budget in units of about 0.5 Mbps. A size, not a switch.
+      SFU_BUDGET_UNITS: ${SFU_BUDGET_UNITS:-400}
       # Satellite view: the ArcGIS Location Platform key (basemaps only) that only the API
       # holds, the tiles it may fetch from Esri in a UTC day and month, and the secret of the map tokens
       # (openssl rand -hex 32). Empty: no satellite (the website draws no toggle). Caps empty: 40000 and 1200000.

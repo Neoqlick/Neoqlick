@@ -12,7 +12,7 @@ import { flashPrivateHeaders } from './modules/swipe/swipe-flash.headers.js';
 import {
   LIVEKIT_WEBHOOK_LIMIT,
   LIVEKIT_WEBHOOK_PATH,
-} from './modules/swipe/swipe-live-sfu.controller.js';
+} from './common/sfu/sfu-webhook.controller.js';
 
 /**
  * The API's protective headers. It answers JSON, so its policy

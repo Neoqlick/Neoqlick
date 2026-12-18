@@ -5,6 +5,7 @@ import type {
   SeriousCategory,
   SharedSuspensionDuration,
 } from '@/lib/adult';
+import { API_LINK_APP, type AdultLinks, type LinkApp } from '@/lib/linked-profiles';
 import { apiFetch } from './client';
 import { isApiError } from './errors';
 
@@ -48,6 +49,24 @@ export async function listAdultBlocks(app: AdultApp): Promise<BlockedMember[]> {
 export function unblockAdult(ref: string) {
   return apiFetch<void>(`/adult/blocks/${encodeURIComponent(ref)}`, {
     method: 'DELETE',
+    auth: 'required',
+  });
+}
+
+/** My "Also on" switches and whether each link shows now; never cached. */
+export function getAdultLinks() {
+  return apiFetch<AdultLinks>('/adult/links', { auth: 'required', cache: 'no-store' });
+}
+
+/**
+ * Turns one "Also on" switch on (with the version of the text the person read) or off. Turning
+ * off needs no version. 409 `LINKS_TEXT_CHANGED`, `NOT_ENTERED` or `LINKS_UNAVAILABLE` on a
+ * turn-on.
+ */
+export function setAdultLink(app: LinkApp, input: { enabled: boolean; textVersion: string }) {
+  return apiFetch<void>(`/adult/links/${API_LINK_APP[app]}`, {
+    method: 'PUT',
+    body: input.enabled ? { enabled: true, textVersion: input.textVersion } : { enabled: false },
     auth: 'required',
   });
 }

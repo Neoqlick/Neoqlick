@@ -71,6 +71,14 @@ const nextConfig: NextConfig = {
           { key: 'X-Robots-Tag', value: 'noindex' },
         ],
       })),
+      // The switches of linked profiles reveal which apps a person uses: never cached, never indexed.
+      ...['/:locale/account/linked-profiles', '/:locale/linked-profiles'].map((source) => ({
+        source,
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, private' },
+          { key: 'X-Robots-Tag', value: 'noindex' },
+        ],
+      })),
       // Flash file routes: never cached, never indexed, strict no-referrer.
       ...[
         '/:locale/swipe/flash-file/:path*',

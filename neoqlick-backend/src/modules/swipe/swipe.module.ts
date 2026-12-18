@@ -23,12 +23,11 @@ import { SwipeFlashViewService } from './swipe-flash-view.service.js';
 import { SwipeFlashRepository } from './swipe-flash.repository.js';
 import { DEFAULT_FLASH_LIMITS, FLASH_LIMITS } from './swipe-flash.rules.js';
 import { SwipeFlashService } from './swipe-flash.service.js';
+import { SfuModule } from '../../common/sfu/sfu.module.js';
 import { SwipeLiveController } from './swipe-live.controller.js';
 import { SwipeLiveGateway } from './swipe-live.gateway.js';
 import { SwipeLiveRepository } from './swipe-live.repository.js';
 import { SwipeLiveService } from './swipe-live.service.js';
-import { SwipeLiveSfuController } from './swipe-live-sfu.controller.js';
-import { livekitProviders } from './swipe-live-sfu.providers.js';
 import { SwipeLiveSfuRepository } from './swipe-live-sfu.repository.js';
 import { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 import { SwipeNowController } from './swipe-now.controller.js';
@@ -49,7 +48,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
 
 /** Swipe at swipe.neoqlick.com. */
 @Module({
-  imports: [AuthModule, AdultModule, NotificationsModule],
+  imports: [AuthModule, AdultModule, NotificationsModule, SfuModule],
   controllers: [
     SwipePublicController,
     SwipeController,
@@ -58,7 +57,6 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     SwipeSocialAdminController,
     SwipeNowController,
     SwipeLiveController,
-    SwipeLiveSfuController,
   ],
   providers: [
     SwipeProfileOpenable,
@@ -77,7 +75,6 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     SwipeLiveGateway,
     SwipeLiveSfuService,
     SwipeLiveSfuRepository,
-    ...livekitProviders,
     SwipeHighlightService,
     SwipeHighlightRepository,
     SwipeArchiveRepository,

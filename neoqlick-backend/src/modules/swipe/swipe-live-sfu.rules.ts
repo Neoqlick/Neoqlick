@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { SFU_TOKEN_TTL_SECONDS, type SfuEvent } from '../../common/sfu/sfu-event.js';
 import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
 
 /**
@@ -69,8 +70,6 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
 export const SFU_PHASE_GRACE_MS = 60_000;
 /** An SFU Live lasts up to 4 hours (a mesh Live up to 2). */
 export const SFU_MAX_DURATION_MS = 4 * 60 * 60 * 1000;
-/** Lifetime of an SFU token. */
-export const SFU_TOKEN_TTL_SECONDS = 120;
 /** A token issued this recently and not yet joined still takes a slot of the capacity. */
 export const SFU_PENDING_JOIN_MS = SFU_TOKEN_TTL_SECONDS * 1000;
 /** Webhook event ids are kept this long for idempotency. */
@@ -85,28 +84,6 @@ export const isSfuRoomName = (name: string): boolean => UUID.test(name);
 export const newHostIdentity = (): string => `h_${randomBytes(12).toString('base64url')}`;
 export const newViewerIdentity = (): string => `v_${randomBytes(12).toString('base64url')}`;
 export const isHostIdentity = (identity: string): boolean => identity.startsWith('h_');
-
-export type SfuEventKind =
-  | 'room_started'
-  | 'room_finished'
-  | 'participant_joined'
-  | 'participant_left'
-  | 'track_published'
-  | 'other';
-
-/** A LiveKit webhook event reduced to what the rules need. */
-export interface SfuEvent {
-  id: string;
-  kind: SfuEventKind;
-  /** The room's name (the Live's id). */
-  room: string;
-  sid: string;
-  /** When that room was created (0 when the event does not say). */
-  roomCreatedAt: Date;
-  identity: string | null;
-  /** The event's own time (seconds resolution). */
-  at: Date;
-}
 
 export interface SfuStreamState {
   status: 'LIVE' | 'ENDED' | 'ENDED_BY_TEAM';

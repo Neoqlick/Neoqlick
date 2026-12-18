@@ -4,6 +4,7 @@ import { ACCESS_COOKIE } from '@/lib/auth/constants';
 import { env } from '@/lib/env';
 import type { AlsoReportedData } from '../adult';
 import type { SwipeCountry } from '../countries';
+import type { AlsoOnEntry } from '../linked-profiles';
 import type { HighlightCircle } from '../swipe-highlights';
 import type { Interest } from '../videochat-interests';
 import { apiFetch } from './client';
@@ -157,6 +158,8 @@ export type SwipePerson = {
   highlights?: SwipeCardPhoto[];
   /** The person's Destacados of Flashes this viewer may see (absent from an older API). */
   flashHighlights?: HighlightCircle[];
+  /** "Also on ...": the other app's profile, only when both switches are on (absent from an older API). */
+  alsoOn?: AlsoOnEntry[];
   mine?: true;
 };
 

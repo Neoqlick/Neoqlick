@@ -39,6 +39,7 @@ export const ACCOUNT_ROUTES = [
   'privacy',
   'notifications',
   'inbox',
+  'linked-profiles',
   'apps',
   'export',
   'complete',
