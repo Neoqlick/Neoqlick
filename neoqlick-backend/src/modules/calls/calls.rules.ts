@@ -273,12 +273,20 @@ const endByBlockOrStanding = (
   now: Date,
   refused: boolean,
 ): CallDecision => {
-  const ended = end(call, kind === 'BLOCK' ? 'BLOCKED' : 'SUSPENDED', 'SYSTEM', now, {
-    deleteIncomingEntry: call.state === 'RINGING',
-    deleteRoom: call.state === 'ACTIVE',
-    revokeIdentities: call.state === 'ACTIVE',
-    closeStreams: kind === 'STANDING',
-  });
+  const ended = end(
+    call,
+    kind === 'BLOCK' ? 'BLOCKED' : 'SUSPENDED',
+    'SYSTEM',
+    now,
+    {
+      deleteIncomingEntry: call.state === 'RINGING',
+      deleteRoom: call.state === 'ACTIVE',
+      revokeIdentities: call.state === 'ACTIVE',
+      closeStreams: kind === 'STANDING',
+    },
+    // A call that never ran ends the caller's screen with it, as a never-rung one does (`closeView`).
+    call.state === 'RINGING',
+  );
   return refused && ended.outcome === 'apply' ? { ...ended, refused: true } : ended;
 };
 
@@ -383,6 +391,10 @@ export function decideTransition(
       return { outcome: 'noop' };
     case 'BLOCK':
     case 'STANDING': {
+      // A ring that is over but not yet ended by the timer is a missed call first, for a rung call
+      // and a never-rung one alike, so the two behave the same in that window.
+      if ((ringing || hidden) && over)
+        return decideTransition(call, { type: 'TIMEOUT' }, null, now);
       if (ringing || active) return endByBlockOrStanding(call, event.type, now, false);
       // A call that was never rung still rings for its caller. A rung call would end now with
       // `ended`, so this one must too, or its caller would learn from the 30 seconds that it was
@@ -520,7 +532,7 @@ export function decideRing(facts: RingFacts): 'RING' | 'NOT_RUNG' {
 /**
  * The facts of a call a report copies when it is made, so they outlive the call's 30 days. The
  * team reads them, so the reason is the true one; if a copy is ever shown to the reporter, its
- * reason goes through `shownEndReason` first.
+ * reason goes through `shownEnd` first.
  */
 export interface CallInfo {
   app: CallApp;
@@ -537,22 +549,47 @@ export type CallEndShown =
   | 'NO_ANSWER'
   | 'ENDED';
 
+export interface ShownEnd {
+  endReason: CallEndShown | null;
+  endedAt: Date | null;
+}
+
 /**
- * Everything a person is shown of how a call ended (their export and any copy shown to them).
- * - A block and a suspension are silent to the other person, so BLOCKED and SUSPENDED are one
- *   generic `ENDED` for both roles, as the live page's `call.ended { reason: 'ended' }` is.
- * - The caller must not learn why a call went unanswered, so DECLINED, NOT_RUNG and MISSED are one
- *   value, `NO_ANSWER`, for them.
- * - The callee never saw a call that was not rung, so for them it does not exist (null: left out).
+ * Everything a person is shown of how a call ended (their export, and any copy shown to them),
+ * decided from the row, not from the reason alone, because the reason and the time of the end both
+ * give the case away. Null: the call does not exist for this person.
+ * - The caller of a call that was never answered always reads `NO_ANSWER`, whatever the true end
+ *   (declined, not rung, missed, cancelled, blocked, suspended), at the moment their own screen
+ *   ended: `callerClosedAt` (their cancel, the timer, or a block or suspension during the ring), or
+ *   `ringExpiresAt` for a call that is past its ring and not closed yet. The raw `endedAt` is
+ *   never shown to them: it is when the callee declined, or when the call was not rung.
+ * - After an answer, and for the callee, the reason passes through except that BLOCKED and
+ *   SUSPENDED are one generic `ENDED` (silent to the other person, as the live page's
+ *   `call.ended` with `ended` is); the callee never saw a call that was not rung, so it is null.
  * Only the team's reads (the admin page of a person, the log itself) keep the true reason.
  */
-export function shownEndReason(role: CallRole, reason: AdultCallEnd | null): CallEndShown | null {
-  if (reason === null) return null;
-  if (reason === 'BLOCKED' || reason === 'SUSPENDED') return 'ENDED';
-  if (role === 'CALLEE') return reason === 'NOT_RUNG' ? null : (reason as CallEndShown);
-  return reason === 'DECLINED' || reason === 'NOT_RUNG' || reason === 'MISSED'
-    ? 'NO_ANSWER'
-    : (reason as CallEndShown);
+export function shownEnd(
+  call: Pick<
+    CallRow,
+    'state' | 'endReason' | 'answeredAt' | 'endedAt' | 'callerClosedAt' | 'ringExpiresAt'
+  >,
+  role: CallRole,
+): ShownEnd | null {
+  if (call.state !== 'ENDED' || call.endReason === null) return { endReason: null, endedAt: null };
+  if (role === 'CALLEE' && call.endReason === 'NOT_RUNG') return null;
+  if (role === 'CALLER' && call.answeredAt === null) {
+    return {
+      endReason: 'NO_ANSWER',
+      endedAt:
+        call.callerClosedAt ??
+        (HIDDEN_ENDS.includes(call.endReason) ? call.ringExpiresAt : call.endedAt),
+    };
+  }
+  const reason = call.endReason;
+  return {
+    endReason: reason === 'BLOCKED' || reason === 'SUSPENDED' ? 'ENDED' : (reason as CallEndShown),
+    endedAt: call.endedAt,
+  };
 }
 
 /**

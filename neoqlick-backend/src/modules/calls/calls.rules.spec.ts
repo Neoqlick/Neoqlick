@@ -15,7 +15,7 @@ import {
   logExpiresAtOf,
   ringExpiresAtOf,
   roleOf,
-  shownEndReason,
+  shownEnd,
   type CallDecision,
   type CallEffects,
   type CallEvent,
@@ -185,12 +185,27 @@ describe('the state machine', () => {
   it('T7/T8: a block or standing event for a call that has ended changes nothing', () => {
     for (const type of ['BLOCK', 'STANDING'] as const) {
       expect(decideTransition(ended('HANGUP'), { type }, null, at(60)).outcome).toBe('noop');
-      // A never-rung call whose ring is over and whose view is closed has nothing left either.
-      expect(
-        decideTransition(ended('DECLINED', { callerClosedAt: at(6) }), { type }, null, at(7))
-          .outcome,
-      ).toBe('noop');
-      expect(decideTransition(ended('NOT_RUNG'), { type }, null, at(31)).outcome).toBe('noop');
+      // A never-rung call whose view is closed has nothing left either.
+      for (const reason of ['DECLINED', 'NOT_RUNG'] as const) {
+        const closed = ended(reason, { callerClosedAt: at(6) });
+        expect(decideTransition(closed, { type }, null, at(7)).outcome).toBe('noop');
+        expect(decideTransition(closed, { type }, null, at(31)).outcome).toBe('noop');
+      }
+    }
+  });
+
+  it('T7c: a block after the ring is over but before the timer ran is a missed call first, for both kinds', () => {
+    for (const type of ['BLOCK', 'STANDING'] as const) {
+      const rung = applied(decideTransition(ringing(), { type }, null, at(31)));
+      expect(rung.patch).toMatchObject({ endReason: 'MISSED', callerClosedAt: at(31) });
+      expect(rung.effects).toMatchObject({ writeMissedEntry: true });
+      // The never-rung kind closes its view the way the timer does.
+      expect(decideTransition(ended('NOT_RUNG'), { type }, null, at(31))).toEqual({
+        outcome: 'close-caller-view',
+        callerClosedAt: at(31),
+        notifyCaller: null,
+        closeStreams: false,
+      });
     }
   });
 
@@ -210,7 +225,8 @@ describe('the state machine', () => {
       });
     }
     // The same instant for a rung call: the caller is told `ended` by the transition itself.
-    expect(decideTransition(ringing(), { type: 'BLOCK' }, null, at(6)).outcome).toBe('apply');
+    const rung = applied(decideTransition(ringing(), { type: 'BLOCK' }, null, at(6)));
+    expect(rung.patch).toMatchObject({ endReason: 'BLOCKED', callerClosedAt: at(6) });
   });
 
   it('T4/T5: a rung call that ends CANCELLED or MISSED closes the caller view in the same change', () => {
@@ -648,11 +664,77 @@ describe('what a report keeps of a call', () => {
     expect(buildCallInfo({ ...call, endReason: 'NOT_RUNG' }, CALLEE)).toBeNull();
   });
 
-  it('shows each person exactly this of how a call ended (the whole table)', () => {
-    const caller = {
-      DECLINED: 'NO_ANSWER',
-      NOT_RUNG: 'NO_ANSWER',
-      MISSED: 'NO_ANSWER',
+  it('shows the caller the same value and time for a rung call and a never-rung one, whatever ended it', () => {
+    // The same instant in each case: the caller's own screen ended at `closed`.
+    const never = (over: Partial<CallRow>) => ({
+      ...ended('NOT_RUNG', { callerClosedAt: at(8), endedAt: at(0) }),
+      ...over,
+    });
+    const rung = (over: Partial<CallRow>) => ({
+      ...ended('CANCELLED', { callerClosedAt: at(8), endedAt: at(8) }),
+      ...over,
+    });
+    const want = { endReason: 'NO_ANSWER', endedAt: at(8) };
+    // They cancel during the ring: a rung call is CANCELLED, a never-rung one is closed by the cancel.
+    expect(shownEnd(rung({}), 'CALLER')).toEqual(want);
+    expect(shownEnd(never({}), 'CALLER')).toEqual(want);
+    // A block or a suspension during the ring.
+    for (const endReason of ['BLOCKED', 'SUSPENDED'] as const) {
+      expect(shownEnd(rung({ endReason }), 'CALLER')).toEqual(want);
+      expect(shownEnd(never({}), 'CALLER')).toEqual(want);
+    }
+    // The timer: a missed call and a never-rung one close together.
+    expect(
+      shownEnd(rung({ endReason: 'MISSED', endedAt: at(30), callerClosedAt: at(30) }), 'CALLER'),
+    ).toEqual({ endReason: 'NO_ANSWER', endedAt: at(30) });
+    expect(shownEnd(never({ callerClosedAt: at(30) }), 'CALLER')).toEqual({
+      endReason: 'NO_ANSWER',
+      endedAt: at(30),
+    });
+    // A decline leaves the caller ringing until the end of the ring: the moment of the decline is not shown.
+    expect(shownEnd(ended('DECLINED', { endedAt: at(5) }), 'CALLER')).toEqual({
+      endReason: 'NO_ANSWER',
+      endedAt: at(30),
+    });
+    expect(shownEnd(ended('NOT_RUNG', { endedAt: at(0) }), 'CALLER')).toEqual({
+      endReason: 'NO_ANSWER',
+      endedAt: at(30),
+    });
+  });
+
+  it('end to end: what the caller is shown after each event is the same for a rung call and a never-rung one', () => {
+    const run = (row: CallRow, event: CallEvent, by: 'CALLER' | null, nowAt: number): CallRow => {
+      const decision = decideTransition(row, event, by, at(nowAt));
+      if (decision.outcome === 'apply') return { ...row, ...decision.patch };
+      if (decision.outcome === 'close-caller-view') {
+        return { ...row, callerClosedAt: decision.callerClosedAt };
+      }
+      throw new Error(`unexpected ${decision.outcome}`);
+    };
+    // A rung call that was declined at 5 s is a never-rung one for the caller's purposes: both ring on.
+    const hiddenKinds = [
+      ended('NOT_RUNG', { endedAt: at(0) }),
+      ended('DECLINED', { endedAt: at(5) }),
+    ];
+    const events: Array<[CallEvent, 'CALLER' | null, number]> = [
+      [{ type: 'CANCEL' }, 'CALLER', 8],
+      [{ type: 'BLOCK' }, null, 8],
+      [{ type: 'STANDING' }, null, 8],
+      [{ type: 'TIMEOUT' }, null, 30],
+    ];
+    for (const [event, by, nowAt] of events) {
+      const shownRung = shownEnd(run(ringing(), event, by, nowAt), 'CALLER');
+      for (const hidden of hiddenKinds) {
+        expect(shownEnd(run(hidden, event, by, nowAt), 'CALLER')).toEqual(shownRung);
+      }
+      expect(shownRung).toEqual({ endReason: 'NO_ANSWER', endedAt: at(nowAt) });
+    }
+  });
+
+  it('shows each person exactly this of an answered call, and the callee theirs (the whole table)', () => {
+    const answeredEnd = (endReason: CallRow['endReason']) =>
+      ended(endReason, { answeredAt: at(10), endedAt: at(70) });
+    const expected = {
       CANCELLED: 'CANCELLED',
       BLOCKED: 'ENDED',
       SUSPENDED: 'ENDED',
@@ -661,29 +743,25 @@ describe('what a report keeps of a call', () => {
       LIMIT: 'LIMIT',
       FAILED: 'FAILED',
     };
-    const callee = {
-      DECLINED: 'DECLINED',
-      NOT_RUNG: null,
-      MISSED: 'MISSED',
-      CANCELLED: 'CANCELLED',
-      BLOCKED: 'ENDED',
-      SUSPENDED: 'ENDED',
-      HANGUP: 'HANGUP',
-      DROPPED: 'DROPPED',
-      LIMIT: 'LIMIT',
-      FAILED: 'FAILED',
-    };
-    for (const [reason, shown] of Object.entries(caller)) {
-      expect(shownEndReason('CALLER', reason as AdultCallEnd)).toBe(shown);
+    for (const [reason, shown] of Object.entries(expected)) {
+      for (const role of ['CALLER', 'CALLEE'] as const) {
+        expect(shownEnd(answeredEnd(reason as AdultCallEnd), role)).toEqual({
+          endReason: shown,
+          endedAt: at(70),
+        });
+      }
     }
-    for (const [reason, shown] of Object.entries(callee)) {
-      expect(shownEndReason('CALLEE', reason as AdultCallEnd)).toBe(shown);
-    }
-    expect(shownEndReason('CALLER', null)).toBeNull();
-    expect(shownEndReason('CALLEE', null)).toBeNull();
-    // Nothing a person is shown can tell a decline, an absence and a not-rung call apart, or a block
-    // from a suspension: the caller's and the generic values are the only ones left for them.
-    expect(new Set(Object.values(caller)).has('BLOCKED')).toBe(false);
+    // The callee knows what they did and what happened to them; a call never rung is absent.
+    expect(shownEnd(ended('DECLINED'), 'CALLEE')).toEqual({
+      endReason: 'DECLINED',
+      endedAt: at(5),
+    });
+    expect(shownEnd(ended('MISSED'), 'CALLEE')).toEqual({ endReason: 'MISSED', endedAt: at(5) });
+    expect(shownEnd(ended('BLOCKED'), 'CALLEE')).toEqual({ endReason: 'ENDED', endedAt: at(5) });
+    expect(shownEnd(ended('NOT_RUNG'), 'CALLEE')).toBeNull();
+    // A call that has not ended has nothing to show.
+    expect(shownEnd(ringing(), 'CALLER')).toEqual({ endReason: null, endedAt: null });
+    expect(shownEnd(active(), 'CALLEE')).toEqual({ endReason: null, endedAt: null });
   });
 
   it('is null for a person who is not a party, and for an app with no calls', () => {
