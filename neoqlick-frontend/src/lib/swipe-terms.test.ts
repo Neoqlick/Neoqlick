@@ -81,13 +81,17 @@ describe('Swipe terms version', () => {
         'diciembre',
       ],
     } as const;
-    for (const page of ['swipe-terms', 'swipe-privacy'] as const) {
-      expect(swipeLegalDocument(page, OWNER, 'en').updated).toBe(
-        `${day} ${months.en[month! - 1]} ${year}`,
-      );
-      expect(swipeLegalDocument(page, OWNER, 'es').updated).toBe(
-        `${day} de ${months.es[month! - 1]} de ${year}`,
-      );
-    }
+    // Only the terms follow the version: the privacy policy has its own date (it changed with
+    // linked profiles, which moves no terms version).
+    expect(swipeLegalDocument('swipe-terms', OWNER, 'en').updated).toBe(
+      `${day} ${months.en[month! - 1]} ${year}`,
+    );
+    expect(swipeLegalDocument('swipe-terms', OWNER, 'es').updated).toBe(
+      `${day} de ${months.es[month! - 1]} de ${year}`,
+    );
+    expect(swipeLegalDocument('swipe-privacy', OWNER, 'en').updated).toBe('18 December 2026');
+    expect(swipeLegalDocument('swipe-privacy', OWNER, 'es').updated).toBe(
+      '18 de diciembre de 2026',
+    );
   });
 });

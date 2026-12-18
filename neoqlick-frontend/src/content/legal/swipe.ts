@@ -16,7 +16,8 @@ export type SwipeLegalContext = { ownerLines: string; mail: string; locale: AppL
 
 /** Swipe's terms and privacy policy in one of the four translated languages. */
 export type SwipeLegalTexts = {
-  updated: string;
+  /** The terms keep the date of their version; the privacy policy has its own. */
+  updated: { terms: string; privacy: string };
   terms: { title: string; description: string; markdown: (c: SwipeLegalContext) => string };
   privacy: { title: string; description: string; markdown: (c: SwipeLegalContext) => string };
 };
@@ -25,6 +26,8 @@ export type SwipeLegalTexts = {
 const TRANSLATED: Partial<Record<AppLocale, SwipeLegalTexts>> = { fr, de, it, pt };
 
 const UPDATED = { es: '4 de diciembre de 2026', en: '4 December 2026' } as const;
+/** The privacy policy changed (linked profiles) without a new version of the terms. */
+const PRIVACY_UPDATED = { es: '18 de diciembre de 2026', en: '18 December 2026' } as const;
 const MAIL = `[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})`;
 
 function terms(owner: LegalOwner, locale: SiteLocale): string {
@@ -268,7 +271,7 @@ export function swipeLegalDocument(
     return {
       title: text.title,
       description: text.description,
-      updated: translated.updated,
+      updated: page === 'swipe-terms' ? translated.updated.terms : translated.updated.privacy,
       markdown: `${text.markdown({ ownerLines, mail: MAIL, locale })}\n\n${safety}`,
     };
   }
@@ -295,7 +298,7 @@ function writtenDocument(
         description: es
           ? 'Qué datos trata Swipe, con qué base legal, cuánto tiempo y cómo ejercer tus derechos.'
           : 'What data Swipe handles, on what legal basis, for how long and how to use your rights.',
-        updated: UPDATED[locale],
+        updated: PRIVACY_UPDATED[locale],
         markdown: `${privacy(owner, locale)}\n\n${adultSafetySection('privacy', locale, MAIL)}`,
       };
 }

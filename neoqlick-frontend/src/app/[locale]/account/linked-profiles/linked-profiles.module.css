@@ -19,10 +19,6 @@
   margin-top: var(--space-2);
 }
 
-.consent {
-  margin: 0 0 var(--space-4);
-}
-
 .state {
   margin: var(--space-3) 0 0;
   font-weight: 600;
