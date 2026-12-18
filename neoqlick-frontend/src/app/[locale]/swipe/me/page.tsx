@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { AlsoOnRow } from '@/components/adult/AlsoOnRow';
 import { MeFragmentRedirect } from '@/components/app/MeFragmentRedirect';
 import { MeShell } from '@/components/app/MeShell';
 import { WeekStats } from '@/components/app/WeekStats';
@@ -151,6 +152,7 @@ export default async function SwipeMePage({ params, searchParams }: PageProps) {
         headingId="swipe-me-card"
         headingLevel={2}
         blur={false}
+        alsoOn={<AlsoOnRow locale={locale} page="swipe" alsoOn={card.alsoOn} mine />}
       >
         <div className={styles.actions}>
           <Button href={swipeMeHref('profile')} size="sm">

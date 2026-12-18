@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { ActionForm } from '@/components/app/ActionForm';
+import { AlsoOnRow } from '@/components/adult/AlsoOnRow';
 import { AlbumShare } from '@/components/cruising/AlbumShare';
 import community from '@/components/cruising/CruisingCommunity.module.css';
 import card from '@/components/cruising/CruisingCard.module.css';
@@ -114,7 +115,12 @@ export default async function CruisingMemberPage({ params }: PageProps) {
 
   return (
     <article className={styles.page} aria-labelledby="member-name">
-      <ProfileHeader locale={locale} member={member} headingId="member-name">
+      <ProfileHeader
+        locale={locale}
+        member={member}
+        headingId="member-name"
+        alsoOn={<AlsoOnRow locale={locale} page="cruising" alsoOn={member.alsoOn} mine={own} />}
+      >
         <MemberHealth locale={locale} health={member.health} />
         {own ? (
           <div className={styles.actions}>

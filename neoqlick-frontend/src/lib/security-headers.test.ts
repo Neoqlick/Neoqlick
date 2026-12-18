@@ -237,6 +237,20 @@ describe('securityHeaders', () => {
     }
   });
 
+  it('never caches or indexes the linked profiles page, on the account host or without single sign-on', async () => {
+    const { default: nextConfig } = await import('../../next.config');
+    const rules = (await nextConfig.headers?.()) ?? [];
+    for (const source of ['/:locale/account/linked-profiles', '/:locale/linked-profiles']) {
+      const rule = rules.find((candidate) => candidate.source === source);
+      expect(rule, source).toBeDefined();
+      const headers = Object.fromEntries(rule!.headers.map(({ key, value }) => [key, value]));
+      expect(headers).toMatchObject({
+        'Cache-Control': 'no-store, private',
+        'X-Robots-Tag': 'noindex',
+      });
+    }
+  });
+
   it('sets no-store + strict-origin on Flash viewer routes and no-referrer on Flash file routes', async () => {
     const { default: nextConfig } = await import('../../next.config');
     const rules = (await nextConfig.headers?.()) ?? [];

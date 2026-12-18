@@ -21,7 +21,7 @@ export type NeoqlickTexts = {
 };
 
 const en: NeoqlickTexts = {
-  updated: '4 December 2026',
+  updated: '18 December 2026',
   owner: {
     owner: 'Owner',
     taxId: 'Tax ID',
@@ -97,6 +97,10 @@ const en: NeoqlickTexts = {
         'You can access, correct, download and delete your data from your account settings (data export and account deletion), and you can object to or limit its processing by writing to {mail}. You may also complain to the Spanish data protection agency (aepd.es).',
       ],
       [
+        'Linked profiles',
+        'The switches of linked profiles are on your account, on the page "Linked profiles", one for Cruising and one for Swipe; both are off until you turn them on. When both are on, anyone who can see your Cruising profile sees a link to your Swipe profile, and anyone who can see your Swipe profile sees a link to your Cruising profile, so they learn that you use both apps. Nothing else crosses: no photo, bio or badge. We store the switch, the date and the version of the text you read, only while it is on; turning it off or deleting your account deletes it, and we keep no history of the choice. Each switch is its own explicit consent (articles 6.1.a and 9.2.a GDPR), separate from the terms, and you can withdraw it at any time.',
+      ],
+      [
         'Adults only',
         'Neoqlick is for people aged 18 or older. If we find out that an account belongs to a minor, we close it and delete its data.',
       ],
@@ -140,7 +144,7 @@ const en: NeoqlickTexts = {
 };
 
 const es: NeoqlickTexts = {
-  updated: '4 de diciembre de 2026',
+  updated: '18 de diciembre de 2026',
   owner: {
     owner: 'Titular',
     taxId: 'NIF',
@@ -216,6 +220,10 @@ const es: NeoqlickTexts = {
         'Puedes acceder a tus datos, corregirlos, descargarlos y borrarlos desde los ajustes de tu cuenta (exportación de datos y eliminación de la cuenta), y puedes oponerte a su tratamiento o pedir su limitación escribiendo a {mail}. También puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).',
       ],
       [
+        'Perfiles vinculados',
+        'Los interruptores de los perfiles vinculados están en tu cuenta, en la página «Perfiles vinculados», uno para Cruising y otro para Swipe; los dos están apagados hasta que los actives. Cuando los dos están activados, cualquiera que pueda ver tu perfil de Cruising ve un enlace a tu perfil de Swipe, y cualquiera que pueda ver tu perfil de Swipe ve un enlace a tu perfil de Cruising, así que sabe que usas las dos apps. No se cruza nada más: ni foto, ni biografía, ni insignia. Guardamos el interruptor, la fecha y la versión del texto que leíste, solo mientras está activado; al apagarlo o al borrar tu cuenta se borra, y no guardamos ningún historial de la decisión. Cada interruptor es un consentimiento explícito propio (artículos 6.1.a y 9.2.a del RGPD), separado de las condiciones, y puedes retirarlo cuando quieras.',
+      ],
+      [
         'Solo para adultos',
         'Neoqlick es para personas de 18 años o más. Si descubrimos que una cuenta pertenece a un menor, la cerramos y borramos sus datos.',
       ],
@@ -259,7 +267,7 @@ const es: NeoqlickTexts = {
 };
 
 const fr: NeoqlickTexts = {
-  updated: '4 décembre 2026',
+  updated: '18 décembre 2026',
   owner: {
     owner: 'Responsable',
     taxId: 'N° fiscal',
@@ -335,6 +343,10 @@ const fr: NeoqlickTexts = {
         'Vous pouvez accéder à vos données, les corriger, les télécharger et les supprimer depuis les paramètres de votre compte (export des données et suppression du compte), et vous opposer à leur traitement ou en demander la limitation en écrivant à {mail}. Vous pouvez aussi introduire une réclamation auprès de l’autorité espagnole de protection des données (aepd.es) ou de votre autorité nationale.',
       ],
       [
+        'Profils liés',
+        'Les interrupteurs des profils liés se trouvent dans votre compte, sur la page « Profils liés » : un pour Cruising et un pour Swipe ; les deux sont désactivés tant que vous ne les activez pas. Lorsque les deux sont activés, toute personne qui peut voir votre profil Cruising voit un lien vers votre profil Swipe, et toute personne qui peut voir votre profil Swipe voit un lien vers votre profil Cruising, et apprend ainsi que vous utilisez les deux applications. Rien d’autre ne passe : ni photo, ni bio, ni badge. Nous conservons l’interrupteur, la date et la version du texte que vous avez lu, seulement tant qu’il est activé ; le désactiver ou supprimer votre compte l’efface, et nous ne gardons aucun historique de ce choix. Chaque interrupteur est un consentement explicite à part entière (articles 6.1.a et 9.2.a du RGPD), distinct des conditions, et vous pouvez le retirer à tout moment.',
+      ],
+      [
         'Réservé aux adultes',
         'Neoqlick est réservé aux personnes de 18 ans ou plus. Si nous découvrons qu’un compte appartient à un mineur, nous le fermons et supprimons ses données.',
       ],
@@ -378,7 +390,7 @@ const fr: NeoqlickTexts = {
 };
 
 const de: NeoqlickTexts = {
-  updated: '4. Dezember 2026',
+  updated: '18. Dezember 2026',
   owner: {
     owner: 'Verantwortlicher',
     taxId: 'Steuernummer',
@@ -454,6 +466,10 @@ const de: NeoqlickTexts = {
         'In den Einstellungen deines Kontos kannst du deine Daten einsehen, berichtigen, herunterladen und löschen (Datenexport und Kontolöschung). Der Verarbeitung kannst du widersprechen oder ihre Einschränkung verlangen, indem du an {mail} schreibst. Du kannst dich auch bei der spanischen Datenschutzbehörde (aepd.es) oder deiner zuständigen Aufsichtsbehörde beschweren.',
       ],
       [
+        'Verknüpfte Profile',
+        'Die Schalter der verknüpften Profile findest du in deinem Konto auf der Seite „Verknüpfte Profile“, einen für Cruising und einen für Swipe; beide sind aus, bis du sie einschaltest. Sind beide an, sieht jede Person, die dein Cruising-Profil sehen kann, einen Link zu deinem Swipe-Profil, und jede Person, die dein Swipe-Profil sehen kann, einen Link zu deinem Cruising-Profil, und erfährt so, dass du beide Apps nutzt. Sonst wird nichts übertragen: kein Foto, keine Bio, kein Abzeichen. Wir speichern den Schalter, das Datum und die Version des Textes, den du gelesen hast, nur solange er an ist; Ausschalten oder das Löschen deines Kontos löscht sie, und wir führen keinen Verlauf dieser Entscheidung. Jeder Schalter ist eine eigene ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), getrennt von den Bedingungen, und du kannst sie jederzeit widerrufen.',
+      ],
+      [
         'Nur für Erwachsene',
         'Neoqlick ist für Personen ab 18 Jahren. Wenn wir feststellen, dass ein Konto einer minderjährigen Person gehört, schließen wir es und löschen seine Daten.',
       ],
@@ -497,7 +513,7 @@ const de: NeoqlickTexts = {
 };
 
 const it: NeoqlickTexts = {
-  updated: '4 dicembre 2026',
+  updated: '18 dicembre 2026',
   owner: {
     owner: 'Titolare',
     taxId: 'Codice fiscale',
@@ -573,6 +589,10 @@ const it: NeoqlickTexts = {
         'Dalle impostazioni dell’account puoi accedere ai tuoi dati, correggerli, scaricarli ed eliminarli (esportazione dei dati ed eliminazione dell’account), e puoi opporti al trattamento o chiederne la limitazione scrivendo a {mail}. Puoi anche presentare reclamo all’autorità spagnola per la protezione dei dati (aepd.es) o al Garante italiano.',
       ],
       [
+        'Profili collegati',
+        'Gli interruttori dei profili collegati si trovano nel tuo account, nella pagina «Profili collegati», uno per Cruising e uno per Swipe; entrambi sono spenti finché non li attivi. Quando entrambi sono attivi, chiunque possa vedere il tuo profilo Cruising vede un link al tuo profilo Swipe, e chiunque possa vedere il tuo profilo Swipe vede un link al tuo profilo Cruising, e quindi sa che usi entrambe le app. Non passa nient’altro: né foto, né bio, né badge. Conserviamo l’interruttore, la data e la versione del testo che hai letto, solo finché è attivo; spegnerlo o eliminare il tuo account lo cancella, e non conserviamo alcuna cronologia della scelta. Ogni interruttore è un consenso esplicito a sé (articoli 6.1.a e 9.2.a del GDPR), separato dai termini, e puoi ritirarlo in qualsiasi momento.',
+      ],
+      [
         'Solo per adulti',
         'Neoqlick è per persone di almeno 18 anni. Se scopriamo che un account appartiene a un minore, lo chiudiamo ed eliminiamo i suoi dati.',
       ],
@@ -616,7 +636,7 @@ const it: NeoqlickTexts = {
 };
 
 const pt: NeoqlickTexts = {
-  updated: '4 de dezembro de 2026',
+  updated: '18 de dezembro de 2026',
   owner: {
     owner: 'Titular',
     taxId: 'NIF',
@@ -690,6 +710,10 @@ const pt: NeoqlickTexts = {
       [
         'Os teus direitos',
         'Podes aceder aos teus dados, corrigi-los, descarregá-los e apagá-los nas definições da tua conta (exportação de dados e eliminação da conta), e podes opor-te ao tratamento ou pedir a sua limitação escrevendo para {mail}. Podes também apresentar queixa à Agência Espanhola de Proteção de Dados (aepd.es) ou à CNPD.',
+      ],
+      [
+        'Perfis ligados',
+        'Os interruptores dos perfis ligados estão na tua conta, na página «Perfis ligados», um para o Cruising e outro para o Swipe; os dois estão desligados até os ativares. Quando os dois estão ativados, qualquer pessoa que consiga ver o teu perfil do Cruising vê uma ligação para o teu perfil do Swipe, e qualquer pessoa que consiga ver o teu perfil do Swipe vê uma ligação para o teu perfil do Cruising, e fica a saber que usas as duas apps. Não passa mais nada: nem foto, nem bio, nem distintivo. Guardamos o interruptor, a data e a versão do texto que leste, só enquanto estiver ativado; desligá-lo ou apagar a tua conta apaga-os, e não guardamos nenhum histórico da escolha. Cada interruptor é um consentimento explícito próprio (artigo 6.º, n.º 1, alínea a), e artigo 9.º, n.º 2, alínea a), do RGPD), separado dos termos, e podes retirá-lo a qualquer momento.',
       ],
       [
         'Só para adultos',

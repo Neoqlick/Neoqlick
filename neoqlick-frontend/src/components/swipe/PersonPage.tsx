@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState, useTransition } from 'react';
+import { useState, useTransition, type ReactNode } from 'react';
 import type { VoteResult } from '@/app/[locale]/swipe/actions';
 import { Link, useRouter } from '@/i18n/navigation';
 import type { SiteLocale } from '@/i18n/routing';
@@ -29,6 +29,8 @@ type PersonPageProps = {
     details?: string;
   }) => Promise<{ ok: boolean }>;
   blockAction: (input: { photoId?: string; matchId?: string }) => Promise<{ ok: boolean }>;
+  /** The "Also on" row, rendered by the page from what the API returned (nothing when absent). */
+  alsoOn?: ReactNode;
 };
 
 /**
@@ -46,6 +48,7 @@ export function PersonPage({
   voteAction,
   reportAction,
   blockAction,
+  alsoOn,
 }: PersonPageProps) {
   const t = useTranslations('Swipe.deck');
   const tp = useTranslations('Swipe.profileView');
@@ -115,6 +118,7 @@ export function PersonPage({
         blur={blur}
         index={index}
         onIndexChange={setIndex}
+        alsoOn={alsoOn}
       >
         {person.mine ? (
           <div className={styles.profileActions}>

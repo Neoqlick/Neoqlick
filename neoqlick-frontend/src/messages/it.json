@@ -32,6 +32,45 @@
     "retry": "Riprova",
     "home": "Torna alla home"
   },
+  "LinkedProfiles": {
+    "page": {
+      "nav": "Profili collegati",
+      "overview": "Scegli se si vede che sei anche in un’altra app di Neoqlick.",
+      "title": "Profili collegati",
+      "lead": "Mostra, su ciascuno dei tuoi profili, un link al tuo profilo nell’altra app. Entrambi gli interruttori sono spenti finché non li attivi.",
+      "whoTitle": "Chi lo vedrà",
+      "whoBody": "Chiunque possa vedere quel profilo, comprese persone con cui non hai mai parlato. Sapranno che usi entrambe le app, e Cruising è la più sensibile delle due. Non passa nient’altro: né foto, né bio, né badge.",
+      "bothNeeded": "Il link compare solo quando entrambi gli interruttori sono attivi. Se ne spegni uno, il link scompare da entrambi i profili subito.",
+      "loadError": "Non siamo riusciti a leggere i tuoi interruttori. Riprova tra un momento.",
+      "consent": "Chiunque possa vedere il tuo profilo {app} vedrà che sei anche in {other}, con un link al tuo profilo {other}, e viceversa. Questo mostra che usi entrambe le app. Puoi spegnerlo in qualsiasi momento e scompare subito.",
+      "switch": "Mostra sul mio profilo {app} che sono anche in {other}",
+      "state": {
+        "notEntered": "Non disponibile: non hai ancora creato il tuo profilo {app}.",
+        "off": "Spento: nessuno vede un link.",
+        "waitingOther": "Non ancora visibile: attiva anche {other}.",
+        "hidden": "Non ancora visibile: uno dei tuoi due profili non può essere aperto da altre persone in questo momento (per esempio, Swipe richiede una foto pubblica attiva).",
+        "shown": "Visibile: chi può vedere il tuo profilo vede il link."
+      },
+      "openApp": "Apri {app} per creare il tuo profilo",
+      "sample": "Ecco come appare sul tuo profilo {app}:",
+      "stored": "Conserviamo l’interruttore, la data e la versione del testo finché è attivo, e li cancelliamo quando lo spegni o elimini il tuo account. Non conserviamo alcuna cronologia di questa scelta.",
+      "errors": {
+        "textChanged": "Il testo accanto all’interruttore è cambiato. Rileggilo e attivalo se sei d’accordo.",
+        "notEntered": "Crea prima il tuo profilo in quell’app.",
+        "unavailable": "Non puoi attivarlo finché il tuo account è sospeso o non hai accettato i termini attuali dell’app. Puoi sempre spegnerlo."
+      }
+    },
+    "row": {
+      "label": "Anche in",
+      "link": "Profilo {app} di {nickname}",
+      "manage": "Scegli dove sei collegato"
+    },
+    "settings": {
+      "title": "Profili collegati",
+      "lead": "Scegli se chi vede il tuo profilo Cruising vede anche che sei in Swipe, e viceversa. Spento finché non lo attivi.",
+      "open": "Apri i profili collegati"
+    }
+  },
   "NotFound": {
     "metaTitle": "Pagina non trovata",
     "eyebrow": "Errore 404",

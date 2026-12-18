@@ -24,11 +24,13 @@ export default async function AccountLayout({ children, params }: LayoutProps) {
   const locale = resolveCruisingLocale((await params).locale);
   const user = await requireUser(locale, `/${locale}/account`);
   const t = await getTranslations({ locale, namespace: 'AccountSite' });
+  const tl = await getTranslations({ locale, namespace: 'LinkedProfiles.page' });
 
   const items: AppNavItem[] = [
     { href: accountPath(''), label: t('nav.overview'), exact: true },
     { href: accountPath('/inbox'), label: t('nav.inbox') },
     { href: accountPath('/profile'), label: t('nav.profile') },
+    { href: accountPath('/linked-profiles'), label: tl('nav') },
     { href: accountPath('/security'), label: t('nav.security') },
     { href: accountPath('/privacy'), label: t('nav.privacy') },
     { href: accountPath('/notifications'), label: t('nav.notifications') },

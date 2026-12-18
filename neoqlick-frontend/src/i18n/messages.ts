@@ -30,6 +30,8 @@ export const TRANSLATED_NAMESPACES = [
   'AccountSite',
   'TwoFactor',
   'Passkeys',
+  // Linked profiles: the account page, the row on Cruising's and Swipe's profile pages.
+  'LinkedProfiles',
   'Sessions',
   'ConfirmEmail',
   // The video chat: its pages, rules, profile and push text.
