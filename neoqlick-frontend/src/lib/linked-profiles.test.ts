@@ -100,8 +100,7 @@ describe('the address of the other profile', () => {
 
   it('is the long address, in the viewer’s language, for a name that equals a page', () => {
     expect(alsoOnUrl('cruising', 'map', 'fr')).toBe('https://cruising.example/fr/members/map');
-    // Swipe speaks English and Spanish only.
-    expect(alsoOnUrl('swipe', 'deck', 'fr')).toBe('https://swipe.example/en/people/deck');
+    expect(alsoOnUrl('swipe', 'deck', 'fr')).toBe('https://swipe.example/fr/people/deck');
     expect(alsoOnUrl('swipe', 'deck', 'es')).toBe('https://swipe.example/es/people/deck');
   });
 });

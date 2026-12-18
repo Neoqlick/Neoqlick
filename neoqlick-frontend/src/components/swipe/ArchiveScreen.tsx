@@ -7,7 +7,7 @@ import {
   deleteArchivedAction,
   deleteWholeArchiveAction,
 } from '@/app/[locale]/swipe/archive/actions';
-import type { SiteLocale } from '@/i18n/routing';
+import type { AppLocale } from '@/i18n/routing';
 import { formatDate } from '@/lib/format';
 import {
   ARCHIVE_DELETE_MAX,
@@ -20,7 +20,7 @@ import { HighlightPicker } from './HighlightPicker';
 import styles from './Highlights.module.css';
 
 type ArchiveScreenProps = {
-  locale: SiteLocale;
+  locale: AppLocale;
   items: ArchiveItem[];
   page: number;
   totalPages: number;

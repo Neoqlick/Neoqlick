@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
-import { localeOrDefault } from '@/i18n/locale';
+import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
 import { unblockAdult, uploadAdultVerification } from '@/lib/api/adult';
 import { isApiError } from '@/lib/api/errors';
@@ -67,7 +67,7 @@ export async function profileSectionAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const locale = localeOrDefault(formData.get('locale'));
+  const locale = cruisingLocaleOrDefault(formData.get('locale'));
   const t = await getTranslations({ locale, namespace: 'Videochat.me.save' });
   const values = formValues(formData, ['locale']);
   const language = formString(formData, 'language');
@@ -94,7 +94,7 @@ export async function searchSectionAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const locale = localeOrDefault(formData.get('locale'));
+  const locale = cruisingLocaleOrDefault(formData.get('locale'));
   const sent = formData.getAll('seeking');
   return saveSection(locale, formData, {
     seeking: GENDERS.filter((gender): gender is Gender => sent.includes(gender)),
@@ -108,7 +108,7 @@ export async function privacySectionAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const locale = localeOrDefault(formData.get('locale'));
+  const locale = cruisingLocaleOrDefault(formData.get('locale'));
   return saveSection(locale, formData, { showName: formData.get('showName') === 'on' });
 }
 
@@ -117,7 +117,7 @@ export async function notificationsSectionAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const locale = localeOrDefault(formData.get('locale'));
+  const locale = cruisingLocaleOrDefault(formData.get('locale'));
   return saveSection(
     locale,
     formData,

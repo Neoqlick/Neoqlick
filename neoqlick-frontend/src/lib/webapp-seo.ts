@@ -1,7 +1,7 @@
 import 'server-only';
 import type { Metadata } from 'next';
-import { routing, siteLocale } from '@/i18n/routing';
-import { appLocales } from '@/lib/locales';
+import { routing } from '@/i18n/routing';
+import { appLocales, localeFor } from '@/lib/locales';
 import { env } from '@/lib/env';
 import { webappHost, type Webapp } from '@/lib/webapps';
 
@@ -26,10 +26,10 @@ export function webappUrl(app: Webapp, locale: string, path = ''): string {
 
 /**
  * An app's home on its host in the page's language, for the switcher's links (no query, no
- * fragment): Cruising speaks all six, the other apps English and Spanish.
+ * fragment): all three apps speak all six languages.
  */
 export function webappHomeUrl(app: Webapp, locale: string): string {
-  return webappUrl(app, app === 'cruising' ? locale : siteLocale(locale));
+  return webappUrl(app, localeFor(app, locale));
 }
 
 /** Canonical + hreflang (x-default: the default locale) of a web app's page, absolute on its host. */
@@ -39,7 +39,7 @@ export function webappAlternates(
   path = '',
 ): NonNullable<Metadata['alternates']> {
   const languages: Record<string, string> = {};
-  // Cruising lists its six languages, the other apps English and Spanish.
+  // Every app lists the languages its host speaks (`locales.ts`).
   for (const l of appLocales(app)) languages[l] = webappUrl(app, l, path);
   languages['x-default'] = webappUrl(app, routing.defaultLocale, path);
   return { canonical: webappUrl(app, locale, path), languages };

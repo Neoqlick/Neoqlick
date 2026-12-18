@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
-import { localeOrDefault } from '@/i18n/locale';
+import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
 import { redirectToCompletion } from '@/lib/account-complete';
 import { isApiError } from '@/lib/api/errors';
@@ -30,7 +30,7 @@ export async function publishFlashAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.errors' });
   const values = formValues(formData, ['locale', 'crop']);
   const file = formData.get('file');
@@ -73,7 +73,7 @@ export async function deleteFlashAction(
   _previous: FormState,
   _formData: FormData,
 ): Promise<FormState> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.mine' });
   if (!UUID.test(id)) return { status: 'error', message: t('deleteError') };
   try {
@@ -93,7 +93,7 @@ export async function blockViewerAction(
   _previous: FormState,
   _formData: FormData,
 ): Promise<FormState> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewers' });
   if (!UUID.test(flashId) || !VIEWER_REF.test(viewerRef)) {
     return { status: 'error', message: t('blockError') };

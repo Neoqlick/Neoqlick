@@ -39,10 +39,24 @@ describe('an app’s sitemap', () => {
     expect(urls.every((url) => url.startsWith('https://cruising.neoqlick.com/'))).toBe(true);
   });
 
-  it('is in English and Spanish only on the other apps', async () => {
-    host.value = 'swipe.neoqlick.com';
-    const urls = (await sitemap()).map((entry) => entry.url);
-    expect(urls).toContain('https://swipe.neoqlick.com/es/rules');
-    expect(urls.some((url) => url.includes('/fr'))).toBe(false);
+  it.each(['swipe', 'videochat'])('is in the six languages on %s', async (app) => {
+    host.value = `${app}.neoqlick.com`;
+    const entries = await sitemap();
+    const urls = entries.map((entry) => entry.url);
+    for (const locale of ['en', 'es', 'fr', 'de', 'it', 'pt']) {
+      expect(urls).toContain(`https://${app}.neoqlick.com/${locale}/rules`);
+    }
+    expect(urls.every((url) => url.startsWith(`https://${app}.neoqlick.com/`))).toBe(true);
+    // Each entry lists the six, so a page's alternates equal its host's languages.
+    for (const entry of entries) {
+      expect(Object.keys(entry.alternates?.languages ?? {}).sort()).toEqual([
+        'de',
+        'en',
+        'es',
+        'fr',
+        'it',
+        'pt',
+      ]);
+    }
   });
 });

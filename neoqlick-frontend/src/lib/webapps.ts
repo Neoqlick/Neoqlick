@@ -63,12 +63,12 @@ export const SITE_SECTIONS = [
 
 /**
  * Whether the page `section` of the main host is only in English and Spanish, so a visitor in French,
- * German, Italian or Portuguese is sent to the English one: the admin panel and every app but
- * Cruising (the portal, the account site and Cruising speak all six).
+ * German, Italian or Portuguese is sent to the English one: the admin panel (the portal, the
+ * account site and the three apps speak all six).
  */
 export function inEnglishOnly(section: string, locale: string): boolean {
   if (!isCruisingOnlyLocale(locale)) return false;
-  return section === 'admin' || WEBAPPS.some((app) => app === section && app !== 'cruising');
+  return section === 'admin';
 }
 
 /** The web app whose subdomain `host` is (`videochat.neoqlick.com:443` → videochat), or null. */

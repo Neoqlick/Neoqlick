@@ -5,7 +5,7 @@ import { LiveRings } from '@/components/swipe/LiveRings';
 import styles from '@/components/swipe/Swipe.module.css';
 import { SwipeDeck } from '@/components/swipe/SwipeDeck';
 import { AdZone } from '@/components/videochat/AdZone';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { getSwipeDeck, getSwipeStatus, listMySwipePhotos } from '@/lib/api/swipe';
 import { getFlashTray, listLiveStreams, listMyFlashes } from '@/lib/api/swipe-social';
 import { oldestLiveId } from '@/lib/swipe-flash';
@@ -22,7 +22,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 
 /** The cards: approved photos of other members, one at a time. */
 export default async function SwipeDeckPage({ params }: PageProps) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   await requireUser(locale, `/${locale}/swipe/deck`);
   const status = await getSwipeStatus();
   const gate = await SwipeGate({ locale, status });

@@ -3,7 +3,7 @@
  * person entered, with the addresses of today's edit pages and, where the app has a profile
  * address, a link to it. Pure (no `server-only`, no env): the page gives the origins.
  */
-import { siteLocale } from '@/i18n/routing';
+import { localeFor } from '@/lib/locales';
 import type { AccountApp } from '@/lib/api/types';
 import { PROFILE_ROUTES, profileName } from '@/lib/profile-address';
 
@@ -27,9 +27,9 @@ export type ProfileCard = {
 
 export type OtherApp = { app: ProfileApp; href: string };
 
-/** The language of an app's pages: Cruising speaks all six, the others English and Spanish. */
+/** The language of an app's pages: the three apps speak all six languages. */
 export function appLocaleFor(app: ProfileApp, locale: string): string {
-  return app === 'cruising' ? locale : siteLocale(locale);
+  return localeFor(app, locale);
 }
 
 export function profileCards({

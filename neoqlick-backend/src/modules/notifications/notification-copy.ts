@@ -1,6 +1,5 @@
 import type { AccountLocale } from '../../common/schemas/common.schemas.js';
 import type { AdultApp } from '../../generated/prisma/enums.js';
-import { siteLocale } from '../../common/schemas/common.schemas.js';
 
 /** The title of every push: the brand, never an app, a person or a place. */
 export const PUSH_TITLE = 'Neoqlick';
@@ -49,9 +48,9 @@ const PATHS: Record<AdultApp, Record<string, string>> = {
   },
 };
 
-/** Cruising's host speaks all six languages, the other two only English and Spanish. */
-export function hostLocale(app: AdultApp, locale: AccountLocale): AccountLocale {
-  return app === 'CRUISING' ? locale : siteLocale(locale);
+/** The language a push opens its page in: all three adult apps' hosts speak all six languages. */
+export function hostLocale(_app: AdultApp, locale: AccountLocale): AccountLocale {
+  return locale;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

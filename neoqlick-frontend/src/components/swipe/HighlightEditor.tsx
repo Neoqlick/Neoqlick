@@ -9,13 +9,13 @@ import {
   readHighlightAction,
   type CoverCrop,
 } from '@/app/[locale]/swipe/highlight/actions';
-import type { SiteLocale } from '@/i18n/routing';
+import type { AppLocale } from '@/i18n/routing';
 import { HIGHLIGHT_TITLE_MAX, type HighlightCircle } from '@/lib/swipe-highlights';
 import { HighlightCoverStep } from './HighlightCoverStep';
 import styles from './Highlights.module.css';
 
 type HighlightEditorProps = {
-  locale: SiteLocale;
+  locale: AppLocale;
   highlight: HighlightCircle;
   /** `/<locale>` on the Swipe host, `/<locale>/swipe` elsewhere. */
   base: string;

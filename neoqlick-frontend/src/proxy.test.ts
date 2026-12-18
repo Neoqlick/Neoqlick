@@ -15,14 +15,26 @@ beforeEach(() => vi.stubEnv('SITE_URL', 'https://neoqlick.com'));
 afterEach(() => vi.unstubAllEnvs());
 
 describe('proxy: languages per host', () => {
-  it('redirects Cruising-only languages to English on the admin host and the other apps (HTTP 308)', async () => {
+  it('redirects the four extra languages to English on the admin host (HTTP 308)', async () => {
     const admin = await visit('admin.neoqlick.com', '/de/users?x=1');
     expect(admin.status).toBe(308);
     expect(admin.headers.get('location')).toBe('http://admin.neoqlick.com/en/users?x=1');
-    const response = await visit('swipe.neoqlick.com', '/it/rules');
-    expect(response.status).toBe(308);
-    expect(response.headers.get('location')).toBe('http://swipe.neoqlick.com/en/rules');
   });
+
+  it.each(['swipe.neoqlick.com', 'videochat.neoqlick.com'])(
+    'serves %s in all six languages, with no redirect',
+    async (host) => {
+      for (const locale of ['en', 'es', 'fr', 'de', 'it', 'pt']) {
+        const response = await visit(host, `/${locale}/rules`);
+        expect(response.status, `${host} ${locale}`).toBe(200);
+        expect(response.headers.get('location'), `${host} ${locale}`).toBeNull();
+        const app = host.split('.')[0];
+        expect(response.headers.get('x-middleware-rewrite'), `${host} ${locale}`).toContain(
+          `/${locale}/${app}/rules`,
+        );
+      }
+    },
+  );
 
   it("serves Cruising's pages in its six languages", async () => {
     const response = await visit('cruising.neoqlick.com', '/pt/rules');
@@ -52,11 +64,18 @@ describe('proxy: languages per host', () => {
   it('picks the visitor’s language among the host’s own', async () => {
     const cruising = await visit('cruising.neoqlick.com', '/', 'fr-FR,fr;q=0.9');
     expect(cruising.headers.get('location')).toMatch(/\/fr$/);
-    // Swipe doesn't speak French: English.
-    const swipe = await visit('swipe.neoqlick.com', '/', 'fr-FR,fr;q=0.9');
-    expect(swipe.headers.get('location')).toMatch(/\/en$/);
+    // Swipe and Videochat speak French too.
+    for (const host of ['swipe.neoqlick.com', 'videochat.neoqlick.com']) {
+      const french = await visit(host, '/', 'fr-FR,fr;q=0.9');
+      expect(french.headers.get('location'), host).toMatch(/\/fr$/);
+      const portuguese = await visit(host, '/', 'pt-PT,pt;q=0.9');
+      expect(portuguese.headers.get('location'), host).toMatch(/\/pt$/);
+    }
     const spanish = await visit('swipe.neoqlick.com', '/', 'es-ES,es;q=0.9');
     expect(spanish.headers.get('location')).toMatch(/\/es$/);
+    // The admin host doesn't: English.
+    const admin = await visit('admin.neoqlick.com', '/', 'fr-FR,fr;q=0.9');
+    expect(admin.headers.get('location')).toMatch(/\/en$/);
     // The portal does.
     const portal = await visit('neoqlick.com', '/', 'fr-FR,fr;q=0.9');
     expect(portal.headers.get('location')).toMatch(/\/fr$/);
@@ -398,13 +417,12 @@ describe("proxy: a person's profile on Swipe is at swipe.neoqlick.com/<username>
     );
   }
 
-  it('serves /username as the people route of Swipe, in English or Spanish only', async () => {
+  it('serves /username as the people route of Swipe, in the visitor’s language', async () => {
     expect(rewrite(await visitSwipe('/pepe_88'))).toContain('/en/swipe/people/pepe_88');
     const spanish = await visitSwipe('/pepe_88', { language: 'es-ES,es;q=0.9' });
     expect(rewrite(spanish)).toContain('/es/swipe/people/pepe_88');
-    // Swipe does not speak French: English.
     const french = await visitSwipe('/pepe_88', { language: 'fr-FR,fr;q=0.9' });
-    expect(rewrite(french)).toContain('/en/swipe/people/pepe_88');
+    expect(rewrite(french)).toContain('/fr/swipe/people/pepe_88');
   });
 
   it('keeps the profile out of search, and sends a signed-out visitor to sign in first', async () => {

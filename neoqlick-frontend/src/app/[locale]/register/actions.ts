@@ -13,13 +13,13 @@ import {
 } from '@/lib/api/errors';
 import type { AuthTokens } from '@/lib/api/types';
 import { setAuthCookies } from '@/lib/auth/session';
-import { siteLocale } from '@/i18n/routing';
 import { webappUrl } from '@/lib/webapp-seo';
 import { WEBAPPS, type Webapp } from '@/lib/webapps';
 import { homeAfterSignIn, requestWebapp } from '@/lib/webapp-request';
 import { formString, zodFieldErrors, type FormState } from '@/lib/forms';
 import { registerSchema } from '@/lib/schemas/auth';
 import { birthDateRefusal, usernameRefusal } from '@/lib/account-profile';
+import { localeFor } from '@/lib/locales';
 
 /** What the form keeps after an error: never the passwords. */
 function kept(formData: FormData) {
@@ -149,6 +149,6 @@ export async function confirmSignupAction(
   }
   await setAuthCookies(tokens);
   const app = formApp(formData);
-  if (app) redirect(webappUrl(app, app === 'cruising' ? locale : siteLocale(locale), '/login'));
+  if (app) redirect(webappUrl(app, localeFor(app, locale), '/login'));
   redirect(await homeAfterSignIn(locale, tokens.user.role));
 }

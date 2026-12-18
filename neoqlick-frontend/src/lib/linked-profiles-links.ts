@@ -8,7 +8,7 @@ import type { LinkApp } from './linked-profiles';
  * The other app's profile address, absolute on its host, written with the rules the account's
  * "Your profiles" block uses: the short `https://<host>/<name>` with no language and no query, or,
  * for a name that equals a page address, the app's own route in the viewer's language
- * (`appLocaleFor`: Swipe speaks English and Spanish only).
+ * (`appLocaleFor`: every app speaks all six languages).
  */
 export function alsoOnUrl(app: LinkApp, nickname: string, locale: string): string {
   const name = nickname.toLowerCase();

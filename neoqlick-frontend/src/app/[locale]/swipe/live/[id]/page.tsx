@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { LiveViewer } from '@/components/swipe/LiveViewer';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
 import { getSwipeStatus } from '@/lib/api/swipe';
 import { getLiveStream } from '@/lib/api/swipe-social';
@@ -18,7 +18,7 @@ type PageProps = { params: Promise<{ locale: string; id: string }> };
 /** Live viewer room: live WebRTC video, comments, reactions, report. */
 export default async function SwipeLiveRoomPage({ params }: PageProps) {
   const { locale: raw, id } = await params;
-  const locale = resolveLocale(raw);
+  const locale = resolveCruisingLocale(raw);
   await requireUser(locale, `/${locale}/swipe/live/${id}`);
   if (!UUID.test(id)) notFound();
   const status = await getSwipeStatus();

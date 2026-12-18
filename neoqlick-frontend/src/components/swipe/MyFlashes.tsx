@@ -6,7 +6,7 @@ import { blockViewerAction, deleteFlashAction } from '@/app/[locale]/swipe/creat
 import type { FlashViewers, MyFlash } from '@/lib/api/swipe-social';
 import { CONTACT_EMAIL } from '@/lib/brand';
 import { formatDateTime } from '@/lib/format';
-import type { SiteLocale } from '@/i18n/routing';
+import type { AppLocale } from '@/i18n/routing';
 import {
   canDelete,
   REFRESH_EVERY_MS,
@@ -25,7 +25,7 @@ export type FlashRow = MyFlash & {
 };
 
 type MyFlashesProps = {
-  locale: SiteLocale;
+  locale: AppLocale;
   flashes: FlashRow[];
   endsAt: number | null;
   /**
@@ -88,7 +88,7 @@ function FlashItem({
   viewBaseHref,
   announce,
 }: {
-  locale: SiteLocale;
+  locale: AppLocale;
   flash: FlashRow;
   withViewers: boolean;
   viewBaseHref: string;
@@ -184,7 +184,7 @@ function Viewers({
   flash,
   announce,
 }: {
-  locale: SiteLocale;
+  locale: AppLocale;
   flash: FlashRow;
   announce: (text: string) => void;
 }) {

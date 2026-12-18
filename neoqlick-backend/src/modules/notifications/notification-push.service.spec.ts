@@ -190,8 +190,15 @@ describe('NotificationPushService.push', () => {
       devices: [device('d1', 'FR')],
     });
     await swipe.service.push('e1', NOW);
-    // Swipe's host has English and Spanish only.
-    expect(swipe.sent[0]!.payload.url).toMatch(/^\/(en|es)\/matches$/);
+    // Swipe's host speaks all six languages, like Cruising's.
+    expect(swipe.sent[0]!.payload.url).toBe('/fr/matches');
+    const videochat = setup({
+      entry: entryOf({ app: 'VIDEOCHAT', kind: 'INCOMING_CALL' }),
+      terms: TERMS.VIDEOCHAT,
+      devices: [device('d1', 'FR')],
+    });
+    await videochat.service.push('e1', NOW);
+    expect(videochat.sent[0]!.payload.url).toBe('/fr/contacts');
   });
 
   describe('the checks, in order', () => {

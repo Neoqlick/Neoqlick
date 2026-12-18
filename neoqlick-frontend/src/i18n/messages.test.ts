@@ -123,4 +123,41 @@ describe('the four languages', () => {
       d: 'd',
     });
   });
+
+  it('keeps a list a list: the language’s own replaces the English one whole', () => {
+    const merged = withFallback(
+      { rules: { sections: [{ title: 'Un' }, { title: 'Deux' }] } } as unknown as Messages,
+      {
+        rules: { sections: [{ title: 'One' }, { title: 'Two' }, { title: 'Three' }] },
+      } as unknown as Messages,
+    );
+    expect(Array.isArray((merged.rules as Messages).sections)).toBe(true);
+    expect((merged.rules as Messages).sections).toEqual([{ title: 'Un' }, { title: 'Deux' }]);
+    // A list the language lacks is English's own, still a list.
+    const lacking = withFallback({ rules: {} }, {
+      rules: { sections: ['One'] },
+    } as unknown as Messages);
+    expect((lacking.rules as Messages).sections).toEqual(['One']);
+  });
+
+  it('keeps every list of English a list in each language', () => {
+    const lists = (node: unknown, path = ''): string[] =>
+      Array.isArray(node)
+        ? [path]
+        : typeof node === 'object' && node !== null
+          ? Object.entries(node).flatMap(([key, value]) =>
+              lists(value, path ? `${path}.${key}` : key),
+            )
+          : [];
+    const paths = lists(EN);
+    expect(paths.length).toBeGreaterThan(0);
+    for (const [name, translation] of Object.entries(TRANSLATIONS)) {
+      const merged = withFallback(translation, EN) as unknown as Record<string, unknown>;
+      for (const path of paths) {
+        let node: unknown = merged;
+        for (const key of path.split('.')) node = (node as Record<string, unknown>)?.[key];
+        expect(Array.isArray(node), `${name} ${path}`).toBe(true);
+      }
+    }
+  });
 });

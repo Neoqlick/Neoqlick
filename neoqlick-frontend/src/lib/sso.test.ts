@@ -69,9 +69,9 @@ describe('single sign-on helpers', () => {
     expect(callbackUrl('cruising', 'account.neoqlick.com', 'https:', 'fr')).toBe(
       'https://cruising.neoqlick.com/fr/auth/callback',
     );
-    // Only Cruising speaks French: the other apps' callbacks are in English.
+    // Every app speaks French: the callbacks keep the language.
     expect(callbackUrl('swipe', 'account.neoqlick.com', 'https:', 'fr')).toBe(
-      'https://swipe.neoqlick.com/en/auth/callback',
+      'https://swipe.neoqlick.com/fr/auth/callback',
     );
   });
 

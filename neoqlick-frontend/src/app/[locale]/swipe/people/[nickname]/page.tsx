@@ -5,7 +5,7 @@ import { AlsoOnRow } from '@/components/adult/AlsoOnRow';
 import adult from '@/components/adult/adult.module.css';
 import { PersonPage } from '@/components/swipe/PersonPage';
 import { Button } from '@/components/ui/Button';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
 import { getSwipePerson, getSwipeStatus } from '@/lib/api/swipe';
 import { requireUser } from '@/lib/auth/session';
@@ -25,7 +25,7 @@ type PageProps = { params: Promise<{ locale: string; nickname: string }> };
  */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale: rawLocale, nickname: rawNickname } = await params;
-  const locale = resolveLocale(rawLocale);
+  const locale = resolveCruisingLocale(rawLocale);
   const t = await getTranslations({ locale, namespace: 'Swipe.profileView' });
   const { href, short } = profileHref('swipe', normalizeNickname(rawNickname));
   return {
@@ -44,7 +44,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  */
 export default async function SwipePersonPage({ params }: PageProps) {
   const { locale: rawLocale, nickname: rawNickname } = await params;
-  const locale = resolveLocale(rawLocale);
+  const locale = resolveCruisingLocale(rawLocale);
   const nickname = normalizeNickname(rawNickname);
   await requireUser(locale, `/${locale}/swipe/people/${nickname}`);
   // A text that cannot be a username is the same 404, with nothing asked of the API.

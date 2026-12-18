@@ -3,6 +3,7 @@ import { SITE_LOCALES, routing } from '@/i18n/routing';
 import {
   appLocales,
   intlLocale,
+  localeFor,
   localeOf,
   localeRedirect,
   LOCALE_NAMES,
@@ -18,17 +19,30 @@ describe('languages per host', () => {
     expect(localeOf('/france')).toBeNull();
   });
 
-  it('serves the six languages on Cruising and two everywhere else', () => {
+  it('serves the six languages on every host but the admin’s (two)', () => {
     expect(requestLocales('/de/map', 'cruising')).toEqual(routing.locales);
     expect(requestLocales('/de/cruising/map', null)).toEqual(routing.locales);
     expect(requestLocales('/de/about', null)).toEqual(SITE_LOCALES);
-    expect(requestLocales('/de/room', 'videochat')).toEqual(SITE_LOCALES);
+    expect(requestLocales('/de/room', 'videochat')).toEqual(routing.locales);
+    expect(requestLocales('/de/deck', 'swipe')).toEqual(routing.locales);
+    expect(requestLocales('/de/swipe/deck', null)).toEqual(routing.locales);
+    expect(requestLocales('/de/videochat/room', null)).toEqual(routing.locales);
     expect(requestLocales('/de/terms', 'portal')).toEqual(routing.locales);
     expect(requestLocales('/de/security', 'account')).toEqual(routing.locales);
     expect(requestLocales('/de/users', 'admin')).toEqual(SITE_LOCALES);
     expect(appLocales('cruising')).toHaveLength(6);
-    expect(appLocales('swipe')).toEqual(['en', 'es']);
+    expect(appLocales('swipe')).toEqual(routing.locales);
+    expect(appLocales('videochat')).toEqual(routing.locales);
+    expect(appLocales('admin')).toEqual(['en', 'es']);
     expect(appLocales(null)).toEqual(['en', 'es']);
+  });
+
+  it('gives each host the language of the page where it speaks it, English elsewhere', () => {
+    expect(localeFor('swipe', 'fr')).toBe('fr');
+    expect(localeFor('videochat', 'pt')).toBe('pt');
+    expect(localeFor('cruising', 'de')).toBe('de');
+    expect(localeFor('admin', 'it')).toBe('en');
+    expect(localeFor('swipe', 'xx')).toBe('en');
   });
 
   it('sends a language a host does not speak to the same page in English', () => {
@@ -36,9 +50,12 @@ describe('languages per host', () => {
     expect(localeRedirect('/fr/about', null)).toBe('/en/about');
     expect(localeRedirect('/de/portal/projects/1', null)).toBe('/en/portal/projects/1');
     expect(localeRedirect('/it/admin', null)).toBe('/en/admin');
-    expect(localeRedirect('/pt/room', 'videochat')).toBe('/en/room');
-    expect(localeRedirect('/pt/deck', 'swipe')).toBe('/en/deck');
     expect(localeRedirect('/de/users', 'admin')).toBe('/en/users');
+    // The admin host speaks two whatever the path: the app and account sections have no page there.
+    expect(localeRedirect('/fr/swipe', 'admin')).toBe('/en/swipe');
+    expect(localeRedirect('/de/videochat/stats', 'admin')).toBe('/en/videochat/stats');
+    expect(localeRedirect('/it/cruising', 'admin')).toBe('/en/cruising');
+    expect(localeRedirect('/pt/account', 'admin')).toBe('/en/account');
   });
 
   it("leaves Cruising's languages on Cruising, and the other hosts' two languages", () => {
@@ -49,6 +66,9 @@ describe('languages per host', () => {
     expect(localeRedirect('/fr/cruising/map', null)).toBeNull();
     expect(localeRedirect('/es/about', null)).toBeNull();
     expect(localeRedirect('/en/room', 'videochat')).toBeNull();
+    expect(localeRedirect('/pt/room', 'videochat')).toBeNull();
+    expect(localeRedirect('/pt/deck', 'swipe')).toBeNull();
+    expect(localeRedirect('/fr/swipe/deck', null)).toBeNull();
     expect(localeRedirect('/about', null)).toBeNull();
   });
 
@@ -65,7 +85,7 @@ describe('languages per host', () => {
       action: 'redirect',
       to: '/it/map',
     });
-    // The portal speaks six languages; the other apps and the admin only English and Spanish.
+    // The portal and the apps speak six languages; the admin only English and Spanish.
     expect(routeWebapp('/fr/terms', 'cruising.neoqlick.com', 'https:')).toEqual({
       action: 'redirect',
       to: 'https://neoqlick.com/fr/terms',
@@ -76,7 +96,7 @@ describe('languages per host', () => {
     });
     expect(routeWebapp('/pt/swipe', 'cruising.neoqlick.com', 'https:')).toEqual({
       action: 'redirect',
-      to: 'https://neoqlick.com/en/swipe',
+      to: 'https://neoqlick.com/pt/swipe',
     });
     expect(routeWebapp('/es/terms', 'cruising.neoqlick.com', 'https:')).toEqual({
       action: 'redirect',

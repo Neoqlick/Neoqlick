@@ -6,7 +6,7 @@ import { FlashForm } from '@/components/swipe/FlashForm';
 import { MyFlashes, type FlashRow } from '@/components/swipe/MyFlashes';
 import styles from '@/components/swipe/Flash.module.css';
 import { Link } from '@/i18n/navigation';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { accountUrl } from '@/lib/account-links';
 import { getSwipeStatus } from '@/lib/api/swipe';
 import {
@@ -26,7 +26,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Swipe.flash' });
   // Behind the account, and never indexed.
   return { title: t('title'), robots: { index: false, follow: false } };
@@ -61,7 +61,7 @@ export default async function SwipeCreatePage({
   params: Promise<{ locale: string }>;
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   await requireUser(locale, `/${locale}/swipe/create`);
   const status = await getSwipeStatus();
   const gate = await SwipeGate({ locale, status });

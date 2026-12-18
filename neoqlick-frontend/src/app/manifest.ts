@@ -24,6 +24,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
       description: 'Random 1:1 video chat for adults.',
       start_url: '/',
       scope: '/',
+      // The name and description are English; the pages negotiate the person's own language.
+      lang: 'en',
       display: 'standalone',
       orientation: 'portrait',
       background_color: '#ffffff',
@@ -40,6 +42,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
       description: 'Cruising spots on a map, for adults (18+).',
       start_url: '/map',
       scope: '/',
+      // The name and description are English; the pages negotiate the person's own language.
+      lang: 'en',
       display: 'standalone',
       background_color: '#ffffff',
       theme_color: '#7c3aed',
@@ -54,6 +58,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
       description: 'Swipe (18+).',
       start_url: '/',
       scope: '/',
+      // The name and description are English; the pages negotiate the person's own language.
+      lang: 'en',
       display: 'standalone',
       orientation: 'portrait',
       background_color: '#ffffff',

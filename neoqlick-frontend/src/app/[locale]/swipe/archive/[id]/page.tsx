@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { FlashViewer } from '@/components/swipe/FlashViewer';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { redirectToCompletion } from '@/lib/account-complete';
 import { isAccountIncomplete } from '@/lib/api/errors';
 import { getSwipeStatus } from '@/lib/api/swipe';
@@ -24,7 +24,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Swipe.flash.viewer' });
   return { title: t('title'), robots: { index: false, follow: false } };
 }
@@ -42,7 +42,7 @@ export default async function SwipeArchiveViewerPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { locale: raw, id } = await params;
-  const locale = resolveLocale(raw);
+  const locale = resolveCruisingLocale(raw);
   await requireUser(locale, `/${locale}/swipe/archive/${id}`);
   const status = await getSwipeStatus();
   const gate = await SwipeGate({ locale, status });

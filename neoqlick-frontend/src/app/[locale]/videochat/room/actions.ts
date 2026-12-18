@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
-import { localeOrDefault } from '@/i18n/locale';
+import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import { entryRefusal } from '@/lib/adult-entry';
 import { isAccountIncomplete, isApiError } from '@/lib/api/errors';
 import { redirectToCompletion } from '@/lib/account-complete';
@@ -17,7 +17,7 @@ import { VIDEOCHAT_TERMS_VERSION } from '@/lib/videochat-terms';
 
 /** Confirms the rules and the consent (PUT /videochat/me); the page then shows the room. */
 export async function onboardAction(_previous: FormState, formData: FormData): Promise<FormState> {
-  const locale = localeOrDefault(formData.get('locale'));
+  const locale = cruisingLocaleOrDefault(formData.get('locale'));
   const t = await getTranslations({ locale, namespace: 'Videochat.onboarding' });
   const termsVersion = String(formData.get('termsVersion') ?? '');
 
@@ -70,7 +70,7 @@ export async function ticketAction(): Promise<TicketResult> {
 
 /** A suspended person asks the team to lift it (POST /videochat/appeal), once per suspension. */
 export async function appealAction(_previous: FormState, formData: FormData): Promise<FormState> {
-  const locale = localeOrDefault(formData.get('locale'));
+  const locale = cruisingLocaleOrDefault(formData.get('locale'));
   const t = await getTranslations({ locale, namespace: 'Videochat.suspended' });
   const message = String(formData.get('message') ?? '').trim();
   const values = { message };

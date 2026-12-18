@@ -13,8 +13,8 @@ export const localeSchema = z.enum(['en', 'es']);
 export type ApiLocale = z.infer<typeof localeSchema>;
 
 /**
- * An account's language: the website's two plus the four more Cruising speaks.
- * Only Cruising writes in the extra ones; everything else falls back to English (`siteLocale`).
+ * An account's language: the website's two plus four more. Every app's push links and screens use
+ * all six; emails and the API's own copy stay English or Spanish (`siteLocale`).
  */
 export const ACCOUNT_LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt'] as const;
 export const accountLocaleSchema = z.enum(ACCOUNT_LOCALES);
@@ -69,8 +69,8 @@ export function toAccountLocale(locale: Locale): AccountLocale {
 }
 
 /**
- * The website's language for an account language: English and Spanish as they are,
- * Cruising's extra languages fall back to English. Every email and link outside Cruising uses it.
+ * The email language for an account language: English and Spanish as they are, the four extra
+ * languages fall back to English. Emails and the API's own copy use it; push links do not.
  */
 export function siteLocale(locale: AccountLocale): ApiLocale {
   return locale === 'es' ? 'es' : 'en';

@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { localeOrDefault } from '@/i18n/locale';
+import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import {
   deletePasskey,
   passkeyRegistrationOptions,
@@ -27,7 +27,7 @@ export async function passkeyRegistrationOptionsAction(
   rawLocale: string,
   password: string,
 ): Promise<PasskeyOptionsResult> {
-  const locale = localeOrDefault(rawLocale);
+  const locale = cruisingLocaleOrDefault(rawLocale);
   const t = await getTranslations({ locale, namespace: 'Passkeys' });
   if (typeof password !== 'string' || !password) {
     return { error: t('wrongPassword'), field: 'password' };
@@ -51,7 +51,7 @@ export async function registerPasskeyAction(
   response: unknown,
   rawName: string,
 ): Promise<PasskeyRegisterResult> {
-  const locale = localeOrDefault(rawLocale);
+  const locale = cruisingLocaleOrDefault(rawLocale);
   const t = await getTranslations({ locale, namespace: 'Passkeys' });
   const name = cleanPasskeyName(rawName);
   if (name === null) return { error: t('nameInvalid') };
@@ -82,7 +82,7 @@ export async function renamePasskeyAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const locale = localeOrDefault(rawLocale);
+  const locale = cruisingLocaleOrDefault(rawLocale);
   const t = await getTranslations({ locale, namespace: 'Passkeys' });
   const name = cleanPasskeyName(formData.get('name'));
   if (!name) {
@@ -110,7 +110,7 @@ export async function deletePasskeyAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const locale = localeOrDefault(rawLocale);
+  const locale = cruisingLocaleOrDefault(rawLocale);
   const t = await getTranslations({ locale, namespace: 'Passkeys' });
   const password = String(formData.get('password') ?? '');
   if (!password) return { status: 'error', fieldErrors: { password: t('wrongPassword') } };

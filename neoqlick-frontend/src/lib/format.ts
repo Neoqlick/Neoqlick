@@ -1,12 +1,14 @@
 /** Locale-aware formatting helpers (pure; usable on server and client). */
 
-const BCP47: Record<string, string> = { en: 'en-GB', es: 'es-ES' };
+import { routing } from '@/i18n/routing';
+import { intlLocale } from '@/lib/locales';
 
 /** The studio's time zone: date-times are shown, and typed in the admin panel, in it. */
 export const SITE_TIME_ZONE = 'Europe/Madrid';
 
-function tag(locale: string): string {
-  return BCP47[locale] ?? locale;
+/** The tag of a language the site speaks (`intlLocale`); any other value is passed on as it is. */
+export function tag(locale: string): string {
+  return (routing.locales as readonly string[]).includes(locale) ? intlLocale(locale) : locale;
 }
 
 export function formatDate(value: string | null | undefined, locale: string): string {

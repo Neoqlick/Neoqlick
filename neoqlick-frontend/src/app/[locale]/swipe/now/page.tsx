@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { NowView } from '@/components/swipe/NowView';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
 import { getSwipeStatus, listMySwipePhotos } from '@/lib/api/swipe';
 import { getNowList, listNowCities } from '@/lib/api/swipe-social';
@@ -23,7 +23,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 
 /** Swipe Now: city-level availability for 60 or 120 minutes, with zero geolocation. */
 export default async function SwipeNowPage({ params }: PageProps) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   await requireUser(locale, `/${locale}/swipe/now`);
   const status = await getSwipeStatus();
   const gate = await SwipeGate({ locale, status });

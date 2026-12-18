@@ -44,8 +44,8 @@ import {
   type WebappRoute,
 } from './lib/webapps';
 
-// The portal, the account host and Cruising speak six languages, every other host two: each has
-// its own locale routing, so a visitor's browser language or cookie never sends an app to /fr.
+// The portal, the account host and the three apps speak six languages, the admin host two: each has
+// its own locale routing, so a visitor's browser language or cookie never sends the admin to /fr.
 const cruisingI18nRouting = createMiddleware(routing);
 const siteI18nRouting = createMiddleware(
   defineRouting({

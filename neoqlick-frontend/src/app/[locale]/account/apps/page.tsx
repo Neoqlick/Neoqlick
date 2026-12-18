@@ -10,6 +10,7 @@ import { requireUser } from '@/lib/auth/session';
 import { adminUrl, portalUrl } from '@/lib/portal-links';
 import { webappUrl } from '@/lib/webapp-seo';
 import { WEBAPPS } from '@/lib/webapps';
+import { localeFor } from '@/lib/locales';
 
 /** Every app the person uses, each with its link. */
 export default async function AccountAppsPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -25,7 +26,7 @@ export default async function AccountAppsPage({ params }: { params: Promise<{ lo
   const describe = (item: AccountApp) => {
     const app = WEBAPPS.find((name) => name === item.app);
     if (app) {
-      const appLocale = app === 'cruising' ? locale : siteLocale(locale);
+      const appLocale = localeFor(app, locale);
       return {
         name: tapps(`apps.${app}.name`),
         body: tapps(`apps.${app}.body`),

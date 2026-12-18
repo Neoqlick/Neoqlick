@@ -6,7 +6,7 @@ import { Logo } from '@/components/brand/Logo';
 import { Alert } from '@/components/ui/Alert';
 import { Card } from '@/components/ui/Card';
 import { SubmitButton } from '@/components/ui/SubmitButton';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { confirmEmailAction } from '@/lib/auth/account-actions';
 import { firstParam } from '@/lib/format';
 import { pageMetadata } from '@/lib/seo';
@@ -17,7 +17,7 @@ type PageProps = {
 };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'ConfirmEmail' });
   return pageMetadata({ locale, path: '/confirm-email', title: t('title'), noindex: true });
 }
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * not on opening the page: mail scanners that open links must not spend the token.
  */
 export default async function ConfirmEmailPage({ params, searchParams }: PageProps) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'ConfirmEmail' });
   const tc = await getTranslations({ locale, namespace: 'Common' });
   const token = firstParam((await searchParams).token);

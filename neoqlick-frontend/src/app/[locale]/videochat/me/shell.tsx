@@ -5,8 +5,8 @@ import type { ReactNode } from 'react';
 import { MeShell } from '@/components/app/MeShell';
 import { Alert } from '@/components/ui/Alert';
 import { Link } from '@/i18n/navigation';
-import { resolveLocale } from '@/i18n/locale';
-import type { SiteLocale } from '@/i18n/routing';
+import { resolveCruisingLocale } from '@/i18n/locale';
+import type { AppLocale } from '@/i18n/routing';
 import type { AuthUser } from '@/lib/api/types';
 import { getVideochatStatus, type VideochatStatus } from '@/lib/api/videochat';
 import { requireUser } from '@/lib/auth/session';
@@ -25,13 +25,13 @@ export async function videochatMeMetadata(
   params: Promise<{ locale: string }>,
   section?: VideochatMeSection,
 ): Promise<Metadata> {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Videochat.me' });
   return { title: section ? t(`sections.${section}.title`) : t('title'), robots: ME_ROBOTS };
 }
 
 export type VideochatMeContext = {
-  locale: SiteLocale;
+  locale: AppLocale;
   user: AuthUser;
   status: VideochatStatus & { profile: NonNullable<VideochatStatus['profile']> };
 };
@@ -40,8 +40,8 @@ export type VideochatMeContext = {
 export async function readVideochatMe(
   params: Promise<{ locale: string }>,
   section?: VideochatMeSection,
-): Promise<{ locale: SiteLocale; user: AuthUser; status: VideochatStatus }> {
-  const locale = resolveLocale((await params).locale);
+): Promise<{ locale: AppLocale; user: AuthUser; status: VideochatStatus }> {
+  const locale = resolveCruisingLocale((await params).locale);
   const user = await requireUser(locale, `/${locale}${videochatMeHref(section)}`);
   return { locale, user, status: await getVideochatStatus() };
 }
@@ -64,7 +64,7 @@ export async function loadVideochatMe(
  * open without it (settings can be read and changed), but the room, the alerts and the pushes
  * start only after accepting. The entry is the room.
  */
-export async function RulesNotice({ locale, accepted }: { locale: SiteLocale; accepted: boolean }) {
+export async function RulesNotice({ locale, accepted }: { locale: AppLocale; accepted: boolean }) {
   if (accepted) return null;
   const t = await getTranslations({ locale, namespace: 'Videochat.me' });
   return (
@@ -81,7 +81,7 @@ export async function RulesNotice({ locale, accepted }: { locale: SiteLocale; ac
 }
 
 /** The way back to the room, at the foot of the home and of every section. */
-export async function BackToRoom({ locale }: { locale: SiteLocale }) {
+export async function BackToRoom({ locale }: { locale: AppLocale }) {
   const t = await getTranslations({ locale, namespace: 'Videochat.me' });
   return (
     <p>
@@ -97,7 +97,7 @@ export async function VideochatMeFrame({
   accepted,
   children,
 }: {
-  locale: SiteLocale;
+  locale: AppLocale;
   section: VideochatMeSection;
   /** Whether the person accepted the current rules; if not, a notice with the way to the entry. */
   accepted: boolean;

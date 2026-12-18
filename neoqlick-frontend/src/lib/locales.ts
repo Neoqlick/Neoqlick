@@ -1,6 +1,7 @@
 /**
- * Which languages each host speaks: Cruising's host all six of `routing.locales`,
- * every other host (the other apps, the admin) English and Spanish only.
+ * Which languages each host speaks: all six of `routing.locales` on the portal, the account host and
+ * the three apps (Cruising, Swipe and Videochat), English and Spanish only on the admin host.
+ * A new text for any of them comes in all six.
  * Pure functions: the proxy, the links and the language switcher use them.
  */
 import {
@@ -23,9 +24,15 @@ export function hostApp(host: string | null | undefined): HostApp {
   return webappForHost(host);
 }
 
-/** Whether a host speaks all six languages: Cruising's, the account host's and the portal's. */
+/** Whether a host speaks all six languages: every host but the admin's (and an unknown one's). */
 function speaksAll(app: HostApp): boolean {
-  return app === 'cruising' || app === 'account' || app === 'portal';
+  return (
+    app === 'cruising' ||
+    app === 'swipe' ||
+    app === 'videochat' ||
+    app === 'account' ||
+    app === 'portal'
+  );
 }
 
 /** `en|es|fr|de|it|pt`, for the patterns that read a locale prefix. */
@@ -40,20 +47,29 @@ export function localeOf(pathname: string): { locale: AppLocale; section: string
   return { locale: match[1] as AppLocale, section: match[2] ?? '' };
 }
 
-/** Whether a locale is one of Cruising's own (fr, de, it, pt). */
+/** Whether a locale is one of the four beyond English and Spanish (fr, de, it, pt). */
 export function isCruisingOnlyLocale(locale: string): boolean {
   return (CRUISING_ONLY_LOCALES as readonly string[]).includes(locale);
 }
 
 /**
- * The languages a request may be served in: all six on Cruising's and the account's hosts and on
- * Cruising's and the account's routes (`/fr/cruising/…`, which the main host sends to Cruising's
- * host and Next.js fetches from itself by its IP address), English and Spanish everywhere else.
+ * The languages a request may be served in: all six on the apps' and the account's hosts and on
+ * their routes (`/fr/cruising/…`, `/fr/swipe/…`, `/fr/videochat/…`, which the main host sends to
+ * the app's host and Next.js fetches from itself by its IP address), English and Spanish everywhere
+ * else (the admin).
  */
 export function requestLocales(pathname: string, app: HostApp): readonly AppLocale[] {
+  // The admin host speaks two, whatever the path: `/fr/swipe` there has no page to serve.
+  if (app === 'admin') return SITE_LOCALES;
   const section = localeOf(pathname)?.section;
   if (speaksAll(app)) return CRUISING_LOCALES;
-  if (section === 'cruising' || section === 'account' || section === 'neoqlick') {
+  if (
+    section === 'cruising' ||
+    section === 'swipe' ||
+    section === 'videochat' ||
+    section === 'account' ||
+    section === 'neoqlick'
+  ) {
     return CRUISING_LOCALES;
   }
   return SITE_LOCALES;
@@ -74,7 +90,13 @@ export function appLocales(app: HostApp): readonly AppLocale[] {
   return speaksAll(app) ? CRUISING_LOCALES : SITE_LOCALES;
 }
 
-/** Each language by its own name, as Cruising's language switcher lists them. */
+/** The language a host's pages are in for a visitor reading in `locale`: its own, or English. */
+export function localeFor(app: HostApp, locale: string): AppLocale {
+  const known = appLocales(app).find((l) => l === locale);
+  return known ?? routing.defaultLocale;
+}
+
+/** Each language by its own name, as the language switcher lists them. */
 export const LOCALE_NAMES: Record<AppLocale, string> = {
   en: 'English',
   es: 'Español',

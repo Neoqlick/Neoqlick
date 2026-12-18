@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
-import { siteLocale, type AppLocale } from '@/i18n/routing';
+import type { AppLocale } from '@/i18n/routing';
 import { accountUrl } from '@/lib/account-links';
 import { getNotificationPreferences, listNotifications } from '@/lib/api/notifications';
 import { formatDateTime, SITE_TIME_ZONE } from '@/lib/format';
@@ -26,6 +26,7 @@ import { webappUrl } from '@/lib/webapp-seo';
 import type { Webapp } from '@/lib/webapps';
 import { NotificationLink } from './NotificationLink';
 import styles from './Notifications.module.css';
+import { localeFor } from '@/lib/locales';
 
 type Translator = Awaited<ReturnType<typeof getTranslations>>;
 
@@ -48,7 +49,7 @@ export function entryText(t: Translator, item: NotificationItem): string | null 
 /** An entry's target on its own app's host: absolute, in a language the host speaks. */
 export function entryUrl(item: NotificationItem, locale: AppLocale): string {
   const app = webApp(item.app);
-  return webappUrl(app, app === 'cruising' ? locale : siteLocale(locale), notificationTarget(item));
+  return webappUrl(app, localeFor(app, locale), notificationTarget(item));
 }
 
 /**
