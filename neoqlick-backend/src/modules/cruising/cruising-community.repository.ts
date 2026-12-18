@@ -6,6 +6,8 @@ import type {
   Prisma,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { lockAccounts, lockPair } from '../adult/pair-lock.js';
+import { blockedBetween } from './cruising.repository.js';
 import type { Bbox } from './cruising.rules.js';
 
 /** What names a member in a list: the nickname, the badge and whether they are suspended. */
@@ -145,17 +147,26 @@ export class CruisingCommunityRepository {
   }
 
   /**
-   * Says "I'm going" (or changes the anonymous flag): `full` when the meetup has no room left.
-   * The count and the write happen under a lock, so two people can't take the last place.
+   * Says "I'm going" (or changes the anonymous flag): `full` when the meetup has no room left,
+   * `blocked` when the host and the person blocked each other or one of them no longer exists.
+   * Joining ties the person to the host (the host's list names them, the host is the one who may
+   * cancel), so it runs under the pair's lock of the person and the host, taken first, with the
+   * block read again inside it; then the meetup's row. Other attendees are not a stored tie: the
+   * lists leave out whoever is blocked either way when they are read. The count and the write
+   * happen under the meetup's lock, so two people can't take the last place.
    */
   async attend(
     meetupId: string,
+    hostId: string,
     userId: string,
     anonymous: boolean,
     capacity: number | null,
     now: Date,
-  ): Promise<'ok' | 'full'> {
+  ): Promise<'ok' | 'full' | 'blocked'> {
     return this.prisma.$transaction(async (tx) => {
+      await lockPair(tx, userId, hostId);
+      if (!(await lockAccounts(tx, userId, hostId))) return 'blocked' as const;
+      if (await blockedBetween(tx, userId, hostId)) return 'blocked' as const;
       // The meetup's row is locked: joins of the same meetup wait for each other.
       await tx.$queryRaw`SELECT id FROM cruising_meetups WHERE id = ${meetupId}::uuid FOR UPDATE`;
       const already = await tx.cruisingMeetupAttendee.findUnique({

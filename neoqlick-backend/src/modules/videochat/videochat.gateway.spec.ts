@@ -392,6 +392,70 @@ describe('block while a call is being set up', () => {
   });
 });
 
+describe('a block before its commit (the gap before the blocked event)', () => {
+  it.each(DIRECTIONS)(
+    '%s: nobody is paired, rung or invited, and a ring cannot be answered',
+    async (_n, blocker, blocked) => {
+      const f = setup();
+      const a = await f.signIn(A);
+      const b = await f.signIn(B);
+      await a.send({ type: 'call', contactId: B });
+      const callId = (b.last('incoming') as { callId: string }).callId;
+      f.events.blocking.next({ a: blocker, b: blocked });
+      // The write is not committed, so no `blocked` event has come yet.
+      await b.send({ type: 'answer', callId, accept: true });
+      expect(a.count('matched')).toBe(0);
+      expect(b.count('matched')).toBe(0);
+      await a.send({ type: 'join' });
+      await b.send({ type: 'join' });
+      expect(a.count('matched')).toBe(0);
+      await a.send({ type: 'call', contactId: B });
+      expect(a.count('incoming')).toBe(0);
+      await b.send({ type: 'group-invite', contactId: A });
+      expect(a.count('group-invited')).toBe(0);
+    },
+  );
+
+  it('one that did not commit opens them again from the database', async () => {
+    const f = setup();
+    const a = await f.signIn(A);
+    const b = await f.signIn(B);
+    f.events.blocking.next({ a: A, b: B });
+    f.events.blockAborted.next({ a: A, b: B });
+    await vi.waitFor(() => expect(f.participantOf(A).blocked.has(B)).toBe(false));
+    await a.send({ type: 'join' });
+    await b.send({ type: 'join' });
+    expect(a.count('matched')).toBe(1);
+  });
+
+  it('one that did not commit keeps a block that does exist', async () => {
+    const f = setup();
+    const a = await f.signIn(A);
+    const b = await f.signIn(B);
+    f.service.blockedUserIds.mockResolvedValue([B]);
+    f.events.blocking.next({ a: A, b: B });
+    f.events.blockAborted.next({ a: A, b: B });
+    await vi.waitFor(() => expect(f.service.blockedUserIds).toHaveBeenCalledTimes(3));
+    await a.send({ type: 'join' });
+    await b.send({ type: 'join' });
+    expect(a.count('matched')).toBe(0);
+  });
+
+  it('one announced while a socket reads its list reaches that socket', async () => {
+    const f = setup();
+    await f.signIn(A);
+    const list = deferred<string[]>();
+    f.service.blockedUserIds.mockImplementationOnce(() => list.promise);
+    const b = f.open();
+    const signing = b.send({ type: 'auth', ticket: `ticket-${B}` });
+    await vi.waitFor(() => expect(f.service.blockedUserIds).toHaveBeenCalledTimes(2));
+    f.events.blocking.next({ a: A, b: B });
+    list.resolve([]);
+    await signing;
+    expect(f.participantOf(B).blocked.has(A)).toBe(true);
+  });
+});
+
 describe('block during a call', () => {
   it.each(DIRECTIONS)(
     'running call: %s ends it; they never meet again',

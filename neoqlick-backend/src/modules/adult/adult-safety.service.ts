@@ -134,22 +134,30 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
   ): Promise<void> {
     if (blockerId === blockedId) throw new BadRequestException('You cannot block yourself');
     let gone = false;
-    await this.repository.transaction(async (db) => {
-      // Excludes whatever creates a tie between the two at this instant.
-      await lockPair(db, blockerId, blockedId);
-      // The accounts' rows: a username change or a deletion in flight is over before the name is
-      // read, and none starts until the block is written (the one lock order).
-      if (!(await lockAccounts(db, blockerId, blockedId))) {
-        gone = true;
-        return;
-      }
-      const seen = nameAtBlock(
-        shownName === undefined ? await this.stores[sourceApp].nameIn(db, blockedId) : shownName,
-      );
-      for (const app of ADULT_APPS) {
-        await this.stores[app].applyBlock(db, blockerId, blockedId, sourceApp, seen);
-      }
-    });
+    try {
+      await this.repository.transaction(async (db) => {
+        // Excludes whatever creates a tie between the two at this instant.
+        await lockPair(db, blockerId, blockedId);
+        // The accounts' rows: a username change or a deletion in flight is over before the name is
+        // read, and none starts until the block is written (the one lock order).
+        if (!(await lockAccounts(db, blockerId, blockedId))) {
+          gone = true;
+          return;
+        }
+        // What lives in memory stops making new contact now, not after the commit.
+        this.events.blocking.next({ a: blockerId, b: blockedId });
+        const seen = nameAtBlock(
+          shownName === undefined ? await this.stores[sourceApp].nameIn(db, blockedId) : shownName,
+        );
+        for (const app of ADULT_APPS) {
+          await this.stores[app].applyBlock(db, blockerId, blockedId, sourceApp, seen);
+        }
+      });
+    } catch (error) {
+      // Not written: what `blocking` closed in memory is reopened from what the database holds.
+      this.events.blockAborted.next({ a: blockerId, b: blockedId });
+      throw error;
+    }
     // Also when an account is gone: a call or a chat in progress between them still ends.
     this.events.blocked.next({ a: blockerId, b: blockedId, sourceApp });
     if (gone) throw new NotFoundException('Member not found');

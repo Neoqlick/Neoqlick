@@ -288,6 +288,8 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
       this.adult.standing.subscribe(({ userId, scope, cause }) => {
         if (scope === 'ALL' && cause !== 'SUSPENDED') this.suspended(userId);
       }),
+      this.adult.blocking.subscribe(({ a, b }) => this.addBlock(a, b)),
+      this.adult.blockAborted.subscribe(({ a, b }) => void this.blockAborted(a, b)),
       this.adult.blocked.subscribe(({ a, b }) => this.blockedElsewhere(a, b)),
     ];
   }
@@ -1833,6 +1835,28 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     this.addBlock(a, b);
     const first = this.liveOrGhost(a);
     if (first) this.separate(first, this.liveOrGhost(b), true);
+  }
+
+  /**
+   * A block announced before its commit did not commit: the two people's sets go back to what the
+   * database holds (a block that does exist stays). A failed read keeps them closed, which is the
+   * safe side; they open again on the next connection. A block that commits meanwhile is added
+   * again by its own `blocked` event.
+   */
+  private async blockAborted(a: string, b: string): Promise<void> {
+    let held: string[];
+    try {
+      held = await this.videochat.blockedUserIds(a);
+    } catch (error) {
+      this.logger.warn(`Videochat block list after an aborted block failed: ${String(error)}`);
+      return;
+    }
+    if (held.includes(b)) return;
+    for (const connection of this.connections.values()) {
+      const side = connection.participant ?? connection.joining;
+      if (side?.userId === a) side.blocked.delete(b);
+      else if (side?.userId === b) side.blocked.delete(a);
+    }
   }
 
   private suspended(userId: string): void {
