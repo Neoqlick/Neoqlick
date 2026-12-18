@@ -100,9 +100,12 @@ export type AppParam = z.infer<typeof appParamSchema>;
 export const deviceIdParamSchema = z.object({ id: z.uuid() });
 export type DeviceIdParam = z.infer<typeof deviceIdParamSchema>;
 
+/** A push endpoint: an https URL (a capability URL, never logged). */
+const endpointSchema = z.url({ protocol: /^https$/ }).max(2_000);
+
 /** A browser's `PushSubscription.toJSON()` with its language, its zone and the offered kinds. */
 export const subscribeSchema = z.object({
-  endpoint: z.url({ protocol: /^https$/ }).max(2_000),
+  endpoint: endpointSchema,
   keys: z.object({
     p256dh: z.string().min(1).max(200),
     auth: z.string().min(1).max(100),
@@ -115,3 +118,7 @@ export type SubscribeInput = z.infer<typeof subscribeSchema>;
 
 export const unsubscribeSchema = z.object({ endpoint: z.string().min(1).max(2_000) });
 export type UnsubscribeInput = z.infer<typeof unsubscribeSchema>;
+
+/** `POST /notifications/push/:app/check`: the endpoint is validated as the subscribe route does. */
+export const checkDeviceSchema = z.object({ endpoint: endpointSchema });
+export type CheckDeviceInput = z.infer<typeof checkDeviceSchema>;

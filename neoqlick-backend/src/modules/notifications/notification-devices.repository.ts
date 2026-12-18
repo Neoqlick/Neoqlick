@@ -132,6 +132,18 @@ export class NotificationDevicesRepository {
     });
   }
 
+  /**
+   * Whether this exact endpoint is stored for this person and app: one indexed read, the same
+   * whatever the answer, and nothing about another account's row ever comes back.
+   */
+  async holdsDevice(userId: string, originApp: AdultApp, endpoint: string): Promise<boolean> {
+    const row = await this.prisma.pushSubscription.findFirst({
+      where: { endpoint, userId, originApp },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   /** The devices an app's push goes to, for one person. */
   devicesFor(userId: string, originApp: AdultApp) {
     return this.devicesOf(userId, originApp);

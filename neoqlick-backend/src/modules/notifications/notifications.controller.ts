@@ -23,6 +23,7 @@ import {
 } from './notification-centre.service.js';
 import {
   appParamSchema,
+  checkDeviceSchema,
   deviceIdParamSchema,
   listQuerySchema,
   preferencesPatchSchema,
@@ -31,6 +32,7 @@ import {
   subscribeSchema,
   unsubscribeSchema,
   type AppParam,
+  type CheckDeviceInput,
   type DeviceIdParam,
   type ListQuery,
   type PreferencesPatch,
@@ -121,6 +123,21 @@ export class NotificationsController {
     @Body({ schema: subscribeSchema }) body: SubscribeInput,
   ): Promise<void> {
     return this.centre.subscribe(user.id, params.app, body);
+  }
+
+  /**
+   * Whether this browser's subscription is stored for the caller and `:app`. A POST so the endpoint
+   * (a capability URL) stays out of the query string and the request line.
+   */
+  @Post('push/:app/check')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  checkDevice(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: appParamSchema }) params: AppParam,
+    @Body({ schema: checkDeviceSchema }) body: CheckDeviceInput,
+  ): Promise<{ stored: boolean }> {
+    return this.centre.deviceStored(user.id, params.app, body.endpoint);
   }
 
   @Delete('push')

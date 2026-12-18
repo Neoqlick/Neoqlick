@@ -53,6 +53,8 @@ describe('Notification centre: the routes and the old aliases (e2e)', () => {
       .post(`/v1${path}`)
       .set(who.auth)
       .send(body as object);
+  const check = (who: Member, app: string, endpoint: string) =>
+    post(who, `/notifications/push/${app}/check`, { endpoint });
   const patch = (who: Member, path: string, body: unknown) =>
     request(server())
       .patch(`/v1${path}`)
@@ -86,6 +88,7 @@ describe('Notification centre: the routes and the old aliases (e2e)', () => {
         ['patch', '/notifications/preferences'],
         ['get', '/notifications/push'],
         ['put', '/notifications/push/CRUISING'],
+        ['post', '/notifications/push/CRUISING/check'],
         ['delete', '/notifications/push'],
         ['delete', `/notifications/push/${randomUUID()}`],
       ] as const) {
@@ -410,6 +413,54 @@ describe('Notification centre: the routes and the old aliases (e2e)', () => {
         await h.prisma.videochatPushSubscription.count({ where: { endpoint: second.endpoint } }),
       ).toBe(0);
       await del(me, '/notifications/push/not-an-id').expect(400);
+    });
+
+    it('checks a device: true only for the own row of that app', async () => {
+      const me = await h.member('Check');
+      const other = await h.member('CheckOther');
+      const mine = subscription('mine');
+      const theirs = subscription('theirs');
+      await put(me, '/notifications/push/SWIPE', mine).expect(204);
+      await put(other, '/notifications/push/SWIPE', theirs).expect(204);
+      const own = await check(me, 'SWIPE', mine.endpoint).expect(200);
+      expect(own.body).toEqual({ stored: true });
+      // Another app, another account, and an endpoint nobody stored: the same answer.
+      for (const [who, app, endpoint] of [
+        [me, 'CRUISING', mine.endpoint],
+        [me, 'SWIPE', theirs.endpoint],
+        [other, 'SWIPE', mine.endpoint],
+        [me, 'SWIPE', 'https://push.example.test/never-stored'],
+      ] as const) {
+        const res = await check(who, app, endpoint).expect(200);
+        expect(res.body, `${app} ${endpoint}`).toEqual({ stored: false });
+      }
+      // A shared browser: the endpoint moves to the last account, and the first one loses it.
+      await put(other, '/notifications/push/SWIPE', mine).expect(204);
+      expect((await check(me, 'SWIPE', mine.endpoint)).body).toEqual({ stored: false });
+      expect((await check(other, 'SWIPE', mine.endpoint)).body).toEqual({ stored: true });
+      await del(other, '/notifications/push', { endpoint: mine.endpoint }).expect(204);
+      expect((await check(other, 'SWIPE', mine.endpoint)).body).toEqual({ stored: false });
+    });
+
+    it('rejects a bad check body or app, and stores nothing', async () => {
+      const me = await h.member('CheckBad');
+      const path = '/notifications/push/CRUISING/check';
+      for (const body of [
+        {},
+        { endpoint: 'http://push.example.test/x' },
+        { endpoint: 'not a url' },
+        { endpoint: `https://push.example.test/${'a'.repeat(2_000)}` },
+      ]) {
+        const res = await post(me, path, body);
+        expect(res.status).toBe(400);
+        expect(JSON.stringify(res.body)).not.toContain('push.example.test');
+      }
+      expect((await check(me, 'NOPE', 'https://push.example.test/x')).status).toBe(400);
+      await request(server())
+        .post(`/v1${path}`)
+        .send({ endpoint: 'https://push.example.test/x' })
+        .expect(401);
+      expect(await h.prisma.pushSubscription.count({ where: { userId: me.id } })).toBe(0);
     });
 
     it('switching an app off deletes its devices only, here and in the old tables', async () => {
