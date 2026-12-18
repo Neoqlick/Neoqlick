@@ -103,7 +103,7 @@ export class CallsController {
       end: () => res.end(),
     });
     opened = handle;
-    if (gone || req.destroyed || res.destroyed) {
+    if (gone || req.destroyed || res.destroyed || res.writableEnded) {
       this.calls.closeStream(handle);
       return;
     }

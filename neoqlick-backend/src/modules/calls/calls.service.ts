@@ -270,6 +270,7 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
       return outcome;
     } catch (error) {
       this.logger.error(`Ring timer of ${callId} failed: ${String(error)}`);
+      this.ringCallers.delete(callId);
       return null;
     }
   }

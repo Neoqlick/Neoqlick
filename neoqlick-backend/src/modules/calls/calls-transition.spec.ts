@@ -104,4 +104,13 @@ describe('the order of the locks of a transition', () => {
       service.transition(row.id, { type: 'ACCEPT' }, row.calleeId, T0, { roomReady: true }),
     ).rejects.toThrow('changed under its own lock');
   });
+
+  it('forgets whom a ring timer would tell when the timer itself fails', async () => {
+    const { service, repo } = setup(true);
+    repo.find.mockRejectedValue(new Error('database down'));
+    const kept = (service as unknown as { ringCallers: Map<string, unknown> }).ringCallers;
+    kept.set(row.id, { callerId: row.callerId, app: 'SWIPE' });
+    expect(await service.onRingTimer(row.id, T0)).toBeNull();
+    expect(kept.size).toBe(0);
+  });
 });

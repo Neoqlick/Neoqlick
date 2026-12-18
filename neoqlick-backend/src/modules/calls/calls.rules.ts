@@ -641,9 +641,7 @@ export interface CallInfo {
 
 /** An end reason as a person may read it: `NO_ANSWER` and `ENDED` say nothing of why. */
 export type CallEndShown =
-  | Exclude<AdultCallEnd, 'DECLINED' | 'NOT_RUNG' | 'BLOCKED' | 'SUSPENDED' | 'TIE_ENDED'>
-  | 'NO_ANSWER'
-  | 'ENDED';
+  Exclude<AdultCallEnd, 'NOT_RUNG' | 'BLOCKED' | 'SUSPENDED' | 'TIE_ENDED'> | 'NO_ANSWER' | 'ENDED';
 
 export interface ShownEnd {
   endReason: CallEndShown | null;
