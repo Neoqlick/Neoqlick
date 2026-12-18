@@ -389,7 +389,7 @@
       "start": "Ligar a câmara e começar",
       "starting": "A ligar…",
       "searching": "A procurar alguém…",
-      "othersWaiting": "{count, plural, one {# pessoa mais está à espera, mas neste momento não podes ser ligado a ela: os teus filtros, um bloqueio, ou acabaram de falar (podem voltar a encontrar-se passado um minuto).} other {# pessoas mais estão à espera, mas neste momento não podes ser ligado a elas: os teus filtros, um bloqueio, ou acabaram de falar (podem voltar a encontrar-se passado um minuto).}}",
+      "othersWaiting": "{count, plural, one {Há mais # pessoa à espera, mas neste momento não podes ser ligado a ela: os teus filtros, um bloqueio, ou acabaram de falar (podem voltar a encontrar-se passado um minuto).} other {Há mais # pessoas à espera, mas neste momento não podes ser ligado a elas: os teus filtros, um bloqueio, ou acabaram de falar (podem voltar a encontrar-se passado um minuto).}}",
       "checkFilters": "Ver os meus filtros",
       "connecting": "A ligar à pessoa…",
       "connected": "Ligado",

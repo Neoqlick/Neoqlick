@@ -365,7 +365,7 @@
       "until": "Fino al",
       "untilReviewed": "Finché il team non lo esamina",
       "appealTitle": "Ricorso",
-      "appealLead": "Se pensi che sia un errore, diccelo. Puoi presentare un ricorso per ogni sospensione e ti risponderemo via email.",
+      "appealLead": "Se pensi che sia un errore, diccelo. Puoi presentare ricorso una sola volta per ogni sospensione e ti risponderemo via email.",
       "appealLabel": "Il tuo messaggio al team",
       "appealSubmit": "Invia il ricorso",
       "appealSending": "Invio in corso…",
@@ -564,7 +564,7 @@
         },
         {
           "title": "8. Perché trattiamo questi dati e il tuo consenso",
-          "body": "Base giuridica: il nostro legittimo interesse a proteggere i membri e prevenire gli abusi (articolo 6.1.f GDPR). L’equilibrio regge perché un membro si aspetta ragionevolmente che chi è stato rimosso per contenuti sessuali che coinvolgono minori non resti in un’app sorella con lo stesso account; si condividono solo le misure di sicurezza e solo i moderatori vedono la cronologia. Poiché usare queste app può rivelare la tua vita sessuale o il tuo orientamento sessuale (articolo 9), si basa anche sul consenso esplicito che dai quando entri (articolo 9.2.a), che include che le misure di sicurezza (blocchi, sospensioni gravi, verifica) valgano in tutte le app 18+ di Neoqlick. Puoi revocarlo eliminando il tuo account o scrivendo a hello@neoqlick.com."
+          "body": "Base giuridica: il nostro legittimo interesse a proteggere i membri e prevenire gli abusi (articolo 6.1.f GDPR). L’equilibrio regge perché un membro si aspetta ragionevolmente che chi è stato rimosso per contenuti sessuali che coinvolgono minori non resti in un’app sorella con lo stesso account; si condividono solo le misure di sicurezza e solo i moderatori vedono la cronologia. Poiché usare queste app può rivelare la tua vita sessuale o il tuo orientamento sessuale (articolo 9), si basa anche sul consenso esplicito che dai quando entri (articolo 9.2.a), che include che le misure di sicurezza (blocchi, sospensioni gravi, verifica) valgono in tutte le app 18+ di Neoqlick. Puoi revocarlo eliminando il tuo account o scrivendo a hello@neoqlick.com."
         },
         {
           "title": "9. Contatto",

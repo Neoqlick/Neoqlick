@@ -384,7 +384,7 @@
       "body": "Le chat vidéo exige un âge vérifié. Écris à hello@neoqlick.com et nous t’expliquerons comment faire."
     },
     "room": {
-      "startTitle": "Prêt·e ?",
+      "startTitle": "Prêt ?",
       "startLead": "Allume ta caméra et ton micro pour commencer. Tu peux les couper à tout moment.",
       "start": "Allumer la caméra et commencer",
       "starting": "Connexion…",
@@ -394,7 +394,7 @@
       "connecting": "Connexion avec la personne…",
       "connected": "Connecté",
       "partnerLeft": "La personne est partie. Recherche de quelqu’un d’autre…",
-      "stopped": "Tu t’es arrêté·e. Appuie sur « Démarrer » quand tu veux.",
+      "stopped": "Tu t’es arrêté. Appuie sur « Démarrer » quand tu veux.",
       "resume": "Démarrer",
       "next": "Suivant",
       "stop": "Arrêter",
@@ -405,7 +405,7 @@
       "cameraOff": "Caméra coupée",
       "cameraOn": "Caméra allumée",
       "you": "Toi",
-      "stranger": "Inconnu·e",
+      "stranger": "Inconnu",
       "chatLabel": "Chat",
       "chatPlaceholder": "Écris un message…",
       "chatSend": "Envoyer",
@@ -413,7 +413,7 @@
       "connectedWith": "Tu es maintenant en relation avec {nickname}, depuis {flag} {country}",
       "connectedWithoutCountry": "Tu es maintenant en relation avec {nickname}",
       "chatMe": "Toi",
-      "chatThem": "Inconnu·e",
+      "chatThem": "Inconnu",
       "reportTitle": "Signaler cette personne",
       "reportLead": "L’appel se termine et tu ne seras plus mis en relation avec cette personne. L’équipe examine le signalement avec les derniers messages du chat.",
       "reportReason": "Motif",
@@ -519,7 +519,7 @@
       "groupInvite_offline": "{name} n’est pas dans le chat vidéo en ce moment.",
       "groupInvite_full": "Le groupe est complet (4 personnes).",
       "groupInvite_gone": "Le groupe n’existe plus.",
-      "groupInvite_blocked": "{name} ne peut pas être invité·e dans ce groupe.",
+      "groupInvite_blocked": "{name} ne peut pas être invité dans ce groupe.",
       "groupInvite_not-contact": "Tu ne peux inviter que tes contacts.",
       "stage": "Appel vidéo",
       "deviceSwitchFailed": "Impossible de changer d’appareil. Le précédent est conservé quand c’est possible.",
@@ -551,11 +551,11 @@
         },
         {
           "title": "5. Confidentialité",
-          "body": "La vidéo et le son passent toujours par le serveur relais de Neoqlick, chiffrés, de sorte que l’autre personne ne voit jamais ton adresse IP, et ils ne sont jamais enregistrés. Personne ne voit ton vrai nom ni ton e-mail. Les personnes à qui tu parles, que tu ne connais pas, et tes contacts voient ton nom d’utilisateur, le même que dans Cruising et Swipe : elles pourraient donc te chercher là-bas. Tu peux le masquer quand tu veux dans Confidentialité, dans Mon profil : cela compte à partir de la prochaine fois que tu entres dans le salon. Si tu étais déjà entré·e avant cette version des règles, ton nom d’utilisateur reste masqué ou affiché comme tu l’avais réglé. Elles voient aussi ton genre, ta langue et tes centres d’intérêt si tu les indiques, et ton badge Vérifié. Nous conservons ton compte, le moment où tu as confirmé ton âge et accepté ces règles, tes blocages et les signalements, qui incluent les derniers messages écrits de cet appel. Ta date de naissance n’est pas conservée : seule son année l’est, sur ton compte. Les personnes à qui tu parles voient le pays depuis lequel tu te connectes, déduit de ta connexion et non conservé.",
+          "body": "La vidéo et le son passent toujours par le serveur relais de Neoqlick, chiffrés, de sorte que l’autre personne ne voit jamais ton adresse IP, et ils ne sont jamais enregistrés. Personne ne voit ton vrai nom ni ton e-mail. Les personnes à qui tu parles, que tu ne connais pas, et tes contacts voient ton nom d’utilisateur, le même que dans Cruising et Swipe : elles pourraient donc te chercher là-bas. Tu peux le masquer quand tu veux dans Confidentialité, dans Mon profil : cela compte à partir de la prochaine fois que tu entres dans le salon. Si tu étais déjà entré avant cette version des règles, ton nom d’utilisateur reste masqué ou affiché comme tu l’avais réglé. Elles voient aussi ton genre, ta langue et tes centres d’intérêt si tu les indiques, et ton badge Vérifié. Nous conservons ton compte, le moment où tu as confirmé ton âge et accepté ces règles, tes blocages et les signalements, qui incluent les derniers messages écrits de cet appel. Ta date de naissance n’est pas conservée : seule son année l’est, sur ton compte. Les personnes à qui tu parles voient le pays depuis lequel tu te connectes, déduit de ta connexion et non conservé.",
           "link": "Afficher ou masquer mon nom d’utilisateur dans Confidentialité"
         },
         {
-          "title": "6. Sois prudent·e",
+          "title": "6. Sois prudent",
           "body": "Nous ne pouvons pas empêcher quelqu’un de filmer son écran avec un autre appareil. Ne montre pas ce que tu ne veux pas voir circuler en dehors de l’appel, et ne partage pas de données personnelles."
         },
         {
@@ -692,7 +692,7 @@
         "showNameHint": "S’il est activé, les personnes à qui tu parles, que tu ne connais pas, et tes contacts voient « {username} ». C’est le même nom que dans Cruising et Swipe : elles pourraient donc te chercher là-bas. S’il est désactivé, elles ne voient aucun nom. Nous ne montrons jamais ton vrai nom ni ton e-mail.",
         "noUsername": "Choisis d’abord ton nom d’utilisateur dans <link>le profil de ton compte</link>.",
         "openCall": "Cela compte à partir de la prochaine fois que tu entres dans le salon. Un appel en cours n’est pas modifié : les personnes qui y sont continuent de voir ce qu’elles voyaient.",
-        "beforeEntering": "Quand tu entres dans le chat vidéo, les personnes à qui tu parles voient ton nom d’utilisateur, le même que dans Cruising et Swipe. C’est ici que tu le masques, dès que tu es entré·e et avant ton premier appel.",
+        "beforeEntering": "Quand tu entres dans le chat vidéo, les personnes à qui tu parles voient ton nom d’utilisateur, le même que dans Cruising et Swipe. C’est ici que tu le masques, dès que tu es entré et avant ton premier appel.",
         "enter": "Aller au chat vidéo"
       },
       "notifications": {
@@ -804,7 +804,7 @@
     "group": {
       "title": "Appel de groupe",
       "count": "{count} sur {max}",
-      "alone": "Tu es seul·e pour l’instant. Invite tes contacts avec « Inviter ».",
+      "alone": "Tu es seul pour l’instant. Invite tes contacts avec « Inviter ».",
       "invite": "Inviter",
       "inviteOne": "Inviter",
       "inviteTitle": "Inviter un contact",
@@ -819,7 +819,7 @@
         "busy": "Dans un autre appel",
         "offline": "Pas là en ce moment",
         "in-group": "Déjà dans le groupe",
-        "invited": "Invité·e"
+        "invited": "Invité"
       }
     },
     "verified": "Profil vérifié par l’équipe",

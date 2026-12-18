@@ -40,8 +40,13 @@ function argumentsOf(message: string): string[] {
   const found = new Set<string>();
   const walk = (elements: ReturnType<typeof parse>) => {
     for (const element of elements) {
+      if (element.type === TYPE.pound) found.add('pound');
       if ('value' in element && element.type !== TYPE.literal) {
         found.add(`${element.type}:${String(element.value)}`);
+      }
+      if ('options' in element) {
+        const selector = 'value' in element ? String(element.value) : '';
+        found.add(`options:${selector}:${Object.keys(element.options).toSorted().join(',')}`);
       }
       if ('children' in element) walk(element.children);
       if ('options' in element) {
@@ -87,7 +92,13 @@ describe('the four languages', () => {
       for (const path of TRANSLATED_NAMESPACES) {
         for (const [key, message] of leaves(at(TRANSLATIONS[locale]!, path), path)) {
           expect(message, `${locale} ${key}`).not.toMatch(/codeqlick/i);
-          expect(message, `${locale} ${key}`).not.toMatch(/neo[ -]qlick|neoQlick|NEOQLICK/);
+          // Only "Neoqlick", or lowercase in a host or an email address (neoqlick.com).
+          const spellings = [...message.matchAll(/neo[ -]?qlick/gi)].filter(
+            (found) =>
+              found[0] !== 'Neoqlick' &&
+              !(found[0] === 'neoqlick' && message.slice(found.index + 8).startsWith('.com')),
+          );
+          expect(spellings, `${locale} ${key}`).toEqual([]);
         }
       }
     },

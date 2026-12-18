@@ -317,7 +317,7 @@
         },
         {
           "q": "Warum brauche ich ein Konto?",
-          "a": "Damit jeder für sein Handeln einsteht: Sperren und Meldungen verweisen auf ein echtes Konto, und wer gegen die Regeln verstößt, bleibt draußen. Es ist kostenlos und verlangt nur, dass du deine E-Mail-Adresse bestätigst."
+          "a": "Damit jeder für sein Handeln einsteht: Blockierungen und Meldungen verweisen auf ein echtes Konto, und wer gegen die Regeln verstößt, bleibt draußen. Es ist kostenlos und verlangt nur, dass du deine E-Mail-Adresse bestätigst."
         },
         {
           "q": "Wer sieht meinen Namen oder meine E-Mail-Adresse?",
@@ -349,7 +349,7 @@
       "mustAccept": "Du musst die Regeln akzeptieren, um einzutreten.",
       "rulesChanged": "Die Regeln haben sich geändert: Lade die Seite neu und lies sie.",
       "error": "Wir konnten es nicht speichern. Versuch es noch einmal.",
-      "consent": "Ich willige ein, dass Neoqlick für die Nutzung des Videochats Daten verarbeitet, die meine sexuelle Orientierung oder mein Sexualleben offenbaren können, und dass Sicherheitsmaßnahmen (Sperren, schwere Sperrungen, Verifizierung) in allen 18+-Apps von Neoqlick gelten",
+      "consent": "Ich willige ein, dass Neoqlick für die Nutzung des Videochats Daten verarbeitet, die meine sexuelle Orientierung oder mein Sexualleben offenbaren können, und dass Sicherheitsmaßnahmen (Blockierungen, schwere Sperrungen, Verifizierung) in allen 18+-Apps von Neoqlick gelten",
       "consentHint": "Besondere Kategorien personenbezogener Daten (Art. 9 Abs. 2 lit. a DSGVO). Du kannst deine Einwilligung jederzeit widerrufen, indem du dein Konto löschst.",
       "mustConsent": "Wir brauchen deine ausdrückliche Einwilligung, um dich eintreten zu lassen.",
       "notAllowed": "Dieses Konto kann die 18+-Apps von Neoqlick nicht nutzen; schreib an hello@neoqlick.com",
@@ -389,7 +389,7 @@
       "start": "Kamera einschalten und starten",
       "starting": "Verbindung wird hergestellt…",
       "searching": "Suche nach jemandem…",
-      "othersWaiting": "{count, plural, one {# weitere Person wartet, aber du kannst gerade nicht verbunden werden: deine Filter, eine Sperre oder ihr habt gerade gesprochen (nach einer Minute könnt ihr euch wieder treffen).} other {# weitere Personen warten, aber du kannst gerade nicht verbunden werden: deine Filter, eine Sperre oder ihr habt gerade gesprochen (nach einer Minute könnt ihr euch wieder treffen).}}",
+      "othersWaiting": "{count, plural, one {# weitere Person wartet, aber du kannst gerade nicht verbunden werden: deine Filter, eine Blockierung oder ihr habt gerade gesprochen (nach einer Minute könnt ihr euch wieder treffen).} other {# weitere Personen warten, aber du kannst gerade nicht verbunden werden: deine Filter, eine Blockierung oder ihr habt gerade gesprochen (nach einer Minute könnt ihr euch wieder treffen).}}",
       "checkFilters": "Meine Filter prüfen",
       "connecting": "Verbindung zur Person wird hergestellt…",
       "connected": "Verbunden",
@@ -430,15 +430,15 @@
       "reportCannotSend": "Diese Meldung kann nicht gesendet werden: Die Person, um die es ging, ist weg und kann nicht mehr identifiziert werden. Schließe sie und melde erneut, wenn du sie noch siehst.",
       "blockNotSent": "Nicht gesendet: Die Verbindung ist unterbrochen, es hat sich nichts geändert.",
       "saveUnconfirmed": "Wir konnten nicht bestätigen, dass es gespeichert wurde.",
-      "retryBlock": "Sperre noch einmal versuchen",
+      "retryBlock": "Blockierung noch einmal versuchen",
       "retryReport": "Meldung noch einmal senden",
       "retryDismiss": "Schließen",
       "reportTimeout": "Noch keine Antwort: Wir konnten die Meldung nicht bestätigen. Sende sie noch einmal.",
       "saving": "Wird gespeichert…",
       "callUnavailable": "Dein Kontakt ist gerade nicht verfügbar.",
-      "blockFailed": "Wir konnten die Sperre nicht speichern. Versuch es noch einmal.",
+      "blockFailed": "Wir konnten die Blockierung nicht speichern. Versuch es noch einmal.",
       "reportFailed": "Wir konnten nicht bestätigen, dass deine Meldung gespeichert wurde. Sende sie noch einmal.",
-      "reportBlockFailed": "Wir haben deine Meldung erhalten, konnten die Sperre aber nicht speichern. Drücke Blockieren, um es noch einmal zu versuchen.",
+      "reportBlockFailed": "Wir haben deine Meldung erhalten, konnten die Blockierung aber nicht speichern. Drücke Blockieren, um es noch einmal zu versuchen.",
       "rateLimited": "Du bist zu schnell. Warte einen Moment.",
       "replaced": "Du hast den Videochat in einem anderen Tab oder auf einem anderen Gerät geöffnet.",
       "suspended": "Dein Zugang zum Videochat wurde gesperrt, während das Team die Meldungen prüft.",
@@ -551,7 +551,7 @@
         },
         {
           "title": "5. Privatsphäre",
-          "body": "Video und Ton laufen immer verschlüsselt über den Relay-Server von Neoqlick, sodass die andere Person nie deine IP-Adresse sieht, und sie werden nie aufgezeichnet. Niemand sieht deinen echten Namen oder deine E-Mail-Adresse. Die Personen, mit denen du sprichst und die du nicht kennst, und deine Kontakte sehen deinen Benutzernamen, denselben wie in Cruising und Swipe, sie könnten dich dort also suchen. Du kannst ihn jederzeit unter Privatsphäre in Mein Profil verbergen: Das gilt ab dem nächsten Mal, wenn du den Raum betrittst. Wenn du schon vor dieser Fassung der Regeln eingetreten bist, bleibt dein Benutzername so verborgen oder sichtbar, wie du ihn hattest. Sie sehen außerdem dein Geschlecht, deine Sprache und deine Interessen, wenn du sie angibst, und dein Verifiziert-Abzeichen. Wir speichern dein Konto, wann du dein Alter bestätigt und diese Regeln akzeptiert hast, deine Sperren und Meldungen, die die letzten Textnachrichten dieses Anrufs enthalten. Dein Geburtsdatum wird nicht gespeichert: Nur das Jahr wird in deinem Konto behalten. Die Personen, mit denen du sprichst, sehen das Land, aus dem du dich verbindest; es wird aus deiner Verbindung abgeleitet und nicht gespeichert.",
+          "body": "Video und Ton laufen immer verschlüsselt über den Relay-Server von Neoqlick, sodass die andere Person nie deine IP-Adresse sieht, und sie werden nie aufgezeichnet. Niemand sieht deinen echten Namen oder deine E-Mail-Adresse. Die Personen, mit denen du sprichst und die du nicht kennst, und deine Kontakte sehen deinen Benutzernamen, denselben wie in Cruising und Swipe, sie könnten dich dort also suchen. Du kannst ihn jederzeit unter Privatsphäre in Mein Profil verbergen: Das gilt ab dem nächsten Mal, wenn du den Raum betrittst. Wenn du schon vor dieser Fassung der Regeln eingetreten bist, bleibt dein Benutzername so verborgen oder sichtbar, wie du ihn hattest. Sie sehen außerdem dein Geschlecht, deine Sprache und deine Interessen, wenn du sie angibst, und dein Verifiziert-Abzeichen. Wir speichern dein Konto, wann du dein Alter bestätigt und diese Regeln akzeptiert hast, deine Blockierungen und Meldungen, die die letzten Textnachrichten dieses Anrufs enthalten. Dein Geburtsdatum wird nicht gespeichert: Nur das Jahr wird in deinem Konto behalten. Die Personen, mit denen du sprichst, sehen das Land, aus dem du dich verbindest; es wird aus deiner Verbindung abgeleitet und nicht gespeichert.",
           "link": "Meinen Benutzernamen unter Privatsphäre anzeigen oder verbergen"
         },
         {
@@ -560,11 +560,11 @@
         },
         {
           "title": "7. Sicherheit in allen 18+-Apps von Neoqlick",
-          "body": "Neoqlick betreibt drei 18+-Apps mit demselben Konto: Cruising, Swipe und den Videochat. Eine Sperre in einer gilt in allen dreien, in beide Richtungen. Eine Sperrung wegen Minderjähriger, nicht einvernehmlicher oder illegaler Inhalte gilt in allen dreien mit demselben Enddatum und hindert dich auch daran, eine App zu betreten, die du noch nicht genutzt hattest. Eine Verifizierung gibt das Abzeichen „Verifiziert“ in allen dreien; ihr Foto wird privat aufbewahrt, solange die Verifizierung besteht (nur das Team sieht es), und gelöscht, wenn sie zurückgezogen oder verloren wird, ersetzt wird oder du dein Konto löschst (der Videochat hat es früher nach der Prüfung gelöscht). Wenn du dein Konto löschst, während eine schwere Sperrung gilt, speichern wir einen Hash deiner E-Mail-Adresse mit Schlüssel, nicht die Adresse selbst, für die Dauer der Sperrung oder 2 Jahre, wenn sie dauerhaft war, damit dieses Konto die 18+-Apps nicht wieder betreten kann; schreib an hello@neoqlick.com, wenn du denkst, dass es ein Irrtum ist. Bei der Moderation sieht das Team die Meldungen und Sperrungen einer Person in den drei Apps. Nichts anderes wird zwischen ihnen geteilt."
+          "body": "Neoqlick betreibt drei 18+-Apps mit demselben Konto: Cruising, Swipe und den Videochat. Eine Blockierung in einer gilt in allen dreien, in beide Richtungen. Eine Sperrung wegen Minderjähriger, nicht einvernehmlicher oder illegaler Inhalte gilt in allen dreien mit demselben Enddatum und hindert dich auch daran, eine App zu betreten, die du noch nicht genutzt hattest. Eine Verifizierung gibt das Abzeichen „Verifiziert“ in allen dreien; ihr Foto wird privat aufbewahrt, solange die Verifizierung besteht (nur das Team sieht es), und gelöscht, wenn sie zurückgezogen oder verloren wird, ersetzt wird oder du dein Konto löschst (der Videochat hat es früher nach der Prüfung gelöscht). Wenn du dein Konto löschst, während eine schwere Sperrung gilt, speichern wir einen Hash deiner E-Mail-Adresse mit Schlüssel, nicht die Adresse selbst, für die Dauer der Sperrung oder 2 Jahre, wenn sie dauerhaft war, damit dieses Konto die 18+-Apps nicht wieder betreten kann; schreib an hello@neoqlick.com, wenn du denkst, dass es ein Irrtum ist. Bei der Moderation sieht das Team die Meldungen und Sperrungen einer Person in den drei Apps. Nichts anderes wird zwischen ihnen geteilt."
         },
         {
           "title": "8. Warum wir das verarbeiten, und deine Einwilligung",
-          "body": "Rechtsgrundlage: unser berechtigtes Interesse, Mitglieder zu schützen und Missbrauch zu verhindern (Art. 6 Abs. 1 lit. f DSGVO). Die Abwägung trägt, weil ein Mitglied vernünftigerweise erwartet, dass jemand, der wegen sexueller Inhalte mit Minderjährigen entfernt wurde, nicht mit demselben Konto in einer Schwester-App bleibt; geteilt werden nur Sicherheitsmaßnahmen, und nur Moderatoren sehen den Verlauf. Weil die Nutzung dieser Apps dein Sexualleben oder deine sexuelle Orientierung offenbaren kann (Art. 9), beruht sie außerdem auf der ausdrücklichen Einwilligung, die du beim Eintreten gibst (Art. 9 Abs. 2 lit. a), und die einschließt, dass Sicherheitsmaßnahmen (Sperren, schwere Sperrungen, Verifizierung) in allen 18+-Apps von Neoqlick gelten. Du kannst sie widerrufen, indem du dein Konto löschst oder an hello@neoqlick.com schreibst."
+          "body": "Rechtsgrundlage: unser berechtigtes Interesse, Mitglieder zu schützen und Missbrauch zu verhindern (Art. 6 Abs. 1 lit. f DSGVO). Die Abwägung trägt, weil ein Mitglied vernünftigerweise erwartet, dass jemand, der wegen sexueller Inhalte mit Minderjährigen entfernt wurde, nicht mit demselben Konto in einer Schwester-App bleibt; geteilt werden nur Sicherheitsmaßnahmen, und nur Moderatoren sehen den Verlauf. Weil die Nutzung dieser Apps dein Sexualleben oder deine sexuelle Orientierung offenbaren kann (Art. 9), beruht sie außerdem auf der ausdrücklichen Einwilligung, die du beim Eintreten gibst (Art. 9 Abs. 2 lit. a), und die einschließt, dass Sicherheitsmaßnahmen (Blockierungen, schwere Sperrungen, Verifizierung) in allen 18+-Apps von Neoqlick gelten. Du kannst sie widerrufen, indem du dein Konto löschst oder an hello@neoqlick.com schreibst."
         },
         {
           "title": "9. Kontakt",
@@ -854,15 +854,15 @@
     },
     "blocks": {
       "title": "Blockierte Mitglieder",
-      "lead": "Blockierte Mitglieder und du seht euch in keiner der 18+-Apps von Neoqlick. Das Aufheben der Sperre gilt in allen dreien.",
+      "lead": "Blockierte Mitglieder und du seht euch in keiner der 18+-Apps von Neoqlick. Das Aufheben der Blockierung gilt in allen dreien.",
       "empty": "Du hast niemanden blockiert.",
       "blockedOn": "blockiert am {date}",
       "blockedOnIn": "in {app} blockiert am {date}",
       "otherApp": "Jemand ohne sichtbaren Namen",
-      "unblock": "Entsperren",
-      "unblocking": "Wird entsperrt…",
-      "unblocked": "In den drei 18+-Apps entsperrt.",
-      "error": "Wir konnten sie nicht entsperren. Versuch es noch einmal."
+      "unblock": "Blockierung aufheben",
+      "unblocking": "Blockierung wird aufgehoben…",
+      "unblocked": "Blockierung in den drei 18+-Apps aufgehoben.",
+      "error": "Wir konnten die Blockierung nicht aufheben. Versuch es noch einmal."
     }
   },
   "Cruising": {
