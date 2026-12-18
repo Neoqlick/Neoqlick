@@ -24,8 +24,6 @@ import {
   sfuTimeout,
 } from './swipe-live-sfu.rules.js';
 
-export type { SfuAccess };
-
 /** Ends the Live only if it is still in `guard.phase` since before `guard.before` (one conditional write). */
 type Ender = (
   streamId: string,
@@ -114,16 +112,7 @@ export class SwipeLiveSfuService {
       this.logger.warn(`Could not look up Live ${streamId} to close its room: ${String(error)}`);
       return;
     }
-    await this.safeDeleteRoom(streamId);
-  }
-
-  private safeDeleteRoom(room: string): Promise<void> {
-    return this.rooms.deleteRoom(room);
-  }
-
-  /** Removes an identity and revokes its tokens; an identity not in the room is fine. */
-  private safeRemove(room: string, identity: string, now = new Date()): Promise<void> {
-    return this.rooms.removeParticipant(room, identity, now);
+    await this.rooms.deleteRoom(streamId);
   }
 
   // ---- Tokens ------------------------------------------------------------------------------------
@@ -152,7 +141,7 @@ export class SwipeLiveSfuService {
     const identity = newHostIdentity();
     const previous = await this.repository.claimHostIdentity(streamId, identity);
     if (previous === false) throw new NotFoundException('Live stream not found');
-    if (previous) await this.safeRemove(streamId, previous, now);
+    if (previous) await this.rooms.removeParticipant(streamId, previous, now);
     return this.token(identity, streamId, 'liveHost', nickname);
   }
 
@@ -176,7 +165,8 @@ export class SwipeLiveSfuService {
         code: 'LIVE_CAPACITY',
       });
     }
-    for (const old of admitted.previous) await this.safeRemove(old.streamId, old.identity, now);
+    for (const old of admitted.previous)
+      await this.rooms.removeParticipant(old.streamId, old.identity, now);
     return this.token(identity, streamId, 'liveViewer');
   }
 
@@ -195,7 +185,7 @@ export class SwipeLiveSfuService {
   /** K9: the host removes a viewer: no new token, and the participant is removed and revoked. */
   async kick(streamId: string, userId: string, now = new Date()): Promise<void> {
     const identity = await this.repository.kick(streamId, userId, now);
-    if (identity) await this.safeRemove(streamId, identity, now);
+    if (identity) await this.rooms.removeParticipant(streamId, identity, now);
   }
 
   /** K10: a block between the host and a person takes the person out of the host's rooms. */
@@ -205,7 +195,7 @@ export class SwipeLiveSfuService {
       [b, a],
     ] as const) {
       for (const row of await this.repository.attendanceWithHost(hostId, userId)) {
-        await this.safeRemove(row.streamId, row.identity);
+        await this.rooms.removeParticipant(row.streamId, row.identity);
       }
     }
   }
@@ -213,7 +203,7 @@ export class SwipeLiveSfuService {
   /** K10: a person out of standing leaves every room they are in. */
   async removeUser(userId: string): Promise<void> {
     for (const row of await this.repository.attendanceOfUser(userId)) {
-      await this.safeRemove(row.streamId, row.identity);
+      await this.rooms.removeParticipant(row.streamId, row.identity);
     }
   }
 
@@ -236,9 +226,9 @@ export class SwipeLiveSfuService {
     if (result.duplicate) return;
     const { decision } = result;
     if (decision.removeIdentity && event.identity) {
-      await this.safeRemove(event.room, event.identity, now);
+      await this.rooms.removeParticipant(event.room, event.identity, now);
     }
-    if (decision.deleteRoom) await this.safeDeleteRoom(event.room);
+    if (decision.deleteRoom) await this.rooms.deleteRoom(event.room);
   }
 
   /** Standing and blocks: whether this person may be in this host's Live now. */
@@ -301,7 +291,7 @@ export class SwipeLiveSfuService {
     // K13: a room of ours without a Live on air behind it.
     for (const room of listed) {
       if (isSfuRoomName(room.name) && !activeIds.has(room.name)) {
-        await this.safeDeleteRoom(room.name);
+        await this.rooms.deleteRoom(room.name);
       }
     }
   }
@@ -343,7 +333,7 @@ export class SwipeLiveSfuService {
         stay.add(identity);
       } else {
         // Unknown (overwritten by a second token, or an old host identity), kicked or out of standing.
-        await this.safeRemove(row.id, identity, now);
+        await this.rooms.removeParticipant(row.id, identity, now);
       }
     }
 

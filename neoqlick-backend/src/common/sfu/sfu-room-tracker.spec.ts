@@ -9,8 +9,9 @@ describe('SfuRoomGoneTracker', () => {
     const t = new SfuRoomGoneTracker();
     t.observe(['a', 'b'], new Set(['a']), at(0));
     t.observe(['a', 'b'], new Set(['a']), at(40));
-    expect(t.since('b')).toEqual(at(0));
-    expect(t.since('a')).toBeNull();
+    expect(t.goneFor('b', 30_000, at(40))).toBe(true);
+    expect(t.goneFor('b', 30_000, at(30))).toBe(false);
+    expect(t.goneFor('a', 0, at(40))).toBe(false);
   });
 
   it('is gone for more than the limit only past it, measured from the first sighting', () => {
@@ -25,15 +26,16 @@ describe('SfuRoomGoneTracker', () => {
     const t = new SfuRoomGoneTracker();
     t.observe(['b'], new Set(), at(0));
     t.observe(['b'], new Set(['b']), at(30));
-    expect(t.since('b')).toBeNull();
+    expect(t.goneFor('b', 0, at(31))).toBe(false);
     t.observe(['b'], new Set(), at(100));
-    expect(t.since('b')).toEqual(at(100));
+    expect(t.goneFor('b', 10_000, at(105))).toBe(false);
+    expect(t.goneFor('b', 10_000, at(111))).toBe(true);
   });
 
   it('drops a room that is no longer expected', () => {
     const t = new SfuRoomGoneTracker();
     t.observe(['b'], new Set(), at(0));
     t.observe([], new Set(), at(10));
-    expect(t.since('b')).toBeNull();
+    expect(t.goneFor('b', 0, at(1000))).toBe(false);
   });
 });

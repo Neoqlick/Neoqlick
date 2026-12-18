@@ -1,9 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import {
-  SFU_TOKEN_TTL_SECONDS,
-  type SfuEvent,
-  type SfuEventKind,
-} from '../../common/sfu/sfu-event.js';
+import { SFU_TOKEN_TTL_SECONDS, type SfuEvent } from '../../common/sfu/sfu-event.js';
 import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
 
 /**
@@ -74,8 +70,6 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
 export const SFU_PHASE_GRACE_MS = 60_000;
 /** An SFU Live lasts up to 4 hours (a mesh Live up to 2). */
 export const SFU_MAX_DURATION_MS = 4 * 60 * 60 * 1000;
-export { SFU_TOKEN_TTL_SECONDS };
-export type { SfuEvent, SfuEventKind };
 /** A token issued this recently and not yet joined still takes a slot of the capacity. */
 export const SFU_PENDING_JOIN_MS = SFU_TOKEN_TTL_SECONDS * 1000;
 /** Webhook event ids are kept this long for idempotency. */

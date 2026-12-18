@@ -52,6 +52,14 @@ describe('SFU seats and revocations (e2e)', () => {
       })
     )._sum.units ?? 0;
 
+  const liveUnits = async (now: Date) =>
+    (
+      await prisma.sfuSeat.aggregate({
+        _sum: { units: true },
+        where: { releasedAt: null, expiresAt: { gt: now }, room: { startsWith: `t${tag}_` } },
+      })
+    )._sum.units ?? 0;
+
   it('C2 and C3 under concurrency: twenty tokens at once never pass the budget', async () => {
     // 40 units, Videochat's share 32: 10 participants of 3 units fit, the other 10 are refused.
     const results = await Promise.all(
@@ -104,7 +112,7 @@ describe('SFU seats and revocations (e2e)', () => {
     // The token's seat lasts 150 s: after that it no longer counts, with no sweep having run.
     const later = new Date(NOW.getTime() + 151_000);
     expect(await capacity.reserve(room('rel'), 'p_late', 'VIDEOCHAT', later)).toBe(true);
-    expect(await seats.usage(later)).toEqual({ VIDEOCHAT: 3, LIVE_VIEWER: 0, LIVE_PUBLISHER: 0 });
+    expect(await liveUnits(later)).toBe(3);
     await seats.releaseRoom(room('rel'), later);
   });
 
@@ -114,7 +122,7 @@ describe('SFU seats and revocations (e2e)', () => {
     const roomEnd = new Date(NOW.getTime() + 7_200_000);
     await capacity.confirmJoined(room('join'), 'p_in', roomEnd, NOW);
     const later = new Date(NOW.getTime() + 200_000);
-    expect(await seats.usage(later)).toEqual({ VIDEOCHAT: 3, LIVE_VIEWER: 0, LIVE_PUBLISHER: 0 });
+    expect(await liveUnits(later)).toBe(3);
     // The reconcile: nobody of the room is in the SFU, only the expired seat is released.
     expect(await capacity.releaseAbsent(room('join'), [], later)).toBe(1);
     const rows = await prisma.sfuSeat.findMany({
@@ -126,6 +134,16 @@ describe('SFU seats and revocations (e2e)', () => {
       ['p_out', true],
     ]);
     await seats.releaseRoom(room('join'), later);
+  });
+
+  it('a late join confirmation does not revive a seat that already expired', async () => {
+    await capacity.reserve(room('late'), 'p_a', 'VIDEOCHAT', NOW);
+    const late = new Date(NOW.getTime() + 151_000);
+    await capacity.confirmJoined(room('late'), 'p_a', new Date(late.getTime() + 7_200_000), late);
+    const row = await prisma.sfuSeat.findFirstOrThrow({ where: { room: room('late') } });
+    expect(row.joinedAt).toBeNull();
+    expect(await liveUnits(late)).toBe(0);
+    await seats.releaseRoom(room('late'), late);
   });
 
   it('prunes rows that stopped counting more than an hour ago, and keeps the rest', async () => {

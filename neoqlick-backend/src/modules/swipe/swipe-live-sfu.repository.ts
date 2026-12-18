@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma, SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
+import type { SfuEvent } from '../../common/sfu/sfu-event.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { withDeadlockRetry } from '../adult/pair-lock.js';
 import {
@@ -8,7 +9,6 @@ import {
   sfuHasRoom,
   type SfuAttendanceState,
   type SfuDecision,
-  type SfuEvent,
   type SfuStreamState,
 } from './swipe-live-sfu.rules.js';
 

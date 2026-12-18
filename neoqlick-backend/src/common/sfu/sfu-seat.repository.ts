@@ -75,10 +75,13 @@ export class SfuSeatRepository {
     });
   }
 
-  /** The join is confirmed (`participant_joined`): the seat lasts until the room's end. */
+  /**
+   * The join is confirmed (`participant_joined`): the seat lasts until the room's end. A seat that
+   * already expired is not revived by a late webhook: the next token asks for a seat again.
+   */
   async confirmJoined(room: string, identity: string, roomEndsAt: Date, now: Date): Promise<void> {
     await this.prisma.sfuSeat.updateMany({
-      where: { room, identity, releasedAt: null },
+      where: { room, identity, releasedAt: null, expiresAt: { gt: now } },
       data: { joinedAt: now, expiresAt: roomEndsAt },
     });
   }
@@ -114,17 +117,5 @@ export class SfuSeatRepository {
       where: { OR: [{ releasedAt: { lt: before } }, { expiresAt: { lt: before } }] },
     });
     return result.count;
-  }
-
-  /** The units held by live seats now, by kind (for the admin card, later). */
-  async usage(now: Date): Promise<Record<SfuSeatKind, number>> {
-    const held = await this.prisma.sfuSeat.groupBy({
-      by: ['kind'],
-      where: { releasedAt: null, expiresAt: { gt: now } },
-      _sum: { units: true },
-    });
-    const out: Record<SfuSeatKind, number> = { VIDEOCHAT: 0, LIVE_VIEWER: 0, LIVE_PUBLISHER: 0 };
-    for (const row of held) out[row.kind] = row._sum.units ?? 0;
-    return out;
   }
 }

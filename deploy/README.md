@@ -266,8 +266,8 @@ sudo -u nqadmin sh -c 'cd /srv/neoqlick && if ! grep -q "^SFU_IDENTITY_KEY=" .en
 fi; grep -c "^SFU_IDENTITY_KEY=." .env'
 ```
 
-It must print `1`. A new server gets the key from `setup-server.sh`; `rotate-secrets.sh` adds it when missing and never
-replaces one. Changing it later only changes the identities of rooms created afterwards, but a person already in a
+It must print `1`. A new server gets the key from `setup-server.sh`. On an existing server use the command above: `rotate-secrets.sh` only
+adds it to a `.env` that has not been rotated yet (it exits once its marker is there) and never replaces one. Changing it later only changes the identities of rooms created afterwards, but a person already in a
 room would get a new identity on a rejoin, so it is never rotated while calls or Lives run.
 
 ### TURNS certificate: `turn.neoqlick.com` on 5349

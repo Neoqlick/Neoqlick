@@ -43,7 +43,8 @@ import {
 } from './swipe-live.repository.js';
 import type { StartLiveInput } from './swipe-live.schemas.js';
 import { SFU_MAX_DURATION_MS } from './swipe-live-sfu.rules.js';
-import { SwipeLiveSfuService, type SfuAccess } from './swipe-live-sfu.service.js';
+import type { SfuAccess } from '../../common/sfu/sfu-token.service.js';
+import { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 
