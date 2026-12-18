@@ -1,4 +1,5 @@
 import type { AppLocale } from '@/i18n/routing';
+import { callsSection } from './calls-section';
 
 /**
  * "Safety across Neoqlick's 18+ apps": the section every 18+
@@ -156,7 +157,10 @@ A Neoqlick tem três apps 18+ (Cruising, Swipe e Videochat) com a mesma conta e 
 
 const TEXTS: Record<AppLocale, Texts> = { en, es, fr, de, it, pt };
 
-/** The section for one page, in the page's language, ready to append to its markdown. */
+/**
+ * What closes a page of Swipe or Cruising, in the page's language, ready to append to its markdown:
+ * the "Video calls" section (both apps have calls) and then the safety section they share.
+ */
 export function adultSafetySection(kind: AdultSafetyKind, locale: AppLocale, mail: string): string {
-  return TEXTS[locale][kind](mail);
+  return `${callsSection(kind, locale)}\n\n${TEXTS[locale][kind](mail)}`;
 }

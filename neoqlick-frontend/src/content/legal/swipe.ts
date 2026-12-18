@@ -25,8 +25,8 @@ export type SwipeLegalTexts = {
 /** English and Spanish are written below; the other four languages translate the English text. */
 const TRANSLATED: Partial<Record<AppLocale, SwipeLegalTexts>> = { fr, de, it, pt };
 
-const UPDATED = { es: '4 de diciembre de 2026', en: '4 December 2026' } as const;
-/** The privacy policy changed (linked profiles) without a new version of the terms. */
+const UPDATED = { es: '18 de diciembre de 2026', en: '18 December 2026' } as const;
+/** The privacy policy has its own date: it changed with linked profiles before the terms did. */
 const PRIVACY_UPDATED = { es: '18 de diciembre de 2026', en: '18 December 2026' } as const;
 const MAIL = `[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})`;
 
