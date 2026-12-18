@@ -14,6 +14,7 @@ import { toAccountLocale, type AccountLocale } from '../../common/schemas/common
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { CruisingProfile } from '../../generated/prisma/client.js';
 import { MailService } from '../mail/mail.service.js';
+import { AdultEvents } from '../adult/adult-events.js';
 import { AdultLinkService } from '../adult/adult-link.service.js';
 import type { AlsoOn } from '../adult/adult-links.rules.js';
 import { AdultSafetyService } from '../adult/adult-safety.service.js';
@@ -182,6 +183,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     private readonly winks: CruisingWinksService,
     private readonly safety: AdultSafetyService,
     private readonly links: AdultLinkService,
+    private readonly adultEvents: AdultEvents,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -747,6 +749,8 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     await this.entered(userId);
     const { conversation } = await this.mine(userId, conversationId, true);
     await this.repository.deleteConversation(conversation.id);
+    // A call exists only on a living conversation: one that is open on it ends.
+    this.adultEvents.tieEnded.next({ app: 'CRUISING', tieId: conversation.id, by: userId });
   }
 
   // ---- Blocks ------------------------------------------------------------------------------------

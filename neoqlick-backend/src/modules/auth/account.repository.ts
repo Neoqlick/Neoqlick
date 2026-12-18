@@ -10,6 +10,7 @@ import {
   type FlashStatus,
 } from '../swipe/swipe-flash.rules.js';
 import { maskEmail } from '../../common/mask-email.js';
+import { CALL_LOG_RETENTION_DAYS, roleOf, shownEnd } from '../calls/calls.rules.js';
 import { circleViewerOf, viewableFlashWhere } from '../swipe/swipe-flash.viewable.js';
 import { KEPT_REJECT_REASON } from '../swipe/swipe-photo.rules.js';
 
@@ -759,6 +760,7 @@ export class AccountRepository {
             notifications: cruisingNotifications,
           }
         : null,
+      calls: await this.callsExport(userId),
       notificationCentre: {
         notifications: centreEntries,
         settings: centreSettings,
@@ -776,6 +778,75 @@ export class AccountRepository {
             }
           : null,
     };
+  }
+
+  /**
+   * The person's video calls of the log's 30 days: the app, their role, the other person's name in
+   * that app now (null when the account is gone or a block exists in either direction), when it
+   * started and was answered, and how it ended **as `shownEnd` says with the clock**: a caller never
+   * reads why a call was not answered and sees a call still ringing for them as open, a callee reads
+   * no call that was never rung, and a block or a suspension is a generic end.
+   */
+  private async callsExport(userId: string, now = new Date()) {
+    const p = this.prisma;
+    const rows = await p.adultCall.findMany({
+      where: {
+        OR: [{ callerId: userId }, { calleeId: userId }],
+        createdAt: { gt: new Date(now.getTime() - CALL_LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000) },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (rows.length === 0) return [];
+    const others = [
+      ...new Set(rows.map((row) => (row.callerId === userId ? row.calleeId : row.callerId))),
+    ];
+    const pairs = {
+      OR: [
+        { blockerId: userId, blockedId: { in: others } },
+        { blockedId: userId, blockerId: { in: others } },
+      ],
+    };
+    const blockTables = await Promise.all([
+      p.cruisingBlock.findMany({ where: pairs, select: { blockerId: true, blockedId: true } }),
+      p.swipeBlock.findMany({ where: pairs, select: { blockerId: true, blockedId: true } }),
+      p.videochatBlock.findMany({ where: pairs, select: { blockerId: true, blockedId: true } }),
+    ]);
+    const blocked = new Set(
+      blockTables.flat().map((row) => (row.blockerId === userId ? row.blockedId : row.blockerId)),
+    );
+    const nameSelect = {
+      where: { userId: { in: others } },
+      select: { userId: true, nickname: true },
+    };
+    const [swipeNames, cruisingNames, accounts] = await Promise.all([
+      p.swipeProfile.findMany(nameSelect),
+      p.cruisingProfile.findMany(nameSelect),
+      p.user.findMany({ where: { id: { in: others } }, select: { id: true } }),
+    ]);
+    const names = {
+      SWIPE: new Map(swipeNames.map((row) => [row.userId, row.nickname])),
+      CRUISING: new Map(cruisingNames.map((row) => [row.userId, row.nickname])),
+    };
+    const alive = new Set(accounts.map((row) => row.id));
+    const items = [];
+    for (const row of rows) {
+      const role = roleOf(row, userId);
+      if (!role || (row.app !== 'SWIPE' && row.app !== 'CRUISING')) continue;
+      const shown = shownEnd(row, role, now);
+      if (!shown) continue;
+      const otherId = role === 'CALLER' ? row.calleeId : row.callerId;
+      const visible = alive.has(otherId) && !blocked.has(otherId);
+      items.push({
+        app: row.app,
+        role,
+        with: visible ? (names[row.app].get(otherId) ?? null) : null,
+        startedAt: row.createdAt,
+        answeredAt: row.answeredAt,
+        endedAt: shown.endedAt,
+        endReason: shown.endReason,
+      });
+    }
+    return items;
   }
 
   /**

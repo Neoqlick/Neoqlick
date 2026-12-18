@@ -12,6 +12,7 @@ import type { CruisingMediaRepository } from './cruising-media.repository.js';
 import type { CruisingNotificationsService } from './cruising-notifications.service.js';
 import type { NotificationCentreService } from '../notifications/notification-centre.service.js';
 import type { CruisingPushService } from './cruising-push.service.js';
+import { AdultEvents } from '../adult/adult-events.js';
 import type { AdultLinkService } from '../adult/adult-link.service.js';
 import type { AdultSafetyService } from '../adult/adult-safety.service.js';
 import type { CruisingWinksService } from './cruising-winks.service.js';
@@ -182,6 +183,7 @@ function build() {
     winks as unknown as CruisingWinksService,
     safety as unknown as AdultSafetyService,
     links as unknown as AdultLinkService,
+    new AdultEvents(),
   );
   return { service, repo, sent, push, notifications, centre, winks, safety, links };
 }

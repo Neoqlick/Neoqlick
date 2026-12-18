@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { AdultApp } from '../../generated/prisma/client.js';
+import { ActivityService, type ActivityActor } from '../activity/activity.service.js';
+import { CallsRepository } from '../calls/calls.repository.js';
 import { MailService } from '../mail/mail.service.js';
 import { adultDigestEmail } from './adult-emails.js';
 import { AdultRepository } from './adult.repository.js';
@@ -44,6 +46,8 @@ export class AdultAdminService implements OnApplicationBootstrap, OnApplicationS
     private readonly safety: AdultSafetyService,
     private readonly mail: MailService,
     private readonly config: AppConfigService,
+    private readonly calls: CallsRepository,
+    private readonly activity: ActivityService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -57,7 +61,7 @@ export class AdultAdminService implements OnApplicationBootstrap, OnApplicationS
   }
 
   /** "Across the 18+ apps": the person in each app, shared suspensions, blocks and verification. */
-  async person(userId: string, now = new Date()) {
+  async person(userId: string, actor: ActivityActor, now = new Date()) {
     const user = await this.repository.findUser(userId);
     if (!user) throw new NotFoundException('Account not found');
     const apps = await Promise.all(
@@ -86,6 +90,7 @@ export class AdultAdminService implements OnApplicationBootstrap, OnApplicationS
       Promise.all(ADULT_APPS.map((app) => this.safety.stores[app].blockersOf(userId))),
     ]);
     const shared = suspensions.find((row) => isActiveSuspension(row, now));
+    const calls = await this.callsRead(actor, userId, null, user.email, now);
     return {
       userId,
       name: user.name,
@@ -138,7 +143,49 @@ export class AdultAdminService implements OnApplicationBootstrap, OnApplicationS
         : null,
       //  (linked profiles).
       link: null,
+      calls,
     };
+  }
+
+  /**
+   * The person's video calls of the last 30 days, as caller or callee, with the other party's id and
+   * the app, and the true end reason (only the team reads this). Reading them is logged with the
+   * person as target; with `otherId` only the calls between the two.
+   */
+  async callsRead(
+    actor: ActivityActor,
+    userId: string,
+    otherId: string | null,
+    label: string | null,
+    now = new Date(),
+  ) {
+    const rows = otherId
+      ? await this.calls.callsBetween(userId, otherId, now)
+      : await this.calls.callsOf(userId, now);
+    await this.activity.record(actor, {
+      action: 'adult.calls_read',
+      targetId: userId,
+      targetLabel: label,
+      details: { count: rows.length, ...(otherId ? { otherId } : {}) },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      app: row.app,
+      role: row.callerId === userId ? ('CALLER' as const) : ('CALLEE' as const),
+      otherId: row.callerId === userId ? row.calleeId : row.callerId,
+      startedAt: row.createdAt.toISOString(),
+      answeredAt: row.answeredAt?.toISOString() ?? null,
+      endedAt: row.endedAt?.toISOString() ?? null,
+      endReason: row.endReason,
+      endedBy: row.endedBy,
+    }));
+  }
+
+  /** The calls between two people, for a report's page (logged like the person's read). */
+  async callsBetween(actor: ActivityActor, userId: string, otherId: string, now = new Date()) {
+    const user = await this.repository.findUser(userId);
+    if (!user) throw new NotFoundException('Account not found');
+    return { calls: await this.callsRead(actor, userId, otherId, user.email, now) };
   }
 
   /** For an app's report list: where else each person was reported (none: absent). */

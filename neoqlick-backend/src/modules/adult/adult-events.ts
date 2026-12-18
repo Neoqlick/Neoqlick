@@ -16,19 +16,30 @@ export interface AdultBlockingEvent {
 }
 
 /** The verification of an account was decided or withdrawn. */
+/**
+ * A match or a conversation ended (unmatched, or left), by one of its two people. Sent after the
+ * change is committed; a call exists only on a living tie, so a call on it ends.
+ */
+export interface AdultTieEndedEvent {
+  app: AdultApp;
+  tieId: string;
+  /** The person who ended it. */
+  by: string;
+}
+
 export interface AdultVerificationEvent {
   userId: string;
   status: 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
 }
 
 /**
- * An account can no longer take part: where (`ALL` the apps, or only `SWIPE`) and why.
+ * An account can no longer take part: where (`ALL` the apps, or only `SWIPE` or `CRUISING`) and why.
  * Sent after the change is committed; the apps with something live in memory (Swipe's Live, the
  * video chat) end what that person hosts and disconnect them.
  */
 export interface AdultStandingEvent {
   userId: string;
-  scope: 'ALL' | 'SWIPE';
+  scope: 'ALL' | 'SWIPE' | 'CRUISING';
   cause: 'SUSPENDED' | 'DEACTIVATED' | 'DELETED';
 }
 
@@ -52,4 +63,20 @@ export class AdultEvents {
   /** Suspension (shared or Swipe-only), deactivation or deletion: see `AdultStandingEvent`. */
   readonly standing = new Subject<AdultStandingEvent>();
   readonly verification = new Subject<AdultVerificationEvent>();
+  readonly tieEnded = new Subject<AdultTieEndedEvent>();
+
+  private readonly beforeDeletion: Array<(userId: string) => Promise<void>> = [];
+
+  /**
+   * Work that must finish before an account is deleted (its rows cascade away with it): a call that
+   * is running ends first, while its row still exists. Registered by the owner of that work.
+   */
+  onBeforeDeletion(work: (userId: string) => Promise<void>): void {
+    this.beforeDeletion.push(work);
+  }
+
+  /** Runs the registered work, one after the other. Each handler never throws. */
+  async beforeDeleting(userId: string): Promise<void> {
+    for (const work of this.beforeDeletion) await work(userId);
+  }
 }

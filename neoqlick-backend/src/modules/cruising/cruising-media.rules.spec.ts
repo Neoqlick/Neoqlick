@@ -186,6 +186,9 @@ describe('Cruising media rules', () => {
     it('take each reason only where it applies', () => {
       expect(reasonAllowedOn('media', 'STOLEN')).toBe(true);
       expect(reasonAllowedOn('profile', 'NON_CONSENSUAL')).toBe(true);
+      // A video call is reported through its conversation, so a conversation takes it too.
+      expect(reasonAllowedOn('conversation', 'NON_CONSENSUAL')).toBe(true);
+      expect(reasonAllowedOn('conversation', 'STOLEN')).toBe(false);
       expect(reasonAllowedOn('spot', 'STOLEN')).toBe(false);
       expect(reasonAllowedOn('review', 'NON_CONSENSUAL')).toBe(false);
       expect(reasonAllowedOn('room_message', 'HARASSMENT')).toBe(true);

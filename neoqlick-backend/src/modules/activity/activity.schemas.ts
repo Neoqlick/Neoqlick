@@ -109,6 +109,8 @@ export const ACTIVITY_ACTIONS = [
   'adult.verification_withdrawn',
   'adult.banned_email_deleted',
   'adult.suspension_kept',
+  /** The team read a person's video call log (or the calls between two people). */
+  'adult.calls_read',
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
