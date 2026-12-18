@@ -1,0 +1,60 @@
+import { Injectable } from '@nestjs/common';
+import type { SfuSeatKind } from '../../generated/prisma/client.js';
+import { AppConfigService } from '../../config/app-config.service.js';
+import { SFU_SEAT_MARGIN_MS } from './sfu-capacity.rules.js';
+import { SFU_TOKEN_TTL_SECONDS } from './sfu-event.js';
+import { SfuSeatRepository } from './sfu-seat.repository.js';
+
+/** Fixed end of a prune: rows this old stopped counting long ago. */
+const PRUNE_AFTER_MS = 60 * 60 * 1000;
+
+/**
+ * The one capacity counter of the SFU. A seat is reserved when a token is issued, confirmed by the
+ * join, and released on leave, end or expiry. The caller answers its own error when `reserve` says
+ * the budget is full (`LIVE_CAPACITY`, and later the call's and Videochat's).
+ */
+@Injectable()
+export class SfuCapacityService {
+  constructor(
+    private readonly config: AppConfigService,
+    private readonly seats: SfuSeatRepository,
+  ) {}
+
+  /** True when the person has a seat (new or already held); false when the budget is full. */
+  async reserve(
+    room: string,
+    identity: string,
+    kind: SfuSeatKind,
+    now = new Date(),
+  ): Promise<boolean> {
+    const decision = await this.seats.admit({
+      room,
+      identity,
+      kind,
+      now,
+      budget: this.config.sfuBudgetUnits,
+      expiresAt: new Date(now.getTime() + SFU_TOKEN_TTL_SECONDS * 1000 + SFU_SEAT_MARGIN_MS),
+    });
+    return decision !== 'full';
+  }
+
+  confirmJoined(room: string, identity: string, roomEndsAt: Date, now = new Date()) {
+    return this.seats.confirmJoined(room, identity, roomEndsAt, now);
+  }
+
+  release(room: string, identity: string, now = new Date()) {
+    return this.seats.release(room, identity, now);
+  }
+
+  releaseRoom(room: string, now = new Date()) {
+    return this.seats.releaseRoom(room, now);
+  }
+
+  releaseAbsent(room: string, present: string[], now = new Date()) {
+    return this.seats.releaseAbsent(room, present, now);
+  }
+
+  prune(now = new Date()) {
+    return this.seats.prune(new Date(now.getTime() - PRUNE_AFTER_MS));
+  }
+}

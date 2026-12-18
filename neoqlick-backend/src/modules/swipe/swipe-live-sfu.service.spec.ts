@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import type { SwipeLiveRepository } from './swipe-live.repository.js';
-import type { LiveKitReceiver, LiveKitRooms } from './swipe-live-sfu.providers.js';
+import { roomCreatedAt } from '../../common/sfu/sfu-event.js';
+import { SfuRoomsService } from '../../common/sfu/sfu-rooms.service.js';
+import { SfuTokenService } from '../../common/sfu/sfu-token.service.js';
+import { SfuWebhookService } from '../../common/sfu/sfu-webhook.service.js';
+import type { LiveKitReceiver, LiveKitRooms } from '../../common/sfu/sfu.providers.js';
 import type { ActiveSfuStream, SwipeLiveSfuRepository } from './swipe-live-sfu.repository.js';
 import { decideSfuEvent } from './swipe-live-sfu.rules.js';
-import { roomCreatedAt, SwipeLiveSfuService } from './swipe-live-sfu.service.js';
+import { SwipeLiveSfuService } from './swipe-live-sfu.service.js';
 
 const ROOM = '11111111-1111-4111-8111-111111111111';
 const HOST = 'host-user';
@@ -72,16 +76,20 @@ function setup(over: { configured?: boolean; cap?: number } = {}) {
     livekit: over.configured === false ? null : CFG,
     liveMaxViewersTotal: over.cap ?? 150,
   } as unknown as AppConfigService;
+  const webhook = new SfuWebhookService(
+    over.configured === false ? null : (receiver as unknown as LiveKitReceiver),
+  );
   const service = new SwipeLiveSfuService(
     config,
     repository as unknown as SwipeLiveSfuRepository,
     live as unknown as SwipeLiveRepository,
-    over.configured === false ? null : (rooms as unknown as LiveKitRooms),
-    over.configured === false ? null : (receiver as unknown as LiveKitReceiver),
+    new SfuRoomsService(over.configured === false ? null : (rooms as unknown as LiveKitRooms)),
+    new SfuTokenService(config),
+    webhook,
   );
   const ender = vi.fn(async () => undefined);
   service.registerEnder(ender);
-  return { service, rooms, receiver, repository, live, ender };
+  return { service, webhook, rooms, receiver, repository, live, ender };
 }
 
 const code = async (promise: Promise<unknown>) => {
@@ -517,11 +525,11 @@ describe('SwipeLiveSfuService reconcile (K12, K13, T1, T2)', () => {
   });
 });
 
-describe('SwipeLiveSfuService.handleWebhook', () => {
+describe('the shared webhook with Swipe Live behind it', () => {
   it('an unsigned or tampered call is 401 and nothing is written', async () => {
     const t = setup();
     t.receiver.receive.mockRejectedValue(new Error('invalid authorization header'));
-    expect(await code(t.service.handleWebhook('{}', 'nope'))).toEqual({
+    expect(await code(t.webhook.handle('{}', 'nope'))).toEqual({
       status: 401,
       code: undefined,
     });
@@ -532,7 +540,7 @@ describe('SwipeLiveSfuService.handleWebhook', () => {
     const t = setup();
     t.receiver.receive.mockResolvedValue(parsed({ event: 'room_started', participant: undefined }));
     t.repository.applyEvent.mockResolvedValue({ duplicate: true });
-    await t.service.handleWebhook('{"a":1}', 'Bearer x', NOW);
+    await t.webhook.handle('{"a":1}', 'Bearer x', NOW);
     expect(t.receiver.receive).toHaveBeenCalledWith('{"a":1}', 'Bearer x');
   });
 
@@ -540,7 +548,7 @@ describe('SwipeLiveSfuService.handleWebhook', () => {
     const t = setup();
     t.receiver.receive.mockResolvedValue(parsed());
     t.repository.applyEvent.mockResolvedValue({ duplicate: true });
-    await t.service.handleWebhook('{}', 'x', NOW);
+    await t.webhook.handle('{}', 'x', NOW);
     expect(t.rooms.removeParticipant).not.toHaveBeenCalled();
     expect(t.rooms.deleteRoom).not.toHaveBeenCalled();
   });
@@ -552,14 +560,14 @@ describe('SwipeLiveSfuService.handleWebhook', () => {
       duplicate: false,
       decision: { removeIdentity: true },
     });
-    await t.service.handleWebhook('{}', 'x', NOW);
+    await t.webhook.handle('{}', 'x', NOW);
     expect(t.rooms.removeParticipant).toHaveBeenCalledWith(ROOM, 'v_a', {
       revokeTokenTs: BigInt(NOW.getTime() / 1000),
     });
 
     t.receiver.receive.mockResolvedValue(parsed({ event: 'room_started', participant: undefined }));
     t.repository.applyEvent.mockResolvedValue({ duplicate: false, decision: { deleteRoom: true } });
-    await t.service.handleWebhook('{}', 'x', NOW);
+    await t.webhook.handle('{}', 'x', NOW);
     expect(t.rooms.deleteRoom).toHaveBeenCalledWith(ROOM);
   });
 
@@ -596,7 +604,7 @@ describe('SwipeLiveSfuService.handleWebhook', () => {
         return { duplicate: false, decision };
       },
     );
-    await t.service.handleWebhook('{}', 'x', NOW);
+    await t.webhook.handle('{}', 'x', NOW);
     // A block between the person and the host: the join is undone (W13).
     expect(seenAllowed).toBe(false);
     expect(t.rooms.removeParticipant).toHaveBeenCalledWith(ROOM, 'v_a', expect.anything());

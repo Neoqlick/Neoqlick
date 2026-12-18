@@ -1304,6 +1304,46 @@ model SwipeLiveSfuEvent {
   @@map("swipe_live_sfu_events")
 }
 
+/// What a seat of the SFU's capacity is for. Live may use 60% of the budget, Videochat 80%.
+enum SfuSeatKind {
+  VIDEOCHAT
+  LIVE_VIEWER
+  LIVE_PUBLISHER
+}
+
+/// One participant's place in the SFU's one budget (units of about 0.5 Mbps), reserved when a token is issued.
+model SfuSeat {
+  id         String      @id @default(uuid()) @db.Uuid
+  room       String      @db.VarChar(64)
+  /// The opaque, stable identity of the person in that room.
+  identity   String      @db.VarChar(64)
+  kind       SfuSeatKind
+  units      Int
+  issuedAt   DateTime    @default(now()) @map("issued_at") @db.Timestamptz(3)
+  /// The token's 120 s plus a margin until the join is confirmed, then the end of the room.
+  expiresAt  DateTime    @map("expires_at") @db.Timestamptz(3)
+  joinedAt   DateTime?   @map("joined_at") @db.Timestamptz(3)
+  releasedAt DateTime?   @map("released_at") @db.Timestamptz(3)
+
+  @@unique([room, identity])
+  @@index([expiresAt])
+  @@map("sfu_seats")
+}
+
+/// An identity removed from a room by force (a block, a suspension, a removal): a token issued before stays valid 120 s, so the webhook removes it again.
+model SfuRevocation {
+  id        String   @id @default(uuid()) @db.Uuid
+  room      String   @db.VarChar(64)
+  identity  String   @db.VarChar(64)
+  revokedAt DateTime @default(now()) @map("revoked_at") @db.Timestamptz(3)
+  /// The room's end plus 10 minutes.
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@unique([room, identity])
+  @@index([expiresAt])
+  @@map("sfu_revocations")
+}
+
 /// Statement of reasons to the affected member (DSA art. 17).
 model SwipeModerationNotice {
   id          String                    @id @default(uuid()) @db.Uuid
