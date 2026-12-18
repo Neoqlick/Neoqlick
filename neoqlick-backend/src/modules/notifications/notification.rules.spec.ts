@@ -53,6 +53,7 @@ describe('notification rules', () => {
       expect(isValidTimeZone(zone)).toBe(true);
     }
     expect(isValidTimeZone('Mars/Olympus')).toBe(false);
+    for (const offset of ['+01', '-05', 'GMT', 'EST']) expect(isValidTimeZone(offset)).toBe(false);
     expect(isValidTimeZone('')).toBe(false);
     expect(isValidTimeZone(5)).toBe(false);
     expect(isValidTimeZone("Europe/Madrid'; DROP TABLE")).toBe(false);

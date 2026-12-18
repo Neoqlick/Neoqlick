@@ -257,6 +257,14 @@ describe('Notification centre: the migration copy (e2e)', () => {
         null,
         at('12-06T12:00'),
       ),
+      // 36 characters of the right alphabet with the dashes in the wrong places.
+      misplaced: await note(
+        ids.ana,
+        'MESSAGE',
+        { conversationId: '0123456789ab-cdef-0123-4567-89abcdef' },
+        null,
+        at('12-06T13:00'),
+      ),
       published: await note(
         ids.dan,
         'SPOT_PUBLISHED',
@@ -321,6 +329,7 @@ describe('Notification centre: the migration copy (e2e)', () => {
     expect(actor(notes.orphan.id)).toBeNull();
     expect(actor(notes.stranger.id)).toBeNull();
     expect(actor(notes.garbage.id)).toBeNull();
+    expect(actor(notes.misplaced.id)).toBeNull();
     for (const counted of [notes.winks, notes.visits, notes.published]) {
       expect(actor(counted.id)).toBeNull();
     }
@@ -501,6 +510,6 @@ describe('Notification centre: the migration copy (e2e)', () => {
         });
       },
     );
-    expect(after).toEqual({ notifications: 12, devices: 7 });
+    expect(after).toEqual({ notifications: 13, devices: 7 });
   });
 });

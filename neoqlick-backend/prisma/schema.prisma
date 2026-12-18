@@ -2419,7 +2419,7 @@ model NotificationPreference {
   @@map("notification_preferences")
 }
 
-/// One row per person, created at the first change or the first subscription.
+/// One row per person, created at the first change, the first subscription or the first reservation.
 model NotificationSettings {
   userId       String    @id @map("user_id") @db.Uuid
   /// An IANA name from the browser's `Intl`, only to apply quiet hours and the daily limit. Null

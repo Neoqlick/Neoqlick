@@ -131,13 +131,13 @@ SELECT n."id", n."user_id", 'CRUISING'::"AdultApp", n."kind"::text,
     WHEN n."kind" IN ('MESSAGE', 'ALBUM_SHARED') THEN (
       SELECT CASE WHEN c."user_a_id" = n."user_id" THEN c."user_b_id" ELSE c."user_a_id" END
       FROM "cruising_conversations" c
-      WHERE c."id" = CASE WHEN n."data"->>'conversationId' ~ '^[0-9a-f-]{36}$' THEN (n."data"->>'conversationId')::uuid END
+      WHERE c."id" = CASE WHEN n."data"->>'conversationId' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN (n."data"->>'conversationId')::uuid END
         AND n."user_id" IN (c."user_a_id", c."user_b_id")
     )
     WHEN n."kind" = 'MEETUP_CANCELLED' THEN (
       SELECT m."host_id"
       FROM "cruising_meetups" m
-      WHERE m."id" = CASE WHEN n."data"->>'meetupId' ~ '^[0-9a-f-]{36}$' THEN (n."data"->>'meetupId')::uuid END
+      WHERE m."id" = CASE WHEN n."data"->>'meetupId' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN (n."data"->>'meetupId')::uuid END
         AND m."host_id" <> n."user_id"
     )
     ELSE NULL

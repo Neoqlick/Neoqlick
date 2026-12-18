@@ -53,6 +53,8 @@ export function entriesOver(total: number, max = MAX_NOTIFICATIONS): number {
 export function isValidTimeZone(name: unknown): name is string {
   if (typeof name !== 'string' || name.length === 0 || name.length > 64) return false;
   if (!/^[A-Za-z0-9_+\-/]+$/.test(name)) return false;
+  // An IANA name (Region/City) or UTC: never a bare offset such as `+01`.
+  if (name !== 'UTC' && !name.includes('/')) return false;
   try {
     return new Intl.DateTimeFormat('en', { timeZone: name }).resolvedOptions().timeZone.length > 0;
   } catch {
