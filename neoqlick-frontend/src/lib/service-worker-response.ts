@@ -1,0 +1,38 @@
+import 'server-only';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { buildId, stampBuildId } from '@/lib/build-id';
+
+/** Read once per file: the source is a file of the build. */
+const sources = new Map<string, Promise<string>>();
+
+function read(file: string): Promise<string> {
+  let source = sources.get(file);
+  if (!source) {
+    source = readFile(join(process.cwd(), 'public', file), { encoding: 'utf8' }).catch(
+      (error: unknown) => {
+        sources.delete(file);
+        throw error;
+      },
+    );
+    sources.set(file, source);
+  }
+  return source;
+}
+
+/**
+ * An app's service worker (`/<app>-sw.js`) from its source in `public/`, with the build's id in its
+ * cache name: each release is a new worker that caches its own shell and deletes the old caches
+ * when it takes over, so nobody has to remember to bump a number. The path has a dot, so the proxy
+ * (src/proxy.ts) does not touch it. `no-cache`: the browser checks it on every visit and installs
+ * it when its bytes changed.
+ */
+export async function serviceWorkerResponse(file: string): Promise<Response> {
+  return new Response(stampBuildId(await read(file), buildId()), {
+    headers: {
+      'Content-Type': 'text/javascript; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
