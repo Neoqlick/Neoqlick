@@ -69,7 +69,9 @@ class Fixture {
       ],
     })),
     report: vi.fn(async () => undefined),
+    // As the real service: announced under the lock, `blocked` only once it is written.
     block: vi.fn(async (a: string, b: string) => {
+      this.events.blocking.next({ a, b });
       this.events.blocked.next({ a, b, sourceApp: 'VIDEOCHAT' });
     }),
   };
@@ -389,6 +391,78 @@ describe('block while a call is being set up', () => {
     expect(b.count('matched')).toBe(0);
     expect(a.last('call-ended')).toMatchObject({ reason: 'offline' });
     expect(b.last('call-ended')).toMatchObject({ reason: 'offline' });
+  });
+});
+
+describe('a block before its commit (the gap before the blocked event)', () => {
+  it.each(DIRECTIONS)(
+    '%s: nobody is paired, rung or invited, and a ring cannot be answered',
+    async (_n, blocker, blocked) => {
+      const f = setup();
+      const a = await f.signIn(A);
+      const b = await f.signIn(B);
+      await a.send({ type: 'call', contactId: B });
+      const callId = (b.last('incoming') as { callId: string }).callId;
+      f.events.blocking.next({ a: blocker, b: blocked });
+      // The write is not committed, so no `blocked` event has come yet.
+      await b.send({ type: 'answer', callId, accept: true });
+      expect(a.count('matched')).toBe(0);
+      expect(b.count('matched')).toBe(0);
+      await a.send({ type: 'join' });
+      await b.send({ type: 'join' });
+      expect(a.count('matched')).toBe(0);
+      await a.send({ type: 'call', contactId: B });
+      expect(a.count('incoming')).toBe(0);
+      await b.send({ type: 'group-invite', contactId: A });
+      expect(a.count('group-invited')).toBe(0);
+    },
+  );
+
+  it('a block whose write fails with a transient error still keeps them apart', async () => {
+    const f = setup();
+    const a = await f.signIn(A);
+    const b = await f.signIn(B);
+    f.service.block.mockImplementation(async (x: string, y: string) => {
+      // The service announces the block, then the write fails (a timeout, a deadlock).
+      f.events.blocking.next({ a: x, b: y });
+      throw Object.assign(new Error('timeout'), { code: 'P2028' });
+    });
+    await a.send({ type: 'join' });
+    await b.send({ type: 'join' });
+    await a.send({ type: 'block', ref: a.last('matched').ref as string });
+    expect(f.service.block).toHaveBeenCalledTimes(2);
+    expect(f.participantOf(A).blocked.has(B)).toBe(true);
+    await a.send({ type: 'join' });
+    await b.send({ type: 'join' });
+    expect(a.count('matched')).toBe(1);
+    await a.send({ type: 'call', contactId: B });
+    expect(b.count('incoming')).toBe(0);
+  });
+
+  it('a group invitation made before the announcement cannot be accepted after it', async () => {
+    const f = setup();
+    const a = await f.signIn(A);
+    const b = await f.signIn(B);
+    await a.send({ type: 'group-invite', contactId: B });
+    const groupId = (b.last('group-invited') as { groupId: string }).groupId;
+    f.events.blocking.next({ a: A, b: B });
+    await b.send({ type: 'group-answer', groupId, accept: true });
+    expect(b.count('group')).toBe(0);
+    expect(a.count('group-joined')).toBe(0);
+  });
+
+  it('one announced while a socket reads its list reaches that socket', async () => {
+    const f = setup();
+    await f.signIn(A);
+    const list = deferred<string[]>();
+    f.service.blockedUserIds.mockImplementationOnce(() => list.promise);
+    const b = f.open();
+    const signing = b.send({ type: 'auth', ticket: `ticket-${B}` });
+    await vi.waitFor(() => expect(f.service.blockedUserIds).toHaveBeenCalledTimes(2));
+    f.events.blocking.next({ a: A, b: B });
+    list.resolve([]);
+    await signing;
+    expect(f.participantOf(B).blocked.has(A)).toBe(true);
   });
 });
 

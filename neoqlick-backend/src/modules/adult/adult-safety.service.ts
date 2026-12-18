@@ -143,6 +143,8 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
         gone = true;
         return;
       }
+      // What lives in memory stops making new contact now, not after the commit.
+      this.events.blocking.next({ a: blockerId, b: blockedId });
       const seen = nameAtBlock(
         shownName === undefined ? await this.stores[sourceApp].nameIn(db, blockedId) : shownName,
       );

@@ -206,6 +206,36 @@ describe('AdultSafetyService', () => {
       }
     });
 
+    it('announces the block under the lock, before the writes and before the commit', async () => {
+      const order: string[] = [];
+      t.events.blocking.subscribe(() => order.push('blocking'));
+      t.events.blocked.subscribe(() => order.push('blocked'));
+      t.swipe.applyBlock.mockImplementationOnce(() => {
+        order.push('write');
+        return Promise.resolve();
+      });
+      await t.service.block('a', 'b', 'SWIPE');
+      expect(order).toEqual(['blocking', 'write', 'blocked']);
+    });
+
+    it('announces the block and sends no blocked event when the write fails', async () => {
+      const seen: string[] = [];
+      t.events.blocking.subscribe(() => seen.push('blocking'));
+      t.events.blocked.subscribe(() => seen.push('blocked'));
+      t.swipe.applyBlock.mockRejectedValueOnce(new Error('write failed'));
+      await expect(t.service.block('a', 'b', 'SWIPE')).rejects.toThrow('write failed');
+      // Nothing takes the announcement back: the two stay apart in memory until they reconnect.
+      expect(seen).toEqual(['blocking']);
+    });
+
+    it('announces nothing when an account is gone (nothing is written)', async () => {
+      t.db.$queryRaw.mockResolvedValue([{ id: 'a' }]);
+      const seen: unknown[] = [];
+      t.events.blocking.subscribe((event) => seen.push(event));
+      await expect(t.service.block('a', 'b', 'SWIPE')).rejects.toMatchObject({ status: 404 });
+      expect(seen).toEqual([]);
+    });
+
     it('refuses blocking oneself', async () => {
       await expect(t.service.block('a', 'a', 'CRUISING')).rejects.toMatchObject({ status: 400 });
       expect(t.cruising.applyBlock).not.toHaveBeenCalled();

@@ -414,7 +414,16 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
     const row = await this.visibleMeetup(userId, meetupId, now);
     if (row.hostId === userId) throw new ConflictException('You are hosting this meetup');
     if (meetupIsOver(row.endsAt, now)) throw new ConflictException('This meetup is over');
-    const result = await this.community.attend(row.id, userId, anonymous, row.capacity, now);
+    const result = await this.community.attend(
+      row.id,
+      row.hostId,
+      userId,
+      anonymous,
+      row.capacity,
+      now,
+    );
+    // A block that landed after the check above answers as a block always does.
+    if (result === 'blocked') throw new NotFoundException('Meetup not found');
     if (result === 'full') throw new ConflictException('This meetup is full');
   }
 

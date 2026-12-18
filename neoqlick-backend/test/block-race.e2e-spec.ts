@@ -11,6 +11,7 @@ import { AppConfigService } from '../src/config/app-config.service.js';
 import { AdultSafetyService } from '../src/modules/adult/adult-safety.service.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { CruisingAlbumService } from '../src/modules/cruising/cruising-album.service.js';
+import { CruisingCommunityRepository } from '../src/modules/cruising/cruising-community.repository.js';
 import { CruisingSocialService } from '../src/modules/cruising/cruising-social.service.js';
 import { CruisingWinksService } from '../src/modules/cruising/cruising-winks.service.js';
 import { SwipePushService } from '../src/modules/swipe/swipe-push.service.js';
@@ -52,11 +53,13 @@ describe('a block and a match at the same instant (e2e)', () => {
   let swipe: SwipeService;
   let swipeRepository: SwipeRepository;
   let videochatRepository: VideochatRepository;
+  let community: CruisingCommunityRepository;
   let cruising: CruisingSocialService;
   let winks: CruisingWinksService;
   let album: CruisingAlbumService;
   let cruisingVersion: string;
   let made = 0;
+  let spots = 0;
   /** Marks this file's database sessions, so other runs on the same server never count. */
   const appName = `block-race-${tag}`;
   const sent: MailMessage[] = [];
@@ -175,6 +178,39 @@ describe('a block and a match at the same instant (e2e)', () => {
     });
   }
 
+  async function meetupOf(host: Person) {
+    spots += 1;
+    const slug = `block-race-spot-${tag}-${spots}`;
+    const spot = await prisma.cruisingSpot.create({
+      data: {
+        slug,
+        name: slug,
+        type: 'BEACH',
+        lat: 10 + spots / 1000,
+        lng: -140,
+        countryCode: 'PT',
+        city: `Race ${tag}`,
+        citySlug: `race-${tag}`,
+        description: 'A beach used for the block race tests.',
+        status: 'LIVE',
+      },
+    });
+    const startsAt = new Date(Date.now() + HOUR);
+    return prisma.cruisingMeetup.create({
+      data: {
+        spotId: spot.id,
+        hostId: host.id,
+        title: 'Race',
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + HOUR),
+      },
+    });
+  }
+  const join = (meetupId: string, hostId: string, userId: string) =>
+    community.attend(meetupId, hostId, userId, false, null, new Date());
+  const attendees = (meetupId: string) =>
+    prisma.cruisingMeetupAttendee.count({ where: { meetupId } });
+
   /** Tells which pair locks are held or awaited, for the messages of a barrier that gave up. */
   async function lockState(): Promise<string> {
     const rows = await prisma.$queryRaw<
@@ -282,6 +318,7 @@ describe('a block and a match at the same instant (e2e)', () => {
     swipe = app.get(SwipeService);
     swipeRepository = app.get(SwipeRepository);
     videochatRepository = app.get(VideochatRepository);
+    community = app.get(CruisingCommunityRepository);
     cruising = app.get(CruisingSocialService);
     winks = app.get(CruisingWinksService);
     album = app.get(CruisingAlbumService);
@@ -442,6 +479,65 @@ describe('a block and a match at the same instant (e2e)', () => {
       );
       expect(mutual).toEqual({ status: 'fulfilled', value: false });
       expect((await tiesBetween(a, b)).likes).toBe(0);
+    });
+  });
+
+  describe('a block in flight while a meetup is joined', () => {
+    it.each(['joiner blocks the host', 'host blocks the joiner'])(
+      'Cruising: a join made while the block is open is refused and not stored (%s)',
+      async (who) => {
+        const host = await member('Hana');
+        const joiner = await member('Jon');
+        const meetup = await meetupOf(host);
+        // Control: another person, no block: the same call joins.
+        const free = await member('Cai');
+        expect(await join(meetup.id, host.id, free.id)).toBe('ok');
+
+        const [blocker, blocked] = who.startsWith('joiner') ? [joiner, host] : [host, joiner];
+        const [joined] = await duringBlocks(
+          [() => safety.block(blocker.id, blocked.id, 'CRUISING')],
+          [() => join(meetup.id, host.id, joiner.id)],
+        );
+        expect(joined).toEqual({ status: 'fulfilled', value: 'blocked' });
+        expect(await attendees(meetup.id)).toBe(1);
+        expect(await prisma.cruisingMeetupAttendee.count({ where: { userId: joiner.id } })).toBe(0);
+      },
+    );
+
+    it('Cruising: a join after the meetup was cancelled or deleted stores nothing', async () => {
+      const host = await member('Hana');
+      const joiner = await member('Jon');
+      const cancelled = await meetupOf(host);
+      await prisma.cruisingMeetup.update({
+        where: { id: cancelled.id },
+        data: { status: 'CANCELLED' },
+      });
+      expect(await join(cancelled.id, host.id, joiner.id)).toBe('blocked');
+      const deleted = await meetupOf(host);
+      await prisma.cruisingMeetup.delete({ where: { id: deleted.id } });
+      expect(await join(deleted.id, host.id, joiner.id)).toBe('blocked');
+      expect(await prisma.cruisingMeetupAttendee.count({ where: { userId: joiner.id } })).toBe(0);
+    });
+
+    it('Cruising: a block of another attendee does not stop a join (the lists leave them out)', async () => {
+      const host = await member('Hana');
+      const first = await member('Ana');
+      const joiner = await member('Jon');
+      const meetup = await meetupOf(host);
+      expect(await join(meetup.id, host.id, first.id)).toBe('ok');
+      await safety.block(first.id, joiner.id, 'CRUISING');
+      expect(await join(meetup.id, host.id, joiner.id)).toBe('ok');
+    });
+
+    it('Cruising: a block after the join is already refused (and the join before it is kept)', async () => {
+      const host = await member('Hana');
+      const joiner = await member('Jon');
+      const meetup = await meetupOf(host);
+      expect(await join(meetup.id, host.id, joiner.id)).toBe('ok');
+      await safety.block(host.id, joiner.id, 'CRUISING');
+      expect(await join(meetup.id, host.id, joiner.id)).toBe('blocked');
+      await safety.unblock(host.id, joiner.id);
+      expect(await join(meetup.id, host.id, joiner.id)).toBe('ok');
     });
   });
 
