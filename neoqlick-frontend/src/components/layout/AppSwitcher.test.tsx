@@ -448,7 +448,11 @@ describe('the panel', () => {
     act(() => button().click());
     const second = links()[1]!;
     act(() => second.focus());
-    render({ counts: { cruising: 2, swipe: 3, videochat: 0 } });
+    // A server render hands over a new `split` object each time, with the same content.
+    render({
+      split: { entered: [...ALL.entered], explore: [...ALL.explore] },
+      counts: { cruising: 2, swipe: 3, videochat: 0 },
+    });
     expect(document.activeElement).toBe(second);
   });
 

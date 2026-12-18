@@ -234,3 +234,37 @@ test('under 64rem the drawer lists the same apps, with or without JavaScript', a
     }
   }
 });
+
+test('in a call the drawer asks before leaving: declined it stays open, accepted it goes', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ viewport: { width: 600, height: 800 } });
+  try {
+    const page = await context.newPage();
+    const start = `${neoqlickUrl('videochat')}/en`;
+    await page.goto(start);
+    // What a call's screen sets while it is on (the unit tests cover the screens that set it).
+    await page.evaluate(() => document.documentElement.setAttribute('data-nq-realtime', '1'));
+    const asked: string[] = [];
+    let accept = false;
+    page.on('dialog', (dialog) => {
+      asked.push(dialog.message());
+      return accept ? dialog.accept() : dialog.dismiss();
+    });
+    await page.getByRole('button', { name: 'Menu' }).click();
+    const drawer = page.locator('dialog');
+    await expect(drawer).toBeVisible();
+    const cruising = drawer.getByRole('link', { name: /^Cruising/ });
+    await cruising.click();
+    await expect.poll(() => asked.length).toBe(1);
+    // Declined: still on the page, drawer still open (give a wrong close the time to happen).
+    await page.waitForTimeout(300);
+    expect(page.url()).toBe(start);
+    await expect(drawer).toBeVisible();
+    accept = true;
+    await Promise.all([page.waitForURL(/\/\/cruising\./), cruising.click()]);
+    expect(asked).toHaveLength(2);
+  } finally {
+    await context.close();
+  }
+});
