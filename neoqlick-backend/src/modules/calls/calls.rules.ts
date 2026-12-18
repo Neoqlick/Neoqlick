@@ -142,7 +142,10 @@ const ringOver = (call: Pick<CallRow, 'ringExpiresAt'>, now: Date): boolean =>
  * for both kinds alike, there is no call. The expiry is read from the clock, not from
  * `callerClosedAt`, so a timer that has not run yet changes nothing the caller can see.
  */
-export function callerView(call: CallRow, now: Date): 'RINGING' | 'ACTIVE' | null {
+export function callerView(
+  call: Pick<CallRow, 'state' | 'endReason' | 'callerClosedAt' | 'ringExpiresAt'>,
+  now: Date,
+): 'RINGING' | 'ACTIVE' | null {
   if (call.callerClosedAt) return null;
   if (call.state === 'ACTIVE') return 'ACTIVE';
   if (ringOver(call, now)) return null;
@@ -574,7 +577,12 @@ export function shownEnd(
     'state' | 'endReason' | 'answeredAt' | 'endedAt' | 'callerClosedAt' | 'ringExpiresAt'
   >,
   role: CallRole,
+  now: Date,
 ): ShownEnd | null {
+  // The export reads the caller's calls through the caller-side view: a call still ringing for the
+  // caller (rung, declined or never rung alike) is open, with nothing to show yet.
+  if (role === 'CALLER' && callerView(call, now) !== null)
+    return { endReason: null, endedAt: null };
   if (call.state !== 'ENDED' || call.endReason === null) return { endReason: null, endedAt: null };
   if (role === 'CALLEE' && call.endReason === 'NOT_RUNG') return null;
   if (role === 'CALLER' && call.answeredAt === null) {
