@@ -51,7 +51,8 @@ export function AppSwitcher({
   const key = counts ? JSON.stringify(counts) : '';
   // The last counts asked, with the server's counts they were asked under: a fresh render wins.
   const [asked, setAsked] = useState<{ key: string; counts: Record<Webapp, number> } | null>(null);
-  const shown = split && counts ? (asked && asked.key === key ? asked.counts : counts) : null;
+  // A poll can bring the counts even when the first read failed (`counts` null).
+  const shown = split ? (asked && asked.key === key ? asked.counts : counts) : null;
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -67,12 +68,17 @@ export function AppSwitcher({
     });
   }, [endpoint, split, key]);
 
-  // The panel opening asks at once and puts the focus on the first link.
+  // The panel opening asks at once...
+  useEffect(() => {
+    if (variant !== 'panel' || !open || !endpoint || !split) return;
+    refreshCounts(endpoint);
+  }, [variant, open, endpoint, split]);
+
+  // ...and puts the focus on the first link, only when it opens (a re-render never moves it).
   useEffect(() => {
     if (variant !== 'panel' || !open) return;
-    if (endpoint && split) refreshCounts(endpoint);
     panel.current?.querySelector<HTMLElement>('a')?.focus();
-  }, [variant, open, endpoint, split]);
+  }, [variant, open]);
 
   // The drawer opening (its <dialog> gets `open`) asks at once too.
   useEffect(() => {
@@ -109,7 +115,8 @@ export function AppSwitcher({
     };
   }, [variant, open]);
 
-  // Leaving a call, a Live or a recording asks first (as the page's own links do).
+  // Leaving a call or a Live asks first: those screens set the busy mark that this reads (a
+  // recording would too, once there is one). The form guard of the pages does not cover this.
   const leave = (event: MouseEvent<HTMLAnchorElement>) => {
     if (realtimeBusy() && !window.confirm(t('leaveBusy'))) event.preventDefault();
   };
@@ -131,9 +138,19 @@ export function AppSwitcher({
       </span>
     );
     if (app === current) {
+      // The count is said in words (the visible number is hidden from screen readers).
       return (
         <span className={styles.item} aria-current="true">
-          {head}
+          {badge ? (
+            <>
+              <span aria-hidden="true">{head}</span>
+              <span className="visually-hidden">
+                {unread > 99 ? t('unreadMany', { name }) : t('unread', { name, count: unread })}
+              </span>
+            </>
+          ) : (
+            head
+          )}
           {body}
         </span>
       );

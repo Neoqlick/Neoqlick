@@ -1,6 +1,9 @@
 import { BELL_POLL_MS } from '@/lib/notifications';
 import { realtimeBusy } from './busy';
 
+/** A request gets this long to answer. */
+const ASK_TIMEOUT_MS = 15_000;
+
 type Listener = (body: unknown) => void;
 
 type Feed = { listeners: Set<Listener>; timer: ReturnType<typeof setInterval>; asking: boolean };
@@ -14,7 +17,8 @@ export function refreshCounts(endpoint: string): void {
   if (!feed || feed.asking) return;
   if (document.visibilityState !== 'visible' || realtimeBusy()) return;
   feed.asking = true;
-  void fetch(endpoint, { cache: 'no-store' })
+  // A request that never answers must not stop the refreshes after it.
+  void fetch(endpoint, { cache: 'no-store', signal: AbortSignal.timeout(ASK_TIMEOUT_MS) })
     .then(async (response) => {
       if (!response.ok) return;
       const body: unknown = await response.json();

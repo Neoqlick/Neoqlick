@@ -134,7 +134,7 @@
     "explore": "Scopri",
     "unread": "{name}, {count, plural, one {# non letta} other {# non lette}}",
     "unreadMany": "{name}, più di 99 non lette",
-    "leaveBusy": "Sei in una chiamata o in una diretta. Uscire da questa pagina la termina. Uscire comunque?",
+    "leaveBusy": "Sei in una chiamata o in una Diretta. Uscire da questa pagina la termina. Uscire comunque?",
     "apps": {
       "videochat": {
         "name": "Videochat",

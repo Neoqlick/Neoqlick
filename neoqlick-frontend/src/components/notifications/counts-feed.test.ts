@@ -88,6 +88,31 @@ describe('the counts feed the bell and the switcher share', () => {
     stop();
   });
 
+  it('gives up on a request that never answers and asks again next time', async () => {
+    const hung = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(hung.signal);
+    fetchMock.mockImplementationOnce(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) =>
+          init.signal!.addEventListener('abort', () => reject(new Error('timeout'))),
+        ),
+    );
+    const listener = vi.fn();
+    const stop = subscribeCounts('/en/api/notifications', listener);
+    refreshCounts('/en/api/notifications');
+    refreshCounts('/en/api/notifications');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(timeout).toHaveBeenCalledWith(15_000);
+    hung.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    refreshCounts('/en/api/notifications');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
   it('asks for nothing nobody listens to', async () => {
     refreshCounts('/en/api/notifications');
     await vi.advanceTimersByTimeAsync(BELL_POLL_MS);

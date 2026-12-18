@@ -115,6 +115,9 @@ describe('the switcher for someone who has entered all three apps', () => {
     expect(current.tagName).toBe('SPAN');
     expect(current.textContent).toContain('Cruising');
     expect(current.closest('a')).toBeNull();
+    // Its count is said in words, not only shown.
+    expect(current.querySelector('.visually-hidden')!.textContent).toBe('Cruising, 1 unread');
+    expect(current.querySelector('[aria-hidden="true"]')).not.toBeNull();
     expect(names()).toEqual(['Swipe, 3 unread', 'Videochat', 'See all apps']);
     expect(links().map((a) => a.getAttribute('href'))).toEqual([
       HREFS.swipe,
@@ -304,9 +307,16 @@ describe('the counts', () => {
     expect(container.textContent).not.toMatch(/error|failed|unavailable/i);
   });
 
-  it('keep the list and drop the numbers when an answer has no counts in it', async () => {
+  it('keep what is shown when an answer has no counts in it', async () => {
     render();
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ app: 3 }) });
+    await minute();
+    expect(names()).toContain('Swipe, 3 unread');
+  });
+
+  it('appear on a later poll when the first read failed', async () => {
+    render({ counts: null });
+    expect(names()).toEqual(['Swipe', 'Videochat', 'See all apps']);
     await minute();
     expect(names()).toContain('Swipe, 3 unread');
   });
@@ -431,6 +441,15 @@ describe('the panel', () => {
     expect(button().getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(outside);
     outside.remove();
+  });
+
+  it('keeps the focus where it is when it re-renders while open', () => {
+    render();
+    act(() => button().click());
+    const second = links()[1]!;
+    act(() => second.focus());
+    render({ counts: { cruising: 2, swipe: 3, videochat: 0 } });
+    expect(document.activeElement).toBe(second);
   });
 
   it('stays open for a click inside it and closes on the button again', () => {

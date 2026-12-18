@@ -1428,7 +1428,7 @@
     "explore": "Explorar",
     "unread": "{name}, {count, plural, one {# sin leer} other {# sin leer}}",
     "unreadMany": "{name}, más de 99 sin leer",
-    "leaveBusy": "Estás en una llamada o en un directo. Salir de esta página lo termina. ¿Salir de todos modos?",
+    "leaveBusy": "Estás en una llamada o en un Directo. Salir de esta página lo termina. ¿Salir de todos modos?",
     "apps": {
       "videochat": {
         "name": "Videochat",

@@ -134,16 +134,17 @@ test('a signed-in person sees the split and the counts, and lands signed in', as
     expect(
       (await request.put(`${API_URL}/cruising/winks/${ana.username}`, { headers: cleoAuth })).ok(),
     ).toBeTruthy();
+    const before = counts.length;
     await switcher(page).click();
     await expect(current).toContainText('2');
+    expect(counts.length).toBe(before + 1);
     await switcher(page).click();
     expect(toApi).toEqual([]);
     // (the first one is the Spanish home the sign-in lands on)
     expect(
       counts.every((url) => /^\/(en|es)\/api\/notifications$/.test(new URL(url).pathname)),
     ).toBe(true);
-    // The bell and the switcher share the page's one request: opening the panel asked once.
-    expect(counts.length).toBeGreaterThan(0);
+    // The bell and the switcher share one request: opening the panel asked once (checked above).
 
     // The account host: the entered apps are links, none is current.
     await page.goto(accountUrl('/en'));
@@ -223,6 +224,7 @@ test('under 64rem the drawer lists the same apps, with or without JavaScript', a
         ).toBeAttached();
       }
       await expect(drawer.locator(`a[href^="${neoqlickUrl('swipe')}"]`)).toHaveCount(0);
+      // Without JavaScript only the links in the HTML can be shown: the drawer cannot open.
       if (javaScriptEnabled) {
         await page.getByRole('button', { name: 'Menu' }).click();
         await expect(drawer.getByRole('link', { name: /^Cruising/ })).toBeVisible();
