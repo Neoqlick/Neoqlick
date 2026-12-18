@@ -41,7 +41,10 @@ const APPS = [
 type Handler = (event: unknown) => void;
 type FakeRequest = { method: string; mode: string; url: string };
 
-function load(app: (typeof APPS)[number], options: { existingCaches?: string[] } = {}) {
+function load(
+  app: (typeof APPS)[number],
+  options: { existingCaches?: string[]; putFails?: boolean } = {},
+) {
   const source = stampBuildId(readFileSync(join(process.cwd(), 'public', app.file), 'utf8'), 'b1');
   const handlers = new Map<string, Handler>();
   /** cache name -> url -> response */
@@ -57,8 +60,10 @@ function load(app: (typeof APPS)[number], options: { existingCaches?: string[] }
         for (const url of urls) entries.set(app.origin + url, new Response(`shell ${url}`));
       },
       match: async (request: FakeRequest) => entries.get(request.url)?.clone(),
-      put: async (request: FakeRequest, response: Response) =>
-        void entries.set(request.url, response),
+      put: async (request: FakeRequest, response: Response) => {
+        if (options.putFails) throw new DOMException('full', 'QuotaExceededError');
+        entries.set(request.url, response);
+      },
     };
   };
   const caches = {
@@ -99,6 +104,7 @@ function load(app: (typeof APPS)[number], options: { existingCaches?: string[] }
   ) => {
     let answer: Promise<Response> | undefined;
     handlers.get('fetch')!({
+      waitUntil: (promise: Promise<unknown>) => void kept.push(promise),
       request: {
         method: init.method ?? 'GET',
         mode: init.mode ?? 'no-cors',
@@ -108,11 +114,13 @@ function load(app: (typeof APPS)[number], options: { existingCaches?: string[] }
     });
     return answer;
   };
+  /** What the worker told the browser to wait for after answering (`event.waitUntil`). */
+  const kept: Promise<unknown>[] = [];
   const stored = () =>
     [...store.entries()].flatMap(([name, entries]) =>
       [...entries.keys()].map((url) => `${name} ${url}`),
     );
-  return { lifecycle, request, network, store, stored, handlers };
+  return { lifecycle, request, network, store, stored, handlers, kept };
 }
 
 describe.each(APPS)('the $name worker', (app) => {
@@ -216,6 +224,38 @@ describe.each(APPS)('the $name worker', (app) => {
       expect(worker.stored().some((entry) => entry.includes('/_next/'))).toBe(false);
     });
 
+    it('are not kept when they are the end of a redirect', async () => {
+      const worker = load(app);
+      await worker.lifecycle('install');
+      worker.network.next = () => {
+        const response = new Response('js');
+        Object.defineProperty(response, 'redirected', { value: true });
+        return response;
+      };
+      const response = await (await worker.request(FILE))!;
+      expect(await response.text()).toBe('js');
+      expect(worker.stored().some((entry) => entry.includes('/_next/'))).toBe(false);
+    });
+
+    it('are written inside the event, so the browser waits for the write', async () => {
+      const worker = load(app);
+      await worker.lifecycle('install');
+      await (await worker.request(FILE))!;
+      expect(worker.kept).toHaveLength(1);
+      await worker.kept[0];
+      expect(worker.stored()).toContain(`${CACHE} ${app.origin}${FILE}`);
+    });
+
+    it('are still answered when the write fails (a full storage), with nothing left unhandled', async () => {
+      const worker = load(app, { putFails: true });
+      await worker.lifecycle('install');
+      const response = await (await worker.request(FILE))!;
+      expect(await response.text()).toBe('network');
+      expect(worker.kept).toHaveLength(1);
+      await expect(worker.kept[0]).resolves.toBeUndefined();
+      expect(worker.stored().some((entry) => entry.includes('/_next/'))).toBe(false);
+    });
+
     it.each([
       ['a 404', 404],
       ['a 500', 500],
@@ -236,6 +276,7 @@ describe.each(APPS)('the $name worker', (app) => {
       ['a BFF route of Cruising', '/es/cruising/api/media'],
       ['a page fetched by the app (RSC)', '/en/me?_rsc=abc'],
       ['a photo', '/swipe/photos/p1/large'],
+      ['a photo through the image optimizer', '/_next/image?url=/swipe/photos/p1'],
       ['an avatar', '/avatar/u1'],
       ['a Flash file', '/swipe/flash-files/f1/video.mp4'],
       ['a video file', '/media/videos/v1.mp4'],
