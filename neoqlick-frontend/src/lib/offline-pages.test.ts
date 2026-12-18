@@ -29,6 +29,16 @@ describe.each([
     expect(new Set(sentences).size).toBe(6);
   });
 
+  it('speaks French with “tu” and European Portuguese with “tu”, like the app’s own texts', () => {
+    const text = (lang: string) => sections.find((match) => match[1] === lang)![2]!;
+    expect(text('fr')).toContain('Tu es hors ligne');
+    expect(text('fr')).toContain('Vérifie ta connexion et réessaie.');
+    expect(text('fr')).not.toMatch(/\b[Vv](ous|otre|érifiez)\b/);
+    expect(text('pt')).toContain('Estás offline');
+    expect(text('pt')).toContain('Verifica a tua ligação e tenta novamente.');
+    expect(text('pt')).not.toMatch(/Você|você|conexão|sua\b/);
+  });
+
   it('has one h1 and runs no script', () => {
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
     expect(html).not.toMatch(/<script/i);
@@ -38,5 +48,14 @@ describe.each([
 
   it('does not name the old product', () => {
     expect(html.toLowerCase()).not.toContain('codeqlick');
+  });
+});
+
+describe('the Videochat offline page', () => {
+  const html = readFileSync(join(process.cwd(), 'public', 'videochat-offline.html'), 'utf8');
+
+  it('says people are connected, not calls, in French and Portuguese', () => {
+    expect(html).toContain('pour mettre les personnes en relation');
+    expect(html).toContain('para emparelhar chamadas');
   });
 });
