@@ -129,13 +129,19 @@ test('a signed-in person sees the split and the counts, and lands signed in', as
     await page.mouse.click(5, 400);
     await expect(switcher(page)).toHaveAttribute('aria-expanded', 'false');
 
-    // The count follows the centre: a new message and the panel opening asks again.
-    await write('Otra vez');
+    // The count follows the centre: a new entry (a message in the same conversation folds into
+    // the first, so Cleo winks) and the panel opening asks again.
+    expect(
+      (await request.put(`${API_URL}/cruising/winks/${ana.username}`, { headers: cleoAuth })).ok(),
+    ).toBeTruthy();
     await switcher(page).click();
     await expect(current).toContainText('2');
     await switcher(page).click();
     expect(toApi).toEqual([]);
-    expect(counts.every((url) => new URL(url).pathname === '/en/api/notifications')).toBe(true);
+    // (the first one is the Spanish home the sign-in lands on)
+    expect(
+      counts.every((url) => /^\/(en|es)\/api\/notifications$/.test(new URL(url).pathname)),
+    ).toBe(true);
     // The bell and the switcher share the page's one request: opening the panel asked once.
     expect(counts.length).toBeGreaterThan(0);
 
@@ -177,8 +183,12 @@ test('anonymous people get the plain list on every host, with no counts and no s
       await expect(nav.getByRole('heading', { name: 'Your apps' })).toHaveCount(0);
       await expect(nav.getByRole('heading', { name: 'Explore' })).toHaveCount(0);
       await expect(nav).not.toContainText(/unread|\d/);
-      // Nothing about a person is in the page's HTML.
-      expect(await page.content()).not.toMatch(/Your apps/);
+      // Nothing about a person is in the page's HTML: no rendered count (the messages' templates
+      // are the same for everyone) and no split (its headings are rendered only for a session).
+      const html = await (await page.request.get(page.url())).text();
+      expect(html).not.toMatch(/, \d+ unread/);
+      expect(html).not.toMatch(/<h[1-6][^>]*>\s*Your apps/);
+      expect(html).toContain('Neoqlick apps');
     }
     // The route handler needs a session: an anonymous request is refused, never cached.
     const answer = await page.request.get(`${neoqlickUrl('cruising')}/en/api/notifications`);
@@ -204,7 +214,7 @@ test('under 64rem the drawer lists the same apps, with or without JavaScript', a
       await expect(switcher(page)).toBeHidden();
       const drawer = page.locator('dialog');
       // Swipe is the current app: marked, and not a link to itself.
-      await expect(drawer.locator('[aria-current="true"]')).toContainText('Swipe');
+      await expect(drawer.locator('span[aria-current="true"]')).toContainText('Swipe');
       for (const host of ['cruising', 'videochat', '']) {
         const origin = neoqlickUrl(host);
         await expect(
