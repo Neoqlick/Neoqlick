@@ -11,8 +11,8 @@ import { describe, expect, it } from 'vitest';
 const PUBLIC = fileURLToPath(new URL('../../public', import.meta.url));
 const WORKERS = [
   ['Cruising', 'cruising-sw-source.js'],
-  ['Swipe', 'swipe-sw.js'],
-  ['Videochat', 'videochat-sw.js'],
+  ['Swipe', 'swipe-sw-source.js'],
+  ['Videochat', 'videochat-sw-source.js'],
 ] as const;
 
 type Shown = { title: string; options: Record<string, unknown> };

@@ -1,17 +1,25 @@
 /*
- * Service worker of swipe.neoqlick.com:
+ * Service worker of videochat.neoqlick.com. This is the SOURCE: `/videochat-sw.js` is served by
+ * `src/app/videochat-sw.js/route.ts`, which puts the build's id where `__BUILD_ID__` is, so every
+ * build is a new worker with its own cache and the old ones are deleted when it takes over. The
+ * three apps' workers have one shape (they differ only in the names and the shell's list below).
  * - Shows a push's title and body and nothing else (the text never names the app, a person or the
- *   content) and opens the page its url names on this origin, or Swipe's home.
- * - Caches only the static offline fallback page and app icons; pages, API responses, private photos and
- *   Flash files are NEVER cached and always go straight to the network.
+ *   content) and opens the page its url names on this origin, or the app's home.
+ * - Keeps the offline page, the icons and the build's static files (`/_next/static/`, named by
+ *   their content) and nothing else: a response is stored only if it is a same-origin `GET`
+ *   answered 200 and not marked `no-store` or `private`. Pages, the API, the BFF routes, photos,
+ *   Flash and video files, tiles, tokens, notifications and every non-GET are never cached nor
+ *   answered from the cache: the worker does not even look at them. A page is network-first and
+ *   shows the offline page only when the network fails.
  */
-const CACHE = 'neoqlick-swipe-offline-v1';
-const OFFLINE_URL = '/swipe-offline.html';
+const CACHE = 'neoqlick-videochat-shell-__BUILD_ID__';
+const OLD_CACHE_PREFIXES = ['neoqlick-videochat-'];
+const OFFLINE_URL = '/videochat-offline.html';
 const SHELL = [
   OFFLINE_URL,
   '/neoqlick/png/favicon-192.png',
   '/neoqlick/png/favicon-512.png',
-  '/neoqlick/svg/favicon.svg',
+  '/neoqlick/png/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -30,7 +38,9 @@ self.addEventListener('activate', (event) => {
       .then((names) =>
         Promise.all(
           names
-            .filter((name) => name.startsWith('neoqlick-swipe-') && name !== CACHE)
+            .filter(
+              (name) => name !== CACHE && OLD_CACHE_PREFIXES.some((prefix) => name.startsWith(prefix)),
+            )
             .map((name) => caches.delete(name)),
         ),
       )
@@ -38,13 +48,29 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/**
+ * The only requests the cache ever answers: the shell's own files and the build's static files,
+ * without a query (or with only the deployment's `dpl`, which carries nothing personal).
+ */
+function isShellAsset(url) {
+  const plainQuery = [...url.searchParams.keys()].every((key) => key === 'dpl');
+  return plainQuery && (url.pathname.startsWith('/_next/static/') || SHELL.includes(url.pathname));
+}
+
+/** Whether a response may be kept: a complete 200 that does not say `no-store` or `private`. */
+function isStorable(response) {
+  if (response.status !== 200 || response.type === 'opaque') return false;
+  const control = (response.headers.get('Cache-Control') || '').toLowerCase();
+  return !/(^|[\s,])(no-store|private)(?=[\s,=]|$)/.test(control);
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigation requests always go to the network; on failure, serve the static offline page.
+  // A page: always from the network; without one, the offline page.
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(() =>
@@ -54,10 +80,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Only the static offline icons are served from cache; never intercept photos, Flashes or API routes.
-  if (SHELL.includes(url.pathname)) {
+  // The app shell: from the cache, fetched (and kept if it may be) the first time. Everything
+  // else is not handled here: it goes to the network as if there were no worker.
+  if (isShellAsset(url)) {
     event.respondWith(
-      caches.match(request).then((hit) => hit ?? fetch(request)),
+      caches.open(CACHE).then((cache) =>
+        cache.match(request).then(
+          (hit) =>
+            hit ??
+            fetch(request).then((response) => {
+              if (isStorable(response)) cache.put(request, response.clone());
+              return response;
+            }),
+        ),
+      ),
     );
   }
 });
