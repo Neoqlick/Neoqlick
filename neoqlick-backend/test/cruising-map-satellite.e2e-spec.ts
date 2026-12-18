@@ -1,7 +1,9 @@
 import 'reflect-metadata';
+import fs from 'node:fs';
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { PinoLogger } from 'nestjs-pino';
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
@@ -260,6 +262,47 @@ describe('Satellite tiles (e2e)', () => {
       for (const bbox of ['1,2,3', 'a,b,c,d', '5,5,1,1', '-200,0,0,1']) {
         expect((await token('203.0.113.70', bbox)).status).toBe(400);
       }
+    });
+
+    it('keeps the map token out of the request line and the 5xx line, with the path in both', async () => {
+      await boot({});
+      const t = await issue('203.0.113.5');
+      // The logger is one for the process, built silent for the tests: loud for this test only.
+      const root = PinoLogger.root!;
+      const quiet = root.level;
+      root.level = 'debug';
+      const written: string[] = [];
+      const writeSync = fs.writeSync;
+      const write = fs.write;
+      vi.spyOn(fs, 'writeSync').mockImplementation(((
+        fd: number,
+        chunk: unknown,
+        ...rest: never[]
+      ) => {
+        written.push(String(chunk));
+        return (writeSync as (...args: unknown[]) => number)(fd, chunk, ...rest);
+      }) as typeof fs.writeSync);
+      vi.spyOn(fs, 'write').mockImplementation(((fd: number, chunk: unknown, ...rest: never[]) => {
+        written.push(String(chunk));
+        return (write as (...args: unknown[]) => void)(fd, chunk, ...rest);
+      }) as typeof fs.write);
+      try {
+        expect((await tile('6/3/3', t, '203.0.113.5')).status).toBe(200);
+        upstream = () => Promise.reject(new TypeError('fetch failed'));
+        expect((await tile('6/4/4', t, '203.0.113.5')).status).toBe(502);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      } finally {
+        root.level = quiet;
+      }
+      const requestLines = written.join('');
+      // The positive controls: the capture has the request lines and the 5xx line.
+      expect(requestLines).toContain('/v1/cruising/map/satellite/6/3/3');
+      expect(requestLines).toContain('/v1/cruising/map/satellite/6/4/4');
+      expect(logged.join('\n')).toContain(
+        'Unhandled error on GET /v1/cruising/map/satellite/6/4/4',
+      );
+      expect(requestLines).not.toContain(t);
+      expect(logged.join('\n')).not.toContain(t);
     });
 
     it('says 502 when Esri fails and keeps the key out of the answer and the logs', async () => {

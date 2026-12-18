@@ -56,6 +56,34 @@ describe('redactUrlTokens', () => {
   });
 });
 
+describe('the map token (t)', () => {
+  it('is hidden after ? and after &, in any case of letters', () => {
+    expect(redactUrlTokens('/v1/cruising/map/satellite/5/7/9?t=abc')).toBe(
+      '/v1/cruising/map/satellite/5/7/9?t=[redacted]',
+    );
+    expect(redactUrlTokens('/v1/x?a=1&t=abc.def&b=2')).toBe('/v1/x?a=1&t=[redacted]&b=2');
+    expect(redactUrlTokens('/v1/x?T=abc#top')).toBe('/v1/x?T=[redacted]#top');
+  });
+
+  it('leaves a parameter that only ends in t alone, and token= still works', () => {
+    expect(redactUrlTokens('/v1/x?limit=5&at=1&sort=x')).toBe('/v1/x?limit=5&at=1&sort=x');
+    expect(redactUrlTokens('/v1/x?a=1&limit=5')).toBe('/v1/x?a=1&limit=5');
+    expect(redactUrlTokens('/v1/x?t=abc&token=def&at=1')).toBe(
+      '/v1/x?t=[redacted]&token=[redacted]&at=1',
+    );
+  });
+
+  it('is hidden in the url and in the parsed query of the request line', () => {
+    const logged = serializeRequest({
+      ...request('/v1/cruising/map/satellite/5/7/9?t=secret.value&limit=5'),
+      query: { t: 'secret.value', limit: '5' },
+    });
+    expect(logged.url).toBe('/v1/cruising/map/satellite/5/7/9?t=[redacted]&limit=5');
+    expect(logged.query).toEqual({ t: '[redacted]', limit: '5' });
+    expect(JSON.stringify(logged)).not.toContain('secret.value');
+  });
+});
+
 describe('log redaction', () => {
   it('never writes the authorization header, cookies or passwords', () => {
     const config = { logLevel: 'info', isDevelopment: false } as AppConfigService;

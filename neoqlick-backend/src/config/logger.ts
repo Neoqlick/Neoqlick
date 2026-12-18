@@ -32,14 +32,25 @@ interface LoggedRequest {
   raw?: LoggedRequest;
 }
 
-const TOKEN_PARAM = /([?&]token=)[^&#]*/gi;
+const TOKEN_PARAM = /([?&](?:token|t)=)[^&#]*/gi;
 
 /**
- * A URL with the value of every `token` query parameter replaced: link tokens never reach the
- * logs.
+ * A URL with the value of every `token` and `t` query parameter replaced: link tokens and the
+ * map token (bound to the visitor's network) never reach the logs.
  */
 export function redactUrlTokens(url: string): string {
   return url.replace(TOKEN_PARAM, '$1[redacted]');
+}
+
+/** The parsed query with the value of `token` and `t` hidden, in any case of letters. */
+function redactQuery(query: unknown): unknown {
+  if (typeof query !== 'object' || query === null || Array.isArray(query)) return query;
+  return Object.fromEntries(
+    Object.entries(query).map(([key, value]) => [
+      key,
+      /^(?:token|t)$/i.test(key) ? '[redacted]' : value,
+    ]),
+  );
 }
 
 const PEOPLE_NAME = /(\/swipe\/people\/)(?!block(?:[/?#]|$))[^/?#]*/gi;
@@ -63,7 +74,7 @@ export function serializeRequest(request: LoggedRequest) {
     id: request.id ?? raw.id,
     method: raw.method,
     url: flash ? reduceFlashUrl(url) : redactPeopleName(redactUrlTokens(url)),
-    query: flash ? {} : raw.query,
+    query: flash ? {} : redactQuery(raw.query),
     params: flash ? {} : params,
     headers: raw.headers,
     remoteAddress: raw.socket?.remoteAddress,
