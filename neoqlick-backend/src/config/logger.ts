@@ -61,6 +61,14 @@ export function redactPeopleName(url: string): string {
 }
 
 /**
+ * A URL as any log line shows it: the value of `token` and `t` and the name of a person page are
+ * hidden. The request line and the 5xx line both use it, so they cannot drift apart.
+ */
+export function redactLoggedUrl(url: string): string {
+  return redactPeopleName(redactUrlTokens(url));
+}
+
+/**
  * The request as the log shows it, in pino's standard shape, but the value of every `token` query
  * parameter is hidden.
  */
@@ -73,7 +81,7 @@ export function serializeRequest(request: LoggedRequest) {
   return {
     id: request.id ?? raw.id,
     method: raw.method,
-    url: flash ? reduceFlashUrl(url) : redactPeopleName(redactUrlTokens(url)),
+    url: flash ? reduceFlashUrl(url) : redactLoggedUrl(url),
     query: flash ? {} : redactQuery(raw.query),
     params: flash ? {} : params,
     headers: raw.headers,

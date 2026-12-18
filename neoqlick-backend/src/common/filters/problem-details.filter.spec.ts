@@ -196,4 +196,20 @@ describe('ProblemDetailsFilter and the map token', () => {
       spy.mockRestore();
     }
   });
+
+  it('writes the 5xx line of a person page without the name', () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(Logger.prototype, 'error').mockImplementation((...args: unknown[]) => {
+      lines.push(args.map(String).join(' '));
+    });
+    try {
+      const filter = new ProblemDetailsFilter();
+      const { host } = flashHost('/v1/swipe/people/ana_88?x=1');
+      filter.catch(new Error('boom'), host);
+      expect(lines.join('\n')).toContain('GET /v1/swipe/people/[redacted]?x=1');
+      expect(lines.join('\n')).not.toContain('ana_88');
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
