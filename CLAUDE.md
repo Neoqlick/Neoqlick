@@ -70,7 +70,18 @@ Open `http://neoqlick.localhost:3000/en` (browsers resolve `*.localhost`: `cruis
 
 The containers have fixed names (`Neoqlick-Backend`, `Neoqlick-Frontend`, `Neoqlick-Postgres`, `Neoqlick-Mailpit`), so only one local stack runs at a time. If `web` fails with `EACCES` on `/app/.next` (a cache volume created before the image made that folder node's), run `docker compose rm -sf web && docker volume rm neoqlick_web-next` and `docker compose up --build -d`. On a Linux host whose user id is not 1000, the bind-mounted folders must be writable by uid 1000 (`node`), as for the API's `dist/`.
 
-Run checks with `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` in each app; `npm run test:e2e` in `neoqlick-backend` (needs the database) and in `neoqlick-frontend` (Playwright, against the running stack with `E2E_BASE_URL`). Run `next build` on the host, not inside a dev container that sets `NODE_ENV=development`.
+E2E tests wipe what they create, so they never get a default database: `npm run test:e2e` in `neoqlick-backend` refuses to start unless `DATABASE_URL` is set, uses the `postgres:` or `postgresql:` protocol, and the database name contains `test` as a whole word (`neoqlick_test`, not `contest`). Run them against a throwaway database of your own, not the development one and not whatever listens on `localhost:5432` (on the owner's machine that can be another project's). Port `55433` is the e2e one (the dev stack can use `55432`):
+
+```bash
+docker run -d --name neoqlick-test-e2e-db --label com.docker.compose.project=neoqlick --label com.docker.compose.service=e2e-db -e POSTGRES_USER=neoqlick -e POSTGRES_PASSWORD=neoqlick -e POSTGRES_DB=neoqlick_test -p 127.0.0.1:55433:5432 postgres:18.7-alpine
+export DATABASE_URL=postgresql://neoqlick:neoqlick@127.0.0.1:55433/neoqlick_test
+(cd neoqlick-backend && npx prisma migrate deploy && npm run test:e2e)
+docker rm -f neoqlick-test-e2e-db
+```
+
+Mail in the e2e suite goes to a closed port unless `SMTP_HOST` and `SMTP_PORT` are set.
+
+Run checks with `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` in each app; `npm run test:e2e` in `neoqlick-backend` (needs a test database, see above) and in `neoqlick-frontend` (Playwright, against the running stack with `E2E_BASE_URL`). Run `next build` on the host, not inside a dev container that sets `NODE_ENV=development`.
 
 ## Next steps (in order)
 
