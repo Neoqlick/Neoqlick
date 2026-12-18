@@ -23,6 +23,7 @@ import {
   splitCsv,
   spotTypeFromLabel,
 } from './cruising.rules.js';
+import type { NotificationPreferencesRepository } from '../notifications/notification-preferences.repository.js';
 
 describe('spotTypeFromLabel', () => {
   it('takes the enum or its English or Spanish label, any case and accents', () => {
@@ -280,6 +281,7 @@ function build() {
     {} as unknown as AdultVerificationService,
     {} as unknown as AdultAdminService,
     {} as unknown as AccountProfileService,
+    {} as unknown as NotificationPreferencesRepository,
   );
   return { service, repo, activity };
 }

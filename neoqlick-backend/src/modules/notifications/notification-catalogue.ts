@@ -10,6 +10,8 @@ export interface KindSpec {
   kind: string;
   /** Whether its push is on until the person changes it. */
   pushDefault: boolean;
+  /** False: the kind never pushes, whatever a row says (the day's visits). */
+  pushable: boolean;
   /** Counts toward and is held by the person's daily limit (automated rules, events in bursts). */
   limited: boolean;
   /** Someone waits for an answer now, or it is about safety: ignores quiet hours and the limit. */
@@ -41,6 +43,7 @@ function spec(app: AdultApp, kind: string, overrides: Overrides = {}): KindSpec 
     app,
     kind,
     pushDefault: true,
+    pushable: true,
     limited: false,
     urgent: false,
     mandatory: false,
@@ -90,6 +93,7 @@ export const CATALOGUE: readonly KindSpec[] = [
   spec('CRUISING', 'SAFETY_ALERT', { urgent: true, data: z.strictObject({ spotId: id }) }),
   spec('CRUISING', 'VISITS', {
     pushDefault: false,
+    pushable: false,
     counted: true,
     data: z.strictObject({ count }),
     group: (_data, day) => `visits:${day}`,
@@ -150,4 +154,15 @@ export function kindSpec(app: AdultApp, kind: string): KindSpec | undefined {
 /** The kinds of one app, in the catalogue's order. */
 export function kindsOf(app: AdultApp): KindSpec[] {
   return CATALOGUE.filter((entry) => entry.app === app);
+}
+
+/** What a person's stored row (if any) makes of a kind's two switches: the rest is the default. */
+export function effectiveChoice(
+  entry: KindSpec,
+  row?: { centre: boolean; push: boolean } | null,
+): { centre: boolean; push: boolean } {
+  return {
+    centre: entry.mandatory ? true : (row?.centre ?? true),
+    push: entry.pushable && (row?.push ?? entry.pushDefault),
+  };
 }

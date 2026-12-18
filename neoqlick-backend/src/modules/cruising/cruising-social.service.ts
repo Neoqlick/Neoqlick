@@ -20,8 +20,10 @@ import { AdultSafetyService } from '../adult/adult-safety.service.js';
 import { sharesContact } from '../swipe/swipe-chat-guard.js';
 import { cruisingNoticeEmail } from './cruising-emails.js';
 import type { NotificationKind } from './cruising-notifications.rules.js';
+import { NotificationCentreService } from '../notifications/notification-centre.service.js';
 import { CruisingNotificationsService } from './cruising-notifications.service.js';
 import { CruisingPushService } from './cruising-push.service.js';
+import { cruisingKindPush, hasCruisingPush } from './cruising-push-state.js';
 import { CruisingWinksService } from './cruising-winks.service.js';
 import { visibleHealth } from './cruising-safety.rules.js';
 import {
@@ -36,7 +38,6 @@ import {
   isUniqueViolation,
   memberPageOpen,
   MAX_FAVORITES,
-  MAX_PUSH_SUBSCRIPTIONS,
   type AlertChannel,
   type Bbox,
   type FavoriteAlertKind,
@@ -177,6 +178,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     private readonly config: AppConfigService,
     private readonly push: CruisingPushService,
     private readonly notifications: CruisingNotificationsService,
+    private readonly centre: NotificationCentreService,
     private readonly winks: CruisingWinksService,
     private readonly safety: AdultSafetyService,
     private readonly links: AdultLinkService,
@@ -487,7 +489,7 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     const alerts: { userId: string; spotId: string; channel: AlertChannel; createdAt: Date }[] = [];
     // The notification centre hears of it within the same caps, whatever the channel.
     const centre: string[] = [];
-    const pushTo: { userId: string; locale: AccountLocale }[] = [];
+    const pushTo = new Set<string>();
     const emailTo: { email: string; locale: AccountLocale }[] = [];
     for (const row of candidates) {
       const profile = row.user.cruisingProfile;
@@ -495,10 +497,10 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
       if (alertAllowed(spotId, recent.get(row.userId) ?? [], now)) centre.push(row.userId);
       const channel = alertChannel(
         {
-          favoriteAlerts: profile.favoriteAlerts,
+          favoriteAlerts: cruisingKindPush(row.user, CENTRE_KIND[kind]),
           favoriteEmails: profile.favoriteEmails,
           emailAlerts: profile.emailAlerts,
-          hasPush: pushEnabled && row.user._count.cruisingPushSubscriptions > 0,
+          hasPush: pushEnabled && hasCruisingPush(row.user),
         },
         spotId,
         recent.get(row.userId) ?? [],
@@ -507,11 +509,11 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
       if (!channel) continue;
       const locale = toAccountLocale(row.user.locale);
       alerts.push({ userId: row.userId, spotId, channel, createdAt: now });
-      if (channel === 'PUSH') pushTo.push({ userId: row.userId, locale });
+      if (channel === 'PUSH') pushTo.add(row.userId);
       else emailTo.push({ email: row.user.email, locale });
     }
     await this.repository.createAlerts(alerts);
-    await this.notifications.notifyMany(centre, CENTRE_KIND[kind], { spotId }, now);
+    await this.notifications.notifyMany(centre, CENTRE_KIND[kind], { spotId }, now, { pushTo });
     for (const to of emailTo) {
       this.mail
         .send(
@@ -528,7 +530,6 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
           this.logger.error(`Cruising email not sent: ${String(error)}`);
         });
     }
-    await this.push.notify(kind, pushTo);
     return alerts.length;
   }
 
@@ -732,14 +733,13 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
     conversationId: string,
     now: Date,
   ): Promise<void> {
+    // The entry is written whatever the recipient's standing (only the push is gated by it).
     const user = await this.repository.recipient(recipientId);
-    if (!user || isSuspended(user.cruisingProfile, now)) return;
+    if (!user) return;
     if ((await this.repository.hiddenIds(senderId)).includes(recipientId)) return;
-    await this.notifications.notify(recipientId, 'MESSAGE', { conversationId }, now);
-    if (!this.push.enabled) return;
-    await this.push.notify('message', [
-      { userId: recipientId, locale: toAccountLocale(user.locale) },
-    ]);
+    await this.notifications.notify(recipientId, 'MESSAGE', { conversationId }, now, {
+      actorId: senderId,
+    });
   }
 
   /** Leaving a conversation deletes it for both. */
@@ -852,16 +852,21 @@ export class CruisingSocialService implements OnApplicationBootstrap, OnApplicat
   ): Promise<void> {
     if (!this.push.enabled) throw new ConflictException('Notifications are not available');
     await this.entered(userId);
-    await this.repository.savePushSubscription(
+    const user = await this.repository.recipient(userId);
+    await this.centre.subscribe(
       userId,
-      { endpoint: input.endpoint, p256dh: input.keys.p256dh, auth: input.keys.auth },
-      MAX_PUSH_SUBSCRIPTIONS,
+      'CRUISING',
+      {
+        endpoint: input.endpoint,
+        keys: input.keys,
+        locale: toAccountLocale(user?.locale ?? 'EN'),
+      },
       now,
     );
   }
 
   /** Forgets this device's subscription (an unknown one is fine). */
   async unsubscribePush(userId: string, endpoint: string): Promise<void> {
-    await this.repository.deletePushSubscription(endpoint, userId);
+    await this.centre.unsubscribe(userId, endpoint);
   }
 }

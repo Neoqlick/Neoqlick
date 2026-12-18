@@ -68,6 +68,7 @@ import { CruisingMediaRepository, type MemberBadge } from './cruising-media.repo
 import { mediaHidesAtOnce, normalizeMediaRef, reasonAllowedOn } from './cruising-media.rules.js';
 import { CruisingRoomsRepository } from './cruising-rooms.repository.js';
 import { roomHidesAtOnce } from './cruising-rooms.rules.js';
+import { NotificationPreferencesRepository } from '../notifications/notification-preferences.repository.js';
 import { CruisingNotificationsService } from './cruising-notifications.service.js';
 import {
   CruisingMediaService,
@@ -363,6 +364,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     private readonly verification: AdultVerificationService,
     private readonly adultAdmin: AdultAdminService,
     private readonly accounts: AccountProfileService,
+    private readonly preferences: NotificationPreferencesRepository,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -594,6 +596,11 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     // The country belongs to the account: it goes to it and to every app profile.
     await this.accounts.saveShared(userId, { country: input.country }, now);
     const saved = await this.repository.updateProfile(userId, data);
+    // The one old switch is the push choice of three kinds of the shared centre (the column above
+    // is written back for a revert).
+    if (input.favoriteAlerts !== undefined) {
+      await this.preferences.setFavoriteAlerts(userId, input.favoriteAlerts);
+    }
     return this.statusOf(userId, saved, now);
   }
 

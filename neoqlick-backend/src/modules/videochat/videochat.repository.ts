@@ -506,39 +506,10 @@ export class VideochatRepository implements AdultAppStore {
 
   // --- Web Push ("someone is waiting" notifications) ---
 
-  /** Stores a browser's subscription (moving it to this account if another had it); keeps the
-   * account's 10 newest. */
-  async savePushSubscription(
-    userId: string,
-    data: { endpoint: string; p256dh: string; auth: string; locale: string },
-  ): Promise<void> {
-    await this.prisma.videochatPushSubscription.upsert({
-      where: { endpoint: data.endpoint },
-      create: { userId, ...data },
-      update: { userId, p256dh: data.p256dh, auth: data.auth, locale: data.locale },
-    });
-    const extra = await this.prisma.videochatPushSubscription.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-      skip: 10,
-      select: { id: true },
-    });
-    if (extra.length > 0) {
-      await this.prisma.videochatPushSubscription.deleteMany({
-        where: { id: { in: extra.map((row) => row.id) } },
-      });
-    }
-  }
-
-  async deletePushSubscription(endpoint: string, userId?: string): Promise<void> {
-    await this.prisma.videochatPushSubscription.deleteMany({
-      where: userId ? { endpoint, userId } : { endpoint },
-    });
-  }
-
   /**
-   * Subscriptions of accounts that may be told someone is waiting: onboarded with the current
-   * rules, not suspended, not notified since `notifiedBefore`, and not in `excludeUserIds`.
+   * Devices of Videochat's host of accounts that may be told someone is waiting: onboarded with the
+   * current rules, not suspended, not notified since `notifiedBefore`, not in `excludeUserIds`, with
+   * Videochat's push on and `WAITING` turned on (it is off by default). Newest devices first.
    */
   pushCandidates(input: {
     termsVersion: string;
@@ -547,10 +518,15 @@ export class VideochatRepository implements AdultAppStore {
     excludeUserIds: string[];
     take: number;
   }) {
-    return this.prisma.videochatPushSubscription.findMany({
+    return this.prisma.pushSubscription.findMany({
       where: {
+        originApp: 'VIDEOCHAT',
         userId: { notIn: input.excludeUserIds },
         user: {
+          notificationAppSettings: { some: { app: 'VIDEOCHAT', pushOn: true } },
+          notificationPreferences: {
+            some: { app: 'VIDEOCHAT', kind: 'WAITING', push: true },
+          },
           videochatProfile: {
             termsVersion: input.termsVersion,
             OR: [{ suspendedAt: null }, { suspendedUntil: { lte: input.now } }],
@@ -564,7 +540,8 @@ export class VideochatRepository implements AdultAppStore {
       },
       orderBy: { createdAt: 'desc' },
       take: input.take,
-      include: {
+      select: {
+        userId: true,
         user: {
           select: {
             videochatProfile: {
@@ -593,18 +570,10 @@ export class VideochatRepository implements AdultAppStore {
 
   // --- Peak time alerts ---
 
-  /** Turns the account's peak time alerts on or off; false when it has no profile yet. */
-  async setPeakAlerts(userId: string, on: boolean): Promise<boolean> {
-    const { count } = await this.prisma.videochatProfile.updateMany({
-      where: { userId },
-      data: { peakAlerts: on },
-    });
-    return count > 0;
-  }
-
   /**
-   * Subscriptions of accounts that asked for peak time alerts and may get one: onboarded with
-   * the current rules, not suspended, not alerted since `notifiedBefore`, not in `excludeUserIds`.
+   * Devices of accounts that turned peak time alerts on and may get one: onboarded with the current
+   * rules, not suspended, not alerted since `notifiedBefore`, not in `excludeUserIds`, with
+   * Videochat's push on.
    */
   peakCandidates(input: {
     termsVersion: string;
@@ -613,12 +582,16 @@ export class VideochatRepository implements AdultAppStore {
     excludeUserIds: string[];
     take: number;
   }) {
-    return this.prisma.videochatPushSubscription.findMany({
+    return this.prisma.pushSubscription.findMany({
       where: {
+        originApp: 'VIDEOCHAT',
         userId: { notIn: input.excludeUserIds },
         user: {
+          notificationAppSettings: { some: { app: 'VIDEOCHAT', pushOn: true } },
+          notificationPreferences: {
+            some: { app: 'VIDEOCHAT', kind: 'PEAK_TIME', push: true },
+          },
           videochatProfile: {
-            peakAlerts: true,
             termsVersion: input.termsVersion,
             OR: [{ suspendedAt: null }, { suspendedUntil: { lte: input.now } }],
             AND: [
@@ -631,7 +604,7 @@ export class VideochatRepository implements AdultAppStore {
       },
       orderBy: { createdAt: 'desc' },
       take: input.take,
-      select: { userId: true, endpoint: true, p256dh: true, auth: true, locale: true },
+      select: { userId: true },
     });
   }
 
@@ -640,23 +613,6 @@ export class VideochatRepository implements AdultAppStore {
     await this.prisma.videochatProfile.updateMany({
       where: { userId: { in: userIds } },
       data: { peakNotifiedAt: at },
-    });
-  }
-
-  /** Push subscriptions for one onboarded, non-suspended account (contact calls and group invites). */
-  pushSubscriptionsForUser(userId: string, termsVersion: string, now: Date) {
-    return this.prisma.videochatPushSubscription.findMany({
-      where: {
-        userId,
-        user: {
-          videochatProfile: {
-            termsVersion,
-            OR: [{ suspendedAt: null }, { suspendedUntil: { lte: now } }],
-          },
-        },
-      },
-      orderBy: { createdAt: 'desc' },
-      select: { endpoint: true, p256dh: true, auth: true, locale: true },
     });
   }
 

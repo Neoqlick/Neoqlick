@@ -1,7 +1,5 @@
 /** Pure rules of Cruising: slugs, coordinates, the map's box, ratings, statuses. */
-import type { AccountLocale } from '../../common/schemas/common.schemas.js';
 import { RESERVED_USERNAMES } from '../auth/auth.schemas.js';
-import { CRUISING_COPY } from './copy/index.js';
 import { importedTags } from './cruising-insights.rules.js';
 
 /** Lower-case ASCII words joined by hyphens: "Playa del Inglés" becomes "playa-del-ingles". */
@@ -325,41 +323,14 @@ export function alertChannel(
 }
 
 /**
- * What a notification is about: someone at a favourite spot, a new message, and a
- * meetup planned or a safety alert at a favourite spot, or a meetup the member joined cancelled;
- * a private album shared with the member.
+ * What a notification is about, as the old per-kind texts of `copy/` are keyed (no longer sent: every
+ * push says the same discreet sentence; the contract step removes these texts).
  */
 export type PushKind =
   'favorite' | 'message' | 'meetup' | 'safety' | 'meetup-cancelled' | 'album' | 'wink';
 
-/** The kinds that tell the members who saved a spot ('s channels and caps). */
+/** The kinds that tell the members who saved a spot (the channels and caps of the alerts). */
 export type FavoriteAlertKind = 'favorite' | 'meetup' | 'safety';
-
-const PUSH_PATH: Record<PushKind, string> = {
-  favorite: '/favorites',
-  message: '/messages',
-  meetup: '/meetups',
-  safety: '/favorites',
-  'meetup-cancelled': '/meetups',
-  album: '/messages',
-  wink: '/notifications?view=winks',
-};
-
-/**
- * A notification's payload: it names neither the spot nor a person, and opens the favourites, the
- * messages or the meetups in the account's language.
- */
-export function pushPayload(
-  kind: PushKind,
-  locale: AccountLocale,
-): { title: string; body: string; url: string; tag: string } {
-  return {
-    title: 'Cruising',
-    body: CRUISING_COPY[locale].push[kind],
-    url: `/${locale}${PUSH_PATH[kind]}`,
-    tag: `cruising-${kind}`,
-  };
-}
 
 // ---- Seeding the directory ---------------------------------------------------------
 

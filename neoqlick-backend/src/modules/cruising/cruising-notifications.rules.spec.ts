@@ -10,7 +10,7 @@ import {
   winkOutcome,
   WINKS_PER_DAY,
 } from './cruising-notifications.rules.js';
-import { alertAllowed, pushPayload } from './cruising.rules.js';
+import { alertAllowed } from './cruising.rules.js';
 
 const NOW = new Date('2026-11-16T23:30:00Z');
 const on = (userId: string) => ({ userId, showVisits: true });
@@ -31,16 +31,6 @@ describe('Cruising social & notification rules', () => {
       expect(winkOutcome(WINKS_PER_DAY, false)).toBe('limit');
       expect(winkOutcome(0, true)).toBe('already');
       expect(winkOutcome(WINKS_PER_DAY, true)).toBe('already');
-    });
-
-    it('pushes "Someone winked at you", nothing more', () => {
-      expect(pushPayload('wink', 'en')).toEqual({
-        title: 'Cruising',
-        body: 'Someone winked at you',
-        url: '/en/notifications?view=winks',
-        tag: 'cruising-wink',
-      });
-      expect(pushPayload('wink', 'es').body).toBe('Alguien te ha guiñado un ojo');
     });
   });
 

@@ -1,0 +1,145 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { Roles } from '../../common/decorators/roles.decorator.js';
+import type { AuthUser } from '../../common/types/auth-user.js';
+import {
+  NotificationCentreService,
+  type NotificationView,
+  type PreferencesView,
+} from './notification-centre.service.js';
+import {
+  appParamSchema,
+  deviceIdParamSchema,
+  listQuerySchema,
+  preferencesPatchSchema,
+  readAllSchema,
+  readSchema,
+  subscribeSchema,
+  unsubscribeSchema,
+  type AppParam,
+  type DeviceIdParam,
+  type ListQuery,
+  type PreferencesPatch,
+  type ReadAllInput,
+  type ReadInput,
+  type SubscribeInput,
+  type UnsubscribeInput,
+} from './notifications.schemas.js';
+
+/**
+ * The notification centre and push devices of the three apps. Any signed-in account, with no entry
+ * gate (like `/adult/blocks`): the list holds only what the apps wrote for the person.
+ */
+@ApiTags('notifications')
+@ApiBearerAuth()
+@Roles('CLIENT', 'ADMIN')
+@Controller('notifications')
+export class NotificationsController {
+  constructor(private readonly centre: NotificationCentreService) {}
+
+  @Get()
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  list(
+    @CurrentUser() user: AuthUser,
+    @Query({ schema: listQuerySchema }) query: ListQuery,
+  ): Promise<{ items: NotificationView[]; nextCursor: string | null }> {
+    return this.centre.list(user.id, query);
+  }
+
+  @Get('unread')
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  unread(@CurrentUser() user: AuthUser) {
+    return this.centre.unread(user.id);
+  }
+
+  @Post('read')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  read(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: readSchema }) body: ReadInput,
+  ): Promise<void> {
+    return this.centre.markRead(user.id, body.ids);
+  }
+
+  @Post('read-all')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  readAll(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: readAllSchema }) body: ReadAllInput,
+  ): Promise<void> {
+    return this.centre.markAllRead(user.id, body.app);
+  }
+
+  @Get('preferences')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  preferences(@CurrentUser() user: AuthUser): Promise<PreferencesView> {
+    return this.centre.preferencesOf(user.id);
+  }
+
+  @Patch('preferences')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  patchPreferences(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: preferencesPatchSchema }) body: PreferencesPatch,
+  ): Promise<PreferencesView> {
+    return this.centre.patchPreferences(user.id, body);
+  }
+
+  /** The VAPID public key and the caller's devices (never their endpoints). */
+  @Get('push')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  devices(@CurrentUser() user: AuthUser) {
+    return this.centre.devicesOf(user.id);
+  }
+
+  /**
+   * This browser's device for `:app`, which the website's Server Action fills from the host it runs
+   * on. `409` while push is off on the server or the app's rules are old.
+   */
+  @Put('push/:app')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  subscribe(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: appParamSchema }) params: AppParam,
+    @Body({ schema: subscribeSchema }) body: SubscribeInput,
+  ): Promise<void> {
+    return this.centre.subscribe(user.id, params.app, body);
+  }
+
+  @Delete('push')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  unsubscribe(
+    @CurrentUser() user: AuthUser,
+    @Body({ schema: unsubscribeSchema }) body: UnsubscribeInput,
+  ): Promise<void> {
+    return this.centre.unsubscribe(user.id, body.endpoint);
+  }
+
+  @Delete('push/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  removeDevice(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: deviceIdParamSchema }) params: DeviceIdParam,
+  ): Promise<void> {
+    return this.centre.removeDevice(user.id, params.id);
+  }
+}

@@ -16,9 +16,9 @@ import { CruisingCommunityService } from '../src/modules/cruising/cruising-commu
 import { CruisingMediaService } from '../src/modules/cruising/cruising-media.service.js';
 import { CruisingMediaStorage } from '../src/modules/cruising/cruising-media.storage.js';
 import {
-  CruisingPushService,
+  NotificationPushService,
   type PushTarget,
-} from '../src/modules/cruising/cruising-push.service.js';
+} from '../src/modules/notifications/notification-push.service.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -164,7 +164,7 @@ describe('Cruising: private album and city rooms (e2e)', () => {
     vi.spyOn(app.get(MailService), 'send').mockImplementation((_message: MailMessage) =>
       Promise.resolve(),
     );
-    vi.spyOn(app.get(CruisingPushService), 'send').mockImplementation(
+    vi.spyOn(app.get(NotificationPushService), 'send').mockImplementation(
       (target: PushTarget, payload: string) => {
         pushed.push({ endpoint: target.endpoint, payload: JSON.parse(payload) });
         return Promise.resolve({});
@@ -220,7 +220,7 @@ describe('Cruising: private album and city rooms (e2e)', () => {
       expect((await share(owner, friend)).status).toBe(204);
       await app.get(CruisingAlbumService).settled();
       expect(pushed).toHaveLength(1);
-      expect(pushed[0]?.payload.body).toBe('Someone shared their private album with you');
+      expect(pushed[0]?.payload.body).toBe('You have something new.');
       // The notification centre has it too, pointing at the conversation.
       const centre = await request(server())
         .get('/v1/cruising/notifications')

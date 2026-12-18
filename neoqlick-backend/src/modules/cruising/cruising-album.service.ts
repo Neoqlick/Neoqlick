@@ -7,12 +7,10 @@ import {
   NotFoundException,
   type OnApplicationShutdown,
 } from '@nestjs/common';
-import { toAccountLocale } from '../../common/schemas/common.schemas.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { CruisingProfile } from '../../generated/prisma/client.js';
 import { CruisingMediaRepository } from './cruising-media.repository.js';
 import { CruisingNotificationsService } from './cruising-notifications.service.js';
-import { CruisingPushService } from './cruising-push.service.js';
 import { isSuspended } from './cruising.rules.js';
 import { CruisingRepository } from './cruising.repository.js';
 
@@ -34,7 +32,6 @@ export class CruisingAlbumService implements OnApplicationShutdown {
   constructor(
     private readonly media: CruisingMediaRepository,
     private readonly repository: CruisingRepository,
-    private readonly push: CruisingPushService,
     private readonly config: AppConfigService,
     private readonly notifications: CruisingNotificationsService,
   ) {}
@@ -83,7 +80,7 @@ export class CruisingAlbumService implements OnApplicationShutdown {
     const granted = await this.media.grant(userId, target.userId, now);
     if (granted === null) throw new NotFoundException('Member not found');
     if (granted) {
-      this.later(() => this.notifyGrantee(target.userId, conversation.id, now));
+      this.later(() => this.notifyGrantee(target.userId, userId, conversation.id, now));
     }
   }
 
@@ -124,15 +121,21 @@ export class CruisingAlbumService implements OnApplicationShutdown {
   }
 
   /**
-   * Tells the grantee: an entry in the notification centre (opening the conversation)
-   * and "Someone shared their private album with you" on their devices (no name).
+   * Tells the grantee: an entry in the notification centre (opening the conversation, naming the
+   * owner only when read) and the generic push, within the push service's rules.
    */
-  private async notifyGrantee(granteeId: string, conversationId: string, now: Date): Promise<void> {
+  private async notifyGrantee(
+    granteeId: string,
+    ownerId: string,
+    conversationId: string,
+    now: Date,
+  ): Promise<void> {
+    // Written whatever the grantee's standing (only the push is gated by it).
     const user = await this.repository.recipient(granteeId);
-    if (!user || isSuspended(user.cruisingProfile, now)) return;
-    await this.notifications.notify(granteeId, 'ALBUM_SHARED', { conversationId }, now);
-    if (!this.push.enabled) return;
-    await this.push.notify('album', [{ userId: granteeId, locale: toAccountLocale(user.locale) }]);
+    if (!user) return;
+    await this.notifications.notify(granteeId, 'ALBUM_SHARED', { conversationId }, now, {
+      actorId: ownerId,
+    });
   }
 
   private later(work: () => Promise<unknown>): void {

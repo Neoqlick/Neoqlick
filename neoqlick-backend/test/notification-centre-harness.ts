@@ -5,6 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { NotificationDevicesRepository } from '../src/modules/notifications/notification-devices.repository.js';
+import { NotificationPreferencesRepository } from '../src/modules/notifications/notification-preferences.repository.js';
 import { NotificationsRepository } from '../src/modules/notifications/notifications.repository.js';
 import { NotificationsService } from '../src/modules/notifications/notifications.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -46,6 +47,7 @@ export async function boot() {
     service: app.get(NotificationsService),
     repository: app.get(NotificationsRepository),
     devices: app.get(NotificationDevicesRepository),
+    preferences: app.get(NotificationPreferencesRepository),
     /** Removes the people of these specs (everything of theirs goes with them). */
     async forget() {
       await prisma.user.deleteMany({ where: { email: { startsWith: 'e2e-notif-' } } });

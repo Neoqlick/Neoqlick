@@ -12,9 +12,9 @@ import { configureApp } from '../src/app.setup.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
 import {
-  CruisingPushService,
+  NotificationPushService,
   type PushTarget,
-} from '../src/modules/cruising/cruising-push.service.js';
+} from '../src/modules/notifications/notification-push.service.js';
 import { CruisingSocialService } from '../src/modules/cruising/cruising-social.service.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -111,7 +111,7 @@ describe('Cruising social (e2e)', () => {
       sent.push(message);
       return Promise.resolve();
     });
-    vi.spyOn(app.get(CruisingPushService), 'send').mockImplementation(
+    vi.spyOn(app.get(NotificationPushService), 'send').mockImplementation(
       (target: PushTarget, payload: string) => {
         if (pushFails !== null) {
           return Promise.reject(Object.assign(new Error('gone'), { statusCode: pushFails }));
@@ -761,6 +761,8 @@ describe('Cruising social (e2e)', () => {
     const [checker, saver, blocked, blocking, suspended, quiet, outdated] = await Promise.all(
       ['AChk', 'ASaver', 'ABlkd', 'ABlkg', 'ASusp', 'AQuiet', 'AOld'].map((name) => member(name)),
     );
+    // The device keeps the language the account had when it subscribed.
+    await prisma.user.update({ where: { id: saver.id }, data: { locale: 'ES' } });
     for (const who of [checker, saver, blocked, blocking, suspended, quiet, outdated]) {
       await request(server()).put(`/v1/cruising/favorites/${spot.id}`).set(who.auth).expect(204);
       expect((await subscribe(who, `alert-${who.id}`)).status).toBe(204);
@@ -775,15 +777,16 @@ describe('Cruising social (e2e)', () => {
       where: { userId: suspended.id },
       data: { suspendedAt: new Date(), suspendedUntil: null },
     });
-    await prisma.cruisingProfile.update({
-      where: { userId: quiet.id },
-      data: { favoriteAlerts: false },
-    });
+    // The old switch of the profile is the choice of the three favourite kinds in the centre.
+    await request(server())
+      .patch('/v1/cruising/profile')
+      .set(quiet.auth)
+      .send({ favoriteAlerts: false })
+      .expect(200);
     await prisma.cruisingProfile.update({
       where: { userId: outdated.id },
       data: { termsVersion: 'old-rules' },
     });
-    await prisma.user.update({ where: { id: saver.id }, data: { locale: 'ES' } });
 
     // Anonymous check-ins alert too, and never say who.
     await checkInAt(checker, spot.id, true);
@@ -794,8 +797,8 @@ describe('Cruising social (e2e)', () => {
       {
         endpoint: `https://push.example.test/${tag}/alert-${saver.id}`,
         payload: expect.objectContaining({
-          title: 'Cruising',
-          body: 'Hay alguien en uno de tus lugares favoritos',
+          title: 'Neoqlick',
+          body: 'Tienes una novedad.',
           url: '/es/favorites',
         }),
       },
@@ -890,7 +893,11 @@ describe('Cruising social (e2e)', () => {
     expect(pushed).toEqual([
       {
         endpoint: `https://push.example.test/${tag}/reader`,
-        payload: expect.objectContaining({ body: 'New message', url: '/en/messages' }),
+        payload: expect.objectContaining({
+          title: 'Neoqlick',
+          body: 'You have something new.',
+          url: '/en/messages',
+        }),
       },
     ]);
     expect(JSON.stringify(pushed)).not.toContain('Hi there');

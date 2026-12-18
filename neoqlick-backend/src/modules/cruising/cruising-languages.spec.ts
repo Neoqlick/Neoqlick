@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ACCOUNT_LOCALES } from '../../common/schemas/common.schemas.js';
 import { CRUISING_COPY } from './copy/index.js';
 import { cruisingNoticeEmail, cruisingTakedownEmail } from './cruising-emails.js';
-import {
-  contactAlertEmail,
-  memberSafetyEmail,
-  safetyPushPayload,
-} from './cruising-safety-emails.js';
-import { pushPayload } from './cruising.rules.js';
+import { contactAlertEmail, memberSafetyEmail } from './cruising-safety-emails.js';
 
 const SITE = 'https://neoqlick.com';
 const CRUISING = 'https://cruising.neoqlick.com';
@@ -67,11 +62,6 @@ describe("Cruising's languages", () => {
         SITE,
       );
       expect(alert.subject).toBe(copy.alert.subject('Sam'));
-      expect(safetyPushPayload('health', locale)).toMatchObject({
-        body: copy.safetyPush.health,
-        url: `/${locale}/me#health`,
-      });
-      expect(pushPayload('wink', locale)).toMatchObject({ body: copy.push.wink });
     }
   });
 });

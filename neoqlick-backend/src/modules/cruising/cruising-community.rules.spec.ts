@@ -16,7 +16,6 @@ import {
   utcDay,
 } from './cruising-community.rules.js';
 import { meetupSchema, safetyAlertSchema, tripSchema } from './cruising-community.schemas.js';
-import { pushPayload } from './cruising.rules.js';
 import { reportSchema } from './cruising.schemas.js';
 
 const NOW = new Date('2026-11-16T12:00:00Z');
@@ -136,19 +135,7 @@ describe('safety alerts', () => {
   });
 });
 
-describe('community notifications and reports', () => {
-  it('names neither the spot nor a person', () => {
-    expect(pushPayload('meetup', 'en')).toEqual({
-      title: 'Cruising',
-      body: 'A meetup was planned at one of your favourite spots',
-      url: '/en/meetups',
-      tag: 'cruising-meetup',
-    });
-    expect(pushPayload('safety', 'en').body).toBe('Safety alert at one of your favourite spots');
-    expect(pushPayload('safety', 'es').url).toBe('/es/favorites');
-    expect(pushPayload('meetup-cancelled', 'en').body).toBe('A meetup you joined was cancelled');
-  });
-
+describe('community reports', () => {
   it('reports a meetup or an alert, one target only', () => {
     const id = '44444444-4444-4444-8444-444444444444';
     expect(reportSchema.safeParse({ meetupId: id, reason: 'SPAM' }).success).toBe(true);

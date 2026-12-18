@@ -39,6 +39,7 @@ import {
 } from './adult.rules.js';
 import { AdultVerificationService } from './adult-verification.service.js';
 import { lockAccounts, lockPair } from './pair-lock.js';
+import { NotificationsRepository } from '../notifications/notifications.repository.js';
 
 /** What a refused entry says: neutral, nothing about why. */
 export const BANNED_ENTRY_MESSAGE =
@@ -93,6 +94,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     cruising: CruisingRepository,
     swipe: SwipeRepository,
     videochat: VideochatRepository,
+    private readonly notifications: NotificationsRepository,
   ) {
     this.stores = { CRUISING: cruising, SWIPE: swipe, VIDEOCHAT: videochat };
   }
@@ -148,9 +150,14 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
       const seen = nameAtBlock(
         shownName === undefined ? await this.stores[sourceApp].nameIn(db, blockedId) : shownName,
       );
+      // A block made again (or one the other person already made) takes nothing off twice.
+      const tied = await this.notifications.blockedBetween(db, blockerId, blockedId);
       for (const app of ADULT_APPS) {
         await this.stores[app].applyBlock(db, blockerId, blockedId, sourceApp, seen);
       }
+      // The pending notifications between the two go in every app (the counted ones lose what the
+      // blocked person added); lifting the block restores nothing.
+      await this.notifications.clearBetween(db, blockerId, blockedId, new Date(), !tied);
     });
     // Also when an account is gone: a call or a chat in progress between them still ends.
     this.events.blocked.next({ a: blockerId, b: blockedId, sourceApp });

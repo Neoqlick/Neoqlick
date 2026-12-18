@@ -121,7 +121,7 @@ function build() {
   const push = {
     enabled: true,
     hasDevice: vi.fn().mockResolvedValue(false),
-    notifyWith: vi.fn().mockResolvedValue(1),
+    direct: vi.fn().mockResolvedValue(1),
   };
   const mail = {
     send: vi.fn((message: MailMessage) => {
@@ -307,7 +307,9 @@ describe('the timer', () => {
     ]);
     t.push.hasDevice.mockResolvedValueOnce(true);
     expect(await t.service.checkTimers(NOW)).toEqual({ warned: 1, fired: 0 });
-    expect(t.push.notifyWith).toHaveBeenCalledTimes(1);
+    // An urgent push with no entry in the centre, the 10 minutes it matters for.
+    expect(t.push.direct).toHaveBeenCalledTimes(1);
+    expect(t.push.direct).toHaveBeenCalledWith(ME, { urgent: true, ttl: 600, path: '/me#timer' });
     expect(t.sent).toHaveLength(0);
     expect(await t.service.checkTimers(NOW)).toEqual({ warned: 1, fired: 0 });
     expect(t.sent[0]?.subject).toBe('Your safety timer ends in 10 minutes — Cruising');

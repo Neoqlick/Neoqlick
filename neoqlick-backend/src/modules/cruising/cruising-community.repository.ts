@@ -9,6 +9,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { lockAccounts, lockPair } from '../adult/pair-lock.js';
 import { blockedBetween } from './cruising.repository.js';
 import type { Bbox } from './cruising.rules.js';
+import { pushStateSelect } from './cruising-push-state.js';
 
 /** What names a member in a list: the nickname, the badge and whether they are suspended. */
 const memberSelect = {
@@ -74,7 +75,7 @@ const recipientSelect = {
   cruisingProfile: {
     select: { emailAlerts: true, suspendedAt: true, suspendedUntil: true, termsVersion: true },
   },
-  _count: { select: { cruisingPushSubscriptions: true } },
+  ...pushStateSelect,
 } as const;
 
 /**

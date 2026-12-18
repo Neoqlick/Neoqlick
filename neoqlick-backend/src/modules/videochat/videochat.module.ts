@@ -12,10 +12,11 @@ import { VideochatService } from './videochat.service.js';
 import { VideochatStatsRepository } from './videochat-stats.repository.js';
 import { VideochatStatsService } from './videochat-stats.service.js';
 import { VideochatSuspiciousService } from './videochat-suspicious.service.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 
 /** The random 1:1 video chat at videochat.neoqlick.com. */
 @Module({
-  imports: [AuthModule, AdultModule],
+  imports: [AuthModule, AdultModule, NotificationsModule],
   controllers: [VideochatController, VideochatPublicController, VideochatAdminController],
   providers: [
     VideochatService,

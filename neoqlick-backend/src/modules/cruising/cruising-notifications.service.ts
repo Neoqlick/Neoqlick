@@ -1,11 +1,11 @@
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { AppConfigService } from '../../config/app-config.service.js';
+import { NotificationPushService } from '../notifications/notification-push.service.js';
+import { NotificationsRepository } from '../notifications/notifications.repository.js';
 import { CruisingNotificationsRepository } from './cruising-notifications.repository.js';
 import {
   MAX_NOTIFICATIONS,
-  mergeNotificationData,
-  NOTIFICATION_KEEP_MS,
-  notificationGroup,
+  NOTIFICATION_KINDS,
   utcDay,
   VISIT_KEEP_MS,
   WINK_KEEP_MS,
@@ -25,10 +25,21 @@ export interface CruisingNotificationView {
   at: string;
 }
 
+/** What a producer says about the entries it writes. */
+export interface NotifyOptions {
+  /** The other person, for the kinds that name one (a message's sender, an album's owner). */
+  actorId?: string | null;
+  /**
+   * The members whose push the producer lets through (its own channel rule); absent: every member
+   * is pushed to, through the checks of the push service.
+   */
+  pushTo?: ReadonlySet<string>;
+}
+
 /**
- * The notification centre: everything that happened to a member,
- * kept 30 days and at most 200. `notify` is the one helper every event goes through, next to the
- * push or email it already sends (and also when the member has neither); it never throws.
+ * Cruising's way into the notification centre of the three apps. `notify` is the one helper every
+ * event goes through, next to the email it already sends (and also when the member has none); it
+ * never throws. The old per-app table is no longer written.
  */
 @Injectable()
 export class CruisingNotificationsService {
@@ -36,6 +47,8 @@ export class CruisingNotificationsService {
 
   constructor(
     private readonly notifications: CruisingNotificationsRepository,
+    private readonly centre: NotificationsRepository,
+    private readonly push: NotificationPushService,
     private readonly repository: CruisingRepository,
     private readonly config: AppConfigService,
   ) {}
@@ -46,54 +59,48 @@ export class CruisingNotificationsService {
     kind: NotificationKind,
     data: NotificationData = {},
     now = new Date(),
+    options: NotifyOptions = {},
   ): Promise<void> {
-    return this.notifyMany([userId], kind, data, now);
+    return this.notifyMany([userId], kind, data, now, options);
   }
 
   /**
-   * Writes the same notification for each member. An unread one of the same group (a conversation,
-   * a spot's activity, the winks, the day's visits) is brought to the top instead, its count added.
+   * Writes the notification for each member (an unread one of the same group is brought to the top
+   * instead, its count added) and pushes it, within the push service's rules.
    */
   async notifyMany(
     userIds: string[],
     kind: NotificationKind,
     data: NotificationData = {},
     now = new Date(),
+    options: NotifyOptions = {},
   ): Promise<void> {
-    const ids = [...new Set(userIds)];
-    if (ids.length === 0) return;
-    try {
-      const groupKey = notificationGroup(kind, data, now);
-      const existing = groupKey ? await this.notifications.unreadInGroup(ids, groupKey) : [];
-      const folded = new Set<string>();
-      for (const row of existing) {
-        if (folded.has(row.userId)) continue;
-        folded.add(row.userId);
-        await this.notifications.refreshNotifications(
-          [row.id],
-          mergeNotificationData(kind, row.data, data),
+    for (const userId of new Set(userIds)) {
+      try {
+        const input = {
+          userId,
+          app: 'CRUISING' as const,
+          kind,
+          actorId: options.actorId ?? null,
+          data,
           now,
-        );
+        };
+        if (!options.pushTo || options.pushTo.has(userId)) await this.push.notify(input);
+        else await this.push.createOnly(input);
+      } catch (error) {
+        this.logger.error(`Cruising notification not written: ${String(error)}`);
       }
-      await this.notifications.createNotifications(
-        ids
-          .filter((id) => !folded.has(id))
-          .map((userId) => ({
-            userId,
-            kind,
-            data: mergeNotificationData(kind, null, data),
-            groupKey,
-            createdAt: now,
-          })),
-      );
-    } catch (error) {
-      this.logger.error(`Cruising notification not written: ${String(error)}`);
     }
   }
 
   /** A conversation was opened: its "new messages" notification is read. */
   async readConversation(userId: string, conversationId: string, now = new Date()): Promise<void> {
-    await this.notifications.markGroupRead(userId, `message:${conversationId}`, now);
+    await this.centre.markGroupRead(userId, 'CRUISING', `message:${conversationId}`, now);
+  }
+
+  /** The visits notifications go when the member turns visits off. */
+  async clearVisits(userId: string): Promise<void> {
+    await this.centre.deleteKind(userId, 'CRUISING', 'VISITS');
   }
 
   private async entered(userId: string): Promise<void> {
@@ -103,17 +110,15 @@ export class CruisingNotificationsService {
     }
   }
 
-  /** My notifications of the last 30 days, newest first, and how many are unread. */
+  /** The old centre's answer (`GET /cruising/notifications`): my entries of Cruising, unread count. */
   async list(
     userId: string,
     now = new Date(),
   ): Promise<{ items: CruisingNotificationView[]; unread: number }> {
     await this.entered(userId);
-    const rows = await this.notifications.notifications(
-      userId,
-      new Date(now.getTime() - NOTIFICATION_KEEP_MS),
-      MAX_NOTIFICATIONS,
-    );
+    const rows = (
+      await this.centre.list(userId, { app: 'CRUISING', take: MAX_NOTIFICATIONS, now })
+    ).filter((row) => (NOTIFICATION_KINDS as readonly string[]).includes(row.kind));
     const spotIds = [
       ...new Set(
         rows.flatMap((row) => {
@@ -131,7 +136,7 @@ export class CruisingNotificationsService {
       const data = (row.data ?? {}) as NotificationData;
       return {
         id: row.id,
-        kind: row.kind,
+        kind: row.kind as NotificationKind,
         data,
         spot: typeof data.spotId === 'string' ? (spots.get(data.spotId) ?? null) : null,
         read: row.readAt !== null,
@@ -141,22 +146,19 @@ export class CruisingNotificationsService {
     return { items, unread: items.filter((item) => !item.read).length };
   }
 
-  /** Marks the given notifications, or all of them, read. */
+  /** Marks the given notifications, or all of Cruising's, read. */
   async markRead(userId: string, ids: string[] | undefined, now = new Date()): Promise<void> {
     await this.entered(userId);
-    await this.notifications.markNotificationsRead(userId, ids, now);
+    if (ids) await this.centre.markRead(userId, ids, now);
+    else await this.centre.markAllRead(userId, 'CRUISING', now);
   }
 
   /**
-   * The hourly cleanup: notifications after 30 days and beyond each member's newest 200, winks
-   * after 30 days, visits after 30 days.
+   * The hourly cleanup of what stays Cruising's: winks and visits after 30 days. The centre's
+   * entries are cleaned by the centre.
    */
   async cleanup(now = new Date()): Promise<void> {
     try {
-      await this.notifications.deleteNotificationsBefore(
-        new Date(now.getTime() - NOTIFICATION_KEEP_MS),
-      );
-      await this.notifications.trimNotifications(MAX_NOTIFICATIONS);
       await this.notifications.deleteWinksBefore(new Date(now.getTime() - WINK_KEEP_MS));
       await this.notifications.deleteViewsBefore(utcDay(new Date(now.getTime() - VISIT_KEEP_MS)));
     } catch (error) {

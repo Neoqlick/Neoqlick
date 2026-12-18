@@ -14,12 +14,14 @@ import { Role } from '../src/generated/prisma/client.js';
 import { CruisingCommunityService } from '../src/modules/cruising/cruising-community.service.js';
 import { CruisingNotificationsService } from '../src/modules/cruising/cruising-notifications.service.js';
 import {
-  CruisingPushService,
+  NotificationPushService,
   type PushTarget,
-} from '../src/modules/cruising/cruising-push.service.js';
+} from '../src/modules/notifications/notification-push.service.js';
 import { CruisingSocialService } from '../src/modules/cruising/cruising-social.service.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { NotificationsRepository } from '../src/modules/notifications/notifications.repository.js';
+import { NotificationsService } from '../src/modules/notifications/notifications.service.js';
 
 const tag = randomUUID().slice(0, 8);
 const password = 'cruising-phase6-password-1';
@@ -132,7 +134,7 @@ describe('Cruising: winks, visits and notifications (e2e)', () => {
     vi.spyOn(app.get(MailService), 'send').mockImplementation((_message: MailMessage) =>
       Promise.resolve(),
     );
-    vi.spyOn(app.get(CruisingPushService), 'send').mockImplementation(
+    vi.spyOn(app.get(NotificationPushService), 'send').mockImplementation(
       (target: PushTarget, payload: string) => {
         pushed.push({ endpoint: target.endpoint, payload: JSON.parse(payload) });
         return Promise.resolve({});
@@ -168,7 +170,8 @@ describe('Cruising: winks, visits and notifications (e2e)', () => {
     expect((await wink(ana, bea.nick)).status).toBe(204);
     await idle();
     expect(pushed).toHaveLength(1);
-    expect(pushed[0]!.payload.body).toBe('Someone winked at you');
+    // The push says nothing of what it is about, or of who.
+    expect(pushed[0]!.payload.body).toBe('You have something new.');
     expect(JSON.stringify(pushed[0])).not.toContain(ana.nick);
 
     // A second wink the same day changes nothing.
@@ -385,26 +388,35 @@ describe('Cruising: winks, visits and notifications (e2e)', () => {
     expect((await inbox(proposer)).unread).toBe(other.unread);
   });
 
-  it('keeps 30 days and at most 200 a member', async () => {
+  it('keeps 30 days and at most 200 a member, in the shared centre', async () => {
     const jon = await member('NJon');
     const now = Date.now();
-    await prisma.cruisingNotification.createMany({
+    const entry = (createdAt: Date) => ({
+      userId: jon.id,
+      app: 'CRUISING' as const,
+      kind: 'MEDIA_REMOVED',
+      createdAt,
+      expiresAt: new Date(createdAt.getTime() + 30 * DAY),
+    });
+    await prisma.notification.createMany({
       data: [
-        ...Array.from({ length: 205 }, (_, i) => ({
-          userId: jon.id,
-          kind: 'MEDIA_REMOVED' as const,
-          createdAt: new Date(now - (i + 1) * 60_000),
-        })),
-        { userId: jon.id, kind: 'MEDIA_REMOVED' as const, createdAt: new Date(now - 31 * DAY) },
+        ...Array.from({ length: 205 }, (_, i) => entry(new Date(now - (i + 1) * 60_000))),
+        entry(new Date(now - 31 * DAY)),
       ],
     });
-    const centre = await inbox(jon);
-    expect(centre.items).toHaveLength(200);
-    await app.get(CruisingNotificationsService).cleanup(new Date(now));
-    expect(await prisma.cruisingNotification.count({ where: { userId: jon.id } })).toBe(200);
+    // The list shows 200 at most and never an expired one.
+    expect((await inbox(jon)).items).toHaveLength(200);
+    // The hourly cleanup deletes what expired, and only that.
+    expect(await app.get(NotificationsRepository).deleteExpired(new Date(now), 1000)).toBe(1);
+    expect(await prisma.notification.count({ where: { userId: jon.id } })).toBe(205);
+    // A new one trims the person to 200, the oldest going.
+    await app
+      .get(NotificationsService)
+      .create({ userId: jon.id, app: 'CRUISING', kind: 'MEDIA_REMOVED', now: new Date(now) });
+    expect(await prisma.notification.count({ where: { userId: jon.id } })).toBe(200);
     expect(
-      await prisma.cruisingNotification.count({
-        where: { userId: jon.id, createdAt: { lt: new Date(now - 200 * 60_000) } },
+      await prisma.notification.count({
+        where: { userId: jon.id, createdAt: { lt: new Date(now - 199 * 60_000) } },
       }),
     ).toBe(0);
   });
@@ -449,6 +461,6 @@ describe('Cruising: winks, visits and notifications (e2e)', () => {
         where: { OR: [{ viewerId: kim.id }, { viewedId: kim.id }] },
       }),
     ).toBe(0);
-    expect(await prisma.cruisingNotification.count({ where: { userId: kim.id } })).toBe(0);
+    expect(await prisma.notification.count({ where: { userId: kim.id } })).toBe(0);
   });
 });

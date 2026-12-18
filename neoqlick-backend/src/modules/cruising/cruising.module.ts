@@ -55,12 +55,15 @@ import { CruisingController, CruisingPublicController } from './cruising.control
 import { CruisingRepository } from './cruising.repository.js';
 import { CruisingService } from './cruising.service.js';
 import { CruisingProfileOpenable } from './cruising-profile-openable.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 
 /** Cruising at cruising.neoqlick.com. */
 @Module({
   imports: [
     // The shared safety of the 18+ apps.
     AdultModule,
+    // The notification centre and push devices shared by the three apps.
+    NotificationsModule,
     // The account's username is the Cruising name by default (owner's feedback 2026-11-17).
     AuthModule,
     // Uploads (up to 100 MB videos) are written to the private work folder as they arrive, never

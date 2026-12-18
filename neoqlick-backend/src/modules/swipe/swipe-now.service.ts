@@ -377,8 +377,8 @@ export class SwipeNowService
 
     if (created.created) {
       void this.metrics.record('now.match', now);
-      void this.notifyMatchUser(user.id, now);
-      void this.notifyMatchUser(target.userId, now);
+      void this.notifyMatchUser(user.id, target.userId, created.match.id, now);
+      void this.notifyMatchUser(target.userId, user.id, created.match.id, now);
     }
 
     return { match: { id: created.match.id, nickname: target.nickname } };
@@ -501,11 +501,20 @@ export class SwipeNowService
     });
   }
 
-  private async notifyMatchUser(userId: string, now: Date): Promise<void> {
+  private async notifyMatchUser(
+    userId: string,
+    partnerId: string,
+    matchId: string,
+    now: Date,
+  ): Promise<void> {
     try {
       const user = await this.swipeRepo.recipient(userId);
-      if (!user || isSuspended(user.swipeProfile, now)) return;
-      void this.push.notify(userId, 'match');
+      if (!user) return;
+      // The centre hears of it whatever the person's standing; only the push is gated by it.
+      if (user.swipeProfile) {
+        await this.push.notify(userId, partnerId, 'MATCH', { matchId }, { now });
+      }
+      if (isSuspended(user.swipeProfile, now)) return;
       if (user.swipeProfile?.emailAlerts === false) return;
       await this.mail.send(
         swipeNoticeEmail(

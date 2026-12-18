@@ -7,10 +7,11 @@ import {
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
+import type { NotificationPushService } from '../notifications/notification-push.service.js';
+import type { NotificationsRepository } from '../notifications/notifications.repository.js';
 import type { CruisingMediaRepository } from './cruising-media.repository.js';
 import type { CruisingNotificationsRepository } from './cruising-notifications.repository.js';
 import { CruisingNotificationsService } from './cruising-notifications.service.js';
-import type { CruisingPushService } from './cruising-push.service.js';
 import type { CruisingRepository } from './cruising.repository.js';
 import { CruisingWinksService } from './cruising-winks.service.js';
 
@@ -43,15 +44,6 @@ const person = (nickname: string | null, over: Record<string, unknown> = {}) => 
 
 function build() {
   const store = {
-    unreadInGroup: vi.fn().mockResolvedValue([]),
-    createNotifications: vi.fn().mockResolvedValue({ count: 0 }),
-    refreshNotifications: vi.fn().mockResolvedValue({ count: 1 }),
-    notifications: vi.fn().mockResolvedValue([]),
-    markNotificationsRead: vi.fn().mockResolvedValue({ count: 0 }),
-    markGroupRead: vi.fn().mockResolvedValue({ count: 0 }),
-    deleteNotificationsOfKind: vi.fn().mockResolvedValue({ count: 0 }),
-    deleteNotificationsBefore: vi.fn().mockResolvedValue(0),
-    trimNotifications: vi.fn().mockResolvedValue(0),
     spotsByIds: vi.fn().mockResolvedValue([]),
     countWinksSince: vi.fn().mockResolvedValue(0),
     winkedSince: vi.fn().mockResolvedValue(false),
@@ -77,9 +69,22 @@ function build() {
   const mediaRepo = {
     badges: vi.fn().mockResolvedValue(new Map([[OTHER, { verified: true, coverId: null }]])),
   };
-  const push = { enabled: true, notify: vi.fn().mockResolvedValue(1) };
+  // The shared centre: the repository of its rows and the one place that writes and pushes.
+  const centre = {
+    list: vi.fn().mockResolvedValue([]),
+    markRead: vi.fn().mockResolvedValue(0),
+    markAllRead: vi.fn().mockResolvedValue(0),
+    markGroupRead: vi.fn().mockResolvedValue(undefined),
+    deleteKind: vi.fn().mockResolvedValue(undefined),
+  };
+  const push = {
+    notify: vi.fn().mockResolvedValue({ outcome: 'created', id: 'n' }),
+    createOnly: vi.fn().mockResolvedValue({ outcome: 'created', id: 'n' }),
+  };
   const notifications = new CruisingNotificationsService(
     store as unknown as CruisingNotificationsRepository,
+    centre as unknown as NotificationsRepository,
+    push as unknown as NotificationPushService,
     repo as unknown as CruisingRepository,
     config as unknown as AppConfigService,
   );
@@ -88,10 +93,9 @@ function build() {
     repo as unknown as CruisingRepository,
     mediaRepo as unknown as CruisingMediaRepository,
     notifications,
-    push as unknown as CruisingPushService,
     config as unknown as AppConfigService,
   );
-  return { notifications, winks, store, repo, push };
+  return { notifications, winks, store, repo, push, centre };
 }
 
 const on = (userId: string) => ({ userId, showVisits: true });
@@ -104,62 +108,57 @@ describe('Cruising winks, visits and notifications', () => {
   });
 
   describe('the notification helper', () => {
-    it('writes one notification per member, ids only', async () => {
+    it('writes one notification per member, once each, ids only, through the shared centre', async () => {
       await t.notifications.notifyMany(
         [OTHER, THIRD, OTHER],
         'MEETUP_PLANNED',
         { spotId: SPOT },
         NOW,
       );
-      expect(t.store.unreadInGroup).not.toHaveBeenCalled();
-      expect(t.store.createNotifications).toHaveBeenCalledWith([
-        {
-          userId: OTHER,
-          kind: 'MEETUP_PLANNED',
-          data: { spotId: SPOT },
-          groupKey: null,
-          createdAt: NOW,
-        },
-        {
-          userId: THIRD,
-          kind: 'MEETUP_PLANNED',
-          data: { spotId: SPOT },
-          groupKey: null,
-          createdAt: NOW,
-        },
-      ]);
+      expect(t.push.notify).toHaveBeenCalledTimes(2);
+      expect(t.push.notify).toHaveBeenCalledWith({
+        userId: OTHER,
+        app: 'CRUISING',
+        kind: 'MEETUP_PLANNED',
+        actorId: null,
+        data: { spotId: SPOT },
+        now: NOW,
+      });
+      expect(t.push.notify).toHaveBeenCalledWith(expect.objectContaining({ userId: THIRD }));
     });
 
-    it('keeps one unread notification per conversation, brought to the top', async () => {
-      t.store.unreadInGroup.mockResolvedValue([
-        { id: 'n1', userId: OTHER, data: { conversationId: 'c1' } },
-      ]);
-      await t.notifications.notifyMany([OTHER, THIRD], 'MESSAGE', { conversationId: 'c1' }, NOW);
-      expect(t.store.unreadInGroup).toHaveBeenCalledWith([OTHER, THIRD], 'message:c1');
-      expect(t.store.refreshNotifications).toHaveBeenCalledWith(
-        ['n1'],
-        { conversationId: 'c1' },
-        NOW,
-      );
-      expect(t.store.createNotifications).toHaveBeenCalledWith([
-        expect.objectContaining({ userId: THIRD, groupKey: 'message:c1' }),
-      ]);
+    it('names the other person only when the producer says so', async () => {
+      await t.notifications.notify(OTHER, 'MESSAGE', { conversationId: SPOT }, NOW, {
+        actorId: ME,
+      });
+      expect(t.push.notify).toHaveBeenCalledWith(expect.objectContaining({ actorId: ME }));
     });
 
-    it('counts winks and visits in their unread notification', async () => {
-      t.store.unreadInGroup.mockResolvedValue([{ id: 'n2', userId: OTHER, data: { count: 2 } }]);
-      await t.notifications.notify(OTHER, 'VISITS', { count: 1 }, NOW);
-      expect(t.store.unreadInGroup).toHaveBeenCalledWith([OTHER], 'visits:2026-11-16');
-      expect(t.store.refreshNotifications).toHaveBeenCalledWith(['n2'], { count: 3 }, NOW);
+    it("pushes only to the members the producer lets through, and writes the others' entry", async () => {
+      await t.notifications.notifyMany([OTHER, THIRD], 'FAVORITE_ACTIVITY', { spotId: SPOT }, NOW, {
+        pushTo: new Set([OTHER]),
+      });
+      expect(t.push.notify).toHaveBeenCalledTimes(1);
+      expect(t.push.notify).toHaveBeenCalledWith(expect.objectContaining({ userId: OTHER }));
+      expect(t.push.createOnly).toHaveBeenCalledTimes(1);
+      expect(t.push.createOnly).toHaveBeenCalledWith(expect.objectContaining({ userId: THIRD }));
     });
 
-    it('never throws', async () => {
-      t.store.createNotifications.mockRejectedValue(new Error('db down'));
-      await expect(t.notifications.notify(OTHER, 'MEDIA_REMOVED')).resolves.toBeUndefined();
+    it('never throws, and one failure does not stop the others', async () => {
+      t.push.notify.mockRejectedValueOnce(new Error('db down'));
+      await expect(
+        t.notifications.notifyMany([OTHER, THIRD], 'MEDIA_REMOVED', {}, NOW),
+      ).resolves.toBeUndefined();
+      expect(t.push.notify).toHaveBeenCalledTimes(2);
+    });
+
+    it('marks a conversation read in the shared centre', async () => {
+      await t.notifications.readConversation(ME, 'c1', NOW);
+      expect(t.centre.markGroupRead).toHaveBeenCalledWith(ME, 'CRUISING', 'message:c1', NOW);
     });
 
     it('lists my notifications with the live spot they are about and the unread count', async () => {
-      t.store.notifications.mockResolvedValue([
+      t.centre.list.mockResolvedValue([
         { id: 'a', kind: 'SPOT_PUBLISHED', data: { spotId: SPOT }, readAt: null, createdAt: NOW },
         { id: 'b', kind: 'SPOT_REMOVED', data: { spotId: 'gone' }, readAt: NOW, createdAt: NOW },
       ]);
@@ -188,18 +187,14 @@ describe('Cruising winks, visits and notifications', () => {
           },
         ],
       });
-      expect(t.store.notifications).toHaveBeenCalledWith(
-        ME,
-        new Date(NOW.getTime() - 30 * 24 * 3600_000),
-        200,
-      );
+      expect(t.centre.list).toHaveBeenCalledWith(ME, { app: 'CRUISING', take: 200, now: NOW });
     });
 
     it('marks some or all read, only for members who entered', async () => {
       await t.notifications.markRead(ME, ['a'], NOW);
-      expect(t.store.markNotificationsRead).toHaveBeenCalledWith(ME, ['a'], NOW);
+      expect(t.centre.markRead).toHaveBeenCalledWith(ME, ['a'], NOW);
       await t.notifications.markRead(ME, undefined, NOW);
-      expect(t.store.markNotificationsRead).toHaveBeenLastCalledWith(ME, undefined, NOW);
+      expect(t.centre.markAllRead).toHaveBeenCalledWith(ME, 'CRUISING', NOW);
       t.repo.findProfile.mockResolvedValue(null);
       await expect(t.notifications.list(ME)).rejects.toBeInstanceOf(ForbiddenException);
       await expect(t.notifications.markRead(ME, undefined)).rejects.toBeInstanceOf(
@@ -207,31 +202,32 @@ describe('Cruising winks, visits and notifications', () => {
       );
     });
 
-    it('cleans up after 30 days and beyond 200 a member', async () => {
+    it('cleans up the winks and visits after 30 days (the centre cleans its own)', async () => {
       await t.notifications.cleanup(NOW);
       const monthAgo = new Date(NOW.getTime() - 30 * 24 * 3600_000);
-      expect(t.store.deleteNotificationsBefore).toHaveBeenCalledWith(monthAgo);
-      expect(t.store.trimNotifications).toHaveBeenCalledWith(200);
       expect(t.store.deleteWinksBefore).toHaveBeenCalledWith(monthAgo);
       expect(t.store.deleteViewsBefore).toHaveBeenCalledWith(new Date('2026-10-17T00:00:00Z'));
     });
   });
 
   describe('winks', () => {
-    it('winks, writes the centre and pushes "someone winked", nothing more', async () => {
+    it('winks and tells the recipient through the centre with no actor (a wink never says who)', async () => {
       await t.winks.wink(ME, 'pier_fan', NOW);
       expect(t.store.createWink).toHaveBeenCalledWith(ME, OTHER, NOW);
-      expect(t.store.createNotifications).toHaveBeenCalledWith([
-        { userId: OTHER, kind: 'WINK', data: { count: 1 }, groupKey: 'wink', createdAt: NOW },
-      ]);
-      expect(t.push.notify).toHaveBeenCalledWith('wink', [{ userId: OTHER, locale: 'es' }]);
+      expect(t.push.notify).toHaveBeenCalledWith({
+        userId: OTHER,
+        app: 'CRUISING',
+        kind: 'WINK',
+        actorId: null,
+        data: { count: 1 },
+        now: NOW,
+      });
     });
 
     it('answers 404 and tells nobody when the store refuses the wink (blocked since)', async () => {
       t.store.createWink.mockResolvedValue(null);
       const error = await t.winks.wink(ME, 'pier_fan', NOW).catch((e: unknown) => e);
       expect(status(error)).toBe(404);
-      expect(t.store.createNotifications).not.toHaveBeenCalled();
       expect(t.push.notify).not.toHaveBeenCalled();
     });
 
@@ -286,15 +282,15 @@ describe('Cruising winks, visits and notifications', () => {
       expect(t.store.recordView).not.toHaveBeenCalled();
       await t.winks.recordVisit(on(ME), on(OTHER), NOW);
       expect(t.store.recordView).toHaveBeenCalledWith(ME, OTHER, new Date('2026-11-16'), NOW);
-      expect(t.store.createNotifications).toHaveBeenCalledWith([
+      expect(t.push.notify).toHaveBeenCalledWith(
         expect.objectContaining({ userId: OTHER, kind: 'VISITS', data: { count: 1 } }),
-      ]);
+      );
     });
 
     it('tells nothing on a second visit the same day', async () => {
       t.store.recordView.mockResolvedValue(false);
       await t.winks.recordVisit(on(ME), on(OTHER), NOW);
-      expect(t.store.createNotifications).not.toHaveBeenCalled();
+      expect(t.push.notify).not.toHaveBeenCalled();
     });
 
     it('shows visitors only with visits on, the latest visit of each', async () => {
@@ -318,7 +314,7 @@ describe('Cruising winks, visits and notifications', () => {
       expect(await t.winks.setShowVisits(ME, false)).toEqual({ showVisits: false });
       expect(t.store.setShowVisits).toHaveBeenLastCalledWith(ME, false);
       expect(t.store.deleteViewsOf).toHaveBeenCalledWith(ME);
-      expect(t.store.deleteNotificationsOfKind).toHaveBeenCalledWith(ME, 'VISITS');
+      expect(t.centre.deleteKind).toHaveBeenCalledWith(ME, 'CRUISING', 'VISITS');
     });
   });
 });

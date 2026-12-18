@@ -1602,8 +1602,10 @@ describe('My profile: the API (e2e)', () => {
         }),
       );
       const patch = await statementsOf(() => patchVideo(who, { peakAlerts: true }));
-      // PUT: the read and the update. PATCH: the transaction's four more.
-      expect([put.length, patch.length]).toEqual([2, 6]);
+      // PUT: the read and the update. PATCH: the transaction's four more, and then the choice in
+      // the notification centre in its own transaction (the row read, its insert, and the old
+      // column read to be written back, which already says the same).
+      expect([put.length, patch.length]).toEqual([2, 12]);
       expect(patch.filter((text) => /for key share/i.test(text))).toHaveLength(1);
     });
   });

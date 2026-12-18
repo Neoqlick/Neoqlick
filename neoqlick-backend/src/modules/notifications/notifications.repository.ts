@@ -46,6 +46,11 @@ export class NotificationsRepository {
     return counts.some((count) => count > 0);
   }
 
+  /** Whether either blocked the other, read now (outside any transaction). */
+  blockedNow(a: string, b: string): Promise<boolean> {
+    return this.blockedBetween(this.prisma, a, b);
+  }
+
   /** Serialises the writers of one folding entry, so two events never add two rows. */
   async lockGroup(db: Db, userId: string, groupKey: string): Promise<void> {
     await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`neoqlick:notification:${userId}:${groupKey}`}, 0))`;
@@ -149,5 +154,282 @@ export class NotificationsRepository {
       UPDATE notification_settings
       SET pushed_count = pushed_count - 1
       WHERE user_id = ${userId}::uuid AND pushed_day = ${day}::date AND pushed_count > 0`;
+  }
+
+  // ---- Reading the centre ----------------------------------------------------------------------
+
+  /** A person's unexpired entries, newest first, one past `take` to know whether more follow. */
+  list(
+    userId: string,
+    filter: {
+      app?: AdultApp;
+      unread?: boolean;
+      before?: { createdAt: Date; id: string };
+      take: number;
+      now: Date;
+    },
+  ) {
+    const and: Prisma.NotificationWhereInput[] = [];
+    if (filter.before) {
+      and.push({
+        OR: [
+          { createdAt: { lt: filter.before.createdAt } },
+          { createdAt: filter.before.createdAt, id: { lt: filter.before.id } },
+        ],
+      });
+    }
+    return this.prisma.notification.findMany({
+      where: {
+        userId,
+        expiresAt: { gt: filter.now },
+        ...(filter.app ? { app: filter.app } : {}),
+        ...(filter.unread ? { readAt: null } : {}),
+        ...(and.length > 0 ? { AND: and } : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: filter.take,
+      select: {
+        id: true,
+        app: true,
+        kind: true,
+        data: true,
+        actorId: true,
+        readAt: true,
+        createdAt: true,
+      },
+    });
+  }
+
+  /** The unread, unexpired entries of a person, counted by app. */
+  async unreadByApp(userId: string, now: Date): Promise<Record<AdultApp, number>> {
+    const rows = await this.prisma.notification.groupBy({
+      by: ['app'],
+      where: { userId, readAt: null, expiresAt: { gt: now } },
+      _count: { _all: true },
+    });
+    const counts: Record<AdultApp, number> = { CRUISING: 0, SWIPE: 0, VIDEOCHAT: 0 };
+    for (const row of rows) counts[row.app] = row._count._all;
+    return counts;
+  }
+
+  /** Marks some of the caller's own entries read; an id that is not theirs is ignored. */
+  async markRead(userId: string, ids: string[], now: Date): Promise<number> {
+    return (
+      await this.prisma.notification.updateMany({
+        where: { userId, id: { in: ids }, readAt: null },
+        data: { readAt: now },
+      })
+    ).count;
+  }
+
+  async markAllRead(userId: string, app: AdultApp | undefined, now: Date): Promise<number> {
+    return (
+      await this.prisma.notification.updateMany({
+        where: { userId, readAt: null, ...(app ? { app } : {}) },
+        data: { readAt: now },
+      })
+    ).count;
+  }
+
+  /** A conversation was opened: its folded entry of this app is read. */
+  async markGroupRead(userId: string, app: AdultApp, groupKey: string, now: Date): Promise<void> {
+    await this.prisma.notification.updateMany({
+      where: { userId, app, groupKey, readAt: null },
+      data: { readAt: now },
+    });
+  }
+
+  /** Deletes a person's entries of a kind (the visits, when they turn visits off). */
+  async deleteKind(userId: string, app: AdultApp, kind: string): Promise<void> {
+    await this.prisma.notification.deleteMany({ where: { userId, app, kind } });
+  }
+
+  /** What a push needs to know about its entry, read again just before sending. */
+  entry(id: string) {
+    return this.prisma.notification.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        userId: true,
+        app: true,
+        kind: true,
+        actorId: true,
+        readAt: true,
+        expiresAt: true,
+      },
+    });
+  }
+
+  async markPushed(id: string, now: Date): Promise<void> {
+    await this.prisma.notification.updateMany({ where: { id }, data: { pushedAt: now } });
+  }
+
+  /**
+   * The names the person who reads may be told: the actors' names in an app, only for those who
+   * entered it, are not suspended there and have no block with the reader in any app.
+   */
+  async actorNames(
+    viewerId: string,
+    app: AdultApp,
+    actorIds: string[],
+    now: Date,
+  ): Promise<Map<string, string>> {
+    if (actorIds.length === 0) return new Map();
+    const where = { userId: { in: actorIds }, nickname: { not: null } };
+    const select = {
+      userId: true,
+      nickname: true,
+      suspendedAt: true,
+      suspendedUntil: true,
+    } as const;
+    const rows =
+      app === 'CRUISING'
+        ? await this.prisma.cruisingProfile.findMany({ where, select })
+        : app === 'SWIPE'
+          ? await this.prisma.swipeProfile.findMany({ where, select })
+          : await this.prisma.videochatProfile.findMany({ where, select });
+    const open = rows.filter(
+      (row) => !row.suspendedAt || (row.suspendedUntil !== null && row.suspendedUntil <= now),
+    );
+    const pair = (id: string) => ({
+      OR: [
+        { blockerId: viewerId, blockedId: id },
+        { blockerId: id, blockedId: viewerId },
+      ],
+    });
+    const named = new Map<string, string>();
+    for (const row of open) {
+      const blocks = await Promise.all([
+        this.prisma.cruisingBlock.count({ where: pair(row.userId) }),
+        this.prisma.swipeBlock.count({ where: pair(row.userId) }),
+        this.prisma.videochatBlock.count({ where: pair(row.userId) }),
+      ]);
+      if (blocks.every((count) => count === 0) && row.nickname) {
+        named.set(row.userId, row.nickname);
+      }
+    }
+    return named;
+  }
+
+  /** The apps a person has entered (they have a profile there). */
+  async enteredApps(userId: string): Promise<AdultApp[]> {
+    const [cruising, swipe, videochat] = await Promise.all([
+      this.prisma.cruisingProfile.findUnique({ where: { userId }, select: { userId: true } }),
+      this.prisma.swipeProfile.findUnique({ where: { userId }, select: { userId: true } }),
+      this.prisma.videochatProfile.findUnique({ where: { userId }, select: { userId: true } }),
+    ]);
+    const apps: AdultApp[] = [];
+    if (cruising) apps.push('CRUISING');
+    if (swipe) apps.push('SWIPE');
+    if (videochat) apps.push('VIDEOCHAT');
+    return apps;
+  }
+
+  /** The rules version a person accepted in an app and whether they are suspended there now. */
+  async standing(
+    userId: string,
+    app: AdultApp,
+    now: Date,
+  ): Promise<{ termsVersion: string; suspended: boolean } | null> {
+    const select = { termsVersion: true, suspendedAt: true, suspendedUntil: true } as const;
+    const where = { userId };
+    const profile =
+      app === 'CRUISING'
+        ? await this.prisma.cruisingProfile.findUnique({ where, select })
+        : app === 'SWIPE'
+          ? await this.prisma.swipeProfile.findUnique({ where, select })
+          : await this.prisma.videochatProfile.findUnique({ where, select });
+    if (!profile) return null;
+    const suspended =
+      profile.suspendedAt !== null &&
+      (profile.suspendedUntil === null || profile.suspendedUntil > now);
+    return { termsVersion: profile.termsVersion, suspended };
+  }
+
+  // ---- Preferences ------------------------------------------------------------------------------
+
+  preferencesOf(userId: string) {
+    return this.prisma.notificationPreference.findMany({ where: { userId } });
+  }
+
+  appSettingsOf(userId: string) {
+    return this.prisma.notificationAppSetting.findMany({ where: { userId } });
+  }
+
+  // ---- Cleanup and blocks -----------------------------------------------------------------------
+
+  /** Deletes up to `batch` expired entries; how many went. */
+  async deleteExpired(now: Date, batch: number): Promise<number> {
+    return this.prisma.$executeRaw`
+      DELETE FROM notifications
+      WHERE id IN (
+        SELECT id FROM notifications WHERE expires_at < ${now} ORDER BY expires_at LIMIT ${batch}
+        FOR UPDATE SKIP LOCKED
+      )`;
+  }
+
+  /**
+   * A block between two people: every entry between them goes, in all apps and both directions,
+   * and the counted entries that have no actor lose what the blocked person contributed
+   * (an entry that reaches zero goes). Inside the block's transaction, after the pair lock.
+   */
+  async clearBetween(db: Db, a: string, b: string, now: Date, recount: boolean): Promise<void> {
+    await db.notification.deleteMany({
+      where: {
+        OR: [
+          { userId: a, actorId: b },
+          { userId: b, actorId: a },
+        ],
+      },
+    });
+    if (!recount) return;
+    const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    for (const [recipient, other] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const winks = await db.cruisingWink.count({
+        where: { senderId: other, recipientId: recipient, createdAt: { gt: since } },
+      });
+      if (winks > 0) {
+        await this.takeOff(db, { userId: recipient, app: 'CRUISING', kind: 'WINK' }, winks);
+      }
+      const views = await db.cruisingProfileView.findMany({
+        where: { viewerId: other, viewedId: recipient },
+        select: { day: true },
+      });
+      for (const view of views) {
+        await this.takeOff(
+          db,
+          {
+            userId: recipient,
+            app: 'CRUISING',
+            kind: 'VISITS',
+            groupKey: `visits:${view.day.toISOString().slice(0, 10)}`,
+          },
+          1,
+        );
+      }
+    }
+  }
+
+  /** Lowers the count of the unread entries that match, deleting those that reach zero. */
+  private async takeOff(
+    db: Db,
+    where: { userId: string; app: AdultApp; kind: string; groupKey?: string },
+    by: number,
+  ): Promise<void> {
+    const rows = await db.notification.findMany({ where: { ...where, readAt: null } });
+    for (const row of rows) {
+      const current = Number((row.data as { count?: unknown } | null)?.count) || 0;
+      if (current - by <= 0) {
+        await db.notification.delete({ where: { id: row.id } });
+      } else {
+        await db.notification.update({
+          where: { id: row.id },
+          data: { data: { ...(row.data as object), count: current - by } },
+        });
+      }
+    }
   }
 }

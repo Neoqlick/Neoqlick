@@ -25,6 +25,7 @@ import { lockPair } from '../adult/pair-lock.js';
 import { conversationPair, roundRating, type Bbox } from './cruising.rules.js';
 import type { SpotTag } from './cruising-insights.rules.js';
 import { ADMIN_LIST_LIMIT, MAX_LIST_ROWS, MESSAGES_PAGE } from './cruising.schemas.js';
+import { pushStateSelect } from './cruising-push-state.js';
 
 const personSelect = { id: true, name: true, email: true } as const;
 
@@ -1571,7 +1572,7 @@ export class CruisingRepository implements AdultAppStore {
             cruisingProfile: {
               select: { favoriteAlerts: true, favoriteEmails: true, emailAlerts: true },
             },
-            _count: { select: { cruisingPushSubscriptions: true } },
+            ...pushStateSelect,
           },
         },
       },
@@ -1600,50 +1601,5 @@ export class CruisingRepository implements AdultAppStore {
       where: { createdAt: { lt: before } },
     });
     return count;
-  }
-
-  // ---- Push subscriptions -------------------------------------------------
-
-  /**
-   * Saves a device's subscription for the member (a device another account used moves over) and
-   * keeps only their `keep` newest.
-   */
-  async savePushSubscription(
-    userId: string,
-    data: { endpoint: string; p256dh: string; auth: string },
-    keep: number,
-    now: Date,
-  ): Promise<void> {
-    await this.prisma.cruisingPushSubscription.upsert({
-      where: { endpoint: data.endpoint },
-      create: { userId, ...data, createdAt: now },
-      update: { userId, p256dh: data.p256dh, auth: data.auth, createdAt: now },
-    });
-    const extra = await this.prisma.cruisingPushSubscription.findMany({
-      where: { userId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      skip: keep,
-      select: { id: true },
-    });
-    if (extra.length > 0) {
-      await this.prisma.cruisingPushSubscription.deleteMany({
-        where: { id: { in: extra.map((row) => row.id) } },
-      });
-    }
-  }
-
-  async deletePushSubscription(endpoint: string, userId?: string): Promise<void> {
-    await this.prisma.cruisingPushSubscription.deleteMany({
-      where: userId ? { endpoint, userId } : { endpoint },
-    });
-  }
-
-  /** The devices of `userIds` with notifications on. */
-  pushSubscriptions(userIds: string[]) {
-    if (userIds.length === 0) return Promise.resolve([]);
-    return this.prisma.cruisingPushSubscription.findMany({
-      where: { userId: { in: userIds } },
-      select: { userId: true, endpoint: true, p256dh: true, auth: true },
-    });
   }
 }
