@@ -540,14 +540,13 @@ describe('Notification centre: the routes and the old aliases (e2e)', () => {
               expiresAt: new Date(Date.now() + 3_600_000),
             },
           });
-          expect(
-            await auth.resetPassword(
-              createHash('sha256').update(token).digest('hex'),
-              async () => 'new-hash',
-            ),
-          ).toBe(true);
+          const spent = await auth.resetPassword(
+            createHash('sha256').update(token).digest('hex'),
+            async () => 'new-hash',
+          );
+          if (!spent) throw new Error('the reset token was not spent');
         }
-        expect(await h.prisma.pushSubscription.count({ where: { userId: me.id } }), how).toBe(0);
+        expect(await h.prisma.pushSubscription.count({ where: { userId: me.id } })).toBe(0);
         expect(await h.prisma.cruisingPushSubscription.count({ where: { userId: me.id } })).toBe(0);
         expect(await h.prisma.videochatPushSubscription.count({ where: { userId: me.id } })).toBe(
           0,

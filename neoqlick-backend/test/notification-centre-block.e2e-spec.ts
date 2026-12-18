@@ -5,6 +5,8 @@ import { boot, type Harness } from './notification-centre-harness.js';
 
 type Member = Awaited<ReturnType<Harness['member']>>;
 
+const now = () => new Date();
+
 /**
  * What a block does to the centre: the entries between the two people go in every app and in both
  * directions, the counted ones lose what the blocked person added, a block made again takes
@@ -24,7 +26,6 @@ describe('Notification centre: blocks (e2e)', () => {
     await h.close();
   });
 
-  const now = () => new Date();
   const entries = (who: Member) =>
     h.prisma.notification.findMany({ where: { userId: who.id }, orderBy: { createdAt: 'asc' } });
   const tell = (

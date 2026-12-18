@@ -119,6 +119,13 @@ function setup(options: Setup = {}) {
   return { service, repository, devices, notifications, sent };
 }
 
+const quiet = (timeZone: string | null) => ({
+  timeZone,
+  quietEnabled: true,
+  quietFrom: '23:00',
+  quietTo: '08:00',
+});
+
 describe('NotificationPushService.push', () => {
   it('sends the same discreet four-field payload whatever the kind, in the device language', async () => {
     const kinds: [Entry['app'], string][] = [
@@ -230,12 +237,6 @@ describe('NotificationPushService.push', () => {
   });
 
   describe('quiet hours', () => {
-    const quiet = (timeZone: string | null) => ({
-      timeZone,
-      quietEnabled: true,
-      quietFrom: '23:00',
-      quietTo: '08:00',
-    });
     // 14:00 UTC is 15:00 in Madrid; 22:30 UTC is 23:30 there.
     const NIGHT = new Date('2026-12-18T22:30:00Z');
 

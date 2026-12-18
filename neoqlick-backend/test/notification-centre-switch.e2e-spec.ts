@@ -45,6 +45,23 @@ const device = (userId: string, n: number) => ({
   auth: 'a',
 });
 
+const state = (tx: Prisma.TransactionClient, all: string[]) =>
+  Promise.all([
+    tx.notification.findMany({ where: { userId: { in: all } }, orderBy: { id: 'asc' } }),
+    tx.pushSubscription.findMany({
+      where: { userId: { in: all } },
+      orderBy: { endpoint: 'asc' },
+    }),
+    tx.notificationPreference.findMany({
+      where: { userId: { in: all } },
+      orderBy: [{ userId: 'asc' }, { app: 'asc' }, { kind: 'asc' }],
+    }),
+    tx.notificationAppSetting.findMany({
+      where: { userId: { in: all } },
+      orderBy: [{ userId: 'asc' }, { app: 'asc' }],
+    }),
+  ]);
+
 describe('Notification centre: the switch migration (e2e)', () => {
   let h: Harness;
 
@@ -140,23 +157,6 @@ describe('Notification centre: the switch migration (e2e)', () => {
     });
     return { ana, bob, dan, all, notes, swipe, cruising, videochat };
   }
-
-  const state = (tx: Prisma.TransactionClient, all: string[]) =>
-    Promise.all([
-      tx.notification.findMany({ where: { userId: { in: all } }, orderBy: { id: 'asc' } }),
-      tx.pushSubscription.findMany({
-        where: { userId: { in: all } },
-        orderBy: { endpoint: 'asc' },
-      }),
-      tx.notificationPreference.findMany({
-        where: { userId: { in: all } },
-        orderBy: [{ userId: 'asc' }, { app: 'asc' }, { kind: 'asc' }],
-      }),
-      tx.notificationAppSetting.findMany({
-        where: { userId: { in: all } },
-        orderBy: [{ userId: 'asc' }, { app: 'asc' }],
-      }),
-    ]);
 
   it('is one block of statements that the file really contains', () => {
     expect(statements.length).toBeGreaterThan(8);
