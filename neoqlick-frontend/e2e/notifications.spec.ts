@@ -102,7 +102,7 @@ test('the bell, the centre page and the account settings', async ({ browser, req
     // unread there, whatever the query says.
     for (const host of ['swipe', 'videochat'] as const) {
       const other = await context.newPage();
-      await other.goto(`${neoqlickUrl(host)}/en`);
+      await signIn(other, ana, '/en/notifications', neoqlickUrl(host));
       await expect(other.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
       const answer = await other.request.get(
         `${neoqlickUrl(host)}/en/api/notifications?app=CRUISING`,
