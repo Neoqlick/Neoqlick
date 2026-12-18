@@ -159,10 +159,14 @@ test('the bell, the centre page and the account settings', async ({ browser, req
     await page.goto(accountUrl('/en/notifications'));
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     await page.getByLabel('Turn on quiet hours').check();
-    await page.getByLabel('From').fill('22:00');
-    await page.getByLabel('To').fill('07:00');
+    await page.getByLabel('From', { exact: true }).fill('22:00');
+    await page.getByLabel('To', { exact: true }).fill('07:00');
     await page.getByLabel('Daily push limit').fill('20');
-    await page.getByRole('button', { name: 'Save' }).last().click();
+    await page
+      .locator('form')
+      .filter({ has: page.getByLabel('Daily push limit') })
+      .getByRole('button', { name: 'Save' })
+      .click();
     await expect(page.getByText('Saved.')).toBeVisible();
     await page.reload();
     await expect(page.getByLabel('Daily push limit')).toHaveValue('20');
