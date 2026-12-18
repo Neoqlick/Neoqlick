@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adultSafetySection } from './adult-safety';
+import { callsAndSafetySections } from './adult-safety';
 import { CONTACT_EMAIL } from '@/lib/brand';
 import fr from '../../messages/fr.json';
 import de from '../../messages/de.json';
@@ -73,7 +73,7 @@ describe("Swipe's legal texts in French, German, Italian and Portuguese", () => 
       const { markdown } = swipeLegalDocument(page, OWNER, locale);
       const mail = `[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})`;
       const kind = page === 'swipe-terms' ? 'terms' : 'privacy';
-      expect(markdown.endsWith(adultSafetySection(kind, locale, mail))).toBe(true);
+      expect(markdown.endsWith(callsAndSafetySections(kind, locale, mail))).toBe(true);
       expect(markdown).not.toMatch(/codeqlick/i);
       const spellings = [...markdown.matchAll(/neo[ -]?qlick/gi)].filter(
         (found) =>
@@ -91,7 +91,7 @@ describe("Swipe's legal texts in French, German, Italian and Portuguese", () => 
     const spans = (page: SwipeLegalPage, locale: 'en' | (typeof LANGUAGES)[number]) => {
       const kind = page === 'swipe-terms' ? 'terms' : 'privacy';
       const own = swipeLegalDocument(page, OWNER, locale).markdown.replace(
-        adultSafetySection(kind, locale, mail),
+        callsAndSafetySections(kind, locale, mail),
         '',
       );
       return [...own.matchAll(/`[^`]+`|\]\(([^)]+)\)/g)]

@@ -6,7 +6,7 @@ import { es } from './cruising-texts/es';
 import { fr } from './cruising-texts/fr';
 import { it } from './cruising-texts/it';
 import { pt } from './cruising-texts/pt';
-import { adultSafetySection } from './adult-safety';
+import { callsAndSafetySections } from './adult-safety';
 import type { LegalDocument, LegalOwner } from './index';
 import { neoqlickOwnerLines } from './neoqlick';
 
@@ -39,7 +39,7 @@ export function cruisingLegalDocument(
     locale,
   };
   const text = page === 'cruising-terms' ? texts.terms : texts.privacy;
-  const safety = adultSafetySection(
+  const safety = callsAndSafetySections(
     page === 'cruising-terms' ? 'terms' : 'privacy',
     locale,
     context.mail,

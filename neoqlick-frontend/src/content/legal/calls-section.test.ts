@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { routing } from '@/i18n/routing';
+import { adultSafetySection, callsAndSafetySections } from './adult-safety';
 import { callsSection } from './calls-section';
+import { NEOQLICK_TEXTS } from './neoqlick-texts';
 import { cruisingLegalDocument } from './cruising';
 import { swipeLegalDocument } from './swipe';
 
@@ -53,4 +55,50 @@ describe('the "Video calls" section of Swipe and Cruising', () => {
       expect(terms).toMatch(/\b2\b/);
     },
   );
+});
+
+const CALLS_HEADING = {
+  en: 'Video calls',
+  es: 'Videollamadas',
+  fr: 'Appels vidéo',
+  de: 'Videoanrufe',
+  it: 'Videochiamate',
+  pt: 'Videochamadas',
+} as const;
+const ENDS_CALLS = {
+  en: 'ends any video call',
+  es: 'termina al instante cualquier videollamada',
+  fr: 'met aussi fin tout de suite à tout appel vidéo',
+  de: 'beendet außerdem sofort jeden Videoanruf',
+  it: 'termina anche subito qualsiasi videochiamata',
+  pt: 'termina de imediato qualquer videochamada',
+} as const;
+
+describe('where else the calls are told', () => {
+  it.each(routing.locales)(
+    'the account privacy policy (%s) says the log lasts 30 days, is exported and goes with the account',
+    (locale) => {
+      const section = NEOQLICK_TEXTS[locale].privacy.sections.find(
+        ([heading]) => heading === CALLS_HEADING[locale],
+      );
+      expect(section).toBeDefined();
+      expect(section?.[1]).toContain('**30 ');
+      expect(section?.[1]).not.toMatch(/Codeqlick/);
+    },
+  );
+
+  it.each(routing.locales)(
+    'the shared safety terms (%s) say a serious suspension ends a call in progress',
+    (locale) => {
+      expect(adultSafetySection('terms', locale, 'x')).toContain(ENDS_CALLS[locale]);
+    },
+  );
+
+  it.each(routing.locales)('the calls section comes first, composed on purpose (%s)', (locale) => {
+    const composed = callsAndSafetySections('privacy', locale, 'x');
+    expect(composed.startsWith(callsSection('privacy', locale))).toBe(true);
+    expect(adultSafetySection('privacy', locale, 'x')).not.toContain(
+      callsSection('privacy', locale),
+    );
+  });
 });

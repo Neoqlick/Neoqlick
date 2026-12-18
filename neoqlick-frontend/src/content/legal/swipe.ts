@@ -1,6 +1,6 @@
 import type { AppLocale, SiteLocale } from '@/i18n/routing';
 import { CONTACT_EMAIL } from '@/lib/brand';
-import { adultSafetySection } from './adult-safety';
+import { callsAndSafetySections } from './adult-safety';
 import { type LegalDocument, type LegalOwner } from './index';
 import { neoqlickOwnerLines } from './neoqlick';
 import { de } from './swipe-texts/de';
@@ -266,7 +266,11 @@ export function swipeLegalDocument(
   const translated = TRANSLATED[locale];
   if (translated) {
     const text = page === 'swipe-terms' ? translated.terms : translated.privacy;
-    const safety = adultSafetySection(page === 'swipe-terms' ? 'terms' : 'privacy', locale, MAIL);
+    const safety = callsAndSafetySections(
+      page === 'swipe-terms' ? 'terms' : 'privacy',
+      locale,
+      MAIL,
+    );
     const ownerLines = neoqlickOwnerLines(owner, locale);
     return {
       title: text.title,
@@ -291,7 +295,7 @@ function writtenDocument(
           ? 'Quién puede usar Swipe, qué se puede subir, cómo moderamos y cómo darte de baja.'
           : 'Who can use Swipe, what can be uploaded, how we moderate and how to leave.',
         updated: UPDATED[locale],
-        markdown: `${terms(owner, locale)}\n\n${adultSafetySection('terms', locale, MAIL)}`,
+        markdown: `${terms(owner, locale)}\n\n${callsAndSafetySections('terms', locale, MAIL)}`,
       }
     : {
         title: es ? 'Política de privacidad de Swipe' : 'Swipe privacy policy',
@@ -299,6 +303,6 @@ function writtenDocument(
           ? 'Qué datos trata Swipe, con qué base legal, cuánto tiempo y cómo ejercer tus derechos.'
           : 'What data Swipe handles, on what legal basis, for how long and how to use your rights.',
         updated: PRIVACY_UPDATED[locale],
-        markdown: `${privacy(owner, locale)}\n\n${adultSafetySection('privacy', locale, MAIL)}`,
+        markdown: `${privacy(owner, locale)}\n\n${callsAndSafetySections('privacy', locale, MAIL)}`,
       };
 }

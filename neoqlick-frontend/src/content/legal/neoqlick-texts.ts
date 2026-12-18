@@ -101,6 +101,10 @@ const en: NeoqlickTexts = {
         'The switches of linked profiles are on your account, on the page "Linked profiles", one for Cruising and one for Swipe; both are off until you turn them on. When both are on, anyone who can see your Cruising profile sees a link to your Swipe profile, and anyone who can see your Swipe profile sees a link to your Cruising profile, so they learn that you use both apps. Nothing else crosses: no photo, bio or badge. We store the switch, the date and the version of the text you read, only while it is on; turning it off or deleting your account deletes it, and we keep no history of the choice. Each switch is its own explicit consent (articles 6.1.a and 9.2.a GDPR), separate from the terms, and you can withdraw it at any time.',
       ],
       [
+        'Video calls',
+        'From a Swipe match or a Cruising conversation you can call the other person. We never record a call. We keep a **call log** (the app, who called whom, from which match or conversation, when the call started, was answered and ended, and how it ended) for **30 days, and then delete it**, to handle reports; it is included in the export of your data and is deleted at once if you delete your account. Details are in the privacy policy of each app.',
+      ],
+      [
         'Adults only',
         'Neoqlick is for people aged 18 or older. If we find out that an account belongs to a minor, we close it and delete its data.',
       ],
@@ -222,6 +226,10 @@ const es: NeoqlickTexts = {
       [
         'Perfiles vinculados',
         'Los interruptores de los perfiles vinculados están en tu cuenta, en la página «Perfiles vinculados», uno para Cruising y otro para Swipe; los dos están apagados hasta que los actives. Cuando los dos están activados, cualquiera que pueda ver tu perfil de Cruising ve un enlace a tu perfil de Swipe, y cualquiera que pueda ver tu perfil de Swipe ve un enlace a tu perfil de Cruising, así que sabe que usas las dos apps. No se cruza nada más: ni foto, ni biografía, ni insignia. Guardamos el interruptor, la fecha y la versión del texto que leíste, solo mientras está activado; al apagarlo o al borrar tu cuenta se borra, y no guardamos ningún historial de la decisión. Cada interruptor es un consentimiento explícito propio (artículos 6.1.a y 9.2.a del RGPD), separado de las condiciones, y puedes retirarlo cuando quieras.',
+      ],
+      [
+        'Videollamadas',
+        'Desde un match de Swipe o una conversación de Cruising puedes llamar a la otra persona. Nunca grabamos una llamada. Guardamos un **registro de llamadas** (la app, quién llamó a quién, desde qué match o conversación, cuándo empezó, se contestó y terminó la llamada, y cómo terminó) durante **30 días, y luego lo borramos**, para atender denuncias; se incluye en la exportación de tus datos y se borra al instante si eliminas tu cuenta. Los detalles están en la política de privacidad de cada app.',
       ],
       [
         'Solo para adultos',
@@ -347,6 +355,10 @@ const fr: NeoqlickTexts = {
         'Les interrupteurs des profils liés se trouvent dans votre compte, sur la page « Profils liés » : un pour Cruising et un pour Swipe ; les deux sont désactivés tant que vous ne les activez pas. Lorsque les deux sont activés, toute personne qui peut voir votre profil Cruising voit un lien vers votre profil Swipe, et toute personne qui peut voir votre profil Swipe voit un lien vers votre profil Cruising, et apprend ainsi que vous utilisez les deux applications. Rien d’autre ne passe : ni photo, ni bio, ni badge. Nous conservons l’interrupteur, la date et la version du texte que vous avez lu, seulement tant qu’il est activé ; le désactiver ou supprimer votre compte l’efface, et nous ne gardons aucun historique de ce choix. Chaque interrupteur est un consentement explicite à part entière (articles 6.1.a et 9.2.a du RGPD), distinct des conditions, et vous pouvez le retirer à tout moment.',
       ],
       [
+        'Appels vidéo',
+        'Depuis un match de Swipe ou une conversation de Cruising, tu peux appeler l’autre personne. Nous n’enregistrons jamais un appel. Nous conservons un **journal des appels** (l’application, qui a appelé qui, depuis quel match ou quelle conversation, quand l’appel a commencé, a été décroché et s’est terminé, et comment il s’est terminé) pendant **30 jours, puis nous le supprimons**, pour traiter les signalements ; il est inclus dans l’export de tes données et supprimé immédiatement si tu supprimes ton compte. Les détails figurent dans la politique de confidentialité de chaque application.',
+      ],
+      [
         'Réservé aux adultes',
         'Neoqlick est réservé aux personnes de 18 ans ou plus. Si nous découvrons qu’un compte appartient à un mineur, nous le fermons et supprimons ses données.',
       ],
@@ -468,6 +480,10 @@ const de: NeoqlickTexts = {
       [
         'Verknüpfte Profile',
         'Die Schalter der verknüpften Profile findest du in deinem Konto auf der Seite „Verknüpfte Profile“, einen für Cruising und einen für Swipe; beide sind aus, bis du sie einschaltest. Sind beide an, sieht jede Person, die dein Cruising-Profil sehen kann, einen Link zu deinem Swipe-Profil, und jede Person, die dein Swipe-Profil sehen kann, einen Link zu deinem Cruising-Profil, und erfährt so, dass du beide Apps nutzt. Sonst wird nichts übertragen: kein Foto, keine Bio, kein Abzeichen. Wir speichern den Schalter, das Datum und die Version des Textes, den du gelesen hast, nur solange er an ist; Ausschalten oder das Löschen deines Kontos löscht sie, und wir führen keinen Verlauf dieser Entscheidung. Jeder Schalter ist eine eigene ausdrückliche Einwilligung (Art. 6 Abs. 1 lit. a und Art. 9 Abs. 2 lit. a DSGVO), getrennt von den Bedingungen, und du kannst sie jederzeit widerrufen.',
+      ],
+      [
+        'Videoanrufe',
+        'Aus einem Swipe-Match oder einer Cruising-Unterhaltung kannst du die andere Person anrufen. Wir zeichnen einen Anruf nie auf. Wir führen ein **Anrufprotokoll** (die App, wer wen angerufen hat, aus welchem Match oder welcher Unterhaltung, wann der Anruf begann, angenommen wurde und endete, und wie er endete) und bewahren es **30 Tage auf, danach löschen wir es**, um Meldungen zu bearbeiten; es ist im Export deiner Daten enthalten und wird sofort gelöscht, wenn du dein Konto löschst. Einzelheiten stehen in der Datenschutzerklärung jeder App.',
       ],
       [
         'Nur für Erwachsene',
@@ -593,6 +609,10 @@ const it: NeoqlickTexts = {
         'Gli interruttori dei profili collegati si trovano nel tuo account, nella pagina «Profili collegati», uno per Cruising e uno per Swipe; entrambi sono spenti finché non li attivi. Quando entrambi sono attivi, chiunque possa vedere il tuo profilo Cruising vede un link al tuo profilo Swipe, e chiunque possa vedere il tuo profilo Swipe vede un link al tuo profilo Cruising, e quindi sa che usi entrambe le app. Non passa nient’altro: né foto, né bio, né badge. Conserviamo l’interruttore, la data e la versione del testo che hai letto, solo finché è attivo; spegnerlo o eliminare il tuo account lo cancella, e non conserviamo alcuna cronologia della scelta. Ogni interruttore è un consenso esplicito a sé (articoli 6.1.a e 9.2.a del GDPR), separato dai termini, e puoi ritirarlo in qualsiasi momento.',
       ],
       [
+        'Videochiamate',
+        'Da un match di Swipe o da una conversazione di Cruising puoi chiamare l’altra persona. Non registriamo mai una chiamata. Conserviamo un **registro delle chiamate** (l’app, chi ha chiamato chi, da quale match o conversazione, quando la chiamata è iniziata, ha avuto risposta ed è finita, e come è finita) per **30 giorni, poi lo eliminiamo**, per gestire le segnalazioni; è incluso nell’esportazione dei tuoi dati e viene eliminato subito se elimini il tuo account. I dettagli sono nell’informativa sulla privacy di ogni app.',
+      ],
+      [
         'Solo per adulti',
         'Neoqlick è per persone di almeno 18 anni. Se scopriamo che un account appartiene a un minore, lo chiudiamo ed eliminiamo i suoi dati.',
       ],
@@ -714,6 +734,10 @@ const pt: NeoqlickTexts = {
       [
         'Perfis ligados',
         'Os interruptores dos perfis ligados estão na tua conta, na página «Perfis ligados», um para o Cruising e outro para o Swipe; os dois estão desligados até os ativares. Quando os dois estão ativados, qualquer pessoa que consiga ver o teu perfil do Cruising vê uma ligação para o teu perfil do Swipe, e qualquer pessoa que consiga ver o teu perfil do Swipe vê uma ligação para o teu perfil do Cruising, e fica a saber que usas as duas apps. Não passa mais nada: nem foto, nem bio, nem distintivo. Guardamos o interruptor, a data e a versão do texto que leste, só enquanto estiver ativado; desligá-lo ou apagar a tua conta apaga-os, e não guardamos nenhum histórico da escolha. Cada interruptor é um consentimento explícito próprio (artigo 6.º, n.º 1, alínea a), e artigo 9.º, n.º 2, alínea a), do RGPD), separado dos termos, e podes retirá-lo a qualquer momento.',
+      ],
+      [
+        'Videochamadas',
+        'A partir de um match do Swipe ou de uma conversa do Cruising podes ligar à outra pessoa. Nunca gravamos uma chamada. Guardamos um **registo de chamadas** (a app, quem ligou a quem, a partir de que match ou conversa, quando a chamada começou, foi atendida e terminou, e como terminou) durante **30 dias, e depois eliminamo-lo**, para tratar denúncias; está incluído na exportação dos teus dados e é eliminado de imediato se eliminares a tua conta. Os detalhes estão na política de privacidade de cada app.',
       ],
       [
         'Só para adultos',
