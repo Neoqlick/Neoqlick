@@ -12,7 +12,7 @@ export const PUSH_TITLE = 'Neoqlick';
 export const PUSH_BODY: Record<AccountLocale, string> = {
   en: 'You have something new.',
   es: 'Tienes una novedad.',
-  fr: 'Vous avez du nouveau.',
+  fr: 'Tu as du nouveau.',
   de: 'Es gibt etwas Neues für dich.',
   it: 'Hai una novità.',
   pt: 'Tens uma novidade.',
