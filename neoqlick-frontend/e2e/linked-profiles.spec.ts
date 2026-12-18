@@ -28,7 +28,7 @@ async function swipeMember(
   user: { email: string; password: string },
   seed: number,
 ): Promise<Page> {
-  const context = await browser.newContext({ baseURL: neoqlickUrl('swipe') });
+  const context = await browser.newContext({ baseURL: neoqlickUrl('swipe'), locale: 'es-ES' });
   open.push(context);
   const page = await context.newPage();
   await signIn(page, user, '/es/swipe/deck');
@@ -96,20 +96,19 @@ test('turning both switches on shows "Also on" on both profile pages, and turnin
     const swipeProfile = `${neoqlickUrl('swipe')}/${ana.username}`;
     const benCruising = await benContext.newPage();
     const benSwipePage = benSwipe;
-    const alsoOnSwipe = benCruising.getByRole('link', {
+    const alsoOnSwipe = benCruising.locator(`a[href="${swipeProfile}"]`);
+    const alsoOnSwipeNamed = benCruising.getByRole('link', {
       name: `Perfil de ${ana.username} en Swipe`,
     });
-    const alsoOnCruising = benSwipePage.getByRole('link', {
-      name: `Perfil de ${ana.username} en Cruising`,
-    });
+    const alsoOnCruising = benSwipePage.locator(`a[href="${cruisingProfile}"]`);
 
     // Off by default: Ben sees no row on either page.
     await benCruising.goto(cruisingProfile);
     await expect(benCruising.getByRole('heading', { name: ana.username })).toBeVisible();
-    await expect(benCruising.getByText('También en', { exact: true })).toHaveCount(0);
+    await expect(alsoOnSwipe).toHaveCount(0);
     await benSwipePage.goto(swipeProfile);
     await expect(benSwipePage.getByRole('heading', { name: ana.username })).toBeVisible();
-    await expect(benSwipePage.getByText('También en', { exact: true })).toHaveCount(0);
+    await expect(alsoOnCruising).toHaveCount(0);
 
     // The page: never indexed, says who will see it, and both switches start off.
     const settings = await anaContext.newPage();
@@ -143,6 +142,7 @@ test('turning both switches on shows "Also on" on both profile pages, and turnin
     await expect(settings.getByRole('status').filter({ hasText: 'Guardado' })).toBeVisible();
     await expect(settings.getByText('Aún no se muestra: activa también Swipe.')).toBeVisible();
     await benCruising.goto(cruisingProfile);
+    await expect(benCruising.getByRole('heading', { name: ana.username })).toBeVisible();
     await expect(alsoOnSwipe).toHaveCount(0);
 
     // Both on: each page links to the other, with no query and no language in the address.
@@ -158,6 +158,7 @@ test('turning both switches on shows "Also on" on both profile pages, and turnin
     await expect(alsoOnSwipe).toBeVisible();
     await expect(alsoOnSwipe).toHaveAttribute('href', swipeProfile);
     await expect(alsoOnSwipe).toHaveAttribute('rel', /noopener/);
+    await expect(alsoOnSwipeNamed).toBeVisible();
     await benSwipePage.goto(swipeProfile);
     await expect(alsoOnCruising).toBeVisible();
     await expect(alsoOnCruising).toHaveAttribute('href', cruisingProfile);
@@ -179,6 +180,7 @@ test('turning both switches on shows "Also on" on both profile pages, and turnin
     const plain = await browser.newContext({
       javaScriptEnabled: false,
       storageState: await anaContext.storageState(),
+      locale: 'es-ES',
     });
     open.push(plain);
     const bare = await plain.newPage();
@@ -197,8 +199,10 @@ test('turning both switches on shows "Also on" on both profile pages, and turnin
       bare.getByLabel('Mostrar en mi perfil de Swipe que estoy también en Cruising'),
     ).not.toBeChecked();
     await benCruising.goto(cruisingProfile);
+    await expect(benCruising.getByRole('heading', { name: ana.username })).toBeVisible();
     await expect(alsoOnSwipe).toHaveCount(0);
     await benSwipePage.goto(swipeProfile);
+    await expect(benSwipePage.getByRole('heading', { name: ana.username })).toBeVisible();
     await expect(alsoOnCruising).toHaveCount(0);
   } finally {
     await Promise.all(open.splice(0).map((context) => context.close()));

@@ -87,10 +87,8 @@ export default async function LinkedProfilesPage({ params, searchParams }: PageP
                 <h2 id={`links-${app}`} className={styles.panelTitle}>
                   {appName(app)}
                 </h2>
-                <p className={own.consent}>
-                  {t('consent', { app: appName(app), other: appName(other) })}
-                </p>
                 <form
+                  key={`${app}-${enabled}`}
                   action={linkedProfileAction.bind(null, locale)}
                   className={`${styles.form} ${styles.formNarrow}`}
                 >
@@ -101,6 +99,7 @@ export default async function LinkedProfilesPage({ params, searchParams }: PageP
                     id={`links-${app}-switch`}
                     name="enabled"
                     label={t('switch', { app: appName(app), other: appName(other) })}
+                    hint={t('consent', { app: appName(app), other: appName(other) })}
                     defaultChecked={enabled}
                     disabled={state === 'notEntered'}
                   />

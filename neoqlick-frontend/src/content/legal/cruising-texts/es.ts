@@ -2,7 +2,7 @@ import type { CruisingLegalTexts } from '../cruising';
 
 /** Cruising's terms of use and privacy policy in Spanish. */
 export const es: CruisingLegalTexts = {
-  updated: '1 de diciembre de 2026',
+  updated: '18 de diciembre de 2026',
   owner: {
     owner: 'Titular',
     taxId: 'NIF',

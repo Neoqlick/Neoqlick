@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/webapp-seo', () => ({
   webappOrigin: (app: string) => `https://${app}.example`,
+  webappUrl: (app: string, locale: string, path = '') => `https://${app}.example/${locale}${path}`,
 }));
 
 import {

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -35,7 +36,6 @@ describe('the "Also on" row of a profile page', () => {
     expect(html).toContain('>Swipe</a>');
     // No query, no prefetch hint, and no switches in an app's page.
     expect(html).not.toMatch(/href="[^"]*\?/);
-    expect(html).not.toContain('prefetch');
     expect(html).not.toContain('linked-profiles');
   });
 
@@ -79,5 +79,10 @@ describe('the "Also on" row of a profile page', () => {
       alsoOn: [{ app: 'CRUISING', nickname: 'ana_88' }],
     });
     expect(html).not.toContain('linked-profiles');
+  });
+
+  it('is a plain anchor: the component does not import next/link (which prefetches)', () => {
+    const source = readFileSync(new URL('./AlsoOnRow.tsx', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/next\/link|@\/i18n\/navigation/);
   });
 });

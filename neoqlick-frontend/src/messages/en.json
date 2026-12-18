@@ -444,7 +444,7 @@
       "title": "Linked profiles",
       "lead": "Show, on each of your profiles, a link to your profile in the other app. Both switches are off until you turn them on.",
       "whoTitle": "Who will see this",
-      "whoBody": "Anyone who can see that profile, including people you have never talked to. They will learn that you use both apps, and Cruising is the most sensitive of the two. Nothing else crosses: no photo, no bio, no badge.",
+      "whoBody": "Anyone who can see that profile, including people you have never talked to. They will learn that you use both apps, and Cruising is the more sensitive of the two. Nothing else crosses: no photo, no bio, no badge.",
       "bothNeeded": "A link shows only when both switches are on. Turning one off removes the link from both profiles at once.",
       "loadError": "We could not read your switches. Try again in a moment.",
       "consent": "Anyone who can see your {app} profile will see that you are also on {other}, with a link to your {other} profile, and the other way round. This shows that you use both apps. You can turn it off at any time and it disappears at once.",

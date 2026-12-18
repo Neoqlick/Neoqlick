@@ -2,7 +2,7 @@ import type { CruisingLegalTexts } from '../cruising';
 
 /** Cruising's terms of use and privacy policy in Italian. */
 export const it: CruisingLegalTexts = {
-  updated: '1 dicembre 2026',
+  updated: '18 dicembre 2026',
   owner: {
     owner: 'Titolare',
     taxId: 'Codice fiscale (NIF)',
