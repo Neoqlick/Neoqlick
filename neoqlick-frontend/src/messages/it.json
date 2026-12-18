@@ -128,10 +128,13 @@
     "signedInAs": "Accesso effettuato come {name}"
   },
   "AppSwitcher": {
-    "label": "Altre app di Neoqlick",
-    "toggle": "App",
-    "heading": "Con lo stesso account",
     "all": "Vedi tutte le app",
+    "button": "App di Neoqlick",
+    "yours": "Le tue app",
+    "explore": "Scopri",
+    "unread": "{name}, {count, plural, one {# non letta} other {# non lette}}",
+    "unreadMany": "{name}, più di 99 non lette",
+    "leaveBusy": "Sei in una chiamata o in una Diretta. Uscire da questa pagina la termina. Uscire comunque?",
     "apps": {
       "videochat": {
         "name": "Videochat",

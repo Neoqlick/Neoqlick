@@ -3,9 +3,9 @@
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { Link, usePathname } from '@/i18n/navigation';
-import { announcement, BELL_POLL_MS, bellCount, notificationsHref } from '@/lib/notifications';
+import { announcement, bellCount, notificationsHref } from '@/lib/notifications';
 import type { Webapp } from '@/lib/webapps';
-import { realtimeBusy } from './busy';
+import { refreshCounts, subscribeCounts } from './counts-feed';
 import styles from './NotificationBell.module.css';
 
 type NotificationBellProps = {
@@ -39,32 +39,20 @@ export function NotificationBell({ app, initial, endpoint }: NotificationBellPro
   }, [unread]);
 
   useEffect(() => {
-    const stop = new AbortController();
-    const refresh = () => {
-      if (document.visibilityState !== 'visible' || realtimeBusy()) return;
-      void fetch(endpoint, { cache: 'no-store', signal: stop.signal })
-        .then(async (response) => {
-          if (!response.ok) return;
-          const body = (await response.json()) as { app?: unknown };
-          if (stop.signal.aborted || typeof body.app !== 'number') return;
-          const rise = announcement(known.current, body.app, lastSpoke.current, Date.now());
-          known.current = body.app;
-          setAsked({ initial, unread: body.app });
-          if (rise !== null) {
-            lastSpoke.current = Date.now();
-            setSpoken(t('newAnnouncement', { count: rise }));
-          }
-        })
-        .catch(() => {
-          // Offline or a hiccup: the next round asks again.
-        });
-    };
-    refresh();
-    const timer = setInterval(refresh, BELL_POLL_MS);
-    return () => {
-      stop.abort();
-      clearInterval(timer);
-    };
+    // The page's other listener (the app switcher) shares this one request a minute.
+    const stop = subscribeCounts(endpoint, (body) => {
+      const counted = (body as { app?: unknown } | null)?.app;
+      if (typeof counted !== 'number') return;
+      const rise = announcement(known.current, counted, lastSpoke.current, Date.now());
+      known.current = counted;
+      setAsked({ initial, unread: counted });
+      if (rise !== null) {
+        lastSpoke.current = Date.now();
+        setSpoken(t('newAnnouncement', { count: rise }));
+      }
+    });
+    refreshCounts(endpoint);
+    return stop;
   }, [endpoint, pathname, initial, t]);
 
   const count = bellCount(unread);

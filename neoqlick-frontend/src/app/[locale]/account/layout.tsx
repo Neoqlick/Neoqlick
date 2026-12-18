@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import type { AppNavItem } from '@/components/layout/AppNav';
 import { AppShell } from '@/components/layout/AppShell';
+import { AppSwitcherSlot } from '@/components/layout/AppSwitcherSlot';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { CRUISING_LOCALES } from '@/i18n/routing';
 import { accountPath } from '@/lib/account-links';
@@ -44,6 +45,9 @@ export default async function AccountLayout({ children, params }: LayoutProps) {
       areaLabel={t('title')}
       items={items}
       locales={CRUISING_LOCALES}
+      switcher={
+        <AppSwitcherSlot variant="panel" current={null} locale={locale} user={user} align="start" />
+      }
     >
       {children}
     </AppShell>

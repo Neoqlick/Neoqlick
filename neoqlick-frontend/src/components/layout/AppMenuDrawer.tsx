@@ -66,7 +66,14 @@ export function AppMenuDrawer({
     const onClick = (event: MouseEvent) => {
       const target = event.target as Element | null;
       // The dialog itself is only hit outside the panel, on the backdrop.
-      if (target === dialog || target?.closest('a')) close();
+      if (target === dialog) {
+        close();
+        return;
+      }
+      // A link followed closes it, unless the link's own handler stopped the navigation (the
+      // app switcher asks before leaving a call): that handler runs after this one. A timer, not a
+      // microtask: a browser runs microtasks between the listeners of one click, before React's.
+      if (target?.closest('a')) setTimeout(() => event.defaultPrevented || close(), 0);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;

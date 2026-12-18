@@ -95,7 +95,7 @@ describe('AppMenuDrawer', () => {
     expect(document.documentElement.hasAttribute('data-app-menu-open')).toBe(false);
   });
 
-  it('closes with the close button, on the backdrop and when a link is followed', () => {
+  it('closes with the close button, on the backdrop and when a link is followed', async () => {
     const { trigger, dialog, close } = render();
     act(() => trigger.click());
     act(() => close.click());
@@ -107,10 +107,25 @@ describe('AppMenuDrawer', () => {
 
     act(() => trigger.click());
     const link = dialog.querySelector('a')!;
-    link.addEventListener('click', (event) => event.preventDefault());
-    act(() => link.click());
+    await act(async () => {
+      link.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(dialog.open).toBe(false);
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('stays open when the link’s own handler stops the navigation (a declined confirmation)', async () => {
+    const { trigger, dialog } = render();
+    act(() => trigger.click());
+    const link = dialog.querySelector('a')!;
+    // Like the app switcher's: it runs after the drawer's own listener, as React's handlers do.
+    link.addEventListener('click', (event) => event.preventDefault());
+    await act(async () => {
+      link.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(dialog.open).toBe(true);
   });
 
   it('closes when the page changes', () => {

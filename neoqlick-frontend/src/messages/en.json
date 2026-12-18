@@ -1422,10 +1422,13 @@
     "rateLimited": "Too many attempts. Wait a minute and try again."
   },
   "AppSwitcher": {
-    "label": "Other Neoqlick apps",
-    "toggle": "Apps",
-    "heading": "With the same account",
     "all": "See all apps",
+    "button": "Neoqlick apps",
+    "yours": "Your apps",
+    "explore": "Explore",
+    "unread": "{name}, {count, plural, one {# unread} other {# unread}}",
+    "unreadMany": "{name}, more than 99 unread",
+    "leaveBusy": "You are in a call or a Live. Leaving this page ends it. Leave anyway?",
     "apps": {
       "videochat": {
         "name": "Videochat",

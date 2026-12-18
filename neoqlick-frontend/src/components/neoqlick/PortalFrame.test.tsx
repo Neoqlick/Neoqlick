@@ -11,6 +11,11 @@ vi.mock('@/i18n/navigation', () => ({
 }));
 vi.mock('@/components/brand/Logo', () => ({ Logo: () => <span>logo</span> }));
 vi.mock('@/components/layout/LocaleSwitcher', () => ({ LocaleSwitcher: () => null }));
+vi.mock('@/components/layout/AppSwitcherSlot', () => ({
+  AppSwitcherSlot: (props: { user: unknown; current: unknown }) => (
+    <span data-switcher data-user={String(props.user)} data-current={String(props.current)} />
+  ),
+}));
 vi.mock('@/lib/env', () => ({ legalOwner: undefined }));
 vi.mock('@/lib/portal-links', () => ({
   neoqlickAccountUrl: () => 'https://account.neoqlick.com',
@@ -21,6 +26,12 @@ vi.mock('next-intl/server', () => ({
 }));
 
 describe('PortalFrame', () => {
+  it('has the plain app switcher: no person, no current app', async () => {
+    const html = renderToStaticMarkup(await PortalFrame({ locale: 'es', children: null }));
+    expect(html).toContain('data-user="null" data-current="null"');
+    expect(html.indexOf('data-switcher')).toBeLessThan(html.indexOf('<main'));
+  });
+
   it('shows the tagline in the footer, in English, away from the logo', async () => {
     const html = renderToStaticMarkup(await PortalFrame({ locale: 'es', children: null }));
     const at = html.indexOf('<footer');

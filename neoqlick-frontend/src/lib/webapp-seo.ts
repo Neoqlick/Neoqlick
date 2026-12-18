@@ -1,6 +1,6 @@
 import 'server-only';
 import type { Metadata } from 'next';
-import { routing } from '@/i18n/routing';
+import { routing, siteLocale } from '@/i18n/routing';
 import { appLocales } from '@/lib/locales';
 import { env } from '@/lib/env';
 import { webappHost, type Webapp } from '@/lib/webapps';
@@ -22,6 +22,14 @@ export function webappPath(_app: Webapp, locale: string, path = ''): string {
 /** Absolute URL of a page of the web app on its host. */
 export function webappUrl(app: Webapp, locale: string, path = ''): string {
   return `${webappOrigin(app)}${webappPath(app, locale, path)}`;
+}
+
+/**
+ * An app's home on its host in the page's language, for the switcher's links (no query, no
+ * fragment): Cruising speaks all six, the other apps English and Spanish.
+ */
+export function webappHomeUrl(app: Webapp, locale: string): string {
+  return webappUrl(app, app === 'cruising' ? locale : siteLocale(locale));
 }
 
 /** Canonical + hreflang (x-default: the default locale) of a web app's page, absolute on its host. */

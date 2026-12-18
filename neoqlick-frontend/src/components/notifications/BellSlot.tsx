@@ -1,4 +1,4 @@
-import { getUnreadCounts } from '@/lib/api/notifications';
+import { unreadOnce } from '@/lib/api/switcher';
 import { apiApp, notificationsEndpoint } from '@/lib/notifications';
 import type { Webapp } from '@/lib/webapps';
 import { NotificationBell } from './NotificationBell';
@@ -17,7 +17,7 @@ export async function BellSlot({
   locale: string;
   onHost: boolean;
 }) {
-  const initial = await getUnreadCounts()
+  const initial = await unreadOnce()
     .then((counts) => counts.apps[apiApp(app)])
     .catch(() => 0);
   return (
