@@ -71,8 +71,9 @@ export function AppMenuDrawer({
         return;
       }
       // A link followed closes it, unless the link's own handler stopped the navigation (the
-      // app switcher asks before leaving a call): that handler runs after this one.
-      if (target?.closest('a')) queueMicrotask(() => event.defaultPrevented || close());
+      // app switcher asks before leaving a call): that handler runs after this one. A timer, not a
+      // microtask: a browser runs microtasks between the listeners of one click, before React's.
+      if (target?.closest('a')) setTimeout(() => event.defaultPrevented || close(), 0);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;

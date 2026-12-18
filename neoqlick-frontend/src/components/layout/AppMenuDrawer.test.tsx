@@ -107,7 +107,10 @@ describe('AppMenuDrawer', () => {
 
     act(() => trigger.click());
     const link = dialog.querySelector('a')!;
-    await act(async () => link.click());
+    await act(async () => {
+      link.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(dialog.open).toBe(false);
     expect(document.activeElement).toBe(trigger);
   });
@@ -118,7 +121,10 @@ describe('AppMenuDrawer', () => {
     const link = dialog.querySelector('a')!;
     // Like the app switcher's: it runs after the drawer's own listener, as React's handlers do.
     link.addEventListener('click', (event) => event.preventDefault());
-    await act(async () => link.click());
+    await act(async () => {
+      link.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(dialog.open).toBe(true);
   });
 
