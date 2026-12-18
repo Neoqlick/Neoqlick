@@ -1,11 +1,28 @@
-import type { SiteLocale } from '@/i18n/routing';
+import type { AppLocale, SiteLocale } from '@/i18n/routing';
 import { CONTACT_EMAIL } from '@/lib/brand';
 import { adultSafetySection } from './adult-safety';
 import { type LegalDocument, type LegalOwner } from './index';
 import { neoqlickOwnerLines } from './neoqlick';
+import { de } from './swipe-texts/de';
+import { fr } from './swipe-texts/fr';
+import { it } from './swipe-texts/it';
+import { pt } from './swipe-texts/pt';
 
 /** Swipe's own terms of use and privacy policy. */
 export type SwipeLegalPage = 'swipe-terms' | 'swipe-privacy';
+
+/** What a translated text is written with: the operator's details, the contact link and the page's locale (for the takedown link). */
+export type SwipeLegalContext = { ownerLines: string; mail: string; locale: string };
+
+/** Swipe's terms and privacy policy in one of the four translated languages. */
+export type SwipeLegalTexts = {
+  updated: string;
+  terms: { title: string; description: string; markdown: (c: SwipeLegalContext) => string };
+  privacy: { title: string; description: string; markdown: (c: SwipeLegalContext) => string };
+};
+
+/** English and Spanish are written below; the other four languages translate the English text. */
+const TRANSLATED: Partial<Record<AppLocale, SwipeLegalTexts>> = { fr, de, it, pt };
 
 const UPDATED = { es: '4 de diciembre de 2026', en: '4 December 2026' } as const;
 const MAIL = `[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})`;
@@ -231,6 +248,26 @@ Technical cookies only: \`NEXT_LOCALE\` (language) and \`cq_at\` / \`cq_rt\` (si
 }
 
 export function swipeLegalDocument(
+  page: SwipeLegalPage,
+  owner: LegalOwner,
+  locale: AppLocale,
+): LegalDocument {
+  const translated = TRANSLATED[locale];
+  if (translated) {
+    const text = page === 'swipe-terms' ? translated.terms : translated.privacy;
+    const safety = adultSafetySection(page === 'swipe-terms' ? 'terms' : 'privacy', locale, MAIL);
+    const ownerLines = neoqlickOwnerLines(owner, locale);
+    return {
+      title: text.title,
+      description: text.description,
+      updated: translated.updated,
+      markdown: `${text.markdown({ ownerLines, mail: MAIL, locale })}\n\n${safety}`,
+    };
+  }
+  return writtenDocument(page, owner, locale === 'es' ? 'es' : 'en');
+}
+
+function writtenDocument(
   page: SwipeLegalPage,
   owner: LegalOwner,
   locale: SiteLocale,

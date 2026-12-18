@@ -3,7 +3,7 @@ export type Messages = { [key: string]: string | Messages };
 
 /**
  * What French, German, Italian and Portuguese translate: every namespace the portal, Cruising's
- * host, the account site and the video chat show (their pages, the sign-in pages, the frame, the
+ * host, the account site, the video chat and Swipe show (their pages, the sign-in pages, the frame, the
  * errors and the forms), as top-level namespaces or `Namespace.part`. The rest of the catalogue is
  * English in those languages (`withFallback`); a test keeps these in step with en.json.
  */
@@ -34,6 +34,9 @@ export const TRANSLATED_NAMESPACES = [
   'ConfirmEmail',
   // The video chat: its pages, rules, profile and push text.
   'Videochat',
+  // Swipe: its pages, the tab bar, the rules, the profile and the push text (Swipe's legal texts live in src/content/legal/swipe-texts).
+  'SwipeTabs',
+  'Swipe',
   'Cruising',
   'CruisingSafety',
   'CruisingHealth',

@@ -114,8 +114,9 @@ describe('the four languages', () => {
     expect(at(merged, 'Cruising.me.title')).toBe(at(TRANSLATIONS.fr!, 'Cruising.me.title'));
     expect(at(merged, 'Videochat.push.title')).toBe(at(TRANSLATIONS.fr!, 'Videochat.push.title'));
     expect(at(merged, 'Videochat.room.next')).toBe(at(TRANSLATIONS.fr!, 'Videochat.room.next'));
-    // Not translated: Swipe's texts and the admin are English.
-    expect(at(merged, 'Swipe')).toEqual(at(EN, 'Swipe'));
+    expect(at(merged, 'Swipe.deck.skip')).toBe(at(TRANSLATIONS.fr!, 'Swipe.deck.skip'));
+    expect(at(merged, 'SwipeTabs.now')).toBe(at(TRANSLATIONS.fr!, 'SwipeTabs.now'));
+    // Not translated: the admin panel's texts are English.
     expect(at(merged, 'Admin')).toEqual(at(EN, 'Admin'));
     expect(withFallback({ a: { b: 'B' } }, { a: { b: 'b', c: 'c' }, d: 'd' })).toEqual({
       a: { b: 'B', c: 'c' },
