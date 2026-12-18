@@ -246,6 +246,489 @@
     "welcomeInvalidLink": "Questo link non è valido o è scaduto. I link di benvenuto valgono una sola volta e per 7 giorni. Richiedine uno nuovo qui sotto con la tua email."
   },
   "Videochat": {
+    "metaTitle": "Videochat casuale gratuita per adulti (18+) | Neoqlick",
+    "metaDescription": "Fai videochat con sconosciuti a caso, gratis e senza scaricare nulla. Da telecamera a telecamera su telefono o computer, con filtri, contatti e account verificati.",
+    "brand": "videochat",
+    "homeLabel": "Home della videochat",
+    "adultBadge": "18+",
+    "adLabel": "Pubblicità",
+    "rulesLink": "Regole",
+    "signOut": "Esci",
+    "landing": {
+      "eyebrow": "Solo per adulti (18+)",
+      "title": "Videochat casuale: conosci qualcuno di nuovo, faccia a faccia.",
+      "lead": "Un clic e sei in video con una persona a caso, gratis e senza scaricare nulla. Nessuna scintilla? Passa alla prossima.",
+      "warningTitle": "Contenuti per adulti",
+      "warning": "In questa videochat possono comparire contenuti sessuali espliciti tra adulti consenzienti. Se hai meno di 18 anni o non vuoi vederli, esci ora.",
+      "enter": "Entra nella videochat",
+      "signIn": "Accedi",
+      "createAccount": "Crea un account",
+      "accountNote": "Crea qui il tuo account e conferma la tua email: il link ti riporta alla videochat.",
+      "leave": "Ho meno di 18 anni o non voglio entrare",
+      "howTitle": "Come funziona",
+      "how1Title": "Accedi",
+      "how1": "Accetta le regole e dai il tuo consenso.",
+      "how2Title": "Accendi la telecamera",
+      "how2": "Ti colleghiamo a caso con un’altra persona online.",
+      "how3Title": "Parla o passa oltre",
+      "how3": "Video, voce e chat di testo. «Avanti» ti porta da qualcun altro.",
+      "safetyTitle": "La tua sicurezza",
+      "safety1": "Il video va direttamente da browser a browser: non lo registriamo.",
+      "safety2": "Blocca chi vuoi e non sarete mai più collegati.",
+      "safety3": "Segnala tutto ciò che viola le regole: il team lo esamina.",
+      "safety4": "Nessuno vede il tuo vero nome né la tua email. La persona con cui parli vede il tuo nome utente, a meno che tu non lo nasconda.",
+      "online": "{count, plural, one {# persona online adesso} other {# persone online adesso}}",
+      "featuresTitle": "Perché questa videochat",
+      "features": [
+        {
+          "title": "Davvero gratis",
+          "body": "Abbinamento, filtri, contatti e chiamate: tutto gratis, senza monete né abbonamenti."
+        },
+        {
+          "title": "Niente da scaricare",
+          "body": "Funziona nel browser del telefono e del computer. Installala come app, se vuoi."
+        },
+        {
+          "title": "Pensata per i telefoni",
+          "body": "Fotocamera anteriore o posteriore, schermo intero e pulsanti grandi per passare alla persona successiva."
+        },
+        {
+          "title": "Filtri e interessi",
+          "body": "Scegli genere, paese e lingua e indica i tuoi interessi per incontrare persone affini."
+        },
+        {
+          "title": "Contatti",
+          "body": "Se premete entrambi «Mi piace», diventate contatti e potete chiamarvi quando siete online."
+        },
+        {
+          "title": "Account verificati",
+          "body": "Tutti entrano con il proprio account e un’email confermata: meno bot, meno troll e una vera moderazione."
+        }
+      ],
+      "faqTitle": "Domande frequenti",
+      "faq": [
+        {
+          "q": "La videochat è gratuita?",
+          "a": "Sì. Essere abbinati, usare i filtri, salvare i contatti e chiamarli è gratis. È finanziata da pubblicità discrete che non compaiono mai durante una chiamata."
+        },
+        {
+          "q": "Devo scaricare qualcosa?",
+          "a": "No. Funziona nel browser del telefono o del computer (Chrome, Safari, Firefox o Edge). Ti serve solo una telecamera e il permesso di usarla. Puoi anche installarla come app sul telefono."
+        },
+        {
+          "q": "Perché mi serve un account?",
+          "a": "Perché ognuno risponda di ciò che fa: blocchi e segnalazioni portano a un account reale, e chi viola le regole resta fuori. È gratis e basta confermare la tua email."
+        },
+        {
+          "q": "Chi vede il mio nome o la mia email?",
+          "a": "Il tuo vero nome e la tua email, nessuno. L’altra persona vede il tuo video, il tuo nome utente (lo stesso che hai in Cruising e Swipe) a meno che tu non lo nasconda in Privacy, dentro Il mio profilo, il tuo genere, la tua lingua e i tuoi interessi se li indichi, e il paese da cui ti connetti."
+        },
+        {
+          "q": "Le videochiamate vengono registrate?",
+          "a": "No. Il video va dal tuo browser a quello dell’altra persona e non lo registriamo né lo conserviamo. Registrare qualcuno senza il suo permesso è contro le regole."
+        },
+        {
+          "q": "Posso scegliere con chi parlo?",
+          "a": "Puoi filtrare per genere, paese e lingua e scegliere fino a cinque interessi. Se nessuno corrisponde, puoi cercare senza i tuoi filtri per quella volta, così non aspetti troppo."
+        },
+        {
+          "q": "Cosa succede se qualcuno viola le regole?",
+          "a": "Premi «Segnala»: la chiamata termina, non sarete mai più collegati e il team esamina la segnalazione. Segnalare qualcuno che sembra minorenne sospende subito il suo account."
+        }
+      ]
+    },
+    "onboarding": {
+      "title": "Prima di iniziare",
+      "leadAgain": "Le regole sono cambiate: leggile e accettale di nuovo.",
+      "lead": "Una sola volta: accetta le regole e dai il tuo consenso.",
+      "accept": "Ho almeno 18 anni, ho letto e accetto le regole e capisco che posso vedere contenuti sessuali espliciti.",
+      "readRules": "Leggi le regole",
+      "submit": "Entra",
+      "submitting": "Verifica in corso…",
+      "underage": "La videochat è solo per persone di almeno 18 anni.",
+      "mustAccept": "Devi accettare le regole per entrare.",
+      "rulesChanged": "Le regole sono cambiate: ricarica la pagina e leggile.",
+      "error": "Non siamo riusciti a salvarlo. Riprova.",
+      "consent": "Acconsento al trattamento da parte di Neoqlick di dati che possono rivelare il mio orientamento sessuale o la mia vita sessuale, per usare la videochat, e che le misure di sicurezza (blocchi, sospensioni gravi, verifica) valgono in tutte le app 18+ di Neoqlick",
+      "consentHint": "Dati di categorie particolari (GDPR art. 9.2.a). Puoi revocare il consenso quando vuoi eliminando il tuo account.",
+      "mustConsent": "Abbiamo bisogno del tuo consenso esplicito per entrare.",
+      "notAllowed": "Questo account non può usare le app 18+ di Neoqlick; scrivi a hello@neoqlick.com",
+      "usernameShown": "Le persone con cui parli, che non conosci, vedono il tuo nome utente. È lo stesso che hai in Cruising e Swipe, quindi potrebbero cercarti lì. Puoi nasconderlo in <link>Privacy</link>, dentro Il mio profilo, prima della tua prima chiamata o quando vuoi.",
+      "usernameHidden": "I nuovi membri mostrano il proprio nome utente alle persone con cui parlano. Il tuo resta nascosto, come l’hai impostato: accettare le regole non lo cambia. Puoi mostrarlo in <link>Privacy</link>, dentro Il mio profilo.",
+      "tryAgain": "La videochat è in aggiornamento. Riprova tra qualche minuto."
+    },
+    "suspended": {
+      "title": "Il tuo accesso è sospeso",
+      "body": "Il tuo account non può usare la videochat in questo momento.",
+      "reason": "Motivo",
+      "noReason": "Non indicato",
+      "until": "Fino al",
+      "untilReviewed": "Finché il team non lo esamina",
+      "appealTitle": "Ricorso",
+      "appealLead": "Se pensi che sia un errore, diccelo. Puoi presentare ricorso una sola volta per ogni sospensione e ti risponderemo via email.",
+      "appealLabel": "Il tuo messaggio al team",
+      "appealSubmit": "Invia il ricorso",
+      "appealSending": "Invio in corso…",
+      "appealLength": "Scrivi tra 10 e 2.000 caratteri.",
+      "appealTaken": "Hai già presentato ricorso contro questa sospensione.",
+      "appealError": "Non è stato possibile inviarlo. Riprova.",
+      "appealSent": "Ricorso inviato. Ti risponderemo via email.",
+      "appealStatus": {
+        "OPEN": "Abbiamo ricevuto il tuo ricorso e lo stiamo esaminando.",
+        "ACCEPTED": "Abbiamo accolto il tuo ricorso.",
+        "REJECTED": "Abbiamo esaminato il tuo ricorso e la sospensione resta."
+      }
+    },
+    "ageVerification": {
+      "title": "La tua età deve essere verificata",
+      "body": "La videochat richiede un’età verificata. Scrivi a hello@neoqlick.com e ti spiegheremo come fare."
+    },
+    "room": {
+      "startTitle": "Pronto?",
+      "startLead": "Accendi la telecamera e il microfono per iniziare. Puoi spegnerli in qualsiasi momento.",
+      "start": "Accendi la telecamera e inizia",
+      "starting": "Connessione in corso…",
+      "searching": "Cerco qualcuno…",
+      "othersWaiting": "{count, plural, one {# altra persona è in attesa, ma al momento non puoi essere collegato: i tuoi filtri, un blocco, o avete appena parlato (potrete reincontrarvi dopo un minuto).} other {# altre persone sono in attesa, ma al momento non puoi essere collegato: i tuoi filtri, un blocco, o avete appena parlato (potrete reincontrarvi dopo un minuto).}}",
+      "checkFilters": "Controlla i miei filtri",
+      "connecting": "Connessione con la persona…",
+      "connected": "Connesso",
+      "partnerLeft": "La persona se n’è andata. Cerco qualcun altro…",
+      "stopped": "Ti sei fermato. Premi «Inizia» quando vuoi.",
+      "resume": "Inizia",
+      "next": "Avanti",
+      "stop": "Stop",
+      "report": "Segnala",
+      "block": "Blocca",
+      "mute": "Disattiva il microfono",
+      "unmute": "Riattiva il microfono",
+      "cameraOff": "Telecamera spenta",
+      "cameraOn": "Telecamera accesa",
+      "you": "Tu",
+      "stranger": "Sconosciuto/a",
+      "chatLabel": "Chat",
+      "chatPlaceholder": "Scrivi un messaggio…",
+      "chatSend": "Invia",
+      "chatEmpty": "Saluta: i messaggi si vedono solo durante questa chiamata.",
+      "connectedWith": "Ora sei collegato con {nickname}, da {flag} {country}",
+      "connectedWithoutCountry": "Ora sei collegato con {nickname}",
+      "chatMe": "Tu",
+      "chatThem": "Sconosciuto/a",
+      "reportTitle": "Segnala questa persona",
+      "reportLead": "La chiamata termina e non sarete più collegati. Il team esamina la segnalazione insieme agli ultimi messaggi della chat.",
+      "reportReason": "Motivo",
+      "reportDetails": "Dettagli (facoltativo)",
+      "reportSend": "Invia la segnalazione",
+      "reportCancel": "Annulla",
+      "reported": "Grazie. Abbiamo ricevuto la tua segnalazione e non sarete più collegati.",
+      "blocked": "Persona bloccata. Non sarete più collegati.",
+      "noPartner": "Al momento non c’è nessuno da segnalare o bloccare.",
+      "reportAboutPrevious": "Questa segnalazione riguarda la persona con cui eri appena stato, non la nuova.",
+      "targetGone": "Non inviato: quella persona non è più disponibile.",
+      "reportNotSent": "La segnalazione non è stata inviata. Il tuo motivo è conservato: inviala di nuovo.",
+      "reportConnection": "La connessione è caduta prima della risposta. Invia di nuovo la segnalazione.",
+      "reportCannotSend": "Questa segnalazione non può essere inviata: la persona a cui si riferiva non c’è più e non può essere identificata. Chiudila e segnala di nuovo se la vedi ancora.",
+      "blockNotSent": "Non inviato: la connessione è caduta, non è cambiato nulla.",
+      "saveUnconfirmed": "Non siamo riusciti a confermare che sia stato salvato.",
+      "retryBlock": "Riprova il blocco",
+      "retryReport": "Invia di nuovo la segnalazione",
+      "retryDismiss": "Chiudi",
+      "reportTimeout": "Ancora nessuna risposta: non siamo riusciti a confermare la segnalazione. Inviala di nuovo.",
+      "saving": "Salvataggio…",
+      "callUnavailable": "Il tuo contatto non è disponibile al momento.",
+      "blockFailed": "Non siamo riusciti a salvare il blocco. Riprova.",
+      "reportFailed": "Non siamo riusciti a confermare che la tua segnalazione sia stata salvata. Inviala di nuovo.",
+      "reportBlockFailed": "Abbiamo ricevuto la tua segnalazione, ma non siamo riusciti a salvare il blocco. Premi Blocca per riprovare.",
+      "rateLimited": "Stai andando troppo veloce. Aspetta un momento.",
+      "replaced": "Hai aperto la videochat in un’altra scheda o su un altro dispositivo.",
+      "suspended": "Il tuo accesso alla videochat è stato sospeso mentre il team esamina le segnalazioni.",
+      "connectionLost": "La connessione è andata persa.",
+      "retry": "Riconnetti",
+      "ticketError": "Non siamo riusciti a collegarci alla videochat. Riprova.",
+      "unavailable": "La videochat non è disponibile al momento.",
+      "cameraDenied": "Non abbiamo il permesso di usare la tua telecamera o il tuo microfono. Consentilo nel browser e riprova.",
+      "cameraMissing": "Su questo dispositivo non è stata trovata nessuna telecamera o microfono.",
+      "unsupported": "Il tuo browser non supporta le videochiamate. Prova una versione recente di Chrome, Firefox o Safari.",
+      "reasons": {
+        "MINOR": "Sembra minorenne",
+        "NON_CONSENSUAL": "Senza consenso, o mi registra",
+        "ILLEGAL": "Contenuti illegali",
+        "HARASSMENT": "Molestie o minacce",
+        "HATE": "Odio o discriminazione",
+        "SPAM": "Spam, truffa o pubblicità",
+        "OTHER": "Altro"
+      },
+      "reconnecting": "Connessione persa. Riconnessione in corso…",
+      "partnerReconnecting": "L’altra persona ha perso la connessione. La aspettiamo…",
+      "tileReconnecting": "Riconnessione in corso…",
+      "callFailed": "Non è stato possibile collegarsi con quella persona. Cerco qualcun altro…",
+      "matchedTitle": "● Qualcuno di nuovo!",
+      "widen": "Cerca senza i miei filtri questa volta",
+      "widened": "Ricerca senza i tuoi filtri (solo questa volta)…",
+      "widenHint": "Al momento nessuno corrisponde ai tuoi filtri.",
+      "shared": "In comune",
+      "partnerInterests": "I suoi interessi",
+      "like": "Mi piace",
+      "liked": "Ti è piaciuta questa persona. Se piaci anche a lei, diventerete contatti.",
+      "mutual": "Vi piacete! Tu e {name} siete ora contatti.",
+      "mutualAnonymous": "Vi piacete! Siete ora contatti.",
+      "calling": "Chiamata a {name}…",
+      "callingAnonymous": "Chiamata al tuo contatto…",
+      "cancelCall": "Riaggancia",
+      "incomingTitle": "{name} ti sta chiamando",
+      "incomingAnonymous": "Un contatto ti sta chiamando",
+      "accept": "Accetta",
+      "decline": "Rifiuta",
+      "callDeclined": "Il tuo contatto ha rifiutato la chiamata.",
+      "callTimeout": "Il tuo contatto non ha risposto.",
+      "callBusy": "Il tuo contatto è in un’altra chiamata. Riprova più tardi.",
+      "callOffline": "Il tuo contatto non è più nella videochat.",
+      "callMissed": "Hai perso una chiamata di un contatto.",
+      "notContact": "Quella persona non è più un tuo contatto.",
+      "incomingRing": "● Chiamata in arrivo",
+      "weakConnection": "Connessione debole",
+      "switchCamera": "Cambia telecamera",
+      "testDevices": "Prova telecamera e microfono",
+      "closeTest": "Nascondi anteprima",
+      "cameraSelect": "Telecamera",
+      "micSelect": "Microfono",
+      "cameraOption": "Telecamera {number}",
+      "micOption": "Microfono {number}",
+      "micLevel": "Livello del microfono",
+      "fullScreen": "Schermo intero",
+      "exitFullScreen": "Esci dallo schermo intero",
+      "typing": "Sta scrivendo…",
+      "reactions": "Reazioni rapide",
+      "reactWith": "Reagisci con {emoji}",
+      "sounds": "Suoni",
+      "messageTitle": "● Nuovo messaggio",
+      "online": "{count, plural, =1 {1 persona online} other {# persone online}}",
+      "translate": "Traduci i messaggi",
+      "seeOriginal": "Vedi l’originale",
+      "seeTranslation": "Vedi la traduzione",
+      "groupInvited": "{name} ti invita a una chiamata di gruppo ({count, plural, =1 {1 persona presente} other {# persone presenti}}).",
+      "groupJoin": "Partecipa",
+      "groupInvitedTitle": "Invito a una chiamata di gruppo",
+      "groupLeft": "Hai lasciato il gruppo.",
+      "groupReported": "Grazie. Lo esamineremo. Hai lasciato il gruppo e non incontrerai più quella persona.",
+      "groupBlocked": "Persona bloccata. Hai lasciato il gruppo e non incontrerai più quella persona.",
+      "groupInviteMissed": "L’invito al gruppo non è più disponibile.",
+      "groupInvite_declined": "{name} non è entrato/a nel gruppo.",
+      "groupInvite_timeout": "{name} non ha risposto all’invito.",
+      "groupInvite_busy": "{name} è in un’altra chiamata.",
+      "groupInvite_offline": "{name} non è nella videochat in questo momento.",
+      "groupInvite_full": "Il gruppo è pieno (4 persone).",
+      "groupInvite_gone": "Il gruppo non esiste più.",
+      "groupInvite_blocked": "{name} non può essere invitato/a in questo gruppo.",
+      "groupInvite_not-contact": "Puoi invitare solo i tuoi contatti.",
+      "stage": "Videochiamata",
+      "deviceSwitchFailed": "Non è stato possibile cambiare dispositivo. Il precedente resta attivo quando possibile.",
+      "trackLostVideo": "La tua telecamera si è fermata. La chiamata continua senza video.",
+      "trackLostAudio": "Il tuo microfono si è fermato. La chiamata continua senza audio.",
+      "trackRetry": "Riprova",
+      "videoPaused": "Video in pausa"
+    },
+    "rules": {
+      "title": "Regole della videochat",
+      "updated": "Versione del 4 dicembre 2026",
+      "intro": "La videochat di Neoqlick è un servizio per adulti. Entrando accetti queste regole. Se le violi, sospendiamo il tuo accesso. Questo testo è una traduzione dall’inglese: dove differisce, prevale il testo inglese.",
+      "sections": [
+        {
+          "title": "1. Solo adulti (18+)",
+          "body": "Devi avere almeno 18 anni. Se qualcuno sembra minorenne, termina la chiamata e segnalalo con «Sembra minorenne»: sospendiamo subito il suo account mentre lo esaminiamo."
+        },
+        {
+          "title": "2. Contenuti espliciti, sempre con consenso",
+          "body": "I contenuti sessuali espliciti tra adulti consenzienti sono consentiti. Nessuno deve sopportare ciò che non vuole: se l’altra persona non è a suo agio, rispettalo e premi «Avanti». Insistere, fare pressione o mostrare qualcosa a chi ha detto no è molestia."
+        },
+        {
+          "title": "3. Non consentito",
+          "body": "Minorenni in qualsiasi forma. Registrare, catturare o condividere un’altra persona senza il suo permesso. Pubblicare i dati personali di altri. Molestie, minacce, odio o discriminazione. Violenza, animali o qualsiasi cosa illegale. Spam, truffe, pubblicità o richieste di denaro. Fingersi qualcun altro."
+        },
+        {
+          "title": "4. Moderazione",
+          "body": "Puoi bloccare chiunque e segnalare tutto ciò che viola queste regole. Il team esamina le segnalazioni. Più segnalazioni da persone diverse sospendono automaticamente l’account fino alla revisione, e la segnalazione di un possibile minorenne lo sospende subito."
+        },
+        {
+          "title": "5. Privacy",
+          "body": "Video e audio passano sempre dal server relay di Neoqlick, cifrati, così l’altra persona non vede mai il tuo indirizzo IP, e non vengono mai registrati. Nessuno vede il tuo vero nome né la tua email. Le persone con cui parli, che non conosci, e i tuoi contatti vedono il tuo nome utente, lo stesso che hai in Cruising e Swipe, quindi potrebbero cercarti lì. Puoi nasconderlo quando vuoi in Privacy, dentro Il mio profilo: vale dalla prossima volta che entri nella stanza. Se eri già entrato prima di questa versione delle regole, il tuo nome utente resta nascosto o visibile come lo avevi. Vedono anche il tuo genere, la tua lingua e i tuoi interessi se li indichi, e il tuo badge Verificato. Conserviamo il tuo account, quando hai confermato la tua età e accettato queste regole, i tuoi blocchi e le segnalazioni, che includono gli ultimi messaggi di testo di quella chiamata. La tua data di nascita non viene conservata: sul tuo account resta solo l’anno. Le persone con cui parli vedono il paese da cui ti connetti, dedotto dalla tua connessione e non conservato.",
+          "link": "Mostra o nascondi il mio nome utente in Privacy"
+        },
+        {
+          "title": "6. Fai attenzione",
+          "body": "Non possiamo impedire a qualcuno di filmare il proprio schermo con un altro dispositivo. Non mostrare ciò che non vuoi che si veda fuori dalla chiamata e non condividere dati personali."
+        },
+        {
+          "title": "7. Sicurezza in tutte le app 18+ di Neoqlick",
+          "body": "Neoqlick gestisce tre app 18+ con lo stesso account: Cruising, Swipe e la videochat. Un blocco in una vale in tutte e tre, in entrambe le direzioni. Una sospensione per minorenni, contenuti non consensuali o contenuti illegali vale in tutte e tre con la stessa data di fine, e ti impedisce anche di entrare in un’app che non avevi usato. Una verifica dà il badge «Verificato» in tutte e tre; la sua foto è conservata in privato finché la verifica è valida (solo il team la vede) ed eliminata quando viene ritirata o persa, sostituita, o quando elimini il tuo account (la videochat la eliminava un tempo dopo la revisione). Se elimini il tuo account mentre è in corso una sospensione grave, conserviamo un hash con chiave della tua email, non l’email, per la durata della sospensione o 2 anni se era permanente, così quell’account non può rientrare nelle app 18+; scrivi a hello@neoqlick.com se pensi che sia un errore. Durante la moderazione, il team vede le segnalazioni e le sospensioni di una persona nelle tre app. Nient’altro è condiviso tra loro."
+        },
+        {
+          "title": "8. Perché trattiamo questi dati e il tuo consenso",
+          "body": "Base giuridica: il nostro legittimo interesse a proteggere i membri e prevenire gli abusi (articolo 6.1.f GDPR). L’equilibrio regge perché un membro si aspetta ragionevolmente che chi è stato rimosso per contenuti sessuali che coinvolgono minori non resti in un’app sorella con lo stesso account; si condividono solo le misure di sicurezza e solo i moderatori vedono la cronologia. Poiché usare queste app può rivelare la tua vita sessuale o il tuo orientamento sessuale (articolo 9), si basa anche sul consenso esplicito che dai quando entri (articolo 9.2.a), che include che le misure di sicurezza (blocchi, sospensioni gravi, verifica) valgono in tutte le app 18+ di Neoqlick. Puoi revocarlo eliminando il tuo account o scrivendo a hello@neoqlick.com."
+        },
+        {
+          "title": "9. Contatto",
+          "body": "Per segnalare contenuti, presentare ricorso contro una sospensione o chiedere qualsiasi cosa: hello@neoqlick.com."
+        }
+      ],
+      "metaTitle": "Regole della videochat per adulti",
+      "metaDescription": "Le regole della videochat casuale di Neoqlick: solo adulti (18+), sempre con consenso, nessuna registrazione senza permesso, segnalazioni e sospensioni."
+    },
+    "meLink": "Il mio profilo",
+    "genders": {
+      "WOMAN": "Donna",
+      "MAN": "Uomo",
+      "NONBINARY": "Non binario"
+    },
+    "me": {
+      "title": "Il mio profilo",
+      "lead": "Cosa vedono le persone con cui parli e chi vuoi incontrare. Tutto gratis. Non mostriamo mai il tuo vero nome né la tua email.",
+      "overview": "Il mio profilo",
+      "navLabel": "Sezioni del mio profilo",
+      "edit": "Modifica",
+      "leave": "Hai modifiche non salvate. Lasciare comunque questa pagina?",
+      "backToRoom": "Torna alla stanza",
+      "card": {
+        "label": "Cosa vede l’altra persona",
+        "noName": "Nessun nome",
+        "noNameHint": "Il tuo nome utente è nascosto: le persone con cui parli non vedono nessun nome.",
+        "nothing": "Nient’altro per ora: né genere, né paese, né lingua, né interessi."
+      },
+      "completeTitle": "Completa il tuo profilo",
+      "completeValue": "{done} su {total} fatti",
+      "missingLabel": "Cosa manca",
+      "gaps": {
+        "gender": "Scegli il tuo genere (nel tuo account)",
+        "interests": "Scegli i tuoi interessi",
+        "language": "Scegli la tua lingua"
+      },
+      "sectionsTitle": "Le tue impostazioni",
+      "sections": {
+        "profile": {
+          "title": "Modifica il profilo",
+          "lead": "La lingua e gli interessi che vede l’altra persona."
+        },
+        "search": {
+          "title": "Cosa cerco",
+          "lead": "Chi incontri nella stanza."
+        },
+        "privacy": {
+          "title": "Privacy",
+          "lead": "Se le persone con cui parli vedono il tuo nome utente."
+        },
+        "notifications": {
+          "title": "Notifiche",
+          "lead": "Quando ti avvisiamo che c’è qualcuno."
+        },
+        "verification": {
+          "title": "Verifica",
+          "lead": "Il badge Verificato. È facoltativo."
+        },
+        "blocked": {
+          "title": "Persone bloccate",
+          "lead": "Le persone che hai bloccato, nelle tre app 18+."
+        }
+      },
+      "states": {
+        "language": "Lingua: {language}",
+        "interests": "{count, plural, one {# interesse} other {# interessi}}",
+        "profileEmpty": "Ancora nulla di aggiunto",
+        "everyone": "Tutti",
+        "sameCountry": "Solo il mio paese",
+        "sameLanguage": "Solo la mia lingua",
+        "nameShown": "Il tuo nome utente è visibile",
+        "nameHidden": "Il tuo nome utente è nascosto",
+        "peakOn": "Avvisi dell’ora di punta attivi",
+        "peakOff": "Avvisi dell’ora di punta disattivati",
+        "pushUnavailable": "Non disponibile al momento",
+        "verification": {
+          "NONE": "Non verificato",
+          "PENDING": "In attesa del team",
+          "APPROVED": "Verificato",
+          "REJECTED": "Non approvato: puoi inviarne un’altra"
+        },
+        "blockedUnknown": "Non siamo riusciti a leggere l’elenco",
+        "blockedNone": "Nessuno bloccato",
+        "blocked": "{count, plural, one {# persona} other {# persone}}"
+      },
+      "profile": {
+        "title": "Cosa vede l’altra persona",
+        "language": "Lingua",
+        "notSaid": "Non indicata",
+        "languageHint": "Se la rimuovi, si disattiva anche «Solo persone che parlano la mia lingua».",
+        "interests": "I tuoi interessi",
+        "interestsHint": "Non escludono nessuno: incontri prima le persone che li condividono, e la persona con cui parli li vede.",
+        "interestsCount": "{count} di {max} scelti",
+        "adultInterests": "Interessi +18",
+        "adultInterestsHint": "Solo tra adulti consenzienti. Contano nello stesso limite."
+      },
+      "shared": {
+        "title": "Dal tuo account",
+        "lead": "Questi dati sono gli stessi in tutte le app di Neoqlick, quindi si cambiano nel tuo account. Nella videochat gli altri vedono il tuo genere e il tuo paese, mai la tua età.",
+        "username": "Nome utente",
+        "age": "Età",
+        "years": "{age} anni",
+        "gender": "Genere",
+        "country": "Paese",
+        "none": "Non impostato",
+        "link": "Cambiali nel tuo account"
+      },
+      "search": {
+        "title": "Chi incontri",
+        "seeking": "Voglio incontrare",
+        "seekingHint": "Non sceglierne nessuno per incontrare chiunque. Se filtri, incontri solo persone che hanno indicato il proprio genere.",
+        "seekingCount": "{count} di {max} scelti",
+        "sameCountryOnly": "Solo persone del mio paese",
+        "sameCountryHint": "Usa il paese del tuo account.",
+        "needCountry": "Scegli prima il tuo paese nel <link>tuo account</link>.",
+        "sameLanguageOnly": "Solo persone che parlano la mia lingua",
+        "sameLanguageHint": "Usa la lingua di Modifica il profilo.",
+        "needLanguage": "Scegli prima la tua lingua in <link>Modifica il profilo</link>.",
+        "filtersHint": "I filtri funzionano in entrambe le direzioni: incontri solo persone che cercano anche te. Più ne imposti, più può durare l’attesa."
+      },
+      "privacy": {
+        "title": "Il tuo nome utente",
+        "showName": "Mostra il mio nome utente",
+        "showNameHint": "Se è attivo, le persone con cui parli, che non conosci, e i tuoi contatti vedono «{username}». È lo stesso nome che hai in Cruising e Swipe, quindi potrebbero cercarti lì. Se è disattivato, non vedono nessun nome. Non mostriamo mai il tuo vero nome né la tua email.",
+        "noUsername": "Scegli prima il tuo nome utente nel <link>profilo del tuo account</link>.",
+        "openCall": "Vale dalla prossima volta che entri nella stanza. Non cambia una chiamata aperta: chi vi partecipa continua a vedere ciò che vedeva.",
+        "beforeEntering": "Quando entri nella videochat, le persone con cui parli vedono il tuo nome utente, lo stesso che hai in Cruising e Swipe. Qui lo nascondi, appena sei entrato e prima della tua prima chiamata.",
+        "enter": "Vai alla videochat"
+      },
+      "notifications": {
+        "peakTitle": "Ora di punta",
+        "peakDevices": "Arriva sui dispositivi in cui hai attivato le notifiche.",
+        "unavailable": "Le notifiche non sono disponibili al momento.",
+        "afterAccepting": "Inizia quando accetti le regole attuali."
+      },
+      "blocked": {
+        "loadError": "Non siamo riusciti a caricare l’elenco. Ricarica la pagina tra un momento."
+      },
+      "save": {
+        "button": "Salva",
+        "saving": "Salvataggio…",
+        "saved": "Salvato.",
+        "savedRoom": "Salvato. Vale dalla prossima volta che entri nella stanza.",
+        "error": "Non siamo riusciti a salvare. Riprova.",
+        "tryLater": "Al momento non possiamo salvarlo. Riprova tra qualche minuto.",
+        "errors": {
+          "interests": "Scegli al massimo {max} interessi.",
+          "language": "Scegli una lingua dall’elenco.",
+          "seeking": "Scegli dall’elenco.",
+          "sameCountryOnly": "Scegli prima il tuo paese nel tuo account, poi attiva questa opzione.",
+          "sameLanguageOnly": "Scegli prima la tua lingua in Modifica il profilo, poi attiva questa opzione.",
+          "showName": "Scegli prima il tuo nome utente nel tuo account, poi attiva questa opzione."
+        }
+      },
+      "rulesNotice": "Non hai ancora accettato le regole attuali della videochat. Puoi cambiare qui le tue impostazioni, ma non puoi usare la videochat, e le notifiche push e gli avvisi dell’ora di punta non ti raggiungono, finché non le accetti. <link>Accettale nella stanza</link>."
+    },
+    "install": {
+      "title": "Portala sul telefono",
+      "lead": "Installa la videochat come app: si apre a schermo intero dalla schermata Home.",
+      "button": "Installa l’app",
+      "iosSteps": "Su iPhone o iPad: apri questa pagina in Safari, tocca Condividi e poi «Aggiungi alla schermata Home».",
+      "installed": "App installata."
+    },
     "push": {
       "title": "Notifiche",
       "lead": "Ti avvisiamo su questo dispositivo quando qualcuno è in attesa e corrisponde ai tuoi filtri. Al massimo una notifica ogni 6 ore.",
@@ -259,6 +742,127 @@
       "error": "Non è stato possibile attivare le notifiche. Riprova.",
       "peak": "Avvisami anche nell’ora di punta",
       "peakHint": "Al massimo una al giorno, quando ci sono più persone online."
+    },
+    "interests": {
+      "chat": "Chiacchierare",
+      "friends": "Fare amicizia",
+      "flirting": "Flirtare",
+      "music": "Musica",
+      "movies": "Film",
+      "series": "Serie TV",
+      "gaming": "Videogiochi",
+      "sports": "Sport",
+      "fitness": "Fitness",
+      "travel": "Viaggi",
+      "books": "Libri",
+      "art": "Arte",
+      "photography": "Fotografia",
+      "tech": "Tecnologia",
+      "food": "Cucina",
+      "anime": "Anime",
+      "languages": "Lingue",
+      "nature": "Natura",
+      "pets": "Animali domestici",
+      "fashion": "Moda",
+      "spicy": "Chat piccante",
+      "explicit": "Contenuti espliciti",
+      "showing": "Esibirsi",
+      "watching": "Guardare",
+      "roleplay": "Giochi di ruolo",
+      "fetish": "Feticismi",
+      "bdsm": "BDSM",
+      "striptease": "Spogliarello",
+      "mutual": "Piacere reciproco",
+      "couples": "Coppie",
+      "lgbtq": "LGBTQ+",
+      "nostrings": "Senza impegno"
+    },
+    "roomLink": "Inizia a chattare",
+    "contactsLink": "Contatti",
+    "contacts": {
+      "title": "Contatti",
+      "lead": "Persone che sono piaciute a entrambi. Puoi chiamarle, o avviare una chiamata di gruppo (fino a 4 persone), quando sono nella videochat e libere.",
+      "online": "Nella videochat",
+      "busy": "In chiamata",
+      "offline": "Non c’è adesso",
+      "call": "Chiama",
+      "remove": "Rimuovi contatto",
+      "removed": "Contatto rimosso.",
+      "error": "Non è stato possibile rimuoverlo. Riprova.",
+      "since": "Contatti dal {date}",
+      "anonymous": "Nessun nome utente",
+      "interests": "Interessi",
+      "refresh": "Aggiorna",
+      "group": "Gruppo",
+      "emptyTitle": "Ancora nessun contatto",
+      "emptyBody": "Durante una chiamata (o subito dopo), premi «Mi piace»: se piaci anche all’altra persona, comparirà qui.",
+      "emptyAction": "Inizia a chattare"
+    },
+    "metaSuffix": "Neoqlick Videochat",
+    "ogEyebrow": "Videochat · solo 18+",
+    "ogTitle": "Videochat casuale gratuita: conosci qualcuno di nuovo, faccia a faccia",
+    "group": {
+      "title": "Chiamata di gruppo",
+      "count": "{count} di {max}",
+      "alone": "Per ora ci sei solo tu. Invita i tuoi contatti con «Invita».",
+      "invite": "Invita",
+      "inviteOne": "Invita",
+      "inviteTitle": "Invita un contatto",
+      "close": "Chiudi",
+      "full": "Gruppo pieno",
+      "noContacts": "Cerco i tuoi contatti… Se non compare nessuno, non hai ancora contatti.",
+      "leave": "Lascia il gruppo",
+      "chatEmpty": "I messaggi del gruppo compariranno qui.",
+      "reportTitle": "Segnala {name}",
+      "reportLead": "Lascerai il gruppo e non incontrerai più questa persona. Il team esaminerà la segnalazione insieme ai suoi ultimi messaggi.",
+      "status": {
+        "busy": "In un’altra chiamata",
+        "offline": "Non c’è adesso",
+        "in-group": "Già nel gruppo",
+        "invited": "Invitato/a"
+      }
+    },
+    "verified": "Profilo verificato dal team",
+    "verification": {
+      "title": "Badge Verificato",
+      "status": {
+        "NONE": "Facoltativo: verifica il tuo profilo e chi parla con te vedrà un badge accanto al tuo nome utente.",
+        "PENDING": "Stiamo esaminando la tua foto. Ti avviseremo via email.",
+        "APPROVED": "Il tuo profilo è verificato in tutte le app 18+ di Neoqlick: gli altri vedono il badge accanto al tuo nome utente.",
+        "REJECTED": "Non siamo riusciti ad approvare la tua foto. Inviane un’altra seguendo le istruzioni."
+      },
+      "lead": "Fai una foto tenendo in mano un foglio con scritto «{nickname}», «Neoqlick» e la data di oggi, con il viso visibile. Solo il team la vede e la conserviamo in privato finché la verifica è valida.",
+      "nicknameFirst": "Scegli prima il tuo nome utente nel <link>profilo del tuo account</link>.",
+      "pick": "Scegli la foto",
+      "consent": "Sono io e la invio per verificare il mio profilo.",
+      "send": "Invia per la revisione",
+      "alt": "La tua foto di verifica",
+      "shared": "Una sola verifica per tutte le app 18+ di Neoqlick (Cruising, Swipe e Videochat): il badge compare in tutte e tre. Conserviamo la foto in privato finché è valida (solo il team la vede) e la eliminiamo se la verifica viene ritirata o persa, se la sostituisci o se elimini il tuo account.",
+      "errors": {
+        "notAllowed": "Al momento non puoi inviarla.",
+        "conflict": "Hai già una foto in attesa o approvata.",
+        "rulesFirst": "Le regole sono cambiate: entra nella stanza e accettale prima, poi invia la foto."
+      }
+    },
+    "stats": {
+      "title": "La tua settimana",
+      "lead": "La tua videochat negli ultimi 7 giorni.",
+      "chats": "Chat",
+      "likes": "Mi piace ricevuti",
+      "contacts": "Nuovi contatti",
+      "previous": "{count} la settimana prima"
+    },
+    "blocks": {
+      "title": "Membri bloccati",
+      "lead": "Tu e i membri bloccati non potete vedervi in nessuna delle app 18+ di Neoqlick. Sbloccare toglie il blocco in tutte e tre.",
+      "empty": "Non hai bloccato nessuno.",
+      "blockedOn": "bloccato il {date}",
+      "blockedOnIn": "bloccato in {app} il {date}",
+      "otherApp": "Qualcuno senza nome visibile",
+      "unblock": "Sblocca",
+      "unblocking": "Sblocco in corso…",
+      "unblocked": "Sbloccato nelle tre app 18+.",
+      "error": "Non siamo riusciti a sbloccarlo. Riprova."
     }
   },
   "Cruising": {
