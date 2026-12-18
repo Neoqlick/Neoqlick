@@ -1722,6 +1722,7 @@ Where the text above could be read two ways, the API step takes the stricter, pr
 - **The write is one transaction that takes the account's row first** (the shared lock order, with the pair lock absent because no second person is involved): the account's deletion waits for it and a deleted account answers 401, never a foreign-key error. Turning off is one delete and is idempotent.
 - **A settings row is replaced on a repeated turn-on** (`enabledAt` and `textVersion` are the latest consent).
 - **Cruising's `profileOpenableBy` reads the same predicate as the member page** (a profile with a nickname, not suspended in the profile's own fields or by an active shared suspension, and not hidden from the viewer by a block either way), and Swipe's is `personShown` over the page's own facts; neither records a visit or counts a miss. Neither asks about the target's terms version, as the pages do not.
+- **Swipe's page reads the row whatever the answer.** Like Destacados, `alsoOn` is read on every answer of `GET /swipe/people/:username` (a name nobody has reads with an id nobody has) and dropped unless there is a page, so a page that is shown and one that is not still cost the same reads, as the page's own rule says. A Cruising member's 404 is not read-equalised today and stays as it is.
 - **Nothing is attached to the other profile routes.** A Cruising member's `/activity` and `/media` carry no `alsoOn`.
 
 ### The screen
