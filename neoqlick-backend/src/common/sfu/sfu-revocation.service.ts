@@ -7,7 +7,8 @@ export const SFU_REVOCATION_AFTER_ROOM_MS = 10 * 60 * 1000;
 
 /**
  * Removed people cannot come back: `removeParticipant` does not revoke a token still valid for
- * 120 s, so a forced removal is also a row, which the webhook checks on `participant_joined`.
+ * 120 s, so a forced removal is also a row, which the webhook is to check on `participant_joined`
+ * (no handler does yet: it comes with the Lives step and the Calls API step).
  */
 @Injectable()
 export class SfuRevocationService {

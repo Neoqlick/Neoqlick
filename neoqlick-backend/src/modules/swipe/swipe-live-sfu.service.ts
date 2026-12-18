@@ -129,7 +129,8 @@ export class SwipeLiveSfuService {
 
   /**
    * K4: the host's token. The room is ensured (it is recreated after a finish: the host has the
-   * grace to be back), the host identity is replaced and the old one removed and revoked.
+   * grace to be back), the host identity is replaced and the old one removed (and given a revocation row, the SFU
+   * ignores the token revocation).
    */
   async hostAccess(streamId: string, nickname: string, now = new Date()): Promise<SfuAccess> {
     this.requireSfu();
@@ -182,7 +183,8 @@ export class SwipeLiveSfuService {
 
   // ---- Moderation --------------------------------------------------------------------------------
 
-  /** K9: the host removes a viewer: no new token, and the participant is removed and revoked. */
+  /** K9: the host removes a viewer: no new token, and the participant is removed (a revocation row
+   * is what keeps an old token out: the SFU ignores the token revocation). */
   async kick(streamId: string, userId: string, now = new Date()): Promise<void> {
     const identity = await this.repository.kick(streamId, userId, now);
     if (identity) await this.rooms.removeParticipant(streamId, identity, now);
@@ -310,7 +312,7 @@ export class SwipeLiveSfuService {
     now: Date,
   ): Promise<{ changed: boolean; row: ActiveSfuStream }> {
     // The participants first, the row after: a host token issued while the SFU answered is in the row,
-    // so its identity is not taken for a stranger (the other order removed and revoked the new host).
+    // so its identity is not taken for a stranger (the other order removed the new host and revoked it).
     const participants = await rooms.listParticipants(listedRow.id);
     const row = (await this.repository.activeSfuStream(listedRow.id)) ?? listedRow;
     const attendance = await this.repository.attendanceOfStream(row.id);

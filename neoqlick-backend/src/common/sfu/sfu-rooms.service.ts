@@ -39,7 +39,11 @@ export class SfuRoomsService {
     }
   }
 
-  /** Removes an identity and revokes its tokens; an identity not in the room is fine. */
+  /**
+   * Removes an identity from the room; one not in the room is fine. `revokeTokenTs` is sent but
+   * LiveKit 1.13.11 ignores it, so a token issued before stays valid for its 120 s: a forced removal
+   * also needs a `SfuRevocation` row, which the webhook is to check on `participant_joined`.
+   */
   async removeParticipant(room: string, identity: string, now = new Date()): Promise<void> {
     try {
       await this.rooms?.removeParticipant(room, identity, {
