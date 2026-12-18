@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { AdultCallEnd } from '../../generated/prisma/client.js';
 import {
   CALL_LIMITS,
   buildCallInfo,
@@ -639,22 +640,50 @@ describe('what a report keeps of a call', () => {
     expect(open).toMatchObject({ answeredAt: null, endedAt: null, endReason: null });
   });
 
-  it('tells the caller one value for a call nobody answered, whatever the true reason', () => {
-    for (const endReason of ['DECLINED', 'NOT_RUNG', 'MISSED'] as const) {
-      const info = buildCallInfo({ ...call, answeredAt: null, endReason }, CALLER);
-      expect(info?.endReason).toBe('NO_ANSWER');
+  it('keeps the true reason in a report copy, which only the team reads', () => {
+    for (const endReason of ['DECLINED', 'MISSED', 'NOT_RUNG', 'BLOCKED', 'SUSPENDED'] as const) {
+      expect(buildCallInfo({ ...call, endReason }, CALLER)?.endReason).toBe(endReason);
     }
-    // What the caller does know stays: their own cancel, a hang-up, a failure.
-    expect(buildCallInfo({ ...call, endReason: 'CANCELLED' }, CALLER)?.endReason).toBe('CANCELLED');
-    expect(buildCallInfo(call, CALLER)?.endReason).toBe('HANGUP');
+    expect(buildCallInfo({ ...call, endReason: 'DECLINED' }, CALLEE)?.endReason).toBe('DECLINED');
+    expect(buildCallInfo({ ...call, endReason: 'NOT_RUNG' }, CALLEE)).toBeNull();
   });
 
-  it('keeps the callee true reasons, and has nothing for a call that was never rung to them', () => {
-    expect(buildCallInfo({ ...call, endReason: 'DECLINED' }, CALLEE)?.endReason).toBe('DECLINED');
-    expect(buildCallInfo({ ...call, endReason: 'MISSED' }, CALLEE)?.endReason).toBe('MISSED');
-    expect(buildCallInfo({ ...call, endReason: 'NOT_RUNG' }, CALLEE)).toBeNull();
-    expect(shownEndReason('CALLEE', 'NOT_RUNG')).toBeNull();
+  it('shows each person exactly this of how a call ended (the whole table)', () => {
+    const caller = {
+      DECLINED: 'NO_ANSWER',
+      NOT_RUNG: 'NO_ANSWER',
+      MISSED: 'NO_ANSWER',
+      CANCELLED: 'CANCELLED',
+      BLOCKED: 'ENDED',
+      SUSPENDED: 'ENDED',
+      HANGUP: 'HANGUP',
+      DROPPED: 'DROPPED',
+      LIMIT: 'LIMIT',
+      FAILED: 'FAILED',
+    };
+    const callee = {
+      DECLINED: 'DECLINED',
+      NOT_RUNG: null,
+      MISSED: 'MISSED',
+      CANCELLED: 'CANCELLED',
+      BLOCKED: 'ENDED',
+      SUSPENDED: 'ENDED',
+      HANGUP: 'HANGUP',
+      DROPPED: 'DROPPED',
+      LIMIT: 'LIMIT',
+      FAILED: 'FAILED',
+    };
+    for (const [reason, shown] of Object.entries(caller)) {
+      expect(shownEndReason('CALLER', reason as AdultCallEnd)).toBe(shown);
+    }
+    for (const [reason, shown] of Object.entries(callee)) {
+      expect(shownEndReason('CALLEE', reason as AdultCallEnd)).toBe(shown);
+    }
     expect(shownEndReason('CALLER', null)).toBeNull();
+    expect(shownEndReason('CALLEE', null)).toBeNull();
+    // Nothing a person is shown can tell a decline, an absence and a not-rung call apart, or a block
+    // from a suspension: the caller's and the generic values are the only ones left for them.
+    expect(new Set(Object.values(caller)).has('BLOCKED')).toBe(false);
   });
 
   it('is null for a person who is not a party, and for an app with no calls', () => {

@@ -517,36 +517,48 @@ export function decideRing(facts: RingFacts): 'RING' | 'NOT_RUNG' {
 
 // --- What a report keeps -------------------------------------------------------------------
 
-/** The facts of a call a report copies when it is made, so they outlive the call's 30 days. */
+/**
+ * The facts of a call a report copies when it is made, so they outlive the call's 30 days. The
+ * team reads them, so the reason is the true one; if a copy is ever shown to the reporter, its
+ * reason goes through `shownEndReason` first.
+ */
 export interface CallInfo {
   app: CallApp;
   role: CallRole;
   startedAt: string;
   answeredAt: string | null;
   endedAt: string | null;
-  endReason: CallEndShown | null;
+  endReason: AdultCallEnd | null;
 }
 
-/** An end reason as a person may read it: one value for everything that is "no answer". */
-export type CallEndShown = AdultCallEnd | 'NO_ANSWER';
+/** An end reason as a person may read it: `NO_ANSWER` and `ENDED` say nothing of why. */
+export type CallEndShown =
+  | Exclude<AdultCallEnd, 'DECLINED' | 'NOT_RUNG' | 'MISSED' | 'BLOCKED' | 'SUSPENDED'>
+  | 'NO_ANSWER'
+  | 'ENDED';
 
 /**
- * What a person may read of how a call ended (the export and a report's copy). The caller must not
- * learn why a call went unanswered, so DECLINED, NOT_RUNG and MISSED are one value, `NO_ANSWER`, for
- * them. The callee never saw a call that was not rung, so for them it does not exist (null: left
- * out). The team reads the true reason from the log itself, not from here.
+ * Everything a person is shown of how a call ended (their export and any copy shown to them).
+ * - A block and a suspension are silent to the other person, so BLOCKED and SUSPENDED are one
+ *   generic `ENDED` for both roles, as the live page's `call.ended { reason: 'ended' }` is.
+ * - The caller must not learn why a call went unanswered, so DECLINED, NOT_RUNG and MISSED are one
+ *   value, `NO_ANSWER`, for them.
+ * - The callee never saw a call that was not rung, so for them it does not exist (null: left out).
+ * Only the team's reads (the admin page of a person, the log itself) keep the true reason.
  */
 export function shownEndReason(role: CallRole, reason: AdultCallEnd | null): CallEndShown | null {
   if (reason === null) return null;
-  if (role === 'CALLEE') return reason === 'NOT_RUNG' ? null : reason;
+  if (reason === 'BLOCKED' || reason === 'SUSPENDED') return 'ENDED';
+  if (role === 'CALLEE') return reason === 'NOT_RUNG' ? null : (reason as CallEndShown);
   return reason === 'DECLINED' || reason === 'NOT_RUNG' || reason === 'MISSED'
     ? 'NO_ANSWER'
-    : reason;
+    : (reason as CallEndShown);
 }
 
 /**
- * `callInfo` of a report, from the reporter's side. Nothing else of the call is copied. Null for a
- * person who is not a party, an app with no calls and a call the reporter never saw.
+ * `callInfo` of a report, from the reporter's side, with the true end reason (the team reads it).
+ * Nothing else of the call is copied. Null for a person who is not a party, an app with no calls
+ * and a call the reporter never saw (a NOT_RUNG call, for the callee).
  */
 export function buildCallInfo(
   call: Pick<
@@ -566,6 +578,6 @@ export function buildCallInfo(
     startedAt: call.createdAt.toISOString(),
     answeredAt: call.answeredAt?.toISOString() ?? null,
     endedAt: call.endedAt?.toISOString() ?? null,
-    endReason: shownEndReason(role, call.endReason),
+    endReason: call.endReason,
   };
 }
