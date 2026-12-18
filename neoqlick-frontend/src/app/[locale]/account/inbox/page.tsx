@@ -160,37 +160,42 @@ export default async function AccountInboxPage({ params, searchParams }: PagePro
             const app = itemApp(item);
             const unread = unreadShown(item.unread);
             const at = activityAt(item);
+            // The link's name, in the spec's order: the app, the name, the count in words, and
+            // whether the last message is the person's own. No date, no colour, no text.
+            const label = [
+              appName(app),
+              item.name,
+              unread
+                ? unread.capped
+                  ? t('unreadMore')
+                  : t('unread', { count: Number(unread.text) })
+                : null,
+              item.mine ? t('youReplied') : null,
+            ]
+              .filter(Boolean)
+              .join(', ');
             return (
               <li key={`${item.app}:${item.id}`}>
                 {/* A plain link to the app's own host: absolute, never prefetched. */}
                 <a
                   href={inboxAppUrl(app, locale, conversationPath(app, item.id))}
                   rel="noreferrer"
+                  aria-label={label}
                   className={`${inbox.row} ${unread ? inbox.rowNew : ''}`}
                 >
-                  <span className={inbox.app}>
+                  <span className={inbox.app} aria-hidden="true">
                     {appName(app)}
-                    <span className={inbox.srOnly}>, </span>
                   </span>
-                  <span className={inbox.name}>
+                  <span className={inbox.name} aria-hidden="true">
                     {item.name}
-                    {unread ? (
-                      <span className={inbox.srOnly}>
-                        ,{' '}
-                        {unread.capped
-                          ? t('unreadMore')
-                          : t('unread', { count: Number(unread.text) })}
-                      </span>
-                    ) : null}
-                    {item.mine ? <span className={inbox.srOnly}>, {t('youReplied')}</span> : null}
                   </span>
-                  <span className={inbox.meta}>
+                  <span className={inbox.meta} aria-hidden="true">
                     {unread ? (
                       <span className={inbox.badge}>
-                        {t('new')} <span aria-hidden="true">· {unread.text}</span>
+                        {t('new')} · {unread.text}
                       </span>
                     ) : null}
-                    {item.mine ? <span aria-hidden="true">{t('youReplied')}</span> : null}
+                    {item.mine ? <span>{t('youReplied')}</span> : null}
                     <time dateTime={at}>{formatDateTime(at, locale)}</time>
                   </span>
                 </a>

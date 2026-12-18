@@ -111,16 +111,15 @@ describe('the inbox page', () => {
     expect(html).toContain('apps.cruising.name');
     expect(html).toContain('apps.swipe.name');
     // The unread row says "New" and its count in words for a screen reader, and "You replied".
-    expect(html).toContain('new');
-    expect(html).toContain('unread(3)');
-    expect(html).toContain('youReplied');
+    expect(html).toContain('aria-label="apps.swipe.name, Ana, unread(3), youReplied"');
+    expect(html).toContain('aria-label="apps.cruising.name, Ana"');
   });
 
   it('shows 99+ for a long count and reads it as "more than 99"', async () => {
     resolveWith(page({ items: [row({ unread: 100 })] }));
     const html = await render();
     expect(html).toContain('99+');
-    expect(html).toContain('unreadMore');
+    expect(html).toContain('aria-label="apps.swipe.name, Ana, unreadMore"');
   });
 
   it('never prefetches: row links are plain anchors, the filters opt out of prefetch', async () => {
