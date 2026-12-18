@@ -3,18 +3,13 @@
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import { routing, type AppLocale } from '@/i18n/routing';
-import {
-  markCruisingNotificationsRead,
-  setCruisingVisits,
-  winkCruisingMember,
-} from '@/lib/api/cruising-notifications';
+import { setCruisingVisits, winkCruisingMember } from '@/lib/api/cruising-notifications';
 import { isApiError } from '@/lib/api/errors';
 import { isNickname } from '@/lib/cruising';
 import type { FormState } from '@/lib/forms';
 
 /**
- * Cruising actions: winks and profile visits and the
- * notification centre. The browser never calls the API: these do, with the session.
+ * Cruising actions: winks and profile visits. The browser never calls the API: these do, with the session.
  */
 
 /** Every Cruising page in both languages shows what changed (the bell in the layout too). */
@@ -62,20 +57,4 @@ export async function visitsSettingsAction(
   }
   refreshAll();
   return { status: 'success', message: showVisits ? t('savedOn') : t('savedOff') };
-}
-
-/** Marks every notification read (POST /cruising/notifications/read). */
-export async function markAllReadAction(
-  locale: AppLocale,
-  _previous: FormState,
-  _formData: FormData,
-): Promise<FormState> {
-  const t = await getTranslations({ locale, namespace: 'Cruising.notifications' });
-  try {
-    await markCruisingNotificationsRead();
-  } catch {
-    return { status: 'error', message: t('error') };
-  }
-  refreshAll();
-  return { status: 'success', message: t('allRead') };
 }

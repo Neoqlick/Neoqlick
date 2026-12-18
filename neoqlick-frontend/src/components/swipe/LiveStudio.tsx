@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { useRealtimeBusy } from '@/components/notifications/busy';
 import { Link } from '@/i18n/navigation';
 import type { LiveTicketResult, StartLiveResult } from '@/app/[locale]/swipe/live/actions';
 import { reportBrowserError } from '@/components/layout/ErrorReporter';
@@ -73,6 +74,8 @@ export function LiveStudio({
   const [ended, setEnded] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
+  // The bell's polling waits while the person is live.
+  useRealtimeBusy(stream !== null && !ended);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
   const [switchingCam, setSwitchingCam] = useState(false);
   const [micMuted, setMicMuted] = useState(false);

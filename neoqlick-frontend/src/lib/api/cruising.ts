@@ -586,22 +586,6 @@ export function setCruisingReviewHelpful(reviewId: string, on: boolean) {
   });
 }
 
-/** This device's push subscription (`409` while notifications are off). */
-export function subscribeCruisingPush(input: {
-  endpoint: string;
-  keys: { p256dh: string; auth: string };
-}) {
-  return apiFetch<void>('/cruising/push', { method: 'PUT', body: input, auth: 'required' });
-}
-
-export function unsubscribeCruisingPush(endpoint: string) {
-  return apiFetch<void>('/cruising/push', {
-    method: 'DELETE',
-    body: { endpoint },
-    auth: 'required',
-  });
-}
-
 /** Who is at a spot now; only for a member who has entered. */
 export function getCruisingPresence(spotId: string) {
   return apiFetch<CruisingPresence>(`/cruising/spots/${encodeURIComponent(spotId)}/presence`, {

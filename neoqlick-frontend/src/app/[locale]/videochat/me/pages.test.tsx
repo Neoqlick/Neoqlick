@@ -87,6 +87,10 @@ vi.mock('@/lib/api/videochat', async (original) => ({
     return { week, previousWeek: week };
   },
 }));
+vi.mock('@/lib/api/notifications', () => ({
+  getPushState: async () =>
+    state.pushKey ? { publicKey: state.pushKey, pushOn: true, hasDevice: true } : null,
+}));
 vi.mock('../me-actions', () => {
   const named = (name: string) => Object.assign(async () => ({}), { actionName: name });
   const bound = (name: string) =>

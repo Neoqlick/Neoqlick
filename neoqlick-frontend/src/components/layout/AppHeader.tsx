@@ -21,7 +21,7 @@ type AppHeaderProps = {
   adult?: boolean;
   /** The app's call to action, shown from 40rem up (Cruising's "Propose a spot"). */
   action?: ReactNode;
-  /** The notification bell (Cruising, for entered members). */
+  /** The notification bell (for people who have entered the app). */
   bell?: ReactNode;
   locales?: readonly AppLocale[];
 };

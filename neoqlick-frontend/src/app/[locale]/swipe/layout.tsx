@@ -4,6 +4,8 @@ import { NEOQLICK_EXOCLICK_VERIFICATION } from '@/lib/neoqlick-exoclick';
 import type { ReactNode } from 'react';
 import { APP_NAMESPACES, ClientMessages } from '@/i18n/ClientMessages';
 import { AppHeader } from '@/components/layout/AppHeader';
+import { BellSlot } from '@/components/notifications/BellSlot';
+import { PushSignOut } from '@/components/notifications/PushSignOut';
 import { AppFrame } from '@/components/layout/AppFrame';
 import { AppFooter } from '@/components/layout/AppFooter';
 import { AppServiceWorker } from '@/components/layout/AppServiceWorker';
@@ -13,6 +15,7 @@ import { WebappProvider } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { getSwipeStatus } from '@/lib/api/swipe';
 import { getCurrentUser } from '@/lib/auth/session';
+import { swipePushUnsubscribeAction } from './push-actions';
 import { requestWebapp } from '@/lib/webapp-request';
 import { BRAND } from '@/lib/brand';
 import { webappAlternates, webappOrigin, webappPath } from '@/lib/webapp-seo';
@@ -79,6 +82,7 @@ export default async function SwipeLayout({ children, params }: LayoutProps) {
       <WebappProvider app={webapp}>
         {/* The offline page, on the app's own host only. */}
         {webapp ? <AppServiceWorker script="/swipe-sw.js" /> : null}
+        {webapp && user ? <PushSignOut unsubscribeAction={swipePushUnsubscribeAction} /> : null}
         <AppFrame
           header={
             <AppHeader
@@ -88,6 +92,11 @@ export default async function SwipeLayout({ children, params }: LayoutProps) {
               user={user}
               verified={verified}
               adult
+              bell={
+                entered ? (
+                  <BellSlot app="swipe" locale={locale} onHost={webapp === 'swipe'} />
+                ) : null
+              }
             />
           }
           footer={<AppFooter app="swipe" locale={locale} />}

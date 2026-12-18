@@ -1,7 +1,8 @@
 /*
- * Service worker of videochat.neoqlick.com: shows Web Push notifications (waiting, peak time,
- * and incoming contact or group calls), opens the app on tap, and serves a static offline page
- * when navigation fails without a connection. Private pages, API responses and verification media
+ * Service worker of videochat.neoqlick.com: shows a push's title and body and nothing else (the
+ * text never names the app, a person or the content), opens the page its url names on this origin
+ * (or the app's home) on tap, and serves a static offline page when navigation fails without a
+ * connection. Private pages, API responses and verification media
  * are never cached.
  */
 const CACHE = 'neoqlick-videochat-shell-v1';
@@ -57,6 +58,25 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
+/** The generic text of every push. Nothing else of the payload is shown. */
+const DEFAULT_TITLE = 'Neoqlick';
+
+/**
+ * The page a push opens, as a path on this worker's own origin: its own scheme and host (https in
+ * production, http on `*.localhost` in development) are the worker's, never the payload's. A
+ * foreign host, a `//` or backslash path, anything that is not a path and anything that resolves
+ * elsewhere is the worker's own home page.
+ */
+function pathOf(value) {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return '/';
+  try {
+    const url = new URL(value, self.location.origin);
+    return url.origin === self.location.origin ? url.pathname + url.search + url.hash : '/';
+  } catch {
+    return '/';
+  }
+}
+
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -64,23 +84,26 @@ self.addEventListener('push', (event) => {
   } catch {
     data = {};
   }
-  const title = typeof data.title === 'string' ? data.title : 'Neoqlick Videochat';
-  const url = typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/';
-  const tag = typeof data.tag === 'string' && data.tag ? data.tag : 'videochat-waiting';
-  event.waitUntil(
-    self.registration.showNotification(title, {
-      body: typeof data.body === 'string' ? data.body : '',
-      icon: '/neoqlick/png/favicon-192.png',
-      badge: '/neoqlick/png/favicon-192.png',
-      tag,
-      data: { url },
-    }),
-  );
+  if (data === null || typeof data !== 'object') data = {};
+  // Only the title and the body are shown (the tag only replaces an earlier one of the same entry).
+  const title = typeof data.title === 'string' && data.title ? data.title : DEFAULT_TITLE;
+  const options = {
+    body: typeof data.body === 'string' ? data.body : '',
+    icon: '/neoqlick/png/favicon-192.png',
+    badge: '/neoqlick/png/favicon-192.png',
+    data: { url: pathOf(data.url) },
+  };
+  if (typeof data.tag === 'string' && /^nq-[0-9a-f-]{36}$/i.test(data.tag)) options.tag = data.tag;
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data?.url ?? '/', self.location.origin).href;
+  // Checked again here: the notification's own data is not trusted either.
+  const url = new URL(
+    pathOf(event.notification.data && event.notification.data.url),
+    self.location.origin,
+  ).href;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       const open = windows.find((client) => client.url.startsWith(self.location.origin));

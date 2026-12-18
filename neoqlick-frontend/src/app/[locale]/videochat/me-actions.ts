@@ -11,11 +11,8 @@ import {
   INTERESTS,
   MAX_INTERESTS,
   patchVideochatProfile,
-  subscribeVideochatPush,
-  unsubscribeVideochatPush,
   type Gender,
   type Interest,
-  type PushSubscriptionInput,
   type VideochatProfilePatch,
 } from '@/lib/api/videochat';
 import { fieldErrorsFor } from '@/lib/field-errors';
@@ -127,30 +124,6 @@ export async function notificationsSectionAction(
     { peakAlerts: formData.get('peakAlerts') === 'on' },
     'saved',
   );
-}
-
-/** Stores this browser's push subscription (PUT /videochat/push). */
-export async function pushSubscribeAction(input: PushSubscriptionInput): Promise<{ ok: boolean }> {
-  try {
-    await subscribeVideochatPush({
-      endpoint: String(input.endpoint),
-      keys: { p256dh: String(input.keys?.p256dh), auth: String(input.keys?.auth) },
-      locale: input.locale === 'es' ? 'es' : 'en',
-    });
-    return { ok: true };
-  } catch {
-    return { ok: false };
-  }
-}
-
-/** Forgets this browser's push subscription (DELETE /videochat/push). */
-export async function pushUnsubscribeAction(endpoint: string): Promise<{ ok: boolean }> {
-  try {
-    await unsubscribeVideochatPush(String(endpoint));
-    return { ok: true };
-  } catch {
-    return { ok: false };
-  }
 }
 
 /** The photo is shrunk in the browser first: anything bigger is not a phone photo. */
