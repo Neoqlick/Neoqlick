@@ -53,5 +53,7 @@ describe('no Codeqlick in Neoqlick', () => {
       ];
       expect(offenders(files)).toEqual([]);
     },
+    // A full scan of a real build reads thousands of files: far over the default 5 s.
+    120_000,
   );
 });

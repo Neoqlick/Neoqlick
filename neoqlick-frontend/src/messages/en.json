@@ -1578,8 +1578,8 @@
       "matchKeep": "Keep swiping",
       "undo": "Undo",
       "undoError": "That can't be undone any more.",
-      "love": "{count, plural, =0 {No «me encanta» left today} one {Love it (# left today)} other {Love it (# left today)}}",
-      "noLovesLeft": "You've used today's «me encanta». You'll have more tomorrow.",
+      "love": "{count, plural, =0 {No loves left today} one {Love it (# left today)} other {Love it (# left today)}}",
+      "noLovesLeft": "You've used today's loves. You'll have more tomorrow.",
       "lovesYou": "Loves you",
       "reveal": "Show photo"
     },
@@ -1768,7 +1768,7 @@
       },
       "notifications": {
         "emailTitle": "Email",
-        "emailAlerts": "Email me about matches, «me encanta» and messages",
+        "emailAlerts": "Email me about matches, loves and messages",
         "emailAlertsHint": "Emails never show photos, usernames or messages. The team's notices (verification, removed photos) always reach you."
       },
       "blocked": {
@@ -1932,7 +1932,7 @@
     },
     "push": {
       "title": "Notifications",
-      "lead": "We let you know on this device about new matches, messages and «me encanta», with a discreet text.",
+      "lead": "We let you know on this device about new matches, messages and loves, with a discreet text.",
       "enable": "Turn on notifications",
       "disable": "Turn off on this device",
       "working": "One moment…",

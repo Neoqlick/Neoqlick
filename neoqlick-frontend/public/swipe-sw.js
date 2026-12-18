@@ -1,6 +1,6 @@
 /*
  * Service worker of swipe.neoqlick.com:
- * - Shows Swipe's discreet notifications (new match, new message, «me encanta») and opens Swipe when tapped.
+ * - Shows Swipe's discreet notifications (new match, new message, love) and opens Swipe when tapped.
  * - Caches only the static offline fallback page and app icons; pages, API responses, private photos and
  *   Flash files are NEVER cached and always go straight to the network.
  */
