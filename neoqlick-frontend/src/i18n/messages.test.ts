@@ -6,11 +6,11 @@ import es from '../messages/es.json';
 import fr from '../messages/fr.json';
 import itMessages from '../messages/it.json';
 import pt from '../messages/pt.json';
-import { CRUISING_NAMESPACES, withFallback, type Messages } from './messages';
+import { TRANSLATED_NAMESPACES, withFallback, type Messages } from './messages';
 
 const EN = en as unknown as Messages;
 
-const TRANSLATIONS: Record<string, Messages> = { fr, de, it: itMessages, pt };
+const TRANSLATIONS = { fr, de, it: itMessages, pt } as unknown as Record<string, Messages>;
 
 /** The part of a catalogue a namespace path (`Cruising`, `Videochat.push`) names. */
 function at(messages: Messages, path: string): Messages | string | undefined {
@@ -40,8 +40,13 @@ function argumentsOf(message: string): string[] {
   const found = new Set<string>();
   const walk = (elements: ReturnType<typeof parse>) => {
     for (const element of elements) {
+      if (element.type === TYPE.pound) found.add('pound');
       if ('value' in element && element.type !== TYPE.literal) {
         found.add(`${element.type}:${String(element.value)}`);
+      }
+      if ('options' in element) {
+        const selector = 'value' in element ? String(element.value) : '';
+        found.add(`options:${selector}:${Object.keys(element.options).toSorted().join(',')}`);
       }
       if ('children' in element) walk(element.children);
       if ('options' in element) {
@@ -53,16 +58,16 @@ function argumentsOf(message: string): string[] {
   return [...found].toSorted();
 }
 
-describe("Cruising's languages", () => {
+describe('the four languages', () => {
   it.each(Object.keys(TRANSLATIONS))(
     '%s has exactly the keys of en.json it translates',
     (locale) => {
       const messages = TRANSLATIONS[locale]!;
-      for (const path of CRUISING_NAMESPACES) {
+      for (const path of TRANSLATED_NAMESPACES) {
         expect(keys(at(messages, path)), `${locale} ${path}`).toEqual(keys(at(EN, path)));
       }
       // Nothing else: the rest falls back to English.
-      const translated = new Set(CRUISING_NAMESPACES.map((path) => path.split('.')[0]));
+      const translated = new Set(TRANSLATED_NAMESPACES.map((path) => path.split('.')[0]));
       expect(Object.keys(messages).filter((key) => !translated.has(key))).toEqual([]);
     },
   );
@@ -70,7 +75,7 @@ describe("Cruising's languages", () => {
   it.each(Object.keys(TRANSLATIONS))(
     '%s parses as ICU, with the placeholders and tags of English',
     (locale) => {
-      for (const path of CRUISING_NAMESPACES) {
+      for (const path of TRANSLATED_NAMESPACES) {
         const source = new Map(leaves(at(EN, path), path));
         for (const [key, message] of leaves(at(TRANSLATIONS[locale]!, path), path)) {
           expect(() => parse(message), `${locale} ${key}`).not.toThrow();
@@ -81,17 +86,36 @@ describe("Cruising's languages", () => {
     },
   );
 
+  it.each(Object.keys(TRANSLATIONS))(
+    '%s has no Codeqlick and spells Neoqlick as the brand does',
+    (locale) => {
+      for (const path of TRANSLATED_NAMESPACES) {
+        for (const [key, message] of leaves(at(TRANSLATIONS[locale]!, path), path)) {
+          expect(message, `${locale} ${key}`).not.toMatch(/codeqlick/i);
+          // Only "Neoqlick", or lowercase in a host or an email address (neoqlick.com).
+          const spellings = [...message.matchAll(/neo[ -]?qlick/gi)].filter(
+            (found) =>
+              found[0] !== 'Neoqlick' &&
+              !(found[0] === 'neoqlick' && message.slice(found.index + 8).startsWith('.com')),
+          );
+          expect(spellings, `${locale} ${key}`).toEqual([]);
+        }
+      }
+    },
+  );
+
   it('keeps English and Spanish complete', () => {
     expect(keys(es as unknown as Messages)).toEqual(keys(EN));
   });
 
   it('fills what a language lacks from English, deep', () => {
-    const merged = withFallback(fr, EN);
+    const merged = withFallback(TRANSLATIONS.fr!, EN);
     expect(keys(merged)).toEqual(keys(EN));
-    expect(at(merged, 'Cruising.me.title')).toBe(at(fr, 'Cruising.me.title'));
-    expect(at(merged, 'Videochat.push.title')).toBe(at(fr, 'Videochat.push.title'));
-    // Not translated: the video chat's other texts and the admin are English.
-    expect(at(merged, 'Videochat')).toMatchObject({ push: at(fr, 'Videochat.push') });
+    expect(at(merged, 'Cruising.me.title')).toBe(at(TRANSLATIONS.fr!, 'Cruising.me.title'));
+    expect(at(merged, 'Videochat.push.title')).toBe(at(TRANSLATIONS.fr!, 'Videochat.push.title'));
+    expect(at(merged, 'Videochat.room.next')).toBe(at(TRANSLATIONS.fr!, 'Videochat.room.next'));
+    // Not translated: Swipe's texts and the admin are English.
+    expect(at(merged, 'Swipe')).toEqual(at(EN, 'Swipe'));
     expect(at(merged, 'Admin')).toEqual(at(EN, 'Admin'));
     expect(withFallback({ a: { b: 'B' } }, { a: { b: 'b', c: 'c' }, d: 'd' })).toEqual({
       a: { b: 'B', c: 'c' },

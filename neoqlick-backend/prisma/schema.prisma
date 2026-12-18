@@ -150,6 +150,12 @@ model User {
   cruisingViewsMade          CruisingProfileView[]       @relation("CruisingProfileViewer")
   cruisingViewsGot           CruisingProfileView[]       @relation("CruisingProfileViewed")
   cruisingNotifications      CruisingNotification[]
+  notifications              Notification[]              @relation("NotificationRecipient")
+  notificationsAbout         Notification[]              @relation("NotificationActor")
+  pushSubscriptions          PushSubscription[]
+  notificationPreferences    NotificationPreference[]
+  notificationSettings       NotificationSettings?
+  notificationAppSettings    NotificationAppSetting[]
   adultVerification          AdultVerification?          @relation("AdultVerified")
   adultVerificationsDecided  AdultVerification[]         @relation("AdultVerificationDecider")
   adultSuspensions           AdultSuspension[]           @relation("AdultSuspended")
@@ -2345,6 +2351,106 @@ enum AdultApp {
   CRUISING
   SWIPE
   VIDEOCHAT
+}
+
+/// The notification centre of the three apps: one row per event, ids and counts only in `data`
+/// (never a text, a name or a place: the text is built when the list is read). Kept 30 days, read
+/// or not (`expiresAt` is set by the API), at most 200 a person. `kind` is checked against the
+/// catalogue in code, so a new kind needs no migration. An unread row with the same `groupKey`
+/// folds new events instead of adding another.
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  app       AdultApp
+  kind      String    @db.VarChar(40)
+  /// The other person, only where the event is caused by one person the recipient may be told about.
+  actorId   String?   @map("actor_id") @db.Uuid
+  data      Json      @default("{}")
+  groupKey  String?   @map("group_key") @db.VarChar(80)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  /// When the last push for it was accepted by a push service.
+  pushedAt  DateTime? @map("pushed_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+
+  user  User  @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor User? @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc), id])
+  @@index([userId, app, readAt])
+  @@index([userId, groupKey])
+  @@index([userId, actorId])
+  @@index([expiresAt])
+  @@map("notifications")
+}
+
+/// A browser's Web Push subscription, shared by the three apps. It belongs to the service worker of
+/// one app's host (`originApp`), and a notification of an app goes only to the devices of that
+/// origin. At most 10 a person; deleted when the push service answers 404 or 410.
+model PushSubscription {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  endpoint       String    @unique
+  p256dh         String
+  auth           String
+  originApp      AdultApp  @map("origin_app")
+  /// The account's language when it subscribed: the language of the generic push text.
+  locale         Locale
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastAcceptedAt DateTime? @map("last_accepted_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, originApp])
+  @@map("push_subscriptions")
+}
+
+/// Only the differences from the catalogue's defaults, so a new kind needs no backfill.
+model NotificationPreference {
+  userId String   @map("user_id") @db.Uuid
+  app    AdultApp
+  kind   String   @db.VarChar(40)
+  centre Boolean  @default(true)
+  push   Boolean
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, app, kind])
+  @@map("notification_preferences")
+}
+
+/// One row per person, created at the first change, the first subscription or the first reservation.
+model NotificationSettings {
+  userId       String    @id @map("user_id") @db.Uuid
+  /// An IANA name from the browser's `Intl`, only to apply quiet hours and the daily limit. Null
+  /// until the browser sent one: the day counter then counts by the UTC day and quiet hours never apply.
+  timeZone     String?   @map("time_zone") @db.VarChar(64)
+  quietEnabled Boolean   @default(false) @map("quiet_enabled")
+  /// `HH:MM` on the person's local clock; the interval may cross midnight.
+  quietFrom    String    @default("23:00") @map("quiet_from") @db.VarChar(5)
+  quietTo      String    @default("08:00") @map("quiet_to") @db.VarChar(5)
+  /// Pushes of the limited kinds a local day, between 5 and 100 (a check in the migration).
+  dailyLimit   Int       @default(50) @map("daily_limit")
+  /// The local day `pushedCount` counts, and the pushes accepted on it.
+  pushedDay    DateTime? @map("pushed_day") @db.Date
+  pushedCount  Int       @default(0) @map("pushed_count")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_settings")
+}
+
+/// An app's push switch. Off deletes the person's devices of that origin; on is done by
+/// subscribing on the app's own host.
+model NotificationAppSetting {
+  userId String   @map("user_id") @db.Uuid
+  app    AdultApp
+  pushOn Boolean  @default(false) @map("push_on")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, app])
+  @@map("notification_app_settings")
 }
 
 enum AdultVerificationStatus {

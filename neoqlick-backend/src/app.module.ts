@@ -15,6 +15,7 @@ import { buildLoggerParams } from './config/logger.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { InboxModule } from './modules/inbox/inbox.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { VideochatModule } from './modules/videochat/videochat.module.js';
@@ -42,6 +43,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     CruisingModule,
     AdultModule,
     InboxModule,
+    NotificationsModule,
   ],
   providers: [
     // Order matters: rate limit first, then authentication, then authorization.
