@@ -1,14 +1,19 @@
-/** The apps whose conversations the inbox lists, in the order that breaks a tie on time. */
-export const INBOX_APPS = ['CRUISING', 'SWIPE'] as const;
-export type InboxApp = (typeof INBOX_APPS)[number];
+import {
+  INBOX_APPS,
+  INBOX_UNREAD_CAP,
+  cursorBound,
+  type InboxApp,
+  type InboxCursor,
+} from '../../common/inbox-queries.js';
+
+export { INBOX_APPS, INBOX_UNREAD_CAP, cursorBound };
+export type { InboxApp, InboxCursor };
 
 /** The person's standing in one app, as the app's own list rules read it. */
 export type InboxState = 'OK' | 'TERMS' | 'SUSPENDED' | 'NOT_ENTERED';
 
 export const INBOX_DEFAULT_LIMIT = 30;
 export const INBOX_MAX_LIMIT = 50;
-/** An unread count never goes past this: the page shows "99+" and nobody needs more. */
-export const INBOX_UNREAD_CAP = 100;
 
 /** One conversation of one app, exactly what the response shows of it. */
 export interface InboxItem {
@@ -25,13 +30,6 @@ export interface InboxItem {
 export interface InboxEntry {
   item: InboxItem;
   activityAt: Date;
-}
-
-/** Where the previous page ended in the merged order. */
-export interface InboxCursor {
-  activityAt: Date;
-  app: InboxApp;
-  id: string;
 }
 
 /** What an app answers: the person's standing in it and, when it is `OK`, its rows. */
@@ -54,19 +52,6 @@ export interface InboxSource {
   read(userId: string, options: InboxReadOptions): Promise<InboxRead>;
 }
 
-/** How an app's rows tie with the cursor's time: none, any id, or only ids after the cursor's. */
-export type CursorTies = 'none' | 'all' | 'idBefore';
-
-/** The part of the merged order that an app's own rows must come after. */
-export function cursorBound(
-  app: InboxApp,
-  cursor: InboxCursor | null,
-): { at: Date; ties: CursorTies; id: string } | null {
-  if (!cursor) return null;
-  if (app === cursor.app) return { at: cursor.activityAt, ties: 'idBefore', id: cursor.id };
-  return { at: cursor.activityAt, ties: app > cursor.app ? 'all' : 'none', id: cursor.id };
-}
-
 /** The total order: newest first, then the app, then the id (descending). */
 export function compareEntries(a: InboxEntry, b: InboxEntry): number {
   const byTime = b.activityAt.getTime() - a.activityAt.getTime();
@@ -82,6 +67,9 @@ export function encodeCursor(entry: InboxEntry): string {
   ).toString('base64url');
 }
 
+/** A cursor's time is one a conversation can have: from 2000 to the end of 9999. */
+const CURSOR_FROM = new Date('2000-01-01T00:00:00.000Z');
+const CURSOR_TO = new Date('9999-12-31T23:59:59.999Z');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** The cursor a page gave, or null when it is not one (the caller answers 400). */
@@ -94,6 +82,7 @@ export function decodeCursor(value: string): InboxCursor | null {
     if (!INBOX_APPS.includes(app as InboxApp)) return null;
     const activityAt = new Date(at);
     if (Number.isNaN(activityAt.getTime()) || activityAt.toISOString() !== at) return null;
+    if (activityAt < CURSOR_FROM || activityAt > CURSOR_TO) return null;
     return { activityAt, app: app as InboxApp, id };
   } catch {
     return null;

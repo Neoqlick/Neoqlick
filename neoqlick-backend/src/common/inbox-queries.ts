@@ -1,49 +1,84 @@
 import { Prisma } from '../generated/prisma/client.js';
-import type { PrismaService } from '../prisma/prisma.service.js';
-import {
-  cursorBound,
-  INBOX_UNREAD_CAP,
-  type InboxApp,
-  type InboxCursor,
-} from '../modules/inbox/inbox.rules.js';
 
-/** The tables and columns of one app's conversations: constants, never input. */
+/** The apps whose conversations the inbox lists, in the order that breaks a tie on time. */
+export const INBOX_APPS = ['CRUISING', 'SWIPE'] as const;
+export type InboxApp = (typeof INBOX_APPS)[number];
+
+/** An unread count never goes past this: the page shows "99+" and nobody needs more. */
+export const INBOX_UNREAD_CAP = 100;
+
+/** Where the previous page ended in the merged order. */
+export interface InboxCursor {
+  activityAt: Date;
+  app: InboxApp;
+  id: string;
+}
+
+/** How an app's rows tie with the cursor's time: none, any id, or only ids after the cursor's. */
+export type CursorTies = 'none' | 'all' | 'idBefore';
+
+/** The part of the merged order that an app's own rows must come after. */
+export function cursorBound(
+  app: InboxApp,
+  cursor: InboxCursor | null,
+): { at: Date; ties: CursorTies; id: string } | null {
+  if (!cursor) return null;
+  if (app === cursor.app) return { at: cursor.activityAt, ties: 'idBefore', id: cursor.id };
+  return { at: cursor.activityAt, ties: app > cursor.app ? 'all' : 'none', id: cursor.id };
+}
+
+/** The only tables and columns the statements below may name (they are written, never input). */
+export type InboxName =
+  | 'swipe_matches'
+  | 'swipe_messages'
+  | 'swipe_blocks'
+  | 'swipe_profiles'
+  | 'cruising_conversations'
+  | 'cruising_messages'
+  | 'cruising_blocks'
+  | 'cruising_profiles'
+  | 'match_id'
+  | 'conversation_id';
+
+/** The tables and columns of one app's conversations. */
 export interface InboxTables {
   app: InboxApp;
-  conversations: string;
-  messages: string;
+  conversations: 'swipe_matches' | 'cruising_conversations';
+  messages: 'swipe_messages' | 'cruising_messages';
   /** The column of the messages table that points at the conversation. */
-  messageConversation: string;
-  blocks: string;
-  profiles: string;
+  messageConversation: 'match_id' | 'conversation_id';
+  blocks: 'swipe_blocks' | 'cruising_blocks';
+  profiles: 'swipe_profiles' | 'cruising_profiles';
 }
 
-export interface InboxRowFacts {
+/** What the rows statement returns, as the database names it. */
+export interface InboxRowRecord {
   id: string;
-  activityAt: Date;
-  lastMessageAt: Date | null;
-  createdAt: Date;
-  name: string | null;
+  activity_at: Date;
+  last_message_at: Date | null;
+  created_at: Date;
+  nickname: string | null;
 }
 
-export interface InboxCounts {
+/** What the counts statement returns. */
+export interface InboxCountRecord {
+  id: string;
   unread: number;
-  mine: boolean;
+  last_sender: string | null;
 }
 
-const ident = (name: string) => Prisma.raw(`"${name}"`);
+const ident = (name: InboxName) => Prisma.raw(`"${name}"`);
 
 /**
  * The person's own conversations of one app, newest first, `limit` of them after the cursor: a
  * block either way is left out here, in the statement, so a page is never short because of it.
  * Read only.
  */
-export async function inboxRows(
-  prisma: PrismaService,
+export function inboxRowsQuery(
   tables: InboxTables,
   userId: string,
   options: { unreadOnly: boolean; after: InboxCursor | null; limit: number },
-): Promise<InboxRowFacts[]> {
+): Prisma.Sql {
   const bound = cursorBound(tables.app, options.after);
   const after = bound
     ? bound.ties === 'none'
@@ -60,15 +95,7 @@ export async function inboxRows(
           AND g.sender_id = t.partner_id
           AND (t.read_at IS NULL OR g.created_at > t.read_at))`
     : Prisma.empty;
-  const rows = await prisma.$queryRaw<
-    {
-      id: string;
-      activity_at: Date;
-      last_message_at: Date | null;
-      created_at: Date;
-      nickname: string | null;
-    }[]
-  >(Prisma.sql`
+  return Prisma.sql`
     SELECT t.id, t.activity_at, t.last_message_at, t.created_at, p.nickname
     FROM (
       SELECT m.id, m.created_at, m.last_message_at,
@@ -87,28 +114,13 @@ export async function inboxRows(
       ${unread}
     ORDER BY t.activity_at DESC, t.id DESC
     LIMIT ${options.limit}
-  `);
-  return rows.map((row) => ({
-    id: row.id,
-    activityAt: row.activity_at,
-    lastMessageAt: row.last_message_at,
-    createdAt: row.created_at,
-    name: row.nickname,
-  }));
+  `;
 }
 
 /** The unread count (capped) and who wrote last, for a page's conversations in one statement. */
-export async function inboxCounts(
-  prisma: PrismaService,
-  tables: InboxTables,
-  userId: string,
-  ids: string[],
-): Promise<Map<string, InboxCounts>> {
-  const counts = new Map<string, InboxCounts>();
-  if (ids.length === 0) return counts;
+export function inboxCountsQuery(tables: InboxTables, userId: string, ids: string[]): Prisma.Sql {
   const list = Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`));
-  const rows = await prisma.$queryRaw<{ id: string; unread: number; last_sender: string | null }[]>(
-    Prisma.sql`
+  return Prisma.sql`
     SELECT t.id,
       (SELECT count(*)::int FROM (
         SELECT 1 FROM ${ident(tables.messages)} g
@@ -127,10 +139,5 @@ export async function inboxCounts(
       WHERE m.id IN (${list})
         AND (m.user_a_id = ${userId}::uuid OR m.user_b_id = ${userId}::uuid)
     ) t
-  `,
-  );
-  for (const row of rows) {
-    counts.set(row.id, { unread: row.unread, mine: row.last_sender === userId });
-  }
-  return counts;
+  `;
 }

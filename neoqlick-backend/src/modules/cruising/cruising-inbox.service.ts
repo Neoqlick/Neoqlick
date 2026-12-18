@@ -36,15 +36,15 @@ export class CruisingInboxService implements InboxSource {
     const entries = rows.map((row): InboxEntry => {
       const facts = counts.get(row.id);
       return {
-        activityAt: row.activityAt,
+        activityAt: row.activity_at,
         item: {
           app: 'CRUISING',
           id: row.id,
-          name: row.name ?? '—',
+          name: row.nickname ?? '—',
           unread: facts?.unread ?? 0,
           mine: facts?.mine ?? false,
-          lastMessageAt: row.lastMessageAt?.toISOString() ?? null,
-          createdAt: row.createdAt.toISOString(),
+          lastMessageAt: row.last_message_at?.toISOString() ?? null,
+          createdAt: row.created_at.toISOString(),
         },
       };
     });

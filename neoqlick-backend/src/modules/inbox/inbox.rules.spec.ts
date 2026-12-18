@@ -67,6 +67,9 @@ describe('inbox cursor', () => {
     expect(decodeCursor(forged(['2026-12-01T10:00:00.000Z', 'VIDEOCHAT', id(1)]))).toBeNull();
     expect(decodeCursor(forged(['2026-12-01T10:00:00.000Z', 'SWIPE', "1'; DROP"]))).toBeNull();
     expect(decodeCursor(forged(['yesterday', 'SWIPE', id(1)]))).toBeNull();
+    expect(decodeCursor(forged(['1999-12-31T23:59:59.999Z', 'SWIPE', id(1)]))).toBeNull();
+    expect(decodeCursor(forged(['+010000-01-01T00:00:00.000Z', 'SWIPE', id(1)]))).toBeNull();
+    expect(decodeCursor(forged(['2000-01-01T00:00:00.000Z', 'SWIPE', id(1)]))).not.toBeNull();
   });
 
   it('tells each app how its rows tie with the cursor', () => {

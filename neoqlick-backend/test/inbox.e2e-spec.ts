@@ -4,9 +4,10 @@ import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { MailService } from '../src/modules/mail/mail.service.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -50,7 +51,7 @@ describe('Inbox (e2e)', () => {
 
   const server = () => app.getHttpServer();
 
-  async function person(): Promise<Person> {
+  async function person(role: 'CLIENT' | 'ADMIN' = 'CLIENT'): Promise<Person> {
     made += 1;
     const name = `i${tag}${made}`;
     const user = await prisma.user.create({
@@ -61,12 +62,13 @@ describe('Inbox (e2e)', () => {
         username: name,
         birthYear: 1990,
         adultConfirmedAt: new Date(),
+        role,
       },
     });
     created.push(user.id);
     const token = await app
       .get(JwtService)
-      .signAsync({ sub: user.id, email: user.email, name, role: 'CLIENT' });
+      .signAsync({ sub: user.id, email: user.email, name, role });
     return {
       id: user.id,
       name,
@@ -156,6 +158,7 @@ describe('Inbox (e2e)', () => {
     await app.init();
     prisma = app.get(PrismaService);
     cruisingVersion = app.get(AppConfigService).cruisingTermsVersion;
+    vi.spyOn(app.get(MailService), 'send').mockResolvedValue(undefined as never);
   });
 
   afterAll(async () => {
@@ -265,11 +268,19 @@ describe('Inbox (e2e)', () => {
       await inbox(me, '?unread=maybe').expect(400);
     });
 
-    it('needs a signed-in account, answers without cache and is rate limited per member', async () => {
+    it('needs a signed-in account and answers without cache', async () => {
       await request(server()).get('/v1/inbox').expect(401);
       const me = await both();
       const res = await inbox(me).expect(200);
       expect(res.headers['cache-control']).toBe('private, no-store');
+    });
+
+    it('is limited to 60 reads a minute per member', async () => {
+      const me = await both();
+      for (let i = 0; i < 60; i += 1) expect((await inbox(me)).status).toBe(200);
+      expect((await inbox(me)).status).toBe(429);
+      // Another member is not slowed down by it.
+      await inbox(await both()).expect(200);
     });
   });
 
@@ -432,6 +443,57 @@ describe('Inbox (e2e)', () => {
         nextCursor: null,
         apps: { SWIPE: 'NOT_ENTERED', CRUISING: 'NOT_ENTERED' },
       });
+    });
+
+    it('follows a block made through the real routes, in either app, for both apps', async () => {
+      const viaCruising = await both();
+      const viaSwipe = await both();
+      const other = await partner(true, true);
+      const another = await partner(true, true);
+      await match(viaCruising, other, at(0), at(10));
+      await conversation(viaCruising, other, at(0), at(11));
+      const m2 = await match(viaSwipe, another, at(0), at(10));
+      await conversation(viaSwipe, another, at(0), at(11));
+      expect((await read(viaCruising)).items).toHaveLength(2);
+      expect((await read(viaSwipe)).items).toHaveLength(2);
+
+      await request(server())
+        .post('/v1/cruising/blocks')
+        .set(viaCruising.auth)
+        .send({ nickname: other.name })
+        .expect(204);
+      await request(server())
+        .post('/v1/swipe/people/block')
+        .set(viaSwipe.auth)
+        .send({ matchId: m2.id })
+        .expect(204);
+      expect((await read(viaCruising)).items).toEqual([]);
+      expect((await read(viaSwipe)).items).toEqual([]);
+      // The person who was blocked loses the rows too.
+      expect((await read(other)).items).toEqual([]);
+      expect((await read(another)).items).toEqual([]);
+    });
+
+    it('reports a shared suspension made by the team as SUSPENDED in both apps', async () => {
+      const admin = await person('ADMIN');
+      const me = await both();
+      const other = await partner(true, true);
+      await match(me, other, at(0), at(10));
+      await conversation(me, other, at(0), at(11));
+      expect((await read(me)).apps).toEqual({ SWIPE: 'OK', CRUISING: 'OK' });
+      await request(server())
+        .post(`/v1/admin/adult/users/${me.id}/suspension`)
+        .set(admin.auth)
+        .send({
+          category: 'ILLEGAL',
+          sourceApp: 'SWIPE',
+          reason: 'Illegal content',
+          duration: 'permanent',
+        })
+        .expect(204);
+      const body = await read(me);
+      expect(body.apps).toEqual({ SWIPE: 'SUSPENDED', CRUISING: 'SUSPENDED' });
+      expect(body.items).toEqual([]);
     });
 
     it('lets a timed suspension that ended read again', async () => {
