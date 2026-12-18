@@ -1,7 +1,7 @@
 'use server';
 
 import type { PushInput } from '@/lib/notifications-input';
-import { subscribeDevice, unsubscribeDevice } from '@/lib/notifications-push';
+import { deviceStored, subscribeDevice, unsubscribeDevice } from '@/lib/notifications-push';
 
 /**
  * Cruising's push actions. The app a device is stored for is this file's own, the one of the route
@@ -16,4 +16,11 @@ export async function cruisingPushSubscribeAction(input: PushInput): Promise<{ o
 /** Forgets this browser's device (`DELETE /notifications/push`). */
 export async function cruisingPushUnsubscribeAction(endpoint: string): Promise<{ ok: boolean }> {
   return unsubscribeDevice(endpoint);
+}
+
+/** Whether this browser's endpoint is a device of Cruising's for this account (only that is said). */
+export async function cruisingPushStatusAction(
+  endpoint: string,
+): Promise<{ stored: boolean | null }> {
+  return deviceStored('CRUISING', endpoint);
 }

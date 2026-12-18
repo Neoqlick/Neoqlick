@@ -59,6 +59,8 @@ const PREFERENCES = {
     { app: 'CRUISING', kind: 'VISITS', centre: true, push: false, mandatory: false },
     { app: 'CRUISING', kind: 'SPOT_PUBLISHED', centre: true, push: true, mandatory: true },
     { app: 'SWIPE', kind: 'MATCH', centre: true, push: true, mandatory: false },
+    // A kind the API has and this website has no switch for yet.
+    { app: 'SWIPE', kind: 'INCOMING_CALL', centre: true, push: true, mandatory: false },
   ],
 };
 
@@ -154,6 +156,13 @@ describe('the switches of one app’s kinds', () => {
       { app: 'CRUISING', kind: 'SPOT_PUBLISHED', push: false },
     ]);
     expect(JSON.stringify(sent)).not.toContain('SWIPE');
+  });
+
+  it('never sends a kind the page has no switch for, so a save cannot turn it off', async () => {
+    await notificationKindsAction('es', 'SWIPE', idle, form({ 'centre:MATCH': 'on' }));
+    const sent = api.patchNotificationPreferences.mock.calls[0]![0].kinds;
+    expect(sent).toEqual([{ app: 'SWIPE', kind: 'MATCH', centre: true, push: false }]);
+    expect(JSON.stringify(sent)).not.toContain('INCOMING_CALL');
   });
 
   it('refuses an app that is none of the three, before reading or writing anything', async () => {

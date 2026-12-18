@@ -116,6 +116,20 @@ export function subscribePush(app: ApiApp, body: PushSubscribeBody): Promise<voi
   });
 }
 
+/**
+ * Whether this exact endpoint is stored for the caller's account and `app` (`POST
+ * /notifications/push/:app/check`). `app` is filled by the Server Action from its own route folder.
+ */
+export async function checkPushDevice(app: ApiApp, endpoint: string): Promise<boolean> {
+  const result = await apiFetch<{ stored: boolean }>(`/notifications/push/${app}/check`, {
+    method: 'POST',
+    body: { endpoint },
+    auth: 'required',
+    cache: 'no-store',
+  });
+  return result.stored === true;
+}
+
 export function unsubscribePush(endpoint: string): Promise<void> {
   return apiFetch('/notifications/push', {
     method: 'DELETE',
@@ -133,21 +147,20 @@ export function removePushDevice(id: string): Promise<void> {
 }
 
 /**
- * What an app's push switch needs to show: the server's public key, whether the app's push is on
- * for the account and whether the server holds a device of this app's origin (never an endpoint:
- * the list does not carry one). Null when either read fails or the server has no key.
+ * What an app's push switch needs to show: the server's public key and whether the app's push is
+ * on for the account. Whether this browser's own device is stored is asked with its endpoint (the
+ * list carries none). No key means no push (null); a failed read of the switch says off.
  */
 export async function getPushState(
   app: ApiApp,
-): Promise<{ publicKey: string; pushOn: boolean; hasDevice: boolean } | null> {
+): Promise<{ publicKey: string; pushOn: boolean } | null> {
   try {
-    const [push, preferences] = await Promise.all([getPushDevices(), getNotificationPreferences()]);
+    const push = await getPushDevices();
     if (!push.publicKey) return null;
-    return {
-      publicKey: push.publicKey,
-      pushOn: preferences.apps[app].pushOn,
-      hasDevice: push.devices.some((device) => device.originApp === app),
-    };
+    const pushOn = await getNotificationPreferences()
+      .then((preferences) => preferences.apps[app].pushOn)
+      .catch(() => false);
+    return { publicKey: push.publicKey, pushOn };
   } catch {
     return null;
   }

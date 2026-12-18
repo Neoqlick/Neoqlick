@@ -10,7 +10,11 @@ import { PushToggle } from '@/components/videochat/PushToggle';
 import { getCruisingVisits } from '@/lib/api/cruising-notifications';
 import { getPushState } from '@/lib/api/notifications';
 import { emailAlertsAction, favoriteSettingsAction } from '../../actions';
-import { cruisingPushSubscribeAction, cruisingPushUnsubscribeAction } from '../../push-actions';
+import {
+  cruisingPushStatusAction,
+  cruisingPushSubscribeAction,
+  cruisingPushUnsubscribeAction,
+} from '../../push-actions';
 import { visitsSettingsAction } from '../../notifications-actions';
 import { loadMe, MeFrame, meMetadata } from '../shell';
 
@@ -51,7 +55,7 @@ export default async function CruisingMeNotificationsPage({
           <PushToggle
             publicKey={push.publicKey}
             pushOn={push.pushOn}
-            hasDevice={push.hasDevice}
+            statusAction={cruisingPushStatusAction}
             locale={locale}
             serviceWorker="/cruising-sw.js"
             namespace="Cruising.push"

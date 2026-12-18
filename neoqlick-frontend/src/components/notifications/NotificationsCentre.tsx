@@ -5,12 +5,13 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import { siteLocale, type AppLocale } from '@/i18n/routing';
 import { accountUrl } from '@/lib/account-links';
-import { listNotifications } from '@/lib/api/notifications';
-import { formatDateTime } from '@/lib/format';
+import { getNotificationPreferences, listNotifications } from '@/lib/api/notifications';
+import { formatDateTime, SITE_TIME_ZONE } from '@/lib/format';
 import {
   apiApp,
   centreHref,
   dayHeading,
+  knownTimeZone,
   isKnownKind,
   notificationCount,
   notificationsHref,
@@ -84,11 +85,18 @@ export async function NotificationsCentre({
     // Shown as an error with a way to try again, never as an empty list.
   }
 
+  // The times and the day groups use one zone: the person's own when they have set one.
+  const zone = knownTimeZone(
+    await getNotificationPreferences()
+      .then((preferences) => preferences.settings.timeZone)
+      .catch(() => null),
+    SITE_TIME_ZONE,
+  );
   const now = new Date();
   const groups = (['today', 'earlier'] as const)
     .map((key) => ({
       key,
-      items: (page?.items ?? []).filter((item) => dayHeading(item.createdAt, now) === key),
+      items: (page?.items ?? []).filter((item) => dayHeading(item.createdAt, now, zone) === key),
     }))
     .filter((group) => group.items.length > 0);
   const anyUnread = page?.items.some((item) => !item.read) ?? false;
@@ -182,7 +190,7 @@ export async function NotificationsCentre({
                       ) : null}
                     </NotificationLink>
                     <time dateTime={item.createdAt} className={styles.time}>
-                      {formatDateTime(item.createdAt, locale)}
+                      {formatDateTime(item.createdAt, locale, zone)}
                     </time>
                   </li>
                 );

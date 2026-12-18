@@ -42,4 +42,7 @@ export const kindsInputSchema = z
   .min(1)
   .max(100);
 
+/** A push endpoint as the browser sends it for a status check: https, at most 2000 characters. */
+export const pushEndpointSchema = z.url({ protocol: /^https$/ }).max(2_000);
+
 export const deviceIdSchema = z.uuid();

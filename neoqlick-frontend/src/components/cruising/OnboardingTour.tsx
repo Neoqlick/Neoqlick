@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import {
+  cruisingPushStatusAction,
   cruisingPushSubscribeAction,
   cruisingPushUnsubscribeAction,
 } from '@/app/[locale]/cruising/push-actions';
@@ -104,7 +105,7 @@ export async function OnboardingTour({
             <PushToggle
               publicKey={push.publicKey}
               pushOn={push.pushOn}
-              hasDevice={push.hasDevice}
+              statusAction={cruisingPushStatusAction}
               locale={locale}
               serviceWorker="/cruising-sw.js"
               namespace="Cruising.push"

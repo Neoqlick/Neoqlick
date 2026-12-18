@@ -18,14 +18,18 @@ export function formatDate(value: string | null | undefined, locale: string): st
   );
 }
 
-export function formatDateTime(value: string | null | undefined, locale: string): string {
+export function formatDateTime(
+  value: string | null | undefined,
+  locale: string,
+  timeZone: string = SITE_TIME_ZONE,
+): string {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
   return new Intl.DateTimeFormat(tag(locale), {
     dateStyle: 'medium',
     timeStyle: 'short',
-    timeZone: SITE_TIME_ZONE,
+    timeZone,
   }).format(date);
 }
 

@@ -6,7 +6,11 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { PushToggle } from '@/components/videochat/PushToggle';
 import { getPushState } from '@/lib/api/notifications';
 import { notificationsSectionAction } from '../../actions';
-import { swipePushSubscribeAction, swipePushUnsubscribeAction } from '../../push-actions';
+import {
+  swipePushStatusAction,
+  swipePushSubscribeAction,
+  swipePushUnsubscribeAction,
+} from '../../push-actions';
 import { loadSwipeMe, SwipeMeFrame, swipeMeMetadata } from '../shell';
 
 export const generateMetadata = ({ params }: { params: Promise<{ locale: string }> }) =>
@@ -52,7 +56,7 @@ export default async function SwipeMeNotificationsPage({
           <PushToggle
             publicKey={push.publicKey}
             pushOn={push.pushOn}
-            hasDevice={push.hasDevice}
+            statusAction={swipePushStatusAction}
             locale={locale}
             serviceWorker="/swipe-sw.js"
             namespace="Swipe.push"

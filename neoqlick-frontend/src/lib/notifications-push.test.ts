@@ -1,21 +1,30 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  cruisingPushStatusAction,
   cruisingPushSubscribeAction,
   cruisingPushUnsubscribeAction,
 } from '@/app/[locale]/cruising/push-actions';
 import {
+  swipePushStatusAction,
   swipePushSubscribeAction,
   swipePushUnsubscribeAction,
 } from '@/app/[locale]/swipe/push-actions';
-import { pushSubscribeAction, pushUnsubscribeAction } from '@/app/[locale]/videochat/push-actions';
+import {
+  pushStatusAction,
+  pushSubscribeAction,
+  pushUnsubscribeAction,
+} from '@/app/[locale]/videochat/push-actions';
 
 const client = vi.hoisted(() => ({ apiFetch: vi.fn() }));
+const host = vi.hoisted(() => ({ webapp: null as string | null }));
 vi.mock('@/lib/api/client', () => client);
+vi.mock('@/lib/webapp-request', () => ({ requestWebapp: async () => host.webapp }));
 
 const ENDPOINT = 'https://push.example.com/send/abc';
 const SUBSCRIPTION = { endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' }, locale: 'es' };
 
 beforeEach(() => {
+  host.webapp = null;
   client.apiFetch.mockReset().mockResolvedValue(undefined);
 });
 
@@ -49,16 +58,30 @@ describe('subscribing fills :app from the action’s own route folder', () => {
       expect(path).toBe(`/notifications/push/${app}`);
       expect(options.method).toBe('PUT');
       // Only the subscription goes on: no app, no other kind, no field of the browser's own.
-      expect(Object.keys(options.body).toSorted()).toEqual(
-        app === 'VIDEOCHAT'
-          ? ['enableKinds', 'endpoint', 'keys', 'locale']
-          : ['endpoint', 'keys', 'locale'],
-      );
+      expect(Object.keys(options.body).toSorted()).toEqual(['endpoint', 'keys', 'locale']);
     }
   });
 
+  it('"Turn on for this device" (not the first enable) turns no kind on', async () => {
+    await pushSubscribeAction(SUBSCRIPTION as never);
+    await pushSubscribeAction(SUBSCRIPTION as never, false);
+    for (const [, options] of client.apiFetch.mock.calls) {
+      expect(options.body).not.toHaveProperty('enableKinds');
+    }
+  });
+
+  it.each([
+    ['Cruising', cruisingPushSubscribeAction, 'swipe'],
+    ['Swipe', swipePushSubscribeAction, 'videochat'],
+    ['Videochat', pushSubscribeAction, 'cruising'],
+  ] as const)('%s refuses a request that came to another app’s host', async (_n, action, other) => {
+    host.webapp = other;
+    expect(await action(SUBSCRIPTION as never)).toEqual({ ok: false });
+    expect(client.apiFetch).not.toHaveBeenCalled();
+  });
+
   it('turns on only the kind its own screen offered ("someone is waiting" on Videochat)', async () => {
-    await pushSubscribeAction(FORGED as never);
+    await pushSubscribeAction(FORGED as never, true);
     expect(client.apiFetch.mock.calls[0]![1].body.enableKinds).toEqual(['WAITING']);
     await swipePushSubscribeAction(FORGED as never);
     expect(client.apiFetch.mock.calls[1]![1].body).not.toHaveProperty('enableKinds');
@@ -106,4 +129,34 @@ describe('unsubscribing', () => {
       expect(client.apiFetch).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('asking whether this browser’s endpoint is stored', () => {
+  it.each([
+    ['Cruising', cruisingPushStatusAction, 'CRUISING'],
+    ['Swipe', swipePushStatusAction, 'SWIPE'],
+    ['Videochat', pushStatusAction, 'VIDEOCHAT'],
+  ] as const)(
+    '%s asks POST /notifications/push/%s/check with the endpoint only',
+    async (_n, action, app) => {
+      client.apiFetch.mockResolvedValue({ stored: true, secret: 'x' });
+      expect(await action(ENDPOINT)).toEqual({ stored: true });
+      expect(client.apiFetch).toHaveBeenCalledWith(
+        `/notifications/push/${app}/check`,
+        expect.objectContaining({ method: 'POST', body: { endpoint: ENDPOINT } }),
+      );
+    },
+  );
+
+  it('says not stored, without asking, for what is not an https endpoint', async () => {
+    for (const endpoint of ['http://push.example.com/x', '', 'x'.repeat(2_001), 7]) {
+      expect(await pushStatusAction(endpoint as never)).toEqual({ stored: false });
+    }
+    expect(client.apiFetch).not.toHaveBeenCalled();
+  });
+
+  it('says it could not tell (null) when the API is throttled or down', async () => {
+    client.apiFetch.mockRejectedValue(new Error('429'));
+    expect(await swipePushStatusAction(ENDPOINT)).toEqual({ stored: null });
+  });
 });

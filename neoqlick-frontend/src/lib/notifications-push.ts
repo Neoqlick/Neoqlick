@@ -1,7 +1,17 @@
 import 'server-only';
-import { subscribePush, unsubscribePush } from '@/lib/api/notifications';
-import type { ApiApp } from '@/lib/notifications';
-import { pushInputSchema } from '@/lib/notifications-input';
+import { checkPushDevice, subscribePush, unsubscribePush } from '@/lib/api/notifications';
+import { webApp, type ApiApp } from '@/lib/notifications';
+import { pushEndpointSchema, pushInputSchema } from '@/lib/notifications-input';
+import { requestWebapp } from '@/lib/webapp-request';
+
+/**
+ * A request that came to another app's host is refused: the action's app must be the host's own
+ * (the portal and the dev address, which belong to no app, are let through).
+ */
+async function onOwnHost(app: ApiApp): Promise<boolean> {
+  const host = await requestWebapp();
+  return host === null || host === webApp(app);
+}
 
 /**
  * What the three apps' Server Actions do to subscribe and unsubscribe a browser. Each action
@@ -20,7 +30,7 @@ export async function subscribeDevice(
   enableKinds?: string[],
 ): Promise<{ ok: boolean }> {
   const parsed = pushInputSchema.safeParse(input);
-  if (!parsed.success) return { ok: false };
+  if (!parsed.success || !(await onOwnHost(app))) return { ok: false };
   try {
     await subscribePush(app, {
       endpoint: parsed.data.endpoint,
@@ -45,5 +55,23 @@ export async function unsubscribeDevice(endpoint: unknown): Promise<{ ok: boolea
     return { ok: true };
   } catch {
     return { ok: false };
+  }
+}
+
+/**
+ * Whether this exact browser endpoint is stored for the account and `app`. Only the answer goes
+ * back to the browser (`null` when the check failed, e.g. 429); an endpoint that is not a plain https url is never sent on.
+ */
+export async function deviceStored(
+  app: ApiApp,
+  endpoint: unknown,
+): Promise<{ stored: boolean | null }> {
+  const parsed = pushEndpointSchema.safeParse(endpoint);
+  if (!parsed.success) return { stored: false };
+  try {
+    return { stored: await checkPushDevice(app, parsed.data) };
+  } catch {
+    // Throttled or down: not known, which is not "not stored".
+    return { stored: null };
   }
 }

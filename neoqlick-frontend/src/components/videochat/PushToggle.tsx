@@ -5,7 +5,11 @@ import { useEffect, useState } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import type { AppLocale } from '@/i18n/routing';
 import { Button } from '@/components/ui/Button';
-import { pushSubscribeAction, pushUnsubscribeAction } from '@/app/[locale]/videochat/push-actions';
+import {
+  pushStatusAction,
+  pushSubscribeAction,
+  pushUnsubscribeAction,
+} from '@/app/[locale]/videochat/push-actions';
 import { isIosNotInstalled } from './pwa';
 
 type Subscription = {
@@ -17,9 +21,10 @@ type Subscription = {
 };
 
 /**
- * `on`: this browser's device is stored. `offHere`: push is on for the account but this device is
- * not stored (removed from the list, gone at the push service, permission withdrawn): it is added
- * back only when the person presses the button. `off`: push is off for the account.
+ * `on`: push is on and this browser's own endpoint is stored for the account and the app.
+ * `offHere`: push is on for the account but this endpoint is not stored (removed from the list, a
+ * shared browser used by another account, gone at the push service, permission withdrawn): it is
+ * added back only when the person presses the button. `off`: push is off for the account.
  */
 type State = 'loading' | 'unsupported' | 'ios' | 'denied' | 'off' | 'offHere' | 'on';
 
@@ -53,7 +58,7 @@ function supported(): boolean {
  * Swipe and Cruising pass their own worker, actions and texts.
  *
  * It reconciles with the server on load and never subscribes by itself: with the app's push on and
- * no device stored for this browser it says "off on this device" and waits for the button; with
+ * this browser's endpoint not stored for the account (asked of the server with the endpoint) it says "off on this device" and waits for the button; with
  * the app's push off it drops this browser's subscription and shows off.
  */
 export function PushToggle({
@@ -63,19 +68,20 @@ export function PushToggle({
   namespace = 'Videochat.push',
   subscribeAction = pushSubscribeAction,
   unsubscribeAction = pushUnsubscribeAction,
+  statusAction = pushStatusAction,
   pushOn,
-  hasDevice,
 }: {
   publicKey: string;
   locale: AppLocale;
   /** The app's push switch for the account, from the server. */
   pushOn: boolean;
-  /** Whether the server holds a device of this app's origin. */
-  hasDevice: boolean;
   serviceWorker?: string;
   namespace?: 'Videochat.push' | 'Swipe.push' | 'Cruising.push';
-  subscribeAction?: (input: Subscription) => Promise<{ ok: boolean }>;
+  /** `firstEnable` is true when the app's push was off: the app may then turn its own kind on. */
+  subscribeAction?: (input: Subscription, firstEnable?: boolean) => Promise<{ ok: boolean }>;
   unsubscribeAction?: (endpoint: string) => Promise<{ ok: boolean }>;
+  /** Whether this exact endpoint is stored for the account and the app (null: could not tell). */
+  statusAction?: (endpoint: string) => Promise<{ stored: boolean | null }>;
 }) {
   const t = useTranslations(namespace);
   const tn = useTranslations('Notifications.push');
@@ -93,7 +99,11 @@ export function PushToggle({
         const registration = await navigator.serviceWorker.getRegistration('/');
         const subscription = await registration?.pushManager.getSubscription();
         if (pushOn) {
-          next = subscription && hasDevice ? 'on' : 'offHere';
+          const stored = subscription
+            ? (await statusAction(subscription.endpoint).catch(() => ({ stored: null }))).stored
+            : false;
+          // An answer that could not be had keeps the device as on: it is not "not stored".
+          next = subscription && stored !== false ? 'on' : 'offHere';
         } else {
           // Off for the account: this browser keeps no subscription of its own.
           await subscription?.unsubscribe().catch(() => false);
@@ -107,7 +117,7 @@ export function PushToggle({
     return () => {
       cancelled = true;
     };
-  }, [pushOn, hasDevice]);
+  }, [pushOn, statusAction]);
 
   async function enable() {
     setBusy(true);
@@ -127,12 +137,15 @@ export function PushToggle({
           applicationServerKey: keyBytes(publicKey),
         }));
       const json = subscription.toJSON();
-      const result = await subscribeAction({
-        endpoint: json.endpoint ?? subscription.endpoint,
-        keys: { p256dh: json.keys?.p256dh ?? '', auth: json.keys?.auth ?? '' },
-        locale,
-        timeZone: browserTimeZone(),
-      });
+      const result = await subscribeAction(
+        {
+          endpoint: json.endpoint ?? subscription.endpoint,
+          keys: { p256dh: json.keys?.p256dh ?? '', auth: json.keys?.auth ?? '' },
+          locale,
+          timeZone: browserTimeZone(),
+        },
+        !pushOn,
+      );
       if (!result.ok) {
         await subscription.unsubscribe();
         setError(true);

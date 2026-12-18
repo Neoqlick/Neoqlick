@@ -1491,7 +1491,7 @@
     "emptyTitle": "Todavía nada",
     "emptyBody": {
       "cruising": "Aquí verás los mensajes, los guiños y las novedades de tus sitios favoritos.",
-      "swipe": "Aquí verás los nuevos matches, mensajes y loves.",
+      "swipe": "Aquí verás los nuevos matches, mensajes y «me encanta».",
       "videochat": "Aquí verás las llamadas, las invitaciones y a quien te espera."
     },
     "emptyAction": "Volver a la app",
@@ -1520,7 +1520,7 @@
       "SWIPE": {
         "MESSAGE": "{hasName, select, true {{name} te ha enviado un mensaje} other {Tienes un mensaje nuevo}}",
         "MATCH": "{hasName, select, true {Tú y {name} habéis hecho match} other {Tienes un match nuevo}}",
-        "LOVED": "{hasName, select, true {{name} te ha enviado un love} other {Alguien te ha enviado un love}}",
+        "LOVED": "{hasName, select, true {{name} te ha enviado un «me encanta»} other {Alguien te ha enviado un «me encanta»}}",
         "LIVE_STARTED": "{hasName, select, true {{name} ha empezado un Directo} other {Alguien ha empezado un Directo}}",
         "LIVE_REMINDER": "{hasName, select, true {El Directo de {name} está a punto de empezar} other {Empieza un Directo que querías recordar}}"
       },
@@ -1553,12 +1553,12 @@
       "saved": "Guardado.",
       "error": "Algo ha fallado. Inténtalo de nuevo.",
       "quietTitle": "Horas de silencio y límite diario",
-      "quietLead": "Las horas de silencio retienen los push hasta que terminan; las llamadas, las invitaciones y las alertas de seguridad siempre llegan. Están desactivadas hasta que las actives.",
+      "quietLead": "Las horas de silencio retienen los push mientras duran. Un push retenido no se envía después; la entrada sigue en tus notificaciones. Las llamadas, las invitaciones y las alertas de seguridad siempre llegan. Están desactivadas hasta que las actives.",
       "quietEnabled": "Activar las horas de silencio",
       "quietFrom": "Desde",
       "quietTo": "Hasta",
       "limit": "Límite diario de push",
-      "limitHint": "Entre 5 y 100 al día. Las notificaciones automáticas se detienen al alcanzarlo; los mensajes, las llamadas y las alertas de seguridad nunca se retienen.",
+      "limitHint": "Entre 5 y 100 al día. Al alcanzarlo, los push automáticos se detienen; las entradas siguen apareciendo en tus notificaciones. Los mensajes, las llamadas y las alertas de seguridad nunca se retienen.",
       "limitInvalid": "Escribe un número del 5 al 100.",
       "timeInvalid": "Escribe una hora como 23:00.",
       "needsZone": "Las horas de silencio necesitan tu zona horaria, que envía tu navegador: activa JavaScript e inténtalo de nuevo.",
@@ -1589,7 +1589,7 @@
         "SWIPE": {
           "MESSAGE": "Mensajes",
           "MATCH": "Nuevos matches",
-          "LOVED": "Loves",
+          "LOVED": "«Me encanta» recibidos",
           "LIVE_STARTED": "Empieza un Directo",
           "LIVE_REMINDER": "Recordatorios de Directos"
         },

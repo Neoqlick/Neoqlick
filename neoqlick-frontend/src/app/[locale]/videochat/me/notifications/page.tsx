@@ -32,12 +32,7 @@ export default async function VideochatMeNotificationsPage({ params }: PageProps
             {status.onboarded ? null : (
               <p className={styles.hint}>{t('notifications.afterAccepting')}</p>
             )}
-            <PushToggle
-              publicKey={push.publicKey}
-              pushOn={push.pushOn}
-              hasDevice={push.hasDevice}
-              locale={locale}
-            />
+            <PushToggle publicKey={push.publicKey} pushOn={push.pushOn} locale={locale} />
           </section>
           <section className={styles.panel} aria-labelledby="videochat-me-peak">
             <h2 id="videochat-me-peak" className={styles.panelTitle}>

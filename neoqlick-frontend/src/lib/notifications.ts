@@ -195,11 +195,30 @@ export function verificationOutcome(
   return status === 'APPROVED' || status === 'REJECTED' ? status : 'WITHDRAWN';
 }
 
-/** "Today" or "Earlier": the heading of an entry's day (the UTC day, as the API keeps its dates). */
-export function dayHeading(createdAt: string, now: Date = new Date()): 'today' | 'earlier' {
+/** A zone name the runtime knows, or `fallback`. */
+export function knownTimeZone(zone: string | null | undefined, fallback: string): string {
+  if (!zone) return fallback;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone });
+    return zone;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * "Today" or "Earlier": the heading of an entry's day, in the same zone as the times shown beside
+ * it (the person's stored zone when there is one, else the site's).
+ */
+export function dayHeading(
+  createdAt: string,
+  now: Date = new Date(),
+  timeZone: string = 'UTC',
+): 'today' | 'earlier' {
   const at = new Date(createdAt);
   if (Number.isNaN(at.getTime())) return 'earlier';
-  return at.toISOString().slice(0, 10) === now.toISOString().slice(0, 10) ? 'today' : 'earlier';
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' });
+  return day.format(at) === day.format(now) ? 'today' : 'earlier';
 }
 
 /** The longest cursor the API accepts; a longer one is not sent. */

@@ -18,7 +18,7 @@ import {
   patchNotificationPreferences,
   removePushDevice,
 } from '@/lib/api/notifications';
-import { API_APPS, kindPushes } from '@/lib/notifications';
+import { API_APPS, isKnownKind, kindPushes } from '@/lib/notifications';
 import { deviceIdSchema, kindsInputSchema, settingsInputSchema } from '@/lib/notifications-input';
 import { formBoolean, formString, type FormState } from '@/lib/forms';
 import { z } from 'zod';
@@ -210,7 +210,9 @@ export async function notificationKindsAction(
   try {
     const current = await getNotificationPreferences();
     const kinds = current.kinds
-      .filter((kind) => kind.app === which.data)
+      // Only the kinds the page shows: one this website does not know yet has no switch in the
+      // form, and its absence must not be read as "off".
+      .filter((kind) => kind.app === which.data && isKnownKind(kind.app, kind.kind))
       .map((kind) => ({
         app: kind.app,
         kind: kind.kind,

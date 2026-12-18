@@ -8,6 +8,7 @@ import {
   centreHref,
   dayHeading,
   isKnownKind,
+  knownTimeZone,
   kindPushes,
   NOTIFICATION_KINDS,
   notificationCount,
@@ -110,6 +111,14 @@ describe('the notification centre helpers', () => {
     expect(dayHeading('2026-12-18T00:00:01Z', now)).toBe('today');
     expect(dayHeading('2026-12-17T23:59:59Z', now)).toBe('earlier');
     expect(dayHeading('not a date', now)).toBe('earlier');
+    // The same instants are another day in another zone: the headings follow the shown times.
+    const late = new Date('2026-12-18T23:30:00Z');
+    expect(dayHeading('2026-12-18T22:30:00Z', late, 'UTC')).toBe('today');
+    expect(dayHeading('2026-12-18T22:30:00Z', late, 'Europe/Madrid')).toBe('earlier');
+    expect(dayHeading('2026-12-19T00:10:00Z', late, 'Europe/Madrid')).toBe('today');
+    expect(knownTimeZone('Not/AZone', 'Europe/Madrid')).toBe('Europe/Madrid');
+    expect(knownTimeZone('Asia/Tokyo', 'Europe/Madrid')).toBe('Asia/Tokyo');
+    expect(knownTimeZone(null, 'Europe/Madrid')).toBe('Europe/Madrid');
   });
 
   it('reads the page filter from the address and ignores the rest', () => {
