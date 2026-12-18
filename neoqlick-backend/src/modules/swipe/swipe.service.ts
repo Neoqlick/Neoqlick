@@ -1209,7 +1209,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     if (result.kind === 'gone') throw new NotFoundException('Photo not found');
     if (result.kind === 'limit') {
       throw new HttpException(
-        `You can give ${SUPER_LIKES_PER_DAY} «me encanta» a day: try again tomorrow`,
+        `You can give ${SUPER_LIKES_PER_DAY} loves a day: try again tomorrow`,
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }

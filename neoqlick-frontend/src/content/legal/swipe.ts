@@ -236,7 +236,7 @@ A push notification's text never names the app, a person or the content: it only
 
 ## Emails and notifications
 
-We write when the team decides on your verification or removes a photo of yours, and when you have a match, a «me encanta» or unread messages. Emails never include photos, usernames or messages. You can turn off the match, «me encanta» and message emails in your profile; the team's decisions are always sent.
+We write when the team decides on your verification or removes a photo of yours, and when you have a match, a love or unread messages. Emails never include photos, usernames or messages. You can turn off the match, love and message emails in your profile; the team's decisions are always sent.
 
 ## Who sees your data
 
