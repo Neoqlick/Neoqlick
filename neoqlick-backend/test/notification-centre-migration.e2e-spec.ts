@@ -261,7 +261,7 @@ describe('Notification centre: the migration copy (e2e)', () => {
       misplaced: await note(
         ids.ana,
         'MESSAGE',
-        { conversationId: '0123456789ab-cdef-0123-4567-89abcdef' },
+        { conversationId: '012345-6789abcdef-0123-4567-89abcdef' },
         null,
         at('12-06T13:00'),
       ),
