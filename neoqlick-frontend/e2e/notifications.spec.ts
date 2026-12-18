@@ -9,6 +9,7 @@ import {
   runTag,
   signIn,
 } from './helpers';
+import { VIDEOCHAT_TERMS_VERSION } from '../src/lib/videochat-terms';
 
 /*
  * The notification centre: the bell in each app's header (each host asks its own route handler),
@@ -29,7 +30,9 @@ async function enter(
 ) {
   const auth = { Authorization: `Bearer ${token}` };
   const status = await request.get(`${API_URL}/${app}/me`, { headers: auth });
-  const { termsVersion } = (await status.json()) as { termsVersion: string };
+  // Videochat does not tell its rules' version: only its page knows it.
+  const told = ((await status.json()) as { termsVersion: string }).termsVersion;
+  const termsVersion = told || VIDEOCHAT_TERMS_VERSION;
   const entered = await request.put(`${API_URL}/${app}/me`, {
     headers: auth,
     data: { acceptTerms: true, consentSpecialData: true, termsVersion },
