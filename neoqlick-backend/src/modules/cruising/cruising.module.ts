@@ -9,6 +9,8 @@ import { CruisingCommunityController } from './cruising-community.controller.js'
 import { CruisingCommunityRepository } from './cruising-community.repository.js';
 import { CruisingCommunityService } from './cruising-community.service.js';
 import { CruisingFfmpeg } from './cruising-ffmpeg.js';
+import { CruisingInboxRepository } from './cruising-inbox.repository.js';
+import { CruisingInboxService } from './cruising-inbox.service.js';
 import { CruisingInsightsController } from './cruising-insights.controller.js';
 import { CruisingInsightsService } from './cruising-insights.service.js';
 import {
@@ -114,6 +116,10 @@ import { CruisingService } from './cruising.service.js';
     CruisingStatsRepository,
     CruisingStatsService,
     CruisingOnboardingService,
+    CruisingInboxService,
+    CruisingInboxRepository,
   ],
+  // Only the inbox's read-only query leaves the module.
+  exports: [CruisingInboxService],
 })
 export class CruisingModule {}

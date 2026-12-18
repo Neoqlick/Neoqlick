@@ -1817,7 +1817,7 @@ Backend unit and e2e (`test/inbox.e2e-spec.ts`), then Playwright:
 
 ### The inbox: build
 
-One backend pull request (the route, the paged queries in each app's repository, the tests) and one website pull request (the account page, the link in each app's messages page, the messages), in that order. It does not depend on the notification centre or on calls.
+One backend pull request (the route, the paged queries in each app's repository, the tests; **built**: `InboxModule` imports the Swipe and Cruising modules, which each export only a read-only `InboxSource`, so nothing imports the inbox and no cycle exists; at 10,000 rows of one person the page query ran in about 5 ms on the existing indexes, so none was added) and one website pull request (the account page, the link in each app's messages page, the messages), in that order. It does not depend on the notification centre or on calls.
 
 ## Video calls from a conversation or a match
 
@@ -2066,7 +2066,7 @@ Base URL: `https://api.neoqlick.com/v1`. JSON in and out. Dates are ISO 8601. Er
 | GET · PUT | `/adult/links` · `/adult/links/:app` | **Planned** ([Linked profiles](#linked-profiles)): my "Also on" switches (`CRUISING`, `SWIPE`; off by default; both ends must be on for a link to show), the text version and whether each link shows now; `PUT { enabled, textVersion }` → 204 (409 `LINKS_TEXT_CHANGED`, 409 `NOT_ENTERED`, 409 `LINKS_UNAVAILABLE` while suspended or on old terms; turning off needs no version and no entry gate). 60 and 20 a minute |
 | POST | `/swipe/places/spots` | **Planned** ([Flash location sticker links to a Cruising spot](#flash-location-sticker-links-to-a-cruising-spot)): `{ q?, lat?, lon? }` (the rounded position, optional, only to order nearest first, never stored or logged; 3 decimals at most) → up to 10 LIVE Cruising spots with a signed `token` and a rounded `distanceM`; 503 without `PLACE_TOKEN_SECRET`; `POST /swipe/flashes` takes `spotToken`. 30/min |
 
-| GET | `/inbox` | **Planned** ([One inbox across the apps](#one-inbox-across-the-apps)): `?app=&unread=&cursor=&limit=` → `{ items: [{ app, id, name, unread, mine, lastMessageAt, createdAt }], nextCursor, apps }`, Swipe's and Cruising's conversations in one list, read-only, no text; 60/min |
+| GET | `/inbox` | ([One inbox across the apps](#one-inbox-across-the-apps)), the API is built, the website is planned: `?app=&unread=&cursor=&limit=` → `{ items: [{ app, id, name, unread, mine, lastMessageAt, createdAt }], nextCursor, apps }`, Swipe's and Cruising's conversations in one list, read-only, no text; 60/min |
 | POST · GET | `/calls` · `/calls/current` · `/calls/events` | **Planned** ([Video calls from a conversation or a match](#video-calls-from-a-conversation-or-a-match)): start (`{ app, matchId \| conversationId }`, 10/min), the open call of an app, and its Server-Sent Events stream |
 | POST | `/calls/:id/accept` · `/decline` · `/cancel` · `/end` · `/token` · `/report` · `/block` | **Planned:** the call's actions; `accept` answers 204 and `token` `{ media: { url, token }, expiresIn: 120 }`; `report` `{ reason, details?, block? }` files the app's own report with `callId` and `callInfo` |
 | GET · PUT · DELETE | `/notifications/push` · `PUT /notifications/push/:app` · `DELETE /notifications/push/:id` | **Planned:** the push devices of every host (`originApp`); replaces `/cruising/push`, `/swipe/push` and `/videochat/push`, which stay as aliases for one release |

@@ -13,6 +13,7 @@ import { AppConfigService } from './config/app-config.service.js';
 import { AppConfigModule } from './config/config.module.js';
 import { buildLoggerParams } from './config/logger.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { InboxModule } from './modules/inbox/inbox.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { UsersModule } from './modules/users/users.module.js';
@@ -40,6 +41,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     SwipeModule,
     CruisingModule,
     AdultModule,
+    InboxModule,
   ],
   providers: [
     // Order matters: rate limit first, then authentication, then authorization.
