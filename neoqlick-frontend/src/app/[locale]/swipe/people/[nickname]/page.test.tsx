@@ -40,6 +40,7 @@ vi.mock('@/lib/api/swipe', () => ({
   },
 }));
 vi.mock('../../Gate', () => ({ SwipeGate: async () => state.gate }));
+vi.mock('@/lib/webapp-request', () => ({ requestWebapp: async () => 'swipe' }));
 vi.mock('../../actions', () => ({
   blockPersonAction: vi.fn(),
   reportAction: vi.fn(),

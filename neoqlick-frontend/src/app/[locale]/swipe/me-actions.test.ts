@@ -108,6 +108,27 @@ describe('each section sends all the fields of its own and none of another’s',
     ]);
   });
 
+  it('Privacy: the archive switch is sent with the blur one when the page carried it, and false when unticked', async () => {
+    await privacySectionAction(
+      idle,
+      form({ blurPhotos: 'on', keepArchiveShown: '1', keepArchive: 'on' }),
+    );
+    await privacySectionAction(idle, form({ keepArchiveShown: '1' }));
+    expect(api.patched).toEqual([
+      { blurPhotos: true, keepArchive: true },
+      { blurPhotos: false, keepArchive: false },
+    ]);
+  });
+
+  it('Privacy: a page loaded before the switch existed (no marker) never turns the archive off by leaving it out', async () => {
+    await privacySectionAction(idle, form({ blurPhotos: 'on' }));
+    await privacySectionAction(idle, form({ keepArchive: 'on' }));
+    expect(api.patched).toEqual([{ blurPhotos: true }, { blurPhotos: false }]);
+    for (const body of api.patched as Record<string, unknown>[]) {
+      expect(body).not.toHaveProperty('keepArchive');
+    }
+  });
+
   it('never sends the account’s fields, whatever the form carries', async () => {
     await profileSectionAction(
       idle,

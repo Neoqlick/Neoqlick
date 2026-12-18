@@ -65,8 +65,12 @@ describe('ad placement', () => {
       .map((file) => relative(SRC, file).split('\\').join('/'))
       .filter(
         (file) =>
-          /^app\/\[locale\]\/swipe\/(create|flash|flash-file|now|live|notices)\//.test(file) ||
-          /^components\/swipe\/(Flash|MyFlashes|Now|Live|SwipeNotices)/.test(file),
+          /^app\/\[locale\]\/swipe\/(create|flash|flash-file|archive|archive-file|highlight|highlight-file|highlight-cover|now|live|notices)\//.test(
+            file,
+          ) ||
+          /^components\/swipe\/(Flash|MyFlashes|Now|Live|SwipeNotices|Highlight|Archive)/.test(
+            file,
+          ),
       );
     expect(socialFiles.length).toBeGreaterThanOrEqual(8);
     for (const file of socialFiles) {

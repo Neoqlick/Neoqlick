@@ -21,6 +21,12 @@ const APP_PRIVATE_PAGES = {
     // Flash, Now and Live: the viewer, its image route and the account-only pages.
     '/*/flash/',
     '/*/flash-file/',
+    // Destacados of Flashes and the archive: the viewers, the archive screen and their image routes.
+    '/*/highlight/',
+    '/*/highlight-file/',
+    '/*/highlight-cover/',
+    '/*/archive',
+    '/*/archive-file/',
     '/*/create',
     '/*/now',
     '/*/live',

@@ -52,9 +52,11 @@ export const PAGE_ADDRESSES: readonly string[] = [
   'terms',
   // The pages of the other apps' hosts (their profiles come later), planned ones included.
   'contacts',
+  'archive',
   'create',
   'deck',
   'flash',
+  'highlight',
   'img',
   'matches',
   'notices',

@@ -14,7 +14,23 @@ const blockFlashMock = vi.hoisted(() => vi.fn());
 const viewersMock = vi.hoisted(() => vi.fn());
 const blockViewerMock = vi.hoisted(() => vi.fn());
 const deleteOwnMock = vi.hoisted(() => vi.fn());
+const reportItemMock = vi.hoisted(() => vi.fn());
+const blockHighlightMock = vi.hoisted(() => vi.fn());
+const listMineMock = vi.hoisted(() => vi.fn());
+const addToMock = vi.hoisted(() => vi.fn());
+const createHighlightMock = vi.hoisted(() => vi.fn());
+const deleteArchivedMock = vi.hoisted(() => vi.fn());
 
+vi.mock('@/app/[locale]/swipe/highlight/actions', () => ({
+  reportHighlightItemAction: reportItemMock,
+  blockHighlightAction: blockHighlightMock,
+  listMyHighlightsAction: listMineMock,
+  addToHighlightAction: addToMock,
+  createHighlightAction: createHighlightMock,
+}));
+vi.mock('@/app/[locale]/swipe/archive/actions', () => ({
+  deleteArchivedAction: deleteArchivedMock,
+}));
 vi.mock('next-intl', () => ({
   useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) =>
     `${namespace}.${key}${values ? ` ${JSON.stringify(values)}` : ''}`,
@@ -61,7 +77,11 @@ let fetchMock: ReturnType<typeof vi.fn>;
 
 async function render(
   people: SeqPerson[],
-  extra: { start?: { person: number; flash: number }; blur?: boolean } = {},
+  extra: {
+    start?: { person: number; flash: number };
+    blur?: boolean;
+    followAddress?: boolean;
+  } = {},
 ) {
   await act(async () => {
     root.render(
@@ -69,6 +89,7 @@ async function render(
         locale="en"
         people={people}
         start={extra.start ?? { person: 0, flash: 0 }}
+        followAddress={extra.followAddress}
         blur={extra.blur ?? false}
         base="/en"
         backHref="/en/deck"
@@ -180,6 +201,12 @@ beforeEach(() => {
   viewersMock.mockResolvedValue({ ok: true, items: [], total: 0, pages: 1 });
   blockViewerMock.mockResolvedValue({ ok: true });
   deleteOwnMock.mockResolvedValue({ ok: true });
+  reportItemMock.mockResolvedValue({ ok: true });
+  blockHighlightMock.mockResolvedValue({ ok: true });
+  listMineMock.mockResolvedValue({ ok: true, items: [] });
+  addToMock.mockResolvedValue({ ok: true });
+  createHighlightMock.mockResolvedValue({ ok: true, id: 'new', title: 'T' });
+  deleteArchivedMock.mockResolvedValue({ ok: true, deleted: 1, more: false });
   fetchMock = vi.fn(async () => new Response(new Blob(['x']), { status: 200 }));
   vi.stubGlobal('fetch', fetchMock);
   let counter = 0;
@@ -1506,6 +1533,264 @@ describe('announcements', () => {
     const said = container.querySelector('output')!.textContent ?? '';
     expect(said).toContain('announceGone');
     expect(said).toContain('announceCard');
+  });
+});
+
+describe('Highlight (Destacados)', () => {
+  const OWN = person('mine', ['o1', 'o2'], { mine: true, nickname: 'me' });
+  const highlightButton = () => button('Swipe.highlights.buttonLabel');
+  const picker = () => container.querySelector<HTMLElement>('dialog[data-panel="highlight"]');
+  const HIGHLIGHT_SEQ = (extra = {}) => {
+    const seq = person('someone', ['f1', 'f2'], {
+      source: { kind: 'highlight', highlightId: 'h1' },
+      ...extra,
+    });
+    // A Destacado's items carry their reference.
+    seq.flashes = seq.flashes.map((item) => ({ ...item, ref: `F-${item.id}` }));
+    return seq;
+  };
+
+  it('is in the own bar of the author’s own live Flash: a heart in a circle and its label, beside the activity control', async () => {
+    await render([OWN]);
+    await wait(0);
+    const control = highlightButton()!;
+    expect(control).toBeDefined();
+    expect(control.querySelector('svg')).not.toBeNull();
+    expect(control.textContent).toContain('Swipe.highlights.button');
+    expect(control.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(activityControl()).toBeDefined();
+  });
+
+  it('is hidden on an ONCE Flash (the author promised once), shown on the next one that is not', async () => {
+    await render([
+      person('mine', [{ id: 'o1', once: true }, 'o2'], { mine: true, nickname: 'me' }),
+    ]);
+    await wait(0);
+    expect(highlightButton()).toBeUndefined();
+    await tap(300);
+    await wait(0);
+    expect(fetched().at(-1)).toBe('/en/flash-file/own/o2');
+    expect(highlightButton()).toBeDefined();
+  });
+
+  it('is never on somebody else’s Flash, nor on a Destacado that is being watched', async () => {
+    await render([ANA]);
+    await pressOpen();
+    expect(phase()).toBe('playing');
+    expect(highlightButton()).toBeUndefined();
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render([HIGHLIGHT_SEQ()]);
+    await wait(0);
+    expect(phase()).toBe('playing');
+    expect(highlightButton()).toBeUndefined();
+  });
+
+  it('opens the picker as a sheet that stops the timer, and Escape closes it back to the button', async () => {
+    await render([OWN]);
+    await wait(0);
+    await act(async () => highlightButton()!.click());
+    await wait(0);
+    expect(picker()).not.toBeNull();
+    expect(listMineMock).toHaveBeenCalledWith('en');
+    // 5 s pass and the next Flash is not asked for: the sheet holds the timer.
+    await wait(6000);
+    expect(fetched()).toEqual(['/en/flash-file/own/o1']);
+    await key('Escape');
+    expect(picker()).toBeNull();
+    expect(document.activeElement).toBe(highlightButton());
+  });
+
+  it('adds the Flash to a Destacado that exists and says it, closing the picker', async () => {
+    listMineMock.mockResolvedValue({
+      ok: true,
+      items: [{ id: 'h1', title: 'Trip', count: 2, coverFlashId: 'o1', position: 0 }],
+    });
+    await render([OWN]);
+    await wait(0);
+    await act(async () => highlightButton()!.click());
+    await wait(0);
+    await act(async () => button('Swipe.highlights.addTo {"title":"Trip"}')!.click());
+    await wait(0);
+    expect(addToMock).toHaveBeenCalledWith('en', 'h1', ['o1']);
+    expect(picker()).toBeNull();
+    expect(text()).toContain('Swipe.highlights.added {"title":"Trip"}');
+  });
+
+  it('on 409 ARCHIVE_TERMS it asks to accept the rules and takes the button away', async () => {
+    listMineMock.mockResolvedValue({
+      ok: true,
+      items: [{ id: 'h1', title: 'Trip', count: 2, coverFlashId: 'o1', position: 0 }],
+    });
+    addToMock.mockResolvedValue({ ok: false, refusal: 'terms', message: 'ignored' });
+    await render([OWN]);
+    await wait(0);
+    await act(async () => highlightButton()!.click());
+    await wait(0);
+    await act(async () => button('Swipe.highlights.addTo {"title":"Trip"}')!.click());
+    await wait(0);
+    expect(picker()).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      'Swipe.highlights.errors.terms',
+    );
+    expect(highlightButton()).toBeUndefined();
+  });
+
+  describe('the author’s archive in the viewer', () => {
+    const ARCHIVED = person('archive', ['x1', 'x2'], {
+      mine: true,
+      nickname: 'me',
+      source: { kind: 'archive' },
+    });
+
+    it('plays through the archive route, with the Highlight button and no activity control (it keeps no views)', async () => {
+      await render([ARCHIVED]);
+      await wait(0);
+      expect(fetched()).toEqual(['/en/archive-file/x1']);
+      expect(openFlashMock).not.toHaveBeenCalled();
+      expect(highlightButton()).toBeDefined();
+      expect(activityControl()).toBeUndefined();
+      expect(viewersMock).not.toHaveBeenCalled();
+    });
+
+    it('Delete there takes the Flash out of the archive, not out of a live list', async () => {
+      await render([ARCHIVED]);
+      await wait(0);
+      await act(async () => button('Swipe.flash.viewer.more')!.click());
+      await act(async () => button('Swipe.flash.viewer.delete')!.click());
+      expect(text()).toContain('Swipe.highlights.deleteArchiveConfirm');
+      await act(async () => button('Swipe.flash.viewer.deleteYes')!.click());
+      await wait(0);
+      expect(deleteArchivedMock).toHaveBeenCalledWith('en', ['x1']);
+      expect(deleteOwnMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the activity sheet is the live own Flash’s alone', () => {
+    const activity = () => container.querySelector('dialog[data-panel="activity"]');
+    const sources = [
+      ['the archive', person('archive', ['x1'], { mine: true, source: { kind: 'archive' } })],
+      [
+        'a Destacado (even the author’s own)',
+        person('someone', ['f1'], {
+          mine: true,
+          source: { kind: 'highlight', highlightId: 'h1', own: true },
+        }),
+      ],
+    ] as const;
+
+    it.each(sources)('%s never opens it by a swipe up', async (_name, seq) => {
+      await render([seq]);
+      await wait(0);
+      await swipe(200, 200, -150);
+      expect(activity()).toBeNull();
+      expect(viewersMock).not.toHaveBeenCalled();
+    });
+
+    it.each(sources)('%s never opens it by the key A', async (_name, seq) => {
+      await render([seq]);
+      await wait(0);
+      surface().focus();
+      await key('a');
+      await key('A');
+      expect(activity()).toBeNull();
+      expect(viewersMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the author of a Destacado', () => {
+    it('has nothing to report or block of their own Destacado', async () => {
+      await render([
+        person('me', ['f1'], { source: { kind: 'highlight', highlightId: 'h1', own: true } }),
+      ]);
+      await wait(0);
+      await act(async () => button('Swipe.flash.viewer.more')!.click());
+      expect(button('Swipe.flash.viewer.report')).toBeUndefined();
+      expect(button('Swipe.flash.viewer.block')).toBeUndefined();
+    });
+  });
+
+  describe('a Destacado being watched', () => {
+    it('plays at once with no card, no view and no warning, through the Destacado’s route', async () => {
+      await render([HIGHLIGHT_SEQ()], { followAddress: false });
+      await wait(0);
+      expect(phase()).toBe('playing');
+      expect(openFlashMock).not.toHaveBeenCalled();
+      expect(fetched()).toEqual(['/en/highlight-file/h1/f1']);
+      expect(text()).not.toContain('Swipe.flash.viewer.cardNotice');
+      expect(text()).toContain('Swipe.highlights.nobodyTold');
+      await wait(5000);
+      expect(fetched()).toEqual(['/en/highlight-file/h1/f1', '/en/highlight-file/h1/f2']);
+      expect(openFlashMock).not.toHaveBeenCalled();
+    });
+
+    it('has no reaction, no reply and no activity: the viewer can only report and block', async () => {
+      await render([HIGHLIGHT_SEQ({ matchId: 'm1', fromMatch: true })]);
+      await wait(0);
+      expect(container.querySelector('input[type="text"]')).toBeNull();
+      expect(container.querySelector('button[aria-pressed]')).toBeNull();
+      expect(text()).not.toContain('Swipe.flash.viewer.reactionNotice');
+      await act(async () => button('Swipe.flash.viewer.more')!.click());
+      expect(button('Swipe.flash.viewer.report')).toBeDefined();
+      expect(button('Swipe.flash.viewer.block')).toBeDefined();
+      expect(button('Swipe.flash.viewer.delete')).toBeUndefined();
+    });
+
+    it('reports one Flash through the Destacado, never through the Flash’s own report', async () => {
+      await render([HIGHLIGHT_SEQ()]);
+      await wait(0);
+      await act(async () => button('Swipe.flash.viewer.more')!.click());
+      await act(async () => button('Swipe.flash.viewer.report')!.click());
+      await act(async () =>
+        container.querySelector<HTMLInputElement>('input[type="radio"]')!.click(),
+      );
+      await act(async () => {
+        [...container.querySelectorAll<HTMLButtonElement>('button[type="submit"]')].at(-1)!.click();
+      });
+      await wait(0);
+      expect(reportItemMock).toHaveBeenCalledTimes(1);
+      expect(reportItemMock.mock.calls[0]!.slice(0, 3)).toEqual(['en', 'h1', 'f1']);
+      expect(reportFlashMock).not.toHaveBeenCalled();
+    });
+
+    it('blocks the author through the Destacado', async () => {
+      await render([HIGHLIGHT_SEQ()]);
+      await wait(0);
+      await act(async () => button('Swipe.flash.viewer.more')!.click());
+      await act(async () => button('Swipe.flash.viewer.block')!.click());
+      await act(async () => button('Swipe.flash.viewer.blockYes')!.click());
+      await wait(0);
+      expect(blockHighlightMock).toHaveBeenCalledWith('en', 'h1');
+      expect(blockFlashMock).not.toHaveBeenCalled();
+    });
+
+    it('names the Flash by its reference in the report sheet, from the Destacado’s item', async () => {
+      await render([HIGHLIGHT_SEQ()]);
+      await wait(0);
+      await act(async () => button('Swipe.flash.viewer.more')!.click());
+      expect(text()).not.toContain('Swipe.flash.viewer.reference');
+      await act(async () => button('Swipe.flash.viewer.report')!.click());
+      expect(text()).toContain('Swipe.flash.viewer.reference {"ref":"F-f1"}');
+    });
+
+    it('says how many days old a Flash is, and leaves the address alone (it is the Destacado’s id)', async () => {
+      const dated = person('someone', ['f1'], {
+        source: { kind: 'highlight', highlightId: 'h1' },
+      });
+      dated.flashes[0] = { ...dated.flashes[0]!, ageHours: null, ageDays: 3 } as never;
+      await render([dated], { followAddress: false });
+      await wait(0);
+      expect(text()).toContain('Swipe.highlights.ageDays {"days":3}');
+      expect(window.history.replaceState).not.toHaveBeenCalled();
+    });
+
+    it('a 404 on a Flash (no longer for this viewer) is skipped like a gone Flash', async () => {
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 404 }));
+      await render([HIGHLIGHT_SEQ()]);
+      await wait(0);
+      expect(fetched()).toEqual(['/en/highlight-file/h1/f1', '/en/highlight-file/h1/f2']);
+      expect(phase()).toBe('playing');
+    });
   });
 });
 

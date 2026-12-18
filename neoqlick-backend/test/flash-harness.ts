@@ -90,15 +90,23 @@ export const same = ({ status, title, detail, type }: Record<string, unknown>) =
 });
 
 /** The app, as the specs of opening and serving need it, and its helpers. */
-export async function bootFlash(boot: { archiveFrom?: string | null } = {}) {
+export async function bootFlash(
+  boot: {
+    archiveFrom?: string | null;
+    /** The module's own `ARCHIVE_TERMS_FROM` (the release's terms version), not a test's value. */
+    realArchiveFrom?: boolean;
+  } = {},
+) {
   const tag = randomUUID().slice(0, 8);
   let counter = 0;
   const uploads = await mkdtemp(join(tmpdir(), 'neoqlick-flashopen-'));
   let builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(FLASH_LIMITS)
     .useValue({ ...DEFAULT_FLASH_LIMITS });
-  // The first terms version that archives: unset (the default) archives nothing.
-  if ('archiveFrom' in boot) {
+  // The first terms version that archives. The specs of the 24-hour life were written for an app
+  // that archives nothing, so a spec says its own value (null: unset) unless it asks for the
+  // module's real one, which is the version of the release that tells people about the archive.
+  if (!boot.realArchiveFrom) {
     builder = builder.overrideProvider(ARCHIVE_TERMS_FROM).useValue(boot.archiveFrom ?? null);
   }
   const moduleRef = await builder.compile();

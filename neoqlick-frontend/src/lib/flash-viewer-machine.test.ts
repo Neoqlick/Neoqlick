@@ -546,6 +546,78 @@ describe('the author’s own Flashes', () => {
   });
 });
 
+describe('a Destacado and the archive', () => {
+  const highlight = person('ana', ['h1', 'h2'], {
+    source: { kind: 'highlight', highlightId: 'H' },
+  });
+  const archive = person('me', ['x1', 'x2'], { mine: true, source: { kind: 'archive' } });
+
+  it('a Destacado starts with no card and no gate: straight to the file, nothing is opened', () => {
+    const state = initialState([highlight]);
+    expect(state.phase).toBe('loading');
+    expect(request(state)).toMatchObject({
+      id: 'h1',
+      mine: false,
+      source: { kind: 'highlight', highlightId: 'H' },
+    });
+  });
+
+  it('a Destacado after a person goes straight on, with no card between', () => {
+    const state = run(
+      initialState([highlight, BEN]),
+      { t: 'ready', id: 'h1' },
+      { t: 'swipePerson', dir: 'next' },
+    );
+    expect(state.p).toBe(1);
+    expect(state.phase).toBe('card');
+    const back = run(state, { t: 'swipePerson', dir: 'previous' });
+    expect(back.phase).toBe('loading');
+    expect(request(back)).toMatchObject({ id: 'h1', source: { kind: 'highlight' } });
+  });
+
+  it('plays as a sequence: 5 s each, then the end (the viewer goes back to the profile)', () => {
+    const state = run(
+      initialState([highlight]),
+      { t: 'ready', id: 'h1' },
+      { t: 'tick', dt: PHOTO_MS },
+      { t: 'ready', id: 'h2' },
+      { t: 'tick', dt: PHOTO_MS },
+    );
+    expect(state.phase).toBe('end');
+  });
+
+  it('a 404 on one Flash (no longer for this viewer) skips it without a pause', () => {
+    const state = run(initialState([highlight]), { t: 'gone', id: 'h1' });
+    expect(currentFlash(state)?.id).toBe('h2');
+    expect(state.phase).toBe('loading');
+  });
+
+  it('can be reported and blocked while a Flash is on screen, like another person’s Flash', () => {
+    expect(canReport(run(initialState([highlight]), { t: 'ready', id: 'h1' }))).toBe(true);
+  });
+
+  it('cannot be reported or blocked by the Destacado’s own author, only by another viewer', () => {
+    const own = person('me', ['h1'], {
+      source: { kind: 'highlight', highlightId: 'H', own: true },
+    });
+    expect(canReport(run(initialState([own]), { t: 'ready', id: 'h1' }))).toBe(false);
+  });
+
+  it('the archive is the author’s mode: no card, no gate, the author’s route, and nothing to report', () => {
+    const state = initialState([archive]);
+    expect(state.phase).toBe('loading');
+    expect(request(state)).toMatchObject({ id: 'x1', mine: true, source: { kind: 'archive' } });
+    expect(canReport(run(state, { t: 'ready', id: 'x1' }))).toBe(false);
+  });
+
+  it('a tray person has no source: the card and the view are as before', () => {
+    expect(request(run(initialState([ANA]), { t: 'open' }))).toBeNull();
+    const state = playing([ANA]);
+    expect(currentFlash(state)?.id).toBe('a1');
+    expect(request(initialState([{ ...ANA, mine: true }]))).toMatchObject({ source: null });
+  });
+});
+
 describe('the frame', () => {
   it.each([
     [390, 844, 390, 693.3],

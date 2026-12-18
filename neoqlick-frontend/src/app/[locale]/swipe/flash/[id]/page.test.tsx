@@ -182,6 +182,28 @@ describe('the Flash page', () => {
     expect(listSwipeMatches).not.toHaveBeenCalled();
   });
 
+  it('tells the viewer which of one’s own Flashes can be opened once, for the Highlight button', async () => {
+    getClosedFlash.mockResolvedValue({
+      id: id(7),
+      nickname: null,
+      verified: false,
+      once: false,
+      seen: true,
+      fromMatch: false,
+      mine: true,
+    });
+    const future = new Date(Date.now() + 3_600_000).toISOString();
+    listMyFlashes.mockResolvedValue([
+      { id: id(8), status: 'LIVE', expiresAt: future, viewMode: 'ONCE' },
+      { id: id(7), status: 'LIVE', expiresAt: future, viewMode: 'WINDOW' },
+    ]);
+    const { props } = await render(id(7));
+    expect(props.people[0].flashes.map((flash: { once: boolean }) => flash.once)).toEqual([
+      false,
+      true,
+    ]);
+  });
+
   it('gives one’s own sequence one’s own profile photo, nickname and age', async () => {
     state.tray = { ...tray, mine: { photoId: 'my-photo', nickname: 'me', live: 1 } };
     getClosedFlash.mockResolvedValue({
