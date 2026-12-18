@@ -152,6 +152,8 @@ model User {
   cruisingNotifications      CruisingNotification[]
   notifications              Notification[]              @relation("NotificationRecipient")
   notificationsAbout         Notification[]              @relation("NotificationActor")
+  callsMade                  AdultCall[]                 @relation("AdultCallCaller")
+  callsReceived              AdultCall[]                 @relation("AdultCallCallee")
   pushSubscriptions          PushSubscription[]
   notificationPreferences    NotificationPreference[]
   notificationSettings       NotificationSettings?
@@ -668,6 +670,8 @@ model SwipeProfile {
   interests          String[]                @default([])
   /// A sentence about them, shown on cards and chats.
   bio                String?                 @db.VarChar(160)
+  /// Whether the people they talk to may ring them. A person's own privacy setting.
+  callsOn            Boolean                 @default(true) @map("calls_on")
   /// Only the year of birth (for the age filter); the full date is never stored.
   birthYear          Int?                    @map("birth_year")
   /// ISO 3166-1 alpha-2, optional.
@@ -859,6 +863,10 @@ model SwipeReport {
   flashId               String?           @map("flash_id") @db.Uuid
   reason                SwipeReportReason
   details               String?           @db.VarChar(1000)
+  /// The call a report is about (a plain id: the call row is deleted after 30 days).
+  callId                String?           @map("call_id") @db.Uuid
+  /// The call's facts copied when the report was made: { app, role, startedAt, answeredAt, endedAt, endReason }.
+  callInfo              Json?             @map("call_info")
   /// From a match's chat: its last messages, [{ from: 'reporter' | 'reported', text, at }].
   transcript            Json              @default("[]")
   /// Snapshot of a reported Now card (intention, line, cityId, nickname); cleared 30 days after decision.
@@ -1309,6 +1317,8 @@ enum SfuSeatKind {
   VIDEOCHAT
   LIVE_VIEWER
   LIVE_PUBLISHER
+  /// A participant of a 1:1 call from a conversation or a match; counts in Videochat's share.
+  CALL
 }
 
 /// One participant's place in the SFU's one budget (units of about 0.5 Mbps), reserved when a token is issued.
@@ -1597,6 +1607,8 @@ model CruisingProfile {
   acceptedAt             DateTime                   @map("accepted_at") @db.Timestamptz(3)
   /// Emails about published spots and unread messages; the team's decisions are always mailed.
   emailAlerts            Boolean                    @default(true) @map("email_alerts")
+  /// Whether the people they talk to may ring them. A person's own privacy setting.
+  callsOn                Boolean                    @default(true) @map("calls_on")
   suspendedAt            DateTime?                  @map("suspended_at") @db.Timestamptz(3)
   /// Null with suspendedAt set: until lifted.
   suspendedUntil         DateTime?                  @map("suspended_until") @db.Timestamptz(3)
@@ -1761,6 +1773,10 @@ model CruisingReport {
   reportedId    String?              @map("reported_id") @db.Uuid
   reason        CruisingReportReason
   details       String?              @db.VarChar(1000)
+  /// The call a report is about (a plain id: the call row is deleted after 30 days).
+  callId        String?              @map("call_id") @db.Uuid
+  /// The call's facts copied when the report was made: { app, role, startedAt, answeredAt, endedAt, endReason }.
+  callInfo      Json?                @map("call_info")
   /// A conversation's last messages: [{ from: 'reporter' | 'reported', text, at }].
   transcript    Json                 @default("[]")
   status        CruisingReportStatus @default(OPEN)
@@ -2423,6 +2439,69 @@ model Notification {
   @@index([userId, actorId])
   @@index([expiresAt])
   @@map("notifications")
+}
+
+/// How a call ended. `NOT_RUNG` is a call that was never rung (the person's calls are off, old terms,
+/// suspended, busy, or three unanswered in the hour): the caller is told the same as for the others.
+enum AdultCallEnd {
+  DECLINED
+  CANCELLED
+  MISSED
+  NOT_RUNG
+  BLOCKED
+  SUSPENDED
+  HANGUP
+  DROPPED
+  LIMIT
+  FAILED
+}
+
+enum AdultCallState {
+  RINGING
+  ACTIVE
+  ENDED
+}
+
+/// Who ended a call.
+enum AdultCallSide {
+  CALLER
+  CALLEE
+  SYSTEM
+}
+
+/// The log of the 1:1 video calls of Swipe and Cruising: who, when and how long, and nothing else
+/// (no name, text, media, address, device or quality figure; a call is never recorded). Kept 30 days
+/// (`expiresAt`, set by the API), then deleted by the cleanup. `app` is only SWIPE or CRUISING (a
+/// check in the migration) and `tieId` is a plain id: the match or conversation may be deleted while
+/// the log stays. The length of a call is `endedAt - answeredAt`, never stored.
+model AdultCall {
+  id             String          @id @default(uuid()) @db.Uuid
+  app            AdultApp
+  callerId       String          @map("caller_id") @db.Uuid
+  calleeId       String          @map("callee_id") @db.Uuid
+  tieId          String          @map("tie_id") @db.Uuid
+  state          AdultCallState  @default(RINGING)
+  endReason      AdultCallEnd?   @map("end_reason")
+  endedBy        AdultCallSide?  @map("ended_by")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// `createdAt` + 30 seconds.
+  ringExpiresAt  DateTime        @map("ring_expires_at") @db.Timestamptz(3)
+  answeredAt     DateTime?       @map("answered_at") @db.Timestamptz(3)
+  endedAt        DateTime?       @map("ended_at") @db.Timestamptz(3)
+  /// When the caller's own view of the ring ended (their cancel or the timer); only the caller-side reads use it.
+  callerClosedAt DateTime?       @map("caller_closed_at") @db.Timestamptz(3)
+  /// `createdAt` + 30 days.
+  expiresAt      DateTime        @map("expires_at") @db.Timestamptz(3)
+
+  caller User @relation("AdultCallCaller", fields: [callerId], references: [id], onDelete: Cascade)
+  callee User @relation("AdultCallCallee", fields: [calleeId], references: [id], onDelete: Cascade)
+
+  @@index([calleeId, state])
+  @@index([callerId, state])
+  @@index([callerId, createdAt])
+  @@index([calleeId, createdAt])
+  @@index([expiresAt])
+  @@map("adult_calls")
 }
 
 /// A browser's Web Push subscription, shared by the three apps. It belongs to the service worker of

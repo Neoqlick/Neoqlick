@@ -34,6 +34,8 @@ export interface KindSpec {
 const id = z.uuid();
 const count = z.number().int().min(1).max(1_000_000);
 const none = z.strictObject({});
+/** The ids of a call's entry: the call and the match or conversation it is in (no name, no text). */
+const callData = z.strictObject({ callId: id, tieId: id });
 const noGroup = () => null;
 
 type Overrides = Partial<Omit<KindSpec, 'app' | 'kind'>>;
@@ -90,6 +92,10 @@ export const CATALOGUE: readonly KindSpec[] = [
     actor: 'required',
     data: z.strictObject({ conversationId: id }),
   }),
+  // A person of a conversation rings: deleted when the ring ends. Urgent, never held by the limit.
+  spec('CRUISING', 'INCOMING_CALL', { urgent: true, actor: 'required', data: callData }),
+  // The ring was cancelled or not answered: not urgent, so quiet hours hold its push.
+  spec('CRUISING', 'MISSED_CALL', { actor: 'required', data: callData }),
   spec('CRUISING', 'SAFETY_ALERT', { urgent: true, data: z.strictObject({ spotId: id }) }),
   spec('CRUISING', 'VISITS', {
     pushDefault: false,
@@ -129,6 +135,8 @@ export const CATALOGUE: readonly KindSpec[] = [
     actor: 'required',
     data: z.strictObject({ liveId: id }),
   }),
+  spec('SWIPE', 'INCOMING_CALL', { urgent: true, actor: 'required', data: callData }),
+  spec('SWIPE', 'MISSED_CALL', { actor: 'required', data: callData }),
   // Videochat
   spec('VIDEOCHAT', 'WAITING', {
     pushDefault: false,

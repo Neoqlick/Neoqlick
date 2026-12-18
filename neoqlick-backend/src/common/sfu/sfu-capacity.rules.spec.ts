@@ -29,12 +29,13 @@ describe('the shares and the units', () => {
     expect(shareLimit('LIVE', 10)).toBe(6);
   });
 
-  it('sizes: a Videochat participant 3, a Live viewer 1, a Live host 4', () => {
-    expect(SFU_SEAT_UNITS).toEqual({ VIDEOCHAT: 3, LIVE_VIEWER: 1, LIVE_PUBLISHER: 4 });
+  it('sizes: a Videochat or call participant 3, a Live viewer 1, a Live host 4', () => {
+    expect(SFU_SEAT_UNITS).toEqual({ VIDEOCHAT: 3, LIVE_VIEWER: 1, LIVE_PUBLISHER: 4, CALL: 3 });
     expect(SFU_SEAT_SHARE).toEqual({
       VIDEOCHAT: 'VIDEOCHAT',
       LIVE_VIEWER: 'LIVE',
       LIVE_PUBLISHER: 'LIVE',
+      CALL: 'VIDEOCHAT',
     });
   });
 });
@@ -71,6 +72,13 @@ describe('decideAdmission (C1 to C8)', () => {
   it('C5: Videochat stops at 80%', () => {
     expect(decideAdmission(state({ vc: 318 }), 'VIDEOCHAT', BUDGET, NOW)).toBe('full');
     expect(decideAdmission(state({ vc: 317 }), 'VIDEOCHAT', BUDGET, NOW)).toBe('admit');
+  });
+
+  it('C5: a call participant counts inside Videochat share, with Videochat seats', () => {
+    expect(decideAdmission(state({ vc: 318 }), 'CALL', BUDGET, NOW)).toBe('full');
+    expect(decideAdmission(state({ vc: 317 }), 'CALL', BUDGET, NOW)).toBe('admit');
+    // Live's share is not touched by calls: a full Live still admits a call.
+    expect(decideAdmission(state({ live: 240 }), 'CALL', BUDGET, NOW)).toBe('admit');
   });
 
   it('C6: a released or expired seat of the same identity is a new request', () => {

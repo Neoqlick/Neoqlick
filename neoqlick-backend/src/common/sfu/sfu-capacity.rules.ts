@@ -17,16 +17,18 @@ import type { SfuSeatKind } from '../../generated/prisma/client.js';
  * | C7 | Live is at its share and Videochat is not full                | Videochat is admitted (no starving)|
  * | C8 | Videochat is at its share and Live is not full                | Live is admitted (a host can go on)|
  *
- * A seat is "live" when it is not released and not expired. Calls will count inside Videochat's
- * share: adding their kind to the two tables below is a compile error until it is placed.
+ * A seat is "live" when it is not released and not expired. A participant of a call costs 3
+ * units like a Videochat one and counts inside Videochat's share (both are 1:1 video): a new kind
+ * is a compile error in the two tables below until it is placed.
  */
 export type SfuShare = 'LIVE' | 'VIDEOCHAT';
 
-/** Units of about 0.5 Mbps: a Videochat participant 3, a Live viewer 1, a Live host or guest 4. */
+/** Units of about 0.5 Mbps: a Videochat or call participant 3, a Live viewer 1, a Live host or guest 4. */
 export const SFU_SEAT_UNITS: Record<SfuSeatKind, number> = {
   VIDEOCHAT: 3,
   LIVE_VIEWER: 1,
   LIVE_PUBLISHER: 4,
+  CALL: 3,
 };
 
 /** Which share of the budget a kind counts in. */
@@ -34,6 +36,7 @@ export const SFU_SEAT_SHARE: Record<SfuSeatKind, SfuShare> = {
   VIDEOCHAT: 'VIDEOCHAT',
   LIVE_VIEWER: 'LIVE',
   LIVE_PUBLISHER: 'LIVE',
+  CALL: 'VIDEOCHAT',
 };
 
 /** The most each share may use, as a percentage of the budget. */
