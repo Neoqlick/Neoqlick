@@ -29,6 +29,7 @@ function setup(over: { vapid?: boolean; terms?: string | null; zone?: string | n
   };
   const devices = {
     subscribe: vi.fn().mockResolvedValue(undefined),
+    holdsDevice: vi.fn().mockResolvedValue(true),
     removeByEndpoint: vi.fn().mockResolvedValue(1),
     removeOwned: vi.fn().mockResolvedValue(1),
   };
@@ -191,5 +192,24 @@ describe('the push text', () => {
     for (const body of Object.values(PUSH_BODY)) expect(body.length).toBeGreaterThan(5);
     expect(PUSH_BODY.en).toBe('You have something new.');
     expect(PUSH_BODY.es).toBe('Tienes una novedad.');
+  });
+});
+
+describe('NotificationCentreService.deviceStored', () => {
+  it('asks the repository for the caller, the app and the exact endpoint', async () => {
+    const t = setup();
+    await expect(t.service.deviceStored(ME, 'SWIPE', input.endpoint)).resolves.toEqual({
+      stored: true,
+    });
+    expect(t.devices.holdsDevice).toHaveBeenCalledWith(ME, 'SWIPE', input.endpoint);
+  });
+
+  it('answers false when nothing is stored, with no standing or server check', async () => {
+    const t = setup({ vapid: false, terms: null });
+    t.devices.holdsDevice.mockResolvedValue(false);
+    await expect(t.service.deviceStored(ME, 'CRUISING', input.endpoint)).resolves.toEqual({
+      stored: false,
+    });
+    expect(t.repository.standing).not.toHaveBeenCalled();
   });
 });

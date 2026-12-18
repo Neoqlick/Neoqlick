@@ -159,3 +159,28 @@ describe('the member routes of Flash', () => {
     }
   });
 });
+
+describe('the device check', () => {
+  it('never writes the endpoint: it travels in the body, which the request log does not carry', () => {
+    const config = { logLevel: 'info', isDevelopment: false } as AppConfigService;
+    const { pinoHttp } = buildLoggerParams(config) as {
+      pinoHttp: { redact: { paths: string[]; censor: string } };
+    };
+    let output = '';
+    const stream = new Writable({
+      write(chunk, _encoding, done) {
+        output += String(chunk);
+        done();
+      },
+    });
+    const logger = pino({ redact: pinoHttp.redact }, stream);
+    logger.info({
+      req: serializeRequest({
+        ...request('/v1/notifications/push/SWIPE/check'),
+        body: { endpoint: 'https://push.example.test/secret' },
+      } as never),
+    });
+    expect(output).toContain('/v1/notifications/push/SWIPE/check');
+    expect(output).not.toContain('push.example.test');
+  });
+});

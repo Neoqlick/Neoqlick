@@ -211,6 +211,18 @@ export class NotificationCentreService {
   }
 
   /**
+   * Whether this browser's subscription is stored for the caller and `app`. An endpoint that
+   * belongs to another account or app is the same `false` as one that is not stored.
+   */
+  async deviceStored(
+    userId: string,
+    app: AdultApp,
+    endpoint: string,
+  ): Promise<{ stored: boolean }> {
+    return { stored: await this.devices.holdsDevice(userId, app, endpoint) };
+  }
+
+  /**
    * Subscribes a browser of `app`'s host. 409 while push is off on the server or the app's rules
    * are not the current ones; `enableKinds` names only kinds of the app that are off by default.
    */
