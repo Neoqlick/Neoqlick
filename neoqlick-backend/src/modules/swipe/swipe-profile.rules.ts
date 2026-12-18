@@ -12,6 +12,7 @@ export type PatchableProfile = Pick<
   | 'sameCountry'
   | 'emailAlerts'
   | 'blurPhotos'
+  | 'callsOn'
   | 'keepArchive'
   | 'country'
 >;
@@ -28,6 +29,7 @@ export type ProfilePatchData = Partial<
     | 'sameCountry'
     | 'emailAlerts'
     | 'blurPhotos'
+    | 'callsOn'
     | 'keepArchive'
   >
 >;
@@ -80,6 +82,9 @@ export function planProfilePatch(
   }
   if (input.blurPhotos !== undefined && input.blurPhotos !== current.blurPhotos) {
     data.blurPhotos = input.blurPhotos;
+  }
+  if (input.callsOn !== undefined && input.callsOn !== current.callsOn) {
+    data.callsOn = input.callsOn;
   }
   if (input.keepArchive !== undefined && input.keepArchive !== current.keepArchive) {
     data.keepArchive = input.keepArchive;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { routing } from '@/i18n/routing';
-import { adultSafetySection } from './adult-safety';
+import { callsAndSafetySections } from './adult-safety';
 import { cruisingLegalDocument } from './cruising';
 import { swipeLegalDocument } from './swipe';
 
@@ -11,11 +11,11 @@ const LINK = `[${MAIL}](mailto:${MAIL})`;
 describe("the 'Safety across Neoqlick's 18+ apps' section", () => {
   it.each(routing.locales)('exists in %s for the terms and the privacy policy', (locale) => {
     for (const kind of ['terms', 'privacy'] as const) {
-      const section = adultSafetySection(kind, locale, MAIL);
+      const section = callsAndSafetySections(kind, locale, MAIL);
       expect(section.startsWith('## ')).toBe(true);
       expect(section).not.toContain('${');
     }
-    const privacy = adultSafetySection('privacy', locale, MAIL);
+    const privacy = callsAndSafetySections('privacy', locale, MAIL);
     // Art. 6.1.f and 9.2.a GDPR, however each language writes them.
     expect(privacy).toMatch(/\b6\b/);
     expect(privacy).toMatch(/\b9\b/);
@@ -27,7 +27,7 @@ describe("the 'Safety across Neoqlick's 18+ apps' section", () => {
     for (const page of ['cruising-terms', 'cruising-privacy'] as const) {
       const document = cruisingLegalDocument(page, OWNER, locale);
       const kind = page === 'cruising-terms' ? 'terms' : 'privacy';
-      expect(document.markdown.endsWith(adultSafetySection(kind, locale, LINK))).toBe(true);
+      expect(document.markdown.endsWith(callsAndSafetySections(kind, locale, LINK))).toBe(true);
       expect(document.updated).toMatch(/^\d{1,2}[^0-9].*2026$/);
       // Only a proposed place is reviewed first: reviews, photos and videos go up at once.
       if (page === 'cruising-terms') {
@@ -42,7 +42,7 @@ describe("the 'Safety across Neoqlick's 18+ apps' section", () => {
     for (const page of ['swipe-terms', 'swipe-privacy'] as const) {
       const document = swipeLegalDocument(page, OWNER, locale);
       const kind = page === 'swipe-terms' ? 'terms' : 'privacy';
-      expect(document.markdown).toContain(adultSafetySection(kind, locale, LINK));
+      expect(document.markdown).toContain(callsAndSafetySections(kind, locale, LINK));
       expect(document.markdown).not.toContain('«Swipe» y la fecha');
     }
   });
@@ -82,7 +82,7 @@ describe("the 'Safety across Neoqlick's 18+ apps' section", () => {
   ] as const)(
     'says in %s that a block applies in the three, and then that it keeps the name',
     (locale, phrase) => {
-      expect(adultSafetySection('privacy', locale, MAIL)).toContain(phrase);
+      expect(callsAndSafetySections('privacy', locale, MAIL)).toContain(phrase);
     },
   );
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { routing, type AppLocale } from '@/i18n/routing';
-import { adultSafetySection } from './adult-safety';
+import { callsAndSafetySections } from './adult-safety';
 import { cruisingLegalDocument } from './cruising';
 import { neoqlickLegalDocument } from './neoqlick';
 import { swipeLegalDocument } from './swipe';
@@ -104,12 +104,14 @@ describe('the notification centre in the privacy policies', () => {
   it.each(routing.locales)(
     'says in %s that a block removes the pending notifications',
     (locale) => {
-      const privacy = adultSafetySection('privacy', locale, MAIL);
+      const privacy = callsAndSafetySections('privacy', locale, MAIL);
       const blocks = privacy
         .split('\n')
         .find((line) => /^- \*\*(Blocks|Bloqueos|Blocages|Sperren|Blocchi|Bloqueios)/.test(line));
       expect(blocks).toMatch(/notific|Benachrichtigung/i);
-      expect(adultSafetySection('terms', locale, MAIL)).not.toMatch(/notific|Benachrichtigung/i);
+      expect(callsAndSafetySections('terms', locale, MAIL)).not.toMatch(
+        /notific|Benachrichtigung/i,
+      );
     },
   );
 });

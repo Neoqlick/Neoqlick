@@ -18,6 +18,8 @@ export type BlockRefParam = z.infer<typeof blockRefParamSchema>;
 
 export const userIdParamSchema = z.object({ userId: z.uuid() });
 export type UserIdParam = z.infer<typeof userIdParamSchema>;
+export const pairParamSchema = z.object({ userId: z.uuid(), otherId: z.uuid() });
+export type PairParam = z.infer<typeof pairParamSchema>;
 
 export const reviewParamSchema = z.object({ app: adultAppSchema, userId: z.uuid() });
 export type ReviewParam = z.infer<typeof reviewParamSchema>;

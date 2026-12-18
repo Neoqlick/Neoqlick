@@ -111,6 +111,8 @@ export type NicknameParam = z.infer<typeof nicknameParamSchema>;
 /** The email switch, bio, country, what I look for and the age switch. The name is the account's. */
 export const profileSchema = z.object({
   emailAlerts: z.boolean().optional(),
+  /** Let the people I talk to call me (a person's own privacy setting, on by default). */
+  callsOn: z.boolean().optional(),
   bio: z.string().trim().max(160).optional(),
   country: z.enum(COUNTRIES).nullable().optional(),
   lookingFor: z

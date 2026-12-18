@@ -124,7 +124,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     CruisingInboxService,
     CruisingInboxRepository,
   ],
-  // Only the inbox's read-only query leaves the module.
-  exports: [CruisingInboxService],
+  // The inbox's read-only query, and the report of a video call (its conversation's own report).
+  exports: [CruisingInboxService, CruisingService],
 })
 export class CruisingModule {}

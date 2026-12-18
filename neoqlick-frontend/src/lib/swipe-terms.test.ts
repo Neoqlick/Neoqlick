@@ -6,8 +6,8 @@ import { SWIPE_TERMS_VERSION } from './swipe-terms';
 const OWNER = { name: 'Owner Name', taxId: 'X1234567Z', address: 'Calle 1, Madrid' };
 
 describe('Swipe terms version', () => {
-  it("is the API's current version, including Swipe Flash, Now and Live", () => {
-    expect(SWIPE_TERMS_VERSION).toBe('2026-12-04.2');
+  it("is the API's current version, including Swipe Flash, Now, Live and video calls", () => {
+    expect(SWIPE_TERMS_VERSION).toBe('2026-12-18.1');
   });
 
   it("is the same constant as the API's, which is deployed together with this website", () => {
@@ -18,7 +18,7 @@ describe('Swipe terms version', () => {
     expect(api).toContain(`export const SWIPE_TERMS_VERSION = '${SWIPE_TERMS_VERSION}';`);
   });
 
-  it('is the version from which the API archives (ARCHIVE_TERMS_FROM): the terms that tell about the archive are the ones accepted', () => {
+  it('is not older than the version from which the API archives (ARCHIVE_TERMS_FROM): the terms that tell about the archive are the ones accepted or later', () => {
     const rules = readFileSync(
       new URL(
         '../../../neoqlick-backend/src/modules/swipe/swipe-archive.rules.ts',
@@ -27,8 +27,9 @@ describe('Swipe terms version', () => {
       'utf8',
     );
     expect(rules).toContain(
-      `export const ARCHIVE_TERMS_FROM_DEFAULT: string | null = '${SWIPE_TERMS_VERSION}';`,
+      "export const ARCHIVE_TERMS_FROM_DEFAULT: string | null = '2026-12-04.2';",
     );
+    expect(SWIPE_TERMS_VERSION >= '2026-12-04.2').toBe(true);
   });
 
   it('carries the upload declaration, in both languages, in the terms', () => {

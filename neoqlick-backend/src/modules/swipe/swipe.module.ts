@@ -97,7 +97,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     SwipeInboxService,
     SwipeInboxRepository,
   ],
-  // Only the inbox's read-only query leaves the module.
-  exports: [SwipeInboxService],
+  // The inbox's read-only query, and the report of a video call (its conversation's own report).
+  exports: [SwipeInboxService, SwipeService],
 })
 export class SwipeModule {}

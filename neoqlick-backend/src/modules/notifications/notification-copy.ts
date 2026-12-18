@@ -54,9 +54,31 @@ export function hostLocale(app: AdultApp, locale: AccountLocale): AccountLocale 
   return app === 'CRUISING' ? locale : siteLocale(locale);
 }
 
-/** The path a push opens: a path, never a full address, so the worker keeps its own host. */
-export function pushUrl(app: AdultApp, kind: string, locale: AccountLocale): string {
-  const path = PATHS[app][kind] ?? '/notifications';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The page of a call on its app's own host: the match's or the conversation's call page. */
+const CALL_PAGES: Partial<Record<AdultApp, (tieId: string) => string>> = {
+  SWIPE: (tieId) => `/matches/${tieId}/call`,
+  CRUISING: (tieId) => `/messages/${tieId}/call`,
+};
+
+/**
+ * The path a push opens: a path, never a full address, so the worker keeps its own host. A ring
+ * (`INCOMING_CALL` of Swipe or Cruising) opens the call's own page, which asks whether it still
+ * rings; the id is the tie's, never a name or a token.
+ */
+export function pushUrl(
+  app: AdultApp,
+  kind: string,
+  locale: AccountLocale,
+  data?: Record<string, unknown> | null,
+): string {
+  const tieId = data?.tieId;
+  const callPage = kind === 'INCOMING_CALL' ? CALL_PAGES[app] : undefined;
+  const path =
+    callPage && typeof tieId === 'string' && UUID.test(tieId)
+      ? callPage(tieId)
+      : (PATHS[app][kind] ?? '/notifications');
   return `/${hostLocale(app, locale)}${path}`;
 }
 
@@ -69,13 +91,18 @@ export interface PushPayload {
 
 /** The payload of every kind: exactly four fields, the same words whatever the kind. */
 export function pushPayload(
-  entry: { id: string; app: AdultApp; kind: string },
+  entry: { id: string; app: AdultApp; kind: string; data?: unknown },
   locale: AccountLocale,
 ): PushPayload {
   return {
     title: PUSH_TITLE,
     body: PUSH_BODY[locale],
-    url: pushUrl(entry.app, entry.kind, locale),
+    url: pushUrl(
+      entry.app,
+      entry.kind,
+      locale,
+      entry.data && typeof entry.data === 'object' ? (entry.data as Record<string, unknown>) : null,
+    ),
     tag: `nq-${entry.id}`,
   };
 }

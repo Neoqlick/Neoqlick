@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import type { CallsRepository } from '../calls/calls.repository.js';
 import { AccountRepository } from './account.repository.js';
 
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -30,9 +31,11 @@ function fakePrisma(overrides: Record<string, Record<string, unknown>> = {}) {
   ) as unknown as PrismaService;
 }
 
+const noCalls = { callsOf: vi.fn().mockResolvedValue([]) } as unknown as CallsRepository;
+
 describe('the account export (Cruising)', () => {
   it('has no Cruising section for someone who never entered', async () => {
-    const data = await new AccountRepository(fakePrisma()).export(USER);
+    const data = await new AccountRepository(fakePrisma(), noCalls).export(USER);
     expect(data.cruising).toBeNull();
   });
 
@@ -112,7 +115,7 @@ describe('the account export (Cruising)', () => {
       cruisingProfileView: { findMany: vi.fn().mockResolvedValue(visits) },
       notification: { findMany: vi.fn().mockResolvedValue(notifications) },
     });
-    const data = await new AccountRepository(prisma).export(USER);
+    const data = await new AccountRepository(prisma, noCalls).export(USER);
     expect(data.cruising).toEqual({
       profile,
       spotsProposed: spots,

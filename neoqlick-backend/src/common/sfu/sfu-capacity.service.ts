@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { SfuSeatKind } from '../../generated/prisma/client.js';
+import type { Prisma, SfuSeatKind } from '../../generated/prisma/client.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { SFU_SEAT_MARGIN_MS } from './sfu-capacity.rules.js';
 import { SFU_TOKEN_TTL_SECONDS } from './sfu-event.js';
@@ -36,6 +36,39 @@ export class SfuCapacityService {
       expiresAt: new Date(now.getTime() + SFU_TOKEN_TTL_SECONDS * 1000 + SFU_SEAT_MARGIN_MS),
     });
     return decision !== 'full';
+  }
+
+  /**
+   * Seats for several people in one admission (a call's two): all of them fit or none is taken.
+   * True when every person has a seat (new or already held). `expiresAt`: when an unconfirmed
+   * seat stops counting (default: the token's life); `db`: the caller's transaction, see
+   * `SfuSeatRepository.admitAll`.
+   */
+  async reserveAll(
+    room: string,
+    identities: string[],
+    kind: SfuSeatKind,
+    now = new Date(),
+    options: { expiresAt?: Date; db?: Prisma.TransactionClient } = {},
+  ): Promise<boolean> {
+    const decisions = await this.seats.admitAll(
+      identities.map((identity) => ({
+        room,
+        identity,
+        kind,
+        now,
+        budget: this.config.sfuBudgetUnits,
+        expiresAt:
+          options.expiresAt ??
+          new Date(now.getTime() + SFU_TOKEN_TTL_SECONDS * 1000 + SFU_SEAT_MARGIN_MS),
+      })),
+      options.db,
+    );
+    return decisions !== 'full';
+  }
+
+  joinedCount(room: string) {
+    return this.seats.joinedCount(room);
   }
 
   confirmJoined(room: string, identity: string, roomEndsAt: Date, now = new Date()) {

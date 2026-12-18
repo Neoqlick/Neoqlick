@@ -149,6 +149,8 @@ export const profilePatchSchema = z
     sameCountry: z.boolean().optional(),
     emailAlerts: z.boolean().optional(),
     blurPhotos: z.boolean().optional(),
+    /** Let the people I talk to call me (a person's own privacy setting, on by default). */
+    callsOn: z.boolean().optional(),
     /** Save my ended Flashes to a private archive: new Flashes only, the old stay. */
     keepArchive: z.boolean().optional(),
   })

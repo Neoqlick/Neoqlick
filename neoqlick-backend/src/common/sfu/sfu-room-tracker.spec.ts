@@ -39,3 +39,15 @@ describe('SfuRoomGoneTracker', () => {
     expect(t.goneFor('b', 0, at(1000))).toBe(false);
   });
 });
+
+describe('SfuRoomGoneTracker.since', () => {
+  it('tells when a room was first found gone, and null while it is there', () => {
+    const t = new SfuRoomGoneTracker();
+    expect(t.since('a')).toBeNull();
+    t.observe(['a'], new Set(), at(5));
+    t.observe(['a'], new Set(), at(50));
+    expect(t.since('a')).toEqual(at(5));
+    t.observe(['a'], new Set(['a']), at(60));
+    expect(t.since('a')).toBeNull();
+  });
+});

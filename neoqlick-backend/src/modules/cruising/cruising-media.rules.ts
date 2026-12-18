@@ -255,14 +255,16 @@ export type ReportTargetKind =
   'spot' | 'review' | 'profile' | 'conversation' | 'media' | 'meetup' | 'alert' | 'room_message';
 
 /**
- * The reasons each target takes: WRONG_INFO only on a spot; NON_CONSENSUAL and STOLEN only on media
- * or a profile; DANGER and WRONG_INFO never on media.
+ * The reasons each target takes: WRONG_INFO only on a spot; STOLEN only on media or a profile;
+ * NON_CONSENSUAL on those and on a conversation (a video call is reported through it); DANGER and
+ * WRONG_INFO never on media.
  */
 export function reasonAllowedOn(target: ReportTargetKind, reason: string): boolean {
   if (reason === 'WRONG_INFO') return target === 'spot';
-  if (reason === 'NON_CONSENSUAL' || reason === 'STOLEN') {
-    return target === 'media' || target === 'profile';
+  if (reason === 'NON_CONSENSUAL') {
+    return target === 'media' || target === 'profile' || target === 'conversation';
   }
+  if (reason === 'STOLEN') return target === 'media' || target === 'profile';
   if (reason === 'DANGER') return target !== 'media';
   return true;
 }

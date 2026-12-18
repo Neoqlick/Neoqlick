@@ -70,8 +70,8 @@ const flashFacts = (extra: Partial<FlashFacts> = {}): FlashFacts => ({
 });
 
 describe('ARCHIVE_TERMS_FROM_DEFAULT', () => {
-  it('is the terms version that tells people about the archive: the one the API asks everyone to accept', () => {
-    expect(ARCHIVE_TERMS_FROM_DEFAULT).toBe(SWIPE_TERMS_VERSION);
+  it('is the first terms version that tells people about the archive, and the current one is not older', () => {
+    expect(ARCHIVE_TERMS_FROM_DEFAULT).toBe('2026-12-04.2');
     expect(termsAtLeast(SWIPE_TERMS_VERSION, ARCHIVE_TERMS_FROM_DEFAULT)).toBe(true);
     // Whoever accepted the version before it (the one without the archive) is not archived.
     expect(termsAtLeast('2026-12-04.1', ARCHIVE_TERMS_FROM_DEFAULT)).toBe(false);

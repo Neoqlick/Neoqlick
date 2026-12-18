@@ -14,6 +14,7 @@ import type { MailMessage, MailService } from '../mail/mail.service.js';
 import { deleteUserRecomputingRatings, recomputeSpotRating } from './cruising.repository.js';
 import type { CruisingMediaRepository } from './cruising-media.repository.js';
 import type { CruisingMediaService } from './cruising-media.service.js';
+import { AdultEvents } from '../adult/adult-events.js';
 import type { AdultAdminService } from '../adult/adult-admin.service.js';
 import type { AdultSafetyService } from '../adult/adult-safety.service.js';
 import type { AdultVerificationService } from '../adult/adult-verification.service.js';
@@ -245,6 +246,7 @@ function build() {
     adultAdmin as unknown as AdultAdminService,
     accounts as unknown as AccountProfileService,
     preferences as unknown as NotificationPreferencesRepository,
+    new AdultEvents(),
   );
   return {
     service,

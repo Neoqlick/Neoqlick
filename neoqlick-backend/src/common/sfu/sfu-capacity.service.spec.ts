@@ -56,3 +56,32 @@ describe('SfuRevocationService.revoke', () => {
     );
   });
 });
+
+const setupAll = (decisions: Array<'admit' | 'rejoin'> | 'full') => {
+  const seats = { admitAll: vi.fn(async () => decisions) };
+  const service = new SfuCapacityService(
+    { sfuBudgetUnits: 200 } as unknown as AppConfigService,
+    seats as unknown as SfuSeatRepository,
+  );
+  return { seats, service };
+};
+
+describe('SfuCapacityService.reserveAll', () => {
+  it('asks for every person in one admission with the same budget and expiry', async () => {
+    const t = setupAll(['admit', 'admit']);
+    expect(await t.service.reserveAll('ac_1', ['p_a', 'p_b'], 'CALL', NOW)).toBe(true);
+    const asked = (
+      t.seats.admitAll.mock.calls as unknown as Array<[Array<Record<string, unknown>>]>
+    )[0]![0];
+    expect(asked.map((seat) => seat.identity)).toEqual(['p_a', 'p_b']);
+    expect(asked.every((seat) => seat.kind === 'CALL' && seat.budget === 200)).toBe(true);
+    expect(asked[0]!.expiresAt).toEqual(new Date(NOW.getTime() + 150_000));
+  });
+
+  it('is false when the pair does not fit, and true for a rejoin', async () => {
+    expect(await setupAll('full').service.reserveAll('r', ['a', 'b'], 'CALL', NOW)).toBe(false);
+    expect(
+      await setupAll(['rejoin', 'rejoin']).service.reserveAll('r', ['a', 'b'], 'CALL', NOW),
+    ).toBe(true);
+  });
+});

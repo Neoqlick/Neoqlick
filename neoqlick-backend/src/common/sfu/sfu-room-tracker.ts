@@ -20,6 +20,12 @@ export class SfuRoomGoneTracker {
     }
   }
 
+  /** When the room was first found gone; null while it is there (or not tracked). */
+  since(room: string): Date | null {
+    const at = this.goneSince.get(room);
+    return at === undefined ? null : new Date(at);
+  }
+
   /** Whether the room has been gone for more than `ms`. */
   goneFor(room: string, ms: number, now: Date): boolean {
     const at = this.goneSince.get(room);
