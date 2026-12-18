@@ -49,13 +49,21 @@ export const TRANSLATED_NAMESPACES = [
   'Neoqlick',
 ] as const;
 
-/** `messages` over `fallback`, key by key: what `messages` lacks comes from `fallback`. */
+/** Whether a value is a nested catalogue (a list, which `t.raw` reads whole, is not). */
+function isCatalogue(value: unknown): value is Messages {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * `messages` over `fallback`, key by key: what `messages` lacks comes from `fallback`. A list (the
+ * landing's features, the rules' sections) is one value: the language's own list replaces the
+ * English one whole and stays a list, never an object with numbered keys.
+ */
 export function withFallback(messages: Messages, fallback: Messages): Messages {
   const merged: Messages = { ...fallback };
   for (const [key, value] of Object.entries(messages)) {
     const base = fallback[key];
-    merged[key] =
-      typeof value === 'object' && typeof base === 'object' ? withFallback(value, base) : value;
+    merged[key] = isCatalogue(value) && isCatalogue(base) ? withFallback(value, base) : value;
   }
   return merged;
 }
