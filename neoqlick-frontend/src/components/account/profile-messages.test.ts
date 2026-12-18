@@ -48,8 +48,8 @@ describe('the account’s profile texts', () => {
   it('say what to do when Now is on: stop it in Swipe first', () => {
     for (const [locale, messages] of Object.entries(six)) {
       const text = messages.AccountSite.profile.nowActive;
-      // Swipe speaks English and Spanish: in the others its tab reads in English.
-      expect(text, locale).toContain(locale === 'es' ? es.SwipeTabs.now : en.SwipeTabs.now);
+      // The text names the tab as Swipe's own catalogue does, in each language.
+      expect(text, locale).toContain(messages.SwipeTabs.now);
       expect(text, locale).toContain('Swipe');
     }
   });

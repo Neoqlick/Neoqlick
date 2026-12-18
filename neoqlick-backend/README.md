@@ -43,8 +43,11 @@ pinned to an exact version on purpose.
 | `npm run db:migrate` / `db:deploy` | `prisma migrate dev` / `prisma migrate deploy`                        |
 | `npm run db:seed`                  | Upserts the first admin from `SEED_ADMIN_EMAIL` / `PASSWORD` / `NAME` |
 
-E2E tests need a PostgreSQL reachable at `DATABASE_URL` with the migrations applied; they create and
-remove their own users and content.
+E2E tests need a throwaway PostgreSQL reachable at `DATABASE_URL` with the migrations applied; they create and
+remove their own users and content. There is no default database: `npm run test:e2e` refuses to
+start unless `DATABASE_URL` is set and the database name contains `test` as a whole word (for example
+`postgresql://neoqlick:neoqlick@127.0.0.1:55433/neoqlick_test`, a throwaway container of your own,
+migrated with `npx prisma migrate deploy`). Never point it at the development database.
 
 ## Modules
 

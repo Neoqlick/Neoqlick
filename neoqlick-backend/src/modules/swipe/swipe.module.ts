@@ -3,6 +3,8 @@ import { AdultModule } from '../adult/adult.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { ARCHIVE_TERMS_FROM, ARCHIVE_TERMS_FROM_DEFAULT } from './swipe-archive.rules.js';
 import { SwipeArchiveRepository } from './swipe-archive.repository.js';
+import { SwipeInboxRepository } from './swipe-inbox.repository.js';
+import { SwipeInboxService } from './swipe-inbox.service.js';
 import { SwipeHighlightController } from './swipe-highlight.controller.js';
 import { SwipeHighlightRepository } from './swipe-highlight.repository.js';
 import { SwipeHighlightService } from './swipe-highlight.service.js';
@@ -94,6 +96,10 @@ import { SwipeProfileOpenable } from './swipe-profile-openable.js';
     { provide: FLASH_LIMITS, useValue: { ...DEFAULT_FLASH_LIMITS } },
     SwipeSocialService,
     SwipeSocialRepository,
+    SwipeInboxService,
+    SwipeInboxRepository,
   ],
+  // Only the inbox's read-only query leaves the module.
+  exports: [SwipeInboxService],
 })
 export class SwipeModule {}

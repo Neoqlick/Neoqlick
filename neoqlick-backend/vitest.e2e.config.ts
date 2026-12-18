@@ -2,9 +2,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
+import { requireTestDatabaseUrl } from './vitest.e2e-database.js';
 
 // End-to-end tests boot the real AppModule against a PostgreSQL database that already has
-// the migrations applied (`npx prisma migrate deploy`). CI provides one as a service.
+// the migrations applied (`npx prisma migrate deploy`). CI provides one as a service. The database
+// has no default: DATABASE_URL must be set and name a database containing "test" (see
+// vitest.e2e-database.ts), checked here before anything connects.
 const env = (name: string, fallback: string): string => process.env[name] ?? fallback;
 
 // The upload folders belong to this run alone. A fixed folder in tmpdir is shared by every e2e run on
@@ -23,7 +26,7 @@ export default defineConfig({
     fileParallelism: false,
     env: {
       NODE_ENV: 'test',
-      DATABASE_URL: env('DATABASE_URL', 'postgresql://neoqlick:neoqlick@localhost:5432/neoqlick'),
+      DATABASE_URL: requireTestDatabaseUrl(process.env.DATABASE_URL),
       JWT_ACCESS_SECRET: env(
         'JWT_ACCESS_SECRET',
         'e2e-secret-e2e-secret-e2e-secret-e2e-secret-e2e-secret-e2e-secret',
@@ -35,8 +38,10 @@ export default defineConfig({
       // The passkey specs expect the relying party of SITE_URL above; a developer's .env (copied from
       // .env.example, which sets neoqlick.localhost for the Docker website) must not leak into them.
       WEBAUTHN_RP_ID: env('WEBAUTHN_RP_ID', 'localhost'),
-      SMTP_HOST: env('SMTP_HOST', 'localhost'),
-      SMTP_PORT: env('SMTP_PORT', '1025'),
+      // Tests use the JSON transport (no network); the default is a closed port so another project's
+      // Mailpit on 1025 can never be reached by accident.
+      SMTP_HOST: env('SMTP_HOST', '127.0.0.1'),
+      SMTP_PORT: env('SMTP_PORT', '1'),
       SMTP_SECURE: env('SMTP_SECURE', 'false'),
       MAIL_FROM: env('MAIL_FROM', 'Neoqlick <hello@neoqlick.com>'),
       TEAM_NOTIFY_TO: env('LEADS_NOTIFY_TO', 'hello@neoqlick.com'),
