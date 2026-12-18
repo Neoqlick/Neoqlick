@@ -118,12 +118,15 @@ describe('the words of the feature', () => {
     expect(en.Swipe.me.privacy.keepArchive).toBe('Save my ended Flashes to a private archive');
   });
 
-  it('the other languages of the website have no Swipe at all (it speaks English and Spanish only)', () => {
+  it('the other four languages have the Highlights texts too, not served yet', () => {
     for (const language of ['fr', 'de', 'it', 'pt']) {
       const messages = JSON.parse(
         readFileSync(new URL(`./${language}.json`, import.meta.url), 'utf8'),
-      ) as Record<string, unknown>;
-      expect(messages.Swipe, language).toBeUndefined();
+      ) as { Swipe?: { highlights?: Record<string, unknown> } };
+      expect(Object.keys(messages.Swipe?.highlights ?? {}), language).toEqual(
+        Object.keys(en.Swipe.highlights),
+      );
+      expect(messages.Swipe?.highlights?.retry, language).not.toBe(en.Swipe.highlights.retry);
     }
   });
 });
