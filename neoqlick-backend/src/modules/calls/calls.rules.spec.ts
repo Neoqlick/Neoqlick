@@ -14,6 +14,7 @@ import {
   logExpiresAtOf,
   ringExpiresAtOf,
   roleOf,
+  shownEndReason,
   type CallDecision,
   type CallEffects,
   type CallEvent,
@@ -183,8 +184,127 @@ describe('the state machine', () => {
   it('T7/T8: a block or standing event for a call that has ended changes nothing', () => {
     for (const type of ['BLOCK', 'STANDING'] as const) {
       expect(decideTransition(ended('HANGUP'), { type }, null, at(60)).outcome).toBe('noop');
-      expect(decideTransition(ended('DECLINED'), { type }, null, at(6)).outcome).toBe('noop');
+      // A never-rung call whose ring is over and whose view is closed has nothing left either.
+      expect(
+        decideTransition(ended('DECLINED', { callerClosedAt: at(6) }), { type }, null, at(7))
+          .outcome,
+      ).toBe('noop');
+      expect(decideTransition(ended('NOT_RUNG'), { type }, null, at(31)).outcome).toBe('noop');
     }
+  });
+
+  it('T7b: a block or a suspension ends the caller view of a never-rung call at once, as for a rung one', () => {
+    for (const reason of ['DECLINED', 'NOT_RUNG'] as const) {
+      expect(decideTransition(ended(reason), { type: 'BLOCK' }, null, at(6))).toEqual({
+        outcome: 'close-caller-view',
+        callerClosedAt: at(6),
+        notifyCaller: 'ended',
+        closeStreams: false,
+      });
+      expect(decideTransition(ended(reason), { type: 'STANDING' }, null, at(6))).toEqual({
+        outcome: 'close-caller-view',
+        callerClosedAt: at(6),
+        notifyCaller: 'ended',
+        closeStreams: true,
+      });
+    }
+    // The same instant for a rung call: the caller is told `ended` by the transition itself.
+    expect(decideTransition(ringing(), { type: 'BLOCK' }, null, at(6)).outcome).toBe('apply');
+  });
+
+  it('T4/T5: a rung call that ends CANCELLED or MISSED closes the caller view in the same change', () => {
+    const cancelled = applied(decideTransition(ringing(), { type: 'CANCEL' }, 'CALLER', at(5)));
+    expect(cancelled.patch.callerClosedAt).toEqual(at(5));
+    const missed = applied(decideTransition(ringing(), { type: 'TIMEOUT' }, null, at(30)));
+    expect(missed.patch.callerClosedAt).toEqual(at(30));
+    // The other ends leave it alone.
+    const declined = applied(decideTransition(ringing(), { type: 'DECLINE' }, 'CALLEE', at(5)));
+    expect(declined.patch.callerClosedAt).toBeNull();
+  });
+
+  it('T16: an accept finds a block under the lock: the call ends BLOCKED and the accept is refused', () => {
+    const decision = applied(
+      decideTransition(ringing(), { type: 'ACCEPT' }, 'CALLEE', at(5), {
+        blocked: true,
+        bothInStanding: true,
+      }),
+    );
+    expect(decision.refused).toBe(true);
+    expect(decision.patch).toMatchObject({
+      state: 'ENDED',
+      endReason: 'BLOCKED',
+      endedBy: 'SYSTEM',
+    });
+    expect(decision.patch.answeredAt).toBeNull();
+    expect(decision.effects).toEqual({ ...NO_EFFECTS, deleteIncomingEntry: true });
+  });
+
+  it('T16: an accept finds a standing failure under the lock: SUSPENDED, refused, streams closed', () => {
+    const decision = applied(
+      decideTransition(ringing(), { type: 'ACCEPT' }, 'CALLEE', at(5), {
+        blocked: false,
+        bothInStanding: false,
+      }),
+    );
+    expect(decision.refused).toBe(true);
+    expect(decision.patch).toMatchObject({ endReason: 'SUSPENDED' });
+    expect(decision.effects).toEqual({
+      ...NO_EFFECTS,
+      deleteIncomingEntry: true,
+      closeStreams: true,
+    });
+    // A block wins over a standing failure, and neither changes an accept that is too late.
+    const both = applied(
+      decideTransition(ringing(), { type: 'ACCEPT' }, 'CALLEE', at(5), {
+        blocked: true,
+        bothInStanding: false,
+      }),
+    );
+    expect(both.patch).toMatchObject({ endReason: 'BLOCKED' });
+    expect(
+      decideTransition(ringing(), { type: 'ACCEPT' }, 'CALLEE', at(31), {
+        blocked: true,
+        bothInStanding: true,
+      }).outcome,
+    ).toBe('conflict');
+  });
+
+  it('T17: a token for a running call is allowed when nothing is wrong, for either party', () => {
+    for (const side of ['CALLER', 'CALLEE'] as const) {
+      expect(decideTransition(active(), { type: 'TOKEN' }, side, at(20))).toEqual({
+        outcome: 'allow',
+      });
+    }
+  });
+
+  it('T17: a token finds a block or a standing failure under the lock: the call ends, no token', () => {
+    const blocked = applied(
+      decideTransition(active(), { type: 'TOKEN' }, 'CALLER', at(20), {
+        blocked: true,
+        bothInStanding: true,
+      }),
+    );
+    expect(blocked.refused).toBe(true);
+    expect(blocked.patch).toMatchObject({ endReason: 'BLOCKED', answeredAt: at(10) });
+    expect(blocked.effects).toEqual({ ...NO_EFFECTS, deleteRoom: true, revokeIdentities: true });
+    const suspended = applied(
+      decideTransition(active(), { type: 'TOKEN' }, 'CALLEE', at(20), {
+        blocked: false,
+        bothInStanding: false,
+      }),
+    );
+    expect(suspended.patch).toMatchObject({ endReason: 'SUSPENDED' });
+    expect(suspended.effects.closeStreams).toBe(true);
+  });
+
+  it('T17: a token is refused for a call that is not running, and for a stranger', () => {
+    expect(decideTransition(ringing(), { type: 'TOKEN' }, 'CALLEE', at(5)).outcome).toBe(
+      'conflict',
+    );
+    expect(decideTransition(ended('HANGUP'), { type: 'TOKEN' }, 'CALLER', at(5)).outcome).toBe(
+      'conflict',
+    );
+    expect(decideTransition(active(), { type: 'TOKEN' }, null, at(20)).outcome).toBe('denied');
   });
 
   it('T9: either party hangs up a running call: HANGUP by that side, the room goes', () => {
@@ -252,6 +372,8 @@ describe('the state machine', () => {
       expect(decideTransition(ended(reason), { type: 'CANCEL' }, 'CALLER', at(7))).toEqual({
         outcome: 'close-caller-view',
         callerClosedAt: at(7),
+        notifyCaller: null,
+        closeStreams: false,
       });
     }
   });
@@ -261,6 +383,8 @@ describe('the state machine', () => {
       expect(decideTransition(ended(reason), { type: 'TIMEOUT' }, null, at(30))).toEqual({
         outcome: 'close-caller-view',
         callerClosedAt: at(30),
+        notifyCaller: null,
+        closeStreams: false,
       });
       expect(decideTransition(ended(reason), { type: 'TIMEOUT' }, null, at(29)).outcome).toBe(
         'noop',
@@ -331,6 +455,7 @@ describe('the state machine', () => {
       { type: 'DROPPED' },
       { type: 'LIMIT' },
       { type: 'ROOM_LOST', goneSince: at(0) },
+      { type: 'TOKEN' },
     ];
     for (const call of [ringing(), active(), ended('HANGUP'), ended('NOT_RUNG')]) {
       for (const event of events) {
@@ -469,19 +594,17 @@ describe('whether the callee is rung', () => {
     calleeTermsCurrent: true,
     calleeSuspended: false,
     calleeBusy: false,
-    unansweredFromCallerInHour: 2,
   };
 
   it('rings a reachable callee, whether or not they have a page open or a device', () => {
     expect(decideRing(rung)).toBe('RING');
   });
 
-  it('is NOT_RUNG for each of the five reasons, which the caller cannot tell apart', () => {
+  it('is NOT_RUNG for each of the four reasons, which the caller cannot tell apart', () => {
     expect(decideRing({ ...rung, calleeCallsOn: false })).toBe('NOT_RUNG');
     expect(decideRing({ ...rung, calleeTermsCurrent: false })).toBe('NOT_RUNG');
     expect(decideRing({ ...rung, calleeSuspended: true })).toBe('NOT_RUNG');
     expect(decideRing({ ...rung, calleeBusy: true })).toBe('NOT_RUNG');
-    expect(decideRing({ ...rung, unansweredFromCallerInHour: 3 })).toBe('NOT_RUNG');
   });
 });
 
@@ -514,6 +637,24 @@ describe('what a report keeps of a call', () => {
       CALLER,
     );
     expect(open).toMatchObject({ answeredAt: null, endedAt: null, endReason: null });
+  });
+
+  it('tells the caller one value for a call nobody answered, whatever the true reason', () => {
+    for (const endReason of ['DECLINED', 'NOT_RUNG', 'MISSED'] as const) {
+      const info = buildCallInfo({ ...call, answeredAt: null, endReason }, CALLER);
+      expect(info?.endReason).toBe('NO_ANSWER');
+    }
+    // What the caller does know stays: their own cancel, a hang-up, a failure.
+    expect(buildCallInfo({ ...call, endReason: 'CANCELLED' }, CALLER)?.endReason).toBe('CANCELLED');
+    expect(buildCallInfo(call, CALLER)?.endReason).toBe('HANGUP');
+  });
+
+  it('keeps the callee true reasons, and has nothing for a call that was never rung to them', () => {
+    expect(buildCallInfo({ ...call, endReason: 'DECLINED' }, CALLEE)?.endReason).toBe('DECLINED');
+    expect(buildCallInfo({ ...call, endReason: 'MISSED' }, CALLEE)?.endReason).toBe('MISSED');
+    expect(buildCallInfo({ ...call, endReason: 'NOT_RUNG' }, CALLEE)).toBeNull();
+    expect(shownEndReason('CALLEE', 'NOT_RUNG')).toBeNull();
+    expect(shownEndReason('CALLER', null)).toBeNull();
   });
 
   it('is null for a person who is not a party, and for an app with no calls', () => {

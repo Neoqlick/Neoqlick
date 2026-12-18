@@ -67,13 +67,15 @@ ALTER TABLE "adult_calls" ADD CONSTRAINT "adult_calls_callee_id_fkey" FOREIGN KE
 
 -- The rules Prisma cannot express. A call is between two people of Swipe or Cruising; the log is
 -- kept at most 30 days (the API sets `expires_at` to `created_at` + 30 days); an ended call has a
--- reason and an end time and an open one has neither.
+-- reason, an end time and who ended it, and an open one has none of them; a running call has been
+-- answered.
 ALTER TABLE "adult_calls" ADD CONSTRAINT "adult_calls_app_check" CHECK ("app" IN ('SWIPE', 'CRUISING'));
 ALTER TABLE "adult_calls" ADD CONSTRAINT "adult_calls_parties_check" CHECK ("caller_id" <> "callee_id");
 ALTER TABLE "adult_calls" ADD CONSTRAINT "adult_calls_retention_check" CHECK ("expires_at" > "created_at" AND "expires_at" <= "created_at" + interval '720 hours');
 ALTER TABLE "adult_calls" ADD CONSTRAINT "adult_calls_ended_check" CHECK (
   ("state" = 'ENDED') = ("end_reason" IS NOT NULL)
   AND ("state" = 'ENDED') = ("ended_at" IS NOT NULL)
-  AND ("state" = 'ENDED' OR "ended_by" IS NULL)
+  AND ("state" = 'ENDED') = ("ended_by" IS NOT NULL)
 );
+ALTER TABLE "adult_calls" ADD CONSTRAINT "adult_calls_active_check" CHECK ("state" <> 'ACTIVE' OR "answered_at" IS NOT NULL);
 ALTER TABLE "adult_calls" ADD CONSTRAINT "adult_calls_ring_check" CHECK ("ring_expires_at" > "created_at");

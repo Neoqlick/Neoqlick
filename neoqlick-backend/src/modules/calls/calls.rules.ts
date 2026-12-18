@@ -19,11 +19,19 @@ import type {
  * | T1  | RINGING, in time     | ACCEPT (callee)                   | ACTIVE, answeredAt; room, both seats, entry gone  |
  * | T2  | RINGING, past expiry | ACCEPT / DECLINE                  | conflict (even if the sweep has not run)          |
  * | T3  | RINGING, in time     | DECLINE (callee)                  | ENDED DECLINED; entry gone                        |
- * | T4  | RINGING, in time     | CANCEL (caller)                   | ENDED CANCELLED; entry gone, missed entry written |
- * | T5  | RINGING, past expiry | TIMEOUT (system)                  | ENDED MISSED; entry gone, missed entry written    |
+ * | T4  | RINGING, in time     | CANCEL (caller)                   | ENDED CANCELLED, callerClosedAt; entry gone,      |
+ * |     |                      |                                   | missed entry written                              |
+ * | T5  | RINGING, past expiry | TIMEOUT (system)                  | ENDED MISSED, callerClosedAt; entry gone, missed  |
+ * |     |                      |                                   | entry written                                     |
  * | T6  | RINGING, in time     | TIMEOUT (system)                  | nothing yet                                       |
  * | T7  | RINGING or ACTIVE    | BLOCK (system)                    | ENDED BLOCKED; room deleted and identities revoked|
  * | T8  | RINGING or ACTIVE    | STANDING (system)                 | ENDED SUSPENDED; the same, and streams closed     |
+ * | T7b | ENDED DECLINED or    | BLOCK / STANDING (system), in time| the caller's view closes at once and the caller   |
+ * |     | NOT_RUNG             |                                   | is told `ended`, as for a rung call               |
+ * | T16 | RINGING, in time     | ACCEPT with a block or a standing | ENDED BLOCKED / SUSPENDED; the accept is refused  |
+ * |     |                      | failure found under the lock      | as CALL_ENDED                                     |
+ * | T17 | ACTIVE               | TOKEN, block or standing failure  | ENDED BLOCKED / SUSPENDED, room deleted; the      |
+ * |     |                      | found under the lock              | token is refused; otherwise `allow`               |
  * | T9  | ACTIVE               | END (either party)                | ENDED HANGUP, endedBy; room deleted               |
  * | T10 | ACTIVE, 30 s, < 2 in | NOT_CONNECTED (system)            | ENDED FAILED; room deleted                        |
  * | T11 | ACTIVE               | DROPPED (system, after 20 s)      | ENDED DROPPED; room deleted                       |
@@ -33,13 +41,22 @@ import type {
  * |     | NOT_RUNG             | TIMEOUT (system), past expiry     | only the caller's view closes (callerClosedAt)    |
  * | T15 | any other            | any event                         | conflict (a user's action) or nothing (the system)|
  *
+ * A block or a standing event arrives after the commit, so the transitions that hand something out
+ * (accept, token) take the block and the two standings as facts read under the lock and end the call
+ * themselves when one fails: a call that outlived the event can neither be accepted nor get a token.
+ *
  * A wrong person for the event (accept by the caller, cancel by the callee) is `denied`: the
  * service answers it as for a person who is not a party.
  *
  * WHO MAY CALL WHOM (`decideStart`): the checks run in the spec's order and the first that fails
  * answers. Then `decideRing` says whether the callee is rung or the call ends NOT_RUNG at once; the
  * caller is told the same ("No answer" after the same 30 seconds) for every NOT_RUNG, DECLINED and
- * MISSED call (`callerView`).
+ * MISSED call (`callerView`), and what they can read of it afterwards is one value (`NO_ANSWER`).
+ *
+ * LOCK ORDER of a transaction that uses these rules: the pair lock, the two accounts (`lockAccounts`,
+ * in id order), the person locks in id order, the block and the standings read again, and last the
+ * call row `FOR UPDATE`: an account's deletion holds its `users` row and then cascades into
+ * `adult_calls`, so the call row can never be held while waiting for an account.
  */
 
 /** The apps that have calls (Videochat has its own and is never here). */
@@ -161,6 +178,8 @@ export type CallEvent =
   | { type: 'NOT_CONNECTED'; joined: number }
   | { type: 'DROPPED' }
   | { type: 'LIMIT' }
+  /** A token is asked for (the first join or a rejoin). */
+  | { type: 'TOKEN' }
   /** `goneSince`: when the room was first found missing from the SFU. */
   | { type: 'ROOM_LOST'; goneSince: Date };
 
@@ -201,10 +220,25 @@ export interface CallPatch {
 }
 
 export type CallDecision =
-  /** The row changes as `patch` says and the effects follow. */
-  | { outcome: 'apply'; patch: CallPatch; effects: CallEffects }
-  /** Only the caller's view of a call that was never rung closes: no other change, a 204. */
-  | { outcome: 'close-caller-view'; callerClosedAt: Date }
+  /**
+   * The row changes as `patch` says and the effects follow. `refused`: the person's own action
+   * (accept, token) is answered as a call that has ended, because a block or a standing failure
+   * found under the lock ended it instead.
+   */
+  | { outcome: 'apply'; patch: CallPatch; effects: CallEffects; refused?: true }
+  /**
+   * Only the caller's view of a call that was never rung closes. `notifyCaller`: send the caller
+   * `call.ended { reason: 'ended' }` at once, as for a rung call that a block or a suspension ended,
+   * so the time the ring screen lasts tells nothing; `closeStreams`: the suspended person's streams.
+   */
+  | {
+      outcome: 'close-caller-view';
+      callerClosedAt: Date;
+      notifyCaller: 'ended' | null;
+      closeStreams: boolean;
+    }
+  /** The token may be issued: nothing changes. */
+  | { outcome: 'allow' }
   /** Another action won: a 409 `CALL_ENDED` for a person's action. */
   | { outcome: 'conflict' }
   /** The event is for the other side of the call: answered as for a stranger. */
@@ -218,6 +252,7 @@ const end = (
   by: AdultCallSide,
   now: Date,
   effects: Partial<CallEffects>,
+  closeCallerView = false,
 ): CallDecision => ({
   outcome: 'apply',
   patch: {
@@ -226,9 +261,36 @@ const end = (
     endedBy: by,
     answeredAt: call.answeredAt,
     endedAt: now,
-    callerClosedAt: call.callerClosedAt,
+    callerClosedAt: closeCallerView ? now : call.callerClosedAt,
   },
   effects: { ...NO_EFFECTS, ...effects },
+});
+
+/** A block or a standing event ends a ringing or running call: nothing is left of the ring or the room. */
+const endByBlockOrStanding = (
+  call: CallRow,
+  kind: 'BLOCK' | 'STANDING',
+  now: Date,
+  refused: boolean,
+): CallDecision => {
+  const ended = end(call, kind === 'BLOCK' ? 'BLOCKED' : 'SUSPENDED', 'SYSTEM', now, {
+    deleteIncomingEntry: call.state === 'RINGING',
+    deleteRoom: call.state === 'ACTIVE',
+    revokeIdentities: call.state === 'ACTIVE',
+    closeStreams: kind === 'STANDING',
+  });
+  return refused && ended.outcome === 'apply' ? { ...ended, refused: true } : ended;
+};
+
+const closeView = (
+  now: Date,
+  notifyCaller: 'ended' | null = null,
+  closeStreams = false,
+): CallDecision => ({
+  outcome: 'close-caller-view',
+  callerClosedAt: now,
+  notifyCaller,
+  closeStreams,
 });
 
 /** A person's action that lost the race, or the system event that has no work. */
@@ -237,8 +299,18 @@ const lost = (event: CallEvent): CallDecision =>
 
 const USER_EVENTS = new Set<CallEvent['type']>(['ACCEPT', 'DECLINE', 'CANCEL', 'END']);
 
+/** What the service read under the lock, again, for the transitions that hand something out. */
+export interface TransitionFacts {
+  /** A block between the two, in either direction and from any app. */
+  blocked: boolean;
+  /** Both people are active and in good standing in the call's app. */
+  bothInStanding: boolean;
+}
+
+const CLEAR: TransitionFacts = { blocked: false, bothInStanding: true };
+
 /**
- * What an event does to a call, read under the pair lock with the row locked (T1 to T15). `by` is
+ * What an event does to a call, read under the locks with the row locked (T1 to T17). `by` is
  * the side of the person who acted, null for the system.
  */
 export function decideTransition(
@@ -246,6 +318,7 @@ export function decideTransition(
   event: CallEvent,
   by: CallRole | null,
   now: Date,
+  facts: TransitionFacts = CLEAR,
 ): CallDecision {
   const ringing = call.state === 'RINGING';
   const active = call.state === 'ACTIVE';
@@ -260,6 +333,10 @@ export function decideTransition(
     case 'ACCEPT':
       if (by !== 'CALLEE') return { outcome: 'denied' };
       if (!ringing || over) return { outcome: 'conflict' };
+      // The block or standing event may not have arrived yet: re-read under the lock, so a call that
+      // outlived it is ended here and cannot be accepted.
+      if (facts.blocked) return endByBlockOrStanding(call, 'BLOCK', now, true);
+      if (!facts.bothInStanding) return endByBlockOrStanding(call, 'STANDING', now, true);
       return {
         outcome: 'apply',
         patch: {
@@ -279,34 +356,46 @@ export function decideTransition(
     case 'CANCEL':
       if (by !== 'CALLER') return { outcome: 'denied' };
       if (ringing && !over) {
-        return end(call, 'CANCELLED', 'CALLER', now, {
-          deleteIncomingEntry: true,
-          writeMissedEntry: true,
-        });
+        return end(
+          call,
+          'CANCELLED',
+          'CALLER',
+          now,
+          { deleteIncomingEntry: true, writeMissedEntry: true },
+          true,
+        );
       }
       // A call that was never rung is still ringing for the caller: the cancel closes that view.
-      if (hidden && !over) return { outcome: 'close-caller-view', callerClosedAt: now };
+      if (hidden && !over) return closeView(now);
       return { outcome: 'conflict' };
     case 'TIMEOUT':
       if (ringing && over) {
-        return end(call, 'MISSED', 'SYSTEM', now, {
-          deleteIncomingEntry: true,
-          writeMissedEntry: true,
-        });
+        return end(
+          call,
+          'MISSED',
+          'SYSTEM',
+          now,
+          { deleteIncomingEntry: true, writeMissedEntry: true },
+          true,
+        );
       }
-      if (hidden && over) return { outcome: 'close-caller-view', callerClosedAt: now };
+      if (hidden && over) return closeView(now);
       return { outcome: 'noop' };
     case 'BLOCK':
     case 'STANDING': {
-      if (!ringing && !active) return { outcome: 'noop' };
-      return end(call, event.type === 'BLOCK' ? 'BLOCKED' : 'SUSPENDED', 'SYSTEM', now, {
-        // Nothing is left of a ring or a room: the entry, the room and both identities go.
-        deleteIncomingEntry: ringing,
-        deleteRoom: active,
-        revokeIdentities: active,
-        closeStreams: event.type === 'STANDING',
-      });
+      if (ringing || active) return endByBlockOrStanding(call, event.type, now, false);
+      // A call that was never rung still rings for its caller. A rung call would end now with
+      // `ended`, so this one must too, or its caller would learn from the 30 seconds that it was
+      // declined or not rung.
+      if (hidden && !over) return closeView(now, 'ended', event.type === 'STANDING');
+      return { outcome: 'noop' };
     }
+    case 'TOKEN':
+      if (by === null) return { outcome: 'denied' };
+      if (!active) return { outcome: 'conflict' };
+      if (facts.blocked) return endByBlockOrStanding(call, 'BLOCK', now, true);
+      if (!facts.bothInStanding) return endByBlockOrStanding(call, 'STANDING', now, true);
+      return { outcome: 'allow' };
     case 'END':
       if (by === null) return { outcome: 'denied' };
       if (!active) return lost(event);
@@ -346,9 +435,8 @@ export const CALL_LIMITS = {
   startsPerMinute: 10,
   perDay: 20,
   perHour: 5,
+  /** Three to one person in an hour: this also covers a callee who never answers, so no rule of its own. */
   perHourToSamePerson: 3,
-  /** Declined or unanswered calls from one person to one person in an hour before they are not rung. */
-  unansweredPerHour: 3,
 } as const;
 
 /** Everything `decideStart` reads, taken by the service under the locks. */
@@ -407,8 +495,6 @@ export interface RingFacts {
   calleeSuspended: boolean;
   /** The callee has a call open (`countsAsOpen`, seen from their side). */
   calleeBusy: boolean;
-  /** Calls from this caller to this callee in the last hour that the callee declined or let ring out. */
-  unansweredFromCallerInHour: number;
 }
 
 /**
@@ -422,16 +508,12 @@ export function decideRing(facts: RingFacts): 'RING' | 'NOT_RUNG' {
     !facts.calleeCallsOn ||
     !facts.calleeTermsCurrent ||
     facts.calleeSuspended ||
-    facts.calleeBusy ||
-    facts.unansweredFromCallerInHour >= CALL_LIMITS.unansweredPerHour
+    facts.calleeBusy
   ) {
     return 'NOT_RUNG';
   }
   return 'RING';
 }
-
-/** The ends that count as "declined or did not answer" for the three-in-an-hour rule. */
-export const UNANSWERED_ENDS = ['DECLINED', 'MISSED'] as const satisfies readonly AdultCallEnd[];
 
 // --- What a report keeps -------------------------------------------------------------------
 
@@ -442,10 +524,30 @@ export interface CallInfo {
   startedAt: string;
   answeredAt: string | null;
   endedAt: string | null;
-  endReason: AdultCallEnd | null;
+  endReason: CallEndShown | null;
 }
 
-/** `callInfo` of a report, from the reporter's side. Nothing else of the call is copied. */
+/** An end reason as a person may read it: one value for everything that is "no answer". */
+export type CallEndShown = AdultCallEnd | 'NO_ANSWER';
+
+/**
+ * What a person may read of how a call ended (the export and a report's copy). The caller must not
+ * learn why a call went unanswered, so DECLINED, NOT_RUNG and MISSED are one value, `NO_ANSWER`, for
+ * them. The callee never saw a call that was not rung, so for them it does not exist (null: left
+ * out). The team reads the true reason from the log itself, not from here.
+ */
+export function shownEndReason(role: CallRole, reason: AdultCallEnd | null): CallEndShown | null {
+  if (reason === null) return null;
+  if (role === 'CALLEE') return reason === 'NOT_RUNG' ? null : reason;
+  return reason === 'DECLINED' || reason === 'NOT_RUNG' || reason === 'MISSED'
+    ? 'NO_ANSWER'
+    : reason;
+}
+
+/**
+ * `callInfo` of a report, from the reporter's side. Nothing else of the call is copied. Null for a
+ * person who is not a party, an app with no calls and a call the reporter never saw.
+ */
 export function buildCallInfo(
   call: Pick<
     CallRow,
@@ -457,12 +559,13 @@ export function buildCallInfo(
 ): CallInfo | null {
   const role = roleOf(call, reporterId);
   if (!role || !isCallApp(call.app)) return null;
+  if (role === 'CALLEE' && call.endReason === 'NOT_RUNG') return null;
   return {
     app: call.app,
     role,
     startedAt: call.createdAt.toISOString(),
     answeredAt: call.answeredAt?.toISOString() ?? null,
     endedAt: call.endedAt?.toISOString() ?? null,
-    endReason: call.endReason,
+    endReason: shownEndReason(role, call.endReason),
   };
 }

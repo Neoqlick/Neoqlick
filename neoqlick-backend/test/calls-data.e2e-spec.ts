@@ -94,7 +94,7 @@ describe('video call data (e2e)', () => {
       });
     });
 
-    it('lets the previous API read an SFU seat table that now has a call kind it never writes', async () => {
+    it('stores a call seat in the SFU seat table with the new enum value', async () => {
       const room = `ac_${tag}`;
       await prisma.sfuSeat.create({
         data: { room, identity: 'p_x', kind: 'CALL', units: 3, expiresAt: NOW },
@@ -130,6 +130,14 @@ describe('video call data (e2e)', () => {
       await expect(
         prisma.$executeRaw`UPDATE adult_calls SET end_reason = 'MISSED' WHERE id = ${first.id}::uuid`,
       ).rejects.toThrow(/adult_calls_ended_check/);
+      // Ended with a reason and an end time but nobody who ended it.
+      await expect(
+        prisma.$executeRaw`UPDATE adult_calls SET state = 'ENDED', end_reason = 'MISSED', ended_at = now() WHERE id = ${first.id}::uuid`,
+      ).rejects.toThrow(/adult_calls_ended_check/);
+      // A running call has been answered.
+      await expect(
+        prisma.$executeRaw`UPDATE adult_calls SET state = 'ACTIVE' WHERE id = ${first.id}::uuid`,
+      ).rejects.toThrow(/adult_calls_active_check/);
     });
 
     it('accepts a retention of exactly 30 days', async () => {
@@ -214,7 +222,7 @@ describe('video call data (e2e)', () => {
       );
       await prisma.adultCall.update({
         where: { id: done.id },
-        data: { state: 'ENDED', endReason: 'HANGUP', endedAt: NOW },
+        data: { state: 'ENDED', endReason: 'HANGUP', endedBy: 'CALLER', endedAt: NOW },
       });
       const soon = new Date(NOW.getTime() + 1000);
       const mine = await repo.openCallsOf(prisma, a, soon);
@@ -231,7 +239,7 @@ describe('video call data (e2e)', () => {
       expect((await repo.openCallsOf(prisma, a, soon)).map((row) => row.id)).toEqual([real.id]);
     });
 
-    it('counts starts for the limits and unanswered calls from the table itself', async () => {
+    it('counts starts for the limits from the table itself', async () => {
       const a = await makeUser('cnt-a');
       const b = await makeUser('cnt-b');
       const c = await makeUser('cnt-c');
@@ -254,7 +262,7 @@ describe('video call data (e2e)', () => {
         if (reason) {
           await prisma.adultCall.update({
             where: { id: row.id },
-            data: { state: 'ENDED', endReason: reason, endedAt: createdAt },
+            data: { state: 'ENDED', endReason: reason, endedBy: 'SYSTEM', endedAt: createdAt },
           });
         }
       };
@@ -270,7 +278,6 @@ describe('video call data (e2e)', () => {
         startedDay: 7,
         startedHour: 5,
         startedHourToCallee: 4,
-        unansweredFromCallerInHour: 2,
       });
     });
 

@@ -3,7 +3,7 @@ import type { AdultApp, AdultCallEnd, AdultCallState } from '../../generated/pri
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { Db } from '../adult/adult-app-store.js';
 import { withDeadlockRetry } from '../adult/pair-lock.js';
-import { CALL_LOG_RETENTION_DAYS, UNANSWERED_ENDS, type CallPatch } from './calls.rules.js';
+import { CALL_LOG_RETENTION_DAYS, type CallPatch } from './calls.rules.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -53,9 +53,11 @@ export class CallsRepository {
   }
 
   /**
-   * One lock per person, taken in id order after the pair lock and before the call row, so two
-   * calls to one person (or from one person) are decided one after the other. Held until the
-   * transaction ends.
+   * One lock per person, taken in id order, so two calls to one person (or from one person) are
+   * decided one after the other. Held until the transaction ends. The order of a transaction is
+   * always: `lockPair`, `lockAccounts`, this, the block and standing read again, and last
+   * `lockRow`. An account's deletion holds its `users` row and then cascades into `adult_calls`, so
+   * the call row must never be held while waiting for an account.
    */
   async lockPersons(db: Db, a: string, b: string): Promise<void> {
     for (const id of a === b ? [a] : [a, b].toSorted()) {
@@ -63,7 +65,10 @@ export class CallsRepository {
     }
   }
 
-  /** Locks the call's row (`FOR UPDATE`) and returns it as it is now; null when it does not exist. */
+  /**
+   * Locks the call's row (`FOR UPDATE`) and returns it as it is now; null when it does not exist.
+   * The last lock of a transaction (see `lockPersons`), and `id` is a uuid the route has checked.
+   */
   async lockRow(db: Db, id: string) {
     const locked = await db.$queryRaw<
       { id: string }[]
@@ -154,21 +159,12 @@ export class CallsRepository {
   async countsFor(db: Db, callerId: string, calleeId: string, now: Date) {
     const day = new Date(now.getTime() - DAY_MS);
     const hour = new Date(now.getTime() - HOUR_MS);
-    const [startedDay, startedHour, startedHourToCallee, unansweredFromCallerInHour] =
-      await Promise.all([
-        db.adultCall.count({ where: { callerId, createdAt: { gt: day } } }),
-        db.adultCall.count({ where: { callerId, createdAt: { gt: hour } } }),
-        db.adultCall.count({ where: { callerId, calleeId, createdAt: { gt: hour } } }),
-        db.adultCall.count({
-          where: {
-            callerId,
-            calleeId,
-            createdAt: { gt: hour },
-            endReason: { in: [...UNANSWERED_ENDS] },
-          },
-        }),
-      ]);
-    return { startedDay, startedHour, startedHourToCallee, unansweredFromCallerInHour };
+    const [startedDay, startedHour, startedHourToCallee] = await Promise.all([
+      db.adultCall.count({ where: { callerId, createdAt: { gt: day } } }),
+      db.adultCall.count({ where: { callerId, createdAt: { gt: hour } } }),
+      db.adultCall.count({ where: { callerId, calleeId, createdAt: { gt: hour } } }),
+    ]);
+    return { startedDay, startedHour, startedHourToCallee };
   }
 
   /** Rows whose ring is over and that have not been closed: the timer's work, and the sweep's. */
