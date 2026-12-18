@@ -59,20 +59,28 @@ for (const { app, script, old } of APPS) {
     });
 
     test('no page of the app is kept or served offline', async ({ page, context, baseURL }) => {
-      const home = `${neoqlickUrl(app, baseURL)}/en`;
+      const origin = neoqlickUrl(app, baseURL);
+      const home = `${origin}/en`;
+      // A page that stays on the app's own host (the terms live on the portal).
+      const rules = `${home}/rules`;
       await page.goto(home);
       await install(page, script);
       // Pages visited online while the worker controls them.
       await page.goto(home);
-      await page.goto(`${home}/terms`);
+      await page.goto(rules, { waitUntil: 'networkidle' });
+      // The worker stores after it answers: give a page it wrongly kept the time to land.
+      await page.waitForTimeout(500);
+      expect(new URL(page.url()).origin).toBe(origin);
       const kept = await cacheKeys(page);
+      // The shell is there (the check below is not about an empty cache) and nothing else is.
+      expect(kept.map((entry) => entry.url)).toContain(`/${app}-offline.html`);
       for (const { url } of kept) {
         expect(url).toMatch(
           new RegExp(`^(/${app}-offline\\.html|/neoqlick/(png|svg)/[\\w.-]+|/_next/static/.+)$`),
         );
       }
       await context.setOffline(true);
-      await page.goto(`${home}/terms`).catch(() => undefined);
+      await page.goto(rules).catch(() => undefined);
       await expect(page.getByRole('heading', { level: 1, name: "You're offline" })).toBeVisible();
       await context.setOffline(false);
     });
@@ -81,12 +89,12 @@ for (const { app, script, old } of APPS) {
       page,
       baseURL,
     }) => {
-      const home = `${neoqlickUrl(app, baseURL)}/en`;
-      await page.goto(home);
-      const real = await (await page.request.get(`${neoqlickUrl(app, baseURL)}${script}`)).text();
+      const origin = neoqlickUrl(app, baseURL);
+      const real = await (await page.request.get(`${origin}${script}`)).text();
       const previous = real.replace(new RegExp(`'${old}[^']+'`), `'${old}previous'`);
       expect(previous).not.toBe(real);
-      // The browser sees an older release of the worker first.
+      // The browser sees an older release of the worker first: a production build registers the
+      // worker as the app opens, so the page's own registration gets the older file.
       await page.context().route(`**${script}`, (route) =>
         route.fulfill({
           contentType: 'text/javascript',
@@ -94,6 +102,7 @@ for (const { app, script, old } of APPS) {
           body: previous,
         }),
       );
+      await page.goto(`${origin}/en`);
       await install(page, script);
       await expect
         .poll(async () => (await page.evaluate(() => caches.keys())).sort())
