@@ -120,6 +120,9 @@ test.describe('the admin host', () => {
       expect(response.status(), locale).toBe(308);
       expect(response.headers().location, locale).toBe(`${base}/en/users`);
     }
+    const swipe = await request.get(`${base}/fr/swipe`, { maxRedirects: 0 });
+    expect(swipe.status()).toBe(308);
+    expect(swipe.headers().location).toBe(`${base}/en/swipe`);
     const spanish = await request.get(`${base}/es/users`, { maxRedirects: 0 });
     expect(spanish.headers().location ?? '').not.toContain('/en/');
   });

@@ -7,9 +7,9 @@ import { LOCALE_NAMES } from '@/lib/locales';
 import styles from './LocaleSwitcher.module.css';
 
 /**
- * The language switcher, keeping the current path: an EN | ES toggle on the website and the other
- * apps, and on Cruising a menu of its six languages, each by its own name. Inside
- * an app's menu drawer (`variant="inline"`) Cruising's languages are a wrapped list.
+ * The language switcher, keeping the current path: an EN | ES toggle where a host speaks two (the
+ * admin panel), and a menu of the six languages, each by its own name, where it speaks six. Inside
+ * an app's menu drawer (`variant="inline"`) the six are a wrapped list.
  */
 export function LocaleSwitcher({
   className,

@@ -47,7 +47,7 @@ export function localeOf(pathname: string): { locale: AppLocale; section: string
   return { locale: match[1] as AppLocale, section: match[2] ?? '' };
 }
 
-/** Whether a locale is one of Cruising's own (fr, de, it, pt). */
+/** Whether a locale is one of the four beyond English and Spanish (fr, de, it, pt). */
 export function isCruisingOnlyLocale(locale: string): boolean {
   return (CRUISING_ONLY_LOCALES as readonly string[]).includes(locale);
 }
@@ -59,6 +59,8 @@ export function isCruisingOnlyLocale(locale: string): boolean {
  * else (the admin).
  */
 export function requestLocales(pathname: string, app: HostApp): readonly AppLocale[] {
+  // The admin host speaks two, whatever the path: `/fr/swipe` there has no page to serve.
+  if (app === 'admin') return SITE_LOCALES;
   const section = localeOf(pathname)?.section;
   if (speaksAll(app)) return CRUISING_LOCALES;
   if (
@@ -94,7 +96,7 @@ export function localeFor(app: HostApp, locale: string): AppLocale {
   return known ?? routing.defaultLocale;
 }
 
-/** Each language by its own name, as Cruising's language switcher lists them. */
+/** Each language by its own name, as the language switcher lists them. */
 export const LOCALE_NAMES: Record<AppLocale, string> = {
   en: 'English',
   es: 'Español',

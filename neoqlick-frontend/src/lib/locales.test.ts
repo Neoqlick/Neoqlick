@@ -51,6 +51,11 @@ describe('languages per host', () => {
     expect(localeRedirect('/de/portal/projects/1', null)).toBe('/en/portal/projects/1');
     expect(localeRedirect('/it/admin', null)).toBe('/en/admin');
     expect(localeRedirect('/de/users', 'admin')).toBe('/en/users');
+    // The admin host speaks two whatever the path: the app and account sections have no page there.
+    expect(localeRedirect('/fr/swipe', 'admin')).toBe('/en/swipe');
+    expect(localeRedirect('/de/videochat/stats', 'admin')).toBe('/en/videochat/stats');
+    expect(localeRedirect('/it/cruising', 'admin')).toBe('/en/cruising');
+    expect(localeRedirect('/pt/account', 'admin')).toBe('/en/account');
   });
 
   it("leaves Cruising's languages on Cruising, and the other hosts' two languages", () => {
