@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import en from '@/messages/en.json';
 import es from '@/messages/es.json';
 import {
+  accountNotificationsEndpoint,
   announcement,
   BELL_POLL_MS,
   bellCount,
   centreHref,
+  countsByApp,
   dayHeading,
   isKnownKind,
   knownTimeZone,
@@ -134,5 +136,38 @@ describe('the notification centre helpers', () => {
     expect(centreHref({ scope: 'all', cursor: 'c' }, '/swipe/notifications')).toBe(
       '/swipe/notifications?app=all&cursor=c',
     );
+  });
+});
+
+describe('what the switcher reads from the route handler', () => {
+  const apps = { CRUISING: 4, SWIPE: 0, VIDEOCHAT: 120 };
+
+  it('reads each app’s count under the API’s name', () => {
+    expect(countsByApp({ app: 1, total: 124, apps })).toEqual({
+      cruising: 4,
+      swipe: 0,
+      videochat: 120,
+    });
+  });
+
+  it('is null for anything that is not three counts, so the list shows none', () => {
+    for (const body of [
+      null,
+      undefined,
+      'x',
+      {},
+      { apps: null },
+      { apps: { CRUISING: 1, SWIPE: 2 } },
+      { apps: { ...apps, SWIPE: '2' } },
+      { apps: { ...apps, SWIPE: -1 } },
+      { apps: { ...apps, SWIPE: Number.NaN } },
+    ]) {
+      expect(countsByApp(body)).toBeNull();
+    }
+  });
+
+  it('asks the account host’s own route, never a root /api path', () => {
+    expect(accountNotificationsEndpoint('fr', true)).toBe('/fr/api/notifications');
+    expect(accountNotificationsEndpoint('fr', false)).toBe('/fr/account/api/notifications');
   });
 });

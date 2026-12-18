@@ -132,6 +132,12 @@
     "toggle": "Applis",
     "heading": "Avec le même compte",
     "all": "Voir toutes les applis",
+    "button": "Applis Neoqlick",
+    "yours": "Vos applis",
+    "explore": "Découvrir",
+    "unread": "{name}, {count, plural, one {# non lue} other {# non lues}}",
+    "unreadMany": "{name}, plus de 99 non lues",
+    "leaveBusy": "Vous êtes en appel ou en direct. Quitter cette page y met fin. Quitter quand même ?",
     "apps": {
       "videochat": {
         "name": "Videochat",

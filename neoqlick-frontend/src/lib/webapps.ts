@@ -20,6 +20,27 @@ export function switcherApps(current: Webapp): { app: Webapp }[] {
   return WEBAPPS.filter((app) => app !== current).map((app) => ({ app }));
 }
 
+/** What the app switcher lists for a signed-in person: the apps entered, then the rest. */
+export type SwitcherSplit = { entered: Webapp[]; explore: Webapp[] };
+
+/**
+ * Splits the three apps by the parts of the platform the person uses (`GET /auth/apps`): the
+ * entered ones first, then the others to explore, each in the apps' own order. Anything that is
+ * not one of the three apps (the admin panel, retired parts) is left out. `null` (no session, or
+ * the list could not be read) is `null` again: the caller shows the plain list, which names no
+ * app as the person's.
+ */
+export function splitApps(
+  items: readonly { app: string }[] | null | undefined,
+): SwitcherSplit | null {
+  if (!items) return null;
+  const used = new Set(items.map((item) => item.app));
+  return {
+    entered: WEBAPPS.filter((app) => used.has(app)),
+    explore: WEBAPPS.filter((app) => !used.has(app)),
+  };
+}
+
 /**
  * Pages of the main site a web app's host also serves: single sign-on's callback (`auth`) and, while single sign-on is off (staging), signing in and creating the account.
  */

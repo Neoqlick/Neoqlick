@@ -6,6 +6,7 @@ import type { AuthUser } from '@/lib/api/types';
 import type { AppMenuConfig } from '@/lib/app-menus';
 import type { Webapp } from '@/lib/webapps';
 import { APP_MESSAGES, AppMenu } from './AppMenu';
+import { AppSwitcherSlot } from './AppSwitcherSlot';
 import { AppMenuLink } from './AppMenuDrawer';
 import styles from './AppMenu.module.css';
 
@@ -28,8 +29,9 @@ type AppHeaderProps = {
 
 /**
  * Every web app's header: the Neoqlick logo, the app's wordmark and badge, from 64rem its main
- * links (`config.main`, never signing in or up), and on the right its call to action, its bell
- * and the ☰ button of the menu drawer (with the person's avatar when signed in). Under 64rem the
+ * links (`config.main`, never signing in or up), and on the right its call to action, the app
+ * switcher (from 64rem; the drawer has it below), its bell and the ☰ button of the menu drawer
+ * (with the person's avatar when signed in). Under 64rem the
  * drawer is the only navigation.
  */
 export async function AppHeader({
@@ -72,6 +74,7 @@ export async function AppHeader({
       ) : null}
       <div className={styles.actions}>
         {action ? <div className={styles.action}>{action}</div> : null}
+        <AppSwitcherSlot variant="panel" current={app} locale={locale} user={user} fromWide />
         {bell}
         <AppMenu
           app={app}

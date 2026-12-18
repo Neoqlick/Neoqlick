@@ -132,6 +132,12 @@
     "toggle": "Apps",
     "heading": "Mit demselben Konto",
     "all": "Alle Apps ansehen",
+    "button": "Neoqlick-Apps",
+    "yours": "Deine Apps",
+    "explore": "Entdecken",
+    "unread": "{name}, {count, plural, one {# ungelesen} other {# ungelesen}}",
+    "unreadMany": "{name}, mehr als 99 ungelesen",
+    "leaveBusy": "Du bist in einem Anruf oder einem Live. Wenn du diese Seite verlässt, endet er. Trotzdem verlassen?",
     "apps": {
       "videochat": {
         "name": "Videochat",

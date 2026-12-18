@@ -17,6 +17,7 @@ export async function AppShell({
   areaLabel,
   items,
   locales,
+  switcher,
   children,
 }: {
   locale: AppLocale;
@@ -25,6 +26,8 @@ export async function AppShell({
   items: AppNavItem[];
   /** The languages the switcher offers (EN and ES). */
   locales?: readonly AppLocale[];
+  /** The app switcher (the account site's; the admin panel is not an app and has none). */
+  switcher?: ReactNode;
   children: ReactNode;
 }) {
   const t = await getTranslations({ locale, namespace: 'App' });
@@ -39,6 +42,7 @@ export async function AppShell({
         <div className={styles.brandRow}>
           <Logo href="/" size="sm" label={tc('homeLabel')} />
           <span className={styles.area}>{areaLabel}</span>
+          {switcher}
         </div>
         <AppNav items={items} label={t('navLabel')} />
         <div className={styles.userBox}>

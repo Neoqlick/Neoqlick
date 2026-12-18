@@ -13,9 +13,9 @@ import {
   type AppMenuItem,
 } from '@/lib/app-menus';
 import { env } from '@/lib/env';
-import { webappUrl } from '@/lib/webapp-seo';
-import { switcherApps, type Webapp } from '@/lib/webapps';
+import type { Webapp } from '@/lib/webapps';
 import { AppMenuDrawer, AppMenuLink } from './AppMenuDrawer';
+import { AppSwitcherSlot } from './AppSwitcherSlot';
 import { LocaleSwitcher } from './LocaleSwitcher';
 import styles from './AppMenu.module.css';
 
@@ -52,15 +52,13 @@ function myAccountHref(locale: AppLocale): string {
 /**
  * The ☰ button and the drawer of a web app: the user card (who is signed in, the
  * app's profile and the account, or signing in and up), the app's sections from `config`, the
- * other Neoqlick apps, then the rules, the language and signing out.
+ * app switcher's list (below 64rem; the header has its button from there), then the rules, the language and signing out.
  */
 export async function AppMenu({ app, locale, config, user, verified, locales }: AppMenuProps) {
   const intl = await getTranslations({ locale });
   // Keys come from each app's configuration (checked against en.json by app-menus.test.ts).
   const t = (key: string) => intl(key as never);
   const ns = APP_MESSAGES[app];
-  // "All apps" is the portal's home.
-  const site = env.SITE_URL;
 
   const link = (item: AppMenuItem, className: string) =>
     item.external ? (
@@ -146,41 +144,8 @@ export async function AppMenu({ app, locale, config, user, verified, locales }: 
             </ul>
           </section>
         ))}
-        <section className={styles.section} aria-labelledby="app-menu-apps">
-          <h2 id="app-menu-apps" className={styles.heading}>
-            {t('AppSwitcher.label')}
-          </h2>
-          <ul className={styles.list}>
-            {switcherApps(app).map(({ app: other }) => (
-              <li key={other}>
-                <a
-                  href={webappUrl(other, locale)}
-                  className={styles.appItem}
-                  data-umami-event="app-switcher"
-                  data-umami-event-from={app}
-                  data-umami-event-to={other}
-                >
-                  <span className={styles.appHead}>
-                    <span className={styles.appName}>{t(`AppSwitcher.apps.${other}.name`)}</span>
-                  </span>
-                  <span className={styles.appBody}>{t(`AppSwitcher.apps.${other}.body`)}</span>
-                </a>
-              </li>
-            ))}
-            <li>
-              <a
-                href={`${site}/${locale}`}
-                className={styles.item}
-                data-umami-event="app-switcher"
-                data-umami-event-from={app}
-                data-umami-event-to="all"
-              >
-                {t('AppSwitcher.all')}
-              </a>
-            </li>
-          </ul>
-        </section>
       </nav>
+      <AppSwitcherSlot variant="list" current={app} locale={locale} user={user} />
       <div className={styles.footer}>
         {config.footer.length > 0 ? (
           <ul className={styles.list}>

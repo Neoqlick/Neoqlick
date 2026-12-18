@@ -10,6 +10,19 @@ const seen = vi.hoisted(() => ({ prefetch: [] as unknown[] }));
 vi.mock('next-intl/server', () => ({
   getTranslations: async () => (key: string) => key,
 }));
+vi.mock('./AppSwitcherSlot', () => ({
+  AppSwitcherSlot: (props: {
+    current: string;
+    user: { name: string } | null;
+    fromWide?: boolean;
+  }) => (
+    <span
+      data-switcher={props.current}
+      data-user={props.user?.name ?? ''}
+      data-from-wide={String(props.fromWide)}
+    />
+  ),
+}));
 vi.mock('@/components/brand/Logo', () => ({ Logo: () => <span data-logo /> }));
 vi.mock('./AppMenu', () => ({
   APP_MESSAGES: { cruising: 'Cruising', swipe: 'Swipe', videochat: 'Videochat' },
@@ -85,6 +98,15 @@ describe('AppHeader', () => {
     const html = await header(swipeMenu('en', { signedIn: false }), false);
     expect(html).not.toContain('<nav');
     expect(html).toContain('data-menu');
+  });
+
+  it('has the app switcher before the drawer button, from 64rem, for the page’s own session', async () => {
+    for (const signedIn of [false, true]) {
+      const html = await header(cruisingMenu('en', { signedIn }), signedIn);
+      expect(html).toContain(`data-switcher="cruising" data-user="${signedIn ? 'Neo' : ''}"`);
+      expect(html).toContain('data-from-wide="true"');
+      expect(html.indexOf('data-switcher')).toBeLessThan(html.indexOf('data-menu'));
+    }
   });
 
   it('keeps the drawer button and the app badge', async () => {

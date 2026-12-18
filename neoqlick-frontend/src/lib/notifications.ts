@@ -96,6 +96,22 @@ export function bellCount(unread: number): string {
   return unread > 99 ? '99+' : String(Math.floor(unread));
 }
 
+/**
+ * The three apps' unread counts from what a route handler answered (`{ apps: { CRUISING, … } }`),
+ * or null when the body is not that (a failure shows the list without counts).
+ */
+export function countsByApp(body: unknown): Record<Webapp, number> | null {
+  const apps = (body as { apps?: Record<string, unknown> } | null)?.apps;
+  if (!apps || typeof apps !== 'object') return null;
+  const counts = {} as Record<Webapp, number>;
+  for (const app of WEBAPPS) {
+    const value = apps[apiApp(app)];
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
+    counts[app] = value;
+  }
+  return counts;
+}
+
 /** The app's own notifications page, as a locale-less link inside the app. */
 export function notificationsHref(app: Webapp): string {
   return `/${app}/notifications`;
@@ -108,6 +124,14 @@ export function notificationsHref(app: Webapp): string {
  */
 export function notificationsEndpoint(app: Webapp, locale: string, onHost: boolean): string {
   return onHost ? `/${locale}/api/notifications` : `/${locale}/${app}/api/notifications`;
+}
+
+/**
+ * Where the switcher asks on the account host (`onHost`: the request came to `account.`; else the
+ * same route under `/account`, as the account pages are without single sign-on).
+ */
+export function accountNotificationsEndpoint(locale: string, onHost: boolean): string {
+  return onHost ? `/${locale}/api/notifications` : `/${locale}/account/api/notifications`;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

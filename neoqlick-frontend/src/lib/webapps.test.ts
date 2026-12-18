@@ -5,6 +5,7 @@ import {
   appHref,
   routeWebapp,
   SITE_SECTIONS,
+  splitApps,
   switcherApps,
   WEBAPPS,
   webappForHost,
@@ -110,5 +111,42 @@ describe('the apps menu', () => {
   it('lists the other two apps', () => {
     expect(switcherApps('videochat')).toEqual([{ app: 'cruising' }, { app: 'swipe' }]);
     expect(switcherApps('cruising')).toEqual([{ app: 'swipe' }, { app: 'videochat' }]);
+  });
+});
+
+describe('the app switcher split', () => {
+  it('has no split without a session or when the list could not be read', () => {
+    expect(splitApps(null)).toBeNull();
+    expect(splitApps(undefined)).toBeNull();
+  });
+
+  it('lists every app to explore for an account that has entered none', () => {
+    expect(splitApps([])).toEqual({ entered: [], explore: ['cruising', 'swipe', 'videochat'] });
+  });
+
+  it('puts the entered apps first, in the apps’ own order, whatever order the API answers', () => {
+    expect(splitApps([{ app: 'videochat' }, { app: 'swipe' }])).toEqual({
+      entered: ['swipe', 'videochat'],
+      explore: ['cruising'],
+    });
+    expect(splitApps([{ app: 'cruising' }])).toEqual({
+      entered: ['cruising'],
+      explore: ['swipe', 'videochat'],
+    });
+  });
+
+  it('has nothing left to explore once all three are entered', () => {
+    const all = [{ app: 'swipe' }, { app: 'cruising' }, { app: 'videochat' }];
+    expect(splitApps(all)).toEqual({ entered: ['cruising', 'swipe', 'videochat'], explore: [] });
+  });
+
+  it('leaves the admin panel and anything that is not one of the three apps out', () => {
+    const split = splitApps([{ app: 'admin' }, { app: 'portal' }, { app: 'cloud' }]);
+    expect(split).toEqual({ entered: [], explore: ['cruising', 'swipe', 'videochat'] });
+    expect(JSON.stringify(splitApps([{ app: 'admin' }, { app: 'swipe' }]))).not.toContain('admin');
+  });
+
+  it('counts an app twice in the list once', () => {
+    expect(splitApps([{ app: 'swipe' }, { app: 'swipe' }])?.entered).toEqual(['swipe']);
   });
 });

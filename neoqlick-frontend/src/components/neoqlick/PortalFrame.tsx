@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { Logo } from '@/components/brand/Logo';
+import { AppSwitcherSlot } from '@/components/layout/AppSwitcherSlot';
 import { LocaleSwitcher } from '@/components/layout/LocaleSwitcher';
 import footer from '@/components/layout/AppFrame.module.css';
 import { Link } from '@/i18n/navigation';
@@ -13,7 +14,8 @@ import styles from './neoqlick.module.css';
 
 /**
  * The frame of Neoqlick's portal and of the 404 on its hosts: the logo and
- * language switcher in the header, the legal links and the contact address in the footer. It has
+ * app switcher (the plain list: no counts) and language switcher in the header, the legal links
+ * and the contact address in the footer. It has
  * no session: the portal never knows who is looking.
  */
 export async function PortalFrame({
@@ -53,6 +55,7 @@ export async function PortalFrame({
       <header className={styles.header}>
         <Logo href="/" size="sm" label={tc('homeLabel')} />
         <div className={styles.headerActions}>
+          <AppSwitcherSlot variant="panel" current={null} locale={locale} user={null} />
           {account ? (
             <a href={neoqlickAccountUrl(locale)} className={styles.account}>
               {t('accountCta')}

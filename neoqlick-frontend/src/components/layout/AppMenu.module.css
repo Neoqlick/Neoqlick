@@ -254,8 +254,7 @@
   text-decoration: none;
 }
 
-.item:hover,
-.appItem:hover {
+.item:hover {
   background: var(--surface-soft);
   color: var(--link-strong);
 }
@@ -265,32 +264,6 @@
   background: var(--surface-soft);
   color: var(--link-strong);
   font-weight: 600;
-}
-
-.appItem {
-  display: grid;
-  gap: 0.1rem;
-  min-height: 2.75rem;
-  padding: var(--space-2) var(--space-3);
-  border-left: 3px solid transparent;
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.appHead {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.appName {
-  font-weight: 600;
-}
-
-.appBody {
-  font-size: var(--text-sm);
-  color: var(--text-muted);
 }
 
 .footer {
