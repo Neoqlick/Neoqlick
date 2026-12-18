@@ -243,7 +243,8 @@
       "security": "Seguridad",
       "privacy": "Privacidad",
       "notifications": "Notificaciones",
-      "apps": "Tus apps"
+      "apps": "Tus apps",
+      "inbox": "Bandeja"
     },
     "overview": {
       "title": "Hola, {name}",
@@ -252,7 +253,8 @@
       "security": "Verificación en dos pasos {twoFactor, select, on {activada} other {desactivada}} · {passkeys, plural, =0 {sin llaves de acceso} one {# llave de acceso} other {# llaves de acceso}} · {sessions, plural, one {# sesión abierta} other {# sesiones abiertas}}.",
       "privacy": "Descarga tus datos o elimina tu cuenta.",
       "notifications": "Todos los correos y avisos de todas las apps, en un solo sitio.",
-      "apps": "{count, plural, =0 {Todavía no usas ninguna app.} one {Usas # app de Neoqlick.} other {Usas # apps de Neoqlick.}}"
+      "apps": "{count, plural, =0 {Todavía no usas ninguna app.} one {Usas # app de Neoqlick.} other {Usas # apps de Neoqlick.}}",
+      "inbox": "Tus conversaciones de Swipe y Cruising, en una sola lista."
     },
     "profile": {
       "lead": "Tu nombre real y tu correo nunca se muestran. Tu nombre de usuario, edad, género y país, según la app.",
@@ -343,6 +345,34 @@
       "lead": "Solo te pedimos, una vez, lo que le falta a tu cuenta: Cruising, Swipe y Videochat lo comparten, así que ninguna app vuelve a preguntarlo.",
       "submit": "Guardar y continuar",
       "error": "No hemos podido guardarlo ahora. Inténtalo de nuevo."
+    },
+    "inbox": {
+      "title": "Bandeja de entrada",
+      "lead": "Tus conversaciones de las apps que usas, las más recientes primero. Solo tú ves esta lista y nunca muestra lo que se escribió.",
+      "filterLabel": "Filtrar la bandeja",
+      "filters": {
+        "all": "Todas",
+        "swipe": "Swipe",
+        "cruising": "Cruising",
+        "unread": "Solo sin leer"
+      },
+      "new": "Nuevo",
+      "unread": "{count, plural, one {# sin leer} other {# sin leer}}",
+      "unreadMore": "más de 99 sin leer",
+      "youReplied": "Respondiste tú",
+      "loadMore": "Cargar más",
+      "newest": "Volver a lo más reciente",
+      "refresh": "Actualizar",
+      "emptyTitle": "Aún no hay conversaciones",
+      "emptyBody": "Las conversaciones aparecen aquí cuando haces match en Swipe o escribes a alguien en Cruising.",
+      "emptyUnreadTitle": "Nada sin leer",
+      "emptyUnreadBody": "Ninguna de tus conversaciones tiene mensajes sin leer.",
+      "showAll": "Ver todas",
+      "errorTitle": "No hemos podido cargar tu bandeja",
+      "errorBody": "Inténtalo de nuevo en un momento.",
+      "open": "Abrir {app}",
+      "terms": "{app} tiene condiciones nuevas. Acéptalas allí para ver aquí sus conversaciones.",
+      "suspended": "Tu acceso a {app} está en pausa, así que sus conversaciones no aparecen. Abre {app} para saber más."
     }
   },
   "TwoFactor": {
@@ -1851,7 +1881,8 @@
       "unread": "{count, plural, one {# mensaje nuevo} other {# mensajes nuevos}}",
       "emptyTitle": "Todavía no tienes matches",
       "emptyBody": "Cuando alguien que te gusta también te elige, podréis chatear aquí.",
-      "emptyAction": "Seguir deslizando"
+      "emptyAction": "Seguir deslizando",
+      "allMessages": "Todos los mensajes"
     },
     "chat": {
       "label": "Mensaje",
@@ -3337,7 +3368,8 @@
       "error": "Algo ha fallado. Inténtalo de nuevo.",
       "emptyTitle": "Aún no tienes conversaciones",
       "emptyBody": "Abre el perfil de un miembro para saludar.",
-      "emptyAction": "Explorar el mapa"
+      "emptyAction": "Explorar el mapa",
+      "allMessages": "Todos los mensajes"
     },
     "chat": {
       "back": "Todos los mensajes",

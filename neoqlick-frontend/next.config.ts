@@ -63,6 +63,14 @@ const nextConfig: NextConfig = {
           { key: 'X-Robots-Tag', value: 'noindex' },
         ],
       })),
+      // The inbox lists a person's conversations from two apps: never cached, never indexed.
+      ...['/:locale/account/inbox', '/:locale/inbox'].map((source) => ({
+        source,
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, private' },
+          { key: 'X-Robots-Tag', value: 'noindex' },
+        ],
+      })),
       // Flash file routes: never cached, never indexed, strict no-referrer.
       ...[
         '/:locale/swipe/flash-file/:path*',

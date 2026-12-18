@@ -1311,7 +1311,8 @@
       "unread": "{count, plural, one {# neue Nachricht} other {# neue Nachrichten}}",
       "emptyTitle": "Noch keine Matches",
       "emptyBody": "Wenn dich jemand, den du geliked hast, zurück liked, könnt ihr hier chatten.",
-      "emptyAction": "Weiter swipen"
+      "emptyAction": "Weiter swipen",
+      "allMessages": "Alle Nachrichten"
     },
     "chat": {
       "label": "Nachricht",
@@ -2596,7 +2597,8 @@
       "error": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
       "emptyTitle": "Noch keine Unterhaltungen",
       "emptyBody": "Öffne das Profil eines Mitglieds, um Hallo zu sagen.",
-      "emptyAction": "Karte erkunden"
+      "emptyAction": "Karte erkunden",
+      "allMessages": "Alle Nachrichten"
     },
     "chat": {
       "back": "Alle Nachrichten",
@@ -3381,7 +3383,8 @@
       "security": "Sicherheit",
       "privacy": "Datenschutz",
       "notifications": "Benachrichtigungen",
-      "apps": "Deine Apps"
+      "apps": "Deine Apps",
+      "inbox": "Posteingang"
     },
     "overview": {
       "title": "Hallo, {name}",
@@ -3390,7 +3393,8 @@
       "security": "Zwei-Faktor-Authentifizierung {twoFactor, select, on {an} other {aus}} · {passkeys, plural, =0 {keine Passkeys} one {# Passkey} other {# Passkeys}} · {sessions, plural, one {# Sitzung} other {# Sitzungen}} angemeldet.",
       "privacy": "Lade deine Daten herunter oder lösche dein Konto.",
       "notifications": "Alle E-Mails und Hinweise aller Apps an einem Ort.",
-      "apps": "{count, plural, =0 {Du nutzt noch keine App.} one {Du nutzt # Neoqlick-App.} other {Du nutzt # Neoqlick-Apps.}}"
+      "apps": "{count, plural, =0 {Du nutzt noch keine App.} one {Du nutzt # Neoqlick-App.} other {Du nutzt # Neoqlick-Apps.}}",
+      "inbox": "Deine Unterhaltungen aus Swipe und Cruising in einer Liste."
     },
     "profile": {
       "lead": "Dein echter Name und deine E-Mail werden nie angezeigt. Dein Benutzername, Alter, Geschlecht und Land je nach App.",
@@ -3481,6 +3485,34 @@
       "lead": "Wir fragen nur einmal nach dem, was deinem Konto fehlt: Cruising, Swipe und Videochat teilen es, also fragt keine App erneut.",
       "submit": "Speichern und weiter",
       "error": "Das konnten wir gerade nicht speichern. Bitte versuche es erneut."
+    },
+    "inbox": {
+      "title": "Posteingang",
+      "lead": "Deine Unterhaltungen aus den Apps, die du nutzt, die neuesten zuerst. Nur du siehst diese Liste, und sie zeigt nie, was geschrieben wurde.",
+      "filterLabel": "Posteingang filtern",
+      "filters": {
+        "all": "Alle",
+        "swipe": "Swipe",
+        "cruising": "Cruising",
+        "unread": "Nur ungelesene"
+      },
+      "new": "Neu",
+      "unread": "{count, plural, one {# ungelesen} other {# ungelesen}}",
+      "unreadMore": "mehr als 99 ungelesen",
+      "youReplied": "Du hast geantwortet",
+      "loadMore": "Mehr laden",
+      "newest": "Zurück zu den neuesten",
+      "refresh": "Aktualisieren",
+      "emptyTitle": "Noch keine Unterhaltungen",
+      "emptyBody": "Unterhaltungen erscheinen hier, wenn du in Swipe ein Match hast oder in Cruising jemandem schreibst.",
+      "emptyUnreadTitle": "Nichts Ungelesenes",
+      "emptyUnreadBody": "Keine deiner Unterhaltungen hat ungelesene Nachrichten.",
+      "showAll": "Alle anzeigen",
+      "errorTitle": "Dein Posteingang konnte nicht geladen werden",
+      "errorBody": "Versuche es gleich noch einmal.",
+      "open": "{app} öffnen",
+      "terms": "{app} hat neue Bedingungen. Akzeptiere sie dort, um die Unterhaltungen hier zu sehen.",
+      "suspended": "Dein Zugang zu {app} ist pausiert, deshalb werden die Unterhaltungen von {app} nicht angezeigt. Öffne {app}, um mehr zu erfahren."
     }
   },
   "TwoFactor": {

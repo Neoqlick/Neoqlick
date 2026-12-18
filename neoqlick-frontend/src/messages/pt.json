@@ -1311,7 +1311,8 @@
       "unread": "{count, plural, one {# mensagem nova} other {# mensagens novas}}",
       "emptyTitle": "Ainda não há matches",
       "emptyBody": "Quando alguém de quem gostaste gostar de ti, podem conversar aqui.",
-      "emptyAction": "Continuar a deslizar"
+      "emptyAction": "Continuar a deslizar",
+      "allMessages": "Todas as mensagens"
     },
     "chat": {
       "label": "Mensagem",
@@ -2596,7 +2597,8 @@
       "error": "Algo correu mal. Tenta novamente.",
       "emptyTitle": "Ainda não tens conversas",
       "emptyBody": "Abre o perfil de um membro para dizer olá.",
-      "emptyAction": "Explorar o mapa"
+      "emptyAction": "Explorar o mapa",
+      "allMessages": "Todas as mensagens"
     },
     "chat": {
       "back": "Todas as mensagens",
@@ -3381,7 +3383,8 @@
       "security": "Segurança",
       "privacy": "Privacidade",
       "notifications": "Notificações",
-      "apps": "As tuas apps"
+      "apps": "As tuas apps",
+      "inbox": "Caixa de entrada"
     },
     "overview": {
       "title": "Olá, {name}",
@@ -3390,7 +3393,8 @@
       "security": "Verificação em dois passos {twoFactor, select, on {ativada} other {desativada}} · {passkeys, plural, =0 {nenhuma chave de acesso} one {# chave de acesso} other {# chaves de acesso}} · {sessions, plural, one {# sessão iniciada} other {# sessões iniciadas}}.",
       "privacy": "Descarrega os teus dados ou elimina a tua conta.",
       "notifications": "Todos os emails e alertas de todas as apps, num só lugar.",
-      "apps": "{count, plural, =0 {Ainda não usas nenhuma aplicação.} one {Usas # aplicação da Neoqlick.} other {Usas # aplicações da Neoqlick.}}"
+      "apps": "{count, plural, =0 {Ainda não usas nenhuma aplicação.} one {Usas # aplicação da Neoqlick.} other {Usas # aplicações da Neoqlick.}}",
+      "inbox": "As tuas conversas do Swipe e do Cruising, numa só lista."
     },
     "profile": {
       "lead": "O teu nome verdadeiro e o teu email nunca são mostrados. O nome de utilizador, a idade, o género e o país, conforme a app.",
@@ -3481,6 +3485,34 @@
       "lead": "Só pedimos, uma vez, o que falta à tua conta: o Cruising, o Swipe e o Videochat partilham-no, por isso nenhuma app volta a perguntar.",
       "submit": "Guardar e continuar",
       "error": "Não foi possível guardar agora. Tenta novamente."
+    },
+    "inbox": {
+      "title": "Caixa de entrada",
+      "lead": "As tuas conversas das apps que usas, as mais recentes primeiro. Só tu vês esta lista, e ela nunca mostra o que foi escrito.",
+      "filterLabel": "Filtrar a caixa de entrada",
+      "filters": {
+        "all": "Todas",
+        "swipe": "Swipe",
+        "cruising": "Cruising",
+        "unread": "Só por ler"
+      },
+      "new": "Nova",
+      "unread": "{count, plural, one {# por ler} other {# por ler}}",
+      "unreadMore": "mais de 99 por ler",
+      "youReplied": "Respondeste tu",
+      "loadMore": "Carregar mais",
+      "newest": "Voltar às mais recentes",
+      "refresh": "Atualizar",
+      "emptyTitle": "Ainda não há conversas",
+      "emptyBody": "As conversas aparecem aqui quando tens um match no Swipe ou escreves a alguém no Cruising.",
+      "emptyUnreadTitle": "Nada por ler",
+      "emptyUnreadBody": "Nenhuma das tuas conversas tem mensagens por ler.",
+      "showAll": "Ver todas",
+      "errorTitle": "Não conseguimos carregar a tua caixa de entrada",
+      "errorBody": "Tenta outra vez dentro de instantes.",
+      "open": "Abrir {app}",
+      "terms": "{app} tem novos termos. Aceita-os lá para ver aqui as suas conversas.",
+      "suspended": "O teu acesso a {app} está em pausa, por isso as suas conversas não aparecem. Abre {app} para saberes mais."
     }
   },
   "TwoFactor": {
