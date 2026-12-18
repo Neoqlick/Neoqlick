@@ -2422,8 +2422,9 @@ model NotificationPreference {
 /// One row per person, created at the first change or the first subscription.
 model NotificationSettings {
   userId       String    @id @map("user_id") @db.Uuid
-  /// An IANA name from the browser's `Intl`, only to apply quiet hours and the daily limit.
-  timeZone     String    @map("time_zone") @db.VarChar(64)
+  /// An IANA name from the browser's `Intl`, only to apply quiet hours and the daily limit. Null
+  /// until the browser sent one: the day counter then counts by the UTC day and quiet hours never apply.
+  timeZone     String?   @map("time_zone") @db.VarChar(64)
   quietEnabled Boolean   @default(false) @map("quiet_enabled")
   /// `HH:MM` on the person's local clock; the interval may cross midnight.
   quietFrom    String    @default("23:00") @map("quiet_from") @db.VarChar(5)

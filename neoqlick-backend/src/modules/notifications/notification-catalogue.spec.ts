@@ -91,7 +91,9 @@ describe('the notification catalogue', () => {
 
   it('names an actor only where one person causes the event', () => {
     expect(
-      CATALOGUE.filter((entry) => entry.actor).map((entry) => `${entry.app}:${entry.kind}`),
+      CATALOGUE.filter((entry) => entry.actor !== false).map(
+        (entry) => `${entry.app}:${entry.kind}`,
+      ),
     ).toEqual([
       'CRUISING:MESSAGE',
       'CRUISING:MEETUP_CANCELLED',
@@ -104,6 +106,10 @@ describe('the notification catalogue', () => {
       'VIDEOCHAT:INCOMING_CALL',
       'VIDEOCHAT:GROUP_INVITE',
     ]);
+    // Only a meetup cancelled by the team may lack one; every other named kind needs it.
+    expect(
+      CATALOGUE.filter((entry) => entry.actor === 'optional').map((entry) => entry.kind),
+    ).toEqual(['MEETUP_CANCELLED']);
     // Counted and anonymous kinds have no actor.
     for (const kind of ['WINK', 'VISITS', 'FAVORITE_ACTIVITY']) {
       expect(kindSpec('CRUISING', kind)?.actor).toBe(false);

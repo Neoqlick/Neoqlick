@@ -108,6 +108,7 @@ export class NotificationsRepository {
         WHERE user_id = ${userId}::uuid
         ORDER BY created_at DESC, id DESC
         OFFSET ${max}
+        FOR UPDATE SKIP LOCKED
       ) AS old
       WHERE n.id = old.id`;
   }
@@ -126,17 +127,19 @@ export class NotificationsRepository {
   }
 
   /**
-   * Reserves one push of the day for a person, atomically: a new local day starts again at one, and
-   * a day that is full gives nothing. False: the limit is reached (or there is no settings row).
-   * `pushed_day IS DISTINCT FROM` and not `<>`, so a row that never counted (a null day) starts.
+   * Reserves one push of `day` (the person's local day, or the UTC day without a zone), atomically:
+   * the settings row is created by the first reservation, a new day starts again at one, and a day
+   * that is full gives nothing. False: the limit is reached. `IS DISTINCT FROM` and not `<>`, so a
+   * row that never counted (a null day) starts.
    */
   async reservePush(userId: string, day: string): Promise<boolean> {
     const changed = await this.prisma.$executeRaw`
-      UPDATE notification_settings
-      SET pushed_count = CASE WHEN pushed_day = ${day}::date THEN pushed_count + 1 ELSE 1 END,
+      INSERT INTO notification_settings AS s (user_id, pushed_day, pushed_count)
+      VALUES (${userId}::uuid, ${day}::date, 1)
+      ON CONFLICT (user_id) DO UPDATE
+      SET pushed_count = CASE WHEN s.pushed_day = ${day}::date THEN s.pushed_count + 1 ELSE 1 END,
           pushed_day = ${day}::date
-      WHERE user_id = ${userId}::uuid
-        AND (pushed_day IS DISTINCT FROM ${day}::date OR pushed_count < daily_limit)`;
+      WHERE s.pushed_day IS DISTINCT FROM ${day}::date OR s.pushed_count < s.daily_limit`;
     return changed > 0;
   }
 

@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { NotificationsRepository } from './notifications.repository.js';
 import { NotificationsService } from './notifications.service.js';
 
-vi.mock('../adult/pair-lock.js', () => ({ lockPair: vi.fn(async () => undefined) }));
+const people = { missing: false };
+vi.mock('../adult/pair-lock.js', () => ({
+  lockPair: vi.fn(async () => undefined),
+  lockAccounts: vi.fn(async () => !people.missing),
+}));
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const THEM = '22222222-2222-4222-8222-222222222222';
@@ -144,6 +148,33 @@ describe('NotificationsService.create', () => {
     expect(repository.transaction).not.toHaveBeenCalled();
   });
 
+  it('skips, without a failure, when one of the accounts no longer exists', async () => {
+    const { service, repository } = setup();
+    people.missing = true;
+    try {
+      expect(await service.create(message)).toEqual({ outcome: 'skipped', reason: 'missing' });
+      expect(
+        await service.create({ userId: ME, app: 'CRUISING', kind: 'MEDIA_REMOVED', now: NOW }),
+      ).toEqual({ outcome: 'skipped', reason: 'missing' });
+    } finally {
+      people.missing = false;
+    }
+    expect(repository.insert).not.toHaveBeenCalled();
+    expect(repository.blockedBetween).not.toHaveBeenCalled();
+  });
+
+  it('refuses a required actor that is missing, and allows an optional one to be', async () => {
+    const { service } = setup();
+    expect(await service.create({ ...message, actorId: null })).toEqual({
+      outcome: 'skipped',
+      reason: 'invalid',
+    });
+    const meetup = { userId: ME, app: 'CRUISING' as const, kind: 'MEETUP_CANCELLED', now: NOW };
+    const data = { meetupId: CONVERSATION };
+    expect((await service.create({ ...meetup, data })).outcome).toBe('created');
+    expect((await service.create({ ...meetup, data, actorId: THEM })).outcome).toBe('created');
+  });
+
   it('never throws: a failure is reported as skipped', async () => {
     const { service } = setup({ fail: true });
     expect(await service.create(message)).toEqual({ outcome: 'skipped', reason: 'failed' });
@@ -165,16 +196,25 @@ describe('the day counter', () => {
     const { service, repository } = setup();
     // 23:30 UTC is already the 19th in Madrid.
     const late = new Date('2026-12-18T23:30:00Z');
-    expect(await service.reservePush(ME, late)).toBe(true);
+    const day = await service.reservePush(ME, late);
+    expect(day).toBe('2026-12-19');
     expect(repository.reservePush).toHaveBeenCalledWith(ME, '2026-12-19');
-    await service.releasePush(ME, late);
+    await service.releasePush(ME, day!);
     expect(repository.releasePush).toHaveBeenCalledWith(ME, '2026-12-19');
   });
 
-  it('cannot reserve before the time zone is known', async () => {
+  it('gives no day when the limit is reached', async () => {
     const { service, repository } = setup();
+    repository.reservePush.mockResolvedValue(false);
+    expect(await service.reservePush(ME, NOW)).toBeNull();
+  });
+
+  it('counts by the UTC day when no zone was ever sent', async () => {
+    const { service, repository } = setup();
+    const late = new Date('2026-12-18T23:30:00Z');
     repository.settingsOf.mockResolvedValue(null as never);
-    expect(await service.reservePush(ME, NOW)).toBe(false);
-    expect(repository.reservePush).not.toHaveBeenCalled();
+    expect(await service.reservePush(ME, late)).toBe('2026-12-18');
+    repository.settingsOf.mockResolvedValue({ timeZone: null } as never);
+    expect(await service.reservePush(ME, late)).toBe('2026-12-18');
   });
 });

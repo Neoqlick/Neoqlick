@@ -249,6 +249,14 @@ describe('Notification centre: the migration copy (e2e)', () => {
         null,
         at('12-06T11:00'),
       ),
+      // A row whose data holds something that is not an id: the copy must not fail on it.
+      garbage: await note(
+        ids.ana,
+        'MESSAGE',
+        { conversationId: 'not-an-id' },
+        null,
+        at('12-06T12:00'),
+      ),
       published: await note(
         ids.dan,
         'SPOT_PUBLISHED',
@@ -312,6 +320,7 @@ describe('Notification centre: the migration copy (e2e)', () => {
     expect(actor(notes.cancelledHost.id)).toBeNull();
     expect(actor(notes.orphan.id)).toBeNull();
     expect(actor(notes.stranger.id)).toBeNull();
+    expect(actor(notes.garbage.id)).toBeNull();
     for (const counted of [notes.winks, notes.visits, notes.published]) {
       expect(actor(counted.id)).toBeNull();
     }
@@ -492,6 +501,6 @@ describe('Notification centre: the migration copy (e2e)', () => {
         });
       },
     );
-    expect(after).toEqual({ notifications: 11, devices: 7 });
+    expect(after).toEqual({ notifications: 12, devices: 7 });
   });
 });

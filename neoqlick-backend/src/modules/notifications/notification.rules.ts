@@ -49,11 +49,15 @@ export function entriesOver(total: number, max = MAX_NOTIFICATIONS): number {
   return Math.max(0, total - max);
 }
 
-const ZONES = new Set<string>([...Intl.supportedValuesOf('timeZone'), 'UTC']);
-
-/** Whether `name` is an IANA time zone of the platform's list (what a browser's `Intl` reports). */
+/** Whether `name` is an IANA time zone the platform's `Intl` knows (what a browser reports). */
 export function isValidTimeZone(name: unknown): name is string {
-  return typeof name === 'string' && name.length <= 64 && ZONES.has(name);
+  if (typeof name !== 'string' || name.length === 0 || name.length > 64) return false;
+  if (!/^[A-Za-z0-9_+\-/]+$/.test(name)) return false;
+  try {
+    return new Intl.DateTimeFormat('en', { timeZone: name }).resolvedOptions().timeZone.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 /** The calendar day of `now` on the clock of `timeZone`, as `YYYY-MM-DD`. */
@@ -87,7 +91,8 @@ export function clockMinutes(clock: string): number | null {
 }
 
 export interface QuietSettings {
-  timeZone: string;
+  /** Null: no zone was ever sent, so quiet hours never apply. */
+  timeZone: string | null;
   quietEnabled: boolean;
   quietFrom: string;
   quietTo: string;
@@ -99,7 +104,7 @@ export interface QuietSettings {
  * are equal is empty.
  */
 export function inQuietHours(now: Date, settings: QuietSettings): boolean {
-  if (!settings.quietEnabled) return false;
+  if (!settings.quietEnabled || !settings.timeZone) return false;
   const from = clockMinutes(settings.quietFrom);
   const to = clockMinutes(settings.quietTo);
   if (from === null || to === null || from === to) return false;

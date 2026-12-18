@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { AdultApp } from '../../generated/prisma/enums.js';
-import { lockPair } from '../adult/pair-lock.js';
+import { lockAccounts, lockPair } from '../adult/pair-lock.js';
 import { kindSpec } from './notification-catalogue.js';
 import {
   dataFits,
@@ -24,7 +24,7 @@ export interface CreateNotification {
 
 export type CreateResult =
   | { outcome: 'created' | 'folded'; id: string }
-  | { outcome: 'skipped'; reason: 'blocked' | 'centre-off' | 'invalid' | 'failed' };
+  | { outcome: 'skipped'; reason: 'blocked' | 'centre-off' | 'invalid' | 'missing' | 'failed' };
 
 /**
  * The one way an entry reaches the centre. Every producer calls `create` after its own transaction
@@ -50,7 +50,12 @@ export class NotificationsService {
     const now = input.now ?? new Date();
     const entry = kindSpec(input.app, input.kind);
     const actorId = input.actorId ?? null;
-    if (!entry || (actorId !== null && !entry.actor) || actorId === input.userId) {
+    if (
+      !entry ||
+      (actorId !== null && !entry.actor) ||
+      (actorId === null && entry.actor === 'required') ||
+      actorId === input.userId
+    ) {
       this.logger.error(`Notification refused: ${input.app} ${input.kind} (kind or actor)`);
       return { outcome: 'skipped', reason: 'invalid' };
     }
@@ -62,13 +67,15 @@ export class NotificationsService {
     const data = parsed.data;
     const groupKey = entry.group(data, localDay(now, 'UTC'));
     return this.repository.transaction(async (db): Promise<CreateResult> => {
-      // The pair lock first, as every operation about two people: a block that lands between the
-      // event and this write is seen by the re-read below, one that lands after deletes the row.
-      if (actorId) {
-        await lockPair(db, input.userId, actorId);
-        if (await this.repository.blockedBetween(db, input.userId, actorId)) {
-          return { outcome: 'skipped', reason: 'blocked' };
-        }
+      // The one lock order: the pair lock, then the accounts' rows (so a deletion in flight is over
+      // before this write and none starts until it ends), then the rest. A block that lands between
+      // the event and this write is seen by the re-read below, one that lands after deletes the row.
+      if (actorId) await lockPair(db, input.userId, actorId);
+      if (!(await lockAccounts(db, input.userId, actorId ?? input.userId))) {
+        return { outcome: 'skipped', reason: 'missing' };
+      }
+      if (actorId && (await this.repository.blockedBetween(db, input.userId, actorId))) {
+        return { outcome: 'skipped', reason: 'blocked' };
       }
       // A mandatory kind's centre switch cannot be off, whatever a row says.
       if (!entry.mandatory) {
@@ -105,19 +112,18 @@ export class NotificationsService {
   }
 
   /**
-   * Reserves one push of the person's local day (the day counter of the daily limit). False: the
-   * limit is reached, or the person has no settings yet (a push cannot exist before the zone is
-   * known). Kinds the limit does not apply to never call it.
+   * Reserves one push of the person's day: the local day when a zone was sent, the UTC day when
+   * not. Returns the day reserved (to give back), or null when the limit is reached. Kinds the
+   * limit does not apply to never call it.
    */
-  async reservePush(userId: string, now = new Date()): Promise<boolean> {
+  async reservePush(userId: string, now = new Date()): Promise<string | null> {
     const settings = await this.repository.settingsOf(userId);
-    if (!settings) return false;
-    return this.repository.reservePush(userId, localDay(now, settings.timeZone));
+    const day = localDay(now, settings?.timeZone ?? 'UTC');
+    return (await this.repository.reservePush(userId, day)) ? day : null;
   }
 
-  /** Gives the reservation back when no device accepted the push. */
-  async releasePush(userId: string, now = new Date()): Promise<void> {
-    const settings = await this.repository.settingsOf(userId);
-    if (settings) await this.repository.releasePush(userId, localDay(now, settings.timeZone));
+  /** Gives the reservation of `day` back when no device accepted the push. */
+  async releasePush(userId: string, day: string): Promise<void> {
+    await this.repository.releasePush(userId, day);
   }
 }

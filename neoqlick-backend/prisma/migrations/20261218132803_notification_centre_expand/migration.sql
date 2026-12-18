@@ -44,7 +44,7 @@ CREATE TABLE "notification_preferences" (
 -- CreateTable
 CREATE TABLE "notification_settings" (
     "user_id" UUID NOT NULL,
-    "time_zone" VARCHAR(64) NOT NULL,
+    "time_zone" VARCHAR(64),
     "quiet_enabled" BOOLEAN NOT NULL DEFAULT false,
     "quiet_from" VARCHAR(5) NOT NULL DEFAULT '23:00',
     "quiet_to" VARCHAR(5) NOT NULL DEFAULT '08:00',
@@ -131,13 +131,13 @@ SELECT n."id", n."user_id", 'CRUISING'::"AdultApp", n."kind"::text,
     WHEN n."kind" IN ('MESSAGE', 'ALBUM_SHARED') THEN (
       SELECT CASE WHEN c."user_a_id" = n."user_id" THEN c."user_b_id" ELSE c."user_a_id" END
       FROM "cruising_conversations" c
-      WHERE c."id"::text = n."data"->>'conversationId'
+      WHERE c."id" = CASE WHEN n."data"->>'conversationId' ~ '^[0-9a-f-]{36}$' THEN (n."data"->>'conversationId')::uuid END
         AND n."user_id" IN (c."user_a_id", c."user_b_id")
     )
     WHEN n."kind" = 'MEETUP_CANCELLED' THEN (
       SELECT m."host_id"
       FROM "cruising_meetups" m
-      WHERE m."id"::text = n."data"->>'meetupId'
+      WHERE m."id" = CASE WHEN n."data"->>'meetupId' ~ '^[0-9a-f-]{36}$' THEN (n."data"->>'meetupId')::uuid END
         AND m."host_id" <> n."user_id"
     )
     ELSE NULL

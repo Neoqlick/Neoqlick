@@ -42,11 +42,22 @@ describe('notification rules', () => {
 
   it('checks the time zone against the platform list', () => {
     expect(isValidTimeZone('Europe/Madrid')).toBe(true);
-    expect(isValidTimeZone('UTC')).toBe(true);
+    for (const zone of [
+      'UTC',
+      'Etc/UTC',
+      'Asia/Kolkata',
+      'Europe/Kyiv',
+      'Asia/Ho_Chi_Minh',
+      'America/Argentina/Buenos_Aires',
+    ]) {
+      expect(isValidTimeZone(zone)).toBe(true);
+    }
     expect(isValidTimeZone('Mars/Olympus')).toBe(false);
     expect(isValidTimeZone('')).toBe(false);
     expect(isValidTimeZone(5)).toBe(false);
     expect(isValidTimeZone("Europe/Madrid'; DROP TABLE")).toBe(false);
+    expect(isValidTimeZone(`Europe/${'x'.repeat(70)}`)).toBe(false);
+    expect(isValidTimeZone('Europe/Madrid ')).toBe(false);
   });
 
   it('reads the local day and clock of a zone, whatever the machine', () => {
@@ -86,6 +97,12 @@ describe('notification rules', () => {
       expect(inQuietHours(at('2026-12-19T07:00:00Z'), on)).toBe(false);
       expect(inQuietHours(at('2026-12-18T21:59:00Z'), on)).toBe(false);
       expect(inQuietHours(at('2026-12-18T22:00:00Z'), on)).toBe(true);
+    });
+
+    it('never apply without a zone', () => {
+      expect(
+        inQuietHours(at('2026-12-18T22:30:00Z'), { ...base, timeZone: null, quietEnabled: true }),
+      ).toBe(false);
     });
 
     it('follow a change of zone', () => {

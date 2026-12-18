@@ -110,15 +110,18 @@ describe('Notification centre: data (e2e)', () => {
   it('does not fold two apps together, or two people', async () => {
     const me = await h.person('Me');
     const other = await h.person('Other');
+    const actorId = await h.person('Actor');
     const id = randomUUID();
-    await h.service.create({ userId: me, app: 'SWIPE', kind: 'MESSAGE', data: { matchId: id } });
+    const swipe = { app: 'SWIPE' as const, kind: 'MESSAGE', actorId, data: { matchId: id } };
+    await h.service.create({ userId: me, ...swipe });
     await h.service.create({
       userId: me,
       app: 'CRUISING',
       kind: 'MESSAGE',
+      actorId,
       data: { conversationId: id },
     });
-    await h.service.create({ userId: other, app: 'SWIPE', kind: 'MESSAGE', data: { matchId: id } });
+    await h.service.create({ userId: other, ...swipe });
     expect(await rows(me)).toHaveLength(2);
     expect(await rows(other)).toHaveLength(1);
   });
@@ -259,6 +262,24 @@ describe('Notification centre: data (e2e)', () => {
       expect(await rows(me)).toHaveLength(0);
     });
 
+    it('skips, not fails, for an account that no longer exists', async () => {
+      const me = await h.person('Me');
+      const gone = randomUUID();
+      expect(
+        await h.service.create({ userId: gone, app: 'CRUISING', kind: 'MEDIA_REMOVED' }),
+      ).toEqual({ outcome: 'skipped', reason: 'missing' });
+      expect(
+        await h.service.create({
+          userId: me,
+          app: 'SWIPE',
+          kind: 'MATCH',
+          actorId: gone,
+          data: { matchId: randomUUID() },
+        }),
+      ).toEqual({ outcome: 'skipped', reason: 'missing' });
+      expect(await rows(me)).toHaveLength(0);
+    });
+
     it('refuses an actor on a kind that names nobody', async () => {
       const me = await h.person('Me');
       const them = await h.person('Them');
@@ -305,9 +326,32 @@ describe('Notification centre: the day counter (e2e)', () => {
   const count = async (userId: string) =>
     (await h.prisma.notificationSettings.findUniqueOrThrow({ where: { userId } })).pushedCount;
 
-  it('cannot reserve before the time zone is known', async () => {
+  it('works without a zone: the first reservation creates the row, counts by the UTC day, default limit', async () => {
     const me = await h.person('Me');
-    expect(await h.service.reservePush(me)).toBe(false);
+    expect(await h.repository.settingsOf(me)).toBeNull();
+    const late = new Date('2026-12-18T23:30:00Z');
+    expect(await h.service.reservePush(me, late)).toBe('2026-12-18');
+    const settings = await h.repository.settingsOf(me);
+    expect(settings).toMatchObject({
+      timeZone: null,
+      quietEnabled: false,
+      dailyLimit: 50,
+      pushedCount: 1,
+    });
+    expect(settings?.pushedDay?.toISOString().slice(0, 10)).toBe('2026-12-18');
+    // The next UTC day starts again at one.
+    expect(await h.service.reservePush(me, new Date('2026-12-19T00:30:00Z'))).toBe('2026-12-19');
+    expect(await count(me)).toBe(1);
+  });
+
+  it('creates the row once when many reservations race for a person with none', async () => {
+    const me = await h.person('Me');
+    const now = new Date('2026-12-18T11:00:00Z');
+    const results = await Promise.all(
+      Array.from({ length: 60 }, () => h.service.reservePush(me, now)),
+    );
+    expect(results.filter(Boolean)).toHaveLength(50);
+    expect(await count(me)).toBe(50);
   });
 
   it('holds the next push at the limit, releases a reservation and starts a new local day', async () => {
@@ -315,19 +359,19 @@ describe('Notification centre: the day counter (e2e)', () => {
     await h.repository.saveTimeZone(me, 'Europe/Madrid');
     await h.prisma.notificationSettings.update({ where: { userId: me }, data: { dailyLimit: 5 } });
     const noon = new Date('2026-12-18T11:00:00Z');
-    for (let i = 0; i < 5; i += 1) expect(await h.service.reservePush(me, noon)).toBe(true);
-    expect(await h.service.reservePush(me, noon)).toBe(false);
+    for (let i = 0; i < 5; i += 1) expect(await h.service.reservePush(me, noon)).toBe('2026-12-18');
+    expect(await h.service.reservePush(me, noon)).toBeNull();
     expect(await count(me)).toBe(5);
     // A failed send gives its place back.
-    await h.service.releasePush(me, noon);
+    await h.service.releasePush(me, '2026-12-18');
     expect(await count(me)).toBe(4);
-    expect(await h.service.reservePush(me, noon)).toBe(true);
+    expect(await h.service.reservePush(me, noon)).toBe('2026-12-18');
     // 23:30 UTC is already the next day in Madrid: the count starts again at one.
     const nextDay = new Date('2026-12-18T23:30:00Z');
-    expect(await h.service.reservePush(me, nextDay)).toBe(true);
+    expect(await h.service.reservePush(me, nextDay)).toBe('2026-12-19');
     expect(await count(me)).toBe(1);
     // A release of a day that is over changes nothing.
-    await h.service.releasePush(me, noon);
+    await h.service.releasePush(me, '2026-12-18');
     expect(await count(me)).toBe(1);
   });
 
@@ -347,7 +391,7 @@ describe('Notification centre: the day counter (e2e)', () => {
     const me = await h.person('Me');
     await h.repository.saveTimeZone(me, 'UTC');
     const now = new Date('2026-12-18T11:00:00Z');
-    expect(await h.service.reservePush(me, now)).toBe(true);
+    expect(await h.service.reservePush(me, now)).toBe('2026-12-18');
     await h.service.create({ userId: me, app: 'CRUISING', kind: 'WINK', data: { count: 1 }, now });
     await h.service.create({ userId: me, app: 'CRUISING', kind: 'WINK', data: { count: 1 }, now });
     await h.prisma.notification.deleteMany({ where: { userId: me } });

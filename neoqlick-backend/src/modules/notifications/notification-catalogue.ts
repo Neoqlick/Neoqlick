@@ -18,8 +18,11 @@ export interface KindSpec {
   mandatory: boolean;
   /** An unread one counts what happened: a new event adds to `data.count`. */
   counted: boolean;
-  /** Whether the event is caused by one person the recipient may be told about (`actorId`). */
-  actor: boolean;
+  /**
+   * Whether the event is caused by one person the recipient may be told about (`actorId`):
+   * required, optional (a meetup cancelled by its organiser) or never.
+   */
+  actor: 'required' | 'optional' | false;
   /** What `data` may hold: ids, counts and flags, never a text, a name or a place. */
   data: z.ZodType<Record<string, string | number | boolean>>;
   /** The key that folds unread rows into one, from the data and the day (null: never folds). */
@@ -58,7 +61,7 @@ const decision = (kind: string, data: KindSpec['data'] = none) =>
 export const CATALOGUE: readonly KindSpec[] = [
   // Cruising
   spec('CRUISING', 'MESSAGE', {
-    actor: true,
+    actor: 'required',
     data: z.strictObject({ conversationId: id }),
     group: (data) => (text(data.conversationId) ? `message:${text(data.conversationId)}` : null),
   }),
@@ -76,12 +79,12 @@ export const CATALOGUE: readonly KindSpec[] = [
   spec('CRUISING', 'MEETUP_PLANNED', { limited: true, data: z.strictObject({ spotId: id }) }),
   spec('CRUISING', 'MEETUP_CANCELLED', {
     limited: true,
-    actor: true,
+    actor: 'optional',
     data: z.strictObject({ meetupId: id }),
   }),
   spec('CRUISING', 'ALBUM_SHARED', {
     limited: true,
-    actor: true,
+    actor: 'required',
     data: z.strictObject({ conversationId: id }),
   }),
   spec('CRUISING', 'SAFETY_ALERT', { urgent: true, data: z.strictObject({ spotId: id }) }),
@@ -101,21 +104,25 @@ export const CATALOGUE: readonly KindSpec[] = [
   ),
   // Swipe
   spec('SWIPE', 'MESSAGE', {
-    actor: true,
+    actor: 'required',
     data: z.strictObject({ matchId: id }),
     group: (data) => (text(data.matchId) ? `message:${text(data.matchId)}` : null),
   }),
-  spec('SWIPE', 'MATCH', { limited: true, actor: true, data: z.strictObject({ matchId: id }) }),
-  spec('SWIPE', 'LOVED', { limited: true, actor: true }),
+  spec('SWIPE', 'MATCH', {
+    limited: true,
+    actor: 'required',
+    data: z.strictObject({ matchId: id }),
+  }),
+  spec('SWIPE', 'LOVED', { limited: true, actor: 'required' }),
   spec('SWIPE', 'LIVE_STARTED', {
     pushDefault: false,
     limited: true,
-    actor: true,
+    actor: 'required',
     data: z.strictObject({ liveId: id }),
   }),
   spec('SWIPE', 'LIVE_REMINDER', {
     limited: true,
-    actor: true,
+    actor: 'required',
     data: z.strictObject({ liveId: id }),
   }),
   // Videochat
@@ -129,8 +136,8 @@ export const CATALOGUE: readonly KindSpec[] = [
     limited: true,
     group: (_data, day) => `peak:${day}`,
   }),
-  spec('VIDEOCHAT', 'INCOMING_CALL', { urgent: true, actor: true }),
-  spec('VIDEOCHAT', 'GROUP_INVITE', { urgent: true, actor: true }),
+  spec('VIDEOCHAT', 'INCOMING_CALL', { urgent: true, actor: 'required' }),
+  spec('VIDEOCHAT', 'GROUP_INVITE', { urgent: true, actor: 'required' }),
 ];
 
 const BY_KEY = new Map(CATALOGUE.map((entry) => [`${entry.app}:${entry.kind}`, entry]));
