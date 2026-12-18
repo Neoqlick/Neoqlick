@@ -39,7 +39,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...appPaths.map((path) => ({ path })),
       ...(app === 'cruising' ? await cruisingPaths() : []),
     ];
-    // Cruising's host lists its six languages, the others English and Spanish.
+    // Each app's host lists the languages it speaks (all six).
     const locales = appLocales(app);
     return entries.flatMap(({ path, lastModified }) =>
       locales.map((locale) => ({

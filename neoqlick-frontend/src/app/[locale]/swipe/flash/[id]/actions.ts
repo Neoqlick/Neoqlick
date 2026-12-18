@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
-import { localeOrDefault } from '@/i18n/locale';
+import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
 import { redirectToCompletion } from '@/lib/account-complete';
 import { isAccountIncomplete, isApiError } from '@/lib/api/errors';
@@ -43,7 +43,7 @@ export type OpenFlashResult =
  * the next one, so nobody is listed for a Flash they did not reach.
  */
 export async function openFlashAction(locale: AppLocale, id: string): Promise<OpenFlashResult> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewer' });
   if (!UUID.test(id)) return { status: 'gone' };
   try {
@@ -67,7 +67,7 @@ export async function reactFlashAction(
   id: string,
   kind: ReactionKind | null,
 ): Promise<ActionResult> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewer' });
   if (!UUID.test(id)) return { ok: false, message: t('reactionError') };
   if (kind !== null && !REACTION_KINDS.includes(kind)) {
@@ -89,7 +89,7 @@ export async function replyFlashAction(
   flashId: string,
   text: string,
 ): Promise<{ ok: true } | { ok: false; message: string; contactBlocked?: boolean }> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewer' });
   const clean = text.trim();
   if (!UUID.test(matchId) || !UUID.test(flashId) || !clean || clean.length > 1000) {
@@ -113,7 +113,7 @@ export async function reportFlashAction(
   flashId: string,
   input: { reason: string; details?: string; block?: boolean },
 ): Promise<ActionResult> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewer' });
   const reason = SWIPE_REPORT_REASONS.find((r) => r === input.reason) as
     SwipeReportReason | undefined;
@@ -134,7 +134,7 @@ export async function reportFlashAction(
 
 /** Blocks the author of an opened Flash across all three 18+ apps. */
 export async function blockFlashAction(locale: AppLocale, flashId: string): Promise<ActionResult> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewer' });
   if (!UUID.test(flashId)) return { ok: false, message: t('blockError') };
   try {
@@ -163,7 +163,7 @@ export async function listViewersAction(
   flashId: string,
   page: number,
 ): Promise<ViewersResult> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const tw = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewers' });
   if (!UUID.test(flashId)) return { ok: false, message: tw('loadError') };
   const wanted = Math.min(Math.max(1, Math.trunc(Number(page)) || 1), SHEET_MAX_PAGES);
@@ -187,7 +187,7 @@ export async function blockViewerFromSheetAction(
   flashId: string,
   viewerRef: string,
 ): Promise<ActionResult> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const tw = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewers' });
   if (!UUID.test(flashId) || !VIEWER_REF.test(viewerRef)) {
     return { ok: false, message: tw('blockError') };
@@ -203,7 +203,7 @@ export async function blockViewerFromSheetAction(
 
 /** Ends one of my own Flashes from the viewer (`DELETE /swipe/flashes/:id`): the file goes. */
 export async function deleteOwnFlashAction(locale: AppLocale, id: string): Promise<ActionResult> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewer' });
   if (!UUID.test(id)) return { ok: false, message: t('deleteError') };
   try {

@@ -5,7 +5,7 @@ import { ActionForm, FormCheckbox, FormTextarea } from '@/components/app/ActionF
 import { VideochatRoom } from '@/components/videochat/VideochatRoom';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { getVideochatStatus } from '@/lib/api/videochat';
 import { requireUser } from '@/lib/auth/session';
 import { env } from '@/lib/env';
@@ -36,7 +36,7 @@ async function websocketUrl(): Promise<string> {
 }
 
 export default async function VideochatRoomPage({ params, searchParams }: PageProps) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   await requireUser(locale, `/${locale}/videochat/room`);
   const { call, group } = await searchParams;
   const callContactId = typeof call === 'string' && UUID.test(call) ? call : undefined;

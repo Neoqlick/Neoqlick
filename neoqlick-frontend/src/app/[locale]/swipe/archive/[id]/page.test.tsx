@@ -8,7 +8,7 @@ const redirectToCompletion = vi.hoisted(() => vi.fn());
 vi.mock('next-intl/server', () => ({
   getTranslations: async () => (key: string) => key,
 }));
-vi.mock('@/i18n/locale', () => ({ resolveLocale: (value: string) => value }));
+vi.mock('@/i18n/locale', () => ({ resolveCruisingLocale: (value: string) => value }));
 vi.mock('@/lib/auth/session', () => ({ requireUser: async () => undefined }));
 vi.mock('@/lib/account-complete', () => ({ redirectToCompletion }));
 vi.mock('@/lib/api/swipe', () => ({

@@ -8,7 +8,6 @@ import { PortalCities } from '@/components/neoqlick/PortalCities';
 import { Button } from '@/components/ui/Button';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import { siteLocale } from '@/i18n/routing';
 import { BRAND, CONTACT_EMAIL } from '@/lib/brand';
 import { NEOQLICK_TAGLINE } from '@/lib/neoqlick-tagline';
 import { TRADE_NAME, legalOwner } from '@/lib/env';
@@ -16,6 +15,7 @@ import { pageMetadata } from '@/lib/seo';
 import { neoqlickAccountUrl } from '@/lib/portal-links';
 import { webappUrl } from '@/lib/webapp-seo';
 import { NEOQLICK_APPS } from '@/lib/webapps';
+import { localeFor } from '@/lib/locales';
 
 type PageProps = { params: Promise<{ locale: string }> };
 
@@ -89,7 +89,7 @@ export default async function PortalHomePage({ params }: PageProps) {
                     </span>
                     <h2 className={styles.cardTitle}>
                       <a
-                        href={webappUrl(app, app === 'cruising' ? locale : siteLocale(locale))}
+                        href={webappUrl(app, localeFor(app, locale))}
                         className={styles.cardLink}
                         aria-label={t('openApp', { app: name })}
                       >

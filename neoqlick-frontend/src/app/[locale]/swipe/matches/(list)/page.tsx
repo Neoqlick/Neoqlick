@@ -6,7 +6,7 @@ import styles from '@/components/swipe/Swipe.module.css';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { AdZone } from '@/components/videochat/AdZone';
 import { Link } from '@/i18n/navigation';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { getSwipeStatus, listMySwipePhotos, listSwipeMatches } from '@/lib/api/swipe';
 import { hasLivePhoto } from '@/lib/swipe-photos';
 import { swipeProfileHref } from '@/lib/swipe-profile';
@@ -22,7 +22,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 
 /** People who liked me and whom I liked, newest conversation first. */
 export default async function SwipeMatchesPage({ params }: PageProps) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   await requireUser(locale, `/${locale}/swipe/matches`);
   const status = await getSwipeStatus();
   const gate = await SwipeGate({ locale, status });

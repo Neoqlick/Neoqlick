@@ -4,7 +4,7 @@ import adult from '@/components/adult/adult.module.css';
 import { Markdown } from '@/components/markdown/Markdown';
 import { type LegalOwner } from '@/content/legal';
 import { swipeLegalDocument, type SwipeLegalPage } from '@/content/legal/swipe';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { legalOwner } from '@/lib/env';
 
 type PageProps = { params: Promise<{ locale: string }> };
@@ -16,7 +16,7 @@ function owner(): LegalOwner {
 
 export function legalMetadata(page: SwipeLegalPage) {
   return async ({ params }: PageProps): Promise<Metadata> => {
-    const locale = resolveLocale((await params).locale);
+    const locale = resolveCruisingLocale((await params).locale);
     const { title, description } = swipeLegalDocument(page, owner(), locale);
     return { title: { absolute: title }, description, robots: { index: false, follow: false } };
   };
@@ -25,7 +25,7 @@ export function legalMetadata(page: SwipeLegalPage) {
 /** Swipe's terms of use or privacy policy, inside Swipe's own frame. */
 export function legalPage(page: SwipeLegalPage) {
   return async function SwipeLegal({ params }: PageProps) {
-    const locale = resolveLocale((await params).locale);
+    const locale = resolveCruisingLocale((await params).locale);
     setRequestLocale(locale);
     const t = await getTranslations({ locale, namespace: 'Legal' });
     const tm = await getTranslations({ locale, namespace: 'Markdown' });

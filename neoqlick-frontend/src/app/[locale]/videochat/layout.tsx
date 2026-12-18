@@ -11,7 +11,9 @@ import { AppFooter } from '@/components/layout/AppFooter';
 import { AppServiceWorker } from '@/components/layout/AppServiceWorker';
 import { videochatMenu } from '@/lib/app-menus';
 import { WebappProvider } from '@/i18n/navigation';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
+import { OG_LOCALES } from '@/i18n/routing';
+import { appLocales } from '@/lib/locales';
 import { getVideochatStatus } from '@/lib/api/videochat';
 import { getCurrentUser } from '@/lib/auth/session';
 import { pushUnsubscribeAction } from './push-actions';
@@ -22,7 +24,7 @@ import { webappAlternates, webappOrigin, webappPath } from '@/lib/webapp-seo';
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
 
 export async function generateMetadata({ params }: LayoutProps): Promise<Metadata> {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Videochat' });
   const title = t('metaTitle');
   const description = t('metaDescription');
@@ -44,7 +46,10 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
       title,
       description,
       url: webappPath('videochat', locale),
-      locale: locale === 'es' ? 'es_ES' : 'en_US',
+      locale: OG_LOCALES[locale],
+      alternateLocale: appLocales('videochat')
+        .filter((l) => l !== locale)
+        .map((l) => OG_LOCALES[l]),
       images: [image],
     },
     twitter: { card: 'summary_large_image', title, description, images: [image] },
@@ -63,7 +68,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
 
 /** The video chat's own frame (videochat.neoqlick.com): Neoqlick's light colours, no site header or footer. */
 export default async function VideochatLayout({ children, params }: LayoutProps) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   setRequestLocale(locale);
   const user = await getCurrentUser();
   // The menu's user card: the profile once entered (with a profile), and the verified badge.
@@ -96,6 +101,7 @@ export default async function VideochatLayout({ children, params }: LayoutProps)
               user={user}
               verified={verified}
               adult
+              locales={appLocales('videochat')}
               bell={
                 entered ? (
                   <BellSlot app="videochat" locale={locale} onHost={webapp === 'videochat'} />

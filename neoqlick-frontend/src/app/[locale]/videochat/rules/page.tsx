@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { videochatMeHref } from '@/lib/videochat-me';
 import { webappAlternates, webappPath } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
@@ -11,7 +11,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 type Section = { title: string; body: string; link?: string };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Videochat.rules' });
   const title = t('metaTitle');
   const description = t('metaDescription');
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 /** The rules people accept before entering (version VIDEOCHAT_TERMS_VERSION in the API). */
 export default async function VideochatRulesPage({ params }: PageProps) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Videochat.rules' });
   const sections = t.raw('sections') as Section[];
 

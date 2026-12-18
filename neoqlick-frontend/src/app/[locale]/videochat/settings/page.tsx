@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { videochatMeHref } from '@/lib/videochat-me';
 import { appPath } from '@/lib/webapp-request';
 
@@ -13,6 +13,6 @@ export default async function VideochatSettingsRedirect({
 }: {
   params: Promise<{ locale: string }>;
 }) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   redirect(await appPath(`/${locale}${videochatMeHref()}`, locale));
 }

@@ -3,7 +3,7 @@ import { ActionForm, FormCheckbox, FormInput } from '@/components/app/ActionForm
 import styles from '@/components/app/app.module.css';
 import { Checkbox } from '@/components/ui/Field';
 import { SubmitButton } from '@/components/ui/SubmitButton';
-import { siteLocale, type AppLocale } from '@/i18n/routing';
+import type { AppLocale } from '@/i18n/routing';
 import type { NotificationPreferences, PushDevice } from '@/lib/api/notifications';
 import {
   appPushOffAction,
@@ -15,11 +15,12 @@ import { formatDateTime } from '@/lib/format';
 import { isKnownKind, kindPushes, webApp, type ApiApp } from '@/lib/notifications';
 import { webappUrl } from '@/lib/webapp-seo';
 import { TimeZoneField } from './TimeZoneField';
+import { localeFor } from '@/lib/locales';
 
 /** An app's own page for turning push on for a device, on its host. */
 function appSettingsUrl(app: ApiApp, locale: AppLocale): string {
   const name = webApp(app);
-  return webappUrl(name, name === 'cruising' ? locale : siteLocale(locale), '/me/notifications');
+  return webappUrl(name, localeFor(name, locale), '/me/notifications');
 }
 
 /**

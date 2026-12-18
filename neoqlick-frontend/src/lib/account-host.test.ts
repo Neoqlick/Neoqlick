@@ -63,14 +63,14 @@ describe('the account host ', () => {
       action: 'redirect',
       to: 'https://neoqlick.com/es/terms',
     });
-    // The portal speaks six languages; the apps (but Cruising) and the admin two.
+    // The portal and the apps speak six languages; the admin two.
     expect(routeAccount('/fr/terms', host, 'https:')).toEqual({
       action: 'redirect',
       to: 'https://neoqlick.com/fr/terms',
     });
     expect(routeAccount('/fr/swipe/deck', host, 'https:')).toEqual({
       action: 'redirect',
-      to: 'https://neoqlick.com/en/swipe/deck',
+      to: 'https://neoqlick.com/fr/swipe/deck',
     });
     expect(routeAccount('/fr/cruising/map', host, 'https:')).toEqual({
       action: 'redirect',

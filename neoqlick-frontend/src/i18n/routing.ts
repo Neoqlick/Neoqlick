@@ -1,9 +1,9 @@
 import { defineRouting } from 'next-intl/routing';
 
 /**
- * Every locale the app knows. The website and every other app speak English and Spanish
- * (`SITE_LOCALES`); Cruising also French, German, Italian and Portuguese. The proxy
- * keeps each host to its own (`src/lib/locales.ts`).
+ * Every locale the app knows. The portal, the account host and the three apps speak all six;
+ * the admin host speaks English and Spanish (`SITE_LOCALES`). The proxy keeps each host to its
+ * own (`src/lib/locales.ts`).
  */
 export const routing = defineRouting({
   locales: ['en', 'es', 'fr', 'de', 'it', 'pt'],
@@ -16,14 +16,14 @@ export const routing = defineRouting({
 
 export type AppLocale = (typeof routing.locales)[number];
 
-/** The website's languages (and every app's but Cruising's). */
+/** The admin host's languages, and the two the account emails are written in. */
 export const SITE_LOCALES = ['en', 'es'] as const satisfies readonly AppLocale[];
 export type SiteLocale = (typeof SITE_LOCALES)[number];
 
-/** Cruising's languages: all of them. */
+/** The languages of the portal, the account host and every app: all of them. */
 export const CRUISING_LOCALES = routing.locales;
 
-/** The languages only Cruising speaks. */
+/** The four languages beyond English and Spanish. */
 export const CRUISING_ONLY_LOCALES = [
   'fr',
   'de',
@@ -31,7 +31,7 @@ export const CRUISING_ONLY_LOCALES = [
   'pt',
 ] as const satisfies readonly AppLocale[];
 
-/** A locale as the website's: Cruising's extra languages fall back to English. */
+/** A locale as the admin host's and the account emails': the four extra languages fall back to English. */
 export function siteLocale(locale: string): SiteLocale {
   return locale === 'es' ? 'es' : 'en';
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import adult from '@/components/adult/adult.module.css';
 import { NotificationsCentre } from '@/components/notifications/NotificationsCentre';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { requireUser } from '@/lib/auth/session';
 import { parseCentreFilter } from '@/lib/notifications';
 
@@ -15,7 +15,7 @@ type PageProps = {
 
 /** Swipe's page of the shared notification centre: this app's entries, or every app's. */
 export default async function SwipeNotificationsPage({ params, searchParams }: PageProps) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   await requireUser(locale, `/${locale}/swipe/notifications`);
   return (
     <div className={adult.flow}>

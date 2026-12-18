@@ -3,8 +3,8 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { MeShell } from '@/components/app/MeShell';
-import { resolveLocale } from '@/i18n/locale';
-import type { SiteLocale } from '@/i18n/routing';
+import { resolveCruisingLocale } from '@/i18n/locale';
+import type { AppLocale } from '@/i18n/routing';
 import { getSwipeStatus, type SwipeStatus } from '@/lib/api/swipe';
 import { requireUser } from '@/lib/auth/session';
 import { SWIPE_ME_SECTIONS, swipeMeHref, type SwipeMeSection } from '@/lib/swipe-me';
@@ -19,7 +19,7 @@ export async function swipeMeMetadata(
   params: Promise<{ locale: string }>,
   section?: SwipeMeSection,
 ): Promise<Metadata> {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Swipe.me' });
   return { title: section ? t(`sections.${section}.title`) : t('title'), robots: ME_ROBOTS };
 }
@@ -28,7 +28,7 @@ export type SwipeMeContext =
   | { ok: false; gate: ReactNode }
   | {
       ok: true;
-      locale: SiteLocale;
+      locale: AppLocale;
       status: SwipeStatus & { profile: NonNullable<SwipeStatus['profile']> };
     };
 
@@ -40,7 +40,7 @@ export async function loadSwipeMe(
   params: Promise<{ locale: string }>,
   section?: SwipeMeSection,
 ): Promise<SwipeMeContext> {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   await requireUser(locale, `/${locale}${swipeMeHref(section)}`);
   const status = await getSwipeStatus();
   const gate = await SwipeGate({ locale, status });
@@ -55,7 +55,7 @@ export async function SwipeMeFrame({
   section,
   children,
 }: {
-  locale: SiteLocale;
+  locale: AppLocale;
   section: SwipeMeSection;
   children: ReactNode;
 }) {

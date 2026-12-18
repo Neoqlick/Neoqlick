@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
-import { localeOrDefault } from '@/i18n/locale';
+import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
 import { isApiError } from '@/lib/api/errors';
 import { SWIPE_REPORT_REASONS, type SwipeReportReason } from '@/lib/api/swipe';
@@ -72,7 +72,7 @@ function refresh(locale: AppLocale): void {
 export async function listMyHighlightsAction(
   locale: AppLocale,
 ): Promise<Done<{ items: MyHighlight[] }>> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   try {
     return { ok: true, items: await listMyHighlights() };
   } catch (error) {
@@ -85,7 +85,7 @@ export async function createHighlightAction(
   locale: AppLocale,
   input: { title: string; flashIds: string[]; coverFlashId: string; crop?: CoverCrop },
 ): Promise<Done<{ id: string; title: string }>> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   if (typeof input !== 'object' || input === null) return badInput(safeLocale);
   const ids = idList(input.flashIds, HIGHLIGHT_ITEMS_MAX);
   const cover = coverOf(input.coverFlashId, input.crop);
@@ -106,7 +106,7 @@ export async function addToHighlightAction(
   highlightId: string,
   flashIds: string[],
 ): Promise<Done> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const ids = idList(flashIds, HIGHLIGHT_ITEMS_MAX);
   if (!isId(highlightId) || !ids) return badInput(safeLocale);
   try {
@@ -124,7 +124,7 @@ export async function editHighlightAction(
   highlightId: string,
   edit: { title?: string; coverFlashId?: string; crop?: CoverCrop; remove?: string[] },
 ): Promise<Done<{ deleted: boolean }>> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   if (!isId(highlightId) || typeof edit !== 'object' || edit === null) return badInput(safeLocale);
   const patch: Parameters<typeof updateHighlight>[1] = {};
   if (edit.title !== undefined) patch.title = titleOf(edit.title);
@@ -151,7 +151,7 @@ export async function editHighlightAction(
 
 /** Deletes a Destacado: no Flash goes with it, they fall back to the archive rules. */
 export async function deleteHighlightAction(locale: AppLocale, highlightId: string): Promise<Done> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   if (!isId(highlightId)) return badInput(safeLocale);
   try {
     await deleteHighlight(highlightId);
@@ -167,7 +167,7 @@ export async function readHighlightAction(
   locale: AppLocale,
   highlightId: string,
 ): Promise<Done<{ items: { id: string }[] }>> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   if (!isId(highlightId)) return badInput(safeLocale);
   try {
     const view = await getHighlight(highlightId);
@@ -187,7 +187,7 @@ export async function reportHighlightItemAction(
   flashId: string,
   input: { reason: string; details?: string; block?: boolean },
 ): Promise<ViewerResult> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewer' });
   const reason = SWIPE_REPORT_REASONS.find((r) => r === input?.reason) as
     SwipeReportReason | undefined;
@@ -212,7 +212,7 @@ export async function blockHighlightAction(
   locale: AppLocale,
   highlightId: string,
 ): Promise<ViewerResult> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.flash.viewer' });
   if (!isId(highlightId)) return { ok: false, message: t('blockError') };
   try {

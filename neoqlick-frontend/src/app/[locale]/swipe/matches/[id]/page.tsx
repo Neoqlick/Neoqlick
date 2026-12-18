@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { SwipeChat } from '@/components/swipe/SwipeChat';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
 import {
   getSwipeStatus,
@@ -26,7 +26,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The chat with one match. */
 export default async function SwipeChatPage({ params }: PageProps) {
   const { locale: raw, id } = await params;
-  const locale = resolveLocale(raw);
+  const locale = resolveCruisingLocale(raw);
   await requireUser(locale, `/${locale}/swipe/matches/${id}`);
   if (!UUID.test(id)) notFound();
   const status = await getSwipeStatus();

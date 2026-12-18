@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { LiveStudio } from '@/components/swipe/LiveStudio';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { getSwipeStatus } from '@/lib/api/swipe';
 import { listLiveStreams } from '@/lib/api/swipe-social';
 import { requireUser } from '@/lib/auth/session';
@@ -13,7 +13,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 
 /** Go Live broadcast studio (camera preview, consent ticks, live WebRTC broadcast). */
 export default async function SwipeGoLivePage({ params }: PageProps) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   await requireUser(locale, `/${locale}/swipe/live/go`);
   const status = await getSwipeStatus();
   const gate = await SwipeGate({ locale, status });

@@ -1,6 +1,13 @@
 /** Locale-aware formatting helpers (pure; usable on server and client). */
 
-const BCP47: Record<string, string> = { en: 'en-GB', es: 'es-ES' };
+const BCP47: Record<string, string> = {
+  en: 'en-GB',
+  es: 'es-ES',
+  fr: 'fr-FR',
+  de: 'de-DE',
+  it: 'it-IT',
+  pt: 'pt-PT',
+};
 
 /** The studio's time zone: date-times are shown, and typed in the admin panel, in it. */
 export const SITE_TIME_ZONE = 'Europe/Madrid';

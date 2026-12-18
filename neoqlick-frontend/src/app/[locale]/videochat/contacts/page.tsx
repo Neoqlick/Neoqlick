@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { Link } from '@/i18n/navigation';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { getVideochatStatus, listVideochatContacts } from '@/lib/api/videochat';
 import { requireUser } from '@/lib/auth/session';
 import { isInterest } from '@/lib/videochat-interests';
@@ -23,7 +23,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 
 /** Mutual contacts: who is here now, call them, remove them. */
 export default async function VideochatContactsPage({ params }: PageProps) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   await requireUser(locale, `/${locale}/videochat/contacts`);
   const t = await getTranslations({ locale, namespace: 'Videochat.contacts' });
   const tg = await getTranslations({ locale, namespace: 'Videochat.genders' });

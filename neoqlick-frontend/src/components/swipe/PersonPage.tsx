@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useState, useTransition, type ReactNode } from 'react';
 import type { VoteResult } from '@/app/[locale]/swipe/actions';
 import { Link, useRouter } from '@/i18n/navigation';
-import type { SiteLocale } from '@/i18n/routing';
+import type { AppLocale } from '@/i18n/routing';
 import type { SwipePerson } from '@/lib/api/swipe';
 import { HighlightCircles } from './HighlightCircles';
 import { voteOutcome } from './logic';
@@ -13,7 +13,7 @@ import { ProfileView } from './ProfileView';
 import styles from './Swipe.module.css';
 
 type PersonPageProps = {
-  locale: SiteLocale;
+  locale: AppLocale;
   person: SwipePerson;
   /** `/<locale>` on the Swipe host, `/<locale>/swipe` elsewhere: where `highlight/<id>` lives. */
   base: string;

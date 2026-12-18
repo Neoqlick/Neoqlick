@@ -48,6 +48,13 @@ describe('the web app manifest', () => {
     expect((await manifest()).name).toBe('Neoqlick Videochat');
   });
 
+  it('says the language of its English name and description on the three apps', async () => {
+    for (const host of ['cruising', 'swipe', 'videochat']) {
+      onHost(`${host}.neoqlick.com`);
+      expect((await manifest()).lang, host).toBe('en');
+    }
+  });
+
   it('is Neoqlick’s, with no Codeqlick, on every host', async () => {
     for (const host of [
       'neoqlick.com',
