@@ -94,9 +94,12 @@ export function buildLoggerParams(config: AppConfigService): Params {
         censor: '[redacted]',
       },
       autoLogging: {
-        // No request line of Flash's member routes is written at all, in any case of letters.
+        // No request line of Flash's member routes or of the "Also on" switches is written at all
+        // (the choice leaves no trace), in any case of letters.
         ignore: (req: IncomingMessage) =>
-          (req.url ?? '').startsWith('/v1/health') || isFlashUrl(req.url),
+          (req.url ?? '').startsWith('/v1/health') ||
+          isFlashUrl(req.url) ||
+          (req.url ?? '').toLowerCase().startsWith('/v1/adult/links'),
       },
       transport: config.isDevelopment
         ? { target: 'pino-pretty', options: { singleLine: true, colorize: true } }

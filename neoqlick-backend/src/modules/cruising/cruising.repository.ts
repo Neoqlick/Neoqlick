@@ -258,6 +258,7 @@ export class CruisingRepository implements AdultAppStore {
   }
 
   /** Whether a serious suspension shared with the other apps is in force for the account. */
+  // Reads the table itself: Cruising's repository cannot depend on AdultRepository (the adult module provides it).
   async hasSharedSuspension(userId: string, now: Date): Promise<boolean> {
     return (
       (await this.prisma.adultSuspension.count({ where: { userId, ...activeWhere(now) } })) > 0

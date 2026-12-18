@@ -143,6 +143,8 @@ describe('the member routes of Flash', () => {
       '/v1/swipe/flash-files/token',
       '/V1/SWIPE/FLASHES/mine',
       '/v1/swipe/Flash-Files/t?x=1',
+      '/v1/adult/links',
+      '/V1/ADULT/LINKS/SWIPE',
       '/v1/health',
     ]) {
       expect(ignore({ url })).toBe(true);

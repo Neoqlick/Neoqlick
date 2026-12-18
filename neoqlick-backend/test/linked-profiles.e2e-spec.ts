@@ -282,14 +282,35 @@ describe('linked profiles (e2e)', () => {
       const swipeBlocker = await member('Bob');
       const cruisingBlocked = await member('Cy');
       await both(owner);
-      // A block that is in one app\'s table only (the shared block writes the three together; this
-      // is the row\'s own check, which must not trust the page\'s).
+      // A block that is in one app's table only (the shared block writes the three together; this
+      // is the row's own check, which must not trust the page's).
       await prisma.swipeBlock.create({ data: { blockerId: swipeBlocker.id, blockedId: owner.id } });
       await prisma.cruisingBlock.create({
         data: { blockerId: owner.id, blockedId: cruisingBlocked.id },
       });
       expect((await cruisingPage(swipeBlocker, owner).expect(200)).body.alsoOn).toEqual([]);
       expect((await swipePage(cruisingBlocked, owner).expect(200)).body.alsoOn).toEqual([]);
+    });
+
+    it('hides it for an inactive account and for one the viewer reported in Swipe', async () => {
+      const viewer = await member('Bob');
+      const inactive = await member('Ana');
+      const reported = await member('Cy');
+      await both(inactive);
+      await both(reported);
+      await prisma.user.update({ where: { id: inactive.id }, data: { isActive: false } });
+      await prisma.swipePersonVote.create({
+        data: { voterId: viewer.id, ownerId: reported.id, like: false, reportedAt: new Date() },
+      });
+      expect((await cruisingPage(viewer, inactive).expect(200)).body.alsoOn).toEqual([]);
+      expect((await cruisingPage(viewer, reported).expect(200)).body.alsoOn).toEqual([]);
+    });
+
+    it('two turn-ons at once are both 204 and leave one row', async () => {
+      const who = await member('Ana');
+      const results = await Promise.all([on(who, 'SWIPE'), on(who, 'SWIPE'), on(who, 'SWIPE')]);
+      expect(results.map((res) => res.status)).toEqual([204, 204, 204]);
+      expect(await rows(who)).toHaveLength(1);
     });
 
     it('hides it for a person suspended in Cruising, in Swipe, or by a shared suspension', async () => {
