@@ -2,9 +2,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
+import { requireTestDatabaseUrl } from './vitest.e2e-database.js';
 
 // End-to-end tests boot the real AppModule against a PostgreSQL database that already has
-// the migrations applied (`npx prisma migrate deploy`). CI provides one as a service.
+// the migrations applied (`npx prisma migrate deploy`). CI provides one as a service. The database
+// has no default: DATABASE_URL must be set and name a database containing "test" (see
+// vitest.e2e-database.ts), checked here before anything connects.
 const env = (name: string, fallback: string): string => process.env[name] ?? fallback;
 
 // The upload folders belong to this run alone. A fixed folder in tmpdir is shared by every e2e run on
@@ -23,7 +26,7 @@ export default defineConfig({
     fileParallelism: false,
     env: {
       NODE_ENV: 'test',
-      DATABASE_URL: env('DATABASE_URL', 'postgresql://neoqlick:neoqlick@localhost:5432/neoqlick'),
+      DATABASE_URL: requireTestDatabaseUrl(process.env.DATABASE_URL),
       JWT_ACCESS_SECRET: env(
         'JWT_ACCESS_SECRET',
         'e2e-secret-e2e-secret-e2e-secret-e2e-secret-e2e-secret-e2e-secret',

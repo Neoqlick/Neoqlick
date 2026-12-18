@@ -23,7 +23,8 @@
     "prisma",
     "prisma.config.ts",
     "vitest.config.ts",
-    "vitest.e2e.config.ts"
+    "vitest.e2e.config.ts",
+    "vitest.e2e-database.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }
