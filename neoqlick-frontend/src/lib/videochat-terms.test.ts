@@ -7,10 +7,7 @@ import { VIDEOCHAT_TERMS_VERSION } from './videochat-terms';
 
 describe('Videochat terms version', () => {
   it("is the API's own: otherwise nobody could accept the rules", () => {
-    const api = readFileSync(
-      '../neoqlick-backend/src/modules/videochat/videochat.schemas.ts',
-      'utf8',
-    );
+    const api = readFileSync('../neoqlick-backend/src/common/terms-versions.ts', 'utf8');
     expect(api).toContain(`VIDEOCHAT_TERMS_VERSION = '${VIDEOCHAT_TERMS_VERSION}'`);
   });
 

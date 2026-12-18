@@ -12,7 +12,7 @@ describe('Swipe terms version', () => {
 
   it("is the same constant as the API's, which is deployed together with this website", () => {
     const api = readFileSync(
-      new URL('../../../neoqlick-backend/src/modules/swipe/swipe.schemas.ts', import.meta.url),
+      new URL('../../../neoqlick-backend/src/common/terms-versions.ts', import.meta.url),
       'utf8',
     );
     expect(api).toContain(`export const SWIPE_TERMS_VERSION = '${SWIPE_TERMS_VERSION}';`);
