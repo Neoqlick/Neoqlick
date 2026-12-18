@@ -271,8 +271,8 @@ firewall script (a root-owned copy, never run from `/srv/neoqlick`):
   `turn.neoqlick.com`; checks that the key belongs to the certificate; copies `fullchain.pem` and
   `privkey.pem` to `/etc/neoqlick/turn-certs/` (root-owned and outside `/srv/neoqlick`, see below; owner
   `root:62500`, the directory 0750, `privkey.pem` 0640, `fullchain.pem` 0644), each through a temp file in the same folder and a rename;
-  `docker kill --signal=SIGUSR2 neoqlick-prod-coturn-1`; after 5 s compares the serial coturn serves on
-  5349 with the file and, when they differ, `docker restart neoqlick-prod-coturn-1`. It logs to syslog
+  `docker kill --signal=SIGUSR2 Neoqlick-Coturn`; after 5 s compares the serial coturn serves on
+  5349 with the file and, when they differ, `docker restart Neoqlick-Coturn`. It logs to syslog
   (`journalctl -t neoqlick-turn-cert`) and stdout. While coturn's container has no `/certs` mount yet (the first
   `--install`, before the release) nothing is sent to coturn: it reads the files when it starts.
 - `--remove [--purge]`: takes the site and the hook reference out; the certificate stays unless
@@ -361,7 +361,7 @@ browsers: the API drops them, so `secure-stun` changes nothing for clients.) The
    `turnserver.conf` (TLS on 5349, `secure-stun`, `/certs`); calls relayed at that moment reconnect.
 6. **Verify:**
    - `ss -ltnH 'sport = :5349'` shows the listener on the server's IPv4;
-     `docker logs neoqlick-prod-coturn-1 2>&1 | grep -E ' ERROR |Bad configuration|unrecognized'` prints nothing;
+     `docker logs Neoqlick-Coturn 2>&1 | grep -E ' ERROR |Bad configuration|unrecognized'` prints nothing;
    - `echo | openssl s_client -connect turn.neoqlick.com:5349 -servername turn.neoqlick.com 2>/dev/null | openssl x509 -noout -issuer -subject -dates`
      (Let's Encrypt, `CN=turn.neoqlick.com`);
    - a Videochat call still connects relayed, and its ticket lists `turn:` and `turns:` entries only;
@@ -400,7 +400,7 @@ The main session does every step (`ssh neoqlick`, as `easyfeliu`).
    - `docker compose -p neoqlick-prod ps coturn` (running); `ss -lun | grep ':3479 '`;
      `curl -s http://127.0.0.1:9741/metrics | head -3`;
    - `ps -o uid= -C turnserver` prints `62500` (on the host; not `docker exec ... id`);
-   - `docker logs neoqlick-prod-coturn-1 2>&1 | grep -E ' ERROR |Bad configuration|unrecognized'` prints nothing;
+   - `docker logs Neoqlick-Coturn 2>&1 | grep -E ' ERROR |Bad configuration|unrecognized'` prints nothing;
    - `ss -lunH | awk '{n = split($4, a, ":"); if (a[n] >= 49741 && a[n] <= 50499) print}'` prints only
      coturn's relays (nothing else listens in 49741-50499);
    - `sudo /usr/local/sbin/neoqlick-turn-firewall --dry-run --server-ip <SITES_SERVER_IP>` says the rule is already in place;
@@ -600,7 +600,7 @@ does every step but the first (`ssh neoqlick`, as `easyfeliu`).
    - `LIVEKIT_CONFIG="$(sh deploy/livekit/render.sh)" docker compose -f docker-compose.prod.yml ps livekit livekit-redis`
      (both healthy); `curl -s http://127.0.0.1:7885/` prints `OK`; `curl -s http://127.0.0.1:7889/metrics | head -2`;
    - `ss -lunH 'sport = :7896'` and `ss -ltnH 'sport = :7895'` show the server's address;
-     `docker logs neoqlick-prod-livekit-1 2>&1 | grep -E ' (WARN|ERROR) '` prints nothing unexpected (a webhook
+     `docker logs Neoqlick-LiveKit 2>&1 | grep -E ' (WARN|ERROR) '` prints nothing unexpected (a webhook
      error before the API knows the route is expected on the first deploy only);
    - `curl -s -o /dev/null -w '%{http_code}\n' https://rtc.neoqlick.com/` is `404`, `https://rtc.neoqlick.com/twirp/livekit.RoomService/ListRooms` is `404`,
      `https://rtc.neoqlick.com/rtc/validate` is `401` (no token), and `http://rtc.neoqlick.com/` is `404`;
@@ -610,11 +610,24 @@ does every step but the first (`ssh neoqlick`, as `easyfeliu`).
    - `sudo /usr/local/sbin/neoqlick-turn-firewall --dry-run --server-ip <SITES_SERVER_IP>` says the rule is in place.
 
 Rollback: revert the pull request; the next deploy no longer defines `livekit` and `livekit-redis`, so remove
-them by hand once (`docker rm -f neoqlick-prod-livekit-1 neoqlick-prod-livekit-redis-1`; the volume
+them by hand once (`docker rm -f Neoqlick-LiveKit Neoqlick-LiveKit-Redis`; the volume
 `neoqlick-prod_livekit-redis-data` and the network can stay or go with `docker volume rm` and `docker network rm`
 of their own names). `sudo /usr/local/sbin/neoqlick-rtc-site --remove` takes the site down (and `--purge` the
 certificate). The ports close when the containers are gone (Docker publishes them; there is no ufw rule to delete,
 and none to add: ufw does not filter published ports).
+
+## Container names
+
+Every service has a fixed `container_name`, without Compose's `-1` suffix: `Neoqlick-Frontend` (web),
+`Neoqlick-Backend` (api), `Neoqlick-Postgres` (db), `Neoqlick-Backup`, `Neoqlick-LiveKit`,
+`Neoqlick-LiveKit-Redis`, `Neoqlick-Coturn`, `Neoqlick-Umami` and `Neoqlick-Umami-Postgres` (umami-db). Service
+names, and so the DNS names on the networks (`db`, `api`, `livekit`...), are unchanged. The first release
+that carries the names recreates every container, so the stack is down for a few seconds (the databases,
+LiveKit and coturn included; a call in progress drops). The old name of a container (`neoqlick-prod-coturn-1`)
+is not reused. The root-owned `/usr/local/sbin/neoqlick-turn-cert` is a copy of `deploy/turn-cert.sh`: the
+repository version finds coturn under either name, the installed copy (old name only) does not, so after
+this release the owner reinstalls it from the reviewed blob (sha256 check, as in "TURNS certificate"); until
+then a renewal copies the new certificate but does not signal coturn, which reads it when it next starts.
 
 ## Switching the hosts
 
