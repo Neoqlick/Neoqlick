@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { neoqlickUrl } from './helpers';
+import { createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag, signIn } from './helpers';
 
 /*
  * The offline page and what the service workers keep, in a real browser. The workers are
@@ -58,31 +58,57 @@ for (const { app, script, old } of APPS) {
       await context.setOffline(false);
     });
 
-    test('no page of the app is kept or served offline', async ({ page, context, baseURL }) => {
+    test('no page of the app is kept or served offline', async ({
+      page,
+      context,
+      request,
+      baseURL,
+    }) => {
       const origin = neoqlickUrl(app, baseURL);
       const home = `${origin}/en`;
       // A page that stays on the app's own host (the terms live on the portal).
       const rules = `${home}/rules`;
-      await page.goto(home);
-      await install(page, script);
-      // Pages visited online while the worker controls them.
-      await page.goto(home);
-      await page.goto(rules, { waitUntil: 'networkidle' });
-      // The worker stores after it answers: give a page it wrongly kept the time to land.
-      await page.waitForTimeout(500);
-      expect(new URL(page.url()).origin).toBe(origin);
-      const kept = await cacheKeys(page);
-      // The shell is there (the check below is not about an empty cache) and nothing else is.
-      expect(kept.map((entry) => entry.url)).toContain(`/${app}-offline.html`);
-      for (const { url } of kept) {
-        expect(url).toMatch(
-          new RegExp(`^(/${app}-offline\\.html|/neoqlick/(png|svg)/[\\w.-]+|/_next/static/.+)$`),
-        );
+      // A signed-in page, the kind a shared phone must keep nothing of.
+      const mine = `${origin}/en/me`;
+      const tag = runTag();
+      const person = {
+        email: `e2e-offline-${app}-${tag}@neoqlick.test`,
+        password: `offline-${tag}-0-pw`,
+        name: `Offline ${tag}`,
+      };
+      await createNeoqlickUser(request, person);
+      try {
+        await signIn(page, person, '/en/me', origin);
+        await page.goto(home);
+        await install(page, script);
+        // Pages visited online while the worker controls them, signed in or not.
+        await page.goto(home);
+        await page.goto(rules, { waitUntil: 'networkidle' });
+        await page.goto(mine);
+        // The worker stores after it answers: give a page it wrongly kept the time to land.
+        await page.waitForTimeout(500);
+        expect(new URL(page.url()).origin).toBe(origin);
+        const kept = await cacheKeys(page);
+        // The shell is there (the check below is not about an empty cache) and nothing else is.
+        expect(kept.map((entry) => entry.url)).toContain(`/${app}-offline.html`);
+        for (const { url } of kept) {
+          expect(url).toMatch(
+            new RegExp(`^(/${app}-offline\\.html|/neoqlick/(png|svg)/[\\w.-]+|/_next/static/.+)$`),
+          );
+        }
+        // No page of any language, signed in or not.
+        expect(kept.some(({ url }) => /^\/(en|es|fr|de|it|pt)(\/|$)/.test(url))).toBe(false);
+        await context.setOffline(true);
+        for (const path of [rules, mine]) {
+          await page.goto(path).catch(() => undefined);
+          await expect(
+            page.getByRole('heading', { level: 1, name: "You're offline" }),
+          ).toBeVisible();
+        }
+        await context.setOffline(false);
+      } finally {
+        await deleteNeoqlickUser(request, person);
       }
-      await context.setOffline(true);
-      await page.goto(rules).catch(() => undefined);
-      await expect(page.getByRole('heading', { level: 1, name: "You're offline" })).toBeVisible();
-      await context.setOffline(false);
     });
 
     test('a worker of the previous build is replaced and its cache deleted', async ({
