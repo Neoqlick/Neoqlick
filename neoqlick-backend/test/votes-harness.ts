@@ -50,9 +50,12 @@ export async function boot() {
   vi.spyOn(app.get(MailService), 'send').mockImplementation(async (message) => {
     sent.push(message);
   });
-  vi.spyOn(app.get(SwipePushService), 'notify').mockImplementation(async (userId, kind) => {
-    pushed.push({ userId, kind });
-  });
+  vi.spyOn(app.get(SwipePushService), 'notify').mockImplementation(
+    async (userId, _actorId, kind, _data, options) => {
+      // Only the calls that push: an entry the sender holds back is not a push.
+      if (options?.push !== false) pushed.push({ userId, kind: kind.toLowerCase() });
+    },
+  );
   const server = () => app.getHttpServer();
 
   /**

@@ -3,7 +3,6 @@ import { cruisingNoticeEmail } from './cruising-emails.js';
 import {
   alertChannel,
   ALERTS_PER_DAY,
-  pushPayload,
   type AlertCandidate,
   type RecentAlert,
 } from './cruising.rules.js';
@@ -63,25 +62,6 @@ describe('alertChannel', () => {
     expect(
       alertChannel({ ...push, favoriteEmails: true, favoriteAlerts: false }, 'a', [], NOW),
     ).toBeNull();
-  });
-});
-
-describe('pushPayload', () => {
-  it('names neither a spot nor a person and opens the right page', () => {
-    expect(pushPayload('favorite', 'en')).toEqual({
-      title: 'Cruising',
-      body: 'Someone is at one of your favourite spots',
-      url: '/en/favorites',
-      tag: 'cruising-favorite',
-    });
-    expect(pushPayload('message', 'es')).toEqual({
-      title: 'Cruising',
-      body: 'Mensaje nuevo',
-      url: '/es/messages',
-      tag: 'cruising-message',
-    });
-    expect(pushPayload('favorite', 'es').body).toBe('Hay alguien en uno de tus lugares favoritos');
-    expect(pushPayload('message', 'en').body).toBe('New message');
   });
 });
 

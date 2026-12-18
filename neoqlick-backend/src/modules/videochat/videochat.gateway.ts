@@ -1384,7 +1384,7 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
     const other = this.byUser.get(contactId);
     const callId = randomUUID();
     if (!other?.participant) {
-      void this.push.incomingCall(contactId, 'call').catch(() => undefined);
+      void this.push.incomingCall(contactId, me.userId, 'call').catch(() => undefined);
       return this.send(connection, { type: 'call-ended', callId, reason: 'offline' });
     }
     if (this.isBusy(other)) {
@@ -1553,7 +1553,9 @@ export class VideochatGateway implements OnApplicationBootstrap, OnModuleDestroy
         member.participant?.blocked.has(contactId),
       );
       if (!blockedByMember) {
-        void this.push.incomingCall(contactId, 'group').catch(() => undefined);
+        void this.push
+          .incomingCall(contactId, (connection.participant as Participant).userId, 'group')
+          .catch(() => undefined);
       }
       return fail('offline');
     }

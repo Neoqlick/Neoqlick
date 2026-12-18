@@ -10,6 +10,7 @@ import type { AppConfigService } from '../../config/app-config.service.js';
 import type { MailMessage, MailService } from '../mail/mail.service.js';
 import type { CruisingMediaRepository } from './cruising-media.repository.js';
 import type { CruisingNotificationsService } from './cruising-notifications.service.js';
+import type { NotificationCentreService } from '../notifications/notification-centre.service.js';
 import type { CruisingPushService } from './cruising-push.service.js';
 import type { AdultLinkService } from '../adult/adult-link.service.js';
 import type { AdultSafetyService } from '../adult/adult-safety.service.js';
@@ -107,8 +108,6 @@ function build() {
     favoriteAlertCandidates: vi.fn().mockResolvedValue([]),
     recentAlerts: vi.fn().mockResolvedValue([]),
     createAlerts: vi.fn().mockResolvedValue(undefined),
-    savePushSubscription: vi.fn().mockResolvedValue(undefined),
-    deletePushSubscription: vi.fn().mockResolvedValue(undefined),
     findConversation: vi.fn().mockResolvedValue(conversation()),
     findConversationBetween: vi.fn().mockResolvedValue(null),
     createConversation: vi.fn().mockResolvedValue({ id: CONVERSATION }),
@@ -148,7 +147,11 @@ function build() {
     webappUrl: () => 'https://cruising.neoqlick.com',
   };
   const mediaRepo = { badges: vi.fn().mockResolvedValue(new Map()) };
-  const push = { enabled: true, notify: vi.fn().mockResolvedValue(1) };
+  const push = { enabled: true };
+  const centre = {
+    subscribe: vi.fn().mockResolvedValue(undefined),
+    unsubscribe: vi.fn().mockResolvedValue(undefined),
+  };
   const notifications = {
     notify: vi.fn().mockResolvedValue(undefined),
     notifyMany: vi.fn().mockResolvedValue(undefined),
@@ -175,30 +178,42 @@ function build() {
     config as unknown as AppConfigService,
     push as unknown as CruisingPushService,
     notifications as unknown as CruisingNotificationsService,
+    centre as unknown as NotificationCentreService,
     winks as unknown as CruisingWinksService,
     safety as unknown as AdultSafetyService,
     links as unknown as AdultLinkService,
   );
-  return { service, repo, sent, push, notifications, winks, safety, links };
+  return { service, repo, sent, push, notifications, centre, winks, safety, links };
 }
 
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 const status = (error: unknown) => (error as HttpException).getStatus();
 
-const saver = (over: Record<string, unknown> = {}, pushDevices = 1) => ({
-  userId: OTHER,
-  user: {
-    email: 'saver@example.com',
-    locale: 'ES',
-    cruisingProfile: {
-      favoriteAlerts: true,
-      favoriteEmails: false,
-      emailAlerts: true,
-      ...over,
+/**
+ * A member who saved the spot. `favoriteAlerts: false` is the choice of the three favourite kinds
+ * (push off, the rows of `NotificationPreference`); the device is one of Cruising's own host with
+ * Cruising's push on.
+ */
+const saver = (over: Record<string, unknown> = {}, pushDevices = 1) => {
+  const { favoriteAlerts = true, ...rest } = over;
+  return {
+    userId: OTHER,
+    user: {
+      email: 'saver@example.com',
+      locale: 'ES',
+      cruisingProfile: { favoriteEmails: false, emailAlerts: true, ...rest },
+      _count: { pushSubscriptions: pushDevices },
+      notificationAppSettings: pushDevices > 0 ? [{ pushOn: true }] : [],
+      notificationPreferences: favoriteAlerts
+        ? []
+        : ['FAVORITE_ACTIVITY', 'MEETUP_PLANNED', 'SAFETY_ALERT'].map((kind) => ({
+            kind,
+            centre: true,
+            push: false,
+          })),
     },
-    _count: { cruisingPushSubscriptions: pushDevices },
-  },
-});
+  };
+};
 
 describe('CruisingSocialService', () => {
   let t: ReturnType<typeof build>;
@@ -1093,19 +1108,20 @@ describe('CruisingSocialService', () => {
       );
     });
 
-    it('pushes to savers with a device, in their language, and records the alert', async () => {
+    it('pushes to savers with a device and records the alert', async () => {
       t.repo.favoriteAlertCandidates.mockResolvedValue([saver()]);
       expect(await t.service.alertFavorites(SPOT, ME, NOW)).toBe(1);
       expect(t.repo.createAlerts).toHaveBeenCalledWith([
         { userId: OTHER, spotId: SPOT, channel: 'PUSH', createdAt: NOW },
       ]);
-      expect(t.push.notify).toHaveBeenCalledWith('favorite', [{ userId: OTHER, locale: 'es' }]);
       expect(t.sent).toHaveLength(0);
+      // The centre hears of it, and the push goes through the push service for this member only.
       expect(t.notifications.notifyMany).toHaveBeenCalledWith(
         [OTHER],
         'FAVORITE_ACTIVITY',
         { spotId: SPOT },
         NOW,
+        { pushTo: new Set([OTHER]) },
       );
     });
 
@@ -1119,6 +1135,7 @@ describe('CruisingSocialService', () => {
         'SAFETY_ALERT',
         { spotId: SPOT },
         NOW,
+        { pushTo: new Set() },
       );
       t.repo.recentAlerts.mockResolvedValue([
         { userId: OTHER, spotId: SPOT, channel: 'PUSH', createdAt: NOW },
@@ -1129,6 +1146,7 @@ describe('CruisingSocialService', () => {
         'MEETUP_PLANNED',
         { spotId: SPOT },
         NOW,
+        { pushTo: new Set() },
       );
     });
 
@@ -1206,15 +1224,15 @@ describe('CruisingSocialService', () => {
   });
 
   describe('message pushes', () => {
-    it('tell the recipient "new message" on their devices', async () => {
+    it('tell the recipient through the centre, naming the sender as the actor', async () => {
       await t.service.sendMessage(ME, CONVERSATION, 'Hello there', NOW);
       await t.service.idle();
-      expect(t.push.notify).toHaveBeenCalledWith('message', [{ userId: OTHER, locale: 'es' }]);
       expect(t.notifications.notify).toHaveBeenCalledWith(
         OTHER,
         'MESSAGE',
         { conversationId: CONVERSATION },
         NOW,
+        { actorId: ME },
       );
     });
 
@@ -1227,7 +1245,7 @@ describe('CruisingSocialService', () => {
       expect(t.notifications.readConversation).toHaveBeenCalledWith(ME, CONVERSATION, NOW);
     });
 
-    it('skip a suspended or blocked recipient, and do nothing while push is off', async () => {
+    it('write the entry for a suspended recipient (only the push is gated) and none for a blocked one', async () => {
       t.repo.recipient.mockResolvedValue({
         id: OTHER,
         email: 'reader@example.com',
@@ -1236,7 +1254,8 @@ describe('CruisingSocialService', () => {
       });
       await t.service.sendMessage(ME, CONVERSATION, 'Hello', NOW);
       await t.service.idle();
-      expect(t.push.notify).not.toHaveBeenCalled();
+      expect(t.notifications.notify).toHaveBeenCalledTimes(1);
+      t.notifications.notify.mockClear();
 
       t.repo.recipient.mockResolvedValue({
         id: OTHER,
@@ -1247,14 +1266,7 @@ describe('CruisingSocialService', () => {
       t.repo.hiddenIds.mockResolvedValue([OTHER]);
       await t.service.sendMessage(ME, CONVERSATION, 'Hello', NOW);
       await t.service.idle();
-      expect(t.push.notify).not.toHaveBeenCalled();
       expect(t.notifications.notify).not.toHaveBeenCalled();
-
-      t.repo.hiddenIds.mockResolvedValue([]);
-      t.push.enabled = false;
-      await t.service.sendMessage(ME, CONVERSATION, 'Hello', NOW);
-      await t.service.idle();
-      expect(t.push.notify).not.toHaveBeenCalled();
     });
   });
 
@@ -1264,12 +1276,12 @@ describe('CruisingSocialService', () => {
       keys: { p256dh: 'p256dh-key', auth: 'auth-key' },
     };
 
-    it('are kept up to 5 per member', async () => {
+    it("become a device of Cruising's host in the shared table, in the account's language", async () => {
       await t.service.subscribePush(ME, input, NOW);
-      expect(t.repo.savePushSubscription).toHaveBeenCalledWith(
+      expect(t.centre.subscribe).toHaveBeenCalledWith(
         ME,
-        { endpoint: input.endpoint, p256dh: 'p256dh-key', auth: 'auth-key' },
-        5,
+        'CRUISING',
+        { endpoint: input.endpoint, keys: input.keys, locale: 'es' },
         NOW,
       );
     });
@@ -1279,12 +1291,12 @@ describe('CruisingSocialService', () => {
       await expect(t.service.subscribePush(ME, input, NOW)).rejects.toBeInstanceOf(
         ConflictException,
       );
-      expect(t.repo.savePushSubscription).not.toHaveBeenCalled();
+      expect(t.centre.subscribe).not.toHaveBeenCalled();
     });
 
     it('are removed for the member only', async () => {
       await t.service.unsubscribePush(ME, input.endpoint);
-      expect(t.repo.deletePushSubscription).toHaveBeenCalledWith(input.endpoint, ME);
+      expect(t.centre.unsubscribe).toHaveBeenCalledWith(ME, input.endpoint);
     });
   });
 });

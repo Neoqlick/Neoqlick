@@ -10,7 +10,7 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
-import { toAccountLocale, type AccountLocale } from '../../common/schemas/common.schemas.js';
+import { toAccountLocale } from '../../common/schemas/common.schemas.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { CruisingProfile } from '../../generated/prisma/client.js';
 import { MailService } from '../mail/mail.service.js';
@@ -54,6 +54,7 @@ import {
 import { cruisingNoticeEmail } from './cruising-emails.js';
 import { CruisingNotificationsService } from './cruising-notifications.service.js';
 import { CruisingPushService } from './cruising-push.service.js';
+import { cruisingKindPush, hasCruisingPush } from './cruising-push-state.js';
 import { isSuspended, type Bbox } from './cruising.rules.js';
 import { CruisingRepository } from './cruising.repository.js';
 import { MAX_ACTIVE_IN_BOX, MAX_SPOTS_IN_CITY } from './cruising.schemas.js';
@@ -453,17 +454,23 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
    */
   async notifyCancelled(meetupId: string, now = new Date()): Promise<number> {
     const recipients = await this.community.attendeeRecipients(meetupId);
-    const pushTo: { userId: string; locale: AccountLocale }[] = [];
+    const host = (await this.community.findMeetup(meetupId))?.hostId ?? null;
+    const pushTo = new Set<string>();
     const centre: string[] = [];
     let told = 0;
     for (const user of recipients) {
       const profile = user.cruisingProfile;
-      if (!profile || isSuspended(profile, now)) continue;
+      if (!profile) continue;
+      // The centre hears of it whatever the member's standing; the push and the email do not.
       centre.push(user.id);
+      if (isSuspended(profile, now)) continue;
       const locale = toAccountLocale(user.locale);
-      if (this.push.enabled && user._count.cruisingPushSubscriptions > 0) {
-        pushTo.push({ userId: user.id, locale });
-        told += 1;
+      if (this.push.enabled && hasCruisingPush(user)) {
+        // With a device the alert goes by push when the member's choice for it is on, else by nothing.
+        if (cruisingKindPush(user, 'MEETUP_CANCELLED')) {
+          pushTo.add(user.id);
+          told += 1;
+        }
       } else if (profile.emailAlerts) {
         told += 1;
         this.mail
@@ -482,8 +489,10 @@ export class CruisingCommunityService implements OnApplicationBootstrap, OnAppli
           });
       }
     }
-    await this.notifications.notifyMany(centre, 'MEETUP_CANCELLED', { meetupId }, now);
-    await this.push.notify('meetup-cancelled', pushTo);
+    await this.notifications.notifyMany(centre, 'MEETUP_CANCELLED', { meetupId }, now, {
+      actorId: host,
+      pushTo,
+    });
     return told;
   }
 

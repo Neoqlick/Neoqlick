@@ -493,14 +493,18 @@ describe('Flash: the reply in the chat (e2e)', () => {
       const push = vi.spyOn(h.app.get(SwipePushService), 'notify').mockResolvedValue();
       const mail = vi.spyOn(h.app.get(MailService), 'send').mockResolvedValue();
       expect((await send(viewer, match.id, { text: 'one', flashId: flash.id })).status).toBe(201);
-      expect(push.mock.calls).toEqual([[author.id, 'message']]);
-      // The plain one in the same gap pushes nothing more, as today.
+      const pushes = () => push.mock.calls.filter((call) => call[4]?.push !== false);
+      expect(pushes().map(([to, from, kind]) => [to, from, kind])).toEqual([
+        [author.id, viewer.id, 'MESSAGE'],
+      ]);
+      // The plain one in the same gap writes (folds) its entry but pushes nothing more, as today.
       expect((await send(viewer, match.id, { text: 'two' })).status).toBe(201);
-      expect(push).toHaveBeenCalledTimes(1);
-      // A refused reply pushes nothing.
+      expect(push).toHaveBeenCalledTimes(2);
+      expect(pushes()).toHaveLength(1);
+      // A refused reply writes and pushes nothing.
       await h.prisma.swipeFlash.update({ where: { id: flash.id }, data: { status: 'HIDDEN' } });
       await refused(viewer, match.id, flash);
-      expect(push).toHaveBeenCalledTimes(1);
+      expect(push).toHaveBeenCalledTimes(2);
       expect(mail).not.toHaveBeenCalled();
     });
 
@@ -510,7 +514,7 @@ describe('Flash: the reply in the chat (e2e)', () => {
       const push = vi.spyOn(h.app.get(SwipePushService), 'notify').mockResolvedValue();
       await send(first.viewer, first.match.id, { text: 'plain' });
       await send(second.viewer, second.match.id, { text: 'reply', flashId: second.flash.id });
-      expect(push.mock.calls.map(([, kind]) => kind)).toEqual(['message', 'message']);
+      expect(push.mock.calls.map(([, , kind]) => kind)).toEqual(['MESSAGE', 'MESSAGE']);
     });
 
     it('the export has the flag on the messages the person sent and never the Flash', async () => {

@@ -1454,39 +1454,6 @@ export class SwipeRepository implements AdultAppStore {
     return times.length ? new Date(Math.max(...times.map((time) => time.getTime()))) : null;
   }
 
-  async savePushSubscription(
-    userId: string,
-    data: { endpoint: string; p256dh: string; auth: string; locale: string },
-  ): Promise<void> {
-    await this.prisma.swipePushSubscription.upsert({
-      where: { endpoint: data.endpoint },
-      create: { userId, ...data },
-      update: { userId, p256dh: data.p256dh, auth: data.auth, locale: data.locale },
-    });
-    // At most 10 browsers per account: the oldest go.
-    const extra = await this.prisma.swipePushSubscription.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-      skip: 10,
-      select: { id: true },
-    });
-    if (extra.length > 0) {
-      await this.prisma.swipePushSubscription.deleteMany({
-        where: { id: { in: extra.map((row) => row.id) } },
-      });
-    }
-  }
-
-  async deletePushSubscription(endpoint: string, userId?: string): Promise<void> {
-    await this.prisma.swipePushSubscription.deleteMany({
-      where: userId ? { endpoint, userId } : { endpoint },
-    });
-  }
-
-  pushSubscriptionsOf(userId: string) {
-    return this.prisma.swipePushSubscription.findMany({ where: { userId } });
-  }
-
   async overview(now: Date) {
     const [
       members,

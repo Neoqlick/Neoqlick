@@ -13,9 +13,9 @@ import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { CruisingCommunityService } from '../src/modules/cruising/cruising-community.service.js';
 import {
-  CruisingPushService,
+  NotificationPushService,
   type PushTarget,
-} from '../src/modules/cruising/cruising-push.service.js';
+} from '../src/modules/notifications/notification-push.service.js';
 import { CruisingSocialService } from '../src/modules/cruising/cruising-social.service.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -127,7 +127,7 @@ describe('Cruising community (e2e)', () => {
       sent.push(message);
       return Promise.resolve();
     });
-    vi.spyOn(app.get(CruisingPushService), 'send').mockImplementation(
+    vi.spyOn(app.get(NotificationPushService), 'send').mockImplementation(
       (target: PushTarget, payload: string) => {
         pushed.push({ endpoint: target.endpoint, payload: JSON.parse(payload) });
         return Promise.resolve({});
@@ -316,7 +316,8 @@ describe('Cruising community (e2e)', () => {
       {
         endpoint: `https://push.example.test/${tag}/${saver.id}`,
         payload: expect.objectContaining({
-          body: 'A meetup was planned at one of your favourite spots',
+          title: 'Neoqlick',
+          body: 'You have something new.',
           url: '/en/meetups',
         }),
       },
@@ -351,7 +352,7 @@ describe('Cruising community (e2e)', () => {
     await request(server()).delete(`/v1/cruising/meetups/${id}`).set(host.auth).expect(204);
     await idle();
     expect(pushed.map((item) => [item.endpoint, item.payload.body])).toEqual([
-      [`https://push.example.test/${tag}/${pushy.id}`, 'A meetup you joined was cancelled'],
+      [`https://push.example.test/${tag}/${pushy.id}`, 'You have something new.'],
     ]);
     expect(sent.map((message) => message.to)).toEqual([mailed.email]);
     expect(sent[0]?.subject).toBe('A meetup was cancelled — Cruising');
@@ -503,9 +504,7 @@ describe('Cruising community (e2e)', () => {
     const expires = new Date(posted.body.expiresAt).getTime();
     expect(expires - new Date(posted.body.createdAt).getTime()).toBe(6 * HOUR);
     await idle();
-    expect(pushed.map((item) => item.payload.body)).toEqual([
-      'Safety alert at one of your favourite spots',
-    ]);
+    expect(pushed.map((item) => item.payload.body)).toEqual(['You have something new.']);
 
     expect(
       (

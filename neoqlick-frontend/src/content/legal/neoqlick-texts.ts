@@ -77,6 +77,10 @@ const en: NeoqlickTexts = {
         'To create and run your account (performance of the terms you accept), to keep it and the apps secure and prevent abuse (our legitimate interest, article 6.1.f GDPR) and to comply with the law when it requires it.',
       ],
       [
+        'Push notifications',
+        'The notification centre keeps, for each notification, its kind, the app, an internal reference, and, where one person caused it, who, when it arrived and when it was read, **for 30 days, read or not, and then deletes it**. If you turn on push notifications, your device’s subscription is kept until you remove it or the push service reports it gone; your browser’s time zone is stored only to apply quiet hours and the daily limit.\n\nA push notification’s text never names the app, a person or the content: it only says that you have something new. **Your device may still show which site or installed app sent it.** On a shared browser, a push device stays until it is removed or its site is signed out of. You can turn notifications off per kind and per app; a daily limit applies by default, quiet hours can be turned on, and the team’s decisions are always shown in the notification centre.',
+      ],
+      [
         'Cookies and storage',
         'We only use the cookies the account needs to work: the session cookies (httpOnly, only for the host you are on, never shared between hosts) and a short-lived one while signing in. There are no advertising or tracking cookies on this website; its visit statistics are cookieless and anonymous. The apps with ads (Swipe, Videochat) say what their ad provider does in their own policies.',
       ],
@@ -190,6 +194,10 @@ const es: NeoqlickTexts = {
       [
         'Para qué y con qué base',
         'Para crear y mantener tu cuenta (ejecución de las condiciones que aceptas), para mantenerla a ella y a las apps seguras y evitar abusos (nuestro interés legítimo, artículo 6.1.f RGPD) y para cumplir la ley cuando lo exige.',
+      ],
+      [
+        'Notificaciones push',
+        'El centro de notificaciones guarda, de cada una, su tipo, la app, una referencia interna y, cuando la causó una persona, quién, cuándo llegó y cuándo se leyó, **durante 30 días, leída o no, y luego la borra**. Si activas las notificaciones push, la suscripción de tu dispositivo se guarda hasta que la quites o el servicio de push informe de que ya no existe; la zona horaria de tu navegador se guarda solo para aplicar las horas de silencio y el límite diario.\n\nEl texto de una notificación push nunca nombra la app, a una persona ni el contenido: solo dice que tienes algo nuevo. **Tu dispositivo puede mostrar igualmente qué sitio o app instalada la envió.** En un navegador compartido, un dispositivo push se queda hasta que se quite o se cierre la sesión de su sitio. Puedes desactivar las notificaciones por tipo y por app; por defecto se aplica un límite diario, se pueden activar horas de silencio y las decisiones del equipo se muestran siempre en el centro de notificaciones.',
       ],
       [
         'Cookies y almacenamiento',
@@ -307,6 +315,10 @@ const fr: NeoqlickTexts = {
         'Pour créer et faire fonctionner votre compte (exécution des conditions que vous acceptez), pour le protéger ainsi que les applications et prévenir les abus (notre intérêt légitime, article 6.1.f du RGPD) et pour respecter la loi lorsqu’elle l’exige.',
       ],
       [
+        'Notifications push',
+        'Le centre de notifications conserve, pour chacune, son type, l’app, une référence interne et, lorsqu’une personne en est à l’origine, de qui il s’agit, quand elle est arrivée et quand elle a été lue, **pendant 30 jours, lue ou non, puis la supprime**. Si vous activez les notifications push, l’abonnement de votre appareil est conservé jusqu’à ce que vous le retiriez ou que le service push indique qu’il n’existe plus ; le fuseau horaire de votre navigateur n’est conservé que pour appliquer les heures de silence et la limite quotidienne.\n\nLe texte d’une notification push ne nomme jamais l’app, une personne ni le contenu : il dit seulement que vous avez du nouveau. **Votre appareil peut tout de même afficher quel site ou quelle app installée l’a envoyée.** Sur un navigateur partagé, un appareil push reste jusqu’à ce qu’il soit retiré ou que la session de son site soit fermée. Vous pouvez désactiver les notifications par type et par app ; une limite quotidienne s’applique par défaut, des heures de silence peuvent être activées et les décisions de l’équipe s’affichent toujours dans le centre de notifications.',
+      ],
+      [
         'Cookies et stockage',
         'Nous n’utilisons que les cookies nécessaires au fonctionnement du compte : les cookies de session (httpOnly, propres à l’hôte où vous vous trouvez, jamais partagés entre hôtes) et un cookie de courte durée pendant la connexion. Il n’y a ni cookie publicitaire ni cookie de suivi sur ce site ; ses statistiques de visite n’utilisent pas de cookies et sont anonymes. Les applications avec publicité (Swipe, Videochat) précisent dans leurs propres politiques ce que fait leur fournisseur de publicité.',
       ],
@@ -420,6 +432,10 @@ const de: NeoqlickTexts = {
       [
         'Wozu und auf welcher Grundlage',
         'Um dein Konto anzulegen und zu betreiben (Erfüllung der Bedingungen, denen du zustimmst), um es und die Apps zu schützen und Missbrauch zu verhindern (unser berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO) und um gesetzliche Pflichten zu erfüllen.',
+      ],
+      [
+        'Push-Benachrichtigungen',
+        'Das Benachrichtigungscenter speichert zu jeder Benachrichtigung ihre Art, die App, eine interne Referenz und, wenn eine Person sie ausgelöst hat, wer, wann sie eintraf und wann sie gelesen wurde, **30 Tage lang, gelesen oder nicht, und löscht sie dann**. Wenn du Push-Benachrichtigungen einschaltest, wird das Abonnement deines Geräts gespeichert, bis du es entfernst oder der Push-Dienst meldet, dass es nicht mehr existiert; die Zeitzone deines Browsers wird nur gespeichert, um Ruhezeiten und das Tageslimit anzuwenden.\n\nDer Text einer Push-Benachrichtigung nennt nie die App, eine Person oder den Inhalt: Er sagt nur, dass es etwas Neues für dich gibt. **Dein Gerät kann trotzdem anzeigen, welche Website oder installierte App sie gesendet hat.** In einem gemeinsam genutzten Browser bleibt ein Push-Gerät, bis es entfernt wird oder die Sitzung seiner Website beendet wird. Du kannst Benachrichtigungen pro Art und pro App ausschalten; standardmäßig gilt ein Tageslimit, Ruhezeiten lassen sich einschalten, und die Entscheidungen des Teams werden im Benachrichtigungscenter immer angezeigt.',
       ],
       [
         'Cookies und Speicher',
@@ -537,6 +553,10 @@ const it: NeoqlickTexts = {
         'Per creare e gestire il tuo account (esecuzione delle condizioni che accetti), per proteggere l’account e le app e prevenire abusi (nostro legittimo interesse, articolo 6.1.f GDPR) e per rispettare la legge quando lo richiede.',
       ],
       [
+        'Notifiche push',
+        'Il centro notifiche conserva, per ognuna, il tipo, l’app, un riferimento interno e, quando l’ha causata una persona, chi, quando è arrivata e quando è stata letta, **per 30 giorni, letta o no, e poi la elimina**. Se attivi le notifiche push, l’iscrizione del tuo dispositivo viene conservata finché non la rimuovi o il servizio push segnala che non esiste più; il fuso orario del tuo browser viene conservato solo per applicare le ore di silenzio e il limite giornaliero.\n\nIl testo di una notifica push non nomina mai l’app, una persona o il contenuto: dice solo che hai qualcosa di nuovo. **Il tuo dispositivo può comunque mostrare quale sito o app installata l’ha inviata.** Su un browser condiviso, un dispositivo push resta finché non viene rimosso o finché non si esce dal suo sito. Puoi disattivare le notifiche per tipo e per app; per impostazione predefinita vale un limite giornaliero, si possono attivare le ore di silenzio e le decisioni del team sono sempre mostrate nel centro notifiche.',
+      ],
+      [
         'Cookie e archiviazione',
         'Usiamo solo i cookie necessari al funzionamento dell’account: quelli di sessione (httpOnly, solo per l’host in cui ti trovi, mai condivisi tra host) e uno di breve durata durante l’accesso. Su questo sito non ci sono cookie pubblicitari né di tracciamento; le sue statistiche di visita non usano cookie e sono anonime. Le app con pubblicità (Swipe, Videochat) spiegano nelle proprie informative cosa fa il loro fornitore pubblicitario.',
       ],
@@ -650,6 +670,10 @@ const pt: NeoqlickTexts = {
       [
         'Para quê e com que base',
         'Para criar e manter a tua conta (execução dos termos que aceitas), para a manter, e às aplicações, seguras e evitar abusos (o nosso interesse legítimo, artigo 6.º, n.º 1, alínea f, do RGPD) e para cumprir a lei quando o exige.',
+      ],
+      [
+        'Notificações push',
+        'O centro de notificações guarda, de cada uma, o tipo, a app, uma referência interna e, quando foi causada por uma pessoa, quem, quando chegou e quando foi lida, **durante 30 dias, lida ou não, e depois apaga-a**. Se ativares as notificações push, a subscrição do teu dispositivo é guardada até a removeres ou o serviço push indicar que já não existe; o fuso horário do teu navegador só é guardado para aplicar as horas de silêncio e o limite diário.\n\nO texto de uma notificação push nunca nomeia a app, uma pessoa nem o conteúdo: só diz que tens algo novo. **O teu dispositivo pode mostrar na mesma qual o site ou a app instalada que a enviou.** Num navegador partilhado, um dispositivo push fica até ser removido ou até terminares a sessão do seu site. Podes desativar as notificações por tipo e por app; por defeito aplica-se um limite diário, podem ativar-se horas de silêncio e as decisões da equipa aparecem sempre no centro de notificações.',
       ],
       [
         'Cookies e armazenamento',

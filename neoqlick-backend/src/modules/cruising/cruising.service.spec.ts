@@ -22,6 +22,7 @@ import type { CruisingRepository } from './cruising.repository.js';
 import type { AccountProfileService } from '../auth/account-profile.service.js';
 import { CruisingService, newSpotFields, spotChanges } from './cruising.service.js';
 import type { SpotInput } from './cruising.schemas.js';
+import type { NotificationPreferencesRepository } from '../notifications/notification-preferences.repository.js';
 
 const NOW = new Date('2026-11-15T12:00:00Z');
 const VERSION = '2026-11-15.1';
@@ -229,6 +230,7 @@ function build() {
     forEntry: vi.fn().mockResolvedValue(ENTRY),
     saveShared: vi.fn().mockResolvedValue(undefined),
   };
+  const preferences = { setFavoriteAlerts: vi.fn().mockResolvedValue(undefined) };
   const service = new CruisingService(
     repo as unknown as CruisingRepository,
     mediaRepo as unknown as CruisingMediaRepository,
@@ -242,6 +244,7 @@ function build() {
     verification as unknown as AdultVerificationService,
     adultAdmin as unknown as AdultAdminService,
     accounts as unknown as AccountProfileService,
+    preferences as unknown as NotificationPreferencesRepository,
   );
   return {
     service,

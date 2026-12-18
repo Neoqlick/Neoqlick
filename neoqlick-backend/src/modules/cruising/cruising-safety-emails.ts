@@ -106,16 +106,3 @@ export function memberSafetyEmail(
     ),
   };
 }
-
-/** A push of the timer's reminder or the check-up reminder. */
-export function safetyPushPayload(
-  kind: 'timer' | 'health',
-  locale: AccountLocale,
-): { title: string; body: string; url: string; tag: string } {
-  return {
-    title: 'Cruising',
-    body: CRUISING_COPY[locale].safetyPush[kind],
-    url: `/${locale}/me#${kind}`,
-    tag: `cruising-${kind}`,
-  };
-}

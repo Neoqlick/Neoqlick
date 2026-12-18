@@ -430,12 +430,15 @@ describe('Notification centre: push devices (e2e)', () => {
     await h.close();
   });
 
+  const subscribe = (row: ReturnType<typeof device>, now = new Date()) =>
+    h.devices.subscribe({ device: row, enableKinds: [], now });
+
   it('keeps one endpoint per browser, moving it to the last signed-in account', async () => {
     const a = await h.person('A');
     const b = await h.person('B');
     const first = device(a, 'CRUISING');
-    await h.devices.addDevice(first);
-    await h.devices.addDevice({ ...first, userId: b });
+    await subscribe(first);
+    await subscribe({ ...first, userId: b });
     expect(await h.devices.devicesOf(a)).toHaveLength(0);
     expect(await h.devices.devicesOf(b)).toHaveLength(1);
   });
@@ -446,9 +449,8 @@ describe('Notification centre: push devices (e2e)', () => {
     for (let i = 0; i < 11; i += 1) {
       const row = device(me, i % 2 === 0 ? 'CRUISING' : 'SWIPE', i);
       added.push(row);
-      await h.devices.addDevice(row);
-      // createdAt has millisecond precision and orders the oldest.
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      // The clock is given, so the order does not depend on the machine.
+      await subscribe(row, new Date(Date.UTC(2026, 11, 1, 10, 0, i)));
     }
     const kept = await h.devices.devicesOf(me);
     expect(kept).toHaveLength(10);
@@ -457,21 +459,19 @@ describe('Notification centre: push devices (e2e)', () => {
 
   it("switching an app's push off deletes only that origin's devices and no kind row", async () => {
     const me = await h.person('Me');
-    await h.devices.addDevice(device(me, 'CRUISING'));
-    await h.devices.addDevice(device(me, 'SWIPE'));
-    await h.devices.setPushOn(me, 'CRUISING', true);
-    await h.devices.setPushOn(me, 'SWIPE', true);
+    await subscribe(device(me, 'CRUISING'));
+    await subscribe(device(me, 'SWIPE'));
     await h.prisma.notificationPreference.create({
       data: { userId: me, app: 'CRUISING', kind: 'WINK', centre: true, push: false },
     });
-    await h.devices.setPushOn(me, 'CRUISING', false);
+    await h.preferences.patch(me, { appsOff: ['CRUISING'] });
     expect((await h.devices.devicesOf(me)).map((row) => row.originApp)).toEqual(['SWIPE']);
     expect((await h.devices.appSetting(me, 'CRUISING'))?.pushOn).toBe(false);
     expect((await h.devices.appSetting(me, 'SWIPE'))?.pushOn).toBe(true);
     expect(await h.prisma.notificationPreference.count({ where: { userId: me } })).toBe(1);
-    // Adding a device never touches the kind rows or the switch.
-    await h.devices.addDevice(device(me, 'CRUISING'));
-    expect((await h.devices.appSetting(me, 'CRUISING'))?.pushOn).toBe(false);
+    // Subscribing again turns the switch on and never touches the kind rows.
+    await subscribe(device(me, 'CRUISING'));
+    expect((await h.devices.appSetting(me, 'CRUISING'))?.pushOn).toBe(true);
     expect(await h.prisma.notificationPreference.count({ where: { userId: me } })).toBe(1);
   });
 
@@ -479,10 +479,10 @@ describe('Notification centre: push devices (e2e)', () => {
     const me = await h.person('Me');
     const other = await h.person('Other');
     const mine = device(me, 'VIDEOCHAT');
-    const saved = await h.devices.addDevice(mine);
+    const saved = await subscribe(mine);
     expect(await h.devices.removeOwned(other, saved.id)).toBe(0);
     expect(await h.devices.removeOwned(me, saved.id)).toBe(1);
-    await h.devices.addDevice(mine);
+    await subscribe(mine);
     expect(await h.devices.removeByEndpoint(mine.endpoint)).toBe(1);
   });
 });

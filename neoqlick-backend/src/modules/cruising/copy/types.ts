@@ -4,7 +4,6 @@
  * their own file in this folder, typed by `CruisingCopy` so none can miss a text.
  */
 import type { CruisingNotice } from '../cruising-emails.js';
-import type { PushKind } from '../cruising.rules.js';
 
 /** To whoever asked for a removal (`cruisingTakedownEmail`). */
 export interface TakedownCopy {
@@ -70,8 +69,4 @@ export interface CruisingCopy {
   invite: InviteCopy;
   alert: AlertCopy;
   member: MemberSafetyCopy;
-  /** Push texts of the safety timer and the check-up reminder. */
-  safetyPush: { timer: string; health: string };
-  /** Push texts of the other notifications (`pushPayload`). */
-  push: Record<PushKind, string>;
 }

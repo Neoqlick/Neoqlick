@@ -118,14 +118,4 @@ export const en: CruisingCopy = {
     },
     settings: 'You can change this in your Cruising profile.',
   },
-  safetyPush: { timer: 'Your safety timer ends in 10 minutes', health: 'Time for your check-up' },
-  push: {
-    favorite: 'Someone is at one of your favourite spots',
-    message: 'New message',
-    meetup: 'A meetup was planned at one of your favourite spots',
-    safety: 'Safety alert at one of your favourite spots',
-    'meetup-cancelled': 'A meetup you joined was cancelled',
-    album: 'Someone shared their private album with you',
-    wink: 'Someone winked at you',
-  },
 };

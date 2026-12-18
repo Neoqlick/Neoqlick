@@ -3458,7 +3458,7 @@
       "cruisingShowVisits": "Zeigen, wer mein Profil besucht (und andere meine Besuche sehen lassen)",
       "swipeEmailAlerts": "E-Mails zu neuen Matches und Nachrichten",
       "videochatPeakAlerts": "Hinweise, wenn viele Leute online sind",
-      "push": "Push-Benachrichtigungen schaltest du auf jedem Gerät in der jeweiligen App ein oder aus."
+      "push": "Push-Benachrichtigungen schaltest du auf jedem Gerät in der jeweiligen App ein oder aus. Eine Push-Benachrichtigung nennt nie die App, eine Person oder den Inhalt, nur dass es etwas Neues für dich gibt; dein Gerät kann trotzdem anzeigen, welche Website oder installierte App sie gesendet hat."
     },
     "apps": {
       "lead": "Alles, was du mit diesem Konto nutzt. Eine Anmeldung öffnet alles.",

@@ -12,6 +12,7 @@ import type { AccountProfileService } from '../auth/account-profile.service.js';
 import type { AdultAdminService } from '../adult/adult-admin.service.js';
 import type { AdultSafetyService } from '../adult/adult-safety.service.js';
 import type { AdultVerificationService } from '../adult/adult-verification.service.js';
+import type { NotificationPreferencesRepository } from '../notifications/notification-preferences.repository.js';
 
 /** The shared safety: no shared suspension, no verification. */
 const adultSafety = {
@@ -65,6 +66,7 @@ function service(
       adultSafety,
       adultVerification,
       {} as AdultAdminService,
+      {} as NotificationPreferencesRepository,
     ),
     repository,
     accounts,
@@ -185,6 +187,7 @@ describe('VideochatService', () => {
       adultSafety,
       adultVerification,
       {} as AdultAdminService,
+      {} as NotificationPreferencesRepository,
     );
     expect(await strict.status('u1')).toMatchObject({ onboarded: true, allowed: false });
     // The status never tells which version can be accepted: a page from before a change copied it.

@@ -4,6 +4,7 @@ import { isUniqueViolation } from '../../common/unique-violation.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { usernameTaken } from './account-profile.repository.js';
 import { NICKNAME_HOLD_MS } from './auth.schemas.js';
+import { removeDevicesWhere } from '../notifications/notification-devices.repository.js';
 
 export interface CreateSessionData {
   id: string;
@@ -62,13 +63,15 @@ export class AuthRepository {
    * refresh token hash is `keepTokenHash`.
    */
   async changePassword(userId: string, passwordHash: string, keepTokenHash: string): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
-      this.prisma.session.updateMany({
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+      await tx.session.updateMany({
         where: { userId, revokedAt: null, tokenHash: { not: keepTokenHash } },
         data: { revokedAt: new Date() },
-      }),
-    ]);
+      });
+      // A new password signs out the other devices, push devices included.
+      await removeDevicesWhere(tx, { userId });
+    });
   }
 
   /** Replaces any unused reset token of the user with a new one: only the latest link works. */
@@ -177,6 +180,7 @@ export class AuthRepository {
         where: { userId: token.userId, revokedAt: null },
         data: { revokedAt: now },
       });
+      await removeDevicesWhere(tx, { userId: token.userId });
       return true;
     });
   }
@@ -256,9 +260,13 @@ export class AuthRepository {
 
   /** Signs out every session of the user. */
   async revokeAllFamilies(userId: string): Promise<void> {
-    await this.prisma.session.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: new Date() },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.session.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      // Every device of the account stops being notified (the apps' own devices included).
+      await removeDevicesWhere(tx, { userId });
     });
   }
 

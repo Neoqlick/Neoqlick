@@ -4,6 +4,7 @@ import type { AppConfigService } from '../../config/app-config.service.js';
 import type { ActivityService } from '../activity/activity.service.js';
 import type { CruisingRepository } from '../cruising/cruising.repository.js';
 import type { MailMessage, MailService } from '../mail/mail.service.js';
+import type { NotificationsRepository } from '../notifications/notifications.repository.js';
 import type { SwipeRepository } from '../swipe/swipe.repository.js';
 import type { VideochatRepository } from '../videochat/videochat.repository.js';
 import { AdultEvents } from './adult-events.js';
@@ -84,6 +85,10 @@ function build() {
     send: vi.fn().mockImplementation((m: MailMessage) => (sent.push(m), Promise.resolve())),
   };
   const activity = { record: vi.fn().mockResolvedValue(undefined) };
+  const notifications = {
+    blockedBetween: vi.fn().mockResolvedValue(false),
+    clearBetween: vi.fn().mockResolvedValue(undefined),
+  };
   const events = new AdultEvents();
   const config = {
     isTest: true,
@@ -100,9 +105,11 @@ function build() {
     cruising as unknown as CruisingRepository,
     swipe as unknown as SwipeRepository,
     videochat as unknown as VideochatRepository,
+    notifications as unknown as NotificationsRepository,
   );
   return {
     service,
+    notifications,
     repository,
     cruising,
     swipe,
@@ -234,6 +241,43 @@ describe('AdultSafetyService', () => {
       t.events.blocking.subscribe((event) => seen.push(event));
       await expect(t.service.block('a', 'b', 'SWIPE')).rejects.toMatchObject({ status: 404 });
       expect(seen).toEqual([]);
+    });
+
+    it('cleans the notifications between the two inside the same transaction, after the apps', async () => {
+      const order: string[] = [];
+      t.swipe.applyBlock.mockImplementation(async () => void order.push('swipe'));
+      t.notifications.clearBetween.mockImplementation(async (db: unknown) => {
+        expect(db).toBe(t.db);
+        order.push('notifications');
+      });
+      await t.service.block('a', 'b', 'SWIPE');
+      expect(order).toEqual(['swipe', 'notifications']);
+      // A first block takes the counted entries down.
+      expect(t.notifications.clearBetween).toHaveBeenCalledWith(
+        t.db,
+        'a',
+        'b',
+        expect.any(Date),
+        true,
+      );
+    });
+
+    it('takes the counted entries down only once: a block made again changes none', async () => {
+      t.notifications.blockedBetween.mockResolvedValue(true);
+      await t.service.block('a', 'b', 'SWIPE');
+      expect(t.notifications.clearBetween).toHaveBeenCalledWith(
+        t.db,
+        'a',
+        'b',
+        expect.any(Date),
+        false,
+      );
+    });
+
+    it('writes nothing in the centre when an account is gone', async () => {
+      t.db.$queryRaw.mockResolvedValue([{ id: 'a' }]);
+      await expect(t.service.block('a', 'b', 'SWIPE')).rejects.toMatchObject({ status: 404 });
+      expect(t.notifications.clearBetween).not.toHaveBeenCalled();
     });
 
     it('refuses blocking oneself', async () => {

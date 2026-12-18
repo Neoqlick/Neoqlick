@@ -65,7 +65,7 @@ import {
   type CaseOutcome,
   type UploadResult,
 } from './swipe-photo.repository.js';
-import { SwipePushService, type SwipePushKind } from './swipe-push.service.js';
+import { SwipePushService } from './swipe-push.service.js';
 import { birthYearsFor, planProfilePatch } from './swipe-profile.rules.js';
 import { SwipeRepository, type DeckFilter } from './swipe.repository.js';
 import {
@@ -413,12 +413,22 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     notice: SwipeNotice,
     note: string | null = null,
     now = new Date(),
+    centre?: { actorId: string; data?: Record<string, string> },
   ): Promise<void> {
     try {
       const user = await this.repository.recipient(userId);
-      if (!user || isSuspended(user.swipeProfile, now)) return;
-      const pushKind: Record<string, SwipePushKind> = { match: 'match', loved: 'loved' };
-      if (pushKind[notice]) void this.push.notify(userId, pushKind[notice]);
+      if (!user) return;
+      // The centre hears of it whatever the person's standing; only the push is gated by it.
+      if (centre && user.swipeProfile && (notice === 'match' || notice === 'loved')) {
+        await this.push.notify(
+          userId,
+          centre.actorId,
+          notice === 'match' ? 'MATCH' : 'LOVED',
+          centre.data ?? {},
+          { now },
+        );
+      }
+      if (isSuspended(user.swipeProfile, now)) return;
       const optional = notice === 'match' || notice === 'loved' || notice === 'unread';
       if (optional && user.swipeProfile?.emailAlerts === false) return;
       this.sendMail(
@@ -1205,14 +1215,17 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     }
     // After the commit: the mail and the push never decide anything.
     if (result.match) {
-      void this.notifyUser(result.ownerId, 'match', null, now);
+      void this.notifyUser(result.ownerId, 'match', null, now, {
+        actorId: userId,
+        data: { matchId: result.match.id },
+      });
       return {
         match: { id: result.match.id, nickname: result.ownerNickname ?? '—' },
         recorded: true,
       };
     }
     if (result.tellOwner && !(await this.repository.isBlockedEitherWay(userId, result.ownerId))) {
-      void this.notifyUser(result.ownerId, 'loved', null, now);
+      void this.notifyUser(result.ownerId, 'loved', null, now, { actorId: userId });
     }
     return { match: null, recorded: result.recorded };
   }
@@ -1320,6 +1333,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     const { match } = await this.myMatch(userId, matchId);
     const items = await this.repository.messages(match.id, after ? new Date(after) : undefined);
     await this.repository.markRead(match, userId, now);
+    await this.push.readMatch(userId, match.id, now);
     return items.map((message) => ({
       id: message.id,
       mine: message.senderId === userId,
@@ -1370,11 +1384,19 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     if (!message) throw new NotFoundException('Match not found');
     if (message === 'FLASH_UNAVAILABLE') throw flashUnavailable();
     const key = `${match.id}:${partnerId}`;
-    if (now.getTime() - (this.messagePushedAt.get(key) ?? 0) > MESSAGE_PUSH_GAP_MS) {
+    // The entry folds per match whatever happens; the push keeps its gap.
+    const pushIt = now.getTime() - (this.messagePushedAt.get(key) ?? 0) > MESSAGE_PUSH_GAP_MS;
+    if (pushIt) {
       this.messagePushedAt.set(key, now.getTime());
       if (this.messagePushedAt.size > 5000) this.messagePushedAt.clear();
-      void this.push.notify(partnerId, 'message');
     }
+    void this.push.notify(
+      partnerId,
+      userId,
+      'MESSAGE',
+      { matchId: match.id },
+      { now, push: pushIt },
+    );
     return {
       id: message.id,
       mine: true,

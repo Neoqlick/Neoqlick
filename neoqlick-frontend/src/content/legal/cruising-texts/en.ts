@@ -90,8 +90,13 @@ Using Cruising can reveal aspects of your **sex life or sexual orientation**, sp
 - **Verification photo:** the one you send us with your username, "Neoqlick" and the date; only the team sees it. If approved, it is **kept privately while the verification stands** and deleted when it is withdrawn or lost, replaced or when you delete your account; a rejected one is deleted at once. The verification is shared with Neoqlick's other 18+ apps (see the last section).
 - **Sexual health (health data, special category):** only if you turn it on, with its **own explicit consent** (article 9.2.a), separate from entry's: whether you take PrEP, the month of your last test and how often to remind you of your check-up. By default only you see them; if you choose to show them, members who have entered see them on your profile. Turning it off **deletes** them at once. Reminders only say "Time for your check-up".
 - **Trusted contacts and the safety timer:** the email of up to 2 people you choose, the name you give yourself for them, and whether they accepted (legitimate interest in your safety, article 6.1.f; each contact gives their own consent by accepting by email and can stop at any time). Of a timer we keep its end time, your message and, only if you choose to share it, the place. If you don't end it in time, your contacts who accepted get a single email with that name, your message, the time and the shared place; never your username or what Cruising is.
+- **Notifications:** the notification centre keeps, for each notification, its kind, the app, an internal reference, and, where one person caused it, who, when it arrived and when it was read, **for 30 days, read or not, and then deletes it**. If you turn on push notifications, your device's subscription is kept until you remove it or the push service reports it gone; your browser's time zone is stored only to apply quiet hours and the daily limit.
 - **Security:** the IP address and browser of each session (legitimate interest, article 6.1.f).
 - **Your position:** if you press "Locate me", your browser centres the map on your position. **That position never leaves your device: it is not sent or stored.**
+
+## Push notifications
+
+A push notification's text never names the app, a person or the content: it only says that you have something new. **Your device may still show which site or installed app sent it.** On a shared browser, a push device stays until it is removed or its site is signed out of. You can turn notifications off per kind and per app; a daily limit applies by default, quiet hours can be turned on, and the team's decisions are always shown in the notification centre.
 
 ## Emails
 

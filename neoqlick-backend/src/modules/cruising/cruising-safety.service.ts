@@ -25,7 +25,6 @@ import {
   contactAlertEmail,
   contactInviteEmail,
   memberSafetyEmail,
-  safetyPushPayload,
 } from './cruising-safety-emails.js';
 import { CruisingSafetyRepository } from './cruising-safety.repository.js';
 import {
@@ -475,11 +474,11 @@ export class CruisingSafetyService implements OnApplicationBootstrap, OnApplicat
   /** The member's reminder: on their devices, or by email without one. */
   private async warn(userId: string, email: string, locale: AccountLocale): Promise<void> {
     if (await this.push.hasDevice(userId)) {
-      const sent = await this.push.notifyWith(
-        (each) => safetyPushPayload('timer', each),
-        [{ userId, locale }],
-        { ttl: 10 * 60, urgency: 'high' },
-      );
+      const sent = await this.push.direct(userId, {
+        urgent: true,
+        ttl: 10 * 60,
+        path: '/me#timer',
+      });
       if (sent > 0) return;
     }
     await this.sendMail(
@@ -599,11 +598,11 @@ export class CruisingSafetyService implements OnApplicationBootstrap, OnApplicat
           await this.repository.markHealthReminded(profile.userId, now);
           const locale = toAccountLocale(profile.user.locale);
           const pushed = (await this.push.hasDevice(profile.userId))
-            ? await this.push.notifyWith(
-                (each) => safetyPushPayload('health', each),
-                [{ userId: profile.userId, locale }],
-                { ttl: 24 * 60 * 60 },
-              )
+            ? await this.push.direct(profile.userId, {
+                urgent: false,
+                ttl: 24 * 60 * 60,
+                path: '/me#health',
+              })
             : 0;
           if (pushed === 0 && profile.emailAlerts) {
             await this.sendMail(

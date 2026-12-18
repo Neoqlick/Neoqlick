@@ -8,7 +8,6 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { toAccountLocale } from '../../common/schemas/common.schemas.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { CruisingProfile } from '../../generated/prisma/client.js';
 import { CruisingMediaRepository } from './cruising-media.repository.js';
@@ -25,7 +24,6 @@ import {
   winkOutcome,
 } from './cruising-notifications.rules.js';
 import { CruisingNotificationsService } from './cruising-notifications.service.js';
-import { CruisingPushService } from './cruising-push.service.js';
 import { isSuspended } from './cruising.rules.js';
 import { CruisingRepository } from './cruising.repository.js';
 
@@ -65,7 +63,6 @@ export class CruisingWinksService {
     private readonly repository: CruisingRepository,
     private readonly mediaRepository: CruisingMediaRepository,
     private readonly notifications: CruisingNotificationsService,
-    private readonly push: CruisingPushService,
     private readonly config: AppConfigService,
   ) {}
 
@@ -114,21 +111,6 @@ export class CruisingWinksService {
       throw new NotFoundException('Member not found');
     }
     await this.notifications.notify(target.userId, 'WINK', { count: 1 }, now);
-    await this.pushWink(target.userId);
-  }
-
-  /** "Someone winked at you" on the recipient's devices: nothing more. */
-  private async pushWink(recipientId: string): Promise<void> {
-    if (!this.push.enabled) return;
-    try {
-      const user = await this.repository.recipient(recipientId);
-      if (!user) return;
-      await this.push.notify('wink', [
-        { userId: recipientId, locale: toAccountLocale(user.locale) },
-      ]);
-    } catch (error) {
-      this.logger.error(`Cruising wink push failed: ${String(error)}`);
-    }
   }
 
   /** Whether I winked at this member in the last day (the profile's button). */
@@ -234,7 +216,7 @@ export class CruisingWinksService {
     await this.winksRepository.setShowVisits(userId, showVisits);
     if (!showVisits) {
       await this.winksRepository.deleteViewsOf(userId);
-      await this.winksRepository.deleteNotificationsOfKind(userId, 'VISITS');
+      await this.notifications.clearVisits(userId);
     }
     return { showVisits };
   }

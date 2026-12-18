@@ -155,6 +155,11 @@ export class AccountRepository {
       swipeLiveStreams,
       swipeArchive,
       swipeHighlights,
+      centreEntries,
+      centreSettings,
+      centrePreferences,
+      centreApps,
+      centreDevices,
     ] = await Promise.all([
       p.user.findUniqueOrThrow({
         where: { id: userId },
@@ -490,8 +495,9 @@ export class AccountRepository {
         orderBy: { seenAt: 'asc' },
         select: { day: true, seenAt: true },
       }),
-      p.cruisingNotification.findMany({
-        where: { userId },
+      // Cruising's entries of the shared notification centre (the old table is no longer written).
+      p.notification.findMany({
+        where: { userId, app: 'CRUISING' },
         orderBy: { createdAt: 'asc' },
         select: { kind: true, data: true, readAt: true, createdAt: true },
       }),
@@ -586,6 +592,39 @@ export class AccountRepository {
             select: { flash: { select: { ref: true } } },
           },
         },
+      }),
+      // The shared notification centre: the entries (ids and counts, never a text), the settings,
+      // the choices that differ from the defaults, each app's push switch and the devices (never
+      // an endpoint or a key).
+      p.notification.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: { app: true, kind: true, data: true, readAt: true, createdAt: true },
+      }),
+      p.notificationSettings.findUnique({
+        where: { userId },
+        select: {
+          timeZone: true,
+          quietEnabled: true,
+          quietFrom: true,
+          quietTo: true,
+          dailyLimit: true,
+        },
+      }),
+      p.notificationPreference.findMany({
+        where: { userId },
+        orderBy: [{ app: 'asc' }, { kind: 'asc' }],
+        select: { app: true, kind: true, centre: true, push: true },
+      }),
+      p.notificationAppSetting.findMany({
+        where: { userId },
+        orderBy: { app: 'asc' },
+        select: { app: true, pushOn: true },
+      }),
+      p.pushSubscription.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: { originApp: true, locale: true, createdAt: true, lastAcceptedAt: true },
       }),
     ]);
     // The Flashes the person opened that they could open now (never who opened theirs, never a time).
@@ -720,6 +759,13 @@ export class AccountRepository {
             notifications: cruisingNotifications,
           }
         : null,
+      notificationCentre: {
+        notifications: centreEntries,
+        settings: centreSettings,
+        preferences: centrePreferences,
+        apps: centreApps,
+        devices: centreDevices,
+      },
       adult:
         adultVerification || adultSuspensions.length > 0 || blocks.size > 0 || adultLinks.length > 0
           ? {

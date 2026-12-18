@@ -1,9 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { lockPair } from '../adult/pair-lock.js';
 import { blockedBetween } from './cruising.repository.js';
-import type { NotificationData, NotificationKind } from './cruising-notifications.rules.js';
 
 /** What names a member in a list of winks or visitors. */
 const personSelect = {
@@ -13,95 +11,12 @@ const personSelect = {
 } as const;
 
 /**
- * Cruising's data: winks, profile visits and the
- * notification centre.
+ * Cruising's data: winks and profile visits (the notification centre is shared, in
+ * `modules/notifications`).
  */
 @Injectable()
 export class CruisingNotificationsRepository {
   constructor(private readonly prisma: PrismaService) {}
-
-  // ---- Notification centre -----------------------------------------------------------------------
-
-  /** The unread notifications of these members that fold under `groupKey`. */
-  unreadInGroup(userIds: string[], groupKey: string) {
-    if (userIds.length === 0) return Promise.resolve([]);
-    return this.prisma.cruisingNotification.findMany({
-      where: { userId: { in: userIds }, groupKey, readAt: null },
-      select: { id: true, userId: true, data: true },
-    });
-  }
-
-  createNotifications(
-    rows: {
-      userId: string;
-      kind: NotificationKind;
-      data: NotificationData;
-      groupKey: string | null;
-      createdAt: Date;
-    }[],
-  ) {
-    if (rows.length === 0) return Promise.resolve({ count: 0 });
-    return this.prisma.cruisingNotification.createMany({ data: rows });
-  }
-
-  /** Brings unread grouped notifications to the top with their new data. */
-  refreshNotifications(ids: string[], data: NotificationData, now: Date) {
-    if (ids.length === 0) return Promise.resolve({ count: 0 });
-    return this.prisma.cruisingNotification.updateMany({
-      where: { id: { in: ids } },
-      data: { data: data as Prisma.InputJsonValue, createdAt: now },
-    });
-  }
-
-  /** A member's notifications since `since`, newest first. */
-  notifications(userId: string, since: Date, take: number) {
-    return this.prisma.cruisingNotification.findMany({
-      where: { userId, createdAt: { gt: since } },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take,
-      select: { id: true, kind: true, data: true, readAt: true, createdAt: true },
-    });
-  }
-
-  /** Marks some (or, with no ids, all) of a member's notifications read. */
-  markNotificationsRead(userId: string, ids: string[] | undefined, now: Date) {
-    return this.prisma.cruisingNotification.updateMany({
-      where: { userId, readAt: null, ...(ids ? { id: { in: ids } } : {}) },
-      data: { readAt: now },
-    });
-  }
-
-  /** Marks the unread notifications of a group read (a conversation just opened). */
-  markGroupRead(userId: string, groupKey: string, now: Date) {
-    return this.prisma.cruisingNotification.updateMany({
-      where: { userId, groupKey, readAt: null },
-      data: { readAt: now },
-    });
-  }
-
-  deleteNotificationsOfKind(userId: string, kind: NotificationKind) {
-    return this.prisma.cruisingNotification.deleteMany({ where: { userId, kind } });
-  }
-
-  async deleteNotificationsBefore(before: Date): Promise<number> {
-    return (
-      await this.prisma.cruisingNotification.deleteMany({ where: { createdAt: { lt: before } } })
-    ).count;
-  }
-
-  /** Keeps each member's newest `max` notifications and deletes the rest. */
-  trimNotifications(max: number): Promise<number> {
-    return this.prisma.$executeRaw`
-      DELETE FROM cruising_notifications AS n
-      USING (
-        SELECT id FROM (
-          SELECT id, row_number() OVER (PARTITION BY user_id ORDER BY created_at DESC, id DESC) AS rn
-          FROM cruising_notifications
-        ) AS ranked
-        WHERE ranked.rn > ${max}
-      ) AS old
-      WHERE n.id = old.id`;
-  }
 
   /** The spots notifications point at, to name and link them. */
   spotsByIds(ids: string[]) {

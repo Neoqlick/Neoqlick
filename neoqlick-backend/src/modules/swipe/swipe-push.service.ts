@@ -1,97 +1,61 @@
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
-import webpush from 'web-push';
-import { AppConfigService } from '../../config/app-config.service.js';
-import { SwipeRepository } from './swipe.repository.js';
-import { SWIPE_TERMS_VERSION, type PushSubscriptionInput } from './swipe.schemas.js';
+import { Injectable } from '@nestjs/common';
+import { NotificationCentreService } from '../notifications/notification-centre.service.js';
+import { NotificationPushService } from '../notifications/notification-push.service.js';
+import type { NotificationData } from '../notifications/notification.rules.js';
+import { NotificationsRepository } from '../notifications/notifications.repository.js';
+import type { PushSubscriptionInput } from './swipe.schemas.js';
 
-export type SwipePushKind = 'match' | 'message' | 'loved';
+export type SwipePushKind = 'MATCH' | 'MESSAGE' | 'LOVED';
 
-/** Discreet on a lock screen: no nickname, no photo, no message text. */
-const TEXT = {
-  es: {
-    match: 'Tienes un match nuevo',
-    message: 'Tienes un mensaje nuevo',
-    loved: 'A alguien le encantas',
-  },
-  en: {
-    match: 'You have a new match',
-    message: 'You have a new message',
-    loved: 'Someone loves you',
-  },
-} as const;
-
-const PATHS: Record<SwipePushKind, string> = {
-  match: '/matches',
-  message: '/matches',
-  loved: '/deck',
-};
-
-/** Swipe's Web Push notifications. Off without VAPID keys. */
+/**
+ * Swipe's way into the notification centre and Web Push of the three apps: a thin caller of the
+ * shared services (the devices, the checks and the discreet text are theirs). The entry is written
+ * for anyone who entered Swipe; only the push is gated by good standing.
+ */
 @Injectable()
 export class SwipePushService {
-  private readonly logger = new Logger(SwipePushService.name);
-
   constructor(
-    private readonly repository: SwipeRepository,
-    private readonly config: AppConfigService,
+    private readonly push: NotificationPushService,
+    private readonly centre: NotificationCentreService,
+    private readonly repository: NotificationsRepository,
   ) {}
 
   /** The VAPID public key browsers subscribe with; null while notifications are off. */
   get publicKey(): string | null {
-    return this.config.vapid?.publicKey ?? null;
+    return this.push.publicKey;
   }
 
-  async subscribe(userId: string, input: PushSubscriptionInput): Promise<void> {
-    if (!this.config.vapid) throw new ConflictException('Notifications are not available');
-    const profile = await this.repository.findProfile(userId);
-    if (profile?.termsVersion !== SWIPE_TERMS_VERSION) {
-      throw new ConflictException('Confirm your age and accept the rules first');
-    }
-    await this.repository.savePushSubscription(userId, {
+  /** This browser's device for Swipe's host (the website's `PUT /swipe/push`, the old route). */
+  subscribe(userId: string, input: PushSubscriptionInput): Promise<void> {
+    return this.centre.subscribe(userId, 'SWIPE', {
       endpoint: input.endpoint,
-      p256dh: input.keys.p256dh,
-      auth: input.keys.auth,
+      keys: input.keys,
       locale: input.locale,
     });
   }
 
   unsubscribe(userId: string, endpoint: string): Promise<void> {
-    return this.repository.deletePushSubscription(endpoint, userId);
+    return this.centre.unsubscribe(userId, endpoint);
   }
 
-  /** Tells every browser of `userId` about `kind`; never throws. */
-  async notify(userId: string, kind: SwipePushKind): Promise<void> {
-    const vapid = this.config.vapid;
-    if (!vapid) return;
-    try {
-      const rows = await this.repository.pushSubscriptionsOf(userId);
-      await Promise.all(
-        rows.map(async (row) => {
-          const locale = row.locale === 'es' ? 'es' : 'en';
-          const payload = JSON.stringify({
-            title: 'Swipe',
-            body: TEXT[locale][kind],
-            url: `/${locale}${PATHS[kind]}`,
-            tag: `swipe-${kind}`,
-          });
-          try {
-            await webpush.sendNotification(
-              { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
-              payload,
-              { vapidDetails: vapid, TTL: 6 * 60 * 60, urgency: 'normal' },
-            );
-          } catch (error) {
-            const status = (error as { statusCode?: number }).statusCode;
-            if (status === 404 || status === 410) {
-              await this.repository.deletePushSubscription(row.endpoint);
-            } else {
-              this.logger.warn(`Swipe push failed (${status ?? 'network'})`);
-            }
-          }
-        }),
-      );
-    } catch (error) {
-      this.logger.error(`Swipe push not sent: ${String(error)}`);
-    }
+  /**
+   * Tells `userId` about `kind` from `actorId`: the entry (folded per match for a message) and,
+   * when `push` is true, the push, within the push service's rules. Never throws.
+   */
+  async notify(
+    userId: string,
+    actorId: string,
+    kind: SwipePushKind,
+    data: NotificationData = {},
+    options: { push?: boolean; now?: Date } = {},
+  ): Promise<void> {
+    const input = { userId, app: 'SWIPE' as const, kind, actorId, data, now: options.now };
+    if (options.push === false) await this.push.createOnly(input);
+    else await this.push.notify(input);
+  }
+
+  /** A chat was opened: its folded "new message" entry is read. */
+  async readMatch(userId: string, matchId: string, now = new Date()): Promise<void> {
+    await this.repository.markGroupRead(userId, 'SWIPE', `message:${matchId}`, now);
   }
 }

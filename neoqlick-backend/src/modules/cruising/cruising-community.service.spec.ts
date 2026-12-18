@@ -321,7 +321,7 @@ describe('CruisingCommunityService: meetups', () => {
   });
 
   it('lets only the host cancel, and tells attendees without naming anything', async () => {
-    const { service, community, push, sent, notifications } = build();
+    const { service, community, sent, notifications } = build();
     await expect(service.cancelMeetup(ME, MEETUP, NOW)).rejects.toBeInstanceOf(NotFoundException);
     community.findMeetup.mockResolvedValue(meetupRow({ hostId: ME }));
     community.attendeeRecipients.mockResolvedValue([
@@ -330,34 +330,42 @@ describe('CruisingCommunityService: meetups', () => {
         email: 'push@example.com',
         locale: 'EN',
         cruisingProfile: { emailAlerts: true, suspendedAt: null, suspendedUntil: null },
-        _count: { cruisingPushSubscriptions: 1 },
+        _count: { pushSubscriptions: 1 },
+        notificationAppSettings: [{ pushOn: true }],
+        notificationPreferences: [],
       },
       {
         id: 'e',
         email: 'mail@example.com',
         locale: 'ES',
         cruisingProfile: { emailAlerts: true, suspendedAt: null, suspendedUntil: null },
-        _count: { cruisingPushSubscriptions: 0 },
+        _count: { pushSubscriptions: 0 },
+        notificationAppSettings: [],
+        notificationPreferences: [],
       },
       {
         id: 'n',
         email: 'quiet@example.com',
         locale: 'EN',
         cruisingProfile: { emailAlerts: false, suspendedAt: null, suspendedUntil: null },
-        _count: { cruisingPushSubscriptions: 0 },
+        _count: { pushSubscriptions: 0 },
+        notificationAppSettings: [],
+        notificationPreferences: [],
       },
     ]);
     await service.cancelMeetup(ME, MEETUP, NOW);
     expect(community.setMeetupStatus).toHaveBeenCalledWith(MEETUP, 'CANCELLED');
     await service.idle();
-    expect(push.notify).toHaveBeenCalledWith('meetup-cancelled', [{ userId: 'p', locale: 'en' }]);
+    // The push goes only to the member with a device of Cruising's host and the kind on; the
+    // email to the one with no device who asked for emails.
     expect(sent.map((message) => message.to)).toEqual(['mail@example.com']);
-    // The centre hears of it too, even with neither push nor email.
+    // The centre hears of it too, even with neither push nor email, naming the organiser as actor.
     expect(notifications.notifyMany).toHaveBeenCalledWith(
       ['p', 'e', 'n'],
       'MEETUP_CANCELLED',
       { meetupId: MEETUP },
       NOW,
+      { actorId: ME, pushTo: new Set(['p']) },
     );
     expect(JSON.stringify(sent)).not.toContain(SECRET_NAME);
     expect(JSON.stringify(sent)).not.toContain('Sunset walk');

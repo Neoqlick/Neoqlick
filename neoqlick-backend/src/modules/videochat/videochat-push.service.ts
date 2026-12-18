@@ -1,6 +1,8 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
-import webpush from 'web-push';
 import { AppConfigService } from '../../config/app-config.service.js';
+import { NotificationCentreService } from '../notifications/notification-centre.service.js';
+import { NotificationPreferencesRepository } from '../notifications/notification-preferences.repository.js';
+import { NotificationPushService } from '../notifications/notification-push.service.js';
 import { accepts, type MatchPrefs } from './matchmaker.js';
 import { STATS_TIME_ZONE, VideochatStatsRepository } from './videochat-stats.repository.js';
 import { VideochatRepository } from './videochat.repository.js';
@@ -26,17 +28,6 @@ export const PEAK_MAX_SUBSCRIPTIONS = 500;
 /** The busiest hours are computed again after this long. */
 const PEAK_HOURS_TTL_MS = 60 * 60 * 1000;
 
-const PEAK_TEXT = {
-  en: (count: number) => ({
-    title: 'Neoqlick Videochat',
-    body: `It's peak time in the video chat: ${count} people are online now.`,
-  }),
-  es: (count: number) => ({
-    title: 'Neoqlick Videochat',
-    body: `Es hora punta en el videochat: hay ${count} personas conectadas ahora.`,
-  }),
-} as const;
-
 /** The busiest hours of the day (0–23): the top PEAK_TOP_HOURS with at least PEAK_MIN_CALLS calls. */
 export function peakHours(rows: Array<{ hour: number; total: number }>): Set<number> {
   return new Set(
@@ -60,32 +51,6 @@ export function madridHour(date: Date): number {
 
 /** An account gets at most one incoming contact call push in this time. */
 export const CONTACT_CALL_COOLDOWN_MS = 60_000;
-
-const TEXT = {
-  en: { title: 'Neoqlick Videochat', body: 'Someone is waiting in the video chat. Come say hi!' },
-  es: {
-    title: 'Neoqlick Videochat',
-    body: 'Hay alguien esperando en el videochat. ¡Entra a saludar!',
-  },
-} as const;
-
-/** Discrete incoming call alerts: never expose the caller's name or account details. */
-const CONTACT_CALL_TEXT = {
-  call: {
-    en: { title: 'Neoqlick Videochat', body: 'A contact is calling you in Videochat.' },
-    es: { title: 'Neoqlick Videochat', body: 'Un contacto te está llamando en Videochat.' },
-  },
-  group: {
-    en: {
-      title: 'Neoqlick Videochat',
-      body: 'A contact invited you to a group call in Videochat.',
-    },
-    es: {
-      title: 'Neoqlick Videochat',
-      body: 'Un contacto te ha invitado a una llamada de grupo en Videochat.',
-    },
-  },
-} as const;
 
 /** The person waiting: who they are, whom they blocked (either way) and their filters. */
 export interface Waiter {
@@ -116,7 +81,11 @@ export function pickRecipients(waiter: Waiter, candidates: PushCandidate[], max:
   return picked;
 }
 
-/** "Someone is waiting" Web Push notifications. Off without VAPID keys. */
+/**
+ * Videochat's way into the notification centre and Web Push of the three apps ("someone is
+ * waiting", peak time, a contact calling or inviting): the cooldowns and the choice of who to tell
+ * are Videochat's, the entries, the devices, the checks and the discreet text are the shared ones.
+ */
 @Injectable()
 export class VideochatPushService {
   private readonly logger = new Logger(VideochatPushService.name);
@@ -128,6 +97,9 @@ export class VideochatPushService {
     private readonly repository: VideochatRepository,
     private readonly stats: VideochatStatsRepository,
     private readonly config: AppConfigService,
+    private readonly push: NotificationPushService,
+    private readonly centre: NotificationCentreService,
+    private readonly preferences: NotificationPreferencesRepository,
   ) {}
 
   /** The VAPID public key browsers subscribe with; null while notifications are off. */
@@ -139,17 +111,16 @@ export class VideochatPushService {
     return this.config.vapid !== undefined;
   }
 
-  async subscribe(userId: string, input: PushSubscriptionInput): Promise<void> {
-    if (!this.enabled) throw new ConflictException('Notifications are not available');
-    const profile = await this.repository.findProfile(userId);
-    if (profile?.termsVersion !== VIDEOCHAT_TERMS_VERSION) {
-      throw new ConflictException('Confirm your age and accept the rules first');
-    }
-    await this.repository.savePushSubscription(userId, {
+  /**
+   * This browser's device for Videochat's host (the old route). A device here always meant "tell me
+   * when someone is waiting", so it carries that choice, as the screen that offered it did.
+   */
+  subscribe(userId: string, input: PushSubscriptionInput): Promise<void> {
+    return this.centre.subscribe(userId, 'VIDEOCHAT', {
       endpoint: input.endpoint,
-      p256dh: input.keys.p256dh,
-      auth: input.keys.auth,
+      keys: input.keys,
       locale: input.locale,
+      enableKinds: ['WAITING'],
     });
   }
 
@@ -159,7 +130,7 @@ export class VideochatPushService {
     if (profile?.termsVersion !== VIDEOCHAT_TERMS_VERSION) {
       throw new ConflictException('Confirm your age and accept the rules first');
     }
-    await this.repository.setPeakAlerts(userId, on);
+    await this.preferences.setPeakAlerts(userId, on);
     return { on };
   }
 
@@ -178,8 +149,7 @@ export class VideochatPushService {
    * at most once every 20 hours each. Returns how many accounts were alerted.
    */
   async peakTime(online: number, onlineUserIds: string[], now: Date = new Date()): Promise<number> {
-    const vapid = this.config.vapid;
-    if (!vapid || !(await this.isPeak(online, now))) return 0;
+    if (!this.enabled || !(await this.isPeak(online, now))) return 0;
     const rows = await this.repository.peakCandidates({
       termsVersion: VIDEOCHAT_TERMS_VERSION,
       notifiedBefore: new Date(now.getTime() - PEAK_COOLDOWN_MS),
@@ -190,40 +160,16 @@ export class VideochatPushService {
     const accounts = [...new Set(rows.map((row) => row.userId))];
     if (accounts.length === 0) return 0;
     await this.repository.markPeakNotified(accounts, now);
-    const options = { vapidDetails: vapid, TTL: 30 * 60, urgency: 'normal' as const };
     await Promise.all(
-      rows.map((row) => {
-        const text = (row.locale === 'es' ? PEAK_TEXT.es : PEAK_TEXT.en)(online);
-        return this.deliver(row, JSON.stringify({ ...text, url: `/${row.locale}/room` }), options);
-      }),
+      accounts.map((userId) =>
+        this.push.notify({ userId, app: 'VIDEOCHAT', kind: 'PEAK_TIME', data: {}, now }),
+      ),
     );
     return accounts.length;
   }
 
-  /** Sends one notification; a subscription the push service says is gone is deleted. */
-  private async deliver(
-    row: { endpoint: string; p256dh: string; auth: string },
-    payload: string,
-    options: webpush.RequestOptions,
-  ): Promise<void> {
-    try {
-      await webpush.sendNotification(
-        { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
-        payload,
-        options,
-      );
-    } catch (error) {
-      const status = (error as { statusCode?: number }).statusCode;
-      if (status === 404 || status === 410) {
-        await this.repository.deletePushSubscription(row.endpoint);
-      } else {
-        this.logger.warn(`Push notification failed (${status ?? 'network'})`);
-      }
-    }
-  }
-
   unsubscribe(userId: string, endpoint: string): Promise<void> {
-    return this.repository.deletePushSubscription(endpoint, userId);
+    return this.centre.unsubscribe(userId, endpoint);
   }
 
   /**
@@ -235,8 +181,7 @@ export class VideochatPushService {
     onlineUserIds: Iterable<string>,
     now: Date = new Date(),
   ): Promise<number> {
-    const vapid = this.config.vapid;
-    if (!vapid) return 0;
+    if (!this.enabled) return 0;
     if (now.getTime() - this.lastRound < PUSH_ROUND_MS) return 0;
     this.lastRound = now.getTime();
 
@@ -247,90 +192,63 @@ export class VideochatPushService {
       excludeUserIds: [waiter.userId, ...onlineUserIds],
       take: 500,
     });
-    const recipients = new Set(
-      pickRecipients(
-        waiter,
-        rows.map((row) => ({
-          userId: row.userId,
-          prefs: row.user.videochatProfile ?? undefined,
-        })),
-        PUSH_MAX_ACCOUNTS,
+    const recipients = pickRecipients(
+      waiter,
+      rows.map((row) => ({
+        userId: row.userId,
+        prefs: row.user.videochatProfile ?? undefined,
+      })),
+      PUSH_MAX_ACCOUNTS,
+    );
+    if (recipients.length === 0) return 0;
+    await this.repository.markPushNotified(recipients, now);
+    await Promise.all(
+      recipients.map((userId) =>
+        this.push.notify({ userId, app: 'VIDEOCHAT', kind: 'WAITING', data: {}, now }),
       ),
     );
-    if (recipients.size === 0) return 0;
-    await this.repository.markPushNotified([...recipients], now);
-
-    const options = {
-      vapidDetails: vapid,
-      TTL: 15 * 60,
-      urgency: 'normal' as const,
-    };
-    await Promise.all(
-      rows
-        .filter((row) => recipients.has(row.userId))
-        .map(async (row) => {
-          const text = row.locale === 'es' ? TEXT.es : TEXT.en;
-          const payload = JSON.stringify({ ...text, url: `/${row.locale}/room` });
-          await this.deliver(row, payload, options);
-        }),
-    );
-    return recipients.size;
+    return recipients.length;
   }
 
   /**
-   * Sends a discrete Web Push to an offline mutual contact being called or invited to a group.
-   * Rate-limited per callee so repeated taps cannot spam a device. Returns true when at least
-   * one subscription was targeted.
+   * A contact is calling or inviting an offline person: a discreet, urgent push (and the entry that
+   * says who, once it is read). Rate-limited per callee so repeated taps cannot spam a device.
+   * Returns true when a device accepted it.
    */
   async incomingCall(
     calleeId: string,
+    callerId: string,
     kind: 'call' | 'group',
     now: Date = new Date(),
   ): Promise<boolean> {
-    const vapid = this.config.vapid;
-    if (!vapid) return false;
-
+    if (!this.enabled) return false;
     const nowMs = now.getTime();
     const prev = this.lastCallPush.get(calleeId) ?? 0;
     if (nowMs - prev < CONTACT_CALL_COOLDOWN_MS) return false;
 
-    // Reserve cooldown before awaiting DB so concurrent taps don't double-notify.
+    // Reserve the cooldown before awaiting the database so concurrent taps don't double-notify.
     this.lastCallPush.set(calleeId, nowMs);
     if (this.lastCallPush.size > 500) {
       for (const [id, at] of this.lastCallPush) {
         if (nowMs - at >= CONTACT_CALL_COOLDOWN_MS) this.lastCallPush.delete(id);
       }
     }
-
-    let rows: Awaited<ReturnType<VideochatRepository['pushSubscriptionsForUser']>>;
     try {
-      rows = await this.repository.pushSubscriptionsForUser(calleeId, VIDEOCHAT_TERMS_VERSION, now);
+      const result = await this.push.notify({
+        userId: calleeId,
+        app: 'VIDEOCHAT',
+        kind: kind === 'call' ? 'INCOMING_CALL' : 'GROUP_INVITE',
+        actorId: callerId,
+        data: {},
+        now,
+      });
+      // Nobody was told (no entry, so no push): the cooldown is not spent.
+      if (result.outcome === 'skipped') this.lastCallPush.delete(calleeId);
+      return result.outcome !== 'skipped';
     } catch (error) {
       this.lastCallPush.delete(calleeId);
+      this.logger.warn(`Videochat call push failed: ${String(error)}`);
       throw error;
     }
-    if (rows.length === 0) {
-      this.lastCallPush.delete(calleeId);
-      return false;
-    }
-
-    const options = {
-      vapidDetails: vapid,
-      TTL: 5 * 60,
-      urgency: 'high' as const,
-    };
-    const texts = CONTACT_CALL_TEXT[kind];
-    await Promise.all(
-      rows.map((row) => {
-        const text = row.locale === 'es' ? texts.es : texts.en;
-        const payload = JSON.stringify({
-          ...text,
-          tag: 'videochat-call',
-          url: `/${row.locale}/contacts`,
-        });
-        return this.deliver(row, payload, options);
-      }),
-    );
-    return true;
   }
 }

@@ -19,8 +19,8 @@ export {
   type PushUnsubscribeInput,
 } from '../videochat/videochat.schemas.js';
 
-/** Version of Swipe's rules; bump it to ask everyone to accept them again. */
-export const SWIPE_TERMS_VERSION = '2026-12-04.2';
+/** Version of Swipe's rules (see `common/terms-versions`). */
+export { SWIPE_TERMS_VERSION } from '../../common/terms-versions.js';
 
 /**
  * The first version of the rules that say the age and the country are shown on cards and profile

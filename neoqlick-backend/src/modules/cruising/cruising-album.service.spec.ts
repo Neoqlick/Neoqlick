@@ -9,7 +9,6 @@ import type { AppConfigService } from '../../config/app-config.service.js';
 import { CruisingAlbumService } from './cruising-album.service.js';
 import type { CruisingMediaRepository } from './cruising-media.repository.js';
 import type { CruisingNotificationsService } from './cruising-notifications.service.js';
-import type { CruisingPushService } from './cruising-push.service.js';
 import type { CruisingRepository } from './cruising.repository.js';
 
 const VERSION = 'v-test';
@@ -45,16 +44,14 @@ function build() {
       cruisingProfile: { suspendedAt: null, suspendedUntil: null },
     }),
   };
-  const push = { enabled: true, notify: vi.fn().mockResolvedValue(1) };
   const notifications = { notify: vi.fn().mockResolvedValue(undefined) };
   const service = new CruisingAlbumService(
     media as unknown as CruisingMediaRepository,
     repo as unknown as CruisingRepository,
-    push as unknown as CruisingPushService,
     { cruisingTermsVersion: VERSION } as unknown as AppConfigService,
     notifications as unknown as CruisingNotificationsService,
   );
-  return { service, media, repo, push, notifications };
+  return { service, media, repo, notifications };
 }
 
 const person = (nickname: string, suspendedAt: Date | null = null) => ({
@@ -63,7 +60,7 @@ const person = (nickname: string, suspendedAt: Date | null = null) => ({
 
 describe('CruisingAlbumService', () => {
   it('shares my private album with someone I talk to and tells them once', async () => {
-    const { service, media, push, notifications } = build();
+    const { service, media, notifications } = build();
     await service.share(ME, 'beach_guy', NOW);
     await service.settled();
     expect(media.grant).toHaveBeenCalledWith(ME, THEM, NOW);
@@ -72,25 +69,16 @@ describe('CruisingAlbumService', () => {
       'ALBUM_SHARED',
       { conversationId: 'conversation' },
       NOW,
+      // The owner is the actor: a block between the two removes the entry, and the name is shown
+      // only when the entry is read and they may be named.
+      { actorId: ME },
     );
-    expect(push.notify).toHaveBeenCalledWith('album', [{ userId: THEM, locale: 'es' }]);
 
     media.grant.mockResolvedValueOnce(false);
-    push.notify.mockClear();
     notifications.notify.mockClear();
     await service.share(ME, 'beach_guy', NOW);
     await service.settled();
-    expect(push.notify).not.toHaveBeenCalled();
     expect(notifications.notify).not.toHaveBeenCalled();
-  });
-
-  it('writes the centre entry even without push', async () => {
-    const { service, push, notifications } = build();
-    push.enabled = false;
-    await service.share(ME, 'beach_guy', NOW);
-    await service.settled();
-    expect(notifications.notify).toHaveBeenCalledTimes(1);
-    expect(push.notify).not.toHaveBeenCalled();
   });
 
   it('needs a conversation between us', async () => {
@@ -125,11 +113,10 @@ describe('CruisingAlbumService', () => {
   });
 
   it('answers 404, and tells nobody, when the store refuses the grant (blocked since)', async () => {
-    const { service, media, push, notifications } = build();
+    const { service, media, notifications } = build();
     media.grant.mockResolvedValueOnce(null);
     await expect(service.share(ME, 'beach_guy', NOW)).rejects.toThrow(NotFoundException);
     await service.settled();
-    expect(push.notify).not.toHaveBeenCalled();
     expect(notifications.notify).not.toHaveBeenCalled();
   });
 

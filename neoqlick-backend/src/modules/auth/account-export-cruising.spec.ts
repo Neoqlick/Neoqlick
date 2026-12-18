@@ -110,7 +110,7 @@ describe('the account export (Cruising)', () => {
       cruisingRoomMessage: { findMany: vi.fn().mockResolvedValue(roomMessages) },
       cruisingWink: { findMany: vi.fn().mockResolvedValue(winks) },
       cruisingProfileView: { findMany: vi.fn().mockResolvedValue(visits) },
-      cruisingNotification: { findMany: vi.fn().mockResolvedValue(notifications) },
+      notification: { findMany: vi.fn().mockResolvedValue(notifications) },
     });
     const data = await new AccountRepository(prisma).export(USER);
     expect(data.cruising).toEqual({
@@ -136,6 +136,9 @@ describe('the account export (Cruising)', () => {
       profilesVisited: visits,
       notifications,
     });
+    // The shared centre is exported too, and a device never gives its endpoint or keys away.
+    expect(data.notificationCentre.notifications).toEqual(notifications);
+    expect(data.notificationCentre.devices).toEqual([]);
     // The date of birth is never kept, so it cannot be exported: only the year is selected.
     expect(Object.keys(data.cruising?.profile ?? {})).not.toContain('birthDate');
   });

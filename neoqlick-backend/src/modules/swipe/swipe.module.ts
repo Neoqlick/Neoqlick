@@ -45,10 +45,11 @@ import { SwipeRepository } from './swipe.repository.js';
 import { SwipeService } from './swipe.service.js';
 import { FlashStorage, SwipeStorage } from './swipe.storage.js';
 import { SwipeProfileOpenable } from './swipe-profile-openable.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 
 /** Swipe at swipe.neoqlick.com. */
 @Module({
-  imports: [AuthModule, AdultModule],
+  imports: [AuthModule, AdultModule, NotificationsModule],
   controllers: [
     SwipePublicController,
     SwipeController,

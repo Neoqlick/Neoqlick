@@ -185,7 +185,7 @@ describe('Swipe Now: interest, simultaneous match, reports & admin moderation (e
     expect(hoursAhead).toBeLessThanOrEqual(48.1);
 
     await vi.waitFor(() => {
-      const matchPushes = pushSpy.mock.calls.filter((c) => c[1] === 'match');
+      const matchPushes = pushSpy.mock.calls.filter((c) => c[2] === 'MATCH');
       expect(matchPushes.length).toBe(2);
     });
   });

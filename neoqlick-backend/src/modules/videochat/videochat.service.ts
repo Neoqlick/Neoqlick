@@ -42,6 +42,7 @@ import {
   type VideochatSettingsPatch,
   type VideochatSettingsView,
 } from './videochat.schemas.js';
+import { NotificationPreferencesRepository } from '../notifications/notification-preferences.repository.js';
 
 /** A ticket opens one WebSocket, once, within this time. */
 export const TICKET_TTL_MS = 30_000;
@@ -278,6 +279,7 @@ export class VideochatService {
     private readonly safety: AdultSafetyService,
     private readonly verification: AdultVerificationService,
     private readonly adultAdmin: AdultAdminService,
+    private readonly preferences: NotificationPreferencesRepository,
   ) {}
 
   async status(userId: string, now: Date = new Date()): Promise<VideochatStatus> {
@@ -388,6 +390,11 @@ export class VideochatService {
       return plan.data;
     });
     if ('gone' in saved) throw new UnauthorizedException('Account not available');
+    // The one old switch is the push choice of PEAK_TIME in the shared centre (the column is
+    // written back for a revert).
+    if (input.peakAlerts !== undefined) {
+      await this.preferences.setPeakAlerts(userId, input.peakAlerts);
+    }
     return settingsOf(saved.profile);
   }
 
