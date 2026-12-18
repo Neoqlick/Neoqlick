@@ -86,7 +86,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
           message: `${err.name}: ${message}`,
           stack: flash ? framesOf(err.stack) : err.stack,
           method: request.method,
-          path: flash ? shown : url.replace(/[?#].*$/, ''),
+          path: flash ? shown : redactLoggedUrl(url).replace(/[?#].*$/, ''),
           reference: requestId,
           userAgent: typeof userAgent === 'string' ? userAgent : undefined,
         });

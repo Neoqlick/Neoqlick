@@ -203,11 +203,14 @@ describe('ProblemDetailsFilter and the map token', () => {
       lines.push(args.map(String).join(' '));
     });
     try {
-      const filter = new ProblemDetailsFilter();
+      const record = vi.fn<ErrorRecorder['record']>().mockResolvedValue();
+      const filter = new ProblemDetailsFilter({ record });
       const { host } = flashHost('/v1/swipe/people/ana_88?x=1');
       filter.catch(new Error('boom'), host);
       expect(lines.join('\n')).toContain('GET /v1/swipe/people/[redacted]?x=1');
       expect(lines.join('\n')).not.toContain('ana_88');
+      // Admin > Errors and the error mail get the same path.
+      expect(record.mock.calls[0]![0].path).toBe('/v1/swipe/people/[redacted]');
     } finally {
       spy.mockRestore();
     }

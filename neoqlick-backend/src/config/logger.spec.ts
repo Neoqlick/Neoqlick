@@ -84,6 +84,16 @@ describe('the map token (t)', () => {
   });
 });
 
+describe('the parsed query', () => {
+  it('hides t and token even when the parser makes an array of them', () => {
+    const logged = serializeRequest({
+      ...request('/v1/x?t=a&t=b'),
+      query: { t: ['a', 'b'], Token: 'c', limit: '5' },
+    });
+    expect(logged.query).toEqual({ t: '[redacted]', Token: '[redacted]', limit: '5' });
+  });
+});
+
 describe('log redaction', () => {
   it('never writes the authorization header, cookies or passwords', () => {
     const config = { logLevel: 'info', isDevelopment: false } as AppConfigService;

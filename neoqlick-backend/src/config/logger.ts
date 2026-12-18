@@ -36,7 +36,8 @@ const TOKEN_PARAM = /([?&](?:token|t)=)[^&#]*/gi;
 
 /**
  * A URL with the value of every `token` and `t` query parameter replaced: link tokens and the
- * map token (bound to the visitor's network) never reach the logs.
+ * map token (bound to the visitor's network) never reach the logs. A key written by hand with
+ * percent-encoding (`%74=`) is not caught in the URL; the parsed query is hidden all the same.
  */
 export function redactUrlTokens(url: string): string {
   return url.replace(TOKEN_PARAM, '$1[redacted]');
@@ -69,8 +70,8 @@ export function redactLoggedUrl(url: string): string {
 }
 
 /**
- * The request as the log shows it, in pino's standard shape, but the value of every `token` query
- * parameter is hidden.
+ * The request as the log shows it, in pino's standard shape, but the value of every `token` and `t`
+ * query parameter and the name of a person page are hidden.
  */
 export function serializeRequest(request: LoggedRequest) {
   const raw: LoggedRequest = request.raw ?? request;
