@@ -53,12 +53,12 @@ import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
  * | K2 | start asks for the SFU, createRoom fails            | row ended `sfu-error`, 503 LIVE_UNAVAILABLE      |
  * | K3 | start without the SFU                               | a mesh row, nothing here                         |
  * | K4 | host ticket                                         | room ensured, new `h_` identity, the old host    |
- * |    |                                                     | identity removed (token revoked), token 120 s    |
+ * |    |                                                     | identity removed, token 120 s                    |
  * | K5 | viewer ticket, not visible / kicked                 | 404 / 403                                        |
  * | K6 | viewer ticket, viewers at LIVE_MAX_VIEWERS_TOTAL    | 503 LIVE_CAPACITY (counted under a lock)         |
  * | K7 | viewer ticket, the person has another identity      | the old one is removed (same Live or another)    |
  * | K8 | viewer ticket                                       | `v_` identity, subscribe only, hidden, no data   |
- * | K9 | kick (host)                                         | kickedAt, participant removed and revoked, WS    |
+ * | K9 | kick (host)                                         | kickedAt, participant removed, WS                |
  * |    |                                                     | kicked; new tickets 403                          |
  * | K10| block between host and viewer, or standing lost     | the viewer is removed from the room              |
  * | K11| any end                                             | the room is deleted                              |

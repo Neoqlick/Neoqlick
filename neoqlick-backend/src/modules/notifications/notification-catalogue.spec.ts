@@ -15,6 +15,8 @@ describe('the notification catalogue', () => {
       'MEETUP_PLANNED',
       'MEETUP_CANCELLED',
       'ALBUM_SHARED',
+      'INCOMING_CALL',
+      'MISSED_CALL',
       'SAFETY_ALERT',
       'VISITS',
       'SPOT_PUBLISHED',
@@ -29,6 +31,8 @@ describe('the notification catalogue', () => {
       'LOVED',
       'LIVE_STARTED',
       'LIVE_REMINDER',
+      'INCOMING_CALL',
+      'MISSED_CALL',
     ]);
     expect(kindsOf('VIDEOCHAT').map((entry) => entry.kind)).toEqual([
       'WAITING',
@@ -64,7 +68,9 @@ describe('the notification catalogue', () => {
       ].toSorted(),
     );
     expect(CATALOGUE.filter((entry) => entry.urgent).map((e) => `${e.app}:${e.kind}`)).toEqual([
+      'CRUISING:INCOMING_CALL',
       'CRUISING:SAFETY_ALERT',
+      'SWIPE:INCOMING_CALL',
       'VIDEOCHAT:INCOMING_CALL',
       'VIDEOCHAT:GROUP_INVITE',
     ]);
@@ -98,11 +104,15 @@ describe('the notification catalogue', () => {
       'CRUISING:MESSAGE',
       'CRUISING:MEETUP_CANCELLED',
       'CRUISING:ALBUM_SHARED',
+      'CRUISING:INCOMING_CALL',
+      'CRUISING:MISSED_CALL',
       'SWIPE:MESSAGE',
       'SWIPE:MATCH',
       'SWIPE:LOVED',
       'SWIPE:LIVE_STARTED',
       'SWIPE:LIVE_REMINDER',
+      'SWIPE:INCOMING_CALL',
+      'SWIPE:MISSED_CALL',
       'VIDEOCHAT:INCOMING_CALL',
       'VIDEOCHAT:GROUP_INVITE',
     ]);
@@ -135,6 +145,26 @@ describe('the notification catalogue', () => {
     expect(
       kindSpec('CRUISING', 'VERIFICATION_DECIDED')!.data.safeParse({ status: 'maybe' }).success,
     ).toBe(false);
+  });
+
+  it('has the two call kinds in Swipe and Cruising: one urgent, one not, never limited, ids only', () => {
+    for (const app of ['SWIPE', 'CRUISING'] as const) {
+      const incoming = kindSpec(app, 'INCOMING_CALL')!;
+      const missed = kindSpec(app, 'MISSED_CALL')!;
+      // The ring is urgent (ignores quiet hours); the missed-call entry is not, so quiet hours hold it.
+      expect(incoming).toMatchObject({ urgent: true, limited: false, pushDefault: true });
+      expect(missed).toMatchObject({ urgent: false, limited: false, pushDefault: true });
+      for (const entry of [incoming, missed]) {
+        expect(entry).toMatchObject({ actor: 'required', mandatory: false, pushable: true });
+        expect(entry.group({ callId: ID, tieId: ID }, '2026-12-18')).toBeNull();
+        expect(entry.data.safeParse({ callId: ID, tieId: ID }).success).toBe(true);
+        // Ids only: no name, no text, no token, and both ids are required.
+        expect(entry.data.safeParse({ callId: ID, tieId: ID, name: 'Ana' }).success).toBe(false);
+        expect(entry.data.safeParse({ callId: ID }).success).toBe(false);
+        expect(entry.data.safeParse({ callId: 'x', tieId: ID }).success).toBe(false);
+      }
+    }
+    expect(kindSpec('SWIPE', 'MISSED_CALL')?.app).toBe('SWIPE');
   });
 
   it('folds under the keys of today', () => {
