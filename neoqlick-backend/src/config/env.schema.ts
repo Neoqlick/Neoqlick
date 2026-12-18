@@ -176,6 +176,19 @@ export const envSchema = z
      */
     LIVE_MAX_VIEWERS_TOTAL: z.coerce.number().int().min(1).default(150),
     /**
+     * Keys the stable, opaque identity of a person in an SFU room (an HMAC of the room and the
+     * account): a secret of its own, never derived from another key. Required in production.
+     */
+    SFU_IDENTITY_KEY: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.string().min(32).optional(),
+    ),
+    /**
+     * A capacity, not a switch: the SFU's one budget in units of about 0.5 Mbps (Videochat and call
+     * participants 3, Live viewer 1, Live host 4). Live may use 60% of it and Videochat 80%.
+     */
+    SFU_BUDGET_UNITS: z.coerce.number().int().min(10).default(400),
+    /**
      * Satellite view: the ArcGIS Location Platform API key (basemaps
      * only) the API uses to fetch Esri World Imagery tiles. Held only by the API. Unset: no
      * satellite tile is served and the token route says `satellite: false`.
@@ -208,6 +221,13 @@ export const envSchema = z
           ctx.addIssue({ code: 'custom', path: [name], message: 'required in production' });
         }
       }
+    }
+    if (env.NODE_ENV === 'production' && !env.SFU_IDENTITY_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SFU_IDENTITY_KEY'],
+        message: 'required in production (openssl rand -hex 32)',
+      });
     }
     if (env.NODE_ENV === 'production' && env.TURN_SECRET && !env.TURN_USER_KEY) {
       ctx.addIssue({

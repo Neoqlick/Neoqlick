@@ -1,22 +1,17 @@
 import {
   ForbiddenException,
-  Inject,
   Injectable,
   Logger,
   NotFoundException,
   ServiceUnavailableException,
-  UnauthorizedException,
 } from '@nestjs/common';
-import { AccessToken, TrackSource, type WebhookEvent } from 'livekit-server-sdk';
+import { roomCreatedAt, type SfuEvent } from '../../common/sfu/sfu-event.js';
+import { SfuRoomsService } from '../../common/sfu/sfu-rooms.service.js';
+import { SfuTokenService, type SfuAccess } from '../../common/sfu/sfu-token.service.js';
+import { SfuWebhookService } from '../../common/sfu/sfu-webhook.service.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { SwipeLiveSfuPhase } from '../../generated/prisma/client.js';
 import { SwipeLiveRepository } from './swipe-live.repository.js';
-import {
-  LIVEKIT_RECEIVER,
-  LIVEKIT_ROOMS,
-  type LiveKitReceiver,
-  type LiveKitRooms,
-} from './swipe-live-sfu.providers.js';
 import { SwipeLiveSfuRepository, type ActiveSfuStream } from './swipe-live-sfu.repository.js';
 import {
   decideSfuEvent,
@@ -26,16 +21,8 @@ import {
   SFU_ATTENDANCE_KEEP_MS,
   SFU_EVENT_KEEP_MS,
   SFU_PHASE_GRACE_MS,
-  SFU_TOKEN_TTL_SECONDS,
   sfuTimeout,
-  type SfuEvent,
-  type SfuEventKind,
 } from './swipe-live-sfu.rules.js';
-
-export interface SfuAccess {
-  url: string;
-  token: string;
-}
 
 /** Ends the Live only if it is still in `guard.phase` since before `guard.before` (one conditional write). */
 type Ender = (
@@ -44,38 +31,11 @@ type Ender = (
   guard: { phase: SwipeLiveSfuPhase; before: Date },
 ) => Promise<unknown>;
 
-/** When a room was created: milliseconds when LiveKit says them, else whole seconds. */
-export function roomCreatedAt(room?: { creationTime?: bigint; creationTimeMs?: bigint }): Date {
-  const ms = Number(room?.creationTimeMs ?? 0n);
-  return new Date(ms > 0 ? ms : Number(room?.creationTime ?? 0n) * 1000);
-}
-
 const unavailable = () =>
   new ServiceUnavailableException({
     detail: 'Live is not available right now',
     code: 'LIVE_UNAVAILABLE',
   });
-
-const KINDS: Record<string, SfuEventKind> = {
-  room_started: 'room_started',
-  room_finished: 'room_finished',
-  participant_joined: 'participant_joined',
-  participant_left: 'participant_left',
-  track_published: 'track_published',
-};
-
-/** A LiveKit event, reduced to what the rules read. Times come in seconds. */
-export function toSfuEvent(event: WebhookEvent): SfuEvent {
-  return {
-    id: event.id,
-    kind: KINDS[event.event] ?? 'other',
-    room: event.room?.name ?? '',
-    sid: event.room?.sid ?? '',
-    roomCreatedAt: roomCreatedAt(event.room),
-    identity: event.participant?.identity || null,
-    at: new Date(Number(event.createdAt) * 1000),
-  };
-}
 
 /**
  * Swipe Live on the SFU: rooms, tokens, the webhook, kicks and the reconcile (the case
@@ -91,9 +51,13 @@ export class SwipeLiveSfuService {
     private readonly config: AppConfigService,
     private readonly repository: SwipeLiveSfuRepository,
     private readonly live: SwipeLiveRepository,
-    @Inject(LIVEKIT_ROOMS) private readonly rooms: LiveKitRooms | null,
-    @Inject(LIVEKIT_RECEIVER) private readonly receiver: LiveKitReceiver | null,
-  ) {}
+    private readonly rooms: SfuRoomsService,
+    private readonly tokens: SfuTokenService,
+    webhook: SfuWebhookService,
+  ) {
+    // Bare Live ids are this feature's rooms; the shared webhook verifies and dispatches.
+    webhook.register('LIVE', (event, now) => this.handleEvent(event, now));
+  }
 
   registerEnder(ender: Ender): void {
     this.ender = ender;
@@ -102,7 +66,7 @@ export class SwipeLiveSfuService {
   /** The SFU's address and keys, or the 503 of a Live that cannot be on it (K1). */
   private requireSfu() {
     const cfg = this.config.livekit;
-    if (!cfg || !this.rooms) throw unavailable();
+    if (!cfg || !this.rooms.available) throw unavailable();
     return { cfg, rooms: this.rooms };
   }
 
@@ -141,70 +105,26 @@ export class SwipeLiveSfuService {
 
   /** K11: a Live ended, whatever the cause: its room goes (a no-op for a mesh Live or no room). */
   async closeRoom(streamId: string): Promise<void> {
-    if (!this.rooms) return;
+    if (!this.rooms.available) return;
     try {
       if (!(await this.repository.isSfu(streamId))) return;
     } catch (error) {
       this.logger.warn(`Could not look up Live ${streamId} to close its room: ${String(error)}`);
       return;
     }
-    await this.safeDeleteRoom(streamId);
-  }
-
-  private async safeDeleteRoom(room: string): Promise<void> {
-    try {
-      await this.rooms?.deleteRoom(room);
-    } catch (error) {
-      this.logger.warn(`SFU could not delete room ${room}: ${String(error)}`);
-    }
-  }
-
-  /** Removes an identity and revokes its tokens; an identity not in the room is fine. */
-  private async safeRemove(room: string, identity: string, now = new Date()): Promise<void> {
-    try {
-      await this.rooms?.removeParticipant(room, identity, {
-        revokeTokenTs: BigInt(Math.floor(now.getTime() / 1000)),
-      });
-    } catch (error) {
-      this.logger.debug(`SFU could not remove ${identity} from ${room}: ${String(error)}`);
-    }
+    await this.rooms.deleteRoom(streamId);
   }
 
   // ---- Tokens ------------------------------------------------------------------------------------
 
-  private async token(
+  private token(
     identity: string,
     room: string,
-    grant: 'host' | 'viewer',
+    grant: 'liveHost' | 'liveViewer',
     name?: string,
   ): Promise<SfuAccess> {
-    const { cfg } = this.requireSfu();
-    const at = new AccessToken(cfg.apiKey, cfg.apiSecret, {
-      identity,
-      ttl: SFU_TOKEN_TTL_SECONDS,
-      ...(name ? { name } : {}),
-    });
-    at.addGrant(
-      grant === 'host'
-        ? {
-            roomJoin: true,
-            room,
-            canPublish: true,
-            canPublishSources: [TrackSource.CAMERA, TrackSource.MICROPHONE],
-            canSubscribe: false,
-            canPublishData: false,
-            canUpdateOwnMetadata: false,
-          }
-        : {
-            roomJoin: true,
-            room,
-            canPublish: false,
-            canSubscribe: true,
-            canPublishData: false,
-            hidden: true,
-          },
-    );
-    return { url: cfg.publicUrl, token: await at.toJwt() };
+    this.requireSfu();
+    return this.tokens.mint({ identity, room, grant, ...(name ? { name } : {}) });
   }
 
   /**
@@ -221,8 +141,8 @@ export class SwipeLiveSfuService {
     const identity = newHostIdentity();
     const previous = await this.repository.claimHostIdentity(streamId, identity);
     if (previous === false) throw new NotFoundException('Live stream not found');
-    if (previous) await this.safeRemove(streamId, previous, now);
-    return this.token(identity, streamId, 'host', nickname);
+    if (previous) await this.rooms.removeParticipant(streamId, previous, now);
+    return this.token(identity, streamId, 'liveHost', nickname);
   }
 
   /** K5 to K8: a viewer's token. Visibility is the caller's; kicks and capacity are decided here. */
@@ -245,8 +165,9 @@ export class SwipeLiveSfuService {
         code: 'LIVE_CAPACITY',
       });
     }
-    for (const old of admitted.previous) await this.safeRemove(old.streamId, old.identity, now);
-    return this.token(identity, streamId, 'viewer');
+    for (const old of admitted.previous)
+      await this.rooms.removeParticipant(old.streamId, old.identity, now);
+    return this.token(identity, streamId, 'liveViewer');
   }
 
   /** Whether the person was removed from this Live (a durable kick; K5). */
@@ -264,7 +185,7 @@ export class SwipeLiveSfuService {
   /** K9: the host removes a viewer: no new token, and the participant is removed and revoked. */
   async kick(streamId: string, userId: string, now = new Date()): Promise<void> {
     const identity = await this.repository.kick(streamId, userId, now);
-    if (identity) await this.safeRemove(streamId, identity, now);
+    if (identity) await this.rooms.removeParticipant(streamId, identity, now);
   }
 
   /** K10: a block between the host and a person takes the person out of the host's rooms. */
@@ -274,7 +195,7 @@ export class SwipeLiveSfuService {
       [b, a],
     ] as const) {
       for (const row of await this.repository.attendanceWithHost(hostId, userId)) {
-        await this.safeRemove(row.streamId, row.identity);
+        await this.rooms.removeParticipant(row.streamId, row.identity);
       }
     }
   }
@@ -282,28 +203,17 @@ export class SwipeLiveSfuService {
   /** K10: a person out of standing leaves every room they are in. */
   async removeUser(userId: string): Promise<void> {
     for (const row of await this.repository.attendanceOfUser(userId)) {
-      await this.safeRemove(row.streamId, row.identity);
+      await this.rooms.removeParticipant(row.streamId, row.identity);
     }
   }
 
   // ---- Webhook -----------------------------------------------------------------------------------
 
-  /** `POST /v1/internal/livekit/webhook`: verified, then applied once (table W1 to W24). */
-  async handleWebhook(
-    body: string,
-    authorization: string | undefined,
-    now = new Date(),
-  ): Promise<void> {
-    if (!this.receiver) throw unavailable();
-    let parsed: WebhookEvent;
-    try {
-      parsed = await this.receiver.receive(body, authorization);
-    } catch {
-      throw new UnauthorizedException();
-    }
-    const event = toSfuEvent(parsed);
-    if (!event.id) throw new UnauthorizedException();
-
+  /**
+   * An event of a Live's room, already verified by the shared webhook (`POST
+   * /v1/internal/livekit/webhook`), applied once (table W1 to W24).
+   */
+  async handleEvent(event: SfuEvent, now = new Date()): Promise<void> {
     const owner =
       event.identity && event.kind === 'participant_joined'
         ? await this.repository.identityOwner(event.room, event.identity)
@@ -316,9 +226,9 @@ export class SwipeLiveSfuService {
     if (result.duplicate) return;
     const { decision } = result;
     if (decision.removeIdentity && event.identity) {
-      await this.safeRemove(event.room, event.identity, now);
+      await this.rooms.removeParticipant(event.room, event.identity, now);
     }
-    if (decision.deleteRoom) await this.safeDeleteRoom(event.room);
+    if (decision.deleteRoom) await this.rooms.deleteRoom(event.room);
   }
 
   /** Standing and blocks: whether this person may be in this host's Live now. */
@@ -346,7 +256,7 @@ export class SwipeLiveSfuService {
       this.logger.warn(`SFU housekeeping failed: ${String(error)}`);
     }
     const rooms = this.rooms;
-    if (!rooms) return;
+    if (!rooms.available) return;
     let listed;
     try {
       listed = await rooms.listRooms();
@@ -381,7 +291,7 @@ export class SwipeLiveSfuService {
     // K13: a room of ours without a Live on air behind it.
     for (const room of listed) {
       if (isSfuRoomName(room.name) && !activeIds.has(room.name)) {
-        await this.safeDeleteRoom(room.name);
+        await this.rooms.deleteRoom(room.name);
       }
     }
   }
@@ -394,7 +304,7 @@ export class SwipeLiveSfuService {
 
   /** Whether the phase changed, and the row as read for the decision. */
   private async reconcileRoom(
-    rooms: LiveKitRooms,
+    rooms: SfuRoomsService,
     listedRow: ActiveSfuStream,
     room: { sid: string; creationTime: bigint; creationTimeMs?: bigint },
     now: Date,
@@ -423,7 +333,7 @@ export class SwipeLiveSfuService {
         stay.add(identity);
       } else {
         // Unknown (overwritten by a second token, or an old host identity), kicked or out of standing.
-        await this.safeRemove(row.id, identity, now);
+        await this.rooms.removeParticipant(row.id, identity, now);
       }
     }
 

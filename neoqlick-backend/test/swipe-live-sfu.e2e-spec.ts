@@ -13,7 +13,7 @@ import { Role } from '../src/generated/prisma/client.js';
 import { AdultEvents } from '../src/modules/adult/adult-events.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { SwipeLiveService } from '../src/modules/swipe/swipe-live.service.js';
-import { LIVEKIT_ROOMS } from '../src/modules/swipe/swipe-live-sfu.providers.js';
+import { LIVEKIT_ROOMS } from '../src/common/sfu/sfu.providers.js';
 import { SwipeLiveSfuRepository } from '../src/modules/swipe/swipe-live-sfu.repository.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -456,6 +456,16 @@ describe('Swipe Live on the SFU (e2e)', () => {
         .status,
     ).toBe(204);
     await webhook(evt('room_started', id), { type: 'application/json' }).expect(204);
+  });
+
+  it('a signed event of a room that is not a Live (vc_, vg_, ac_) is answered 204 and touches no Live', async () => {
+    for (const room of ['vc_pair', 'vg_group', 'ac_call']) {
+      const event = evt('participant_joined', room, { identity: 'p_stranger' });
+      await webhook(event).expect(204);
+      expect(await prisma.swipeLiveSfuEvent.count({ where: { id: event.id } })).toBe(0);
+    }
+    expect(rooms.removeParticipant).not.toHaveBeenCalled();
+    expect(rooms.deleteRoom).not.toHaveBeenCalled();
   });
 
   it('W3, W8 to W9, W15, W19: the host joins, publishes, leaves and comes back', async () => {

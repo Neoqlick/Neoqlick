@@ -38,6 +38,19 @@ describe('AppConfigService', () => {
     expect(config({ LIVE_MAX_VIEWERS_TOTAL: '40' }).liveMaxViewersTotal).toBe(40);
   });
 
+  it('reads the SFU identity key and budget; the key is required in production and at least 32 characters', () => {
+    const key = 'k'.repeat(32);
+    const prod = { NODE_ENV: 'production', ...LIVEKIT };
+    expect(() => config(prod)).toThrow(/SFU_IDENTITY_KEY: required in production/);
+    expect(() => config({ ...prod, SFU_IDENTITY_KEY: 'short' })).toThrow(/SFU_IDENTITY_KEY/);
+    expect(config({ ...prod, SFU_IDENTITY_KEY: key }).sfuIdentityKey).toBe(key);
+    expect(config().sfuIdentityKey).toBeNull();
+    expect(config({ SFU_IDENTITY_KEY: '' }).sfuIdentityKey).toBeNull();
+    expect(config().sfuBudgetUnits).toBe(400);
+    expect(config({ SFU_BUDGET_UNITS: '200' }).sfuBudgetUnits).toBe(200);
+    expect(() => config({ SFU_BUDGET_UNITS: '0' })).toThrow(/SFU_BUDGET_UNITS/);
+  });
+
   it('derives the account host and the apps from SITE_URL', () => {
     const c = config();
     expect(c.siteUrl).toBe('https://neoqlick.com');
@@ -60,7 +73,9 @@ describe('AppConfigService', () => {
 
   it('uses neoqlick.com as the passkey relying party in production only', () => {
     expect(config().webauthnRpId).toBe('localhost');
-    expect(config({ NODE_ENV: 'production', ...LIVEKIT }).webauthnRpId).toBe('neoqlick.com');
+    expect(
+      config({ NODE_ENV: 'production', ...LIVEKIT, SFU_IDENTITY_KEY: 'k'.repeat(32) }).webauthnRpId,
+    ).toBe('neoqlick.com');
     expect(config({ WEBAUTHN_RP_ID: 'account.localhost' }).webauthnRpId).toBe('account.localhost');
   });
 
