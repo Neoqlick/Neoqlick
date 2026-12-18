@@ -19,6 +19,7 @@ import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { VIDEOCHAT_TERMS_VERSION } from '../src/modules/videochat/videochat.schemas.js';
 import { NotificationPushService } from '../src/modules/notifications/notification-push.service.js';
 import { AdultSafetyService } from '../src/modules/adult/adult-safety.service.js';
+import { CallsStreams } from '../src/modules/calls/calls-streams.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 /**
@@ -52,6 +53,7 @@ type Member = {
 };
 
 const SECOND = 1000;
+const afterRing = () => new Date(Date.now() + 31 * SECOND);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const hh = (n: number) => `${String((n + 24) % 24).padStart(2, '0')}:00`;
@@ -613,6 +615,9 @@ describe('video calls (e2e)', () => {
         expect(rooms.deleteRoom.mock.calls.some(([name]) => name === roomOf(t.id))).toBe(
           final.state !== 'ACTIVE',
         );
+        // Give the budget back for the next round (a won accept holds 6 of the 10 units).
+        if (final.state === 'ACTIVE') await post(t.a, `/calls/${t.id}/end`).expect(204);
+        await calls.flush();
         rooms.createRoom.mockClear();
         rooms.deleteRoom.mockClear();
       }
@@ -990,6 +995,39 @@ describe('video calls (e2e)', () => {
       caller.close();
     });
 
+    it('gives the slot back when the client leaves while the snapshot is read', async () => {
+      const a = await member();
+      const hub = app.get(CallsStreams);
+      type Internals = { viewOf: (...args: unknown[]) => Promise<unknown> };
+      const internals = calls as unknown as Internals;
+      const original = internals.viewOf.bind(calls);
+      const spy = vi.spyOn(internals, 'viewOf').mockImplementation(async (...args) => {
+        await sleep(400);
+        return original(...args);
+      });
+      try {
+        const port = (server().address() as AddressInfo).port;
+        const req = http.get({
+          host: '127.0.0.1',
+          port,
+          path: '/v1/calls/events?app=SWIPE',
+          headers: a.auth,
+        });
+        req.on('error', () => undefined);
+        await sleep(150);
+        req.destroy();
+        await sleep(800);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(hub.count(a.id)).toBe(0);
+      // Five more still open: nothing was left taken.
+      const five: Array<{ close: () => void }> = [];
+      for (let i = 0; i < 5; i += 1) five.push(await open(a));
+      expect(hub.count(a.id)).toBe(5);
+      for (const stream of five) stream.close();
+    });
+
     it('allows five streams per account and refuses the sixth with a 429', async () => {
       const a = await member();
       const open5: Array<{ close: () => void }> = [];
@@ -1327,33 +1365,44 @@ describe('video calls (e2e)', () => {
 
   describe('races between two actions', () => {
     it('gives the accept or the timeout the win, never both, and the loser a conflict', async () => {
-      const outcomes: Array<Record<string, unknown>> = [];
-      for (let round = 0; round < 5; round += 1) {
-        const t = await ringing();
-        const [accepted] = await Promise.all([
-          post(t.b, `/calls/${t.id}/accept`),
-          calls.onRingTimer(t.id, new Date(Date.now() + 31 * SECOND)),
-        ]);
+      const finish = async (t: Awaited<ReturnType<typeof ringing>>, status: number) => {
         await calls.flush();
         const final = await row(t.id);
-        const won = final.state === 'ACTIVE';
         const unreleased = (await seats(t.id)).filter((seat) => seat.releasedAt === null);
-        outcomes.push({
-          won,
-          status: accepted.status,
+        const outcome = {
+          won: final.state === 'ACTIVE',
+          status,
           reason: final.endReason,
           openSeats: unreleased.length,
           missed: await prisma.notification.count({
             where: { userId: t.b.id, kind: 'MISSED_CALL' },
           }),
-        });
-      }
-      for (const outcome of outcomes) {
-        expect(outcome).toEqual(
-          outcome.won
-            ? { won: true, status: 204, reason: null, openSeats: 2, missed: 0 }
-            : { won: false, status: 409, reason: 'MISSED', openSeats: 0, missed: 1 },
-        );
+        };
+        // Give the budget back for the next round (a won accept holds 6 of the 10 units).
+        if (outcome.won) await post(t.a, `/calls/${t.id}/end`).expect(204);
+        await calls.flush();
+        return outcome;
+      };
+      const won = { won: true, status: 204, reason: null, openSeats: 2, missed: 0 };
+      const lost = { won: false, status: 409, reason: 'MISSED', openSeats: 0, missed: 1 };
+      // Each order on its own, so both are always exercised.
+      const first = await ringing();
+      const accepted = await post(first.b, `/calls/${first.id}/accept`);
+      await calls.onRingTimer(first.id, afterRing());
+      expect(await finish(first, accepted.status)).toEqual(won);
+      const second = await ringing();
+      await calls.onRingTimer(second.id, afterRing());
+      const refused = await post(second.b, `/calls/${second.id}/accept`);
+      expect(await finish(second, refused.status)).toEqual(lost);
+      // And at the same instant, whoever wins.
+      for (let round = 0; round < 5; round += 1) {
+        const t = await ringing();
+        const [raced] = await Promise.all([
+          post(t.b, `/calls/${t.id}/accept`),
+          calls.onRingTimer(t.id, afterRing()),
+        ]);
+        const outcome = await finish(t, raced.status);
+        expect(outcome).toEqual(outcome.won ? won : lost);
       }
     });
 
@@ -1621,15 +1670,17 @@ describe('video calls (e2e)', () => {
       caller.close();
     });
 
-    it('ends a ring of a deleted callee for the caller as a missed call, not by silence', async () => {
+    it('tells the caller of a deleted callee that the ring was missed when the ring runs out, not before', async () => {
       const admin = await member({ admin: true });
       const t = await ringing();
       const caller = await open(t.a);
       await sleep(150);
       await request(server()).delete(`/v1/admin/users/${t.b.id}`).set(admin.auth).expect(204);
       await sleep(300);
+      expect(caller.text()).not.toContain('call.ended');
+      await calls.onRingTimer(t.id, new Date(Date.now() + 31 * SECOND));
+      await sleep(300);
       expect(caller.text()).toContain('"reason":"missed"');
-      expect((await get(t.a, '/calls/current?app=SWIPE').expect(200)).body.call).toBeNull();
       caller.close();
     });
 
@@ -1682,7 +1733,7 @@ describe('video calls (e2e)', () => {
         .expect(204);
       await sleep(300);
       await calls.flush();
-      expect((await row(running.id)).state).toBe('ENDED');
+      expect((await row(running.id)).endReason).toBe('TIE_ENDED');
       expect(rooms.deleteRoom).toHaveBeenCalledWith(roomOf(running.id));
       expect(await prisma.sfuRevocation.count({ where: { room: roomOf(running.id) } })).toBe(2);
     });

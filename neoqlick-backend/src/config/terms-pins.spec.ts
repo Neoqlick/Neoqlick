@@ -19,7 +19,10 @@ describe('the rules versions are the same in the code, the compose file and the 
     const expected = defaults[key];
     expect(expected).toMatch(/^\d{4}-\d{2}-\d{2}\.\d+$/);
     expect(root('docker-compose.prod.yml')).toContain(`${key}: \${${key}:-${expected}}`);
-    expect(root('deploy/.env.example')).toContain(`\n${key}=${expected}\n`);
+    // The production .env sets no pin for Cruising (the compose default is the code's): the example
+    // keeps it commented, so a copy of the example cannot freeze it on an old version.
+    const line = key === 'TERMS_VERSION' ? `\n${key}=${expected}\n` : `\n# ${key}=${expected}\n`;
+    expect(root('deploy/.env.example')).toContain(line);
     expect(root('neoqlick-backend/.env.example')).toContain(`# ${key}=${expected}\n`);
   });
 });

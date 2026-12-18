@@ -87,6 +87,7 @@ describe('the call log holds who, when and how long, and nothing else', () => {
       'NOT_RUNG',
       'BLOCKED',
       'SUSPENDED',
+      'TIE_ENDED',
       'HANGUP',
       'DROPPED',
       'LIMIT',

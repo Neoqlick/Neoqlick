@@ -10,7 +10,8 @@ import {
   type FlashStatus,
 } from '../swipe/swipe-flash.rules.js';
 import { maskEmail } from '../../common/mask-email.js';
-import { CALL_LOG_RETENTION_DAYS, roleOf, shownEnd } from '../calls/calls.rules.js';
+import { CallsRepository } from '../calls/calls.repository.js';
+import { roleOf, shownEnd } from '../calls/calls.rules.js';
 import { circleViewerOf, viewableFlashWhere } from '../swipe/swipe-flash.viewable.js';
 import { KEPT_REJECT_REASON } from '../swipe/swipe-photo.rules.js';
 
@@ -20,7 +21,10 @@ export type EmailChangeResult =
 /** Persistence for what people do with their own account: profile, email, export, deletion. */
 @Injectable()
 export class AccountRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly callLog: CallsRepository,
+  ) {}
 
   findById(id: string): Promise<User | null> {
     return this.prisma.user.findUnique({ where: { id } });
@@ -789,13 +793,7 @@ export class AccountRepository {
    */
   private async callsExport(userId: string, now = new Date()) {
     const p = this.prisma;
-    const rows = await p.adultCall.findMany({
-      where: {
-        OR: [{ callerId: userId }, { calleeId: userId }],
-        createdAt: { gt: new Date(now.getTime() - CALL_LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000) },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const rows = await this.callLog.callsOf(userId, now);
     if (rows.length === 0) return [];
     const others = [
       ...new Set(rows.map((row) => (row.callerId === userId ? row.calleeId : row.callerId))),

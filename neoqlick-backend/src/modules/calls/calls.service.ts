@@ -138,6 +138,7 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
   private readonly connectTimers = new Map<string, NodeJS.Timeout>();
   private readonly dropTimers = new Map<string, NodeJS.Timeout>();
   private readonly limitTimers = new Map<string, NodeJS.Timeout>();
+  private readonly ringCallers = new Map<string, { callerId: string; app: CallApp }>();
   private readonly gone = new SfuRoomGoneTracker();
   /** Sweep: since when a running call's room had fewer than two people (in memory only). */
   private readonly lowSince = new Map<string, number>();
@@ -218,13 +219,16 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
     this.pending.add(promise);
   }
 
-  /** When the ring timer of a call fires; null when none is armed (tests). */
+  /** Whether the ring timer of a call is armed (tests). */
   ringTimerArmed(callId: string): boolean {
     return this.ringTimers.has(callId);
   }
 
-  private armRing(call: { id: string; ringExpiresAt: Date }): void {
+  private armRing(call: { id: string; ringExpiresAt: Date; callerId: string; app: string }): void {
     clearTimeout(this.ringTimers.get(call.id));
+    // Kept for a call whose row an account's deletion takes before the ring is over: the caller
+    // is then told at the end of the ring, as for a decline, and not at the deletion.
+    this.ringCallers.set(call.id, { callerId: call.callerId, app: call.app as CallApp });
     const delay = Math.max(0, call.ringExpiresAt.getTime() - Date.now()) + TIMER_MARGIN_MS;
     const timer = setTimeout(() => {
       this.ringTimers.delete(call.id);
@@ -242,6 +246,19 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
     try {
       const outcome = await this.transition(callId, { type: 'TIMEOUT' }, null, now);
       const call = outcome.call;
+      const caller = this.ringCallers.get(callId);
+      if (!call && caller) {
+        // The row is gone (the callee's account was deleted during the ring): the caller's ring
+        // runs out like any other.
+        this.ringCallers.delete(callId);
+        this.streams.send(caller.callerId, caller.app, {
+          event: 'call.ended',
+          data: { id: callId, reason: 'missed' },
+        });
+      }
+      if (call && (call.state !== 'RINGING' || call.ringExpiresAt.getTime() <= now.getTime())) {
+        this.ringCallers.delete(callId);
+      }
       if (
         outcome.decision.outcome === 'noop' &&
         call &&
@@ -487,7 +504,7 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
     });
     // The entry may have been written after the end that deleted it.
     if (!(await this.stillRinging(call))) {
-      await this.notificationsRepo.deleteCallEntries(call.id, 'INCOMING_CALL');
+      await this.notificationsRepo.deleteCallEntries(call.id, call.calleeId, 'INCOMING_CALL');
     }
   }
 
@@ -597,7 +614,11 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
     const probe = await this.partyOf(userId, callId);
     await this.gate(userId, probe.app as CallApp, now);
     // The room is made before the transaction, so no call to the SFU runs under its locks.
-    const roomReady = probe.state === 'RINGING' ? await this.media.prepare(probe) : true;
+    const mayStart =
+      probe.calleeId === userId &&
+      probe.state === 'RINGING' &&
+      now.getTime() < probe.ringExpiresAt.getTime();
+    const roomReady = mayStart ? await this.media.prepare(probe) : true;
     const outcome = await this.transition(callId, { type: 'ACCEPT' }, userId, now, { roomReady });
     await this.dropUnusedRoom(callId, outcome, now);
     if (outcome.startFailed) {
@@ -774,7 +795,7 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
   /** What accept and a token read again under the locks: the block and both standings. */
   private async factsOf(
     db: Prisma.TransactionClient,
-    call: Pick<CallRecord, 'app' | 'callerId' | 'calleeId'>,
+    call: Pick<CallRecord, 'app' | 'callerId' | 'calleeId' | 'tieId'>,
     now: Date,
   ): Promise<TransitionFacts> {
     const app = call.app as CallApp;
@@ -783,9 +804,13 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
     const callee = await this.repo.personOf(db, app, call.calleeId, now);
     const inStanding = (person: typeof caller) =>
       !!person && person.active && !!person.profile && !person.profile.suspended;
+    const tie = await this.repo.tieOf(db, app, call.tieId);
     return {
       blocker,
       outOfStanding: !inStanding(caller) ? 'CALLER' : !inStanding(callee) ? 'CALLEE' : null,
+      tieGone:
+        !tie ||
+        [tie.a, tie.b].toSorted().join() !== [call.callerId, call.calleeId].toSorted().join(),
     };
   }
 
@@ -893,7 +918,7 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
     }
     if (effects.deleteRoom) await this.media.close(after, now, effects.revokeIdentities);
     if (effects.deleteIncomingEntry) {
-      await this.notificationsRepo.deleteCallEntries(call.id, 'INCOMING_CALL');
+      await this.notificationsRepo.deleteCallEntries(call.id, call.calleeId, 'INCOMING_CALL');
     }
     if (effects.writeMissedEntry) {
       await this.push.notify({
@@ -931,7 +956,7 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
       if (!CALL_APPS.includes(event.app as CallApp)) return;
       for (const row of await this.repo.openCallsOfTie(event.app, event.tieId, now)) {
         const blocker = row.callerId === event.by ? 'CALLER' : 'CALLEE';
-        await this.transition(row.id, { type: 'BLOCK', blocker }, null, now);
+        await this.transition(row.id, { type: 'TIE_ENDED', who: blocker }, null, now);
       }
     } catch (error) {
       this.logger.error(`A tie's calls were not ended: ${String(error)}`);
@@ -952,29 +977,16 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
   /** Before an account is deleted: its calls end now, while their rows exist. Never throws. */
   async onDeleting(userId: string, now = new Date()): Promise<void> {
     this.streams.closeFor(userId, 'ALL');
-    await this.endCallsOf(userId, CALL_APPS, now, true);
+    await this.endCallsOf(userId, CALL_APPS, now);
     await this.flush();
   }
 
-  private async endCallsOf(
-    userId: string,
-    apps: readonly CallApp[],
-    now: Date,
-    deleted = false,
-  ): Promise<void> {
+  private async endCallsOf(userId: string, apps: readonly CallApp[], now: Date): Promise<void> {
     try {
       for (const row of await this.repo.openCalls(userId, now)) {
         if (!apps.includes(row.app as CallApp)) continue;
         const who = row.callerId === userId ? 'CALLER' : 'CALLEE';
         await this.transition(row.id, { type: 'STANDING', who }, null, now);
-        // The row goes with the account, so a ring the caller was still shown cannot be left to
-        // run out: their screen ends as a missed call does.
-        if (deleted && who === 'CALLEE' && row.answeredAt === null) {
-          this.streams.send(row.callerId, row.app as CallApp, {
-            event: 'call.ended',
-            data: { id: row.id, reason: 'missed' },
-          });
-        }
       }
     } catch (error) {
       this.logger.error(`A person's calls were not ended: ${String(error)}`);
@@ -1053,10 +1065,12 @@ export class CallsService implements OnApplicationBootstrap, OnApplicationShutdo
     }
     // A room no running call owns (an account's deletion took its call): deleted once it is old
     // enough that no accept can still be committing it.
-    const owned = new Set(running.map((row) => roomOf(row.id)));
     for (const room of listed) {
-      if (callIdOfRoom(room.name) === null || owned.has(room.name)) continue;
+      const callId = callIdOfRoom(room.name);
+      if (callId === null) continue;
       if (now.getTime() - Number(room.creationTime) * SECOND < ORPHAN_ROOM_GRACE_MS) continue;
+      // Read per room: the running list above is a batch and not every call that is running.
+      if ((await this.repo.find(callId))?.state === 'ACTIVE') continue;
       await this.media.dropRoom(room.name, now);
     }
   }

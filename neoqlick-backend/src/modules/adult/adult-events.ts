@@ -15,7 +15,6 @@ export interface AdultBlockingEvent {
   b: string;
 }
 
-/** The verification of an account was decided or withdrawn. */
 /**
  * A match or a conversation ended (unmatched, or left), by one of its two people. Sent after the
  * change is committed; a call exists only on a living tie, so a call on it ends.
@@ -27,6 +26,7 @@ export interface AdultTieEndedEvent {
   by: string;
 }
 
+/** The verification of an account was decided or withdrawn. */
 export interface AdultVerificationEvent {
   userId: string;
   status: 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
@@ -63,6 +63,7 @@ export class AdultEvents {
   /** Suspension (shared or Swipe-only), deactivation or deletion: see `AdultStandingEvent`. */
   readonly standing = new Subject<AdultStandingEvent>();
   readonly verification = new Subject<AdultVerificationEvent>();
+  /** A match or a conversation was left: see `AdultTieEndedEvent`. */
   readonly tieEnded = new Subject<AdultTieEndedEvent>();
 
   private readonly beforeDeletion: Array<(userId: string) => Promise<void>> = [];

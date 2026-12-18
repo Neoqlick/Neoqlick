@@ -960,3 +960,58 @@ describe('a room that the SFU finished', () => {
     ).toBe('noop');
   });
 });
+
+describe('a tie that ended during a call', () => {
+  it('ends TIE_ENDED by the side that left, silent for the caller when the callee left', () => {
+    const byCallee = applied(
+      decideTransition(ringing(), { type: 'TIE_ENDED', who: 'CALLEE' }, null, at(5)),
+    );
+    expect(byCallee.patch).toMatchObject({
+      endReason: 'TIE_ENDED',
+      endedBy: 'CALLEE',
+      callerClosedAt: null,
+    });
+    const byCaller = applied(
+      decideTransition(ringing(), { type: 'TIE_ENDED', who: 'CALLER' }, null, at(5)),
+    );
+    expect(byCaller.patch).toMatchObject({ endReason: 'TIE_ENDED', callerClosedAt: at(5) });
+    const running = applied(
+      decideTransition(active(), { type: 'TIE_ENDED', who: 'CALLEE' }, null, at(50)),
+    );
+    expect(running.effects).toEqual({ ...NO_EFFECTS, deleteRoom: true, revokeIdentities: true });
+  });
+
+  it('keeps ringing for the caller after the callee left, like the other hidden ends', () => {
+    expect(callerView(ended('TIE_ENDED'), at(5))).toBe('RINGING');
+    expect(
+      decideTransition(ended('TIE_ENDED'), { type: 'TIE_ENDED', who: 'CALLEE' }, null, at(6))
+        .outcome,
+    ).toBe('noop');
+  });
+
+  it('is found by an accept or a token when the event has not arrived: TIE_ENDED, refused', () => {
+    const facts = { blocker: null, outOfStanding: null, tieGone: true } as const;
+    const accept = applied(decideTransition(ringing(), { type: 'ACCEPT' }, 'CALLEE', at(5), facts));
+    expect(accept.refused).toBe(true);
+    expect(accept.patch).toMatchObject({ endReason: 'TIE_ENDED' });
+    const token = applied(decideTransition(active(), { type: 'TOKEN' }, 'CALLER', at(50), facts));
+    expect(token.patch).toMatchObject({ endReason: 'TIE_ENDED', answeredAt: at(10) });
+    expect(token.effects.deleteRoom).toBe(true);
+  });
+
+  it('reads ENDED, and CANCELLED for the callee of a ring the caller ended on their own side', () => {
+    expect(shownEnd(ended('TIE_ENDED', { answeredAt: at(2) }), 'CALLEE', at(60))).toMatchObject({
+      endReason: 'ENDED',
+    });
+    // The caller left: their screen and the end are the same instant, the callee was told cancelled.
+    for (const reason of ['BLOCKED', 'SUSPENDED', 'TIE_ENDED'] as const) {
+      expect(
+        shownEnd(ended(reason, { callerClosedAt: at(5), endedAt: at(5) }), 'CALLEE', at(60)),
+      ).toEqual({ endReason: 'CANCELLED', endedAt: at(5) });
+      // The callee left: the caller's screen closed later, at the end of the ring; still ENDED.
+      expect(
+        shownEnd(ended(reason, { callerClosedAt: at(30), endedAt: at(5) }), 'CALLEE', at(60)),
+      ).toEqual({ endReason: 'ENDED', endedAt: at(5) });
+    }
+  });
+});

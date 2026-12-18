@@ -57,7 +57,9 @@ export function planEvents(decision: CallDecision, event: CallEvent): PlannedEve
   }
   if (
     patch.answeredAt === null &&
-    (patch.endReason === 'BLOCKED' || patch.endReason === 'SUSPENDED') &&
+    (patch.endReason === 'BLOCKED' ||
+      patch.endReason === 'SUSPENDED' ||
+      patch.endReason === 'TIE_ENDED') &&
     decision.actor
   ) {
     // During the ring a block or a lost standing is silent to the other person. The callee's own

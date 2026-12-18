@@ -265,9 +265,14 @@ export class NotificationsRepository {
    * Deletes the entries of one call (its `INCOMING_CALL`, or its `MISSED_CALL`), whoever they
    * are for. The call's id is in `data`, never anything else of it.
    */
-  async deleteCallEntries(callId: string, kind: 'INCOMING_CALL' | 'MISSED_CALL'): Promise<number> {
+  async deleteCallEntries(
+    callId: string,
+    userId: string,
+    kind: 'INCOMING_CALL' | 'MISSED_CALL',
+  ): Promise<number> {
     const result = await this.prisma.notification.deleteMany({
       where: {
+        userId,
         kind,
         app: { in: ['SWIPE', 'CRUISING'] },
         data: { path: ['callId'], equals: callId },

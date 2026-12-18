@@ -37,7 +37,9 @@ const CALL_SELECT = {
  */
 const HIDDEN_END = {
   answeredAt: null,
-  endReason: { in: ['DECLINED', 'NOT_RUNG', 'BLOCKED', 'SUSPENDED'] as AdultCallEnd[] },
+  endReason: {
+    in: ['DECLINED', 'NOT_RUNG', 'BLOCKED', 'SUSPENDED', 'TIE_ENDED'] as AdultCallEnd[],
+  },
   callerClosedAt: null,
 };
 

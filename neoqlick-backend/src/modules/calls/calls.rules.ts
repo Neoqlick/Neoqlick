@@ -63,9 +63,10 @@ import type {
  * MISSED call (`callerView`), and what they can read of it afterwards is one value (`NO_ANSWER`).
  *
  * LOCK ORDER of a transaction that uses these rules: the pair lock, the two accounts (`lockAccounts`,
- * in id order), the person locks in id order, the block and the standings read again, and last the
- * call row `FOR UPDATE`: an account's deletion holds its `users` row and then cascades into
- * `adult_calls`, so the call row can never be held while waiting for an account.
+ * in id order), the person locks in id order, the block, the tie and the standings read again, the
+ * call row `FOR UPDATE` and, for an accept only, last the capacity lock (the seats of the SFU, on
+ * the transaction's own connection): an account's deletion holds its `users` row and then cascades
+ * into `adult_calls`, so the call row can never be held while waiting for an account.
  */
 
 /** The apps that have calls (Videochat has its own and is never here). */
@@ -138,7 +139,13 @@ export function roleOf(
 // --- The caller-side view ------------------------------------------------------------------
 
 /** The two ends a caller must not be able to tell from a call that was rung. */
-const HIDDEN_ENDS: readonly AdultCallEnd[] = ['DECLINED', 'NOT_RUNG', 'BLOCKED', 'SUSPENDED'];
+const HIDDEN_ENDS: readonly AdultCallEnd[] = [
+  'DECLINED',
+  'NOT_RUNG',
+  'BLOCKED',
+  'SUSPENDED',
+  'TIE_ENDED',
+];
 
 /**
  * An end the caller must not see before the ring is over: nothing was answered, and the callee
@@ -152,8 +159,9 @@ const ringOver = (call: Pick<CallRow, 'ringExpiresAt'>, now: Date): boolean =>
 
 /**
  * One view serves every read and check the caller makes (`GET /calls/current`, the snapshot, the
- * events, `cancel` and the one-call check of a new call). A call that ended DECLINED or NOT_RUNG
- * counts as ringing for the caller until `ringExpiresAt` or until the caller cancels (which sets
+ * events, `cancel` and the one-call check of a new call). A call that ended DECLINED or NOT_RUNG, or
+ * that the callee blocked, left or lost their standing during the ring (BLOCKED, SUSPENDED or
+ * TIE_ENDED with nothing answered), counts as ringing for the caller until `ringExpiresAt` or until the caller cancels (which sets
  * `callerClosedAt`), whichever is first, so the caller cannot tell it from a rung call. After that,
  * for both kinds alike, there is no call. The expiry is read from the clock, not from
  * `callerClosedAt`, so a timer that has not run yet changes nothing the caller can see.
@@ -195,6 +203,8 @@ export type CallEvent =
   | { type: 'BLOCK'; blocker: CallRole }
   /** `who`: the side that can no longer take part (suspended, deactivated or deleted). */
   | { type: 'STANDING'; who: CallRole }
+  /** `who`: the side that left the match or the conversation the call is on. */
+  | { type: 'TIE_ENDED'; who: CallRole }
   /** `joined`: how many of the two have joined the room. */
   | { type: 'NOT_CONNECTED'; joined: number }
   | { type: 'DROPPED' }
@@ -307,7 +317,7 @@ const end = (
  */
 const endByBlockOrStanding = (
   call: CallRow,
-  kind: 'BLOCK' | 'STANDING',
+  kind: 'BLOCK' | 'STANDING' | 'TIE_ENDED',
   who: CallRole,
   now: Date,
   refused: boolean,
@@ -315,8 +325,8 @@ const endByBlockOrStanding = (
   const ringing = call.state === 'RINGING';
   const ended = end(
     call,
-    kind === 'BLOCK' ? 'BLOCKED' : 'SUSPENDED',
-    kind === 'BLOCK' ? who : 'SYSTEM',
+    kind === 'BLOCK' ? 'BLOCKED' : kind === 'TIE_ENDED' ? 'TIE_ENDED' : 'SUSPENDED',
+    kind === 'STANDING' ? 'SYSTEM' : who,
     now,
     {
       deleteIncomingEntry: ringing,
@@ -357,6 +367,8 @@ export interface TransitionFacts {
   blocker: CallRole | null;
   /** The side that is not active and in good standing in the call's app (the caller's when both); null: both are. */
   outOfStanding: CallRole | null;
+  /** The match or the conversation of the call no longer exists. Its event may not have arrived yet. */
+  tieGone?: boolean;
 }
 
 const CLEAR: TransitionFacts = { blocker: null, outOfStanding: null };
@@ -387,6 +399,8 @@ export function decideTransition(
       if (facts.outOfStanding) {
         return endByBlockOrStanding(call, 'STANDING', facts.outOfStanding, now, true);
       }
+      // Who left is not known here: silent for the caller, as the callee's leaving is.
+      if (facts.tieGone) return endByBlockOrStanding(call, 'TIE_ENDED', 'CALLEE', now, true);
       return {
         outcome: 'apply',
         patch: {
@@ -432,7 +446,8 @@ export function decideTransition(
       if (hidden && over) return closeView(now);
       return { outcome: 'noop' };
     case 'BLOCK':
-    case 'STANDING': {
+    case 'STANDING':
+    case 'TIE_ENDED': {
       const who = event.type === 'BLOCK' ? event.blocker : event.who;
       // A ring that is over but not yet ended by the timer is a missed call first, for a rung call
       // and a never-rung one alike, so the two behave the same in that window.
@@ -452,6 +467,7 @@ export function decideTransition(
       if (facts.outOfStanding) {
         return endByBlockOrStanding(call, 'STANDING', facts.outOfStanding, now, true);
       }
+      if (facts.tieGone) return endByBlockOrStanding(call, 'TIE_ENDED', 'CALLEE', now, true);
       return { outcome: 'allow' };
     case 'END':
       if (by === null) return { outcome: 'denied' };
@@ -625,7 +641,7 @@ export interface CallInfo {
 
 /** An end reason as a person may read it: `NO_ANSWER` and `ENDED` say nothing of why. */
 export type CallEndShown =
-  | Exclude<AdultCallEnd, 'DECLINED' | 'NOT_RUNG' | 'MISSED' | 'BLOCKED' | 'SUSPENDED'>
+  | Exclude<AdultCallEnd, 'DECLINED' | 'NOT_RUNG' | 'BLOCKED' | 'SUSPENDED' | 'TIE_ENDED'>
   | 'NO_ANSWER'
   | 'ENDED';
 
@@ -676,10 +692,20 @@ export function shownEnd(
     };
   }
   const reason = call.endReason;
-  return {
-    endReason: reason === 'BLOCKED' || reason === 'SUSPENDED' ? 'ENDED' : (reason as CallEndShown),
-    endedAt: call.endedAt,
-  };
+  const generic = reason === 'BLOCKED' || reason === 'SUSPENDED' || reason === 'TIE_ENDED';
+  // The callee of a ring the caller ended by their own block, suspension or leaving was told it was
+  // cancelled, as for a cancel: the caller's screen and the end are the same instant.
+  if (
+    role === 'CALLEE' &&
+    generic &&
+    call.answeredAt === null &&
+    call.callerClosedAt !== null &&
+    call.endedAt !== null &&
+    call.callerClosedAt.getTime() === call.endedAt.getTime()
+  ) {
+    return { endReason: 'CANCELLED', endedAt: call.endedAt };
+  }
+  return { endReason: generic ? 'ENDED' : (reason as CallEndShown), endedAt: call.endedAt };
 }
 
 /**

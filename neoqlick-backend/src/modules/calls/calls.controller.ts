@@ -16,7 +16,7 @@ import type { Request, Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
-import type { CallStreamView } from './calls-streams.js';
+import type { CallStreamView, StreamHandle } from './calls-streams.js';
 import { CallsService, type StartedCall } from './calls.service.js';
 import {
   callAppQuerySchema,
@@ -85,15 +85,29 @@ export class CallsController {
       res.setHeader('Connection', 'keep-alive');
       res.flushHeaders();
     };
+    // The listener comes before the await: a client that leaves while the snapshot is read must
+    // not leave its slot taken for good.
+    let gone = false;
+    let opened: StreamHandle | undefined;
+    req.on('close', () => {
+      gone = true;
+      if (opened) this.calls.closeStream(opened);
+    });
     const handle = await this.calls.openStream(user.id, query.app, user.sessionId, {
       write: (chunk) => {
+        // A response that is already closed is a stream that is gone: the hub releases it.
+        if (res.destroyed || res.writableEnded) throw new Error('The stream is closed');
         start();
         return res.write(chunk);
       },
       end: () => res.end(),
     });
+    opened = handle;
+    if (gone || req.destroyed || res.destroyed) {
+      this.calls.closeStream(handle);
+      return;
+    }
     start();
-    req.on('close', () => this.calls.closeStream(handle));
   }
 
   @Post(':id/accept')
