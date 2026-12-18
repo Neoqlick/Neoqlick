@@ -22,6 +22,11 @@ async function install(page: Page, script: string) {
     await navigator.serviceWorker.register(path, { scope: '/' });
     await navigator.serviceWorker.ready;
   }, script);
+  // A page that began loading before the worker was active may never be claimed (a navigation
+  // that commits just after `claim()`): the next load is controlled.
+  if (!(await page.evaluate(() => navigator.serviceWorker.controller !== null))) {
+    await page.reload();
+  }
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 }
 
