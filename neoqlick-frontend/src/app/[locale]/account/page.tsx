@@ -26,6 +26,7 @@ export default async function AccountOverviewPage({
   ]);
 
   const cards = [
+    { href: '/inbox', title: t('nav.inbox'), body: t('overview.inbox') },
     { href: '/profile', title: t('nav.profile'), body: t('overview.profile') },
     {
       href: '/security',

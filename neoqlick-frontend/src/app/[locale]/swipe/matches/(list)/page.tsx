@@ -11,6 +11,7 @@ import { getSwipeStatus, listMySwipePhotos, listSwipeMatches } from '@/lib/api/s
 import { hasLivePhoto } from '@/lib/swipe-photos';
 import { swipeProfileHref } from '@/lib/swipe-profile';
 import { requireUser } from '@/lib/auth/session';
+import { inboxPageUrl } from '@/lib/inbox-links';
 import adult from '@/components/adult/adult.module.css';
 import { SwipeGate } from '../../Gate';
 
@@ -39,6 +40,9 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>
         {photos === null || hasLivePhoto(photos) ? t('lead') : t('leadNoPhotos')}
+      </p>
+      <p>
+        <a href={inboxPageUrl(locale)}>{t('inbox')}</a>
       </p>
       {matches.length === 0 ? (
         <EmptyState

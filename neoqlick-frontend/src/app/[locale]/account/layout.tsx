@@ -27,6 +27,7 @@ export default async function AccountLayout({ children, params }: LayoutProps) {
 
   const items: AppNavItem[] = [
     { href: accountPath(''), label: t('nav.overview'), exact: true },
+    { href: accountPath('/inbox'), label: t('nav.inbox') },
     { href: accountPath('/profile'), label: t('nav.profile') },
     { href: accountPath('/security'), label: t('nav.security') },
     { href: accountPath('/privacy'), label: t('nav.privacy') },

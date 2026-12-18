@@ -243,7 +243,8 @@
       "security": "Security",
       "privacy": "Privacy",
       "notifications": "Notifications",
-      "apps": "Your apps"
+      "apps": "Your apps",
+      "inbox": "Inbox"
     },
     "overview": {
       "title": "Hi, {name}",
@@ -252,7 +253,8 @@
       "security": "Two-step verification {twoFactor, select, on {on} other {off}} · {passkeys, plural, =0 {no passkeys} one {# passkey} other {# passkeys}} · {sessions, plural, one {# session} other {# sessions}} signed in.",
       "privacy": "Download your data or delete your account.",
       "notifications": "Every email and alert of every app, in one place.",
-      "apps": "{count, plural, =0 {You don't use any app yet.} one {You use # Neoqlick app.} other {You use # Neoqlick apps.}}"
+      "apps": "{count, plural, =0 {You don't use any app yet.} one {You use # Neoqlick app.} other {You use # Neoqlick apps.}}",
+      "inbox": "Your conversations from Swipe and Cruising, in one list."
     },
     "profile": {
       "lead": "Your real name and your email never show. Your username, age, gender and country do, depending on the app.",
@@ -343,6 +345,35 @@
       "lead": "We only ask for what your account is missing, once: Cruising, Swipe and Videochat share it, so no app asks again.",
       "submit": "Save and continue",
       "error": "We couldn’t save that right now. Please try again."
+    },
+    "inbox": {
+      "title": "Inbox",
+      "lead": "Your conversations from the apps you use, newest first. Only you can see this list, and it never shows what was written.",
+      "filterLabel": "Filter by app",
+      "unreadFilterLabel": "Filter by read state",
+      "filters": {
+        "all": "All",
+        "swipe": "Swipe",
+        "cruising": "Cruising",
+        "unread": "Unread only"
+      },
+      "new": "New",
+      "unread": "{count, plural, one {# unread} other {# unread}}",
+      "unreadMore": "more than 99 unread",
+      "youReplied": "You replied",
+      "loadMore": "Load more",
+      "newest": "Back to the newest",
+      "refresh": "Refresh",
+      "emptyTitle": "No conversations yet",
+      "emptyBody": "Conversations appear here when you match in Swipe or write to someone in Cruising.",
+      "emptyUnreadTitle": "Nothing unread",
+      "emptyUnreadBody": "None of your conversations has unread messages.",
+      "showAll": "Show all",
+      "errorTitle": "We couldn’t load your inbox",
+      "errorBody": "Try again in a moment.",
+      "open": "Open {app}",
+      "terms": "{app} has new terms. Accept them there to see its conversations here.",
+      "suspended": "Your access to {app} is paused, so its conversations are not listed. Open {app} to find out more."
     }
   },
   "TwoFactor": {
@@ -1851,7 +1882,8 @@
       "unread": "{count, plural, one {# new message} other {# new messages}}",
       "emptyTitle": "No matches yet",
       "emptyBody": "When someone you liked likes you back, you can chat here.",
-      "emptyAction": "Keep swiping"
+      "emptyAction": "Keep swiping",
+      "inbox": "Inbox"
     },
     "chat": {
       "label": "Message",
@@ -3337,7 +3369,8 @@
       "error": "Something went wrong. Try again.",
       "emptyTitle": "No conversations yet",
       "emptyBody": "Open a member’s profile to say hi.",
-      "emptyAction": "Explore the map"
+      "emptyAction": "Explore the map",
+      "inbox": "Inbox"
     },
     "chat": {
       "back": "All messages",

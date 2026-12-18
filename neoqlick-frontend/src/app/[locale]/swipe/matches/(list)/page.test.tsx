@@ -22,6 +22,9 @@ vi.mock('@/lib/api/swipe', () => ({
     return state.photos;
   },
 }));
+vi.mock('@/lib/inbox-links', () => ({
+  inboxPageUrl: (locale: string) => `https://account.example/${locale}/inbox`,
+}));
 vi.mock('../../Gate', () => ({ SwipeGate: async () => null }));
 vi.mock('@/components/videochat/AdZone', () => ({ AdZone: () => null }));
 vi.mock('@/i18n/navigation', () => ({
@@ -95,5 +98,16 @@ describe('Swipe matches: a link to each person’s profile', () => {
   it('uses the app’s own route, with the language, for a name that is a page of the host', async () => {
     state.matches = [match('deck')];
     expect(await html()).toContain('<a href="/en/swipe/people/deck"');
+  });
+});
+
+describe('Swipe matches: the link to the inbox', () => {
+  it('is shown to everyone on the page, as Inbox, and names no app', async () => {
+    const html = renderToStaticMarkup(
+      await SwipeMatchesPage({ params: Promise.resolve({ locale: 'en' }) } as never),
+    );
+    const link = html.match(/<a href="https:\/\/account\.example[^>]*>[^<]*<\/a>/)?.[0];
+    expect(link).toBe('<a href="https://account.example/en/inbox">Swipe.matches.inbox</a>');
+    expect(link).not.toMatch(/cruising|allMessages/i);
   });
 });
