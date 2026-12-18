@@ -94,7 +94,7 @@ As fotos íntimas e o que indicas sobre quem queres ver revelam aspetos da tua *
 
 ## Que dados tratamos e para quê
 
-- **Conta:** nome, e-mail, palavra-passe (cifrada) e idioma, para te dar acesso (artigo 6.º, n.º 1, alínea b)).
+- **Conta:** nome, e-mail, palavra-passe (com hash) e idioma, para te dar acesso (artigo 6.º, n.º 1, alínea b)).
 - **Idade:** indicas a tua data de nascimento uma única vez, ao criares a tua conta Neoqlick (e podes corrigi-la no perfil da tua conta), mas **só guardamos o ano**, para o filtro de idade e para mostrar a tua idade (nunca o ano) a outros membros do Swipe, no teu cartão e no teu perfil. As contas anteriores a esta alteração indicam-na uma vez, na página de conclusão da conta.
 - **Perfil:** nome de utilizador, género e país (opcional), que pertencem à tua conta Neoqlick e são os mesmos no Cruising, no Swipe e no Videochat (os outros membros do Swipe veem o teu país, género e idade no teu cartão e no teu perfil); e, no Swipe, quem queres ver, interesses, uma frase e os teus filtros e preferências.
 - **Foto de verificação (opcional):** só se quiseres o selo de «Verificado», para comprovar que és tu e que és adulto; só a equipa a vê. Se for aprovada, é guardada em privado enquanto a verificação se mantiver (e usamo-la para comparar as fotos denunciadas) e é eliminada quando é retirada ou perdida, substituída ou quando eliminas a tua conta; a verificação é partilhada com as outras apps 18+ da Neoqlick.
@@ -119,7 +119,7 @@ Enquanto tiveres a conta. As fotos que eliminas e as rejeitadas são apagadas do
 
 ## Os teus direitos
 
-Podes descarregar os teus dados (incluindo os metadados das tuas transmissões em direto, a lista dos teus Flashes arquivados, os teus Destaques e os locais que escolheste) e eliminar a tua conta em «A minha conta». Também podes pedir-nos que acedamos aos teus dados, os retifiquemos ou apaguemos, que limitemos o seu tratamento ou te oponhas a ele, ou recebê-los num formato portável, escrevendo para ${c.mail}. Se achas que não os tratámos bem, podes apresentar reclamação à Agência Espanhola de Proteção de Dados ([aepd.es](https://www.aepd.es)).
+Podes descarregar os teus dados (incluindo os metadados das tuas transmissões em direto, a lista dos teus Flashes arquivados, os teus Destaques e os locais que escolheste) e eliminar a tua conta em «A minha conta». Também podes pedir o acesso aos teus dados, a sua retificação ou eliminação, a limitação do seu tratamento, opor-te a ele ou recebê-los num formato portável, escrevendo para ${c.mail}. Se achas que não os tratámos bem, podes apresentar reclamação à Agência Espanhola de Proteção de Dados ([aepd.es](https://www.aepd.es)).
 
 ## Cookies
 

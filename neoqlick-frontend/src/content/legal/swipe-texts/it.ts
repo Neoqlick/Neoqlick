@@ -6,13 +6,15 @@ export const it: SwipeLegalTexts = {
   terms: {
     title: 'Condizioni d’uso di Swipe',
     description: 'Chi può usare Swipe, cosa si può caricare, come moderiamo e come andartene.',
-    markdown: (c) => `## Chi fornisce il servizio
+    markdown: (
+      c,
+    ) => `Questo testo è una traduzione dall’inglese: dove differisce, prevale il testo inglese.
+
+## Chi fornisce il servizio
 
 Swipe (swipe.neoqlick.com) è un servizio di:
 
 ${c.ownerLines}
-
-Questo testo è una traduzione dall’inglese: dove differisce, prevale il testo inglese.
 
 ## Solo per maggiorenni (18+)
 
@@ -35,8 +37,8 @@ Ti serve un account con un’e-mail verificata. Sei responsabile di ciò che fai
 
 - Un Flash è una foto effimera (dura al massimo 24 ore) soggetta alle stesse regole delle foto del profilo: solo adulti, solo te stesso/a, nessun terzo e nessun contenuto illegale o non consensuale.
 - Quando lo pubblichi scegli chi può vederlo (il mazzo o solo i tuoi match) e come si apre (una volta per persona o durante la sua finestra di 24 ore). Finché è attivo puoi vedere chi lo ha aperto, ricevere reazioni o risposte dai match ed eliminarlo in qualsiasi momento.
-- Un Flash viene mostrato per 24 ore; poi la sua immagine viene salvata nel tuo archivio privato finché non la elimini o non elimini il tuo account, a meno che tu non disattivi l’archivio; non viene mai mostrata a nessun altro, a meno che tu non la metta in un In evidenza. I Flash che elimini, quelli che si possono aprire una sola volta e quelli che il team nasconde o rimuove non vengono salvati. Disattivare l’archivio nel tuo profilo ferma solo il salvataggio dei nuovi Flash: ciò che è già nel tuo archivio resta lì finché non lo elimini, uno per uno, più d’uno alla volta o l’intero archivio.
-- Un In evidenza è una raccolta con un nome di Flash del tuo archivio che scegli di mostrare sul tuo profilo. Ogni Flash conserva il proprio pubblico: lo vedono solo le persone che avrebbero potuto aprirlo, senza blocchi tra voi. Nessuno viene avvisato di chi ha guardato e tu non vedi nessuno; si può segnalare e bloccare come un Flash. Viene mostrata solo l’immagine, senza adesivi interattivi. Puoi eliminarlo quando vuoi.
+- Un Flash viene mostrato per 24 ore; poi la sua immagine viene salvata nel tuo archivio privato finché non la elimini o non elimini il tuo account, a meno che tu non disattivi l’archivio; non viene mai mostrata a nessun altro, a meno che tu non la metta in una raccolta in evidenza. I Flash che elimini, quelli che si possono aprire una sola volta e quelli che il team nasconde o rimuove non vengono salvati. Disattivare l’archivio nel tuo profilo ferma solo il salvataggio dei nuovi Flash: ciò che è già nel tuo archivio resta lì finché non lo elimini, uno per uno, più d’uno alla volta o l’intero archivio.
+- Una raccolta in evidenza è una raccolta con un nome di Flash del tuo archivio che scegli di mostrare sul tuo profilo. Ogni Flash conserva il proprio pubblico: lo vedono solo le persone che avrebbero potuto aprirlo, senza blocchi tra voi. Nessuno viene avvisato di chi ha guardato e tu non vedi nessuno; si può segnalare e bloccare come un Flash. Viene mostrata solo l’immagine, senza adesivi interattivi. Puoi eliminarlo quando vuoi.
 - Anche se il visualizzatore avvisa nella modalità a visualizzazione singola e impedisce la memorizzazione nella cache del browser, tecnicamente non possiamo impedire gli screenshot.
 - Un Flash segnalato da un membro perché riguarda un minore o un contenuto non consensuale (o coperto da una richiesta di rimozione per questi motivi, per furto o per contenuto illegale) viene nascosto subito per l’esame del team. Se rimuoviamo un Flash o sospendiamo il tuo account, ti informiamo negli avvisi di moderazione e per e-mail, e puoi presentare ricorso per 6 mesi.
 
@@ -44,7 +46,7 @@ Ti serve un account con un’e-mail verificata. Sei responsabile di ciò che fai
 
 - «Adesso» ti permette di mostrare che sei disponibile in una città scelta per 60 o 120 minuti, con un’intenzione e una nota facoltativa di massimo 80 caratteri. Non chiediamo mai il GPS né la posizione del tuo dispositivo.
 - Non scrivere dati di contatto, locali specifici o indirizzi nella tua nota. Finché «Adesso» è attivo i tuoi filtri di ricerca restano bloccati e puoi disattivare la tua disponibilità in qualsiasi momento con un tocco.
-- Quando due persone si segnano un interesse reciproco in «Adesso», si apre una normale chat di match (con un promemoria di sicurezza di 48 ore), soggetta alle stesse regole di comportamento e di segnalazione del resto di Swipe. Il team può terminare una disponibilità attiva che viola le regole e te lo comunicherà negli avvisi di moderazione.
+- Quando due persone segnano un interesse reciproco in «Adesso», si apre una normale chat di match (con un promemoria di sicurezza di 48 ore), soggetta alle stesse regole di comportamento e di segnalazione del resto di Swipe. Il team può terminare una disponibilità attiva che viola le regole e te lo comunicherà negli avvisi di moderazione.
 
 ## Dirette
 
@@ -78,11 +80,13 @@ Queste condizioni sono regolate dalla legge spagnola. Per qualsiasi domanda o re
     title: 'Informativa sulla privacy di Swipe',
     description:
       'Quali dati tratta Swipe, su quale base giuridica, per quanto tempo e come esercitare i tuoi diritti.',
-    markdown: (c) => `## Titolare del trattamento
+    markdown: (
+      c,
+    ) => `Questo testo è una traduzione dall’inglese: dove differisce, prevale il testo inglese.
+
+## Titolare del trattamento
 
 ${c.ownerLines}
-
-Questo testo è una traduzione dall’inglese: dove differisce, prevale il testo inglese.
 
 ## Dati particolarmente protetti
 
@@ -90,12 +94,12 @@ Le foto intime e ciò che indichi su chi vuoi vedere rivelano aspetti della tua 
 
 ## Quali dati trattiamo e perché
 
-- **Account:** nome, e-mail, password (cifrata) e lingua, per darti accesso (articolo 6.1.b).
+- **Account:** nome, e-mail, password (con hash) e lingua, per darti accesso (articolo 6.1.b).
 - **Età:** indichi la tua data di nascita una sola volta, quando crei il tuo account Neoqlick (e puoi correggerla nel profilo del tuo account), ma **conserviamo solo l’anno**, per il filtro dell’età e per mostrare la tua età (mai l’anno) agli altri membri di Swipe, sulla tua scheda e sul tuo profilo. Gli account creati prima di questa modifica la indicano una volta, nella pagina di completamento dell’account.
 - **Profilo:** nome utente, genere e paese (facoltativo), che appartengono al tuo account Neoqlick e sono gli stessi in Cruising, Swipe e Videochat (gli altri membri di Swipe vedono il tuo paese, il tuo genere e la tua età sulla tua scheda e sul tuo profilo); e, in Swipe, chi vuoi vedere, gli interessi, una frase e i tuoi filtri e le tue preferenze.
 - **Foto di verifica (facoltativa):** solo se vuoi il badge «Verificato», per controllare che sei tu e che sei maggiorenne; la vede solo il team. Se approvata, viene conservata in privato finché la verifica è valida (e la usiamo per confrontare le foto segnalate) ed eliminata quando è ritirata o persa, sostituita o quando elimini il tuo account; la verifica è condivisa con le altre app 18+ di Neoqlick.
 - **Foto e Flash:** conservati senza metadati (nessun dato della fotocamera né posizione) e con un’impronta, perché un’immagine rimossa non possa essere caricata di nuovo. Per un Flash conserviamo anche chi lo ha aperto e le sue reazioni finché è attivo; queste visualizzazioni e reazioni vengono sempre eliminate quando il Flash termina (anche se l’immagine del Flash stessa è trattenuta dal team per una segnalazione o una richiesta di rimozione aperta).
-- **Archivio e In evidenza:** Un Flash viene mostrato per 24 ore; poi la sua immagine viene salvata nel tuo archivio privato finché non la elimini o non elimini il tuo account, a meno che tu non disattivi l’archivio; non viene mai mostrata a nessun altro, a meno che tu non la metta in un In evidenza. Nessun altro vede il tuo archivio, salvo il team se viene segnalato, e non conserva visualizzazioni, reazioni né risposte. Un In evidenza (il suo nome, la sua copertina e i Flash che contiene) viene conservato finché non lo elimini o non elimini il tuo account; lo possono guardare le persone che avrebbero potuto aprire ciascun Flash, e non si registra nessuno come spettatore. Puoi eliminare un Flash dall’archivio, più d’uno alla volta o l’intero archivio in qualsiasi momento.
+- **Archivio e raccolte in evidenza:** Un Flash viene mostrato per 24 ore; poi la sua immagine viene salvata nel tuo archivio privato finché non la elimini o non elimini il tuo account, a meno che tu non disattivi l’archivio; non viene mai mostrata a nessun altro, a meno che tu non la metta in una raccolta in evidenza. Nessun altro vede il tuo archivio, salvo il team se viene segnalato, e non conserva visualizzazioni, reazioni né risposte. Una raccolta in evidenza (il suo nome, la sua copertina e i Flash che contiene) viene conservata finché non la elimini o non elimini il tuo account; lo possono guardare le persone che avrebbero potuto aprire ciascun Flash, e non si registra nessuno come spettatore. Puoi eliminare un Flash dall’archivio, più d’uno alla volta o l’intero archivio in qualsiasi momento.
 - **Luogo di un Flash:** Se aggiungi un luogo a un Flash, chiediamo una volta al tuo dispositivo la sua posizione per suggerirti luoghi vicini. La posizione viene arrotondata a circa 100 m e inviata al nostro server e al servizio di ricerca di OpenStreetMap che usiamo (Photon); non viene conservata. Con il Flash viene salvato solo il luogo che scegli, e tutte le persone che possono vedere il Flash possono vedere il luogo e aprirne la pagina.
 - **Attività:** le persone a cui metti Mi piace, a cui dai «Adoro» o che scarti, la tua disponibilità temporanea in «Adesso» (solo la città scelta, l’intenzione, la nota facoltativa e le tue scelte mentre è attiva, tutti eliminati quando scade o la fermi), i metadati di base di una Diretta (titolo, pubblico, numero di spettatori e orari di inizio e fine, senza alcun video o audio registrato; gli ultimi 30 commenti in diretta restano solo in memoria finché la trasmissione è attiva), i match, i messaggi, gli avvisi di moderazione, i ricorsi, le segnalazioni e le richieste di rimozione. Il video e l’audio di una Diretta passano dal server relay di Neoqlick, quindi chi trasmette non vede mai l’indirizzo IP di uno spettatore e uno spettatore non vede mai quello di chi trasmette, e nulla viene registrato. Quando una scheda di «Adesso» o una Diretta viene segnalata, sulla segnalazione si conserva un’istantanea di testo, eliminata 30 giorni dopo la decisione; per una Diretta, la trascrizione degli ultimi commenti viene conservata solo se qualcuno la segnala.
 - **Notifiche:** se le attivi, l’iscrizione del tuo dispositivo.
@@ -111,11 +115,11 @@ Le tue foto pubblicate le vedono gli altri membri adulti di Swipe, con il tuo no
 
 ## Per quanto tempo li conserviamo
 
-Finché hai l’account. Le foto che elimini e quelle rifiutate vengono cancellate dal server entro 6 ore, salvo una foto nascosta o con una segnalazione o una richiesta di rimozione aperta: la vede solo il team finché non si decide, e per al massimo 30 giorni dopo la decisione; se si decide di rimuoverla, resta la sua impronta (non la foto) perché non possa essere caricata di nuovo. Le visualizzazioni e le reazioni di un Flash vengono sempre eliminate quando il Flash termina; anche l’immagine di un Flash che elimini, o di uno che termina e non viene salvato nel tuo archivio, viene eliminata automaticamente, tranne quando è nascosta o ha una segnalazione o una richiesta di rimozione aperta: in tal caso il team trattiene l’immagine in privato fino a 30 giorni dopo la decisione (o finché vale un blocco legale attivo nei casi gravi, anche se elimini il tuo account). Il tuo archivio e i tuoi In evidenza vengono conservati finché non li elimini o non elimini il tuo account. Una verifica rifiutata viene eliminata subito, e una approvata quando viene ritirata o persa, sostituita o quando elimini il tuo account. Terminare un match elimina la sua chat. Eliminare il tuo account elimina tutto (i file entro 6 ore), salvo l’impronta delle immagini rimosse per violazione delle regole e le prove trattenute per casi gravi aperti o per blocchi legali. I backup vengono cancellati dopo 14 giorni (le visualizzazioni e le reazioni dei Flash sono escluse dai backup).
+Finché hai l’account. Le foto che elimini e quelle rifiutate vengono cancellate dal server entro 6 ore, salvo una foto nascosta o con una segnalazione o una richiesta di rimozione aperta: la vede solo il team finché non si decide, e per al massimo 30 giorni dopo la decisione; se si decide di rimuoverla, resta la sua impronta (non la foto) perché non possa essere caricata di nuovo. Le visualizzazioni e le reazioni di un Flash vengono sempre eliminate quando il Flash termina; anche l’immagine di un Flash che elimini, o di uno che termina e non viene salvato nel tuo archivio, viene eliminata automaticamente, tranne quando è nascosta o ha una segnalazione o una richiesta di rimozione aperta: in tal caso il team trattiene l’immagine in privato fino a 30 giorni dopo la decisione (o finché è in corso una conservazione per obbligo legale nei casi gravi, anche se elimini il tuo account). Il tuo archivio e le tue raccolte in evidenza vengono conservate finché non li elimini o non elimini il tuo account. Una verifica rifiutata viene eliminata subito, e una approvata quando viene ritirata o persa, sostituita o quando elimini il tuo account. Terminare un match elimina la sua chat. Eliminare il tuo account elimina tutto (i file entro 6 ore), salvo l’impronta delle immagini rimosse per violazione delle regole e le prove trattenute per casi gravi aperti o per conservazioni per obbligo legale. I backup vengono cancellati dopo 14 giorni (le visualizzazioni e le reazioni dei Flash sono escluse dai backup).
 
 ## I tuoi diritti
 
-Puoi scaricare i tuoi dati (compresi i metadati delle tue Dirette, l’elenco dei tuoi Flash archiviati, i tuoi In evidenza e i luoghi che hai scelto) ed eliminare il tuo account da «Il mio account». Puoi anche chiederci di accedere ai tuoi dati, rettificarli o cancellarli, di limitarne il trattamento o di opporti a esso, oppure di riceverli in un formato portabile scrivendo a ${c.mail}. Se ritieni che non li abbiamo trattati correttamente, puoi presentare un reclamo all’Agenzia spagnola per la protezione dei dati ([aepd.es](https://www.aepd.es)).
+Puoi scaricare i tuoi dati (compresi i metadati delle tue Dirette, l’elenco dei tuoi Flash archiviati, le tue raccolte in evidenza e i luoghi che hai scelto) ed eliminare il tuo account da «Il mio account». Puoi anche chiedere l’accesso ai tuoi dati, la loro rettifica o cancellazione, la limitazione del loro trattamento, opporti ad esso o riceverli in un formato portabile scrivendo a ${c.mail}. Se ritieni che non li abbiamo trattati correttamente, puoi presentare un reclamo all’Agenzia spagnola per la protezione dei dati ([aepd.es](https://www.aepd.es)).
 
 ## Cookie
 

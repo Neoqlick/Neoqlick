@@ -1340,7 +1340,7 @@
     },
     "rules": {
       "title": "Regras do Swipe",
-      "lead": "Ao entrares, aceitas estas regras. Se as violares, removemos as tuas fotos e suspendemos a tua conta.",
+      "lead": "Ao entrares, aceitas estas regras. Se as violares, removemos as tuas fotos e suspendemos a tua conta. Este texto é uma tradução do inglês: onde diferir, prevalece o texto em inglês.",
       "rule1Title": "Só adultos",
       "rule1": "Tens de ter 18 anos ou mais para entrar, e todas as pessoas nas fotos também. Uma foto de alguém que possa parecer ter menos de 18 anos é removida.",
       "rule2Title": "Só tu",
@@ -3421,7 +3421,7 @@
       "see": "Ver",
       "otherTitle": "Ainda sem entrar",
       "otherLead": "Apps em que não entraste. Não se cria nada até entrares.",
-      "nowActive": "Termina primeiro o Now no Swipe e tenta de novo. O que escreveste continua aqui."
+      "nowActive": "Termina primeiro o Agora no Swipe e tenta de novo. O que escreveste continua aqui."
     },
     "security": {
       "lead": "A tua palavra-passe, email, verificação em dois passos, chaves de acesso e onde tens sessão iniciada.",

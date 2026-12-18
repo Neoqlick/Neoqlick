@@ -914,7 +914,7 @@
       "safety1": "Nichts wird vor der Veröffentlichung angesehen. Was gemeldet wird, sieht sich ein Mensch an. Nur die Person, die ein Foto hochlädt, darf darauf zu sehen sein, und sie muss eindeutig erwachsen sein.",
       "safety2": "Jedes Foto kann gemeldet werden. Ein Foto, das als minderjährig, ohne Einwilligung oder gestohlen gemeldet wird, wird sofort ausgeblendet, und ein Mensch sieht es sich an.",
       "safety3": "Fotos können nicht heruntergeladen werden. Kameradaten und Standort werden beim Hochladen entfernt.",
-      "safety4": "Ein Bild, das wir gesperrt haben, kann nicht erneut hochgeladen werden.",
+      "safety4": "Ein Bild, das wir entfernt haben, kann nicht erneut hochgeladen werden.",
       "takedownLink": "Ist hier ein Foto von dir ohne deine Einwilligung? Bitte uns, es zu entfernen",
       "featuresTitle": "Warum Swipe",
       "features": [
@@ -1340,7 +1340,7 @@
     },
     "rules": {
       "title": "Regeln von Swipe",
-      "lead": "Mit dem Eintreten akzeptierst du diese Regeln. Wenn du gegen sie verstößt, entfernen wir deine Fotos und sperren dein Konto.",
+      "lead": "Mit dem Eintreten akzeptierst du diese Regeln. Wenn du gegen sie verstößt, entfernen wir deine Fotos und sperren dein Konto. Dieser Text ist eine Übersetzung aus dem Englischen: Wo er abweicht, gilt der englische Text.",
       "rule1Title": "Nur Erwachsene",
       "rule1": "Du musst 18 oder älter sein, um einzutreten, und ebenso alle Personen auf den Fotos. Ein Foto von jemandem, der jünger als 18 wirken könnte, wird entfernt.",
       "rule2Title": "Nur du",
@@ -1751,7 +1751,7 @@
         "cityOnly": "Nur die Stadt: Der Standort deines Geräts wird nie abgefragt oder gespeichert.",
         "autoOff": "Schaltet sich nach 60 oder 120 Minuten automatisch aus, oder mit einem Tippen.",
         "mutual": "Wenn zwei Personen sich gegenseitig als interessiert markieren, öffnet sich ein normaler Match-Chat.",
-        "filtersLocked": "Deine Suchfilter bleiben gesperrt, solange Jetzt aktiv ist."
+        "filtersLocked": "Deine Suchfilter lassen sich nicht ändern, solange Jetzt aktiv ist."
       },
       "active": {
         "remaining": "Endet automatisch in {minutes} Min.",
@@ -3421,7 +3421,7 @@
       "see": "Ansehen",
       "otherTitle": "Noch nicht betreten",
       "otherLead": "Apps, die du noch nicht betreten hast. Es wird nichts angelegt, bis du eine betrittst.",
-      "nowActive": "Beende zuerst Now in Swipe und versuche es dann erneut. Deine Eingabe bleibt erhalten."
+      "nowActive": "Beende zuerst Jetzt in Swipe und versuche es dann erneut. Deine Eingabe bleibt erhalten."
     },
     "security": {
       "lead": "Dein Passwort, deine E-Mail, die Zwei-Faktor-Authentifizierung, Passkeys und wo du angemeldet bist.",

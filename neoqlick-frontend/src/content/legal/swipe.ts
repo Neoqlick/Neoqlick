@@ -12,7 +12,7 @@ import { pt } from './swipe-texts/pt';
 export type SwipeLegalPage = 'swipe-terms' | 'swipe-privacy';
 
 /** What a translated text is written with: the operator's details, the contact link and the page's locale (for the takedown link). */
-export type SwipeLegalContext = { ownerLines: string; mail: string; locale: string };
+export type SwipeLegalContext = { ownerLines: string; mail: string; locale: AppLocale };
 
 /** Swipe's terms and privacy policy in one of the four translated languages. */
 export type SwipeLegalTexts = {
@@ -174,7 +174,7 @@ Las fotos íntimas y lo que indicas sobre a quién quieres ver revelan aspectos 
 
 ## Qué datos tratamos y para qué
 
-- **Cuenta:** nombre, correo, contraseña (cifrada) e idioma, para darte acceso (artículo 6.1.b).
+- **Cuenta:** nombre, correo, contraseña (con hash) e idioma, para darte acceso (artículo 6.1.b).
 - **Edad:** das tu fecha de nacimiento una sola vez, al crear tu cuenta de Neoqlick (y puedes corregirla en el perfil de tu cuenta), pero **solo guardamos el año**, para el filtro de edad y para mostrar tu edad (nunca el año) a otros miembros de Swipe, en tu tarjeta y en tu perfil. Las cuentas anteriores a este cambio la dan una vez, en la página para completar la cuenta.
 - **Perfil:** nombre de usuario, género y país (opcional), que pertenecen a tu cuenta de Neoqlick y son los mismos en Cruising, Swipe y Videochat (otros miembros de Swipe ven tu país, género y edad en tu tarjeta y en tu perfil); y, en Swipe, a quién quieres ver, intereses, una frase y tus filtros y preferencias.
 - **Foto de verificación (opcional):** solo si quieres la insignia de «Verificado», para comprobar que eres tú y que eres adulto; solo la ve el equipo. Si se aprueba, se guarda en privado mientras la verificación siga vigente (y la usamos para comparar las fotos denunciadas) y se borra cuando se retira o se pierde, se sustituye o borras tu cuenta; la verificación se comparte con las otras apps +18 de Neoqlick.
