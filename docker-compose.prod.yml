@@ -53,6 +53,7 @@ services:
 
   api:
     build: ./neoqlick-backend
+    init: true
     restart: unless-stopped
     # A deploy closes the video chat's and Live's sockets with 1012 and lets Node finish (20 s).
     stop_grace_period: 20s
