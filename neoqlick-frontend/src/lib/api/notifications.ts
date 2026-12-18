@@ -149,17 +149,18 @@ export function removePushDevice(id: string): Promise<void> {
 /**
  * What an app's push switch needs to show: the server's public key and whether the app's push is
  * on for the account. Whether this browser's own device is stored is asked with its endpoint (the
- * list carries none). No key means no push (null); a failed read of the switch says off.
+ * list carries none). No key means no push (null). `pushOn` is null when the switch could not be
+ * read (throttled, down): it is not "off", and the screen must not act on it.
  */
 export async function getPushState(
   app: ApiApp,
-): Promise<{ publicKey: string; pushOn: boolean } | null> {
+): Promise<{ publicKey: string; pushOn: boolean | null } | null> {
   try {
     const push = await getPushDevices();
     if (!push.publicKey) return null;
     const pushOn = await getNotificationPreferences()
       .then((preferences) => preferences.apps[app].pushOn)
-      .catch(() => false);
+      .catch(() => null);
     return { publicKey: push.publicKey, pushOn };
   } catch {
     return null;

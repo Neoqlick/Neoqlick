@@ -68,7 +68,7 @@ function browser(subscribed: boolean) {
   });
 }
 
-async function render(pushOn: boolean) {
+async function render(pushOn: boolean | null) {
   await act(async () => {
     root.render(
       <PushToggle
@@ -83,6 +83,10 @@ async function render(pushOn: boolean) {
   });
 }
 const text = () => container.textContent;
+const cleanup = () => {
+  act(() => root.unmount());
+  root = createRoot(container);
+};
 const press = async () => {
   await act(async () => {
     container.querySelector('button')!.click();
@@ -157,5 +161,23 @@ describe('the push toggle reconciles with the server by this browser’s own end
     await press();
     // The first enable: the app may turn its own kind on.
     expect(subscribe.mock.calls[0]![1]).toBe(true);
+  });
+
+  it('with the switch unreadable (null) never unsubscribes or subscribes on load, and shows the browser’s state', async () => {
+    browser(true);
+    status.mockResolvedValue({ stored: true });
+    await render(null);
+    expect(unsubscribeBrowser).not.toHaveBeenCalled();
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(text()).toContain('Videochat.push.on');
+    cleanup();
+    browser(false);
+    await render(null);
+    expect(unsubscribeBrowser).not.toHaveBeenCalled();
+    expect(text()).toContain('Videochat.push.enable');
+    expect(text()).not.toContain('offHere');
+    await press();
+    // Not a known "off": the first-enable offer is not made.
+    expect(subscribe.mock.calls[0]![1]).toBe(false);
   });
 });

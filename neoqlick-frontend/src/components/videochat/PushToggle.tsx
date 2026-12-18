@@ -73,8 +73,8 @@ export function PushToggle({
 }: {
   publicKey: string;
   locale: AppLocale;
-  /** The app's push switch for the account, from the server. */
-  pushOn: boolean;
+  /** The app's push switch for the account, from the server; null when it could not be read. */
+  pushOn: boolean | null;
   serviceWorker?: string;
   namespace?: 'Videochat.push' | 'Swipe.push' | 'Cruising.push';
   /** `firstEnable` is true when the app's push was off: the app may then turn its own kind on. */
@@ -104,6 +104,13 @@ export function PushToggle({
             : false;
           // An answer that could not be had keeps the device as on: it is not "not stored".
           next = subscription && stored !== false ? 'on' : 'offHere';
+        } else if (pushOn === null) {
+          // The switch could not be read: show what the browser has and change nothing. A
+          // subscription the server says is not stored is not offered as on.
+          const stored = subscription
+            ? (await statusAction(subscription.endpoint).catch(() => ({ stored: null }))).stored
+            : false;
+          next = subscription && stored !== false ? 'on' : 'off';
         } else {
           // Off for the account: this browser keeps no subscription of its own.
           await subscription?.unsubscribe().catch(() => false);
@@ -144,7 +151,7 @@ export function PushToggle({
           locale,
           timeZone: browserTimeZone(),
         },
-        !pushOn,
+        pushOn === false,
       );
       if (!result.ok) {
         await subscription.unsubscribe();

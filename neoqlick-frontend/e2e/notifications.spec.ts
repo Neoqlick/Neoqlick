@@ -15,8 +15,8 @@ import { VIDEOCHAT_TERMS_VERSION } from '../src/lib/videochat-terms';
  * The notification centre: the bell in each app's header (each host asks its own route handler),
  * the page on the app's own host (never indexed, "Mark all as read" works with JavaScript off,
  * opening an entry marks it read and lands on the right host without a sign-in) and the settings
- * on the account host. Ana enters the three apps; Cleo writes to her in Cruising: one unread
- * entry there and none in Swipe or Videochat.
+ * on the account host. Ana enters the three apps; Cleo writes to her in Cruising: two unread
+ * entries there (a message and a wink) and none in Swipe or Videochat.
  */
 test.use({
   launchOptions: { executablePath: process.env.E2E_CHROMIUM_PATH || undefined },
@@ -80,13 +80,18 @@ test('the bell, the centre page and the account settings', async ({ browser, req
       ).ok(),
     ).toBeTruthy();
 
+    // A wink too: its entry's target marks nothing by itself.
+    expect(
+      (await request.put(`${API_URL}/cruising/winks/${ana.username}`, { headers: cleoAuth })).ok(),
+    ).toBeTruthy();
+
     const page = await context.newPage();
     await signIn(page, ana, '/en/map');
     // Signing in lands on the Spanish home: go to the English page the checks are written for.
     await page.goto('/en/map');
 
     // The bell: named in words, with the count the server rendered.
-    const bell = page.getByRole('link', { name: 'Notifications, 1 unread' });
+    const bell = page.getByRole('link', { name: 'Notifications, 2 unread' });
     await expect(bell).toBeVisible();
     await expect(bell).toHaveAttribute('href', /\/notifications$/);
 
@@ -95,7 +100,7 @@ test('the bell, the centre page and the account settings', async ({ browser, req
     expect(own.status()).toBe(200);
     expect(own.headers()['cache-control']).toContain('no-store');
     const body = (await own.json()) as { app: number; total: number };
-    expect(body.app).toBe(1);
+    expect(body.app).toBe(2);
     expect((await page.request.get('/api/notifications')).status()).toBe(404);
 
     // The Swipe and Videochat hosts each have their own bell and answer for their own app: none
@@ -119,20 +124,16 @@ test('the bell, the centre page and the account settings', async ({ browser, req
     await page.goto('/en/notifications');
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
 
-    // Opening the entry marks it read and lands on the conversation on Cruising's own host, still
-    // signed in (no sign-in page on the way), and the bell has no number any more.
+    // Opening the wink entry marks only it read (its target, the winks tab, marks nothing by
+    // itself) and stays on Cruising's own host, still signed in; the message is still unread.
     await page
-      .getByRole('link', { name: new RegExp(cleo.username) })
+      .getByRole('link', { name: /winked at you/ })
       .first()
       .click();
-    await page.waitForURL(
-      new RegExp(
-        `${neoqlickUrl('cruising').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/en/messages/${id}`,
-      ),
-    );
+    await page.waitForURL(/\/en\/notifications\?view=winks/);
     await expect(page).not.toHaveURL(/\/login/);
     await expect(
-      page.getByRole('banner').getByRole('link', { name: 'Notifications', exact: true }),
+      page.getByRole('banner').getByRole('link', { name: 'Notifications, 1 unread' }),
     ).toBeVisible();
 
     // "Mark all as read" works without JavaScript: a second entry, then the plain form.
