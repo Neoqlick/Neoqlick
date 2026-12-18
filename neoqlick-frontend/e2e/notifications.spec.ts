@@ -104,7 +104,9 @@ test('the bell, the centre page and the account settings', async ({ browser, req
       const other = await context.newPage();
       // The page is protected: the account's session signs Ana in here without a form.
       await other.goto(`${neoqlickUrl(host)}/en/notifications`);
-      await expect(other.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
+      await expect(
+        other.getByRole('banner').getByRole('link', { name: 'Notifications', exact: true }),
+      ).toBeVisible();
       const answer = await other.request.get(
         `${neoqlickUrl(host)}/en/api/notifications?app=CRUISING`,
       );
@@ -130,7 +132,9 @@ test('the bell, the centre page and the account settings', async ({ browser, req
       ),
     );
     await expect(page).not.toHaveURL(/\/login/);
-    await expect(page.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('banner').getByRole('link', { name: 'Notifications', exact: true }),
+    ).toBeVisible();
 
     // "Mark all as read" works without JavaScript: a second entry, then the plain form.
     expect(
