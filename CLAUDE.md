@@ -4,21 +4,21 @@ Context for anyone working in this repository. Read `docs/architecture.md` befor
 
 ## Project
 
-Neoqlick is a set of 18+ web apps on `neoqlick.com`: **Cruising** (a map and community of cruising spots), **Swipe** (photo swiping and chat) and **Videochat** (random video chat), with one account system and one moderation panel. Tagline: _Closer than you think_ (always in English, sentence case, never translated, never placed next to the logo; the constant is `neoqlick-frontend/src/lib/neoqlick-tagline.ts`).
+Neoqlick is a set of 18+ web apps on `neoqlick.com`: **Cruising** (a map and community of cruising spots), **Swipe** (photo swiping and chat) and **Videochat** (random video chat), with one account system and one moderation panel. Tagline: *Closer than you think* (always in English, sentence case, never translated, never placed next to the logo; the constant is `neoqlick-frontend/src/lib/neoqlick-tagline.ts`).
 
 Neoqlick is its own product, split off in November 2026 from another product of the same owner. It shares nothing with it: no database, API, accounts, secrets, coturn, Umami or deploys, no script reads another project's files, and **the word "Codeqlick" never appears in this repository's pages, emails, messages or assets** (tests enforce it). Some code comments still cite the numbers of the original product's architecture; ignore them. One exception is a credential, not data: the owner's OVH API credential is a master credential for all of the owner's sites, and Neoqlick uses it for its own DNS zone (owner, 2026-12-03). It lives user-level in `~/.ovh.conf`, never in a repository, and is used only for the `neoqlick.com` zone.
 
-| Folder                         | What                                                                                                                                                                                           | Status                                                                                                    |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `neoqlick-backend/`            | NestJS 12 (ESM) + Prisma 7.10 + PostgreSQL 18 REST API under `/v1` (`api.neoqlick.com`), the video chat's WebSocket                                                                            | Running; lint, typecheck, unit and e2e tests and build pass in CI                                         |
-| `neoqlick-frontend/`           | Next.js 16 + React 19 + next-intl: portal `neoqlick.com`, `account.`, `cruising.`, `swipe.`, `videochat.` and `admin.neoqlick.com` (hosts in "Hosts, brand and languages" of the architecture) | Running; lint, typecheck, unit tests and build pass in CI                                                 |
-| `docs/architecture.md`         | Architecture and API contract                                                                                                                                                                  | Source of truth                                                                                           |
-| `deploy/` + production compose | Production stack on the OVH VPS under `/srv/neoqlick`                                                                                                                                          | Running: every merge to `main` deploys once CI passes ("Environments and deployment" of the architecture) |
-| `.claude/`                     | The agent team and `/next-feature`                                                                                                                                                             | Ready                                                                                                     |
+| Folder | What | Status |
+|---|---|---|
+| `neoqlick-backend/` | NestJS 12 (ESM) + Prisma 7.10 + PostgreSQL 18 REST API under `/v1` (`api.neoqlick.com`), the video chat's WebSocket | Running; lint, typecheck, unit and e2e tests and build pass in CI |
+| `neoqlick-frontend/` | Next.js 16 + React 19 + next-intl: portal `neoqlick.com`, `account.`, `cruising.`, `swipe.`, `videochat.` and `admin.neoqlick.com` (hosts in "Hosts, brand and languages" of the architecture) | Running; lint, typecheck, unit tests and build pass in CI |
+| `docs/architecture.md` | Architecture and API contract | Source of truth |
+| `deploy/` + production compose | Production stack on the OVH VPS under `/srv/neoqlick` | Running: every merge to `main` deploys once CI passes ("Environments and deployment" of the architecture) |
+| `.claude/` | The agent team and `/next-feature` | Ready |
 
 ## Non-negotiable rules
 
-- **Exact dependency versions, no `^` or `~`.** Use the latest _stable_ release. `.npmrc` has `save-exact=true`. Install with `npm install <pkg>@<exact-version>`.
+- **Exact dependency versions, no `^` or `~`.** Use the latest *stable* release. `.npmrc` has `save-exact=true`. Install with `npm install <pkg>@<exact-version>`.
 - **TypeScript 7.0.2** in the API and the website. TS 7.0 ships only the `tsc` executable, no programmatic API: the API builds and watches with `tsc` (no Nest CLI), and anything needing the compiler API stays out until 7.1. Prisma **7.10.1, not 8.x RC** (npm's `latest` tag points at the RC). Node **24 LTS**, so `@types/node` stays on 24.x.
 - Backend is **ESM**: relative imports end in `.js`, use `import.meta.dirname`, no `require`.
 - Backend validation uses **Zod 4 via NestJS 12 Standard Schema**: `@Body({ schema })` + global `StandardSchemaValidationPipe`. Not class-validator.
@@ -39,14 +39,14 @@ Neoqlick is its own product, split off in November 2026 from another product of 
 
 Development runs with an agent team defined in `.claude/`. Start a run with **`/next-feature`** (or `/next-feature <roadmap item>`): the main session acts as tech lead and delegates to the specialists in `.claude/agents/`. The roadmap and backlog are the **Neoqlick Roadmap** database in Notion (data source in `.claude/commands/next-feature.md`).
 
-| Agent          | Scope                                                                                   |
-| -------------- | --------------------------------------------------------------------------------------- |
-| `docs-writer`  | Spec in `docs/architecture.md` before code; READMEs, CLAUDE.md and (later) Notion after |
-| `backend-dev`  | `neoqlick-backend/`                                                                     |
-| `frontend-dev` | `neoqlick-frontend/`                                                                    |
-| `devops`       | Compose, Nginx, `deploy/`, workflows                                                    |
-| `qa`           | Tests and quality gates                                                                 |
-| `reviewer`     | Read-only review: security, correctness, repo rules                                     |
+| Agent | Scope |
+|---|---|
+| `docs-writer` | Spec in `docs/architecture.md` before code; READMEs, CLAUDE.md and (later) Notion after |
+| `backend-dev` | `neoqlick-backend/` |
+| `frontend-dev` | `neoqlick-frontend/` |
+| `devops` | Compose, Nginx, `deploy/`, workflows |
+| `qa` | Tests and quality gates |
+| `reviewer` | Read-only review: security, correctness, repo rules |
 
 A run ends with its pull requests merged (owner's decision, 2026-11-30): the main session merges each one, with a merge commit and never bypassing a protection, once its review says "Aprobado" and CI is green. Merging to `main` deploys, so it goes one at a time, in order, and checks the Deploy run and the public hosts before the next. It stops and tells the owner when something fails or when a step that only the owner can perform (such as external secrets or the OVH mailbox) must come first. The specialists never merge, and nobody pushes to `main` directly.
 
@@ -70,16 +70,18 @@ Open `http://neoqlick.localhost:3000/en` (browsers resolve `*.localhost`: `cruis
 
 The containers have fixed names (`Neoqlick-Backend`, `Neoqlick-Frontend`, `Neoqlick-Postgres`, `Neoqlick-Mailpit`), so only one local stack runs at a time. If `web` fails with `EACCES` on `/app/.next` (a cache volume created before the image made that folder node's), run `docker compose rm -sf web && docker volume rm neoqlick_web-next` and `docker compose up --build -d`. On a Linux host whose user id is not 1000, the bind-mounted folders must be writable by uid 1000 (`node`), as for the API's `dist/`.
 
-E2E tests wipe what they create, so they never get a default database: `npm run test:e2e` in `neoqlick-backend` refuses to start unless `DATABASE_URL` is set and the database name contains `test`. Run them against a throwaway database of your own, not the development one and not whatever listens on `localhost:5432` (on the owner's machine that can be another project's):
+E2E tests wipe what they create, so they never get a default database: `npm run test:e2e` in `neoqlick-backend` refuses to start unless `DATABASE_URL` is set, uses the `postgres:` or `postgresql:` protocol, and the database name contains `test` as a whole word (`neoqlick_test`, not `contest`). Run them against a throwaway database of your own, not the development one and not whatever listens on `localhost:5432` (on the owner's machine that can be another project's). Port `55433` is the e2e one (the dev stack can use `55432`):
 
 ```bash
-docker run -d --name neoqlick-test-db --label com.docker.compose.project=neoqlick -e POSTGRES_USER=neoqlick -e POSTGRES_PASSWORD=neoqlick -e POSTGRES_DB=neoqlick_test -p 127.0.0.1:55432:5432 postgres:18.7-alpine
-export DATABASE_URL=postgresql://neoqlick:neoqlick@127.0.0.1:55432/neoqlick_test
+docker run -d --name neoqlick-test-e2e-db --label com.docker.compose.project=neoqlick --label com.docker.compose.service=e2e-db -e POSTGRES_USER=neoqlick -e POSTGRES_PASSWORD=neoqlick -e POSTGRES_DB=neoqlick_test -p 127.0.0.1:55433:5432 postgres:18.7-alpine
+export DATABASE_URL=postgresql://neoqlick:neoqlick@127.0.0.1:55433/neoqlick_test
 (cd neoqlick-backend && npx prisma migrate deploy && npm run test:e2e)
-docker rm -f neoqlick-test-db
+docker rm -f neoqlick-test-e2e-db
 ```
 
-Run checks with `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` in each app; `npm run test:e2e` in `neoqlick-backend` (needs the database) and in `neoqlick-frontend` (Playwright, against the running stack with `E2E_BASE_URL`). Run `next build` on the host, not inside a dev container that sets `NODE_ENV=development`.
+Mail in the e2e suite goes to a closed port unless `SMTP_HOST` and `SMTP_PORT` are set.
+
+Run checks with `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` in each app; `npm run test:e2e` in `neoqlick-backend` (needs a test database, see above) and in `neoqlick-frontend` (Playwright, against the running stack with `E2E_BASE_URL`). Run `next build` on the host, not inside a dev container that sets `NODE_ENV=development`.
 
 ## Next steps (in order)
 

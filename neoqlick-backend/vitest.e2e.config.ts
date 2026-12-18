@@ -38,8 +38,10 @@ export default defineConfig({
       // The passkey specs expect the relying party of SITE_URL above; a developer's .env (copied from
       // .env.example, which sets neoqlick.localhost for the Docker website) must not leak into them.
       WEBAUTHN_RP_ID: env('WEBAUTHN_RP_ID', 'localhost'),
-      SMTP_HOST: env('SMTP_HOST', 'localhost'),
-      SMTP_PORT: env('SMTP_PORT', '1025'),
+      // Tests use the JSON transport (no network); the default is a closed port so another project's
+      // Mailpit on 1025 can never be reached by accident.
+      SMTP_HOST: env('SMTP_HOST', '127.0.0.1'),
+      SMTP_PORT: env('SMTP_PORT', '1'),
       SMTP_SECURE: env('SMTP_SECURE', 'false'),
       MAIL_FROM: env('MAIL_FROM', 'Neoqlick <hello@neoqlick.com>'),
       TEAM_NOTIFY_TO: env('LEADS_NOTIFY_TO', 'hello@neoqlick.com'),

@@ -13,13 +13,34 @@ describe('requireTestDatabaseUrl', () => {
 
   it('refuses a database whose name does not say test, even on the usual port', () => {
     expect(() => requireTestDatabaseUrl('postgresql://u:p@localhost:5432/neoqlick')).toThrow(
-      /"neoqlick" does not contain "test"/,
+      /"neoqlick" does not contain "test" as a whole word/,
     );
     expect(() => requireTestDatabaseUrl('postgresql://u:p@localhost:5432/')).toThrow(/test/);
     // "test" in the user or host does not count, only the database name.
     expect(() => requireTestDatabaseUrl('postgresql://test:test@test-host:5432/prod')).toThrow(
-      /does not contain "test"/,
+      /whole word/,
     );
+  });
+
+  it('refuses other protocols, even with test in the URL', () => {
+    expect(() => requireTestDatabaseUrl('socket:/var/run/test?db=prod')).toThrow(/postgres/);
+    expect(() => requireTestDatabaseUrl('mysql://u:p@h/neoqlick_test')).toThrow(/postgres/);
+  });
+
+  it('looks only at the path, not the query or the fragment', () => {
+    expect(() => requireTestDatabaseUrl('postgresql://u:p@localhost/prod?schema=test')).toThrow(
+      /"prod"/,
+    );
+    expect(() => requireTestDatabaseUrl('postgresql://u:p@localhost/prod#test')).toThrow(/"prod"/);
+  });
+
+  it('requires test as a whole word in the name', () => {
+    for (const name of ['neoqlick_latest', 'contest', 'testing', 'attestation']) {
+      expect(() => requireTestDatabaseUrl(`postgresql://u:p@h/${name}`)).toThrow(/whole word/);
+    }
+    for (const name of ['test', 'neoqlick_test', 'test_neoqlick', 'nq-test-1', 'NEOQLICK_TEST']) {
+      expect(requireTestDatabaseUrl(`postgres://u:p@h/${name}`)).toContain(name);
+    }
   });
 
   it('accepts a database whose name contains test and returns the URL unchanged', () => {
