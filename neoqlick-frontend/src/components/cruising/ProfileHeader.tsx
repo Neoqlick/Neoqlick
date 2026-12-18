@@ -35,6 +35,8 @@ type ProfileHeaderProps = {
   headingId?: string;
   /** Under the bio: the action bar of a profile, the link of a preview. */
   children?: ReactNode;
+  /** Under the name and its facts: the "Also on" row of a profile page. */
+  alsoOn?: ReactNode;
 };
 
 /** A member's avatar: their cover photo, else their initials (decorative: the name is next to it). */
@@ -83,6 +85,7 @@ export async function ProfileHeader({
   variant = 'page',
   headingId,
   children,
+  alsoOn,
 }: ProfileHeaderProps) {
   const t = await getTranslations({ locale, namespace: 'Cruising.members' });
   const tl = await getTranslations({ locale, namespace: 'Cruising.lookingFor' });
@@ -151,6 +154,7 @@ export async function ProfileHeader({
                 ))}
               </dl>
             ) : null}
+            {alsoOn}
           </div>
         </div>
         {badges.length > 0 ? (

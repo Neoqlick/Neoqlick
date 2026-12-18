@@ -30,6 +30,10 @@ describe('the account host ', () => {
       action: 'rewrite',
       to: '/pt/account/inbox',
     });
+    expect(routeAccount('/es/linked-profiles', host, 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/account/linked-profiles',
+    });
     expect(routeAccount('/en/complete', host, 'https:')).toEqual({
       action: 'rewrite',
       to: '/en/account/complete',

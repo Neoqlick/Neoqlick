@@ -27,6 +27,8 @@ type ProfileViewProps = {
   onIndexChange?: (index: number) => void;
   revealed?: string | null;
   onReveal?: (photoId: string) => void;
+  /** Under the name and its facts: the "Also on" row, brought by a page that read it. */
+  alsoOn?: ReactNode;
   /** What can be done about the person: the owner of the view brings it. */
   children?: ReactNode;
 };
@@ -51,6 +53,7 @@ export function ProfileView({
   onIndexChange,
   revealed,
   onReveal,
+  alsoOn,
   children,
 }: ProfileViewProps) {
   const t = useTranslations('Swipe.deck');
@@ -152,6 +155,7 @@ export function ProfileView({
           {person.verified ? <VerifiedBadge label={ts('verified')} /> : null}
         </Heading>
         {facts.length > 0 ? <p className={styles.facts}>{facts.join(' · ')}</p> : null}
+        {alsoOn}
         {person.bio ? <p className={styles.bio}>{person.bio}</p> : null}
         {person.interests.length > 0 ? (
           <ul className={styles.chips}>

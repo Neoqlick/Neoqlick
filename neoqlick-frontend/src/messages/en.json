@@ -437,6 +437,45 @@
     "deleting": "Deleting…",
     "deleted": "Passkey deleted."
   },
+  "LinkedProfiles": {
+    "page": {
+      "nav": "Linked profiles",
+      "overview": "Choose whether people see that you are also on another Neoqlick app.",
+      "title": "Linked profiles",
+      "lead": "Show, on each of your profiles, a link to your profile in the other app. Both switches are off until you turn them on.",
+      "whoTitle": "Who will see this",
+      "whoBody": "Anyone who can see that profile, including people you have never talked to. They will learn that you use both apps, and Cruising is the most sensitive of the two. Nothing else crosses: no photo, no bio, no badge.",
+      "bothNeeded": "A link shows only when both switches are on. Turning one off removes the link from both profiles at once.",
+      "loadError": "We could not read your switches. Try again in a moment.",
+      "consent": "Anyone who can see your {app} profile will see that you are also on {other}, with a link to your {other} profile, and the other way round. This shows that you use both apps. You can turn it off at any time and it disappears at once.",
+      "switch": "Show on my {app} profile that I am also on {other}",
+      "state": {
+        "notEntered": "Not available: you have not set up your {app} profile yet.",
+        "off": "Off: nobody sees a link.",
+        "waitingOther": "Not shown yet: also turn on {other}.",
+        "hidden": "Not shown yet: one of your two profiles cannot be opened by other people right now (for example, Swipe needs a live public photo).",
+        "shown": "Shown: people who can see your profile see the link."
+      },
+      "openApp": "Open {app} to set up your profile",
+      "sample": "How it looks on your {app} profile:",
+      "stored": "We store the switch, the date and the version of the text while it is on, and delete it when you turn it off or delete your account. We keep no history of this choice.",
+      "errors": {
+        "textChanged": "The text next to the switch has changed. Read it again and turn it on if you agree.",
+        "notEntered": "Set up your profile in that app first.",
+        "unavailable": "You cannot turn this on while your account is suspended or while you have not accepted the app’s current terms. You can always turn it off."
+      }
+    },
+    "row": {
+      "label": "Also on",
+      "link": "{app} profile of {nickname}",
+      "manage": "Choose where you are linked"
+    },
+    "settings": {
+      "title": "Linked profiles",
+      "lead": "Choose whether people who see your Cruising profile also see that you are on Swipe, and the other way round. Off unless you turn it on.",
+      "open": "Open linked profiles"
+    }
+  },
   "NotFound": {
     "metaTitle": "Page not found",
     "eyebrow": "Error 404",

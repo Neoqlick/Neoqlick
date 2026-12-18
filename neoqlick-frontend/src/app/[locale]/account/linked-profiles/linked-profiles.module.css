@@ -1,0 +1,49 @@
+.who {
+  border: 1.5px solid var(--link);
+  background: var(--surface-soft);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  line-height: 1.5;
+}
+
+.who h2 {
+  font-size: var(--text-body);
+  margin: 0 0 var(--space-2);
+}
+
+.who p {
+  margin: 0;
+}
+
+.who p + p {
+  margin-top: var(--space-2);
+}
+
+.consent {
+  margin: 0 0 var(--space-4);
+}
+
+.state {
+  margin: var(--space-3) 0 0;
+  font-weight: 600;
+}
+
+.sample {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-3) 0 0;
+  color: var(--text-muted);
+}
+
+.sampleChip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 var(--space-4);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font-weight: 600;
+}

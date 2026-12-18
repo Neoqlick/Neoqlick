@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
@@ -47,8 +48,26 @@ vi.mock('../../actions', () => ({
   voteAction: vi.fn(),
 }));
 vi.mock('@/components/swipe/PersonPage', () => ({
-  PersonPage: (props: { person: { nickname: string }; blur: boolean; superLikesLeft: number }) => (
-    <p data-testid="person">{`${props.person.nickname} blur=${props.blur} loves=${props.superLikesLeft}`}</p>
+  PersonPage: (props: {
+    person: { nickname: string };
+    blur: boolean;
+    superLikesLeft: number;
+    alsoOn?: ReactNode;
+  }) => (
+    <div>
+      <p data-testid="person">{`${props.person.nickname} blur=${props.blur} loves=${props.superLikesLeft}`}</p>
+      {props.alsoOn}
+    </div>
+  ),
+}));
+// A stand-in that shows what the page handed the row (the real one is async).
+vi.mock('@/components/adult/AlsoOnRow', () => ({
+  AlsoOnRow: (props: { page: string; alsoOn?: unknown; mine?: boolean }) => (
+    <i
+      data-page={props.page}
+      data-mine={String(props.mine)}
+      data-also={JSON.stringify(props.alsoOn)}
+    />
   ),
 }));
 vi.mock('@/components/ui/Button', () => ({
@@ -111,6 +130,20 @@ describe("a person's page, swipe.neoqlick.com/<username>", () => {
     await expect(run('pepe_88')).rejects.toBe(state.error);
     state.error = new ApiError(503);
     await expect(run('pepe_88')).rejects.toBe(state.error);
+  });
+
+  it('hands the row what the API returned in `alsoOn`, and nothing when it returned none', async () => {
+    state.person = { nickname: 'pepe_88', alsoOn: [{ app: 'CRUISING', nickname: 'pepe_88' }] };
+    const withRow = await render('pepe_88');
+    expect(withRow).toContain('data-page="swipe"');
+    expect(withRow).toContain('data-mine="false"');
+    expect(withRow).toContain(
+      'data-also="[{&quot;app&quot;:&quot;CRUISING&quot;,&quot;nickname&quot;:&quot;pepe_88&quot;}]"',
+    );
+    state.person = { nickname: 'pepe_88' };
+    expect(await render('pepe_88')).not.toContain('data-also=');
+    state.person = { nickname: 'pepe_88', mine: true, alsoOn: [] };
+    expect(await render('pepe_88')).toContain('data-mine="true"');
   });
 
   it('looks the name up in lower case, with the viewer’s setting and loves', async () => {

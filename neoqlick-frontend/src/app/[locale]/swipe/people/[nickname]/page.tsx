@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { AlsoOnRow } from '@/components/adult/AlsoOnRow';
 import adult from '@/components/adult/adult.module.css';
 import { PersonPage } from '@/components/swipe/PersonPage';
 import { Button } from '@/components/ui/Button';
@@ -80,6 +81,14 @@ export default async function SwipePersonPage({ params }: PageProps) {
       voteAction={voteAction}
       reportAction={reportAction}
       blockAction={blockPersonAction}
+      alsoOn={
+        <AlsoOnRow
+          locale={locale}
+          page="swipe"
+          alsoOn={person.alsoOn}
+          mine={person.mine === true}
+        />
+      }
     />
   );
 }

@@ -32,6 +32,45 @@
     "retry": "Erneut versuchen",
     "home": "Zur Startseite"
   },
+  "LinkedProfiles": {
+    "page": {
+      "nav": "Verknüpfte Profile",
+      "overview": "Lege fest, ob andere sehen, dass du auch in einer anderen Neoqlick-App bist.",
+      "title": "Verknüpfte Profile",
+      "lead": "Zeige auf jedem deiner Profile einen Link zu deinem Profil in der anderen App. Beide Schalter sind aus, bis du sie einschaltest.",
+      "whoTitle": "Wer das sieht",
+      "whoBody": "Alle, die dieses Profil sehen können, auch Personen, mit denen du nie gesprochen hast. Sie erfahren, dass du beide Apps nutzt, und Cruising ist die sensiblere der beiden. Sonst wird nichts übertragen: kein Foto, keine Bio, kein Abzeichen.",
+      "bothNeeded": "Der Link erscheint nur, wenn beide Schalter an sind. Schaltest du einen aus, verschwindet der Link auf beiden Profilen sofort.",
+      "loadError": "Wir konnten deine Schalter nicht lesen. Versuche es gleich noch einmal.",
+      "consent": "Alle, die dein {app}-Profil sehen können, sehen, dass du auch in {other} bist, mit einem Link zu deinem {other}-Profil, und umgekehrt. Das zeigt, dass du beide Apps nutzt. Du kannst es jederzeit ausschalten und es verschwindet sofort.",
+      "switch": "In meinem {app}-Profil zeigen, dass ich auch in {other} bin",
+      "state": {
+        "notEntered": "Nicht verfügbar: Du hast dein {app}-Profil noch nicht angelegt.",
+        "off": "Aus: Niemand sieht einen Link.",
+        "waitingOther": "Noch nicht sichtbar: Schalte auch {other} ein.",
+        "hidden": "Noch nicht sichtbar: Eines deiner beiden Profile kann von anderen gerade nicht geöffnet werden (zum Beispiel braucht Swipe ein aktives öffentliches Foto).",
+        "shown": "Sichtbar: Wer dein Profil sehen kann, sieht den Link."
+      },
+      "openApp": "{app} öffnen, um dein Profil anzulegen",
+      "sample": "So sieht es in deinem {app}-Profil aus:",
+      "stored": "Wir speichern den Schalter, das Datum und die Version des Textes, solange er an ist, und löschen sie, wenn du ihn ausschaltest oder dein Konto löschst. Einen Verlauf dieser Entscheidung führen wir nicht.",
+      "errors": {
+        "textChanged": "Der Text neben dem Schalter hat sich geändert. Lies ihn noch einmal und schalte ein, wenn du einverstanden bist.",
+        "notEntered": "Lege zuerst dein Profil in dieser App an.",
+        "unavailable": "Du kannst das nicht einschalten, solange dein Konto gesperrt ist oder du die aktuellen Bedingungen der App nicht akzeptiert hast. Ausschalten geht immer."
+      }
+    },
+    "row": {
+      "label": "Auch in",
+      "link": "{app}-Profil von {nickname}",
+      "manage": "Wählen, wo du verknüpft bist"
+    },
+    "settings": {
+      "title": "Verknüpfte Profile",
+      "lead": "Lege fest, ob Personen, die dein Cruising-Profil sehen, auch sehen, dass du in Swipe bist, und umgekehrt. Aus, bis du es einschaltest.",
+      "open": "Verknüpfte Profile öffnen"
+    }
+  },
   "NotFound": {
     "metaTitle": "Seite nicht gefunden",
     "eyebrow": "Fehler 404",
