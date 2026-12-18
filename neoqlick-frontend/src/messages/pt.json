@@ -128,9 +128,6 @@
     "signedInAs": "Sessão iniciada como {name}"
   },
   "AppSwitcher": {
-    "label": "Outras apps da Neoqlick",
-    "toggle": "Apps",
-    "heading": "Com a mesma conta",
     "all": "Ver todas as apps",
     "button": "Apps da Neoqlick",
     "yours": "As tuas apps",

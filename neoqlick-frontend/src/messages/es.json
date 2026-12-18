@@ -1422,9 +1422,6 @@
     "rateLimited": "Demasiados intentos. Espera un minuto y vuelve a intentarlo."
   },
   "AppSwitcher": {
-    "label": "Otras apps de Neoqlick",
-    "toggle": "Apps",
-    "heading": "Con tu misma cuenta",
     "all": "Ver todas las apps",
     "button": "Apps de Neoqlick",
     "yours": "Tus apps",

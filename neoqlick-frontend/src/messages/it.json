@@ -128,9 +128,6 @@
     "signedInAs": "Accesso effettuato come {name}"
   },
   "AppSwitcher": {
-    "label": "Altre app di Neoqlick",
-    "toggle": "App",
-    "heading": "Con lo stesso account",
     "all": "Vedi tutte le app",
     "button": "App di Neoqlick",
     "yours": "Le tue app",
