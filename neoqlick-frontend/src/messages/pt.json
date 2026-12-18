@@ -3458,7 +3458,7 @@
       "cruisingShowVisits": "Mostrar quem visita o meu perfil (e deixar que os outros vejam as minhas visitas)",
       "swipeEmailAlerts": "Emails sobre novos matches e mensagens",
       "videochatPeakAlerts": "Alertas quando há muita gente online",
-      "push": "As notificações push ativam-se ou desativam-se em cada dispositivo, dentro de cada app."
+      "push": "As notificações push ativam-se ou desativam-se em cada dispositivo, dentro de cada app. Uma notificação push nunca nomeia a app, uma pessoa nem o conteúdo, só que tens algo novo; o teu dispositivo pode mostrar na mesma qual o site ou a app instalada que a enviou."
     },
     "apps": {
       "lead": "Tudo o que usas com esta conta. Um só início de sessão abre todas.",

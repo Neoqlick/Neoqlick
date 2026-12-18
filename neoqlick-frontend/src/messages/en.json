@@ -320,7 +320,7 @@
       "cruisingShowVisits": "Show who visits my profile (and let others see my visits)",
       "swipeEmailAlerts": "Emails about new matches and messages",
       "videochatPeakAlerts": "Alerts when many people are online",
-      "push": "Push notifications are turned on or off on each device, inside each app."
+      "push": "Push notifications are turned on or off on each device, inside each app. A push never names the app, a person or the content, only that you have something new; your device may still show which site or installed app sent it."
     },
     "apps": {
       "lead": "Everything you use with this account. One sign-in opens all of them.",
