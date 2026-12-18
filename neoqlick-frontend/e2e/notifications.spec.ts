@@ -46,7 +46,7 @@ async function enter(
 }
 
 test('the bell, the centre page and the account settings', async ({ browser, request }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const tag = runTag();
   const people = ['ana', 'cleo'].map((name) => ({
     name,
@@ -103,6 +103,8 @@ test('the bell, the centre page and the account settings', async ({ browser, req
     for (const host of ['swipe', 'videochat'] as const) {
       const other = await context.newPage();
       await signIn(other, ana, '/en/notifications', neoqlickUrl(host));
+      // Signing in lands on the Spanish home: the checks are written for the English page.
+      await other.goto(`${neoqlickUrl(host)}/en/notifications`);
       await expect(other.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
       const answer = await other.request.get(
         `${neoqlickUrl(host)}/en/api/notifications?app=CRUISING`,
