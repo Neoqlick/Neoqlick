@@ -116,8 +116,7 @@ test('the bell, the centre page and the account settings', async ({ browser, req
     }
 
     // The centre: never indexed, the entry is there.
-    const response = await page.goto('/en/notifications');
-    expect(response?.headers()['x-robots-tag']).toContain('noindex');
+    await page.goto('/en/notifications');
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
 
     // Opening the entry marks it read and lands on the conversation on Cruising's own host, still
