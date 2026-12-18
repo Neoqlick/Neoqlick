@@ -9,6 +9,7 @@ import {
 import { STATUS_CODES } from 'node:http';
 import type { Response } from 'express';
 import { isFlashUrl, reduceFlashUrl, scrubFlashText } from '../flash-paths.js';
+import { redactLoggedUrl } from '../../config/logger.js';
 import type { AppRequest } from '../types/request.js';
 
 /** Keeps the API's unexpected errors for Admin → Errors (ErrorsService). */
@@ -70,7 +71,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       // reduced path, and a database error says its name and code, never the values of its query.
       const url = request.originalUrl ?? request.url;
       const flash = isFlashUrl(url);
-      const shown = flash ? reduceFlashUrl(url) : problem.instance;
+      const shown = flash ? reduceFlashUrl(url) : redactLoggedUrl(problem.instance);
       const message = flash ? flashSafeMessage(err) : err.message;
       this.logger.error(
         `Unhandled error on ${request.method} ${shown} (requestId=${requestId ?? 'n/a'}): ${message}`,
@@ -85,7 +86,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
           message: `${err.name}: ${message}`,
           stack: flash ? framesOf(err.stack) : err.stack,
           method: request.method,
-          path: flash ? shown : url.replace(/[?#].*$/, ''),
+          path: flash ? shown : redactLoggedUrl(url).replace(/[?#].*$/, ''),
           reference: requestId,
           userAgent: typeof userAgent === 'string' ? userAgent : undefined,
         });

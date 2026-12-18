@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
   type ArgumentsHost,
@@ -114,7 +115,7 @@ function flashHost(url: string) {
   const response = { headersSent: false, status: vi.fn(), type: vi.fn(), json: vi.fn() };
   response.status.mockReturnValue(response);
   response.type.mockReturnValue(response);
-  const request = { id: 'req-9', method: 'POST', originalUrl: url, headers: {} };
+  const request = { id: 'req-9', method: 'GET', originalUrl: url, headers: {} };
   return {
     host: {
       switchToHttp: () => ({ getRequest: () => request, getResponse: () => response }),
@@ -172,5 +173,46 @@ describe('ProblemDetailsFilter on the member routes of Flash', () => {
     expect(json).toHaveBeenCalledWith(
       expect.objectContaining({ status: 500, instance: `/v1/swipe/flashes/${id}` }),
     );
+  });
+});
+
+describe('ProblemDetailsFilter and the map token', () => {
+  it('writes the 5xx line without the value of t or token, with the path', () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(Logger.prototype, 'error').mockImplementation((...args: unknown[]) => {
+      lines.push(args.map(String).join(' '));
+    });
+    try {
+      const filter = new ProblemDetailsFilter();
+      const { host } = flashHost(
+        '/v1/cruising/map/satellite/5/7/9?t=secret.value&token=other&at=1',
+      );
+      filter.catch(new Error('boom'), host);
+      expect(lines.join('\n')).toContain(
+        'GET /v1/cruising/map/satellite/5/7/9?t=[redacted]&token=[redacted]&at=1',
+      );
+      expect(lines.join('\n')).not.toMatch(/secret\.value|other/);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('writes the 5xx line of a person page without the name', () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(Logger.prototype, 'error').mockImplementation((...args: unknown[]) => {
+      lines.push(args.map(String).join(' '));
+    });
+    try {
+      const record = vi.fn<ErrorRecorder['record']>().mockResolvedValue();
+      const filter = new ProblemDetailsFilter({ record });
+      const { host } = flashHost('/v1/swipe/people/ana_88?x=1');
+      filter.catch(new Error('boom'), host);
+      expect(lines.join('\n')).toContain('GET /v1/swipe/people/[redacted]?x=1');
+      expect(lines.join('\n')).not.toContain('ana_88');
+      // Admin > Errors and the error mail get the same path.
+      expect(record.mock.calls[0]![0].path).toBe('/v1/swipe/people/[redacted]');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
