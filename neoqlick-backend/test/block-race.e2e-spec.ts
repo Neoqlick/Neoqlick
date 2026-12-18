@@ -59,6 +59,7 @@ describe('a block and a match at the same instant (e2e)', () => {
   let album: CruisingAlbumService;
   let cruisingVersion: string;
   let made = 0;
+  let spots = 0;
   /** Marks this file's database sessions, so other runs on the same server never count. */
   const appName = `block-race-${tag}`;
   const sent: MailMessage[] = [];
@@ -178,13 +179,14 @@ describe('a block and a match at the same instant (e2e)', () => {
   }
 
   async function meetupOf(host: Person) {
-    const slug = `block-race-spot-${tag}-${made}`;
+    spots += 1;
+    const slug = `block-race-spot-${tag}-${spots}`;
     const spot = await prisma.cruisingSpot.create({
       data: {
         slug,
         name: slug,
         type: 'BEACH',
-        lat: 10 + made / 1000,
+        lat: 10 + spots / 1000,
         lng: -140,
         countryCode: 'PT',
         city: `Race ${tag}`,
@@ -501,6 +503,21 @@ describe('a block and a match at the same instant (e2e)', () => {
         expect(await prisma.cruisingMeetupAttendee.count({ where: { userId: joiner.id } })).toBe(0);
       },
     );
+
+    it('Cruising: a join after the meetup was cancelled or deleted stores nothing', async () => {
+      const host = await member('Hana');
+      const joiner = await member('Jon');
+      const cancelled = await meetupOf(host);
+      await prisma.cruisingMeetup.update({
+        where: { id: cancelled.id },
+        data: { status: 'CANCELLED' },
+      });
+      expect(await join(cancelled.id, host.id, joiner.id)).toBe('blocked');
+      const deleted = await meetupOf(host);
+      await prisma.cruisingMeetup.delete({ where: { id: deleted.id } });
+      expect(await join(deleted.id, host.id, joiner.id)).toBe('blocked');
+      expect(await prisma.cruisingMeetupAttendee.count({ where: { userId: joiner.id } })).toBe(0);
+    });
 
     it('Cruising: a block of another attendee does not stop a join (the lists leave them out)', async () => {
       const host = await member('Hana');

@@ -218,13 +218,14 @@ describe('AdultSafetyService', () => {
       expect(order).toEqual(['blocking', 'write', 'blocked']);
     });
 
-    it('says so when the write fails, and sends no blocked event', async () => {
-      const seen: unknown[] = [];
-      t.events.blocked.subscribe((event) => seen.push(event));
-      t.events.blockAborted.subscribe((event) => seen.push(event));
+    it('announces the block and sends no blocked event when the write fails', async () => {
+      const seen: string[] = [];
+      t.events.blocking.subscribe(() => seen.push('blocking'));
+      t.events.blocked.subscribe(() => seen.push('blocked'));
       t.swipe.applyBlock.mockRejectedValueOnce(new Error('write failed'));
       await expect(t.service.block('a', 'b', 'SWIPE')).rejects.toThrow('write failed');
-      expect(seen).toEqual([{ a: 'a', b: 'b' }]);
+      // Nothing takes the announcement back: the two stay apart in memory until they reconnect.
+      expect(seen).toEqual(['blocking']);
     });
 
     it('announces nothing when an account is gone (nothing is written)', async () => {

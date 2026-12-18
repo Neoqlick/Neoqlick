@@ -148,7 +148,8 @@ export class CruisingCommunityRepository {
 
   /**
    * Says "I'm going" (or changes the anonymous flag): `full` when the meetup has no room left,
-   * `blocked` when the host and the person blocked each other or one of them no longer exists.
+   * `blocked` when the host and the person blocked each other, one of them no longer exists, or
+   * the meetup is gone or no longer LIVE (all answer 404).
    * Joining ties the person to the host (the host's list names them, the host is the one who may
    * cancel), so it runs under the pair's lock of the person and the host, taken first, with the
    * block read again inside it; then the meetup's row. Other attendees are not a stored tie: the
@@ -168,7 +169,11 @@ export class CruisingCommunityRepository {
       if (!(await lockAccounts(tx, userId, hostId))) return 'blocked' as const;
       if (await blockedBetween(tx, userId, hostId)) return 'blocked' as const;
       // The meetup's row is locked: joins of the same meetup wait for each other.
-      await tx.$queryRaw`SELECT id FROM cruising_meetups WHERE id = ${meetupId}::uuid FOR UPDATE`;
+      const meetups = await tx.$queryRaw<
+        { status: string }[]
+      >`SELECT status::text AS status FROM cruising_meetups WHERE id = ${meetupId}::uuid FOR UPDATE`;
+      // Cancelled or deleted since the caller read it: nothing is stored, and it answers as gone.
+      if (meetups[0]?.status !== 'LIVE') return 'blocked' as const;
       const already = await tx.cruisingMeetupAttendee.findUnique({
         where: { meetupId_userId: { meetupId, userId } },
         select: { userId: true },
