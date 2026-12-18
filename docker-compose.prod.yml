@@ -8,6 +8,7 @@ name: neoqlick-prod
 
 services:
   db:
+    container_name: Neoqlick-Postgres
     image: postgres:18.7-alpine
     restart: unless-stopped
     environment:
@@ -25,6 +26,7 @@ services:
   # Dumps the database to ./backups once a day and mirrors the profile photos (deploy/README.md,
   # "Backups"). Swipe's and Cruising's private media are NOT backed up on purpose.
   backup:
+    container_name: Neoqlick-Backup
     build: ./deploy/backup
     restart: unless-stopped
     depends_on:
@@ -52,6 +54,7 @@ services:
       start_interval: 10s
 
   api:
+    container_name: Neoqlick-Backend
     build: ./neoqlick-backend
     init: true
     restart: unless-stopped
@@ -161,6 +164,7 @@ services:
       - "127.0.0.1:${API_PORT:-4030}:4000"
 
   web:
+    container_name: Neoqlick-Frontend
     build:
       context: ./neoqlick-frontend
       # Statically rendered pages are built with the tracker tag and the legal owner.
@@ -210,6 +214,7 @@ services:
   # (opaque usernames, TURN_USER_KEY). Firewall: 3479/udp+tcp, 5349/tcp, 49500:50499/udp and the OUTPUT rule
   # (deploy/README.md, "coturn firewall"; deploy/setup-server.sh opens the ports when ufw is active).
   coturn:
+    container_name: Neoqlick-Coturn
     image: coturn/coturn:4.19.2-alpine
     restart: unless-stopped
     network_mode: host
@@ -257,6 +262,7 @@ services:
   # 7894 (UDP) belong to other projects. The image is Alpine with BusyBox: the health check runs
   # BusyBox's wget without a shell, against LiveKit's own "OK" on its HTTP port.
   livekit:
+    container_name: Neoqlick-LiveKit
     image: livekit/livekit-server:v1.13.11
     restart: unless-stopped
     depends_on:
@@ -324,6 +330,7 @@ services:
   # network. Its data (room and node state, nothing personal) is rebuilt by LiveKit and lives in a
   # volume only so a restart keeps what LiveKit last wrote.
   livekit-redis:
+    container_name: Neoqlick-LiveKit-Redis
     image: redis:8.12.0-alpine
     restart: unless-stopped
     user: redis
@@ -353,6 +360,7 @@ services:
   # it inside this stack's Docker network (UMAMI_URL=http://umami:3000); the dashboard listens on
   # 127.0.0.1 only and Nginx serves it at stats.neoqlick.com.
   umami-db:
+    container_name: Neoqlick-Umami-Postgres
     image: postgres:18.7-alpine
     restart: unless-stopped
     environment:
@@ -368,6 +376,7 @@ services:
       retries: 10
 
   umami:
+    container_name: Neoqlick-Umami
     image: ghcr.io/umami-software/umami:3.4.0
     restart: unless-stopped
     init: true

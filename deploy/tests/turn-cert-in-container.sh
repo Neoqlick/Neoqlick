@@ -92,7 +92,10 @@ start() {
   sleep 1
 }
 case "$1" in
-  inspect) cat /tmp/dockermounts 2>/dev/null || true ;;
+  inspect)
+    # A container named in /tmp/dockermissing doesn't exist (inspect fails, as the real one does).
+    for a in "$@"; do grep -qxF "$a" /tmp/dockermissing 2>/dev/null && exit 1; done
+    cat /tmp/dockermounts 2>/dev/null || true ;;
   kill) if [ "$(cat /tmp/dockermode)" = reload ]; then start; fi ;;
   restart) start ;;
 esac
@@ -101,6 +104,7 @@ chmod +x /usr/local/bin/docker
 : >/tmp/docker.log
 : >/tmp/dockermounts
 : >/tmp/certbot.log
+: >/tmp/dockermissing
 echo none >/tmp/dockermode
 
 nginx
@@ -170,7 +174,7 @@ sleep 1
 old="$(serial_file)"
 certbot renew
 [ "$old" != "$(serial_file)" ] || die "not copied"
-grep -q 'docker kill --signal=SIGUSR2 neoqlick-prod-coturn-1' /tmp/docker.log || die "no SIGUSR2"
+grep -q 'docker kill --signal=SIGUSR2 Neoqlick-Coturn' /tmp/docker.log || die "no SIGUSR2"
 ! grep -q 'docker restart' /tmp/docker.log || die "restarted although the reload worked"
 [ "$(serial_file)" = "$(serial_served)" ] || die "served serial differs"
 ok "SIGUSR2 sent, serial served equals the file, no restart"
@@ -179,9 +183,18 @@ echo "=== a reload that does nothing: restart fallback"
 echo none >/tmp/dockermode
 : >/tmp/docker.log
 certbot renew
-grep -q 'docker restart neoqlick-prod-coturn-1' /tmp/docker.log || die "no restart"
+grep -q 'docker restart Neoqlick-Coturn' /tmp/docker.log || die "no restart"
 [ "$(serial_file)" = "$(serial_served)" ] || die "served serial differs after restart"
 ok "restarted; served serial equals the file"
+
+echo "=== a coturn still under its old Compose name is found too"
+echo Neoqlick-Coturn >/tmp/dockermissing
+: >/tmp/docker.log
+certbot renew
+grep -q 'docker restart neoqlick-prod-coturn-1' /tmp/docker.log || die "legacy name not used"
+! grep -q 'docker restart Neoqlick-Coturn' /tmp/docker.log || die "missing container addressed"
+: >/tmp/dockermissing
+ok "falls back to neoqlick-prod-coturn-1 when Neoqlick-Coturn doesn't exist"
 
 echo "=== the hook ignores other domains"
 : >/tmp/docker.log

@@ -48,7 +48,10 @@ RENEWAL="/etc/letsencrypt/renewal/$DOMAIN.conf"
 CERTS_PARENT=/etc/neoqlick
 CERTS_DIR="$CERTS_PARENT/turn-certs"
 COTURN_GID=62500
-CONTAINER=neoqlick-prod-coturn-1
+# coturn's container: its fixed name now, or the name Compose gave it before (project-service-index);
+# the first one that exists is used, so the hook works before and after the release that renames it.
+CONTAINER=Neoqlick-Coturn
+LEGACY_CONTAINER=neoqlick-prod-coturn-1
 TLS_PORT=5349
 MARK='# managed by /usr/local/sbin/neoqlick-turn-cert, do not edit'
 
@@ -291,6 +294,9 @@ run_hook() {
   # Before the release that turns TLS on, coturn runs the old configuration: no /certs mount, no TLS
   # listener. It isn't signalled or restarted for nothing (certbot runs this hook on the very first
   # issuance too); the release recreates it and it reads the files when it starts.
+  if ! docker inspect "$CONTAINER" >/dev/null 2>&1 && docker inspect "$LEGACY_CONTAINER" >/dev/null 2>&1; then
+    CONTAINER=$LEGACY_CONTAINER
+  fi
   mounts="$(docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' "$CONTAINER" 2>/dev/null || true)"
   case " $mounts" in
     *" /certs "*) ;;

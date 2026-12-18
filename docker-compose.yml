@@ -14,7 +14,7 @@ x-install-deps: &install-deps |
 services:
   db:
     image: postgres:18.7-alpine
-    container_name: neoqlick-postgres
+    container_name: Neoqlick-Postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: neoqlick
@@ -32,14 +32,14 @@ services:
 
   mailpit:
     image: axllent/mailpit:latest
-    container_name: neoqlick-mailpit
+    container_name: Neoqlick-Mailpit
     restart: unless-stopped
     ports:
       - "${SMTP_PORT:-1025}:1025" # SMTP
       - "${MAILPIT_PORT:-8025}:8025" # Web inbox
 
   api:
-    container_name: neoqlick-backend
+    container_name: Neoqlick-Backend
     build:
       context: ./neoqlick-backend
       target: dev
@@ -103,7 +103,7 @@ services:
 
   # The website (neoqlick-frontend, Next.js): http://neoqlick.localhost:<WEB_PORT>/en.
   web:
-    container_name: neoqlick-frontend
+    container_name: Neoqlick-Frontend
     build:
       context: ./neoqlick-frontend
       target: dev
