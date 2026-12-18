@@ -91,6 +91,9 @@ export class NotificationCentreService {
       const ids = [
         ...new Set(page.flatMap((row) => (row.app === app && row.actorId ? [row.actorId] : []))),
       ];
+      if (ids.length === 0) continue;
+      // The names are the app's own: a person suspended there sees entries, not who.
+      if ((await this.repository.standing(userId, app, now))?.suspended) continue;
       for (const [id, name] of await this.repository.actorNames(userId, app, ids, now)) {
         names.set(`${app}:${id}`, name);
       }

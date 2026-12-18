@@ -369,6 +369,19 @@ export class NotificationsRepository {
   }
 
   /**
+   * Deletes up to `batch` rows of Cruising's old centre older than 30 days (until the contract
+   * step drops the table; nothing writes it now, so it only holds the copied rows).
+   */
+  async deleteOldCruising(before: Date, batch: number): Promise<number> {
+    return this.prisma.$executeRaw`
+      DELETE FROM cruising_notifications
+      WHERE id IN (
+        SELECT id FROM cruising_notifications WHERE created_at < ${before} ORDER BY created_at LIMIT ${batch}
+        FOR UPDATE SKIP LOCKED
+      )`;
+  }
+
+  /**
    * A block between two people: every entry between them goes, in all apps and both directions,
    * and the counted entries that have no actor lose what the blocked person contributed
    * (an entry that reaches zero goes). Inside the block's transaction, after the pair lock.

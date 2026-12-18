@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SWIPE_TERMS_VERSION } from '../swipe/swipe.schemas.js';
-import { VIDEOCHAT_TERMS_VERSION } from '../videochat/videochat.schemas.js';
+import { SWIPE_TERMS_VERSION, VIDEOCHAT_TERMS_VERSION } from '../../common/terms-versions.js';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import type { NotificationDevicesRepository } from './notification-devices.repository.js';
 import { PUSH_BODY, PUSH_TITLE } from './notification-copy.js';

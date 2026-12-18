@@ -26,18 +26,35 @@ const oldLocale = (locale: Locale): string => (locale === 'ES' ? 'es' : 'en');
  * device exists there only while it exists here, so a revert finds the same ones). The one way a
  * device leaves, whatever the reason: a removal, a switch turned off, a push service's 404 or 410,
  * a sign-out of every device or a new password.
+ *
+ * A removal of a whole person's devices (`userId`, and `originApp` for one app) also sweeps the old
+ * tables by person (by the app's own table for one app), so an old row that has no counterpart
+ * here (written by the old release, say) does not outlive the removal either.
  */
 export async function removeDevicesWhere(
   tx: Tx,
   where: Prisma.PushSubscriptionWhereInput,
 ): Promise<number> {
   const rows = await tx.pushSubscription.findMany({ where, select: { id: true, endpoint: true } });
-  if (rows.length === 0) return 0;
-  await tx.pushSubscription.deleteMany({ where: { id: { in: rows.map((row) => row.id) } } });
-  const endpoint = { in: rows.map((row) => row.endpoint) };
-  await tx.cruisingPushSubscription.deleteMany({ where: { endpoint } });
-  await tx.swipePushSubscription.deleteMany({ where: { endpoint } });
-  await tx.videochatPushSubscription.deleteMany({ where: { endpoint } });
+  if (rows.length > 0) {
+    await tx.pushSubscription.deleteMany({ where: { id: { in: rows.map((row) => row.id) } } });
+    const endpoint = { in: rows.map((row) => row.endpoint) };
+    await tx.cruisingPushSubscription.deleteMany({ where: { endpoint } });
+    await tx.swipePushSubscription.deleteMany({ where: { endpoint } });
+    await tx.videochatPushSubscription.deleteMany({ where: { endpoint } });
+  }
+  const whole =
+    typeof where.userId === 'string' && where.id === undefined && where.endpoint === undefined;
+  if (whole) {
+    const userId = where.userId as string;
+    const app = typeof where.originApp === 'string' ? where.originApp : undefined;
+    if (!app || app === 'CRUISING')
+      await tx.cruisingPushSubscription.deleteMany({ where: { userId } });
+    if (!app || app === 'SWIPE') await tx.swipePushSubscription.deleteMany({ where: { userId } });
+    if (!app || app === 'VIDEOCHAT') {
+      await tx.videochatPushSubscription.deleteMany({ where: { userId } });
+    }
+  }
   return rows.length;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
-import { VIDEOCHAT_TERMS_VERSION } from '../videochat/videochat.schemas.js';
+import { VIDEOCHAT_TERMS_VERSION } from '../../common/terms-versions.js';
 import { NotificationCentreService } from './notification-centre.service.js';
 import type { NotificationDevicesRepository } from './notification-devices.repository.js';
 import type { NotificationPreferencesRepository } from './notification-preferences.repository.js';
@@ -8,6 +8,7 @@ import { PUSH_BODY } from './notification-copy.js';
 import type { NotificationsRepository } from './notifications.repository.js';
 
 const ME = '11111111-1111-4111-8111-111111111111';
+const ACTOR = '22222222-2222-4222-8222-222222222222';
 const NOW = new Date('2026-12-18T10:00:00Z');
 const input = {
   endpoint: 'https://push.example.test/abc',
@@ -157,6 +158,29 @@ describe('NotificationCentreService.list', () => {
     const t = setup();
     await t.service.list(ME, { limit: 20 } as never, NOW);
     expect(t.repository.list).toHaveBeenCalledWith(ME, expect.objectContaining({ take: 21 }));
+  });
+
+  it('names the actor of an app, but not in an app where the viewer is suspended', async () => {
+    const t = setup();
+    const row = (app: 'CRUISING' | 'SWIPE', id: string) => ({
+      id,
+      app,
+      kind: 'MESSAGE',
+      actorId: ACTOR,
+      data: {},
+      readAt: null,
+      createdAt: NOW,
+    });
+    t.repository.list.mockResolvedValue([row('CRUISING', 'a'), row('SWIPE', 'b')]);
+    t.repository.actorNames.mockResolvedValue(new Map([[ACTOR, 'pier_fan']]));
+    t.repository.standing.mockImplementation(async (_user: string, app: string) => ({
+      suspended: app === 'SWIPE',
+      termsVersion: 'c1',
+    }));
+    const { items } = await t.service.list(ME, { limit: 20 } as never, NOW);
+    expect(items.find((item) => item.app === 'CRUISING')?.actor).toEqual({ name: 'pier_fan' });
+    expect(items.find((item) => item.app === 'SWIPE')?.actor).toBeUndefined();
+    expect(t.repository.actorNames).toHaveBeenCalledTimes(1);
   });
 });
 

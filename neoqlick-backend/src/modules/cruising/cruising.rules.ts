@@ -322,13 +322,6 @@ export function alertChannel(
   return today.some((alert) => alert.channel === 'EMAIL') ? null : 'EMAIL';
 }
 
-/**
- * What a notification is about, as the old per-kind texts of `copy/` are keyed (no longer sent: every
- * push says the same discreet sentence; the contract step removes these texts).
- */
-export type PushKind =
-  'favorite' | 'message' | 'meetup' | 'safety' | 'meetup-cancelled' | 'album' | 'wink';
-
 /** The kinds that tell the members who saved a spot (the channels and caps of the alerts). */
 export type FavoriteAlertKind = 'favorite' | 'meetup' | 'safety';
 

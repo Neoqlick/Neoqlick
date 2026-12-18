@@ -17,7 +17,7 @@ const migration = readFileSync(
     '..',
     'prisma',
     'migrations',
-    '20261219090000_notification_centre_switch',
+    '20261218170000_notification_centre_switch',
     'migration.sql',
   ),
   'utf8',
@@ -248,7 +248,7 @@ describe('Notification centre: the switch migration (e2e)', () => {
     expect(apps.filter((row) => row.userId === ana).map((row) => row.app)).toEqual(['SWIPE']);
   });
 
-  it('keeps at most 10 devices a person, the oldest dropped, and writes none of the old tables', async () => {
+  it('keeps at most 10 devices a person, the oldest dropped, and deletes the dropped ones from the old tables too', async () => {
     const me = await h.person('Many');
     const made: { endpoint: string }[] = [];
     for (let i = 0; i < 12; i += 1) {
@@ -266,7 +266,13 @@ describe('Notification centre: the switch migration (e2e)', () => {
     // Run twice, the same ten stay.
     const [, again] = await copied(2, (tx) => state(tx, [me]));
     expect(again.map((row) => row.endpoint)).toEqual(kept);
-    // The trim is on the new table only: the old tables keep what they had, for a revert.
+    // The dropped endpoints go from the old tables too, so a revert does not bring them back.
+    const oldEndpoints = await copied(1, async (tx) => [
+      ...(await tx.cruisingPushSubscription.findMany({ where: { userId: me } })),
+      ...(await tx.swipePushSubscription.findMany({ where: { userId: me } })),
+    ]);
+    expect(oldEndpoints.map((row) => row.endpoint).toSorted()).toEqual(kept);
+    // Outside the transaction (rolled back) the old tables still hold their twelve.
     expect(
       (await h.prisma.cruisingPushSubscription.count({ where: { userId: me } })) +
         (await h.prisma.swipePushSubscription.count({ where: { userId: me } })),

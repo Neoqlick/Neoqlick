@@ -41,6 +41,9 @@ export interface NotifyOptions {
  * event goes through, next to the email it already sends (and also when the member has none); it
  * never throws. The old per-app table is no longer written.
  */
+/** How many members are written to at once by one event. */
+export const NOTIFY_CONCURRENCY = 8;
+
 @Injectable()
 export class CruisingNotificationsService {
   private readonly logger = new Logger(CruisingNotificationsService.name);
@@ -75,22 +78,27 @@ export class CruisingNotificationsService {
     now = new Date(),
     options: NotifyOptions = {},
   ): Promise<void> {
-    for (const userId of new Set(userIds)) {
-      try {
-        const input = {
-          userId,
-          app: 'CRUISING' as const,
-          kind,
-          actorId: options.actorId ?? null,
-          data,
-          now,
-        };
-        if (!options.pushTo || options.pushTo.has(userId)) await this.push.notify(input);
-        else await this.push.createOnly(input);
-      } catch (error) {
-        this.logger.error(`Cruising notification not written: ${String(error)}`);
+    const queue = [...new Set(userIds)];
+    const work = async (): Promise<void> => {
+      for (let userId = queue.shift(); userId !== undefined; userId = queue.shift()) {
+        try {
+          const input = {
+            userId,
+            app: 'CRUISING' as const,
+            kind,
+            actorId: options.actorId ?? null,
+            data,
+            now,
+          };
+          if (!options.pushTo || options.pushTo.has(userId)) await this.push.notify(input);
+          else await this.push.createOnly(input);
+        } catch (error) {
+          this.logger.error(`Cruising notification not written: ${String(error)}`);
+        }
       }
-    }
+    };
+    // A few at a time: a spot's audience can be large, and each one is a few queries.
+    await Promise.all(Array.from({ length: Math.min(NOTIFY_CONCURRENCY, queue.length) }, work));
   }
 
   /** A conversation was opened: its "new messages" notification is read. */

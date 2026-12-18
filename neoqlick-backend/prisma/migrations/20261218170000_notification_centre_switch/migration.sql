@@ -95,14 +95,29 @@ ON CONFLICT DO NOTHING;
 
 -- 7. A person keeps at most 10 devices, the oldest dropped (the three old tables allowed 5, 10 and
 --    10). The switches above were computed before this, so an app whose devices were all dropped
---    stays on and its page offers "Turn on for this device".
-DELETE FROM "push_subscriptions" AS p
-USING (
-  SELECT "id" FROM (
-    SELECT "id", row_number() OVER (PARTITION BY "user_id" ORDER BY "created_at" DESC, "id" DESC) AS rn
-    FROM "push_subscriptions"
-  ) AS ranked
-  WHERE ranked.rn > 10
-) AS old
-WHERE p."id" = old."id";
+--    stays on and its page offers "Turn on for this device". The dropped endpoints are deleted
+--    from the three old tables too, so a revert does not bring them back (one statement: every
+--    data-modifying part of a WITH runs, whether or not the main query reads it).
+WITH dropped AS (
+  DELETE FROM "push_subscriptions" AS p
+  USING (
+    SELECT "id" FROM (
+      SELECT "id", row_number() OVER (PARTITION BY "user_id" ORDER BY "created_at" DESC, "id" DESC) AS rn
+      FROM "push_subscriptions"
+    ) AS ranked
+    WHERE ranked.rn > 10
+  ) AS old
+  WHERE p."id" = old."id"
+  RETURNING p."endpoint"
+),
+cruising AS (
+  DELETE FROM "cruising_push_subscriptions" WHERE "endpoint" IN (SELECT "endpoint" FROM dropped)
+),
+swipe AS (
+  DELETE FROM "swipe_push_subscriptions" WHERE "endpoint" IN (SELECT "endpoint" FROM dropped)
+),
+videochat AS (
+  DELETE FROM "videochat_push_subscriptions" WHERE "endpoint" IN (SELECT "endpoint" FROM dropped)
+)
+SELECT count(*) FROM dropped;
 -- switch:end

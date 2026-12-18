@@ -127,6 +127,26 @@ describe('Cruising winks, visits and notifications', () => {
       expect(t.push.notify).toHaveBeenCalledWith(expect.objectContaining({ userId: THIRD }));
     });
 
+    it('writes to at most eight members at once, all of them, and one failure does not stop the rest', async () => {
+      let running = 0;
+      let peak = 0;
+      const ids = Array.from(
+        { length: 30 },
+        (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      );
+      t.push.notify.mockImplementation(async (input: { userId: string }) => {
+        running += 1;
+        peak = Math.max(peak, running);
+        await new Promise((resolve) => setTimeout(resolve, 2));
+        running -= 1;
+        if (input.userId === ids[3]) throw new Error('boom');
+        return { outcome: 'created', id: 'n' };
+      });
+      await t.notifications.notifyMany(ids, 'MEDIA_REMOVED', {}, NOW);
+      expect(t.push.notify).toHaveBeenCalledTimes(30);
+      expect(peak).toBe(8);
+    });
+
     it('names the other person only when the producer says so', async () => {
       await t.notifications.notify(OTHER, 'MESSAGE', { conversationId: SPOT }, NOW, {
         actorId: ME,

@@ -512,6 +512,28 @@ describe('Notification centre: the routes and the old aliases (e2e)', () => {
   });
 
   describe('what ends a device', () => {
+    it('an old-table row with no counterpart is swept by a push switch (its app only) and by a sign-out', async () => {
+      const me = await h.member('Orphans');
+      const orphan = (n: number) => ({
+        userId: me.id,
+        endpoint: `https://push.example.test/${randomUUID()}/orphan${n}`,
+        p256dh: 'p',
+        auth: 'a',
+      });
+      await h.prisma.cruisingPushSubscription.create({ data: orphan(1) });
+      await h.prisma.swipePushSubscription.create({ data: { ...orphan(2), locale: 'en' } });
+      await h.prisma.videochatPushSubscription.create({ data: { ...orphan(3), locale: 'en' } });
+      await patch(me, '/notifications/preferences', {
+        apps: { CRUISING: { pushOn: false } },
+      }).expect(200);
+      expect(await h.prisma.cruisingPushSubscription.count({ where: { userId: me.id } })).toBe(0);
+      expect(await h.prisma.swipePushSubscription.count({ where: { userId: me.id } })).toBe(1);
+      expect(await h.prisma.videochatPushSubscription.count({ where: { userId: me.id } })).toBe(1);
+      await post(me, '/auth/sessions/revoke-all').expect(204);
+      expect(await h.prisma.swipePushSubscription.count({ where: { userId: me.id } })).toBe(0);
+      expect(await h.prisma.videochatPushSubscription.count({ where: { userId: me.id } })).toBe(0);
+    });
+
     it('signing out everywhere deletes the devices here and in the old tables', async () => {
       const me = await h.member('SignOut');
       await put(me, '/notifications/push/CRUISING', subscription('a')).expect(204);

@@ -118,17 +118,4 @@ export const es: CruisingCopy = {
     },
     settings: 'Puedes cambiarlo en tu perfil de Cruising.',
   },
-  safetyPush: {
-    timer: 'Tu temporizador de seguridad termina en 10 minutos',
-    health: 'Es hora de tu revisión',
-  },
-  push: {
-    favorite: 'Hay alguien en uno de tus lugares favoritos',
-    message: 'Mensaje nuevo',
-    meetup: 'Se ha organizado una quedada en uno de tus lugares favoritos',
-    safety: 'Alerta de seguridad en uno de tus lugares favoritos',
-    'meetup-cancelled': 'Se ha cancelado una quedada a la que ibas',
-    album: 'Alguien ha compartido contigo su álbum privado',
-    wink: 'Alguien te ha guiñado un ojo',
-  },
 };
