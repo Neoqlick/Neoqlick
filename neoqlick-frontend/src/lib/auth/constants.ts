@@ -11,18 +11,19 @@ export const TWO_FACTOR_COOKIE = 'cq_2fa';
 export const TWO_FACTOR_MAX_AGE = 5 * 60;
 
 /**
- * Paths that need a session: /es/admin/users, /es/videochat/room and contacts, Swipe's own pages
- * and a person's page (its landing, rules and removal form are public), Cruising's proposal, "my spots", profile, members, messages,
- * favourites, meetups and trips pages (the map, spots, places and legal pages are public) and the
+ * Paths that need a session (each app's notifications page too): /es/admin/users, /es/videochat/room and contacts, Swipe's own pages
+ * and a person's page (its landing, rules and removal form are public), Cruising's proposal, "my
+ * spots", profile, members, messages, favourites, meetups and trips pages (the map, spots, places and legal pages are public) and the
  * account site's pages (not the data download, which checks the session itself). Single sign-on's
  * `auth/authorize` only refreshes one.
  */
 export const PROTECTED_PATH =
-  /^\/(en|es|fr|de|it|pt)\/(admin|videochat\/(?:room|contacts|me)|swipe\/(?:deck|photos|me|matches|img|people|create|flash|flash-file|archive|archive-file|highlight|highlight-file|highlight-cover|now|notices)|cruising\/(?:new|my-spots|me|members|messages|favorites|meetups|trips|rooms|notifications)|account(?!\/export(?:\/|$)))(\/|$)/;
+  /^\/(en|es|fr|de|it|pt)\/(admin|videochat\/(?:room|contacts|me|notifications)|swipe\/(?:deck|photos|me|matches|img|people|create|flash|flash-file|archive|archive-file|highlight|highlight-file|highlight-cover|now|notices|notifications)|cruising\/(?:new|my-spots|me|members|messages|favorites|meetups|trips|rooms|notifications)|account(?!\/export(?:\/|$)))(\/|$)/;
 
 /**
  * Paths open to everyone that still show the signed-in person when there is one: the proxy
- * refreshes an expiring session there, but never sends anyone to sign in.
+ * refreshes an expiring session there, but never sends anyone to sign in. Videochat's page is open
+ * only for its bell's route handler.
  */
 export const OPTIONAL_SESSION_PATH =
-  /^\/(en|es|fr|de|it|pt)\/(swipe|cruising|account|auth\/authorize)(\/|$)/;
+  /^\/(en|es|fr|de|it|pt)\/(swipe|cruising|videochat\/api\/notifications|account|auth\/authorize)(\/|$)/;

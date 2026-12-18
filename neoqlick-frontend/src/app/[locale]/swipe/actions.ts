@@ -23,13 +23,11 @@ import {
   MAX_AGE_FILTER,
   MIN_AGE_FILTER,
   sendSwipeMessage,
-  subscribeSwipePush,
   SWIPE_GENDERS,
   SWIPE_REPORT_REASONS,
   TAKEDOWN_REASONS,
   undoSwipeVote,
   unmatchSwipe,
-  unsubscribeSwipePush,
   uploadSwipePhoto,
   voteSwipe,
   type SwipeCard,
@@ -453,34 +451,6 @@ export async function voteAction(
 export async function undoAction(): Promise<{ ok: true; card: SwipeCard } | { ok: false }> {
   try {
     return { ok: true, card: (await undoSwipeVote()).card };
-  } catch {
-    return { ok: false };
-  }
-}
-
-/** Stores this browser's push subscription (PUT /swipe/push). */
-export async function swipePushSubscribeAction(input: {
-  endpoint: string;
-  keys: { p256dh: string; auth: string };
-  locale: 'en' | 'es';
-}): Promise<{ ok: boolean }> {
-  try {
-    await subscribeSwipePush({
-      endpoint: String(input.endpoint),
-      keys: { p256dh: String(input.keys?.p256dh), auth: String(input.keys?.auth) },
-      locale: input.locale === 'es' ? 'es' : 'en',
-    });
-    return { ok: true };
-  } catch {
-    return { ok: false };
-  }
-}
-
-/** Forgets this browser's push subscription (DELETE /swipe/push). */
-export async function swipePushUnsubscribeAction(endpoint: string): Promise<{ ok: boolean }> {
-  try {
-    await unsubscribeSwipePush(String(endpoint));
-    return { ok: true };
   } catch {
     return { ok: false };
   }

@@ -9,14 +9,14 @@ import { AppFooter } from '@/components/layout/AppFooter';
 import { Button } from '@/components/ui/Button';
 import { cruisingMenu } from '@/lib/app-menus';
 import { CruisingServiceWorker } from '@/components/cruising/CruisingServiceWorker';
-import { NotificationBell } from '@/components/cruising/NotificationBell';
+import { BellSlot } from '@/components/notifications/BellSlot';
+import { PushSignOut } from '@/components/notifications/PushSignOut';
 import { WebappProvider } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { CRUISING_LOCALES, OG_LOCALES } from '@/i18n/routing';
 import { getCruisingStatus } from '@/lib/api/cruising';
-import { listCruisingNotifications } from '@/lib/api/cruising-notifications';
-import { notificationsEndpoint } from '@/lib/cruising-notifications';
 import { getCurrentUser } from '@/lib/auth/session';
+import { cruisingPushUnsubscribeAction } from './push-actions';
 import { BRAND } from '@/lib/brand';
 import { requestWebapp } from '@/lib/webapp-request';
 import { webappAlternates, webappOrigin, webappPath } from '@/lib/webapp-seo';
@@ -82,18 +82,12 @@ export default async function CruisingLayout({ children, params }: LayoutProps) 
   }
 
   const webapp = (await requestWebapp()) === 'cruising' ? 'cruising' : null;
-  // The bell's first count is rendered here; it asks again every minute.
-  const unread = entered
-    ? await listCruisingNotifications()
-        .then((centre) => centre.unread)
-        .catch(() => 0)
-    : 0;
-
   return (
     <ClientMessages extra={APP_NAMESPACES.cruising}>
       <WebappProvider app={webapp}>
         {/* The offline page and the app shell, on Cruising's own host only. */}
         {webapp ? <CruisingServiceWorker /> : null}
+        {webapp && user ? <PushSignOut unsubscribeAction={cruisingPushUnsubscribeAction} /> : null}
         <AppFrame
           header={
             <AppHeader
@@ -111,10 +105,7 @@ export default async function CruisingLayout({ children, params }: LayoutProps) 
               }
               bell={
                 entered ? (
-                  <NotificationBell
-                    initial={unread}
-                    endpoint={notificationsEndpoint(locale, webapp === 'cruising')}
-                  />
+                  <BellSlot app="cruising" locale={locale} onHost={webapp === 'cruising'} />
                 ) : null
               }
             />

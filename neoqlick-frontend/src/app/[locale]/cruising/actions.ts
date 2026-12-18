@@ -27,9 +27,7 @@ import {
   sendCruisingMessage,
   setCruisingFavorite,
   setCruisingReviewHelpful,
-  subscribeCruisingPush,
   updateCruisingMedia,
-  unsubscribeCruisingPush,
   updateCruisingProfile,
   updateCruisingSpot,
   type CruisingMessage,
@@ -738,31 +736,4 @@ export async function favoriteSettingsAction(
   }
   refreshAll(locale);
   return { status: 'success', message: t('saved') };
-}
-
-/** Stores this device's push subscription (PUT /cruising/push); the language is the account's. */
-export async function cruisingPushSubscribeAction(input: {
-  endpoint: string;
-  keys: { p256dh: string; auth: string };
-  locale: 'en' | 'es';
-}): Promise<{ ok: boolean }> {
-  try {
-    await subscribeCruisingPush({
-      endpoint: String(input.endpoint),
-      keys: { p256dh: String(input.keys?.p256dh), auth: String(input.keys?.auth) },
-    });
-    return { ok: true };
-  } catch {
-    return { ok: false };
-  }
-}
-
-/** Forgets this device's push subscription (DELETE /cruising/push). */
-export async function cruisingPushUnsubscribeAction(endpoint: string): Promise<{ ok: boolean }> {
-  try {
-    await unsubscribeCruisingPush(String(endpoint));
-    return { ok: true };
-  } catch {
-    return { ok: false };
-  }
 }

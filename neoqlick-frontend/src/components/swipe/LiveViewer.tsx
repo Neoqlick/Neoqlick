@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { useRealtimeBusy } from '@/components/notifications/busy';
 import { Link } from '@/i18n/navigation';
 import type { LiveTicketResult } from '@/app/[locale]/swipe/live/actions';
 import { reportBrowserError } from '@/components/layout/ErrorReporter';
@@ -78,6 +79,8 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
   const [error, setError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
   const [reportBlock, setReportBlock] = useState(false);
+  // The bell's polling waits while a Live is on screen.
+  useRealtimeBusy();
   const [reported, setReported] = useState(false);
   const [attended, setAttended] = useState(false);
   const [endedAt, setEndedAt] = useState<number | null>(null);

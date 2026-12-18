@@ -494,35 +494,6 @@ export function undoSwipeVote() {
   });
 }
 
-export function getSwipePushKey() {
-  return apiFetch<{ publicKey: string | null }>('/swipe/push', {
-    auth: 'required',
-    forwardClientIp: true,
-  });
-}
-
-export function subscribeSwipePush(input: {
-  endpoint: string;
-  keys: { p256dh: string; auth: string };
-  locale: string;
-}) {
-  return apiFetch<void>('/swipe/push', {
-    method: 'PUT',
-    body: input,
-    auth: 'required',
-    forwardClientIp: true,
-  });
-}
-
-export function unsubscribeSwipePush(endpoint: string) {
-  return apiFetch<void>('/swipe/push', {
-    method: 'DELETE',
-    body: { endpoint },
-    auth: 'required',
-    forwardClientIp: true,
-  });
-}
-
 /** My figures: the last 7 days and the 7 before. */
 export function getSwipeStats() {
   return apiFetch<SwipeStats>('/swipe/stats', { auth: 'required', forwardClientIp: true });

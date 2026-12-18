@@ -80,7 +80,10 @@ vi.mock('@/lib/api/swipe', async (original) => ({
     return state.photos;
   },
   getSwipeStats: state.stats,
-  getSwipePushKey: async () => ({ publicKey: state.pushKey }),
+}));
+vi.mock('@/lib/api/notifications', () => ({
+  getPushState: async () =>
+    state.pushKey ? { publicKey: state.pushKey, pushOn: true, hasDevice: true } : null,
 }));
 vi.mock('../Gate', () => ({ SwipeGate: async () => state.gate }));
 vi.mock('../actions', () => {
@@ -95,8 +98,6 @@ vi.mock('../actions', () => {
     searchSectionAction: named('search'),
     privacySectionAction: named('privacy'),
     notificationsSectionAction: named('notifications'),
-    swipePushSubscribeAction: named('push-on'),
-    swipePushUnsubscribeAction: named('push-off'),
     uploadPhotoAction: action('upload'),
     uploadAlbumPhotoAction: action('upload-album'),
     uploadVerificationAction: action('verification'),

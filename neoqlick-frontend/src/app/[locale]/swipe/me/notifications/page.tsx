@@ -4,12 +4,13 @@ import { LeaveGuard } from '@/components/app/LeaveGuard';
 import styles from '@/components/app/MeSections.module.css';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { PushToggle } from '@/components/videochat/PushToggle';
-import { getSwipePushKey } from '@/lib/api/swipe';
+import { getPushState } from '@/lib/api/notifications';
+import { notificationsSectionAction } from '../../actions';
 import {
-  notificationsSectionAction,
+  swipePushStatusAction,
   swipePushSubscribeAction,
   swipePushUnsubscribeAction,
-} from '../../actions';
+} from '../../push-actions';
 import { loadSwipeMe, SwipeMeFrame, swipeMeMetadata } from '../shell';
 
 export const generateMetadata = ({ params }: { params: Promise<{ locale: string }> }) =>
@@ -26,9 +27,7 @@ export default async function SwipeMeNotificationsPage({
   const { locale, status } = context;
   const t = await getTranslations({ locale, namespace: 'Swipe.me' });
   const tp = await getTranslations({ locale, namespace: 'Swipe.push' });
-  const pushKey = await getSwipePushKey()
-    .then((result) => result.publicKey)
-    .catch(() => null);
+  const push = await getPushState('SWIPE');
 
   return (
     <SwipeMeFrame locale={locale} section="notifications">
@@ -48,14 +47,16 @@ export default async function SwipeMeNotificationsPage({
           <SubmitButton pendingLabel={t('save.saving')}>{t('save.button')}</SubmitButton>
         </ActionForm>
       </section>
-      {pushKey ? (
+      {push ? (
         <section id="swipe-push" className={styles.panel} aria-labelledby="swipe-me-push">
           <h2 id="swipe-me-push" className={styles.panelTitle}>
             {tp('title')}
           </h2>
           <p className={styles.muted}>{tp('lead')}</p>
           <PushToggle
-            publicKey={pushKey}
+            publicKey={push.publicKey}
+            pushOn={push.pushOn}
+            statusAction={swipePushStatusAction}
             locale={locale}
             serviceWorker="/swipe-sw.js"
             namespace="Swipe.push"

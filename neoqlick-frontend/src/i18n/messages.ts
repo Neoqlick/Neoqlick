@@ -19,6 +19,8 @@ export const TRANSLATED_NAMESPACES = [
   'App',
   'AppSwitcher',
   'AppMenu',
+  // The notification centre: the bell, the page of every app and the account host's settings.
+  'Notifications',
   'LocaleSwitcher',
   'Login',
   'TwoFactorLogin',

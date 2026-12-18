@@ -8,7 +8,7 @@ export const BASE_CLIENT_NAMESPACES = ['Account', 'Common', 'Error', 'LocaleSwit
 /** What each section's own Client Components add, given by its layout. */
 export const APP_NAMESPACES = {
   admin: ['CruisingSpotImport'],
-  cruising: ['Cruising'],
-  swipe: ['Swipe', 'Videochat'],
-  videochat: ['Videochat'],
+  cruising: ['Cruising', 'Notifications'],
+  swipe: ['Swipe', 'Videochat', 'Notifications'],
+  videochat: ['Videochat', 'Notifications'],
 } as const;

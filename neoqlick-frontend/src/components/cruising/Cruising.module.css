@@ -1179,43 +1179,7 @@ button.marker {
   font-size: 0.7rem;
 }
 
-/* ---- The notification bell, winks and visits ---- */
-
-.bell {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  color: var(--text-muted);
-  border-radius: var(--radius-pill);
-}
-
-.bell:hover {
-  color: var(--link-strong);
-}
-
-.bell:focus-visible {
-  outline: 3px solid var(--text);
-  outline-offset: 2px;
-}
-
-.bellCount {
-  position: absolute;
-  top: 4px;
-  right: 2px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: var(--radius-pill);
-  background: var(--color-brand-dark);
-  color: var(--color-white);
-  font-size: 0.7rem;
-  font-weight: 700;
-  line-height: 18px;
-  text-align: center;
-}
+/* ---- Winks and visits ---- */
 
 .notificationTabs {
   margin: var(--space-4) 0;

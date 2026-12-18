@@ -1,31 +1,10 @@
 import 'server-only';
-import type {
-  CruisingNotification,
-  CruisingVisitor,
-  CruisingWink,
-} from '@/lib/cruising-notifications';
+import type { CruisingVisitor, CruisingWink } from '@/lib/cruising-notifications';
 import { apiFetch } from './client';
 
 /**
- * Cruising: winks and profile visits and the
- * notification centre. Every call is for a signed-in member who entered.
+ * Cruising: winks and profile visits. Every call is for a signed-in member who entered.
  */
-
-export function listCruisingNotifications(): Promise<{
-  items: CruisingNotification[];
-  unread: number;
-}> {
-  return apiFetch('/cruising/notifications', { auth: 'required' });
-}
-
-/** Marks the given notifications, or all of them, read. */
-export function markCruisingNotificationsRead(ids?: string[]): Promise<void> {
-  return apiFetch('/cruising/notifications/read', {
-    method: 'POST',
-    body: ids ? { ids } : {},
-    auth: 'required',
-  });
-}
 
 export function winkCruisingMember(nickname: string): Promise<void> {
   return apiFetch(`/cruising/winks/${encodeURIComponent(nickname)}`, {
