@@ -88,8 +88,11 @@ for (const { app, english, french } of APPS) {
       );
       expect(alternates.sort()).toEqual(['de', 'en', 'es', 'fr', 'it', 'pt', 'x-default']);
       expect(html).toContain(`<link rel="canonical" href="${base}/it/rules"`);
-      expect(html).toContain('content="it_IT"');
       expect(html).toContain('content="adult"');
+      // The landing carries the Open Graph language and the five others as alternates.
+      const landing = await (await request.get(`${base}/it`)).text();
+      expect(landing).toContain('property="og:locale" content="it_IT"');
+      expect(landing.match(/property="og:locale:alternate"/g)).toHaveLength(5);
     });
 
     test('lists the six languages in the sitemap and keeps the page’s manifest in English', async ({
