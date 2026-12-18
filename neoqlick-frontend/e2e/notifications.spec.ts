@@ -102,8 +102,7 @@ test('the bell, the centre page and the account settings', async ({ browser, req
     // unread there, whatever the query says.
     for (const host of ['swipe', 'videochat'] as const) {
       const other = await context.newPage();
-      await signIn(other, ana, '/en/notifications', neoqlickUrl(host));
-      // Signing in lands on the Spanish home: the checks are written for the English page.
+      // The page is protected: the account's session signs Ana in here without a form.
       await other.goto(`${neoqlickUrl(host)}/en/notifications`);
       await expect(other.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
       const answer = await other.request.get(
