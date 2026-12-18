@@ -12,7 +12,6 @@ import { configureApp } from '../src/app.setup.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { CruisingCommunityService } from '../src/modules/cruising/cruising-community.service.js';
-import { CruisingNotificationsService } from '../src/modules/cruising/cruising-notifications.service.js';
 import {
   NotificationPushService,
   type PushTarget,
