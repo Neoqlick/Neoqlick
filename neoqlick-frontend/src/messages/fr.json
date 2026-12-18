@@ -1312,7 +1312,7 @@
       "emptyTitle": "Pas encore de matchs",
       "emptyBody": "Quand une personne que tu as aimée t’aime aussi, tu peux discuter ici.",
       "emptyAction": "Continuer à swiper",
-      "allMessages": "Tous les messages"
+      "inbox": "Messagerie"
     },
     "chat": {
       "label": "Message",
@@ -2598,7 +2598,7 @@
       "emptyTitle": "Pas encore de conversations",
       "emptyBody": "Ouvre le profil d’un membre pour lui dire bonjour.",
       "emptyAction": "Explorer la carte",
-      "allMessages": "Tous les messages"
+      "inbox": "Messagerie"
     },
     "chat": {
       "back": "Tous les messages",
@@ -3489,7 +3489,8 @@
     "inbox": {
       "title": "Messagerie",
       "lead": "Tes conversations des applis que tu utilises, les plus récentes d’abord. Toi seul(e) vois cette liste, et elle n’affiche jamais ce qui a été écrit.",
-      "filterLabel": "Filtrer la messagerie",
+      "filterLabel": "Filtrer par appli",
+      "unreadFilterLabel": "Filtrer par lecture",
       "filters": {
         "all": "Toutes",
         "swipe": "Swipe",

@@ -1,39 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-const api = vi.hoisted(() => ({ apps: [] as { app: string }[], fail: false }));
-vi.mock('@/lib/api/auth', () => ({
-  accountApps: async () => {
-    if (api.fail) throw new Error('down');
-    return { items: api.apps };
-  },
-}));
-vi.mock('@/lib/portal-links', () => ({
-  neoqlickAccountUrl: (locale: string, path = '') => `https://account.example/${locale}${path}`,
+vi.mock('@/lib/account-links', () => ({
+  accountUrl: (locale: string, path = '') => `https://account.example/${locale}${path}`,
 }));
 vi.mock('@/lib/webapp-seo', () => ({
   webappUrl: (app: string, locale: string, path = '') => `https://${app}.example/${locale}${path}`,
 }));
 
-import { allMessagesHref, inboxAppUrl } from './inbox-links';
+import { inboxAppUrl, inboxPageUrl } from './inbox-links';
 
-describe('the link to all messages', () => {
-  beforeEach(() => {
-    api.apps = [];
-    api.fail = false;
-  });
-
-  it('is only for a person who entered both Swipe and Cruising', async () => {
-    api.apps = [{ app: 'swipe' }, { app: 'cruising' }];
-    expect(await allMessagesHref('es')).toBe('https://account.example/es/inbox');
-    api.apps = [{ app: 'swipe' }, { app: 'videochat' }];
-    expect(await allMessagesHref('es')).toBeNull();
-    api.apps = [{ app: 'cruising' }];
-    expect(await allMessagesHref('es')).toBeNull();
-  });
-
-  it('leaves the page without it when the list of apps fails', async () => {
-    api.fail = true;
-    expect(await allMessagesHref('es')).toBeNull();
+describe('the inbox link of an app’s messages page', () => {
+  it('goes to the account host in the page’s language and names no app', () => {
+    expect(inboxPageUrl('es')).toBe('https://account.example/es/inbox');
+    expect(inboxPageUrl('es')).not.toMatch(/swipe|cruising/);
   });
 });
 

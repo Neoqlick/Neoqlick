@@ -1312,7 +1312,7 @@
       "emptyTitle": "Ancora nessun match",
       "emptyBody": "Quando una persona che ti è piaciuta ricambia, potete chattare qui.",
       "emptyAction": "Continua a scorrere",
-      "allMessages": "Tutti i messaggi"
+      "inbox": "Posta in arrivo"
     },
     "chat": {
       "label": "Messaggio",
@@ -2598,7 +2598,7 @@
       "emptyTitle": "Ancora nessuna conversazione",
       "emptyBody": "Apri il profilo di un membro per salutarlo.",
       "emptyAction": "Esplora la mappa",
-      "allMessages": "Tutti i messaggi"
+      "inbox": "Posta in arrivo"
     },
     "chat": {
       "back": "Tutti i messaggi",
@@ -3489,7 +3489,8 @@
     "inbox": {
       "title": "Posta in arrivo",
       "lead": "Le tue conversazioni delle app che usi, le più recenti per prime. Solo tu vedi questa lista, e non mostra mai ciò che è stato scritto.",
-      "filterLabel": "Filtra la posta in arrivo",
+      "filterLabel": "Filtra per app",
+      "unreadFilterLabel": "Filtra per lettura",
       "filters": {
         "all": "Tutte",
         "swipe": "Swipe",
@@ -3505,7 +3506,7 @@
       "refresh": "Aggiorna",
       "emptyTitle": "Ancora nessuna conversazione",
       "emptyBody": "Le conversazioni compaiono qui quando fai un match in Swipe o scrivi a qualcuno in Cruising.",
-      "emptyUnreadTitle": "Niente da leggere",
+      "emptyUnreadTitle": "Nessun messaggio non letto",
       "emptyUnreadBody": "Nessuna delle tue conversazioni ha messaggi non letti.",
       "showAll": "Mostra tutte",
       "errorTitle": "Non siamo riusciti a caricare la tua posta in arrivo",

@@ -1,3 +1,4 @@
+import { redirect, unstable_rethrow } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/app/PageHeader';
 import styles from '@/components/app/app.module.css';
@@ -42,6 +43,7 @@ export default async function AccountInboxPage({ params, searchParams }: PagePro
   await requireUser(locale);
   const filter = parseInboxFilter(await searchParams);
   const t = await getTranslations({ locale, namespace: 'AccountSite.inbox' });
+  const tp = await getTranslations({ locale, namespace: 'Pagination' });
   const tapps = await getTranslations({ locale, namespace: 'AppSwitcher' });
   const appName = (app: InboxApp) => tapps(`apps.${app}.name`);
   const href = (next: Partial<InboxFilter>) => inboxHref(next, accountPath('/inbox'));
@@ -51,9 +53,15 @@ export default async function AccountInboxPage({ params, searchParams }: PagePro
   try {
     page = await getInbox(filter);
   } catch (error) {
-    // Not signed in is the layout's business; anything else (a cursor the API refuses, the API
-    // down) is shown as an error with a way back, never as an empty list.
-    if (isApiError(error) && error.status === 401) throw error;
+    // A redirect or a render signal is not ours to swallow, and neither is anything that is not
+    // an ApiError (a bug must show). A lost session goes to sign in and comes back here; any other
+    // refusal (a cursor the API rejects, the API down) is shown as an error with a way back, never
+    // as an empty list.
+    unstable_rethrow(error);
+    if (!isApiError(error)) throw error;
+    if (error.status === 401) {
+      redirect(`/${locale}/login?next=${encodeURIComponent(`/${locale}/account/inbox`)}`);
+    }
   }
 
   const chips = [
@@ -64,13 +72,12 @@ export default async function AccountInboxPage({ params, searchParams }: PagePro
       to: href({ app, unread: filter.unread }),
       on: filter.app === app,
     })),
-    {
-      key: 'unread',
-      label: t('filters.unread'),
-      to: href({ app: filter.app, unread: !filter.unread }),
-      on: filter.unread,
-    },
   ];
+  const unreadChip = {
+    label: t('filters.unread'),
+    to: href({ app: filter.app, unread: !filter.unread }),
+    on: filter.unread,
+  };
   const notes = page ? standingNotes(page.apps, filter) : [];
 
   return (
@@ -92,6 +99,20 @@ export default async function AccountInboxPage({ params, searchParams }: PagePro
                 </Link>
               </li>
             ))}
+          </ul>
+        </nav>
+        <nav aria-label={t('unreadFilterLabel')}>
+          <ul className={inbox.group}>
+            <li>
+              <Link
+                href={unreadChip.to}
+                prefetch={false}
+                className={`${inbox.chip} ${unreadChip.on ? inbox.chipOn : ''}`}
+                aria-current={unreadChip.on ? 'true' : undefined}
+              >
+                {unreadChip.label}
+              </Link>
+            </li>
           </ul>
         </nav>
         <Link href={href(start)} prefetch={false}>
@@ -180,7 +201,7 @@ export default async function AccountInboxPage({ params, searchParams }: PagePro
       )}
 
       {page && (page.nextCursor || filter.cursor) ? (
-        <nav className={inbox.more} aria-label={t('filterLabel')}>
+        <nav className={inbox.more} aria-label={tp('label')}>
           {filter.cursor ? (
             <Link href={href(start)} prefetch={false}>
               {t('newest')}

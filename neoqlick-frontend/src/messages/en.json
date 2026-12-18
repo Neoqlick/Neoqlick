@@ -349,7 +349,8 @@
     "inbox": {
       "title": "Inbox",
       "lead": "Your conversations from the apps you use, newest first. Only you can see this list, and it never shows what was written.",
-      "filterLabel": "Filter the inbox",
+      "filterLabel": "Filter by app",
+      "unreadFilterLabel": "Filter by read state",
       "filters": {
         "all": "All",
         "swipe": "Swipe",
@@ -1882,7 +1883,7 @@
       "emptyTitle": "No matches yet",
       "emptyBody": "When someone you liked likes you back, you can chat here.",
       "emptyAction": "Keep swiping",
-      "allMessages": "All messages"
+      "inbox": "Inbox"
     },
     "chat": {
       "label": "Message",
@@ -3369,7 +3370,7 @@
       "emptyTitle": "No conversations yet",
       "emptyBody": "Open a member’s profile to say hi.",
       "emptyAction": "Explore the map",
-      "allMessages": "All messages"
+      "inbox": "Inbox"
     },
     "chat": {
       "back": "All messages",

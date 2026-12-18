@@ -1312,7 +1312,7 @@
       "emptyTitle": "Ainda não há matches",
       "emptyBody": "Quando alguém de quem gostaste gostar de ti, podem conversar aqui.",
       "emptyAction": "Continuar a deslizar",
-      "allMessages": "Todas as mensagens"
+      "inbox": "Caixa de entrada"
     },
     "chat": {
       "label": "Mensagem",
@@ -2598,7 +2598,7 @@
       "emptyTitle": "Ainda não tens conversas",
       "emptyBody": "Abre o perfil de um membro para dizer olá.",
       "emptyAction": "Explorar o mapa",
-      "allMessages": "Todas as mensagens"
+      "inbox": "Caixa de entrada"
     },
     "chat": {
       "back": "Todas as mensagens",
@@ -3489,7 +3489,8 @@
     "inbox": {
       "title": "Caixa de entrada",
       "lead": "As tuas conversas das apps que usas, as mais recentes primeiro. Só tu vês esta lista, e ela nunca mostra o que foi escrito.",
-      "filterLabel": "Filtrar a caixa de entrada",
+      "filterLabel": "Filtrar por app",
+      "unreadFilterLabel": "Filtrar por leitura",
       "filters": {
         "all": "Todas",
         "swipe": "Swipe",

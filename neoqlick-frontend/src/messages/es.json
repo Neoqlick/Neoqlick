@@ -349,7 +349,8 @@
     "inbox": {
       "title": "Bandeja de entrada",
       "lead": "Tus conversaciones de las apps que usas, las más recientes primero. Solo tú ves esta lista y nunca muestra lo que se escribió.",
-      "filterLabel": "Filtrar la bandeja",
+      "filterLabel": "Filtrar por app",
+      "unreadFilterLabel": "Filtrar por lectura",
       "filters": {
         "all": "Todas",
         "swipe": "Swipe",
@@ -1882,7 +1883,7 @@
       "emptyTitle": "Todavía no tienes matches",
       "emptyBody": "Cuando alguien que te gusta también te elige, podréis chatear aquí.",
       "emptyAction": "Seguir deslizando",
-      "allMessages": "Todos los mensajes"
+      "inbox": "Bandeja de entrada"
     },
     "chat": {
       "label": "Mensaje",
@@ -3369,7 +3370,7 @@
       "emptyTitle": "Aún no tienes conversaciones",
       "emptyBody": "Abre el perfil de un miembro para saludar.",
       "emptyAction": "Explorar el mapa",
-      "allMessages": "Todos los mensajes"
+      "inbox": "Bandeja de entrada"
     },
     "chat": {
       "back": "Todos los mensajes",

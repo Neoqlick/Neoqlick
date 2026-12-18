@@ -11,7 +11,7 @@ import { getSwipeStatus, listMySwipePhotos, listSwipeMatches } from '@/lib/api/s
 import { hasLivePhoto } from '@/lib/swipe-photos';
 import { swipeProfileHref } from '@/lib/swipe-profile';
 import { requireUser } from '@/lib/auth/session';
-import { allMessagesHref } from '@/lib/inbox-links';
+import { inboxPageUrl } from '@/lib/inbox-links';
 import adult from '@/components/adult/adult.module.css';
 import { SwipeGate } from '../../Gate';
 
@@ -30,10 +30,9 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
   const t = await getTranslations({ locale, namespace: 'Swipe.matches' });
   const tv = await getTranslations({ locale, namespace: 'Swipe' });
   const tp = await getTranslations({ locale, namespace: 'Swipe.profileView' });
-  const [matches, photos, inboxHref] = await Promise.all([
+  const [matches, photos] = await Promise.all([
     listSwipeMatches(),
     listMySwipePhotos().catch(() => null),
-    allMessagesHref(locale),
   ]);
 
   return (
@@ -42,11 +41,9 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
       <p className={adult.muted}>
         {photos === null || hasLivePhoto(photos) ? t('lead') : t('leadNoPhotos')}
       </p>
-      {inboxHref ? (
-        <p>
-          <a href={inboxHref}>{t('allMessages')}</a>
-        </p>
-      ) : null}
+      <p>
+        <a href={inboxPageUrl(locale)}>{t('inbox')}</a>
+      </p>
       {matches.length === 0 ? (
         <EmptyState
           title={t('emptyTitle')}

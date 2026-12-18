@@ -12,7 +12,7 @@ import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getCruisingStatus, listCruisingConversations } from '@/lib/api/cruising';
 import { requireUser } from '@/lib/auth/session';
-import { allMessagesHref } from '@/lib/inbox-links';
+import { inboxPageUrl } from '@/lib/inbox-links';
 import { conversationHref, isUnread, previewMessage } from '@/lib/cruising';
 import { firstParam, formatDateTime } from '@/lib/format';
 import { appPath } from '@/lib/webapp-request';
@@ -38,20 +38,15 @@ export default async function CruisingMessagesPage({ params, searchParams }: Pag
   // Messages need a nickname: choose one first.
   if (!status.profile) redirect(await appPath(`/${locale}/cruising/me`, locale));
   const t = await getTranslations({ locale, namespace: 'Cruising.messages' });
-  const [conversations, inboxHref] = await Promise.all([
-    listCruisingConversations(),
-    allMessagesHref(locale),
-  ]);
+  const conversations = await listCruisingConversations();
 
   return (
     <div className={adult.flow}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
-      {inboxHref ? (
-        <p>
-          <a href={inboxHref}>{t('allMessages')}</a>
-        </p>
-      ) : null}
+      <p>
+        <a href={inboxPageUrl(locale)}>{t('inbox')}</a>
+      </p>
       {firstParam(query.left) ? <Alert tone="success">{t('left')}</Alert> : null}
       {firstParam(query.blocked) ? <Alert tone="success">{t('blockedDone')}</Alert> : null}
       {conversations.length === 0 ? (

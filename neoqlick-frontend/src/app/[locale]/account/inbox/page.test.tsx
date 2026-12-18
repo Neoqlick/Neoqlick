@@ -17,6 +17,14 @@ const api = vi.hoisted(() => {
     },
   };
 });
+vi.mock('next/navigation', () => ({
+  redirect: (to: string) => {
+    throw new Error(`REDIRECT ${to}`);
+  },
+  unstable_rethrow: (error: unknown) => {
+    if (error instanceof Error && error.message.startsWith('REDIRECT')) throw error;
+  },
+}));
 vi.mock('next-intl/server', () => ({
   getTranslations: async () => (key: string, values?: Record<string, unknown>) =>
     values ? `${key}(${Object.values(values).join(',')})` : key,
@@ -29,8 +37,17 @@ vi.mock('@/lib/inbox-links', () => ({
     `https://${app}.example/${locale}${path}`,
 }));
 vi.mock('@/i18n/navigation', () => ({
-  Link: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
-    <a href={href} {...rest}>
+  Link: ({
+    href,
+    children,
+    prefetch,
+    ...rest
+  }: {
+    href: string;
+    children: ReactNode;
+    prefetch?: boolean;
+  }) => (
+    <a href={href} data-prefetch={String(prefetch)} {...rest}>
       {children}
     </a>
   ),
@@ -89,8 +106,10 @@ describe('the inbox page', () => {
     const html = await render();
     expect(html).toContain('href="https://cruising.example/es/messages/c9"');
     expect(html).toContain('href="https://swipe.example/es/matches/m1"');
-    // Two rows, no grouping: the same name appears once per row.
-    expect(html).not.toContain('alsoOn');
+    // Two rows, no grouping: the same name appears once per row, each with its own app's label.
+    expect(html.match(/<li><a href="https:/g)).toHaveLength(2);
+    expect(html).toContain('apps.cruising.name');
+    expect(html).toContain('apps.swipe.name');
     // The unread row says "New" and its count in words for a screen reader, and "You replied".
     expect(html).toContain('new');
     expect(html).toContain('unread(3)');
@@ -109,6 +128,30 @@ describe('the inbox page', () => {
     const html = await render({ app: 'swipe' });
     expect(html).toContain('/inbox?app=swipe&amp;cursor=next-1');
     expect(html).toContain('rel="noreferrer"');
+    // Every router link opts out of prefetch; the rows are plain anchors with no such attribute.
+    const routerLinks = html.match(/<a [^>]*data-prefetch="[^"]*"/g) ?? [];
+    expect(routerLinks.length).toBeGreaterThan(4);
+    for (const link of routerLinks) expect(link).toContain('data-prefetch="false"');
+    const rows = html.match(/<a href="https:[^>]*>/g) ?? [];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).not.toContain('data-prefetch');
+  });
+
+  it('marks one chip per group as current: the app filter and the unread filter are separate groups', async () => {
+    resolveWith(page());
+    const html = await render({ app: 'cruising', unread: 'true' });
+    const groups = html.split('<nav ').slice(1);
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toContain('aria-label="filterLabel"');
+    expect(groups[1]).toContain('aria-label="unreadFilterLabel"');
+    for (const group of groups) {
+      expect(group.match(/aria-current/g)?.length ?? 0).toBe(1);
+    }
+  });
+
+  it('labels the pagination apart from the filters', async () => {
+    resolveWith(page({ items: [row()], nextCursor: 'n' }));
+    expect(await render()).toContain('aria-label="label"');
   });
 
   it('asks the API for the filters of the address and nothing else', async () => {
@@ -158,15 +201,13 @@ describe('the inbox page', () => {
     expect(await render()).toContain('errorTitle');
   });
 
-  it('lets a lost session through to the layout', async () => {
+  it('sends a lost session to sign in and back to the inbox', async () => {
     failWith(new ApiError(401, { title: 'Unauthorized' }));
-    let caught: unknown = null;
-    try {
-      await render();
-    } catch (error) {
-      caught = error;
-    }
-    expect(caught).toBeInstanceOf(ApiError);
-    expect((caught as ApiError).status).toBe(401);
+    await expect(render()).rejects.toThrow('REDIRECT /es/login?next=%2Fes%2Faccount%2Finbox');
+  });
+
+  it('does not swallow what is not an ApiError', async () => {
+    failWith(new TypeError('a bug'));
+    await expect(render()).rejects.toThrow('a bug');
   });
 });

@@ -1312,7 +1312,7 @@
       "emptyTitle": "Noch keine Matches",
       "emptyBody": "Wenn dich jemand, den du geliked hast, zurück liked, könnt ihr hier chatten.",
       "emptyAction": "Weiter swipen",
-      "allMessages": "Alle Nachrichten"
+      "inbox": "Posteingang"
     },
     "chat": {
       "label": "Nachricht",
@@ -2598,7 +2598,7 @@
       "emptyTitle": "Noch keine Unterhaltungen",
       "emptyBody": "Öffne das Profil eines Mitglieds, um Hallo zu sagen.",
       "emptyAction": "Karte erkunden",
-      "allMessages": "Alle Nachrichten"
+      "inbox": "Posteingang"
     },
     "chat": {
       "back": "Alle Nachrichten",
@@ -3489,7 +3489,8 @@
     "inbox": {
       "title": "Posteingang",
       "lead": "Deine Unterhaltungen aus den Apps, die du nutzt, die neuesten zuerst. Nur du siehst diese Liste, und sie zeigt nie, was geschrieben wurde.",
-      "filterLabel": "Posteingang filtern",
+      "filterLabel": "Nach App filtern",
+      "unreadFilterLabel": "Nach Lesestatus filtern",
       "filters": {
         "all": "Alle",
         "swipe": "Swipe",

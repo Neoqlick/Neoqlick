@@ -113,8 +113,3 @@ export function standingNotes(
   }
   return notes;
 }
-
-/** Whether the person may use the filter's app links: an app not entered has no row or note. */
-export function enteredApps(apps: InboxPage['apps']): InboxApp[] {
-  return INBOX_APPS.filter((app) => apps[app === 'swipe' ? 'SWIPE' : 'CRUISING'] !== 'NOT_ENTERED');
-}

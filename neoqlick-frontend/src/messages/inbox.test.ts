@@ -40,8 +40,8 @@ const pieces = (messages: typeof en): [string, string][] => [
   ...leaves(messages.AccountSite.inbox as Tree, 'AccountSite.inbox'),
   ['AccountSite.nav.inbox', messages.AccountSite.nav.inbox],
   ['AccountSite.overview.inbox', messages.AccountSite.overview.inbox],
-  ['Swipe.matches.allMessages', messages.Swipe.matches.allMessages],
-  ['Cruising.messages.allMessages', messages.Cruising.messages.allMessages],
+  ['Swipe.matches.inbox', messages.Swipe.matches.inbox],
+  ['Cruising.messages.inbox', messages.Cruising.messages.inbox],
 ];
 
 describe('the inbox texts, in the six languages of the account host', () => {

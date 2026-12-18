@@ -3,7 +3,6 @@ import {
   INBOX_APPS,
   activityAt,
   conversationPath,
-  enteredApps,
   inboxApiQuery,
   inboxHref,
   itemApp,
@@ -105,10 +104,5 @@ describe('the standing of each app', () => {
     expect(standingNotes(apps('TERMS', 'SUSPENDED'), { app: 'cruising' })).toEqual([
       { app: 'cruising', state: 'SUSPENDED' },
     ]);
-  });
-
-  it('lists the apps entered', () => {
-    expect(enteredApps(apps('OK', 'NOT_ENTERED'))).toEqual(['swipe']);
-    expect(enteredApps(apps('TERMS', 'SUSPENDED'))).toEqual(['swipe', 'cruising']);
   });
 });
