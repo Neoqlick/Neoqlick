@@ -32,36 +32,49 @@ export type PublishRefusal =
   | 'rulesChanged'
   | 'dayFull'
   | 'busy'
+  | 'flashBusy'
   | 'slowDown'
   | 'diskFull'
+  | 'overlayInvalid'
+  | 'filterInvalid'
+  | 'stickersInvalid'
+  | 'textsInvalid'
+  | 'altTextInvalid'
+  | 'contactSharing'
   | 'error';
 
+/** Every refusal of the API that has its own text, by `code`: the website never reads English. */
+const BY_CODE: Record<string, PublishRefusal> = {
+  CROP_TOO_SMALL: 'cropTooSmall',
+  IMAGE_REFUSED: 'removedImage',
+  IMAGE_INVALID: 'notImage',
+  FILE_REQUIRED: 'notImage',
+  ACCOUNT_INCOMPLETE: 'accountIncomplete',
+  ACCOUNT_SUSPENDED: 'suspended',
+  TERMS_NOT_ACCEPTED: 'rulesChanged',
+  FLASH_LIVE_FULL: 'liveFull',
+  FLASH_DAY_FULL: 'dayFull',
+  FLASH_SERVER_FULL: 'busy',
+  FLASH_BUSY: 'flashBusy',
+  OVERLAY_INVALID: 'overlayInvalid',
+  FILTER_INVALID: 'filterInvalid',
+  STICKERS_INVALID: 'stickersInvalid',
+  TEXTS_INVALID: 'textsInvalid',
+  ALT_TEXT_INVALID: 'altTextInvalid',
+  CONTACT_SHARING: 'contactSharing',
+};
+
 /**
- * What the API's answer to `POST /swipe/flashes` is told to the person. Only the status, the
- * account's own code and the sentence the API sends for each limit are read: a 403 that is not the
- * suspension is the one generic text (it never says why), and a failure of the network or the API
- * (503 here) is the one generic error: Flash has no "unavailable" state.
+ * What the API's answer to `POST /swipe/flashes` is told to the person. By `code` first; without a
+ * code only what the status says on its own is read: 413 (ours, the API's or Nginx's), 507, a 403
+ * (the one generic "not available": it never says why) and a 429 with no code (the throttle). A 503
+ * with no code is the generic error: only `FLASH_BUSY` is "busy for a moment".
  */
-export function publishRefusal(
-  status: number,
-  detail: string | undefined,
-  code: string | undefined,
-): PublishRefusal {
-  const said = detail ?? '';
-  if (status === 400 && code === 'CROP_TOO_SMALL') return 'cropTooSmall';
-  if (status === 400) return /removed/i.test(said) ? 'removedImage' : 'notImage';
+export function publishRefusal(status: number, code: string | undefined): PublishRefusal {
+  if (code && BY_CODE[code]) return BY_CODE[code];
   if (status === 413) return 'tooBig';
-  if (status === 403) return /suspended/i.test(said) ? 'suspended' : 'cannotPublish';
-  if (status === 409) {
-    if (code === 'ACCOUNT_INCOMPLETE') return 'accountIncomplete';
-    if (/accept the rules|terms/i.test(said)) return 'rulesChanged';
-    return 'liveFull';
-  }
-  if (status === 429) {
-    if (/today/i.test(said)) return 'dayFull';
-    if (/busy/i.test(said)) return 'busy';
-    return 'slowDown';
-  }
+  if (status === 403) return 'cannotPublish';
+  if (status === 429) return 'slowDown';
   if (status === 507) return 'diskFull';
   return 'error';
 }

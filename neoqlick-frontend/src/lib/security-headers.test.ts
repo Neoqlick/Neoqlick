@@ -251,6 +251,26 @@ describe('securityHeaders', () => {
     }
   });
 
+  it('never caches or indexes the composer, My Flashes and the upload route, on either address', async () => {
+    const { default: nextConfig } = await import('../../next.config');
+    const rules = (await nextConfig.headers?.()) ?? [];
+    for (const source of [
+      '/:locale/swipe/create',
+      '/:locale/create',
+      '/:locale/swipe/my-flashes',
+      '/:locale/my-flashes',
+      '/:locale/swipe/api/flash',
+    ]) {
+      const rule = rules.find((one) => one.source === source);
+      expect(rule, source).toBeDefined();
+      const headers = Object.fromEntries(rule!.headers.map(({ key, value }) => [key, value]));
+      expect(headers).toMatchObject({
+        'Cache-Control': 'no-store, private',
+        'X-Robots-Tag': 'noindex',
+      });
+    }
+  });
+
   it('sets no-store + strict-origin on Flash viewer routes and no-referrer on Flash file routes', async () => {
     const { default: nextConfig } = await import('../../next.config');
     const rules = (await nextConfig.headers?.()) ?? [];

@@ -394,8 +394,24 @@ describe("proxy: a member's profile is at <app host>/<username>", () => {
     for (const path of ['/pepe_88', '/apiary', '/nextdoor', '/en/members/ana', '/map']) {
       expect(matcher.test(path), path).toBe(true);
     }
-    const out = ['/api/stats', '/api', '/_next/static/x', '/robots.txt', '/en/cruising/api/media'];
+    const out = [
+      '/api/stats',
+      '/api',
+      '/_next/static/x',
+      '/robots.txt',
+      '/en/cruising/api/media',
+      '/es/swipe/api/flash',
+    ];
     for (const path of out) expect(matcher.test(path), path).toBe(false);
+    // Only that exact path: its neighbours still pass through the proxy.
+    for (const path of [
+      '/es/swipe/api/flash/x',
+      '/es/swipe/api',
+      '/es/api/flash',
+      '/xx/swipe/api/flash',
+    ]) {
+      expect(matcher.test(path), path).toBe(true);
+    }
   });
 });
 

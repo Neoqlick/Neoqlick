@@ -79,6 +79,20 @@ const nextConfig: NextConfig = {
           { key: 'X-Robots-Tag', value: 'noindex' },
         ],
       })),
+      // The composer, My Flashes and the upload route: behind the account, never cached or indexed.
+      ...[
+        '/:locale/swipe/create',
+        '/:locale/create',
+        '/:locale/swipe/my-flashes',
+        '/:locale/my-flashes',
+        '/:locale/swipe/api/flash',
+      ].map((source) => ({
+        source,
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, private' },
+          { key: 'X-Robots-Tag', value: 'noindex' },
+        ],
+      })),
       // Flash file routes: never cached, never indexed, strict no-referrer.
       ...[
         '/:locale/swipe/flash-file/:path*',
