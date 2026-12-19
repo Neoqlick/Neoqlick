@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
-import { localeOrDefault } from '@/i18n/locale';
+import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
 import { reportSwipe, SWIPE_REPORT_REASONS, type SwipeReportReason } from '@/lib/api/swipe';
 import {
@@ -47,7 +47,7 @@ export async function startNowAction(
   rawLocale: string,
   rawInput: unknown,
 ): Promise<StartNowResult> {
-  const locale = localeOrDefault(rawLocale);
+  const locale = cruisingLocaleOrDefault(rawLocale);
   const t = await getTranslations({ locale, namespace: 'Swipe.now.errors' });
 
   const parsed = startInputSchema.safeParse(rawInput);
@@ -97,7 +97,7 @@ export async function startNowAction(
 }
 
 export async function stopNowAction(rawLocale: string): Promise<{ ok: boolean }> {
-  const locale = localeOrDefault(rawLocale);
+  const locale = cruisingLocaleOrDefault(rawLocale);
   try {
     await stopNow();
   } catch {
@@ -126,7 +126,7 @@ export async function nowInterestAction(
   availabilityId: unknown,
   interested: unknown,
 ): Promise<NowInterestActionResult> {
-  const locale = localeOrDefault(rawLocale);
+  const locale = cruisingLocaleOrDefault(rawLocale);
   const t = await getTranslations({ locale, namespace: 'Swipe.now.errors' });
   if (typeof availabilityId !== 'string' || typeof interested !== 'boolean') {
     return { ok: false, error: 'invalid', message: t('generic') };
@@ -151,7 +151,7 @@ export async function reportNowAction(
   rawLocale: string,
   rawInput: unknown,
 ): Promise<{ ok: boolean; error?: 'invalid' }> {
-  const locale = localeOrDefault(rawLocale);
+  const locale = cruisingLocaleOrDefault(rawLocale);
   const parsed = reportInputSchema.safeParse(rawInput);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const input = parsed.data;

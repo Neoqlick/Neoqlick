@@ -8,7 +8,7 @@ import {
   listMyHighlightsAction,
   type CoverCrop,
 } from '@/app/[locale]/swipe/highlight/actions';
-import type { SiteLocale } from '@/i18n/routing';
+import type { AppLocale } from '@/i18n/routing';
 import {
   HIGHLIGHT_TITLE_MAX,
   titleOf,
@@ -20,7 +20,7 @@ import { HighlightCoverStep } from './HighlightCoverStep';
 import styles from './Highlights.module.css';
 
 type HighlightPickerProps = {
-  locale: SiteLocale;
+  locale: AppLocale;
   /** The Flashes to put in a Destacado: one in the viewer, the chosen ones on the Archive screen. */
   flashIds: string[];
   /** The picture of one of those Flashes (the cover is cut from it). */

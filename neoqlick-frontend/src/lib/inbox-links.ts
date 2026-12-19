@@ -1,15 +1,15 @@
 import 'server-only';
-import { siteLocale } from '@/i18n/routing';
 import { accountUrl } from '@/lib/account-links';
 import { webappUrl } from '@/lib/webapp-seo';
 import type { InboxApp } from './inbox';
+import { localeFor } from '@/lib/locales';
 
 /**
  * A page of an app on its own host, absolute, as the app switcher links it (the app's host signs
- * the person in). Cruising speaks the six languages, Swipe English and Spanish.
+ * the person in), in the page's language: both apps speak all six.
  */
 export function inboxAppUrl(app: InboxApp, locale: string, path = ''): string {
-  return webappUrl(app, app === 'cruising' ? locale : siteLocale(locale), path);
+  return webappUrl(app, localeFor(app, locale), path);
 }
 
 /**

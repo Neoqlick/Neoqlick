@@ -13,7 +13,7 @@ import { Alert } from '@/components/ui/Alert';
 import type { MyPhoto } from '@/lib/api/swipe';
 import { formatDate } from '@/lib/format';
 import { photoFrame } from '@/lib/photo-frame';
-import type { SiteLocale } from '@/i18n/routing';
+import type { AppLocale } from '@/i18n/routing';
 import { initialFormState, type FormState } from '@/lib/forms';
 import { focusAfterRemoval, hasOldMark, REFUSED_IMAGE, showsImage } from '@/lib/swipe-me';
 import { PhotoUpload } from './PhotoUpload';
@@ -24,7 +24,7 @@ import styles from './MyPhotos.module.css';
 const LARGE_PHOTO_MAX = 'min(50dvh, 28rem)';
 
 type MyPhotosProps = {
-  locale: SiteLocale;
+  locale: AppLocale;
   /** The photos of this tab, in order. */
   photos: MyPhoto[];
   /** The tab: the album's photos move out of it, the public ones into it. */
@@ -222,7 +222,7 @@ function PhotoDetails({
   onAnnounce,
   onGone,
 }: {
-  locale: SiteLocale;
+  locale: AppLocale;
   photo: MyPhoto;
   number: number;
   onIntent: (kind: 'deleted' | 'moved' | 'replaced') => void;

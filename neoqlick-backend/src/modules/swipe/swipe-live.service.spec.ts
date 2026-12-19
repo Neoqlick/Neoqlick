@@ -265,6 +265,25 @@ describe('SwipeLiveService standing events', () => {
     expect(t.hooks.dropViewers).toHaveBeenCalledWith(new Set([HOST]), 'standing');
     t.service.onModuleDestroy();
   });
+
+  it('leaves a Live alone when the person is suspended in Cruising only', async () => {
+    const t = setup();
+    t.service.onApplicationBootstrap();
+    t.hooks.rooms.mockReturnValue([
+      {
+        streamId: 'room',
+        hostUserId: HOST,
+        hostConnected: true,
+        hostLastDisconnectAt: null,
+        viewerUserIds: [],
+      },
+    ]);
+    t.events.standing.next({ userId: HOST, scope: 'CRUISING', cause: 'SUSPENDED' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(t.hooks.forceEnd).not.toHaveBeenCalled();
+    expect(t.hooks.dropViewers).not.toHaveBeenCalled();
+    t.service.onModuleDestroy();
+  });
 });
 
 const stream = (overrides: Record<string, unknown> = {}) => ({

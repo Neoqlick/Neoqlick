@@ -1,12 +1,13 @@
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
-import { siteLocale, type AppLocale } from '@/i18n/routing';
+import type { AppLocale } from '@/i18n/routing';
 import { appFooter } from '@/lib/app-menus';
 import { env, legalOwner } from '@/lib/env';
 import { portalUrl } from '@/lib/portal-links';
 import { webappUrl } from '@/lib/webapp-seo';
 import { switcherApps, type Webapp } from '@/lib/webapps';
 import styles from './AppFrame.module.css';
+import { localeFor } from '@/lib/locales';
 
 type AppFooterProps = {
   app: Webapp;
@@ -32,8 +33,7 @@ export async function AppFooter({ app, locale }: AppFooterProps) {
     { id: 'portal', href: portalUrl(locale), label: t('AppMenu.footer.portal') },
     ...switcherApps(app).map(({ app: other }) => ({
       id: other,
-      // Cruising speaks all six languages, the other apps English and Spanish.
-      href: webappUrl(other, other === 'cruising' ? locale : siteLocale(locale)),
+      href: webappUrl(other, localeFor(other, locale)),
       label: t(`AppSwitcher.apps.${other}.name`),
     })),
   ];

@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { ReadStream } from 'node:fs';
-import type { SwipePhoto, SwipeProfile } from '../../generated/prisma/client.js';
+import type { Prisma, SwipePhoto, SwipeProfile } from '../../generated/prisma/client.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { readDiskSpace } from '../../common/disk-space.js';
 import { toApiLocale, toDbLocale } from '../../common/schemas/common.schemas.js';
@@ -184,6 +184,8 @@ export interface SwipeProfileView {
   sameCountry: boolean;
   emailAlerts: boolean;
   blurPhotos: boolean;
+  /** Whether the people I talk to may call me (video calls). */
+  callsOn: boolean;
   /** Save my ended Flashes to a private archive. */
   keepArchive: boolean;
 }
@@ -615,6 +617,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
             sameCountry: profile.sameCountry,
             emailAlerts: profile.emailAlerts,
             blurPhotos: profile.blurPhotos,
+            callsOn: profile.callsOn,
             keepArchive: profile.keepArchive,
           }
         : null,
@@ -1410,6 +1413,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   async unmatch(userId: string, matchId: string): Promise<void> {
     const { match } = await this.myMatch(userId, matchId, true);
     await this.repository.deleteMatch(match);
+    // A call exists only on a living match: one that is open on it ends.
+    this.adultEvents.tieEnded.next({ app: 'SWIPE', tieId: matchId, by: userId });
   }
 
   /** Blocks the other person of a match: the match ends and neither sees the other again. */
@@ -1560,6 +1565,59 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     // After the case exists: the alert never decides anything.
     const alert = REPORT_ALERTS[input.reason];
     if (alert) this.alert(alert, report.id, photoId ? 'photo' : 'chat');
+  }
+
+  /**
+   * The report of a video call (`POST /calls/:id/report`): the match chat's own report, against the
+   * other person, with the call's id and facts, and the match's last messages when it still exists.
+   * Unlike a chat report it does not block: the person asks for that. The caller only has to be a
+   * party of the call.
+   */
+  async reportFromCall(
+    input: {
+      reporterId: string;
+      reportedId: string;
+      matchId: string;
+      reason: ReportReason;
+      details?: string | undefined;
+      callId: string;
+      callInfo: Prisma.InputJsonObject;
+    },
+    now = new Date(),
+  ): Promise<void> {
+    if (
+      (await this.repository.countReportsSince(
+        input.reporterId,
+        new Date(now.getTime() - DAY_MS),
+      )) >= REPORTS_PER_DAY
+    ) {
+      throw new HttpException('Too many reports today', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    const match = await this.repository.findMatch(input.matchId);
+    const stillTied =
+      !!match &&
+      [match.userAId, match.userBId].includes(input.reporterId) &&
+      [match.userAId, match.userBId].includes(input.reportedId);
+    const transcript = stillTied
+      ? (await this.repository.lastMessages(input.matchId, TRANSCRIPT_LINES)).map((message) => ({
+          from:
+            message.senderId === input.reporterId ? ('reporter' as const) : ('reported' as const),
+          text: message.text,
+          at: message.createdAt.toISOString(),
+        }))
+      : [];
+    const report = await this.repository.createReport({
+      reporterId: input.reporterId,
+      reportedId: input.reportedId,
+      reason: input.reason,
+      details: input.details || null,
+      transcript,
+      callId: input.callId,
+      callInfo: input.callInfo,
+      createdAt: now,
+    });
+    const alert = REPORT_ALERTS[input.reason];
+    if (alert) this.alert(alert, report.id, 'chat');
   }
 
   /** A removal request from anyone. A photo or Flash it names by reference is hidden at once. */
@@ -1856,6 +1914,8 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         reason: report.reason,
         details: report.details,
         transcript: report.transcript,
+        callId: report.callId,
+        callInfo: report.callInfo,
         nowSnapshot: report.nowSnapshot ?? null,
         liveSnapshot: report.liveSnapshot ?? null,
         status: report.status,

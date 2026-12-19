@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { SfuSeatKind } from '../../generated/prisma/client.js';
+import type { Prisma, SfuSeatKind } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   decideAdmission,
@@ -29,15 +29,29 @@ export class SfuSeatRepository {
    * or expired row) writes the seat.
    */
   async admit(req: SeatRequest): Promise<'rejoin' | 'admit' | 'full'> {
-    return this.prisma.$transaction(async (tx) => {
+    const decisions = await this.admitAll([req]);
+    return decisions === 'full' ? 'full' : decisions[0]!;
+  }
+
+  /**
+   * Several seats in one admission (a call's two people, 6 units): one transaction under the same
+   * lock, each seat decided on the usage the ones before it left, and all or none written. A seat
+   * that does not fit makes the whole admission `full` and nothing is written. With `db` (the
+   * transaction of the caller) it runs on that connection and takes the capacity lock there, so a
+   * caller that holds other locks never waits for a second connection; the lock is then held until
+   * that transaction ends and is the last one it takes.
+   */
+  async admitAll(
+    reqs: SeatRequest[],
+    db?: Prisma.TransactionClient,
+  ): Promise<Array<'rejoin' | 'admit'> | 'full'> {
+    if (reqs.length === 0) return [];
+    const now = reqs[0]!.now;
+    const run = async (tx: Prisma.TransactionClient) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('neoqlick:sfu-capacity', 0))`;
-      const existing = await tx.sfuSeat.findUnique({
-        where: { room_identity: { room: req.room, identity: req.identity } },
-        select: { releasedAt: true, expiresAt: true },
-      });
       const held = await tx.sfuSeat.groupBy({
         by: ['kind'],
-        where: { releasedAt: null, expiresAt: { gt: req.now } },
+        where: { releasedAt: null, expiresAt: { gt: now } },
         _sum: { units: true },
       });
       const usage: Record<SfuShare, number> = { LIVE: 0, VIDEOCHAT: 0 };
@@ -47,32 +61,44 @@ export class SfuSeatRepository {
         usage[SFU_SEAT_SHARE[row.kind]] += units;
         total += units;
       }
-      const decision = decideAdmission({ existing, usage, total }, req.kind, req.budget, req.now);
-      const where = { room_identity: { room: req.room, identity: req.identity } };
-      if (decision === 'rejoin') {
-        await tx.sfuSeat.update({
-          where,
-          data: {
-            expiresAt: new Date(Math.max(existing!.expiresAt.getTime(), req.expiresAt.getTime())),
-          },
+      const decisions: Array<'rejoin' | 'admit'> = [];
+      for (const req of reqs) {
+        const existing = await tx.sfuSeat.findUnique({
+          where: { room_identity: { room: req.room, identity: req.identity } },
+          select: { releasedAt: true, expiresAt: true },
         });
-      } else if (decision === 'admit') {
-        const fresh = {
-          kind: req.kind,
-          units: SFU_SEAT_UNITS[req.kind],
-          issuedAt: req.now,
-          expiresAt: req.expiresAt,
-          joinedAt: null,
-          releasedAt: null,
-        };
-        await tx.sfuSeat.upsert({
-          where,
-          create: { room: req.room, identity: req.identity, ...fresh },
-          update: fresh,
-        });
+        const decision = decideAdmission({ existing, usage, total }, req.kind, req.budget, req.now);
+        if (decision === 'full') return 'full' as const;
+        const where = { room_identity: { room: req.room, identity: req.identity } };
+        if (decision === 'rejoin') {
+          await tx.sfuSeat.update({
+            where,
+            data: {
+              expiresAt: new Date(Math.max(existing!.expiresAt.getTime(), req.expiresAt.getTime())),
+            },
+          });
+        } else {
+          const fresh = {
+            kind: req.kind,
+            units: SFU_SEAT_UNITS[req.kind],
+            issuedAt: req.now,
+            expiresAt: req.expiresAt,
+            joinedAt: null,
+            releasedAt: null,
+          };
+          await tx.sfuSeat.upsert({
+            where,
+            create: { room: req.room, identity: req.identity, ...fresh },
+            update: fresh,
+          });
+          usage[SFU_SEAT_SHARE[req.kind]] += fresh.units;
+          total += fresh.units;
+        }
+        decisions.push(decision);
       }
-      return decision;
-    });
+      return decisions;
+    };
+    return db ? run(db) : this.prisma.$transaction(run);
   }
 
   /**
@@ -84,6 +110,11 @@ export class SfuSeatRepository {
       where: { room, identity, releasedAt: null, expiresAt: { gt: now } },
       data: { joinedAt: now, expiresAt: roomEndsAt },
     });
+  }
+
+  /** How many people of the room ever confirmed a join (kept after they leave). */
+  joinedCount(room: string): Promise<number> {
+    return this.prisma.sfuSeat.count({ where: { room, joinedAt: { not: null } } });
   }
 
   /** The person left, was removed or the token went unused. */

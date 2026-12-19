@@ -2,8 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
-import { localeOrDefault } from '@/i18n/locale';
-import type { AppLocale } from '@/i18n/routing';
+import { cruisingLocaleOrDefault } from '@/i18n/locale';
+import { siteLocale, type AppLocale } from '@/i18n/routing';
 import { entryRefusal } from '@/lib/adult-entry';
 import { uploadAdultVerification, unblockAdult } from '@/lib/api/adult';
 import { isAccountIncomplete, isApiError, isNowActive } from '@/lib/api/errors';
@@ -61,7 +61,7 @@ function refreshMe(locale: AppLocale): void {
 
 /** Confirms the rules and the consent (PUT /swipe/me); the page then shows the cards. */
 export async function onboardAction(_previous: FormState, formData: FormData): Promise<FormState> {
-  const locale = localeOrDefault(formData.get('locale'));
+  const locale = cruisingLocaleOrDefault(formData.get('locale'));
   const t = await getTranslations({ locale, namespace: 'Swipe.onboarding' });
   const termsVersion = String(formData.get('termsVersion') ?? '');
 
@@ -125,7 +125,7 @@ export async function profileSectionAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const locale = localeOrDefault(formData.get('locale'));
+  const locale = cruisingLocaleOrDefault(formData.get('locale'));
   const t = await getTranslations({ locale, namespace: 'Swipe.me.save' });
   const values = formValues(formData, ['locale']);
   // A line break counts one (the browser counts it so): CRLF is never stored.
@@ -153,7 +153,7 @@ export async function searchSectionAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const locale = localeOrDefault(formData.get('locale'));
+  const locale = cruisingLocaleOrDefault(formData.get('locale'));
   const t = await getTranslations({ locale, namespace: 'Swipe.me.save' });
   const values = formValues(formData, ['locale']);
   const seeking = [
@@ -194,7 +194,7 @@ export async function privacySectionAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const locale = localeOrDefault(formData.get('locale'));
+  const locale = cruisingLocaleOrDefault(formData.get('locale'));
   const body: SwipeProfilePatch = { blurPhotos: formData.get('blurPhotos') === 'on' };
   if (formData.get('keepArchiveShown') === '1') {
     body.keepArchive = formData.get('keepArchive') === 'on';
@@ -207,7 +207,7 @@ export async function notificationsSectionAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const locale = localeOrDefault(formData.get('locale'));
+  const locale = cruisingLocaleOrDefault(formData.get('locale'));
   return saveSection(locale, formData, { emailAlerts: formData.get('emailAlerts') === 'on' });
 }
 
@@ -541,7 +541,7 @@ export async function unmatchAction(matchId: string, block: boolean): Promise<{ 
 
 /** A removal request from anyone, signed in or not (POST /swipe/takedown). */
 export async function takedownAction(_previous: FormState, formData: FormData): Promise<FormState> {
-  const locale = localeOrDefault(formData.get('locale'));
+  const locale = cruisingLocaleOrDefault(formData.get('locale'));
   const t = await getTranslations({ locale, namespace: 'Swipe.takedown' });
   const email = String(formData.get('email') ?? '').trim();
   const photoRef = String(formData.get('photoRef') ?? '').trim();
@@ -562,7 +562,8 @@ export async function takedownAction(_previous: FormState, formData: FormData): 
       photoRef: photoRef.slice(0, 40) || undefined,
       reason,
       details: details.slice(0, 2000),
-      locale,
+      // The API writes its email in English or Spanish.
+      locale: siteLocale(locale),
       website: String(formData.get('website') ?? '') || undefined,
     });
   } catch {

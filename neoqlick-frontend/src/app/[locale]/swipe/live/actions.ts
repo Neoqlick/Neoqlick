@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
-import { localeOrDefault } from '@/i18n/locale';
+import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
 import { reportSwipe, SWIPE_REPORT_REASONS, type SwipeReportReason } from '@/lib/api/swipe';
 import {
@@ -50,7 +50,7 @@ export async function startLiveAction(
   rawLocale: string,
   rawInput: unknown,
 ): Promise<StartLiveResult> {
-  const locale = localeOrDefault(rawLocale);
+  const locale = cruisingLocaleOrDefault(rawLocale);
   const t = await getTranslations({ locale, namespace: 'Swipe.live.errors' });
 
   const parsed = startInputSchema.safeParse(rawInput);
@@ -115,7 +115,7 @@ export async function endLiveAction(
   rawLocale: string,
   streamId: unknown,
 ): Promise<{ ok: boolean; error?: 'invalid' }> {
-  const locale = localeOrDefault(rawLocale);
+  const locale = cruisingLocaleOrDefault(rawLocale);
   if (typeof streamId !== 'string' || !UUID.test(streamId)) {
     return { ok: false, error: 'invalid' };
   }
@@ -132,7 +132,7 @@ export async function reportLiveAction(
   rawLocale: string,
   rawInput: unknown,
 ): Promise<{ ok: boolean; gone?: boolean; error?: 'invalid' }> {
-  const locale = localeOrDefault(rawLocale);
+  const locale = cruisingLocaleOrDefault(rawLocale);
   const parsed = reportInputSchema.safeParse(rawInput);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const input = parsed.data;

@@ -32,14 +32,26 @@ interface LoggedRequest {
   raw?: LoggedRequest;
 }
 
-const TOKEN_PARAM = /([?&]token=)[^&#]*/gi;
+const TOKEN_PARAM = /([?&](?:token|t)=)[^&#]*/gi;
 
 /**
- * A URL with the value of every `token` query parameter replaced: link tokens never reach the
- * logs.
+ * A URL with the value of every `token` and `t` query parameter replaced: link tokens and the
+ * map token (bound to the visitor's network) never reach the logs. A key written by hand with
+ * percent-encoding (`%74=`) is not caught in the URL; the parsed query is hidden all the same.
  */
 export function redactUrlTokens(url: string): string {
   return url.replace(TOKEN_PARAM, '$1[redacted]');
+}
+
+/** The parsed query with the value of `token` and `t` hidden, in any case of letters. */
+function redactQuery(query: unknown): unknown {
+  if (typeof query !== 'object' || query === null || Array.isArray(query)) return query;
+  return Object.fromEntries(
+    Object.entries(query).map(([key, value]) => [
+      key,
+      /^(?:token|t)$/i.test(key) ? '[redacted]' : value,
+    ]),
+  );
 }
 
 const PEOPLE_NAME = /(\/swipe\/people\/)(?!block(?:[/?#]|$))[^/?#]*/gi;
@@ -50,8 +62,16 @@ export function redactPeopleName(url: string): string {
 }
 
 /**
- * The request as the log shows it, in pino's standard shape, but the value of every `token` query
- * parameter is hidden.
+ * A URL as any log line shows it: the value of `token` and `t` and the name of a person page are
+ * hidden. The request line and the 5xx line both use it, so they cannot drift apart.
+ */
+export function redactLoggedUrl(url: string): string {
+  return redactPeopleName(redactUrlTokens(url));
+}
+
+/**
+ * The request as the log shows it, in pino's standard shape, but the value of every `token` and `t`
+ * query parameter and the name of a person page are hidden.
  */
 export function serializeRequest(request: LoggedRequest) {
   const raw: LoggedRequest = request.raw ?? request;
@@ -62,8 +82,8 @@ export function serializeRequest(request: LoggedRequest) {
   return {
     id: request.id ?? raw.id,
     method: raw.method,
-    url: flash ? reduceFlashUrl(url) : redactPeopleName(redactUrlTokens(url)),
-    query: flash ? {} : raw.query,
+    url: flash ? reduceFlashUrl(url) : redactLoggedUrl(url),
+    query: flash ? {} : redactQuery(raw.query),
     params: flash ? {} : params,
     headers: raw.headers,
     remoteAddress: raw.socket?.remoteAddress,

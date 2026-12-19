@@ -5,6 +5,7 @@ import { AppConfigService } from '../../config/app-config.service.js';
 import { AccountController } from './account.controller.js';
 import { AccountProfileRepository } from './account-profile.repository.js';
 import { AccountProfileService } from './account-profile.service.js';
+import { CallsDataModule } from '../calls/calls-data.module.js';
 import { AccountRepository } from './account.repository.js';
 import { AccountService } from './account.service.js';
 import { AuthController } from './auth.controller.js';
@@ -29,6 +30,7 @@ import { UsernameService } from './username.service.js';
 @Module({
   imports: [
     AdultModule,
+    CallsDataModule,
     JwtModule.registerAsync({
       inject: [AppConfigService],
       useFactory: (config: AppConfigService): JwtModuleOptions => ({

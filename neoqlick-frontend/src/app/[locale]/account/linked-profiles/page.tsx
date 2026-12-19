@@ -6,7 +6,6 @@ import { Alert } from '@/components/ui/Alert';
 import { Checkbox } from '@/components/ui/Field';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import { siteLocale } from '@/i18n/routing';
 import { getAdultLinks } from '@/lib/api/adult';
 import { requireUser } from '@/lib/auth/session';
 import {
@@ -22,6 +21,7 @@ import {
 import { webappUrl } from '@/lib/webapp-seo';
 import { linkedProfileAction } from './actions';
 import own from './linked-profiles.module.css';
+import { localeFor } from '@/lib/locales';
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -76,7 +76,7 @@ export default async function LinkedProfilesPage({ params, searchParams }: PageP
             const state = linkState(links, app);
             const entry = links.apps.find((candidate) => candidate.app === API_LINK_APP[app]);
             const enabled = entry?.enabled ?? false;
-            const href = webappUrl(app, app === 'cruising' ? locale : siteLocale(locale));
+            const href = webappUrl(app, localeFor(app, locale));
             return (
               <section
                 key={app}

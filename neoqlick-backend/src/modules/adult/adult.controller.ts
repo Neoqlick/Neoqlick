@@ -38,6 +38,7 @@ import {
   liftSuspensionSchema,
   reviewParamSchema,
   sharedSuspensionSchema,
+  pairParamSchema,
   userIdParamSchema,
   verificationDecisionSchema,
   withdrawVerificationSchema,
@@ -50,6 +51,7 @@ import {
   type LiftSuspensionInput,
   type ReviewParam,
   type SharedSuspensionInput,
+  type PairParam,
   type UserIdParam,
   type WithdrawVerificationInput,
 } from './adult.schemas.js';
@@ -154,8 +156,17 @@ export class AdultAdminController {
 
   /** "Across the 18+ apps": the person's history in the three. */
   @Get('users/:userId')
-  person(@Param({ schema: userIdParamSchema }) params: UserIdParam) {
-    return this.admin.person(params.userId);
+  person(@CurrentUser() user: AuthUser, @Param({ schema: userIdParamSchema }) params: UserIdParam) {
+    return this.admin.person(params.userId, user);
+  }
+
+  /** The video calls between two people in the last 30 days (a report's page; logged). */
+  @Get('users/:userId/calls/:otherId')
+  callsBetween(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: pairParamSchema }) params: PairParam,
+  ) {
+    return this.admin.callsBetween(user, params.userId, params.otherId);
   }
 
   /** The one verification queue of the three apps. */

@@ -54,7 +54,7 @@ describe('the completion page’s way back', () => {
     );
     expect(completionDestination('es', { kind: 'home' })).toBe('/es');
     expect(completionDestination('fr', { kind: 'app', app: 'swipe' })).toBe(
-      'https://swipe.neoqlick.com/en/login',
+      'https://swipe.neoqlick.com/fr/login',
     );
     expect(completionDestination('fr', { kind: 'app', app: 'cruising' })).toBe(
       'https://cruising.neoqlick.com/fr/login',

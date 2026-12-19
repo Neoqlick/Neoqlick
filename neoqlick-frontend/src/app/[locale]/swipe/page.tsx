@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { LandingAccountButtons } from '@/components/adult/LandingAccountButtons';
 import { AdZone } from '@/components/videochat/AdZone';
 import { Link } from '@/i18n/navigation';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { getCurrentUser } from '@/lib/auth/session';
 import adult from '@/components/adult/adult.module.css';
 import { SwipeArt } from '@/components/landing/SwipeArt';
@@ -26,7 +26,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 
 /** swipe.neoqlick.com: what it is, the adult-content notice, and the way in. */
 export default async function SwipeLandingPage({ params }: PageProps) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Swipe.landing' });
   const app = await getTranslations({ locale, namespace: 'Swipe' });
   const user = await getCurrentUser();

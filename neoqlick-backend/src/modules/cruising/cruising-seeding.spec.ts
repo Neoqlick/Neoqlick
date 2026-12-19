@@ -7,6 +7,7 @@ import type { ActivityService } from '../activity/activity.service.js';
 import type { MailService } from '../mail/mail.service.js';
 import type { CruisingMediaRepository } from './cruising-media.repository.js';
 import type { CruisingMediaService } from './cruising-media.service.js';
+import { AdultEvents } from '../adult/adult-events.js';
 import type { AdultAdminService } from '../adult/adult-admin.service.js';
 import type { AdultSafetyService } from '../adult/adult-safety.service.js';
 import type { AdultVerificationService } from '../adult/adult-verification.service.js';
@@ -282,6 +283,7 @@ function build() {
     {} as unknown as AdultAdminService,
     {} as unknown as AccountProfileService,
     {} as unknown as NotificationPreferencesRepository,
+    new AdultEvents(),
   );
   return { service, repo, activity };
 }

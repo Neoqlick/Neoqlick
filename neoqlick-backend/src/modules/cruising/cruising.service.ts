@@ -18,9 +18,10 @@ import {
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { pageToSkipTake, paginate, type Paginated } from '../../common/types/paginated.js';
 import { AppConfigService } from '../../config/app-config.service.js';
-import type { CruisingProfile } from '../../generated/prisma/client.js';
+import type { CruisingProfile, Prisma } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { MailService } from '../mail/mail.service.js';
+import { AdultEvents } from '../adult/adult-events.js';
 import { AdultAdminService, type AlsoReported } from '../adult/adult-admin.service.js';
 import { AccountProfileService } from '../auth/account-profile.service.js';
 import { NICKNAME_HOLD_MS } from '../auth/auth.schemas.js';
@@ -97,6 +98,7 @@ import {
   type RemoveMediaInput,
   type ReportActionInput,
   type ReportInput,
+  type ReportReason,
   type ReviewInput,
   type SpotInput,
   type SpotPatch,
@@ -120,6 +122,8 @@ export interface CruisingStatus {
   /** Entered, current terms, not suspended. */
   allowed: boolean;
   emailAlerts: boolean;
+  /** Whether the people I talk to may call me (video calls). */
+  callsOn: boolean;
   /** The verification photo was approved (the "Verified" badge). */
   verified: boolean;
   /** The state of the verification, with the team's note. */
@@ -325,6 +329,7 @@ export function issueReason(issue: { path: PropertyKey[]; message: string } | un
 /** What a profile update changes: only the fields the member sent. */
 interface ProfileChanges {
   emailAlerts?: boolean;
+  callsOn?: boolean;
   favoriteAlerts?: boolean;
   favoriteEmails?: boolean;
   bio?: string;
@@ -365,6 +370,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     private readonly adultAdmin: AdultAdminService,
     private readonly accounts: AccountProfileService,
     private readonly preferences: NotificationPreferencesRepository,
+    private readonly adultEvents: AdultEvents,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -527,6 +533,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
           : null,
       allowed: onboarded && !suspended,
       emailAlerts: profile?.emailAlerts ?? true,
+      callsOn: profile?.callsOn ?? true,
       verified,
       verification: verificationState(verification),
       favoriteAlerts: profile?.favoriteAlerts ?? true,
@@ -577,6 +584,7 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     const current = await this.enteredProfile(userId);
     const data: ProfileChanges = {};
     if (input.emailAlerts !== undefined) data.emailAlerts = input.emailAlerts;
+    if (input.callsOn !== undefined) data.callsOn = input.callsOn;
     if (input.favoriteAlerts !== undefined) data.favoriteAlerts = input.favoriteAlerts;
     if (input.favoriteEmails !== undefined) data.favoriteEmails = input.favoriteEmails;
     if (input.bio !== undefined) {
@@ -1124,6 +1132,52 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
     if (input.reason === 'MINOR') this.alert('minor-report', reportId);
   }
 
+  /**
+   * The report of a video call (`POST /calls/:id/report`): the conversation's own report, against
+   * the other person, with the call's id and facts. The conversation's last messages go with it
+   * when it still exists. The gate is the caller's, who only has to be a party of the call.
+   */
+  async reportFromCall(
+    input: {
+      reporterId: string;
+      reportedId: string;
+      conversationId: string;
+      reason: ReportReason;
+      details?: string | undefined;
+      callId: string;
+      callInfo: Prisma.InputJsonObject;
+    },
+    now = new Date(),
+  ): Promise<void> {
+    const today = await this.repository.countReportsSince(
+      input.reporterId,
+      new Date(now.getTime() - DAY_MS),
+    );
+    if (today >= REPORTS_PER_DAY) {
+      throw new HttpException('Too many reports today', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    const conversation = await this.repository.findConversation(input.conversationId);
+    const stillTied =
+      !!conversation &&
+      [conversation.userAId, conversation.userBId].includes(input.reporterId) &&
+      [conversation.userAId, conversation.userBId].includes(input.reportedId);
+    const messages = stillTied
+      ? await this.repository.lastMessages(input.conversationId, TRANSCRIPT_LINES)
+      : [];
+    const report = await this.repository.createReport({
+      reporterId: input.reporterId,
+      reportedId: input.reportedId,
+      targetType: 'CONVERSATION',
+      reason: input.reason,
+      details: input.details || null,
+      transcript: toTranscript(messages, input.reporterId),
+      callId: input.callId,
+      callInfo: input.callInfo,
+      createdAt: now,
+    });
+    if (input.reason === 'MINOR') this.alert('minor-report', report.id);
+  }
+
   /** A removal request from anyone. The LIVE spot its link names is hidden at once. */
   async takedown(input: TakedownInput, now = new Date()): Promise<{ id: string }> {
     // The honeypot: pretend it worked.
@@ -1453,6 +1507,8 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       reason: report.reason,
       details: report.details,
       transcript: report.transcript,
+      callId: report.callId,
+      callInfo: report.callInfo,
       status: report.status,
       createdAt: report.createdAt.toISOString(),
       reviewedAt: report.reviewedAt?.toISOString() ?? null,
@@ -1797,6 +1853,8 @@ export class CruisingService implements OnApplicationBootstrap, OnApplicationShu
       targetLabel: user?.email ?? userId,
       details: { duration: input.duration, reason: input.reason ?? null, category: input.category },
     });
+    // Only Cruising: whoever holds something of the person in Cruising's name (a call) lets go.
+    this.adultEvents.standing.next({ userId, scope: 'CRUISING', cause: 'SUSPENDED' });
     await this.notifyMember(userId, 'suspended', input.reason || null, until);
   }
 

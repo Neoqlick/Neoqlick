@@ -26,7 +26,7 @@ import {
   reportHighlightItemAction,
 } from '@/app/[locale]/swipe/highlight/actions';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
-import type { SiteLocale } from '@/i18n/routing';
+import type { AppLocale } from '@/i18n/routing';
 import type { FlashViewer as FlashViewerRow } from '@/lib/api/swipe-social';
 import { mergeViewers, refreshDelay } from '@/lib/flash-viewers';
 import {
@@ -91,7 +91,7 @@ const BAR_MIN_PX = 56;
 export type FlashViewerStart = { person: number; flash: number };
 
 type FlashViewerProps = {
-  locale: SiteLocale;
+  locale: AppLocale;
   /** The sequence: the people and their live Flashes, oldest first (empty: "not available"). */
   people: SeqPerson[];
   start: FlashViewerStart;

@@ -2464,6 +2464,8 @@ enum AdultCallEnd {
   NOT_RUNG
   BLOCKED
   SUSPENDED
+  /// A match or a conversation was left during the call.
+  TIE_ENDED
   HANGUP
   DROPPED
   LIMIT

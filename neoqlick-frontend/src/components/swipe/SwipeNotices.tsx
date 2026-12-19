@@ -4,14 +4,14 @@ import { useTranslations } from 'next-intl';
 import { useActionState } from 'react';
 import { submitAppealAction } from '@/app/[locale]/swipe/notices/actions';
 import { Alert } from '@/components/ui/Alert';
-import type { SiteLocale } from '@/i18n/routing';
+import type { AppLocale } from '@/i18n/routing';
 import type { SwipeNotice } from '@/lib/api/swipe-social';
 import { formatDateTime } from '@/lib/format';
 import { initialFormState } from '@/lib/forms';
 import styles from './Flash.module.css';
 
 type SwipeNoticesProps = {
-  locale: SiteLocale;
+  locale: AppLocale;
   notices: SwipeNotice[];
   nowMs: number;
 };
@@ -41,7 +41,7 @@ function NoticeItem({
   notice,
   nowMs,
 }: {
-  locale: SiteLocale;
+  locale: AppLocale;
   notice: SwipeNotice;
   nowMs: number;
 }) {

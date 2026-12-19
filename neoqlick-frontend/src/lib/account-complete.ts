@@ -1,10 +1,10 @@
 import 'server-only';
 import { redirect } from 'next/navigation';
-import { siteLocale } from '@/i18n/routing';
 import { accountUrl, ssoEnabled } from '@/lib/account-links';
 import { safeNextPath } from '@/lib/auth/session';
 import { webappUrl } from '@/lib/webapp-seo';
 import { WEBAPPS, type Webapp } from '@/lib/webapps';
+import { localeFor } from '@/lib/locales';
 
 /**
  * The completion page: where an account that lacks its age or a username
@@ -35,7 +35,7 @@ export function completionDestination(locale: string, target: CompletionTarget):
   // Without single sign-on (staging) every page is on this host: the app's own route.
   if (!ssoEnabled) return `/${locale}/${target.app}`;
   // The app's sign-in, which the account's session passes through at once (single sign-on).
-  const appLocale = target.app === 'cruising' ? locale : siteLocale(locale);
+  const appLocale = localeFor(target.app, locale);
   return webappUrl(target.app, appLocale, '/login');
 }
 

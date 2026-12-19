@@ -412,6 +412,8 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
   // ---- Standing and the sweep ------------------------------------------------------------------
 
   private async onStanding(event: AdultStandingEvent): Promise<void> {
+    // A Cruising-only suspension has nothing to do with a Live.
+    if (event.scope === 'CRUISING') return;
     try {
       this.revokeTicketsOfUser(event.userId);
       // K10: out of every SFU room, in whatever role.

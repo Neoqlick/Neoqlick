@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { ActivityService } from '../activity/activity.service.js';
+import type { CallsRepository } from '../calls/calls.repository.js';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import type { MailMessage, MailService } from '../mail/mail.service.js';
 import { AdultAdminService } from './adult-admin.service.js';
@@ -38,6 +40,8 @@ function build() {
     { stores } as unknown as AdultSafetyService,
     mail as unknown as MailService,
     config as unknown as AppConfigService,
+    {} as unknown as CallsRepository,
+    { record: vi.fn() } as unknown as ActivityService,
   );
   return { service, stores, repository, sent };
 }

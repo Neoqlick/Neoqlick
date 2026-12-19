@@ -17,11 +17,11 @@ describe('the inbox link of an app’s messages page', () => {
 });
 
 describe('the links into an app', () => {
-  it('uses Cruising’s language, and English or Spanish for Swipe', () => {
+  it('uses the page’s language for both apps', () => {
     expect(inboxAppUrl('cruising', 'fr', '/messages/c1')).toBe(
       'https://cruising.example/fr/messages/c1',
     );
-    expect(inboxAppUrl('swipe', 'fr', '/matches/m1')).toBe('https://swipe.example/en/matches/m1');
+    expect(inboxAppUrl('swipe', 'fr', '/matches/m1')).toBe('https://swipe.example/fr/matches/m1');
     expect(inboxAppUrl('swipe', 'es')).toBe('https://swipe.example/es');
   });
 });

@@ -15,6 +15,7 @@ import { AdultAdminController, AdultController } from './adult.controller.js';
 import { AdultRepository } from './adult.repository.js';
 import { AdultVerificationStorage } from './adult.storage.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
+import { CallsDataModule } from '../calls/calls-data.module.js';
 
 /**
  * What the three 18+ apps share: blocks, one verification, serious
@@ -23,7 +24,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
  * import it.
  */
 @Module({
-  imports: [NotificationsModule],
+  imports: [NotificationsModule, CallsDataModule],
   controllers: [AdultController, AdultAdminController],
   providers: [
     AdultEvents,

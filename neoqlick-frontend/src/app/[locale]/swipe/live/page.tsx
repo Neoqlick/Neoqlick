@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { LiveDirectory } from '@/components/swipe/LiveDirectory';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
 import { getSwipeStatus } from '@/lib/api/swipe';
 import { listLiveStreams } from '@/lib/api/swipe-social';
@@ -15,7 +15,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 
 /** Swipe Live directory: active broadcasts and Go Live entry. */
 export default async function SwipeLivePage({ params }: PageProps) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   await requireUser(locale, `/${locale}/swipe/live`);
   const status = await getSwipeStatus();
   const gate = await SwipeGate({ locale, status });

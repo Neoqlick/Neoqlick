@@ -11,10 +11,9 @@
  * 3. The callback checks `state` against its cookie and exchanges the code with the verifier for
  *    a session of its own.
  */
-import { routing, CRUISING_ONLY_LOCALES } from '@/i18n/routing';
 import { ACCOUNT, accountHostFor, isAccountHost, isAdminHost, mainHostOf } from './account-host';
 import { classifyHost } from './hosts';
-import { localeOf } from './locales';
+import { localeFor, localeOf } from './locales';
 import { WEBAPPS, publicPath, webappForHost, type Webapp } from './webapps';
 
 /** The hosts that get sessions from the account host: the three apps. */
@@ -41,15 +40,9 @@ export function clientHost(client: SsoClient, anyHost: string): string {
   return `${client}.${mainHostOf(anyHost)}`;
 }
 
-/**
- * The language a client's callback is in: Cruising (and the account host) speak six, every other
- * client English and Spanish .
- */
+/** The language a client's callback is in: the three apps speak all six, like the account host. */
 export function callbackLocale(client: SsoClient, locale: string): string {
-  if (client === 'cruising') return locale;
-  return (CRUISING_ONLY_LOCALES as readonly string[]).includes(locale)
-    ? routing.defaultLocale
-    : locale;
+  return localeFor(client, locale);
 }
 
 /** The client's fixed callback, from the account host's own host and protocol. */

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
-import { localeOrDefault } from '@/i18n/locale';
+import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
 import { isApiError } from '@/lib/api/errors';
 import { submitSwipeAppeal } from '@/lib/api/swipe-social';
@@ -20,7 +20,7 @@ export async function submitAppealAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.notices' });
   const values = formValues(formData, []);
   const message = formText(formData, 'message').trim();

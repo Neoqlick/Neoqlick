@@ -2,14 +2,14 @@
 
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
-import type { SiteLocale } from '@/i18n/routing';
+import type { AppLocale } from '@/i18n/routing';
 import type { HighlightCircle } from '@/lib/swipe-highlights';
 import { HighlightCover } from './HighlightCover';
 import { HighlightEditor } from './HighlightEditor';
 import styles from './Highlights.module.css';
 
 type HighlightCirclesProps = {
-  locale: SiteLocale;
+  locale: AppLocale;
   /** The person's Destacados this viewer may see (`flashHighlights`), in the author's order. */
   circles: HighlightCircle[];
   /** The viewer's own page: a "New" circle and a "…" on each circle to edit it. */

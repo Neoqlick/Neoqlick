@@ -12,7 +12,9 @@ import { AppServiceWorker } from '@/components/layout/AppServiceWorker';
 import { swipeMenu } from '@/lib/app-menus';
 import { SwipeTabBar } from '@/components/swipe/SwipeTabBar';
 import { WebappProvider } from '@/i18n/navigation';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
+import { OG_LOCALES } from '@/i18n/routing';
+import { appLocales } from '@/lib/locales';
 import { getSwipeStatus } from '@/lib/api/swipe';
 import { getCurrentUser } from '@/lib/auth/session';
 import { swipePushUnsubscribeAction } from './push-actions';
@@ -23,7 +25,7 @@ import { webappAlternates, webappOrigin, webappPath } from '@/lib/webapp-seo';
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
 
 export async function generateMetadata({ params }: LayoutProps): Promise<Metadata> {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Swipe' });
   const title = t('metaTitle');
   const description = t('metaDescription');
@@ -40,7 +42,10 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
       title,
       description,
       url: webappPath('swipe', locale),
-      locale: locale === 'es' ? 'es_ES' : 'en_US',
+      locale: OG_LOCALES[locale],
+      alternateLocale: appLocales('swipe')
+        .filter((l) => l !== locale)
+        .map((l) => OG_LOCALES[l]),
       images: [image],
     },
     twitter: { card: 'summary_large_image', title, description, images: [image] },
@@ -58,7 +63,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
 
 /** Swipe's own frame (swipe.neoqlick.com): its colours and the Neoqlick logo, no site header. */
 export default async function SwipeLayout({ children, params }: LayoutProps) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   setRequestLocale(locale);
   const user = await getCurrentUser();
   // The menu's user card: the profile once entered (with a profile), and the verified badge.
@@ -92,6 +97,7 @@ export default async function SwipeLayout({ children, params }: LayoutProps) {
               user={user}
               verified={verified}
               adult
+              locales={appLocales('swipe')}
               bell={
                 entered ? (
                   <BellSlot app="swipe" locale={locale} onHost={webapp === 'swipe'} />

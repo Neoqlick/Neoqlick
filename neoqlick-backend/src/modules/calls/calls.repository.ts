@@ -3,7 +3,12 @@ import type { AdultApp, AdultCallEnd, AdultCallState } from '../../generated/pri
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { Db } from '../adult/adult-app-store.js';
 import { withDeadlockRetry } from '../adult/pair-lock.js';
-import { CALL_LOG_RETENTION_DAYS, type CallPatch } from './calls.rules.js';
+import {
+  CALL_LOG_RETENTION_DAYS,
+  type CallApp,
+  type CallPatch,
+  type PersonEntry,
+} from './calls.rules.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -26,8 +31,17 @@ const CALL_SELECT = {
   expiresAt: true,
 } as const;
 
-/** The ends a caller must not tell from a ring (see `callerView`). */
-const HIDDEN_ENDS: AdultCallEnd[] = ['DECLINED', 'NOT_RUNG'];
+/**
+ * A call that ended without being answered and still rings for its caller (see `callerView`):
+ * declined, never rung, or ended silently by the callee's block or standing during the ring.
+ */
+const HIDDEN_END = {
+  answeredAt: null,
+  endReason: {
+    in: ['DECLINED', 'NOT_RUNG', 'BLOCKED', 'SUSPENDED', 'TIE_ENDED'] as AdultCallEnd[],
+  },
+  callerClosedAt: null,
+};
 
 export interface NewCall {
   id: string;
@@ -145,7 +159,7 @@ export class CallsRepository {
           {
             OR: [
               { state: { in: ['RINGING', 'ACTIVE'] } },
-              { endReason: { in: HIDDEN_ENDS }, callerClosedAt: null, ringExpiresAt: { gt: now } },
+              { ...HIDDEN_END, ringExpiresAt: { gt: now } },
             ],
           },
         ],
@@ -167,17 +181,180 @@ export class CallsRepository {
     return { startedDay, startedHour, startedHourToCallee };
   }
 
+  // ---- Reads of the apps' own rows (never written here) ------------------------------------------
+
+  /**
+   * The tie of a call: the two people of a living Swipe match or Cruising conversation, null when it
+   * is gone (a match ended, a conversation left: the rows are deleted).
+   */
+  async tieOf(
+    db: Db | PrismaService,
+    app: CallApp,
+    tieId: string,
+  ): Promise<{ a: string; b: string } | null> {
+    const row =
+      app === 'SWIPE'
+        ? await db.swipeMatch.findUnique({
+            where: { id: tieId },
+            select: { userAId: true, userBId: true },
+          })
+        : await db.cruisingConversation.findUnique({
+            where: { id: tieId },
+            select: { userAId: true, userBId: true },
+          });
+    return row ? { a: row.userAId, b: row.userBId } : null;
+  }
+
+  /** The people who have sent at least one message in the tie. */
+  async writersOf(db: Db | PrismaService, app: CallApp, tieId: string): Promise<Set<string>> {
+    const rows =
+      app === 'SWIPE'
+        ? await db.swipeMessage.findMany({
+            where: { matchId: tieId },
+            distinct: ['senderId'],
+            select: { senderId: true },
+          })
+        : await db.cruisingMessage.findMany({
+            where: { conversationId: tieId },
+            distinct: ['senderId'],
+            select: { senderId: true },
+          });
+    return new Set(rows.map((row) => row.senderId));
+  }
+
+  /**
+   * What an account and its app profile say now: active, the rules accepted, the name there, a
+   * suspension in force (own or shared: a shared one is written into each profile), and the person's
+   * own switch for calls. `account: null`: the account is gone.
+   */
+  async personOf(
+    db: Db | PrismaService,
+    app: CallApp,
+    userId: string,
+    now: Date,
+  ): Promise<(PersonEntry & { callsOn: boolean }) | null> {
+    const user = await db.user.findUnique({ where: { id: userId }, select: { isActive: true } });
+    if (!user) return null;
+    const select = {
+      termsVersion: true,
+      nickname: true,
+      callsOn: true,
+      suspendedAt: true,
+      suspendedUntil: true,
+    } as const;
+    const profile =
+      app === 'SWIPE'
+        ? await db.swipeProfile.findUnique({ where: { userId }, select })
+        : await db.cruisingProfile.findUnique({ where: { userId }, select });
+    return {
+      active: user.isActive,
+      callsOn: profile?.callsOn ?? true,
+      profile: profile
+        ? {
+            termsVersion: profile.termsVersion,
+            name: profile.nickname,
+            suspended:
+              profile.suspendedAt !== null &&
+              (profile.suspendedUntil === null || profile.suspendedUntil > now),
+          }
+        : null,
+    };
+  }
+
+  /** The tie as it is now, outside any transaction (the caller re-reads it under the locks). */
+  tieNow(app: CallApp, tieId: string) {
+    return this.tieOf(this.prisma, app, tieId);
+  }
+
+  /** A person's gate facts as they are now, outside any transaction. */
+  personNow(app: CallApp, userId: string, now: Date) {
+    return this.personOf(this.prisma, app, userId, now);
+  }
+
+  /** A person's open calls as they are now (outside any transaction). */
+  openCalls(userId: string, now: Date, app?: AdultApp) {
+    return this.openCallsOf(this.prisma, userId, now, app);
+  }
+
+  /** The names of people in an app, only for those who have one there (null names are left out). */
+  async namesIn(app: CallApp, userIds: string[]): Promise<Map<string, string>> {
+    if (userIds.length === 0) return new Map();
+    const where = { userId: { in: userIds }, nickname: { not: null } };
+    const select = { userId: true, nickname: true } as const;
+    const rows =
+      app === 'SWIPE'
+        ? await this.prisma.swipeProfile.findMany({ where, select })
+        : await this.prisma.cruisingProfile.findMany({ where, select });
+    const names = new Map<string, string>();
+    for (const row of rows) if (row.nickname) names.set(row.userId, row.nickname);
+    return names;
+  }
+
+  /** Whether a session (a refresh-token family) is still live: a stream ends with its session. */
+  async sessionLive(familyId: string, userId: string, now: Date): Promise<boolean> {
+    const row = await this.prisma.session.findFirst({
+      where: { familyId, userId, revokedAt: null, expiresAt: { gt: now } },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
+  /** The rings still running (the timer is armed again for them after a restart). */
+  ringsRunning(now: Date) {
+    return this.prisma.adultCall.findMany({
+      where: {
+        ringExpiresAt: { gt: now },
+        OR: [{ state: 'RINGING' }, HIDDEN_END],
+      },
+      select: CALL_SELECT,
+    });
+  }
+
   /** Rows whose ring is over and that have not been closed: the timer's work, and the sweep's. */
   ringOverBefore(now: Date, limit: number) {
     return this.prisma.adultCall.findMany({
       where: {
         ringExpiresAt: { lte: now },
-        OR: [{ state: 'RINGING' }, { endReason: { in: HIDDEN_ENDS }, callerClosedAt: null }],
+        OR: [{ state: 'RINGING' }, HIDDEN_END],
       },
       select: CALL_SELECT,
       orderBy: { ringExpiresAt: 'asc' },
       take: limit,
     });
+  }
+
+  /** The open calls on one tie (a match or a conversation), as either side sees them. */
+  openCallsOfTie(app: AdultApp, tieId: string, now: Date) {
+    return this.prisma.adultCall.findMany({
+      where: {
+        app,
+        tieId,
+        OR: [
+          { state: { in: ['RINGING', 'ACTIVE'] } },
+          { ...HIDDEN_END, ringExpiresAt: { gt: now } },
+        ],
+      },
+      select: CALL_SELECT,
+    });
+  }
+
+  /**
+   * Which side blocked the other, in any app: the caller's when the caller did (or both did), the
+   * callee's when only they did, null when there is no block. Read under the pair lock.
+   */
+  async blockerOf(db: Db, callerId: string, calleeId: string): Promise<'CALLER' | 'CALLEE' | null> {
+    const byCaller = { blockerId: callerId, blockedId: calleeId };
+    const byCallee = { blockerId: calleeId, blockedId: callerId };
+    const counts = await Promise.all([
+      db.cruisingBlock.count({ where: byCaller }),
+      db.swipeBlock.count({ where: byCaller }),
+      db.videochatBlock.count({ where: byCaller }),
+      db.cruisingBlock.count({ where: byCallee }),
+      db.swipeBlock.count({ where: byCallee }),
+      db.videochatBlock.count({ where: byCallee }),
+    ]);
+    if (counts[0]! + counts[1]! + counts[2]! > 0) return 'CALLER';
+    return counts[3]! + counts[4]! + counts[5]! > 0 ? 'CALLEE' : null;
   }
 
   /** The calls that are running, for the sweep. */

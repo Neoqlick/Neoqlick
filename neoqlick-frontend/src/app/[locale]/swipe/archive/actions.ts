@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
-import { localeOrDefault } from '@/i18n/locale';
+import { cruisingLocaleOrDefault } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
 import { deleteArchived, deleteWholeArchiveStep } from '@/lib/api/swipe-highlights';
 import { ARCHIVE_DELETE_MAX, idList } from '@/lib/swipe-highlights';
@@ -23,7 +23,7 @@ export async function deleteArchivedAction(
   locale: AppLocale,
   ids: string[],
 ): Promise<ArchiveResult> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.archive' });
   // Whatever the browser sent: an array of 1 to 50 ids, or an error (never a throw).
   const unique = idList(ids, ARCHIVE_DELETE_MAX);
@@ -42,7 +42,7 @@ export async function deleteArchivedAction(
  * 200 Flashes a call): the page calls it again while `more` is true.
  */
 export async function deleteWholeArchiveAction(locale: AppLocale): Promise<ArchiveResult> {
-  const safeLocale = localeOrDefault(locale);
+  const safeLocale = cruisingLocaleOrDefault(locale);
   const t = await getTranslations({ locale: safeLocale, namespace: 'Swipe.archive' });
   try {
     const { deleted, more } = await deleteWholeArchiveStep();

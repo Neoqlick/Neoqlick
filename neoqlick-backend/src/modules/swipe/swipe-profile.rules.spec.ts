@@ -11,6 +11,7 @@ const stored: PatchableProfile = {
   sameCountry: false,
   emailAlerts: true,
   blurPhotos: false,
+  callsOn: true,
   keepArchive: true,
   country: 'ES',
 };
@@ -63,6 +64,12 @@ describe('PATCH /swipe/profile: the plan on the stored row', () => {
       data: { bio: 'new', blurPhotos: true },
     });
     expect(plan({ interests: [] })).toMatchObject({ data: { interests: [] } });
+  });
+
+  it("takes the person's own switch for calls, and writes it only when it changes", () => {
+    expect(plan({ callsOn: false })).toMatchObject({ data: { callsOn: false } });
+    expect(plan({ callsOn: true })).toMatchObject({ data: {} });
+    expect(parse({ callsOn: 'no' }).success).toBe(false);
   });
 
   it('answers with the filters the person ends with, the stored ones for what is absent', () => {

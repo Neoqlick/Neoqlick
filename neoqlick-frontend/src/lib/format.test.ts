@@ -1,15 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatBytes,
+  formatDate,
   formatMinutes,
   fromDateTimeInput,
   isScheduled,
   parsePage,
+  tag,
   toDateInput,
   toDateTimeInput,
 } from './format';
 
 describe('format helpers', () => {
+  it('writes dates in the tag of each of the six languages, and passes another value on', () => {
+    expect(['en', 'es', 'fr', 'de', 'it', 'pt'].map(tag)).toEqual([
+      'en-GB',
+      'es-ES',
+      'fr-FR',
+      'de-DE',
+      'it-IT',
+      'pt-PT',
+    ]);
+    expect(tag('xx')).toBe('xx');
+    expect(formatDate('2026-12-18T10:00:00Z', 'fr')).toBe('18 déc. 2026');
+    expect(formatDate('2026-12-18T10:00:00Z', 'de')).toBe('18.12.2026');
+  });
+
   it('reads date-times typed in Madrid time, in winter and in summer', () => {
     // CET is UTC+1, CEST is UTC+2.
     expect(fromDateTimeInput('2026-01-15T10:30')).toBe('2026-01-15T09:30:00.000Z');

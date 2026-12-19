@@ -7,7 +7,7 @@
  *   content) and opens the page its url names on this origin, or the app's home.
  * - Keeps the offline page, the icons and the build's static files (`/_next/static/`, named by
  *   their content) and nothing else: a response is stored only if it is a same-origin `GET`
- *   answered 200 and not marked `no-store` or `private`. Pages, the API, the BFF routes, photos,
+ *   answered 200 (not the end of a redirect) and not marked `no-store` or `private`. Pages, the API, the BFF routes, photos,
  *   Flash and video files, tiles, tokens, notifications and every non-GET are never cached nor
  *   answered from the cache: the worker does not even look at them. A page is network-first and
  *   shows the offline page only when the network fails.
@@ -57,9 +57,12 @@ function isShellAsset(url) {
   return plainQuery && (url.pathname.startsWith('/_next/static/') || SHELL.includes(url.pathname));
 }
 
-/** Whether a response may be kept: a complete 200 that does not say `no-store` or `private`. */
+/**
+ * Whether a response may be kept: a complete 200, not the end of a redirect (that may be another
+ * person's page or a sign-in), that does not say `no-store` or `private`.
+ */
 function isStorable(response) {
-  if (response.status !== 200 || response.type === 'opaque') return false;
+  if (response.status !== 200 || response.type === 'opaque' || response.redirected) return false;
   const control = (response.headers.get('Cache-Control') || '').toLowerCase();
   return !/(^|[\s,])(no-store|private)(?=[\s,=]|$)/.test(control);
 }
@@ -89,7 +92,10 @@ self.addEventListener('fetch', (event) => {
           (hit) =>
             hit ??
             fetch(request).then((response) => {
-              if (isStorable(response)) cache.put(request, response.clone());
+              // A write that fails (full storage) must not fail the answer nor outlive the event.
+              if (isStorable(response)) {
+                event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
+              }
               return response;
             }),
         ),

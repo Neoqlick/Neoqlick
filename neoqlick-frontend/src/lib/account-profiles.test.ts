@@ -41,20 +41,20 @@ describe('the account’s “Your profiles” cards', () => {
     ]);
   });
 
-  it('writes Swipe and Videochat in English or Spanish, and only Cruising in the six languages', () => {
+  it('writes the three apps in the person’s language, all six', () => {
     for (const locale of ['fr', 'de', 'it', 'pt']) {
       const { entered, others } = cards(['cruising', 'swipe', 'videochat'], 'ana_88', locale);
       expect(entered.map((card) => card.editHref)).toEqual([
         `https://cruising.neoqlick.com/${locale}/me`,
-        'https://swipe.neoqlick.com/en/me',
-        'https://videochat.neoqlick.com/en/me',
+        `https://swipe.neoqlick.com/${locale}/me`,
+        `https://videochat.neoqlick.com/${locale}/me`,
       ]);
       expect(others).toEqual([]);
     }
     expect(cards([], 'ana_88', 'de').others.map((other) => other.href)).toEqual([
       'https://cruising.neoqlick.com/de',
-      'https://swipe.neoqlick.com/en',
-      'https://videochat.neoqlick.com/en',
+      'https://swipe.neoqlick.com/de',
+      'https://videochat.neoqlick.com/de',
     ]);
   });
 

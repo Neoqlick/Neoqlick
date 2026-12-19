@@ -115,12 +115,12 @@ describe('the switcher’s server part', () => {
     expect((await props({ current: null })).endpoint).toBe('/en/account/api/notifications');
   });
 
-  it('links to each app’s home on its host, in the page’s language where the app speaks it, no query', async () => {
+  it('links to each app’s home on its host, in the page’s language, no query', async () => {
     const shown = await props({ locale: 'fr' });
     expect(shown.hrefs).toEqual({
       cruising: 'https://cruising.neoqlick.com/fr',
-      swipe: 'https://swipe.neoqlick.com/en',
-      videochat: 'https://videochat.neoqlick.com/en',
+      swipe: 'https://swipe.neoqlick.com/fr',
+      videochat: 'https://videochat.neoqlick.com/fr',
     });
     expect(shown.portalHref).toBe('https://neoqlick.com/fr');
     expect(JSON.stringify(shown.hrefs)).not.toMatch(/[?#]/);

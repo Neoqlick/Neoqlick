@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { MeShell } from '@/components/app/MeShell';
 import { ArchiveScreen } from '@/components/swipe/ArchiveScreen';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { redirectToCompletion } from '@/lib/account-complete';
 import { isAccountIncomplete } from '@/lib/api/errors';
 import { getSwipeStatus } from '@/lib/api/swipe';
@@ -17,7 +17,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Swipe.archive' });
   // Private to the author: behind the account and never indexed.
   return { title: t('title'), robots: { index: false, follow: false } };
@@ -36,7 +36,7 @@ export default async function SwipeArchivePage({
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   await requireUser(locale, `/${locale}/swipe/archive`);
   const status = await getSwipeStatus();
   const gate = await SwipeGate({ locale, status });

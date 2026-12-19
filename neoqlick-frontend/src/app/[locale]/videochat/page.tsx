@@ -6,7 +6,7 @@ import { LandingAccountButtons } from '@/components/adult/LandingAccountButtons'
 import { OnlineNow } from '@/components/videochat/OnlineNow';
 import { AdZone } from '@/components/videochat/AdZone';
 import { InstallApp } from '@/components/videochat/InstallApp';
-import { resolveLocale } from '@/i18n/locale';
+import { resolveCruisingLocale } from '@/i18n/locale';
 import { getVideochatOnline } from '@/lib/api/videochat';
 import { getCurrentUser } from '@/lib/auth/session';
 import { webappOrigin, webappUrl } from '@/lib/webapp-seo';
@@ -71,7 +71,7 @@ function structuredData(locale: string, name: string, description: string, faq: 
 
 /** videochat.neoqlick.com: what it is, the adult-content notice, and the way in. */
 export default async function VideochatLandingPage({ params }: PageProps) {
-  const locale = resolveLocale((await params).locale);
+  const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Videochat.landing' });
   const user = await getCurrentUser();
   const room = `/${locale}/videochat/room`;

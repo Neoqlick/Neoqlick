@@ -455,6 +455,8 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
       });
     }
     await this.verification.forgetPhoto(userId);
+    // Their calls end now, while the rows exist (the deletion cascades them away).
+    await this.events.beforeDeleting(userId);
   }
 
   /** After an account's deletion committed: whoever holds something of it in memory lets go. */
