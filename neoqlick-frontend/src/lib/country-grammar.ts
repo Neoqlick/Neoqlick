@@ -2,7 +2,8 @@
  * A country's name inside a sentence: "in Spain" is "en Espagne" in French but "au Portugal",
  * "aux États-Unis"; "of Spain" is "d'Espagne", "du Portugal", "des États-Unis". The messages never
  * write the preposition next to `{country}`: they take `inCountry` ("in", "en", "à", "au"… with the
- * article) or `ofCountry` ("of", "de", "d'", "du"…) from here.
+ * article) or `ofCountry` (the country after "cities": "of", "de", "d'", "du"… in most languages, "in" in
+ * English and German) from here.
  *
  * Every language has a table that names EVERY country a place can be in (`PLACE_COUNTRIES`), also
  * the ones that take the plain form (`none`), so a new country cannot fall through to a default
@@ -14,7 +15,11 @@ export type CountryText = {
   country: string;
   /** "in {the} Country": the preposition and the article included ("en Espagne", "au Portugal"). */
   inCountry: string;
-  /** "of {the} Country" ("d'Espagne", "du Portugal", "de España"). */
+  /**
+   * The country after "cities" ("Cities in Spain", "Städte in Spanien", "villes d'Espagne", "ciudades de España"): each
+   * language chooses the form that reads naturally there, which is "of" in most and "in" in
+   * English and German.
+   */
   ofCountry: string;
 };
 
@@ -87,7 +92,7 @@ const ES_SPEC = {
     'GT',
     'CU',
     'BO',
-    'DO',
+
     'HN',
     'PY',
     'SV',
@@ -115,17 +120,19 @@ const ES_SPEC = {
     'AD',
     'AU',
   ],
+  la: ['DO'],
   el: ['GB'],
   los: ['US', 'NL'],
 } as const;
 
-// German: the names whose article is declined are kept whole; the others are "in X" and "von X".
-const DE_ARTICLE: Record<string, { in: string; of: string }> = {
-  CH: { in: 'in der Schweiz', of: 'von der Schweiz' },
-  DO: { in: 'in der Dominikanischen Republik', of: 'von der Dominikanischen Republik' },
-  GB: { in: 'im Vereinigten Königreich', of: 'vom Vereinigten Königreich' },
-  NL: { in: 'in den Niederlanden', of: 'von den Niederlanden' },
-  US: { in: 'in den Vereinigten Staaten', of: 'von den Vereinigten Staaten' },
+// German: the names whose article is declined are kept whole; the others are "in X". "Städte in
+// Spanien" is how German says it, so the slot after "cities" is the same phrase as "in".
+const DE_ARTICLE: Record<string, string> = {
+  CH: 'in der Schweiz',
+  DO: 'in der Dominikanischen Republik',
+  GB: 'im Vereinigten Königreich',
+  NL: 'in den Niederlanden',
+  US: 'in den Vereinigten Staaten',
 };
 const DE_SPEC = {
   none: [
@@ -277,18 +284,20 @@ export function countryText(locale: string, code: string, name: string): Country
 function phrases(locale: string, code: string, name: string): [string, string] {
   switch (locale) {
     case 'en':
+      // "Cities in Spain": "in" for both slots.
       return EN[code] === 'the'
-        ? [`in the ${name}`, `of the ${name}`]
-        : [`in ${name}`, `of ${name}`];
+        ? [`in the ${name}`, `in the ${name}`]
+        : [`in ${name}`, `in ${name}`];
     case 'es': {
       const kind = ES[code];
+      if (kind === 'la') return [`en la ${name}`, `de la ${name}`];
       if (kind === 'el') return [`en el ${name}`, `del ${name}`];
       if (kind === 'los') return [`en los ${name}`, `de los ${name}`];
       return [`en ${name}`, `de ${name}`];
     }
     case 'de': {
-      const article = DE_ARTICLE[code];
-      return article ? [article.in, article.of] : [`in ${name}`, `von ${name}`];
+      const phrase = DE_ARTICLE[code] ?? `in ${name}`;
+      return [phrase, phrase];
     }
     case 'it':
       return italian(IT[code], name);

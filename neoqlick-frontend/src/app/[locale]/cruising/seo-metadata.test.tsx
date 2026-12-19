@@ -327,8 +327,8 @@ describe('the words of a country in a sentence, as the pages write them', () => 
     expect(await descriptionFor('fr', 'PT')).toContain('Les villes du Portugal qui');
     expect(await descriptionFor('pt', 'GR')).toContain('Cidades da Grécia com');
     expect(await descriptionFor('it', 'ES')).toContain('Città della Spagna con');
-    expect(await descriptionFor('de', 'CH')).toContain('Städte von der Schweiz mit');
-    expect(await descriptionFor('en', 'ES')).toContain('Cities of Spain with');
+    expect(await descriptionFor('de', 'CH')).toContain('Städte in der Schweiz mit');
+    expect(await descriptionFor('en', 'ES')).toContain('Cities in Spain with');
   });
 
   it('never writes "de" or "en" before the French name of a country that needs "d’" or "au"', async () => {

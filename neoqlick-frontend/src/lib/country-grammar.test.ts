@@ -93,21 +93,26 @@ describe('a country inside a sentence', () => {
     expect(countryName('PL', 'es')).toBe('Polonia');
   });
 
-  it('writes "of the country" with the right article in every language', () => {
+  it('writes the country after "cities" with the right article in every language', () => {
     expect(ofCountry('es', 'ES')).toBe('de España');
     expect(ofCountry('es', 'GB')).toBe('del Reino Unido');
     expect(ofCountry('es', 'US')).toBe('de los Estados Unidos');
-    expect(ofCountry('en', 'ES')).toBe('of Spain');
-    expect(ofCountry('en', 'US')).toBe('of the United States');
+    expect(ofCountry('en', 'ES')).toBe('in Spain');
+    expect(ofCountry('en', 'US')).toBe('in the United States');
     expect(ofCountry('fr', 'ES')).toBe('d’Espagne');
     expect(ofCountry('fr', 'PL')).toBe('de Pologne');
     expect(ofCountry('fr', 'PT')).toBe('du Portugal');
     expect(ofCountry('fr', 'US')).toBe('des États-Unis');
     expect(ofCountry('fr', 'EC')).toBe('d’Équateur');
     expect(ofCountry('fr', 'CU')).toBe('de Cuba');
-    expect(ofCountry('de', 'ES')).toBe('von Spanien');
-    expect(ofCountry('de', 'CH')).toBe('von der Schweiz');
-    expect(ofCountry('de', 'GB')).toBe('vom Vereinigten Königreich');
+    expect(ofCountry('de', 'ES')).toBe('in Spanien');
+    expect(ofCountry('de', 'CH')).toBe('in der Schweiz');
+    expect(ofCountry('de', 'GB')).toBe('im Vereinigten Königreich');
+    expect(ofCountry('de', 'NL')).toBe('in den Niederlanden');
+    expect(ofCountry('de', 'US')).toBe('in den Vereinigten Staaten');
+    expect(ofCountry('de', 'DO')).toBe('in der Dominikanischen Republik');
+    expect(ofCountry('es', 'DO')).toBe('de la República Dominicana');
+    expect(inCountry('es', 'DO')).toBe('en la República Dominicana');
     expect(ofCountry('it', 'ES')).toBe('della Spagna');
     expect(ofCountry('it', 'IT')).toBe('dell’Italia');
     expect(ofCountry('it', 'MX')).toBe('del Messico');
