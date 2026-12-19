@@ -12,6 +12,7 @@ import {
   signIn,
 } from './helpers';
 import { testPng } from './images';
+import { sendVerificationPhoto } from './verification';
 
 /*
  * Swipe on its own host (swipe.neoqlick.localhost): two people get in (rules and consent) and
@@ -133,15 +134,7 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     // host) and only then does her card get the badge. Ben does not verify. Her photos' dialog is
     // still open on /es/me: the verification's form is on its own page, with no plus tile.
     await ana.goto('/es/me/verification');
-    await upload(
-      ana,
-      'Elige la foto',
-      /Soy yo, soy mayor de 18 años/,
-      21,
-      // The page reloads at once with the status: the form (and its own "sent" line) is gone.
-      'El equipo está mirando tu foto de verificación',
-      'Enviar la foto',
-    );
+    await sendVerificationPhoto(ana, 21);
     const adminContext = await browser.newContext({ baseURL: adminUrl() });
     open.push(adminContext);
     await asAdmin(adminContext);
@@ -161,7 +154,7 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     await ben.goto('/es/deck');
     await expect(ben.getByAltText(`Foto 1 de ${anaUser.nickname}`)).toBeVisible();
     // Ana verified: her card shows the badge. Ben has not, and uploads all the same.
-    await expect(ben.getByTitle('Perfil verificado por el equipo')).toBeVisible();
+    await expect(ben.getByTitle(/^Verificado\. El equipo revisó una foto/)).toBeVisible();
     await ben.getByRole('button', { name: 'Me gusta', exact: true }).click();
     await ana.goto('/es/deck');
     await expect(ana.getByAltText(`Foto 1 de ${benUser.nickname}`)).toBeVisible();
