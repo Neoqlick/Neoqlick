@@ -9,6 +9,7 @@ import { legalOwner } from '@/lib/env';
 import { BRAND } from '@/lib/brand';
 import { fitDescription, fitTitle } from '@/lib/seo-text';
 import { webappMetadata } from '@/lib/webapp-seo';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = { params: Promise<{ locale: string }> };
 
@@ -45,11 +46,11 @@ export function legalPage(page: CruisingLegalPage) {
     const tm = await getTranslations({ locale, namespace: 'Markdown' });
     const document = cruisingLegalDocument(page, owner(), locale);
     return (
-      <article className={adult.rules}>
+      <Page as="article" width="narrow" className={adult.rules}>
         <h1 className={adult.pageTitle}>{document.title}</h1>
         <p className={adult.muted}>{t('updated', { date: document.updated })}</p>
         <Markdown anchors={{ linkLabel: tm('anchorLink') }}>{document.markdown}</Markdown>
-      </article>
+      </Page>
     );
   };
 }

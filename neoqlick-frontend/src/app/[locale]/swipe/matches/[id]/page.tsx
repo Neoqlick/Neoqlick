@@ -3,12 +3,8 @@ import { notFound } from 'next/navigation';
 import { SwipeChat } from '@/components/swipe/SwipeChat';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { isApiError } from '@/lib/api/errors';
-import {
-  getSwipeStatus,
-  listSwipeAlbum,
-  listSwipeMatches,
-  listSwipeMessages,
-} from '@/lib/api/swipe';
+import { getSwipeStatus, listSwipeAlbum, listSwipeMessages } from '@/lib/api/swipe';
+import { listMatches } from '@/lib/swipe-matches';
 import { getTranslations } from 'next-intl/server';
 import styles from '@/components/swipe/Swipe.module.css';
 import { requireUser } from '@/lib/auth/session';
@@ -32,7 +28,7 @@ export default async function SwipeChatPage({ params }: PageProps) {
   const status = await getSwipeStatus();
   const gate = await SwipeGate({ locale, status });
   if (gate) return gate;
-  const match = (await listSwipeMatches()).find((item) => item.id === id);
+  const match = (await listMatches()).find((item) => item.id === id);
   if (!match) notFound();
   let messages;
   try {

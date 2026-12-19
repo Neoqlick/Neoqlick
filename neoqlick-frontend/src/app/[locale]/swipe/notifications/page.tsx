@@ -4,6 +4,7 @@ import { NotificationsCentre } from '@/components/notifications/NotificationsCen
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { requireUser } from '@/lib/auth/session';
 import { parseCentreFilter } from '@/lib/notifications';
+import { Page } from '@/components/ui/Page';
 
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -18,12 +19,12 @@ export default async function SwipeNotificationsPage({ params, searchParams }: P
   const locale = resolveCruisingLocale((await params).locale);
   await requireUser(locale, `/${locale}/swipe/notifications`);
   return (
-    <div className={adult.flow}>
+    <Page width="narrow" className={adult.flow}>
       <NotificationsCentre
         app="swipe"
         locale={locale}
         filter={parseCentreFilter(await searchParams)}
       />
-    </div>
+    </Page>
   );
 }

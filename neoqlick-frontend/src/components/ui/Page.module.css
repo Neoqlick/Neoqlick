@@ -1,0 +1,41 @@
+/*
+ * The page container: its width is one of four tokens, never a number of the page's own. A card, a
+ * column (narrow) and the usual page (default) are centred in the frame, and their title starts on
+ * their own left edge; only `wide` fills the frame and starts on the header's edge.
+ */
+
+.page {
+  width: 100%;
+  min-width: 0;
+}
+
+.card {
+  max-width: var(--page-card);
+  margin-inline: auto;
+}
+
+.narrow {
+  max-width: var(--page-narrow);
+  margin-inline: auto;
+}
+
+.default {
+  max-width: var(--page-default);
+  margin-inline: auto;
+}
+
+/* A default page that is one narrow column until it has room for its two (a list beside a chat). */
+.default.narrowFirst {
+  max-width: var(--page-narrow);
+}
+
+/* ...and from 64rem the usual page when something stands beside it (`data-page-aside`). */
+@media (min-width: 64rem) {
+  .default.narrowFirst:has(> [data-page-aside]) {
+    max-width: var(--page-default);
+  }
+}
+
+.wide {
+  max-width: var(--page-wide);
+}

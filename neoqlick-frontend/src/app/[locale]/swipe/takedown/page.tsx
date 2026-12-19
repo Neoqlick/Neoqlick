@@ -9,6 +9,7 @@ import { TAKEDOWN_REASONS } from '@/lib/api/swipe';
 import { fitDescription, fitTitle } from '@/lib/seo-text';
 import adult from '@/components/adult/adult.module.css';
 import { takedownAction } from '../actions';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = { params: Promise<{ locale: string }> };
 
@@ -30,7 +31,7 @@ export default async function SwipeTakedownPage({ params }: PageProps) {
   const t = await getTranslations({ locale, namespace: 'Swipe.takedown' });
   const tr = await getTranslations({ locale, namespace: 'Swipe.report.reasons' });
   return (
-    <section className={adult.panel}>
+    <Page as="section" width="narrow" className={adult.panel}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       <ActionForm action={takedownAction} className={adult.form}>
@@ -61,6 +62,6 @@ export default async function SwipeTakedownPage({ params }: PageProps) {
         />
         <SubmitButton pendingLabel={t('sending')}>{t('submit')}</SubmitButton>
       </ActionForm>
-    </section>
+    </Page>
   );
 }

@@ -11,6 +11,7 @@ import { resolveCruisingLocale } from '@/i18n/locale';
 import { firstParam } from '@/lib/format';
 import { pageMetadata } from '@/lib/seo';
 import { resetPasswordAction } from './actions';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -38,7 +39,7 @@ export default async function ResetPasswordPage({ params, searchParams }: PagePr
 
   return (
     <main className={styles.login}>
-      <div className={styles.loginCard}>
+      <Page width="card" className={styles.loginCard}>
         <Logo href="/" label={tc('homeLabel')} />
         <Card bordered>
           <h1 className={styles.title}>{welcome ? t('welcomeTitle') : t('title')}</h1>
@@ -76,7 +77,7 @@ export default async function ResetPasswordPage({ params, searchParams }: PagePr
             <Link href="/forgot-password">{t('requestNew')}</Link>
           </p>
         </Card>
-      </div>
+      </Page>
     </main>
   );
 }

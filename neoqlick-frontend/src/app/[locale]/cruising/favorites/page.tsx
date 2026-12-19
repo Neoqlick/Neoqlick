@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { favoriteAction } from '../actions';
 import { CruisingGate } from '../Gate';
+import { Page } from '@/components/ui/Page';
 
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -35,7 +36,7 @@ export default async function CruisingFavoritesPage({ params }: PageProps) {
   const favorites = await listCruisingFavorites();
 
   return (
-    <div className={adult.flow}>
+    <Page width="default" className={adult.flow}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       <p>
@@ -88,6 +89,6 @@ export default async function CruisingFavoritesPage({ params }: PageProps) {
           ))}
         </ul>
       )}
-    </div>
+    </Page>
   );
 }

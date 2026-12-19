@@ -39,6 +39,7 @@ import { appPath } from '@/lib/webapp-request';
 import { blockMemberAction, startConversationAction } from '../../actions';
 import { CruisingGate } from '../../Gate';
 import { winkAction } from '../../notifications-actions';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = { params: Promise<{ locale: string; nickname: string }> };
 
@@ -114,7 +115,7 @@ export default async function CruisingMemberPage({ params }: PageProps) {
   };
 
   return (
-    <article className={styles.page} aria-labelledby="member-name">
+    <Page as="article" width="default" className={styles.page} aria-labelledby="member-name">
       <ProfileHeader
         locale={locale}
         member={member}
@@ -306,6 +307,6 @@ export default async function CruisingMemberPage({ params }: PageProps) {
           )}
         </section>
       </div>
-    </article>
+    </Page>
   );
 }
