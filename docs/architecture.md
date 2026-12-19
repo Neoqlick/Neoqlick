@@ -126,6 +126,25 @@ Old hosts of the product Neoqlick was split from are not served or redirected by
 
   Text/background pairs are checked for WCAG AA by a unit test. The theme is `public/neoqlick/theme.css`, linked by the root layout; the root element carries `data-brand="neoqlick"`.
 - **Fonts:** display headings Montserrat (SemiBold, Bold, ExtraBold); UI text IBM Plex Sans; code and labels JetBrains Mono.
+- **Buttons.** One component builds every button: `Button`, `SubmitButton` and `buttonClassName` (`src/components/ui`); nothing styles its own. The rules:
+
+  | Variant | Use | Look |
+  |---|---|---|
+  | `primary` | The one main action of a screen or card (send, open the map, continue). | Violet fill (`--color-brand`), white text; hover `--color-brand-dark`. |
+  | `secondary` | A second action beside or under the primary. | Transparent, 1.5 px ink border, ink text; hover fills with ink. |
+  | `ghost` | A tertiary action in a toolbar, card or list (report, edit, profile). | No border, ink text, soft violet hover. |
+  | `danger` | What cannot be undone (delete the account). | Red fill, white text. |
+  | `link` | A quiet text action next to a button. | Underlined, 44 px high. |
+  | `publish` | **The one moment of publishing or recording** (publish a Flash, go live, record). Nowhere else. | Coral fill (`--color-accent`), ink text. |
+
+  The `onDark` modifier is for the dark surfaces (the Flash viewer and composer, Live): `primary` stays violet, with a lavender hover; `secondary` and `ghost` take white text and border. Coral is the accent for the publish and record moment and for badges, never the colour of an ordinary primary button. There is no `ink` variant. A disabled filled button is neutral grey (`--line`, muted text) and says why in a hint next to it; one that is sending its form keeps its colour at 0.6 opacity with the pending label. The focus ring is the global `:focus-visible` on every variant, on dark too.
+
+  - **Sizes:** `sm` 36 px (44 px on touch and under 48 rem; toolbars, table rows, menus), `md` 44 px (the default), `lg` 52 px (the home hero and the closing band only). Pill radius, weight 600, label `--text-ui`.
+  - **Width:** a button is as wide as its label and padding (20 px at `md`), `max-width: 100%`, and `primary`, `secondary` and `danger` at `md` and `lg` are at least `9rem` so "Save" does not look like a chip. A label may wrap to two lines, never truncate. No parent stretches it: no `align-items: stretch`, `justify-self: stretch`, `flex: 1` or `width: 100%` on a button or on the `.actions` of a header, whatever the screen.
+  - **Full width** exists in exactly two cases. `block`: the single action of a narrow card (sign in, sign up, the account's one-submit forms), **under 30 rem only**; on a desktop screen the same button has its own width. `menuRow`: a row of a menu or drawer (sign out). Gates, forms of several fields and page headers never use either.
+  - **Alignment:** left, on the same edge as the text above, on phones and on desktop; a form's submit sits under its last field. A header's actions sit right of the title and wrap under it on a phone, also left aligned. Centred only inside a centred empty state or card (the Videochat lobby, the 404). A bar fixed to the bottom of a phone (the composer's) is the one place of a full-width bar, and the button inside is at its own width, on the right.
+  - **Groups:** a row with `flex-wrap: wrap`, a 12 px gap and `align-items: center`; the primary first, then the secondary, then the ghost or link. One primary per group; two primaries means one is a secondary. A `danger` button is last and set 24 px apart from the others. An icon-only button is square, has an `aria-label` and a 44 px hit area.
+  - **Checked by tests:** `src/components/ui/button-width.test.ts` fails when a stylesheet gives a button class or an `.actions` container `width: 100%`, a stretch or `flex: 1`, or when `block` appears outside the allow-list of one-action cards; `e2e/buttons.spec.ts` measures every `Button` of the landings, the sign-in and sign-up pages, the gates, the account profile and the admin headers at 390 and 1280 px against its own width.
 - **No Codeqlick anywhere.** Messages, legal texts, manifests, metadata, emails and built output must not contain `codeqlick` in any case. `src/no-codeqlick.test.ts` (unit and built output, run in CI) and `e2e/no-codeqlick.spec.ts` enforce it.
 - Contact: hello@neoqlick.com.
 
