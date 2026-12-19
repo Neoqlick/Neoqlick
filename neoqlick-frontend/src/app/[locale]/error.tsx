@@ -27,7 +27,7 @@ export default function LocaleError({
       <p className={styles.lead}>{t('body')}</p>
       <div className={styles.actions}>
         <Button onClick={reset}>{t('retry')}</Button>
-        <Button href="/" variant="outline">
+        <Button href="/" variant="secondary">
           {t('home')}
         </Button>
       </div>

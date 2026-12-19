@@ -114,7 +114,7 @@ export function TwoFactorSetup({
     <div className={styles.stack}>
       {error ? <Alert tone="error">{error}</Alert> : null}
       <div>
-        <Button variant="outline" onClick={onStart} disabled={pending}>
+        <Button variant="secondary" onClick={onStart} disabled={pending}>
           {pending ? labels.starting : labels.start}
         </Button>
       </div>

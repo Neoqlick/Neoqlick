@@ -48,7 +48,7 @@ export function AvatarUpload({ action, hasPhoto }: AvatarUploadProps) {
     <div className={styles.actions}>
       <label
         htmlFor={id}
-        className={buttonClassName({ variant: 'outline', size: 'sm' })}
+        className={buttonClassName({ variant: 'secondary', size: 'sm' })}
         aria-disabled={pending}
       >
         {pending ? t('sending') : hasPhoto ? t('change') : t('pick')}

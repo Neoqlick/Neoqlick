@@ -18,7 +18,7 @@ export function LandingAccountButtons({
   return (
     <>
       <Button href={registerHref}>{registerLabel}</Button>
-      <Button href={signInHref} variant="outline">
+      <Button href={signInHref} variant="secondary">
         {signInLabel}
       </Button>
     </>

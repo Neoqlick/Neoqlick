@@ -138,7 +138,7 @@ export async function NotificationsCentre({
 
       {anyUnread ? (
         <form action={markAllReadAction.bind(null, app, filter.scope)}>
-          <SubmitButton variant="outline" size="sm" pendingLabel={t('marking')}>
+          <SubmitButton variant="secondary" size="sm" pendingLabel={t('marking')}>
             {t('markAllRead')}
           </SubmitButton>
         </form>

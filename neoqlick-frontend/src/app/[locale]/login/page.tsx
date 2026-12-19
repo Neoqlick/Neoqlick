@@ -91,9 +91,7 @@ export default async function LoginPage({ params, searchParams }: PageProps) {
               required
             />
             {siteKey ? <Turnstile siteKey={siteKey} locale={locale} /> : null}
-            <SubmitButton block pendingLabel={t('submitting')}>
-              {t('submit')}
-            </SubmitButton>
+            <SubmitButton pendingLabel={t('submitting')}>{t('submit')}</SubmitButton>
           </ActionForm>
           {adminHost ? null : (
             <PasskeySignIn

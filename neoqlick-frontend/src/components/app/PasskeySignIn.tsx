@@ -108,7 +108,7 @@ export function PasskeySignIn({
     <div className={styles.stack}>
       <p className={styles.or}>{labels.or}</p>
       {error ? <Alert tone="error">{error}</Alert> : null}
-      <Button variant="outline" block onClick={onClick} disabled={pending}>
+      <Button variant="secondary" onClick={onClick} disabled={pending}>
         {pending ? labels.pending : labels.button}
       </Button>
     </div>

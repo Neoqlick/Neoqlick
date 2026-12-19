@@ -32,7 +32,7 @@ export async function FavoriteStar({
   }
   return (
     <ActionForm action={favoriteAction.bind(null, locale, spotId, !saved)} className={styles.star}>
-      <SubmitButton variant={saved ? 'primary' : 'outline'} size="sm" pendingLabel={t('saving')}>
+      <SubmitButton variant={saved ? 'primary' : 'secondary'} size="sm" pendingLabel={t('saving')}>
         <span aria-hidden="true">{saved ? '★' : '☆'}</span> {saved ? t('remove') : t('save')}
       </SubmitButton>
       {saved ? <small className={styles.muted}>{t('removeHint')}</small> : null}

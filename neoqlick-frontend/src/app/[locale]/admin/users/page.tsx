@@ -86,7 +86,7 @@ export default async function AdminUsersPage({ params, searchParams }: PageProps
           placeholder={t('searchPlaceholder')}
           defaultValue={q}
         />
-        <button type="submit" className={buttonClassName({ variant: 'outline' })}>
+        <button type="submit" className={buttonClassName({ variant: 'secondary' })}>
           {tc('filter')}
         </button>
       </FilterBar>

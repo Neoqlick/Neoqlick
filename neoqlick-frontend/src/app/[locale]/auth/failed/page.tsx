@@ -36,7 +36,7 @@ export default async function SignInFailedPage({ params, searchParams }: PagePro
           <p className={styles.muted}>{t('failed.body')}</p>
           <p>
             {/* A plain link: the proxy starts a new sign-in from it. */}
-            <a className={buttonClassName({ block: true })} href={retry}>
+            <a className={buttonClassName({})} href={retry}>
               {t('failed.retry')}
             </a>
           </p>

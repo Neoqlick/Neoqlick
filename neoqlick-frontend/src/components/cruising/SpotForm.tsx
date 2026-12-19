@@ -124,7 +124,7 @@ export async function SpotForm({ locale, action, defaults = {}, mode, extras }: 
       ) : (
         <p className={adult.hint}>{t('reviewNote')}</p>
       )}
-      <SubmitButton block pendingLabel={t('sending')}>
+      <SubmitButton pendingLabel={t('sending')}>
         {mode === 'edit' ? t('saveEdit') : t('submit')}
       </SubmitButton>
     </ActionForm>

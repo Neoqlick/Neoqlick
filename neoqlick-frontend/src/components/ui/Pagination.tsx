@@ -28,7 +28,7 @@ export async function Pagination({ page, totalPages, pathname, query }: Paginati
   const t = await getTranslations('Pagination');
   const prevDisabled = page <= 1;
   const nextDisabled = page >= totalPages;
-  const linkClass = buttonClassName({ variant: 'outline', size: 'sm' });
+  const linkClass = buttonClassName({ variant: 'secondary', size: 'sm' });
 
   return (
     <nav className={styles.pagination} aria-label={t('label')}>

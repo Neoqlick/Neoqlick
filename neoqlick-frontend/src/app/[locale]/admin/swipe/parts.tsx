@@ -65,7 +65,7 @@ export function HighlightMarks({
               </span>{' '}
               <SubmitButton
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 name="decision"
                 value={highlight.hiddenByTeam ? 'unhide' : 'hide'}
                 confirm={
@@ -207,7 +207,7 @@ export function PhotoDecision({
         ) : null}
         <SubmitButton
           size="sm"
-          variant="outline"
+          variant="secondary"
           name="decision"
           value="reject"
           confirm={t('confirm.removePhoto')}

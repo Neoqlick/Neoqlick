@@ -64,7 +64,7 @@ export default async function ResetPasswordPage({ params, searchParams }: PagePr
                   autoComplete="new-password"
                   required
                 />
-                <SubmitButton block pendingLabel={t('submitting')}>
+                <SubmitButton pendingLabel={t('submitting')}>
                   {welcome ? t('welcomeSubmit') : t('submit')}
                 </SubmitButton>
               </ActionForm>

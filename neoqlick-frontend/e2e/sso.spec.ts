@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { accountUrl, adminHeaders, API_URL, neoqlickUrl, runTag } from './helpers';
+import { accountUrl, adminHeaders, API_URL, neoqlickUrl, runTag, fromOwnAddress } from './helpers';
 
 /**
  * Single sign-on: signing in once on the account host signs every app in through its own
@@ -12,7 +12,7 @@ test('signing in once on the account host opens the apps without asking again', 
   const tag = runTag();
   const member = { email: `e2e-sso-${tag}@neoqlick.test`, password: `member-sso-${tag}-0` };
   const created = await request.post(`${API_URL}/admin/users`, {
-    headers: adminHeaders(),
+    headers: await adminHeaders(),
     data: { ...member, name: `SSO ${tag}`, role: 'CLIENT', locale: 'es' },
   });
   expect(created.ok()).toBeTruthy();
@@ -24,6 +24,7 @@ test('signing in once on the account host opens the apps without asking again', 
   await expect(page).toHaveURL(/account\.[^/]+\/en\/(login|authorize)/);
 
   // Signed in on the account host itself.
+  await fromOwnAddress(page.context());
   await page.goto(accountUrl('/es/login'));
   await page.getByLabel('Correo electrónico').fill(member.email);
   await page.getByLabel('Contraseña', { exact: true }).fill(member.password);
@@ -57,7 +58,7 @@ test('signing in once on the account host opens the apps without asking again', 
   ).toBeVisible();
 
   await request.patch(`${API_URL}/admin/users/${((await created.json()) as { id: string }).id}`, {
-    headers: adminHeaders(),
+    headers: await adminHeaders(),
     data: { isActive: false },
   });
 });

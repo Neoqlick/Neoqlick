@@ -86,7 +86,7 @@ export async function SpotPresence({ locale, spot, status }: SpotPresenceProps) 
                   {mine.anonymous ? ` ${t('anonymousNote')}` : ''}
                 </p>
                 <ActionForm action={endCheckInAction.bind(null, locale)}>
-                  <SubmitButton size="sm" variant="outline" pendingLabel={t('ending')}>
+                  <SubmitButton size="sm" variant="secondary" pendingLabel={t('ending')}>
                     {t('end')}
                   </SubmitButton>
                 </ActionForm>

@@ -97,7 +97,7 @@ export async function RunningTimer({
             }))}
             defaultValue="30"
           />
-          <SubmitButton variant="outline" pendingLabel={t('extending')}>
+          <SubmitButton variant="secondary" pendingLabel={t('extending')}>
             {t('extend')}
           </SubmitButton>
         </ActionForm>

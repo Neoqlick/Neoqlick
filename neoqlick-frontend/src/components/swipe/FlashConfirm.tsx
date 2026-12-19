@@ -90,7 +90,7 @@ export function FlashConfirm({
       >
         <summary
           ref={summary}
-          className={buttonClassName({ variant: danger ? 'outline' : 'ghost', size: 'sm' })}
+          className={buttonClassName({ variant: danger ? 'secondary' : 'ghost', size: 'sm' })}
           aria-label={triggerLabel}
         >
           {trigger}

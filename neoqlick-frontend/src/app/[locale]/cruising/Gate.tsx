@@ -99,7 +99,7 @@ export async function CruisingGate({
             {t('legal.privacy')}
           </Link>
         </p>
-        <SubmitButton block pendingLabel={t('onboarding.submitting')}>
+        <SubmitButton pendingLabel={t('onboarding.submitting')}>
           {t('onboarding.submit')}
         </SubmitButton>
       </ActionForm>

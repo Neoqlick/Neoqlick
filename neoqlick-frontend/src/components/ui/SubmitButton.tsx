@@ -10,7 +10,10 @@ type SubmitButtonProps = {
   pendingLabel?: ReactNode;
   variant?: ButtonVariant;
   size?: ButtonSize;
-  block?: boolean;
+  /** A row of a menu or drawer: full width. */
+  menuRow?: boolean;
+  /** On a dark surface. */
+  onDark?: boolean;
   className?: string;
   name?: string;
   value?: string;
@@ -29,7 +32,8 @@ export function SubmitButton({
   pendingLabel,
   variant = 'primary',
   size = 'md',
-  block = false,
+  menuRow = false,
+  onDark = false,
   className,
   name,
   value,
@@ -49,7 +53,7 @@ export function SubmitButton({
       value={value}
       data-shortcut={shortcut}
       data-umami-event={trackEvent}
-      className={buttonClassName({ variant, size, block, className })}
+      className={buttonClassName({ variant, size, menuRow, onDark, className })}
       disabled={disabled || pending}
       aria-disabled={disabled || pending}
       aria-busy={pending || undefined}

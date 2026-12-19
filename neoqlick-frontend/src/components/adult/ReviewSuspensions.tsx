@@ -65,7 +65,7 @@ export async function ReviewSuspensions({
                 </SubmitButton>
               </ActionForm>
               <ActionForm action={keepReviewAction.bind(null, locale, item.app, item.userId)}>
-                <SubmitButton size="sm" variant="outline">
+                <SubmitButton size="sm" variant="secondary">
                   {t('keep')}
                 </SubmitButton>
               </ActionForm>

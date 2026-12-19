@@ -43,9 +43,7 @@ export default async function ConfirmEmailPage({ params, searchParams }: PagePro
               <p className={styles.muted}>{t('body')}</p>
               <input type="hidden" name="locale" value={locale} />
               <input type="hidden" name="token" value={token} />
-              <SubmitButton block pendingLabel={t('confirming')}>
-                {t('confirm')}
-              </SubmitButton>
+              <SubmitButton pendingLabel={t('confirming')}>{t('confirm')}</SubmitButton>
             </ActionForm>
           ) : (
             <Alert tone="error">{t('invalidLink')}</Alert>

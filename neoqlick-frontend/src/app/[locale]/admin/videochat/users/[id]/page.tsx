@@ -109,19 +109,19 @@ export default async function AdminVideochatUserPage({ params }: PageProps) {
         <div className={styles.actions}>
           {suspension ? (
             <ActionForm action={liftSuspensionAction.bind(null, locale, id)}>
-              <SubmitButton size="sm" variant="outline">
+              <SubmitButton size="sm" variant="secondary">
                 {t('lift')}
               </SubmitButton>
             </ActionForm>
           ) : null}
           <ActionForm action={ageVerifiedAction.bind(null, locale, id, !person.ageVerified)}>
-            <SubmitButton size="sm" variant="outline">
+            <SubmitButton size="sm" variant="secondary">
               {person.ageVerified ? tu('unverifyAge') : tu('verifyAge')}
             </SubmitButton>
           </ActionForm>
           {person.photoVerification === 'APPROVED' ? (
             <ActionForm action={withdrawVerificationAction.bind(null, locale, id)}>
-              <SubmitButton size="sm" variant="outline">
+              <SubmitButton size="sm" variant="secondary">
                 {tu('revokeBadge')}
               </SubmitButton>
             </ActionForm>

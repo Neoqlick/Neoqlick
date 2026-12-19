@@ -67,7 +67,7 @@ export async function PasskeysPanel({ locale }: { locale: AppLocale }) {
                       required
                     />
                     <div className={styles.actions}>
-                      <SubmitButton variant="outline" size="sm" pendingLabel={t('renaming')}>
+                      <SubmitButton variant="secondary" size="sm" pendingLabel={t('renaming')}>
                         {t('rename')}
                       </SubmitButton>
                     </div>

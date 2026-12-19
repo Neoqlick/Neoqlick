@@ -159,7 +159,7 @@ export default async function SwipeMePage({ params, searchParams }: PageProps) {
             {t('edit')}
           </Button>
           {seeIt ? (
-            <Button href={seeIt} external variant="outline" size="sm">
+            <Button href={seeIt} external variant="secondary" size="sm">
               {t('seeIt')}
             </Button>
           ) : null}

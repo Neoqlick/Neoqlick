@@ -207,12 +207,6 @@
   min-width: 0;
 }
 
-@media (max-width: 30rem) {
-  .form > button {
-    justify-self: stretch;
-  }
-}
-
 .form > button {
   justify-self: start;
 }
