@@ -176,13 +176,16 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     // On a wide screen the list stands beside an invitation to pick a match.
     await expect(ben.getByText('Elige un match de la lista para abrir el chat.')).toBeVisible();
     // The match's row, in the list beside the chat.
-    const row = ben.getByRole('link', { name: new RegExp(`^${anaUser.nickname}`) });
+    const matchList = ben.getByRole('navigation', { name: 'Tus matches' });
+    const row = matchList.getByRole('link', { name: new RegExp(`^${anaUser.nickname}`) });
     await expect(row).not.toHaveAttribute('aria-current', 'page');
     await row.click();
-    await expect(ben.getByText('¡Hola, Ben!')).toBeVisible({ timeout: 15_000 });
+    // The text is in the list's preview and in the chat: the chat's is the later one.
+    await expect(ben.getByText('¡Hola, Ben!').last()).toBeVisible({ timeout: 15_000 });
+    await expect(ben.getByPlaceholder('Escribe un mensaje…')).toBeVisible();
     // The list stays, marks the open chat, and sits left of it.
     await expect(row).toHaveAttribute('aria-current', 'page');
-    const list = await ben.getByRole('navigation', { name: 'Tus matches' }).boundingBox();
+    const list = await matchList.boundingBox();
     const title = await ben.getByRole('heading', { level: 1 }).boundingBox();
     expect(list && title && list.x + list.width <= title.x).toBeTruthy();
 
