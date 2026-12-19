@@ -40,9 +40,11 @@ export async function AppShell({
       </a>
       <aside className={styles.sidebar} data-print="hide">
         <div className={styles.brandRow}>
-          <Logo href="/" size="sm" label={tc('homeLabel')} />
-          <span className={styles.area}>{areaLabel}</span>
-          {switcher}
+          <div className={styles.brandMain}>
+            <Logo href="/" size="sm" label={tc('homeLabel')} />
+            <span className={styles.area}>{areaLabel}</span>
+          </div>
+          {switcher ? <div className={styles.switcherRow}>{switcher}</div> : null}
         </div>
         <AppNav items={items} label={t('navLabel')} />
         <div className={styles.userBox}>

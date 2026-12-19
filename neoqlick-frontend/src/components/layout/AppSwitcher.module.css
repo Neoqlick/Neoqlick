@@ -126,6 +126,7 @@
     right: var(--gutter);
     left: var(--gutter);
     width: auto;
+    box-shadow: var(--shadow-popover);
   }
 }
 

@@ -24,6 +24,14 @@
   padding: 0 0.5rem;
 }
 
+/* The logo and the area's label; on a phone the account bar puts them in the first row. */
+.brandMain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
 .area {
   font-family: var(--font-family-mono);
   font-size: var(--text-xs);
@@ -142,6 +150,12 @@
     padding: 0;
   }
 
+  .brandMain {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
   /* The sections wrap onto a second row: a sideways scroll would cut them off with no hint. */
   .nav {
     order: 3;
@@ -194,6 +208,12 @@
 
   .brandRow {
     grid-area: brand;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+  }
+
+  .brandMain {
     flex-direction: column;
     align-items: flex-start;
     gap: 0.15rem;
@@ -255,6 +275,69 @@
     min-width: 0;
     margin: 0 -1rem;
     padding: 0 1rem 0.5rem;
+  }
+}
+
+/*
+ * The account bar on a phone, in three tidy rows: the logo (its small label under it) with the
+ * language and sign-out controls centred on it; the apps button on a row of its own, which is
+ * what the apps panel hangs from (it drops right under the button, over the tabs); and the tabs
+ * in one row that scrolls sideways (the current one is scrolled into view by AppNav), instead of
+ * three wrapped rows that pushed the page down.
+ */
+@media (max-width: 40rem) {
+  .sidebar:has(.switcherRow) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'brand user'
+      'apps apps'
+      'nav nav';
+    align-items: center;
+    gap: 0.5rem;
+    padding-bottom: 0;
+  }
+
+  .sidebar:has(.switcherRow) .brandRow {
+    display: contents;
+  }
+
+  .sidebar:has(.switcherRow) .brandMain {
+    grid-area: brand;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+  }
+
+  .sidebar:has(.switcherRow) .userBox {
+    grid-area: user;
+    margin-left: 0;
+  }
+
+  .sidebar:has(.switcherRow) .userActions {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+  }
+
+  /* Its padding box is the bar's width, so the panel's page gutters measure from the screen edge. */
+  .switcherRow {
+    grid-area: apps;
+    position: relative;
+    margin: 0 -1rem;
+    padding: 0 1rem;
+  }
+
+  .sidebar:has(.switcherRow) .nav {
+    grid-area: nav;
+    min-width: 0;
+    margin: 0 -1rem;
+    padding: 0 1rem 0.5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .sidebar:has(.switcherRow) .list {
+    flex-wrap: nowrap;
   }
 }
 

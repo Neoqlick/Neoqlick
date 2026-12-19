@@ -47,13 +47,14 @@ async function expectInside(page: Page, menu: Locator, view: { width: number; he
 }
 
 /**
- * The apps panel opens below its header or bar (not a screen away from it), and opening it, which
- * puts the focus on its first link, does not scroll the page.
+ * The apps panel opens right under its button (not under the whole bar, a screen away), and
+ * opening it, which puts the focus on its first link, does not scroll the page.
  */
-async function expectBelow(page: Page, panel: Locator, bar: Locator) {
-  const [panelBox, barBox] = [await panel.boundingBox(), await bar.boundingBox()];
-  expect(panelBox!.y).toBeGreaterThanOrEqual(barBox!.y + barBox!.height - 1);
-  expect(panelBox!.y).toBeLessThanOrEqual(barBox!.y + barBox!.height + 24);
+async function expectBelow(page: Page, panel: Locator, button: Locator) {
+  const [panelBox, buttonBox] = [await panel.boundingBox(), await button.boundingBox()];
+  const bottom = buttonBox!.y + buttonBox!.height;
+  expect(panelBox!.y).toBeGreaterThanOrEqual(bottom - 1);
+  expect(panelBox!.y).toBeLessThanOrEqual(bottom + 24);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 }
 
@@ -123,7 +124,7 @@ for (const size of [...SIZES, ...WIDER]) {
         await button.click();
         const panel = button.locator('xpath=following-sibling::div');
         await expectInside(page, panel, size);
-        await expectBelow(page, panel, header);
+        await expectBelow(page, panel, button);
         // Escape still closes it and gives the focus back to the button.
         await page.keyboard.press('Escape');
         await expect(panel).toBeHidden();
@@ -134,37 +135,57 @@ for (const size of [...SIZES, ...WIDER]) {
       });
     }
 
-    test('the account host: the apps panel, the language menu and one row', async ({
-      page,
-      context,
-      request,
-    }) => {
-      const tag = runTag();
-      const token = await createNeoqlickUser(request, {
-        name: `Mobile ${tag}`,
-        email: `e2e-mobile-${tag}@neoqlick.test`,
-        password: `mobile-pass-${tag}-0`,
-      });
-      await context.addCookies([
-        { name: 'cq_at', value: token, url: accountUrl(), httpOnly: true },
-      ]);
-      await open(page, accountUrl('/es'));
-      const bar = page.locator('aside');
-      const button = bar.getByRole('button', { name: 'Apps de Neoqlick' });
-      await expectOneRow(bar, [
-        button,
-        bar.locator('summary'),
-        bar.getByRole('button', { name: 'Cerrar sesión' }),
-      ]);
+    for (const { locale, switcher } of PORTAL) {
+      test(`the account host in ${locale}: a tidy bar, the apps panel and the language menu fit`, async ({
+        page,
+        context,
+        request,
+      }) => {
+        const tag = runTag();
+        const token = await createNeoqlickUser(request, {
+          name: `Mobile ${tag}`,
+          email: `e2e-mobile-${tag}@neoqlick.test`,
+          password: `mobile-pass-${tag}-0`,
+        });
+        await context.addCookies([
+          { name: 'cq_at', value: token, url: accountUrl(), httpOnly: true },
+        ]);
+        await open(page, accountUrl(`/${locale}`));
+        const bar = page.locator('aside');
+        const button = bar.getByRole('button', { name: switcher });
+        const language = bar.locator('summary');
+        const signOut = bar.locator('form button');
+        await expectOneRow(bar, [button, language, signOut]);
 
-      await button.click();
-      const panel = button.locator('xpath=following-sibling::div');
-      await expectInside(page, panel, size);
-      await expectBelow(page, panel, bar);
-      await page.keyboard.press('Escape');
-      await bar.locator('summary').click();
-      await expectInside(page, bar.locator('details ul'), size);
-    });
+        // First row: the logo, the language and the sign-out share one vertical centre...
+        const centres = [];
+        // The logo and its small label are one block, centred on the controls.
+        for (const control of [bar.locator('a').first().locator('xpath=..'), language, signOut]) {
+          const box = await control.boundingBox();
+          centres.push(box!.y + box!.height / 2);
+        }
+        expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(4);
+        // ...and the apps button has the row under it, not the same one.
+        const first = await signOut.boundingBox();
+        const apps = await button.boundingBox();
+        expect(apps!.y).toBeGreaterThanOrEqual(first!.y + first!.height - 1);
+        // Touch targets of 44 px.
+        for (const box of [first, apps, await language.boundingBox()]) {
+          expect(box!.height).toBeGreaterThanOrEqual(43.5);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          size.width,
+        );
+
+        await button.click();
+        const panel = button.locator('xpath=following-sibling::div');
+        await expectInside(page, panel, size);
+        await expectBelow(page, panel, button);
+        await page.keyboard.press('Escape');
+        await language.click();
+        await expectInside(page, bar.locator('details ul'), size);
+      });
+    }
 
     for (const app of ['cruising', 'swipe', 'videochat']) {
       test(`${app}: a one-row header and a menu drawer inside the screen`, async ({
