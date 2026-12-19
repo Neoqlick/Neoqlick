@@ -25,7 +25,8 @@ render() {
   file="$TEMPLATES/$template"
   [ -f "$file" ] || fail "missing $file"
   # The marker line `#@UPLOAD@` becomes Cruising's 100 MB route or Swipe's Flash upload route, and
-  # `#@FLASH@` Swipe's Flash routes (out of the logs); each disappears for every other app.
+  # `#@FLASH@` Swipe's Flash routes (out of the logs); each disappears for every other app. `#@GZIP@`
+  # becomes the compression settings (gzip.conf.inc) in every site that proxies the website.
   flash_inc="$TEMPLATES/swipe-flash.conf.inc"
   swipe_upload_inc="$TEMPLATES/swipe-upload.conf.inc"
   swipe_zone_inc="$TEMPLATES/swipe-upload-zone.conf.inc"
@@ -34,11 +35,19 @@ render() {
     [ -f "$swipe_upload_inc" ] || fail "missing $swipe_upload_inc"
     [ -f "$swipe_zone_inc" ] || fail "missing $swipe_zone_inc"
   fi
+  gzip_inc="$TEMPLATES/gzip.conf.inc"
+  [ -f "$gzip_inc" ] || fail "missing $gzip_inc"
   awk -v upload="$TEMPLATES/cruising-upload.conf.inc" -v swipe_upload="$swipe_upload_inc" \
+    -v gzip="$gzip_inc" \
     -v swipe_zone="$swipe_zone_inc" \
     -v flash="$flash_inc" -v app="$app" '
     /^#@UPLOADZONE@$/ {
       if (app == "swipe") { while ((getline line < swipe_zone) > 0) print line }
+      next
+    }
+    /^#@GZIP@$/ {
+      while ((getline line < gzip) > 0) print line
+      close(gzip)
       next
     }
     /^#@UPLOAD@$/ {
