@@ -229,7 +229,26 @@ for (const size of [...SIZES, ...WIDER]) {
               return tab!.x >= row!.x && tab!.x + tab!.width <= row!.x + row!.width - 8;
             })
             .toBe(true);
-          await tabs.getByRole('link').first().focus();
+
+          // Tabbing through the whole row: each tab is brought in clear of the fade at the right.
+          const links = tabs.getByRole('link');
+          const count = await links.count();
+          await links.first().focus();
+          for (let at = 1; at < count; at++) {
+            await page.keyboard.press('Tab');
+            await expect(links.nth(at)).toBeFocused();
+            await expect
+              .poll(
+                async () => {
+                  const [row, tab] = [await tabs.boundingBox(), await links.nth(at).boundingBox()];
+                  const room = at === count - 1 ? 8 : 40;
+                  return tab!.x >= row!.x && tab!.x + tab!.width <= row!.x + row!.width - room + 1;
+                },
+                { message: `tab ${at} is clear of the fade` },
+              )
+              .toBe(true);
+          }
+          await links.first().focus();
 
           await button.click();
           const panel = button.locator('xpath=following-sibling::div');

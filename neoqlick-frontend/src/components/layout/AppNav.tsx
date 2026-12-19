@@ -30,11 +30,22 @@ export function AppNav({ items, label }: { items: AppNavItem[]; label: string })
       bar.scrollLeft += at - (bar.clientWidth - current.offsetWidth) / 2;
     }
     mark();
+    // A tab focused while half in view is brought fully in, clear of the fade (the browser's own
+    // scroll leaves it cut off).
+    const reveal = (event: FocusEvent) => {
+      if (bar.scrollWidth <= bar.clientWidth) return;
+      (event.target as HTMLElement).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
     bar.addEventListener('scroll', mark, { passive: true });
-    window.addEventListener('resize', mark);
+    bar.addEventListener('focusin', reveal);
+    // The row and its list change size with the window and when the fonts load.
+    const sizes = new ResizeObserver(mark);
+    sizes.observe(bar);
+    if (bar.firstElementChild) sizes.observe(bar.firstElementChild);
     return () => {
       bar.removeEventListener('scroll', mark);
-      window.removeEventListener('resize', mark);
+      bar.removeEventListener('focusin', reveal);
+      sizes.disconnect();
     };
   }, [pathname]);
   return (
