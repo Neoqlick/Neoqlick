@@ -98,23 +98,26 @@ export function filterColour(
   if (recipe.grey) {
     const y =
       0.2126729 * toLinear(out[0]) + 0.7151522 * toLinear(out[1]) + 0.072175 * toLinear(out[2]);
-    const grey = toSrgb(y);
+    const grey = Math.round(toSrgb(y));
     out = [grey, grey, grey];
   }
   if (recipe.recomb) {
     const m = recipe.recomb;
     out = [
-      clamp255(m[0][0] * out[0] + m[0][1] * out[1] + m[0][2] * out[2]),
-      clamp255(m[1][0] * out[0] + m[1][1] * out[1] + m[1][2] * out[2]),
-      clamp255(m[2][0] * out[0] + m[2][1] * out[1] + m[2][2] * out[2]),
+      Math.floor(clamp255(m[0][0] * out[0] + m[0][1] * out[1] + m[0][2] * out[2])),
+      Math.floor(clamp255(m[1][0] * out[0] + m[1][1] * out[1] + m[1][2] * out[2])),
+      Math.floor(clamp255(m[2][0] * out[0] + m[2][1] * out[1] + m[2][2] * out[2])),
     ];
   }
-  if (recipe.saturation !== undefined) out = scaleChroma(out[0], out[1], out[2], recipe.saturation);
+  if (recipe.saturation !== undefined) {
+    const s = scaleChroma(out[0], out[1], out[2], recipe.saturation);
+    out = [Math.round(s[0]), Math.round(s[1]), Math.round(s[2])];
+  }
   if (recipe.linear) {
     const [a, c] = recipe.linear;
     out = [clamp255(a * out[0] + c), clamp255(a * out[1] + c), clamp255(a * out[2] + c)];
   }
-  return [Math.round(out[0]), Math.round(out[1]), Math.round(out[2])];
+  return [Math.floor(out[0]), Math.floor(out[1]), Math.floor(out[2])];
 }
 
 /** Applies a filter to RGBA pixels in place (alpha untouched). */

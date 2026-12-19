@@ -3,7 +3,7 @@ import { applyFilterToPixels, filterColour, FLASH_FILTERS, scaleChroma } from '.
 
 // The server (sharp) is the reference. Where it gives exact values for a known colour they are
 // pinned here from its recipe. The backend's own 16x16 fixture (renderFiltered) is compared in
-// `filters.fixture.test.ts` once its path is known: FIXTURE_PATH_PENDING.
+// `filters.fixture.test.ts`.
 
 describe('the filters as per-pixel maths', () => {
   it('leaves NONE alone and never changes alpha', () => {
@@ -33,14 +33,15 @@ describe('the filters as per-pixel maths', () => {
 
   it('makes NOIR a MONO with its contrast: grey first, then 1.35x - 38', () => {
     const [r] = filterColour('NOIR', 255, 0, 0);
-    expect(r).toBe(134);
+    // 127 first (the grey is a whole level), then 1.35 x 127 - 38 = 133.45, which the server truncates.
+    expect(r).toBe(133);
     expect(filterColour('NOIR', 0, 0, 0)).toEqual([0, 0, 0]);
   });
 
   it('lifts the blacks in FADE (linear 0.78x + 34) and scales saturation before it', () => {
     expect(filterColour('FADE', 0, 0, 0)).toEqual([34, 34, 34]);
     expect(filterColour('FADE', 255, 255, 255)).toEqual(
-      [Math.round(0.78 * 255 + 34)].flatMap((v) => [v, v, v]),
+      [Math.floor(0.78 * 255 + 34)].flatMap((v) => [v, v, v]),
     );
   });
 
@@ -55,7 +56,9 @@ describe('the filters as per-pixel maths', () => {
 
   it('does the steps in the server order: grey, recomb, saturation, linear', () => {
     // FADE of a colour is not the same as its linear first and saturation after.
-    const [r, g, b] = scaleChroma(200, 100, 100, 0.78).map((v) => Math.round(0.78 * v + 34));
+    const [r, g, b] = scaleChroma(200, 100, 100, 0.78).map((v) =>
+      Math.floor(0.78 * Math.round(v) + 34),
+    );
     expect(filterColour('FADE', 200, 100, 100)).toEqual([r, g, b]);
   });
 
