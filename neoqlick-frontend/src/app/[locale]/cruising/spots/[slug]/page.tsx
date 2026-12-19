@@ -19,7 +19,6 @@ import { getCurrentUser } from '@/lib/auth/session';
 import {
   cleanTags,
   countryName,
-  excerpt,
   formatRating,
   mapHref,
   placeHref,
@@ -29,8 +28,7 @@ import {
 import { parsePage } from '@/lib/format';
 import { splitSpotTips } from '@/lib/spot-tips';
 import { webappMetadata, webappMissingMetadata, webappUrl } from '@/lib/webapp-seo';
-import { DESCRIPTION_MAX, fitDescription, fitTitle } from '@/lib/seo-text';
-import { hasAdultLabel } from '@/lib/adult-label';
+import { clip, DESCRIPTION_MAX, fitDescription, fitTitle } from '@/lib/seo-text';
 import { BRAND } from '@/lib/brand';
 import adult from '@/components/adult/adult.module.css';
 
@@ -49,7 +47,8 @@ export async function generateMetadata({ params }: Pick<PageProps, 'params'>): P
   const missing = await getTranslations({ locale, namespace: 'NotFound' });
   if (!spot) return webappMissingMetadata(missing('metaTitle'));
   const t = await getTranslations({ locale, namespace: 'Cruising.spot' });
-  const siteName = (await getTranslations({ locale, namespace: 'Cruising' }))('metaSuffix');
+  // A description of blanks is no description.
+  const written = spot.description?.trim();
   const values = {
     name: spot.name,
     city: spot.city,
@@ -62,12 +61,8 @@ export async function generateMetadata({ params }: Pick<PageProps, 'params'>): P
     title: fitTitle([t('metaTitle', values), t('metaTitleShort', values)], BRAND.name),
     // The team's text when there is one; otherwise what the data says, so no description is empty.
     description: fitDescription(
-      spot.description
-        ? [excerpt(spot.description, DESCRIPTION_MAX)]
-        : [t('metaDescriptionFallback', values)],
+      written ? [clip(written, DESCRIPTION_MAX)] : [t('metaDescriptionFallback', values)],
     ),
-    siteName,
-    adult: hasAdultLabel('cruising', '/spots'),
   });
 }
 
@@ -102,7 +97,7 @@ export default async function CruisingSpotPage({ params, searchParams }: PagePro
           '@context': 'https://schema.org',
           '@type': 'Place',
           name: spot.name,
-          description: excerpt(spot.description, 300),
+          description: clip(spot.description, 300),
           url: webappUrl('cruising', locale, `/spots/${spot.slug}`),
           geo: { '@type': 'GeoCoordinates', latitude: spot.lat, longitude: spot.lng },
           address: {

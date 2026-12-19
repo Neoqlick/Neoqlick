@@ -2,6 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { routing } from '@/i18n/routing';
 
 vi.mock('@/lib/env', () => ({ env: { SITE_URL: 'https://neoqlick.com' } }));
+// The site name is the app's own `metaSuffix`: "Neoqlick <namespace>" here.
+vi.mock('next-intl/server', () => ({
+  getTranslations:
+    async ({ namespace }: { namespace: string }) =>
+    () =>
+      `Neoqlick ${namespace}`,
+}));
 
 const { appLocales } = await import('./locales');
 const { WEBAPPS } = await import('./webapps');
@@ -29,25 +36,17 @@ describe('the alternates of a web app’s page', () => {
 });
 
 describe('the metadata of an inner page of a web app', () => {
-  const meta = (app: 'cruising' | 'swipe' | 'videochat', locale = 'fr', adult = true) =>
-    webappMetadata({
-      app,
-      locale,
-      path: '/rules',
-      title: 'Règles',
-      description: 'Les règles.',
-      siteName: `Neoqlick ${app}`,
-      adult,
-    });
+  const meta = (app: 'cruising' | 'swipe' | 'videochat', locale = 'fr', path = '/rules') =>
+    webappMetadata({ app, locale, path, title: 'Règles', description: 'Les règles.' });
 
   it.each(WEBAPPS)(
     'carries the site name, the language, the others, the image and its own title on %s',
-    (app) => {
-      const { openGraph, twitter, title, alternates } = meta(app);
+    async (app) => {
+      const { openGraph, twitter, title, alternates } = await meta(app);
       expect(title).toEqual({ absolute: 'Règles' });
       expect(openGraph).toMatchObject({
         type: 'website',
-        siteName: `Neoqlick ${app}`,
+        siteName: `Neoqlick ${{ cruising: 'Cruising', swipe: 'Swipe', videochat: 'Videochat' }[app]}`,
         title: 'Règles',
         description: 'Les règles.',
         url: '/fr/rules',
@@ -72,18 +71,24 @@ describe('the metadata of an inner page of a web app', () => {
     },
   );
 
-  it('writes the label, or an empty value that renders no tag', () => {
-    expect(meta('cruising').other).toEqual({ rating: 'adult' });
-    expect(meta('cruising', 'fr', false).other).toEqual({ rating: '' });
+  it('writes the label by the page’s path, or an empty value that renders no tag', async () => {
+    // Real paths: a spot or a city is explicit, the rules and the home are not.
+    expect((await meta('cruising', 'fr', '/spots/sauna-paraiso')).other).toEqual({
+      rating: 'adult',
+    });
+    expect((await meta('cruising', 'fr', '/places/es/madrid')).other).toEqual({ rating: 'adult' });
+    expect((await meta('cruising', 'fr', '/rules')).other).toEqual({ rating: '' });
+    expect((await meta('cruising', 'fr', '')).other).toEqual({ rating: '' });
+    expect((await meta('swipe', 'fr', '/rules')).other).toEqual({ rating: 'adult' });
+    expect((await meta('videochat', 'fr', '/rules')).other).toEqual({ rating: '' });
   });
 
-  it('leaves its robots to the layout unless the page sets its own', () => {
-    expect(meta('swipe')).not.toHaveProperty('robots');
-    const filtered = webappMetadata({
+  it('leaves its robots to the layout unless the page sets its own', async () => {
+    expect(await meta('swipe')).not.toHaveProperty('robots');
+    const filtered = await webappMetadata({
       app: 'cruising',
       locale: 'en',
       title: 'T',
-      siteName: 'S',
       robots: { index: false, follow: true },
     });
     expect(filtered.robots).toEqual({ index: false, follow: true });

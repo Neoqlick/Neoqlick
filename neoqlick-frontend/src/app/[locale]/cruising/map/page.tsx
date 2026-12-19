@@ -21,7 +21,6 @@ import { firstParam } from '@/lib/format';
 import { requestWebapp } from '@/lib/webapp-request';
 import { webappMetadata } from '@/lib/webapp-seo';
 import { fitDescription, fitTitle } from '@/lib/seo-text';
-import { hasAdultLabel } from '@/lib/adult-label';
 import { BRAND } from '@/lib/brand';
 import styles from '@/components/cruising/Cruising.module.css';
 import adult from '@/components/adult/adult.module.css';
@@ -38,7 +37,6 @@ type PageProps = {
 export async function generateMetadata({ params }: Pick<PageProps, 'params'>): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Cruising.map' });
-  const siteName = (await getTranslations({ locale, namespace: 'Cruising' }))('metaSuffix');
   // The view in the address (?lat=&lng=) is the same page.
   return webappMetadata({
     app: 'cruising',
@@ -46,8 +44,6 @@ export async function generateMetadata({ params }: Pick<PageProps, 'params'>): P
     path: '/map',
     title: fitTitle([t('metaTitle')], BRAND.name),
     description: fitDescription([t('metaDescription')]),
-    siteName,
-    adult: hasAdultLabel('cruising', '/map'),
   });
 }
 

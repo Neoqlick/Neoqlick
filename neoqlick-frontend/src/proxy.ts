@@ -212,19 +212,16 @@ async function route(request: NextRequest): Promise<NextResponse> {
   }
   // The language in capitals (/ES/places) is the one address in lower case: permanent, with no
   // cookie. A single segment (/ES) may be a member's name, so it is left to the profile route.
+  // A language this host doesn't speak (/fr on an app) is the same page in English: both are
+  // settled in one move, so /FR/places on an app is one hop to /en/places, not two.
   const cased = LOCALE_IN_CAPITALS.exec(pathname);
-  if (cased?.[1] && cased[1] !== cased[1].toLowerCase()) {
-    const target = new URL(
-      `/${cased[1].toLowerCase()}${pathname.slice(cased[1].length + 1)}`,
-      `${protocol}//${host}`,
-    );
-    target.search = search;
-    return NextResponse.redirect(target, 308);
-  }
-  // A language this host doesn't speak (/fr on an app): the same page in English.
-  const english = localeRedirect(pathname, hostApp(host));
-  if (english) {
-    const target = new URL(english, `${protocol}//${host}`);
+  const lowered =
+    cased?.[1] && cased[1] !== cased[1].toLowerCase()
+      ? `/${cased[1].toLowerCase()}${pathname.slice(cased[1].length + 1)}`
+      : null;
+  const moved = localeRedirect(lowered ?? pathname, hostApp(host)) ?? lowered;
+  if (moved) {
+    const target = new URL(moved, `${protocol}//${host}`);
     target.search = search;
     return NextResponse.redirect(target, 308);
   }
@@ -299,9 +296,10 @@ async function route(request: NextRequest): Promise<NextResponse> {
   if (webapp.action === 'redirect') {
     const target = new URL(webapp.to, `${protocol}//${host}`);
     target.search = search;
-    // Every one of these is a permanent move (an old folder address, a page that lives on another
-    // host): 308, so search engines carry the old address over to the new one.
-    return NextResponse.redirect(target, 308);
+    // These are permanent moves (an old folder address, a page that lives on another host): 308,
+    // so search engines carry the old address over to the new one. The few that depend on the
+    // stack's set-up (the admin host's account pages) say so and stay 307.
+    return NextResponse.redirect(target, webapp.temporary ? 307 : 308);
   }
   if (webapp.action === 'rewrite') {
     // On an app's host, /es/room is the route /es/videochat/room (on the account host, /es/security

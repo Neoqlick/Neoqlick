@@ -28,16 +28,15 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   const t = await getTranslations({ locale, namespace: 'Cruising' });
   const title = t('metaTitle');
   return {
-    ...webappMetadata({
+    ...(await webappMetadata({
       app: 'cruising',
       locale,
       title,
       description: t('metaDescription'),
-      siteName: t('metaSuffix'),
-    }),
+    })),
     // Relative URLs (canonical, images) resolve on Cruising's own host.
     metadataBase: new URL(webappOrigin('cruising')),
-    title: { absolute: title, template: `%s · ${t('metaSuffix')}` },
+    title: { absolute: title, template: `%s · ${BRAND.name}` },
     // Indexed; the account-only pages (new, my-spots) opt out.
     robots: { index: true, follow: true, 'max-image-preview': 'large' },
     // Content for adults: Google's label on every page; the public pages that are not explicit take

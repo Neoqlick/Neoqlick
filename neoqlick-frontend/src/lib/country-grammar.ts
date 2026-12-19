@@ -1,9 +1,12 @@
 /**
  * A country's name inside a sentence: "in Spain" is "en Espagne" in French but "au Portugal",
- * "aux États-Unis"; "in the Netherlands"; "in den Vereinigten Staaten". The messages never write the
- * preposition next to `{country}`: they take `inCountry` ("in", "en", "à", "au"… with the article)
- * from here. The tables name each country that needs more than the plain preposition, and the test
- * checks every country a place can be in. Pure: the pages, the metadata and the tests share it.
+ * "aux États-Unis"; "of Spain" is "d'Espagne", "du Portugal", "des États-Unis". The messages never
+ * write the preposition next to `{country}`: they take `inCountry` ("in", "en", "à", "au"… with the
+ * article) or `ofCountry` ("of", "de", "d'", "du"…) from here.
+ *
+ * Every language has a table that names EVERY country a place can be in (`PLACE_COUNTRIES`), also
+ * the ones that take the plain form (`none`), so a new country cannot fall through to a default
+ * unseen: the test checks each table against the list. Pure: pages, metadata and tests share it.
  */
 
 export type CountryText = {
@@ -11,200 +14,328 @@ export type CountryText = {
   country: string;
   /** "in {the} Country": the preposition and the article included ("en Espagne", "au Portugal"). */
   inCountry: string;
+  /** "of {the} Country" ("d'Espagne", "du Portugal", "de España"). */
+  ofCountry: string;
 };
 
-// English: the countries whose name takes "the".
-const EN_THE = new Set([
-  'AE',
-  'BS',
-  'CD',
-  'CF',
-  'CG',
-  'DO',
-  'GB',
-  'GM',
-  'KM',
-  'MH',
-  'MV',
-  'NL',
-  'PH',
-  'SB',
-  'SC',
-  'US',
-]);
+/** Turns `{ kind: [codes] }` into a table by code; a code in two kinds is a mistake the test finds. */
+function table<K extends string>(spec: Record<K, readonly string[]>): Record<string, K> {
+  const out: Record<string, K> = {};
+  for (const kind of Object.keys(spec) as K[]) {
+    for (const code of spec[kind]) out[code] = kind;
+  }
+  return out;
+}
 
-// German: the phrases whose article is declined (the name changes with it), kept whole.
-const DE_IN: Record<string, string> = {
-  AE: 'in den Vereinigten Arabischen Emiraten',
-  CH: 'in der Schweiz',
-  DO: 'in der Dominikanischen Republik',
-  GB: 'im Vereinigten Königreich',
-  NL: 'in den Niederlanden',
-  PH: 'auf den Philippinen',
-  SK: 'in der Slowakei',
-  TR: 'in der Türkei',
-  UA: 'in der Ukraine',
-  US: 'in den Vereinigten Staaten',
+const LISTED = (spec: Record<string, readonly string[]>) => Object.values(spec).flat();
+
+// English: "the" for the names that take it; the others are plain.
+const EN_SPEC = {
+  none: [
+    'ES',
+    'MX',
+    'AR',
+    'CO',
+    'CL',
+    'PE',
+    'VE',
+    'EC',
+    'GT',
+    'CU',
+    'BO',
+    'HN',
+    'PY',
+    'SV',
+    'NI',
+    'CR',
+    'PA',
+    'UY',
+    'PR',
+    'CA',
+    'IE',
+    'FR',
+    'PT',
+    'IT',
+    'DE',
+    'BE',
+    'CH',
+    'AT',
+    'SE',
+    'NO',
+    'DK',
+    'FI',
+    'PL',
+    'RO',
+    'GR',
+    'AD',
+    'AU',
+  ],
+  the: ['DO', 'US', 'GB', 'NL'],
+} as const;
+
+// Spanish: "en España"; "el" and "los" for the names a speaker gives an article ("del Reino Unido").
+const ES_SPEC = {
+  none: [
+    'ES',
+    'MX',
+    'AR',
+    'CO',
+    'CL',
+    'PE',
+    'VE',
+    'EC',
+    'GT',
+    'CU',
+    'BO',
+    'DO',
+    'HN',
+    'PY',
+    'SV',
+    'NI',
+    'CR',
+    'PA',
+    'UY',
+    'PR',
+    'CA',
+    'IE',
+    'FR',
+    'PT',
+    'IT',
+    'DE',
+    'BE',
+    'CH',
+    'AT',
+    'SE',
+    'NO',
+    'DK',
+    'FI',
+    'PL',
+    'RO',
+    'GR',
+    'AD',
+    'AU',
+  ],
+  el: ['GB'],
+  los: ['US', 'NL'],
+} as const;
+
+// German: the names whose article is declined are kept whole; the others are "in X" and "von X".
+const DE_ARTICLE: Record<string, { in: string; of: string }> = {
+  CH: { in: 'in der Schweiz', of: 'von der Schweiz' },
+  DO: { in: 'in der Dominikanischen Republik', of: 'von der Dominikanischen Republik' },
+  GB: { in: 'im Vereinigten Königreich', of: 'vom Vereinigten Königreich' },
+  NL: { in: 'in den Niederlanden', of: 'von den Niederlanden' },
+  US: { in: 'in den Vereinigten Staaten', of: 'von den Vereinigten Staaten' },
+};
+const DE_SPEC = {
+  none: [
+    'ES',
+    'MX',
+    'AR',
+    'CO',
+    'CL',
+    'PE',
+    'VE',
+    'EC',
+    'GT',
+    'CU',
+    'BO',
+    'HN',
+    'PY',
+    'SV',
+    'NI',
+    'CR',
+    'PA',
+    'UY',
+    'PR',
+    'CA',
+    'IE',
+    'FR',
+    'PT',
+    'IT',
+    'DE',
+    'BE',
+    'AT',
+    'SE',
+    'NO',
+    'DK',
+    'FI',
+    'PL',
+    'RO',
+    'GR',
+    'AD',
+    'AU',
+  ],
+  article: Object.keys(DE_ARTICLE),
+} as const;
+
+// Italian. f: "in Spagna", "della Spagna"; fv: a vowel ("dell'Argentina"); m: "in Messico", "del
+// Messico"; mv: "dell'Ecuador"; fa / ma: an article after "in" too ("nella Repubblica Dominicana",
+// "nel Regno Unito"); mp / mpv: plural ("nei Paesi Bassi", "negli Stati Uniti"); x: no article
+// ("in Costa Rica", "di Costa Rica"); a / av: "a Cuba", "ad Andorra" and "di".
+const IT_SPEC = {
+  f: ['ES', 'CO', 'BO', 'FR', 'DE', 'CH', 'SE', 'NO', 'DK', 'FI', 'PL', 'RO', 'GR'],
+  fv: ['AR', 'IE', 'IT', 'AT', 'AU'],
+  m: ['MX', 'CL', 'PE', 'VE', 'PY', 'UY', 'CA', 'PT', 'BE', 'GT', 'NI'],
+  mv: ['EC'],
+  fa: ['DO'],
+  ma: ['GB'],
+  mp: ['NL'],
+  mpv: ['US'],
+  x: ['HN', 'SV', 'CR', 'PA'],
+  a: ['CU', 'PR'],
+  av: ['AD'],
+} as const;
+
+// Portuguese (Portugal): none "em X" ("de X"), m "no" ("do"), f "na" ("da"), mp "nos" ("dos").
+const PT_SPEC = {
+  none: ['ES', 'FR', 'IT', 'PT', 'CU', 'PR', 'AD', 'SV', 'HN'],
+  m: ['MX', 'CL', 'PE', 'EC', 'PY', 'UY', 'PA', 'CA', 'GB'],
+  f: [
+    'AR',
+    'CO',
+    'VE',
+    'GT',
+    'BO',
+    'DO',
+    'NI',
+    'CR',
+    'IE',
+    'DE',
+    'BE',
+    'CH',
+    'AT',
+    'SE',
+    'NO',
+    'DK',
+    'FI',
+    'PL',
+    'RO',
+    'GR',
+    'AU',
+  ],
+  mp: ['US', 'NL'],
+} as const;
+
+// French: f feminine ("en", "d'"/"de"), m masculine ("au", "du"), mv masculine that starts with a
+// vowel ("en", "d'"), p plural ("aux", "des"), i an island or a city state ("à", "de"/"d'").
+const FR_SPEC = {
+  f: [
+    'AR',
+    'AT',
+    'AD',
+    'AU',
+    'BE',
+    'CH',
+    'CO',
+    'BO',
+    'DE',
+    'DO',
+    'ES',
+    'FI',
+    'FR',
+    'GR',
+    'IE',
+    'IT',
+    'PL',
+    'RO',
+    'SE',
+    'NO',
+  ],
+  m: ['CA', 'CL', 'CR', 'DK', 'GB', 'GT', 'HN', 'MX', 'NI', 'PA', 'PE', 'PT', 'PY', 'SV', 'VE'],
+  mv: ['EC', 'UY'],
+  p: ['NL', 'US'],
+  i: ['CU', 'PR'],
+} as const;
+
+const EN = table(EN_SPEC);
+const ES = table(ES_SPEC);
+const IT = table(IT_SPEC);
+const PT = table(PT_SPEC);
+const FR = table(FR_SPEC);
+
+/** The countries each language's table names (the test checks that each holds every place country). */
+export const GRAMMAR_COUNTRIES: Record<string, readonly string[]> = {
+  en: LISTED(EN_SPEC),
+  es: LISTED(ES_SPEC),
+  de: LISTED(DE_SPEC),
+  it: LISTED(IT_SPEC),
+  pt: LISTED(PT_SPEC),
+  fr: LISTED(FR_SPEC),
 };
 
-// Italian: the phrases with an article, or "a" for an island state; the others are "in X".
-const IT: Record<string, string> = {
-  AE: 'negli Emirati Arabi Uniti',
-  CU: 'a Cuba',
-  CY: 'a Cipro',
-  CZ: 'nella Repubblica Ceca',
-  DO: 'nella Repubblica Dominicana',
-  GB: 'nel Regno Unito',
-  HT: 'ad Haiti',
-  MT: 'a Malta',
-  NL: 'nei Paesi Bassi',
-  PH: 'nelle Filippine',
-  PR: 'a Porto Rico',
-  US: 'negli Stati Uniti',
-};
-
-// Portuguese: the article each name takes; the others are "em X" and "de X".
-// m masculine, f feminine, mp masculine plural, fp feminine plural.
-const PT: Record<string, 'm' | 'f' | 'mp' | 'fp'> = {
-  AE: 'mp',
-  AR: 'f',
-  AU: 'f',
-  BO: 'f',
-  BR: 'm',
-  CA: 'm',
-  CH: 'f',
-  CL: 'm',
-  CN: 'f',
-  CO: 'f',
-  CZ: 'f',
-  DE: 'f',
-  DO: 'f',
-  EC: 'm',
-  EG: 'm',
-  GB: 'm',
-  IN: 'f',
-  JP: 'm',
-  MX: 'm',
-  NL: 'mp',
-  PE: 'm',
-  PH: 'fp',
-  PY: 'm',
-  RU: 'f',
-  TR: 'f',
-  US: 'mp',
-  UY: 'm',
-  VE: 'f',
-};
-const PT_IN = { m: 'no', f: 'na', mp: 'nos', fp: 'nas' } as const;
-
-// French: f feminine ("en"), m masculine ("au"), mv masculine that starts with a vowel ("en"), p
-// plural ("aux"), i an island or a city state ("à").
-const FR: Record<string, 'f' | 'm' | 'mv' | 'p' | 'i'> = {
-  AR: 'f',
-  AT: 'f',
-  AD: 'f',
-  AU: 'f',
-  BE: 'f',
-  BG: 'f',
-  BO: 'f',
-  BR: 'm',
-  CA: 'm',
-  CH: 'f',
-  CL: 'm',
-  CN: 'f',
-  CO: 'f',
-  CR: 'm',
-  CU: 'i',
-  CY: 'i',
-  CZ: 'f',
-  DE: 'f',
-  DK: 'm',
-  DO: 'f',
-  DZ: 'f',
-  EC: 'mv',
-  EG: 'f',
-  ES: 'f',
-  FI: 'f',
-  FR: 'f',
-  GB: 'm',
-  GR: 'f',
-  GT: 'm',
-  HN: 'm',
-  HR: 'f',
-  HT: 'i',
-  HU: 'f',
-  IE: 'f',
-  IL: 'mv',
-  IN: 'f',
-  IS: 'f',
-  IT: 'f',
-  JP: 'm',
-  LU: 'm',
-  MA: 'm',
-  MT: 'i',
-  MX: 'm',
-  NI: 'm',
-  NL: 'p',
-  NO: 'f',
-  NZ: 'f',
-  PA: 'm',
-  PE: 'm',
-  PH: 'p',
-  PL: 'f',
-  PR: 'i',
-  PT: 'm',
-  PY: 'm',
-  RO: 'f',
-  RS: 'f',
-  RU: 'f',
-  SE: 'f',
-  SG: 'i',
-  SK: 'f',
-  SV: 'm',
-  TH: 'f',
-  TN: 'f',
-  TR: 'f',
-  UA: 'f',
-  US: 'p',
-  UY: 'mv',
-  VE: 'm',
-  VN: 'm',
-  ZA: 'f',
-};
-
-/** The countries the French table names (the test checks it holds every country of a place). */
-export const FRENCH_COUNTRIES: readonly string[] = Object.keys(FR);
+const VOWEL = /^[AEIOUYÀÂÄÉÈÊËÎÏÔÖÛÜ]/i;
 
 /** The words that put a country into a sentence, in the page's language. */
 export function countryText(locale: string, code: string, name: string): CountryText {
   const upper = code.toUpperCase();
-  return { country: name, inCountry: inCountry(locale, upper, name) };
+  const [inCountry, ofCountry] = phrases(locale, upper, name);
+  return { country: name, inCountry, ofCountry };
 }
 
-function inCountry(locale: string, code: string, name: string): string {
+/** ["in X", "of X"] in the language; a country a table does not name takes the plain form. */
+function phrases(locale: string, code: string, name: string): [string, string] {
   switch (locale) {
     case 'en':
-      return EN_THE.has(code) ? `in the ${name}` : `in ${name}`;
-    case 'es':
-      return `en ${name}`;
-    case 'de':
-      return DE_IN[code] ?? `in ${name}`;
+      return EN[code] === 'the'
+        ? [`in the ${name}`, `of the ${name}`]
+        : [`in ${name}`, `of ${name}`];
+    case 'es': {
+      const kind = ES[code];
+      if (kind === 'el') return [`en el ${name}`, `del ${name}`];
+      if (kind === 'los') return [`en los ${name}`, `de los ${name}`];
+      return [`en ${name}`, `de ${name}`];
+    }
+    case 'de': {
+      const article = DE_ARTICLE[code];
+      return article ? [article.in, article.of] : [`in ${name}`, `von ${name}`];
+    }
     case 'it':
-      return IT[code] ?? `in ${name}`;
+      return italian(IT[code], name);
     case 'pt': {
       const kind = PT[code];
-      return kind ? `${PT_IN[kind]} ${name}` : `em ${name}`;
+      if (kind === 'm') return [`no ${name}`, `do ${name}`];
+      if (kind === 'f') return [`na ${name}`, `da ${name}`];
+      if (kind === 'mp') return [`nos ${name}`, `dos ${name}`];
+      return [`em ${name}`, `de ${name}`];
     }
     case 'fr': {
-      // A country the table does not name is taken as feminine, the most common: a place can only
-      // be in the countries of `PLACE_COUNTRIES`, and a test checks that all of them are named.
+      // The default is feminine, the most common; the test checks every place country is named.
       const kind = FR[code] ?? 'f';
-      if (kind === 'f' || kind === 'mv') return `en ${name}`;
-      if (kind === 'm') return `au ${name}`;
-      if (kind === 'p') return `aux ${name}`;
-      return `à ${name}`;
+      const de = VOWEL.test(name) ? `d’${name}` : `de ${name}`;
+      if (kind === 'f') return [`en ${name}`, de];
+      if (kind === 'mv') return [`en ${name}`, de];
+      if (kind === 'm') return [`au ${name}`, `du ${name}`];
+      if (kind === 'p') return [`aux ${name}`, `des ${name}`];
+      return [`à ${name}`, de];
     }
     default:
-      return `in ${name}`;
+      return [`in ${name}`, `of ${name}`];
+  }
+}
+
+function italian(kind: keyof typeof IT_SPEC | undefined, name: string): [string, string] {
+  switch (kind) {
+    case 'f':
+    case 'fv':
+      return [`in ${name}`, kind === 'f' ? `della ${name}` : `dell’${name}`];
+    case 'm':
+      return [`in ${name}`, `del ${name}`];
+    case 'mv':
+      return [`in ${name}`, `dell’${name}`];
+    case 'fa':
+      return [`nella ${name}`, `della ${name}`];
+    case 'ma':
+      return [`nel ${name}`, `del ${name}`];
+    case 'mp':
+      return [`nei ${name}`, `dei ${name}`];
+    case 'mpv':
+      return [`negli ${name}`, `degli ${name}`];
+    case 'a':
+      return [`a ${name}`, `di ${name}`];
+    case 'av':
+      return [`ad ${name}`, `di ${name}`];
+    default:
+      return [`in ${name}`, `di ${name}`];
   }
 }

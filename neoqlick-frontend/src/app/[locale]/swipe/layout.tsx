@@ -28,16 +28,15 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   const t = await getTranslations({ locale, namespace: 'Swipe' });
   const title = t('metaTitle');
   return {
-    ...webappMetadata({
+    ...(await webappMetadata({
       app: 'swipe',
       locale,
       title,
       description: t('metaDescription'),
-      siteName: t('metaSuffix'),
-    }),
+    })),
     // Relative URLs (canonical, images) resolve on Swipe's own host.
     metadataBase: new URL(webappOrigin('swipe')),
-    title: { absolute: title, template: `%s · ${t('metaSuffix')}` },
+    title: { absolute: title, template: `%s · ${BRAND.name}` },
     // Indexed (owner's choice, 2026-11-09); the account-only pages (deck, photos, matches) opt out.
     robots: { index: true, follow: true, 'max-image-preview': 'large' },
     // Sexual content between adults: Google's label, so SafeSearch filters it as it must.

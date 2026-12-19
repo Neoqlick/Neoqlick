@@ -27,16 +27,15 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   const t = await getTranslations({ locale, namespace: 'Videochat' });
   const title = t('metaTitle');
   return {
-    ...webappMetadata({
+    ...(await webappMetadata({
       app: 'videochat',
       locale,
       title,
       description: t('metaDescription'),
-      siteName: t('metaSuffix'),
-    }),
+    })),
     // Relative URLs (canonical, images) resolve on the video chat's own host.
     metadataBase: new URL(webappOrigin('videochat')),
-    title: { absolute: title, template: `%s · ${t('metaSuffix')}` },
+    title: { absolute: title, template: `%s · ${BRAND.name}` },
     // Public pages are indexed; the account-only ones (room, contacts, My profile) opt out.
     robots: { index: true, follow: true, 'max-image-preview': 'large' },
     other: {

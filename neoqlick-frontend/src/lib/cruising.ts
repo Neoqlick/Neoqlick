@@ -1,5 +1,6 @@
 import { PLACE_COUNTRIES } from './countries';
 import { countryText, type CountryText } from './country-grammar';
+import { clip } from './seo-text';
 
 /**
  * Cruising's pure helpers: spot types and reasons, the map's bounding boxes,
@@ -491,16 +492,26 @@ export function countryFromParam(value: string): string | null {
   return COUNTRY_PARAM.test(value) ? value.toUpperCase() : null;
 }
 
+/**
+ * The language the names are read in: our `pt` is European Portuguese ("Polónia", "Roménia"); the
+ * Brazilian spellings come with their own locale later.
+ */
+const NAME_LANGUAGE: Record<string, string> = { pt: 'pt-PT' };
+
 /** A country's name in the reader's language; the code itself when the runtime doesn't know it. */
 export function countryName(code: string, locale: string): string {
   try {
-    return new Intl.DisplayNames([locale], { type: 'region' }).of(code.toUpperCase()) ?? code;
+    return (
+      new Intl.DisplayNames([NAME_LANGUAGE[locale] ?? locale], { type: 'region' }).of(
+        code.toUpperCase(),
+      ) ?? code
+    );
   } catch {
     return code;
   }
 }
 
-/** A country as a sentence needs it: its name, and "in" and "of" with the right article (`country-grammar.ts`). */
+/** A country as a sentence needs it: its name, and "in X" and "of X" with the right article (`country-grammar.ts`). */
 export function countryWords(code: string, locale: string): CountryText {
   return countryText(locale, code, countryName(code, locale));
 }
@@ -508,15 +519,6 @@ export function countryWords(code: string, locale: string): CountryText {
 /** OpenStreetMap at a point, for the team to check the surroundings of a proposed spot. */
 export function osmLink(lat: number, lng: number): string {
   return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`;
-}
-
-/** The start of a text for a meta description: whole words, an ellipsis when cut. */
-export function excerpt(text: string, max = 160): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  if (flat.length <= max) return flat;
-  const cut = flat.slice(0, max - 1);
-  const space = cut.lastIndexOf(' ');
-  return `${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s.,;:]+$/, '')}…`;
 }
 
 /** The average rating for display: `4.3`. */
@@ -780,7 +782,7 @@ export function messagesEndpoint(locale: string, onHost: boolean, conversationId
 
 /** The text of a conversation's last message, cut for a list: whole words, an ellipsis when cut. */
 export function previewMessage(text: string, max = 80): string {
-  return excerpt(text, max);
+  return clip(text, max);
 }
 
 /** My favourite spots. */

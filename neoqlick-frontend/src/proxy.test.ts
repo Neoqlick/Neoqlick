@@ -614,6 +614,21 @@ describe('proxy: permanent moves answer 308', () => {
     expect(response.headers.get('set-cookie')).toBeNull();
   });
 
+  it('takes one move, not two, for a capital language the host does not speak', async () => {
+    const response = await visit('admin.neoqlick.com', '/FR/users?x=1');
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe('http://admin.neoqlick.com/en/users?x=1');
+  });
+
+  it.each(['register', 'forgot-password', 'reset-password', 'confirm-email'])(
+    'keeps 307 for the admin host’s %s, which goes to the account host only while it does single sign-on',
+    async (page) => {
+      const response = await visit('admin.neoqlick.com', `/es/${page}`);
+      expect(response.status).toBe(307);
+      expect(response.headers.get('location')).toBe(`http://account.neoqlick.com/es/${page}`);
+    },
+  );
+
   it('leaves a single capital segment to the profile route, which is not a permanent move', async () => {
     const response = await visit('cruising.neoqlick.com', '/ES');
     expect(response.status).toBe(307);

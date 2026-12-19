@@ -10,7 +10,6 @@ import { InstallApp } from '@/components/videochat/InstallApp';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getVideochatOnline } from '@/lib/api/videochat';
 import { getCurrentUser } from '@/lib/auth/session';
-import { hasAdultLabel } from '@/lib/adult-label';
 import { webappMetadata, webappOrigin, webappUrl } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
 import { VideochatArt } from '@/components/landing/VideochatArt';
@@ -38,8 +37,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     locale,
     title: t('metaTitle'),
     description: t('metaDescription'),
-    siteName: t('metaSuffix'),
-    adult: hasAdultLabel('videochat', ''),
   });
 }
 

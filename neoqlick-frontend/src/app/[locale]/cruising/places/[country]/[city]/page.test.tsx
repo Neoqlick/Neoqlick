@@ -110,10 +110,10 @@ describe('the city page', () => {
     expect(html).toContain('Safety and respect');
     // The types and their counts come from the data.
     expect(html).toContain('/places/es/madrid?type=SAUNA');
-    expect(html).toContain('Other cities in Spain');
+    expect(html).toContain('Other cities of Spain');
     // Madrid is excluded and the largest come first.
     expect(html.indexOf('es/sevilla')).toBeLessThan(html.indexOf('es/bilbao'));
-    expect(html.slice(html.indexOf('Other cities in Spain'))).not.toContain('es/madrid');
+    expect(html.slice(html.indexOf('Other cities of Spain'))).not.toContain('es/madrid');
   });
 
   it('writes the German page in German', async () => {

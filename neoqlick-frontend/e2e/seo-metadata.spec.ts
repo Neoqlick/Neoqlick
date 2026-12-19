@@ -62,9 +62,18 @@ test('the inner pages of Cruising have one h1, the site name, locale and image, 
   ];
   for (const path of paths) {
     const response = await page.goto(`${cruising}${path}`);
-    // The list of countries is cached by the website for five minutes: a country made a moment ago
-    // may not be in it yet (the unit tests cover the country page).
-    if (path === '/es/places/es' && response?.status() === 404) continue;
+    // The country page reads the list of countries, which the website keeps for five minutes
+    // (`revalidate: 300` of the API call, no address to revalidate from outside): a country made
+    // a moment ago can be missing from a list another spec had already read. There is no clean way
+    // to force it from a browser test, so this one case is written down, not hidden; the unit
+    // tests of the country page hold every language and the missing-country 404.
+    if (path === '/es/places/es' && response?.status() === 404) {
+      test.info().annotations.push({
+        type: 'country page not checked',
+        description: 'the cached list of countries had no country yet',
+      });
+      continue;
+    }
     expect(response?.status(), path).toBe(200);
     await expect(page.locator('h1'), path).toHaveCount(1);
     const title = await page.title();

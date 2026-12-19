@@ -80,6 +80,10 @@ const { generateMetadata: map } = await import('./map/page');
 const { generateMetadata: health } = await import('./health/page');
 const { generateMetadata: rules } = await import('./rules/page');
 const { generateMetadata: takedown } = await import('./takedown/page');
+const { generateMetadata: cruisingLayout } = await import('./layout');
+const { generateMetadata: swipeLayout } = await import('../swipe/layout');
+const { generateMetadata: videochatLayout } = await import('../videochat/layout');
+const { generateMetadata: portalHome } = await import('../neoqlick/page');
 
 type Meta = Awaited<ReturnType<typeof home>>;
 const LANGS = ['en', 'es', 'fr', 'de', 'it', 'pt'];
@@ -243,6 +247,17 @@ describe.each(LANGS)('Cruising metadata in %s', (locale) => {
       slug: 'sin-texto',
       description: '',
     };
+    // A description of blanks counts as none: the fallback is written, not an empty tag.
+    api.spots['en-blanco'] = {
+      ...(api.spots['sauna-paraiso'] as object),
+      slug: 'en-blanco',
+      description: '   \n  ',
+    };
+    const blank = await spot({ params: Promise.resolve({ locale, slug: 'en-blanco' }) });
+    expect((blank.description ?? '').length).toBeGreaterThan(40);
+    expect(blank.description).toBe(
+      (await spot({ params: Promise.resolve({ locale, slug: 'sin-texto' }) })).description,
+    );
     for (const slug of ['sauna-paraiso', 'sin-texto']) {
       const meta = await spot({ params: Promise.resolve({ locale, slug }) });
       expectLengths(meta, `${locale} ${slug}`);
@@ -295,8 +310,25 @@ describe('the words of a country in a sentence, as the pages write them', () => 
     expect(await titleFor('en', 'NL')).toContain('in the Netherlands');
     expect(await titleFor('de', 'CH')).toContain('in der Schweiz');
     expect(await titleFor('it', 'US')).toContain('negli Stati Uniti');
-    expect(await titleFor('pt', 'BR')).toContain('no Brasil');
+    expect(await titleFor('pt', 'GR')).toContain('na Grécia');
     expect(await titleFor('es', 'ES')).toContain('en España');
+  });
+
+  it('writes "of the country" where it reads better: the descriptions of a country', async () => {
+    const descriptionFor = async (loc: string, code: string) => {
+      api.countries = [{ countryCode: code, count: 5, cities: [{}] }];
+      const meta = await country({
+        params: Promise.resolve({ locale: loc, country: code.toLowerCase() }),
+      });
+      return meta.description ?? '';
+    };
+    expect(await descriptionFor('es', 'ES')).toContain('Ciudades de España con');
+    expect(await descriptionFor('fr', 'ES')).toContain('Les villes d’Espagne qui');
+    expect(await descriptionFor('fr', 'PT')).toContain('Les villes du Portugal qui');
+    expect(await descriptionFor('pt', 'GR')).toContain('Cidades da Grécia com');
+    expect(await descriptionFor('it', 'ES')).toContain('Città della Spagna con');
+    expect(await descriptionFor('de', 'CH')).toContain('Städte von der Schweiz mit');
+    expect(await descriptionFor('en', 'ES')).toContain('Cities of Spain with');
   });
 
   it('never writes "de" or "en" before the French name of a country that needs "d’" or "au"', async () => {
@@ -307,4 +339,27 @@ describe('the words of a country in a sentence, as the pages write them', () => 
       expect(String(meta.description), code).not.toMatch(/\bde (Allemagne|Espagne|Italie)\b/);
     }
   });
+});
+
+describe('the brand after a title and the portal’s cards', () => {
+  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'])(
+    'is "· Neoqlick" in the title template of every app layout (%s)',
+    async (locale) => {
+      for (const layout of [cruisingLayout, swipeLayout, videochatLayout]) {
+        const meta = await layout({ params: Promise.resolve({ locale }), children: null });
+        expect((meta.title as { template: string }).template).toBe('%s · Neoqlick');
+      }
+    },
+  );
+
+  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'])(
+    'gives the portal’s home the same title and image for Twitter as for Open Graph (%s)',
+    async (locale) => {
+      const meta = await portalHome({ params: Promise.resolve({ locale }) });
+      const og = meta.openGraph as { title: string; images: unknown };
+      const twitter = meta.twitter as { title: string; images: unknown };
+      expect(twitter.title).toBe(og.title);
+      expect(twitter.images).toEqual(og.images);
+    },
+  );
 });

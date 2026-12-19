@@ -10,7 +10,6 @@ import { countryName, countryWords, placeHref } from '@/lib/cruising';
 import { CITIES_PER_COUNTRY, sortPlaces, WIDE_FROM } from '@/lib/cruising-places';
 import { webappMetadata } from '@/lib/webapp-seo';
 import { fitDescription, fitTitle } from '@/lib/seo-text';
-import { hasAdultLabel } from '@/lib/adult-label';
 import { BRAND } from '@/lib/brand';
 import adult from '@/components/adult/adult.module.css';
 
@@ -19,15 +18,12 @@ type PageProps = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Cruising.places' });
-  const siteName = (await getTranslations({ locale, namespace: 'Cruising' }))('metaSuffix');
   return webappMetadata({
     app: 'cruising',
     locale,
     path: '/places',
     title: fitTitle([t('metaTitle')], BRAND.name),
     description: fitDescription([t('metaDescription')]),
-    siteName,
-    adult: hasAdultLabel('cruising', '/places'),
   });
 }
 

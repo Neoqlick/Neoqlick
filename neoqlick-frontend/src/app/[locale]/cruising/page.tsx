@@ -4,7 +4,6 @@ import { getTranslations } from 'next-intl/server';
 import { Button } from '@/components/ui/Button';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import { hasAdultLabel } from '@/lib/adult-label';
 import { webappMetadata } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
 import { CruisingArt } from '@/components/landing/CruisingArt';
@@ -27,8 +26,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     locale,
     title: t('metaTitle'),
     description: t('metaDescription'),
-    siteName: t('metaSuffix'),
-    adult: hasAdultLabel('cruising', ''),
   });
 }
 

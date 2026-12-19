@@ -1,10 +1,10 @@
+import { BRAND } from '@/lib/brand';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { videochatMeHref } from '@/lib/videochat-me';
 import { webappMetadata } from '@/lib/webapp-seo';
-import { hasAdultLabel } from '@/lib/adult-label';
 import { fitDescription, fitTitle } from '@/lib/seo-text';
 import adult from '@/components/adult/adult.module.css';
 
@@ -15,15 +15,12 @@ type Section = { title: string; body: string; link?: string };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Videochat.rules' });
-  const siteName = (await getTranslations({ locale, namespace: 'Videochat' }))('metaSuffix');
   return webappMetadata({
     app: 'videochat',
     locale,
     path: '/rules',
-    title: fitTitle([t('metaTitle')], siteName),
+    title: fitTitle([t('metaTitle')], BRAND.name),
     description: fitDescription([t('metaDescription')]),
-    siteName,
-    adult: hasAdultLabel('videochat', '/rules'),
   });
 }
 

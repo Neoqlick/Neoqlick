@@ -10,7 +10,6 @@ import { countryFromParam, countryWords } from '@/lib/cruising';
 import { sortPlaces } from '@/lib/cruising-places';
 import { webappMetadata, webappMissingMetadata } from '@/lib/webapp-seo';
 import { fitDescription, fitTitle } from '@/lib/seo-text';
-import { hasAdultLabel } from '@/lib/adult-label';
 import { BRAND } from '@/lib/brand';
 import adult from '@/components/adult/adult.module.css';
 
@@ -32,7 +31,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const missing = await getTranslations({ locale, namespace: 'NotFound' });
   if (!country) return webappMissingMetadata(missing('metaTitle'));
   const t = await getTranslations({ locale, namespace: 'Cruising.places' });
-  const siteName = (await getTranslations({ locale, namespace: 'Cruising' }))('metaSuffix');
   const words = countryWords(country.countryCode, locale);
   const values = { ...words, count: country.count, cities: country.cities.length };
   return webappMetadata({
@@ -41,8 +39,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     path: `/places/${param.toLowerCase()}`,
     title: fitTitle([t('countryMetaTitle', values)], BRAND.name),
     description: fitDescription([t('countryMetaDescription', values)]),
-    siteName,
-    adult: hasAdultLabel('cruising', '/places'),
   });
 }
 

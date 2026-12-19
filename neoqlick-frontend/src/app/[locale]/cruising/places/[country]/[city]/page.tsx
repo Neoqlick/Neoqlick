@@ -52,7 +52,6 @@ import { satelliteBox } from '@/lib/cruising-satellite';
 import { requestWebapp } from '@/lib/webapp-request';
 import { webappMetadata, webappMissingMetadata, webappUrl } from '@/lib/webapp-seo';
 import { fitDescription, fitTitle } from '@/lib/seo-text';
-import { hasAdultLabel } from '@/lib/adult-label';
 import { BRAND } from '@/lib/brand';
 import adult from '@/components/adult/adult.module.css';
 
@@ -75,7 +74,6 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const missing = await getTranslations({ locale, namespace: 'NotFound' });
   if (!city) return webappMissingMetadata(missing('metaTitle'));
   const t = await getTranslations({ locale, namespace: 'Cruising.places' });
-  const siteName = (await getTranslations({ locale, namespace: 'Cruising' }))('metaSuffix');
   const country = countryName(city.countryCode, locale);
   // The count is the live spots the page lists. A long city name takes the shorter wording.
   const values = { city: city.city, country, count: city.items.length };
@@ -92,8 +90,6 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
       t('cityMetaDescription', values),
       t('cityMetaDescriptionShort', values),
     ]),
-    siteName,
-    adult: hasAdultLabel('cruising', '/places'),
     ...cityRobots((await searchParams).type),
   });
 }

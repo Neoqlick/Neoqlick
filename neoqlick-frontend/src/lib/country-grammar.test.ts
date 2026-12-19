@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { PLACE_COUNTRIES } from './countries';
-import { countryText, FRENCH_COUNTRIES } from './country-grammar';
+import { countryText, GRAMMAR_COUNTRIES } from './country-grammar';
 import { countryName } from './cruising';
 
-const inCountry = (locale: string, code: string) =>
-  countryText(locale, code, countryName(code, locale)).inCountry;
+const words = (locale: string, code: string) =>
+  countryText(locale, code, countryName(code, locale));
+const inCountry = (locale: string, code: string) => words(locale, code).inCountry;
+const ofCountry = (locale: string, code: string) => words(locale, code).ofCountry;
 
 describe('a country inside a sentence', () => {
   it('writes the French preposition and article of each gender and number', () => {
@@ -32,7 +34,7 @@ describe('a country inside a sentence', () => {
     expect(inCountry('it', 'US')).toBe('negli Stati Uniti');
     expect(inCountry('it', 'NL')).toBe('nei Paesi Bassi');
     expect(inCountry('pt', 'PT')).toBe('em Portugal');
-    expect(inCountry('pt', 'BR')).toBe('no Brasil');
+    expect(inCountry('pt', 'MX')).toBe('no México');
     expect(inCountry('pt', 'US')).toBe('nos Estados Unidos');
     expect(inCountry('pt', 'AR')).toBe('na Argentina');
     expect(inCountry('es', 'ES')).toBe('en España');
@@ -46,34 +48,84 @@ describe('a country inside a sentence', () => {
     }
   });
 
-  it('names in French every country a place can be in, so none is left to the default', () => {
-    expect(PLACE_COUNTRIES.filter((code) => !FRENCH_COUNTRIES.includes(code))).toEqual([]);
-    // The default is feminine ("en"); a masculine country that fell to it would read "en Portugal".
-    // These are the masculine, plural and island ones of the list the API accepts for places.
+  it('names in every language every country a place can be in, and each one once', () => {
+    for (const locale of ['en', 'es', 'fr', 'de', 'it', 'pt']) {
+      const named = GRAMMAR_COUNTRIES[locale] ?? [];
+      expect(
+        PLACE_COUNTRIES.filter((code) => !named.includes(code)),
+        `${locale}: missing`,
+      ).toEqual([]);
+      expect(
+        named.filter((code, at) => named.indexOf(code) !== at),
+        `${locale}: twice`,
+      ).toEqual([]);
+      expect(
+        named.filter((code) => !(PLACE_COUNTRIES as readonly string[]).includes(code)),
+        `${locale}: not a place country`,
+      ).toEqual([]);
+    }
+  });
+
+  it('writes the Portuguese article of the countries the plain "em" used to take', () => {
+    expect(inCountry('pt', 'GR')).toBe('na Grécia');
+    expect(inCountry('pt', 'BE')).toBe('na Bélgica');
+    expect(inCountry('pt', 'IE')).toBe('na Irlanda');
+    expect(inCountry('pt', 'AT')).toBe('na Áustria');
+    expect(inCountry('pt', 'SE')).toBe('na Suécia');
+    expect(inCountry('pt', 'NO')).toBe('na Noruega');
+    expect(inCountry('pt', 'DK')).toBe('na Dinamarca');
+    expect(inCountry('pt', 'FI')).toBe('na Finlândia');
+    expect(inCountry('pt', 'PL')).toBe('na Polónia');
+    expect(inCountry('pt', 'RO')).toBe('na Roménia');
+    expect(inCountry('pt', 'CR')).toBe('na Costa Rica');
+    expect(inCountry('pt', 'PA')).toBe('no Panamá');
+    expect(inCountry('pt', 'GT')).toBe('na Guatemala');
+    expect(inCountry('pt', 'NI')).toBe('na Nicarágua');
+    expect(inCountry('pt', 'HN')).toBe('em Honduras');
+    expect(inCountry('pt', 'ES')).toBe('em Espanha');
+  });
+
+  it('reads the Portuguese of Portugal, not the Brazilian spellings', () => {
+    expect(countryName('PL', 'pt')).toBe('Polónia');
+    expect(countryName('RO', 'pt')).toBe('Roménia');
+    expect(countryName('NL', 'pt')).toBe('Países Baixos');
+    // The other languages keep their own.
+    expect(countryName('PL', 'es')).toBe('Polonia');
+  });
+
+  it('writes "of the country" with the right article in every language', () => {
+    expect(ofCountry('es', 'ES')).toBe('de España');
+    expect(ofCountry('es', 'GB')).toBe('del Reino Unido');
+    expect(ofCountry('es', 'US')).toBe('de los Estados Unidos');
+    expect(ofCountry('en', 'ES')).toBe('of Spain');
+    expect(ofCountry('en', 'US')).toBe('of the United States');
+    expect(ofCountry('fr', 'ES')).toBe('d’Espagne');
+    expect(ofCountry('fr', 'PL')).toBe('de Pologne');
+    expect(ofCountry('fr', 'PT')).toBe('du Portugal');
+    expect(ofCountry('fr', 'US')).toBe('des États-Unis');
+    expect(ofCountry('fr', 'EC')).toBe('d’Équateur');
+    expect(ofCountry('fr', 'CU')).toBe('de Cuba');
+    expect(ofCountry('de', 'ES')).toBe('von Spanien');
+    expect(ofCountry('de', 'CH')).toBe('von der Schweiz');
+    expect(ofCountry('de', 'GB')).toBe('vom Vereinigten Königreich');
+    expect(ofCountry('it', 'ES')).toBe('della Spagna');
+    expect(ofCountry('it', 'IT')).toBe('dell’Italia');
+    expect(ofCountry('it', 'MX')).toBe('del Messico');
+    expect(ofCountry('it', 'US')).toBe('degli Stati Uniti');
+    expect(ofCountry('it', 'NL')).toBe('dei Paesi Bassi');
+    expect(ofCountry('it', 'CU')).toBe('di Cuba');
+    expect(ofCountry('pt', 'ES')).toBe('de Espanha');
+    expect(ofCountry('pt', 'GR')).toBe('da Grécia');
+    expect(ofCountry('pt', 'US')).toBe('dos Estados Unidos');
+  });
+
+  it('keeps the French default (feminine) for the countries only the test could miss', () => {
+    // The masculine, plural and island ones of the list the API accepts for places.
     const notEn = PLACE_COUNTRIES.filter((code) => !inCountry('fr', code).startsWith('en '));
     expect(notEn).toEqual(
-      expect.arrayContaining([
-        'MX',
-        'CL',
-        'PE',
-        'VE',
-        'GT',
-        'CU',
-        'HN',
-        'PY',
-        'SV',
-        'NI',
-        'CR',
-        'PA',
-        'PR',
-        'US',
-        'CA',
-        'GB',
-        'PT',
-        'NL',
-        'DK',
-      ]),
+      expect.arrayContaining(['MX', 'CL', 'PE', 'VE', 'GT', 'CU', 'HN', 'PY', 'SV', 'NI', 'CR']),
     );
+    expect(notEn).toEqual(expect.arrayContaining(['PA', 'PR', 'US', 'CA', 'GB', 'PT', 'NL', 'DK']));
     const enList = PLACE_COUNTRIES.filter((code) => inCountry('fr', code).startsWith('en '));
     expect(enList).not.toContain('PT');
     expect(enList).not.toContain('US');

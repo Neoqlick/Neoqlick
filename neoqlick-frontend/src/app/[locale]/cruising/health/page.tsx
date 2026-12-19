@@ -13,7 +13,6 @@ import { requestWebapp } from '@/lib/webapp-request';
 import { groupCenters, healthAnchor, type HealthCenter } from '@/lib/cruising-safety';
 import { webappMetadata } from '@/lib/webapp-seo';
 import { fitDescription, fitTitle } from '@/lib/seo-text';
-import { hasAdultLabel } from '@/lib/adult-label';
 import { BRAND } from '@/lib/brand';
 import adult from '@/components/adult/adult.module.css';
 
@@ -22,7 +21,6 @@ type PageProps = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'CruisingHealthCenters' });
-  const siteName = (await getTranslations({ locale, namespace: 'Cruising' }))('metaSuffix');
   // Testing centres are health information, not explicit content: no `rating: adult`.
   return webappMetadata({
     app: 'cruising',
@@ -30,8 +28,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     path: '/health',
     title: fitTitle([t('metaTitle')], BRAND.name),
     description: fitDescription([t('metaDescription')]),
-    siteName,
-    adult: hasAdultLabel('cruising', '/health'),
   });
 }
 

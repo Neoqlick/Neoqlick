@@ -55,26 +55,24 @@ describe('where `rating: adult` goes', () => {
     expect(source('src/app/[locale]/layout.tsx')).not.toMatch(/rating/);
   });
 
-  it('is taken off by the pages that ask the list, and by no other', () => {
-    const asks: Record<string, string[]> = {
-      cruising: [
-        'page.tsx',
-        'health/page.tsx',
-        'rules/page.tsx',
-        'takedown/page.tsx',
-        'places/page.tsx',
-        'map/page.tsx',
-      ],
-      videochat: ['page.tsx', 'rules/page.tsx'],
-      swipe: ['rules/page.tsx', 'takedown/page.tsx'],
-    };
-    for (const [app, files] of Object.entries(asks)) {
-      for (const file of files) {
-        expect(source(`src/app/[locale]/${app}/${file}`), `${app}/${file}`).toContain(
-          'hasAdultLabel(',
-        );
-      }
+  it('is taken off by the helper that reads the list by the real path, and by no page itself', () => {
+    expect(source('src/lib/webapp-seo.ts')).toContain('hasAdultLabel(app, path)');
+    const pages = [
+      'cruising/page.tsx',
+      'cruising/health/page.tsx',
+      'cruising/rules/page.tsx',
+      'cruising/places/[country]/[city]/page.tsx',
+      'cruising/spots/[slug]/page.tsx',
+      'videochat/page.tsx',
+      'videochat/rules/page.tsx',
+      'swipe/rules/page.tsx',
+    ];
+    for (const file of pages) {
+      const text = source(`src/app/[locale]/${file}`);
+      expect(text, file).toContain('webappMetadata(');
+      // No page decides the label on its own: the path it passes does.
+      expect(text, file).not.toMatch(/\badult:/);
+      expect(text.replace(/\/\/[^\n]*/g, ''), file).not.toMatch(/rating: ['"]/);
     }
-    expect(source('src/components/cruising/CruisingLegalPage.tsx')).toContain('hasAdultLabel(');
   });
 });

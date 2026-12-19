@@ -1,3 +1,4 @@
+import { BRAND } from '@/lib/brand';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { ActionForm, FormInput, FormSelect, FormTextarea } from '@/components/app/ActionForm';
@@ -5,7 +6,6 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { webappMetadata } from '@/lib/webapp-seo';
 import { TAKEDOWN_REASONS } from '@/lib/api/swipe';
-import { hasAdultLabel } from '@/lib/adult-label';
 import { fitDescription, fitTitle } from '@/lib/seo-text';
 import adult from '@/components/adult/adult.module.css';
 import { takedownAction } from '../actions';
@@ -15,15 +15,12 @@ type PageProps = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Swipe.takedown' });
-  const siteName = (await getTranslations({ locale, namespace: 'Swipe' }))('metaSuffix');
   return webappMetadata({
     app: 'swipe',
     locale,
     path: '/takedown',
-    title: fitTitle([t('title')], siteName),
+    title: fitTitle([t('title')], BRAND.name),
     description: fitDescription([t('lead')]),
-    siteName,
-    adult: hasAdultLabel('swipe', '/takedown'),
   });
 }
 
