@@ -120,6 +120,8 @@ describe("the author's list and its number", () => {
     endedAt: null,
     hiddenCause: null,
     _count: { views: 4 },
+    altText: null,
+    stickerViews: [],
     ...extra,
   });
   const mine = async (rows: unknown[], standing = true) => {

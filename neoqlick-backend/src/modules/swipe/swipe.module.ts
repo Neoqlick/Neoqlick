@@ -23,6 +23,8 @@ import { SwipeFlashViewService } from './swipe-flash-view.service.js';
 import { SwipeFlashRepository } from './swipe-flash.repository.js';
 import { DEFAULT_FLASH_LIMITS, FLASH_LIMITS } from './swipe-flash.rules.js';
 import { SwipeFlashService } from './swipe-flash.service.js';
+import { SwipeFlashAnswerRepository } from './swipe-flash-answer.repository.js';
+import { SwipeFlashAnswerService } from './swipe-flash-answer.service.js';
 import { SfuModule } from '../../common/sfu/sfu.module.js';
 import { SwipeLiveController } from './swipe-live.controller.js';
 import { SwipeLiveGateway } from './swipe-live.gateway.js';
@@ -75,6 +77,8 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     SwipeStorage,
     FlashStorage,
     SwipeFlashService,
+    SwipeFlashAnswerRepository,
+    SwipeFlashAnswerService,
     SwipeFlashRepository,
     SwipeNowService,
     SwipeNowRepository,

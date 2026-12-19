@@ -1,12 +1,23 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma, SwipeHeldCase, SwipeReportReason } from '../../generated/prisma/client.js';
+import {
+  Prisma,
+  type SwipeHeldCase,
+  type SwipeReportReason,
+} from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { Db } from '../adult/adult-app-store.js';
+import { readStored, withoutMentions } from './swipe-flash-stickers.rules.js';
 import {
   FLASH_DEFAULT_BLOCK_REASONS,
   FLASH_REMOVAL_KEEP_MS,
   FLASH_SERIOUS_REASONS,
 } from './swipe-flash-mod.rules.js';
+
+/** The sticker texts and positions a held case keeps: never a mention; SQL NULL when none. */
+const heldStickers = (value: unknown) => {
+  const kept = withoutMentions(value);
+  return kept.length > 0 ? (kept as unknown as Prisma.InputJsonValue) : Prisma.DbNull;
+};
 
 /**
  * Standalone transactional helper running FIRST inside `deleteUserRecomputingRatings`:
@@ -19,7 +30,28 @@ import {
  */
 export async function detachAccountCases(tx: Db, userId: string, now: Date): Promise<void> {
   await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
-  await tx.$queryRaw`SELECT id FROM swipe_flashes WHERE owner_id = ${userId}::uuid ORDER BY id FOR UPDATE`;
+  // The person's own Flashes and every Flash that mentions them (whoever owns it and whatever its
+  // status), in id order, so two people who mention each other and are deleted together take the
+  // same locks in the same order.
+  const mentioning = JSON.stringify([{ userId }]);
+  const locked = await tx.$queryRaw<{ id: string; owner_id: string }[]>`SELECT id, owner_id
+    FROM swipe_flashes
+    WHERE owner_id = ${userId}::uuid OR stickers @> ${mentioning}::jsonb
+    ORDER BY id FOR UPDATE`;
+  for (const row of locked) {
+    if (row.owner_id === userId) continue;
+    const flash = await tx.swipeFlash.findUnique({
+      where: { id: row.id },
+      select: { stickers: true },
+    });
+    const kept = readStored(flash?.stickers).filter(
+      (entry) => entry.type !== 'MENTION' || entry.userId !== userId,
+    );
+    await tx.swipeFlash.update({
+      where: { id: row.id },
+      data: { stickers: kept.length > 0 ? kept : Prisma.DbNull },
+    });
+  }
 
   const profile = await tx.swipeProfile.findUnique({
     where: { userId },
@@ -90,6 +122,7 @@ export async function detachAccountCases(tx: Db, userId: string, now: Date): Pro
         category,
         reports: payload as Prisma.InputJsonValue,
         authorNickname,
+        stickers: heldStickers(flash.stickers),
         openedAt: now,
         decidedAt: alreadyRemoved ? now : null,
         decision: alreadyRemoved ? 'REMOVE' : null,

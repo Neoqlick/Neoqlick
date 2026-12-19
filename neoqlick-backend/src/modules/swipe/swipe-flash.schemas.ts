@@ -13,16 +13,24 @@ export const publishFlashSchema = z.object({
   /** Optional 9:16 crop, JSON `{"x":0,"y":0,"w":1,"h":1}`; the same parsing as a profile photo's. */
   crop: cropFieldSchema.optional(),
   /**
-   * The location sticker. All are plain strings here: the service reads them after the gate and
-   * before the image, so a bad one is a 400 with its own code and a missing terms version is a 409.
+   * The location sticker and the composer's fields are `unknown` here on purpose: a part sent twice
+   * arrives as an array, and the service reads each one after the gate and refuses it with its own
+   * code, so a suspended author is told 403 and one on old terms 409 before any of them, and the
+   * pipe never answers for them.
    */
-  placeToken: z.string().optional(),
-  placeText: z.string().optional(),
-  placeX: z.string().optional(),
-  placeY: z.string().optional(),
-  placeW: z.string().optional(),
-  placeH: z.string().optional(),
-  placeRot: z.string().optional(),
+  placeToken: z.unknown().optional(),
+  placeText: z.unknown().optional(),
+  placeX: z.unknown().optional(),
+  placeY: z.unknown().optional(),
+  placeW: z.unknown().optional(),
+  placeH: z.unknown().optional(),
+  placeRot: z.unknown().optional(),
+  filter: z.unknown().optional(),
+  stickers: z.unknown().optional(),
+  texts: z.unknown().optional(),
+  altText: z.unknown().optional(),
+  /** Only ever a file part; a text field of this name is refused by the service. */
+  overlay: z.unknown().optional(),
 });
 export type PublishFlashInput = z.infer<typeof publishFlashSchema>;
 
@@ -33,6 +41,14 @@ export type PublishFlashInput = z.infer<typeof publishFlashSchema>;
  */
 export const flashIdParamSchema = z.object({ id: z.string() });
 export type FlashIdParam = z.infer<typeof flashIdParamSchema>;
+export const flashStickerParamSchema = z.object({ id: z.string(), stickerId: z.string() });
+export type FlashStickerParam = z.infer<typeof flashStickerParamSchema>;
+export const flashRefParamSchema = z.object({ id: z.string(), ref: z.string() });
+export type FlashRefParam = z.infer<typeof flashRefParamSchema>;
+/** The page of the author's answers: a positive whole number, 1 by default. */
+export const answersPageSchema = z.object({
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
 export const flashTokenParamSchema = z.object({ token: z.string() });
 export type FlashTokenParam = z.infer<typeof flashTokenParamSchema>;
 

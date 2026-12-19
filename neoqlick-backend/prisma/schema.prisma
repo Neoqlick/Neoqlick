@@ -108,6 +108,7 @@ model User {
   swipeHighlights            SwipeHighlight[]            @relation("SwipeHighlightOwner")
   swipeFlashViews            SwipeFlashView[]
   swipeFlashReactions        SwipeFlashReaction[]
+  swipeFlashAnswers          SwipeFlashAnswer[]
   swipeModerationNotices     SwipeModerationNotice[]
   swipeAppeals               SwipeAppeal[]               @relation("SwipeAppellant")
   swipeAppealsReviewed       SwipeAppeal[]               @relation("SwipeAppealReviewer")
@@ -1020,6 +1021,12 @@ model SwipeFlash {
   placeW    Float?  @map("place_w")
   placeH    Float?  @map("place_h")
   placeRot  Float?  @map("place_rot")
+  /// The interactive stickers and the mentions (a validated array, a mention holds the person's id). SQL
+  /// NULL, never the JSON null: written with `Prisma.DbNull`. Cleared by triggers when the Flash expires
+  /// and when the file goes.
+  stickers  Json?
+  /// What the author says the picture shows; cleared with the file.
+  altText   String? @map("alt_text") @db.VarChar(200)
 
   owner          User                 @relation("SwipeFlashOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   reviewedBy     User?                @relation("SwipeFlashReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
@@ -1028,6 +1035,7 @@ model SwipeFlash {
   takedowns      SwipeTakedown[]
   views          SwipeFlashView[]
   reactions      SwipeFlashReaction[]
+  answers        SwipeFlashAnswer[]
   replies        SwipeMessage[]
   highlightItems SwipeHighlightItem[]
   coverOf        SwipeHighlight[]     @relation("SwipeHighlightCover")
@@ -1132,6 +1140,39 @@ model SwipeFlashReaction {
   @@id([flashId, userId])
   @@index([userId])
   @@map("swipe_flash_reactions")
+}
+
+/// What a sticker is answered with.
+enum SwipeFlashAnswerKind {
+  POLL
+  QUESTION
+  SLIDER
+}
+
+/// One person's one answer to one interactive sticker of a Flash they opened: final, so a question's
+/// answer the viewer deletes stays as a tombstone (`withdrawn`, no text, no name) and the sticker can
+/// never be answered again. No creation time on purpose. Deleted when the Flash's time has passed
+/// or it ends, and when the pair is blocked; both foreign keys cascade. The shape of each kind is
+/// a CHECK in the migration.
+model SwipeFlashAnswer {
+  flashId    String               @map("flash_id") @db.Uuid
+  viewerId   String               @map("viewer_id") @db.Uuid
+  stickerId  String               @map("sticker_id") @db.Uuid
+  kind       SwipeFlashAnswerKind
+  /// A poll's option (0 or 1) or a slider's value (0 to 100).
+  choice     Int?                 @db.SmallInt
+  /// A question's answer; null for a tombstone.
+  text       String?              @db.VarChar(200)
+  withdrawn  Boolean              @default(false)
+  /// The name the viewer answered with; null for a tombstone.
+  viewerName String?              @map("viewer_name") @db.VarChar(30)
+
+  flash  SwipeFlash @relation(fields: [flashId], references: [id], onDelete: Cascade)
+  viewer User       @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+
+  @@id([flashId, viewerId, stickerId])
+  @@index([viewerId])
+  @@map("swipe_flash_answers")
 }
 
 enum SwipeFlashStatus {
@@ -1443,6 +1484,8 @@ model SwipeHeldCase {
   category       SwipeReportReason
   reports        Json
   authorNickname String?                @map("author_nickname") @db.VarChar(30)
+  /// The Flash's sticker texts and positions, never a mention.
+  stickers       Json?
   openedAt       DateTime               @default(now()) @map("opened_at") @db.Timestamptz(3)
   decidedAt      DateTime?              @map("decided_at") @db.Timestamptz(3)
   decision       SwipeHeldCaseDecision?

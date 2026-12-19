@@ -77,6 +77,15 @@ describe('Flash member routes', () => {
       '/v1/swipe/flashes/[redacted]',
     );
     expect(reduceFlashUrl('/v1/swipe/flashes/mine/more')).toBe('/v1/swipe/flashes/[redacted]');
+    // the answers of a Flash: neither the sticker, nor the person's reference, nor the Flash is logged
+    const sticker = '9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+    expect(reduceFlashUrl(`/v1/swipe/flashes/${id}/answers/${sticker}`)).toBe(
+      '/v1/swipe/flashes/[redacted]',
+    );
+    expect(reduceFlashUrl(`/v1/swipe/flashes/${id}/answers`)).toBe('/v1/swipe/flashes/[redacted]');
+    expect(reduceFlashUrl(`/v1/swipe/flashes/${id}/answers/0123456789abcdef01234567/report`)).toBe(
+      '/v1/swipe/flashes/[redacted]',
+    );
     expect(reduceFlashUrl('/v1/swipe/flash-files/AbC-token_123')).toBe(
       '/v1/swipe/flash-files/[redacted]',
     );

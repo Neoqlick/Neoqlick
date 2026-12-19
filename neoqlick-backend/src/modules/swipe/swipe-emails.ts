@@ -8,7 +8,13 @@ export type SwipeAlertKind =
 
 const ALERT_COPY: Record<
   SwipeAlertKind,
-  { title: string; preheader: string; intro: string[]; chatIntro?: string[] }
+  {
+    title: string;
+    preheader: string;
+    intro: string[];
+    chatIntro?: string[];
+    answerIntro?: string[];
+  }
 > = {
   'minor-report': {
     title: 'Swipe: possible minor reported',
@@ -19,6 +25,10 @@ const ALERT_COPY: Record<
     ],
     chatIntro: [
       'A chat in Swipe was reported as involving someone who may be under 18. No photo is hidden: the chat is in the report.',
+      'Review the report and suspend the account if it is confirmed.',
+    ],
+    answerIntro: [
+      'An answer to a Flash question in Swipe was reported as involving someone who may be under 18. No Flash is hidden: the question and the answer are in the report.',
       'Review the report and suspend the account if it is confirmed.',
     ],
   },
@@ -33,6 +43,10 @@ const ALERT_COPY: Record<
       'A chat in Swipe was reported as involving content shared without consent. No photo is hidden: the chat is in the report.',
       'Review the report and suspend the account if it is confirmed.',
     ],
+    answerIntro: [
+      'An answer to a Flash question in Swipe was reported as involving content shared without consent. No Flash is hidden: the question and the answer are in the report.',
+      'Review the report and suspend the account if it is confirmed.',
+    ],
   },
   'stolen-report': {
     title: 'Swipe: photo reported as stolen',
@@ -43,6 +57,10 @@ const ALERT_COPY: Record<
     ],
     chatIntro: [
       "A chat in Swipe was reported for using someone else's photos. No photo is hidden: the chat is in the report.",
+      'Review the report and act if it is confirmed.',
+    ],
+    answerIntro: [
+      "An answer to a Flash question in Swipe was reported for using someone else's photos. No Flash is hidden: the question and the answer are in the report.",
       'Review the report and act if it is confirmed.',
     ],
   },
@@ -62,7 +80,7 @@ export function swipeAlertEmail(
   kind: SwipeAlertKind,
   id: string,
   siteUrl: string,
-  about: 'photo' | 'chat' = 'photo',
+  about: 'photo' | 'chat' | 'answer' = 'photo',
 ): MailMessage {
   const copy = ALERT_COPY[kind];
   return {
@@ -73,7 +91,9 @@ export function swipeAlertEmail(
         locale: 'en',
         preheader: copy.preheader,
         title: copy.title,
-        intro: about === 'chat' && copy.chatIntro ? copy.chatIntro : copy.intro,
+        intro:
+          (about === 'chat' ? copy.chatIntro : about === 'answer' ? copy.answerIntro : undefined) ??
+          copy.intro,
         details: [[kind === 'takedown' ? 'Request id' : 'Report id', id]],
         button: { label: 'Open Swipe moderation', url: `${siteUrl}/es/admin/swipe` },
         signoff: [],

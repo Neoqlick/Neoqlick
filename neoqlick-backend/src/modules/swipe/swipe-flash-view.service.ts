@@ -21,6 +21,7 @@ import {
   TOKEN_EXPIRES_IN,
   type ReactionKind,
 } from './swipe-flash-view.rules.js';
+import type { StickerView } from './swipe-flash-stickers.view.js';
 import type { PlaceView } from './swipe-places.view.js';
 import { SwipeRepository } from './swipe.repository.js';
 import { FlashStorage } from './swipe.storage.js';
@@ -35,6 +36,8 @@ export interface OpenView {
   once: boolean;
   myReaction: ReactionKind | null;
   place: PlaceView | null;
+  stickers: StickerView[];
+  altText: string | null;
 }
 
 /**
@@ -55,7 +58,7 @@ export class SwipeFlashViewService {
   ) {}
 
   /** The entry gate of a viewer: 409 not entered or on old terms, 403 suspended or inactive. */
-  private async gate(userId: string, now: Date): Promise<SwipeProfile> {
+  async gate(userId: string, now: Date): Promise<SwipeProfile> {
     const profile = assertAllowedProfile(await this.swipe.findProfile(userId), now);
     if (!(await this.life.viewerAllowed(userId, now))) {
       throw new ForbiddenException('Your account is suspended');
@@ -67,12 +70,7 @@ export class SwipeFlashViewService {
    * A person with no username cannot open somebody else's Flash (they would look unlisted); their
    * own, they can. The 409 comes before anything that tells whether the Flash exists.
    */
-  private async needsName(
-    profile: SwipeProfile,
-    userId: string,
-    id: string,
-    now: Date,
-  ): Promise<void> {
+  async needsName(profile: SwipeProfile, userId: string, id: string, now: Date): Promise<void> {
     if (profile.nickname) return;
     if (isUuid(id) && (await this.views.isOwnLive(userId, id, now))) return;
     throw new ConflictException({
@@ -121,6 +119,8 @@ export class SwipeFlashViewService {
       once: opened.once,
       myReaction: opened.myReaction,
       place: opened.place,
+      stickers: opened.stickers,
+      altText: opened.altText,
     };
   }
 

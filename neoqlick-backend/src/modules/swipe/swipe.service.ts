@@ -1567,6 +1567,51 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     if (alert) this.alert(alert, report.id, photoId ? 'photo' : 'chat');
   }
 
+  /** 429 when the person has already made as many reports today as they may. */
+  async assertCanReport(userId: string, now = new Date()): Promise<void> {
+    if (
+      (await this.repository.countReportsSince(userId, new Date(now.getTime() - DAY_MS))) >=
+      REPORTS_PER_DAY
+    ) {
+      throw new HttpException('Too many reports today', HttpStatus.TOO_MANY_REQUESTS);
+    }
+  }
+
+  /**
+   * The report of an answer to a question of the reporter's own Flash: a report about the person who
+   * answered, with the snapshot of the question and the answer in `details`. It names no Flash, so
+   * the Flash is not hidden by it. With `block` the person is blocked in the three apps, which also
+   * clears their answers.
+   */
+  async reportFromAnswer(
+    input: {
+      reporterId: string;
+      reportedId: string;
+      reason: ReportReason;
+      details: string;
+      block: boolean;
+    },
+    now = new Date(),
+  ): Promise<void> {
+    const report = await this.repository.createReport({
+      reporterId: input.reporterId,
+      reportedId: input.reportedId,
+      reason: input.reason,
+      details: input.details,
+      transcript: [],
+      createdAt: now,
+    });
+    if (input.block) {
+      try {
+        await this.safety.block(input.reporterId, input.reportedId, 'SWIPE');
+      } catch (error) {
+        if (!(error instanceof NotFoundException)) throw error;
+      }
+    }
+    const alert = REPORT_ALERTS[input.reason];
+    if (alert) this.alert(alert, report.id, 'answer');
+  }
+
   /**
    * The report of a video call (`POST /calls/:id/report`): the match chat's own report, against the
    * other person, with the call's id and facts, and the match's last messages when it still exists.
@@ -1729,7 +1774,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     if (alert) this.alert(alert, result.report.id, 'photo');
   }
 
-  private alert(kind: SwipeAlertKind, id: string, about: 'photo' | 'chat' = 'photo'): void {
+  private alert(
+    kind: SwipeAlertKind,
+    id: string,
+    about: 'photo' | 'chat' | 'answer' = 'photo',
+  ): void {
     if (!this.config.teamNotifyTo) return;
     this.sendMail(swipeAlertEmail(this.config.teamNotifyTo, kind, id, this.config.siteUrl, about));
   }

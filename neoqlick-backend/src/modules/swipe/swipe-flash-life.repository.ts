@@ -30,6 +30,7 @@ import {
 } from './swipe-flash.viewable.js';
 import { viewerRef, type ReactionKind } from './swipe-flash-view.rules.js';
 import { PLACE_SELECT } from './swipe-places.view.js';
+import { stickersView, type StickerView } from './swipe-flash-stickers.view.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -280,8 +281,8 @@ export class SwipeFlashLifeRepository {
    * The author's own Flashes, newest first (rows live 30 days after the end), each with how many
    * people are in its list: the very filter the list reads, counted in the same query.
    */
-  mine(ownerId: string, take: number, now: Date) {
-    return this.prisma.swipeFlash.findMany({
+  async mine(ownerId: string, take: number, now: Date) {
+    const rows = await this.prisma.swipeFlash.findMany({
       where: { ownerId },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       take,
@@ -294,12 +295,31 @@ export class SwipeFlashLifeRepository {
         expiresAt: true,
         endedAt: true,
         hiddenCause: true,
+        altText: true,
+        stickers: true,
         ...PLACE_SELECT,
         _count: {
           select: { views: { where: { flash: { ownerId }, ...listedViewerWhere(ownerId, now) } } },
         },
       },
     });
+    // The stickers are the author's look at a Flash that is live: an ended or held one shows none.
+    const out: ((typeof rows)[number] & { stickerViews: StickerView[] })[] = [];
+    for (const row of rows) {
+      const live = row.status === 'LIVE' && row.expiresAt > now;
+      out.push({
+        ...row,
+        stickerViews: live
+          ? await stickersView(
+              this.prisma,
+              { id: row.id, ownerId, stickers: row.stickers },
+              ownerId,
+              now,
+            )
+          : [],
+      });
+    }
+    return out;
   }
 
   /**
@@ -571,6 +591,30 @@ export class SwipeFlashLifeRepository {
       DELETE FROM swipe_flash_reactions r
       USING due
       WHERE r.flash_id = due.flash_id AND r.user_id = due.user_id`;
+  }
+
+  /**
+   * The answers of the Flashes whose time is up, whatever their status (a held, hidden or removed
+   * Flash loses them with the rest), tombstones included: the predicate of the reactions, in
+   * batches, skipping the rows somebody holds.
+   */
+  async deleteEndedAnswers(now: Date, take: number): Promise<number> {
+    return this.prisma.$executeRaw`
+      WITH due AS (
+        SELECT a.flash_id, a.viewer_id, a.sticker_id
+        FROM swipe_flash_answers a
+        JOIN swipe_flashes f ON f.id = a.flash_id
+        WHERE f.status = 'EXPIRED'
+           OR f.expires_at <= ${now}::timestamptz
+           OR f.end_reason IN ('AUTHOR', 'STANDING')
+        ORDER BY a.flash_id, a.viewer_id, a.sticker_id
+        LIMIT ${take}
+        FOR UPDATE OF a SKIP LOCKED
+      )
+      DELETE FROM swipe_flash_answers a
+      USING due
+      WHERE a.flash_id = due.flash_id AND a.viewer_id = due.viewer_id
+        AND a.sticker_id = due.sticker_id`;
   }
 
   /** Which of these keys a Flash row or a detached held case still points to (single MVCC snapshot). */

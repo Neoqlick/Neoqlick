@@ -20,7 +20,18 @@ import {
   type FlashLimits,
 } from './swipe-flash.rules.js';
 import type { PublishFlashInput } from './swipe-flash.schemas.js';
-import { FLASH_SHAPE, processPhoto } from './swipe-image.js';
+import { composeFlash } from './swipe-flash-compose.js';
+import { parseFilter } from './swipe-flash-filter.js';
+import { overlayInvalid } from './swipe-flash-overlay.js';
+import { WorkQueue } from './swipe-flash-queue.js';
+import {
+  mentionInvalid,
+  parseAltText,
+  parseStickers,
+  parseTexts,
+  stickersInvalid,
+  toStored,
+} from './swipe-flash-stickers.rules.js';
 import { SwipePlacesService } from './swipe-places.service.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { FlashStorage } from './swipe.storage.js';
@@ -108,6 +119,8 @@ const refusedImageError = () =>
 @Injectable()
 export class SwipeFlashService {
   private readonly logger = new Logger(SwipeFlashService.name);
+  /** All the image work of a publish goes through this line: a few at a time, a short wait. */
+  readonly work = new WorkQueue();
 
   constructor(
     private readonly repository: SwipeFlashRepository,
@@ -131,17 +144,59 @@ export class SwipeFlashService {
     return new HttpException(message, status);
   }
 
+  /**
+   * Each mention to the person it names: a match, no block either way, in standing. Every failure is
+   * the one `MENTION_INVALID`, so nothing says whether a username exists; two names of one person,
+   * and a mention of the author, are refused too.
+   */
+  private async resolveMentions(
+    userId: string,
+    entries: NonNullable<ReturnType<typeof parseStickers>>,
+    now: Date,
+  ) {
+    // The name as the person page reads it: no leading `@`, lower case. Before the lookup and the
+    // duplicate check, so two spellings of one person are one person.
+    const spelled = entries.map((entry) =>
+      entry.type === 'MENTION'
+        ? { ...entry, nickname: entry.nickname.replace(/^@/, '').toLowerCase() }
+        : entry,
+    );
+    const names = [
+      ...new Set(spelled.flatMap((entry) => (entry.type === 'MENTION' ? [entry.nickname] : []))),
+    ];
+    if (names.length === 0) return toStored(entries, new Map());
+    const found = await this.repository.mentionable(userId, { usernames: names }, now);
+    const byName = new Map<string, string>();
+    for (const person of found) if (person.username) byName.set(person.username, person.id);
+    if (names.some((name) => !byName.has(name))) throw mentionInvalid();
+    if (new Set(byName.values()).size !== byName.size) throw stickersInvalid();
+    const mentions = spelled.filter((entry) => entry.type === 'MENTION');
+    if (new Set(mentions.map((entry) => byName.get(entry.nickname))).size !== mentions.length) {
+      throw stickersInvalid();
+    }
+    return toStored(spelled, byName);
+  }
+
   async publish(
     userId: string,
     data: Buffer | undefined,
     fields: PublishFlashInput,
     now = new Date(),
+    overlayBytes?: Buffer,
   ): Promise<MyFlashView> {
     const state = await this.repository.authorState(userId, now);
     const problem = publishingProblem(state, now);
     if (problem) throw problem;
     // The sticker is read first, before any image work or file: a bad one costs nothing.
     const place = this.places.forPublish(fields, state.profile ?? { termsVersion: '' });
+    // The composer's fields, read after the gate and the place and before the image: a bad one
+    // costs nothing. Each has its own code; a repeated part (an array) is refused like any bad one.
+    const filter = parseFilter(fields.filter);
+    const entries = parseStickers(fields.stickers);
+    parseTexts(fields.texts);
+    const altText = parseAltText(fields.altText);
+    if (fields.overlay !== undefined && fields.overlay !== '') throw overlayInvalid();
+    const stickers = entries ? await this.resolveMentions(userId, entries, now) : null;
     if (!data || data.length === 0) {
       throw new BadRequestException('Send the image in a multipart field called "file"');
     }
@@ -157,8 +212,11 @@ export class SwipeFlashService {
     if (counts.day >= this.limits.perDay) throw this.limitError('DAY');
     if (counts.server >= this.limits.serverCap) throw this.limitError('SERVER');
 
-    // One fingerprint: the whole uploaded image's, taken before the crop. The file is 9:16.
-    const image = await processPhoto(data, fields.crop, FLASH_SHAPE);
+    // One fingerprint: the whole uploaded image's, taken before the crop and any edit. The file is
+    // 9:16. All of it, the original's decode included, waits its turn in the queue.
+    const image = await this.work.run(() =>
+      composeFlash(data, fields.crop, filter, overlayBytes ?? null),
+    );
     if (image === 'too-small') {
       throw new BadRequestException({
         message: 'The chosen area is too small: at least 306 by 544 pixels',
@@ -167,7 +225,9 @@ export class SwipeFlashService {
     }
     if (!image) throw new BadRequestException('Only PNG, JPEG and WebP photos are accepted');
     // The early read; the insert reads the same rule again under the author's locks.
-    if (await this.repository.refusedImage(userId, image.hash)) throw refusedImageError();
+    if (await this.repository.refusedImage(userId, [image.hash, ...image.checkHashes])) {
+      throw refusedImageError();
+    }
 
     const ref = newFlashRef();
     // No mark is burned in; the hash is of the whole upload.
@@ -186,6 +246,9 @@ export class SwipeFlashService {
           viewMode: fields.viewMode,
           audience: fields.audience,
           ...(place ? { place } : {}),
+          ...(stickers ? { stickers } : {}),
+          ...(altText ? { altText } : {}),
+          checkHashes: image.checkHashes,
         },
         this.limits,
         publishingProblem,
@@ -193,6 +256,7 @@ export class SwipeFlashService {
       if ('gone' in result) throw new ForbiddenException('Publishing is not available');
       if ('refusal' in result) throw result.refusal;
       if ('image' in result) throw refusedImageError();
+      if ('mention' in result) throw mentionInvalid();
       if ('reached' in result) throw this.limitError(result.reached);
       if (this.metrics) {
         void this.metrics.record('flash.published', now);

@@ -1065,6 +1065,16 @@ export class SwipeRepository implements AdultAppStore {
         ],
       },
     });
+    // The answers between the two, both ways, in the same transaction: what someone said to a
+    // question of a person they no longer share Neoqlick with goes with the block.
+    await db.swipeFlashAnswer.deleteMany({
+      where: {
+        OR: [
+          { viewerId: a, flash: { ownerId: b } },
+          { viewerId: b, flash: { ownerId: a } },
+        ],
+      },
+    });
   }
 
   /**

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { readStored } from '../swipe/swipe-flash-stickers.rules.js';
 import { exportedPlace, PLACE_EXPORT_SELECT } from '../swipe/swipe-places.view.js';
 import type { Locale, Prisma, User } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -520,6 +521,8 @@ export class AccountRepository {
           endedAt: true,
           endReason: true,
           hiddenCause: true,
+          altText: true,
+          stickers: true,
           ...PLACE_EXPORT_SELECT,
         },
       }),
@@ -584,6 +587,7 @@ export class AccountRepository {
           archivedAt: true,
           viewMode: true,
           audience: true,
+          altText: true,
           ...PLACE_EXPORT_SELECT,
           highlightItems: { select: { highlight: { select: { title: true } } } },
         },
@@ -638,6 +642,8 @@ export class AccountRepository {
     // The Flashes the person opened that they could open now (never who opened theirs, never a time).
     const swipeFlashesOpened = swipe ? await this.openedFlashes(userId, swipe) : [];
     const swipeReactionsGiven = swipe ? await this.reactionsGiven(userId, swipe) : [];
+    const swipeAnswersGiven = swipe ? await this.answersGiven(userId, swipe) : [];
+    const swipeMentionedIn = swipe ? await this.mentionedIn(userId) : 0;
     // what the three 18+ apps share (never the verification photo).
     const blockSelect = {
       where: { blockerId: userId },
@@ -707,6 +713,8 @@ export class AccountRepository {
         swipeFlashes.length > 0 ||
         swipeFlashesOpened.length > 0 ||
         swipeReactionsGiven.length > 0 ||
+        swipeAnswersGiven.length > 0 ||
+        swipeMentionedIn > 0 ||
         swipeAvailability ||
         swipeNotices.length > 0 ||
         swipeAppeals.length > 0 ||
@@ -723,6 +731,8 @@ export class AccountRepository {
               flashes: exportedFlashes(swipeFlashes),
               flashesOpened: swipeFlashesOpened,
               reactionsGiven: swipeReactionsGiven,
+              answersGiven: swipeAnswersGiven,
+              flashMentionsOfMe: swipeMentionedIn,
               availability: swipeAvailability,
               notices: swipeNotices,
               appeals: swipeAppeals,
@@ -921,6 +931,53 @@ export class AccountRepository {
     return rows.map((row) => ({ flashRef: row.flash.ref, kind: row.kind }));
   }
 
+  /**
+   * The answers the person gave, under the test of `reactionsGiven` (only Flashes they may still
+   * open): the question and the answer, never a withdrawn one, no time, nothing about who else
+   * answered.
+   */
+  private async answersGiven(
+    userId: string,
+    profile: Parameters<typeof circleViewerOf>[1],
+    now = new Date(),
+  ) {
+    const viewer = circleViewerOf(userId, profile, now);
+    const rows = await this.prisma.swipeFlashAnswer.findMany({
+      where: {
+        viewerId: userId,
+        withdrawn: false,
+        flash: viewableFlashWhere(viewer, now, 'INCLUDE'),
+      },
+      orderBy: [{ flash: { createdAt: 'asc' } }, { flashId: 'asc' }, { stickerId: 'asc' }],
+      select: {
+        stickerId: true,
+        choice: true,
+        text: true,
+        flash: { select: { ref: true, stickers: true } },
+      },
+    });
+    return rows.flatMap((row) => {
+      const sticker = readStored(row.flash.stickers).find((entry) => entry.id === row.stickerId);
+      if (!sticker || sticker.type === 'MENTION') return [];
+      return [
+        {
+          flashRef: row.flash.ref,
+          kind: sticker.type,
+          prompt: sticker.prompt,
+          ...(sticker.type === 'POLL' ? { options: sticker.options } : {}),
+          ...(row.text === null ? { choice: row.choice } : { text: row.text }),
+        },
+      ];
+    });
+  }
+
+  /** How many Flashes mention the person: a count only, never who wrote them or which. */
+  private async mentionedIn(userId: string): Promise<number> {
+    const found = await this.prisma.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n
+      FROM swipe_flashes WHERE stickers @> ${JSON.stringify([{ userId }])}::jsonb`;
+    return Number(found[0]?.n ?? 0);
+  }
+
   /** The caller's own account activity (`account.*`), newest first. */
   ownActivity(userId: string, take: number) {
     return this.prisma.activityLog.findMany({
@@ -966,14 +1023,42 @@ function exportedFlashes(
     placeKind: string | null;
     placeLat: number | null;
     placeLon: number | null;
+    altText: string | null;
+    stickers: unknown;
   }[],
   now = new Date(),
 ) {
   return flashes
     .filter((flash) => authorSees(flash, now))
-    .map(({ hiddenCause, placeKey, placeName, placeKind, placeLat, placeLon, ...flash }) => ({
-      ...flash,
-      status: authorStatus({ ...flash, hiddenCause }, now),
-      place: exportedPlace({ placeKey, placeName, placeKind, placeLat, placeLon }),
-    }));
+    .map(
+      ({
+        hiddenCause,
+        placeKey,
+        placeName,
+        placeKind,
+        placeLat,
+        placeLon,
+        stickers,
+        ...flash
+      }) => ({
+        ...flash,
+        // What the person put on it: the questions and options, and how many people they mentioned
+        // (never who).
+        stickers: readStored(stickers).flatMap((entry) =>
+          entry.type === 'MENTION'
+            ? []
+            : [
+                {
+                  type: entry.type,
+                  prompt: entry.prompt,
+                  ...(entry.type === 'POLL' ? { options: entry.options } : {}),
+                  ...(entry.type === 'SLIDER' ? { emoji: entry.emoji } : {}),
+                },
+              ],
+        ),
+        mentions: readStored(stickers).filter((entry) => entry.type === 'MENTION').length,
+        status: authorStatus({ ...flash, hiddenCause }, now),
+        place: exportedPlace({ placeKey, placeName, placeKind, placeLat, placeLon }),
+      }),
+    );
 }

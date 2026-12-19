@@ -228,6 +228,8 @@ export class SwipeHighlightService {
         audience: row.audience,
         highlighted: row.highlighted,
         place: row.place,
+        altText: row.altText,
+        stickers: [],
       })),
       page,
       totalPages: Math.max(1, Math.ceil(total / ARCHIVE_PAGE_SIZE)),

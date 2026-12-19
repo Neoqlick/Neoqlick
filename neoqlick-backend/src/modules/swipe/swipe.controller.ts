@@ -14,6 +14,8 @@ import {
   Req,
   StreamableFile,
   UploadedFile,
+  UploadedFiles,
+  UseFilters,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -74,6 +76,9 @@ import {
 } from './swipe-flash-life.service.js';
 import { SwipeFlashViewService, type OpenView } from './swipe-flash-view.service.js';
 import type { ClosedFlash } from './swipe-flash-view.repository.js';
+import { SwipeFlashAnswerService } from './swipe-flash-answer.service.js';
+import { FlashBusyFilter } from './swipe-flash-busy.filter.js';
+import { FlashUploadInterceptor } from './swipe-flash-upload.interceptor.js';
 import { SwipeFlashService, type MyFlashView } from './swipe-flash.service.js';
 import {
   flashIdParamSchema,
@@ -81,6 +86,11 @@ import {
   openFlashBodySchema,
   publishFlashSchema,
   reactionBodySchema,
+  flashStickerParamSchema,
+  flashRefParamSchema,
+  answersPageSchema,
+  type FlashStickerParam,
+  type FlashRefParam,
   type FlashIdParam,
   type FlashTokenParam,
   type PublishFlashInput,
@@ -121,6 +131,24 @@ const flashBody: ApiBodyOptions = {
       audience: { type: 'string', enum: ['DECK', 'MATCHES'] },
       /** JSON `{"x":0,"y":0,"w":1,"h":1}`: fractions of the rotated image, snapped to 9:16. */
       crop: { type: 'string' },
+      /** A transparent 9:16 PNG of the text, drawing and emoji, at most 4 MiB. */
+      overlay: { type: 'string', format: 'binary' },
+      filter: {
+        type: 'string',
+        enum: ['NONE', 'WARM', 'COOL', 'MONO', 'FADE', 'VIVID', 'NOIR'],
+      },
+      /** JSON, at most 8 KB: the polls, questions, sliders and mentions. */
+      stickers: { type: 'string' },
+      /** JSON array of the text boxes' strings, only checked, never stored. */
+      texts: { type: 'string' },
+      altText: { type: 'string', maxLength: 200 },
+      placeToken: { type: 'string' },
+      placeText: { type: 'string' },
+      placeX: { type: 'string' },
+      placeY: { type: 'string' },
+      placeW: { type: 'string' },
+      placeH: { type: 'string' },
+      placeRot: { type: 'string' },
     },
   },
 };
@@ -147,6 +175,7 @@ export class SwipeController {
     private readonly swipe: SwipeService,
     private readonly push: SwipePushService,
     private readonly flashes: SwipeFlashService,
+    private readonly flashAnswers: SwipeFlashAnswerService,
     private readonly flashLife: SwipeFlashLifeService,
     private readonly flashViews: SwipeFlashViewService,
     private readonly notices: SwipeNoticesService,
@@ -288,13 +317,21 @@ export class SwipeController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiConsumes('multipart/form-data')
   @ApiBody(flashBody)
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
+  @UseInterceptors(FlashUploadInterceptor)
+  @UseFilters(FlashBusyFilter)
   publishFlash(
     @CurrentUser() user: AuthUser,
-    @UploadedFile() file: { buffer: Buffer } | undefined,
+    @UploadedFiles()
+    files: { file?: { buffer: Buffer }[]; overlay?: { buffer: Buffer }[] } | undefined,
     @Body({ schema: publishFlashSchema }) fields: PublishFlashInput,
   ): Promise<MyFlashView> {
-    return this.flashes.publish(user.id, file?.buffer, fields);
+    return this.flashes.publish(
+      user.id,
+      files?.file?.[0]?.buffer,
+      fields,
+      new Date(),
+      files?.overlay?.[0]?.buffer,
+    );
   }
 
   /**
@@ -377,6 +414,54 @@ export class SwipeController {
     @Query({ schema: paginationSchema }) query: PaginationQuery,
   ): Promise<Paginated<ViewerView>> {
     return this.flashLife.viewers(user.id, params.id, query.page, query.pageSize);
+  }
+
+  /**
+   * My answer to a poll, question or slider of a Flash I opened: once, never changed. 200 with my
+   * answer and, once I answered and enough people did, the results; 409 `ANSWERED` the second time.
+   */
+  @Put('flashes/:id/answers/:stickerId')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  answerFlash(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: flashStickerParamSchema }) params: FlashStickerParam,
+    @Body({ schema: reactionBodySchema }) body: unknown,
+  ) {
+    return this.flashAnswers.put(user.id, params.id, params.stickerId, body);
+  }
+
+  /** Withdraws my answer to a question (it can never be given again): 204 always, no entry gate. */
+  @Delete('flashes/:id/answers/:stickerId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  withdrawAnswer(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: flashStickerParamSchema }) params: FlashStickerParam,
+  ): Promise<void> {
+    return this.flashAnswers.withdraw(user.id, params.id, params.stickerId);
+  }
+
+  /** The author's own look at the answers to their live Flash: a tally and a page of people per sticker. */
+  @Get('flashes/:id/answers')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  flashAnswerList(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: flashIdParamSchema }) params: FlashIdParam,
+    @Query({ schema: answersPageSchema }) query: { page: number },
+  ) {
+    return this.flashAnswers.sheet(user.id, params.id, query.page);
+  }
+
+  /** The author reports one answer to a question (`ref` from the list above), optionally blocking. */
+  @Post('flashes/:id/answers/:ref/report')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  reportAnswer(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: flashRefParamSchema }) params: FlashRefParam,
+    @Body({ schema: reactionBodySchema }) body: unknown,
+  ): Promise<void> {
+    return this.flashAnswers.report(user.id, params.id, params.ref, body);
   }
 
   /** My one reaction to a Flash I opened: set or changed (`{ kind }`, one of six). 204. */

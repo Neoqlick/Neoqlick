@@ -43,6 +43,7 @@ export interface ArchiveRow {
   audience: 'DECK' | 'MATCHES';
   highlighted: boolean;
   place: PlaceView | null;
+  altText: string | null;
 }
 
 export interface MineRow {
@@ -114,6 +115,7 @@ export class SwipeHighlightRepository {
           expiresAt: true,
           viewMode: true,
           audience: true,
+          altText: true,
           ...PLACE_SELECT,
           _count: { select: { highlightItems: true } },
         },
@@ -129,6 +131,7 @@ export class SwipeHighlightRepository {
         audience: row.audience,
         highlighted: row._count.highlightItems > 0,
         place: placeView(row),
+        altText: row.altText,
       })),
     };
   }
@@ -245,7 +248,13 @@ export class SwipeHighlightRepository {
     id: string;
     title: string;
     nickname: string | null;
-    items: { id: string; ref: string; ageDays: number; place: PlaceView | null }[];
+    items: {
+      id: string;
+      ref: string;
+      ageDays: number;
+      place: PlaceView | null;
+      altText: string | null;
+    }[];
   } | null> {
     const found = await this.itemWhere(viewer, highlightId, now);
     if (!found) return null;
@@ -253,7 +262,11 @@ export class SwipeHighlightRepository {
       this.prisma.swipeHighlightItem.findMany({
         where: { highlightId, flash: found.where },
         orderBy: [{ position: 'asc' }, { flashId: 'asc' }],
-        select: { flash: { select: { id: true, ref: true, createdAt: true, ...PLACE_SELECT } } },
+        select: {
+          flash: {
+            select: { id: true, ref: true, createdAt: true, altText: true, ...PLACE_SELECT },
+          },
+        },
       }),
       this.prisma.swipeProfile.findUnique({
         where: { userId: found.ownerId },
@@ -270,6 +283,8 @@ export class SwipeHighlightRepository {
         ref: item.flash.ref,
         ageDays: Math.max(0, Math.floor((now.getTime() - item.flash.createdAt.getTime()) / DAY_MS)),
         place: placeView(item.flash),
+        altText: item.flash.altText,
+        stickers: [],
       })),
     };
   }
