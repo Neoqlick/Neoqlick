@@ -52,7 +52,7 @@ export default async function CruisingMeSafetyPage({
                 {checkIn.anonymous ? ` · ${t('checkInAnonymous')}` : ''}
               </p>
               <ActionForm action={endCheckInAction.bind(null, locale)}>
-                <SubmitButton variant="outline" size="sm" pendingLabel={t('ending')}>
+                <SubmitButton variant="secondary" size="sm" pendingLabel={t('ending')}>
                   {t('endCheckIn')}
                 </SubmitButton>
               </ActionForm>

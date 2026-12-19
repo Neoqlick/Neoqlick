@@ -56,7 +56,7 @@ export async function AppShell({
             <LocaleSwitcher locales={locales} />
             <form action={logoutAction}>
               <input type="hidden" name="locale" value={locale} />
-              <SubmitButton variant="outline" size="sm">
+              <SubmitButton variant="secondary" size="sm">
                 {t('logout')}
               </SubmitButton>
             </form>

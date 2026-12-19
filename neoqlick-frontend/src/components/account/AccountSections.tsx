@@ -61,7 +61,7 @@ export async function PublicProfileSection({
       >
         <UsernameField current={user.username ?? null} checkAction={checkUsernameAction} />
         <div className={styles.actions}>
-          <SubmitButton variant="outline" pendingLabel={tc('saving')}>
+          <SubmitButton variant="secondary" pendingLabel={tc('saving')}>
             {t('username.save')}
           </SubmitButton>
         </div>
@@ -189,7 +189,7 @@ export async function EmailSection({ locale, user }: SectionProps) {
           required
         />
         <div className={styles.actions}>
-          <SubmitButton variant="outline" pendingLabel={t('sending')}>
+          <SubmitButton variant="secondary" pendingLabel={t('sending')}>
             {t('changeEmailSubmit')}
           </SubmitButton>
         </div>
@@ -276,7 +276,7 @@ export async function TwoFactorSection({ locale }: { locale: AppLocale }) {
                 required
               />
               <div className={styles.actions}>
-                <SubmitButton variant="outline" pendingLabel={tf('disabling')}>
+                <SubmitButton variant="secondary" pendingLabel={tf('disabling')}>
                   {tf('disable')}
                 </SubmitButton>
               </div>
@@ -318,7 +318,7 @@ export async function ExportSection({ locale, href }: { locale: AppLocale; href:
       <h2 className={styles.panelTitle}>{t('yourData')}</h2>
       <p className={styles.muted}>{t('yourDataBody')}</p>
       <div className={styles.actions}>
-        <a className={buttonClassName({ variant: 'outline' })} href={href} download>
+        <a className={buttonClassName({ variant: 'secondary' })} href={href} download>
           {t('download')}
         </a>
       </div>

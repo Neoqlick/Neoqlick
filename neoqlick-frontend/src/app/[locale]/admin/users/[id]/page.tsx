@@ -113,7 +113,7 @@ export default async function EditUserPage({
             required
           />
           <div className={styles.actions}>
-            <SubmitButton variant="outline" pendingLabel={tc('saving')}>
+            <SubmitButton variant="secondary" pendingLabel={tc('saving')}>
               {t('resetPassword')}
             </SubmitButton>
           </div>

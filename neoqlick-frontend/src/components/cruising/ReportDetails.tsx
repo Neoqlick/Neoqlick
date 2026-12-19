@@ -87,7 +87,7 @@ export async function ReportDetails({ locale, kind, id }: ReportDetailsProps) {
           maxLength={1000}
           required={correction}
         />
-        <SubmitButton size="sm" variant="outline" pendingLabel={t('sending')}>
+        <SubmitButton size="sm" variant="secondary" pendingLabel={t('sending')}>
           {correction ? t('correctionSend') : t('send')}
         </SubmitButton>
       </ActionForm>

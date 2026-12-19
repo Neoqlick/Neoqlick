@@ -57,7 +57,7 @@ export default async function AdminAdultUserPage({ params }: PageProps) {
           required
         />
         <div className={appStyles.actions}>
-          <SubmitButton size="sm" variant="outline">
+          <SubmitButton size="sm" variant="secondary">
             {t('bannedEmail.submit')}
           </SubmitButton>
         </div>
@@ -146,7 +146,7 @@ export default async function AdminAdultUserPage({ params }: PageProps) {
                 required
               />
               <div className={appStyles.actions}>
-                <SubmitButton size="sm" variant="outline">
+                <SubmitButton size="sm" variant="secondary">
                   {t('lift.submit')}
                 </SubmitButton>
               </div>
@@ -178,7 +178,7 @@ export default async function AdminAdultUserPage({ params }: PageProps) {
                 maxLength={500}
               />
               <div className={appStyles.actions}>
-                <SubmitButton size="sm" variant="outline">
+                <SubmitButton size="sm" variant="secondary">
                   {t('withdraw.submit')}
                 </SubmitButton>
               </div>

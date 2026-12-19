@@ -47,7 +47,7 @@ export async function YourProfilesSection({
                 <h3 className={own.name}>{app}</h3>
                 <p className={own.body}>{tapps(`apps.${card.app}.body`)}</p>
                 <div className={own.links}>
-                  <a className={buttonClassName({ variant: 'outline' })} href={card.editHref}>
+                  <a className={buttonClassName({ variant: 'secondary' })} href={card.editHref}>
                     {t('edit', { app })}
                   </a>
                   {card.seeHref ? (

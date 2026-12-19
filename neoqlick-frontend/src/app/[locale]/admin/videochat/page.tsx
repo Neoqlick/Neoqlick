@@ -72,10 +72,10 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
         lead={t('lead')}
         actions={
           <div className={styles.actions}>
-            <Button href="/admin/videochat/suspicious" variant="outline" size="sm">
+            <Button href="/admin/videochat/suspicious" variant="secondary" size="sm">
               {t('suspiciousLink')}
             </Button>
-            <Button href="/admin/videochat/stats" variant="outline" size="sm">
+            <Button href="/admin/videochat/stats" variant="secondary" size="sm">
               {t('statsLink')}
             </Button>
           </div>
@@ -133,7 +133,7 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
                 <SubmitButton size="sm" variant="danger" name="bulkAction" value="suspend">
                   {t('bulk.suspend')}
                 </SubmitButton>
-                <SubmitButton size="sm" variant="outline" name="bulkAction" value="dismiss">
+                <SubmitButton size="sm" variant="secondary" name="bulkAction" value="dismiss">
                   {t('bulk.dismiss')}
                 </SubmitButton>
               </ActionForm>
@@ -230,7 +230,7 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
                             </SubmitButton>
                           </ActionForm>
                           <ActionForm action={dismissReportAction.bind(null, locale, report.id)}>
-                            <SubmitButton size="sm" variant="outline" shortcut="dismiss">
+                            <SubmitButton size="sm" variant="secondary" shortcut="dismiss">
                               {t('dismiss')}
                             </SubmitButton>
                           </ActionForm>
@@ -308,7 +308,7 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
                     <SubmitButton size="sm" name="decision" value="accept">
                       {t('appealAccept')}
                     </SubmitButton>
-                    <SubmitButton size="sm" variant="outline" name="decision" value="reject">
+                    <SubmitButton size="sm" variant="secondary" name="decision" value="reject">
                       {t('appealReject')}
                     </SubmitButton>
                   </div>
@@ -339,7 +339,7 @@ export default async function AdminVideochatPage({ params, searchParams }: PageP
                 {suspension.reason ? <p className={styles.muted}>{suspension.reason}</p> : null}
                 <div className={styles.actions}>
                   <ActionForm action={liftSuspensionAction.bind(null, locale, suspension.user.id)}>
-                    <SubmitButton size="sm" variant="outline">
+                    <SubmitButton size="sm" variant="secondary">
                       {t('lift')}
                     </SubmitButton>
                   </ActionForm>

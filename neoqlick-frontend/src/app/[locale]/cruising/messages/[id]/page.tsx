@@ -111,7 +111,7 @@ export default async function CruisingChatPage({ params }: PageProps) {
             className={adult.form}
           >
             <p className={adult.muted}>{t('leaveLead', { nickname: partner })}</p>
-            <SubmitButton variant="outline" size="sm" pendingLabel={t('leaving')}>
+            <SubmitButton variant="secondary" size="sm" pendingLabel={t('leaving')}>
               {t('leaveConfirm')}
             </SubmitButton>
           </ActionForm>
@@ -123,7 +123,7 @@ export default async function CruisingChatPage({ params }: PageProps) {
             className={adult.form}
           >
             <p className={adult.muted}>{t('blockLead', { nickname: partner })}</p>
-            <SubmitButton variant="outline" size="sm" pendingLabel={t('blocking')}>
+            <SubmitButton variant="secondary" size="sm" pendingLabel={t('blocking')}>
               {t('blockConfirm')}
             </SubmitButton>
           </ActionForm>

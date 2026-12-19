@@ -181,7 +181,7 @@ export async function SafetyPanels({
                       <span className={adult.muted}>{tc('refusedNote')}</span>
                     ) : (
                       <ActionForm action={removeContactAction.bind(null, locale, contact.id)}>
-                        <SubmitButton variant="outline" size="sm" pendingLabel={tc('removing')}>
+                        <SubmitButton variant="secondary" size="sm" pendingLabel={tc('removing')}>
                           {tc('remove')}
                         </SubmitButton>
                       </ActionForm>

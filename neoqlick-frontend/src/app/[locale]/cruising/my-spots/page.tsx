@@ -93,11 +93,11 @@ export default async function CruisingMySpotsPage({ params, searchParams }: Page
                   ) : null}
                   {editable ? (
                     <div className={styles.rowActions}>
-                      <Button href={`/cruising/my-spots/${spot.id}`} variant="outline" size="sm">
+                      <Button href={`/cruising/my-spots/${spot.id}`} variant="secondary" size="sm">
                         {spot.status === 'REJECTED' ? t('editAndResend') : t('edit')}
                       </Button>
                       <ActionForm action={deleteSpotAction.bind(null, locale, spot.id)}>
-                        <SubmitButton variant="outline" size="sm" pendingLabel={t('deleting')}>
+                        <SubmitButton variant="secondary" size="sm" pendingLabel={t('deleting')}>
                           {t('delete')}
                         </SubmitButton>
                       </ActionForm>
@@ -120,7 +120,7 @@ export default async function CruisingMySpotsPage({ params, searchParams }: Page
             hint={t('alertsHint')}
             defaultChecked={status.emailAlerts}
           />
-          <SubmitButton variant="outline" size="sm" pendingLabel={t('alertsSaving')}>
+          <SubmitButton variant="secondary" size="sm" pendingLabel={t('alertsSaving')}>
             {t('alertsSave')}
           </SubmitButton>
         </ActionForm>

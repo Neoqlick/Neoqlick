@@ -116,7 +116,7 @@ export function SpotImport({ action, typeLabels, kind = 'spots' }: Props) {
           type="submit"
           name="intent"
           value="check"
-          className={buttonClassName({ variant: 'outline', size: 'sm' })}
+          className={buttonClassName({ variant: 'secondary', size: 'sm' })}
           disabled={pending || !fileName}
         >
           {pending ? t('working') : t('check')}

@@ -81,7 +81,7 @@ export default async function VideochatRoomPage({ params, searchParams }: PagePr
                 maxLength={2000}
                 required
               />
-              <SubmitButton block pendingLabel={t('suspended.appealSending')}>
+              <SubmitButton pendingLabel={t('suspended.appealSending')}>
                 {t('suspended.appealSubmit')}
               </SubmitButton>
             </ActionForm>
@@ -136,7 +136,7 @@ export default async function VideochatRoomPage({ params, searchParams }: PagePr
               {t('onboarding.readRules')}
             </Link>
           </p>
-          <SubmitButton block pendingLabel={t('onboarding.submitting')}>
+          <SubmitButton pendingLabel={t('onboarding.submitting')}>
             {t('onboarding.submit')}
           </SubmitButton>
         </ActionForm>

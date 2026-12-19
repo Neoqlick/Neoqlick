@@ -306,7 +306,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                     <SubmitButton size="sm" name="decision" value="act" confirm={t('confirm.act')}>
                       {t('reports.act')}
                     </SubmitButton>
-                    <SubmitButton size="sm" variant="outline" name="decision" value="dismiss">
+                    <SubmitButton size="sm" variant="secondary" name="decision" value="dismiss">
                       {t('reports.dismiss')}
                     </SubmitButton>
                   </div>
@@ -319,14 +319,14 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                   >
                     <div className={styles.actions}>
                       {report.reason === 'MINOR' && !report.confirmedAt ? (
-                        <SubmitButton size="sm" variant="outline" name="decision" value="confirm">
+                        <SubmitButton size="sm" variant="secondary" name="decision" value="confirm">
                           {t('reports.confirmMinor')}
                         </SubmitButton>
                       ) : null}
                       {!report.authorityNotifiedAt ? (
                         <SubmitButton
                           size="sm"
-                          variant="outline"
+                          variant="secondary"
                           name="decision"
                           value="authorities"
                           confirm={t('confirm.authorities')}
@@ -397,7 +397,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                     >
                       {t('takedowns.remove')}
                     </SubmitButton>
-                    <SubmitButton size="sm" variant="outline" name="decision" value="close">
+                    <SubmitButton size="sm" variant="secondary" name="decision" value="close">
                       {t('takedowns.close')}
                     </SubmitButton>
                   </div>
@@ -407,7 +407,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                     action={takedownOpenCaseAction.bind(null, locale, request.id)}
                     className={styles.form}
                   >
-                    <SubmitButton size="sm" variant="outline">
+                    <SubmitButton size="sm" variant="secondary">
                       {t('takedowns.openCase')}
                     </SubmitButton>
                   </ActionForm>
@@ -447,7 +447,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                     action={photoAction.bind(null, locale, photo.id)}
                     className={styles.form}
                   >
-                    <SubmitButton size="sm" variant="outline" name="decision" value="hide">
+                    <SubmitButton size="sm" variant="secondary" name="decision" value="hide">
                       {t('hide')}
                     </SubmitButton>
                   </ActionForm>
@@ -506,7 +506,7 @@ export default async function AdminSwipePage({ params, searchParams }: PageProps
                   {item.until ? formatDateTime(item.until, locale) : t('durations.permanent')}
                 </p>
                 <ActionForm action={liftAction.bind(null, locale, item.user.id)}>
-                  <SubmitButton size="sm" variant="outline">
+                  <SubmitButton size="sm" variant="secondary">
                     {t('lift')}
                   </SubmitButton>
                 </ActionForm>

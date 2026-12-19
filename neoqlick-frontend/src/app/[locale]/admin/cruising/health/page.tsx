@@ -165,7 +165,7 @@ export default async function AdminCruisingHealthPage({ params, searchParams }: 
             defaultValue={q}
             maxLength={100}
           />
-          <SubmitButton variant="outline">{t('searchButton')}</SubmitButton>
+          <SubmitButton variant="secondary">{t('searchButton')}</SubmitButton>
         </FilterBar>
         {centers.length === 0 ? (
           <p className={styles.muted}>{t('empty')}</p>

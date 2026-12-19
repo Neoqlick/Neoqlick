@@ -37,6 +37,10 @@ const LITERAL_ALLOWED = [
  */
 const FIXED_BRAND = [
   'components/cruising/Cruising.module.css: background: var(--color-slate);',
+  // The coral publish button carries ink text, and the onDark buttons sit on night surfaces in both themes.
+  'components/ui/Button.module.css: color: var(--color-ink);',
+  'components/ui/Button.module.css: background: var(--color-white);',
+  'components/ui/Button.module.css: background: color-mix(in srgb, var(--color-white) 14%, transparent);',
   'components/layout/AppMenu.module.css: color: var(--color-ink);',
   'components/neoqlick/neoqlick.module.css: color: var(--color-ink);',
   'components/neoqlick/neoqlick.module.css: color: var(--color-blush);',

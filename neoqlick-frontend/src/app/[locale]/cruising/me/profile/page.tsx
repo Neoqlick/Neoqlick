@@ -149,7 +149,7 @@ export default async function CruisingMeProfilePage({
             options={CRUISING_LOCALES.map((value) => ({ value, label: LOCALE_NAMES[value] }))}
             defaultValue={status.locale ?? locale}
           />
-          <SubmitButton variant="outline" pendingLabel={t('saving')}>
+          <SubmitButton variant="secondary" pendingLabel={t('saving')}>
             {t('save')}
           </SubmitButton>
         </ActionForm>
@@ -162,7 +162,7 @@ export default async function CruisingMeProfilePage({
         <p className={styles.muted}>{t('tourLead')}</p>
         {/* It leaves for the map: with unsaved changes above, the guards ask first. */}
         <ActionForm action={reopenTourAction.bind(null, locale)} leavesPage>
-          <SubmitButton variant="outline" size="sm" pendingLabel={t('saving')}>
+          <SubmitButton variant="secondary" size="sm" pendingLabel={t('saving')}>
             {t('tourReopen')}
           </SubmitButton>
         </ActionForm>

@@ -21,18 +21,34 @@ describe('buttonClassName', () => {
     expect(classes({ size: 'lg' })).toEqual(['button', 'primary', 'lg']);
   });
 
-  it('keeps the variant, block and the caller class, in that order', () => {
-    expect(classes({ variant: 'outline', size: 'lg', block: true, className: 'mine' })).toEqual([
+  it('keeps the variant, size, block and the caller class, in that order', () => {
+    expect(classes({ variant: 'secondary', size: 'lg', block: true, className: 'mine' })).toEqual([
       'button',
-      'outline',
+      'secondary',
       'lg',
       'block',
       'mine',
     ]);
   });
 
-  it('has a link variant and a danger variant', () => {
+  it('has a link, a danger, a ghost and a publish variant, and no ink or outline', () => {
     expect(classes({ variant: 'link' })).toEqual(['button', 'link']);
     expect(classes({ variant: 'danger', size: 'sm' })).toEqual(['button', 'danger', 'sm']);
+    expect(classes({ variant: 'ghost' })).toEqual(['button', 'ghost']);
+    expect(classes({ variant: 'publish' })).toEqual(['button', 'publish']);
+  });
+
+  it('is at its own width unless it asks for a card (block) or a menu row', () => {
+    expect(classes({})).not.toContain('block');
+    expect(classes({})).not.toContain('menuRow');
+    expect(classes({ menuRow: true, size: 'sm' })).toEqual(['button', 'primary', 'sm', 'menuRow']);
+  });
+
+  it('adds onDark for the dark surfaces, after the width classes', () => {
+    expect(classes({ variant: 'secondary', onDark: true })).toEqual([
+      'button',
+      'secondary',
+      'onDark',
+    ]);
   });
 });

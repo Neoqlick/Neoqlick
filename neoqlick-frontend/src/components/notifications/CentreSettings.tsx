@@ -63,7 +63,7 @@ export async function CentreSettings({
             <p>{pushOn ? t('pushOn') : t('pushOff')}</p>
             {pushOn ? (
               <ActionForm action={appPushOffAction.bind(null, locale, app)}>
-                <SubmitButton variant="outline" size="sm" pendingLabel={tc('saving')}>
+                <SubmitButton variant="secondary" size="sm" pendingLabel={tc('saving')}>
                   {t('pushTurnOff', { app: appName(app) })}
                 </SubmitButton>
               </ActionForm>
@@ -184,7 +184,7 @@ export async function CentreSettings({
                       date: formatDateTime(device.createdAt, locale),
                     })}
                   </span>{' '}
-                  <SubmitButton variant="outline" size="sm" pendingLabel={tc('saving')}>
+                  <SubmitButton variant="secondary" size="sm" pendingLabel={tc('saving')}>
                     {t('remove')}
                   </SubmitButton>
                 </ActionForm>

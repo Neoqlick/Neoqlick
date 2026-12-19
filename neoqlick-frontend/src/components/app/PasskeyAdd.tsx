@@ -113,7 +113,7 @@ export function PasskeyAdd({
         required
       />
       <div>
-        <Button type="submit" variant="outline" disabled={pending}>
+        <Button type="submit" variant="secondary" disabled={pending}>
           {pending ? labels.adding : labels.add}
         </Button>
       </div>

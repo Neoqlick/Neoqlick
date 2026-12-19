@@ -100,7 +100,7 @@ export async function CityCommunity({
                 </span>
                 {canAct ? (
                   <ActionForm action={startConversationAction.bind(null, locale, visitor.nickname)}>
-                    <SubmitButton size="sm" variant="outline" pendingLabel={t('opening')}>
+                    <SubmitButton size="sm" variant="secondary" pendingLabel={t('opening')}>
                       {t('message', { nickname: visitor.nickname })}
                     </SubmitButton>
                   </ActionForm>

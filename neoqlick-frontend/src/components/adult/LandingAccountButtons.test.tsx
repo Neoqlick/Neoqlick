@@ -13,7 +13,7 @@ vi.mock('@/i18n/navigation', () => ({
 }));
 
 describe('LandingAccountButtons', () => {
-  it('puts "Create account" first and primary, "Sign in" second and outlined', () => {
+  it('puts "Create account" first and primary, "Sign in" second and secondary', () => {
     const html = renderToStaticMarkup(
       <LandingAccountButtons
         registerLabel="Create an account"
@@ -27,7 +27,7 @@ describe('LandingAccountButtons', () => {
       ['/register?next=%2Fen%2Fswipe%2Fdeck', 'Create an account'],
       ['/login?next=%2Fen%2Fswipe%2Fdeck', 'Sign in'],
     ]);
-    expect(links[0]![2]).not.toMatch(/outline/);
-    expect(links[1]![2]).toMatch(/outline/);
+    expect(links[0]![2]).not.toMatch(/secondary/);
+    expect(links[1]![2]).toMatch(/secondary/);
   });
 });

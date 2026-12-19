@@ -41,7 +41,7 @@ export function RoomReport({ locale, messageId }: { locale: AppLocale; messageId
           rows={2}
           maxLength={1000}
         />
-        <SubmitButton size="sm" variant="outline" pendingLabel={t('sending')}>
+        <SubmitButton size="sm" variant="secondary" pendingLabel={t('sending')}>
           {t('send')}
         </SubmitButton>
       </ActionForm>

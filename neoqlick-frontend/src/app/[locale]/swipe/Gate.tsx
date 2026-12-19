@@ -68,7 +68,7 @@ export async function SwipeGate({ locale, status }: { locale: AppLocale; status:
             {t('legal.privacy')}
           </Link>
         </p>
-        <SubmitButton block pendingLabel={t('onboarding.submitting')}>
+        <SubmitButton pendingLabel={t('onboarding.submitting')}>
           {t('onboarding.submit')}
         </SubmitButton>
       </ActionForm>
