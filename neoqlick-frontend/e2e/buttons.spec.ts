@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { VIDEOCHAT_TERMS_VERSION } from '../src/lib/videochat-terms';
 import {
   accountUrl,
   adminUrl,
@@ -13,7 +14,7 @@ import {
 
 /*
  * Buttons keep their own width. Every button of the shared `Button` (primary, secondary, danger,
- * ghost) on the landings, the sign-in and sign-up pages, the three apps' gates, the account
+ * ghost, publish) on the landings, the sign-in and sign-up pages, the three apps' gates, the account
  * profile and the admin headers is measured at 390 and 1280 px against the width it would have on
  * its own (its label and padding, with no flex or grid stretching it). It may be wider only
  * as a menu row.
@@ -25,7 +26,7 @@ type Wide = { label: string; class: string; width: number; natural: number };
 /** The Button buttons of the page that are wider than they would be on their own. */
 async function stretched(page: Page): Promise<{ checked: number; wide: Wide[] }> {
   return page.evaluate(() => {
-    const variant = /_(primary|secondary|danger|ghost)$/;
+    const variant = /_(primary|secondary|danger|ghost|publish)$/;
     const wide: Wide[] = [];
     let checked = 0;
     const all = document.querySelectorAll<HTMLElement>('button, a');
@@ -83,13 +84,22 @@ test.beforeAll(async ({ request }) => {
   tokens.member = await createNeoqlickUser(request, newcomer);
   tokens.entered = await createNeoqlickUser(request, regular);
   const auth = { Authorization: `Bearer ${tokens.entered}` };
+  // Cruising and Swipe name their rules version in their status; the video chat's is a constant.
   for (const app of ['cruising', 'swipe', 'videochat']) {
-    const status = await request.get(`${API_URL}/${app}/me`, { headers: auth });
-    const { termsVersion } = (await status.json()) as { termsVersion: string };
-    await request.put(`${API_URL}/${app}/me`, {
+    let termsVersion = VIDEOCHAT_TERMS_VERSION;
+    if (app !== 'videochat') {
+      const status = await request.get(`${API_URL}/${app}/me`, { headers: auth });
+      expect(status.ok(), `${app} status`).toBeTruthy();
+      termsVersion = ((await status.json()) as { termsVersion: string }).termsVersion;
+    }
+    const entered = await request.put(`${API_URL}/${app}/me`, {
       headers: auth,
       data: { acceptTerms: true, consentSpecialData: true, termsVersion },
     });
+    expect(
+      entered.ok(),
+      `${app} entered: ${entered.status()} ${await entered.text()}`,
+    ).toBeTruthy();
   }
 });
 
@@ -118,7 +128,9 @@ type Case = {
   who: 'anon' | 'member' | 'entered' | 'admin';
   /** What to do before measuring (to show the errors of a form, for instance). */
   act?: (page: Page) => Promise<void>;
-  /** Buttons the page must show at least (the check is not vacuous). */
+  /** Where the page must end up (the path of its address by default): a refused session cannot pass. */
+  at?: string;
+  /** Buttons the page must show at least (one by default: the check is not vacuous). */
   min?: number;
 };
 
@@ -141,7 +153,7 @@ const CASES: Case[] = [
     min: 1,
     act: async (page) => {
       await page.locator('form button[type=submit]').first().click();
-      await page.waitForTimeout(600);
+      await expect(page.getByText('Este campo es obligatorio.').first()).toBeVisible();
     },
   },
   {
@@ -161,6 +173,7 @@ const CASES: Case[] = [
     name: 'videochat gate',
     url: (b) => `${neoqlickUrl('videochat', b)}/es/settings`,
     who: 'member',
+    at: '/es/room',
     min: 1,
   },
   { name: 'account profile', url: (b) => accountUrl('/es/profile', b), who: 'member', min: 2 },
@@ -184,12 +197,8 @@ const CASES: Case[] = [
     url: (b) => `${neoqlickUrl('videochat', b)}/es`,
     who: 'entered',
   },
-  {
-    name: 'videochat lobby',
-    url: (b) => `${neoqlickUrl('videochat', b)}/es/room`,
-    who: 'entered',
-    min: 1,
-  },
+  // The lobby of a member who is in has no case: its controls are the video client's own and
+  // are not on `Button` yet (the spec lists them), so there would be no button to measure.
   { name: 'admin users', url: (b) => adminUrl('/es/users', b), who: 'admin', min: 2 },
   { name: 'admin cruising', url: (b) => adminUrl('/es/cruising', b), who: 'admin', min: 2 },
   { name: 'admin videochat', url: (b) => adminUrl('/es/videochat', b), who: 'admin', min: 2 },
@@ -208,8 +217,9 @@ for (const size of SIZES) {
         await page.waitForLoadState('networkidle');
         await page.evaluate(() => document.fonts.ready);
         await item.act?.(page);
+        expect(new URL(page.url()).pathname).toBe(item.at ?? new URL(item.url(baseURL)).pathname);
         const { checked, wide } = await stretched(page);
-        expect(checked, 'the page has buttons to measure').toBeGreaterThanOrEqual(item.min ?? 0);
+        expect(checked, 'the page has buttons to measure').toBeGreaterThanOrEqual(item.min ?? 1);
         expect(wide, 'buttons wider than their label and padding').toEqual([]);
       });
     }
