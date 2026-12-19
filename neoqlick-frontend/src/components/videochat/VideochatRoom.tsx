@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from 'react';
+import { Button } from '@/components/ui/Button';
 import { useRealtimeBusy } from '@/components/notifications/busy';
 import { Link } from '@/i18n/navigation';
 import { AdZone } from './AdZone';
@@ -2384,9 +2385,9 @@ export function VideochatRoom({
         {mediaLost ? (
           <div className={`${styles.noticeError} ${styles.noticeLost}`} role="alert">
             <p>{t(mediaLost === 'video' ? 'trackLostVideo' : 'trackLostAudio')}</p>
-            <button type="button" className={styles.secondary} onClick={retryMedia}>
+            <Button variant="secondary" onClick={retryMedia}>
               {t('trackRetry')}
-            </button>
+            </Button>
           </div>
         ) : null}
         {notice ? (
@@ -2401,19 +2402,18 @@ export function VideochatRoom({
           <div className={styles.dialogActions}>
             {liveRetries.map((item) =>
               item.kind === 'block' || item.reason ? (
-                <button
+                <Button
                   key={`${item.kind}:${item.ref}`}
-                  type="button"
-                  className={styles.danger}
+                  variant="danger"
                   onClick={() => retryPress(item)}
                 >
                   {t(item.kind === 'block' ? 'retryBlock' : 'retryReport')}
-                </button>
+                </Button>
               ) : null,
             )}
-            <button type="button" className={styles.secondary} onClick={() => setRetryList([])}>
+            <Button variant="secondary" onClick={() => setRetryList([])}>
               {t('retryDismiss')}
-            </button>
+            </Button>
           </div>
         ) : null}
         {unconfirmed ? (
@@ -2427,9 +2427,9 @@ export function VideochatRoom({
                   {item.details ? `: ${item.details}` : ''}
                 </p>
               ))}
-            <button type="button" className={styles.secondary} onClick={() => setUnconfirmed(null)}>
+            <Button variant="secondary" onClick={() => setUnconfirmed(null)}>
               {t('retryDismiss')}
-            </button>
+            </Button>
           </div>
         ) : null}
       </div>
@@ -2512,16 +2512,10 @@ export function VideochatRoom({
                       : t('incomingAnonymous')}
                   </p>
                   <div className={styles.incomingActions}>
-                    <button type="button" className={styles.primary} onClick={() => answer(true)}>
-                      {t('accept')}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.secondary}
-                      onClick={() => answer(false)}
-                    >
+                    <Button onClick={() => answer(true)}>{t('accept')}</Button>
+                    <Button variant="secondary" onClick={() => answer(false)}>
                       {t('decline')}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ) : phase === 'idle' || phase === 'closed' ? (
@@ -2590,35 +2584,28 @@ export function VideochatRoom({
                     </div>
                   ) : null}
                   <div className={styles.startActions}>
-                    <button
+                    <Button
                       ref={startButton}
-                      type="button"
-                      className={styles.primary}
+
                       onClick={() => void start()}
                       // Not `disabled`: that would drop keyboard focus while the browser asks for the camera.
                       aria-disabled={booting}
                       aria-busy={booting}
                     >
                       {phase === 'closed' ? t('retry') : t('start')}
-                    </button>
+                    </Button>
                     {testingDevices ? (
-                      <button
-                        type="button"
-                        className={styles.secondary}
-                        onClick={closeDeviceTest}
-                        disabled={booting}
-                      >
+                      <Button variant="secondary" onClick={closeDeviceTest} disabled={booting}>
                         {t('closeTest')}
-                      </button>
+                      </Button>
                     ) : (
-                      <button
-                        type="button"
-                        className={styles.secondary}
+                      <Button
+                        variant="secondary"
                         onClick={() => void startDeviceTest()}
                         disabled={booting}
                       >
                         {t('testDevices')}
-                      </button>
+                      </Button>
                     )}
                   </div>
                   <Link href="/videochat/me/search" className={styles.startLink}>
@@ -2637,9 +2624,9 @@ export function VideochatRoom({
                 </p>
               )}
               {phase === 'calling' ? (
-                <button type="button" className={styles.secondary} onClick={stop}>
+                <Button variant="secondary" onClick={stop}>
                   {t('cancelCall')}
-                </button>
+                </Button>
               ) : null}
               {onlineCount !== null && phase !== 'connecting' ? (
                 <p className={styles.online}>{t('online', { count: onlineCount })}</p>
@@ -2653,13 +2640,9 @@ export function VideochatRoom({
               {offerWiden && canWiden ? (
                 <div className={styles.widen}>
                   <p className={styles.statusHint}>{t('widenHint')}</p>
-                  <button
-                    type="button"
-                    className={styles.secondary}
-                    onClick={() => send({ type: 'widen' })}
-                  >
+                  <Button variant="secondary" onClick={() => send({ type: 'widen' })}>
                     {t('widen')}
-                  </button>
+                  </Button>
                 </div>
               ) : null}
             </div>
@@ -2720,12 +2703,10 @@ export function VideochatRoom({
             })}
           </p>
           <div className={styles.incomingActions}>
-            <button type="button" className={styles.primary} onClick={() => answerGroup(true)}>
-              {t('groupJoin')}
-            </button>
-            <button type="button" className={styles.secondary} onClick={() => answerGroup(false)}>
+            <Button onClick={() => answerGroup(true)}>{t('groupJoin')}</Button>
+            <Button variant="secondary" onClick={() => answerGroup(false)}>
               {t('decline')}
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
@@ -2735,13 +2716,14 @@ export function VideochatRoom({
         <>
           <div className={styles.controls}>
             {phase === 'stopped' ? (
-              <button type="button" className={styles.primary} onClick={resume}>
+              <Button size="sm" onDark={immersive} onClick={resume}>
                 {t('resume')}
-              </button>
+              </Button>
             ) : (
-              <button
-                type="button"
-                className={styles.primary}
+              <Button
+                size="sm"
+                onDark={immersive}
+
                 onClick={() => {
                   setNotice(null);
                   next();
@@ -2750,74 +2732,83 @@ export function VideochatRoom({
                 aria-keyshortcuts="Escape"
               >
                 {t('next')} <kbd className={styles.kbd}>Esc</kbd>
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              className={styles.secondary}
+            <Button
+              size="sm"
+              onDark={immersive}
+              variant="secondary"
               onClick={stop}
               disabled={!inRoom || phase === 'stopped'}
             >
               {t('stop')}
-            </button>
-            <button
-              type="button"
-              className={styles.secondary}
+            </Button>
+            <Button
+              size="sm"
+              onDark={immersive}
+              variant="secondary"
               onClick={toggleMic}
               disabled={!hasCamera}
               aria-pressed={!micOn}
             >
               {micOn ? t('mute') : t('unmute')}
-            </button>
-            <button
-              type="button"
-              className={styles.secondary}
+            </Button>
+            <Button
+              size="sm"
+              onDark={immersive}
+              variant="secondary"
               onClick={toggleCam}
               disabled={!hasCamera}
               aria-pressed={!camOn}
             >
               {camOn ? t('cameraOff') : t('cameraOn')}
-            </button>
+            </Button>
             {canSwitch ? (
-              <button
-                type="button"
-                className={styles.secondary}
+              <Button
+                size="sm"
+                onDark={immersive}
+                variant="secondary"
                 onClick={() => void switchCamera()}
                 disabled={!hasCamera || switching}
               >
                 {t('switchCamera')}
-              </button>
+              </Button>
             ) : null}
-            <button
-              type="button"
-              className={`${styles.secondary} ${styles.fullToggle}`}
+            <Button
+              size="sm"
+              onDark={immersive}
+              variant="secondary"
+              className={styles.fullToggle}
               onClick={toggleImmersive}
               disabled={!hasCamera}
               aria-pressed={immersive}
             >
               {immersive ? t('exitFullScreen') : t('fullScreen')}
-            </button>
+            </Button>
             <span className={styles.spacer} />
-            <button
-              type="button"
-              className={styles.like}
+            <Button
+              size="sm"
+              onDark={immersive}
+              variant="secondary"
               onClick={likePressed}
               disabled={!hadPartner || !inRoom || liked || waitingOnCall}
               aria-pressed={liked}
             >
               ♥ {t('like')}
-            </button>
-            <button
-              type="button"
-              className={styles.danger}
+            </Button>
+            <Button
+              size="sm"
+              onDark={immersive}
+              variant="danger"
               onClick={blockPressed}
               disabled={!hadPartner || !inRoom || held}
             >
               {t('block')}
-            </button>
-            <button
-              type="button"
-              className={styles.danger}
+            </Button>
+            <Button
+              size="sm"
+              onDark={immersive}
+              variant="ghost"
               onClick={() => {
                 reportRef.current = callRef.current;
                 setReportElsewhere(false);
@@ -2829,7 +2820,7 @@ export function VideochatRoom({
               disabled={!hadPartner || !inRoom || held}
             >
               {t('report')}
-            </button>
+            </Button>
           </div>
 
           {videoDevices.length > 1 || audioDevices.length > 1 ? (
@@ -2965,13 +2956,13 @@ export function VideochatRoom({
                 disabled={phase !== 'connected' || waitingOnCall}
                 autoComplete="off"
               />
-              <button
+              <Button
                 type="submit"
-                className={styles.secondary}
+                variant="secondary"
                 disabled={phase !== 'connected' || waitingOnCall || !draft.trim()}
               >
                 {t('chatSend')}
-              </button>
+              </Button>
             </form>
           </section>
 
@@ -3018,12 +3009,12 @@ export function VideochatRoom({
                 className={styles.select}
               />
               <div className={styles.dialogActions}>
-                <button type="button" className={styles.secondary} onClick={closeReport}>
+                <Button variant="secondary" onClick={closeReport}>
                   {t('reportCancel')}
-                </button>
-                <button type="submit" className={styles.danger} disabled={reportBusy}>
+                </Button>
+                <Button type="submit" variant="danger" disabled={reportBusy}>
                   {t('reportSend')}
-                </button>
+                </Button>
               </div>
             </form>
           </dialog>

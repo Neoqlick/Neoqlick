@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { Button } from '@/components/ui/Button';
 import type { SendMessageResult } from '@/app/[locale]/cruising/actions';
 import {
   LIMITS,
@@ -126,13 +127,9 @@ export function CruisingChat({
           autoComplete="off"
           disabled={gone}
         />
-        <button
-          type="submit"
-          className={styles.sendButton}
-          disabled={pending || gone || !text.trim()}
-        >
+        <Button type="submit" size="sm" disabled={pending || gone || !text.trim()}>
           {t('send')}
-        </button>
+        </Button>
       </form>
       {error ? (
         <p className={styles.error} role="alert">

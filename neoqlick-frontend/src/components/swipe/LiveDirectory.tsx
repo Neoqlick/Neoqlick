@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, useTransition } from 'react';
+import { Button } from '@/components/ui/Button';
 import { Link } from '@/i18n/navigation';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { LiveCard } from '@/lib/api/swipe-social';
@@ -48,13 +49,13 @@ export function LiveDirectory({ locale, initial, blur, refreshAction }: LiveDire
           <p className={styles.lead}>{t('lead')}</p>
         </div>
         <div className={styles.headerActions}>
-          <button type="button" className={styles.ghost} disabled={pending} onClick={handleRefresh}>
+          <Button variant="secondary" size="sm" disabled={pending} onClick={handleRefresh}>
             {t('refresh')}
-          </button>
-          <Link href="/swipe/live/go" prefetch={false} className={styles.primary}>
+          </Button>
+          <Button href="/swipe/live/go" prefetch={false}>
             <span className={styles.liveDot} aria-hidden="true" />
             {t('goLive')}
-          </Link>
+          </Button>
         </div>
       </header>
 
@@ -67,9 +68,9 @@ export function LiveDirectory({ locale, initial, blur, refreshAction }: LiveDire
             </span>
           </span>
           <p>{t('empty')}</p>
-          <Link href="/swipe/live/go" prefetch={false} className={styles.primary}>
+          <Button href="/swipe/live/go" prefetch={false}>
             {t('goLive')}
-          </Link>
+          </Button>
         </section>
       ) : (
         <ul className={styles.grid}>

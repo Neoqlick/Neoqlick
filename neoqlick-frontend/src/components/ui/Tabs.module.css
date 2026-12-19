@@ -59,9 +59,36 @@
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
-  background: var(--surface-app);
   overflow-x: auto;
   scrollbar-width: none;
+  /* A shadow on the end that has more tabs (and none when they all fit): the row scrolls, and
+     there is no scrollbar to say so. The covers scroll with the content, the shadows do not. */
+  background-color: var(--surface-app);
+  background-image:
+    linear-gradient(to right, var(--surface-app) 30%, transparent),
+    linear-gradient(to left, var(--surface-app) 30%, transparent),
+    radial-gradient(
+      farthest-side at 0 50%,
+      color-mix(in srgb, var(--color-ink) 28%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      farthest-side at 100% 50%,
+      color-mix(in srgb, var(--color-ink) 28%, transparent),
+      transparent
+    );
+  background-position:
+    left center,
+    right center,
+    left center,
+    right center;
+  background-size:
+    2rem 100%,
+    2rem 100%,
+    0.75rem 100%,
+    0.75rem 100%;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
 }
 
 .segmented::-webkit-scrollbar {

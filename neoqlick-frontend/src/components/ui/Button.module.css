@@ -200,3 +200,54 @@
 .onDark.link:hover:not(:disabled) {
   color: var(--color-white);
 }
+
+/* A toggle that is on (aria-pressed): the secondary and ghost fill so the state is seen. */
+.secondary[aria-pressed='true'] {
+  background: var(--inverse);
+  color: var(--on-inverse);
+}
+
+.ghost[aria-pressed='true'] {
+  background: var(--surface-soft);
+  color: var(--link-strong);
+}
+
+.onDark.secondary[aria-pressed='true'] {
+  background: var(--color-white);
+  color: var(--color-night);
+}
+
+.onDark.ghost[aria-pressed='true'] {
+  background: var(--color-brand);
+  color: var(--color-white);
+}
+
+/*
+ * A round button with only an icon (it needs an aria-label): 44 px square, whatever the size or
+ * variant. On a dark surface it sits on a night disc so it reads over a photo or a video.
+ */
+.button.iconOnly,
+.button.iconOnly:is(.primary, .secondary, .danger, .publish):not(.sm) {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+/* What is over a photo or a video needs its own ground to read. */
+.onDark.secondary,
+.onDark.iconOnly {
+  background: color-mix(in srgb, var(--color-night) 72%, transparent);
+}
+
+.onDark.iconOnly.ghost {
+  color: var(--color-white);
+}
+
+.onDark.iconOnly.ghost:hover:not(:disabled) {
+  background: var(--color-grape);
+}

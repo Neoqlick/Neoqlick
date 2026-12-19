@@ -52,6 +52,25 @@ describe('buttonClassName', () => {
     ]);
   });
 
+  it('adds iconOnly for a round button with only an icon, and not otherwise', () => {
+    expect(classes({ variant: 'ghost', iconOnly: true, onDark: true })).toEqual([
+      'button',
+      'ghost',
+      'onDark',
+      'iconOnly',
+    ]);
+    expect(classes({})).not.toContain('iconOnly');
+  });
+
+  it('makes an icon button a 44 px circle whatever its variant, and a pressed toggle visible', () => {
+    const css = readFileSync(join(import.meta.dirname, 'Button.module.css'), 'utf8');
+    expect(css).toMatch(
+      /\.button\.iconOnly,[^{]*\{[^}]*width:\s*44px;[^}]*height:\s*44px;[^}]*border-radius:\s*50%/,
+    );
+    expect(css).toMatch(/\.secondary\[aria-pressed='true'\]/);
+    expect(css).toMatch(/\.onDark\.iconOnly/);
+  });
+
   it('keeps the ink text of publish, and the white of primary and danger, on hover too', () => {
     // A link styled as a button gets the page's `a:hover` colour unless the hover rule sets it.
     const css = readFileSync(join(import.meta.dirname, 'Button.module.css'), 'utf8');

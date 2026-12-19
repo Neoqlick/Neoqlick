@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef } from 'react';
+import { Button } from '@/components/ui/Button';
 import styles from './Composer.module.css';
 
 type DiscardDialogProps = {
@@ -53,12 +54,12 @@ export function DiscardDialog({ open, onKeep, onDiscard }: DiscardDialogProps) {
       </h2>
       <p>{t('body')}</p>
       <div className={styles.dialogActions}>
-        <button ref={keep} type="button" className={styles.primary} onClick={onKeep}>
+        <Button ref={keep} onClick={onKeep}>
           {t('keep')}
-        </button>
-        <button type="button" className={styles.secondary} onClick={onDiscard}>
+        </Button>
+        <Button variant="secondary" onClick={onDiscard}>
           {t('discard')}
-        </button>
+        </Button>
       </div>
     </dialog>
   );

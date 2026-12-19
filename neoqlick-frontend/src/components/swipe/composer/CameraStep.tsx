@@ -1,7 +1,15 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ChangeEvent,
+} from 'react';
+import { Button } from '@/components/ui/Button';
 import { Link } from '@/i18n/navigation';
 import { MAX_LIVE_FLASHES } from '@/lib/flash-composer/limits';
 import type { PhotoFailure } from '@/lib/flash-composer/photo-io';
@@ -46,6 +54,13 @@ export function CameraStep({
   const shutter = useRef<HTMLButtonElement>(null);
   const gallery = useRef<HTMLButtonElement>(null);
   const file = useRef<HTMLInputElement>(null);
+  // The gallery waits for React to have taken the page over (false on the server and while it
+  // hydrates): a click before that has nobody to listen.
+  const ready = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
   const full = liveCount >= MAX_LIVE_FLASHES;
   const live = state.phase === 'live' && !full;
   const message = full
@@ -62,6 +77,20 @@ export function CameraStep({
     if (live) shutter.current?.focus();
     else if (message) gallery.current?.focus();
   }, [active, live, message]);
+
+  // A file chosen while the page was still loading (a slow phone) sits in the input with no change
+  // event heard: it is taken as soon as the page is ready.
+  const takeEarly = useEffectEvent(() => {
+    const input = file.current;
+    const early = input?.files?.[0];
+    if (input && early) {
+      input.value = '';
+      onPicked(early);
+    }
+  });
+  useEffect(() => {
+    if (ready) takeEarly();
+  }, [ready]);
 
   // The shutter is off from the tap, not from the answer: a second tap takes no second photo.
   const [shooting, setShooting] = useState(false);
@@ -104,30 +133,26 @@ export function CameraStep({
         aria-hidden="true"
       />
       <div className={styles.bar}>
-        <button type="button" className={styles.round} onClick={onClose} aria-label={t('close')}>
+        <Button variant="ghost" onDark iconOnly onClick={onClose} aria-label={t('close')}>
           <span aria-hidden="true">×</span>
-        </button>
+        </Button>
         <span className={styles.spacer} />
         {torchAvailable ? (
-          <button
-            type="button"
-            className={styles.round}
+          <Button
+            variant="ghost"
+            onDark
+            iconOnly
             onClick={() => void toggleTorch()}
             aria-pressed={torchOn}
             aria-label={t('camera.torch')}
           >
             <span aria-hidden="true">☼</span>
-          </button>
+          </Button>
         ) : null}
         {canFlip && live ? (
-          <button
-            type="button"
-            className={styles.round}
-            onClick={flip}
-            aria-label={t('camera.flip')}
-          >
+          <Button variant="ghost" onDark iconOnly onClick={flip} aria-label={t('camera.flip')}>
             <span aria-hidden="true">⟲</span>
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -157,12 +182,14 @@ export function CameraStep({
           aria-hidden="true"
           onChange={chosen}
         />
-        <button
+        <Button
           ref={gallery}
-          type="button"
+          variant="secondary"
+          size="sm"
+          onDark
           className={styles.galleryButton}
           onClick={() => file.current?.click()}
-          disabled={busy}
+          disabled={busy || !ready}
         >
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
             <path
@@ -174,7 +201,7 @@ export function CameraStep({
             />
           </svg>
           <span>{t('camera.gallery')}</span>
-        </button>
+        </Button>
         <button
           ref={shutter}
           type="button"
@@ -184,9 +211,15 @@ export function CameraStep({
           aria-label={t('camera.shutter')}
         />
         {canRetry ? (
-          <button type="button" className={styles.retryButton} onClick={restart}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onDark
+            className={styles.retryButton}
+            onClick={restart}
+          >
             {state.phase === 'stopped' ? t('camera.restart') : t('camera.retry')}
-          </button>
+          </Button>
         ) : (
           <span className={styles.spacer} />
         )}

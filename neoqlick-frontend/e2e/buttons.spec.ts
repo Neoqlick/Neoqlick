@@ -1,14 +1,17 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { testPng } from './images';
 import { VIDEOCHAT_TERMS_VERSION } from '../src/lib/videochat-terms';
 import {
   accountUrl,
   adminUrl,
   API_URL,
   asAdmin,
+  chooseFile,
   createNeoqlickUser,
   deleteNeoqlickUser,
   neoqlickUrl,
   runTag,
+  signIn,
   type NeoqlickUser,
 } from './helpers';
 
@@ -17,7 +20,7 @@ import {
  * ghost, publish) on the landings, the sign-in and sign-up pages, the three apps' gates, the account
  * profile and the admin headers is measured at 390 and 1280 px against the width it would have on
  * its own (its label and padding, with no flex or grid stretching it). It may be wider only
- * as a menu row.
+ * as a menu row; a round icon button is a 44 px circle.
  * Page by page and button by button, this is the owner's complaint that buttons ran edge to edge.
  */
 
@@ -46,7 +49,9 @@ async function stretched(page: Page): Promise<{ checked: number; wide: Wide[] }>
       const natural = el.getBoundingClientRect().width;
       if (saved === null) el.removeAttribute('style');
       else el.setAttribute('style', saved);
-      const allowed = classes.some((name) => name.endsWith('_menuRow'));
+      const allowed = classes.some(
+        (name) => name.endsWith('_menuRow') || name.endsWith('_iconOnly'),
+      );
       if (rect.width > natural + 2 && !allowed) {
         wide.push({
           label: (el.textContent ?? el.getAttribute('aria-label') ?? '').trim().slice(0, 40),
@@ -225,3 +230,155 @@ for (const size of SIZES) {
     }
   });
 }
+
+/*
+ * The buttons that used to have their own stylesheets: the Flash composer's gallery step and its
+ * editor and share steps, a Swipe chat's send button and a row of the match list. Two people
+ * enter Swipe, upload a photo, like each other and match, then each page is measured.
+ */
+const pair = [0, 1].map((n) => ({
+  name: `pair${n}`,
+  username: `bt${n}_${tag}`,
+  nickname: `bt${n}_${tag}`,
+  email: `buttons-pair${n}-${tag}@neoqlick.test`,
+  password: 'buttons-pass-12345',
+}));
+
+async function swipeMember(browser: Browser, baseURL: string | undefined, n: 0 | 1) {
+  const context = await browser.newContext({
+    baseURL: neoqlickUrl('swipe', baseURL),
+    viewport: { width: 1280, height: 800 },
+  });
+  const page = await context.newPage();
+  await signIn(page, pair[n]!, '/es/swipe/deck');
+  await page.getByLabel(/Tengo 18 años o más/).check();
+  await page.getByLabel(/Consiento que Neoqlick trate datos/).check();
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByLabel(/Tengo 18 años o más/)).toBeHidden();
+  await page.goto('/es/me');
+  await page.getByRole('button', { name: 'Añadir una foto' }).click();
+  const input = page.getByLabel('Elige una foto', { exact: true });
+  await input.setInputFiles({ name: `p${n}.png`, mimeType: 'image/png', buffer: testPng(n + 40) });
+  await input.locator('..').getByRole('button', { name: 'Subir', exact: true }).click();
+  await expect(page.getByText('Hecho: tu foto ya está publicada').first()).toBeVisible({
+    timeout: 20_000,
+  });
+  return { context, page };
+}
+
+test.describe('the buttons that moved onto Button', () => {
+  test.setTimeout(180_000);
+  let matchPath = '';
+
+  test.beforeAll(async ({ browser, request, baseURL }) => {
+    test.setTimeout(180_000);
+    for (const user of pair) await createNeoqlickUser(request, user);
+    const first = await swipeMember(browser, baseURL, 0);
+    const second = await swipeMember(browser, baseURL, 1);
+    await second.page.goto('/es/deck');
+    await expect(second.page.getByAltText(`Foto 1 de ${pair[0]!.nickname}`)).toBeVisible();
+    await second.page.getByRole('button', { name: 'Me gusta', exact: true }).click();
+    await first.page.goto('/es/deck');
+    await expect(first.page.getByAltText(`Foto 1 de ${pair[1]!.nickname}`)).toBeVisible();
+    await first.page.getByRole('button', { name: 'Me gusta', exact: true }).click();
+    await expect(first.page.getByText(`¡Match con ${pair[1]!.nickname}!`)).toBeVisible();
+    await first.page.goto('/es/matches');
+    const row = first.page.getByRole('link', { name: new RegExp(`^${pair[1]!.nickname}`) }).first();
+    matchPath = new URL((await row.getAttribute('href')) ?? '', first.page.url()).pathname;
+    expect(matchPath).toMatch(/\/matches\/[0-9a-f-]{36}$/);
+    await first.context.close();
+    await second.context.close();
+  });
+
+  test.afterAll(async ({ request }) => {
+    for (const user of pair) await deleteNeoqlickUser(request, user);
+  });
+
+  for (const size of SIZES) {
+    test.describe(`${size.width} px`, () => {
+      test.use({ viewport: size, isMobile: size.width < 600, hasTouch: size.width < 600 });
+
+      async function asFirst(page: Page, baseURL: string | undefined) {
+        await signIn(page, pair[0]!, '/es/swipe/deck');
+        await page.goto(`${neoqlickUrl('swipe', baseURL)}/es/deck`);
+      }
+
+      test('the composer: the gallery step, the editor and the share step', async ({
+        page,
+        baseURL,
+      }) => {
+        await asFirst(page, baseURL);
+        await page.goto(`${neoqlickUrl('swipe', baseURL)}/es/create`);
+        await expect(page.getByRole('region', { name: 'Cámara' })).toBeVisible();
+        const gallery = page.getByRole('button', { name: 'Galería' });
+        await expect(gallery).toBeEnabled();
+        let result = await stretched(page);
+        expect(result.checked, 'the gallery step has buttons to measure').toBeGreaterThanOrEqual(1);
+        expect(result.wide, 'gallery step').toEqual([]);
+
+        await chooseFile(page, {
+          name: 'a.png',
+          mimeType: 'image/png',
+          buffer: testPng(3, 720, 1280),
+        });
+        const next = page.getByRole('button', { name: 'Siguiente' });
+        await expect(next).toBeVisible({ timeout: 15_000 });
+        result = await stretched(page);
+        expect(result.checked, 'the editor has buttons to measure').toBeGreaterThanOrEqual(3);
+        expect(result.wide, 'editor step').toEqual([]);
+        // The filters are toggles with aria-pressed, one of them on.
+        const filters = page.locator('fieldset button[aria-pressed]');
+        expect(await filters.count()).toBeGreaterThan(3);
+        await expect(page.locator('fieldset button[aria-pressed="true"]')).toHaveCount(1);
+        // The bar is as wide as the screen; "Siguiente" is at its own width, on the right.
+        const box = (await next.boundingBox())!;
+        expect(box.width).toBeLessThan(260);
+        expect(box.x).toBeGreaterThan(size.width / 2);
+        expect(box.x + box.width).toBeGreaterThan(size.width - 40);
+
+        await next.click();
+        const share = page.getByRole('button', { name: 'Compartir', exact: true });
+        await expect(share).toBeVisible();
+        result = await stretched(page);
+        expect(result.wide, 'share step').toEqual([]);
+        const publish = (await share.boundingBox())!;
+        expect(publish.width).toBeLessThan(size.width / 2 + 40);
+        expect(publish.x + publish.width).toBeGreaterThan(size.width / 2);
+      });
+
+      test('a chat: send, end and report are at their own width', async ({ page, baseURL }) => {
+        await asFirst(page, baseURL);
+        await page.goto(`${neoqlickUrl('swipe', baseURL)}${matchPath}`);
+        const send = page.getByRole('button', { name: 'Enviar', exact: true });
+        await expect(send).toBeVisible();
+        const result = await stretched(page);
+        expect(result.checked).toBeGreaterThanOrEqual(3);
+        expect(result.wide).toEqual([]);
+        expect((await send.boundingBox())!.width).toBeLessThan(200);
+      });
+
+      test('the match list: a row has its profile button inside the row', async ({
+        page,
+        baseURL,
+      }) => {
+        await asFirst(page, baseURL);
+        await page.goto(`${neoqlickUrl('swipe', baseURL)}/es/matches`);
+        const result = await stretched(page);
+        expect(result.wide).toEqual([]);
+        const profile = page.getByRole('link', { name: /^Ver el perfil de/ });
+        if (size.width < 1024) {
+          // On a phone the page's own list has the button, inside the row's box.
+          await expect(profile).toBeVisible();
+          expect(result.checked).toBeGreaterThanOrEqual(1);
+          const row = (await page
+            .locator('li:has(a[aria-label^="Ver el perfil de"])')
+            .boundingBox())!;
+          const button = (await profile.boundingBox())!;
+          expect(button.x).toBeGreaterThanOrEqual(row.x);
+          expect(button.x + button.width).toBeLessThanOrEqual(row.x + row.width);
+          expect(button.width).toBeLessThan(160);
+        }
+      });
+    });
+  }
+});
