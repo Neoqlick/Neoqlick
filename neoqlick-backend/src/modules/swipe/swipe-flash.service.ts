@@ -48,10 +48,22 @@ export interface MyFlashView {
   expiresAt: string;
 }
 
-const LIMIT_MESSAGES: Record<FlashLimitReached, [HttpStatus, string]> = {
-  LIVE: [HttpStatus.CONFLICT, 'You already have the most Flashes you can have live'],
-  DAY: [HttpStatus.TOO_MANY_REQUESTS, 'Too many Flashes today: try again tomorrow'],
-  SERVER: [HttpStatus.TOO_MANY_REQUESTS, 'Flash is busy right now: try again later'],
+const LIMIT_MESSAGES: Record<FlashLimitReached, [HttpStatus, string, string]> = {
+  LIVE: [
+    HttpStatus.CONFLICT,
+    'You already have the most Flashes you can have live',
+    'FLASH_LIVE_FULL',
+  ],
+  DAY: [
+    HttpStatus.TOO_MANY_REQUESTS,
+    'Too many Flashes today: try again tomorrow',
+    'FLASH_DAY_FULL',
+  ],
+  SERVER: [
+    HttpStatus.TOO_MANY_REQUESTS,
+    'Flash is busy right now: try again later',
+    'FLASH_SERVER_FULL',
+  ],
 };
 
 /** What a publishing rule asks of the author beyond good standing and no open MINOR report. */
@@ -93,7 +105,11 @@ export function publishingProblem(
   } catch (error) {
     return error as HttpException;
   }
-  if (state.sharedSuspension) return new ForbiddenException('Your account is suspended');
+  if (state.sharedSuspension)
+    return new ForbiddenException({
+      message: 'Your account is suspended',
+      code: 'ACCOUNT_SUSPENDED',
+    });
   if (!state.active) return new ForbiddenException('Publishing is not available');
   if (!state.profile?.nickname) {
     return rule.noNickname === 'ACCOUNT_INCOMPLETE'
@@ -113,7 +129,10 @@ export function publishingProblem(
 
 /** The one answer of every refused image, whatever the cause (it names none). */
 const refusedImageError = () =>
-  new BadRequestException('This image was removed from Swipe and cannot be uploaded');
+  new BadRequestException({
+    message: 'This image was removed from Swipe and cannot be uploaded',
+    code: 'IMAGE_REFUSED',
+  });
 
 /** Publishing a Flash. Everything else about Flash comes in later pull requests. */
 @Injectable()
@@ -140,8 +159,8 @@ export class SwipeFlashService {
   }
 
   private limitError(reached: FlashLimitReached): HttpException {
-    const [status, message] = LIMIT_MESSAGES[reached];
-    return new HttpException(message, status);
+    const [status, message, code] = LIMIT_MESSAGES[reached];
+    return new HttpException({ message, code }, status);
   }
 
   /**
@@ -198,7 +217,10 @@ export class SwipeFlashService {
     if (fields.overlay !== undefined && fields.overlay !== '') throw overlayInvalid();
     const stickers = entries ? await this.resolveMentions(userId, entries, now) : null;
     if (!data || data.length === 0) {
-      throw new BadRequestException('Send the image in a multipart field called "file"');
+      throw new BadRequestException({
+        message: 'Send the image in a multipart field called "file"',
+        code: 'FILE_REQUIRED',
+      });
     }
     if (await this.diskFull()) {
       throw new HttpException(
@@ -223,7 +245,12 @@ export class SwipeFlashService {
         code: 'CROP_TOO_SMALL',
       });
     }
-    if (!image) throw new BadRequestException('Only PNG, JPEG and WebP photos are accepted');
+    if (!image) {
+      throw new BadRequestException({
+        message: 'Only PNG, JPEG and WebP photos are accepted',
+        code: 'IMAGE_INVALID',
+      });
+    }
     // The early read; the insert reads the same rule again under the author's locks.
     if (await this.repository.refusedImage(userId, [image.hash, ...image.checkHashes])) {
       throw refusedImageError();

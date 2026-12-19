@@ -731,7 +731,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
   /** Re-encodes and crops (3:4) an upload, refusing anything that isn't a usable image. */
   private async processUpload(data: Buffer | undefined, crop?: CropFraction) {
     if (!data || data.length === 0) {
-      throw new BadRequestException('Send the image in a multipart field called "file"');
+      throw new BadRequestException({
+        message: 'Send the image in a multipart field called "file"',
+        code: 'FILE_REQUIRED',
+      });
     }
     const image = await processPhoto(data, crop);
     if (image === 'too-small') {
@@ -740,7 +743,12 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
         code: 'CROP_TOO_SMALL',
       });
     }
-    if (!image) throw new BadRequestException('Only PNG, JPEG and WebP photos are accepted');
+    if (!image) {
+      throw new BadRequestException({
+        message: 'Only PNG, JPEG and WebP photos are accepted',
+        code: 'IMAGE_INVALID',
+      });
+    }
     return image;
   }
 
@@ -793,7 +801,10 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
           HttpStatus.TOO_MANY_REQUESTS,
         );
       case 'image':
-        return new BadRequestException('This image was removed from Swipe and cannot be uploaded');
+        return new BadRequestException({
+          message: 'This image was removed from Swipe and cannot be uploaded',
+          code: 'IMAGE_REFUSED',
+        });
       case 'gone':
         return new NotFoundException('Photo not found');
       case 'changed':
