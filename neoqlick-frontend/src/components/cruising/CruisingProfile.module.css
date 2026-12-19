@@ -470,15 +470,6 @@
     height: 4.5rem;
     font-size: 1.35rem;
   }
-
-  /* Message takes the row; the rest sit under it. */
-  .actions > :first-child {
-    flex: 1 1 100%;
-  }
-
-  .actions > :first-child button {
-    width: 100%;
-  }
 }
 
 @media (min-width: 48rem) {

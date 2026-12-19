@@ -106,15 +106,9 @@ p + .warning {
   gap: var(--space-4);
 }
 
-/* Save buttons at their own width; full width only on phones. */
+/* A save button keeps its own width, at the left edge of the fields (a grid would stretch it). */
 .form > button {
   justify-self: start;
-}
-
-@media (max-width: 30rem) {
-  .form > button {
-    justify-self: stretch;
-  }
 }
 
 .inlineLink {
