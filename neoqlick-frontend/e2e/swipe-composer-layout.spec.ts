@@ -2,7 +2,14 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { testPng } from './images';
-import { createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag, signIn } from './helpers';
+import {
+  createNeoqlickUser,
+  deleteNeoqlickUser,
+  neoqlickUrl,
+  runTag,
+  signIn,
+  chooseFile,
+} from './helpers';
 
 /*
  * The composer on phones in the six languages: the page never scrolls sideways and no control is
@@ -221,7 +228,7 @@ test('the three screens fit the phone in every language: no sideways scroll, not
         await page.waitForTimeout(800);
         await note('1-camera');
 
-        await page.locator('input[type=file]').setInputFiles({
+        await chooseFile(page, {
           name: 'a.png',
           mimeType: 'image/png',
           buffer: testPng(11, 720, 1280),

@@ -159,7 +159,7 @@ export async function AppMenu({ app, locale, config, user, verified, locales }: 
         {user ? (
           <form action={logoutAction} data-push-signout="">
             <input type="hidden" name="locale" value={locale} />
-            <SubmitButton variant="outline" size="sm" block>
+            <SubmitButton variant="secondary" size="sm" menuRow>
               {t(`${ns}.signOut`)}
             </SubmitButton>
           </form>

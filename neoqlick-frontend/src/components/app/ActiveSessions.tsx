@@ -41,7 +41,7 @@ export async function ActiveSessions({ locale }: { locale: AppLocale }) {
       {others.length > 1 ? (
         <ActionForm action={revokeOtherSessionsAction.bind(null, locale)} className={styles.form}>
           <div className={styles.actions}>
-            <SubmitButton variant="outline" pendingLabel={t('signingOut')}>
+            <SubmitButton variant="secondary" pendingLabel={t('signingOut')}>
               {t('signOutOthers')}
             </SubmitButton>
           </div>
@@ -73,7 +73,7 @@ export async function ActiveSessions({ locale }: { locale: AppLocale }) {
                   action={revokeSessionAction.bind(null, locale, session.id)}
                   className={styles.fileDelete}
                 >
-                  <SubmitButton variant="outline" size="sm" pendingLabel={t('signingOut')}>
+                  <SubmitButton variant="secondary" size="sm" pendingLabel={t('signingOut')}>
                     {t('signOut')}
                   </SubmitButton>
                 </ActionForm>
@@ -87,7 +87,7 @@ export async function ActiveSessions({ locale }: { locale: AppLocale }) {
       <p className={styles.muted}>{ta('security.signOutBody')}</p>
       <div className={styles.actions}>
         <ActionForm action={revokeDeviceAction.bind(null, locale)}>
-          <SubmitButton variant="outline" pendingLabel={t('signingOut')}>
+          <SubmitButton variant="secondary" pendingLabel={t('signingOut')}>
             {ta('security.signOutDevice')}
           </SubmitButton>
         </ActionForm>

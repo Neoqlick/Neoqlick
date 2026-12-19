@@ -73,7 +73,7 @@ export default async function AdminVideochatStatsPage({ params, searchParams }: 
         title={t('title')}
         lead={t('lead')}
         actions={
-          <Button href="/admin/videochat" variant="outline" size="sm">
+          <Button href="/admin/videochat" variant="secondary" size="sm">
             {t('back')}
           </Button>
         }

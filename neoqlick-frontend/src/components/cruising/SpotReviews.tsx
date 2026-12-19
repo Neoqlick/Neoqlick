@@ -123,7 +123,7 @@ export async function SpotReviews({ locale, spot, signedIn, status, page }: Spot
             action={deleteReviewAction.bind(null, locale, spot.id)}
             className={adult.form}
           >
-            <SubmitButton variant="outline" size="sm" pendingLabel={t('deleting')}>
+            <SubmitButton variant="secondary" size="sm" pendingLabel={t('deleting')}>
               {t('delete')}
             </SubmitButton>
           </ActionForm>
@@ -173,7 +173,7 @@ export async function SpotReviews({ locale, spot, signedIn, status, page }: Spot
                       action={helpfulAction.bind(null, locale, review.id, !review.helpful.mine)}
                     >
                       <SubmitButton
-                        variant={review.helpful.mine ? 'primary' : 'outline'}
+                        variant={review.helpful.mine ? 'primary' : 'secondary'}
                         size="sm"
                         pendingLabel={t('saving')}
                       >

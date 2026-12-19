@@ -62,9 +62,7 @@ export default async function SwipeTakedownPage({ params }: PageProps) {
           maxLength={2000}
           required
         />
-        <SubmitButton block pendingLabel={t('sending')}>
-          {t('submit')}
-        </SubmitButton>
+        <SubmitButton pendingLabel={t('sending')}>{t('submit')}</SubmitButton>
       </ActionForm>
     </section>
   );

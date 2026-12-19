@@ -54,7 +54,7 @@ export default async function CruisingLandingPage({ params }: PageProps) {
           actions={
             <>
               <Button href="/cruising/map">{t('openMap')}</Button>
-              <Button href="/cruising/places" variant="outline">
+              <Button href="/cruising/places" variant="secondary">
                 {t('browsePlaces')}
               </Button>
               <a className={adult.leaveLink} href="https://www.google.com" rel="noreferrer">
@@ -75,7 +75,7 @@ export default async function CruisingLandingPage({ params }: PageProps) {
       <section className={landingStyles.join}>
         <h2 className={landingStyles.title}>{t('joinTitle')}</h2>
         <p>{t('join')}</p>
-        <Button href="/cruising/new" variant="outline">
+        <Button href="/cruising/new" variant="secondary">
           {t('propose')}
         </Button>
       </section>

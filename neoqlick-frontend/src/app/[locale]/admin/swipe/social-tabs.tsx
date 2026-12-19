@@ -138,21 +138,21 @@ export async function AdminFlashesTab({
               <div className={styles.actions}>
                 {flash.status === 'LIVE' ? (
                   <>
-                    <SubmitButton size="sm" variant="outline" name="decision" value="reviewed">
+                    <SubmitButton size="sm" variant="secondary" name="decision" value="reviewed">
                       {ts('reviewed')}
                     </SubmitButton>
-                    <SubmitButton size="sm" variant="outline" name="decision" value="hide">
+                    <SubmitButton size="sm" variant="secondary" name="decision" value="hide">
                       {t('hide')}
                     </SubmitButton>
                   </>
                 ) : null}
                 {flash.status === 'HIDDEN' ? (
-                  <SubmitButton size="sm" variant="outline" name="decision" value="restore">
+                  <SubmitButton size="sm" variant="secondary" name="decision" value="restore">
                     {ts('restore')}
                   </SubmitButton>
                 ) : null}
                 {flash.status === 'HELD' ? (
-                  <SubmitButton size="sm" variant="outline" name="decision" value="release">
+                  <SubmitButton size="sm" variant="secondary" name="decision" value="release">
                     {ts('release')}
                   </SubmitButton>
                 ) : null}
@@ -168,7 +168,7 @@ export async function AdminFlashesTab({
                 ) : null}
                 <SubmitButton
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   name="decision"
                   value={flash.preserve ? 'preserveOff' : 'preserveOn'}
                 >
@@ -235,7 +235,7 @@ export async function AdminAppealsTab({ locale }: { locale: SiteLocale }) {
                 <SubmitButton size="sm" name="decision" value="accept">
                   {ta('accept')}
                 </SubmitButton>
-                <SubmitButton size="sm" variant="outline" name="decision" value="reject">
+                <SubmitButton size="sm" variant="secondary" name="decision" value="reject">
                   {ta('reject')}
                 </SubmitButton>
               </div>
@@ -318,14 +318,14 @@ export async function AdminHeldCasesTab({ locale }: { locale: SiteLocale }) {
                     >
                       {th('decideRemoved')}
                     </SubmitButton>
-                    <SubmitButton size="sm" variant="outline" name="decision" value="NO_ACTION">
+                    <SubmitButton size="sm" variant="secondary" name="decision" value="NO_ACTION">
                       {th('decideNoAction')}
                     </SubmitButton>
                   </>
                 ) : null}
                 <SubmitButton
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   name="decision"
                   value={item.preserve ? 'preserveOff' : 'preserveOn'}
                 >
@@ -405,7 +405,7 @@ export async function AdminNowTab({ locale }: { locale: SiteLocale }) {
                 <FormInput name="reason" label={tn('endReason')} maxLength={300} />
                 <div className={styles.actions}>
                   {!item.reviewedAt ? (
-                    <SubmitButton size="sm" variant="outline" name="decision" value="reviewed">
+                    <SubmitButton size="sm" variant="secondary" name="decision" value="reviewed">
                       {tn('markReviewed')}
                     </SubmitButton>
                   ) : null}
@@ -484,7 +484,7 @@ export async function AdminLivesTab({ locale }: { locale: SiteLocale }) {
               <FormInput name="reason" label={tl('endReason')} maxLength={300} />
               <div className={styles.actions}>
                 {!item.reviewedAt ? (
-                  <SubmitButton size="sm" variant="outline" name="decision" value="reviewed">
+                  <SubmitButton size="sm" variant="secondary" name="decision" value="reviewed">
                     {tl('markReviewed')}
                   </SubmitButton>
                 ) : null}

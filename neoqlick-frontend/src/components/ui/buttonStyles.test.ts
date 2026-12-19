@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 // Class names as they are written in the stylesheet (a stand-in for the CSS module's hashed names).
@@ -21,18 +23,40 @@ describe('buttonClassName', () => {
     expect(classes({ size: 'lg' })).toEqual(['button', 'primary', 'lg']);
   });
 
-  it('keeps the variant, block and the caller class, in that order', () => {
-    expect(classes({ variant: 'outline', size: 'lg', block: true, className: 'mine' })).toEqual([
+  it('keeps the variant, size and the caller class, in that order', () => {
+    expect(classes({ variant: 'secondary', size: 'lg', className: 'mine' })).toEqual([
       'button',
-      'outline',
+      'secondary',
       'lg',
-      'block',
       'mine',
     ]);
   });
 
-  it('has a link variant and a danger variant', () => {
+  it('has a link, a danger, a ghost and a publish variant, and no ink or outline', () => {
     expect(classes({ variant: 'link' })).toEqual(['button', 'link']);
     expect(classes({ variant: 'danger', size: 'sm' })).toEqual(['button', 'danger', 'sm']);
+    expect(classes({ variant: 'ghost' })).toEqual(['button', 'ghost']);
+    expect(classes({ variant: 'publish' })).toEqual(['button', 'publish']);
+  });
+
+  it('is at its own width unless it is a menu row', () => {
+    expect(classes({})).not.toContain('menuRow');
+    expect(classes({ menuRow: true, size: 'sm' })).toEqual(['button', 'primary', 'sm', 'menuRow']);
+  });
+
+  it('adds onDark for the dark surfaces, after the width classes', () => {
+    expect(classes({ variant: 'secondary', onDark: true })).toEqual([
+      'button',
+      'secondary',
+      'onDark',
+    ]);
+  });
+
+  it('keeps the ink text of publish, and the white of primary and danger, on hover too', () => {
+    // A link styled as a button gets the page's `a:hover` colour unless the hover rule sets it.
+    const css = readFileSync(join(import.meta.dirname, 'Button.module.css'), 'utf8');
+    expect(css).toMatch(/\.publish,\s*\.publish:hover\s*\{[^}]*color:\s*var\(--color-ink\)/);
+    expect(css).toMatch(/\.primary,\s*\.primary:hover\s*\{[^}]*color:\s*var\(--color-white\)/);
+    expect(css).toMatch(/\.danger,\s*\.danger:hover\s*\{[^}]*color:\s*var\(--color-white\)/);
   });
 });

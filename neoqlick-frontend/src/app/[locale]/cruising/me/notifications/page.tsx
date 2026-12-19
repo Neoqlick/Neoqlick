@@ -87,7 +87,7 @@ export default async function CruisingMeNotificationsPage({
             hint={tf('emailsHint')}
             defaultChecked={status.favoriteEmails}
           />
-          <SubmitButton variant="outline" pendingLabel={t('saving')}>
+          <SubmitButton variant="secondary" pendingLabel={t('saving')}>
             {t('save')}
           </SubmitButton>
         </ActionForm>
@@ -106,7 +106,7 @@ export default async function CruisingMeNotificationsPage({
             hint={t('alertsHint')}
             defaultChecked={status.emailAlerts}
           />
-          <SubmitButton variant="outline" pendingLabel={t('saving')}>
+          <SubmitButton variant="secondary" pendingLabel={t('saving')}>
             {t('save')}
           </SubmitButton>
         </ActionForm>
@@ -126,7 +126,7 @@ export default async function CruisingMeNotificationsPage({
               hint={tvs('settingsHint')}
               defaultChecked={visits.showVisits}
             />
-            <SubmitButton variant="outline" pendingLabel={t('saving')}>
+            <SubmitButton variant="secondary" pendingLabel={t('saving')}>
               {t('save')}
             </SubmitButton>
           </ActionForm>

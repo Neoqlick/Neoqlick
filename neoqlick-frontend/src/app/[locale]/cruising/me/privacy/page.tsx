@@ -61,7 +61,7 @@ export default async function CruisingMePrivacyPage({ params, searchParams }: Pa
                 date={(iso) => formatDateTime(iso, locale)}
                 action={(block) => (
                   <ActionForm action={unblockAction.bind(null, locale, block.ref)}>
-                    <SubmitButton variant="outline" size="sm" pendingLabel={t('unblocking')}>
+                    <SubmitButton variant="secondary" size="sm" pendingLabel={t('unblocking')}>
                       {t('unblock')}
                     </SubmitButton>
                   </ActionForm>

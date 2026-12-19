@@ -127,7 +127,7 @@ async function WinksView({ locale, hasNickname }: { locale: AppLocale; hasNickna
                     <span className={adult.muted}>{t('mutual')}</span>
                   ) : (
                     <ActionForm action={winkAction.bind(null, locale, wink.nickname)}>
-                      <SubmitButton variant="outline" size="sm" pendingLabel={t('sending')}>
+                      <SubmitButton variant="secondary" size="sm" pendingLabel={t('sending')}>
                         {t('winkBack')}
                       </SubmitButton>
                     </ActionForm>

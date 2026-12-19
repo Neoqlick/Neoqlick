@@ -233,7 +233,7 @@
   font-size: var(--text-ui);
 }
 
-/* "Share my private album": a disclosure styled as an outline button. */
+/* "Share my private album": a disclosure styled as a secondary button. */
 .album > details {
   margin: 0;
 }
@@ -469,15 +469,6 @@
     width: 4.5rem;
     height: 4.5rem;
     font-size: 1.35rem;
-  }
-
-  /* Message takes the row; the rest sit under it. */
-  .actions > :first-child {
-    flex: 1 1 100%;
-  }
-
-  .actions > :first-child button {
-    width: 100%;
   }
 }
 

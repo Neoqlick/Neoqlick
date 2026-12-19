@@ -1,6 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { testPng } from './images';
-import { createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag, signIn } from './helpers';
+import {
+  createNeoqlickUser,
+  deleteNeoqlickUser,
+  neoqlickUrl,
+  runTag,
+  signIn,
+  chooseFile,
+} from './helpers';
 
 /*
  * The Flash composer: the camera (a fake device), the gallery, the filter, the share sheet, the
@@ -109,7 +116,7 @@ test('with the camera blocked the gallery works, and each refusal is told by its
     await expect(page.getByText(/La cámara está bloqueada/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Hacer la foto' })).toBeDisabled();
 
-    await page.locator('input[type=file]').setInputFiles({
+    await chooseFile(page, {
       name: 'a.png',
       mimeType: 'image/png',
       buffer: testPng(3, 720, 1280),
@@ -170,7 +177,7 @@ test('closing with a photo asks first, and Escape keeps editing', async ({
   try {
     const page = await context.newPage();
     await enter(page, user, base);
-    await page.locator('input[type=file]').setInputFiles({
+    await chooseFile(page, {
       name: 'a.png',
       mimeType: 'image/png',
       buffer: testPng(4, 720, 1280),
@@ -204,7 +211,7 @@ test('a sideways swipe on the photo and the arrow keys change the filter and say
   try {
     const page = await context.newPage();
     await enter(page, user, base);
-    await page.locator('input[type=file]').setInputFiles({
+    await chooseFile(page, {
       name: 'a.png',
       mimeType: 'image/png',
       buffer: testPng(6, 720, 1280),

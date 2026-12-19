@@ -199,7 +199,7 @@ export function PushToggle({
         </Button>
       ) : null}
       {state === 'on' ? (
-        <Button type="button" variant="outline" onClick={disable} disabled={busy}>
+        <Button type="button" variant="secondary" onClick={disable} disabled={busy}>
           {busy ? t('working') : t('disable')}
         </Button>
       ) : null}

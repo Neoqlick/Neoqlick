@@ -39,9 +39,7 @@ export default async function ForgotPasswordPage({ params }: PageProps) {
               autoComplete="username"
               required
             />
-            <SubmitButton block pendingLabel={t('submitting')}>
-              {t('submit')}
-            </SubmitButton>
+            <SubmitButton pendingLabel={t('submitting')}>{t('submit')}</SubmitButton>
           </ActionForm>
         </Card>
         <Link href="/login" className={styles.back}>

@@ -84,7 +84,7 @@ test('a member profile and my profile, with their sections', async ({
 
   // A spot by the team, reviewed by the host, with a meetup; and a spot the host proposed.
   const teamSpot = await request.post(`${API_URL}/admin/cruising/spots`, {
-    headers: adminHeaders(),
+    headers: await adminHeaders(),
     data: {
       name: `Team cove ${tag}`,
       type: 'BEACH',
@@ -112,7 +112,7 @@ test('a member profile and my profile, with their sections', async ({
   expect(proposed.ok()).toBeTruthy();
   const own = (await proposed.json()) as { id: string };
   const approved = await request.post(`${API_URL}/admin/cruising/spots/${own.id}/approve`, {
-    headers: adminHeaders(),
+    headers: await adminHeaders(),
   });
   expect(approved.ok()).toBeTruthy();
   const reviewed = await request.put(`${API_URL}/cruising/spots/${spot.id}/review`, {

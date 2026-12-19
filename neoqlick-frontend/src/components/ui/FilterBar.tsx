@@ -3,7 +3,7 @@ import styles from './FilterBar.module.css';
 
 /**
  * A list's filters: a GET form in a `<search>` landmark whose fields and buttons are 44 px high,
- * bottom-aligned and wrapping on phones. `actions` (the submit button, `md` outline) go last.
+ * bottom-aligned and wrapping on phones. `actions` (the submit button, `md` secondary) go last.
  */
 export function FilterBar({
   label,

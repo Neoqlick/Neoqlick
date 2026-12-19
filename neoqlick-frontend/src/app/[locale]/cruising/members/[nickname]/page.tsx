@@ -125,7 +125,7 @@ export default async function CruisingMemberPage({ params }: PageProps) {
         {own ? (
           <div className={styles.actions}>
             <p className={styles.muted}>{t('thisIsYou')}</p>
-            <Button href="/cruising/me" variant="outline" size="sm">
+            <Button href="/cruising/me" variant="secondary" size="sm">
               {t('editProfile')}
             </Button>
           </div>
@@ -139,7 +139,7 @@ export default async function CruisingMemberPage({ params }: PageProps) {
               <p className={styles.done}>{tw('winkedToday')}</p>
             ) : (
               <ActionForm action={winkAction.bind(null, locale, member.nickname)}>
-                <SubmitButton variant="outline" pendingLabel={tw('sending')}>
+                <SubmitButton variant="secondary" pendingLabel={tw('sending')}>
                   {tw('wink')}
                 </SubmitButton>
               </ActionForm>
@@ -166,7 +166,7 @@ export default async function CruisingMemberPage({ params }: PageProps) {
                     className={styles.formStack}
                   >
                     <p className={styles.muted}>{t('blockLead', { nickname: member.nickname })}</p>
-                    <SubmitButton variant="outline" size="sm" pendingLabel={t('blocking')}>
+                    <SubmitButton variant="secondary" size="sm" pendingLabel={t('blocking')}>
                       {t('blockConfirm')}
                     </SubmitButton>
                   </ActionForm>

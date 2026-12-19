@@ -63,12 +63,12 @@ export async function SpotSafetyAlerts({ locale, spot, status }: SpotSafetyAlert
                     <ActionForm
                       action={voteSafetyAlertAction.bind(null, locale, alert.id, 'confirm')}
                     >
-                      <SubmitButton size="sm" variant="outline" pendingLabel={t('saving')}>
+                      <SubmitButton size="sm" variant="secondary" pendingLabel={t('saving')}>
                         {t('confirm')}
                       </SubmitButton>
                     </ActionForm>
                     <ActionForm action={voteSafetyAlertAction.bind(null, locale, alert.id, 'gone')}>
-                      <SubmitButton size="sm" variant="outline" pendingLabel={t('saving')}>
+                      <SubmitButton size="sm" variant="secondary" pendingLabel={t('saving')}>
                         {t('gone')}
                       </SubmitButton>
                     </ActionForm>

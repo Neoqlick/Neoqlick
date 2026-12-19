@@ -63,7 +63,7 @@ export function SafetyContactForm({
                   type="submit"
                   name="intent"
                   value="refuse"
-                  className={buttonClassName({ variant: 'outline' })}
+                  className={buttonClassName({ variant: 'secondary' })}
                   disabled={pending}
                 >
                   {copy.refuse}

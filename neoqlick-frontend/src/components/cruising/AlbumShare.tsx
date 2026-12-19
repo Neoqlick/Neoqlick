@@ -32,7 +32,7 @@ export async function AlbumShare({ locale, nickname, shared }: AlbumShareProps) 
           {shared ? t('revokeLead', { nickname }) : t('shareLead', { nickname })}
         </p>
         <SubmitButton
-          variant="outline"
+          variant="secondary"
           size="sm"
           pendingLabel={shared ? t('revoking') : t('sharing')}
         >
@@ -70,7 +70,7 @@ export async function AlbumGrantsPanel({
                 </span>
               </span>
               <ActionForm action={albumGrantAction.bind(null, locale, grant.nickname, false)}>
-                <SubmitButton variant="outline" size="sm" pendingLabel={t('revoking')}>
+                <SubmitButton variant="secondary" size="sm" pendingLabel={t('revoking')}>
                   {t('revoke')}
                 </SubmitButton>
               </ActionForm>

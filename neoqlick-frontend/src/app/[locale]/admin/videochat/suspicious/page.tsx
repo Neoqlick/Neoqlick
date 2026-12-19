@@ -25,7 +25,7 @@ export default async function AdminVideochatSuspiciousPage({ params }: PageProps
         title={t('title')}
         lead={t('lead')}
         actions={
-          <Button href="/admin/videochat" variant="outline" size="sm">
+          <Button href="/admin/videochat" variant="secondary" size="sm">
             {t('back')}
           </Button>
         }
@@ -66,13 +66,13 @@ export default async function AdminVideochatSuspiciousPage({ params }: PageProps
                 <div className={styles.actions}>
                   <Button
                     href={`/admin/videochat/users/${account.userId}`}
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                   >
                     {t('open')}
                   </Button>
                   <ActionForm action={clearSuspicionAction.bind(null, locale, account.userId)}>
-                    <SubmitButton size="sm" variant="outline">
+                    <SubmitButton size="sm" variant="secondary">
                       {t('clear')}
                     </SubmitButton>
                   </ActionForm>

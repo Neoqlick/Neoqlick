@@ -88,7 +88,7 @@ export async function MeetupCard({
 
       {canAct && meetup.mine ? (
         <ActionForm action={cancelMeetupAction.bind(null, locale, meetup.id)}>
-          <SubmitButton size="sm" variant="outline" pendingLabel={t('cancelling')}>
+          <SubmitButton size="sm" variant="secondary" pendingLabel={t('cancelling')}>
             {t('cancel')}
           </SubmitButton>
           <p className={styles.hint}>{t('cancelHint')}</p>
@@ -97,7 +97,7 @@ export async function MeetupCard({
       {canAct && !meetup.mine && meetup.attending ? (
         <ActionForm action={attendanceAction.bind(null, locale, meetup.id, false)}>
           <p>{meetup.attending.anonymous ? t('youAreGoingAnonymous') : t('youAreGoing')}</p>
-          <SubmitButton size="sm" variant="outline" pendingLabel={t('saving')}>
+          <SubmitButton size="sm" variant="secondary" pendingLabel={t('saving')}>
             {t('notGoing')}
           </SubmitButton>
         </ActionForm>

@@ -9,7 +9,7 @@ test('a member adds a passkey in their account and signs in with it', async ({ p
     password: `client-passkey-${tag}-0`,
   };
   const created = await request.post(`${API_URL}/admin/users`, {
-    headers: adminHeaders(),
+    headers: await adminHeaders(),
     data: { ...client, name: `Cliente ${tag}`, role: 'CLIENT', locale: 'es' },
   });
   expect(created.ok()).toBeTruthy();
@@ -65,7 +65,7 @@ test('a member adds a passkey in their account and signs in with it', async ({ p
     await expect(passkeys.getByText('Portátil de pruebas', { exact: true })).toBeVisible();
   } finally {
     await request.patch(`${API_URL}/admin/users/${clientId}`, {
-      headers: adminHeaders(),
+      headers: await adminHeaders(),
       data: { isActive: false },
     });
   }

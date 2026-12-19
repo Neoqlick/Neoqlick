@@ -1,5 +1,5 @@
 import { request } from '@playwright/test';
-import { ADMIN, API_URL, totp } from './helpers';
+import { ADMIN, anonymousIp, API_URL, totp } from './helpers';
 
 /*
  * Signs the admin in once for the whole run (the API allows 5 logins per minute and per IP): the
@@ -11,7 +11,10 @@ import { ADMIN, API_URL, totp } from './helpers';
  */
 export default async function globalSetup() {
   const context = await request.newContext();
-  const response = await context.post(`${API_URL}/auth/login`, { data: ADMIN });
+  const response = await context.post(`${API_URL}/auth/login`, {
+    data: ADMIN,
+    headers: anonymousIp(),
+  });
   if (!response.ok()) throw new Error(`Admin login failed: ${response.status()}`);
   const { accessToken } = (await response.json()) as { accessToken: string };
   const headers = { Authorization: `Bearer ${accessToken}` };
@@ -30,8 +33,11 @@ export default async function globalSetup() {
       data: { code: totp(secret) },
     });
     if (!enabled.ok()) throw new Error(`Admin two-step enable failed: ${enabled.status()}`);
+    // The tests sign the admin in again when their token is old: with the code from this secret.
+    process.env.E2E_ADMIN_TOTP_SECRET = secret;
   }
 
   process.env.E2E_ADMIN_TOKEN = accessToken;
+  process.env.E2E_ADMIN_TOKEN_AT = String(Date.now());
   await context.dispose();
 }

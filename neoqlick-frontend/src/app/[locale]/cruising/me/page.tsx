@@ -158,7 +158,7 @@ export default async function CruisingMePage({ params, searchParams }: PageProps
             <Button href={meHref('profile')} size="sm">
               {t('edit')}
             </Button>
-            <Button href={seeIt.href} external={seeIt.short} variant="outline" size="sm">
+            <Button href={seeIt.href} external={seeIt.short} variant="secondary" size="sm">
               {t('seeIt')}
             </Button>
           </div>

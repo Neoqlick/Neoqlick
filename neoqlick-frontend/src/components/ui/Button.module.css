@@ -6,6 +6,12 @@
   /* md, the default size: 44 px high. */
   min-height: 44px;
   padding: 0.5rem 1.25rem;
+  /*
+   * As wide as its label and padding, never wider than its container. An explicit width keeps a
+   * flex column or a grid (whose items stretch by default) from widening it.
+   */
+  width: fit-content;
+  max-width: 100%;
   border: 1.5px solid transparent;
   border-radius: var(--radius-pill);
   font-family: var(--font-family-body);
@@ -52,8 +58,17 @@
   font-size: var(--text-body);
 }
 
-.block {
+/*
+ * A button is as wide as its label and padding, never the width of its container; the one way
+ * to ask for more is `menuRow`, a row of a menu or drawer.
+ */
+.menuRow {
   width: 100%;
+}
+
+/* Filled and outlined buttons are never chips: at md and lg they are at least 9rem wide. */
+.button:is(.primary, .secondary, .danger, .publish):not(.sm) {
+  min-width: 9rem;
 }
 
 .primary,
@@ -70,28 +85,15 @@
   box-shadow: 0 6px 18px color-mix(in srgb, var(--color-brand) 28%, transparent);
 }
 
-.outline {
+.secondary {
   background: transparent;
   color: var(--text);
   border-color: var(--text);
 }
 
-.outline:hover:not(:disabled) {
+.secondary:hover:not(:disabled) {
   background: var(--inverse);
   color: var(--on-inverse);
-}
-
-.ink,
-.ink:hover {
-  color: var(--on-inverse);
-}
-
-.ink {
-  background: var(--inverse);
-}
-
-.ink:hover:not(:disabled) {
-  background: var(--inverse-hover);
 }
 
 .ghost {
@@ -117,12 +119,27 @@
   background: var(--color-danger-hover);
 }
 
+/* The one moment of publishing or recording: coral, with ink text (never white on coral). */
+.publish,
+.publish:hover {
+  color: var(--color-ink);
+}
+
+.publish {
+  background: var(--color-accent);
+}
+
+.publish:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 86%, var(--color-ink));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--color-accent) 32%, transparent);
+}
+
 /*
  * A filled button that can't be used looks neutral, never like a faded primary;
  * one that is sending its form keeps its colour, faded.
  */
 .primary:is(:disabled, [aria-disabled='true']):not([aria-busy='true']),
-.ink:is(:disabled, [aria-disabled='true']):not([aria-busy='true']),
+.publish:is(:disabled, [aria-disabled='true']):not([aria-busy='true']),
 .danger:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
   opacity: 1;
   background: var(--line);
@@ -145,4 +162,41 @@
 
 .link:hover:not(:disabled) {
   color: var(--text);
+}
+
+/*
+ * On the dark surfaces (the Flash viewer and composer, Live): primary stays violet with a lavender
+ * hover, secondary and ghost turn white. The focus ring is the global one.
+ */
+.onDark.primary:hover:not(:disabled) {
+  background: var(--color-brand-light);
+  color: var(--color-ink);
+  box-shadow: none;
+}
+
+.onDark.secondary {
+  color: var(--color-white);
+  border-color: var(--color-white);
+}
+
+.onDark.secondary:hover:not(:disabled) {
+  background: var(--color-white);
+  color: var(--color-night);
+}
+
+.onDark.ghost {
+  color: var(--color-white);
+}
+
+.onDark.ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-white) 14%, transparent);
+  color: var(--color-white);
+}
+
+.onDark.link {
+  color: var(--color-brand-light);
+}
+
+.onDark.link:hover:not(:disabled) {
+  color: var(--color-white);
 }

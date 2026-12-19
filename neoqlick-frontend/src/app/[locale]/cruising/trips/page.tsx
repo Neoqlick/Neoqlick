@@ -115,7 +115,7 @@ export default async function CruisingTripsPage({ params }: PageProps) {
                   <p className={adult.muted}>{t('noMeetups')}</p>
                 )}
                 <ActionForm action={deleteTripAction.bind(null, locale, trip.id)}>
-                  <SubmitButton size="sm" variant="outline" pendingLabel={t('deleting')}>
+                  <SubmitButton size="sm" variant="secondary" pendingLabel={t('deleting')}>
                     {t('delete')}
                   </SubmitButton>
                 </ActionForm>

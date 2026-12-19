@@ -80,7 +80,7 @@ export default async function CruisingFavoritesPage({ params }: PageProps) {
               </p>
               <p className={styles.muted}>{t('savedOn', { date: formatDate(savedAt, locale) })}</p>
               <ActionForm action={favoriteAction.bind(null, locale, spot.id, false)}>
-                <SubmitButton variant="outline" size="sm" pendingLabel={t('saving')}>
+                <SubmitButton variant="secondary" size="sm" pendingLabel={t('saving')}>
                   <span aria-hidden="true">★</span> {t('removeButton')}
                 </SubmitButton>
               </ActionForm>

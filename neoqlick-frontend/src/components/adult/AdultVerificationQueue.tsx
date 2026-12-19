@@ -66,7 +66,7 @@ export async function AdultVerificationQueue({ locale }: { locale: AppLocale }) 
                   <SubmitButton size="sm" name="decision" value="approve">
                     {t('approve')}
                   </SubmitButton>
-                  <SubmitButton size="sm" variant="outline" name="decision" value="reject">
+                  <SubmitButton size="sm" variant="secondary" name="decision" value="reject">
                     {t('reject')}
                   </SubmitButton>
                 </div>

@@ -299,7 +299,7 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
             idPrefix={`edit-${spot.id}`}
             defaults={{ tags: spot.tags, openingHours: spot.openingHours, tips: spot.tips }}
           />
-          <SubmitButton size="sm" variant="outline">
+          <SubmitButton size="sm" variant="secondary">
             {t('saveEdit')}
           </SubmitButton>
         </ActionForm>
@@ -316,13 +316,13 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
           <>
             <Link
               href="/admin/cruising/stats"
-              className={buttonClassName({ variant: 'outline', size: 'sm' })}
+              className={buttonClassName({ variant: 'secondary', size: 'sm' })}
             >
               {t('statsLink')}
             </Link>
             <Link
               href="/admin/cruising/health"
-              className={buttonClassName({ variant: 'outline', size: 'sm' })}
+              className={buttonClassName({ variant: 'secondary', size: 'sm' })}
             >
               {t('healthLink')}
             </Link>
@@ -371,7 +371,7 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
                     <SubmitButton size="sm" name="decision" value="approve">
                       {t('publish')}
                     </SubmitButton>
-                    <SubmitButton size="sm" variant="outline" name="decision" value="reject">
+                    <SubmitButton size="sm" variant="secondary" name="decision" value="reject">
                       {t('reject')}
                     </SubmitButton>
                   </div>
@@ -456,7 +456,7 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
                     label={t('media.withdraw')}
                   />
                   <div className={styles.actions}>
-                    <SubmitButton size="sm" variant="outline" name="decision" value="reviewed">
+                    <SubmitButton size="sm" variant="secondary" name="decision" value="reviewed">
                       {t('media.reviewed')}
                     </SubmitButton>
                     <SubmitButton
@@ -487,7 +487,7 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
             className={styles.form}
           >
             <FormInput id="withdraw-user-id" name="userId" label={t('verifications.userId')} />
-            <SubmitButton size="sm" variant="outline">
+            <SubmitButton size="sm" variant="secondary">
               {t('verifications.withdraw')}
             </SubmitButton>
           </ActionForm>
@@ -681,7 +681,7 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
                       action={deleteRoomMessageAction.bind(null, locale, roomMessage.id)}
                       className={styles.form}
                     >
-                      <SubmitButton size="sm" variant="outline">
+                      <SubmitButton size="sm" variant="secondary">
                         {t('rooms.delete')}
                       </SubmitButton>
                     </ActionForm>
@@ -699,10 +699,10 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
                         defaultValue="24h"
                       />
                       <div className={styles.actions}>
-                        <SubmitButton size="sm" variant="outline" name="decision" value="mute">
+                        <SubmitButton size="sm" variant="secondary" name="decision" value="mute">
                           {t('rooms.mute')}
                         </SubmitButton>
-                        <SubmitButton size="sm" variant="outline" name="decision" value="unmute">
+                        <SubmitButton size="sm" variant="secondary" name="decision" value="unmute">
                           {t('rooms.unmute')}
                         </SubmitButton>
                       </div>
@@ -740,7 +740,7 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
                       <SubmitButton size="sm" name="decision" value="act">
                         {t('reports.act')}
                       </SubmitButton>
-                      <SubmitButton size="sm" variant="outline" name="decision" value="dismiss">
+                      <SubmitButton size="sm" variant="secondary" name="decision" value="dismiss">
                         {t('reports.dismiss')}
                       </SubmitButton>
                     </div>
@@ -806,7 +806,7 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
                     >
                       {t('takedowns.remove')}
                     </SubmitButton>
-                    <SubmitButton size="sm" variant="outline" name="decision" value="close">
+                    <SubmitButton size="sm" variant="secondary" name="decision" value="close">
                       {t('takedowns.close')}
                     </SubmitButton>
                   </div>
@@ -839,7 +839,7 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
               label={t('live.search')}
               defaultValue={search}
             />
-            <SubmitButton variant="outline">{t('live.searchButton')}</SubmitButton>
+            <SubmitButton variant="secondary">{t('live.searchButton')}</SubmitButton>
           </FilterBar>
           {(await listAdminCruisingSpots(liveFilter, search || undefined)).map((spot) => (
             <article key={spot.id} className={admin.item}>
@@ -848,7 +848,7 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
                 {editForm(spot)}
                 <ActionForm action={spotAction.bind(null, locale, spot.id)} className={styles.form}>
                   {spot.status === 'LIVE' ? (
-                    <SubmitButton size="sm" variant="outline" name="decision" value="hide">
+                    <SubmitButton size="sm" variant="secondary" name="decision" value="hide">
                       {t('hide')}
                     </SubmitButton>
                   ) : (
@@ -991,13 +991,13 @@ export default async function AdminCruisingPage({ params, searchParams }: PagePr
                   {item.suspendedAt ? ` · ${formatDate(item.suspendedAt, locale)}` : ''}
                 </p>
                 <ActionForm action={liftAction.bind(null, locale, item.userId)}>
-                  <SubmitButton size="sm" variant="outline">
+                  <SubmitButton size="sm" variant="secondary">
                     {t('lift')}
                   </SubmitButton>
                 </ActionForm>
                 {item.verified ? (
                   <ActionForm action={withdrawVerificationAction.bind(null, locale, item.userId)}>
-                    <SubmitButton size="sm" variant="outline">
+                    <SubmitButton size="sm" variant="secondary">
                       {t('verifications.withdraw')}
                     </SubmitButton>
                   </ActionForm>

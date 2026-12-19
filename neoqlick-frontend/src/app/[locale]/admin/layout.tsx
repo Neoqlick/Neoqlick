@@ -36,7 +36,7 @@ export default async function AdminLayout({ children, params }: LayoutProps) {
         <Alert tone="error">{t('forbidden')}</Alert>
         <form action={logoutAction}>
           <input type="hidden" name="locale" value={locale} />
-          <SubmitButton variant="outline">{ta('logout')}</SubmitButton>
+          <SubmitButton variant="secondary">{ta('logout')}</SubmitButton>
         </form>
       </main>
     );
