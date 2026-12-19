@@ -13,8 +13,13 @@ const OPEN_MN = {
   ],
 };
 
-const near = <T extends { hash: string }>(hash: string, others: readonly T[]): T[] =>
-  others.filter((other) => isSameImage(hash, other.hash));
+const near = <T extends { hash: string }>(
+  hash: string | readonly string[],
+  others: readonly T[],
+): T[] => {
+  const hashes = typeof hash === 'string' ? [hash] : hash;
+  return others.filter((other) => hashes.some((one) => isSameImage(one, other.hash)));
+};
 
 /**
  * The single rule of the refused image: the one function behind
@@ -33,10 +38,17 @@ const near = <T extends { hash: string }>(hash: string, others: readonly T[]): T
  *   it, nobody decided against it, no case that hides is open about it, and none of the group's
  *   kind is open on its group. Rows that were not LIVE when deleted keep refusing, and so do old rows.
  *
+ * `hash` may be several fingerprints (a Flash's original and the ones of its final picture): the
+ * tables are read once and the picture is refused when any of them matches.
+ *
  * So an own image that is only reported (and not by MINOR or NON_CONSENSUAL) is accepted: nobody
  * told the author anything.
  */
-export async function refusedImage(db: Db, uploaderId: string, hash: string): Promise<boolean> {
+export async function refusedImage(
+  db: Db,
+  uploaderId: string,
+  hash: string | readonly string[],
+): Promise<boolean> {
   const blocked = await db.swipeBlockedHash.findMany({ select: { hash: true } });
   if (near(hash, blocked).length > 0) return true;
 

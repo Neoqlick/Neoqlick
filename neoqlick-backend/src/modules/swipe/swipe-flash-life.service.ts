@@ -32,6 +32,7 @@ import {
 } from './swipe-flash.rules.js';
 import type { MyFlashView } from './swipe-flash.service.js';
 import { placeView, type PlaceView } from './swipe-places.view.js';
+import type { StickerView } from './swipe-flash-stickers.view.js';
 import { circleViewerOf } from './swipe-flash.viewable.js';
 import { isUuid, type ReactionKind } from './swipe-flash-view.rules.js';
 import { SwipeRepository } from './swipe.repository.js';
@@ -99,7 +100,12 @@ export interface TrayMine {
  * how many people are in its list (null unless it is `LIVE`, in time and its author in standing:
  * after that nothing is left to count).
  */
-export type MineView = MyFlashView & { views: number | null; place: PlaceView | null };
+export type MineView = MyFlashView & {
+  views: number | null;
+  place: PlaceView | null;
+  stickers: StickerView[];
+  altText: string | null;
+};
 
 /** A person in the author's list: the name they opened the Flash with, their photo and their reaction. */
 export interface ViewerView {
@@ -209,6 +215,8 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
           expiresAt: row.expiresAt.toISOString(),
           views: standing && row.status === 'LIVE' && row.expiresAt > now ? row._count.views : null,
           place: placeView(row),
+          stickers: row.stickerViews,
+          altText: row.altText,
         })),
     };
   }
@@ -370,6 +378,7 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
       );
       await this.phase('views', () => this.deleteEndedViews(at, counts));
       await this.phase('reactions', () => this.deleteEndedReactions(at, counts));
+      await this.phase('answers', () => this.deleteEndedAnswers(at, counts));
     });
   }
 
@@ -391,6 +400,15 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
     for (let batch = 0; batch < VIEW_MAX_BATCHES; batch += 1) {
       const deleted = await this.repository.deleteEndedReactions(clock(at), JOB_BATCH);
       if (deleted > 0) counts.reactions = (counts.reactions ?? 0) + deleted;
+      if (deleted < JOB_BATCH) return;
+    }
+  }
+
+  /** And their answers (a tombstone too): nothing about who answered outlives the Flash's time. */
+  private async deleteEndedAnswers(at: Date | undefined, counts: JobCounts): Promise<void> {
+    for (let batch = 0; batch < VIEW_MAX_BATCHES; batch += 1) {
+      const deleted = await this.repository.deleteEndedAnswers(clock(at), JOB_BATCH);
+      if (deleted > 0) counts.answers = (counts.answers ?? 0) + deleted;
       if (deleted < JOB_BATCH) return;
     }
   }

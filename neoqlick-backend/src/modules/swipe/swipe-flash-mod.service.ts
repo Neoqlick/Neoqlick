@@ -5,6 +5,8 @@ import { isSuspended } from './swipe-allowed.js';
 import { SwipeFlashModRepository, type FlashModResult } from './swipe-flash-mod.repository.js';
 import { flashTarget } from './swipe-flash-mod.rules.js';
 import type { PreserveFlashInput, RemoveFlashInput } from './swipe-flash-mod.schemas.js';
+import { readStored } from './swipe-flash-stickers.rules.js';
+import { placeView } from './swipe-places.view.js';
 import { SwipeNoticesService } from './swipe-notices.service.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { FlashStorage } from './swipe.storage.js';
@@ -44,6 +46,10 @@ export class SwipeFlashModService {
 
   async list(status: 'new' | 'hidden' | 'held', now = new Date()) {
     const rows = await this.repository.listAdminFlashes(status, now);
+    const mentioned = rows.flatMap((row) =>
+      readStored(row.stickers).flatMap((entry) => (entry.type === 'MENTION' ? [entry.userId] : [])),
+    );
+    const names = await this.repository.nicknamesOf([...new Set(mentioned)]);
     return rows.map((row) => {
       const openReasons = [
         ...row.reports.map((r) => r.reason),
@@ -84,6 +90,14 @@ export class SwipeFlashModService {
         targetAt: target?.targetAt.toISOString() ?? null,
         overdue: target?.overdue ?? false,
         daysLeft,
+        altText: row.altText,
+        place: placeView(row),
+        // The team reads what the Flash says: a mention shows the name, never an account id.
+        stickers: readStored(row.stickers).map((entry) => {
+          if (entry.type !== 'MENTION') return entry;
+          const { userId, ...rest } = entry;
+          return { ...rest, nickname: names.get(userId) ?? null };
+        }),
         owner: {
           id: row.owner.id,
           name: row.owner.name,

@@ -155,6 +155,37 @@ export async function processPhoto(
   crop?: CropFraction,
   shape: CropShape = PHOTO_SHAPE,
 ): Promise<ProcessedPhoto | 'too-small' | undefined> {
+  const plan = await planCrop(input, crop, shape);
+  if (!plan || plan === 'too-small') return plan;
+  try {
+    const { data, info } = await framePipeline(plan, shape)
+      .webp({ quality: 82 })
+      .toBuffer({ resolveWithObject: true });
+    return { data, width: info.width, height: info.height, hash: plan.hash };
+  } catch {
+    return undefined;
+  }
+}
+
+/** What a crop of an upload comes to: the pixel rectangle, the one fingerprint and the decoder. */
+export interface CropPlan {
+  rect: PixelRect;
+  /** The fingerprint of the whole uploaded image (rotated, before the crop). */
+  hash: string;
+  source: () => Sharp;
+}
+
+/**
+ * The first half of `processPhoto`, shared with the Flash composer: the format check, the size after
+ * the rotation, the crop snapped to the shape and the one fingerprint of the whole image. Undefined
+ * for anything that isn't a decodable PNG, JPEG or WebP image, 'too-small' for a crop under the
+ * shape's minimum.
+ */
+export async function planCrop(
+  input: Buffer,
+  crop: CropFraction | undefined,
+  shape: CropShape,
+): Promise<CropPlan | 'too-small' | undefined> {
   const type = detectImageType(input);
   if (type !== 'png' && type !== 'jpg' && type !== 'webp') return undefined;
   try {
@@ -173,18 +204,19 @@ export async function processPhoto(
     // the re-encoded whole image), so a photo, a Flash and an old photo of the same image match.
     const whole = await processImage(input);
     if (!whole) return undefined;
-    const hash = whole.hash;
-    let pipeline = source().rotate().extract(rect);
-    if (rect.width > shape.maxWidth) {
-      pipeline = pipeline.resize(shape.maxWidth, shape.maxHeight, { fit: 'fill' });
-    }
-    const { data, info } = await pipeline
-      .webp({ quality: 82 })
-      .toBuffer({ resolveWithObject: true });
-    return { data, width: info.width, height: info.height, hash };
+    return { rect, hash: whole.hash, source };
   } catch {
     return undefined;
   }
+}
+
+/** The cropped, capped frame of a plan, not yet encoded. */
+export function framePipeline(plan: CropPlan, shape: CropShape): Sharp {
+  let pipeline = plan.source().rotate().extract(plan.rect);
+  if (plan.rect.width > shape.maxWidth) {
+    pipeline = pipeline.resize(shape.maxWidth, shape.maxHeight, { fit: 'fill' });
+  }
+  return pipeline;
 }
 
 /**
@@ -193,6 +225,22 @@ export async function processPhoto(
  */
 export function dHash(image: Buffer): Promise<string> {
   return hashPixels(sharp(image));
+}
+
+/** The same fingerprint of a pipeline that is not encoded (a crop of raw pixels). */
+export function dHashOf(image: Sharp): Promise<string> {
+  return hashPixels(image);
+}
+
+/** How many of the 64 bits are set: a hash with almost none or almost all has no structure to match on. */
+export function setBits(hash: string): number {
+  let value = BigInt(`0x${hash}`);
+  let bits = 0;
+  while (value > 0n) {
+    bits += Number(value & 1n);
+    value >>= 1n;
+  }
+  return bits;
 }
 
 async function hashPixels(image: Sharp): Promise<string> {

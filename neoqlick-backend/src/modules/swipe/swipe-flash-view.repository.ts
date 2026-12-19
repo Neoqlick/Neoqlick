@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PLACE_SELECT, placeView, type PlaceView } from './swipe-places.view.js';
+import { stickersView, type StickerView } from './swipe-flash-stickers.view.js';
 import type { Prisma, SwipeProfile } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { activeWhere } from '../adult/adult.repository.js';
@@ -18,7 +19,7 @@ import type { FlashVerdict } from './swipe.repository.js';
 type Db = PrismaService | Prisma.TransactionClient;
 
 /** Every transaction here waits for a connection and for its locks longer than the defaults. */
-const TX_OPTIONS = { maxWait: 10_000, timeout: 15_000 } as const;
+export const TX_OPTIONS = { maxWait: 10_000, timeout: 15_000 } as const;
 
 /** What the closed viewer shows about a Flash the caller may open (`GET /swipe/flashes/:id`). */
 export interface ClosedFlash {
@@ -42,6 +43,10 @@ export interface OpenedFlash {
   myReaction: ReactionKind | null;
   /** The location sticker, with its box and no coordinates. */
   place: PlaceView | null;
+  /** The interactive stickers as this person sees them; a mention only to who it is for. */
+  stickers: StickerView[];
+  /** What the author says the picture shows. */
+  altText: string | null;
 }
 
 function shapeClosed(
@@ -156,7 +161,7 @@ export class SwipeFlashViewRepository {
    * Takes the locks every opening and serving takes, in the standard lock order: the pair (never for
    * the author's own), the accounts' rows, the Flash `FOR SHARE`. False when anything is gone.
    */
-  private async lockFlash(
+  async lockFlash(
     tx: Prisma.TransactionClient,
     viewerId: string,
     flashId: string,
@@ -180,7 +185,7 @@ export class SwipeFlashViewRepository {
    * predicate lets them see; and the person themselves still in good standing, with a name when
    * the Flash is somebody else's. Returns the profile it read, or null.
    */
-  private async allowed(
+  async allowed(
     tx: Prisma.TransactionClient,
     viewerId: string,
     flashId: string,
@@ -222,7 +227,16 @@ export class SwipeFlashViewRepository {
       if (!(await this.allowed(tx, viewerId, flashId, locked.own, now))) return null;
       const flash = await tx.swipeFlash.findUniqueOrThrow({
         where: { id: flashId },
-        select: { ref: true, viewMode: true, width: true, height: true, ...PLACE_SELECT },
+        select: {
+          ref: true,
+          viewMode: true,
+          width: true,
+          height: true,
+          ownerId: true,
+          stickers: true,
+          altText: true,
+          ...PLACE_SELECT,
+        },
       });
       const once = flash.viewMode === 'ONCE' && !locked.own;
       const token = await this.issue(tx, flashId, viewerId, once, now);
@@ -239,6 +253,13 @@ export class SwipeFlashViewRepository {
         once: flash.viewMode === 'ONCE',
         myReaction: locked.own ? null : (reaction?.kind ?? null),
         place: placeView(flash),
+        stickers: await stickersView(
+          tx,
+          { id: flashId, ownerId: flash.ownerId, stickers: flash.stickers },
+          viewerId,
+          now,
+        ),
+        altText: flash.altText,
       };
     }, TX_OPTIONS);
   }

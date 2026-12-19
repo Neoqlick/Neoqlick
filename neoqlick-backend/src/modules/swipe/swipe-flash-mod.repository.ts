@@ -880,6 +880,16 @@ export class SwipeFlashModRepository {
     });
   }
 
+  /** The Swipe names of some accounts, for the team's read of a mention (never an account id out). */
+  async nicknamesOf(ids: string[]): Promise<Map<string, string | null>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.prisma.swipeProfile.findMany({
+      where: { userId: { in: ids } },
+      select: { userId: true, nickname: true },
+    });
+    return new Map(rows.map((row) => [row.userId, row.nickname]));
+  }
+
   private async underFlashLock(
     flashId: string,
     work: (

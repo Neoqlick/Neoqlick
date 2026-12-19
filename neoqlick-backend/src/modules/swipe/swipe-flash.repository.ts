@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma, SwipeFlash, SwipeProfile } from '../../generated/prisma/client.js';
+import { Prisma, type SwipeFlash, type SwipeProfile } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { activeWhere } from '../adult/adult.repository.js';
+import { lockPair } from '../adult/pair-lock.js';
+import { matchedWith, visibleOwner } from './swipe-flash.viewable.js';
+import type { StoredSticker } from './swipe-flash-stickers.rules.js';
 import { FLASH_LIFETIME_MS, MINOR_BLOCK_MS } from './swipe-flash.rules.js';
 import type { PlaceToStore } from './swipe-places.rules.js';
 import { refusedImage } from './swipe-refused-image.js';
@@ -37,6 +40,14 @@ export interface NewFlash {
   audience: 'DECK' | 'MATCHES';
   /** The location sticker, from the server's own reading of it (never the client's fields). */
   place?: PlaceToStore;
+  /** The interactive stickers and mentions as stored (a mention holds the person's id). */
+  stickers?: StoredSticker[] | null;
+  altText?: string | null;
+  /**
+   * The other fingerprints of the final picture the refused-image rule reads with `hash`: never
+   * stored, never written anywhere.
+   */
+  checkHashes?: string[];
 }
 
 /** Everything that says whether a person may publish, read at one moment. */
@@ -60,12 +71,19 @@ export type CreateResult<R> =
   | { refusal: R }
   /** The image is refused by the one rule, read again under the author's locks. */
   | { image: true }
+  /** A mentioned person is gone, is no longer a match, is blocked or is out of standing. */
+  | { mention: true }
   | { gone: true };
 
 /** Flash's table and what publishing reads around it. */
 @Injectable()
 export class SwipeFlashRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** The pool, for a read that is not inside a transaction. */
+  get pool(): PrismaService {
+    return this.prisma;
+  }
 
   /**
    * The author's standing, read with `db` (the pool, or the transaction that holds the lock). One
@@ -102,8 +120,31 @@ export class SwipeFlashRepository {
   }
 
   /** The one rule of the refused image, read with the pool for an early refusal. */
-  refusedImage(ownerId: string, hash: string): Promise<boolean> {
+  refusedImage(ownerId: string, hash: string | readonly string[]): Promise<boolean> {
     return refusedImage(this.prisma, ownerId, hash);
+  }
+
+  /**
+   * The people among `where` whom the author may mention now: a match, no block either way, active,
+   * entered, with a name and not suspended (the visible owner of the tray). Read with `db`.
+   */
+  async mentionable(
+    db: Db,
+    authorId: string,
+    where: { usernames: string[] } | { ids: string[] },
+    now: Date,
+  ): Promise<{ id: string; username: string | null }[]> {
+    return db.user.findMany({
+      where: {
+        AND: [
+          'usernames' in where ? { username: { in: where.usernames } } : { id: { in: where.ids } },
+          visibleOwner(authorId, now),
+          matchedWith(authorId),
+          { id: { not: authorId } },
+        ],
+      },
+      select: { id: true, username: true },
+    });
   }
 
   /** The limits' counters, read outside the lock to refuse early; the insert counts again. */
@@ -130,10 +171,21 @@ export class SwipeFlashRepository {
     judge: (state: AuthorState, now: Date) => R | null,
   ): Promise<CreateResult<R>> {
     return this.prisma.$transaction(async (tx) => {
-      const account = await tx.$queryRaw<
-        { id: string }[]
-      >`SELECT id FROM users WHERE id = ${data.ownerId}::uuid FOR KEY SHARE`;
-      if (account.length === 0) return { gone: true as const };
+      // The lock order of every Flash path: the pairs (one per mentioned person), the accounts' rows
+      // in id order in one statement (the author's and every mentioned person's), then the profile.
+      const mentioned = [
+        ...new Set(
+          (data.stickers ?? []).flatMap((sticker) =>
+            sticker.type === 'MENTION' ? [sticker.userId] : [],
+          ),
+        ),
+      ].toSorted();
+      for (const id of mentioned) await lockPair(tx, data.ownerId, id);
+      const accounts = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM users
+        WHERE id IN (${Prisma.join([data.ownerId, ...mentioned].map((id) => Prisma.sql`${id}::uuid`))})
+        ORDER BY id FOR KEY SHARE`;
+      if (!accounts.some((row) => row.id === data.ownerId)) return { gone: true as const };
+      if (accounts.length !== 1 + mentioned.length) return { mention: true as const };
       await tx.$queryRaw`SELECT 1 FROM swipe_profiles WHERE user_id = ${data.ownerId}::uuid FOR UPDATE`;
       const now = new Date();
       const refusal = judge(await this.authorStateWith(tx, data.ownerId, now), now);
@@ -142,7 +194,13 @@ export class SwipeFlashRepository {
       // early check is seen here, and one that comes after waits for this transaction (it takes the
       // author's profile lock too). A case about somebody else's image has no such order: it is read
       // as committed at this moment.
-      if (await refusedImage(tx, data.ownerId, data.hash)) return { image: true as const };
+      if (await refusedImage(tx, data.ownerId, [data.hash, ...(data.checkHashes ?? [])])) {
+        return { image: true as const };
+      }
+      if (mentioned.length > 0) {
+        const still = await this.mentionable(tx, data.ownerId, { ids: mentioned }, now);
+        if (still.length !== mentioned.length) return { mention: true as const };
+      }
       const dayStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
       const live = await tx.swipeFlash.count({
         where: { ownerId: data.ownerId, status: 'LIVE', expiresAt: { gt: now } },
@@ -156,11 +214,13 @@ export class SwipeFlashRepository {
         where: { status: 'LIVE', expiresAt: { gt: now } },
       });
       if (server >= limits.serverCap) return { reached: 'SERVER' as const };
-      const { place, ...columns } = data;
+      const { place, stickers, altText, checkHashes: _checked, ...columns } = data;
       const flash = await tx.swipeFlash.create({
         data: {
           ...columns,
           ...place,
+          stickers: stickers && stickers.length > 0 ? stickers : Prisma.DbNull,
+          altText: altText ?? null,
           status: 'LIVE',
           createdAt: now,
           expiresAt: new Date(now.getTime() + FLASH_LIFETIME_MS),

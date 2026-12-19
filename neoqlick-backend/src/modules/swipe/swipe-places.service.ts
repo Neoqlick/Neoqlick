@@ -74,14 +74,18 @@ export interface PlacePage {
 
 /** The place fields of a publish, as the multipart gives them. */
 export interface PlaceFields {
-  placeToken?: string;
-  placeText?: string;
-  placeX?: string;
-  placeY?: string;
-  placeW?: string;
-  placeH?: string;
-  placeRot?: string;
+  placeToken?: unknown;
+  placeText?: unknown;
+  placeX?: unknown;
+  placeY?: unknown;
+  placeW?: unknown;
+  placeH?: unknown;
+  placeRot?: unknown;
 }
+
+/** A multipart value that is a string: a repeated part arrives as an array and is no string. */
+const plain = (value: unknown): string | undefined =>
+  typeof value === 'string' ? value : undefined;
 
 /**
  * The location sticker's routes: the two lookups (never cached when they carry a position), the
@@ -225,6 +229,8 @@ export class SwipePlacesService {
     fields: PlaceFields,
     profile: Pick<SwipeProfile, 'termsVersion'>,
   ): PlaceToStore | null {
+    // Any value that is not absent or empty counts as sent, an array (a repeated part) included: it
+    // is then refused with the field's own code below, after the terms check.
     const hasToken = fields.placeToken !== undefined && fields.placeToken !== '';
     const hasText = fields.placeText !== undefined && fields.placeText !== '';
     if (!hasToken && !hasText) return null;
@@ -236,15 +242,17 @@ export class SwipePlacesService {
       });
     }
     const box = parseBox({
-      x: fields.placeX,
-      y: fields.placeY,
-      w: fields.placeW,
-      h: fields.placeH,
-      rot: fields.placeRot,
+      x: plain(fields.placeX),
+      y: plain(fields.placeY),
+      w: plain(fields.placeW),
+      h: plain(fields.placeH),
+      rot: plain(fields.placeRot),
     });
     if (hasToken) {
       const secret = this.config.placeTokenSecret;
-      const place = secret ? readPlaceToken(secret, fields.placeToken!, this.now()) : null;
+      const token = plain(fields.placeToken);
+      const place =
+        secret && token !== undefined ? readPlaceToken(secret, token, this.now()) : null;
       if (!place) {
         throw new BadRequestException({
           message: 'That place is no longer valid: pick it again',
@@ -253,7 +261,7 @@ export class SwipePlacesService {
       }
       return this.toStore(place, box);
     }
-    const label = cleanPlaceText(fields.placeText!);
+    const label = cleanPlaceText(plain(fields.placeText) ?? '');
     if (label === null) {
       throw new BadRequestException('The label is 1 to 40 characters');
     }
