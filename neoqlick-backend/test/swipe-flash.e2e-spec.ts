@@ -742,14 +742,17 @@ describe('Flash: publishing (e2e)', () => {
       });
       for (const flash of flashes) {
         expect(Object.keys(flash).toSorted()).toEqual([
+          'altText',
           'audience',
           'createdAt',
           'endReason',
           'endedAt',
           'expiresAt',
+          'mentions',
           'place',
           'ref',
           'status',
+          'stickers',
           'viewMode',
         ]);
         expect(flash.place).toBeNull();

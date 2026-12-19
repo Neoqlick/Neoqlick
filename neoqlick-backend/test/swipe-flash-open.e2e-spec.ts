@@ -638,12 +638,14 @@ describe('Flash: opening and serving (e2e)', () => {
       const res = await h.open(viewer, flash.id);
       expect(res.status).toBe(200);
       expect(Object.keys(res.body).toSorted()).toEqual([
+        'altText',
         'expiresIn',
         'height',
         'myReaction',
         'once',
         'place',
         'ref',
+        'stickers',
         'token',
         'width',
       ]);

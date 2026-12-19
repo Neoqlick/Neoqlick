@@ -676,12 +676,14 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
         [hidden.id, 'HIDDEN'],
       ]);
       expect(Object.keys(items[0]!).toSorted()).toEqual([
+        'altText',
         'audience',
         'expiresAt',
         'id',
         'place',
         'ref',
         'status',
+        'stickers',
         'viewMode',
         'views',
       ]);
