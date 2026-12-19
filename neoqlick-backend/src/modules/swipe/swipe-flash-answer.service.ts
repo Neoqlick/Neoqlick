@@ -140,11 +140,13 @@ export class SwipeFlashAnswerService {
     if (!isUuid(id) || !isViewerRefShaped(ref)) throw new NotFoundException();
     const found = await this.answers.forReport(userId, id, ref, now);
     if (!found) throw new NotFoundException();
-    const snapshot =
-      `Question: ${quote(found.prompt)}\nAnswer: ${found.text === null ? WITHDRAWN : quote(found.text)}`.slice(
-        0,
-        DETAILS_MAX,
-      );
+    const snapshot = found.items
+      .map(
+        (item) =>
+          `Question: ${quote(item.prompt)}\nAnswer: ${item.text === null ? WITHDRAWN : quote(item.text)}`,
+      )
+      .join('\n')
+      .slice(0, DETAILS_MAX);
     const own = parsed.data.details?.trim();
     const details =
       own && snapshot.length + 1 + own.length <= DETAILS_MAX ? `${snapshot}\n${own}` : snapshot;

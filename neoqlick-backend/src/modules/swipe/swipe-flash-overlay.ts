@@ -41,9 +41,12 @@ export interface PngHeader {
   hasAlpha: boolean;
 }
 
-/** Inflates what a compressed chunk holds with a cap, so a small chunk cannot expand without limit. */
-function inflateBounded(bytes: Buffer): void {
-  inflateSync(bytes, { maxOutputLength: INFLATE_MAX_BYTES });
+/**
+ * Inflates what a compressed chunk holds and returns how many bytes it came to. The cap is one for
+ * all the chunks of a file (`room` is what is left of it), so many small chunks cannot add up.
+ */
+function inflateBounded(bytes: Buffer, room: number): number {
+  return inflateSync(bytes, { maxOutputLength: Math.max(1, room) }).length;
 }
 
 /** The index after the first zero byte at or after `from`, or -1. */
@@ -64,6 +67,7 @@ export function scanPng(bytes: Buffer): PngHeader {
   let colourType = -1;
   let transparency = false;
   let ancillary = 0;
+  let inflated = 0;
   let ended = false;
   let first = true;
   while (at + 12 <= bytes.length) {
@@ -98,7 +102,7 @@ export function scanPng(bytes: Buffer): PngHeader {
       const body = afterZero(data, 0);
       if (body === -1 || body >= data.length) throw overlayInvalid();
       try {
-        inflateBounded(data.subarray(body + 1));
+        inflated += inflateBounded(data.subarray(body + 1), INFLATE_MAX_BYTES - inflated);
       } catch {
         throw overlayInvalid();
       }
@@ -111,7 +115,7 @@ export function scanPng(bytes: Buffer): PngHeader {
         const afterTranslated = afterLanguage === -1 ? -1 : afterZero(data, afterLanguage);
         if (afterTranslated === -1) throw overlayInvalid();
         try {
-          inflateBounded(data.subarray(afterTranslated));
+          inflated += inflateBounded(data.subarray(afterTranslated), INFLATE_MAX_BYTES - inflated);
         } catch {
           throw overlayInvalid();
         }

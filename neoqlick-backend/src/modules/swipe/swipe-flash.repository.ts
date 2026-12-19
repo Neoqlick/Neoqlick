@@ -80,11 +80,6 @@ export type CreateResult<R> =
 export class SwipeFlashRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The pool, for a read that is not inside a transaction. */
-  get pool(): PrismaService {
-    return this.prisma;
-  }
-
   /**
    * The author's standing, read with `db` (the pool, or the transaction that holds the lock). One
    * query after another: a transaction has a single connection, so asking together gains nothing.
@@ -129,10 +124,10 @@ export class SwipeFlashRepository {
    * entered, with a name and not suspended (the visible owner of the tray). Read with `db`.
    */
   async mentionable(
-    db: Db,
     authorId: string,
     where: { usernames: string[] } | { ids: string[] },
     now: Date,
+    db: Db = this.prisma,
   ): Promise<{ id: string; username: string | null }[]> {
     return db.user.findMany({
       where: {
@@ -198,7 +193,7 @@ export class SwipeFlashRepository {
         return { image: true as const };
       }
       if (mentioned.length > 0) {
-        const still = await this.mentionable(tx, data.ownerId, { ids: mentioned }, now);
+        const still = await this.mentionable(data.ownerId, { ids: mentioned }, now, tx);
         if (still.length !== mentioned.length) return { mention: true as const };
       }
       const dayStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);

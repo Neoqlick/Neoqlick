@@ -154,25 +154,27 @@ export class SwipeFlashService {
     entries: NonNullable<ReturnType<typeof parseStickers>>,
     now: Date,
   ) {
+    // The name as the person page reads it: no leading `@`, lower case. Before the lookup and the
+    // duplicate check, so two spellings of one person are one person.
+    const spelled = entries.map((entry) =>
+      entry.type === 'MENTION'
+        ? { ...entry, nickname: entry.nickname.replace(/^@/, '').toLowerCase() }
+        : entry,
+    );
     const names = [
-      ...new Set(entries.flatMap((entry) => (entry.type === 'MENTION' ? [entry.nickname] : []))),
+      ...new Set(spelled.flatMap((entry) => (entry.type === 'MENTION' ? [entry.nickname] : []))),
     ];
     if (names.length === 0) return toStored(entries, new Map());
-    const found = await this.repository.mentionable(
-      this.repository.pool,
-      userId,
-      { usernames: names },
-      now,
-    );
+    const found = await this.repository.mentionable(userId, { usernames: names }, now);
     const byName = new Map<string, string>();
     for (const person of found) if (person.username) byName.set(person.username, person.id);
     if (names.some((name) => !byName.has(name))) throw mentionInvalid();
     if (new Set(byName.values()).size !== byName.size) throw stickersInvalid();
-    const mentions = entries.filter((entry) => entry.type === 'MENTION');
+    const mentions = spelled.filter((entry) => entry.type === 'MENTION');
     if (new Set(mentions.map((entry) => byName.get(entry.nickname))).size !== mentions.length) {
       throw stickersInvalid();
     }
-    return toStored(entries, byName);
+    return toStored(spelled, byName);
   }
 
   async publish(

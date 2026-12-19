@@ -207,29 +207,33 @@ export class SwipeFlashAnswerRepository {
   }
 
   /**
-   * What a report of one answer needs: the question's prompt and the answer (or the withdrawn mark)
-   * of the person whose reference it is, on the author's own live Flash. Null for anything else.
+   * What a report needs: every question of the Flash that the person whose reference it is
+   * answered, in the order of the stickers, each with its prompt and the answer (null for a
+   * withdrawn one), on the author's own live Flash. The reference names a person, and a Flash can
+   * hold several questions. Null when the person answered none.
    */
   async forReport(
     ownerId: string,
     flashId: string,
     ref: string,
     now: Date,
-  ): Promise<{ answererId: string; prompt: string; text: string | null } | null> {
+  ): Promise<{ answererId: string; items: { prompt: string; text: string | null }[] } | null> {
     const flash = await this.ownLive(this.prisma, ownerId, flashId, now);
     if (!flash) return null;
     const rows = await this.prisma.swipeFlashAnswer.findMany({
       where: { flashId, kind: 'QUESTION' },
       select: { viewerId: true, stickerId: true, text: true, withdrawn: true },
     });
-    const found = rows.find((row) => viewerRef(flashId, row.viewerId) === ref);
-    if (!found) return null;
-    const sticker = readStored(flash.stickers).find((entry) => entry.id === found.stickerId);
-    if (!sticker || sticker.type !== 'QUESTION') return null;
-    return {
-      answererId: found.viewerId,
-      prompt: sticker.prompt,
-      text: found.withdrawn ? null : found.text,
-    };
+    const first = rows.find((row) => viewerRef(flashId, row.viewerId) === ref);
+    if (!first) return null;
+    const theirs = rows.filter((row) => row.viewerId === first.viewerId);
+    const items = readStored(flash.stickers).flatMap((sticker) => {
+      if (sticker.type !== 'QUESTION') return [];
+      const answer = theirs.find((row) => row.stickerId === sticker.id);
+      return answer
+        ? [{ prompt: sticker.prompt, text: answer.withdrawn ? null : answer.text }]
+        : [];
+    });
+    return items.length > 0 ? { answererId: first.viewerId, items } : null;
   }
 }

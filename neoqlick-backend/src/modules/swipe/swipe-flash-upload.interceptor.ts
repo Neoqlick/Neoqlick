@@ -47,8 +47,13 @@ export class FlashUploadInterceptor extends Base {
   private watchOverlay(): void {
     if (this.patched) return;
     this.patched = true;
-    const instance = (this as unknown as { multer: { fields: (fields: unknown) => Middleware } })
+    const instance = (this as unknown as { multer?: { fields?: (fields: unknown) => Middleware } })
       .multer;
+    // This reaches into a protected field of the mixin in `@nestjs/platform-express` 12.3.3. If a
+    // later version moves it, the request is left unpatched and an overlay over its limit answers a
+    // plain 413 instead of `OVERLAY_INVALID`; the e2e "refuses an overlay sent as text, and one over
+    // 10 MB of upload" in `swipe-flash-composer.e2e-spec.ts` fails then, so the change is noticed.
+    if (typeof instance?.fields !== 'function') return;
     const fields = instance.fields.bind(instance);
     instance.fields = (parts: unknown) => {
       const middleware = fields(parts);

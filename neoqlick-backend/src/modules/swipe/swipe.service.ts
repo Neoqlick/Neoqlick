@@ -1609,7 +1609,7 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       }
     }
     const alert = REPORT_ALERTS[input.reason];
-    if (alert) this.alert(alert, report.id, 'chat');
+    if (alert) this.alert(alert, report.id, 'answer');
   }
 
   /**
@@ -1774,7 +1774,11 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     if (alert) this.alert(alert, result.report.id, 'photo');
   }
 
-  private alert(kind: SwipeAlertKind, id: string, about: 'photo' | 'chat' = 'photo'): void {
+  private alert(
+    kind: SwipeAlertKind,
+    id: string,
+    about: 'photo' | 'chat' | 'answer' = 'photo',
+  ): void {
     if (!this.config.teamNotifyTo) return;
     this.sendMail(swipeAlertEmail(this.config.teamNotifyTo, kind, id, this.config.siteUrl, about));
   }
