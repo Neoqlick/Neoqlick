@@ -642,10 +642,12 @@ describe('Flash: opening and serving (e2e)', () => {
         'height',
         'myReaction',
         'once',
+        'place',
         'ref',
         'token',
         'width',
       ]);
+      expect(res.body.place).toBeNull();
       expect(res.body).toMatchObject({
         ref: flash.ref,
         expiresIn: 60,

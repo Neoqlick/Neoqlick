@@ -37,6 +37,12 @@ export class SatelliteBusyException extends HttpException {
   }
 }
 
+/** What a caller may change about one tile fetch. */
+export interface TileOptions {
+  /** Give up on Esri after this long (default 8 s). */
+  timeoutMs?: number;
+}
+
 export interface SatelliteTile {
   body: Buffer;
   contentType: string;
@@ -90,18 +96,19 @@ export class EsriTileService {
    * `SatelliteBusyException` when Esri's 20 a second is taken, `BadGatewayException` when Esri
    * does not return a tile (its message never carries the URL or the key).
    */
-  async tile(tile: TileCoords): Promise<SatelliteTile> {
+  async tile(tile: TileCoords, options: TileOptions = {}): Promise<SatelliteTile> {
     const esri = this.config.esri;
     if (!esri) throw new BadGatewayException('Satellite is not available');
     if (this.pausedUntil > Date.now()) throw new SatellitePausedException();
     // No cache and no sharing of a fetch: each tile served is its own request to Esri.
-    return this.fetchCounted(`${tile.z}/${tile.x}/${tile.y}`, tile, esri);
+    return this.fetchCounted(`${tile.z}/${tile.x}/${tile.y}`, tile, esri, options);
   }
 
   private async fetchCounted(
     key: string,
     tile: TileCoords,
     esri: { apiKey: string; dailyCap: number; monthlyCap: number },
+    options: TileOptions,
   ): Promise<SatelliteTile> {
     const wait = this.pacer.reserve(Date.now());
     if (wait === null) throw new SatelliteBusyException();
@@ -120,7 +127,7 @@ export class EsriTileService {
     }
 
     try {
-      return await this.fetchUpstream(tile, esri.apiKey);
+      return await this.fetchUpstream(tile, esri.apiKey, options.timeoutMs ?? UPSTREAM_TIMEOUT_MS);
     } catch (error) {
       // Esri returned no tile, so none is counted.
       await this.usage.release(periods).catch(() => undefined);
@@ -131,9 +138,13 @@ export class EsriTileService {
     }
   }
 
-  private async fetchUpstream({ z, x, y }: TileCoords, apiKey: string): Promise<SatelliteTile> {
+  private async fetchUpstream(
+    { z, x, y }: TileCoords,
+    apiKey: string,
+    timeoutMs: number,
+  ): Promise<SatelliteTile> {
     const response = await fetch(`${UPSTREAM}/${z}/${y}/${x}?token=${encodeURIComponent(apiKey)}`, {
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
       redirect: 'error',
     });
     const contentType = response.headers.get('content-type') ?? '';

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PLACE_SELECT, placeView, type PlaceView } from './swipe-places.view.js';
 import type { Prisma, SwipeProfile } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { activeWhere } from '../adult/adult.repository.js';
@@ -39,6 +40,8 @@ export interface OpenedFlash {
   once: boolean;
   /** The reaction the person gave this Flash, if any (never the author's own). */
   myReaction: ReactionKind | null;
+  /** The location sticker, with its box and no coordinates. */
+  place: PlaceView | null;
 }
 
 function shapeClosed(
@@ -219,7 +222,7 @@ export class SwipeFlashViewRepository {
       if (!(await this.allowed(tx, viewerId, flashId, locked.own, now))) return null;
       const flash = await tx.swipeFlash.findUniqueOrThrow({
         where: { id: flashId },
-        select: { ref: true, viewMode: true, width: true, height: true },
+        select: { ref: true, viewMode: true, width: true, height: true, ...PLACE_SELECT },
       });
       const once = flash.viewMode === 'ONCE' && !locked.own;
       const token = await this.issue(tx, flashId, viewerId, once, now);
@@ -235,6 +238,7 @@ export class SwipeFlashViewRepository {
         height: flash.height,
         once: flash.viewMode === 'ONCE',
         myReaction: locked.own ? null : (reaction?.kind ?? null),
+        place: placeView(flash),
       };
     }, TX_OPTIONS);
   }

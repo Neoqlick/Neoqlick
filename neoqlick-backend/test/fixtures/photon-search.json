@@ -1,0 +1,474 @@
+{
+  "_recorded": "Recorded by hand on 2026-12-19 from https://photon.komoot.io/api?q=dom&limit=20&lat=50.94&lon=6.96&osm_tag=amenity&osm_tag=shop&osm_tag=leisure&osm_tag=tourism&osm_tag=office&osm_tag=place (a public landmark query), with the product User-Agent and no other identifying header. The osm_tag includes were checked on /reverse too: includes return only those keys; the excludes osm_tag=!highway&osm_tag=!building also work there.",
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 451670868,
+        "osm_key": "shop",
+        "osm_value": "kiosk",
+        "type": "house",
+        "housenumber": "3",
+        "name": "Dom",
+        "street": "An den Dominikanern",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50668",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9555472, 50.9424365]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 12540811,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "housenumber": "4",
+        "name": "Dom",
+        "street": "Domplatz",
+        "district": "Altstadt",
+        "city": "Wetzlar",
+        "county": "Lahn-Dill-Kreis",
+        "state": "Hessen",
+        "country": "Deutschland",
+        "postcode": "35578",
+        "countrycode": "DE",
+        "extent": [8.5015875, 50.5563369, 8.5025734, 50.5557762]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [8.5020941, 50.55607]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 7931849298,
+        "osm_key": "tourism",
+        "osm_value": "artwork",
+        "type": "house",
+        "name": "Dom",
+        "street": "Rurstraße -neu-",
+        "district": "Wahnenbusch",
+        "city": "Erkelenz",
+        "county": "Kreis Heinsberg",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "41812",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.3369521, 51.0586613]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 1057516766,
+        "osm_key": "amenity",
+        "osm_value": "studio",
+        "type": "house",
+        "housenumber": "3",
+        "name": "Domradio",
+        "street": "Domkloster",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9563416, 50.940976]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 4689119412,
+        "osm_key": "place",
+        "osm_value": "square",
+        "type": "locality",
+        "name": "Domplatte",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9568142, 50.9412091]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 270265303,
+        "osm_key": "place",
+        "osm_value": "village",
+        "type": "district",
+        "name": "Dom-Esch",
+        "city": "Euskirchen",
+        "county": "Kreis Euskirchen",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "53881",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.8610531, 50.6755058]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 38578888,
+        "osm_key": "tourism",
+        "osm_value": "museum",
+        "type": "house",
+        "name": "Domschatzkammer",
+        "street": "Domplatte",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.9584778, 50.9417529, 6.9585807, 50.9416881]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9585297, 50.9417086]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 40967526,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "housenumber": "33",
+        "name": "St.-Paulus-Dom",
+        "street": "Domplatz",
+        "locality": "Dom",
+        "district": "Altstadt",
+        "city": "Münster",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "48143",
+        "countrycode": "DE",
+        "extent": [7.624984, 51.9634982, 7.6265697, 51.9627088]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [7.6258077, 51.9631113]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 6227667062,
+        "osm_key": "tourism",
+        "osm_value": "museum",
+        "type": "house",
+        "name": "DOMiD",
+        "street": "Herbrandstraße",
+        "district": "Ehrenfeld",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50825",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9122282, 50.9516546]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 2296521622,
+        "osm_key": "place",
+        "osm_value": "isolated_dwelling",
+        "type": "locality",
+        "name": "Dommermühle",
+        "district": "Himmerkusen",
+        "city": "Marienheide",
+        "county": "Oberbergischer Kreis",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "51709",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [7.5236515, 51.0596606]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 11018815,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "housenumber": "1",
+        "name": "Kaiserdom St. Bartholomäus",
+        "street": "Domplatz",
+        "district": "Altstadt",
+        "city": "Frankfurt am Main",
+        "state": "Hessen",
+        "country": "Deutschland",
+        "postcode": "60311",
+        "countrycode": "DE",
+        "extent": [8.6847993, 50.1109801, 8.6858996, 50.1103675]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [8.6853436, 50.1106666]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 674754102,
+        "osm_key": "amenity",
+        "osm_value": "restaurant",
+        "type": "house",
+        "housenumber": "35",
+        "name": "Dom im Stapelhaus",
+        "street": "Frankenwerft",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9622299, 50.9391875]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 446940425,
+        "osm_key": "shop",
+        "osm_value": "confectionery",
+        "type": "house",
+        "housenumber": "133",
+        "name": "Dom of Sweets",
+        "street": "Hohe Straße",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9562245, 50.9397025]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 713717900,
+        "osm_key": "amenity",
+        "osm_value": "pharmacy",
+        "type": "house",
+        "housenumber": "1",
+        "name": "Dom Apotheke",
+        "street": "Bahnhofsvorplatz",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9572971, 50.9420343]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 1135849774,
+        "osm_key": "shop",
+        "osm_value": "gift",
+        "type": "house",
+        "housenumber": "4",
+        "name": "Dom Souvenirs",
+        "street": "Burgmauer",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9557564, 50.9414459]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 5699907832,
+        "osm_key": "shop",
+        "osm_value": "jewelry",
+        "type": "house",
+        "housenumber": "21",
+        "name": "Dom Schmuck",
+        "street": "Neusser Straße",
+        "locality": "Agnesviertel",
+        "district": "Neustadt/Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50670",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9569011, 50.9519738]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 1385116515,
+        "osm_key": "place",
+        "osm_value": "hamlet",
+        "type": "district",
+        "name": "Dombach",
+        "city": "Bergisch Gladbach",
+        "county": "Rheinisch-Bergischer Kreis",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "51465",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [7.1555811, 50.9936441]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 13943161965,
+        "osm_key": "office",
+        "osm_value": "yes",
+        "type": "house",
+        "housenumber": "2",
+        "name": "Dombauhütte",
+        "street": "Roncalliplatz",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9586476, 50.9401897]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 561108020,
+        "osm_key": "office",
+        "osm_value": "religion",
+        "type": "house",
+        "housenumber": "3",
+        "name": "Domseelsorge",
+        "street": "Domkloster",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9564416, 50.9409129]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 13943161964,
+        "osm_key": "office",
+        "osm_value": "religion",
+        "type": "house",
+        "housenumber": "2",
+        "name": "Domrendantur",
+        "street": "Roncalliplatz",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9585431, 50.9401782]
+      }
+    }
+  ]
+}

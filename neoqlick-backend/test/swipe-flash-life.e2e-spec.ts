@@ -679,11 +679,13 @@ describe('Flash: list, delete, transitions and jobs (e2e)', () => {
         'audience',
         'expiresAt',
         'id',
+        'place',
         'ref',
         'status',
         'viewMode',
         'views',
       ]);
+      expect(items[0]!.place).toBeNull();
       expect(items[0]).toMatchObject({
         expiresAt: live.expiresAt.toISOString(),
         ref: live.ref,

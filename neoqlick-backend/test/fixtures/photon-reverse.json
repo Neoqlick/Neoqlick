@@ -1,0 +1,566 @@
+{
+  "_recorded": "Recorded by hand on 2026-12-19 from https://photon.komoot.io/reverse?lat=50.941&lon=6.958&radius=1&limit=30 (the square beside Cologne Cathedral, a public landmark), with the product User-Agent and no other identifying header. Untrimmed answer: 24 features.",
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 530670845,
+        "osm_key": "natural",
+        "osm_value": "water",
+        "type": "other",
+        "name": "Petrusbrunnen",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "countrycode": "DE",
+        "extent": [6.9577814, 50.9410164, 6.9578251, 50.9409888]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9578032, 50.9410022]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 530670845,
+        "osm_key": "amenity",
+        "osm_value": "fountain",
+        "type": "house",
+        "name": "Petrusbrunnen",
+        "street": "Papstterrasse",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.9577814, 50.9410164, 6.9578251, 50.9409888]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9578032, 50.9410022]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 1094776301,
+        "osm_key": "tourism",
+        "osm_value": "artwork",
+        "type": "house",
+        "name": "Tafel zum Andenken an Papst Johannes XXIII.",
+        "street": "Papstterrasse",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9577987, 50.9410695]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 700546375,
+        "osm_key": "highway",
+        "osm_value": "pedestrian",
+        "type": "street",
+        "name": "Roncalliplatz",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.9576518, 50.9408704, 6.9582202, 50.9408393]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9579359, 50.9408514]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 1094776249,
+        "osm_key": "tourism",
+        "osm_value": "artwork",
+        "type": "house",
+        "name": "Gedenktafel für den XX. Weltjugendtag",
+        "street": "Papstterrasse",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9576739, 50.9410629]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "R",
+        "osm_id": 7641805,
+        "osm_key": "highway",
+        "osm_value": "pedestrian",
+        "type": "street",
+        "name": "Papstterrasse",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.9574449, 50.9410993, 6.9579427, 50.9409321]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9576451, 50.9410158]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 4532022,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "housenumber": "4",
+        "name": "Kölner Dom",
+        "street": "Domkloster",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.9570708, 50.9416969, 6.9591516, 50.9409171]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.958138, 50.9413035]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "R",
+        "osm_id": 18582319,
+        "osm_key": "building",
+        "osm_value": "retail",
+        "type": "house",
+        "name": "Dombauhütte",
+        "street": "Roncalliplatz",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.9584544, 50.9411775, 6.9593165, 50.9408716]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9585557, 50.941032]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 6487913689,
+        "osm_key": "shop",
+        "osm_value": "gift",
+        "type": "house",
+        "name": "Kölner Domshop",
+        "street": "Domkloster",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9574209, 50.9409322]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 114979719,
+        "osm_key": "amenity",
+        "osm_value": "fountain",
+        "type": "house",
+        "name": "Domfontäne",
+        "street": "Roncalliplatz",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.9573937, 50.940847, 6.9575784, 50.9407336]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9574861, 50.9407903]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 114979719,
+        "osm_key": "natural",
+        "osm_value": "water",
+        "type": "other",
+        "name": "Domfontäne",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "countrycode": "DE",
+        "extent": [6.9573937, 50.940847, 6.9575784, 50.9407336]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9574861, 50.9407903]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 645732603,
+        "osm_key": "man_made",
+        "osm_value": "tower",
+        "type": "house",
+        "name": "Südturm",
+        "street": "Papstterrasse",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.9571665, 50.9412216, 6.9574139, 50.9410798]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9572921, 50.9411449]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 1246244105,
+        "osm_key": "historic",
+        "osm_value": "archaeological_site",
+        "type": "house",
+        "name": "Dionysosmosaik",
+        "street": "Roncalliplatz",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9586598, 50.9407435]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 1094776315,
+        "osm_key": "tourism",
+        "osm_value": "artwork",
+        "type": "house",
+        "name": "St. Petersglocke",
+        "street": "Domkloster",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9572135, 50.9410644]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1209829158,
+        "osm_key": "tourism",
+        "osm_value": "attraction",
+        "type": "house",
+        "name": "Römisches Nordtor",
+        "street": "Roncalliplatz",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.9586129, 50.9406603, 6.958717, 50.9406546]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9586649, 50.9406575]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 7671155796,
+        "osm_key": "highway",
+        "osm_value": "elevator",
+        "type": "house",
+        "name": "Bauaufzug",
+        "street": "Domplatte",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9579253, 50.9415445]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "R",
+        "osm_id": 965473,
+        "osm_key": "tourism",
+        "osm_value": "museum",
+        "type": "house",
+        "housenumber": "4",
+        "name": "Römisch-Germanisches Museum",
+        "street": "Roncalliplatz",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.9584967, 50.9408789, 6.9593166, 50.9403306]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9586594, 50.9405719]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1209766502,
+        "osm_key": "historic",
+        "osm_value": "citywalls",
+        "type": "house",
+        "name": "Römischer Wehrturm 59",
+        "street": "Domplatte",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.9575084, 50.94158, 6.9578873, 50.941539]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9576963, 50.9415746]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 11217973167,
+        "osm_key": "shop",
+        "osm_value": "photo",
+        "type": "house",
+        "name": "Foto-Lambertin",
+        "street": "Domplatte",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9577817, 50.9416]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 872741563,
+        "osm_key": "highway",
+        "osm_value": "pedestrian",
+        "type": "street",
+        "name": "Domkloster",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.9567676, 50.9411069, 6.9575261, 50.9408655]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9570262, 50.94087]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 645732604,
+        "osm_key": "man_made",
+        "osm_value": "tower",
+        "type": "house",
+        "name": "Nordturm",
+        "street": "Domplatte",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.9571526, 50.9415219, 6.957396, 50.94137]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.957275, 50.9414464]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1208587193,
+        "osm_key": "tourism",
+        "osm_value": "attraction",
+        "type": "house",
+        "name": "Römermauer in Schatzkammer",
+        "street": "Domplatte",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.958475, 50.9415626, 6.958852, 50.9415595]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9586635, 50.9415611]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 1439241041,
+        "osm_key": "tourism",
+        "osm_value": "artwork",
+        "type": "house",
+        "name": "Columne pro Caelo",
+        "street": "Roncalliplatz",
+        "locality": "Martinsviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.9582436, 50.9403034]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1364361673,
+        "osm_key": "highway",
+        "osm_value": "pedestrian",
+        "type": "street",
+        "name": "Domplatte",
+        "locality": "Andreasviertel",
+        "district": "Altstadt-Nord",
+        "city": "Köln",
+        "state": "Nordrhein-Westfalen",
+        "country": "Deutschland",
+        "postcode": "50667",
+        "countrycode": "DE",
+        "extent": [6.957608, 50.9416995, 6.9576643, 50.9416679]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.957643, 50.9416907]
+      }
+    }
+  ]
+}

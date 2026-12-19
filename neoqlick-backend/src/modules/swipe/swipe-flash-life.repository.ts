@@ -29,6 +29,7 @@ import {
   type CircleViewer,
 } from './swipe-flash.viewable.js';
 import { viewerRef, type ReactionKind } from './swipe-flash-view.rules.js';
+import { PLACE_SELECT } from './swipe-places.view.js';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -156,8 +157,11 @@ export class SwipeFlashLifeRepository {
     people: number,
     perPerson: number,
     db: Db = this.prisma,
+    extra?: Prisma.SwipeFlashWhereInput,
   ): Promise<TrayPersonRow[]> {
-    const viewable = viewableFlashWhere(viewer, now, 'EXCLUDE');
+    const viewable: Prisma.SwipeFlashWhereInput = extra
+      ? { AND: [viewableFlashWhere(viewer, now, 'EXCLUDE'), extra] }
+      : viewableFlashWhere(viewer, now, 'EXCLUDE');
     const unseen: Prisma.SwipeFlashWhereInput = {
       views: { none: { viewerId: viewer.id, servedAt: { not: null } } },
     };
@@ -180,6 +184,7 @@ export class SwipeFlashLifeRepository {
         where: {
           AND: [
             branch,
+            ...(extra ? [extra] : []),
             { owner: { swipeFlashes: bucket.unseen ? { some: hasUnseen } : { none: hasUnseen } } },
           ],
         },
@@ -243,6 +248,11 @@ export class SwipeFlashLifeRepository {
     });
   }
 
+  /** The people of the tray whose Flashes are at one place: the same predicate, one more condition. */
+  trayAt(viewer: CircleViewer, now: Date, placeKey: string, people: number, perPerson: number) {
+    return this.tray(viewer, now, people, perPerson, this.prisma, { placeKey });
+  }
+
   /** The caller's own tray circle: their first public photo and how many Flashes are live in time. */
   async ownTray(
     userId: string,
@@ -284,6 +294,7 @@ export class SwipeFlashLifeRepository {
         expiresAt: true,
         endedAt: true,
         hiddenCause: true,
+        ...PLACE_SELECT,
         _count: {
           select: { views: { where: { flash: { ownerId }, ...listedViewerWhere(ownerId, now) } } },
         },

@@ -158,6 +158,26 @@ describe('the member routes of Flash', () => {
     expect(JSON.stringify([view, file])).not.toMatch(/3f8a2b1c|Zk3Q9x/);
   });
 
+  it('are not what the places and tiles are: those are logged like any other route', () => {
+    const page = serializeRequest(request(`/v1/swipe/places/N4532022?flash=${id}&t=secrettoken`));
+    expect(page.url).toBe(`/v1/swipe/places/N4532022?flash=${id}&t=[redacted]`);
+    const tile = serializeRequest(request('/v1/swipe/tiles/osm/15/17001/11002.png?t=secrettoken'));
+    expect(tile.url).toBe('/v1/swipe/tiles/osm/15/17001/11002.png?t=[redacted]');
+    const config = { logLevel: 'info', isDevelopment: false } as AppConfigService;
+    const { pinoHttp } = buildLoggerParams(config) as {
+      pinoHttp: { autoLogging: { ignore: (req: { url?: string }) => boolean } };
+    };
+    for (const url of [
+      '/v1/swipe/places/nearby',
+      '/v1/swipe/places/search',
+      `/v1/swipe/places/N4532022?flash=${id}`,
+      '/v1/swipe/tiles/sat/15/17001/11002.png?t=x',
+    ]) {
+      expect(pinoHttp.autoLogging.ignore({ url })).toBe(false);
+    }
+    expect(JSON.stringify([page, tile])).not.toContain('secrettoken');
+  });
+
   it('keep the query and params of every other route', () => {
     expect(serializeRequest(request('/v1/swipe/photos/abc/file?x=1', { id: 'abc' }))).toMatchObject(
       {

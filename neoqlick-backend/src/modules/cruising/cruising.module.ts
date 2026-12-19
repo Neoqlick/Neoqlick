@@ -124,7 +124,8 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     CruisingInboxService,
     CruisingInboxRepository,
   ],
-  // The inbox's read-only query, and the report of a video call (its conversation's own report).
-  exports: [CruisingInboxService, CruisingService],
+  // The inbox's read-only query, the report of a video call (its conversation's own report) and the
+  // satellite tiles for Swipe's place page.
+  exports: [CruisingInboxService, CruisingService, EsriTileService],
 })
 export class CruisingModule {}

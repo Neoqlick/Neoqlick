@@ -1007,6 +1007,19 @@ model SwipeFlash {
   /// Set when the Flash ended by time and was saved to its author's private archive; cleared when
   /// the author deletes it from the archive. The file is kept while this is set or an item points to it.
   archivedAt    DateTime?              @map("archived_at") @db.Timestamptz(3)
+  /// The place the author chose (the location sticker): an OSM place (`placeKey`, `placeLat`, `placeLon`,
+  /// `placeKind`) or a plain label (only `placeName`), and the label's box in the frame. All of them are
+  /// cleared by a trigger when the file goes (`storage_key` becomes null).
+  placeKey  String? @map("place_key") @db.VarChar(24)
+  placeName String? @map("place_name") @db.VarChar(80)
+  placeKind String? @map("place_kind") @db.VarChar(40)
+  placeLat  Float?  @map("place_lat")
+  placeLon  Float?  @map("place_lon")
+  placeX    Float?  @map("place_x")
+  placeY    Float?  @map("place_y")
+  placeW    Float?  @map("place_w")
+  placeH    Float?  @map("place_h")
+  placeRot  Float?  @map("place_rot")
 
   owner          User                 @relation("SwipeFlashOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   reviewedBy     User?                @relation("SwipeFlashReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
@@ -1023,6 +1036,7 @@ model SwipeFlash {
   @@index([status, fileKeepUntil])
   @@index([ownerId, archivedAt])
   @@index([ownerId, createdAt])
+  @@index([placeKey])
   @@index([status, reviewedAt, createdAt])
   @@index([hash])
   @@index([reviewedById])

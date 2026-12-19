@@ -839,3 +839,20 @@ must print the commit). Nothing here is needed for the release itself.
 
 No environment variable or switch controls Flash, Now or Live: they are always on.
 Nothing needs adding for an ordinary deploy.
+
+### Place search and tiles (Swipe's location sticker)
+
+The API keeps the place tiles in a disk cache (`SWIPE_TILES_DIR=/app/swipe-tiles`, at most 1 GB, oldest
+first) on the named volume `swipe-tiles` (`neoqlick-prod_swipe-tiles`). The `Dockerfile` makes the folder
+owned by `node` (uid 1000), so the volume starts out writable and the tiles survive a deploy. It is a
+disposable cache: **the backups do not include it** (the `backup` service mounts only `uploads-data`), and
+losing it only means tiles are fetched again. `PLACES_SEARCH_URL` and `TILES_URL` (both optional, empty means
+Photon and OpenStreetMap's tile server) are passed through from `.env`; `PLACE_TOKEN_SECRET` is already
+there. No variable has to be added for the release.
+
+Place pages, lookups and tiles are logged like any other request, with the full path and the client's address,
+for security (owner, 2026-12-19); the API's request log never writes a body or the value of `t=` or `token=`,
+so no position and no search text reaches a log. Nothing in Nginx changes for them. The only step on the server
+is the volume, created by the first `docker compose up` of the release; check it with
+`docker volume inspect neoqlick-prod_swipe-tiles` and
+`docker exec Neoqlick-Backend sh -c 'touch /app/swipe-tiles/.w && rm /app/swipe-tiles/.w && echo ok'`.

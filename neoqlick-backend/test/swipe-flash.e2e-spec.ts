@@ -747,10 +747,12 @@ describe('Flash: publishing (e2e)', () => {
           'endReason',
           'endedAt',
           'expiresAt',
+          'place',
           'ref',
           'status',
           'viewMode',
         ]);
+        expect(flash.place).toBeNull();
       }
       expect(JSON.stringify(exported.body)).not.toContain('storageKey');
       expect(JSON.stringify(exported.body)).not.toContain('hash');

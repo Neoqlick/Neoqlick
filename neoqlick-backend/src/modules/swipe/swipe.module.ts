@@ -44,11 +44,18 @@ import { SwipeRepository } from './swipe.repository.js';
 import { SwipeService } from './swipe.service.js';
 import { FlashStorage, SwipeStorage } from './swipe.storage.js';
 import { SwipeProfileOpenable } from './swipe-profile-openable.js';
+import { CruisingModule } from '../cruising/cruising.module.js';
+import { SwipePlacesController } from './swipe-places.controller.js';
+import { PlaceMapTokens } from './swipe-places.map-token.js';
+import { SwipePlacesRepository } from './swipe-places.repository.js';
+import { SwipePlacesService } from './swipe-places.service.js';
+import { PlacesUpstream } from './swipe-places.upstream.js';
+import { SwipeTilesService } from './swipe-tiles.service.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 
 /** Swipe at swipe.neoqlick.com. */
 @Module({
-  imports: [AuthModule, AdultModule, NotificationsModule, SfuModule],
+  imports: [AuthModule, AdultModule, NotificationsModule, SfuModule, CruisingModule],
   controllers: [
     SwipePublicController,
     SwipeController,
@@ -57,6 +64,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     SwipeSocialAdminController,
     SwipeNowController,
     SwipeLiveController,
+    SwipePlacesController,
   ],
   providers: [
     SwipeProfileOpenable,
@@ -91,6 +99,11 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     SwipeHeldCasesRepository,
     SwipeFlashViewService,
     SwipeFlashViewRepository,
+    SwipePlacesService,
+    SwipePlacesRepository,
+    PlacesUpstream,
+    SwipeTilesService,
+    PlaceMapTokens,
     { provide: FLASH_LIMITS, useValue: { ...DEFAULT_FLASH_LIMITS } },
     SwipeSocialService,
     SwipeSocialRepository,
