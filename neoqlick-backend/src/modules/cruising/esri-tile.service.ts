@@ -37,10 +37,8 @@ export class SatelliteBusyException extends HttpException {
   }
 }
 
-/** What a caller that must not leave a trace of the tile it asked for changes. */
+/** What a caller may change about one tile fetch. */
 export interface TileOptions {
-  /** Leave the tile's coordinates out of the line a failure logs (the place page's map). */
-  quiet?: boolean;
   /** Give up on Esri after this long (default 8 s). */
   timeoutMs?: number;
 }
@@ -134,9 +132,7 @@ export class EsriTileService {
       // Esri returned no tile, so none is counted.
       await this.usage.release(periods).catch(() => undefined);
       this.logger.warn(
-        options.quiet
-          ? `Satellite tile failed: ${error instanceof Error ? error.name : 'unknown error'}`
-          : `Satellite tile ${key} failed: ${redactSecrets(describe(error), esri.apiKey)}`,
+        `Satellite tile ${key} failed: ${redactSecrets(describe(error), esri.apiKey)}`,
       );
       throw new BadGatewayException('Satellite tile unavailable');
     }

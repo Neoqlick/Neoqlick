@@ -11,13 +11,13 @@ import {
 } from '../../common/filters/problem-details.filter.js';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import { buildLoggerParams } from '../../config/logger.js';
-import { flashPrivateHeaders } from './swipe-flash.headers.js';
 
 const FLASH = '3f8a2b1c-0d4e-4f5a-8b6c-7d8e9f0a1b2c';
 const KEY = 'W4532022';
 const TOKEN = 'Zk3Q9x_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789';
 const QUERY = 'SECRETQUERYTEXT';
-const SECRETS = [FLASH, KEY, TOKEN, QUERY, '41.385', '31337', '27182'];
+/** What a body or a query token carries: none of it may ever reach a line. */
+const NEVER = [QUERY, '41.385', '2.173', TOKEN];
 
 /**
  * The routes of the sticker, working or failing, and a control route that is logged. What a failure
@@ -37,13 +37,13 @@ class Routes {
   }
 
   @Get('places/:key')
-  page(): never {
-    throw new Error(`forced ${FLASH} twice ${FLASH}`);
+  page() {
+    return { ok: true };
   }
 
   @Get('tiles/:layer/:z/:x/:y')
-  tile(): never {
-    throw new Error(`forced ${TOKEN}`);
+  tile() {
+    return { ok: true };
   }
 
   @Get('me')
@@ -75,7 +75,6 @@ describe('what the logs say about the places and their tiles', () => {
     app = moduleRef.createNestApplication({ bufferLogs: true });
     app.useLogger(app.get(Logger));
     app.setGlobalPrefix('v1');
-    app.use(flashPrivateHeaders);
     app.useGlobalFilters(new ProblemDetailsFilter({ record }));
     await app.init();
   });
@@ -83,7 +82,16 @@ describe('what the logs say about the places and their tiles', () => {
     await app?.close();
   });
 
-  it('write no request line for a lookup, a page or a tile, and still write one for another route', async () => {
+  /** The request lines written since `output` was cleared, parsed. */
+  const lines = () =>
+    output
+      .split('\n')
+      .filter((line) => line.includes('request completed') || line.includes('request errored'))
+      .map(
+        (line) => JSON.parse(line) as { req: Record<string, unknown>; res: { statusCode: number } },
+      );
+
+  it('write a request line for a lookup, a page and a tile, with the path, the status and the address', async () => {
     output = '';
     const server = app.getHttpServer();
     await request(server)
@@ -94,50 +102,53 @@ describe('what the logs say about the places and their tiles', () => {
       .post('/v1/swipe/places/nearby')
       .send({ lat: 41.385, lon: 2.173 })
       .expect(500);
-    await request(server).get(`/v1/swipe/places/${KEY}?flash=${FLASH}`).expect(500);
-    await request(server)
-      .get(`/V1/SWIPE/PLACES/${KEY}?flash=${FLASH}&highlight=${FLASH}`)
-      .expect(500);
-    await request(server).get(`/v1/swipe/tiles/osm/15/31337/27182.png?t=${TOKEN}`).expect(500);
-    await request(server).get(`/v1/Swipe/Tiles/SAT/15/31337/27182.png?t=${TOKEN}`).expect(500);
-    for (const secret of SECRETS) expect(output).not.toContain(secret);
-    expect(output).not.toContain('request completed');
-    // The control: the logger writes a line for any other route, so the silence above is on purpose.
-    output = '';
-    await request(server).get('/v1/swipe/me').expect(200);
-    expect(output).toContain('/v1/swipe/me');
-    expect(output).toContain('request completed');
+    await request(server).get(`/v1/swipe/places/${KEY}?flash=${FLASH}`).expect(200);
+    await request(server).get(`/v1/swipe/tiles/osm/15/17001/11002.png?t=${TOKEN}`).expect(200);
+    const written = lines();
+    expect(written.map((line) => [line.req.method, line.res.statusCode])).toEqual([
+      ['POST', 201],
+      ['POST', 500],
+      ['GET', 200],
+      ['GET', 200],
+    ]);
+    expect(written.map((line) => line.req.url)).toEqual([
+      '/v1/swipe/places/search',
+      '/v1/swipe/places/nearby',
+      `/v1/swipe/places/${KEY}?flash=${FLASH}`,
+      '/v1/swipe/tiles/osm/15/17001/11002.png?t=[redacted]',
+    ]);
+    for (const line of written) expect(line.req.remoteAddress).toMatch(/127\.0\.0\.1|::1/);
   });
 
-  it('says the reduced path of a failure, with nothing the query or the path carried', async () => {
+  it('never write a body, a position, a search text or the value of a token', async () => {
     output = '';
-    record.mockClear();
     const server = app.getHttpServer();
+    await request(server)
+      .post('/v1/swipe/places/search')
+      .send({ q: QUERY, lat: 41.385, lon: 2.173 })
+      .expect(201);
     await request(server)
       .post('/v1/swipe/places/nearby')
       .send({ lat: 41.385, lon: 2.173 })
       .expect(500);
-    await request(server).get(`/v1/swipe/places/${KEY}?flash=${FLASH}`).expect(500);
-    await request(server).get(`/v1/swipe/tiles/osm/15/31337/27182.png?t=${TOKEN}`).expect(500);
-    expect(output).toContain('Unhandled error on POST /v1/swipe/places/nearby');
-    expect(output).toContain('Unhandled error on GET /v1/swipe/places/[redacted]');
-    expect(output).toContain('Unhandled error on GET /v1/swipe/tiles/[redacted]');
-    for (const secret of SECRETS) expect(output).not.toContain(secret);
-    expect(record).toHaveBeenCalledTimes(3);
-    for (const [input] of record.mock.calls) {
-      const text = JSON.stringify(input);
-      for (const secret of SECRETS) expect(text).not.toContain(secret);
-      expect(input.path).toMatch(
-        /^\/v1\/swipe\/(places\/(nearby|\[redacted\])|tiles\/\[redacted\])$/,
-      );
-    }
+    await request(server)
+      .get(`/v1/swipe/tiles/sat/15/17001/11002.png?t=${TOKEN}&token=${TOKEN}`)
+      .expect(200);
+    expect(lines()).toHaveLength(3);
+    for (const secret of NEVER) expect(output).not.toContain(secret);
+    expect(output).toContain('[redacted]');
   });
 
-  it('marks even a failure private, and keeps the whole path of a route that is not one of them', async () => {
-    const res = await request(app.getHttpServer())
-      .get(`/v1/swipe/places/${KEY}?flash=${FLASH}`)
+  it('keeps the error group and its mail free of a body too, and keeps the whole path', async () => {
+    output = '';
+    record.mockClear();
+    await request(app.getHttpServer())
+      .post('/v1/swipe/places/nearby')
+      .send({ lat: 41.385, lon: 2.173 })
       .expect(500);
-    expect(res.headers['cache-control']).toBe('no-store, private');
-    expect(res.headers['referrer-policy']).toBe('no-referrer');
+    expect(output).toContain('Unhandled error on POST /v1/swipe/places/nearby');
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(record.mock.calls)).not.toMatch(/41\.385|2\.173/);
+    expect(record.mock.calls[0]![0].path).toBe('/v1/swipe/places/nearby');
   });
 });

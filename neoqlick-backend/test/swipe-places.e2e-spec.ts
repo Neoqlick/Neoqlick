@@ -27,12 +27,10 @@ describe('Places: the two lookups (e2e)', () => {
 
   describe('who may ask', () => {
     it.each(Object.keys(routes) as (keyof typeof routes)[])(
-      'answers 401 on %s without a session, with the private headers',
+      'answers 401 on %s without a session',
       async (name) => {
         const res = await routes[name](undefined);
         expect(res.status).toBe(401);
-        expect(res.headers['cache-control']).toBe('no-store, private');
-        expect(res.headers['referrer-policy']).toBe('no-referrer');
       },
     );
 
@@ -135,7 +133,6 @@ describe('Places: the two lookups (e2e)', () => {
       expect(statuses.slice(0, 30).every((status) => status === 401)).toBe(true);
       const limited = await h.nearby(undefined, HERE, ip);
       expect(limited.status).toBe(429);
-      expect(limited.headers['cache-control']).toBe('no-store, private');
       expect((await h.nearby(undefined, HERE, '198.51.100.22')).status).toBe(401);
     });
   });

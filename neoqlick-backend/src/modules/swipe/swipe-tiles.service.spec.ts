@@ -254,7 +254,7 @@ describe('a satellite tile', () => {
     expect(esri.tile).toHaveBeenCalledTimes(2);
     expect(esri.tile).toHaveBeenCalledWith(
       { z: 15, x: 31337, y: 27182 },
-      { quiet: true, timeoutMs: SAT_TILE_TIMEOUT_MS },
+      { timeoutMs: SAT_TILE_TIMEOUT_MS },
     );
     expect(SAT_TILE_TIMEOUT_MS).toBe(3000);
     expect(calls).toHaveLength(0);

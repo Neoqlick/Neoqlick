@@ -85,7 +85,7 @@ export class SwipeTilesService {
   private async satellite(x: number, y: number): Promise<PlaceTile> {
     const tile: SatelliteTile = await this.esri.tile(
       { z: PLACE_TILE_ZOOM, x, y },
-      { quiet: true, timeoutMs: SAT_TILE_TIMEOUT_MS },
+      { timeoutMs: SAT_TILE_TIMEOUT_MS },
     );
     return { body: tile.body, contentType: tile.contentType };
   }
