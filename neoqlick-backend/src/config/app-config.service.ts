@@ -81,6 +81,21 @@ export class AppConfigService {
     return this.get('PLACE_TOKEN_SECRET');
   }
 
+  /** The place search service (`PLACES_SEARCH_URL`, no trailing slash). */
+  get placesSearchUrl(): string {
+    return this.get('PLACES_SEARCH_URL');
+  }
+
+  /** The OSM tile upstream (`TILES_URL`, no trailing slash). */
+  get tilesUrl(): string {
+    return this.get('TILES_URL');
+  }
+
+  /** The folder of the place tiles' disk cache (`SWIPE_TILES_DIR`). */
+  get swipeTilesDir(): string {
+    return this.get('SWIPE_TILES_DIR');
+  }
+
   get port(): number {
     return this.get('PORT');
   }

@@ -12,6 +12,17 @@ export const publishFlashSchema = z.object({
   audience: z.enum(['DECK', 'MATCHES']),
   /** Optional 9:16 crop, JSON `{"x":0,"y":0,"w":1,"h":1}`; the same parsing as a profile photo's. */
   crop: cropFieldSchema.optional(),
+  /**
+   * The location sticker. All are plain strings here: the service reads them after the gate and
+   * before the image, so a bad one is a 400 with its own code and a missing terms version is a 409.
+   */
+  placeToken: z.string().optional(),
+  placeText: z.string().optional(),
+  placeX: z.string().optional(),
+  placeY: z.string().optional(),
+  placeW: z.string().optional(),
+  placeH: z.string().optional(),
+  placeRot: z.string().optional(),
 });
 export type PublishFlashInput = z.infer<typeof publishFlashSchema>;
 

@@ -19,6 +19,16 @@ const optionalUrl = z.preprocess(
     .transform((value) => value?.replace(/\/+$/, '')),
 );
 
+/** A URL that an empty variable (`TILES_URL=`) leaves at its default; no trailing slash. */
+const urlWithDefault = (fallback: string) =>
+  z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z
+      .url()
+      .default(fallback)
+      .transform((value) => value.replace(/\/+$/, '')),
+  );
+
 /** An optional whole number that an empty variable (`ESRI_DAILY_TILE_CAP=`) leaves at its default. */
 const capWithDefault = (fallback: number) =>
   z.preprocess(
@@ -205,11 +215,29 @@ export const envSchema = z
       (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
       z.string().min(32).optional(),
     ),
+    /**
+     * The place search service of the location sticker (Photon, settable so it can be self-hosted)
+     * and the OSM tile upstream of the place page's map. Only the API calls them.
+     */
+    PLACES_SEARCH_URL: urlWithDefault('https://photon.komoot.io'),
+    TILES_URL: urlWithDefault('https://tile.openstreetmap.org'),
+    /** The folder of the place tiles' disk cache (a volume in production). */
+    SWIPE_TILES_DIR: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.string().min(1).default('./swipe-tiles'),
+    ),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
   })
   .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production') {
+      for (const name of ['PLACES_SEARCH_URL', 'TILES_URL'] as const) {
+        if (!env[name].startsWith('https://')) {
+          ctx.addIssue({ code: 'custom', path: [name], message: 'must be https in production' });
+        }
+      }
+    }
     if (env.NODE_ENV === 'production') {
       for (const name of [
         'LIVEKIT_URL',

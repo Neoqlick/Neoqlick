@@ -21,6 +21,7 @@ import {
   TOKEN_EXPIRES_IN,
   type ReactionKind,
 } from './swipe-flash-view.rules.js';
+import type { PlaceView } from './swipe-places.view.js';
 import { SwipeRepository } from './swipe.repository.js';
 import { FlashStorage } from './swipe.storage.js';
 
@@ -33,6 +34,7 @@ export interface OpenView {
   height: number;
   once: boolean;
   myReaction: ReactionKind | null;
+  place: PlaceView | null;
 }
 
 /**
@@ -118,6 +120,7 @@ export class SwipeFlashViewService {
       height: opened.height,
       once: opened.once,
       myReaction: opened.myReaction,
+      place: opened.place,
     };
   }
 

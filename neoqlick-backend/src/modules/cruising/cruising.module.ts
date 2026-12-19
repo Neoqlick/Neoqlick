@@ -124,7 +124,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     CruisingInboxService,
     CruisingInboxRepository,
   ],
-  // Only the inbox's read-only query leaves the module.
-  exports: [CruisingInboxService],
+  // The inbox's read-only query leaves the module, and the satellite tiles for Swipe's place page.
+  exports: [CruisingInboxService, EsriTileService],
 })
 export class CruisingModule {}

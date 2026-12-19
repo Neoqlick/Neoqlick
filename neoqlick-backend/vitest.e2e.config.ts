@@ -51,6 +51,11 @@ export default defineConfig({
         'CRUISING_UPLOADS_DIR',
         join(tmpdir(), `neoqlick-e2e-cruising-${run}`),
       ),
+      // The place search and the map tiles go to a closed port unless a spec starts its own fake
+      // upstream: no test reaches the real services.
+      PLACES_SEARCH_URL: env('PLACES_SEARCH_URL', 'http://127.0.0.1:1'),
+      TILES_URL: env('TILES_URL', 'http://127.0.0.1:1'),
+      SWIPE_TILES_DIR: env('SWIPE_TILES_DIR', join(tmpdir(), `neoqlick-e2e-tiles-${run}`)),
       LOG_LEVEL: env('LOG_LEVEL', 'silent'),
     },
   },

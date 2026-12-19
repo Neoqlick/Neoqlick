@@ -15,6 +15,7 @@ import {
   SwipeFlashLifeRepository,
   type FlashStep,
   type Settled,
+  type TrayPersonRow,
 } from './swipe-flash-life.repository.js';
 import {
   ageHours,
@@ -30,6 +31,7 @@ import {
   TRAY_PEOPLE_MAX,
 } from './swipe-flash.rules.js';
 import type { MyFlashView } from './swipe-flash.service.js';
+import { placeView, type PlaceView } from './swipe-places.view.js';
 import { circleViewerOf } from './swipe-flash.viewable.js';
 import { isUuid, type ReactionKind } from './swipe-flash-view.rules.js';
 import { SwipeRepository } from './swipe.repository.js';
@@ -67,6 +69,24 @@ export interface TrayPerson {
   flashes: { id: string; once: boolean; seen: boolean; ageHours: number }[];
 }
 
+/** The people of a tray as the API says them (the place page lists its circles the same way). */
+export function trayPeople(tray: TrayPersonRow[], now: Date): TrayPerson[] {
+  return tray.map((person) => ({
+    nickname: person.nickname,
+    verified: person.verified,
+    fromMatch: person.fromMatch,
+    photoId: person.photoId,
+    unseen: person.flashes.filter((flash) => !flash.seen).length,
+    ageHours: ageHours(person.flashes[person.flashes.length - 1]!.createdAt, now),
+    flashes: person.flashes.map((flash) => ({
+      id: flash.id,
+      once: flash.viewMode === 'ONCE',
+      seen: flash.seen,
+      ageHours: ageHours(flash.createdAt, now),
+    })),
+  }));
+}
+
 /** The caller's own circle: their first public photo, their name and their live Flashes in time. */
 export interface TrayMine {
   photoId: string | null;
@@ -79,7 +99,7 @@ export interface TrayMine {
  * how many people are in its list (null unless it is `LIVE`, in time and its author in standing:
  * after that nothing is left to count).
  */
-export type MineView = MyFlashView & { views: number | null };
+export type MineView = MyFlashView & { views: number | null; place: PlaceView | null };
 
 /** A person in the author's list: the name they opened the Flash with, their photo and their reaction. */
 export interface ViewerView {
@@ -161,22 +181,8 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
       TRAY_PEOPLE_MAX,
       TRAY_FLASHES_MAX,
     );
-    const people: TrayPerson[] = tray.map((person) => ({
-      nickname: person.nickname,
-      verified: person.verified,
-      fromMatch: person.fromMatch,
-      photoId: person.photoId,
-      unseen: person.flashes.filter((flash) => !flash.seen).length,
-      ageHours: ageHours(person.flashes[person.flashes.length - 1]!.createdAt, now),
-      flashes: person.flashes.map((flash) => ({
-        id: flash.id,
-        once: flash.viewMode === 'ONCE',
-        seen: flash.seen,
-        ageHours: ageHours(flash.createdAt, now),
-      })),
-    }));
     return {
-      people,
+      people: trayPeople(tray, now),
       mine: { photoId: own.photoId, nickname: profile.nickname, live: own.live },
     };
   }
@@ -202,6 +208,7 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
           audience: row.audience,
           expiresAt: row.expiresAt.toISOString(),
           views: standing && row.status === 'LIVE' && row.expiresAt > now ? row._count.views : null,
+          place: placeView(row),
         })),
     };
   }

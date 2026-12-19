@@ -11,4 +11,5 @@ src/generated
 Dockerfile
 .dockerignore
 swipe-uploads
+swipe-tiles
 cruising-uploads

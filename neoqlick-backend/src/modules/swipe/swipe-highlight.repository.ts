@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PLACE_SELECT, placeView, type PlaceView } from './swipe-places.view.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -41,6 +42,7 @@ export interface ArchiveRow {
   viewMode: 'WINDOW' | 'ONCE';
   audience: 'DECK' | 'MATCHES';
   highlighted: boolean;
+  place: PlaceView | null;
 }
 
 export interface MineRow {
@@ -112,6 +114,7 @@ export class SwipeHighlightRepository {
           expiresAt: true,
           viewMode: true,
           audience: true,
+          ...PLACE_SELECT,
           _count: { select: { highlightItems: true } },
         },
       }),
@@ -125,6 +128,7 @@ export class SwipeHighlightRepository {
         viewMode: row.viewMode,
         audience: row.audience,
         highlighted: row._count.highlightItems > 0,
+        place: placeView(row),
       })),
     };
   }
@@ -200,7 +204,7 @@ export class SwipeHighlightRepository {
    * the blocks, the standing and the viewer's own reports allow. Null: the Destacado does not exist,
    * or the team hid it for everybody but its author.
    */
-  private async itemWhere(
+  async itemWhere(
     viewer: CircleViewer,
     highlightId: string,
     now: Date,
@@ -241,7 +245,7 @@ export class SwipeHighlightRepository {
     id: string;
     title: string;
     nickname: string | null;
-    items: { id: string; ref: string; ageDays: number }[];
+    items: { id: string; ref: string; ageDays: number; place: PlaceView | null }[];
   } | null> {
     const found = await this.itemWhere(viewer, highlightId, now);
     if (!found) return null;
@@ -249,7 +253,7 @@ export class SwipeHighlightRepository {
       this.prisma.swipeHighlightItem.findMany({
         where: { highlightId, flash: found.where },
         orderBy: [{ position: 'asc' }, { flashId: 'asc' }],
-        select: { flash: { select: { id: true, ref: true, createdAt: true } } },
+        select: { flash: { select: { id: true, ref: true, createdAt: true, ...PLACE_SELECT } } },
       }),
       this.prisma.swipeProfile.findUnique({
         where: { userId: found.ownerId },
@@ -265,6 +269,7 @@ export class SwipeHighlightRepository {
         id: item.flash.id,
         ref: item.flash.ref,
         ageDays: Math.max(0, Math.floor((now.getTime() - item.flash.createdAt.getTime()) / DAY_MS)),
+        place: placeView(item.flash),
       })),
     };
   }

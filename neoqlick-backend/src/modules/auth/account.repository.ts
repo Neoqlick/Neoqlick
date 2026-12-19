@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { exportedPlace, PLACE_EXPORT_SELECT } from '../swipe/swipe-places.view.js';
 import type { Locale, Prisma, User } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { deleteUserRecomputingRatings } from '../cruising/cruising.repository.js';
@@ -514,6 +515,7 @@ export class AccountRepository {
           endedAt: true,
           endReason: true,
           hiddenCause: true,
+          ...PLACE_EXPORT_SELECT,
         },
       }),
       // The person's own availability, if one is on: never the choices, never the team's marks.
@@ -577,6 +579,7 @@ export class AccountRepository {
           archivedAt: true,
           viewMode: true,
           audience: true,
+          ...PLACE_EXPORT_SELECT,
           highlightItems: { select: { highlight: { select: { title: true } } } },
         },
       }),
@@ -719,10 +722,21 @@ export class AccountRepository {
               notices: swipeNotices,
               appeals: swipeAppeals,
               liveStreams: swipeLiveStreams,
-              archive: swipeArchive.map(({ highlightItems, ...flash }) => ({
-                ...flash,
-                flashHighlights: highlightItems.map((item) => item.highlight.title),
-              })),
+              archive: swipeArchive.map(
+                ({
+                  highlightItems,
+                  placeKey,
+                  placeName,
+                  placeKind,
+                  placeLat,
+                  placeLon,
+                  ...flash
+                }) => ({
+                  ...flash,
+                  place: exportedPlace({ placeKey, placeName, placeKind, placeLat, placeLon }),
+                  flashHighlights: highlightItems.map((item) => item.highlight.title),
+                }),
+              ),
               flashHighlights: swipeHighlights.map(({ items, ...highlight }) => ({
                 ...highlight,
                 flashRefs: items.map((item) => item.flash.ref),
@@ -878,13 +892,19 @@ function exportedFlashes(
     endedAt: Date | null;
     endReason: FlashEndReason | null;
     hiddenCause: FlashHiddenCause | null;
+    placeKey: string | null;
+    placeName: string | null;
+    placeKind: string | null;
+    placeLat: number | null;
+    placeLon: number | null;
   }[],
   now = new Date(),
 ) {
   return flashes
     .filter((flash) => authorSees(flash, now))
-    .map(({ hiddenCause, ...flash }) => ({
+    .map(({ hiddenCause, placeKey, placeName, placeKind, placeLat, placeLon, ...flash }) => ({
       ...flash,
       status: authorStatus({ ...flash, hiddenCause }, now),
+      place: exportedPlace({ placeKey, placeName, placeKind, placeLat, placeLon }),
     }));
 }

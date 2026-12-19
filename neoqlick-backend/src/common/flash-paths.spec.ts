@@ -99,3 +99,37 @@ describe('scrubFlashText', () => {
     expect(scrubFlashText('FLASHES FQ7ZK3M9XAB x'.toLowerCase())).toBe('flashes fq7zk3m9xab x');
   });
 });
+
+describe('the location sticker routes', () => {
+  const id = '3f8a2b1c-0d4e-4f5a-8b6c-7d8e9f0a1b2c';
+
+  it('are Flash routes: no request line, private headers, reduced path', () => {
+    for (const url of [
+      '/v1/swipe/places/nearby',
+      '/v1/swipe/places/search',
+      `/v1/swipe/places/N4532022?flash=${id}`,
+      '/v1/swipe/tiles/osm/15/17000/11000.png?t=abc',
+      '/V1/SWIPE/PLACES/N1%2f..?flash=x',
+      '/v1/swipe/Tiles/SAT/15/1/2.png',
+    ]) {
+      expect(isFlashUrl(url)).toBe(true);
+    }
+    expect(isFlashUrl('/v1/swipe/placement')).toBe(false);
+    expect(isFlashUrl('/v1/swipe/tilesets')).toBe(false);
+  });
+
+  it('name the two lookups and redact the key, the Flash, the tile and the token', () => {
+    expect(reduceFlashUrl('/v1/swipe/places/nearby')).toBe('/v1/swipe/places/nearby');
+    expect(reduceFlashUrl('/v1/swipe/places/search?q=secret')).toBe('/v1/swipe/places/search');
+    expect(reduceFlashUrl('/V1/SWIPE/PLACES/NEARBY')).toBe('/v1/swipe/places/nearby');
+    expect(reduceFlashUrl(`/v1/swipe/places/N4532022?flash=${id}&highlight=${id}`)).toBe(
+      '/v1/swipe/places/[redacted]',
+    );
+    expect(reduceFlashUrl('/v1/swipe/places/nearby/extra')).toBe('/v1/swipe/places/[redacted]');
+    expect(reduceFlashUrl('/v1/swipe/tiles/osm/15/17000/11000.png?t=tok')).toBe(
+      '/v1/swipe/tiles/[redacted]',
+    );
+    expect(reduceFlashUrl('/v1/swipe/tiles')).toBe('/v1/swipe/tiles');
+    expect(reduceFlashUrl('/v1/swipe/places')).toBe('/v1/swipe/places');
+  });
+});

@@ -21,6 +21,7 @@ import {
 } from './swipe-flash.rules.js';
 import type { PublishFlashInput } from './swipe-flash.schemas.js';
 import { FLASH_SHAPE, processPhoto } from './swipe-image.js';
+import { SwipePlacesService } from './swipe-places.service.js';
 import { SwipeSocialMetricsService } from './swipe-social-metrics.service.js';
 import { FlashStorage } from './swipe.storage.js';
 
@@ -113,6 +114,7 @@ export class SwipeFlashService {
     private readonly storage: FlashStorage,
     private readonly config: AppConfigService,
     @Inject(FLASH_LIMITS) private readonly limits: FlashLimits,
+    private readonly places: SwipePlacesService,
     @Optional() private readonly metrics?: SwipeSocialMetricsService,
   ) {}
 
@@ -138,6 +140,8 @@ export class SwipeFlashService {
     const state = await this.repository.authorState(userId, now);
     const problem = publishingProblem(state, now);
     if (problem) throw problem;
+    // The sticker is read first, before any image work or file: a bad one costs nothing.
+    const place = this.places.forPublish(fields, state.profile ?? { termsVersion: '' });
     if (!data || data.length === 0) {
       throw new BadRequestException('Send the image in a multipart field called "file"');
     }
@@ -181,6 +185,7 @@ export class SwipeFlashService {
           fileBytes: stored.length,
           viewMode: fields.viewMode,
           audience: fields.audience,
+          ...(place ? { place } : {}),
         },
         this.limits,
         publishingProblem,

@@ -3,6 +3,7 @@ import type { Prisma, SwipeFlash, SwipeProfile } from '../../generated/prisma/cl
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { activeWhere } from '../adult/adult.repository.js';
 import { FLASH_LIFETIME_MS, MINOR_BLOCK_MS } from './swipe-flash.rules.js';
+import type { PlaceToStore } from './swipe-places.rules.js';
 import { refusedImage } from './swipe-refused-image.js';
 import type { FlashLimitReached, FlashLimits } from './swipe-flash.rules.js';
 
@@ -34,6 +35,8 @@ export interface NewFlash {
   fileBytes?: number;
   viewMode: 'WINDOW' | 'ONCE';
   audience: 'DECK' | 'MATCHES';
+  /** The location sticker, from the server's own reading of it (never the client's fields). */
+  place?: PlaceToStore;
 }
 
 /** Everything that says whether a person may publish, read at one moment. */
@@ -153,9 +156,11 @@ export class SwipeFlashRepository {
         where: { status: 'LIVE', expiresAt: { gt: now } },
       });
       if (server >= limits.serverCap) return { reached: 'SERVER' as const };
+      const { place, ...columns } = data;
       const flash = await tx.swipeFlash.create({
         data: {
-          ...data,
+          ...columns,
+          ...place,
           status: 'LIVE',
           createdAt: now,
           expiresAt: new Date(now.getTime() + FLASH_LIFETIME_MS),
