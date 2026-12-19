@@ -123,14 +123,20 @@ export class SwipePlacesService {
     // 409 (terms) comes before 403 (suspended or inactive), as the order of answers says.
     this.assertTerms(profile);
     if (!(await this.life.viewerAllowed(userId, now))) {
-      throw new ForbiddenException('Your account is suspended');
+      throw new ForbiddenException({
+        message: 'Your account is suspended',
+        code: 'ACCOUNT_SUSPENDED',
+      });
     }
     return profile;
   }
 
   private assertTerms(profile: Pick<SwipeProfile, 'termsVersion'>): void {
     if (!termsAtLeast(profile.termsVersion, this.termsFrom)) {
-      throw new ConflictException('Confirm your age and accept the rules first');
+      throw new ConflictException({
+        message: 'Confirm your age and accept the rules first',
+        code: 'TERMS_NOT_ACCEPTED',
+      });
     }
   }
 
@@ -263,7 +269,10 @@ export class SwipePlacesService {
     }
     const label = cleanPlaceText(plain(fields.placeText) ?? '');
     if (label === null) {
-      throw new BadRequestException('The label is 1 to 40 characters');
+      throw new BadRequestException({
+        message: 'The label is 1 to 40 characters',
+        code: 'PLACE_TEXT_INVALID',
+      });
     }
     if (sharesContact(label)) {
       throw new BadRequestException({

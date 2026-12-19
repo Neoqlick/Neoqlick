@@ -103,7 +103,7 @@ describe('Flash composer: order of answers and the work queue (e2e)', () => {
           altText: 'ALT_TEXT_INVALID',
           'overlay as text': 'OVERLAY_INVALID',
           placeToken: 'PLACE_TOKEN_INVALID',
-          placeText: undefined,
+          placeText: 'PLACE_TEXT_INVALID',
           placeX: 'PLACE_BOX_INVALID',
         };
         expect(res.status).toBe(400);

@@ -653,8 +653,17 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
    */
   private async enteredProfile(userId: string, now: Date): Promise<SwipeProfile> {
     const profile = await this.repository.findProfile(userId);
-    if (!profile) throw new ConflictException('Confirm your age and accept the rules first');
-    if (isSuspended(profile, now)) throw new ForbiddenException('Your account is suspended');
+    if (!profile)
+      throw new ConflictException({
+        message: 'Confirm your age and accept the rules first',
+        code: 'TERMS_NOT_ACCEPTED',
+      });
+    if (isSuspended(profile, now)) {
+      throw new ForbiddenException({
+        message: 'Your account is suspended',
+        code: 'ACCOUNT_SUSPENDED',
+      });
+    }
     return profile;
   }
 

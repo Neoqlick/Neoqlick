@@ -115,8 +115,27 @@ describe('Flash publish: a code on every refusal, the message unchanged (e2e)', 
       'Your account is suspended',
     ]);
     // Another Swipe route behind the same gate.
-    const tray = await request(h.server()).get('/v1/swipe/deck').set(old.auth);
-    expect([tray.status, tray.body.code]).toEqual([409, 'TERMS_NOT_ACCEPTED']);
+    const deck = await request(h.server()).get('/v1/swipe/deck').set(old.auth);
+    expect([deck.status, deck.body.code]).toEqual([409, 'TERMS_NOT_ACCEPTED']);
+  });
+
+  it('says ACCOUNT_SUSPENDED for a shared suspension on a route with its own gate, and TERMS_NOT_ACCEPTED for no profile on reports', async () => {
+    const who = await h.member();
+    await h.prisma.adultSuspension.create({
+      data: { userId: who.id, category: 'MINOR', sourceApp: 'SWIPE', reason: 'test' },
+    });
+    const circles = await request(h.server()).get('/v1/swipe/flashes').set(who.auth);
+    expect(seen(circles)).toEqual([403, 'ACCOUNT_SUSPENDED', 'Your account is suspended']);
+    const none = await h.member({ entered: false });
+    const report = await request(h.server())
+      .post('/v1/swipe/reports')
+      .set(none.auth)
+      .send({ flashId: '00000000-0000-4000-8000-000000000000', reason: 'SPAM' });
+    expect(seen(report)).toEqual([
+      409,
+      'TERMS_NOT_ACCEPTED',
+      'Confirm your age and accept the rules first',
+    ]);
   });
 
   it('gives the profile photo upload the same codes for a missing or invalid file', async () => {

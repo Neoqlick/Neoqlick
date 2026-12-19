@@ -197,6 +197,21 @@ describe('Places: publishing a Flash with a place (e2e)', () => {
     ).toBe(true);
   });
 
+  it('refuses an empty or too long label with 400 PLACE_TEXT_INVALID and the same message', async () => {
+    const who = await h.publisher();
+    for (const placeText of ['   ', 'x'.repeat(41)]) {
+      const before = await files();
+      const res = await h.publish(who, { placeText, ...h.BOX });
+      expect([res.status, res.body.code, res.body.detail]).toEqual([
+        400,
+        'PLACE_TEXT_INVALID',
+        'The label is 1 to 40 characters',
+      ]);
+      expect(await rows(who)).toHaveLength(0);
+      expect(await files()).toBe(before);
+    }
+  });
+
   it('refuses a place with no box at all', async () => {
     const who = await h.publisher();
     expect(await refused(who, { placeToken: h.tokenFor() }, 400, 'PLACE_BOX_INVALID')).toBe(true);

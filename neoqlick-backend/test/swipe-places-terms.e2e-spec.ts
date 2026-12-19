@@ -21,8 +21,10 @@ describe.each([
   it('answers 409 on every route of the places, for a member who has entered', async () => {
     const harness = await boot();
     const who = await harness.publisher();
-    expect((await harness.nearby(who, HERE)).status).toBe(409);
-    expect((await harness.search(who, { q: 'koeln' })).status).toBe(409);
+    const nearby = await harness.nearby(who, HERE);
+    const search = await harness.search(who, { q: 'koeln' });
+    expect([nearby.status, nearby.body.code]).toEqual([409, 'TERMS_NOT_ACCEPTED']);
+    expect([search.status, search.body.code]).toEqual([409, 'TERMS_NOT_ACCEPTED']);
     expect((await harness.page(who, 'W4532022', `flash=${crypto.randomUUID()}`)).status).toBe(409);
     expect(harness.fake.calls).toHaveLength(0);
   });
@@ -36,7 +38,11 @@ describe.each([
       { placeText: 'My terrace', ...harness.BOX },
     ]) {
       const res = await harness.publish(who, fields);
-      expect(res.status).toBe(409);
+      expect([res.status, res.body.code, res.body.detail]).toEqual([
+        409,
+        'TERMS_NOT_ACCEPTED',
+        'Confirm your age and accept the rules first',
+      ]);
     }
     expect(await harness.uploadedFiles()).toBe(before);
     expect(await harness.prisma.swipeFlash.count({ where: { ownerId: who.id } })).toBe(0);

@@ -661,7 +661,10 @@ export class SwipeLiveService implements OnApplicationBootstrap, OnModuleDestroy
     }
     assertAllowedProfile(state.profile, now);
     if (state.sharedSuspension) {
-      throw new ForbiddenException('Your account is suspended');
+      throw new ForbiddenException({
+        message: 'Your account is suspended',
+        code: 'ACCOUNT_SUSPENDED',
+      });
     }
     const nickname = state.profile?.nickname;
     if (!nickname) throw new ForbiddenException('Profile nickname required');

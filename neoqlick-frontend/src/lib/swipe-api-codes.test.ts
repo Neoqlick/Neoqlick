@@ -102,7 +102,7 @@ describe('a new code changes no answer of the website that matches on the messag
     expect(publishRefusal(r.status, r.detail, code)).toBe(expected);
   });
 
-  it('the new codes of the gate send the Destacados and the Now routes to the same defaults', () => {
+  it('the new codes of the gate send the Destacados to the same defaults', () => {
     expect(highlightRefusal(409, 'TERMS_NOT_ACCEPTED')).toBe('error');
     expect(highlightRefusal(403, 'ACCOUNT_SUSPENDED')).toBe('error');
     expect(highlightRefusal(400, 'IMAGE_REFUSED')).toBe('error');

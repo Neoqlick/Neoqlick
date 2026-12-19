@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { format, resolveConfig } from 'prettier';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { FLASH_FILTERS, renderFiltered, type FlashFilter } from './swipe-flash-filter.js';
@@ -55,10 +56,20 @@ async function build(): Promise<Fixture> {
 describe('the filter fixture for the website', () => {
   it('is the committed file (set FLASH_FILTER_FIXTURE=write to regenerate it)', async () => {
     const fresh = await build();
-    if (process.env.FLASH_FILTER_FIXTURE === 'write') {
-      writeFileSync(FIXTURE_PATH, `${JSON.stringify(fresh)}\n`);
+    if (process.env.FLASH_FILTER_FIXTURE === 'write' && !process.env.CI) {
+      // Written as the website's Prettier lays it out, so its `format:check` accepts it.
+      const options = (await resolveConfig(FIXTURE_PATH)) ?? {};
+      writeFileSync(
+        FIXTURE_PATH,
+        await format(JSON.stringify(fresh), { ...options, filepath: FIXTURE_PATH }),
+      );
     }
-    expect(existsSync(FIXTURE_PATH)).toBe(true);
+    // The website's folder is not in the API's container: run these tests from the checkout.
+    if (!existsSync(FIXTURE_PATH)) {
+      throw new Error(
+        `${FIXTURE_PATH} is missing: run the backend unit tests from the repository checkout`,
+      );
+    }
     const committed = JSON.parse(readFileSync(FIXTURE_PATH, 'utf8')) as Fixture;
     expect(committed.input).toEqual(fresh.input);
     for (const filter of FLASH_FILTERS) {
