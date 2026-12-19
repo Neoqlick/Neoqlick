@@ -148,17 +148,26 @@ export function SwipeChat({
     deliver(item.id, item.text);
   }
 
+  /**
+   * Back to the matches. The list beside the chat belongs to the layout, which a client
+   * navigation keeps: refresh it so the match that was just ended, blocked or reported is gone.
+   */
+  function leave() {
+    router.push('/swipe/matches');
+    router.refresh();
+  }
+
   function finish(block: boolean) {
     startTransition(async () => {
       const result = await endAction(matchId, block);
-      if (result.ok) router.push('/swipe/matches');
+      if (result.ok) leave();
       else setError(t('error'));
     });
   }
 
   async function sendReport(reason: string, details: string) {
     const result = await reportAction({ matchId, reason, details });
-    if (result.ok) router.push('/swipe/matches');
+    if (result.ok) leave();
     else setError(t('error'));
   }
 

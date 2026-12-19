@@ -195,6 +195,15 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     await expect(week.getByText('Matches')).toBeVisible();
     // Each figure is a counter: its number first, then its label.
     await expect(week.getByRole('listitem').first().locator('span').first()).toHaveText('1');
+
+    // Ben ends the match from the chat: the list beside it is the layout's, which a client
+    // navigation keeps, so it must be refreshed or the ended match stays there (a dead link).
+    await expect(row).toHaveAttribute('aria-current', 'page');
+    await ben.getByRole('button', { name: 'Terminar', exact: true }).click();
+    await ben.getByRole('button', { name: 'Terminar el match' }).click();
+    await expect(ben).toHaveURL(new RegExp('/es/matches$'));
+    // Ben had no other match: no list at all, not a stale row.
+    await expect(row).toHaveCount(0);
   } finally {
     await Promise.all(open.splice(0).map((context) => context.close()));
     for (const user of users) await deleteNeoqlickUser(request, user);
