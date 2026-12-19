@@ -16,6 +16,8 @@ export const ACCOUNT_SEGMENTS = [
   'register',
   'forgot-password',
   'reset-password',
+  // Sign-in callbacks (`authorize`, `callback`, `failed`) served on every app host.
+  'auth',
 ] as const;
 
 /**

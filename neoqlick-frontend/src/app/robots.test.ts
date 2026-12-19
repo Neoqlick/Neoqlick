@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, type Dirent } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -60,10 +60,32 @@ vi.mock('@/lib/api/cruising', () => ({
 
 const { default: robots } = await import('./robots');
 const { default: sitemap } = await import('./sitemap');
-const { APP_PRIVATE_SEGMENTS, APP_PUBLIC_SEGMENTS } = await import('@/lib/robots-rules');
+const { ACCOUNT_SEGMENTS, APP_PRIVATE_SEGMENTS, APP_PUBLIC_SEGMENTS } =
+  await import('@/lib/robots-rules');
+const { SHARED_PAGES } = await import('@/lib/webapps');
 
 const LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt'];
 const APPS = ['cruising', 'swipe', 'videochat'] as const;
+
+/** Top-level `[param]` folders that were looked at and classified on purpose (none today). */
+const CLASSIFIED_DYNAMIC: Record<(typeof APPS)[number], readonly string[]> = {
+  cruising: [],
+  swipe: [],
+  videochat: [],
+};
+
+/**
+ * The first-segment folders of an app: route groups `(name)` do not appear in the address, so they
+ * are read through; private (`_x`) and parallel (`@x`) folders are not routes. A dynamic `[param]`
+ * folder is returned as it is, so the test can refuse it.
+ */
+function routeFolders(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry: Dirent) => {
+    if (!entry.isDirectory() || /^[_@]/.test(entry.name)) return [];
+    if (/^\(.*\)$/.test(entry.name)) return routeFolders(join(dir, entry.name));
+    return [entry.name];
+  });
+}
 
 async function disallowed(value: string): Promise<string[]> {
   host.value = value;
@@ -186,9 +208,13 @@ describe('what robots.txt allows', () => {
   it.each(APPS)('blocks every private folder of %s in the six languages', async (app) => {
     const { allow, disallow } = await robotsOf(`${app}.neoqlick.com`);
     const base = join(import.meta.dirname, '[locale]', app);
-    const folders = readdirSync(base, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && !/^[_(@[]/.test(entry.name))
-      .map((entry) => entry.name);
+    const all = routeFolders(base);
+    // A dynamic first segment would match any address: it has to be classified on purpose.
+    expect(
+      all.filter((f) => f.startsWith('[') && !CLASSIFIED_DYNAMIC[app].includes(f)),
+      'dynamic top-level folder',
+    ).toEqual([]);
+    const folders = all.filter((f) => !f.startsWith('['));
     const known = new Set([...APP_PRIVATE_SEGMENTS[app], ...APP_PUBLIC_SEGMENTS[app]]);
     // A new folder has to be said to be public or private.
     expect(folders.filter((folder) => !known.has(folder))).toEqual([]);
@@ -206,6 +232,10 @@ describe('what robots.txt allows', () => {
         expect(isAllowed(url, allow, disallow), url).toBe(true);
       }
     }
+  });
+
+  it('blocks every shared page of the app hosts', () => {
+    for (const page of SHARED_PAGES) expect(ACCOUNT_SEGMENTS as readonly string[]).toContain(page);
   });
 
   it.each(HOSTS)('blocks the sign-in pages in the six languages on %s', async (h) => {
