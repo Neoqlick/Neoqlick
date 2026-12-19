@@ -1,9 +1,5 @@
 import { z } from 'zod';
-import {
-  accountLocaleSchema,
-  localeSchema,
-  paginationSchema,
-} from '../../common/schemas/common.schemas.js';
+import { accountLocaleSchema, paginationSchema } from '../../common/schemas/common.schemas.js';
 import { WEBAPPS } from '../../common/webapps.js';
 
 export const roleSchema = z.enum(['ADMIN', 'CLIENT']);
@@ -16,8 +12,8 @@ export const createUserSchema = z
     name: z.string().trim().min(1).max(120),
     password: passwordSchema,
     role: roleSchema,
-    /** Language of the emails the platform sends this user. */
-    locale: localeSchema.default('en'),
+    /** The account's language, one of the six (the API's emails narrow it to English or Spanish). */
+    locale: accountLocaleSchema.default('en'),
   })
   .strict();
 export type CreateUserInput = z.infer<typeof createUserSchema>;

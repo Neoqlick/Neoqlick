@@ -55,6 +55,33 @@ describe('Managing users from the admin panel (e2e)', () => {
     expect(created.body).toMatchObject({ email, role: 'CLIENT', locale: 'es', apps: [] });
     expect(created.body).not.toHaveProperty('passwordHash');
     const id = created.body.id as string;
+    // The account's language is one of the six, kept as sent.
+    const french = await request(server)
+      .post('/v1/admin/users')
+      .set(auth)
+      .send({
+        email: `e2e-mg-fr-${tag}@neoqlick.test`,
+        name: 'Léa',
+        password: 'member-password-123',
+        role: 'CLIENT',
+        locale: 'fr',
+      })
+      .expect(201);
+    expect(french.body).toMatchObject({ locale: 'fr' });
+    expect(
+      (await prisma.user.findUniqueOrThrow({ where: { id: french.body.id as string } })).locale,
+    ).toBe('FR');
+    await request(server)
+      .post('/v1/admin/users')
+      .set(auth)
+      .send({
+        email: `e2e-mg-nl-${tag}@neoqlick.test`,
+        name: 'X',
+        password: 'member-password-123',
+        role: 'CLIENT',
+        locale: 'nl',
+      })
+      .expect(400);
     await request(server)
       .post('/v1/admin/users')
       .set(auth)

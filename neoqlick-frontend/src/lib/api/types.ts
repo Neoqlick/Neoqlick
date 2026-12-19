@@ -69,7 +69,7 @@ export type UserInput = {
   name: string;
   password: string;
   role: Role;
-  locale: 'en' | 'es';
+  locale: AccountLocale;
 };
 
 /** `invitationSent` is only there when a welcome email was due (no password given). */
