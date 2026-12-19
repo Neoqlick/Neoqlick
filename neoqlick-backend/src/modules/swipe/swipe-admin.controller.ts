@@ -357,8 +357,13 @@ export class SwipeAdminController {
     @Param({ schema: idParamSchema }) params: IdParam,
     @Body({ schema: acceptAppealSchema }) body: AcceptAppealInput,
   ): Promise<void> {
-    return this.notices.acceptAppeal(user, params.id, body.answer, (actor, userId, now, reason) =>
-      this.swipe.unsuspend(actor, userId, now, reason),
+    return this.notices.acceptAppeal(
+      user,
+      params.id,
+      body.answer,
+      (actor, userId, now, reason) => this.swipe.unsuspend(actor, userId, now, reason),
+      new Date(),
+      (userId, now) => this.swipe.assertUnsuspendAllowed(userId, now),
     );
   }
 

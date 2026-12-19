@@ -42,9 +42,9 @@ describe('handing a quarantined file to an authority', () => {
     }),
     ...over,
   });
-  const input = () => ({ id: 'case-1', actor: 'admin@neoqlick.test', out, osUser: 'nqadmin' });
+  const input = () => ({ id: 'case-1', actor: 'admin@neoqlick.test', out, operator: 'nqadmin' });
 
-  it('writes only an age-encrypted file that the passphrase opens, and logs the OS user first', async () => {
+  it('writes only an age-encrypted file that the passphrase opens, and logs the operator first', async () => {
     const p = ports();
     const result = await handOver(p, input());
     expect(calls).toEqual(['log', 'read']);
@@ -52,7 +52,7 @@ describe('handing a quarantined file to an authority', () => {
       ADMIN,
       expect.objectContaining({
         action: 'adult.quarantine_handed_over',
-        details: expect.objectContaining({ osUser: 'nqadmin', authorityRef: 'ref-1' }),
+        details: expect.objectContaining({ operator: 'nqadmin', authorityRef: 'ref-1' }),
       }),
     );
     const written = await readFile(out);
@@ -95,6 +95,15 @@ describe('handing a quarantined file to an authority', () => {
       expect(p.readFile).not.toHaveBeenCalled();
     },
   );
+
+  it('refuses an empty operator, reading and logging nothing', async () => {
+    const p = ports();
+    await expect(handOver(p, { ...input(), operator: '  ' })).rejects.toBeInstanceOf(
+      HandOverRefused,
+    );
+    expect(p.log).not.toHaveBeenCalled();
+    expect(p.readFile).not.toHaveBeenCalled();
+  });
 
   it('refuses an existing output file and leaves it as it was', async () => {
     await writeFile(out, 'mine');

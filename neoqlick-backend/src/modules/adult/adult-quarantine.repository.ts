@@ -131,10 +131,13 @@ export class AdultQuarantineRepository {
     });
   }
 
-  /** Keys of rows whose file may still be in `verification/` (the orphan sweep keeps them). */
-  async movingKeys(): Promise<Set<string>> {
+  /**
+   * Keys of rows whose file may still be in `verification/` or is held (the orphan sweep keeps
+   * them: a held or moving file is never an orphan).
+   */
+  async keptKeys(): Promise<Set<string>> {
     const rows = await this.prisma.adultQuarantine.findMany({
-      where: { state: 'MOVING' },
+      where: { state: { in: ['MOVING', 'DECISION_HOLD'] } },
       select: { fileKey: true },
     });
     return new Set(rows.map((row) => row.fileKey));

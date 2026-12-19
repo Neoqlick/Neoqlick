@@ -2457,6 +2457,15 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     });
   }
 
+  /** Asks, before anything changes, whether lifting the suspension needs a confirmation it lacks. */
+  async assertUnsuspendAllowed(userId: string, now = new Date()): Promise<void> {
+    const profile = await this.repository.findProfile(userId);
+    if (!profile || !isSuspended(profile, now)) return;
+    if (await this.safety.isSharedInProfile(userId, profile.suspendedAt, now)) {
+      await this.safety.assertLiftAllowed(userId);
+    }
+  }
+
   /** Lifts Swipe's suspension; a shared one is lifted in the three apps (with a reason). */
   async unsuspend(
     actor: AuthUser,

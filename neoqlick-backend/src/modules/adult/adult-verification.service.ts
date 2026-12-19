@@ -27,7 +27,7 @@ import type { AdultAppStore, AppEntry } from './adult-app-store.js';
 import { adultNoticeEmail, type AdultNotice } from './adult-emails.js';
 import { AdultEvents } from './adult-events.js';
 import { COPY_GRANT_MS, refusalOf, verificationFingerprints } from './adult-photo.rules.js';
-import { AdultQuarantineFiles } from './adult-quarantine.files.js';
+import { AdultQuarantineFiles, type DoomedPhoto } from './adult-quarantine.files.js';
 import { AdultQuarantineRepository } from './adult-quarantine.repository.js';
 import { AdultRepository } from './adult.repository.js';
 import { emailHash } from './adult.rules.js';
@@ -112,7 +112,7 @@ export class AdultVerificationService implements OnApplicationBootstrap, OnAppli
     this.sweeping = true;
     try {
       const used = await this.repository.photoKeys();
-      for (const key of await this.quarantine.movingKeys()) used.add(key);
+      for (const key of await this.quarantine.keptKeys()) used.add(key);
       const orphans = (await this.storage.list()).filter(
         (file) => !used.has(file.key) && now.getTime() - file.modifiedAt.getTime() > ORPHAN_AGE_MS,
       );
@@ -288,9 +288,18 @@ export class AdultVerificationService implements OnApplicationBootstrap, OnAppli
     }
   }
 
+  /**
+   * A file that has a quarantine row, in any state, is set apart: nobody opens it, even while it is
+   * still in `verification/` (a possible minor that is moving, or one that stopped half way).
+   */
+  private async isSetApart(key: string): Promise<boolean> {
+    return (await this.quarantine.findByKey(key)) !== null;
+  }
+
   private async open(key: string | null | undefined): Promise<PhotoFile> {
-    const size = key ? await this.storage.size(key) : undefined;
-    if (!key || size === undefined) throw new NotFoundException('No verification photo');
+    if (!key || (await this.isSetApart(key))) throw new NotFoundException('No verification photo');
+    const size = await this.storage.size(key);
+    if (size === undefined) throw new NotFoundException('No verification photo');
     return { stream: this.storage.read(key), size };
   }
 
@@ -310,7 +319,12 @@ export class AdultVerificationService implements OnApplicationBootstrap, OnAppli
    */
   async adminFile(actor: ActivityActor, userId: string, now = new Date()): Promise<PhotoFile> {
     const row = await this.repository.findVerification(userId);
-    if (!row?.photoKey || (await this.storage.size(row.photoKey)) === undefined) {
+    // Before the log entry: a set-apart or missing file is a 404 that writes nothing.
+    if (
+      !row?.photoKey ||
+      (await this.isSetApart(row.photoKey)) ||
+      (await this.storage.size(row.photoKey)) === undefined
+    ) {
       throw new NotFoundException('No verification photo');
     }
     await this.activity.recordRequired(actor, {
@@ -319,7 +333,7 @@ export class AdultVerificationService implements OnApplicationBootstrap, OnAppli
       targetLabel: row.sourceApp ?? undefined,
       details: { status: row.status, method: row.method },
     });
-    await this.repository.markOpened(userId, now);
+    await this.repository.markOpened(userId, row.photoKey, now);
     return this.open(row.photoKey);
   }
 
@@ -457,8 +471,11 @@ export class AdultVerificationService implements OnApplicationBootstrap, OnAppli
     ) {
       return false;
     }
-    if (by === 'self') await this.files.release(row, now);
-    else await this.files.discard(row.photoKey);
+    // `openedAt` as it is after the update: an opening that happened since the read counts.
+    if (by === 'self') {
+      const fresh = await this.repository.findVerification(userId);
+      await this.files.release({ ...row, openedAt: fresh?.openedAt ?? row.openedAt }, now);
+    } else await this.files.discard(row.photoKey);
     await this.activity.record(actor, {
       action: 'adult.verification_withdrawn',
       targetId: userId,
@@ -474,10 +491,15 @@ export class AdultVerificationService implements OnApplicationBootstrap, OnAppli
    * opened is held 24 hours with the keyed hash of the email (the row cascades), so a possible
    * minor can still be decided and the email refused. Never throws.
    */
-  async forgetPhoto(userId: string, email: string, now = new Date()): Promise<void> {
+  async forgetPhoto(photo: DoomedPhoto | null, email: string, now = new Date()): Promise<void> {
+    if (!photo?.photoKey) return;
+    await this.files.release(photo, now, emailHash(this.config.adultBanHashKey, email));
+  }
+
+  /** The photo of an account about to be deleted, read before the deletion removes its row. */
+  async photoToForget(userId: string): Promise<DoomedPhoto | null> {
     const row = await this.repository.findVerification(userId);
-    if (!row?.photoKey) return;
-    await this.files.release(row, now, emailHash(this.config.adultBanHashKey, email));
+    return row?.photoKey ? row : null;
   }
 
   private async notify(userId: string, notice: AdultNotice, note: string | null): Promise<void> {

@@ -3,14 +3,13 @@
 //   node dist/scripts/hand-over-quarantine.js --id <quarantine id> --actor <admin email> --out <file>
 //
 // Refuses unless the case is QUARANTINED, was reported (`reportedAt` and `authorityRef` set) and
-// `--actor` is an existing ADMIN account. The log entry (actor, operating-system user, case) is
+// `--actor` is an existing ADMIN account. The log entry (actor, operator, case) is
 // written FIRST and must succeed. The file is written only encrypted with `age`, under a passphrase
 // printed once to this terminal and handed to the authority separately; the photo is never
 // printed and nothing but `--out` is written. `--out` must be a new regular file, never a terminal
 // or `/dev/*`. Nobody views the photo.
 import { randomBytes } from 'node:crypto';
 import { open, readFile, rm } from 'node:fs/promises';
-import { userInfo } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Encrypter } from 'age-encryption';
@@ -45,8 +44,11 @@ function newPassphrase(): string {
 
 export async function handOver(
   ports: HandOverPorts,
-  input: { id: string; actor: string; out: string; osUser: string },
+  input: { id: string; actor: string; out: string; operator: string },
 ): Promise<{ passphrase: string; bytes: number }> {
+  if (!input.operator.trim()) {
+    throw new HandOverRefused('HANDOVER_OPERATOR must name the person at the keyboard');
+  }
   if (!input.out || FORBIDDEN_OUT.test(input.out)) {
     throw new HandOverRefused('--out must be a new file, not a terminal or a device');
   }
@@ -73,7 +75,11 @@ export async function handOver(
       action: 'adult.quarantine_handed_over',
       targetId: row.userId,
       targetLabel: row.id,
-      details: { osUser: input.osUser, authorityRef: row.authorityRef, out: resolve(input.out) },
+      details: {
+        operator: input.operator,
+        authorityRef: row.authorityRef,
+        out: resolve(input.out),
+      },
     });
     const passphrase = newPassphrase();
     const encrypter = new Encrypter();
@@ -101,6 +107,7 @@ async function main(): Promise<number> {
   const id = argument('--id');
   const actor = argument('--actor');
   const out = argument('--out');
+  const operator = (process.env.HANDOVER_OPERATOR ?? '').trim();
   if (!id || !actor || !out) {
     process.stderr.write(
       'Usage: hand-over-quarantine --id <id> --actor <admin email> --out <new file>\n',
@@ -137,7 +144,7 @@ async function main(): Promise<number> {
         },
         readFile: (key) => readFile(join(dir, key)),
       },
-      { id, actor, out, osUser: userInfo().username },
+      { id, actor, out, operator },
     );
     process.stdout.write(`Wrote ${result.bytes} encrypted bytes to ${out}.\n`);
     process.stdout.write(

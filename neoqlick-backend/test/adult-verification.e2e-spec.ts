@@ -382,6 +382,28 @@ describe('Verification by a photo, the hold and the quarantine (e2e)', () => {
       expect(await logged('adult.verification_opened', nobody.id)).toHaveLength(0);
     });
 
+    it('a file with a quarantine row in any state is never opened: 404 and no log, even while it is still in verification/', async () => {
+      const { who } = await waiting('Moe');
+      const key = (await row(who)).photoKey!;
+      await prisma.adultQuarantine.create({
+        data: {
+          state: 'MOVING',
+          fileKey: key,
+          userId: who.id,
+          sourceApp: 'SWIPE',
+          deleteAfter: new Date(Date.now() + 90 * DAY),
+        },
+      });
+      expect(await listing(dirs().verification)).toContain(key);
+      await openFile(who).expect(404);
+      expect(await logged('adult.verification_opened', who.id)).toHaveLength(0);
+      expect((await row(who)).openedAt).toBeNull();
+      await request(server()).get('/v1/adult/verification/file').set(who.auth).expect(404);
+      // Once the row is gone the same file opens again (the row is what sets it apart).
+      await prisma.adultQuarantine.delete({ where: { fileKey: key } });
+      await openFile(who).expect(200);
+    });
+
     it('serves nothing from any of the four routes when the log cannot be written', async () => {
       const { who } = await waiting('Oli');
       vi.spyOn(app.get(ActivityService), 'recordRequired').mockRejectedValue(
@@ -761,6 +783,26 @@ describe('Verification by a photo, the hold and the quarantine (e2e)', () => {
       expect(await exists(held.id)).toBe(false);
     });
 
+    it('the orphan sweep keeps a file a held row names, even an old one still in verification/', async () => {
+      const key = `${randomUUID()}.webp`;
+      await mkdir(dirs().verification, { recursive: true });
+      await writeFile(join(dirs().verification, key), 'x');
+      await utimes(join(dirs().verification, key), new Date(0), new Date(0));
+      const created = await prisma.adultQuarantine.create({
+        data: {
+          state: 'DECISION_HOLD',
+          fileKey: key,
+          userId: randomUUID(),
+          deleteAfter: new Date(Date.now() + DAY),
+        },
+      });
+      await app.get(AdultVerificationService).cleanOrphans();
+      expect(await listing(dirs().verification)).toContain(key);
+      await prisma.adultQuarantine.delete({ where: { id: created.id } });
+      await app.get(AdultVerificationService).cleanOrphans();
+      expect(await listing(dirs().verification)).not.toContain(key);
+    });
+
     it('the orphan sweep lists only verification/ and never reads hold/ or quarantine/', async () => {
       const inHold = await makeRow('DECISION_HOLD', { deleteAfter: new Date(Date.now() + DAY) });
       const orphan = `${randomUUID()}.webp`;
@@ -853,6 +895,73 @@ describe('Verification by a photo, the hold and the quarantine (e2e)', () => {
         await prisma.adultSuspension.count({ where: { userId: who.id, liftedAt: null } }),
       ).toBe(1);
       // Asking again still says the same (not 409), and the lift from the Adult route works.
+      await accept().send({}).expect(400);
+      await lift(who, { reason: 'Appeal accepted', noAuthorityHold: true }).expect(204);
+    });
+
+    it('logs the lift with whether the case was reported and whether the confirmation was used', async () => {
+      const plain = await quarantinedCase('Pam');
+      await lift(plain.who, { reason: 'Mistake' }).expect(204);
+      const [first] = await logged('adult.suspension_lifted', plain.who.id);
+      expect(first?.details).toEqual({
+        reason: 'Mistake',
+        noAuthorityHold: false,
+        hadReportedCase: false,
+      });
+
+      const reported = await quarantinedCase('Qin');
+      await request(server())
+        .put(`/v1/admin/adult/quarantine/${reported.item.id}/report`)
+        .set(admin.auth)
+        .send({ authorityRef: 'ref-9' })
+        .expect(204);
+      await lift(reported.who, { reason: 'Appeal accepted' }).expect(400);
+      expect(await logged('adult.suspension_lifted', reported.who.id)).toHaveLength(0);
+      await lift(reported.who, { reason: 'Appeal accepted', noAuthorityHold: true }).expect(204);
+      const entries = await logged('adult.suspension_lifted', reported.who.id);
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.details).toEqual({
+        reason: 'Appeal accepted',
+        noAuthorityHold: true,
+        hadReportedCase: true,
+      });
+    });
+
+    it('accepting a Swipe appeal of a reported case answers 400 and leaves the appeal open', async () => {
+      const { who } = await waiting('Rex');
+      await decide(who, 'MINOR').expect(204);
+      const item = await prisma.adultQuarantine.findFirstOrThrow({ where: { userId: who.id } });
+      await request(server())
+        .put(`/v1/admin/adult/quarantine/${item.id}/report`)
+        .set(admin.auth)
+        .send({ authorityRef: 'ref-4' })
+        .expect(204);
+      const notice = await prisma.swipeModerationNotice.create({
+        data: {
+          userId: who.id,
+          kind: 'SUSPENDED',
+          ruleText: 'Rule',
+          facts: 'Facts',
+          appealUntil: new Date(Date.now() + 7 * DAY),
+        },
+      });
+      const appeal = await prisma.swipeAppeal.create({
+        data: { noticeId: notice.id, userId: who.id, message: 'This is a mistake, look again.' },
+      });
+      const accept = () =>
+        request(server()).post(`/v1/admin/swipe/appeals/${appeal.id}/accept`).set(admin.auth);
+      const refused = await accept().send({}).expect(400);
+      expect(refused.body.code).toBe('AUTHORITY_HOLD_CONFIRMATION_REQUIRED');
+      expect(
+        await prisma.swipeAppeal.findUniqueOrThrow({ where: { id: appeal.id } }),
+      ).toMatchObject({ status: 'OPEN', reviewedAt: null });
+      expect(
+        (await prisma.swipeModerationNotice.findUniqueOrThrow({ where: { id: notice.id } }))
+          .reversedAt,
+      ).toBeNull();
+      expect(
+        await prisma.adultSuspension.count({ where: { userId: who.id, liftedAt: null } }),
+      ).toBe(1);
       await accept().send({}).expect(400);
       await lift(who, { reason: 'Appeal accepted', noAuthorityHold: true }).expect(204);
     });

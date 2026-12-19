@@ -690,7 +690,9 @@ with `node dist/scripts/move-verification-files.js` (the same key, mode 0600, fl
 checked, then the source is deleted; idempotent, never overwrites). `deploy/deploy.sh` runs it after the
 images are built and before the API is recreated, runs it again once the new containers are up (an upload
 that reached the old API in between), and **fails the release, naming the files, if `swipe-data/verification`
-is not empty afterwards**. To run it by hand:
+is not empty afterwards**. Between the first move and the new API starting, the old API still looks in
+`swipe-data/verification`, so for a short moment an admin who opens a photo gets a 404: harmless, nothing is
+lost and the photo opens again once the release is up. To run it by hand:
 `docker compose -f docker-compose.prod.yml run --rm --no-deps api node dist/scripts/move-verification-files.js`.
 
 **Rollback.** Once a photo sent by the new method (a full-body photo) exists, this release **rolls
@@ -707,9 +709,9 @@ script, never from the panel and never by email. Nobody views the photo.
 
 1. Make a private folder on the host and mount it in the throwaway container: `install -d -m 0700 ~/handover`. The container writes as uid 1000 (`node`), so the folder must belong to uid 1000 (on the server, `nqadmin` is not 1000: ask the owner to `chown 1000:1000` it once as root; it is a folder, not a script, so the root rule is not touched).
 2. Run, with the quarantine id the panel shows and the email of an existing admin account (it is written,
-   with the operating-system user, in the activity log entry `adult.quarantine_handed_over`, which is
+   with the operator named in `HANDOVER_OPERATOR`, in the activity log entry `adult.quarantine_handed_over`, which is
    written first: if it cannot be written nothing is read):
-   `docker compose -f docker-compose.prod.yml run --rm --no-deps -v ~/handover:/handover api node dist/scripts/hand-over-quarantine.js --id <id> --actor <admin email> --out /handover/<id>.age`
+   `docker compose -f docker-compose.prod.yml run --rm --no-deps -e HANDOVER_OPERATOR="$(id -un)" -v ~/handover:/handover api node dist/scripts/hand-over-quarantine.js --id <id> --actor <admin email> --out /handover/<id>.age`
 3. The script refuses unless the case is quarantined and reported, the actor is an admin and `--out` is a
    new regular file (never a terminal, `/dev/stdout` or an existing file). It writes only an `age`-encrypted
    file (the `age-encryption` package, a passphrase it prints once) and never prints the photo.

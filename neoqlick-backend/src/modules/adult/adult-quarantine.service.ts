@@ -29,7 +29,9 @@ import {
 } from './adult.storage.js';
 
 const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
+/** The first run of the jobs, a few minutes after boot (every deploy restarts the timers). */
+export const JOBS_FIRST_MS = 3 * 60_000;
+export const JOBS_EVERY_MS = HOUR_MS;
 /** The reason the person is told: neutral, nothing about the quarantine or the authorities. */
 const MINOR_REASON =
   'The team could not confirm that the person in your verification photo is an adult.';
@@ -83,14 +85,31 @@ export class AdultQuarantineService implements OnApplicationBootstrap, OnApplica
 
   onApplicationBootstrap(): void {
     if (this.config.isTest) return;
+    this.scheduleJobs();
+  }
+
+  /**
+   * Expired holds and expired quarantine files, both hourly (`due()` filters by `deleteAfter`), the
+   * first run a few minutes after boot: a daily timer that every deploy resets might never fire.
+   */
+  scheduleJobs(): void {
+    const run = () => {
+      void this.files.deleteExpiredHolds();
+      void this.files.deleteExpiredQuarantine();
+    };
     this.timers.push(
-      setInterval(() => void this.files.deleteExpiredHolds(), HOUR_MS).unref(),
-      setInterval(() => void this.files.deleteExpiredQuarantine(), DAY_MS).unref(),
+      setTimeout(() => {
+        run();
+        this.timers.push(setInterval(run, JOBS_EVERY_MS).unref());
+      }, JOBS_FIRST_MS).unref(),
     );
   }
 
   onApplicationShutdown(): void {
-    for (const timer of this.timers) clearInterval(timer);
+    for (const timer of this.timers) {
+      clearTimeout(timer);
+      clearInterval(timer);
+    }
   }
 
   private step(actor: AuthUser, userId: string, step: string, extra: Record<string, unknown> = {}) {

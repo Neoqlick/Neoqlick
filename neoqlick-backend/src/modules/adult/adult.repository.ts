@@ -162,9 +162,9 @@ export class AdultRepository {
   }
 
   /** Sets `openedAt` the first time a team member opens the photo. */
-  async markOpened(userId: string, now: Date): Promise<void> {
+  async markOpened(userId: string, key: string, now: Date): Promise<void> {
     await this.prisma.adultVerification.updateMany({
-      where: { userId, openedAt: null },
+      where: { userId, photoKey: key, openedAt: null },
       data: { openedAt: now },
     });
   }

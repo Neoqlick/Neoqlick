@@ -37,7 +37,7 @@ import {
   keptName,
   nameAtBlock,
 } from './adult.rules.js';
-import { AdultQuarantineFiles } from './adult-quarantine.files.js';
+import { AdultQuarantineFiles, type DoomedPhoto } from './adult-quarantine.files.js';
 import { AdultVerificationService } from './adult-verification.service.js';
 import { lockAccounts, lockPair } from './pair-lock.js';
 import { NotificationsRepository } from '../notifications/notifications.repository.js';
@@ -396,7 +396,20 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     now = new Date(),
     options: { noAuthorityHold?: boolean } = {},
   ): Promise<void> {
-    if (!options.noAuthorityHold) await this.assertLiftAllowed(userId);
+    const hadReportedCase = await this.quarantine.hasReportedCase(userId);
+    const noAuthorityHold = options.noAuthorityHold === true;
+    if (hadReportedCase && !noAuthorityHold) await this.assertLiftAllowed(userId);
+    const user = await this.repository.findUser(userId);
+    const entry = {
+      action: 'adult.suspension_lifted' as const,
+      targetId: userId,
+      targetLabel: user?.email ?? userId,
+      details: { reason, noAuthorityHold, hadReportedCase },
+    };
+    // The confirmation that no authority hold applies is written first, fail closed: without
+    // the entry nothing is lifted and no file is deleted.
+    const confirmed = hadReportedCase && noAuthorityHold;
+    if (confirmed) await this.activity.recordRequired(actor, entry);
     const lifted = await this.repository.transaction(async (db) => {
       const active = await this.repository.liftSuspensions(db, userId, now, {
         liftedById: actor.id,
@@ -419,13 +432,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     if (lifted.some((suspension) => suspension.category === 'MINOR')) {
       await this.quarantine.releaseAfterLift(actor, userId, now);
     }
-    const user = await this.repository.findUser(userId);
-    await this.activity.record(actor, {
-      action: 'adult.suspension_lifted',
-      targetId: userId,
-      targetLabel: user?.email ?? userId,
-      details: { reason },
-    });
+    if (!confirmed) await this.activity.record(actor, entry);
   }
 
   /**
@@ -477,7 +484,11 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
    * Before an account is deleted: with a shared suspension in force, only a keyed hash of its email
    * stays, for the suspension's length (2 years when permanent). The verification photo goes.
    */
-  async beforeAccountDeletion(userId: string, email: string, now = new Date()): Promise<void> {
+  async beforeAccountDeletion(
+    userId: string,
+    email: string,
+    now = new Date(),
+  ): Promise<DoomedPhoto | null> {
     const suspension = await this.activeSuspension(userId, now);
     if (suspension) {
       await this.repository.createBannedEmail({
@@ -486,14 +497,23 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
         expiresAt: banExpiry(suspension.until, now),
       });
     }
-    await this.verification.forgetPhoto(userId, email, now);
+    // Read now, while the row exists; the file itself is dealt with after the deletion commits.
+    const photo = await this.verification.photoToForget(userId);
     // Their calls end now, while the rows exist (the deletion cascades them away).
     await this.events.beforeDeleting(userId);
+    return photo;
   }
 
   /** After an account's deletion committed: whoever holds something of it in memory lets go. */
-  afterAccountDeletion(userId: string): void {
+  async afterAccountDeletion(
+    userId: string,
+    photo: DoomedPhoto | null = null,
+    email = '',
+    now = new Date(),
+  ): Promise<void> {
     this.events.standing.next({ userId, scope: 'ALL', cause: 'DELETED' });
+    // Never throws: a file left behind goes with the orphan sweep (an hour later).
+    await this.verification.forgetPhoto(photo, email, now);
   }
 
   /** The team deletes a hash on an accepted appeal by email (logged, never the address). */

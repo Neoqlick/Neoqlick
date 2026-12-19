@@ -129,7 +129,7 @@ export class AdultQuarantineFiles {
     return this.sweep('hold', 'DECISION_HOLD', 'hold expired', now);
   }
 
-  /** The daily job: quarantined files past their 90 days (and past any hold). Only QUARANTINED. */
+  /** The hourly job: quarantined files past their 90 days (and past any hold). Only QUARANTINED. */
   async deleteExpiredQuarantine(now = new Date()): Promise<number> {
     return this.sweep('quarantine', 'QUARANTINED', 'term over', now);
   }
