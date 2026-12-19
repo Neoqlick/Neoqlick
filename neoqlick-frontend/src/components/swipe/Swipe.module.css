@@ -156,9 +156,13 @@
 
 /* Deck */
 
-.deck {
-  /* The card: as wide as a 3:4 photo wants, at the column's left edge. */
+/* The deck's column: the tray, the rings and the card are as wide as the card, centred in the page. */
+.deckColumn {
   max-width: 26rem;
+  margin-inline: auto;
+}
+
+.deck {
   display: grid;
   gap: var(--space-4);
 }
@@ -440,6 +444,12 @@
 
 .matchItem:hover {
   border-color: var(--link);
+}
+
+/* The chat that is open beside the list. */
+.matchItem[aria-current='page'] {
+  border-color: var(--link);
+  background: var(--surface-soft);
 }
 
 .avatar {

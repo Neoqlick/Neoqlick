@@ -124,8 +124,8 @@ const ALLOWED = new Set<string>([
   'components/landing/Landing.module.css | .art | 22rem',
   'components/landing/Landing.module.css | .art | 32rem',
   'components/videochat/AdZone.module.css | .ad | 300px',
-  // Swipe deck: the card is as wide as a 3:4 photo wants, in the page column.
-  'components/swipe/Swipe.module.css | .deck | 26rem',
+  // Swipe deck: the tray, the rings and the card share one column as wide as the card.
+  'components/swipe/Swipe.module.css | .deckColumn | 26rem',
 ]);
 
 describe('page widths', () => {

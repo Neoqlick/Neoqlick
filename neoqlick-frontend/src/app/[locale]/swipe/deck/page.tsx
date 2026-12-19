@@ -49,24 +49,26 @@ export default async function SwipeDeckPage({ params }: PageProps) {
 
   return (
     <Page width="narrow">
-      <h1 className={styles.srOnly}>{t('title')}</h1>
-      {lives.length > 0 ? <LiveRings locale={locale} streams={lives} blur={blur} /> : null}
-      {tray ? (
-        <FlashTray locale={locale} tray={tray} ownFlashId={ownFlashId} blur={blur} base={base} />
-      ) : null}
-      <SwipeDeck
-        locale={locale}
-        initial={cards}
-        voteAction={voteAction}
-        undoAction={undoAction}
-        moreAction={deckAction}
-        reportAction={reportAction}
-        blockAction={blockPersonAction}
-        hasPhotos={photos === null || hasLivePhoto(photos)}
-        superLikesLeft={status.superLikesLeft}
-        blur={status.profile?.blurPhotos ?? false}
-      />
-      <AdZone app="swipe" zone="deck" />
+      <div className={styles.deckColumn}>
+        <h1 className={styles.srOnly}>{t('title')}</h1>
+        {lives.length > 0 ? <LiveRings locale={locale} streams={lives} blur={blur} /> : null}
+        {tray ? (
+          <FlashTray locale={locale} tray={tray} ownFlashId={ownFlashId} blur={blur} base={base} />
+        ) : null}
+        <SwipeDeck
+          locale={locale}
+          initial={cards}
+          voteAction={voteAction}
+          undoAction={undoAction}
+          moreAction={deckAction}
+          reportAction={reportAction}
+          blockAction={blockPersonAction}
+          hasPhotos={photos === null || hasLivePhoto(photos)}
+          superLikesLeft={status.superLikesLeft}
+          blur={status.profile?.blurPhotos ?? false}
+        />
+        <AdZone app="swipe" zone="deck" />
+      </div>
     </Page>
   );
 }
