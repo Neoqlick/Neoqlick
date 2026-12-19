@@ -59,6 +59,11 @@ vi.mock('@/lib/webapp-request', () => ({ appPath: async (path: string) => path }
 vi.mock('@/lib/account-links', () => ({
   accountUrl: (_locale: string, path = '') => `https://account.test${path}`,
 }));
+vi.mock('@/components/adult/VerificationActions', () => ({
+  VerificationActions: ({ canSend, canWithdraw }: { canSend: boolean; canWithdraw: boolean }) => (
+    <div data-send={String(canSend)} data-withdraw={String(canWithdraw)} />
+  ),
+}));
 vi.mock('@/lib/api/auth', () => ({
   getAccountProfile: async () => {
     if (!state.account) throw new Error('down');
@@ -66,6 +71,7 @@ vi.mock('@/lib/api/auth', () => ({
   },
 }));
 vi.mock('@/lib/api/adult', () => ({
+  getAdultVerification: async () => state.verification,
   listAdultBlocks: async () => {
     if (state.blocks === null) throw new Error('down');
     return state.blocks;
@@ -100,7 +106,8 @@ vi.mock('../me-actions', () => {
     searchSectionAction: named('search'),
     privacySectionAction: named('privacy'),
     notificationsSectionAction: named('notifications'),
-    uploadVerificationAction: bound('verification'),
+    sendVerificationAction: bound('verification'),
+    withdrawVerificationAction: bound('withdraw'),
     unblockAction: bound('unblock'),
   };
 });
@@ -592,29 +599,20 @@ describe('Videochat, My profile: the sections', () => {
   });
 
   it('Verification: the state, the note only when rejected, and the form only for none or rejected', async () => {
-    for (const [status, shown] of [
-      ['NONE', true],
-      ['REJECTED', true],
-      ['PENDING', false],
-      ['APPROVED', false],
+    for (const [status, send, withdraw] of [
+      ['NONE', true, false],
+      ['REJECTED', true, false],
+      ['PENDING', false, true],
+      ['APPROVED', false, true],
     ] as const) {
-      state.verification = { status, note: 'the note' };
+      state.verification = { status, note: 'the note', hasPhoto: status === 'PENDING' };
       const out = await page(VerificationPage as Page);
-      expect(out, status).toContain(`Videochat.verification.status.${status}`);
-      expect(out.includes('data-upload="Videochat.verification.pick"'), status).toBe(shown);
+      expect(out, status).toContain(`Verification.status.${status}`);
+      expect(out, status).toContain(`data-send="${send}"`);
+      expect(out, status).toContain(`data-withdraw="${withdraw}"`);
       expect(out.includes('the note'), status).toBe(status === 'REJECTED');
       expect(out.includes('/en/videochat/verification-photo'), status).toBe(status === 'PENDING');
     }
-    state.verification = { status: 'NONE', note: null };
-    state.profile = profile({ nickname: null });
-    // A hidden name is still the account's: it is the one on the paper.
-    expect(await page(VerificationPage as Page)).toContain(
-      'Videochat.verification.lead~{"nickname":"ana_88"}',
-    );
-    state.username = null;
-    const none = await page(VerificationPage as Page);
-    expect(none).toContain('Videochat.verification.nicknameFirst');
-    expect(none).not.toContain('data-upload');
   });
 
   it('Blocked: the list, that it is empty, or that it could not be read', async () => {

@@ -128,13 +128,11 @@ describe.each(['en', 'es'] as const)('Swipe texts in %s', (language) => {
     expect(swipe.landing.faq.some((item) => facts.badge.test(item.a))).toBe(true);
   });
 
-  it('keep the verification as an optional badge, with what it gives', () => {
-    const swipe = (language === 'en' ? en : es).Swipe;
-    expect(swipe.verification.title).toMatch(/optional|opcional/i);
-    expect(swipe.verification.gives).toMatch(/Cruising/);
-    expect(swipe.verification.gives).toMatch(/Videochat/);
+  it('keep the verification as an optional badge, with all four states', () => {
+    const verification = (language === 'en' ? en : es).Verification;
+    expect(verification.title).toMatch(/optional|opcional/i);
     for (const status of ['NONE', 'PENDING', 'REJECTED', 'APPROVED'] as const) {
-      expect(swipe.verification.status[status]).toBeTruthy();
+      expect(verification.status[status]).toBeTruthy();
     }
   });
 });

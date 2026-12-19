@@ -44,8 +44,11 @@ describe('the upload declaration', () => {
     }
   });
 
-  it.each(Object.entries(LANGUAGES))('%s keeps the verification photo’s tick', (_code, swipe) => {
-    expect(at(swipe, 'verification.consent')).toBeTypeOf('string');
-    expect(at(swipe, 'upload.mustConsent')).toBeTypeOf('string');
-  });
+  it.each(Object.entries(LANGUAGES))(
+    '%s has no tick text of the verification photo (it is the shared Verification text)',
+    (_code, swipe) => {
+      expect(at(swipe, 'verification')).toBeUndefined();
+      expect(at(swipe, 'upload.mustConsent')).toBeUndefined();
+    },
+  );
 });

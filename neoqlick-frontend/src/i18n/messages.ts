@@ -43,6 +43,8 @@ export const TRANSLATED_NAMESPACES = [
   // Swipe: its pages, the tab bar, the rules, the profile and the push text (Swipe's legal texts live in src/content/legal/swipe-texts).
   'SwipeTabs',
   'Swipe',
+  // The verification page the three 18+ apps share.
+  'Verification',
   'Cruising',
   'CruisingSafety',
   'CruisingHealth',

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { ActionForm, FormInput, FormSelect } from '@/components/app/ActionForm';
+import { ActionForm, FormCheckbox, FormInput, FormSelect } from '@/components/app/ActionForm';
 import appStyles from '@/components/app/app.module.css';
 import { PageHeader } from '@/components/app/PageHeader';
 import { AdultOverviewPanel } from '@/components/adult/AdultOverviewPanel';
@@ -18,8 +18,10 @@ import {
 import { getAdultUserOverview } from '@/lib/api/adult';
 import {
   deleteBannedEmailAction,
+  grantCopyAction,
   liftAction,
   suspendAction,
+  verificationAction,
   withdrawVerificationAction,
 } from '../../actions';
 
@@ -83,6 +85,10 @@ export default async function AdminAdultUserPage({ params }: PageProps) {
   }));
   const apps = ADULT_APPS.map((value) => ({ value, label: ADULT_APP_NAMES[value] }));
   const activeShared = data.sharedSuspensions.some((item) => item.active);
+  // A possible-minor case may have been reported: the lift then needs the confirmation.
+  const activeMinor = data.sharedSuspensions.some(
+    (item) => item.active && item.category === 'MINOR',
+  );
   const verification = data.verification;
   const canWithdraw =
     !!verification && (verification.status === 'APPROVED' || verification.status === 'PENDING');
@@ -145,6 +151,14 @@ export default async function AdminAdultUserPage({ params }: PageProps) {
                 maxLength={500}
                 required
               />
+              {activeMinor ? (
+                <FormCheckbox
+                  id="adult-lift-no-hold"
+                  name="noAuthorityHold"
+                  label={t('lift.noHold')}
+                  hint={t('lift.noHoldHint')}
+                />
+              ) : null}
               <div className={appStyles.actions}>
                 <SubmitButton size="sm" variant="secondary">
                   {t('lift.submit')}
@@ -166,6 +180,38 @@ export default async function AdminAdultUserPage({ params }: PageProps) {
                 alt={t('queue.alt')}
                 className={adultStyles.image}
               />
+            ) : null}
+            <ActionForm
+              action={verificationAction.bind(null, locale, id)}
+              className={appStyles.form}
+            >
+              <h3 className={appStyles.updateTitle}>{t('minor.title')}</h3>
+              <p className={appStyles.muted}>{t('minor.lead')}</p>
+              <div className={appStyles.actions}>
+                <SubmitButton
+                  size="sm"
+                  variant="danger"
+                  name="decision"
+                  value="minor"
+                  confirm={t('queue.minorConfirm')}
+                >
+                  {t('queue.minor')}
+                </SubmitButton>
+              </div>
+            </ActionForm>
+            {verification?.status === 'APPROVED' && verification.hasPhoto ? (
+              <ActionForm
+                action={grantCopyAction.bind(null, locale, id)}
+                className={appStyles.form}
+              >
+                <h3 className={appStyles.updateTitle}>{t('copy.title')}</h3>
+                <p className={appStyles.muted}>{t('copy.lead')}</p>
+                <div className={appStyles.actions}>
+                  <SubmitButton size="sm" variant="secondary" confirm={t('copy.confirm')}>
+                    {t('copy.submit')}
+                  </SubmitButton>
+                </div>
+              </ActionForm>
             ) : null}
             <ActionForm
               action={withdrawVerificationAction.bind(null, locale, id)}

@@ -723,7 +723,7 @@
         },
         {
           "title": "5. Privatsphäre",
-          "body": "Video und Ton laufen immer verschlüsselt über den Relay-Server von Neoqlick, sodass die andere Person nie deine IP-Adresse sieht, und sie werden nie aufgezeichnet. Niemand sieht deinen echten Namen oder deine E-Mail-Adresse. Die Personen, mit denen du sprichst und die du nicht kennst, und deine Kontakte sehen deinen Benutzernamen, denselben wie in Cruising und Swipe, sie könnten dich dort also suchen. Du kannst ihn jederzeit unter Privatsphäre in Mein Profil verbergen: Das gilt ab dem nächsten Mal, wenn du den Raum betrittst. Wenn du schon vor dieser Fassung der Regeln eingetreten bist, bleibt dein Benutzername so verborgen oder sichtbar, wie du ihn hattest. Sie sehen außerdem dein Geschlecht, deine Sprache und deine Interessen, wenn du sie angibst, und dein Verifiziert-Abzeichen. Wir speichern dein Konto, wann du dein Alter bestätigt und diese Regeln akzeptiert hast, deine Blockierungen und Meldungen, die die letzten Textnachrichten dieses Anrufs enthalten. Dein Geburtsdatum wird nicht gespeichert: Nur das Jahr wird in deinem Konto behalten. Die Personen, mit denen du sprichst, sehen das Land, aus dem du dich verbindest; es wird aus deiner Verbindung abgeleitet und nicht gespeichert.",
+          "body": "Video und Ton laufen immer verschlüsselt über den Relay-Server von Neoqlick, sodass die andere Person nie deine IP-Adresse sieht, und sie werden nie aufgezeichnet. Niemand sieht deinen echten Namen oder deine E-Mail-Adresse. Die Personen, mit denen du sprichst und die du nicht kennst, und deine Kontakte sehen deinen Benutzernamen, denselben wie in Cruising und Swipe, sie könnten dich dort also suchen. Du kannst ihn jederzeit unter Privatsphäre in Mein Profil verbergen: Das gilt ab dem nächsten Mal, wenn du den Raum betrittst. Wenn du schon vor dieser Fassung der Regeln eingetreten bist, bleibt dein Benutzername so verborgen oder sichtbar, wie du ihn hattest. Sie sehen außerdem dein Geschlecht, deine Sprache und deine Interessen, wenn du sie angibst, und dein Verifiziert-Abzeichen. Wir speichern dein Konto, wann du dein Alter bestätigt und diese Regeln akzeptiert hast, deine Blockierungen und Meldungen, die die letzten Textnachrichten dieses Anrufs enthalten. Dein Geburtsdatum wird nicht gespeichert: Nur das Jahr wird in deinem Konto behalten. Die Personen, mit denen du sprichst, sehen das Land, aus dem du dich verbindest; es wird aus deiner Verbindung abgeleitet und nicht gespeichert. Das optionale Verifizierungsfoto (Ganzkörper, ohne Kleidung) wird so behandelt, wie es in „Sicherheit über die 18+-Apps von Neoqlick hinweg“ erklärt ist.",
           "link": "Meinen Benutzernamen unter Privatsphäre anzeigen oder verbergen"
         },
         {
@@ -732,7 +732,7 @@
         },
         {
           "title": "7. Sicherheit in allen 18+-Apps von Neoqlick",
-          "body": "Neoqlick betreibt drei 18+-Apps mit demselben Konto: Cruising, Swipe und den Videochat. Eine Blockierung in einer gilt in allen dreien, in beide Richtungen. Eine Sperrung wegen Minderjähriger, nicht einvernehmlicher oder illegaler Inhalte gilt in allen dreien mit demselben Enddatum und hindert dich auch daran, eine App zu betreten, die du noch nicht genutzt hattest. Eine Verifizierung gibt das Abzeichen „Verifiziert“ in allen dreien; ihr Foto wird privat aufbewahrt, solange die Verifizierung besteht (nur das Team sieht es), und gelöscht, wenn sie zurückgezogen oder verloren wird, ersetzt wird oder du dein Konto löschst (der Videochat hat es früher nach der Prüfung gelöscht). Wenn du dein Konto löschst, während eine schwere Sperrung gilt, speichern wir einen Hash deiner E-Mail-Adresse mit Schlüssel, nicht die Adresse selbst, für die Dauer der Sperrung oder 2 Jahre, wenn sie dauerhaft war, damit dieses Konto die 18+-Apps nicht wieder betreten kann; schreib an hello@neoqlick.com, wenn du denkst, dass es ein Irrtum ist. Bei der Moderation sieht das Team die Meldungen und Sperrungen einer Person in den drei Apps. Nichts anderes wird zwischen ihnen geteilt."
+          "body": "Neoqlick betreibt drei 18+-Apps mit demselben Konto: Cruising, Swipe und den Videochat. Eine Blockierung in einer gilt in allen dreien, in beide Richtungen. Eine Sperrung wegen Minderjähriger, nicht einvernehmlicher oder illegaler Inhalte gilt in allen dreien mit demselben Enddatum und hindert dich auch daran, eine App zu betreten, die du noch nicht genutzt hattest. Eine Verifizierung gibt das Abzeichen „Verifiziert“ in allen dreien; ihr Foto wird privat aufbewahrt, solange die Verifizierung besteht (nur das Team sieht es und jedes Öffnen wird protokolliert), und gelöscht, wenn sie zurückgezogen oder verloren wird, ersetzt wird oder du dein Konto löschst, außer wenn das Gesetz die Aufbewahrung verlangt (ein Foto, das einen Minderjährigen zeigen könnte, wird beiseitegelegt und den Behörden übergeben), und gelöscht, wenn sie zurückgezogen oder verloren wird, ersetzt wird oder du dein Konto löschst (der Videochat hat es früher nach der Prüfung gelöscht). Wenn du dein Konto löschst, während eine schwere Sperrung gilt, speichern wir einen Hash deiner E-Mail-Adresse mit Schlüssel, nicht die Adresse selbst, für die Dauer der Sperrung oder 2 Jahre, wenn sie dauerhaft war, damit dieses Konto die 18+-Apps nicht wieder betreten kann; schreib an hello@neoqlick.com, wenn du denkst, dass es ein Irrtum ist. Bei der Moderation sieht das Team die Meldungen und Sperrungen einer Person in den drei Apps. Nichts anderes wird zwischen ihnen geteilt."
         },
         {
           "title": "8. Warum wir das verarbeiten, und deine Einwilligung",
@@ -994,28 +994,7 @@
         "invited": "Eingeladen"
       }
     },
-    "verified": "Profil vom Team verifiziert",
-    "verification": {
-      "title": "Verifiziert-Abzeichen",
-      "status": {
-        "NONE": "Optional: Lass dein Profil verifizieren, und wer mit dir spricht, sieht ein Abzeichen neben deinem Benutzernamen.",
-        "PENDING": "Wir prüfen dein Foto. Wir sagen dir per E-Mail Bescheid.",
-        "APPROVED": "Dein Profil ist in allen 18+-Apps von Neoqlick verifiziert: Andere sehen das Abzeichen neben deinem Benutzernamen.",
-        "REJECTED": "Wir konnten dein Foto nicht genehmigen. Sende ein anderes nach den Anweisungen."
-      },
-      "lead": "Mach ein Foto, auf dem du ein Papier mit „{nickname}“, „Neoqlick“ und dem heutigen Datum hältst, mit sichtbarem Gesicht. Nur das Team sieht es, und wir bewahren es privat auf, solange die Verifizierung besteht.",
-      "nicknameFirst": "Wähle zuerst deinen Benutzernamen im <link>Profil deines Kontos</link>.",
-      "pick": "Foto auswählen",
-      "consent": "Ich bin es, und ich sende es, um mein Profil zu verifizieren.",
-      "send": "Zur Prüfung senden",
-      "alt": "Dein Verifizierungsfoto",
-      "shared": "Eine Verifizierung für alle 18+-Apps von Neoqlick (Cruising, Swipe und Videochat): Das Abzeichen erscheint in allen dreien. Wir bewahren das Foto privat auf, solange sie besteht (nur das Team sieht es), und löschen es, wenn die Verifizierung zurückgezogen oder verloren wird, wenn du sie ersetzt oder wenn du dein Konto löschst.",
-      "errors": {
-        "notAllowed": "Du kannst es gerade nicht senden.",
-        "conflict": "Du hast bereits ein wartendes oder genehmigtes Foto.",
-        "rulesFirst": "Die Regeln haben sich geändert: Betritt den Raum und akzeptiere sie zuerst, dann sende das Foto."
-      }
-    },
+    "verified": "Verifiziert. Das Team hat ein von diesem Konto gesendetes Foto geprüft: Es sieht nach einer echten erwachsenen Person aus. Ein Ausweisdokument wird nicht geprüft.",
     "stats": {
       "title": "Deine Woche",
       "lead": "Dein Videochat in den letzten 7 Tagen.",
@@ -1081,7 +1060,7 @@
       "how2Title": "Swipen",
       "how2": "Nach rechts oder ♥, um die Person zu liken, nach links oder ✕, um sie zu überspringen; am Computer mit den Pfeiltasten. Jede Karte zeigt alle ihre Fotos: Mit ‹ und › siehst du sie dir an.",
       "how3Title": "Teile deine, wenn du möchtest",
-      "how3": "Lade bis zu 10 Fotos hoch: Sie sind sofort online, sobald du sie hochlädst. Wenn du möchtest, kannst du außerdem ein Verifizierungsfoto mit einem Zettel mit deinem Benutzernamen schicken, um das Abzeichen „Verifiziert“ zu bekommen.",
+      "how3": "Lade bis zu 10 Fotos hoch: Sie sind sofort online, sobald du sie hochlädst. Wenn du möchtest, kannst du außerdem ein Foto schicken, das nur das Team sieht, um das Abzeichen „Verifiziert“ zu bekommen.",
       "safetyTitle": "Sicherheit",
       "safety1": "Nichts wird vor der Veröffentlichung angesehen. Was gemeldet wird, sieht sich ein Mensch an. Nur die Person, die ein Foto hochlädt, darf darauf zu sehen sein, und sie muss eindeutig erwachsen sein.",
       "safety2": "Jedes Foto kann gemeldet werden. Ein Foto, das als minderjährig, ohne Einwilligung oder gestohlen gemeldet wird, wird sofort ausgeblendet, und ein Mensch sieht es sich an.",
@@ -1096,7 +1075,7 @@
         },
         {
           "title": "Ein Abzeichen, wenn du es willst",
-          "body": "Jede Person kann das Abzeichen „Verifiziert“ bekommen, indem sie ein Foto mit einem Zettel mit ihrem Benutzernamen schickt; das Team sieht sich dieses Foto an. Ein Profil ohne das Abzeichen wurde vom Team nicht geprüft: Das Alter gibt jede Person selbst an."
+          "body": "Jede Person kann das Abzeichen „Verifiziert“ bekommen, indem sie ein Foto schickt, das nur das Team sieht. Ein Profil ohne das Abzeichen wurde vom Team nicht geprüft: Das Alter gibt jede Person selbst an."
         },
         {
           "title": "Meldungen, die ein Mensch ansieht",
@@ -1424,27 +1403,6 @@
       "archiveLink": "Dein Archiv öffnen",
       "myFlashesLink": "Meine Flashes öffnen"
     },
-    "verification": {
-      "title": "Hol dir das Abzeichen „Verifiziert“ (optional)",
-      "status": {
-        "NONE": "Du bist nicht verifiziert. Es ist optional: Du kannst auch ohne es Fotos hochladen.",
-        "PENDING": "Das Team sieht sich dein Verifizierungsfoto an. Deine Fotos bleiben währenddessen veröffentlicht. Die Antwort siehst du hier.",
-        "APPROVED": "Verifiziert: Das Abzeichen wird in allen 18+-Apps von Neoqlick angezeigt.",
-        "REJECTED": "Wir haben dein Verifizierungsfoto nicht genehmigt. Du kannst nach den Schritten ein anderes schicken; deine Fotos bleiben veröffentlicht."
-      },
-      "lead": "Mach ein Foto, auf dem du einen Zettel hältst, auf dem „{nickname}“, „Neoqlick“ und das heutige Datum stehen. Dein Gesicht muss klar zu erkennen sein, oder ein Merkmal, das auch auf deinen Fotos zu sehen ist (zum Beispiel ein Tattoo). Nur das Team sieht es.",
-      "nicknameFirst": "Wähle zuerst deinen Benutzernamen im <link>Profil deines Kontos</link>.",
-      "pick": "Foto auswählen",
-      "consent": "Ich bin es, ich bin 18 oder älter, und ich schicke es, um mein Konto zu verifizieren.",
-      "send": "Foto senden",
-      "alt": "Dein Verifizierungsfoto",
-      "shared": "Eine Verifizierung für alle 18+-Apps von Neoqlick (Cruising, Swipe und Videochat): Das Abzeichen wird in allen dreien angezeigt. Wir bewahren das Foto privat auf, solange sie besteht (nur das Team sieht es), und löschen es, wenn die Verifizierung zurückgezogen wird oder verloren geht, wenn du es ersetzt oder wenn du dein Konto löschst.",
-      "errors": {
-        "notAllowed": "Du kannst es gerade nicht senden.",
-        "conflict": "Du hast schon ein Foto, das wartet oder genehmigt ist."
-      },
-      "gives": "Was es bringt: das Abzeichen „Verifiziert“ neben deinem Benutzernamen in Cruising, Swipe und Videochat. Ein Profil ohne das Abzeichen wurde vom Team nicht geprüft."
-    },
     "photos": {
       "deleted": "Foto gelöscht.",
       "error": "Wir konnten es nicht löschen."
@@ -1462,7 +1420,6 @@
       "sentToTeam": "Gesendet. Das Team sieht es sich bald an.",
       "noFile": "Wähle ein Foto aus.",
       "tooBig": "Das Foto ist zu groß.",
-      "mustConsent": "Setze das Häkchen, um zu bestätigen.",
       "notImage": "Nur Fotos als JPEG, PNG oder WebP werden akzeptiert.",
       "blocked": "Dieses Bild wurde aus Swipe entfernt und kann nicht erneut hochgeladen werden.",
       "cannotAdd": "Du kannst gerade keine Fotos hinzufügen.",
@@ -1576,7 +1533,7 @@
       "iosInstall": "Auf dem iPhone installiere Swipe zuerst („Teilen“ → „Zum Home-Bildschirm“) und schalte sie in der App ein.",
       "error": "Sie konnten nicht eingeschaltet werden. Versuch es noch einmal."
     },
-    "verified": "Vom Team verifiziertes Profil",
+    "verified": "Verifiziert. Das Team hat ein von diesem Konto gesendetes Foto geprüft: Es sieht nach einer echten erwachsenen Person aus. Ein Ausweisdokument wird nicht geprüft.",
     "stats": {
       "title": "Deine Woche",
       "lead": "Wie andere in den letzten 7 Tagen auf dich reagiert haben.",
@@ -2665,7 +2622,7 @@
         "profile": "Deine Bio, wonach du suchst, ob dein Alter sichtbar ist und die Sprache deiner E-Mails.",
         "profileNoName": "Deine Bio, wonach du suchst, ob dein Alter sichtbar ist und die Sprache deiner E-Mails. Andere sehen sie, sobald du einen Benutzernamen hast.",
         "media": "Deine Fotos und Videos und wer dein privates Album sehen darf.",
-        "verification": "Das Abzeichen, das zeigt, dass du die Person auf deinen Fotos bist.",
+        "verification": "Das optionale Abzeichen, das zeigt, dass das Team ein von deinem Konto gesendetes Foto geprüft hat.",
         "notifications": "Hinweise auf diesem Gerät, E-Mails, Lieblingsorte und Besuche.",
         "safety": "Dein Check-in, „Pass auf mich auf“ und deine Vertrauenspersonen.",
         "privacy": "Sexuelle Gesundheit, blockierte Mitglieder, deine Daten und dein Konto."
@@ -2694,7 +2651,7 @@
         "blocked": "{count, plural, one {# Mitglied blockiert} other {# Mitglieder blockiert}}"
       },
       "badgeTitle": "Verifiziert-Abzeichen (optional)",
-      "badgeOffer": "Zeige mit dem <link>Verifiziert-Abzeichen</link>, dass du die Person auf deinen Fotos bist. Es ist optional und zählt nicht für die Vollständigkeit deines Profils.",
+      "badgeOffer": "Hol dir das <link>Verifiziert-Abzeichen</link>: Das Team prüft ein Foto, das du sendest. Es ist optional und zählt nicht für die Vollständigkeit deines Profils.",
       "shared": {
         "title": "Aus deinem Konto",
         "lead": "Diese Angaben sind in Cruising, Swipe und Videochat gleich und werden deshalb in deinem Konto geändert.",
@@ -2805,33 +2762,7 @@
     },
     "verified": {
       "label": "Verifiziert",
-      "help": "Das Team hat ein Foto dieser Person mit ihrem Benutzernamen geprüft: Das Profil gehört ihr und sie ist volljährig"
-    },
-    "verification": {
-      "title": "Verifizierung",
-      "lead": "Optional: Hol dir das Abzeichen „Verifiziert“, damit andere Mitglieder wissen, dass dein Profil dir gehört und du volljährig bist. Du schickst einmalig ein Foto von dir, und es gilt für alle 18+-Apps von Neoqlick (Cruising, Swipe und Videochat).",
-      "step1": "Ein Zettel mit deinem Benutzernamen, „Neoqlick“ und dem heutigen Datum",
-      "step2": "Du hältst ihn in der Hand, dein Gesicht ist zu sehen",
-      "step3": "Gut beleuchtet und scharf",
-      "privacy": "Nur das Team sieht dieses Foto. Solange die Verifizierung besteht, bewahren wir es privat auf; es wird gelöscht, wenn die Verifizierung zurückgezogen wird oder verloren geht, wenn du sie ersetzt oder dein Konto löschst. Wir verlangen keinen Ausweis, und das Abzeichen bedeutet nicht, dass einer geprüft wurde.",
-      "fileLabel": "Dein Verifizierungsfoto",
-      "preview": "Vorschau deines Verifizierungsfotos",
-      "send": "Zur Prüfung senden",
-      "sendAgain": "Neues Foto senden",
-      "sending": "Wird gesendet…",
-      "sent": "Gesendet. Das Team prüft es und wir schicken dir eine E-Mail.",
-      "pending": "Dein Foto wartet auf die Prüfung durch das Team. Wir schicken dir eine E-Mail, wenn sie erledigt ist.",
-      "approved": "Das Team hat dein Foto freigegeben: Dein Profil zeigt das Abzeichen „Verifiziert“ in allen 18+-Apps von Neoqlick. Wenn der Name auf deinem Zettel keiner deiner Namen in diesen Apps mehr ist, zum Beispiel weil du deinen Benutzernamen änderst, wird das Abzeichen entfernt und du musst dich erneut verifizieren.",
-      "rejected": "Das Team konnte dein Foto nicht freigeben.",
-      "rejectedNote": "Grund: {note}",
-      "errors": {
-        "invalid": "Das sieht nicht nach einem Foto aus, das wir verwenden können. Verwende ein JPEG-, PNG- oder WebP-Bild.",
-        "notAllowed": "Du kannst es gerade nicht senden.",
-        "conflict": "Du hast schon ein Foto in Prüfung oder freigegeben.",
-        "tooLarge": "Das Foto ist zu groß.",
-        "tooManyToday": "Heute wurden zu viele Fotos gesendet. Versuch es morgen wieder.",
-        "error": "Etwas ist schiefgelaufen. Versuch es noch einmal."
-      }
+      "help": "Das Team hat ein von diesem Konto gesendetes Foto geprüft: Es sieht nach einer echten erwachsenen Person aus. Ein Ausweisdokument wird nicht geprüft."
     },
     "media": {
       "title": "Meine Fotos und Videos",
@@ -3269,7 +3200,7 @@
       "browsePlaces": "Städte durchsuchen",
       "notificationsTitle": "Benachrichtigungen einschalten",
       "profileTitle": "Foto hinzufügen oder verifizieren lassen",
-      "profileLead": "Beides ist optional. Mitglieder vertrauen Profilen mit Foto, und das Abzeichen „Verifiziert“ zeigt, dass du der bist, den deine Fotos zeigen.",
+      "profileLead": "Beides ist optional. Mitglieder vertrauen Profilen mit Foto, und das Abzeichen „Verifiziert“ zeigt, dass das Team ein von diesem Konto gesendetes Foto geprüft hat.",
       "addPhoto": "Foto hinzufügen",
       "verify": "Verifizieren lassen",
       "verifiedAlready": "Du bist schon verifiziert.",
@@ -3495,7 +3426,7 @@
     "emailDisposable": "Wir akzeptieren keine Wegwerf-E-Mail-Adressen. Bitte nutze deine übliche E-Mail.",
     "username": {
       "label": "Benutzername",
-      "hint": "3 bis 20 Zeichen: Buchstaben ohne Akzente, Zahlen und Unterstriche. Es ist dein Name in Cruising, Swipe und Videochat (in Videochat kannst du ihn verbergen). Du kannst ihn jederzeit ändern; der alte bleibt 14 Tage lang deiner. Wenn du ihn änderst, wird dein Abzeichen „Verifiziert“ entfernt, bis du dich erneut verifizierst.",
+      "hint": "3 bis 20 Zeichen: Buchstaben ohne Akzente, Zahlen und Unterstriche. Es ist dein Name in Cruising, Swipe und Videochat (in Videochat kannst du ihn verbergen). Du kannst ihn jederzeit ändern; der alte bleibt 14 Tage lang deiner.",
       "checking": "Wird geprüft…",
       "available": "@{username} ist frei.",
       "yours": "@{username} ist dein Benutzername.",
@@ -3766,7 +3697,7 @@
       "title": "Zuerst <accent>du.</accent>",
       "verify": {
         "title": "Verifizierung mit Abzeichen",
-        "body": "Optional: Beweise, dass du es bist, und gewinne Vertrauen."
+        "body": "Optional: ein Abzeichen, das zeigt, dass das Team ein Foto geprüft hat."
       },
       "checkin": {
         "title": "Sicherheits-Check-in",
@@ -3882,6 +3813,49 @@
       "body": "Dein Foto und deine Änderungen gehen verloren.",
       "keep": "Weiter bearbeiten",
       "discard": "Verwerfen"
+    }
+  },
+  "Verification": {
+    "title": "Hol dir das Abzeichen „Verifiziert“ (optional)",
+    "lead": "Sende ein Ganzkörperfoto von dir ohne Kleidung. Es ist optional und dient nur dem Abzeichen: Du nutzt Cruising, Swipe und Videochat auch ohne es genauso.",
+    "step1": "Nur du, Ganzkörper, von Kopf bis Fuß",
+    "step2": "Ohne Kleidung, gut beleuchtet und scharf, jetzt aufgenommen",
+    "step3": "Ein Foto, das du nirgends veröffentlicht hast, auch nicht in deinem Profil",
+    "privacy": "Nur Mitglieder des Neoqlick-Teams, die Verifizierungen prüfen, sehen es, und jedes Öffnen wird protokolliert. Es wird nie anderen Mitgliedern oder in einer App gezeigt. Wir bewahren es privat auf, solange du das Konto hast und die Verifizierung besteht, und löschen es, wenn du es zurückziehst, dein Konto löschst oder wir es nicht genehmigen, außer wenn uns das Gesetz zur Aufbewahrung verpflichtet. Wenn du es zurückziehst oder dein Konto löschst, wird es 24 Stunden lang nicht vollständig gelöscht, falls das Team darüber entscheiden muss. Wir verlangen kein Dokument. Du kannst unter hello@neoqlick.com darum bitten, dein Foto zu sehen: Das Team lässt es dich 7 Tage lang in deinem Profil sehen, per E-Mail senden wir es nie.",
+    "consent": "Ich bin mindestens 18 Jahre alt, die Person auf dem Foto bin ich, und ich willige ein, dass das Neoqlick-Team dieses Nacktfoto sieht und es privat aufbewahrt, um mir das Abzeichen zu geben. Ich weiß, dass ich es jederzeit zurückziehen kann und es dann gelöscht wird, außer wenn uns das Gesetz zur Aufbewahrung verpflichtet.",
+    "pick": "Dein Verifizierungsfoto",
+    "preview": "Vorschau deines Verifizierungsfotos",
+    "send": "Zur Prüfung senden",
+    "sendAgain": "Neues Foto senden",
+    "sending": "Wird gesendet…",
+    "sent": "Gesendet. Das Team prüft es und wir schreiben dir per E-Mail.",
+    "status": {
+      "NONE": "Du bist nicht verifiziert. Das ist optional.",
+      "PENDING": "Das Team prüft dein Foto. Wir schreiben dir per E-Mail. Du kannst es zurückziehen, wenn du es dir anders überlegst.",
+      "APPROVED": "Verifiziert: Das Abzeichen erscheint in allen drei 18+-Apps von Neoqlick. Wir bewahren dein Foto privat auf; du kannst es jederzeit zurückziehen. Um es wieder zu sehen, schreibe an hello@neoqlick.com: Wir lassen es dich hier 7 Tage lang sehen, nie per E-Mail.",
+      "REJECTED": "Wir konnten dein Foto nicht genehmigen und haben es gelöscht. Du kannst ein anderes senden und dabei die Anleitung befolgen."
+    },
+    "note": "Grund: {note}",
+    "shared": "Eine Verifizierung für alle 18+-Apps von Neoqlick (Cruising, Swipe und Videochat): Das Abzeichen erscheint in allen dreien.",
+    "alt": "Dein Verifizierungsfoto",
+    "copyOpen": "Das Team lässt dich dein Foto 7 Tage lang sehen. Nur du siehst es hier.",
+    "withdraw": "Meine Verifizierung zurückziehen",
+    "withdrawConfirm": "Dein Foto wird zurückgezogen und das Abzeichen verschwindet in allen drei Apps. Du kannst dich erneut verifizieren.",
+    "withdrawn": "Verifizierung zurückgezogen. Dein Foto ist für niemanden mehr sichtbar.",
+    "errors": {
+      "noFile": "Wähle zuerst ein Foto.",
+      "tooBig": "Das Foto ist zu groß.",
+      "consentMissing": "Setze das Häkchen, um das Foto zu senden.",
+      "notImage": "Dieses Foto können wir nicht verwenden. Nimm ein JPEG-, PNG- oder WebP-Bild.",
+      "photoRefused": "Dieses Foto können wir nicht verwenden. Versuche ein anderes.",
+      "photoAlreadyUsed": "Dieses Foto ist eine genaue oder fast genaue Kopie eines Fotos, das du schon veröffentlicht hast. Sende eines, das du nicht veröffentlicht hast.",
+      "notAllowed": "Du kannst es gerade nicht senden.",
+      "rulesFirst": "Die Regeln haben sich geändert: Betritt die App und akzeptiere sie zuerst, dann sende das Foto.",
+      "alreadyVerified": "Du bist bereits verifiziert.",
+      "conflict": "Du hast bereits ein Foto in Prüfung oder genehmigt.",
+      "tooLarge": "Das Foto ist zu groß.",
+      "tooManyToday": "Du hast heute zu viele Fotos gesendet. Versuche es morgen wieder.",
+      "error": "Etwas ist schiefgelaufen. Versuche es erneut."
     }
   }
 }

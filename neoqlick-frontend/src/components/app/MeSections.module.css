@@ -194,13 +194,6 @@
   font-size: var(--text-sm);
 }
 
-.preview {
-  display: block;
-  max-width: 100%;
-  max-height: 16rem;
-  border-radius: var(--radius-md);
-}
-
 .form {
   display: grid;
   gap: var(--space-4);

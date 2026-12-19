@@ -57,6 +57,7 @@ vi.mock('@/lib/account-links', () => ({
   accountUrl: (_locale: string, path = '') => `https://account.test${path}`,
 }));
 vi.mock('@/lib/api/adult', () => ({
+  getAdultVerification: async () => state.verification,
   listAdultBlocks: async () => {
     if (state.blocks === null) throw new Error('down');
     return state.blocks;
@@ -100,7 +101,8 @@ vi.mock('../actions', () => {
     notificationsSectionAction: named('notifications'),
     uploadPhotoAction: action('upload'),
     uploadAlbumPhotoAction: action('upload-album'),
-    uploadVerificationAction: action('verification'),
+    sendVerificationAction: action('verification'),
+    withdrawVerificationAction: action('withdraw'),
     unblockAction: action('unblock'),
   };
 });
@@ -152,6 +154,11 @@ vi.mock('@/components/ui/SubmitButton', () => ({
 }));
 vi.mock('@/components/videochat/PushToggle', () => ({
   PushToggle: ({ serviceWorker }: { serviceWorker: string }) => <div data-push={serviceWorker} />,
+}));
+vi.mock('@/components/adult/VerificationActions', () => ({
+  VerificationActions: ({ canSend, canWithdraw }: { canSend: boolean; canWithdraw: boolean }) => (
+    <div data-send={String(canSend)} data-withdraw={String(canWithdraw)} />
+  ),
 }));
 vi.mock('@/components/swipe/PhotoUpload', () => ({
   PhotoUpload: ({ label }: { label: string }) => <div data-upload={label} />,
@@ -587,18 +594,25 @@ describe('Swipe, My profile: the sections', () => {
     expect(await page(SwipeMeNotificationsPage as never)).toContain('name="emailAlerts"');
   });
 
-  it('Verification: the badge is optional; the form shows only for none or rejected', async () => {
-    for (const [status, shown] of [
-      ['NONE', true],
-      ['REJECTED', true],
-      ['PENDING', false],
-      ['APPROVED', false],
+  it('Verification: the badge is optional; the form shows only for none or rejected, the withdraw only for pending or approved', async () => {
+    for (const [status, send, withdraw] of [
+      ['NONE', true, false],
+      ['REJECTED', true, false],
+      ['PENDING', false, true],
+      ['APPROVED', false, true],
     ] as const) {
-      state.verification = { status, note: null, hasPhoto: status !== 'NONE' };
+      state.verification = { status, note: null, hasPhoto: status === 'PENDING' };
       const out = await page(SwipeMeVerificationPage as never);
-      expect(out, status).toContain(`Swipe.verification.status.${status}`);
-      expect(out.includes('data-upload="Swipe.verification.pick"'), status).toBe(shown);
+      expect(out, status).toContain(`Verification.status.${status}`);
+      expect(out, status).toContain(`data-send="${send}"`);
+      expect(out, status).toContain(`data-withdraw="${withdraw}"`);
+      // The person's own photo only while the API says they may see it.
+      expect(out.includes('/en/swipe/img/verification'), status).toBe(status === 'PENDING');
     }
+    state.verification = { status: 'APPROVED', note: null, hasPhoto: true };
+    const granted = await page(SwipeMeVerificationPage as never);
+    expect(granted).toContain('/en/swipe/img/verification');
+    expect(granted).toContain('Verification.copyOpen');
   });
 
   it('Blocked: the list, or that it could not be read', async () => {

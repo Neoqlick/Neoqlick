@@ -206,7 +206,7 @@
     "emailDisposable": "We don't accept temporary email addresses. Please use your usual email.",
     "username": {
       "label": "Username",
-      "hint": "3 to 20 characters: letters without accents, numbers and underscores. It is your name in Cruising, Swipe and Videochat (in Videochat you can hide it). You can change it whenever you like; the old one stays yours for 14 days. If you change it, your Verified badge is removed until you verify again.",
+      "hint": "3 to 20 characters: letters without accents, numbers and underscores. It is your name in Cruising, Swipe and Videochat (in Videochat you can hide it). You can change it whenever you like; the old one stays yours for 14 days.",
       "checking": "Checking…",
       "available": "@{username} is free.",
       "yours": "@{username} is your username.",
@@ -504,7 +504,8 @@
     "forbidden": "This panel is only for Neoqlick administrators. Your account does not have access.",
     "errors": {
       "unknownDecision": "That action is not recognised, so nothing was done. Reload the page and try again.",
-      "invalidInput": "Some of the data sent is missing or not valid, so nothing was done."
+      "invalidInput": "Some of the data sent is missing or not valid, so nothing was done.",
+      "authorityHold": "This case was reported to the authorities, so nothing changed. Lift the suspension from the person's page in 18+ safety, where you confirm that no authority has asked to keep the photo."
     },
     "loadError": {
       "message": "Could not load this section.",
@@ -515,7 +516,8 @@
       "users": "Users",
       "videochat": "Video chat",
       "swipe": "Swipe",
-      "cruising": "Cruising"
+      "cruising": "Cruising",
+      "adult": "18+ safety"
     },
     "home": {
       "title": "Moderation",
@@ -905,7 +907,7 @@
         },
         {
           "title": "5. Privacy",
-          "body": "Video and audio always go through Neoqlick's relay server, encrypted, so the other person never sees your IP address, and they are never recorded. Nobody sees your real name or email. The people you talk to, whom you don't know, and your contacts see your username, the same one you have in Cruising and Swipe, so they could look for you there. You can hide it whenever you like in Privacy, inside My profile: it counts from the next time you enter the room. If you had already entered before this version of the rules, your username stays hidden or shown as you had it. They also see your gender, language and interests if you give them, and your Verified badge. We keep your account, when you confirmed your age and accepted these rules, your blocks, and reports, which include the last text messages of that call. Your date of birth is not stored: only its year is kept on your account. The people you talk to see the country you connect from, deduced from your connection and not stored.",
+          "body": "Video and audio always go through Neoqlick's relay server, encrypted, so the other person never sees your IP address, and they are never recorded. Nobody sees your real name or email. The people you talk to, whom you don't know, and your contacts see your username, the same one you have in Cruising and Swipe, so they could look for you there. You can hide it whenever you like in Privacy, inside My profile: it counts from the next time you enter the room. If you had already entered before this version of the rules, your username stays hidden or shown as you had it. They also see your gender, language and interests if you give them, and your Verified badge. We keep your account, when you confirmed your age and accepted these rules, your blocks, and reports, which include the last text messages of that call. Your date of birth is not stored: only its year is kept on your account. The people you talk to see the country you connect from, deduced from your connection and not stored. The optional verification photo (full body, without clothes) is handled as explained in \"Safety across Neoqlick's 18+ apps\".",
           "link": "Show or hide my username in Privacy"
         },
         {
@@ -914,7 +916,7 @@
         },
         {
           "title": "7. Safety across Neoqlick's 18+ apps",
-          "body": "Neoqlick runs three 18+ apps on the same account: Cruising, Swipe and the video chat. A block in one applies in all three, both ways. A suspension for minors, non-consensual content or illegal content applies in all three with the same end date, and also stops you from entering an app you hadn't used. One verification gives the “Verified” badge in all three; its photo is kept privately while the verification stands (only the team sees it) and deleted when it is withdrawn or lost, replaced, or when you delete your account (the video chat used to delete it once reviewed). If you delete your account while a serious suspension applies, we keep a keyed hash of your email, not the email, for the length of the suspension or 2 years if it was permanent, so that account can't enter the 18+ apps again; write to hello@neoqlick.com if you think it is a mistake. When moderating, the team sees a person's reports and suspensions in the three apps. Nothing else is shared between them."
+          "body": "Neoqlick runs three 18+ apps on the same account: Cruising, Swipe and the video chat. A block in one applies in all three, both ways. A suspension for minors, non-consensual content or illegal content applies in all three with the same end date, and also stops you from entering an app you hadn't used. One verification gives the “Verified” badge in all three; its photo is kept privately while the verification stands (only the team sees it, and every opening is logged) and deleted when it is withdrawn or lost, replaced, or when you delete your account, except where the law requires us to keep it (a photo that may show a minor is set apart and handed to the authorities) and deleted when it is withdrawn or lost, replaced, or when you delete your account (the video chat used to delete it once reviewed). If you delete your account while a serious suspension applies, we keep a keyed hash of your email, not the email, for the length of the suspension or 2 years if it was permanent, so that account can't enter the 18+ apps again; write to hello@neoqlick.com if you think it is a mistake. When moderating, the team sees a person's reports and suspensions in the three apps. Nothing else is shared between them."
         },
         {
           "title": "8. Why we process this, and your consent",
@@ -1176,28 +1178,7 @@
         "invited": "Invited"
       }
     },
-    "verified": "Profile verified by the team",
-    "verification": {
-      "title": "Verified badge",
-      "status": {
-        "NONE": "Optional: verify your profile and whoever talks to you sees a badge next to your username.",
-        "PENDING": "We are reviewing your photo. We'll tell you by email.",
-        "APPROVED": "Your profile is verified in all of Neoqlick's 18+ apps: others see the badge next to your username.",
-        "REJECTED": "We couldn't approve your photo. Send another one following the instructions."
-      },
-      "lead": "Take a photo holding a paper that reads “{nickname}”, “Neoqlick” and today's date, with your face visible. Only the team sees it, and we keep it privately while the verification stands.",
-      "nicknameFirst": "First choose your username in <link>your account’s profile</link>.",
-      "pick": "Choose the photo",
-      "consent": "It's me, and I send it to verify my profile.",
-      "send": "Send for review",
-      "alt": "Your verification photo",
-      "shared": "One verification for all of Neoqlick's 18+ apps (Cruising, Swipe and Videochat): the badge shows in the three. We keep the photo privately while it stands (only the team sees it) and delete it if the verification is withdrawn or lost, if you replace it or if you delete your account.",
-      "errors": {
-        "notAllowed": "You can't send it right now.",
-        "conflict": "You already have a photo waiting or approved.",
-        "rulesFirst": "The rules changed: enter the room and accept them first, then send the photo."
-      }
-    },
+    "verified": "Verified. The team reviewed a photo sent from this account: it looks like a real adult. No identity document is checked.",
     "stats": {
       "title": "Your week",
       "lead": "Your video chat in the last 7 days.",
@@ -1401,16 +1382,6 @@
       "figures": "{reporters, plural, =0 {No reports} one {Reported by # person} other {Reported by # people}} · {calls} calls in 7 days, {skippedFast} skipped at once by the other person, {shortCalls} under 10 s · at most {maxCallsInDay} in a day",
       "open": "Open and suspend",
       "clear": "Not suspicious"
-    },
-    "verifications": {
-      "title": "Verification photos",
-      "lead": "People asking for the verified badge. The photo is deleted once decided.",
-      "empty": "No photos to review.",
-      "alt": "Verification photo",
-      "check": "Check that the face shows and a paper reading “{nickname}”, “Videochat” and a recent date.",
-      "note": "Note for the person (optional; sent if you reject it)",
-      "approve": "Approve badge",
-      "reject": "Reject"
     }
   },
   "ConfirmEmail": {
@@ -1651,7 +1622,7 @@
       "how2Title": "Swipe",
       "how2": "Right or ♥ to like the person, left or ✕ to skip; on a computer, with the arrow keys. Each card shows all their photos: use ‹ and › to see them.",
       "how3Title": "Share yours, if you want",
-      "how3": "Upload up to 10 photos: they are live as soon as you upload them. If you want, you can also send a verification photo holding a paper with your username to get the “Verified” badge.",
+      "how3": "Upload up to 10 photos: they are live as soon as you upload them. If you want, you can also send a photo that only the team sees to get the “Verified” badge.",
       "safetyTitle": "Safety",
       "safety1": "Nothing is looked at before it is published. What is reported is looked at by a person. Only the person who uploads a photo may appear in it, and they must clearly be an adult.",
       "safety2": "Any photo can be reported. A photo reported as a minor, without consent or stolen is hidden at once, and a person looks at it.",
@@ -1666,7 +1637,7 @@
         },
         {
           "title": "A badge, if you want it",
-          "body": "Anyone can get the “Verified” badge by sending a photo holding a paper with their username; the team looks at that photo. A profile without the badge has not been checked by the team: the age is declared by each person."
+          "body": "Anyone can get the “Verified” badge by sending a photo that only the team sees. A profile without the badge has not been checked by the team: the age is declared by each person."
         },
         {
           "title": "Reports looked at by a person",
@@ -1994,27 +1965,6 @@
       "archiveLink": "Open your archive",
       "myFlashesLink": "Open My Flashes"
     },
-    "verification": {
-      "title": "Get the Verified badge (optional)",
-      "status": {
-        "NONE": "You haven't verified. It's optional: you can upload photos without it.",
-        "PENDING": "The team is looking at your verification photo. Your photos stay published meanwhile. You'll see the answer here.",
-        "APPROVED": "Verified: the badge shows in all of Neoqlick's 18+ apps.",
-        "REJECTED": "We didn't approve your verification photo. You can send another one following the steps; your photos stay published."
-      },
-      "lead": "Take a photo holding a paper that reads “{nickname}”, “Neoqlick” and today's date. Your face must be clear, or a mark that also shows on your photos (a tattoo, for example). Only the team sees it.",
-      "nicknameFirst": "First choose your username in <link>your account’s profile</link>.",
-      "pick": "Choose the photo",
-      "consent": "It's me, I am 18 or over, and I send it to verify my account.",
-      "send": "Send the photo",
-      "alt": "Your verification photo",
-      "shared": "One verification for all of Neoqlick's 18+ apps (Cruising, Swipe and Videochat): the badge shows in the three. We keep the photo privately while it stands (only the team sees it) and delete it if the verification is withdrawn or lost, if you replace it or if you delete your account.",
-      "errors": {
-        "notAllowed": "You can't send it right now.",
-        "conflict": "You already have a photo waiting or approved."
-      },
-      "gives": "What it gives: the “Verified” badge next to your username in Cruising, Swipe and Videochat. A profile without the badge has not been checked by the team."
-    },
     "photos": {
       "deleted": "Photo deleted.",
       "error": "We couldn't delete it."
@@ -2032,7 +1982,6 @@
       "sentToTeam": "Sent. The team will look at it soon.",
       "noFile": "Choose a photo.",
       "tooBig": "The photo is too large.",
-      "mustConsent": "Tick the box to confirm.",
       "notImage": "Only JPEG, PNG or WebP photos are accepted.",
       "blocked": "This image was removed from Swipe and can't be uploaded again.",
       "cannotAdd": "You can't add photos right now.",
@@ -2146,7 +2095,7 @@
       "iosInstall": "On iPhone, first install Swipe (Share → \"Add to Home Screen\") and turn them on from the app.",
       "error": "They couldn't be turned on. Try again."
     },
-    "verified": "Profile verified by the team",
+    "verified": "Verified. The team reviewed a photo sent from this account: it looks like a real adult. No identity document is checked.",
     "stats": {
       "title": "Your week",
       "lead": "How people reacted to you in the last 7 days.",
@@ -2785,11 +2734,7 @@
       "lives": "Lives"
     },
     "verifications": {
-      "title": "Verification photos",
-      "lead": "Check the username, “Swipe” and a recent date can be read, and the person clearly looks adult.",
-      "alt": "Verification photo",
-      "check": "It must read “{nickname}”, “Swipe” and a recent date.",
-      "note": "Note for the person (optional)"
+      "alt": "Verification photo"
     },
     "photos": {
       "alt": "Photo {ref}",
@@ -3436,7 +3381,7 @@
         "profile": "Your bio, what you look for, whether your age shows and the language of your emails.",
         "profileNoName": "Your bio, what you look for, whether your age shows and the language of your emails. Others see them once you have a username.",
         "media": "Your photos and videos, and who can see your private album.",
-        "verification": "The badge that shows you are the person in your photos.",
+        "verification": "The optional badge that says the team reviewed a photo sent from your account.",
         "notifications": "Alerts on this device, emails, favourite spots and visits.",
         "safety": "Your check-in, “Check on me” and your trusted contacts.",
         "privacy": "Sexual health, blocked members, your data and your account."
@@ -3465,7 +3410,7 @@
         "blocked": "{count, plural, one {# member blocked} other {# members blocked}}"
       },
       "badgeTitle": "Verified badge (optional)",
-      "badgeOffer": "Show you are the person in your photos with the <link>Verified badge</link>. It is optional and does not count towards your profile.",
+      "badgeOffer": "Get the <link>Verified badge</link>: the team reviews a photo you send. It is optional and does not count towards your profile.",
       "shared": {
         "title": "From your account",
         "lead": "These are the same in Cruising, Swipe and Videochat, so they are changed in your account.",
@@ -3576,33 +3521,7 @@
     },
     "verified": {
       "label": "Verified",
-      "help": "The team checked a photo of this person holding their username: the profile is theirs and they are an adult"
-    },
-    "verification": {
-      "title": "Verification",
-      "lead": "Optional: get the Verified badge, so other members know your profile is yours and that you are an adult. You send one photo of yourself, once, and it counts for all of Neoqlick's 18+ apps (Cruising, Swipe and Videochat).",
-      "step1": "A paper with your username, \"Neoqlick\" and today's date",
-      "step2": "You holding it, your face visible",
-      "step3": "Well lit and sharp",
-      "privacy": "Only the team sees this photo. While the verification stands we keep it privately; it is deleted if the verification is withdrawn or lost, if you replace it, or if you delete your account. We don't ask for an identity document, and the badge doesn't mean one was checked.",
-      "fileLabel": "Your verification photo",
-      "preview": "Preview of your verification photo",
-      "send": "Send for review",
-      "sendAgain": "Send a new photo",
-      "sending": "Sending…",
-      "sent": "Sent. The team will review it and we will email you.",
-      "pending": "Your photo is waiting for the team's review. We will email you when it is done.",
-      "approved": "The team approved your photo: your profile shows the Verified badge in all of Neoqlick's 18+ apps. If the name on your paper stops being one of your names in these apps, for example when you change your username, the badge is removed and you need to verify again.",
-      "rejected": "The team couldn't approve your photo.",
-      "rejectedNote": "Reason: {note}",
-      "errors": {
-        "invalid": "That doesn't look like a photo we can use. Use a JPEG, PNG or WebP image.",
-        "notAllowed": "You can't send it right now.",
-        "conflict": "You already have a photo waiting or approved.",
-        "tooLarge": "The photo is too large.",
-        "tooManyToday": "Too many photos sent today. Try again tomorrow.",
-        "error": "Something went wrong. Try again."
-      }
+      "help": "The team reviewed a photo sent from this account: it looks like a real adult. No identity document is checked."
     },
     "media": {
       "title": "My photos and videos",
@@ -4040,7 +3959,7 @@
       "browsePlaces": "Browse places",
       "notificationsTitle": "Turn on notifications",
       "profileTitle": "Add a photo or get verified",
-      "profileLead": "Both are optional. Members trust profiles with a photo, and the \"Verified\" badge shows you are who your photos show.",
+      "profileLead": "Both are optional. Members trust profiles with a photo, and the \"Verified\" badge shows the team reviewed a photo sent from that account.",
       "addPhoto": "Add a photo",
       "verify": "Get verified",
       "verifiedAlready": "You are already verified.",
@@ -4224,15 +4143,6 @@
       "remove": "Remove"
     },
     "verifications": {
-      "title": "Verification photos",
-      "lead": "Oldest first. The photo is deleted when you decide, and the member is emailed. Reject anyone who doesn't clearly look adult.",
-      "alt": "Verification photo",
-      "memberSince": "Member since {date}",
-      "check": "Check: a paper with \"{nickname}\", \"Cruising\" and today's date, held by the person, face visible.",
-      "note": "Note to the member",
-      "noteHint": "Optional, up to 500 characters. It goes in the email if you reject.",
-      "approve": "Approve",
-      "reject": "Reject",
       "withdrawTitle": "Withdraw a badge",
       "withdrawLead": "Takes the Verified badge from a member (they are emailed). Paste their user id, shown in a report.",
       "userId": "User id",
@@ -4576,15 +4486,23 @@
     },
     "queue": {
       "title": "Verification (shared)",
-      "lead": "One queue for Cruising, Swipe and Videochat: deciding here decides for the three apps. The paper must show the person's name in the app they sent it from, \"Neoqlick\" and the date.",
-      "empty": "Nothing waiting.",
+      "lead": "One queue for Cruising, Swipe and Videochat: deciding here decides for the three apps. Every time you open a photo it is logged.",
+      "empty": "Nothing pending.",
       "alt": "Verification photo",
+      "publicTitle": "The person's public photos, to compare",
+      "publicAlt": "Public photo {n}",
+      "noPublic": "No public photos: that is not a reason to reject.",
       "sentFrom": "Sent from {app}.",
-      "check": "The paper should read “{name}”, “Neoqlick” and the date.",
+      "memberSince": "Member since {date}.",
       "names": "Names in the apps: {names}",
-      "note": "Note for the person (optional)",
+      "review": "Check, in this order: 1) it is a real, unedited photo (not a screenshot, a drawing, a collage or an image from the internet); 2) one person, full body, without clothes; 3) clearly an adult; 4) if the person has public photos, shown beside it, the body is consistent with them (marks, tattoos, build). Approve when all hold. Reject, with a note, when 1, 2 or 4 fail. If you doubt the age do not reject: press \"Possible minor\". The photo is not deleted: it goes into quarantine, nobody will be able to open it, the image is blocked and the account is suspended.",
+      "paperCheck": "A photo sent with the earlier method: the paper must read \"{name}\", \"Neoqlick\" and the date, and the face must show.",
+      "note": "Note for the person (required to reject)",
+      "noteRequired": "Write the note the person will receive.",
       "approve": "Approve",
-      "reject": "Reject"
+      "reject": "Reject",
+      "minor": "Possible minor",
+      "minorConfirm": "Possible minor: the photo is not deleted, it goes into quarantine and nobody will be able to open it, the image is blocked and the account is suspended in all three apps. Continue?"
     },
     "review": {
       "title": "Review for all 18+ apps",
@@ -4643,7 +4561,9 @@
       "title": "Lift the shared suspension",
       "lead": "It is lifted in the three apps and logged with your reason.",
       "reason": "Reason",
-      "submit": "Lift in the three apps"
+      "submit": "Lift in the three apps",
+      "noHold": "No authority has asked to keep this photo",
+      "noHoldHint": "Needed when the case was reported to the authorities. It is logged."
     },
     "withdraw": {
       "title": "Withdraw the verification",
@@ -4659,6 +4579,46 @@
       "invalid": "Enter a valid email address.",
       "notFound": "No banned email matches.",
       "done": "Deleted."
+    },
+    "page": {
+      "title": "18+ safety",
+      "lead": "The verification photos to review and the photos held or in quarantine, for Cruising, Swipe and Videochat."
+    },
+    "quarantine": {
+      "title": "Held and quarantined photos",
+      "lead": "Metadata only: nobody can open these files. A held photo is deleted after 24 hours; a quarantined one after 90 days, unless an authority asks to keep it.",
+      "empty": "No held or quarantined photos.",
+      "state": {
+        "DECISION_HOLD": "Held 24 hours",
+        "MOVING": "Moving",
+        "QUARANTINED": "Quarantined"
+      },
+      "created": "Set apart on {date}.",
+      "deleteAfter": "Deleted after {date} ({days, plural, one {# day} other {# days}} left).",
+      "holdUntil": "Kept until {date} for an authority",
+      "reported": "Reported to the authorities on {date} (reference {ref})",
+      "notReported": "Not reported yet",
+      "suspended": "suspended on {date}",
+      "notSuspended": "suspension not started",
+      "unfinished": "Unfinished: press \"Possible minor\" again on the person to finish it.",
+      "person": "Open the person",
+      "minor": "Possible minor",
+      "minorConfirm": "Possible minor: the photo goes into quarantine, nobody will be able to open it, the image is blocked and the account is suspended in all three apps. Continue?",
+      "authorityRef": "Authority reference",
+      "report": "Mark as reported",
+      "holdUntilLabel": "Keep until",
+      "holdNote": "Note (who asked)",
+      "hold": "Keep for an authority"
+    },
+    "copy": {
+      "title": "Show the member their photo",
+      "lead": "Only when they wrote from their own account's email address. They see it in their profile for 7 days; it is never sent by email.",
+      "confirm": "Did the request come from the account's own email address?",
+      "submit": "Let them see it for 7 days"
+    },
+    "minor": {
+      "title": "Possible minor",
+      "lead": "Sets the photo apart (quarantine), blocks the image and suspends the account in all three apps."
     }
   },
   "Neoqlick": {
@@ -4678,7 +4638,7 @@
       "title": "You <accent>first.</accent>",
       "verify": {
         "title": "Verification with a badge",
-        "body": "Optional: prove it's you and earn trust."
+        "body": "Optional: a badge that says the team reviewed a photo."
       },
       "checkin": {
         "title": "Safety check-in",
@@ -4794,6 +4754,49 @@
       "body": "Your photo and changes will be lost.",
       "keep": "Keep editing",
       "discard": "Discard"
+    }
+  },
+  "Verification": {
+    "title": "Get the Verified badge (optional)",
+    "lead": "Send one full-body photo of yourself without clothes. It is optional and only gives the badge: you use Cruising, Swipe and Videochat just the same without it.",
+    "step1": "Only you, full body, from head to toe",
+    "step2": "Without clothes, in good light and sharp, taken now",
+    "step3": "A photo you have not published anywhere, not even on your profile",
+    "privacy": "Only Neoqlick team members who review verifications see it, and every time they open it is logged. It is never shown to other members or in any app. We keep it privately while you have the account and the verification stands, and delete it if you withdraw it, delete your account or we do not approve it, except where the law requires us to keep it. If you withdraw it or delete your account, it is not fully deleted for 24 hours, in case the team has to decide on it. We ask for no document. You can ask to see your photo at hello@neoqlick.com: the team lets you see it for 7 days in your profile, we never send it by email.",
+    "consent": "I am 18 or older, the person in the photo is me, and I consent to the Neoqlick team seeing this nude photo and keeping it privately to give me the badge. I know I can withdraw it whenever I want and that it is then deleted, except where the law requires us to keep it.",
+    "pick": "Your verification photo",
+    "preview": "Preview of your verification photo",
+    "send": "Send for review",
+    "sendAgain": "Send a new photo",
+    "sending": "Sending…",
+    "sent": "Sent. The team will review it and we will email you.",
+    "status": {
+      "NONE": "You are not verified. It is optional.",
+      "PENDING": "The team is reviewing your photo. We will email you. You can withdraw it if you change your mind.",
+      "APPROVED": "Verified: the badge shows in all three Neoqlick 18+ apps. We keep your photo privately; you can withdraw it whenever you want. To see it again, write to hello@neoqlick.com: we let you see it here for 7 days, never by email.",
+      "REJECTED": "We could not approve your photo and we deleted it. You can send another following the instructions."
+    },
+    "note": "Reason: {note}",
+    "shared": "One verification for all of Neoqlick's 18+ apps (Cruising, Swipe and Videochat): the badge shows in the three.",
+    "alt": "Your verification photo",
+    "copyOpen": "The team has let you see your photo for 7 days. Only you see it here.",
+    "withdraw": "Withdraw my verification",
+    "withdrawConfirm": "Your photo is withdrawn and the badge goes in all three apps. You can verify again.",
+    "withdrawn": "Verification withdrawn. Your photo is no longer visible to anyone.",
+    "errors": {
+      "noFile": "Choose a photo first.",
+      "tooBig": "The photo is too large.",
+      "consentMissing": "Tick the box to send the photo.",
+      "notImage": "That doesn't look like a photo we can use. Use a JPEG, PNG or WebP image.",
+      "photoRefused": "We cannot use this photo. Try another.",
+      "photoAlreadyUsed": "This photo is an exact or near copy of one you have already published. Send one you have not published.",
+      "notAllowed": "You can't send it right now.",
+      "rulesFirst": "The rules changed: enter the app and accept them first, then send the photo.",
+      "alreadyVerified": "You are verified already.",
+      "conflict": "You already have a photo pending or approved.",
+      "tooLarge": "The photo is too large.",
+      "tooManyToday": "You sent too many photos today. Try again tomorrow.",
+      "error": "Something went wrong. Try again."
     }
   }
 }

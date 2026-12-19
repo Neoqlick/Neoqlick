@@ -46,7 +46,7 @@ export default async function AdminHomePage({ params }: PageProps) {
           <Stat
             label={t('verifications')}
             value={verifications?.length ?? '–'}
-            href="/admin/swipe?tab=queue"
+            href="/admin/adult"
           />
           <Stat
             label={t('suspensionReviews')}

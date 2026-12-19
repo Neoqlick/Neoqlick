@@ -723,7 +723,7 @@
         },
         {
           "title": "5. Privacy",
-          "body": "Video e audio passano sempre dal server relay di Neoqlick, cifrati, così l’altra persona non vede mai il tuo indirizzo IP, e non vengono mai registrati. Nessuno vede il tuo vero nome né la tua email. Le persone con cui parli, che non conosci, e i tuoi contatti vedono il tuo nome utente, lo stesso che hai in Cruising e Swipe, quindi potrebbero cercarti lì. Puoi nasconderlo quando vuoi in Privacy, dentro Il mio profilo: vale dalla prossima volta che entri nella stanza. Se eri già entrato prima di questa versione delle regole, il tuo nome utente resta nascosto o visibile come lo avevi. Vedono anche il tuo genere, la tua lingua e i tuoi interessi se li indichi, e il tuo badge Verificato. Conserviamo il tuo account, quando hai confermato la tua età e accettato queste regole, i tuoi blocchi e le segnalazioni, che includono gli ultimi messaggi di testo di quella chiamata. La tua data di nascita non viene conservata: sul tuo account resta solo l’anno. Le persone con cui parli vedono il paese da cui ti connetti, dedotto dalla tua connessione e non conservato.",
+          "body": "Video e audio passano sempre dal server relay di Neoqlick, cifrati, così l’altra persona non vede mai il tuo indirizzo IP, e non vengono mai registrati. Nessuno vede il tuo vero nome né la tua email. Le persone con cui parli, che non conosci, e i tuoi contatti vedono il tuo nome utente, lo stesso che hai in Cruising e Swipe, quindi potrebbero cercarti lì. Puoi nasconderlo quando vuoi in Privacy, dentro Il mio profilo: vale dalla prossima volta che entri nella stanza. Se eri già entrato prima di questa versione delle regole, il tuo nome utente resta nascosto o visibile come lo avevi. Vedono anche il tuo genere, la tua lingua e i tuoi interessi se li indichi, e il tuo badge Verificato. Conserviamo il tuo account, quando hai confermato la tua età e accettato queste regole, i tuoi blocchi e le segnalazioni, che includono gli ultimi messaggi di testo di quella chiamata. La tua data di nascita non viene conservata: sul tuo account resta solo l’anno. Le persone con cui parli vedono il paese da cui ti connetti, dedotto dalla tua connessione e non conservato. La foto di verifica facoltativa (a figura intera, senza vestiti) viene trattata come spiegato in «Sicurezza tra le app 18+ di Neoqlick».",
           "link": "Mostra o nascondi il mio nome utente in Privacy"
         },
         {
@@ -732,7 +732,7 @@
         },
         {
           "title": "7. Sicurezza in tutte le app 18+ di Neoqlick",
-          "body": "Neoqlick gestisce tre app 18+ con lo stesso account: Cruising, Swipe e la videochat. Un blocco in una vale in tutte e tre, in entrambe le direzioni. Una sospensione per minorenni, contenuti non consensuali o contenuti illegali vale in tutte e tre con la stessa data di fine, e ti impedisce anche di entrare in un’app che non avevi usato. Una verifica dà il badge «Verificato» in tutte e tre; la sua foto è conservata in privato finché la verifica è valida (solo il team la vede) ed eliminata quando viene ritirata o persa, sostituita, o quando elimini il tuo account (la videochat la eliminava un tempo dopo la revisione). Se elimini il tuo account mentre è in corso una sospensione grave, conserviamo un hash con chiave della tua email, non l’email, per la durata della sospensione o 2 anni se era permanente, così quell’account non può rientrare nelle app 18+; scrivi a hello@neoqlick.com se pensi che sia un errore. Durante la moderazione, il team vede le segnalazioni e le sospensioni di una persona nelle tre app. Nient’altro è condiviso tra loro."
+          "body": "Neoqlick gestisce tre app 18+ con lo stesso account: Cruising, Swipe e la videochat. Un blocco in una vale in tutte e tre, in entrambe le direzioni. Una sospensione per minorenni, contenuti non consensuali o contenuti illegali vale in tutte e tre con la stessa data di fine, e ti impedisce anche di entrare in un’app che non avevi usato. Una verifica dà il badge «Verificato» in tutte e tre; la sua foto è conservata in privato finché la verifica è valida (solo il team la vede e ogni apertura è registrata) ed eliminata quando viene ritirata o persa, sostituita, o quando elimini il tuo account, tranne quando la legge obbliga a conservarla (una foto che potrebbe mostrare un minorenne viene messa da parte e consegnata alle autorità) ed eliminata quando viene ritirata o persa, sostituita, o quando elimini il tuo account (la videochat la eliminava un tempo dopo la revisione). Se elimini il tuo account mentre è in corso una sospensione grave, conserviamo un hash con chiave della tua email, non l’email, per la durata della sospensione o 2 anni se era permanente, così quell’account non può rientrare nelle app 18+; scrivi a hello@neoqlick.com se pensi che sia un errore. Durante la moderazione, il team vede le segnalazioni e le sospensioni di una persona nelle tre app. Nient’altro è condiviso tra loro."
         },
         {
           "title": "8. Perché trattiamo questi dati e il tuo consenso",
@@ -994,28 +994,7 @@
         "invited": "Invitato/a"
       }
     },
-    "verified": "Profilo verificato dal team",
-    "verification": {
-      "title": "Badge Verificato",
-      "status": {
-        "NONE": "Facoltativo: verifica il tuo profilo e chi parla con te vedrà un badge accanto al tuo nome utente.",
-        "PENDING": "Stiamo esaminando la tua foto. Ti avviseremo via email.",
-        "APPROVED": "Il tuo profilo è verificato in tutte le app 18+ di Neoqlick: gli altri vedono il badge accanto al tuo nome utente.",
-        "REJECTED": "Non siamo riusciti ad approvare la tua foto. Inviane un’altra seguendo le istruzioni."
-      },
-      "lead": "Fai una foto tenendo in mano un foglio con scritto «{nickname}», «Neoqlick» e la data di oggi, con il viso visibile. Solo il team la vede e la conserviamo in privato finché la verifica è valida.",
-      "nicknameFirst": "Scegli prima il tuo nome utente nel <link>profilo del tuo account</link>.",
-      "pick": "Scegli la foto",
-      "consent": "Sono io e la invio per verificare il mio profilo.",
-      "send": "Invia per la revisione",
-      "alt": "La tua foto di verifica",
-      "shared": "Una sola verifica per tutte le app 18+ di Neoqlick (Cruising, Swipe e Videochat): il badge compare in tutte e tre. Conserviamo la foto in privato finché è valida (solo il team la vede) e la eliminiamo se la verifica viene ritirata o persa, se la sostituisci o se elimini il tuo account.",
-      "errors": {
-        "notAllowed": "Al momento non puoi inviarla.",
-        "conflict": "Hai già una foto in attesa o approvata.",
-        "rulesFirst": "Le regole sono cambiate: entra nella stanza e accettale prima, poi invia la foto."
-      }
-    },
+    "verified": "Verificato. Il team ha esaminato una foto inviata da questo account: sembra una persona adulta e reale. Non viene controllato alcun documento d’identità.",
     "stats": {
       "title": "La tua settimana",
       "lead": "La tua videochat negli ultimi 7 giorni.",
@@ -1081,7 +1060,7 @@
       "how2Title": "Scorri",
       "how2": "A destra o ♥ per mettere Mi piace alla persona, a sinistra o ✕ per passare; su un computer, con i tasti freccia. Ogni scheda mostra tutte le sue foto: usa ‹ e › per vederle.",
       "how3Title": "Condividi le tue, se vuoi",
-      "how3": "Carica fino a 10 foto: sono visibili non appena le carichi. Se vuoi, puoi anche inviare una foto di verifica in cui tieni un foglio con il tuo nome utente per ottenere il badge «Verificato».",
+      "how3": "Carica fino a 10 foto: sono visibili non appena le carichi. Se vuoi, puoi anche inviare una foto che vede solo il team per ottenere il badge «Verificato».",
       "safetyTitle": "Sicurezza",
       "safety1": "Nulla viene guardato prima di essere pubblicato. Ciò che viene segnalato lo esamina una persona. Nella foto può comparire solo chi la carica, e deve essere chiaramente maggiorenne.",
       "safety2": "Qualsiasi foto può essere segnalata. Una foto segnalata come di un minore, senza consenso o rubata viene nascosta subito e una persona la esamina.",
@@ -1096,7 +1075,7 @@
         },
         {
           "title": "Un badge, se lo vuoi",
-          "body": "Chiunque può ottenere il badge «Verificato» inviando una foto in cui tiene un foglio con il proprio nome utente; il team esamina quella foto. Un profilo senza il badge non è stato controllato dal team: l’età è dichiarata da ciascuna persona."
+          "body": "Chiunque può ottenere il badge «Verificato» inviando una foto che vede solo il team. Un profilo senza il badge non è stato controllato dal team: l’età è dichiarata da ciascuna persona."
         },
         {
           "title": "Segnalazioni esaminate da una persona",
@@ -1424,27 +1403,6 @@
       "archiveLink": "Apri il tuo archivio",
       "myFlashesLink": "Apri I miei Flash"
     },
-    "verification": {
-      "title": "Ottieni il badge Verificato (facoltativo)",
-      "status": {
-        "NONE": "Non ti sei verificato/a. È facoltativo: puoi caricare foto anche senza.",
-        "PENDING": "Il team sta esaminando la tua foto di verifica. Nel frattempo le tue foto restano pubblicate. Vedrai la risposta qui.",
-        "APPROVED": "Verificato: il badge compare in tutte le app 18+ di Neoqlick.",
-        "REJECTED": "Non abbiamo approvato la tua foto di verifica. Puoi inviarne un’altra seguendo i passaggi; le tue foto restano pubblicate."
-      },
-      "lead": "Scatta una foto tenendo un foglio con scritto «{nickname}», «Neoqlick» e la data di oggi. Il tuo viso deve essere ben visibile, oppure un segno che compare anche nelle tue foto (un tatuaggio, per esempio). Solo il team la vede.",
-      "nicknameFirst": "Prima scegli il tuo nome utente nel <link>profilo del tuo account</link>.",
-      "pick": "Scegli la foto",
-      "consent": "Sono io, ho 18 anni o più e la invio per verificare il mio account.",
-      "send": "Invia la foto",
-      "alt": "La tua foto di verifica",
-      "shared": "Una sola verifica per tutte le app 18+ di Neoqlick (Cruising, Swipe e Videochat): il badge compare in tutte e tre. Conserviamo la foto in privato finché la verifica è valida (solo il team la vede) e la eliminiamo se la verifica viene ritirata o persa, se la sostituisci o se elimini il tuo account.",
-      "errors": {
-        "notAllowed": "Al momento non puoi inviarla.",
-        "conflict": "Hai già una foto in attesa o approvata."
-      },
-      "gives": "Cosa ottieni: il badge «Verificato» accanto al tuo nome utente in Cruising, Swipe e Videochat. Un profilo senza il badge non è stato controllato dal team."
-    },
     "photos": {
       "deleted": "Foto eliminata.",
       "error": "Non siamo riusciti a eliminarla."
@@ -1462,7 +1420,6 @@
       "sentToTeam": "Inviata. Il team la esaminerà presto.",
       "noFile": "Scegli una foto.",
       "tooBig": "La foto è troppo grande.",
-      "mustConsent": "Spunta la casella per confermare.",
       "notImage": "Sono accettate solo foto JPEG, PNG o WebP.",
       "blocked": "Questa immagine è stata rimossa da Swipe e non può essere caricata di nuovo.",
       "cannotAdd": "Al momento non puoi aggiungere foto.",
@@ -1576,7 +1533,7 @@
       "iosInstall": "Su iPhone, installa prima Swipe (Condividi → «Aggiungi alla schermata Home») e attivale dall’app.",
       "error": "Non è stato possibile attivarle. Riprova."
     },
-    "verified": "Profilo verificato dal team",
+    "verified": "Verificato. Il team ha esaminato una foto inviata da questo account: sembra una persona adulta e reale. Non viene controllato alcun documento d’identità.",
     "stats": {
       "title": "La tua settimana",
       "lead": "Come hanno reagito le persone a te negli ultimi 7 giorni.",
@@ -2665,7 +2622,7 @@
         "profile": "La tua bio, cosa cerchi, se la tua età è visibile e la lingua delle tue email.",
         "profileNoName": "La tua bio, cosa cerchi, se la tua età è visibile e la lingua delle tue email. Gli altri li vedono quando hai un nome utente.",
         "media": "Le tue foto e i tuoi video, e chi può vedere il tuo album privato.",
-        "verification": "Il badge che mostra che sei la persona delle tue foto.",
+        "verification": "Il badge facoltativo che indica che il team ha esaminato una foto inviata dal tuo account.",
         "notifications": "Avvisi su questo dispositivo, email, luoghi preferiti e visite.",
         "safety": "La tua presenza, «Controlla che stia bene» e i tuoi contatti di fiducia.",
         "privacy": "Salute sessuale, membri bloccati, i tuoi dati e il tuo account."
@@ -2694,7 +2651,7 @@
         "blocked": "{count, plural, one {# membro bloccato} other {# membri bloccati}}"
       },
       "badgeTitle": "Badge Verificato (facoltativo)",
-      "badgeOffer": "Mostra che sei la persona delle tue foto con il <link>badge Verificato</link>. È facoltativo e non conta per completare il tuo profilo.",
+      "badgeOffer": "Ottieni il <link>badge Verificato</link>: il team esamina una foto che invii. È facoltativo e non conta per completare il tuo profilo.",
       "shared": {
         "title": "Dal tuo account",
         "lead": "Sono gli stessi in Cruising, Swipe e Videochat, quindi si cambiano nel tuo account.",
@@ -2805,33 +2762,7 @@
     },
     "verified": {
       "label": "Verificato",
-      "help": "Il team ha controllato una foto di questa persona con in mano il suo nome utente: il profilo è suo ed è maggiorenne"
-    },
-    "verification": {
-      "title": "Verifica",
-      "lead": "Facoltativa: ottieni il badge Verificato, così gli altri membri sanno che il profilo è tuo e che sei maggiorenne. Invii una sola foto di te, una volta, e vale per tutte le app 18+ di Neoqlick (Cruising, Swipe e Videochat).",
-      "step1": "Un foglio con il tuo nome utente, «Neoqlick» e la data di oggi",
-      "step2": "Tu che lo tieni in mano, con il viso visibile",
-      "step3": "Ben illuminata e nitida",
-      "privacy": "Solo il team vede questa foto. Finché la verifica è valida la conserviamo in privato; viene eliminata se la verifica è ritirata o persa, se la sostituisci o se elimini il tuo account. Non chiediamo un documento d’identità, e il badge non significa che ne sia stato controllato uno.",
-      "fileLabel": "La tua foto di verifica",
-      "preview": "Anteprima della tua foto di verifica",
-      "send": "Invia per la revisione",
-      "sendAgain": "Invia una nuova foto",
-      "sending": "Invio…",
-      "sent": "Inviata. Il team la esaminerà e ti scriveremo via email.",
-      "pending": "La tua foto è in attesa della revisione del team. Ti scriveremo via email quando sarà fatto.",
-      "approved": "Il team ha approvato la tua foto: il tuo profilo mostra il badge Verificato in tutte le app 18+ di Neoqlick. Se il nome sul tuo foglio smette di essere uno dei tuoi nomi in queste app, per esempio se cambi nome utente, il badge viene rimosso e devi verificarti di nuovo.",
-      "rejected": "Il team non ha potuto approvare la tua foto.",
-      "rejectedNote": "Motivo: {note}",
-      "errors": {
-        "invalid": "Non sembra una foto che possiamo usare. Usa un’immagine JPEG, PNG o WebP.",
-        "notAllowed": "Non puoi inviarla in questo momento.",
-        "conflict": "Hai già una foto in attesa o approvata.",
-        "tooLarge": "La foto è troppo grande.",
-        "tooManyToday": "Troppe foto inviate oggi. Riprova domani.",
-        "error": "Qualcosa è andato storto. Riprova."
-      }
+      "help": "Il team ha esaminato una foto inviata da questo account: sembra una persona adulta e reale. Non viene controllato alcun documento d’identità."
     },
     "media": {
       "title": "Le mie foto e i miei video",
@@ -3269,7 +3200,7 @@
       "browsePlaces": "Esplora le località",
       "notificationsTitle": "Attiva le notifiche",
       "profileTitle": "Aggiungi una foto o verificati",
-      "profileLead": "Entrambe le cose sono facoltative. I membri si fidano dei profili con una foto, e il badge «Verificato» mostra che sei chi mostrano le tue foto.",
+      "profileLead": "Entrambe le cose sono facoltative. I membri si fidano dei profili con una foto, e il badge «Verificato» indica che il team ha esaminato una foto inviata da quell’account.",
       "addPhoto": "Aggiungi una foto",
       "verify": "Verificati",
       "verifiedAlready": "Sei già verificato.",
@@ -3495,7 +3426,7 @@
     "emailDisposable": "Non accettiamo indirizzi email temporanei. Usa la tua email abituale.",
     "username": {
       "label": "Nome utente",
-      "hint": "Da 3 a 20 caratteri: lettere senza accenti, numeri e trattini bassi. È il tuo nome in Cruising, Swipe e Videochat (in Videochat puoi nasconderlo). Puoi cambiarlo quando vuoi; quello vecchio resta tuo per 14 giorni. Se lo cambi, il tuo badge Verificato viene rimosso finché non ti verifichi di nuovo.",
+      "hint": "Da 3 a 20 caratteri: lettere senza accenti, numeri e trattini bassi. È il tuo nome in Cruising, Swipe e Videochat (in Videochat puoi nasconderlo). Puoi cambiarlo quando vuoi; quello vecchio resta tuo per 14 giorni.",
       "checking": "Verifica…",
       "available": "@{username} è libero.",
       "yours": "@{username} è il tuo nome utente.",
@@ -3766,7 +3697,7 @@
       "title": "Prima di tutto, <accent>tu.</accent>",
       "verify": {
         "title": "Verifica con badge",
-        "body": "Facoltativa: dimostra che sei tu e guadagna fiducia."
+        "body": "Facoltativo: un badge che indica che il team ha esaminato una foto."
       },
       "checkin": {
         "title": "Check-in di sicurezza",
@@ -3882,6 +3813,49 @@
       "body": "Perderai la foto e le modifiche.",
       "keep": "Continua a modificare",
       "discard": "Scarta"
+    }
+  },
+  "Verification": {
+    "title": "Ottieni il badge Verificato (facoltativo)",
+    "lead": "Invia una foto di te a figura intera, senza vestiti. È facoltativo e serve solo per il badge: usi Cruising, Swipe e Videochat allo stesso modo anche senza.",
+    "step1": "Solo tu, a figura intera, dalla testa ai piedi",
+    "step2": "Senza vestiti, con buona luce e nitida, scattata adesso",
+    "step3": "Una foto che non hai pubblicato da nessuna parte, nemmeno sul tuo profilo",
+    "privacy": "La vedono solo i membri del team di Neoqlick che esaminano le verifiche, e ogni apertura viene registrata. Non viene mai mostrata ad altri membri né in alcuna app. La conserviamo in privato finché hai l’account e la verifica è valida, e la eliminiamo se la ritiri, se elimini il tuo account o se non la approviamo, tranne quando la legge ci obbliga a conservarla. Se la ritiri o elimini il tuo account, per 24 ore non viene eliminata del tutto, nel caso il team debba decidere. Non chiediamo alcun documento. Puoi chiedere di rivedere la tua foto a hello@neoqlick.com: il team te la lascia vedere per 7 giorni nel tuo profilo, non la inviamo mai per e-mail.",
+    "consent": "Ho 18 anni o più, la persona nella foto sono io e acconsento a che il team di Neoqlick veda questa foto di nudo e la conservi in privato per darmi il badge. So che posso ritirarla quando voglio e che allora viene eliminata, tranne quando la legge ci obbliga a conservarla.",
+    "pick": "La tua foto di verifica",
+    "preview": "Anteprima della tua foto di verifica",
+    "send": "Invia per la revisione",
+    "sendAgain": "Invia una nuova foto",
+    "sending": "Invio…",
+    "sent": "Inviata. Il team la esaminerà e ti scriveremo per e-mail.",
+    "status": {
+      "NONE": "Non sei verificato. È facoltativo.",
+      "PENDING": "Il team sta esaminando la tua foto. Ti scriveremo per e-mail. Puoi ritirarla se cambi idea.",
+      "APPROVED": "Verificato: il badge appare nelle tre app 18+ di Neoqlick. Conserviamo la tua foto in privato; puoi ritirarla quando vuoi. Per rivederla, scrivi a hello@neoqlick.com: te la lasciamo vedere qui per 7 giorni, mai per e-mail.",
+      "REJECTED": "Non abbiamo potuto approvare la tua foto e l’abbiamo eliminata. Puoi inviarne un’altra seguendo le istruzioni."
+    },
+    "note": "Motivo: {note}",
+    "shared": "Una sola verifica per tutte le app 18+ di Neoqlick (Cruising, Swipe e Videochat): il badge appare in tutte e tre.",
+    "alt": "La tua foto di verifica",
+    "copyOpen": "Il team ti ha lasciato vedere la tua foto per 7 giorni. La vedi solo tu, qui.",
+    "withdraw": "Ritira la mia verifica",
+    "withdrawConfirm": "La tua foto viene ritirata e il badge sparisce nelle tre app. Potrai verificarti di nuovo.",
+    "withdrawn": "Verifica ritirata. La tua foto non è più visibile a nessuno.",
+    "errors": {
+      "noFile": "Scegli prima una foto.",
+      "tooBig": "La foto è troppo grande.",
+      "consentMissing": "Spunta la casella per inviare la foto.",
+      "notImage": "Questa foto non è utilizzabile. Usa un’immagine JPEG, PNG o WebP.",
+      "photoRefused": "Non possiamo usare questa foto. Provane un’altra.",
+      "photoAlreadyUsed": "Questa foto è una copia esatta o quasi esatta di una che hai già pubblicato. Invia una che non hai pubblicato.",
+      "notAllowed": "Ora non puoi inviarla.",
+      "rulesFirst": "Le regole sono cambiate: entra nell’app e accettale prima, poi invia la foto.",
+      "alreadyVerified": "Sei già verificato.",
+      "conflict": "Hai già una foto in attesa o approvata.",
+      "tooLarge": "La foto è troppo grande.",
+      "tooManyToday": "Hai inviato troppe foto oggi. Riprova domani.",
+      "error": "Qualcosa è andato storto. Riprova."
     }
   }
 }
