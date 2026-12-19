@@ -2057,7 +2057,9 @@
       "emptyAction": "Keep swiping",
       "inbox": "Inbox",
       "listLabel": "Your matches",
-      "pick": "Pick a match from the list to open the chat."
+      "pick": "Pick a match from the list to open the chat.",
+      "pickTitle": "No chat open",
+      "skip": "Skip to the chat"
     },
     "chat": {
       "label": "Message",

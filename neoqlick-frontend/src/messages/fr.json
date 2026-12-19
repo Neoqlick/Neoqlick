@@ -1487,7 +1487,9 @@
       "emptyAction": "Continuer à swiper",
       "inbox": "Messagerie",
       "listLabel": "Vos matchs",
-      "pick": "Choisissez un match dans la liste pour ouvrir la conversation."
+      "pick": "Choisissez un match dans la liste pour ouvrir la conversation.",
+      "pickTitle": "Aucune conversation ouverte",
+      "skip": "Aller à la conversation"
     },
     "chat": {
       "label": "Message",

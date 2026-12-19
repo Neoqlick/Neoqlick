@@ -15,6 +15,15 @@
   min-width: 0;
 }
 
+/* The skip link's target gets focus from code, so it needs no ring of its own. */
+.main:focus {
+  outline: none;
+}
+
+.skip {
+  display: none;
+}
+
 /* Only where the list has room: the page's own copy of the list gives way to the one beside it. */
 .pick {
   display: none;
@@ -39,14 +48,43 @@
     margin: -3px;
   }
 
+  /* The invitation beside the list: the shared empty state, with a border that can be seen. */
   .pick {
     display: block;
-    margin: 0;
-    padding: var(--space-8) var(--space-6);
-    border: 1px dashed var(--line-strong);
-    border-radius: var(--radius-lg);
-    color: var(--text-muted);
+  }
+
+  .pick > div {
+    align-items: center;
+    justify-content: center;
+    min-height: 20rem;
     text-align: center;
+    border-color: var(--text-placeholder);
+  }
+
+  /* Hidden until it has focus (a keyboard user's first stop on the list), then a button-like bar. */
+  .skip {
+    position: absolute;
+    display: inline-flex;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .skip:focus {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: var(--space-3);
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--inverse);
+    color: var(--on-inverse);
   }
 
   .pageList {

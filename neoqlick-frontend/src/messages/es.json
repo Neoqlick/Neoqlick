@@ -2057,7 +2057,9 @@
       "emptyAction": "Seguir deslizando",
       "inbox": "Bandeja de entrada",
       "listLabel": "Tus matches",
-      "pick": "Elige un match de la lista para abrir el chat."
+      "pick": "Elige un match de la lista para abrir el chat.",
+      "pickTitle": "Ningún chat abierto",
+      "skip": "Saltar al chat"
     },
     "chat": {
       "label": "Mensaje",

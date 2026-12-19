@@ -179,6 +179,22 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     const matchList = ben.getByRole('navigation', { name: 'Tus matches' });
     const row = matchList.getByRole('link', { name: new RegExp(`^${anaUser.nickname}`) });
     await expect(row).not.toHaveAttribute('aria-current', 'page');
+    // The skip link comes right before the list: hidden until it has focus, and Enter moves
+    // the focus into the chat's column (here the invitation), past every match.
+    const skip = ben.getByRole('link', { name: 'Saltar al chat' });
+    await row.focus();
+    await ben.keyboard.press('Shift+Tab');
+    await expect(skip).toBeFocused();
+    await expect(skip).toBeVisible();
+    await ben.keyboard.press('Enter');
+    await expect
+      .poll(() =>
+        ben.evaluate(() =>
+          document.getElementById('matches-main')?.contains(document.activeElement),
+        ),
+      )
+      .toBe(true);
+    await expect(skip).not.toBeFocused();
     await row.click();
     // The text is in the list's preview and in the chat: the chat's is the later one.
     await expect(ben.getByText('¡Hola, Ben!').last()).toBeVisible({ timeout: 15_000 });

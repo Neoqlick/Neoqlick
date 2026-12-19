@@ -41,6 +41,10 @@ export default async function SwipeMatchesLayout({ children, params }: LayoutPro
   return (
     <Page width="default" narrowFirst className={styles.shell}>
       <nav className={styles.side} aria-label={t('listLabel')}>
+        {/* A long list is many Tab stops: this goes to the chat (or the invitation) at once. */}
+        <a className={styles.skip} href="#matches-main">
+          {t('skip')}
+        </a>
         <MatchList
           locale={locale}
           matches={matches}
@@ -49,7 +53,9 @@ export default async function SwipeMatchesLayout({ children, params }: LayoutPro
           labels={labels}
         />
       </nav>
-      <div className={styles.main}>{children}</div>
+      <div id="matches-main" className={styles.main} tabIndex={-1}>
+        {children}
+      </div>
     </Page>
   );
 }

@@ -68,7 +68,9 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
             className={layout.pageList}
             labels={labels}
           />
-          <p className={layout.pick}>{t('pick')}</p>
+          <div className={layout.pick}>
+            <EmptyState title={t('pickTitle')} body={t('pick')} />
+          </div>
         </>
       )}
       <AdZone app="swipe" zone="pages" />
