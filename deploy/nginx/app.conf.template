@@ -3,6 +3,7 @@
 # `certbot --nginx` adds the TLS listener and the redirect. Installed as
 # /etc/nginx/sites-available/@HOST@.conf.
 
+#@UPLOADZONE@
 # Named per app: map variables are global to Nginx, and the other sites of this server define their own.
 map $http_upgrade $neoqlick_@APP@_connection_upgrade {
     default upgrade;

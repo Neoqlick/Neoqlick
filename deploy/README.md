@@ -36,7 +36,7 @@ touch `/srv/domfeliu` or `/srv/circlesfera*`, nor any other project's folders.
 | `deploy/switch-to-neoqlick.sh` | One-off (sudo): routes the hosts to this stack (`--dry-run`, `--rollback`) |
 | `deploy/setup-nginx.sh` | Nginx sites + certificates for hosts that don't exist yet, on a fresh server |
 | `deploy/deploy.sh`, `deploy/ci-deploy.sh` | A release; the entry point of GitHub Actions |
-| `deploy/nginx/*.template`, `deploy/nginx/*.inc`, `deploy/nginx-lib.sh` | The sites, the Cruising upload and Swipe Flash route blocks they include, and the code that renders them |
+| `deploy/nginx/*.template`, `deploy/nginx/*.inc`, `deploy/nginx-lib.sh` | The sites, the Cruising upload, Swipe upload and Swipe Flash route blocks they include, and the code that renders them |
 
 ## A. This server today (already set up, not routed): owner steps in order
 
@@ -785,11 +785,13 @@ must print the commit). Nothing here is needed for the release itself.
 
    Do this **before** step 2, or `nginx -t` will refuse the new log lines.
 2. The live `swipe.neoqlick.com` site (certbot has edited it, so it is changed by hand). First save it
-   and print what to paste:
+   and print what to paste (the copy goes to a folder only root can enter, never to one that
+   `nqadmin` owns):
 
    ```bash
    cd /srv/neoqlick
-   sudo cp -p /etc/nginx/sites-available/swipe.neoqlick.com.conf backups/swipe.neoqlick.com.conf.before-flash
+   sudo install -d -m 700 /root/neoqlick-nginx
+   sudo cp -p /etc/nginx/sites-available/swipe.neoqlick.com.conf /root/neoqlick-nginx/swipe.neoqlick.com.conf.before-flash
    sed -e 's|@WEB_PORT@|3030|' -e 's|@HOST@|swipe.neoqlick.com|' deploy/nginx/swipe-flash.conf.inc   # your WEB_PORT from .env
    ```
 
@@ -815,7 +817,7 @@ must print the commit). Nothing here is needed for the release itself.
    Then `sudo nginx -t`. **If it fails**, put the copy back and test again; do not reload:
 
    ```bash
-   sudo cp -p backups/swipe.neoqlick.com.conf.before-flash /etc/nginx/sites-available/swipe.neoqlick.com.conf
+   sudo cp -p /root/neoqlick-nginx/swipe.neoqlick.com.conf.before-flash /etc/nginx/sites-available/swipe.neoqlick.com.conf
    sudo nginx -t
    ```
 
@@ -836,6 +838,82 @@ must print the commit). Nothing here is needed for the release itself.
 5. The backup check above ("What the backups leave out"): the script check now; the dump check once
    the Flash views, reactions and Now tables exist. The script check must be done **before** the first pull request that creates Swipe's
    Flash tables is merged.
+
+### Swipe's Flash upload route (owner step, before the website that uploads)
+
+The Flash composer's website posts the original (up to 10 MB) and its overlay (up to 4 MiB) to its
+route handler by its own folder address, `POST /{en|es|fr|de|it|pt}/swipe/api/flash` (outside the
+website's proxy matcher, as Cruising's media upload: the proxy would buffer the body in memory before
+the route could answer 401). The Swipe site caps every body at 1 MB, so that exact path gets its own
+location, `deploy/nginx/swipe-upload.conf.inc`: `client_max_body_size 16m` (the two files plus the
+multipart envelope; the website and the API refuse what is over their own limits with their own
+codes), the body streamed (`proxy_request_buffering off`, so the photo never rests in Nginx's temp
+files), 300 s timeouts like Cruising's upload, the same proxy headers, and a throttle of 10 a minute
+per address with a burst of 8 (answer 429, before the body is read). The throttle's zone
+`neoqlick_swipe_flash_upload` is declared at the top of the site file; its name starts with `neoqlick_`
+because zone names are global to Nginx on this shared server. It is logged like any request (the Flash
+rule of no access logging is for the routes that open a Flash). Nothing else gets a bigger body, the
+public form `/{locale}/api/flash` included. Nothing changes at `api.neoqlick.com` (2 MB): the website
+reaches the API over the Docker network (`API_URL=http://api:4000/v1`), not through that Nginx.
+
+A new Swipe site gets both blocks from the template. The **live** site is not rewritten by any script
+(see "Nothing rewrites a live site"), so this is one edit by hand, **before the website that uploads is
+released** (without it every Flash upload would answer 413 in production). The text to paste is given
+here in full (with `WEB_PORT` 3030; use your value from `.env` if it differs), so nothing is printed
+from files that `nqadmin` can edit. The copy of the site goes to a folder only root can enter:
+
+```bash
+sudo install -d -m 700 /root/neoqlick-nginx
+sudo cp -p /etc/nginx/sites-available/swipe.neoqlick.com.conf /root/neoqlick-nginx/swipe.neoqlick.com.conf.before-flash-upload
+```
+
+In `/etc/nginx/sites-available/swipe.neoqlick.com.conf`, paste this line **outside any `server` block**,
+at the top of the file (the file is read at http level, as the `map` already there is):
+
+```nginx
+limit_req_zone $binary_remote_addr zone=neoqlick_swipe_flash_upload:1m rate=10r/m;
+```
+
+and this block into the `server` block that has `listen 443 ssl`, just before `location / {`:
+
+```nginx
+    location ~ "^/(en|es|fr|de|it|pt)/swipe/api/flash$" {
+        limit_req zone=neoqlick_swipe_flash_upload burst=8 nodelay;
+        limit_req_status 429;
+        client_max_body_size 16m;
+        proxy_request_buffering off;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        proxy_pass http://127.0.0.1:3030;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+```
+
+Then `sudo nginx -t`. If it fails, copy the saved file back and test again, without reloading:
+
+```bash
+sudo cp -p /root/neoqlick-nginx/swipe.neoqlick.com.conf.before-flash-upload /etc/nginx/sites-available/swipe.neoqlick.com.conf
+sudo nginx -t
+```
+
+If it passes, `sudo systemctl reload nginx`. To undo later, the same copy back, then
+`sudo nginx -t && sudo systemctl reload nginx`. Check (a 2 MB body must pass Nginx, a 17 MB one must
+not, and the public form keeps 1 MB):
+
+```bash
+post() { head -c "$2" /dev/zero | curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: multipart/form-data; boundary=x' --data-binary @- "https://swipe.neoqlick.com$1"; }
+post /en/swipe/api/flash 2097152    # whatever the website says (a 404 until the route exists), never 413
+post /en/swipe/api/flash 17825792   # 413
+post /en/api/flash 2097152          # 413
+```
+
+No root script is needed: it is the same hand edit as the Flash log block above, in a file certbot
+also writes.
 
 No environment variable or switch controls Flash, Now or Live: they are always on.
 Nothing needs adding for an ordinary deploy.
