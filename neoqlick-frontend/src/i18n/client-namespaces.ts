@@ -26,6 +26,7 @@ export const APP_NAMESPACES = {
     'Cruising.push',
     'Cruising.report',
     'Cruising.rooms',
+    'Cruising.search',
     'Cruising.tags',
     'Cruising.tour',
     'Cruising.types',
@@ -35,8 +36,8 @@ export const APP_NAMESPACES = {
   ],
   // The deck and the profiles show the interests of the video chat; the rest of it is its own.
   swipe: ['Swipe', 'Videochat.interests', 'Notifications'],
-  /** The composer's screen adds its own words to Swipe's. */
-  swipeCompose: ['FlashComposer'],
+  /** The composer's page hands the composer alone its words, and the parts of Swipe's it reuses. */
+  swipeCompose: ['FlashComposer', 'Swipe.flash.errors', 'Swipe.flash.form', 'Swipe.upload'],
   // The verification page reuses Swipe's photo upload.
   videochat: ['Videochat', 'Swipe.upload', 'Notifications'],
 } as const;

@@ -81,7 +81,7 @@ export default async function SwipeCreatePage({ params }: { params: Promise<{ lo
   const prefix = onSwipeHost ? `/${locale}` : `/${locale}/swipe`;
 
   return (
-    <ClientMessages extra={[...APP_NAMESPACES.swipe, ...APP_NAMESPACES.swipeCompose]}>
+    <ClientMessages extra={APP_NAMESPACES.swipeCompose}>
       <FlashComposer
         uploadPath={flashUploadPath(locale)}
         liveCount={liveCount}

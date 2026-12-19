@@ -8,17 +8,38 @@ const SRC = fileURLToPath(new URL('..', import.meta.url));
 const LOCALE_DIR = join(SRC, 'app', '[locale]');
 
 /**
- * What a host hands its Client Components (layout.tsx of each app, and the base for every other
- * page) against what the Client Components reachable from its pages read. A namespace they read
- * and the host does not hand is a missing-message error at run time; one it hands and nobody
- * reads is bytes in every page of the host.
+ * What each place hands its Client Components against what the components that run in the browser
+ * (a 'use client' file and everything it imports, `dynamic()` imports included) read, following the
+ * imports of its pages. A path they read and nothing hands is a raw key on the screen; one handed
+ * and not read is bytes in every page. A scope is a layout (an app) or the page that wraps its own
+ * `ClientMessages`; `roots` are matched against the path under `app/[locale]/`.
  */
-const HANDED: Record<string, readonly string[]> = {
-  base: [],
-  admin: APP_NAMESPACES.admin,
-  cruising: APP_NAMESPACES.cruising,
-  swipe: [...APP_NAMESPACES.swipe, ...APP_NAMESPACES.swipeCompose],
-  videochat: APP_NAMESPACES.videochat,
+type Scope = { roots: (path: string) => boolean; handed: readonly string[] };
+const under = (folder: string) => (path: string) => path.split(/[\\/]/)[0] === folder;
+const SCOPES: Record<string, Scope> = {
+  // The portal, the account host and every page that hands nothing of its own.
+  base: {
+    roots: (path) =>
+      !['admin', 'cruising', 'swipe', 'videochat'].includes(path.split(/[\\/]/)[0]!) ||
+      /^admin[\\/](?!cruising[\\/](page|health[\\/]page|SpotImport[^\\/]*)\.tsx$)/.test(path),
+    handed: [],
+  },
+  // Only the two admin pages that wrap the spot import.
+  adminCruising: {
+    roots: (path) => /^admin[\\/]cruising[\\/](page|health[\\/]page)\.tsx$/.test(path),
+    handed: APP_NAMESPACES.admin,
+  },
+  cruising: { roots: under('cruising'), handed: APP_NAMESPACES.cruising },
+  swipe: {
+    roots: (path) => under('swipe')(path) && !/^swipe[\\/]create[\\/]/.test(path),
+    handed: APP_NAMESPACES.swipe,
+  },
+  // The composer's page has its own provider, for the composer alone (the layout's is Swipe's).
+  swipeCompose: {
+    roots: (path) => /^swipe[\\/]create[\\/]/.test(path),
+    handed: APP_NAMESPACES.swipeCompose,
+  },
+  videochat: { roots: under('videochat'), handed: APP_NAMESPACES.videochat },
 };
 
 function allSourceFiles(dir: string): string[] {
@@ -80,13 +101,11 @@ function closure(roots: string[]): Set<string> {
   return seen;
 }
 
-/** Dotted namespaces read by Client Components: `useTranslations('A.b')`, `namespace="A.b"`. */
+/** Dotted namespaces a file reads: `useTranslations('A.b')`, `namespace="A.b"`. */
 function namespacesRead(file: string): string[] {
   const text = read(file);
   const found: string[] = [];
-  if (/^\s*['"]use client['"]/.test(text)) {
-    for (const m of text.matchAll(/useTranslations\(\s*['"`]([A-Za-z.]+)/g)) found.push(m[1]!);
-  }
+  for (const m of text.matchAll(/useTranslations\(\s*['"`]([A-Za-z.]+)/g)) found.push(m[1]!);
   for (const m of text.matchAll(/namespace=["']([A-Za-z.]+)["']/g)) found.push(m[1]!);
   // A toggle used with no `namespace` prop reads its default.
   for (const m of text.matchAll(/<(PushToggle|InstallApp)\b([\s\S]*?)\/>/g)) {
@@ -97,35 +116,20 @@ function namespacesRead(file: string): string[] {
   return found;
 }
 
-/** Which host a file under app/[locale] belongs to; anything else is the base. */
-function hostFolders(): Record<string, string[]> {
-  const out: Record<string, string[]> = {
-    base: [],
-    admin: [],
-    cruising: [],
-    swipe: [],
-    videochat: [],
-  };
-  for (const file of allSourceFiles(LOCALE_DIR)) {
-    const first = file.slice(LOCALE_DIR.length + 1).split(/[\\/]/)[0]!;
-    (out[first in out && first !== 'base' ? first : 'base'] ??= []).push(file);
-  }
-  out.base!.push(join(SRC, 'app', 'not-found.tsx'));
-  return out;
-}
-
-/** The namespaces the Client Components of a host's pages read (files only a Server Component reaches add none). */
-function namespacesReadBy(host: string): Set<string> {
-  const roots = hostFolders()[host]!;
-  const reachable = closure(roots);
+/** The namespaces read by the browser's components reachable from a scope's pages. */
+function namespacesReadBy(scope: string): Set<string> {
+  const files = allSourceFiles(LOCALE_DIR).filter((file) =>
+    SCOPES[scope]!.roots(file.slice(LOCALE_DIR.length + 1)),
+  );
+  if (scope === 'base') files.push(join(SRC, 'app', 'not-found.tsx'));
+  const reachable = closure(files);
   // A 'use client' file and everything it imports run in the browser.
   const clientRoots = [...reachable].filter((f) => /^\s*['"]use client['"]/.test(read(f)));
   const inBrowser = closure(clientRoots);
   const found = new Set<string>();
   for (const file of reachable) {
-    // `namespace="…"` props are passed by Server Components to the client toggles.
-    const all = namespacesRead(file);
-    for (const ns of all) {
+    for (const ns of namespacesRead(file)) {
+      // `namespace="…"` props are passed by Server Components to the client toggles.
       if (inBrowser.has(file) || read(file).includes(`namespace="${ns}"`)) found.add(ns);
     }
   }
@@ -137,20 +141,35 @@ function covers(handed: readonly string[], read: string): boolean {
 }
 
 describe('client messages of each host', () => {
-  for (const host of Object.keys(HANDED)) {
-    const handed = [...BASE_CLIENT_NAMESPACES, ...HANDED[host]!];
-    const used = namespacesReadBy(host);
+  const usedBy = Object.fromEntries(
+    Object.keys(SCOPES).map((name) => [name, namespacesReadBy(name)]),
+  );
 
-    it(`${host}: hands every namespace its Client Components read`, () => {
-      expect([...used].filter((ns) => !covers(handed, ns)).sort()).toEqual([]);
+  for (const [name, scope] of Object.entries(SCOPES)) {
+    const handed = [...BASE_CLIENT_NAMESPACES, ...scope.handed];
+
+    it(`${name}: hands every namespace its browser components read`, () => {
+      expect([...usedBy[name]!].filter((ns) => !covers(handed, ns)).sort()).toEqual([]);
     });
 
-    it(`${host}: hands nothing its Client Components do not read`, () => {
+    it(`${name}: hands nothing its browser components do not read`, () => {
       // A handed path is needed when a component reads it, or reads the namespace around it.
-      const idle = HANDED[host]!.filter(
-        (h) => ![...used].some((ns) => ns === h || h.startsWith(`${ns}.`)),
+      const idle = scope.handed.filter(
+        (h) => ![...usedBy[name]!].some((ns) => ns === h || h.startsWith(`${ns}.`)),
       );
       expect(idle).toEqual([]);
     });
   }
+
+  it('the base hands nothing that no scope reads', () => {
+    const all = Object.values(usedBy).flatMap((set) => [...set]);
+    const idle = BASE_CLIENT_NAMESPACES.filter(
+      (h) => !all.some((ns) => ns === h || h.startsWith(`${ns}.`)),
+    );
+    expect(idle).toEqual([]);
+  });
+
+  it('sees a component that has no "use client" but runs in the browser (the map search)', () => {
+    expect(usedBy.cruising).toContain('Cruising.search');
+  });
 });
