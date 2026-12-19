@@ -1,13 +1,12 @@
 import adult from '@/components/adult/adult.module.css';
 import styles from '@/components/swipe/Swipe.module.css';
 import { LoadingRegion, Skeleton } from '@/components/ui/Skeleton';
-import { Page } from '@/components/ui/Page';
 
 /** Matches: an avatar, a name and the last message, in rows. */
 export default function Loading() {
   return (
     <LoadingRegion>
-      <Page as="section" width="narrow" className={styles.chat}>
+      <section className={styles.chat}>
         <div className={adult.pageTitle}>
           <Skeleton width="min(14rem, 70%)" height="1.15em" />
         </div>
@@ -23,7 +22,7 @@ export default function Loading() {
             </li>
           ))}
         </ul>
-      </Page>
+      </section>
     </LoadingRegion>
   );
 }

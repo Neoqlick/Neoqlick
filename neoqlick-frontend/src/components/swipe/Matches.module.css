@@ -1,0 +1,55 @@
+/*
+ * Matches: one column below 64rem (the list page, or a chat), the list beside the open chat from
+ * it. The list sits in the layout, so it stays while the chat changes.
+ */
+
+.shell {
+  display: block;
+}
+
+.side {
+  display: none;
+}
+
+.main {
+  min-width: 0;
+}
+
+/* Only where the list has room: the page's own copy of the list gives way to the one beside it. */
+.pick {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .shell {
+    display: grid;
+    grid-template-columns: 20rem minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: start;
+  }
+
+  .side {
+    display: block;
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-4));
+    max-height: calc(100dvh - var(--header-height) - var(--space-8));
+    overflow-y: auto;
+    /* Room for the focus ring of what is at the edges. */
+    padding: 3px;
+    margin: -3px;
+  }
+
+  .pick {
+    display: block;
+    margin: 0;
+    padding: var(--space-8) var(--space-6);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-lg);
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  .pageList {
+    display: none;
+  }
+}

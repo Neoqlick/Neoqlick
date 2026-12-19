@@ -15,7 +15,6 @@ import { requireUser } from '@/lib/auth/session';
 import { webappUrl } from '@/lib/webapp-seo';
 import { messagesAction, reportAction, sendMessageAction, unmatchAction } from '../../actions';
 import { SwipeGate } from '../../Gate';
-import { Page } from '@/components/ui/Page';
 
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -47,7 +46,7 @@ export default async function SwipeChatPage({ params }: PageProps) {
   const nickname = match.partner.nickname;
 
   return (
-    <Page width="narrow">
+    <>
       {album.length > 0 ? (
         <details className={styles.album}>
           <summary>
@@ -85,6 +84,6 @@ export default async function SwipeChatPage({ params }: PageProps) {
         endAction={unmatchAction}
         reportAction={reportAction}
       />
-    </Page>
+    </>
   );
 }

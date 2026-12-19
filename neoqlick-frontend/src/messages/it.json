@@ -1485,7 +1485,9 @@
       "emptyTitle": "Ancora nessun match",
       "emptyBody": "Quando una persona che ti è piaciuta ricambia, potete chattare qui.",
       "emptyAction": "Continua a scorrere",
-      "inbox": "Posta in arrivo"
+      "inbox": "Posta in arrivo",
+      "listLabel": "I tuoi match",
+      "pick": "Scegli un match dalla lista per aprire la chat."
     },
     "chat": {
       "label": "Messaggio",
