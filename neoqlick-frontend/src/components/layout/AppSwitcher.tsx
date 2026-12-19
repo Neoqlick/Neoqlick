@@ -232,9 +232,11 @@ export function AppSwitcher({
         className={styles.button}
         aria-expanded={open}
         aria-controls={panelId}
+        aria-label={t('button')}
         onClick={() => setOpen((was) => !was)}
       >
-        {t('button')}
+        <span className={styles.full}>{t('button')}</span>
+        <span className={styles.short}>{t('buttonShort')}</span>
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
           <path
             d="M6 9l6 6 6-6"

@@ -41,6 +41,25 @@
   cursor: pointer;
 }
 
+/* On a phone the button says "Apps" (its accessible name stays the whole one), so the header fits. */
+.short {
+  display: none;
+}
+
+@media (max-width: 30rem) {
+  .full {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+
+  .button {
+    padding: 0 var(--space-2);
+  }
+}
+
 .button:hover,
 .button[aria-expanded='true'] {
   color: var(--link-strong);
@@ -89,6 +108,26 @@
 .panelStart {
   right: auto;
   left: 0;
+}
+
+/*
+ * On a phone the panel hangs from the header (or the account bar) across the page's gutters, not
+ * from the button: the button sits mid-row there, and a panel anchored to it ran off an edge.
+ * The header is the nearest positioned ancestor; the slot's wrapper stops being one.
+ */
+@media (max-width: 40rem) {
+  .root {
+    position: static;
+  }
+
+  .panel,
+  .panel.panelStart {
+    top: calc(100% + var(--space-1));
+    right: var(--gutter);
+    left: var(--gutter);
+    width: auto;
+    box-shadow: var(--shadow-popover);
+  }
 }
 
 .nav {

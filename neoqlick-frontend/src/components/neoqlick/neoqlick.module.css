@@ -7,6 +7,7 @@
 }
 
 .header {
+  position: relative; /* the app switcher's panel hangs from it on a phone */
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -23,6 +24,14 @@
   gap: var(--space-3);
 }
 
+/* One row from 360 px: tighter gaps, and "My account" never wraps. */
+@media (max-width: 30rem) {
+  .header,
+  .headerActions {
+    gap: var(--space-2);
+  }
+}
+
 .account {
   display: inline-flex;
   align-items: center;
@@ -31,6 +40,7 @@
   font-size: var(--text-sm);
   color: var(--link-strong);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .account:hover {
