@@ -574,7 +574,7 @@ export function LiveViewer({ locale, stream, ticketAction, reportAction }: LiveV
               {t('viewer.retry')}
             </Button>
           ) : null}
-          <Button href="/swipe/live" prefetch={false}>
+          <Button href="/swipe/live" prefetch={false} variant="secondary">
             {t('backToDirectory')}
           </Button>
           {canReport ? reportBox : null}

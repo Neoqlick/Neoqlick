@@ -506,12 +506,7 @@ export function GroupCall({
       </div>
 
       <div className={room.controls}>
-        <Button
-          size="sm"
-
-          onClick={openInvite}
-          disabled={full || reconnecting}
-        >
+        <Button size="sm" onClick={openInvite} disabled={full || reconnecting}>
           {full ? t('full') : t('invite')}
         </Button>
         <Button
@@ -519,7 +514,7 @@ export function GroupCall({
           iconOnly
           onClick={onToggleMic}
           aria-pressed={!micOn}
-          aria-label={micOn ? tr('mute') : tr('unmute')}
+          aria-label={tr('micSelect')}
           title={micOn ? tr('mute') : tr('unmute')}
         >
           {micOn ? <MicIcon /> : <MicOffIcon />}
@@ -529,7 +524,7 @@ export function GroupCall({
           iconOnly
           onClick={onToggleCam}
           aria-pressed={!camOn}
-          aria-label={camOn ? tr('cameraOff') : tr('cameraOn')}
+          aria-label={tr('cameraSelect')}
           title={camOn ? tr('cameraOff') : tr('cameraOn')}
         >
           {camOn ? <CameraIcon /> : <CameraOffIcon />}

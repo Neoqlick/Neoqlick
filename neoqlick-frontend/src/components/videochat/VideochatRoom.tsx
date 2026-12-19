@@ -2595,7 +2595,6 @@ export function VideochatRoom({
                   <div className={styles.startActions}>
                     <Button
                       ref={startButton}
-
                       onClick={() => void start()}
                       // Not `disabled`: that would drop keyboard focus while the browser asks for the camera.
                       aria-disabled={booting}
@@ -2732,7 +2731,6 @@ export function VideochatRoom({
               <Button
                 size="sm"
                 onDark={immersive}
-
                 onClick={() => {
                   setNotice(null);
                   next();
@@ -2759,7 +2757,7 @@ export function VideochatRoom({
               onClick={toggleMic}
               disabled={!hasCamera}
               aria-pressed={!micOn}
-              aria-label={micOn ? t('mute') : t('unmute')}
+              aria-label={t('micSelect')}
               title={micOn ? t('mute') : t('unmute')}
             >
               {micOn ? <MicIcon /> : <MicOffIcon />}
@@ -2771,7 +2769,7 @@ export function VideochatRoom({
               onClick={toggleCam}
               disabled={!hasCamera}
               aria-pressed={!camOn}
-              aria-label={camOn ? t('cameraOff') : t('cameraOn')}
+              aria-label={t('cameraSelect')}
               title={camOn ? t('cameraOff') : t('cameraOn')}
             >
               {camOn ? <CameraIcon /> : <CameraOffIcon />}
@@ -2797,7 +2795,7 @@ export function VideochatRoom({
               onClick={toggleImmersive}
               disabled={!hasCamera}
               aria-pressed={immersive}
-              aria-label={immersive ? t('exitFullScreen') : t('fullScreen')}
+              aria-label={t('fullScreen')}
               title={immersive ? t('exitFullScreen') : t('fullScreen')}
             >
               {immersive ? <ShrinkIcon /> : <ExpandIcon />}
@@ -2816,15 +2814,6 @@ export function VideochatRoom({
             <Button
               size="sm"
               onDark={immersive}
-              variant="danger"
-              onClick={blockPressed}
-              disabled={!hadPartner || !inRoom || held}
-            >
-              {t('block')}
-            </Button>
-            <Button
-              size="sm"
-              onDark={immersive}
               variant="ghost"
               onClick={() => {
                 reportRef.current = callRef.current;
@@ -2837,6 +2826,15 @@ export function VideochatRoom({
               disabled={!hadPartner || !inRoom || held}
             >
               {t('report')}
+            </Button>
+            <Button
+              size="sm"
+              onDark={immersive}
+              variant="danger"
+              onClick={blockPressed}
+              disabled={!hadPartner || !inRoom || held}
+            >
+              {t('block')}
             </Button>
           </div>
 

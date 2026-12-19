@@ -134,8 +134,8 @@ test('two people meet in the video chat, talk and move on', async ({
 
     // Before the camera is on only the start panel shows: no controls, reactions, chat or video.
     await expect(ana.getByRole('button', { name: 'Activar cámara y empezar' })).toBeVisible();
-    for (const control of ['Parar', 'Silenciar', 'Pantalla completa', 'Bloquear', 'Reportar']) {
-      await expect(ana.getByRole('button', { name: control })).toHaveCount(0);
+    for (const control of ['Parar', 'Micrófono', 'Pantalla completa', 'Bloquear', 'Reportar']) {
+      await expect(ana.getByRole('button', { name: control, exact: true })).toHaveCount(0);
     }
     await expect(ana.getByRole('button', { name: 'Reaccionar con 🔥' })).toHaveCount(0);
     await expect(ana.getByPlaceholder('Escribe un mensaje…')).toHaveCount(0);
@@ -253,9 +253,11 @@ test('two people who like each other become contacts and call each other', async
     await inCall(dan);
 
     // Full screen and back.
-    await cai.getByRole('button', { name: 'Pantalla completa' }).click();
-    await cai.getByRole('button', { name: 'Salir de pantalla completa' }).click();
-    await expect(cai.getByRole('button', { name: 'Pantalla completa' })).toBeVisible();
+    const full = cai.getByRole('button', { name: 'Pantalla completa' });
+    await full.click();
+    await expect(full).toHaveAttribute('aria-pressed', 'true');
+    await full.click();
+    await expect(full).toHaveAttribute('aria-pressed', 'false');
   } finally {
     await leave();
     for (const user of users) await deleteNeoqlickUser(request, user);

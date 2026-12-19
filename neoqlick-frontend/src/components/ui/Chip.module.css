@@ -35,3 +35,9 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+.onDark:focus-visible {
+  outline: 3px solid var(--color-white);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--color-night);
+}

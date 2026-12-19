@@ -251,3 +251,11 @@
 .onDark.iconOnly.ghost:hover:not(:disabled) {
   background: var(--color-grape);
 }
+
+/* On a dark surface the ring is white with a night halo: it reads over any photo and is not
+   lost against a violet button. */
+.onDark:focus-visible {
+  outline: 3px solid var(--color-white);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--color-night);
+}

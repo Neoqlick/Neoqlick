@@ -860,7 +860,6 @@ export function LiveStudio({
             <div>
               <Button
                 type="submit"
-
                 disabled={pending || !cameraReady || !title.trim() || !consent || !ackScreenshots}
               >
                 {pending ? t('studio.starting') : t('studio.start')}

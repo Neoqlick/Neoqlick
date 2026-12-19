@@ -19,7 +19,9 @@ describe('the map rating filter, in the six languages', () => {
     it(`${language}: "any" and "n stars" are short enough for half a phone row`, () => {
       const map = messages.Cruising.map;
       expect(map.anyRating.length).toBeLessThanOrEqual(LONGEST);
-      const atLeast = map.ratingAtLeast.replace('{rating}', '4');
+      const other = /other \{(.*)\}\}$/.exec(map.ratingAtLeast)?.[1] ?? '';
+      const atLeast = other.replace('{rating}', '4');
+      expect(map.ratingAtLeast).toMatch(/select, 5 \{5 /);
       expect(atLeast).not.toContain('{');
       expect(atLeast.length).toBeLessThanOrEqual(LONGEST);
     });

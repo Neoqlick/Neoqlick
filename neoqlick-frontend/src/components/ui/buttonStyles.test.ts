@@ -71,6 +71,15 @@ describe('buttonClassName', () => {
     expect(css).toMatch(/\.onDark\.iconOnly/);
   });
 
+  it('gives a focused button on a dark surface a white ring with a night halo', () => {
+    for (const file of ['Button.module.css', 'Chip.module.css']) {
+      const css = readFileSync(join(import.meta.dirname, file), 'utf8');
+      expect(css, file).toMatch(
+        /\.onDark:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--color-white\);[^}]*box-shadow:\s*0 0 0 6px var\(--color-night\)/,
+      );
+    }
+  });
+
   it('keeps the ink text of publish, and the white of primary and danger, on hover too', () => {
     // A link styled as a button gets the page's `a:hover` colour unless the hover rule sets it.
     const css = readFileSync(join(import.meta.dirname, 'Button.module.css'), 'utf8');
