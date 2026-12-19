@@ -4,6 +4,7 @@ import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { webappAlternates, webappPath } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = { params: Promise<{ locale: string }> };
 
@@ -28,7 +29,7 @@ export default async function CruisingRulesPage({ params }: PageProps) {
   const t = await getTranslations({ locale, namespace: 'Cruising.rules' });
   const tl = await getTranslations({ locale, namespace: 'Cruising.legal' });
   return (
-    <article className={adult.rules}>
+    <Page as="article" width="narrow" className={adult.rules}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('lead')}</p>
       <ol>
@@ -56,6 +57,6 @@ export default async function CruisingRulesPage({ params }: PageProps) {
           {t('takedownLink')}
         </Link>
       </p>
-    </article>
+    </Page>
   );
 }

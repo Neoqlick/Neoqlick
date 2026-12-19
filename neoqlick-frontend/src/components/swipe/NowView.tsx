@@ -18,6 +18,7 @@ import {
 import { swipeProfileHref } from '@/lib/swipe-profile';
 import { ReportForm } from './ReportForm';
 import styles from './Now.module.css';
+import { Page } from '@/components/ui/Page';
 
 type NowViewProps = {
   locale: string;
@@ -201,7 +202,7 @@ export function NowView({
   }
 
   return (
-    <div className={styles.page}>
+    <Page width="default" className={styles.page}>
       <header className={styles.header}>
         <h1 className={styles.title}>{t('title')}</h1>
         <p className={styles.lead}>{t('lead')}</p>
@@ -460,6 +461,6 @@ export function NowView({
           )}
         </>
       )}
-    </div>
+    </Page>
   );
 }

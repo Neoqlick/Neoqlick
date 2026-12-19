@@ -14,6 +14,7 @@ import { requestWebapp } from '@/lib/webapp-request';
 import adult from '@/components/adult/adult.module.css';
 import { sendRoomMessageAction } from '../../../room-actions';
 import { CruisingGate } from '../../../Gate';
+import { Page } from '@/components/ui/Page';
 
 /** Members only: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -45,7 +46,7 @@ export default async function CruisingRoomPage({ params }: PageProps) {
   const country = countryName(code, locale);
 
   return (
-    <>
+    <Page width="narrow">
       <nav aria-label={t('breadcrumb')} className={adult.muted}>
         <Link href={ROOMS_HREF} className={adult.inlineLink}>
           {t('title')}
@@ -72,6 +73,6 @@ export default async function CruisingRoomPage({ params }: PageProps) {
         pollUrl={roomMessagesEndpoint(locale, onHost, code, citySlug)}
         sendAction={sendRoomMessageAction.bind(null, code, citySlug)}
       />
-    </>
+    </Page>
   );
 }

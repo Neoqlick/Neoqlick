@@ -5,6 +5,7 @@ import { resolveCruisingLocale } from '@/i18n/locale';
 import { videochatMeHref } from '@/lib/videochat-me';
 import { webappAlternates, webappPath } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = { params: Promise<{ locale: string }> };
 /** `link`: the words of a link to Privacy, after the section that says what others see. */
@@ -30,7 +31,7 @@ export default async function VideochatRulesPage({ params }: PageProps) {
   const sections = t.raw('sections') as Section[];
 
   return (
-    <article className={adult.rules}>
+    <Page as="article" width="narrow" className={adult.rules}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>{t('updated')}</p>
       <p>{t('intro')}</p>
@@ -47,6 +48,6 @@ export default async function VideochatRulesPage({ params }: PageProps) {
           ) : null}
         </section>
       ))}
-    </article>
+    </Page>
   );
 }

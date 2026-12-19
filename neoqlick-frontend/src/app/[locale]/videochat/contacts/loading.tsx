@@ -1,12 +1,13 @@
 import adult from '@/components/adult/adult.module.css';
 import { LoadingRegion, Skeleton } from '@/components/ui/Skeleton';
 import styles from '../videochat.module.css';
+import { Page } from '@/components/ui/Page';
 
 /** The contacts' rows: a name, a line and the call buttons. */
 export default function Loading() {
   return (
     <LoadingRegion>
-      <section className={adult.panel}>
+      <Page as="section" width="narrow" className={adult.panel}>
         <div className={adult.pageTitle}>
           <Skeleton width="min(14rem, 70%)" height="1.15em" />
         </div>
@@ -24,7 +25,7 @@ export default function Loading() {
             </li>
           ))}
         </ul>
-      </section>
+      </Page>
     </LoadingRegion>
   );
 }

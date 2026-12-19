@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Link } from '@/i18n/navigation';
 import styles from './MeShell.module.css';
+import { Page } from '@/components/ui/Page';
 
 export type MeNavItem = { href: string; label: string; current: boolean };
 
@@ -26,7 +27,7 @@ type MeShellProps = {
 export function MeShell({ title, lead, aside, nav, children }: MeShellProps) {
   const side = Boolean(aside) || Boolean(nav);
   return (
-    <div className={styles.page}>
+    <Page width="default" className={styles.page}>
       <PageHeader title={title} lead={lead} />
       <div className={side ? styles.layout : styles.single}>
         {side ? (
@@ -53,6 +54,6 @@ export function MeShell({ title, lead, aside, nav, children }: MeShellProps) {
         ) : null}
         <div className={styles.content}>{children}</div>
       </div>
-    </div>
+    </Page>
   );
 }

@@ -157,8 +157,8 @@
 /* Deck */
 
 .deck {
+  /* The card: as wide as a 3:4 photo wants, at the column's left edge. */
   max-width: 26rem;
-  margin: 0 auto;
   display: grid;
   gap: var(--space-4);
 }
@@ -483,8 +483,6 @@
 /* Chat */
 
 .chat {
-  max-width: 40rem;
-  margin: 0 auto;
   display: grid;
   gap: var(--space-3);
 }
@@ -700,8 +698,7 @@
 
 /* A match's private album, above the chat: closed until opened. */
 .album {
-  max-width: 40rem;
-  margin: 0 auto var(--space-4);
+  margin: 0 0 var(--space-4);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -796,8 +793,6 @@
 }
 
 .profilePage {
-  max-width: 32rem;
-  margin: 0 auto;
   display: grid;
   gap: var(--space-4);
 }

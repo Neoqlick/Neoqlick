@@ -3,8 +3,6 @@
 .page {
   display: grid;
   gap: var(--space-5);
-  max-width: 60rem;
-  margin: 0 auto;
 }
 
 .header {

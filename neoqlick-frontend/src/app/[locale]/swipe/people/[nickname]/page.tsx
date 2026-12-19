@@ -15,6 +15,7 @@ import { requestWebapp } from '@/lib/webapp-request';
 import { webappOrigin } from '@/lib/webapp-seo';
 import { blockPersonAction, reportAction, voteAction } from '../../actions';
 import { SwipeGate } from '../../Gate';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = { params: Promise<{ locale: string; nickname: string }> };
 
@@ -61,11 +62,11 @@ export default async function SwipePersonPage({ params }: PageProps) {
     if (isApiError(error) && error.status === 429) {
       const t = await getTranslations({ locale, namespace: 'Swipe.profileView' });
       return (
-        <section className={adult.panel}>
+        <Page as="section" width="card" className={adult.panel}>
           <h1 className={adult.pageTitle}>{t('tooManyTitle')}</h1>
           <p>{t('tooManyBody')}</p>
           <Button href="/swipe/deck">{t('backToDeck')}</Button>
-        </section>
+        </Page>
       );
     }
     throw error;

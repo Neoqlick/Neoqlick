@@ -11,6 +11,7 @@ import { voteOutcome } from './logic';
 import { ProfileSafety } from './ProfileSafety';
 import { ProfileView } from './ProfileView';
 import styles from './Swipe.module.css';
+import { Page } from '@/components/ui/Page';
 
 type PersonPageProps = {
   locale: AppLocale;
@@ -97,7 +98,7 @@ export function PersonPage({
   }
 
   return (
-    <div className={styles.profilePage}>
+    <Page width="narrow" className={styles.profilePage}>
       {person.mine ? (
         <p className={styles.hint} role="note">
           {tp('mineLead')}
@@ -192,6 +193,6 @@ export function PersonPage({
           </ul>
         </section>
       ) : null}
-    </div>
+    </Page>
   );
 }

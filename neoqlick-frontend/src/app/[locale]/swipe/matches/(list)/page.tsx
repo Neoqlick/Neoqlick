@@ -14,6 +14,7 @@ import { requireUser } from '@/lib/auth/session';
 import { inboxPageUrl } from '@/lib/inbox-links';
 import adult from '@/components/adult/adult.module.css';
 import { SwipeGate } from '../../Gate';
+import { Page } from '@/components/ui/Page';
 
 /** Behind the account: kept out of search results. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -36,7 +37,7 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
   ]);
 
   return (
-    <section className={styles.chat}>
+    <Page as="section" width="narrow" className={styles.chat}>
       <h1 className={adult.pageTitle}>{t('title')}</h1>
       <p className={adult.muted}>
         {photos === null || hasLivePhoto(photos) ? t('lead') : t('leadNoPhotos')}
@@ -102,6 +103,6 @@ export default async function SwipeMatchesPage({ params }: PageProps) {
         </ul>
       )}
       <AdZone app="swipe" zone="pages" />
-    </section>
+    </Page>
   );
 }

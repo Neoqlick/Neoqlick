@@ -7,6 +7,7 @@ import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import type { LiveCard } from '@/lib/api/swipe-social';
 import { LIVE_POLL_MS } from '@/lib/swipe-live';
 import styles from './Live.module.css';
+import { Page } from '@/components/ui/Page';
 
 type LiveDirectoryProps = {
   locale: string;
@@ -40,7 +41,7 @@ export function LiveDirectory({ locale, initial, blur, refreshAction }: LiveDire
   }
 
   return (
-    <div className={styles.page}>
+    <Page width="wide" className={styles.page}>
       <header className={styles.header}>
         <div className={styles.headerText}>
           <h1 className={styles.title}>{t('title')}</h1>
@@ -115,6 +116,6 @@ export function LiveDirectory({ locale, initial, blur, refreshAction }: LiveDire
           ))}
         </ul>
       )}
-    </div>
+    </Page>
   );
 }
