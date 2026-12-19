@@ -14,6 +14,8 @@ export default defineConfig({
     globals: false,
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
+    // Runs before every test file: the shell's own hosts and API address never reach a test.
+    setupFiles: ['./test/clean-env.ts'],
     // next-intl's middleware imports `next/server` without an extension: let Vite resolve it (the
     // proxy's tests).
     server: { deps: { inline: ['next-intl'] } },

@@ -1,8 +1,10 @@
+import type { Metadata } from 'next';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getTranslations } from 'next-intl/server';
 import { Button } from '@/components/ui/Button';
 import { Link } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
+import { webappMetadata } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
 import { CruisingArt } from '@/components/landing/CruisingArt';
 import {
@@ -15,6 +17,17 @@ import {
 } from '@/components/landing/LandingParts';
 
 type PageProps = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const locale = resolveCruisingLocale((await params).locale);
+  const t = await getTranslations({ locale, namespace: 'Cruising' });
+  return webappMetadata({
+    app: 'cruising',
+    locale,
+    title: t('metaTitle'),
+    description: t('metaDescription'),
+  });
+}
 
 /** cruising.neoqlick.com: what it is, the adults-only notice, how it stays safe, the way in. */
 export default async function CruisingLandingPage({ params }: PageProps) {

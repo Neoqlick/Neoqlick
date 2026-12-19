@@ -11,7 +11,9 @@ import { boundsOf } from '@/lib/cruising-map';
 import { satelliteBox } from '@/lib/cruising-satellite';
 import { requestWebapp } from '@/lib/webapp-request';
 import { groupCenters, healthAnchor, type HealthCenter } from '@/lib/cruising-safety';
-import { webappAlternates, webappPath } from '@/lib/webapp-seo';
+import { webappMetadata } from '@/lib/webapp-seo';
+import { fitDescription, fitTitle } from '@/lib/seo-text';
+import { BRAND } from '@/lib/brand';
 import adult from '@/components/adult/adult.module.css';
 
 type PageProps = { params: Promise<{ locale: string }> };
@@ -19,14 +21,14 @@ type PageProps = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'CruisingHealthCenters' });
-  const title = t('metaTitle');
-  const description = t('metaDescription');
-  return {
-    title,
-    description,
-    alternates: webappAlternates('cruising', locale, '/health'),
-    openGraph: { title, description, url: webappPath('cruising', locale, '/health') },
-  };
+  // Testing centres are health information, not explicit content: no `rating: adult`.
+  return webappMetadata({
+    app: 'cruising',
+    locale,
+    path: '/health',
+    title: fitTitle([t('metaTitle')], BRAND.name),
+    description: fitDescription([t('metaDescription')]),
+  });
 }
 
 /**

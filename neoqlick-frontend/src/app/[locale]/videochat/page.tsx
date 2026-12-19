@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getTranslations } from 'next-intl/server';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -9,7 +10,7 @@ import { InstallApp } from '@/components/videochat/InstallApp';
 import { resolveCruisingLocale } from '@/i18n/locale';
 import { getVideochatOnline } from '@/lib/api/videochat';
 import { getCurrentUser } from '@/lib/auth/session';
-import { webappOrigin, webappUrl } from '@/lib/webapp-seo';
+import { webappMetadata, webappOrigin, webappUrl } from '@/lib/webapp-seo';
 import adult from '@/components/adult/adult.module.css';
 import { VideochatArt } from '@/components/landing/VideochatArt';
 import {
@@ -27,6 +28,17 @@ import styles from './videochat.module.css';
 type PageProps = { params: Promise<{ locale: string }> };
 type Feature = { title: string; body: string };
 type Question = { q: string; a: string };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const locale = resolveCruisingLocale((await params).locale);
+  const t = await getTranslations({ locale, namespace: 'Videochat' });
+  return webappMetadata({
+    app: 'videochat',
+    locale,
+    title: t('metaTitle'),
+    description: t('metaDescription'),
+  });
+}
 
 /** What search engines read about the video chat: the app, who runs it, and the FAQ shown below. */
 function structuredData(locale: string, name: string, description: string, faq: Question[]) {

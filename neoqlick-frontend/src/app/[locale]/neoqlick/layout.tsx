@@ -11,12 +11,10 @@ import { classifyHost } from '@/lib/hosts';
 
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
 
-// Adults only, like the apps: Google's label. Plus the ExoClick ownership check.
+// The ExoClick ownership check. No `rating: adult`: the portal presents the apps in plain words
+// and shows nothing explicit, and the label would hide it from SafeSearch (`lib/adult-label.ts`).
 export const metadata: Metadata = {
-  other: {
-    rating: 'adult',
-    ...NEOQLICK_EXOCLICK_VERIFICATION,
-  },
+  other: NEOQLICK_EXOCLICK_VERIFICATION,
 };
 
 /**

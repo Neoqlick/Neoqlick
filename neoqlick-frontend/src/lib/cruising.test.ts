@@ -30,7 +30,6 @@ import {
   countryFromParam,
   countryName,
   cruisingPath,
-  excerpt,
   formatBbox,
   formatRating,
   mapHref,
@@ -370,15 +369,6 @@ describe('small helpers', () => {
     expect(spotTypeFilter('beach')).toBeNull();
     expect(spotTypeFilter('')).toBeNull();
     expect(spotTypeFilter(null)).toBeNull();
-  });
-
-  it('shortens a text for a description, at a word', () => {
-    expect(excerpt('Short text.')).toBe('Short text.');
-    const long = 'word '.repeat(80);
-    const cut = excerpt(long, 50);
-    expect(cut.length).toBeLessThanOrEqual(50);
-    expect(cut.endsWith('…')).toBe(true);
-    expect(cut).not.toContain('wor…');
   });
 
   it('writes a rating with one decimal', () => {

@@ -19,7 +19,9 @@ import {
 } from '@/lib/cruising';
 import { firstParam } from '@/lib/format';
 import { requestWebapp } from '@/lib/webapp-request';
-import { webappAlternates, webappPath } from '@/lib/webapp-seo';
+import { webappMetadata } from '@/lib/webapp-seo';
+import { fitDescription, fitTitle } from '@/lib/seo-text';
+import { BRAND } from '@/lib/brand';
 import styles from '@/components/cruising/Cruising.module.css';
 import adult from '@/components/adult/adult.module.css';
 
@@ -35,15 +37,14 @@ type PageProps = {
 export async function generateMetadata({ params }: Pick<PageProps, 'params'>): Promise<Metadata> {
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Cruising.map' });
-  const title = t('metaTitle');
-  const description = t('metaDescription');
-  return {
-    title,
-    description,
-    // The view in the address (?lat=&lng=) is the same page.
-    alternates: webappAlternates('cruising', locale, '/map'),
-    openGraph: { title, description, url: webappPath('cruising', locale, '/map') },
-  };
+  // The view in the address (?lat=&lng=) is the same page.
+  return webappMetadata({
+    app: 'cruising',
+    locale,
+    path: '/map',
+    title: fitTitle([t('metaTitle')], BRAND.name),
+    description: fitDescription([t('metaDescription')]),
+  });
 }
 
 /** The world map of spots (Leaflet, loaded in the browser): spots in view, popups, proposals. */

@@ -116,8 +116,8 @@
   },
   "Metadata": {
     "siteName": "Neoqlick",
-    "defaultTitle": "Neoqlick — Applications pour adultes (18+)",
-    "description": "Neoqlick crée et exploite Cruising, Swipe et Videochat : des applications pour adultes (18+), avec un seul compte Neoqlick pour toutes.",
+    "defaultTitle": "Neoqlick : cruising, chat vidéo aléatoire et swipe (18+)",
+    "description": "Une carte de la drague gay, du chat vidéo aléatoire et du swipe : trois applications pour adultes (18+), un seul compte Neoqlick.",
     "ogTitle": "Neoqlick — Applications pour adultes (18+)",
     "ogDescription": "Cruising, Swipe et Videochat : des applications pour adultes (18+), avec un seul compte Neoqlick."
   },
@@ -418,8 +418,8 @@
     "welcomeInvalidLink": "Ce lien n’est pas valide ou a expiré. Les liens de bienvenue ne fonctionnent qu’une fois et pendant 7 jours. Demandes-en un nouveau ci-dessous avec ton e-mail."
   },
   "Videochat": {
-    "metaTitle": "Chat vidéo aléatoire gratuit pour adultes (18+) | Neoqlick",
-    "metaDescription": "Discute en vidéo avec des inconnus au hasard, gratuitement et sans rien à télécharger. Caméra à caméra sur téléphone ou ordinateur, avec filtres, contacts et comptes vérifiés.",
+    "metaTitle": "Chat vidéo aléatoire avec des inconnus, gratuit (18+)",
+    "metaDescription": "Chat vidéo aléatoire avec des inconnus, gratuit et sans rien à télécharger. Il faut un compte Neoqlick gratuit et avoir 18 ans ou plus.",
     "brand": "videochat",
     "homeLabel": "Accueil du chat vidéo",
     "adultBadge": "18+",
@@ -429,7 +429,7 @@
     "landing": {
       "eyebrow": "Réservé aux adultes (18+)",
       "title": "Chat vidéo aléatoire : rencontre quelqu’un de nouveau, face à face.",
-      "lead": "Un clic et tu es en direct avec une personne au hasard, gratuitement et sans rien à télécharger. Pas d’étincelle ? Passe à la suivante.",
+      "lead": "Crée un compte gratuit et, en un clic, tu es en direct avec une personne au hasard, sans rien à télécharger. Pas d’étincelle ? Passe à la suivante.",
       "warningTitle": "Contenu pour adultes",
       "warning": "Du contenu sexuel explicite entre adultes consentants peut apparaître dans ce chat vidéo. Si tu as moins de 18 ans ou si tu ne veux pas en voir, quitte la page maintenant.",
       "enter": "Entrer dans le chat vidéo",
@@ -744,7 +744,7 @@
         }
       ],
       "metaTitle": "Règles du chat vidéo pour adultes",
-      "metaDescription": "Les règles du chat vidéo aléatoire de Neoqlick : adultes uniquement (18+), toujours avec consentement, aucun enregistrement sans autorisation, signalements et suspensions."
+      "metaDescription": "Les règles du chat vidéo aléatoire de Neoqlick : adultes (18+), consentement, aucun enregistrement sans accord, signalements et suspensions."
     },
     "meLink": "Mon profil",
     "genders": {
@@ -1044,8 +1044,8 @@
     "live": "Direct"
   },
   "Swipe": {
-    "metaTitle": "Swipe +18",
-    "metaDescription": "Des adultes qui choisissent de partager des photos intimes. Swipe, like et match. Réservé aux adultes.",
+    "metaTitle": "Swipe : rencontre des adultes, swipe et match (18+)",
+    "metaDescription": "Des adultes qui choisissent de partager des photos intimes sur Swipe. Swipe, like, match et discute avec ceux qui te choisissent aussi. Adultes (18+).",
     "metaSuffix": "Neoqlick Swipe",
     "ogEyebrow": "Swipe · 18+ uniquement",
     "ogTitle": "Swipe des adultes, like et match",
@@ -2146,8 +2146,8 @@
     }
   },
   "Cruising": {
-    "metaTitle": "Cruising +18 : la carte des lieux de drague, avec des avis",
-    "metaDescription": "Un annuaire mondial des lieux de drague gay sur une carte, avec des avis d’adultes. Réservé aux adultes, la sécurité d’abord, chaque proposition vérifiée.",
+    "metaTitle": "Lieux de drague gay : carte par ville (18+)",
+    "metaDescription": "Une carte des lieux de drague gay par ville, avec les avis d’autres adultes et un chat par ville pour les membres. Réservé aux adultes (18+).",
     "metaSuffix": "Neoqlick Cruising",
     "ogEyebrow": "Cruising · 18+ uniquement",
     "ogTitle": "La carte des lieux de drague, avec des avis et du respect",
@@ -2188,7 +2188,7 @@
     },
     "landing": {
       "eyebrow": "Réservé aux adultes (18+)",
-      "title": "Trouve où faire des rencontres, en toute sécurité",
+      "title": "Lieux de drague gay, sur une carte et en sécurité",
       "lead": "Une carte mondiale des lieux de drague pour hommes gays et bisexuels, avec des avis honnêtes d’autres adultes. Les lieux sont ajoutés par l’équipe ou proposés par les membres ; l’équipe vérifie chaque proposition avant sa mise en ligne.",
       "warningTitle": "Réservé aux adultes",
       "warning": "Ce site traite de sexualité adulte et s’adresse uniquement aux personnes de 18 ans ou plus. Si tu as moins de 18 ans, ou si ce n’est pas légal là où tu te trouves, quitte le site.",
@@ -2238,9 +2238,9 @@
       "untilReviewed": "Jusqu’à ce que l’équipe examine ton cas"
     },
     "map": {
-      "metaTitle": "Carte des lieux de drague",
-      "metaDescription": "Explore les lieux de drague du monde entier sur une carte : plages, parcs, saunas, bars et plus encore, avec les notes d’autres adultes.",
-      "title": "Carte",
+      "metaTitle": "Carte de la drague gay : lieux du monde entier",
+      "metaDescription": "Explore les lieux de drague du monde entier sur une carte : plages, parcs, saunas, bars et plus encore, avec les notes d’autres adultes.",
+      "title": "Carte du cruising",
       "lead": "Déplace et zoome la carte pour voir les lieux affichés. Clique sur un repère pour les détails, ou n’importe où pour proposer un lieu.",
       "help": "Comment ça marche",
       "rulesLink": "Lire les règles",
@@ -2298,7 +2298,7 @@
       "placeCount": "{count, plural, one {# lieu} other {# lieux}}"
     },
     "spot": {
-      "metaTitle": "{name}, {city}",
+      "metaTitle": "{name} : drague gay à {city}",
       "breadcrumb": "Où il se trouve",
       "places": "Destinations",
       "rating": "{rating} sur 5 · {count, plural, one {# avis} other {# avis}}",
@@ -2313,7 +2313,9 @@
       "reportTitle": "Quelque chose ne va pas ?",
       "tags": "Ambiance",
       "openingHours": "Horaires d’ouverture",
-      "tips": "Conseils"
+      "tips": "Conseils",
+      "metaTitleShort": "{name}, {city}",
+      "metaDescriptionFallback": "{name} à {city}, {country} : son emplacement sur la carte, les avis et les conseils d’autres adultes. Adultes (18+)."
     },
     "reviews": {
       "title": "Avis",
@@ -2394,18 +2396,18 @@
     },
     "places": {
       "metaTitle": "Lieux de drague par pays et par ville",
-      "metaDescription": "Parcours les lieux de drague par pays et par ville : où il y en a, combien, et comment ils sont notés.",
+      "metaDescription": "Parcours les lieux de drague gay par pays et par ville : combien il y en a, dans quelles villes, et comment d’autres adultes les notent.",
       "title": "Destinations",
       "lead": "Les pays et les villes qui ont des lieux de drague.",
       "empty": "Il n’y a pas encore de lieux.",
       "spots": "{count, plural, one {# lieu} other {# lieux}}",
       "breadcrumb": "Où tu es",
-      "countryMetaTitle": "Lieux de drague en {country}",
-      "countryMetaDescription": "Les villes de {country} qui ont des lieux de drague ({count, plural, one {# lieu} other {# lieux}}), avec les notes d’autres adultes.",
-      "countryTitle": "Cruising en {country}",
-      "cityMetaTitle": "Lieux de drague à {city}, {country}",
-      "cityMetaDescription": "{count, plural, one {# lieu de drague} other {# lieux de drague}} à {city}, {country}, avec les notes d’autres adultes.",
-      "cityTitle": "Cruising à {city}, {country}",
+      "countryMetaTitle": "Lieux de drague gay {inCountry} : {cities, plural, one {# ville} other {# villes}}",
+      "countryMetaDescription": "Les villes {ofCountry} qui ont des lieux de drague gay ({count, plural, one {# lieu} other {# lieux}}), avec les avis d’autres adultes. Réservé aux adultes (18+).",
+      "countryTitle": "Cruising {inCountry}",
+      "cityMetaTitle": "Drague gay à {city} : {count, plural, one {# lieu} other {# lieux}} de cruising",
+      "cityMetaDescription": "{count, plural, one {# lieu de drague gay} other {# lieux de drague gay}} à {city}, {country}, sur une carte et notés par d’autres adultes. Réservé aux adultes (18+).",
+      "cityTitle": "Drague gay à {city} : lieux de cruising",
       "activeTitle": "Actifs maintenant",
       "activeNone": "Personne n’a signalé sa présence dans ces lieux pour le moment.",
       "hereNow": "{count, plural, one {# sur place} other {# sur place}}",
@@ -2422,9 +2424,13 @@
       "contentSafetyTitle": "Sécurité et respect",
       "contentFaqTitle": "Questions fréquentes",
       "contentNearbyTitle": "Villes proches",
-      "contentOthersTitle": "Autres villes : {country}",
-      "seeAllCities": "Les {count} villes de {country}",
-      "cities": "{count, plural, one {# ville} other {# villes}}"
+      "contentOthersTitle": "Autres villes {ofCountry}",
+      "seeAllCities": "Les {count} villes {ofCountry}",
+      "cities": "{count, plural, one {# ville} other {# villes}}",
+      "heading": "Lieux de drague par ville",
+      "cityMetaTitleShort": "Drague à {city} : {count, plural, one {# lieu} other {# lieux}}",
+      "cityMetaTitleMin": "Drague à {city}",
+      "cityMetaDescriptionShort": "{count, plural, one {# lieu de drague gay} other {# lieux de drague gay}} à {city}, sur une carte et notés par d’autres adultes. Adultes (18+)."
     },
     "new": {
       "title": "Proposer un lieu",
@@ -3429,7 +3435,7 @@
     }
   },
   "CruisingHealthCenters": {
-    "metaTitle": "Centres de dépistage en santé sexuelle : tests gratuits, anonymes et rapides",
+    "metaTitle": "Centres de dépistage VIH et IST : gratuits et anonymes",
     "metaDescription": "Où se faire dépister pour le VIH et les autres IST : centres par pays et par ville, avec les tests gratuits, anonymes et rapides indiqués.",
     "title": "Où se faire dépister",
     "lead": "Des centres de dépistage en santé sexuelle choisis par l’équipe, sur une carte et par pays et par ville. Consulte leur site avant d’y aller : les horaires et les services changent.",
@@ -3745,7 +3751,7 @@
   },
   "Neoqlick": {
     "heroEyebrow": "Neoqlick · 18+",
-    "heroTitle": "Connectez-vous <accent>à votre façon.</accent>",
+    "heroTitle": "Applications pour adultes : <accent>cruising, chat vidéo et swipe.</accent>",
     "heroLead": "Trois applications pour rencontrer des gens, avec un seul compte.",
     "appsLabel": "Applications",
     "open": "Ouvrir",

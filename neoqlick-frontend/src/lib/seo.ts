@@ -58,20 +58,25 @@ export function pageMetadata({
   noindex?: boolean;
   images?: OgImage[];
 }): Metadata {
+  const shared = images && images.length > 0 ? images : [BRAND.ogImage];
+  const known = locale as AppLocale;
   return {
     title,
     description,
     alternates: localeAlternates(locale, path),
-    // Page-level openGraph replaces the layout's object, so repeat the shared fields here.
+    // Page-level openGraph and twitter replace the layout's objects, so repeat the shared fields
+    // here: the site name, the language and the others, the image and the page's own title.
     openGraph: {
       type: 'website',
       siteName: BRAND.name,
       title,
       description,
       url: `/${locale}${path}`,
-      locale: OG_LOCALES[locale as AppLocale] ?? OG_LOCALES.en,
-      images: images && images.length > 0 ? images : [BRAND.ogImage],
+      locale: OG_LOCALES[known] ?? OG_LOCALES.en,
+      alternateLocale: routing.locales.filter((l) => l !== locale).map((l) => OG_LOCALES[l]),
+      images: shared,
     },
+    twitter: { card: 'summary_large_image', title, description, images: shared },
     ...(noindex ? { robots: { index: false, follow: false } } : {}),
   };
 }

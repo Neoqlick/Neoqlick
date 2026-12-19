@@ -122,6 +122,8 @@ describe('the admin host', () => {
     expect(routeAdmin('/es/forgot-password', host, P)).toEqual({
       action: 'redirect',
       to: 'https://account.neoqlick.com/es/forgot-password',
+      // It holds only while the account host does single sign-on: not a permanent move.
+      temporary: true,
     });
     expect(routeAdmin('/es/register', host, P)).toMatchObject({ action: 'redirect' });
   });
