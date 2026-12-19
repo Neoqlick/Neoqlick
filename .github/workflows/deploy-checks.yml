@@ -69,6 +69,12 @@ jobs:
           docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 \
             -x --severity=warning deploy/*.sh deploy/livekit/*.sh deploy/backup/backup.sh .github/scripts/*.sh
 
+      - name: The verification photos' move check fails a release that leaves one behind
+        run: |
+          docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 \
+            -x --severity=warning deploy/tests/verification-files.sh
+          sh deploy/tests/verification-files.sh
+
       - name: Nginx sites pass nginx -t
         run: ./deploy/check-nginx.sh
 

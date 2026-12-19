@@ -655,7 +655,9 @@ export class AccountRepository {
         where: { userId },
         select: {
           status: true,
+          method: true,
           sourceApp: true,
+          note: true,
           sentAt: true,
           decidedAt: true,
           withdrawnAt: true,

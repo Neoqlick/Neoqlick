@@ -24,11 +24,41 @@ export type PairParam = z.infer<typeof pairParamSchema>;
 export const reviewParamSchema = z.object({ app: adultAppSchema, userId: z.uuid() });
 export type ReviewParam = z.infer<typeof reviewParamSchema>;
 
+/** The team's decision on a waiting photo: only here can it be a possible minor. */
 export const verificationDecisionSchema = z.object({
-  approve: z.boolean(),
+  outcome: z.enum(['APPROVE', 'REJECT', 'MINOR']),
   note: z.string().trim().max(300).optional(),
 });
 export type AdultVerificationDecision = z.infer<typeof verificationDecisionSchema>;
+
+/** The copies of the decision route under each app's admin: approve or reject only. */
+export const appVerificationDecisionSchema = z.object({
+  outcome: z.enum(['APPROVE', 'REJECT']),
+  note: z.string().trim().max(300).optional(),
+});
+export type AppVerificationDecision = z.infer<typeof appVerificationDecisionSchema>;
+
+/** The other multipart field of the photo: the person's explicit consent (the literal `true`). */
+export const verificationUploadFieldsSchema = z.object({ consent: z.string().max(20).optional() });
+export type VerificationUploadFields = z.infer<typeof verificationUploadFieldsSchema>;
+
+/** The member asked, from their own account's email address, to see their photo again. */
+export const grantCopySchema = z.object({ fromAccountEmail: z.literal(true) });
+export type GrantCopyInput = z.infer<typeof grantCopySchema>;
+
+export const quarantineParamSchema = z.object({ id: z.uuid() });
+export type QuarantineParam = z.infer<typeof quarantineParamSchema>;
+
+export const quarantineReportSchema = z.object({
+  authorityRef: z.string().trim().min(1).max(200),
+});
+export type QuarantineReportInput = z.infer<typeof quarantineReportSchema>;
+
+export const quarantineHoldSchema = z.object({
+  holdUntil: z.coerce.date(),
+  note: z.string().trim().min(1).max(500),
+});
+export type QuarantineHoldInput = z.infer<typeof quarantineHoldSchema>;
 
 export const withdrawVerificationSchema = z.object({
   reason: z.string().trim().max(500).optional(),
@@ -44,7 +74,11 @@ export const sharedSuspensionSchema = z.object({
 });
 export type SharedSuspensionInput = z.infer<typeof sharedSuspensionSchema>;
 
-export const liftSuspensionSchema = z.object({ reason: z.string().trim().min(1).max(500) });
+export const liftSuspensionSchema = z.object({
+  reason: z.string().trim().min(1).max(500),
+  /** Required on a person whose possible-minor case was reported: no authority hold applies. */
+  noAuthorityHold: z.boolean().optional(),
+});
 export type LiftSuspensionInput = z.infer<typeof liftSuspensionSchema>;
 
 export const bannedEmailSchema = z.object({ email: z.email().max(254) });

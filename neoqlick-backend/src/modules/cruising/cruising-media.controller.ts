@@ -23,7 +23,8 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { idParamSchema, type IdParam } from '../../common/schemas/common.schemas.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { AdultVerificationService } from '../adult/adult-verification.service.js';
-import { MAX_PHOTO_BYTES, MAX_VIDEO_BYTES } from './cruising-media.rules.js';
+import { hashParamSchema, type HashParam } from '../swipe/swipe-flash-mod.schemas.js';
+import { MAX_VIDEO_BYTES } from './cruising-media.rules.js';
 import {
   CruisingMediaService,
   type MediaFileResult,
@@ -100,25 +101,6 @@ export function sendMediaFile(res: Response, result: MediaFileResult): void {
 @Controller('cruising')
 export class CruisingMediaController {
   constructor(private readonly media: CruisingMediaService) {}
-
-  /** The verification photo: the member holding a paper with their nickname and the date. */
-  @Post('verification')
-  @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody(fileBody)
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_PHOTO_BYTES, files: 1 } }))
-  uploadVerification(
-    @CurrentUser() user: AuthUser,
-    @UploadedFile() file: ReceivedFile | undefined,
-  ): Promise<{ status: 'PENDING' }> {
-    return this.media.uploadVerification(user.id, file);
-  }
-
-  @Get('verification/file')
-  async verificationFile(@CurrentUser() user: AuthUser, @Res() res: Response): Promise<void> {
-    sendMediaFile(res, await this.media.myVerificationFile(user.id));
-  }
 
   @Get('media')
   myMedia(@CurrentUser() user: AuthUser) {
@@ -240,6 +222,16 @@ export class CruisingMediaAdminController {
     return this.cruising.removeMedia(user, params.id, body);
   }
 
+  /** Lifts the block on an image's fingerprint (an appeal accepted, a mistake). */
+  @Delete('blocked-hashes/:hash')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  unblockHash(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: hashParamSchema }) params: HashParam,
+  ): Promise<void> {
+    return this.cruising.unblockHash(user, params.hash);
+  }
+
   @Get('verifications')
   verifications() {
     // The one queue of the 18+ apps: `/admin/adult/verifications`.
@@ -248,10 +240,11 @@ export class CruisingMediaAdminController {
 
   @Get('verifications/:userId/file')
   async verificationFile(
+    @CurrentUser() user: AuthUser,
     @Param({ schema: userIdParamSchema }) params: UserIdParam,
     @Res() res: Response,
   ): Promise<void> {
-    sendMediaFile(res, await this.media.verificationFile(params.userId));
+    sendMediaFile(res, await this.media.verificationFile(user, params.userId));
   }
 
   @Post('verifications/:userId')

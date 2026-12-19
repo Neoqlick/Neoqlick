@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import type { User } from '../../generated/prisma/client.js';
 import type { ActivityService } from '../activity/activity.service.js';
-import type { AdultVerificationService } from '../adult/adult-verification.service.js';
 import type { AccountProfileRepository } from './account-profile.repository.js';
 import { AccountProfileService, missingOf } from './account-profile.service.js';
 import type { UsernameService } from './username.service.js';
@@ -38,7 +37,6 @@ describe('AccountProfileService', () => {
     logChange: ReturnType<typeof vi.fn>;
   };
   let activity: { record: ReturnType<typeof vi.fn> };
-  let verification: { nameChanged: ReturnType<typeof vi.fn> };
   let service: AccountProfileService;
 
   beforeEach(() => {
@@ -67,12 +65,10 @@ describe('AccountProfileService', () => {
       logChange: vi.fn().mockResolvedValue(undefined),
     };
     activity = { record: vi.fn().mockResolvedValue(undefined) };
-    verification = { nameChanged: vi.fn().mockResolvedValue(undefined) };
     service = new AccountProfileService(
       repository as unknown as AccountProfileRepository,
       usernames as unknown as UsernameService,
       activity as unknown as ActivityService,
-      verification as unknown as AdultVerificationService,
     );
   });
 
@@ -174,7 +170,7 @@ describe('AccountProfileService', () => {
       expect(repository.complete).not.toHaveBeenCalled();
     });
 
-    it('saves the username and the year in one write and re-checks the verification', async () => {
+    it('saves the username and the year in one write', async () => {
       repository.findUser.mockResolvedValue(user({ birthYear: null, username: null }));
       await service.complete(actor, { birthDate: '1990-06-15', username: 'New_Name' }, NOW);
       expect(usernames.validate).toHaveBeenCalledWith(ME, 'New_Name', 'username', NOW);
@@ -184,7 +180,6 @@ describe('AccountProfileService', () => {
         { username: 'new_name', birthYear: 1990 },
         NOW,
       );
-      expect(verification.nameChanged).toHaveBeenCalledWith(ME, NOW);
     });
 
     it('writes nothing when the username is refused, so the whole form can be sent again', async () => {

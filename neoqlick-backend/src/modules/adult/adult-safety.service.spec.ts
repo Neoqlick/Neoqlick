@@ -9,6 +9,7 @@ import type { SwipeRepository } from '../swipe/swipe.repository.js';
 import type { VideochatRepository } from '../videochat/videochat.repository.js';
 import { AdultEvents } from './adult-events.js';
 import { AdultSafetyService, BANNED_ENTRY_MESSAGE } from './adult-safety.service.js';
+import type { AdultQuarantineFiles } from './adult-quarantine.files.js';
 import type { AdultVerificationService } from './adult-verification.service.js';
 import type { AdultRepository } from './adult.repository.js';
 import { emailHash } from './adult.rules.js';
@@ -89,6 +90,10 @@ function build() {
     blockedBetween: vi.fn().mockResolvedValue(false),
     clearBetween: vi.fn().mockResolvedValue(undefined),
   };
+  const quarantine = {
+    hasReportedCase: vi.fn().mockResolvedValue(false),
+    releaseAfterLift: vi.fn().mockResolvedValue(undefined),
+  };
   const events = new AdultEvents();
   const config = {
     isTest: true,
@@ -98,6 +103,7 @@ function build() {
   const service = new AdultSafetyService(
     repository as unknown as AdultRepository,
     verification as unknown as AdultVerificationService,
+    quarantine as unknown as AdultQuarantineFiles,
     events,
     activity as unknown as ActivityService,
     mail as unknown as MailService,
@@ -478,7 +484,7 @@ describe('AdultSafetyService', () => {
         category: 'ILLEGAL',
         expiresAt: until,
       });
-      expect(t.verification.forgetPhoto).toHaveBeenCalledWith('u1');
+      expect(t.verification.forgetPhoto).toHaveBeenCalledWith('u1', 'Ana.Lopez+x@gmail.com', NOW);
     });
 
     it('keeps nothing without one', async () => {

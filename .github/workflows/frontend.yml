@@ -192,6 +192,7 @@ jobs:
           MAIL_OUTBOX_DIR: /tmp/nq-e2e/mail-outbox
           UPLOADS_DIR: /tmp/nq-e2e/uploads
           SWIPE_UPLOADS_DIR: /tmp/nq-e2e/swipe-uploads
+          SAFETY_UPLOADS_DIR: /tmp/nq-e2e/safety-uploads
           CRUISING_UPLOADS_DIR: /tmp/nq-e2e/cruising-uploads
           DISK_LOW_GB: '0'
           DISK_MIN_GB: '0'

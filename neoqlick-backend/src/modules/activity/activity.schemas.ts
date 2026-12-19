@@ -100,6 +100,7 @@ export const ACTIVITY_ACTIONS = [
   'cruising.verification_revoked',
   'cruising.media_reviewed',
   'cruising.media_removed',
+  'cruising.hash_unblocked',
   'cruising.room_message_deleted',
   'cruising.room_muted',
   'cruising.room_unmuted',
@@ -107,6 +108,17 @@ export const ACTIVITY_ACTIONS = [
   'adult.suspension_lifted',
   'adult.verification_decided',
   'adult.verification_withdrawn',
+  /** A team member opened a verification photo (logged before it is served). */
+  'adult.verification_opened',
+  /** A step of "possible minor" (`details.step`). */
+  'adult.verification_minor',
+  /** The team let a member see their own approved photo again for 7 days. */
+  'adult.verification_copy_granted',
+  'adult.quarantine_reported',
+  'adult.quarantine_held',
+  'adult.quarantine_deleted',
+  /** The owner handed a quarantined file to an authority (the server script). */
+  'adult.quarantine_handed_over',
   'adult.banned_email_deleted',
   'adult.suspension_kept',
   /** The team read a person's video call log (or the calls between two people). */

@@ -8,7 +8,10 @@ import type {
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { Db } from './adult-app-store.js';
+import { VERIFICATIONS_PER_DAY } from './adult.rules.js';
 import { withDeadlockRetry } from './pair-lock.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const personSelect = { id: true, name: true, email: true } as const;
 
@@ -69,6 +72,28 @@ export class AdultRepository {
     });
   }
 
+  /**
+   * Takes the photo off the row of a possible minor: only while the row is still PENDING or
+   * APPROVED and still points to `key` (so a withdrawal that came first, or a second run, changes
+   * nothing).
+   */
+  async detachPhotoIf(userId: string, key: string, now: Date): Promise<boolean> {
+    const { count } = await this.prisma.adultVerification.updateMany({
+      where: { userId, status: { in: ['PENDING', 'APPROVED'] }, photoKey: key },
+      data: {
+        status: 'NONE',
+        photoKey: null,
+        photoHash: null,
+        consentVersion: null,
+        accessUntil: null,
+        note: null,
+        withdrawnAt: now,
+        withdrawnReason: 'Possible minor',
+      },
+    });
+    return count > 0;
+  }
+
   /** Updates the verification only while it is in `status` (a decision races nothing). */
   async updateVerificationIf(
     userId: string,
@@ -90,6 +115,83 @@ export class AdultRepository {
       select: { userId: true },
     });
     return new Set(rows.map((row) => row.userId));
+  }
+
+  /**
+   * Uses one of the day's attempts, atomically (never read-then-write): creates the row as NONE
+   * when there is none, then either starts a new day (the window is over) or counts one more while
+   * the day has room. False: the day's attempts are used up.
+   */
+  async useAttempt(userId: string, now: Date): Promise<boolean> {
+    await this.prisma.adultVerification.upsert({
+      where: { userId },
+      create: { userId },
+      update: {},
+    });
+    const dayAgo = new Date(now.getTime() - DAY_MS);
+    const fresh = await this.prisma.adultVerification.updateMany({
+      where: { userId, OR: [{ triesSince: null }, { triesSince: { lte: dayAgo } }] },
+      data: { tries: 1, triesSince: now },
+    });
+    if (fresh.count > 0) return true;
+    const more = await this.prisma.adultVerification.updateMany({
+      where: { userId, tries: { lt: VERIFICATIONS_PER_DAY }, triesSince: { gt: dayAgo } },
+      data: { tries: { increment: 1 } },
+    });
+    return more.count > 0;
+  }
+
+  /**
+   * Saves the new photo as PENDING under the row's lock. `conflict` carries the status found when
+   * the person already has a photo waiting or approved (two uploads at once: the second loses);
+   * otherwise the key of the file the row pointed to, which the caller deletes.
+   */
+  savePending(
+    userId: string,
+    data: Omit<Prisma.AdultVerificationUncheckedUpdateInput, 'userId'>,
+  ): Promise<{ conflict: AdultVerification['status'] } | { previousKey: string | null }> {
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<
+        Array<{ status: AdultVerification['status']; photo_key: string | null }>
+      >`
+        SELECT status::text AS status, photo_key FROM adult_verifications WHERE user_id = ${userId}::uuid FOR UPDATE`;
+      const row = rows[0];
+      if (row && (row.status === 'PENDING' || row.status === 'APPROVED')) {
+        return { conflict: row.status };
+      }
+      await tx.adultVerification.update({ where: { userId }, data });
+      return { previousKey: row?.photo_key ?? null };
+    });
+  }
+
+  /** Sets `openedAt` the first time a team member opens the photo. */
+  async markOpened(userId: string, now: Date): Promise<void> {
+    await this.prisma.adultVerification.updateMany({
+      where: { userId, openedAt: null },
+      data: { openedAt: now },
+    });
+  }
+
+  /** The member may see their own approved photo until `until` (only while a photo exists). */
+  async grantAccess(userId: string, until: Date): Promise<boolean> {
+    const { count } = await this.prisma.adultVerification.updateMany({
+      where: { userId, status: 'APPROVED', photoKey: { not: null } },
+      data: { accessUntil: until },
+    });
+    return count > 0;
+  }
+
+  /** The fingerprints of every other account's photo that waits or is approved. */
+  async otherVerificationHashes(userId: string): Promise<string[]> {
+    const rows = await this.prisma.adultVerification.findMany({
+      where: {
+        userId: { not: userId },
+        status: { in: ['PENDING', 'APPROVED'] },
+        photoHash: { not: null },
+      },
+      select: { photoHash: true },
+    });
+    return rows.map((row) => row.photoHash as string);
   }
 
   /** The one queue: photos waiting, oldest first, with the account's names. */

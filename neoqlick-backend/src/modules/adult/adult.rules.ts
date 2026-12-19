@@ -136,24 +136,3 @@ export function keptName(
 export function oldRowTellsName(sourceApp: AdultApp | null, asking: AdultApp): boolean {
   return asking !== 'VIDEOCHAT' && (sourceApp === null || sourceApp === asking);
 }
-
-/** The daily allowance of verification photos: the new count and window, or null when used up. */
-export function useVerificationTry(
-  tries: number,
-  since: Date | null,
-  now: Date,
-): { tries: number; since: Date } | null {
-  if (!since || now.getTime() - since.getTime() >= DAY_MS) return { tries: 1, since: now };
-  if (tries >= VERIFICATIONS_PER_DAY) return null;
-  return { tries: tries + 1, since };
-}
-
-/** The account's adult names: the name on an approved paper must still be one of them. */
-export function nameStillHeld(
-  verifiedName: string | null,
-  names: { username: string | null; cruising: string | null },
-): boolean {
-  if (!verifiedName) return true;
-  const name = verifiedName.toLowerCase();
-  return name === names.username?.toLowerCase() || name === names.cruising?.toLowerCase();
-}

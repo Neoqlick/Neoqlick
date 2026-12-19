@@ -48,7 +48,6 @@ import {
   reportSchema,
   takedownSchema,
   photoUploadFieldsSchema,
-  uploadFieldsSchema,
   usernameParamSchema,
   voteSchema,
   type BlockPersonInput,
@@ -63,7 +62,6 @@ import {
   type SwipeProfileInput,
   type SwipeProfilePatch,
   type TakedownInput,
-  type UploadFields,
   type UsernameParam,
   type VoteInput,
 } from './swipe.schemas.js';
@@ -249,27 +247,6 @@ export class SwipeController {
     @Body({ schema: profilePatchSchema }) body: SwipeProfilePatch,
   ): Promise<SwipeStatus> {
     return this.swipe.patchProfile(user.id, body);
-  }
-
-  /** The verification photo (holding a paper with the nickname and the date). */
-  @Post('verification')
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody(fileBody)
-  // No storage option: the file stays in memory until it has been checked and re-encoded.
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
-  uploadVerification(
-    @CurrentUser() user: AuthUser,
-    @UploadedFile() file: { buffer: Buffer } | undefined,
-    @Body({ schema: uploadFieldsSchema }) _fields: UploadFields,
-  ): Promise<SwipeStatus> {
-    return this.swipe.uploadVerification(user.id, file?.buffer);
-  }
-
-  @Get('verification/file')
-  @Header('Cache-Control', 'private, no-store')
-  async verificationFile(@CurrentUser() user: AuthUser): Promise<StreamableFile> {
-    return privateImage(await this.swipe.verificationFile(user.id));
   }
 
   @Get('photos')

@@ -37,6 +37,7 @@ import {
   keptName,
   nameAtBlock,
 } from './adult.rules.js';
+import { AdultQuarantineFiles } from './adult-quarantine.files.js';
 import { AdultVerificationService } from './adult-verification.service.js';
 import { lockAccounts, lockPair } from './pair-lock.js';
 import { NotificationsRepository } from '../notifications/notifications.repository.js';
@@ -87,6 +88,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
   constructor(
     private readonly repository: AdultRepository,
     private readonly verification: AdultVerificationService,
+    private readonly quarantine: AdultQuarantineFiles,
     private readonly events: AdultEvents,
     private readonly activity: ActivityService,
     private readonly mail: MailService,
@@ -366,8 +368,26 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     );
   }
 
-  /** Lifts the active shared suspension in the three apps (with a reason, logged). */
-  async lift(actor: AuthUser, userId: string, reason: string, now = new Date()): Promise<void> {
+  /**
+   * Lifts the active shared suspension in the three apps (with a reason, logged). When the person
+   * has a possible-minor case that was reported to the authorities, the admin must confirm that no
+   * authority hold applies (`noAuthorityHold`), or nothing changes. Lifting a MINOR suspension
+   * deletes the person's quarantined files (unless held for an authority) and unblocks their
+   * fingerprints.
+   */
+  async lift(
+    actor: AuthUser,
+    userId: string,
+    reason: string,
+    now = new Date(),
+    options: { noAuthorityHold?: boolean } = {},
+  ): Promise<void> {
+    if (!options.noAuthorityHold && (await this.quarantine.hasReportedCase(userId))) {
+      throw new BadRequestException({
+        detail: 'This case was reported to the authorities: confirm that no authority hold applies',
+        code: 'AUTHORITY_HOLD_CONFIRMATION_REQUIRED',
+      });
+    }
     const lifted = await this.repository.transaction(async (db) => {
       const active = await this.repository.liftSuspensions(db, userId, now, {
         liftedById: actor.id,
@@ -387,6 +407,9 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
       return active;
     });
     if (lifted.length === 0) throw new NotFoundException('No shared suspension in force');
+    if (lifted.some((suspension) => suspension.category === 'MINOR')) {
+      await this.quarantine.releaseAfterLift(actor, userId, now);
+    }
     const user = await this.repository.findUser(userId);
     await this.activity.record(actor, {
       action: 'adult.suspension_lifted',
@@ -454,7 +477,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
         expiresAt: banExpiry(suspension.until, now),
       });
     }
-    await this.verification.forgetPhoto(userId);
+    await this.verification.forgetPhoto(userId, email, now);
     // Their calls end now, while the rows exist (the deletion cascades them away).
     await this.events.beforeDeleting(userId);
   }

@@ -98,6 +98,8 @@ export const envSchema = z
     UPLOADS_DIR: z.string().min(1).default('./uploads'),
     /** Swipe's photos: private, never served by name, apart from UPLOADS_DIR. */
     SWIPE_UPLOADS_DIR: z.string().min(1).default('./swipe-uploads'),
+    /** Verification photos, held and quarantined files: their own volume, never served, not backed up. */
+    SAFETY_UPLOADS_DIR: z.string().min(1).default('./safety-uploads'),
     /** Cruising's photos and videos: private, never served by name. */
     CRUISING_UPLOADS_DIR: z.string().min(1).default('./cruising-uploads'),
     /** DB-IP country database (.mmdb) the video chat reads; missing: no country is shown. */

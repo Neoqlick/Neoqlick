@@ -15,7 +15,8 @@ containers that only listen on `127.0.0.1`.
 
 PostgreSQL (`db`, `umami-db`) is reachable only inside the Compose network. Volumes:
 `neoqlick-prod_db-data`, `_uploads-data` (profile photos), `_swipe-data`, `_cruising-data` (private
-media), `_umami-db-data`. `coturn` (video chat's TURN) uses the host network.
+media), `_safety-data` (verification photos and the files set apart; outside the backups on purpose,
+"Safety volume" below), `_umami-db-data`. `coturn` (video chat's TURN) uses the host network.
 
 **Ports.** Loopback: 3030, 4030, 3040 (free when chosen; the VPS also uses 3000, 3001, 3010, 3011,
 3020, 3900, 3902, 4010, 4011, 5432, 7880-7894 except our 7885 and 7889, 8026, 8082-8084 and others: `ss -ltnp`). LiveKit: loopback 7885 (signalling) and 7889 (Prometheus), and on the server's address 7896/udp and 7895/tcp (7881, 7891, 7893 TCP and 7882, 7892, 7894 UDP are other projects'). coturn:
@@ -675,6 +676,46 @@ login (the database starts with the default account):
    `./deploy/deploy.sh --no-pull`.
 
 Until then the site has no tracker.
+
+## Safety volume
+
+`safety-data` (mounted at `/app/safety-uploads`, `SAFETY_UPLOADS_DIR`) holds the verification photos
+(`verification/`), the photos a team member opened that were then withdrawn or left by a deleted
+account (`hold/`, 24 hours) and a possible minor's files (`quarantine/`, 90 days). Nothing serves
+`hold/` or `quarantine/`: there is no route that opens them. It is **not in the backups**, files are
+mode 0600 and the volume is owned by uid 1000 (`node`).
+
+**The move.** The release that adds the volume moves the existing photos from `swipe-data/verification`
+with `node dist/scripts/move-verification-files.js` (the same key, mode 0600, flushed, size and SHA-256
+checked, then the source is deleted; idempotent, never overwrites). `deploy/deploy.sh` runs it after the
+images are built and before the API is recreated, runs it again once the new containers are up (an upload
+that reached the old API in between), and **fails the release, naming the files, if `swipe-data/verification`
+is not empty afterwards**. To run it by hand:
+`docker compose -f docker-compose.prod.yml run --rm --no-deps api node dist/scripts/move-verification-files.js`.
+
+**Rollback.** Once a photo sent by the new method (a full-body photo) exists, this release **rolls
+forward, it does not go back**: the old code does not know those files and would show them as missing.
+Before an older release, within 24 hours of this one (the old code purges no hold or quarantine and does
+not know them), and after deleting the expired holds by hand, run the move the other way:
+`... api node dist/scripts/move-verification-files.js --reverse`. It moves back only the photos of rows
+with `method = PAPER` (the only ones the old code understands); every other file, and the `hold/` and
+`quarantine/` folders, stay on the new volume.
+
+**Handing a quarantined file to an authority.** Only after the team reported the case in the panel
+(`reportedAt` and the authority's reference are set) and only the operator, on the server, with the
+script, never from the panel and never by email. Nobody views the photo.
+
+1. Make a private folder on the host and mount it in the throwaway container: `install -d -m 0700 ~/handover`. The container writes as uid 1000 (`node`), so the folder must belong to uid 1000 (on the server, `nqadmin` is not 1000: ask the owner to `chown 1000:1000` it once as root; it is a folder, not a script, so the root rule is not touched).
+2. Run, with the quarantine id the panel shows and the email of an existing admin account (it is written,
+   with the operating-system user, in the activity log entry `adult.quarantine_handed_over`, which is
+   written first: if it cannot be written nothing is read):
+   `docker compose -f docker-compose.prod.yml run --rm --no-deps -v ~/handover:/handover api node dist/scripts/hand-over-quarantine.js --id <id> --actor <admin email> --out /handover/<id>.age`
+3. The script refuses unless the case is quarantined and reported, the actor is an admin and `--out` is a
+   new regular file (never a terminal, `/dev/stdout` or an existing file). It writes only an `age`-encrypted
+   file (the `age-encryption` package, a passphrase it prints once) and never prints the photo.
+4. Hand the file and, **by a different channel**, the passphrase to the authority. Delete your copy
+   (`shred -u` or `rm`) after the delivery. If a step needs root, follow the root rule: a root-owned copy
+   under `/usr/local/sbin/neoqlick-*` installed after checking it against the reviewed version.
 
 ## Rollback
 

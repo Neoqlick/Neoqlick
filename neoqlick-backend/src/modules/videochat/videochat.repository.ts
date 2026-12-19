@@ -817,6 +817,27 @@ export class VideochatRepository implements AdultAppStore {
     return rows.map((row) => row.blockerId);
   }
 
+  // The video chat keeps no image of anyone: nothing to block or compare.
+  blockedImageHashes(): Promise<string[]> {
+    return Promise.resolve([]);
+  }
+
+  blockImageHash(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  unblockImageHash(): Promise<boolean> {
+    return Promise.resolve(false);
+  }
+
+  ownImageHashes(): Promise<string[]> {
+    return Promise.resolve([]);
+  }
+
+  publicPhotoRefs(): Promise<Array<{ app: AdultApp; kind: 'photo' | 'file'; id: string }>> {
+    return Promise.resolve([]);
+  }
+
   /** When the newest report or appeal arrived (null: nothing waiting). */
   async newestPendingAt(): Promise<Date | null> {
     const [report, appeal] = await Promise.all([

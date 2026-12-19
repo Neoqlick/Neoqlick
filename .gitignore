@@ -21,6 +21,7 @@ next-env.d.ts
 # Images uploaded from the admin panel in development
 neoqlick-backend/uploads/
 neoqlick-backend/swipe-uploads/
+neoqlick-backend/safety-uploads/
 neoqlick-backend/swipe-tiles/
 neoqlick-backend/cruising-uploads/
 

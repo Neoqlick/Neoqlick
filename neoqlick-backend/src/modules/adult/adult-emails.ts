@@ -32,11 +32,11 @@ const COPY: Record<AccountLocale, AdultCopy> = {
       },
       'verification-rejected': {
         subject: 'Your verification photo was not approved',
-        body: 'The team could not approve your photo and deleted it. You can send a new one: you holding a paper with your name in the app, "Neoqlick" and today\'s date.',
+        body: 'The team could not approve your photo and deleted it. You can send another one, following the instructions on the verification screen.',
       },
       'verification-withdrawn': {
         subject: "Your verification in Neoqlick's 18+ apps was withdrawn",
-        body: 'Your profile no longer carries the "Verified" badge in the three apps, and the photo was deleted. You can send a new one.',
+        body: 'Your profile no longer carries the "Verified" badge in the three apps, and the photo was deleted. You can send another one, following the instructions on the verification screen.',
       },
       suspended: {
         subject: "Your access to Neoqlick's 18+ apps is suspended",
@@ -56,11 +56,11 @@ const COPY: Record<AccountLocale, AdultCopy> = {
       },
       'verification-rejected': {
         subject: 'Tu foto de verificación no se ha aprobado',
-        body: 'El equipo no ha podido aprobar tu foto y la ha borrado. Puedes enviar otra: tú sujetando un papel con tu nombre en la app, «Neoqlick» y la fecha de hoy.',
+        body: 'El equipo no ha podido aprobar tu foto y la ha borrado. Puedes enviar otra siguiendo las instrucciones de la pantalla de verificación.',
       },
       'verification-withdrawn': {
         subject: 'Se ha retirado tu verificación en las apps +18 de Neoqlick',
-        body: 'Tu perfil ya no lleva la insignia «Verificado» en las tres apps y la foto se ha borrado. Puedes enviar otra.',
+        body: 'Tu perfil ya no lleva la insignia «Verificado» en las tres apps y la foto se ha borrado. Puedes enviar otra siguiendo las instrucciones de la pantalla de verificación.',
       },
       suspended: {
         subject: 'Tu acceso a las apps +18 de Neoqlick está suspendido',
@@ -80,11 +80,11 @@ const COPY: Record<AccountLocale, AdultCopy> = {
       },
       'verification-rejected': {
         subject: "Votre photo de vérification n'a pas été approuvée",
-        body: "L'équipe n'a pas pu approuver votre photo et l'a supprimée. Vous pouvez en envoyer une autre : vous tenant un papier avec votre nom dans l'app, « Neoqlick » et la date du jour.",
+        body: "L'équipe n'a pas pu approuver votre photo et l'a supprimée. Vous pouvez en envoyer une autre en suivant les instructions de l'écran de vérification.",
       },
       'verification-withdrawn': {
         subject: 'Votre vérification dans les apps 18+ de Neoqlick a été retirée',
-        body: 'Votre profil ne porte plus le badge « Vérifié » dans les trois apps et la photo a été supprimée. Vous pouvez en envoyer une autre.',
+        body: 'Votre profil ne porte plus le badge « Vérifié » dans les trois apps et la photo a été supprimée. Vous pouvez en envoyer une autre en suivant les instructions affichées à l’écran de vérification.',
       },
       suspended: {
         subject: 'Votre accès aux apps 18+ de Neoqlick est suspendu',
@@ -104,11 +104,11 @@ const COPY: Record<AccountLocale, AdultCopy> = {
       },
       'verification-rejected': {
         subject: 'Dein Verifizierungsfoto wurde nicht angenommen',
-        body: 'Das Team konnte dein Foto nicht annehmen und hat es gelöscht. Du kannst ein neues senden: du mit einem Zettel mit deinem Namen in der App, „Neoqlick“ und dem heutigen Datum.',
+        body: 'Das Team konnte dein Foto nicht annehmen und hat es gelöscht. Du kannst ein neues senden und dabei den Anweisungen auf dem Verifizierungsbildschirm folgen.',
       },
       'verification-withdrawn': {
         subject: 'Deine Verifizierung in den 18+-Apps von Neoqlick wurde entzogen',
-        body: 'Dein Profil trägt in den drei Apps nicht mehr das Abzeichen „Verifiziert“, und das Foto wurde gelöscht. Du kannst ein neues senden.',
+        body: 'Dein Profil trägt in den drei Apps nicht mehr das Abzeichen „Verifiziert“, und das Foto wurde gelöscht. Du kannst ein neues senden und dabei den Anweisungen auf dem Verifizierungsbildschirm folgen.',
       },
       suspended: {
         subject: 'Dein Zugang zu den 18+-Apps von Neoqlick ist gesperrt',
@@ -128,11 +128,11 @@ const COPY: Record<AccountLocale, AdultCopy> = {
       },
       'verification-rejected': {
         subject: 'La tua foto di verifica non è stata approvata',
-        body: "Il team non ha potuto approvare la tua foto e l'ha eliminata. Puoi inviarne un'altra: tu con in mano un foglio con il tuo nome nell'app, «Neoqlick» e la data di oggi.",
+        body: "Il team non ha potuto approvare la tua foto e l'ha eliminata. Puoi inviarne un'altra seguendo le istruzioni della schermata di verifica.",
       },
       'verification-withdrawn': {
         subject: 'La tua verifica nelle app 18+ di Neoqlick è stata ritirata',
-        body: "Il tuo profilo non ha più il badge «Verificato» nelle tre app e la foto è stata eliminata. Puoi inviarne un'altra.",
+        body: "Il tuo profilo non ha più il badge «Verificato» nelle tre app e la foto è stata eliminata. Puoi inviarne un'altra seguendo le istruzioni della schermata di verifica.",
       },
       suspended: {
         subject: 'Il tuo accesso alle app 18+ di Neoqlick è sospeso',
@@ -152,11 +152,11 @@ const COPY: Record<AccountLocale, AdultCopy> = {
       },
       'verification-rejected': {
         subject: 'A tua foto de verificação não foi aprovada',
-        body: 'A equipa não pôde aprovar a tua foto e apagou-a. Podes enviar outra: tu a segurar um papel com o teu nome na app, «Neoqlick» e a data de hoje.',
+        body: 'A equipa não pôde aprovar a tua foto e apagou-a. Podes enviar outra seguindo as instruções do ecrã de verificação.',
       },
       'verification-withdrawn': {
         subject: 'A tua verificação nas apps 18+ da Neoqlick foi retirada',
-        body: 'O teu perfil já não tem o selo «Verificado» nas três apps e a foto foi apagada. Podes enviar outra.',
+        body: 'O teu perfil já não tem o selo «Verificado» nas três apps e a foto foi apagada. Podes enviar outra seguindo as instruções do ecrã de verificação.',
       },
       suspended: {
         subject: 'O teu acesso às apps 18+ da Neoqlick está suspenso',

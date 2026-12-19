@@ -25,7 +25,6 @@ import {
   emailChangedNoticeEmail,
 } from './account-emails.js';
 import { AdultSafetyService } from '../adult/adult-safety.service.js';
-import { AdultVerificationService } from '../adult/adult-verification.service.js';
 import { AccountRepository } from './account.repository.js';
 import { AvatarStorage, processAvatar } from './avatar.storage.js';
 import { normalizeUsername, UsernameService } from './username.service.js';
@@ -63,7 +62,6 @@ export class AccountService {
     private readonly avatars: AvatarStorage,
     private readonly usernames: UsernameService,
     private readonly adultSafety: AdultSafetyService,
-    private readonly adultVerification: AdultVerificationService,
   ) {}
 
   /** Sets the profile photo (re-encoded to a 256×256 WebP); the old file is deleted. */
@@ -115,8 +113,6 @@ export class AccountService {
   /** Chooses or changes the caller's username; sending the current one syncs the apps' names. */
   async setUsername(userId: string, username: string | null): Promise<AuthUser> {
     const user = await this.usernames.claim(userId, username);
-    // The name on the 18+ apps' verification paper must still be one of the account's.
-    await this.adultVerification.nameChanged(userId);
     return user;
   }
 

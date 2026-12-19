@@ -761,19 +761,6 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
     return image;
   }
 
-  /**
-   * The verification photo, now the account's one for the three 18+ apps:
-   * `POST /swipe/verification` answers like `POST /adult/verification` for one release.
-   */
-  async uploadVerification(
-    userId: string,
-    data: Buffer | undefined,
-    now = new Date(),
-  ): Promise<SwipeStatus> {
-    await this.verification.upload(userId, 'SWIPE', data, now);
-    return this.status(userId, now);
-  }
-
   private async diskFull(): Promise<boolean> {
     try {
       return (await readDiskSpace(this.config.swipeUploadsDir, this.config.disk)).state === 'full';
@@ -970,11 +957,6 @@ export class SwipeService implements OnApplicationBootstrap, OnApplicationShutdo
       if (!visible) throw new NotFoundException('Photo not found');
     }
     return this.openFile(photo.storageKey);
-  }
-
-  /** My verification photo while it waits (the account's one). */
-  verificationFile(userId: string): Promise<PhotoFile> {
-    return this.verification.myFile(userId);
   }
 
   private async openFile(key: string): Promise<PhotoFile> {

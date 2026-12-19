@@ -898,6 +898,44 @@ export class CruisingRepository implements AdultAppStore {
     });
   }
 
+  // ---- Images for the verification photo's checks ----------------------------------
+
+  async blockedImageHashes(): Promise<string[]> {
+    const rows = await this.prisma.cruisingBlockedHash.findMany({ select: { hash: true } });
+    return rows.map((row) => row.hash);
+  }
+
+  async blockImageHash(hash: string, reason: string): Promise<void> {
+    await this.prisma.cruisingBlockedHash.upsert({
+      where: { hash },
+      create: { hash, reason: reason.slice(0, 500) },
+      update: {},
+    });
+  }
+
+  async unblockImageHash(hash: string): Promise<boolean> {
+    const { count } = await this.prisma.cruisingBlockedHash.deleteMany({ where: { hash } });
+    return count > 0;
+  }
+
+  async ownImageHashes(userId: string): Promise<string[]> {
+    const rows = await this.prisma.cruisingMedia.findMany({
+      where: { ownerId: userId, hash: { not: null } },
+      select: { hash: true },
+    });
+    return rows.map((row) => row.hash as string);
+  }
+
+  async publicPhotoRefs(userId: string) {
+    const rows = await this.prisma.cruisingMedia.findMany({
+      where: { ownerId: userId, kind: 'PHOTO', status: 'LIVE', album: 'PUBLIC' },
+      orderBy: { createdAt: 'desc' },
+      take: 6,
+      select: { id: true },
+    });
+    return rows.map((row) => ({ app: 'CRUISING' as const, kind: 'file' as const, id: row.id }));
+  }
+
   /** When the newest thing waiting for the team arrived (null: nothing waiting). */
   async newestPendingAt(): Promise<Date | null> {
     const [spot, report, takedown, media] = await Promise.all([

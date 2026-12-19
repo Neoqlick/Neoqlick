@@ -25,6 +25,7 @@ import { MAX_UPLOAD_BYTES } from '../swipe/swipe.schemas.js';
 import { AdultAdminService } from './adult-admin.service.js';
 import { AdultLinkService, type AdultLinksView } from './adult-link.service.js';
 import { AdultSafetyService, type AdultBlockView } from './adult-safety.service.js';
+import { AdultQuarantineService } from './adult-quarantine.service.js';
 import {
   AdultVerificationService,
   type AdultVerificationView,
@@ -32,6 +33,11 @@ import {
 import {
   appQuerySchema,
   bannedEmailSchema,
+  grantCopySchema,
+  quarantineHoldSchema,
+  quarantineParamSchema,
+  quarantineReportSchema,
+  verificationUploadFieldsSchema,
   linkAppParamSchema,
   linkSettingSchema,
   blockRefParamSchema,
@@ -46,6 +52,11 @@ import {
   type AppQuery,
   type BannedEmailInput,
   type BlockRefParam,
+  type GrantCopyInput,
+  type QuarantineHoldInput,
+  type QuarantineParam,
+  type QuarantineReportInput,
+  type VerificationUploadFields,
   type LinkAppParam,
   type LinkSettingInput,
   type LiftSuspensionInput,
@@ -75,12 +86,18 @@ export class AdultController {
     return this.verification.view(user.id);
   }
 
-  /** The photo: the member holding a paper with their name in `app`, "Neoqlick" and the date. */
+  /**
+   * The photo: one full-body photo of the person without clothes, sent from `app`, with the
+   * explicit consent (`consent=true`).
+   */
   @Post('verification')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
-    schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } },
+    schema: {
+      type: 'object',
+      properties: { file: { type: 'string', format: 'binary' }, consent: { type: 'string' } },
+    },
   })
   // No storage option: the file stays in memory until it has been checked and re-encoded.
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
@@ -88,11 +105,19 @@ export class AdultController {
     @CurrentUser() user: AuthUser,
     @Query({ schema: appQuerySchema }) query: AppQuery,
     @UploadedFile() file: { buffer: Buffer } | undefined,
+    @Body({ schema: verificationUploadFieldsSchema }) fields: VerificationUploadFields,
   ): Promise<AdultVerificationView> {
-    return this.verification.upload(user.id, query.app, file?.buffer);
+    return this.verification.upload(user.id, query.app, file?.buffer, fields.consent);
   }
 
-  /** My photo while it waits for review. */
+  /** The member withdraws their verification (no email): idempotent. */
+  @Delete('verification')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  withdrawVerification(@CurrentUser() user: AuthUser): Promise<void> {
+    return this.verification.withdrawBySelf(user);
+  }
+
+  /** My photo while it waits for review, or while the team's 7-day view is open. */
   @Get('verification/file')
   @Header('Cache-Control', 'private, no-store')
   async verificationFile(@CurrentUser() user: AuthUser): Promise<StreamableFile> {
@@ -151,6 +176,7 @@ export class AdultAdminController {
   constructor(
     private readonly safety: AdultSafetyService,
     private readonly verification: AdultVerificationService,
+    private readonly quarantine: AdultQuarantineService,
     private readonly admin: AdultAdminService,
   ) {}
 
@@ -178,11 +204,13 @@ export class AdultAdminController {
   @Get('verifications/:userId/file')
   @Header('Cache-Control', 'private, no-store')
   async verificationFile(
+    @CurrentUser() user: AuthUser,
     @Param({ schema: userIdParamSchema }) params: UserIdParam,
   ): Promise<StreamableFile> {
-    return privateImage(await this.verification.adminFile(params.userId));
+    return privateImage(await this.verification.adminFile(user, params.userId));
   }
 
+  /** Approve, reject (the photo is deleted) or "possible minor" (set apart, never deleted at once). */
   @Post('verifications/:userId')
   @HttpCode(HttpStatus.NO_CONTENT)
   decide(
@@ -190,7 +218,49 @@ export class AdultAdminController {
     @Param({ schema: userIdParamSchema }) params: UserIdParam,
     @Body({ schema: verificationDecisionSchema }) body: AdultVerificationDecision,
   ): Promise<void> {
-    return this.verification.decide(user, params.userId, body);
+    if (body.outcome === 'MINOR') return this.quarantine.possibleMinor(user, params.userId);
+    return this.verification.decide(user, params.userId, {
+      outcome: body.outcome,
+      note: body.note,
+    });
+  }
+
+  /** The member wrote from their own email to see their photo again: a 7-day view, logged. */
+  @Put('verifications/:userId/copy')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  grantCopy(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: userIdParamSchema }) params: UserIdParam,
+    @Body({ schema: grantCopySchema }) _body: GrantCopyInput,
+  ): Promise<void> {
+    return this.verification.grantCopy(user, params.userId);
+  }
+
+  /** The held and quarantined files: metadata only. There is no route that serves them. */
+  @Get('quarantine')
+  @Header('Cache-Control', 'private, no-store')
+  quarantineList() {
+    return this.quarantine.list();
+  }
+
+  @Put('quarantine/:id/report')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  quarantineReport(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: quarantineParamSchema }) params: QuarantineParam,
+    @Body({ schema: quarantineReportSchema }) body: QuarantineReportInput,
+  ): Promise<void> {
+    return this.quarantine.report(user, params.id, body.authorityRef);
+  }
+
+  @Put('quarantine/:id/hold')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  quarantineHold(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: quarantineParamSchema }) params: QuarantineParam,
+    @Body({ schema: quarantineHoldSchema }) body: QuarantineHoldInput,
+  ): Promise<void> {
+    return this.quarantine.hold(user, params.id, body.holdUntil, body.note);
   }
 
   /** Withdraws the badge in the three apps (the person is emailed). */
@@ -223,7 +293,9 @@ export class AdultAdminController {
     @Param({ schema: userIdParamSchema }) params: UserIdParam,
     @Body({ schema: liftSuspensionSchema }) body: LiftSuspensionInput,
   ): Promise<void> {
-    return this.safety.lift(user, params.userId, body.reason);
+    return this.safety.lift(user, params.userId, body.reason, new Date(), {
+      noAuthorityHold: body.noAuthorityHold,
+    });
   }
 
   /** Per-app suspensions from serious reports made earlier, to share or leave once. */
