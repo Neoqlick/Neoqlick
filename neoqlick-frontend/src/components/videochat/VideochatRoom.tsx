@@ -10,6 +10,15 @@ import {
   type FormEvent,
 } from 'react';
 import { Button } from '@/components/ui/Button';
+import {
+  CameraIcon,
+  CameraOffIcon,
+  ExpandIcon,
+  FlipIcon,
+  MicIcon,
+  MicOffIcon,
+  ShrinkIcon,
+} from './CallIcons';
 import { useRealtimeBusy } from '@/components/notifications/busy';
 import { Link } from '@/i18n/navigation';
 import { AdZone } from './AdZone';
@@ -2737,55 +2746,63 @@ export function VideochatRoom({
             <Button
               size="sm"
               onDark={immersive}
-              variant="secondary"
+              variant="danger"
               onClick={stop}
               disabled={!inRoom || phase === 'stopped'}
             >
               {t('stop')}
             </Button>
             <Button
-              size="sm"
-              onDark={immersive}
               variant="secondary"
+              iconOnly
+              onDark={immersive}
               onClick={toggleMic}
               disabled={!hasCamera}
               aria-pressed={!micOn}
+              aria-label={micOn ? t('mute') : t('unmute')}
+              title={micOn ? t('mute') : t('unmute')}
             >
-              {micOn ? t('mute') : t('unmute')}
+              {micOn ? <MicIcon /> : <MicOffIcon />}
             </Button>
             <Button
-              size="sm"
-              onDark={immersive}
               variant="secondary"
+              iconOnly
+              onDark={immersive}
               onClick={toggleCam}
               disabled={!hasCamera}
               aria-pressed={!camOn}
+              aria-label={camOn ? t('cameraOff') : t('cameraOn')}
+              title={camOn ? t('cameraOff') : t('cameraOn')}
             >
-              {camOn ? t('cameraOff') : t('cameraOn')}
+              {camOn ? <CameraIcon /> : <CameraOffIcon />}
             </Button>
             {canSwitch ? (
               <Button
-                size="sm"
-                onDark={immersive}
                 variant="secondary"
+                iconOnly
+                onDark={immersive}
                 onClick={() => void switchCamera()}
                 disabled={!hasCamera || switching}
+                aria-label={t('switchCamera')}
+                title={t('switchCamera')}
               >
-                {t('switchCamera')}
+                <FlipIcon />
               </Button>
             ) : null}
             <Button
-              size="sm"
-              onDark={immersive}
               variant="secondary"
+              iconOnly
+              onDark={immersive}
               className={styles.fullToggle}
               onClick={toggleImmersive}
               disabled={!hasCamera}
               aria-pressed={immersive}
+              aria-label={immersive ? t('exitFullScreen') : t('fullScreen')}
+              title={immersive ? t('exitFullScreen') : t('fullScreen')}
             >
-              {immersive ? t('exitFullScreen') : t('fullScreen')}
+              {immersive ? <ShrinkIcon /> : <ExpandIcon />}
             </Button>
-            <span className={styles.spacer} />
+            <span className={styles.rowBreak} />
             <Button
               size="sm"
               onDark={immersive}

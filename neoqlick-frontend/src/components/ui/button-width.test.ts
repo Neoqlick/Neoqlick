@@ -353,6 +353,25 @@ describe('the moved buttons keep no stylesheet of their own', () => {
     }
   });
 
+  it('sound, camera and full screen are round icon buttons with a name and a tooltip', () => {
+    for (const [file, count] of [
+      ['components/videochat/VideochatRoom.tsx', 3],
+      ['components/videochat/GroupCall.tsx', 2],
+    ] as const) {
+      const source = readFileSync(join(SRC, file), 'utf8');
+      const icon = source
+        .split('<Button')
+        .slice(1)
+        .map((part) => part.split(/\n\s*>\n/)[0]!)
+        .filter((tag) => /\biconOnly\b/.test(tag));
+      expect(icon.length, file).toBeGreaterThanOrEqual(count);
+      for (const tag of icon) {
+        expect(tag, file).toMatch(/aria-label=/);
+        expect(tag, file).toMatch(/\btitle=/);
+      }
+    }
+  });
+
   it('the class finder reads every class of every selector and leaves at-rules alone', () => {
     expect(
       [

@@ -2274,7 +2274,7 @@
       "noReviews": "Ancora nessun voto",
       "minRating": "Voto minimo",
       "anyRating": "Qualsiasi voto",
-      "ratingAtLeast": "{rating, plural, one {# stella o più} other {# stelle o più}}",
+      "ratingAtLeast": "{rating}+ stelle",
       "activeOnly": "Attivi ora",
       "activeCount": "{count, plural, =0 {Nessun luogo inquadrato è attivo ora} one {# luogo attivo ora} other {# luoghi attivi ora}}",
       "activeLegend": "Qualcuno ha segnalato che è qui ora",

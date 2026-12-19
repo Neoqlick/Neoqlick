@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { TranslatedText } from './TranslatedText';
 import type { ChatTranslation } from './translate';
 import { Button } from '@/components/ui/Button';
+import { CameraIcon, CameraOffIcon, MicIcon, MicOffIcon } from './CallIcons';
 import { applySenderCaps, GROUP_CAPS, rtcConfiguration, type IceConfig } from '@/lib/relay-media';
 import { countryFlag } from '@/lib/videochat-options';
 import { useLocalMediaRecovery, useRemoteVideoPaused } from './media-hooks';
@@ -513,11 +514,25 @@ export function GroupCall({
         >
           {full ? t('full') : t('invite')}
         </Button>
-        <Button size="sm" variant="secondary" onClick={onToggleMic} aria-pressed={!micOn}>
-          {micOn ? tr('mute') : tr('unmute')}
+        <Button
+          variant="secondary"
+          iconOnly
+          onClick={onToggleMic}
+          aria-pressed={!micOn}
+          aria-label={micOn ? tr('mute') : tr('unmute')}
+          title={micOn ? tr('mute') : tr('unmute')}
+        >
+          {micOn ? <MicIcon /> : <MicOffIcon />}
         </Button>
-        <Button size="sm" variant="secondary" onClick={onToggleCam} aria-pressed={!camOn}>
-          {camOn ? tr('cameraOff') : tr('cameraOn')}
+        <Button
+          variant="secondary"
+          iconOnly
+          onClick={onToggleCam}
+          aria-pressed={!camOn}
+          aria-label={camOn ? tr('cameraOff') : tr('cameraOn')}
+          title={camOn ? tr('cameraOff') : tr('cameraOn')}
+        >
+          {camOn ? <CameraIcon /> : <CameraOffIcon />}
         </Button>
         <span className={room.spacer} />
         <Button size="sm" variant="danger" onClick={onLeave}>

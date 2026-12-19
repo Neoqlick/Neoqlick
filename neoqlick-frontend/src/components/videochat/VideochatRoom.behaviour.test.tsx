@@ -93,7 +93,9 @@ const ticket = vi.fn();
 
 const text = () => host.textContent ?? '';
 const button = (label: string) =>
-  [...host.querySelectorAll('button')].find((item) => item.textContent?.includes(label));
+  [...host.querySelectorAll('button')].find(
+    (item) => item.textContent?.includes(label) || item.getAttribute('aria-label')?.includes(label),
+  );
 const click = async (label: string) => {
   await act(async () => {
     button(label)?.click();
@@ -1936,7 +1938,9 @@ describe('picking a camera or microphone', () => {
     expect(gum().mock.calls.length).toBe(calls + 3);
     expect(text()).toContain('deviceSwitchFailed');
     const cameraButton = (label: string) =>
-      [...host.querySelectorAll('button')].find((item) => item.textContent?.endsWith(label));
+      [...host.querySelectorAll('button')].find(
+        (item) => item.getAttribute('aria-label') === label,
+      );
     // A stopped camera is not shown as on.
     expect(cameraButton('cameraOn')).toBeDefined();
 
@@ -1954,7 +1958,9 @@ describe('picking a camera or microphone', () => {
     await startRoom();
     const calls = gum().mock.calls.length;
     const cameraButton = (label: string) =>
-      [...host.querySelectorAll('button')].find((item) => item.textContent?.endsWith(label));
+      [...host.querySelectorAll('button')].find(
+        (item) => item.getAttribute('aria-label') === label,
+      );
     await act(async () => {
       cameraButton('cameraOff')!.click();
     });

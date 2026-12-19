@@ -275,6 +275,17 @@
   flex: 1;
 }
 
+/* The controls are two rows: the call's own (next, stop, sound, camera) and the quieter ones
+   (like, block, report). The break is an empty full-width item. */
+.rowBreak {
+  flex-basis: 100%;
+  height: 0;
+}
+
+.immersive .rowBreak {
+  display: none;
+}
+
 .chatInput:focus-visible,
 .select:focus-visible {
   outline: 3px solid var(--focus);

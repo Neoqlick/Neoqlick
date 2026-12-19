@@ -2274,7 +2274,7 @@
       "noReviews": "Noch keine Bewertungen",
       "minRating": "Mindestbewertung",
       "anyRating": "Jede Bewertung",
-      "ratingAtLeast": "{rating, plural, one {# Stern oder mehr} other {# Sterne oder mehr}}",
+      "ratingAtLeast": "{rating}+ Sterne",
       "activeOnly": "Gerade aktiv",
       "activeCount": "{count, plural, =0 {Keine Orte im Ausschnitt sind gerade aktiv} one {# Ort gerade aktiv} other {# Orte gerade aktiv}}",
       "activeLegend": "Gerade ist jemand eingecheckt",

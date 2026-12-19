@@ -111,7 +111,9 @@ const partner = {
 };
 const text = () => host.textContent ?? '';
 const button = (label: string) =>
-  [...host.querySelectorAll('button')].find((item) => item.textContent?.includes(label));
+  [...host.querySelectorAll('button')].find(
+    (item) => item.textContent?.includes(label) || item.getAttribute('aria-label')?.includes(label),
+  );
 const says = (message: object) => act(async () => FakeSocket.instances[0]!.serverSays(message));
 const advance = (ms: number) =>
   act(async () => {
