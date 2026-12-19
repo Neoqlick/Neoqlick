@@ -62,7 +62,9 @@ export async function handOver(
   try {
     target = await open(input.out, 'wx', 0o600);
   } catch (error) {
-    throw new HandOverRefused(`Cannot create ${input.out}: ${(error as Error).message}`);
+    throw new HandOverRefused(`Cannot create ${input.out}: ${(error as Error).message}`, {
+      cause: error,
+    });
   }
   try {
     const stat = await target.stat();
@@ -100,7 +102,9 @@ async function main(): Promise<number> {
   const actor = argument('--actor');
   const out = argument('--out');
   if (!id || !actor || !out) {
-    console.error('Usage: hand-over-quarantine --id <id> --actor <admin email> --out <new file>');
+    process.stderr.write(
+      'Usage: hand-over-quarantine --id <id> --actor <admin email> --out <new file>\n',
+    );
     return 2;
   }
   const { PrismaPg } = await import('@prisma/adapter-pg');
@@ -135,14 +139,14 @@ async function main(): Promise<number> {
       },
       { id, actor, out, osUser: userInfo().username },
     );
-    console.log(`Wrote ${result.bytes} encrypted bytes to ${out}.`);
-    console.log(
-      `Passphrase (hand it over separately, it is not shown again): ${result.passphrase}`,
+    process.stdout.write(`Wrote ${result.bytes} encrypted bytes to ${out}.\n`);
+    process.stdout.write(
+      `Passphrase (hand it over separately, it is not shown again): ${result.passphrase}\n`,
     );
     return 0;
   } catch (error) {
     if (error instanceof HandOverRefused) {
-      console.error(`Refused: ${error.message}`);
+      process.stderr.write(`Refused: ${error.message}\n`);
       return 1;
     }
     throw error;

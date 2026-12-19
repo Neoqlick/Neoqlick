@@ -21,6 +21,7 @@ export class AdultVerificationStorage extends PrivateFileStorage {
 }
 
 /** Where a file that was set apart goes: the same volume, so moving it is one rename. */
+@Injectable()
 export abstract class AdultSetApartStorage extends PrivateFileStorage {
   constructor(protected readonly config: AppConfigService) {
     super();

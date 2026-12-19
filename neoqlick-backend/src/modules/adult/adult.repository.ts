@@ -123,11 +123,8 @@ export class AdultRepository {
    * the day has room. False: the day's attempts are used up.
    */
   async useAttempt(userId: string, now: Date): Promise<boolean> {
-    await this.prisma.adultVerification.upsert({
-      where: { userId },
-      create: { userId },
-      update: {},
-    });
+    // `ON CONFLICT DO NOTHING`: attempts that arrive at once all find the row, none fails creating it.
+    await this.prisma.adultVerification.createMany({ data: [{ userId }], skipDuplicates: true });
     const dayAgo = new Date(now.getTime() - DAY_MS);
     const fresh = await this.prisma.adultVerification.updateMany({
       where: { userId, OR: [{ triesSince: null }, { triesSince: { lte: dayAgo } }] },

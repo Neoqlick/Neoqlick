@@ -1420,10 +1420,10 @@ export class SwipeRepository implements AdultAppStore {
   }
 
   async blockImageHash(hash: string, reason: string): Promise<void> {
-    await this.prisma.swipeBlockedHash.upsert({
-      where: { hash },
-      create: { hash, reason: reason as SwipeReportReason },
-      update: {},
+    // `ON CONFLICT DO NOTHING`: two cases blocking the same image at once both succeed.
+    await this.prisma.swipeBlockedHash.createMany({
+      data: [{ hash, reason: reason as SwipeReportReason }],
+      skipDuplicates: true,
     });
   }
 

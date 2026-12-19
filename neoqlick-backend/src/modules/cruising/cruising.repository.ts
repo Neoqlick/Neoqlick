@@ -906,10 +906,10 @@ export class CruisingRepository implements AdultAppStore {
   }
 
   async blockImageHash(hash: string, reason: string): Promise<void> {
-    await this.prisma.cruisingBlockedHash.upsert({
-      where: { hash },
-      create: { hash, reason: reason.slice(0, 500) },
-      update: {},
+    // `ON CONFLICT DO NOTHING`: two cases blocking the same image at once both succeed.
+    await this.prisma.cruisingBlockedHash.createMany({
+      data: [{ hash, reason: reason.slice(0, 500) }],
+      skipDuplicates: true,
     });
   }
 

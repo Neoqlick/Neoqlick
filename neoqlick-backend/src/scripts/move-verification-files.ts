@@ -52,7 +52,9 @@ async function moveOne(from: string, to: string): Promise<'moved' | 'there'> {
       await rm(from);
       return 'there';
     }
-    throw new Error('a different file with that name is already in the destination');
+    throw new Error('a different file with that name is already in the destination', {
+      cause: error,
+    });
   }
   try {
     for await (const chunk of createReadStream(from)) await handle.write(chunk as Buffer);
@@ -123,11 +125,13 @@ async function main(): Promise<number> {
   const result = reverse
     ? await moveFiles(safety, swipe, await paperKeys())
     : await moveFiles(swipe, safety);
-  console.log(
+  process.stdout.write(
     `verification files: moved ${result.moved.length}, already there ${result.alreadyThere.length}, ` +
-      `left alone ${result.skipped.length}, failed ${result.failed.length}`,
+      `left alone ${result.skipped.length}, failed ${result.failed.length}\n`,
   );
-  for (const failure of result.failed) console.error(`FAILED ${failure.key}: ${failure.reason}`);
+  for (const failure of result.failed) {
+    process.stderr.write(`FAILED ${failure.key}: ${failure.reason}\n`);
+  }
   return result.failed.length === 0 ? 0 : 1;
 }
 

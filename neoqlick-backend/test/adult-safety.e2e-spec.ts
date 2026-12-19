@@ -6,7 +6,6 @@ import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import * as argon2 from 'argon2';
-import sharp from 'sharp';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
@@ -19,6 +18,7 @@ import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
 import { VIDEOCHAT_TERMS_VERSION } from '../src/modules/videochat/videochat.schemas.js';
 import { VideochatService } from '../src/modules/videochat/videochat.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { patternedPhoto } from './verification-fixtures.js';
 
 const PASSWORD = 'e2e-adult-password-1';
 let hashed: Promise<string> | undefined;
@@ -35,13 +35,7 @@ type Person = {
 };
 
 /** A photo with a pattern of its own. */
-function photo(seed: number): Promise<Buffer> {
-  return sharp({
-    create: { width: 48, height: 48, channels: 3, background: { r: seed * 40, g: 90, b: 200 } },
-  })
-    .jpeg()
-    .toBuffer();
-}
+const photo = (seed: number): Promise<Buffer> => patternedPhoto(seed);
 
 describe('18+ apps: shared safety (e2e)', () => {
   let app: NestExpressApplication;
@@ -262,10 +256,12 @@ describe('18+ apps: shared safety (e2e)', () => {
       const sentPhoto = await request(server())
         .post('/v1/adult/verification?app=SWIPE')
         .set(eva.auth)
+        .field('consent', 'true')
         .attach('file', await photo(1), 'me.jpg')
         .expect(201);
       expect(sentPhoto.body).toMatchObject({
         status: 'PENDING',
+        method: 'BODY',
         sourceApp: 'SWIPE',
         hasPhoto: true,
       });
@@ -273,6 +269,7 @@ describe('18+ apps: shared safety (e2e)', () => {
       await request(server())
         .post('/v1/adult/verification?app=CRUISING')
         .set(eva.auth)
+        .field('consent', 'true')
         .attach('file', await photo(2), 'me.jpg')
         .expect(409);
       await request(server()).get('/v1/adult/verification/file').set(eva.auth).expect(200);
@@ -286,20 +283,20 @@ describe('18+ apps: shared safety (e2e)', () => {
       ]) {
         const queue = await request(server()).get(path).set(admin.auth).expect(200);
         expect(queue.body.items).toContainEqual(
-          expect.objectContaining({ userId: eva.id, verifiedName: eva.name, sourceApp: 'SWIPE' }),
+          expect.objectContaining({ userId: eva.id, method: 'BODY', sourceApp: 'SWIPE' }),
         );
       }
       await request(server()).get('/v1/admin/adult/verifications').set(eva.auth).expect(403);
       await request(server())
         .post(`/v1/admin/cruising/verifications/${eva.id}`)
         .set(admin.auth)
-        .send({ approve: true })
+        .send({ outcome: 'APPROVE' })
         .expect(204);
       // Decided in one, decided for all.
       await request(server())
         .post(`/v1/admin/swipe/verifications/${eva.id}`)
         .set(admin.auth)
-        .send({ approve: false })
+        .send({ outcome: 'REJECT' })
         .expect(404);
 
       const [cruising, swipe, videochat] = await Promise.all(
@@ -316,7 +313,7 @@ describe('18+ apps: shared safety (e2e)', () => {
 
       // The approved photo stays, for the team only.
       const row = await prisma.adultVerification.findUniqueOrThrow({ where: { userId: eva.id } });
-      const file = join(app.get(AppConfigService).swipeUploadsDir, 'verification', row.photoKey!);
+      const file = join(app.get(AppConfigService).safetyUploadsDir, 'verification', row.photoKey!);
       const mode = (await stat(file)).mode & 0o777;
       // Windows has no file modes; CI checks it on Linux.
       expect(process.platform === 'win32' ? 0o600 : mode).toBe(0o600);
@@ -328,6 +325,7 @@ describe('18+ apps: shared safety (e2e)', () => {
         .get(`/v1/admin/adult/verifications/${eva.id}/file`)
         .set(eva.auth)
         .expect(403);
+      // An approved photo is not the member's to open again (only the team's 7-day grant does).
       await request(server()).get('/v1/adult/verification/file').set(eva.auth).expect(404);
 
       // Withdrawn by the team: gone in the three, the photo deleted, the person told.
@@ -356,19 +354,19 @@ describe('18+ apps: shared safety (e2e)', () => {
       ).toEqual(['adult.verification_withdrawn', 'adult.verification_decided']);
     });
 
-    it('goes when the name on the paper is no longer one of the account', async () => {
+    it('stays when the name changes: the badge is the person, not the name', async () => {
       const fay = await member('Fay', ['CRUISING']);
       await request(server())
         .post('/v1/adult/verification?app=CRUISING')
         .set(fay.auth)
+        .field('consent', 'true')
         .attach('file', await photo(3), 'me.jpg')
         .expect(201);
       await request(server())
         .post(`/v1/admin/adult/verifications/${fay.id}`)
         .set(admin.auth)
-        .send({ approve: true })
+        .send({ outcome: 'APPROVE' })
         .expect(204);
-      // One name for the three apps: changing the username changes it for all.
       await request(server())
         .put('/v1/auth/me/username')
         .set(fay.auth)
@@ -376,28 +374,6 @@ describe('18+ apps: shared safety (e2e)', () => {
         .expect(200);
       expect(
         (await prisma.adultVerification.findUniqueOrThrow({ where: { userId: fay.id } })).status,
-      ).toBe('NONE');
-    });
-
-    it('stays while the name on the paper is still the username (saving it again changes nothing)', async () => {
-      const gia = await member('Gia', ['CRUISING', 'SWIPE']);
-      await request(server())
-        .post('/v1/adult/verification?app=SWIPE')
-        .set(gia.auth)
-        .attach('file', await photo(4), 'me.jpg')
-        .expect(201);
-      await request(server())
-        .post(`/v1/admin/adult/verifications/${gia.id}`)
-        .set(admin.auth)
-        .send({ approve: true })
-        .expect(204);
-      await request(server())
-        .put('/v1/auth/me/username')
-        .set(gia.auth)
-        .send({ username: gia.name })
-        .expect(200);
-      expect(
-        (await prisma.adultVerification.findUniqueOrThrow({ where: { userId: gia.id } })).status,
       ).toBe('APPROVED');
     });
   });
