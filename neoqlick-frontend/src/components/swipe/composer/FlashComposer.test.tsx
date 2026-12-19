@@ -263,3 +263,150 @@ describe('sharing from the composer', () => {
     root = createRoot(container);
   });
 });
+
+const retry = () =>
+  [...container.querySelectorAll('button')].find((b) => b.textContent?.includes('share.retry'));
+
+describe('after an answer that was lost', () => {
+  it('never sends a second time by itself, and sends again only when the person presses Retry after two empty looks', async () => {
+    listMine.mockResolvedValue([]);
+    await toShare();
+    await act(async () => submit().click());
+    await act(async () => spy.sends[0]!.resolve({ kind: 'lost' }));
+    await act(async () => {});
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(listMine).toHaveBeenCalledTimes(2);
+    expect(spy.sends).toHaveLength(1);
+    await act(async () => retry()!.click());
+    expect(spy.sends).toHaveLength(2);
+  });
+
+  it('counts a look that fails as an empty one, still looks twice, and does not leave', async () => {
+    listMine.mockRejectedValue(new Error('offline'));
+    await toShare();
+    await act(async () => submit().click());
+    await act(async () => spy.sends[0]!.resolve({ kind: 'lost' }));
+    await act(async () => {});
+    await act(async () => vi.advanceTimersByTimeAsync(20_000));
+    expect(listMine).toHaveBeenCalledTimes(2);
+    expect(text()).toContain('FlashComposer.share.notPublished');
+    expect(location.replace).not.toHaveBeenCalled();
+  });
+
+  it('finds the Flash on the second look when the first came too early', async () => {
+    listMine
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { id: 'slow', expiresAt: new Date(Date.now() + 24 * 3600_000).toISOString() },
+      ]);
+    await toShare();
+    await act(async () => submit().click());
+    await act(async () => spy.sends[0]!.resolve({ kind: 'lost' }));
+    await act(async () => {});
+    expect(location.replace).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTimeAsync(20_000));
+    expect(location.replace).toHaveBeenCalledWith('/es/swipe/flash/slow');
+  });
+
+  it('does not take a Flash that was already there for the new one', async () => {
+    listMine.mockResolvedValue([
+      { id: 'old', expiresAt: new Date(Date.now() + 3 * 3600_000).toISOString() },
+    ]);
+    await toShare();
+    await act(async () => submit().click());
+    await act(async () => spy.sends[0]!.resolve({ kind: 'lost' }));
+    await act(async () => {});
+    await act(async () => vi.advanceTimersByTimeAsync(20_000));
+    expect(location.replace).not.toHaveBeenCalled();
+    expect(text()).toContain('FlashComposer.share.notPublished');
+  });
+
+  it('ignores a second press while it is looking', async () => {
+    listMine.mockResolvedValue([]);
+    await toShare();
+    await act(async () => submit().click());
+    await act(async () => spy.sends[0]!.resolve({ kind: 'lost' }));
+    await act(async () => {});
+    expect(text()).toContain('FlashComposer.share.checking');
+    await act(async () => submit()?.click());
+    expect(spy.sends).toHaveLength(1);
+  });
+});
+
+describe('a 401 and what follows', () => {
+  const refused401 = { kind: 'refused', status: 401, code: undefined, retryAfter: undefined };
+
+  it('goes to the Flash when the second send, after the refresh, is published', async () => {
+    listMine.mockResolvedValue([]);
+    await toShare();
+    await act(async () => submit().click());
+    await act(async () => spy.sends[0]!.resolve(refused401 as UploadResult));
+    await act(async () => {});
+    await act(async () => spy.sends[1]!.resolve({ kind: 'ok', id: 'again' }));
+    expect(location.replace).toHaveBeenCalledWith('/es/swipe/flash/again');
+    expect(spy.sends).toHaveLength(2);
+  });
+
+  it('sends once more even when the refresh call itself fails', async () => {
+    listMine.mockRejectedValue(new Error('down'));
+    await toShare();
+    await act(async () => submit().click());
+    await act(async () => spy.sends[0]!.resolve(refused401 as UploadResult));
+    await act(async () => {});
+    expect(spy.sends).toHaveLength(2);
+  });
+
+  it('lets the person press Retry after the session ended, and that is a new first send', async () => {
+    listMine.mockResolvedValue([]);
+    await toShare();
+    await act(async () => submit().click());
+    await act(async () => spy.sends[0]!.resolve(refused401 as UploadResult));
+    await act(async () => {});
+    await act(async () => spy.sends[1]!.resolve(refused401 as UploadResult));
+    expect(text()).toContain('Swipe.flash.errors.sessionEnded');
+    await act(async () => retry()!.click());
+    expect(spy.sends).toHaveLength(3);
+  });
+});
+
+describe('the leaving of the page', () => {
+  it('asks before a tab close from the editor on, and never at the camera or after leaving', async () => {
+    await act(async () =>
+      root.render(
+        <FlashComposer
+          uploadPath="/es/swipe/api/flash"
+          liveCount={0}
+          deckHref="/es/swipe/deck"
+          viewerBase="/es/swipe/flash"
+          completeHref="/es/swipe/deck"
+          listMine={listMine}
+        />,
+      ),
+    );
+    const ask = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(ask()).toBe(false);
+    await act(async () => container.querySelector<HTMLButtonElement>('button')!.click());
+    await act(async () => {});
+    expect(ask()).toBe(true);
+    // Once it is leaving (published), the browser's question must not stand in the way.
+    await act(async () => container.querySelector<HTMLButtonElement>('button')!.click());
+    await act(async () => submit().click());
+    await act(async () => spy.sends[0]!.resolve({ kind: 'ok', id: 'f1' }));
+    expect(ask()).toBe(false);
+  });
+
+  it('turns a click on a link outside the composer into the discard question once there is a photo', async () => {
+    await toShare();
+    const link = document.createElement('a');
+    link.href = '/es/swipe/deck';
+    document.body.append(link);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    link.dispatchEvent(click);
+    link.remove();
+    expect(click.defaultPrevented).toBe(true);
+  });
+});

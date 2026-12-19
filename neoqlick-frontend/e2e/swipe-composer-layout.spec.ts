@@ -1,0 +1,187 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { testPng } from './images';
+import { createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag, signIn } from './helpers';
+
+/*
+ * The composer on phones in the six languages: the page never scrolls sideways and no control is
+ * cut off by the screen. With E2E_SHOTS_DIR set, every screen is also saved as a picture and the
+ * sizes of the controls as a JSON file, for a person to look at.
+ */
+test.use({
+  launchOptions: {
+    executablePath: process.env.E2E_CHROMIUM_PATH || undefined,
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+  },
+  permissions: ['camera'],
+});
+
+const LOCALES = ['en', 'es', 'fr', 'de', 'it', 'pt'] as const;
+const SCREENS = [
+  { name: '360', width: 360, height: 740 },
+  { name: '390', width: 390, height: 844 },
+  { name: '430', width: 430, height: 932 },
+  { name: 'landscape-844', width: 844, height: 390 },
+  { name: 'landscape-640', width: 640, height: 360 },
+] as const;
+
+type Finding = {
+  locale: string;
+  screen: string;
+  step: string;
+  label: string;
+  width: number;
+  height: number;
+  lines: number;
+  outside: boolean;
+};
+
+/** Every visible control of the composer: its size, whether its text wraps, whether the screen cuts it. */
+async function measure(page: Page) {
+  return page.evaluate(() => {
+    const layer = document.querySelector('dialog[open]');
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const items = [
+      ...(layer?.querySelectorAll<HTMLElement>('button, a[href], input:not([type=hidden])') ?? []),
+    ].filter((element) => {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return (
+        box.width > 0 &&
+        box.height > 0 &&
+        style.visibility !== 'hidden' &&
+        !element.closest('[aria-hidden=true]:not(video)') &&
+        !element.classList.contains('visually-hidden')
+      );
+    });
+    return {
+      sideways: document.documentElement.scrollWidth - vw,
+      bodySideways: document.body.scrollWidth - vw,
+      controls: items.map((element) => {
+        const box = element.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+        return {
+          label:
+            element.getAttribute('aria-label') ||
+            element.textContent?.trim().slice(0, 40) ||
+            element.tagName,
+          width: Math.round(box.width),
+          height: Math.round(box.height),
+          lines,
+          // Cut off by the screen, unless a parent that scrolls on purpose (the filter row sideways,
+          // the share sheet up and down) is what hides the rest.
+          outside: (() => {
+            const left = box.left < -0.5 || box.right > vw + 0.5;
+            const up = box.top < -0.5 || box.bottom > vh + 0.5;
+            let scrollsX = false;
+            let scrollsY = false;
+            for (let at = element.parentElement; at; at = at.parentElement) {
+              const style = getComputedStyle(at);
+              if (/(auto|scroll)/.test(style.overflowX) && at.scrollWidth > at.clientWidth) {
+                scrollsX = true;
+              }
+              if (/(auto|scroll)/.test(style.overflowY) && at.scrollHeight > at.clientHeight) {
+                scrollsY = true;
+              }
+              if (at === layer) break;
+            }
+            return (left && !scrollsX) || (up && !scrollsY);
+          })(),
+        };
+      }),
+    };
+  });
+}
+
+test('the three screens fit the phone in every language: no sideways scroll, nothing cut off', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(600_000);
+  const base = neoqlickUrl('swipe', baseURL);
+  const tag = runTag();
+  const user = {
+    name: 'layout',
+    username: `lay_${tag}`,
+    nickname: `lay_${tag}`,
+    email: `e2e-composer-layout-${tag}@neoqlick.test`,
+    password: `swipe-pass-${tag}-0`,
+  };
+  await createNeoqlickUser(request, user);
+  const shots = process.env.E2E_SHOTS_DIR;
+  if (shots) mkdirSync(shots, { recursive: true });
+  const findings: Finding[] = [];
+  const problems: string[] = [];
+  const context = await browser.newContext({ baseURL: base, permissions: ['camera'] });
+  try {
+    const page = await context.newPage();
+    await signIn(page, user, '/es/swipe/deck');
+    await page.goto('/es/create');
+    await page.getByLabel(/Tengo 18 años o más/).check();
+    await page.getByLabel(/Consiento que Neoqlick trate datos/).check();
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page.getByLabel(/Tengo 18 años o más/)).toBeHidden();
+
+    for (const screen of SCREENS) {
+      await page.setViewportSize({ width: screen.width, height: screen.height });
+      for (const locale of LOCALES) {
+        const note = async (step: string) => {
+          const result = await measure(page);
+          for (const control of result.controls) {
+            findings.push({ locale, screen: screen.name, step, ...control });
+          }
+          if (result.sideways > 0 || result.bodySideways > 0) {
+            problems.push(
+              `${locale} ${screen.name} ${step}: scrolls sideways by ${result.sideways}`,
+            );
+          }
+          for (const control of result.controls) {
+            if (control.outside) {
+              problems.push(`${locale} ${screen.name} ${step}: "${control.label}" is cut off`);
+            }
+          }
+          if (shots) {
+            await page.screenshot({ path: join(shots, `${screen.name}-${locale}-${step}.png`) });
+          }
+        };
+        await page.goto(`/${locale}/create`);
+        await expect(page.locator('dialog[open] video')).toBeVisible();
+        await page.waitForTimeout(800);
+        await note('1-camera');
+
+        await page.locator('input[type=file]').setInputFiles({
+          name: 'a.png',
+          mimeType: 'image/png',
+          buffer: testPng(11, 720, 1280),
+        });
+        await expect(page.locator('dialog[open] canvas, dialog[open] img').first()).toBeVisible({
+          timeout: 15_000,
+        });
+        await page.waitForTimeout(500);
+        await note('2-editor');
+
+        // The next button is the last one of the editor's top or bottom bar.
+        await page
+          .locator('dialog[open] button', {
+            hasText: /^(Next|Siguiente|Suivant|Weiter|Avanti|Seguinte)$/,
+          })
+          .click();
+        await expect(
+          page.locator('dialog[open] textarea, dialog[open] input[type=radio]').first(),
+        ).toBeVisible();
+        await page.waitForTimeout(300);
+        await note('3-share');
+      }
+    }
+    if (shots) writeFileSync(join(shots, 'controls.json'), JSON.stringify(findings, null, 1));
+    expect(problems).toEqual([]);
+  } finally {
+    await context.close();
+    await deleteNeoqlickUser(request, user);
+  }
+});

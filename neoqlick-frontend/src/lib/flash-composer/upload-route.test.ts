@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handleFlashUpload } from './upload-route';
+import { API_TIMEOUT_MS, handleFlashUpload } from './upload-route';
 
 const HOST = 'swipe.neoqlick.com';
 
@@ -128,5 +128,89 @@ describe('the upload route', () => {
       (await handleFlashUpload(request(), deps(new Response('<html>', { status: 200 })).deps))
         .status,
     ).toBe(502);
+  });
+});
+
+describe('the upload route, the cases around its checks', () => {
+  it.each([
+    ['a same-site (not same-origin) fetch', { 'sec-fetch-site': 'same-site' }],
+    ['a navigation from nowhere', { 'sec-fetch-site': 'none' }],
+    ['another port of the same host', { origin: `https://${HOST}:8443` }],
+    ['the plain-http origin of an https host', { origin: `http://evil.${HOST}` }],
+    ['an origin that only ends like the host', { origin: `https://evil-${HOST}` }],
+  ])('refuses %s with 403 and sends nothing', async (_name, headers) => {
+    const { calls, deps: d } = deps();
+    expect((await handleFlashUpload(request(headers), d)).status).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it('lets a request through that has no Sec-Fetch-Site (an older browser) when the Origin is ours', async () => {
+    const { deps: d } = deps();
+    expect((await handleFlashUpload(request({ 'sec-fetch-site': undefined }), d)).status).toBe(201);
+  });
+
+  it.each(['-1', '1.5', '', ' ', 'NaN'])(
+    'is a 411 for the length %j, and the API is not called',
+    async (length) => {
+      const { calls, deps: d } = deps();
+      const response = await handleFlashUpload(request({ 'content-length': length }), d);
+      expect(response.status).toBe(411);
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it('asks the questions in the order that gives away least: origin, then type, then length, then size, then session', async () => {
+    const { calls, deps: d } = deps();
+    const none = { ...d, token: undefined };
+    // A stranger with nothing is told "forbidden", never that the session is missing.
+    expect((await handleFlashUpload(request({ origin: undefined }), none)).status).toBe(403);
+    // An oversized body is refused before it is known to be signed in: nothing is read.
+    expect((await handleFlashUpload(request({ 'content-length': '12000001' }), none)).status).toBe(
+      413,
+    );
+    expect((await handleFlashUpload(request(), none)).status).toBe(401);
+    expect(calls).toEqual([]);
+  });
+
+  it('answers every refusal as no-store JSON and never with a CORS header', async () => {
+    const { deps: d } = deps();
+    for (const response of [
+      await handleFlashUpload(request({ origin: undefined }), d),
+      await handleFlashUpload(request({ 'content-length': undefined }), d),
+      await handleFlashUpload(request({ 'content-length': '12000001' }), d),
+      await handleFlashUpload(request(), { ...d, token: undefined }),
+    ]) {
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(response.headers.get('content-type')).toContain('application/json');
+      expect(response.headers.get('access-control-allow-origin')).toBeNull();
+    }
+  });
+
+  it('gives the API 60 seconds, and a call that times out is a 502', async () => {
+    expect(API_TIMEOUT_MS).toBe(60_000);
+    const { calls, deps: d } = deps();
+    await handleFlashUpload(request(), d);
+    expect(calls[0]!.init.signal).toBeInstanceOf(AbortSignal);
+    const timedOut = Object.assign(new Error('timeout'), { name: 'TimeoutError' });
+    expect((await handleFlashUpload(request(), deps(timedOut).deps)).status).toBe(502);
+  });
+
+  it('keeps the API’s status and code for a 4xx and gives no detail it did not send', async () => {
+    const { deps: d } = deps(Response.json({ code: 'CONTACT_SHARING' }, { status: 400 }));
+    const response = await handleFlashUpload(request(), d);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ code: 'CONTACT_SHARING' });
+  });
+
+  it('does not copy anything but the code, the detail and the wait from an API error', async () => {
+    const { deps: d } = deps(
+      Response.json(
+        { code: 'X', detail: 'd', stack: 'secret trace', message: 'English', extra: 1 },
+        { status: 409 },
+      ),
+    );
+    expect(JSON.stringify(await (await handleFlashUpload(request(), d)).json())).not.toMatch(
+      /secret trace|English|extra/,
+    );
   });
 });
