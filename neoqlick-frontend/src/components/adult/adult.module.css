@@ -71,6 +71,10 @@ p + .warning {
 }
 
 /* A lead keeps clear of the form that follows it. */
+.form + .muted {
+  margin-top: var(--space-4);
+}
+
 .muted + .form {
   margin-top: var(--space-3);
 }

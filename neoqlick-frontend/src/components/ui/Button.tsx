@@ -7,8 +7,6 @@ export type { ButtonSize, ButtonVariant };
 type CommonProps = {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** The single action of a narrow card: full width under 30 rem only. */
-  block?: boolean;
   /** A row of a menu or drawer: full width. */
   menuRow?: boolean;
   /** On a dark surface. */
@@ -39,9 +37,8 @@ export function isExternalHref(href: string): boolean {
  */
 export function Button(props: ButtonProps) {
   if (props.href !== undefined) {
-    const { variant, size, block, menuRow, onDark, className, children, href, external, ...rest } =
-      props;
-    const classes = buttonClassName({ variant, size, block, menuRow, onDark, className });
+    const { variant, size, menuRow, onDark, className, children, href, external, ...rest } = props;
+    const classes = buttonClassName({ variant, size, menuRow, onDark, className });
     if (external || isExternalHref(href)) {
       return (
         <a href={href} className={classes} {...rest}>
@@ -59,7 +56,7 @@ export function Button(props: ButtonProps) {
   const {
     variant,
     size,
-    block,
+
     menuRow,
     onDark,
     className,
@@ -70,7 +67,7 @@ export function Button(props: ButtonProps) {
   return (
     <button
       type={type}
-      className={buttonClassName({ variant, size, block, menuRow, onDark, className })}
+      className={buttonClassName({ variant, size, menuRow, onDark, className })}
       {...rest}
     >
       {children}

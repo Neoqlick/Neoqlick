@@ -21,12 +21,11 @@ describe('buttonClassName', () => {
     expect(classes({ size: 'lg' })).toEqual(['button', 'primary', 'lg']);
   });
 
-  it('keeps the variant, size, block and the caller class, in that order', () => {
-    expect(classes({ variant: 'secondary', size: 'lg', block: true, className: 'mine' })).toEqual([
+  it('keeps the variant, size and the caller class, in that order', () => {
+    expect(classes({ variant: 'secondary', size: 'lg', className: 'mine' })).toEqual([
       'button',
       'secondary',
       'lg',
-      'block',
       'mine',
     ]);
   });
@@ -38,8 +37,7 @@ describe('buttonClassName', () => {
     expect(classes({ variant: 'publish' })).toEqual(['button', 'publish']);
   });
 
-  it('is at its own width unless it asks for a card (block) or a menu row', () => {
-    expect(classes({})).not.toContain('block');
+  it('is at its own width unless it is a menu row', () => {
     expect(classes({})).not.toContain('menuRow');
     expect(classes({ menuRow: true, size: 'sm' })).toEqual(['button', 'primary', 'sm', 'menuRow']);
   });

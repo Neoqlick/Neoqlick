@@ -55,9 +55,7 @@ export default async function VerifyTwoFactorPage({ params, searchParams }: Page
               mono
               required
             />
-            <SubmitButton block pendingLabel={t('submitting')}>
-              {t('submit')}
-            </SubmitButton>
+            <SubmitButton pendingLabel={t('submitting')}>{t('submit')}</SubmitButton>
           </ActionForm>
         </Card>
         <Link href="/login" className={styles.back}>

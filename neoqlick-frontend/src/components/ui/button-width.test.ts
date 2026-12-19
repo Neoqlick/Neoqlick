@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 /*
  * Buttons keep their own width ("Buttons" in "Brand and tokens" of the architecture). Two checks
  * read the source: no stylesheet makes a button, or the row of actions it sits in, stretch to its
- * container, and only the one-action cards of the sign-in and sign-up pages pass `block`. The
+ * container, and no button takes a `block` prop (there is none: only a menu row is full width). The
  * allow-lists below are the permitted cases; adding to one is a decision, with its reason.
  */
 
@@ -108,15 +108,12 @@ describe('no stylesheet stretches a button', () => {
     expect(unlisted).toEqual([]);
   });
 
-  it('keeps block under 30 rem and menuRow always, and nothing else in Button.module.css', () => {
+  it('stretches nothing in Button.module.css but the menu row', () => {
     const findings = stretching(
       readFileSync(join(SRC, 'components/ui/Button.module.css'), 'utf8'),
       true,
     );
-    expect(findings).toEqual([
-      { selector: '.block', declaration: 'width: 100%', media: '@media (max-width: 30rem)' },
-      { selector: '.menuRow', declaration: 'width: 100%', media: '' },
-    ]);
+    expect(findings).toEqual([{ selector: '.menuRow', declaration: 'width: 100%', media: '' }]);
   });
 
   it('every allowed rule still exists (a stale entry is removed)', () => {
@@ -162,19 +159,6 @@ describe('the stretch detector', () => {
   });
 });
 
-/** The files that pass `block` to a button: the one-action cards of sign-in and sign-up. */
-const BLOCK_ALLOWED = [
-  'app/[locale]/auth/failed/page.tsx',
-  'app/[locale]/confirm-email/page.tsx',
-  'app/[locale]/forgot-password/page.tsx',
-  'app/[locale]/login/page.tsx',
-  'app/[locale]/login/verify/page.tsx',
-  'app/[locale]/register/confirm/page.tsx',
-  'app/[locale]/register/page.tsx',
-  'app/[locale]/reset-password/page.tsx',
-  'components/app/PasskeySignIn.tsx',
-];
-
 /** A `block` prop on a Button or SubmitButton, or `block` in the options of buttonClassName. */
 export function passesBlock(source: string): boolean {
   return (
@@ -183,18 +167,14 @@ export function passesBlock(source: string): boolean {
   );
 }
 
-describe('block is for the one-action cards only', () => {
-  it('is passed by no file outside the allow-list', () => {
+describe('there is no block button', () => {
+  it('is passed by no file', () => {
     const using = files(SRC)
       .filter((path) => /\.tsx?$/.test(path) && !path.includes('.test.'))
-      // The button itself takes the prop and passes it on.
-      .filter(
-        (path) => !/components\/ui\/(Button|SubmitButton|buttonStyles)\.tsx?$/.test(rel(path)),
-      )
       .filter((path) => passesBlock(readFileSync(path, 'utf8')))
       .map(rel)
       .sort();
-    expect(using).toEqual([...BLOCK_ALLOWED].sort());
+    expect(using).toEqual([]);
   });
 
   it('spots the prop on a button and in buttonClassName', () => {
@@ -203,5 +183,11 @@ describe('block is for the one-action cards only', () => {
     expect(passesBlock('buttonClassName({ block: true })')).toBe(true);
     expect(passesBlock('<SubmitButton size="sm" pendingLabel={t("x")}>')).toBe(false);
     expect(passesBlock('item.scrollIntoView({ block: "nearest" })')).toBe(false);
+  });
+
+  it('leaves the button stylesheet only the menu row', () => {
+    expect(readFileSync(join(SRC, 'components/ui/Button.module.css'), 'utf8')).not.toMatch(
+      /\.block\b/,
+    );
   });
 });

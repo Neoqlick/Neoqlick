@@ -59,16 +59,9 @@
 }
 
 /*
- * A button is as wide as its label and padding; these are the only two ways to ask for more.
- * `block` is the single action of a narrow card, full width on a phone only; `menuRow` is a row
- * of a menu or drawer. Nothing else gives a button the width of its container.
+ * A button is as wide as its label and padding, never the width of its container; the one way
+ * to ask for more is `menuRow`, a row of a menu or drawer.
  */
-@media (max-width: 30rem) {
-  .block {
-    width: 100%;
-  }
-}
-
 .menuRow {
   width: 100%;
 }

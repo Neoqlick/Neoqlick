@@ -16,7 +16,7 @@ import {
  * ghost) on the landings, the sign-in and sign-up pages, the three apps' gates, the account
  * profile and the admin headers is measured at 390 and 1280 px against the width it would have on
  * its own (its label and padding, with no flex or grid stretching it). It may be wider only
- * when it asks to be: `block` below 30 rem (the single action of a narrow card) and a menu row.
+ * as a menu row.
  * Page by page and button by button, this is the owner's complaint that buttons ran edge to edge.
  */
 
@@ -45,9 +45,7 @@ async function stretched(page: Page): Promise<{ checked: number; wide: Wide[] }>
       const natural = el.getBoundingClientRect().width;
       if (saved === null) el.removeAttribute('style');
       else el.setAttribute('style', saved);
-      const asked = classes.some((name) => /_(block|menuRow)$/.test(name));
-      const allowed =
-        asked && (innerWidth <= 480 || classes.some((name) => name.endsWith('_menuRow')));
+      const allowed = classes.some((name) => name.endsWith('_menuRow'));
       if (rect.width > natural + 2 && !allowed) {
         wide.push({
           label: (el.textContent ?? el.getAttribute('aria-label') ?? '').trim().slice(0, 40),

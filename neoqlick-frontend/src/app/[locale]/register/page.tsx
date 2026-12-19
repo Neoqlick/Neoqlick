@@ -144,9 +144,7 @@ export default async function RegisterPage({ params, searchParams }: PageProps) 
                   />
                 </div>
                 {siteKey ? <Turnstile siteKey={siteKey} locale={locale} /> : null}
-                <SubmitButton block pendingLabel={t('submitting')}>
-                  {t('submit')}
-                </SubmitButton>
+                <SubmitButton pendingLabel={t('submitting')}>{t('submit')}</SubmitButton>
               </ActionForm>
             </>
           )}
