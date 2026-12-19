@@ -235,7 +235,7 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     await expect(ben.getByRole('button', { name: 'Enviar', exact: true })).toBeEnabled({
       timeout: 1_500,
     });
-    await ben.unroute(() => true);
+    await ben.unrouteAll({ behavior: 'wait' });
     const list = await matchList.boundingBox();
     const title = await ben.getByRole('heading', { level: 1 }).boundingBox();
     expect(list && title && list.x + list.width <= title.x).toBeTruthy();
