@@ -217,6 +217,25 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     await ben.getByPlaceholder('Escribe un mensaje…').fill('Respuesta de Ben');
     await ben.getByRole('button', { name: 'Enviar', exact: true }).click();
     await expect(row).toContainText('Tú: Respuesta de Ben', { timeout: 15_000 });
+    // The refresh that updates the list never holds the composer: with the refreshes of the page
+    // slowed down to 4 s, the box is usable again at once after a send.
+    await ben.route(
+      (url) => url.searchParams.has('_rsc'),
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 4_000));
+        await route.continue();
+      },
+    );
+    const box = ben.getByPlaceholder('Escribe un mensaje…');
+    await box.fill('Otra más');
+    await ben.getByRole('button', { name: 'Enviar', exact: true }).click();
+    await expect(ben.getByText('Otra más').first()).toBeVisible();
+    await expect(box).toBeEnabled({ timeout: 1_500 });
+    await box.fill('Y otra');
+    await expect(ben.getByRole('button', { name: 'Enviar', exact: true })).toBeEnabled({
+      timeout: 1_500,
+    });
+    await ben.unroute(() => true);
     const list = await matchList.boundingBox();
     const title = await ben.getByRole('heading', { level: 1 }).boundingBox();
     expect(list && title && list.x + list.width <= title.x).toBeTruthy();

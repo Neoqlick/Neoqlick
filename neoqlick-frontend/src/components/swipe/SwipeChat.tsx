@@ -85,18 +85,26 @@ export function SwipeChat({
       if (document.visibilityState !== 'visible') return;
       void loadAction(matchId, lastRef.current).then((result) => {
         if (result.ok) {
-          if (result.items.length > 0) {
+          if (result.items.length > 0)
             setMessages((current) => mergeMessages(current, result.items));
-            // The list beside the chat shows the preview and the count: ask for the current ones.
-            router.refresh();
-          }
         } else if (result.gone) {
           setGone(true);
         }
       });
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [loadAction, matchId, gone, router]);
+  }, [loadAction, matchId, gone]);
+
+  // The list beside the chat shows the last message and the count: when a message is added, sent or
+  // received, ask for the current ones. Never while a send is pending: a refresh started inside that
+  // transition (or before it ends) is entangled with it, and the composer would stay disabled until
+  // the refresh is back. Not on the first render either.
+  const shown = useRef(messages.length);
+  useEffect(() => {
+    if (pending || messages.length === shown.current) return;
+    shown.current = messages.length;
+    router.refresh();
+  }, [messages.length, pending, router]);
 
   useEffect(() => {
     list.current?.lastElementChild?.scrollIntoView({ block: 'end' });
@@ -110,7 +118,6 @@ export function SwipeChat({
           setError(null);
           setOptimistic((current) => current.filter((item) => item.id !== tempId));
           setMessages((current) => mergeMessages(current, [result.message]));
-          router.refresh();
         } else if (result.contactBlocked) {
           setOptimistic((current) => current.filter((item) => item.id !== tempId));
           setText((current) => (current ? current : clean));
