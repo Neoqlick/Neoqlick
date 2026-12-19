@@ -15,13 +15,27 @@ export type AppNavItem = {
 export function AppNav({ items, label }: { items: AppNavItem[]; label: string }) {
   const pathname = usePathname();
   const nav = useRef<HTMLElement>(null);
-  // Where the tabs scroll sideways (the account bar on a phone), the current one starts in view.
+  // Where the tabs scroll sideways (the account bar on a phone) the current one starts in view,
+  // and the ends that have more tabs say so (the CSS fades them).
   useEffect(() => {
     const bar = nav.current;
-    const current = bar?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!bar || !current || bar.scrollWidth <= bar.clientWidth) return;
-    const at = current.getBoundingClientRect().left - bar.getBoundingClientRect().left;
-    bar.scrollLeft += at - (bar.clientWidth - current.offsetWidth) / 2;
+    if (!bar) return;
+    const mark = () => {
+      bar.dataset.fadeStart = String(bar.scrollLeft > 1);
+      bar.dataset.fadeEnd = String(bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 1);
+    };
+    const current = bar.querySelector<HTMLElement>('[aria-current="page"]');
+    if (current && bar.scrollWidth > bar.clientWidth) {
+      const at = current.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+      bar.scrollLeft += at - (bar.clientWidth - current.offsetWidth) / 2;
+    }
+    mark();
+    bar.addEventListener('scroll', mark, { passive: true });
+    window.addEventListener('resize', mark);
+    return () => {
+      bar.removeEventListener('scroll', mark);
+      window.removeEventListener('resize', mark);
+    };
   }, [pathname]);
   return (
     <nav ref={nav} className={styles.nav} aria-label={label}>

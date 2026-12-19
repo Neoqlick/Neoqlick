@@ -156,7 +156,8 @@
     gap: 0.75rem;
   }
 
-  /* The sections wrap onto a second row: a sideways scroll would cut them off with no hint. */
+  /* From 40rem to here the sections wrap onto a second row: a sideways scroll would cut them off with
+     no hint. (Under 40rem the account bar scrolls them, with a fade at the end that has more.) */
   .nav {
     order: 3;
     flex: 1 0 100%;
@@ -338,6 +339,32 @@
 
   .sidebar:has(.switcherRow) .list {
     flex-wrap: nowrap;
+    /* The row is as wide as its tabs, so the nav's end padding follows the last tab. */
+    width: max-content;
+  }
+
+  /* The ring sits inside the tab: the scrolling row would clip one drawn outside it. */
+  .sidebar:has(.switcherRow) .navLink:focus-visible {
+    outline-offset: -3px;
+  }
+
+  /* AppNav says which end has more tabs: that end fades out (only the colour's opacity counts). */
+  .sidebar:has(.switcherRow) .nav[data-fade-end='true'] {
+    mask-image: linear-gradient(to right, var(--text) calc(100% - 2.5rem), transparent);
+  }
+
+  .sidebar:has(.switcherRow) .nav[data-fade-start='true'] {
+    mask-image: linear-gradient(to left, var(--text) calc(100% - 2.5rem), transparent);
+  }
+
+  .sidebar:has(.switcherRow) .nav[data-fade-start='true'][data-fade-end='true'] {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      var(--text) 2.5rem,
+      var(--text) calc(100% - 2.5rem),
+      transparent
+    );
   }
 }
 

@@ -1,5 +1,27 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { accountUrl, createNeoqlickUser, neoqlickUrl, runTag } from './helpers';
+import { expect, request as pwRequest, test, type Locator, type Page } from '@playwright/test';
+import de from '../src/messages/de.json';
+import en from '../src/messages/en.json';
+import es from '../src/messages/es.json';
+import fr from '../src/messages/fr.json';
+import it from '../src/messages/it.json';
+import pt from '../src/messages/pt.json';
+import {
+  accountUrl,
+  createNeoqlickUser,
+  deleteNeoqlickUser,
+  neoqlickUrl,
+  runTag,
+  type NeoqlickUser,
+} from './helpers';
+
+const HOME_LABEL: Record<string, string> = {
+  es: es.Common.homeLabel,
+  en: en.Common.homeLabel,
+  de: de.Common.homeLabel,
+  fr: fr.Common.homeLabel,
+  it: it.Common.homeLabel,
+  pt: pt.Common.homeLabel,
+};
 
 /*
  * The headers on a phone (360 and 390 px wide): every menu a header opens lies inside the screen,
@@ -135,57 +157,90 @@ for (const size of [...SIZES, ...WIDER]) {
       });
     }
 
-    for (const { locale, switcher } of PORTAL) {
-      test(`the account host in ${locale}: a tidy bar, the apps panel and the language menu fit`, async ({
-        page,
-        context,
-        request,
-      }) => {
+    test.describe('the account host', () => {
+      // One account per width, deleted afterwards.
+      const user: NeoqlickUser = {
+        name: 'Mobile',
+        email: '',
+        password: '',
+      };
+      let token = '';
+      test.beforeAll(async () => {
         const tag = runTag();
-        const token = await createNeoqlickUser(request, {
-          name: `Mobile ${tag}`,
-          email: `e2e-mobile-${tag}@neoqlick.test`,
-          password: `mobile-pass-${tag}-0`,
-        });
-        await context.addCookies([
-          { name: 'cq_at', value: token, url: accountUrl(), httpOnly: true },
-        ]);
-        await open(page, accountUrl(`/${locale}`));
-        const bar = page.locator('aside');
-        const button = bar.getByRole('button', { name: switcher });
-        const language = bar.locator('summary');
-        const signOut = bar.locator('form button');
-        await expectOneRow(bar, [button, language, signOut]);
-
-        // First row: the logo, the language and the sign-out share one vertical centre...
-        const centres = [];
-        // The logo and its small label are one block, centred on the controls.
-        for (const control of [bar.locator('a').first().locator('xpath=..'), language, signOut]) {
-          const box = await control.boundingBox();
-          centres.push(box!.y + box!.height / 2);
-        }
-        expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(4);
-        // ...and the apps button has the row under it, not the same one.
-        const first = await signOut.boundingBox();
-        const apps = await button.boundingBox();
-        expect(apps!.y).toBeGreaterThanOrEqual(first!.y + first!.height - 1);
-        // Touch targets of 44 px.
-        for (const box of [first, apps, await language.boundingBox()]) {
-          expect(box!.height).toBeGreaterThanOrEqual(43.5);
-        }
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-          size.width,
-        );
-
-        await button.click();
-        const panel = button.locator('xpath=following-sibling::div');
-        await expectInside(page, panel, size);
-        await expectBelow(page, panel, button);
-        await page.keyboard.press('Escape');
-        await language.click();
-        await expectInside(page, bar.locator('details ul'), size);
+        user.name = `Mobile ${tag}`;
+        user.email = `e2e-mobile-${size.width}-${tag}@neoqlick.test`;
+        user.password = `mobile-pass-${tag}-0`;
+        const api = await pwRequest.newContext();
+        token = await createNeoqlickUser(api, user);
+        await api.dispose();
       });
-    }
+      test.afterAll(async () => {
+        const api = await pwRequest.newContext();
+        await deleteNeoqlickUser(api, user);
+        await api.dispose();
+      });
+
+      for (const { locale, switcher } of PORTAL) {
+        test(`the account host in ${locale}: a tidy bar, the apps panel and the language menu fit`, async ({
+          page,
+          context,
+        }) => {
+          await context.addCookies([
+            { name: 'cq_at', value: token, url: accountUrl(), httpOnly: true },
+          ]);
+          await open(page, accountUrl(`/${locale}`));
+          const bar = page.locator('aside');
+          const button = bar.getByRole('button', { name: switcher });
+          const language = bar.locator('summary');
+          const signOut = bar.locator('form button');
+          await expectOneRow(bar, [button, language, signOut]);
+
+          // First row: the logo, the language and the sign-out share one vertical centre...
+          const centres = [];
+          // The logo and its small label are one block, centred on the controls.
+          for (const control of [
+            bar.getByRole('link', { name: HOME_LABEL[locale] }).locator('xpath=..'),
+            language,
+            signOut,
+          ]) {
+            const box = await control.boundingBox();
+            centres.push(box!.y + box!.height / 2);
+          }
+          expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(4);
+          // ...and the apps button has the row under it, not the same one.
+          const first = await signOut.boundingBox();
+          const apps = await button.boundingBox();
+          expect(apps!.y).toBeGreaterThanOrEqual(first!.y + first!.height - 1);
+          // Touch targets of 44 px.
+          for (const box of [first, apps, await language.boundingBox()]) {
+            expect(box!.height).toBeGreaterThanOrEqual(43.5);
+          }
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(size.width);
+
+          // The last tab, focused by keyboard, is scrolled fully into the tab row, with its ring.
+          const tabs = bar.getByRole('navigation').last();
+          const last = tabs.getByRole('link').last();
+          await last.focus();
+          await expect
+            .poll(async () => {
+              const [row, tab] = [await tabs.boundingBox(), await last.boundingBox()];
+              return tab!.x >= row!.x && tab!.x + tab!.width <= row!.x + row!.width - 8;
+            })
+            .toBe(true);
+          await tabs.getByRole('link').first().focus();
+
+          await button.click();
+          const panel = button.locator('xpath=following-sibling::div');
+          await expectInside(page, panel, size);
+          await expectBelow(page, panel, button);
+          await page.keyboard.press('Escape');
+          await language.click();
+          await expectInside(page, bar.locator('details ul'), size);
+        });
+      }
+    });
 
     for (const app of ['cruising', 'swipe', 'videochat']) {
       test(`${app}: a one-row header and a menu drawer inside the screen`, async ({
