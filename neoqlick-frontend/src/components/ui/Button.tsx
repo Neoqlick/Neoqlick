@@ -53,17 +53,7 @@ export function Button(props: ButtonProps) {
     );
   }
 
-  const {
-    variant,
-    size,
-
-    menuRow,
-    onDark,
-    className,
-    children,
-    type = 'button',
-    ...rest
-  } = props;
+  const { variant, size, menuRow, onDark, className, children, type = 'button', ...rest } = props;
   return (
     <button
       type={type}

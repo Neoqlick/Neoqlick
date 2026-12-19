@@ -29,12 +29,16 @@ const BUTTONISH =
 /** What stretches a box to its container (as a declaration `property: value`). */
 function isStretch(property: string, value: string): boolean {
   const v = value.trim().toLowerCase();
-  if (property === 'width' || property === 'inline-size') return v === '100%';
-  if (property === 'flex-basis') return v === '100%';
+  const full = /^(100%|calc\(\s*100%[^)]*\))$/;
+  if (property === 'width' || property === 'inline-size' || property === 'min-width')
+    return full.test(v);
+  if (property === 'min-inline-size') return full.test(v);
+  if (property === 'flex-basis') return full.test(v);
   if (property === 'align-self' || property === 'justify-self' || property === 'align-items')
     return v === 'stretch';
-  if (property === 'flex') return /^1(\s|$)/.test(v) || /^\d+\s+\d+\s+100%/.test(v);
-  if (property === 'flex-grow') return v === '1';
+  if (property === 'place-self' || property === 'place-items') return /\bstretch\b/.test(v);
+  if (property === 'flex') return v === 'auto' || /^[1-9]\d*(\s|$)/.test(v) || /\s100%$/.test(v);
+  if (property === 'flex-grow') return Number(v) >= 1;
   return false;
 }
 
@@ -207,6 +211,26 @@ describe('the stretch detector', () => {
       '.actions | flex: 1 1 100%',
       '.form > button | justify-self: stretch',
       '.submitButton | inline-size: 100%',
+    ]);
+  });
+
+  it('also finds flex: auto, a grow above 1, calc(100% - x), min-width: 100% and place-self', () => {
+    expect(
+      stretching(
+        '.saveButton { flex: auto; }\n' +
+          '.sendButton { flex-grow: 2; }\n' +
+          '.row .primary { width: calc(100% - 1rem); }\n' +
+          '.submit { min-width: 100%; }\n' +
+          '.actions { place-items: stretch; }\n' +
+          '.cta { place-self: stretch; }\n',
+      ).map((f) => `${f.selector} | ${f.declaration}`),
+    ).toEqual([
+      '.saveButton | flex: auto',
+      '.sendButton | flex-grow: 2',
+      '.row .primary | width: calc(100% - 1rem)',
+      '.submit | min-width: 100%',
+      '.actions | place-items: stretch',
+      '.cta | place-self: stretch',
     ]);
   });
 

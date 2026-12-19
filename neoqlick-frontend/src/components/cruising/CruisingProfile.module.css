@@ -233,7 +233,7 @@
   font-size: var(--text-ui);
 }
 
-/* "Share my private album": a disclosure styled as an outline button. */
+/* "Share my private album": a disclosure styled as a secondary button. */
 .album > details {
   margin: 0;
 }

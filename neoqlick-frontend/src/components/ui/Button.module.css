@@ -120,9 +120,13 @@
 }
 
 /* The one moment of publishing or recording: coral, with ink text (never white on coral). */
+.publish,
+.publish:hover {
+  color: var(--color-ink);
+}
+
 .publish {
   background: var(--color-accent);
-  color: var(--color-ink);
 }
 
 .publish:hover:not(:disabled) {

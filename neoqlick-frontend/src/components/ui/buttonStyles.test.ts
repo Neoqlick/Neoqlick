@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 // Class names as they are written in the stylesheet (a stand-in for the CSS module's hashed names).
@@ -48,5 +50,13 @@ describe('buttonClassName', () => {
       'secondary',
       'onDark',
     ]);
+  });
+
+  it('keeps the ink text of publish, and the white of primary and danger, on hover too', () => {
+    // A link styled as a button gets the page's `a:hover` colour unless the hover rule sets it.
+    const css = readFileSync(join(import.meta.dirname, 'Button.module.css'), 'utf8');
+    expect(css).toMatch(/\.publish,\s*\.publish:hover\s*\{[^}]*color:\s*var\(--color-ink\)/);
+    expect(css).toMatch(/\.primary,\s*\.primary:hover\s*\{[^}]*color:\s*var\(--color-white\)/);
+    expect(css).toMatch(/\.danger,\s*\.danger:hover\s*\{[^}]*color:\s*var\(--color-white\)/);
   });
 });
