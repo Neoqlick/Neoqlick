@@ -61,7 +61,10 @@ export class SwipeFlashViewService {
   async gate(userId: string, now: Date): Promise<SwipeProfile> {
     const profile = assertAllowedProfile(await this.swipe.findProfile(userId), now);
     if (!(await this.life.viewerAllowed(userId, now))) {
-      throw new ForbiddenException('Your account is suspended');
+      throw new ForbiddenException({
+        message: 'Your account is suspended',
+        code: 'ACCOUNT_SUSPENDED',
+      });
     }
     return profile;
   }

@@ -17,8 +17,15 @@ export function isSuspended(
  */
 export function assertAllowedProfile(profile: SwipeProfile | null, now: Date): SwipeProfile {
   if (!profile || profile.termsVersion !== SWIPE_TERMS_VERSION) {
-    throw new ConflictException('Confirm your age and accept the rules first');
+    throw new ConflictException({
+      message: 'Confirm your age and accept the rules first',
+      code: 'TERMS_NOT_ACCEPTED',
+    });
   }
-  if (isSuspended(profile, now)) throw new ForbiddenException('Your account is suspended');
+  if (isSuspended(profile, now))
+    throw new ForbiddenException({
+      message: 'Your account is suspended',
+      code: 'ACCOUNT_SUSPENDED',
+    });
   return profile;
 }

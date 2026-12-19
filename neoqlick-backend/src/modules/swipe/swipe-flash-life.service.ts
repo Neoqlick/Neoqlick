@@ -177,7 +177,10 @@ export class SwipeFlashLifeService implements OnApplicationBootstrap, OnApplicat
     const profile = assertAllowedProfile(await this.swipe.findProfile(userId), now);
     // The viewer's own standing: an inactive account or a shared suspension (the deck's gate misses it).
     if (!(await this.repository.viewerAllowed(userId, now))) {
-      throw new ForbiddenException('Your account is suspended');
+      throw new ForbiddenException({
+        message: 'Your account is suspended',
+        code: 'ACCOUNT_SUSPENDED',
+      });
     }
     const viewer = circleViewerOf(userId, profile, now);
     // One snapshot: people and mine are read together and never disagree.

@@ -18,8 +18,19 @@ export function parseFilter(value: unknown): FlashFilter {
 
 /**
  * The recipe of each filter, in one place. Colour filters work on the RGB channels of a frame that
- * is raw and lossless at this point; the greys come out with one channel, which `renderFiltered` spreads back to three. The greys use the
- * same greyscale as the fingerprint, so a filtered picture keeps its hash.
+ * is raw and lossless at this point; the greys come out with one channel, which `renderFiltered`
+ * spreads back to three. The greys use the same greyscale as the fingerprint, so a filtered
+ * picture keeps its hash.
+ *
+ * The order of the calls in a chain does not decide the order of the operations: sharp applies
+ * them in a fixed order, greyscale, then recomb, then modulate, then linear, whatever the chain
+ * says. What each recipe really does, in that order:
+ * - WARM and COOL: the recomb alone (red up and blue down, or the reverse).
+ * - MONO: the greyscale alone.
+ * - FADE: the saturation drops (modulate) first, then the levels are lifted and flattened
+ *   (linear). Written the other way round in the chain, but run in this order.
+ * - VIVID: the saturation rises (modulate), then the levels are stretched (linear).
+ * - NOIR: the greyscale, then the stretch (linear) that darkens it.
  */
 export function applyFilter(image: Sharp, filter: FlashFilter): Sharp {
   switch (filter) {

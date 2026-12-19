@@ -123,7 +123,7 @@ describe('Flash crop (e2e)', () => {
     expect([row.width, row.height]).toEqual([306, 544]);
     // Without crop, an image under 306x544 is the usual unusable-image 400.
     const tiny = await publish(who, await wide(4, 250, 300));
-    expect([tiny.status, tiny.body.code]).toEqual([400, undefined]);
+    expect([tiny.status, tiny.body.code]).toEqual([400, 'IMAGE_INVALID']);
     expect(await h.prisma.swipeFlash.count({ where: { ownerId: who.id } })).toBe(1);
   });
 
