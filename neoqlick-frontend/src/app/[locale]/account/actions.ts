@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
-import { birthDateRefusal } from '@/lib/account-profile';
+import { birthDateRefusal, isAppLocale } from '@/lib/account-profile';
 import { updateAccountProfile, updateMe, type AccountGender } from '@/lib/api/auth';
 import { isCountry } from '@/lib/videochat-options';
 import { sharedChange } from '@/lib/shared-profile';
@@ -24,7 +24,7 @@ import { formBoolean, formString, type FormState } from '@/lib/forms';
 import { z } from 'zod';
 
 /**
- * The account site's own actions: the language of the emails
+ * The account site's own actions: the account's language
  * and every app's optional emails and alerts, each through that app's own endpoint.
  */
 
@@ -108,13 +108,21 @@ export async function sharedProfileAction(
   return { status: 'success', message: tc('saved') };
 }
 
-/** The language the platform writes to the person in (English or Spanish). */
-export async function emailLanguageAction(
+/**
+ * The account's language, one of the six: it decides the language of push links and app pages in
+ * every app. Emails go out in English or Spanish whatever it is (the API maps it). Anything that
+ * is not one of the six is refused, never saved as another language.
+ */
+export async function languageAction(
   locale: AppLocale,
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const value = formData.get('emailLocale') === 'es' ? 'es' : 'en';
+  const value = formData.get('locale');
+  if (!isAppLocale(value)) {
+    const tc = await getTranslations({ locale, namespace: 'Common' });
+    return { status: 'error', message: tc('genericError') };
+  }
   return done(locale, () => updateMe({ locale: value }));
 }
 

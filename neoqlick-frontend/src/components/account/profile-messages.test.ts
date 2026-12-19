@@ -65,3 +65,21 @@ describe('the account’s profile texts', () => {
     }
   });
 });
+
+// The note under the account's Language setting: emails stay English and Spanish, in each language.
+const EMAIL_NOTE = {
+  en: 'Some emails are only written in English or Spanish; in another language they come in English.',
+  es: 'Algunos correos solo se escriben en inglés o en español; en otro idioma te llegan en inglés.',
+  fr: 'Certains e-mails ne sont rédigés qu’en anglais ou en espagnol ; dans une autre langue, ils te parviennent en anglais.',
+  de: 'Einige E-Mails gibt es nur auf Englisch oder Spanisch; in einer anderen Sprache bekommst du sie auf Englisch.',
+  it: 'Alcune email sono scritte solo in inglese o in spagnolo; in un’altra lingua le ricevi in inglese.',
+  pt: 'Alguns emails só são escritos em inglês ou em espanhol; noutro idioma chegam-te em inglês.',
+} as const;
+
+describe('the account’s Language setting', () => {
+  it.each(Object.keys(six) as (keyof typeof six)[])('says in %s that emails stay in two', (l) => {
+    expect(six[l].AccountSite.profile.languageEmails).toBe(EMAIL_NOTE[l]);
+    // The title is no longer "of our emails": the setting is the account's language.
+    expect(six[l].AccountSite.profile.languageTitle).toBe(six[l].AccountSite.profile.languageLabel);
+  });
+});

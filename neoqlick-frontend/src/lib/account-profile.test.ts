@@ -5,7 +5,7 @@ import {
   birthDateRefusal,
   isAlreadySet,
   normalizeUsername,
-  emailLanguage,
+  accountLanguage,
   USERNAME,
   usernameRefusal,
 } from './account-profile';
@@ -70,19 +70,25 @@ describe('the API refusals', () => {
   });
 });
 
-describe('the language the emails select shows', () => {
+describe('the language the account select shows', () => {
   it('is the saved one, whatever language the page is in', () => {
-    expect(emailLanguage('es', 'en')).toBe('es');
-    expect(emailLanguage('en', 'es')).toBe('en');
+    expect(accountLanguage('es', 'en')).toBe('es');
+    expect(accountLanguage('en', 'es')).toBe('en');
   });
 
-  it('reads Cruising’s other languages as English: the rest of Neoqlick writes in English then', () => {
-    for (const saved of ['fr', 'de', 'it', 'pt']) expect(emailLanguage(saved, 'es')).toBe('en');
+  it('keeps each of the six, French, German, Italian and Portuguese too', () => {
+    for (const saved of ['en', 'es', 'fr', 'de', 'it', 'pt']) {
+      expect(accountLanguage(saved, 'en')).toBe(saved);
+    }
   });
 
   it('falls back to the page’s language when the API does not say (an older one)', () => {
-    expect(emailLanguage(undefined, 'es')).toBe('es');
-    expect(emailLanguage(undefined, 'en')).toBe('en');
-    expect(emailLanguage(undefined, 'de')).toBe('en');
+    expect(accountLanguage(undefined, 'es')).toBe('es');
+    expect(accountLanguage(undefined, 'de')).toBe('de');
+  });
+
+  it('ignores a value that is not one of the six', () => {
+    expect(accountLanguage('xx', 'fr')).toBe('fr');
+    expect(accountLanguage('xx', 'yy')).toBe('en');
   });
 });

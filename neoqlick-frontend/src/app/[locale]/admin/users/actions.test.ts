@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
-import { updateUserAction } from './actions';
+import { createUserAction, updateUserAction } from './actions';
 
-const api = vi.hoisted(() => ({ adminUpdateUser: vi.fn() }));
+const api = vi.hoisted(() => ({ adminUpdateUser: vi.fn(), adminCreateUser: vi.fn() }));
 vi.mock('@/lib/api/users', () => ({
   adminUpdateUser: api.adminUpdateUser,
-  adminCreateUser: vi.fn(),
+  adminCreateUser: api.adminCreateUser,
   adminDeleteUser: vi.fn(),
   adminGetUser: vi.fn(),
 }));
@@ -32,9 +32,49 @@ const idle = { status: 'idle' } as const;
 
 beforeEach(() => {
   api.adminUpdateUser.mockReset().mockResolvedValue({});
+  api.adminCreateUser.mockReset().mockResolvedValue({});
+});
+
+describe('the admin user create', () => {
+  const create = (locale: string) =>
+    form({ email: 'a@b.test', password: 'a-long-password-1', locale });
+
+  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'])('creates an account in %s', async (value) => {
+    await expect(createUserAction('en', idle, create(value))).rejects.toThrow('REDIRECT');
+    expect(api.adminCreateUser).toHaveBeenCalledWith(expect.objectContaining({ locale: value }));
+  });
+
+  it('refuses a language that is not one of the six', async () => {
+    const state = await createUserAction('en', idle, create('nl'));
+    expect(state.status).toBe('error');
+    expect(api.adminCreateUser).not.toHaveBeenCalled();
+  });
 });
 
 describe('the admin user edit', () => {
+  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'])(
+    'keeps the account language %s when only the name changes',
+    async (value) => {
+      const state = await updateUserAction(
+        'en',
+        'u1',
+        idle,
+        form({ name: 'Ada B', locale: value }),
+      );
+      expect(state.status).toBe('success');
+      expect(api.adminUpdateUser).toHaveBeenCalledWith(
+        'u1',
+        expect.objectContaining({ name: 'Ada B', locale: value }),
+      );
+    },
+  );
+
+  it('refuses a language that is not one of the six', async () => {
+    const state = await updateUserAction('en', 'u1', idle, form({ locale: 'nl' }));
+    expect(state.status).toBe('error');
+    expect(api.adminUpdateUser).not.toHaveBeenCalled();
+  });
+
   it('sends a corrected year of birth', async () => {
     const state = await updateUserAction(
       'es',

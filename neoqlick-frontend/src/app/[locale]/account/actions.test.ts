@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
-import { emailLanguageAction, sharedProfileAction, swipeNotificationsAction } from './actions';
+import { languageAction, sharedProfileAction, swipeNotificationsAction } from './actions';
 
 const api = vi.hoisted(() => ({
   updateAccountProfile: vi.fn(),
@@ -141,7 +141,7 @@ describe('a change refused because Now is on (409 NOW_ACTIVE)', () => {
     const state = await swipeNotificationsAction('es', idle, form({ emailAlerts: 'on' }));
     expect(state).toEqual({ status: 'error', message: 'AccountSite.profile.nowActive' });
     api.updateMe.mockRejectedValueOnce(nowActive());
-    expect((await emailLanguageAction('es', idle, form({ emailLocale: 'en' }))).message).toBe(
+    expect((await languageAction('es', idle, form({ locale: 'en' }))).message).toBe(
       'AccountSite.profile.nowActive',
     );
   });
@@ -160,5 +160,21 @@ describe('a change refused because Now is on (409 NOW_ACTIVE)', () => {
       status: 'error',
       message: 'Common.genericError',
     });
+  });
+});
+
+describe('the account’s language form', () => {
+  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'])('saves %s as it is', async (value) => {
+    api.updateMe.mockReset().mockResolvedValue({});
+    const state = await languageAction('es', idle, form({ locale: value }));
+    expect(state.status).toBe('success');
+    expect(api.updateMe).toHaveBeenCalledWith({ locale: value });
+  });
+
+  it.each(['', 'xx', 'EN', 'pt-BR'])('refuses %j and saves nothing', async (value) => {
+    api.updateMe.mockReset().mockResolvedValue({});
+    const state = await languageAction('es', idle, form({ locale: value }));
+    expect(state).toEqual({ status: 'error', message: 'Common.genericError' });
+    expect(api.updateMe).not.toHaveBeenCalled();
   });
 });

@@ -55,6 +55,33 @@ describe('Managing users from the admin panel (e2e)', () => {
     expect(created.body).toMatchObject({ email, role: 'CLIENT', locale: 'es', apps: [] });
     expect(created.body).not.toHaveProperty('passwordHash');
     const id = created.body.id as string;
+    // The account's language is one of the six, kept as sent.
+    const french = await request(server)
+      .post('/v1/admin/users')
+      .set(auth)
+      .send({
+        email: `e2e-mg-fr-${tag}@neoqlick.test`,
+        name: 'Léa',
+        password: 'member-password-123',
+        role: 'CLIENT',
+        locale: 'fr',
+      })
+      .expect(201);
+    expect(french.body).toMatchObject({ locale: 'fr' });
+    expect(
+      (await prisma.user.findUniqueOrThrow({ where: { id: french.body.id as string } })).locale,
+    ).toBe('FR');
+    await request(server)
+      .post('/v1/admin/users')
+      .set(auth)
+      .send({
+        email: `e2e-mg-nl-${tag}@neoqlick.test`,
+        name: 'X',
+        password: 'member-password-123',
+        role: 'CLIENT',
+        locale: 'nl',
+      })
+      .expect(400);
     await request(server)
       .post('/v1/admin/users')
       .set(auth)
@@ -89,6 +116,46 @@ describe('Managing users from the admin panel (e2e)', () => {
     await request(server).delete(`/v1/admin/users/${id}`).set(auth).expect(204);
     expect(await prisma.user.count({ where: { id } })).toBe(0);
     await request(server).get(`/v1/admin/users/${id}`).set(auth).expect(404);
+  });
+
+  it('keeps a French, German, Italian or Portuguese account language when the team edits it', async () => {
+    const server = app.getHttpServer();
+    const email = `e2e-mg-lang-${tag}@neoqlick.test`;
+    const member = await prisma.user.create({
+      data: { email, name: 'Léa', role: Role.CLIENT, locale: 'FR', passwordHash: 'x' },
+    });
+    const read = await request(server).get(`/v1/admin/users/${member.id}`).set(auth).expect(200);
+    expect(read.body).toMatchObject({ locale: 'fr' });
+    // The form sends the language it showed: renaming must not turn the account into English.
+    await request(server)
+      .patch(`/v1/admin/users/${member.id}`)
+      .set(auth)
+      .send({ name: 'Léa B', locale: 'fr' })
+      .expect(200);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: member.id } })).toMatchObject({
+      name: 'Léa B',
+      locale: 'FR',
+    });
+    for (const [value, stored] of [
+      ['pt', 'PT'],
+      ['de', 'DE'],
+      ['it', 'IT'],
+    ] as const) {
+      const changed = await request(server)
+        .patch(`/v1/admin/users/${member.id}`)
+        .set(auth)
+        .send({ locale: value })
+        .expect(200);
+      expect(changed.body).toMatchObject({ locale: value });
+      expect((await prisma.user.findUniqueOrThrow({ where: { id: member.id } })).locale).toBe(
+        stored,
+      );
+    }
+    await request(server)
+      .patch(`/v1/admin/users/${member.id}`)
+      .set(auth)
+      .send({ locale: 'nl' })
+      .expect(400);
   });
 
   it('refuses an admin changing or removing their own account', async () => {

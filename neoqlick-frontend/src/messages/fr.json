@@ -3528,7 +3528,7 @@
     "overview": {
       "title": "Salut, {name}",
       "lead": "Un seul compte Neoqlick pour toutes les applications. Connectez-vous ici une fois et toutes vous reconnaissent.",
-      "profile": "Ta photo, ton nom, ton nom d’utilisateur et la langue de nos e-mails.",
+      "profile": "Ta photo, ton nom, ton nom d’utilisateur et ta langue.",
       "security": "Validation en deux étapes {twoFactor, select, on {activée} other {désactivée}} · {passkeys, plural, =0 {aucune clé d’accès} one {# clé d’accès} other {# clés d’accès}} · {sessions, plural, one {# session ouverte} other {# sessions ouvertes}}.",
       "privacy": "Télécharge tes données ou supprime ton compte.",
       "notifications": "Tous les e-mails et alertes de toutes les applis, au même endroit.",
@@ -3537,8 +3537,9 @@
     },
     "profile": {
       "lead": "Ton vrai nom et ton e-mail ne sont jamais affichés. Ton nom d’utilisateur, ton âge, ton genre et ton pays le sont selon l’appli.",
-      "languageTitle": "Langue de nos e-mails",
-      "languageBody": "Les e-mails que nous t’envoyons sont rédigés dans cette langue.",
+      "languageTitle": "Langue",
+      "languageBody": "La langue dans laquelle s’ouvrent tes notifications et dans laquelle nous t’écrivons nos e-mails.",
+      "languageEmails": "Certains e-mails ne sont rédigés qu’en anglais ou en espagnol ; dans une autre langue, ils te parviennent en anglais.",
       "languageLabel": "Langue",
       "sharedLead": "Ton nom d’utilisateur, ton genre, ton pays et ton âge sont les mêmes dans Cruising, Swipe et Videochat : tu les donnes une fois et tu les modifies ici, dans ton compte.",
       "gender": "Genre",

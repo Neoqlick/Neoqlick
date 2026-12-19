@@ -4,7 +4,9 @@ import styles from '@/components/app/app.module.css';
 import { PageHeader } from '@/components/app/PageHeader';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveLocale } from '@/i18n/locale';
-import { EMAIL_LOCALES, ROLES } from '@/lib/schemas/admin';
+import { routing } from '@/i18n/routing';
+import { LOCALE_NAMES } from '@/lib/locales';
+import { ROLES } from '@/lib/schemas/admin';
 import { createUserAction } from '../actions';
 
 export default async function NewUserPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -12,7 +14,6 @@ export default async function NewUserPage({ params }: { params: Promise<{ locale
   const t = await getTranslations({ locale, namespace: 'Admin.users' });
   const tc = await getTranslations({ locale, namespace: 'Common' });
   const tr = await getTranslations({ locale, namespace: 'Roles' });
-  const tl = await getTranslations({ locale, namespace: 'LocaleSwitcher' });
 
   return (
     <>
@@ -34,7 +35,7 @@ export default async function NewUserPage({ params }: { params: Promise<{ locale
               name="locale"
               label={t('locale')}
               hint={t('localeHint')}
-              options={EMAIL_LOCALES.map((value) => ({ value, label: tl(value) }))}
+              options={routing.locales.map((value) => ({ value, label: LOCALE_NAMES[value] }))}
               defaultValue={locale}
             />
           </div>
