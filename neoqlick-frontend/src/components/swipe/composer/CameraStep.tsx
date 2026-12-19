@@ -135,7 +135,7 @@ export function CameraStep({
       {torchFailed ? <output className={styles.note}>{t('camera.torchFailed')}</output> : null}
       {busy ? <output className={styles.note}>{t('photo.preparing')}</output> : null}
 
-      <div className={styles.dock}>
+      <div className={`${styles.dock} ${styles.cameraDock}`}>
         <input
           ref={file}
           type="file"
@@ -152,7 +152,16 @@ export function CameraStep({
           onClick={() => file.current?.click()}
           disabled={busy}
         >
-          {t('camera.gallery')}
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinejoin="round"
+              d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4"
+            />
+          </svg>
+          <span>{t('camera.gallery')}</span>
         </button>
         <button
           ref={shutter}
@@ -163,7 +172,7 @@ export function CameraStep({
           aria-label={t('camera.shutter')}
         />
         {canRetry ? (
-          <button type="button" className={styles.galleryButton} onClick={restart}>
+          <button type="button" className={styles.retryButton} onClick={restart}>
             {state.phase === 'stopped' ? t('camera.restart') : t('camera.retry')}
           </button>
         ) : (

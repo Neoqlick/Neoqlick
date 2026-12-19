@@ -3817,7 +3817,7 @@
       "torch": "Lampe du flash",
       "torchFailed": "La lampe du flash n’est pas disponible.",
       "shutter": "Prendre la photo",
-      "gallery": "Choisir une photo",
+      "gallery": "Galerie",
       "liveFull": "Tu as {count} Flashes en ligne, le maximum en même temps. Attends qu’un Flash se termine ou supprime-en un.",
       "myFlashes": "Mes Flashes"
     },

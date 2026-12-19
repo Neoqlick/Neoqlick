@@ -36,10 +36,15 @@ vi.mock('./CameraStep', () => ({
   ),
 }));
 vi.mock('./EditorStep', () => ({
-  EditorStep: ({ onNext }: { onNext: () => void }) => (
-    <button type="button" onClick={onNext}>
-      next
-    </button>
+  EditorStep: ({ onNext, announce }: { onNext: () => void; announce: (text: string) => void }) => (
+    <>
+      <button type="button" onClick={onNext}>
+        next
+      </button>
+      <button type="button" onClick={() => announce('Crop changed')}>
+        say
+      </button>
+    </>
   ),
 }));
 vi.mock('@/lib/flash-composer/photo-io', () => ({
@@ -133,6 +138,49 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   vi.useRealTimers();
+});
+
+describe('the layer', () => {
+  const props = {
+    uploadPath: '/es/swipe/api/flash',
+    liveCount: 0,
+    deckHref: '/es/swipe/deck',
+    viewerBase: '/es/swipe/flash',
+    completeHref: '/es/swipe/deck',
+    listMine,
+  };
+
+  it('is a modal dialog, so the page under it is out of reach of a screen reader', async () => {
+    const showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      value: showModal,
+      configurable: true,
+    });
+    try {
+      await act(async () => root.render(<FlashComposer {...props} />));
+      expect(showModal).toHaveBeenCalledTimes(1);
+      expect(showModal.mock.contexts[0]).toBe(container.querySelector('dialog'));
+    } finally {
+      delete (HTMLDialogElement.prototype as { showModal?: unknown }).showModal;
+    }
+  });
+
+  it('does not repeat what the last step said when the next one opens', async () => {
+    await act(async () => root.render(<FlashComposer {...props} />));
+    await act(async () => container.querySelector<HTMLButtonElement>('button')!.click());
+    await act(async () => {});
+    const live = () => container.querySelector('output[aria-live]')!.textContent;
+    await act(async () =>
+      [...container.querySelectorAll('button')].find((b) => b.textContent === 'say')!.click(),
+    );
+    expect(live()).toBe('Crop changed');
+    await act(async () =>
+      [...container.querySelectorAll('button')].find((b) => b.textContent === 'next')!.click(),
+    );
+    expect(live()).toBe('');
+  });
 });
 
 describe('sharing from the composer', () => {

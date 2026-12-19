@@ -161,6 +161,8 @@
 }
 
 .shutter {
+  justify-self: center;
+  flex: none;
   width: 72px;
   height: 72px;
   border-radius: var(--radius-pill);
@@ -174,15 +176,32 @@
   cursor: default;
 }
 
-.galleryButton {
-  padding: 0 var(--space-4);
+.galleryButton,
+.retryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   background: rgb(26 16 51 / 0.72);
   border: 1px solid var(--color-brand-light);
-  justify-self: start;
-  max-width: 9rem;
-  padding-block: var(--space-2);
+  min-width: 0;
   line-height: 1.2;
+}
+
+/* The gallery is one line: an icon and a short word, in every language and at 360 px. */
+.galleryButton {
+  justify-self: start;
+  white-space: nowrap;
+}
+
+.retryButton {
+  justify-self: end;
+  min-height: 44px;
+  color: var(--color-white);
+  cursor: pointer;
+  padding-block: var(--space-2);
 }
 
 .galleryButton:disabled {
@@ -228,8 +247,27 @@
   display: flex;
   gap: var(--space-2);
   overflow-x: auto;
-  padding-bottom: var(--space-1);
+  padding-block: var(--space-1);
   scrollbar-width: thin;
+}
+
+/* The end that has more filters fades out (the same cue as the account tabs). */
+.filters[data-fade-end='true'] {
+  mask-image: linear-gradient(to right, var(--color-white) calc(100% - 2.5rem), transparent);
+}
+
+.filters[data-fade-start='true'] {
+  mask-image: linear-gradient(to left, var(--color-white) calc(100% - 2.5rem), transparent);
+}
+
+.filters[data-fade-start='true'][data-fade-end='true'] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--color-white) 2.5rem,
+    var(--color-white) calc(100% - 2.5rem),
+    transparent
+  );
 }
 
 .filter {
@@ -449,6 +487,117 @@
 @media (min-width: 64rem) {
   .root {
     --frame-w: min(100vw, calc((var(--avail-h) - 11rem) * 9 / 16));
+  }
+}
+
+/* ---- A phone on its side: the frame as tall as the screen, the tools beside it ----------- */
+
+@media (orientation: landscape) and (max-height: 32rem) {
+  .root {
+    --frame-h: calc(var(--avail-h) - var(--space-3));
+    --frame-w: calc(var(--frame-h) * 9 / 16);
+  }
+
+  .camera,
+  .editor {
+    --frame-h: calc(var(--avail-h) - var(--space-3));
+    --frame-w: calc(var(--frame-h) * 9 / 16);
+    padding-top: 0;
+  }
+
+  .video,
+  .stage {
+    top: calc(var(--safe-top) + var(--space-3) / 2);
+  }
+
+  /* The camera: close, torch and flip at the top edge, the gallery on the left of the frame and
+     the shutter on its right, so the frame is never covered. */
+  .camera .bar {
+    position: absolute;
+    top: var(--safe-top);
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+
+  .cameraDock {
+    top: 0;
+    grid-template-columns: 1fr var(--frame-w) 1fr;
+    grid-template-rows: 1fr auto auto 1fr;
+    padding: 0 var(--space-3);
+    pointer-events: none;
+  }
+
+  .cameraDock > * {
+    pointer-events: auto;
+  }
+
+  .cameraDock .galleryButton {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .cameraDock .retryButton {
+    grid-column: 1;
+    grid-row: 3;
+    margin-top: var(--space-2);
+  }
+
+  .cameraDock .shutter {
+    grid-column: 3;
+    grid-row: 1 / 5;
+    align-self: center;
+  }
+
+  .cameraDock .spacer {
+    display: none;
+  }
+
+  /* The editor: the frame on the left, the bar and the filters in a column on its right. */
+  .editor {
+    display: grid;
+    grid-template-columns: var(--frame-w) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-content: start;
+    column-gap: var(--space-4);
+    padding-inline: var(--space-4) var(--space-3);
+    padding-top: var(--safe-top);
+  }
+
+  .editor .stage {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    grid-column: 1;
+    grid-row: 1 / 4;
+    align-self: center;
+  }
+
+  .editor .stage {
+    margin-top: calc(var(--space-3) / 2);
+  }
+
+  .editor .bar {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+    padding: var(--space-2) 0;
+  }
+
+  .editor .dock {
+    position: static;
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+    min-width: 0;
+    padding: 0;
+    gap: var(--space-3);
+  }
+
+  .editor .note {
+    grid-column: 2;
+    margin: 0;
   }
 }
 

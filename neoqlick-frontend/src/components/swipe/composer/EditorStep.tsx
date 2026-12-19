@@ -42,6 +42,7 @@ export function EditorStep({
   const crop = cropOf(view, photo.size, maxZoom, FLASH_CROP);
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const strip = useRef<HTMLFieldSetElement>(null);
   const [filtered, setFiltered] = useState(true);
   const name = t(`filters.${filter}`);
 
@@ -55,6 +56,29 @@ export function EditorStep({
     element.height = Math.round((width * 16) / 9);
     setFiltered(drawFrame(element, photo.image, crop, filter, readable));
   }, [photo, crop.x, crop.y, crop.w, crop.h, filter, readable, cropping]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Which end of the filter row has more filters: that end fades out (as the account tabs do).
+  useEffect(() => {
+    const row = strip.current;
+    if (!row) return;
+    const mark = () => {
+      row.dataset.fadeStart = String(row.scrollLeft > 1);
+      row.dataset.fadeEnd = String(row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+    };
+    mark();
+    // A filter reached by keyboard is brought fully in, clear of the fade.
+    const reveal = (event: FocusEvent) =>
+      (event.target as HTMLElement).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    row.addEventListener('scroll', mark, { passive: true });
+    row.addEventListener('focusin', reveal);
+    const sizes = new ResizeObserver(mark);
+    sizes.observe(row);
+    return () => {
+      row.removeEventListener('scroll', mark);
+      row.removeEventListener('focusin', reveal);
+      sizes.disconnect();
+    };
+  }, [cropping]);
 
   function change(next: FlashFilter) {
     onFilter(next);
@@ -73,7 +97,6 @@ export function EditorStep({
         <button
           type="button"
           className={styles.pill}
-          aria-pressed={cropping}
           onClick={() => {
             if (cropping) announce(t('editor.cropChanged'));
             setCropping(!cropping);
@@ -113,7 +136,7 @@ export function EditorStep({
 
       {!cropping ? (
         <div className={styles.dock}>
-          <fieldset className={styles.filters}>
+          <fieldset ref={strip} className={styles.filters}>
             <legend className="visually-hidden">{t('editor.filters')}</legend>
             {FLASH_FILTERS.map((one) => (
               <FilterButton

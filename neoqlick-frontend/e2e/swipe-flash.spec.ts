@@ -56,7 +56,7 @@ test('Flash is open to a member who entered: the entry step first, then the form
     expect(entered?.status()).toBe(200);
     expect(entered?.headers()['cache-control'] ?? '').not.toContain('public');
     await expect(page.getByRole('region', { name: 'Cámara' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Elegir una foto' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Galería' })).toBeVisible();
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto('/es/deck');
     await expect(page.getByRole('link', { name: 'Crear', exact: true })).toBeVisible();

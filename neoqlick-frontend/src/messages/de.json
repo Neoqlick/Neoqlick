@@ -3817,7 +3817,7 @@
       "torch": "Blitzlicht",
       "torchFailed": "Das Blitzlicht ist nicht verfügbar.",
       "shutter": "Foto aufnehmen",
-      "gallery": "Foto wählen",
+      "gallery": "Galerie",
       "liveFull": "Du hast {count} aktive Flashes, mehr sind nicht gleichzeitig möglich. Warte, bis einer endet, oder lösche einen.",
       "myFlashes": "Meine Flashes"
     },

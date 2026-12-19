@@ -4729,7 +4729,7 @@
       "torch": "Flash light",
       "torchFailed": "The flash light isn’t available.",
       "shutter": "Take photo",
-      "gallery": "Choose a photo",
+      "gallery": "Gallery",
       "liveFull": "You have {count} live Flashes, the most you can have at once. Wait for one to end, or delete one.",
       "myFlashes": "My Flashes"
     },

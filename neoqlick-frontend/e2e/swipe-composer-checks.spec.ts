@@ -462,7 +462,7 @@ test('every control of the three screens has a name and a role a screen reader c
 
     // Camera: the viewfinder is a region, the video is not announced, every button has a name.
     await expect(layer.getByRole('region', { name: 'Cámara' })).toBeVisible();
-    for (const name of ['Cerrar', 'Elegir una foto', 'Hacer la foto']) {
+    for (const name of ['Cerrar', 'Galería', 'Hacer la foto']) {
       await expect(layer.getByRole('button', { name })).toBeVisible();
     }
     await expect(layer.locator('video')).toHaveAttribute('aria-hidden', 'true');

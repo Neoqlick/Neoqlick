@@ -4729,7 +4729,7 @@
       "torch": "Luz del flash",
       "torchFailed": "La luz del flash no está disponible.",
       "shutter": "Hacer la foto",
-      "gallery": "Elegir una foto",
+      "gallery": "Galería",
       "liveFull": "Tienes {count} Flashes activos, el máximo a la vez. Espera a que termine uno o borra uno.",
       "myFlashes": "Mis Flashes"
     },

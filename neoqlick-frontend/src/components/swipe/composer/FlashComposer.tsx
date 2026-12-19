@@ -64,7 +64,7 @@ export function FlashComposer({
 }: FlashComposerProps) {
   const t = useTranslations('FlashComposer');
   const root = useRef<HTMLDialogElement>(null);
-  const [step, setStep] = useState<Step>('camera');
+  const [step, showStep] = useState<Step>('camera');
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
   const [view, setView] = useState<CropView>(initialView);
   const [filter, setFilter] = useState<FlashFilter>('NONE');
@@ -77,6 +77,11 @@ export function FlashComposer({
   const [send, setSend] = useState<SendState>({ phase: 'idle' });
   const [intent, setIntent] = useState<'leave' | 'retake' | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  // A new step starts with an empty live region: what the last one said is not heard again.
+  const setStep = useCallback((next: Step) => {
+    showStep(next);
+    setAnnouncement('');
+  }, []);
   const stepRef = useRef(step);
   stepRef.current = step;
   const photoRef = useRef(photo);
@@ -155,7 +160,7 @@ export function FlashComposer({
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [setStep]);
 
   // Closing the tab or reloading with a photo: the browser's own question, never when leaving.
   useEffect(() => {
@@ -374,6 +379,18 @@ export function FlashComposer({
     return () => window.clearTimeout(timer);
   }, [send]);
 
+  // The composer is a modal dialog: the page under it is inert, so a screen reader's cursor and
+  // the Tab key cannot reach it. It is server-rendered open (the page works before scripts load).
+  useEffect(() => {
+    const layer = root.current;
+    if (!layer || typeof layer.showModal !== 'function') return;
+    layer.removeAttribute('open');
+    layer.showModal();
+    return () => {
+      if (layer.open) layer.close();
+    };
+  }, []);
+
   // Tab stays inside the layer: it covers the page, so nothing under it is reachable.
   useEffect(() => {
     const trap = (event: KeyboardEvent) => {
@@ -404,7 +421,19 @@ export function FlashComposer({
   }, []);
 
   return (
-    <dialog ref={root} open className={styles.root} aria-label={t('title')}>
+    <dialog
+      ref={root}
+      open
+      className={styles.root}
+      aria-label={t('title')}
+      onCancel={(event) => {
+        // Escape asks what the close button asks; the dialog is never closed by the browser.
+        // With the question open, Escape answers it: Keep editing.
+        event.preventDefault();
+        if (intent !== null) keep();
+        else close();
+      }}
+    >
       {step === 'camera' ? (
         <CameraStep
           active
