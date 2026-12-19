@@ -13,13 +13,13 @@ import { BellSlot } from '@/components/notifications/BellSlot';
 import { PushSignOut } from '@/components/notifications/PushSignOut';
 import { WebappProvider } from '@/i18n/navigation';
 import { resolveCruisingLocale } from '@/i18n/locale';
-import { CRUISING_LOCALES, OG_LOCALES } from '@/i18n/routing';
+import { CRUISING_LOCALES } from '@/i18n/routing';
 import { getCruisingStatus } from '@/lib/api/cruising';
 import { getCurrentUser } from '@/lib/auth/session';
 import { cruisingPushUnsubscribeAction } from './push-actions';
 import { BRAND } from '@/lib/brand';
 import { requestWebapp } from '@/lib/webapp-request';
-import { webappAlternates, webappOrigin, webappPath } from '@/lib/webapp-seo';
+import { webappMetadata, webappOrigin } from '@/lib/webapp-seo';
 
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
 
@@ -27,33 +27,20 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   const locale = resolveCruisingLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Cruising' });
   const title = t('metaTitle');
-  const description = t('metaDescription');
-  const image = {
-    url: webappPath('cruising', locale, '/og'),
-    width: 1200,
-    height: 630,
-    alt: title,
-  };
   return {
+    ...(await webappMetadata({
+      app: 'cruising',
+      locale,
+      title,
+      description: t('metaDescription'),
+    })),
     // Relative URLs (canonical, images) resolve on Cruising's own host.
     metadataBase: new URL(webappOrigin('cruising')),
-    title: { absolute: title, template: `%s · ${t('metaSuffix')}` },
-    description,
-    alternates: webappAlternates('cruising', locale),
-    openGraph: {
-      type: 'website',
-      siteName: t('metaSuffix'),
-      title,
-      description,
-      url: webappPath('cruising', locale),
-      locale: OG_LOCALES[locale],
-      alternateLocale: CRUISING_LOCALES.filter((l) => l !== locale).map((l) => OG_LOCALES[l]),
-      images: [image],
-    },
-    twitter: { card: 'summary_large_image', title, description, images: [image] },
+    title: { absolute: title, template: `%s · ${BRAND.name}` },
     // Indexed; the account-only pages (new, my-spots) opt out.
     robots: { index: true, follow: true, 'max-image-preview': 'large' },
-    // Content for adults: Google's label, so SafeSearch filters it as it must.
+    // Content for adults: Google's label on every page; the public pages that are not explicit take
+    // it off themselves (`lib/adult-label.ts`).
     other: { rating: 'adult', ...NEOQLICK_EXOCLICK_VERIFICATION },
     // Neoqlick's favicons and home screen icon.
     icons: BRAND.icons,

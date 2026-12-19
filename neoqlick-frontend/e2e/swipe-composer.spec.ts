@@ -182,6 +182,9 @@ test('closing with a photo asks first, and Escape keeps editing', async ({
       mimeType: 'image/png',
       buffer: testPng(4, 720, 1280),
     });
+    // The photo is read before the editor shows: Close pressed earlier finds nothing to discard
+    // and leaves without asking.
+    await expect(page.getByRole('button', { name: 'Siguiente' })).toBeVisible({ timeout: 15_000 });
     await page.getByRole('button', { name: 'Cerrar' }).click();
     const dialog = page.getByRole('dialog', { name: '¿Descartar este Flash?' });
     await expect(dialog).toBeVisible();

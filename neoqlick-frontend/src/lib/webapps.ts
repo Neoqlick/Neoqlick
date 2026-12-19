@@ -94,8 +94,11 @@ export type WebappRoute =
   | { action: 'pass' }
   /** Serve this route (a path) while the browser keeps its address. */
   | { action: 'rewrite'; to: string }
-  /** Send the browser elsewhere: a path on this host, or a full URL. */
-  | { action: 'redirect'; to: string };
+  /**
+   * Send the browser elsewhere: a path on this host, or a full URL. Permanent (308) unless
+   * `temporary`: a move that depends on how the stack is set up, not on the address alone.
+   */
+  | { action: 'redirect'; to: string; temporary?: true };
 
 /**
  * Where a request goes, for web apps:

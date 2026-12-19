@@ -43,13 +43,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: t('defaultTitle'),
     description: `${t('description')} ${NEOQLICK_TAGLINE}`,
   });
+  // The share card names the product with its tagline; Twitter shows the same words and image.
+  const shareTitle = `Neoqlick — ${NEOQLICK_TAGLINE}`;
+  const shareImages = [{ ...BRAND.ogImage, alt: shareTitle }];
   return {
     ...base,
-    openGraph: {
-      ...base.openGraph,
-      title: `Neoqlick — ${NEOQLICK_TAGLINE}`,
-      images: [{ ...BRAND.ogImage, alt: `Neoqlick — ${NEOQLICK_TAGLINE}` }],
-    },
+    openGraph: { ...base.openGraph, title: shareTitle, images: shareImages },
+    twitter: { ...base.twitter, title: shareTitle, images: shareImages },
     title: { absolute: t('defaultTitle') },
     robots: { index: true, follow: true },
   };

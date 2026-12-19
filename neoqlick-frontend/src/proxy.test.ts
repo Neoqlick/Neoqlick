@@ -562,3 +562,80 @@ describe('the notification centre on the apps’ hosts', () => {
     },
   );
 });
+
+describe('proxy: permanent moves answer 308', () => {
+  it.each([
+    [
+      'an old app-named address on the app’s host',
+      'cruising.neoqlick.com',
+      '/es/cruising/places',
+      'http://cruising.neoqlick.com/es/places',
+    ],
+    [
+      'an app’s page on the portal',
+      'neoqlick.com',
+      '/es/cruising',
+      'http://cruising.neoqlick.com/es',
+    ],
+    [
+      'an old folder address on the portal',
+      'neoqlick.com',
+      '/es/neoqlick/terms',
+      'http://neoqlick.com/es/terms',
+    ],
+    [
+      'another app’s page on an app host',
+      'cruising.neoqlick.com',
+      '/es/swipe',
+      'http://neoqlick.com/es/swipe',
+    ],
+    [
+      'an old folder address on the account host',
+      'account.neoqlick.com',
+      '/es/account/security',
+      'http://account.neoqlick.com/es/security',
+    ],
+    [
+      'an old folder address on the admin host',
+      'admin.neoqlick.com',
+      '/es/admin/users',
+      'http://admin.neoqlick.com/es/users',
+    ],
+  ])('%s', async (_name, host, path, to) => {
+    const response = await visit(host, path);
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe(to);
+  });
+
+  it('writes the language in capitals in lower case, with no cookie and the query kept', async () => {
+    const response = await visit('cruising.neoqlick.com', '/ES/places?x=1');
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe('http://cruising.neoqlick.com/es/places?x=1');
+    expect(response.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('takes one move, not two, for a capital language the host does not speak', async () => {
+    const response = await visit('admin.neoqlick.com', '/FR/users?x=1');
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe('http://admin.neoqlick.com/en/users?x=1');
+  });
+
+  it.each(['register', 'forgot-password', 'reset-password', 'confirm-email'])(
+    'keeps 307 for the admin host’s %s, which goes to the account host only while it does single sign-on',
+    async (page) => {
+      const response = await visit('admin.neoqlick.com', `/es/${page}`);
+      expect(response.status).toBe(307);
+      expect(response.headers.get('location')).toBe(`http://account.neoqlick.com/es/${page}`);
+    },
+  );
+
+  it('leaves a single capital segment to the profile route, which is not a permanent move', async () => {
+    const response = await visit('cruising.neoqlick.com', '/ES');
+    expect(response.status).toBe(307);
+  });
+
+  it('keeps 307 for what depends on the visitor: the language negotiation of the root', async () => {
+    const response = await visit('cruising.neoqlick.com', '/', 'fr-FR,fr;q=0.9');
+    expect(response.status).toBe(307);
+  });
+});

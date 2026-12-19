@@ -10,7 +10,9 @@ const port = new URL(host()).port;
 
 test('the portal presents the three apps with the kit’s content', async ({ page }) => {
   await page.goto(`${host()}/es`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Conecta a tu manera.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Apps para adultos: cruising, videochat y swipe.',
+  );
   for (const app of ['Cruising', 'Swipe', 'Videochat']) {
     await expect(page.getByRole('link', { name: `Abrir ${app}` })).toBeVisible();
   }

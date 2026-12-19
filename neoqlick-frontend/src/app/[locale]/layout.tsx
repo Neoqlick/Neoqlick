@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
 
   return {
     metadataBase: new URL(env.SITE_URL),
-    title: { default: t('defaultTitle'), template: `%s — ${t('siteName')}` },
+    title: { default: t('defaultTitle'), template: `%s · ${t('siteName')}` },
     description: t('description'),
     alternates: localeAlternates(locale),
     openGraph: {

@@ -91,7 +91,8 @@ describe('the hosts that speak six languages', () => {
     for (const app of ['swipe', 'videochat']) {
       const layout = readFileSync(join(root, `src/app/[locale]/${app}/layout.tsx`), 'utf8');
       expect(layout, app).not.toMatch(/es_ES|en_US/);
-      expect(layout, app).toContain('OG_LOCALES[locale]');
+      // The Open Graph tags come from the shared helper, which writes the page's own language.
+      expect(layout, app).toContain('webappMetadata(');
       // The switcher lists the host's languages.
       expect(layout, app).toContain(`locales={appLocales('${app}')}`);
     }

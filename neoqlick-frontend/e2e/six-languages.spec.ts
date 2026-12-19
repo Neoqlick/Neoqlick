@@ -88,7 +88,9 @@ for (const { app, english, french } of APPS) {
       );
       expect(alternates.sort()).toEqual(['de', 'en', 'es', 'fr', 'it', 'pt', 'x-default']);
       expect(html).toContain(`<link rel="canonical" href="${base}/it/rules"`);
-      expect(html).toContain('content="adult"');
+      // Swipe's pages are explicit and carry the rating; Videochat's rules are not.
+      if (app === 'swipe') expect(html).toContain('<meta name="rating" content="adult"');
+      else expect(html).not.toContain('name="rating"');
       // The landing carries the Open Graph language and the five others as alternates.
       const landing = await (await request.get(`${base}/it`)).text();
       expect(landing).toContain('property="og:locale" content="it_IT"');

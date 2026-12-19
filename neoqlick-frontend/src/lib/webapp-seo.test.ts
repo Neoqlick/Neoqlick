@@ -2,10 +2,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { routing } from '@/i18n/routing';
 
 vi.mock('@/lib/env', () => ({ env: { SITE_URL: 'https://neoqlick.com' } }));
+// The site name is the app's own `metaSuffix`: "Neoqlick <namespace>" here.
+vi.mock('next-intl/server', () => ({
+  getTranslations:
+    async ({ namespace }: { namespace: string }) =>
+    () =>
+      `Neoqlick ${namespace}`,
+}));
 
 const { appLocales } = await import('./locales');
 const { WEBAPPS } = await import('./webapps');
-const { webappAlternates, webappHomeUrl } = await import('./webapp-seo');
+const { webappAlternates, webappHomeUrl, webappMetadata, webappMissingMetadata } =
+  await import('./webapp-seo');
 
 describe('the alternates of a web app’s page', () => {
   it.each(WEBAPPS)('list exactly the languages the %s host speaks, plus x-default', (app) => {
@@ -24,5 +32,77 @@ describe('the alternates of a web app’s page', () => {
 
   it.each(WEBAPPS)('link the %s home in the page’s language', (app) => {
     expect(webappHomeUrl(app, 'pt')).toBe(`https://${app}.neoqlick.com/pt`);
+  });
+});
+
+describe('the metadata of an inner page of a web app', () => {
+  const meta = (app: 'cruising' | 'swipe' | 'videochat', locale = 'fr', path = '/rules') =>
+    webappMetadata({ app, locale, path, title: 'Règles', description: 'Les règles.' });
+
+  it.each(WEBAPPS)(
+    'carries the site name, the language, the others, the image and its own title on %s',
+    async (app) => {
+      const { openGraph, twitter, title, alternates } = await meta(app);
+      expect(title).toEqual({ absolute: 'Règles' });
+      expect(openGraph).toMatchObject({
+        type: 'website',
+        siteName: `Neoqlick ${{ cruising: 'Cruising', swipe: 'Swipe', videochat: 'Videochat' }[app]}`,
+        title: 'Règles',
+        description: 'Les règles.',
+        url: '/fr/rules',
+        locale: 'fr_FR',
+        images: [{ url: '/fr/og', width: 1200, height: 630, alt: 'Règles' }],
+      });
+      expect((openGraph as { alternateLocale: string[] }).alternateLocale).toEqual([
+        'en_US',
+        'es_ES',
+        'de_DE',
+        'it_IT',
+        'pt_PT',
+      ]);
+      // The twitter card names the page itself, not the app's home.
+      expect(twitter).toMatchObject({
+        card: 'summary_large_image',
+        title: 'Règles',
+        description: 'Les règles.',
+        images: [{ url: '/fr/og' }],
+      });
+      expect(alternates?.canonical).toBe(`https://${app}.neoqlick.com/fr/rules`);
+    },
+  );
+
+  it('writes the label by the page’s path, or an empty value that renders no tag', async () => {
+    // Real paths: a spot or a city is explicit, the rules and the home are not.
+    expect((await meta('cruising', 'fr', '/spots/sauna-paraiso')).other).toEqual({
+      rating: 'adult',
+    });
+    expect((await meta('cruising', 'fr', '/places/es/madrid')).other).toEqual({ rating: 'adult' });
+    expect((await meta('cruising', 'fr', '/rules')).other).toEqual({ rating: '' });
+    expect((await meta('cruising', 'fr', '')).other).toEqual({ rating: '' });
+    expect((await meta('swipe', 'fr', '/rules')).other).toEqual({ rating: 'adult' });
+    expect((await meta('videochat', 'fr', '/rules')).other).toEqual({ rating: '' });
+  });
+
+  it('leaves its robots to the layout unless the page sets its own', async () => {
+    expect(await meta('swipe')).not.toHaveProperty('robots');
+    const filtered = await webappMetadata({
+      app: 'cruising',
+      locale: 'en',
+      title: 'T',
+      robots: { index: false, follow: true },
+    });
+    expect(filtered.robots).toEqual({ index: false, follow: true });
+  });
+
+  it('gives a page that is gone a title and removes the address, the cards and the robots tag', () => {
+    expect(webappMissingMetadata('Page not found')).toEqual({
+      title: { absolute: 'Page not found' },
+      description: null,
+      alternates: null,
+      openGraph: null,
+      twitter: null,
+      robots: null,
+      other: { rating: '' },
+    });
   });
 });

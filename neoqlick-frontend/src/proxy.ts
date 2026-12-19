@@ -31,7 +31,7 @@ import {
 } from './lib/account-host';
 import { routeAdmin } from './lib/admin-host';
 import { classifyHost } from './lib/hosts';
-import { hostApp, localeOf, localeRedirect, requestLocales } from './lib/locales';
+import { hostApp, LOCALE_PATTERN, localeOf, localeRedirect, requestLocales } from './lib/locales';
 import { routeProfile, type ProfileRoute } from './lib/profile-address';
 import { cspHeaders, makeNonce, type CspContext } from './lib/security-headers';
 import { SSO_COOKIE_MAX_AGE, routeSignIn, ssoClientForHost, startSso } from './lib/sso';
@@ -185,6 +185,9 @@ function isPrefetch(headers: Headers): boolean {
 const OVERRIDE_HEADERS = 'x-middleware-override-headers';
 const REQUEST_HEADER_PREFIX = 'x-middleware-request-';
 
+/** A language code in any case at the start of an address with a page after it (`/ES/places`). */
+const LOCALE_IN_CAPITALS = new RegExp(`^/(${LOCALE_PATTERN})(?=/.)`, 'i');
+
 /** Web apps' hosts, locale redirects, then locale routing and the session (`handle`). */
 async function route(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
@@ -207,10 +210,18 @@ async function route(request: NextRequest): Promise<NextResponse> {
     }
     if (kind === 'site') return new NextResponse('Not found', { status: 404 });
   }
-  // A language this host doesn't speak (/fr on an app): the same page in English.
-  const english = localeRedirect(pathname, hostApp(host));
-  if (english) {
-    const target = new URL(english, `${protocol}//${host}`);
+  // The language in capitals (/ES/places) is the one address in lower case: permanent, with no
+  // cookie. A single segment (/ES) may be a member's name, so it is left to the profile route.
+  // A language this host doesn't speak (/fr on an app) is the same page in English: both are
+  // settled in one move, so /FR/places on an app is one hop to /en/places, not two.
+  const cased = LOCALE_IN_CAPITALS.exec(pathname);
+  const lowered =
+    cased?.[1] && cased[1] !== cased[1].toLowerCase()
+      ? `/${cased[1].toLowerCase()}${pathname.slice(cased[1].length + 1)}`
+      : null;
+  const moved = localeRedirect(lowered ?? pathname, hostApp(host)) ?? lowered;
+  if (moved) {
+    const target = new URL(moved, `${protocol}//${host}`);
     target.search = search;
     return NextResponse.redirect(target, 308);
   }
@@ -285,7 +296,10 @@ async function route(request: NextRequest): Promise<NextResponse> {
   if (webapp.action === 'redirect') {
     const target = new URL(webapp.to, `${protocol}//${host}`);
     target.search = search;
-    return NextResponse.redirect(target);
+    // These are permanent moves (an old folder address, a page that lives on another host): 308,
+    // so search engines carry the old address over to the new one. The few that depend on the
+    // stack's set-up (the admin host's account pages) say so and stay 307.
+    return NextResponse.redirect(target, webapp.temporary ? 307 : 308);
   }
   if (webapp.action === 'rewrite') {
     // On an app's host, /es/room is the route /es/videochat/room (on the account host, /es/security

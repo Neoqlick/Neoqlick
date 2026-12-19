@@ -46,7 +46,13 @@ export function routeAdmin(
   const rest = pathname.slice(locale.length + 1);
   if (ADMIN_HOST_PAGES.includes(section)) return { action: 'pass' };
   if (ADMIN_TO_ACCOUNT_PAGES.includes(section)) {
-    return { action: 'redirect', to: `${protocol}//${accountHostFor(host)}/${locale}${rest}` };
+    // Temporary: it holds only while the account host does single sign-on (a stack without it
+    // serves these pages itself), so a search engine must not carry the old address over.
+    return {
+      action: 'redirect',
+      to: `${protocol}//${accountHostFor(host)}/${locale}${rest}`,
+      temporary: true,
+    };
   }
   if (section === ADMIN) {
     if (!redirectOld) return { action: 'pass' };
