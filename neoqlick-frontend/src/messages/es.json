@@ -4741,6 +4741,7 @@
       "video": "Por ahora solo se pueden usar fotos."
     },
     "editor": {
+      "stage": "Vista previa de la foto. Desliza hacia un lado o usa las flechas izquierda y derecha para cambiar el filtro.",
       "region": "Edita tu Flash",
       "preview": "Tu Flash. Filtro: {filter}.",
       "retake": "Repetir",
@@ -4768,6 +4769,7 @@
       "altLabel": "Describe tu Flash para quien no pueda verlo",
       "altHint": "Hasta {max} caracteres. Los lectores de pantalla lo leen en voz alta.",
       "altCount": "{count} de {max}",
+      "altTooLong": "La descripción es demasiado larga: el límite es de {max} caracteres.",
       "submit": "Compartir",
       "uploading": "Subiendo… {percent} %",
       "processing": "Procesando…",

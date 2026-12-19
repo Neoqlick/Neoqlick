@@ -131,17 +131,17 @@ export function sendFlash(
     xhr.onload = () => {
       const status = xhr.status;
       const answer = readAnswer(status, xhr.responseText);
+      const header = Number(xhr.getResponseHeader('Retry-After'));
+      const wait = Number.isFinite(header) && header > 0 ? header : undefined;
+      // Nginx's own throttle (429) and size limit (413) answer before the API sees anything and
+      // with a page of their own, not our JSON: they are refusals, told by their status.
+      if (!answer && (status === 429 || status === 413)) {
+        return end({ kind: 'refused', status, code: undefined, retryAfter: wait });
+      }
       // 502 and 504 and a reply that is not the route's JSON (a proxy's page) do not say what the API did.
       if (!answer || status === 502 || status === 504) return broke();
       if (answer.ok) return end({ kind: 'ok', id: answer.id });
-      const header = Number(xhr.getResponseHeader('Retry-After'));
-      end({
-        kind: 'refused',
-        status,
-        code: answer.code,
-        retryAfter:
-          answer.retryAfter ?? (Number.isFinite(header) && header > 0 ? header : undefined),
-      });
+      end({ kind: 'refused', status, code: answer.code, retryAfter: answer.retryAfter ?? wait });
     };
     xhr.onerror = broke;
     xhr.ontimeout = broke;

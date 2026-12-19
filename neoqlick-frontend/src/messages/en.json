@@ -4741,6 +4741,7 @@
       "video": "Only photos can be used for now."
     },
     "editor": {
+      "stage": "Photo preview. Swipe sideways or use the left and right arrow keys to change the filter.",
       "region": "Edit your Flash",
       "preview": "Your Flash. Filter: {filter}.",
       "retake": "Retake",
@@ -4768,6 +4769,7 @@
       "altLabel": "Describe your Flash for people who cannot see it",
       "altHint": "Up to {max} characters. Screen readers read it aloud.",
       "altCount": "{count} of {max}",
+      "altTooLong": "The description is too long: the limit is {max} characters.",
       "submit": "Share",
       "uploading": "Uploading… {percent} %",
       "processing": "Processing…",

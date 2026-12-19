@@ -167,6 +167,40 @@ describe('the layer', () => {
     }
   });
 
+  it('is modal again when the browser closes it, and asks as the close button does', async () => {
+    const showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      value: showModal,
+      configurable: true,
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+      value: function (this: HTMLDialogElement) {
+        this.removeAttribute('open');
+      },
+      configurable: true,
+    });
+    try {
+      await act(async () => root.render(<FlashComposer {...props} />));
+      await act(async () => container.querySelector<HTMLButtonElement>('button')!.click());
+      await act(async () => {});
+      const layer = container.querySelector('dialog')!;
+      const ofLayer = () => showModal.mock.contexts.filter((c) => c === layer).length;
+      expect(ofLayer()).toBe(1);
+      layer.removeAttribute('open');
+      await act(async () => layer.dispatchEvent(new Event('close')));
+      expect(ofLayer()).toBe(2);
+      expect(layer.hasAttribute('open')).toBe(true);
+      // A photo is at stake: the discard question is open.
+      expect(container.textContent).toContain('FlashComposer.discard.title');
+      await act(async () => root.render(<></>));
+    } finally {
+      delete (HTMLDialogElement.prototype as { showModal?: unknown }).showModal;
+      delete (HTMLDialogElement.prototype as { close?: unknown }).close;
+    }
+  });
+
   it('does not repeat what the last step said when the next one opens', async () => {
     await act(async () => root.render(<FlashComposer {...props} />));
     await act(async () => container.querySelector<HTMLButtonElement>('button')!.click());

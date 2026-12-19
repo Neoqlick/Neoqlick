@@ -16,7 +16,8 @@ import { planShrink } from '@/lib/flash-composer/photo';
 import { encodeJpeg, type PhotoFailure } from '@/lib/flash-composer/photo-io';
 
 export type CameraState =
-  | { phase: 'starting' }
+  | { phase: 'asking' } // the browser's permission question may be open: no clock runs
+  | { phase: 'starting' } // permission given, waiting for the first frame
   | { phase: 'live' }
   | { phase: 'error'; reason: CameraCase }
   | { phase: 'stopped' };
@@ -39,7 +40,7 @@ export function useCamera(active: boolean) {
   const stream = useRef<MediaStream | null>(null);
   const latest = useRef(0);
   const [facing, setFacing] = useState<Facing>('environment');
-  const [state, setState] = useState<CameraState>({ phase: 'starting' });
+  const [state, setState] = useState<CameraState>({ phase: 'asking' });
   const [canFlip, setCanFlip] = useState(false);
   const [torchAvailable, setTorchAvailable] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
@@ -62,7 +63,7 @@ export function useCamera(active: boolean) {
       stream.current = null;
       setTorchOn(false);
       setTorchAvailable(false);
-      setState({ phase: 'starting' });
+      setState({ phase: 'asking' });
       if (
         typeof window === 'undefined' ||
         !cameraAvailable({
@@ -91,6 +92,8 @@ export function useCamera(active: boolean) {
         return;
       }
       stream.current = got;
+      // The person answered: now the first frame has ten seconds.
+      setState({ phase: 'starting' });
       const track = got.getVideoTracks()[0];
       track?.addEventListener('ended', () => {
         if (mine === latest.current) setState({ phase: 'stopped' });
@@ -109,6 +112,10 @@ export function useCamera(active: boolean) {
       try {
         await element.play();
       } catch {
+        // Nothing plays: the camera is let go at once, not left on behind a "stopped" note.
+        stopStream(got);
+        if (stream.current === got) stream.current = null;
+        element.srcObject = null;
         if (mine === latest.current) setState({ phase: 'stopped' });
         return;
       }
@@ -149,7 +156,8 @@ export function useCamera(active: boolean) {
     };
   }, [active, start, stop]);
 
-  // A camera that gives no frame in ten seconds is the "in use" case, not an endless spinner.
+  // A camera that gives no frame in ten seconds after the permission is the "in use" case, not an
+  // endless spinner. The clock never runs while the browser is asking.
   useEffect(() => {
     if (!active || state.phase !== 'starting') return;
     const timer = window.setTimeout(() => {

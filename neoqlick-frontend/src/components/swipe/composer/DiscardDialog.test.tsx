@@ -63,4 +63,18 @@ describe('the discard question', () => {
     expect(cancel.defaultPrevented).toBe(true);
     expect(keep).toHaveBeenCalledTimes(1);
   });
+
+  it('takes a close by the browser (a repeated Escape) as Keep editing, but not its own close', async () => {
+    const keep = vi.fn();
+    await show(true, keep);
+    const dialog = container.querySelector('dialog')!;
+    dialog.removeAttribute('open');
+    await act(async () => dialog.dispatchEvent(new Event('close')));
+    expect(keep).toHaveBeenCalledTimes(1);
+    // The page closes it after an answer: the `close` that follows asks nothing more.
+    await show(true, keep);
+    await show(false, keep);
+    await act(async () => dialog.dispatchEvent(new Event('close')));
+    expect(keep).toHaveBeenCalledTimes(1);
+  });
 });

@@ -27,9 +27,10 @@ export function DiscardDialog({ open, onKeep, onDiscard }: DiscardDialogProps) {
       before.current = document.activeElement;
       element.showModal();
       keep.current?.focus();
-    } else if (!open && element.open) {
-      element.close();
+    } else if (!open) {
+      if (element.open) element.close();
       if (before.current instanceof HTMLElement) before.current.focus();
+      before.current = null;
     }
   }, [open]);
 
@@ -38,6 +39,10 @@ export function DiscardDialog({ open, onKeep, onDiscard }: DiscardDialogProps) {
       ref={dialog}
       className={styles.dialog}
       aria-labelledby="flash-discard-title"
+      onClose={() => {
+        // Closed by the browser (a repeated Escape the page could not cancel): Keep editing.
+        if (open) onKeep();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         onKeep();

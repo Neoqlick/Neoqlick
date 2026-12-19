@@ -123,6 +123,12 @@ describe('the composer page', () => {
     }
   });
 
+  it('sends a person whose account is incomplete to the account host to finish it', async () => {
+    expect(composer(await render('fr'))).toMatchObject({
+      completeHref: 'https://account.test/profile',
+    });
+  });
+
   it('builds the exits for the main host and for the Swipe host', async () => {
     expect(composer(await render('fr'))).toMatchObject({
       deckHref: '/fr/swipe/deck',

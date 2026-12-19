@@ -96,6 +96,18 @@ describe('the share sheet', () => {
     expect(container.textContent).toContain('"count":3');
   });
 
+  it('refuses a description over the limit with a message, and Share waits', async () => {
+    await render({ phase: 'idle' }, 'a'.repeat(200));
+    expect(container.textContent).not.toContain('share.altTooLong');
+    expect(button('share.submit').disabled).toBe(false);
+    await render({ phase: 'idle' }, 'a'.repeat(201));
+    expect(container.textContent).toContain('share.altTooLong {"max":200}');
+    expect(button('share.submit').disabled).toBe(true);
+    expect(container.querySelector('textarea')!.getAttribute('aria-invalid')).toBe('true');
+    // Nothing is cut from what was typed.
+    expect(container.querySelector('textarea')!.value).toHaveLength(201);
+  });
+
   it('shows the progress and Cancel while the body goes out, then neither once it is out', async () => {
     await render({ phase: 'sending', fraction: 0.4, sent: false });
     expect(container.querySelector<HTMLProgressElement>('progress')!.value).toBe(40);

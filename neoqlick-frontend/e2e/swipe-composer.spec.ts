@@ -191,3 +191,68 @@ test('closing with a photo asks first, and Escape keeps editing', async ({
     await deleteNeoqlickUser(request, user);
   }
 });
+
+test('a sideways swipe on the photo and the arrow keys change the filter and say its name', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const base = neoqlickUrl('swipe', baseURL);
+  const user = await newUser(request);
+  const context = await browser.newContext({ baseURL: base, permissions: ['camera'] });
+  try {
+    const page = await context.newPage();
+    await enter(page, user, base);
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'a.png',
+      mimeType: 'image/png',
+      buffer: testPng(6, 720, 1280),
+    });
+    const pressed = (name: string) =>
+      expect(page.getByRole('button', { name, exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+    const said = page.locator('dialog[open] output[aria-live=polite]');
+    await pressed('Ninguno');
+
+    // The arrow keys, with the photo's slider in focus.
+    const slider = page.getByRole('slider', { name: /Vista previa de la foto/ });
+    await slider.focus();
+    await page.keyboard.press('ArrowRight');
+    await pressed('Cálido');
+    await expect(said).toHaveText('Filtro: Cálido');
+    await page.keyboard.press('ArrowLeft');
+    await pressed('Ninguno');
+    await page.keyboard.press('ArrowLeft');
+    await pressed('Ninguno');
+
+    // A swipe to the left goes to the next filter, to the right to the one before.
+    const box = (await slider.locator('..').boundingBox())!;
+    const y = box.y + box.height / 2;
+    const stroke = async (from: number, to: number) => {
+      await page.mouse.move(box.x + from, y);
+      await page.mouse.down();
+      await page.mouse.move(box.x + (from + to) / 2, y + 4, { steps: 3 });
+      await page.mouse.move(box.x + to, y + 6, { steps: 3 });
+      await page.mouse.up();
+    };
+    await stroke(box.width * 0.8, box.width * 0.2);
+    await pressed('Cálido');
+    await expect(said).toHaveText('Filtro: Cálido');
+    await stroke(box.width * 0.2, box.width * 0.8);
+    await pressed('Ninguno');
+
+    // A tap, and a mostly vertical stroke, change nothing.
+    await page.mouse.click(box.x + box.width / 2, y);
+    await page.mouse.move(box.x + box.width / 2, box.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 - 70, box.y + box.height - 40, { steps: 5 });
+    await page.mouse.up();
+    await pressed('Ninguno');
+  } finally {
+    await context.close();
+    await deleteNeoqlickUser(request, user);
+  }
+});

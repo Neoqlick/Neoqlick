@@ -65,6 +65,8 @@ export function ShareSheet({
   const te = useTranslations('Swipe.flash.errors');
   const tu = useTranslations('Swipe.upload');
   const id = useId();
+  // Over the limit nothing is cut for the person: they are told, and Share waits.
+  const altTooLong = codePoints(alt) > ALT_TEXT_MAX;
   const altField = useRef<HTMLTextAreaElement>(null);
   const busy = state.phase === 'sending' || state.phase === 'checking';
   const shownError = state.phase === 'error' ? state : null;
@@ -140,15 +142,20 @@ export function ShareSheet({
             value={alt}
             disabled={busy}
             aria-describedby={`${id}-alt-hint`}
-            aria-invalid={shownError?.field === 'alt' ? true : undefined}
+            aria-invalid={shownError?.field === 'alt' || altTooLong ? true : undefined}
             onChange={(event) => onAlt(event.target.value)}
           />
           <p id={`${id}-alt-hint`} className={styles.hint}>
             {t('share.altHint', { max: ALT_TEXT_MAX })}{' '}
-            <span aria-hidden="true">
+            <span aria-hidden="true" className={altTooLong ? styles.over : undefined}>
               {t('share.altCount', { count: codePoints(alt), max: ALT_TEXT_MAX })}
             </span>
           </p>
+          {altTooLong ? (
+            <output className={styles.fieldError}>
+              {t('share.altTooLong', { max: ALT_TEXT_MAX })}
+            </output>
+          ) : null}
         </div>
 
         <section aria-labelledby={`${id}-facts`} className={styles.facts}>
@@ -229,6 +236,7 @@ export function ShareSheet({
           onClick={onShare}
           disabled={
             busy ||
+            altTooLong ||
             (shownError !== null &&
               ((shownError.waitSeconds ?? 0) > 0 ||
                 (!shownError.retry && shownError.field === null)))

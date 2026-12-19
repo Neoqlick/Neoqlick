@@ -9,6 +9,9 @@ import type { PreparedPhoto } from '@/lib/flash-composer/photo-io';
 import { drawFrame, workingWidth } from '@/lib/flash-composer/preview';
 import styles from './Composer.module.css';
 
+/** How far a finger must travel sideways to change the filter. */
+const SWIPE_PX = 48;
+
 type EditorStepProps = {
   photo: PreparedPhoto;
   view: CropView;
@@ -84,6 +87,14 @@ export function EditorStep({
     onFilter(next);
     announce(t('editor.filterAnnounce', { filter: t(`filters.${next}`) }));
   }
+
+  /** One filter along the strip (never past its ends), from an arrow key or a sideways swipe. */
+  function step(by: 1 | -1) {
+    const at = FLASH_FILTERS.indexOf(filter) + by;
+    const next = FLASH_FILTERS[at];
+    if (next) change(next);
+  }
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   return (
     <section className={styles.editor} aria-label={t('editor.region')}>
       <div className={styles.bar}>
@@ -119,7 +130,42 @@ export function EditorStep({
           />
         </div>
       ) : (
-        <div ref={frame} className={styles.stage}>
+        <div
+          ref={frame}
+          className={styles.stage}
+          onPointerDown={(event) => {
+            swipe.current = { x: event.clientX, y: event.clientY };
+          }}
+          onPointerCancel={() => {
+            swipe.current = null;
+          }}
+          onPointerUp={(event) => {
+            const from = swipe.current;
+            swipe.current = null;
+            if (!from) return;
+            const dx = event.clientX - from.x;
+            const dy = event.clientY - from.y;
+            // A clear sideways stroke: left goes to the next filter, right to the one before.
+            if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+              step(dx < 0 ? 1 : -1);
+            }
+          }}
+        >
+          {/* The keyboard's and the screen reader's way to the same change: arrows on a slider. */}
+          <input
+            type="range"
+            className={`visually-hidden ${styles.filterSlider}`}
+            aria-label={t('editor.stage')}
+            min={0}
+            max={FLASH_FILTERS.length - 1}
+            step={1}
+            value={FLASH_FILTERS.indexOf(filter)}
+            aria-valuetext={name}
+            onChange={(event) => {
+              const next = FLASH_FILTERS[Number(event.target.value)];
+              if (next) change(next);
+            }}
+          />
           <canvas
             ref={canvas}
             className={styles.canvas}

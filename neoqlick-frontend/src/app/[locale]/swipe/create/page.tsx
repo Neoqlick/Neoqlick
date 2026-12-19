@@ -87,7 +87,7 @@ export default async function SwipeCreatePage({ params }: { params: Promise<{ lo
         liveCount={liveCount}
         deckHref={`${prefix}/deck`}
         viewerBase={`${prefix}/flash`}
-        completeHref={`${prefix}/deck`}
+        completeHref={accountUrl(locale, '/profile')}
         listMine={listMineAction}
       />
     </ClientMessages>

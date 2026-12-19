@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link } from '@/i18n/navigation';
 import { MAX_LIVE_FLASHES } from '@/lib/flash-composer/limits';
 import type { PhotoFailure } from '@/lib/flash-composer/photo-io';
@@ -63,10 +63,22 @@ export function CameraStep({
     else if (message) gallery.current?.focus();
   }, [active, live, message]);
 
+  // The shutter is off from the tap, not from the answer: a second tap takes no second photo.
+  const [shooting, setShooting] = useState(false);
+  const shot = useRef(false);
+
   async function shoot() {
-    const taken = await capture();
-    if (typeof taken === 'string') return;
-    onCaptured(taken.blob);
+    if (shot.current) return;
+    shot.current = true;
+    setShooting(true);
+    try {
+      const taken = await capture();
+      if (typeof taken === 'string') return;
+      onCaptured(taken.blob);
+    } finally {
+      shot.current = false;
+      setShooting(false);
+    }
   }
 
   function chosen(event: ChangeEvent<HTMLInputElement>) {
@@ -119,7 +131,7 @@ export function CameraStep({
         ) : null}
       </div>
 
-      {state.phase === 'starting' && !full ? (
+      {(state.phase === 'starting' || state.phase === 'asking') && !full ? (
         <output className={styles.note}>{t('camera.starting')}</output>
       ) : null}
       {shown ? (
@@ -168,7 +180,7 @@ export function CameraStep({
           type="button"
           className={styles.shutter}
           onClick={() => void shoot()}
-          disabled={!live || busy}
+          disabled={!live || busy || shooting}
           aria-label={t('camera.shutter')}
         />
         {canRetry ? (

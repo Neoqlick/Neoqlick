@@ -2,6 +2,17 @@
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+const encoding = vi.hoisted(() => ({ calls: 0, resolve: null as null | ((b: Blob) => void) }));
+vi.mock('@/lib/flash-composer/photo-io', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/flash-composer/photo-io')>()),
+  encodeJpeg: () => {
+    encoding.calls += 1;
+    return new Promise<{ blob: Blob }>((resolve) => {
+      encoding.resolve = (blob) => resolve({ blob });
+    });
+  },
+}));
+
 import { CameraStep } from './CameraStep';
 
 vi.mock('next-intl', () => ({
@@ -142,6 +153,82 @@ describe('the camera step', () => {
     await act(async () => root.render(<></>));
     await act(async () => resolve(stream([t])));
     expect(t.stop).toHaveBeenCalled();
+  });
+
+  it('does not time out while the browser is still asking for permission', async () => {
+    vi.useFakeTimers();
+    try {
+      const t = track();
+      let resolve!: (value: MediaStream) => void;
+      getUserMedia.mockReturnValue(new Promise<MediaStream>((r) => (resolve = r)));
+      await render();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(container.textContent).not.toContain('FlashComposer.camera.inUse');
+      expect(container.textContent).toContain('FlashComposer.camera.starting');
+      await act(async () => resolve(stream([t])));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(shutter().disabled).toBe(false);
+      expect(t.stop).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives a camera that was allowed but shows no frame ten seconds, then lets it go', async () => {
+    vi.useFakeTimers();
+    try {
+      const t = track();
+      getUserMedia.mockResolvedValue(stream([t]));
+      HTMLMediaElement.prototype.play = vi.fn(() => new Promise<void>(() => {}));
+      await render();
+      expect(container.textContent).not.toContain('FlashComposer.camera.inUse');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(container.textContent).toContain('FlashComposer.camera.inUse');
+      expect(t.stop).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ends every track when the picture cannot be played', async () => {
+    const tracks = [track(), track()];
+    getUserMedia.mockResolvedValue(stream(tracks));
+    HTMLMediaElement.prototype.play = vi.fn(async () => {
+      throw new Error('NotAllowedError');
+    });
+    await render();
+    for (const t of tracks) expect(t.stop).toHaveBeenCalled();
+    expect(container.querySelector('video')!.srcObject).toBeNull();
+    expect(container.textContent).toContain('FlashComposer.camera.stopped');
+  });
+
+  it('turns the shutter off at the tap, so a second tap takes no second photo', async () => {
+    encoding.calls = 0;
+    const taken: Blob[] = [];
+    getUserMedia.mockResolvedValue(stream());
+    Object.defineProperty(HTMLVideoElement.prototype, 'videoWidth', {
+      value: 720,
+      configurable: true,
+    });
+    Object.defineProperty(HTMLVideoElement.prototype, 'videoHeight', {
+      value: 1280,
+      configurable: true,
+    });
+    await render({ onCaptured: (blob) => taken.push(blob) });
+    await act(async () => {
+      shutter().click();
+      shutter().click();
+    });
+    expect(shutter().disabled).toBe(true);
+    expect(encoding.calls).toBe(1);
+    await act(async () => encoding.resolve!(new Blob(['x'])));
+    expect(taken).toHaveLength(1);
   });
 
   it('stops the camera when the tab is hidden', async () => {

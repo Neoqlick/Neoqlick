@@ -13,7 +13,7 @@ import {
 import type { FlashFilter } from '@/lib/flash-composer/filters';
 import { hasWork, type Step } from '@/lib/flash-composer/dirty';
 import { unwind } from '@/lib/flash-composer/history';
-import { RECHECK_MS } from '@/lib/flash-composer/limits';
+import { ALT_TEXT_MAX, RECHECK_MS } from '@/lib/flash-composer/limits';
 import {
   adoptPhoto,
   PhotoError,
@@ -25,6 +25,7 @@ import {
 } from '@/lib/flash-composer/photo-io';
 import {
   buildFlashForm,
+  codePoints,
   publishedBy,
   sendFlash,
   type UploadResult,
@@ -327,6 +328,8 @@ export function FlashComposer({
   function share(retriedSession = false) {
     // A second tap in the same instant finds the ref set, whatever the screen has caught up with.
     if (!photo || (inFlight.current && !retriedSession)) return;
+    // Never cut for the person: a description over the limit is refused, and the sheet says so.
+    if (codePoints(alt) > ALT_TEXT_MAX) return;
     inFlight.current = true;
     const maxZoom = maxZoomFor(photo.size, photo.size, FLASH_CROP);
     const form = buildFlashForm(photo.blob, {
@@ -426,6 +429,16 @@ export function FlashComposer({
       open
       className={styles.root}
       aria-label={t('title')}
+      onClose={(event) => {
+        // Chrome lets a repeated Escape close a dialog whose `cancel` was prevented: the layer is
+        // never closed by the browser. Unless the composer is leaving, it is modal again at once
+        // and the person is asked, as the close button asks.
+        const layer = event.currentTarget;
+        if (leaving.current || layer.open) return;
+        if (typeof layer.showModal === 'function') layer.showModal();
+        if (intent !== null) return;
+        close();
+      }}
       onCancel={(event) => {
         // Escape asks what the close button asks; the dialog is never closed by the browser.
         // With the question open, Escape answers it: Keep editing.

@@ -118,6 +118,20 @@ describe('sending a Flash', () => {
     });
   });
 
+  it.each([
+    [429, '<html>Too many requests</html>', '7', 7],
+    [413, '<html>Request Entity Too Large</html>', null, undefined],
+  ])(
+    'reads a %i from Nginx, a page that is not our JSON, as a refusal by status',
+    async (status, page, wait, after) => {
+      const { xhr, done } = run();
+      xhr.upload.onload!();
+      if (wait) xhr.headers['retry-after'] = wait;
+      answer(xhr, status, page);
+      expect(await done).toEqual({ kind: 'refused', status, code: undefined, retryAfter: after });
+    },
+  );
+
   it('is a safe retry when the connection breaks before the body is out', async () => {
     const { xhr, done } = run();
     xhr.onerror!();

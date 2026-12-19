@@ -3829,6 +3829,7 @@
       "video": "Zurzeit sind nur Fotos möglich."
     },
     "editor": {
+      "stage": "Fotovorschau. Wische zur Seite oder nutze die Pfeiltasten links und rechts, um den Filter zu wechseln.",
       "region": "Flash bearbeiten",
       "preview": "Dein Flash. Filter: {filter}.",
       "retake": "Neu aufnehmen",
@@ -3856,6 +3857,7 @@
       "altLabel": "Beschreibe deinen Flash für Menschen, die ihn nicht sehen können",
       "altHint": "Bis zu {max} Zeichen. Screenreader lesen es vor.",
       "altCount": "{count} von {max}",
+      "altTooLong": "Die Beschreibung ist zu lang: erlaubt sind höchstens {max} Zeichen.",
       "submit": "Teilen",
       "uploading": "Wird hochgeladen … {percent} %",
       "processing": "Wird verarbeitet …",
