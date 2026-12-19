@@ -12,6 +12,7 @@ import { firstParam } from '@/lib/format';
 import { WEBAPPS } from '@/lib/webapps';
 import { pageMetadata } from '@/lib/seo';
 import { confirmSignupAction } from '../actions';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -43,7 +44,7 @@ export default async function ConfirmSignupPage({ params, searchParams }: PagePr
 
   return (
     <main className={styles.login}>
-      <div className={styles.loginCard}>
+      <Page width="card" className={styles.loginCard}>
         <Logo href="/" label={tc('homeLabel')} />
         <Card bordered>
           <h1 className={styles.title}>{t('confirmTitle')}</h1>
@@ -64,7 +65,7 @@ export default async function ConfirmSignupPage({ params, searchParams }: PagePr
             <Link href="/register">{t('startAgain')}</Link>
           </p>
         </Card>
-      </div>
+      </Page>
     </main>
   );
 }

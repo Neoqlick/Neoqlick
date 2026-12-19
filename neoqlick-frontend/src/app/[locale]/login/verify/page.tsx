@@ -13,6 +13,7 @@ import { TWO_FACTOR_COOKIE } from '@/lib/auth/constants';
 import { firstParam } from '@/lib/format';
 import { pageMetadata } from '@/lib/seo';
 import { verifyTwoFactorAction } from './actions';
+import { Page } from '@/components/ui/Page';
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -37,7 +38,7 @@ export default async function VerifyTwoFactorPage({ params, searchParams }: Page
 
   return (
     <main className={styles.login}>
-      <div className={styles.loginCard}>
+      <Page width="card" className={styles.loginCard}>
         <Logo href="/" label={tc('homeLabel')} />
         <Card bordered>
           <h1 className={styles.title}>{t('title')}</h1>
@@ -61,7 +62,7 @@ export default async function VerifyTwoFactorPage({ params, searchParams }: Page
         <Link href="/login" className={styles.back}>
           ← {t('backToLogin')}
         </Link>
-      </div>
+      </Page>
     </main>
   );
 }
