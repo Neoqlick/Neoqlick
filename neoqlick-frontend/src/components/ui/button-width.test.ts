@@ -90,6 +90,10 @@ const ALLOWED: Record<string, string> = {
     'a map pin fills the box of its Leaflet icon, it is not a button of the page',
   'components/swipe/composer/Composer.module.css | .sheetFooter .primary | width: 100%':
     "the Flash composer's own button set; it moves to Button in its own change",
+  'components/cruising/Cruising.module.css | .searchItem | width: 100%':
+    'a result of the map search is a row of a list, like a menu row',
+  'components/swipe/MyPhotos.module.css | .tile | width: 100%':
+    'a photo tile fills its cell of the grid; it is a picture, not a labelled button',
   "components/ui/FilterBar.module.css | .bar > div:not(.actions), .bar > div:has(input[type='search']) | flex: 1 1 100%":
     'the fields of a filter bar take the row on a phone; its actions are not in the selector',
 };
@@ -119,7 +123,7 @@ describe('no stylesheet stretches a button', () => {
   it('every allowed rule still exists (a stale entry is removed)', () => {
     const present = new Set<string>();
     for (const path of files(SRC).filter((one) => one.endsWith('.css'))) {
-      for (const finding of stretching(readFileSync(path, 'utf8'))) {
+      for (const finding of stretching(readFileSync(path, 'utf8'), true)) {
         present.add(
           `${rel(path)} | ${finding.selector.replace(/\s*,\s*/g, ', ')} | ${finding.declaration}`,
         );
@@ -127,6 +131,65 @@ describe('no stylesheet stretches a button', () => {
     }
     const stale = Object.keys(ALLOWED).filter((key) => !present.has(key));
     expect(stale).toEqual([]);
+  });
+});
+
+/**
+ * The classes of a stylesheet that the file puts on a raw `<button>` (not `Button`): the names
+ * are not all button-like, so the selector pattern of the first check would miss them.
+ */
+export function rawButtonClasses(source: string): { sheet: string; cls: string }[] {
+  const sheets = new Map<string, string>();
+  for (const match of source.matchAll(/import\s+(\w+)\s+from\s+'([^']+\.module\.css)'/g)) {
+    sheets.set(match[1]!, match[2]!);
+  }
+  const found: { sheet: string; cls: string }[] = [];
+  for (const start of source.matchAll(/<button\b/g)) {
+    let depth = 0;
+    let end = start.index! + 7;
+    for (; end < source.length; end++) {
+      const char = source[end];
+      if (char === '{') depth++;
+      else if (char === '}') depth--;
+      else if (char === '>' && depth === 0 && source[end - 1] !== '=') break;
+    }
+    const tag = source.slice(start.index!, end);
+    for (const use of tag.matchAll(/\b(\w+)\.(\w+)\b/g)) {
+      const sheet = sheets.get(use[1]!);
+      if (sheet) found.push({ sheet, cls: use[2]! });
+    }
+  }
+  return found;
+}
+
+describe('a raw <button> is not stretched by whatever its class is called', () => {
+  const unlisted: string[] = [];
+  for (const path of files(SRC).filter((one) => one.endsWith('.tsx') && !one.includes('.test.'))) {
+    const used = rawButtonClasses(readFileSync(path, 'utf8'));
+    for (const { sheet, cls } of used) {
+      const cssPath = sheet.startsWith('@/') ? join(SRC, sheet.slice(2)) : join(path, '..', sheet);
+      const own = new RegExp(`\\.${cls}(?![\\w-])`);
+      for (const finding of stretching(readFileSync(cssPath, 'utf8'), true)) {
+        if (!own.test(finding.selector)) continue;
+        const key = `${rel(cssPath)} | ${finding.selector.replace(/\s*,\s*/g, ', ')} | ${finding.declaration}`;
+        if (!(key in ALLOWED) && !unlisted.includes(key)) unlisted.push(key);
+      }
+    }
+  }
+
+  it('has no width: 100%, stretch or flex: 1 on a class of a raw button', () => {
+    expect(unlisted).toEqual([]);
+  });
+
+  it('reads the classes of a raw button, whatever the arrow functions in its props', () => {
+    const source =
+      "import styles from './X.module.css';\n" +
+      '<button type="button" className={styles.go} onClick={() => run(styles.other)}>x</button>\n' +
+      '<div className={styles.box}>y</div>\n';
+    expect(rawButtonClasses(source)).toEqual([
+      { sheet: './X.module.css', cls: 'go' },
+      { sheet: './X.module.css', cls: 'other' },
+    ]);
   });
 });
 

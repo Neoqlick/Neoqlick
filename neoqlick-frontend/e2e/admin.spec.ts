@@ -32,13 +32,22 @@ test('an account that is not an administrator never gets into the panel', async 
   expect(created.ok()).toBeTruthy();
   const { id } = (await created.json()) as { id: string };
   try {
-    await page.goto(adminUrl('/es/login'));
-    await page.getByLabel('Correo electrónico').fill(member.email);
-    await page.getByLabel('Contraseña', { exact: true }).fill(member.password);
-    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-    await expect(
-      page.getByText('Esta cuenta no tiene acceso al panel de administración.'),
-    ).toBeVisible();
+    // The API allows 5 logins a minute per IP and the other specs share it: when the page says to
+    // wait, wait out the minute (as `signIn` does) instead of failing on the missing message.
+    const denied = page.getByText('Esta cuenta no tiene acceso al panel de administración.');
+    const rateLimited = page.getByText('Demasiados intentos', { exact: false });
+    for (let attempt = 0; ; attempt++) {
+      await page.goto(adminUrl('/es/login'));
+      await page.getByLabel('Correo electrónico').fill(member.email);
+      await page.getByLabel('Contraseña', { exact: true }).fill(member.password);
+      await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+      await expect(denied.or(rateLimited)).toBeVisible();
+      if (await denied.isVisible()) break;
+      if (attempt === 2) throw new Error('Login still rate limited after waiting');
+      test.info().setTimeout(test.info().timeout + 65_000);
+      await page.waitForTimeout(61_000);
+    }
+    await expect(denied).toBeVisible();
     await page.goto(adminUrl('/es/users'));
     await expect(page).toHaveURL(/\/es\/login/);
   } finally {
