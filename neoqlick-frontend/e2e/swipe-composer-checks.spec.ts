@@ -1,7 +1,14 @@
 import { request as nodeRequest } from 'node:http';
 import { expect, test, type Page } from '@playwright/test';
 import { testPng } from './images';
-import { createNeoqlickUser, deleteNeoqlickUser, neoqlickUrl, runTag, signIn } from './helpers';
+import {
+  createNeoqlickUser,
+  deleteNeoqlickUser,
+  neoqlickUrl,
+  runTag,
+  signIn,
+  chooseFile,
+} from './helpers';
 
 /*
  * The Flash composer's edges: what its upload route refuses before it reads a byte, what is sent
@@ -324,7 +331,7 @@ test('a connection that breaks before the body is out is a safe retry: no look-u
     const page = await context.newPage();
     await enter(page, user, base);
     await page.goto('/es/create');
-    await page.locator('input[type=file]').setInputFiles({
+    await chooseFile(page, {
       name: 'a.png',
       mimeType: 'image/png',
       buffer: testPng(7, 720, 1280),
@@ -370,7 +377,7 @@ for (const how of ['expired', 'gone'] as const) {
       const page = await context.newPage();
       await enter(page, user, base);
       await page.goto('/es/create');
-      await page.locator('input[type=file]').setInputFiles({
+      await chooseFile(page, {
         name: 'a.png',
         mimeType: 'image/png',
         buffer: testPng(8, 720, 1280),
@@ -418,7 +425,7 @@ test('when the session cannot be refreshed, the person is told once and nothing 
     const page = await context.newPage();
     await enter(page, user, base);
     await page.goto('/es/create');
-    await page.locator('input[type=file]').setInputFiles({
+    await chooseFile(page, {
       name: 'a.png',
       mimeType: 'image/png',
       buffer: testPng(9, 720, 1280),
@@ -476,7 +483,7 @@ test('every control of the three screens has a name and a role a screen reader c
       );
     expect(unnamed).toBe(0);
 
-    await page.locator('input[type=file]').setInputFiles({
+    await chooseFile(page, {
       name: 'a.png',
       mimeType: 'image/png',
       buffer: testPng(5, 720, 1280),

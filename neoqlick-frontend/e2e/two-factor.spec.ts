@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { accountUrl, adminHeaders, adminUrl, API_URL, runTag, signIn, totp } from './helpers';
+import {
+  accountUrl,
+  adminHeaders,
+  adminUrl,
+  API_URL,
+  runTag,
+  signIn,
+  totp,
+  fromOwnAddress,
+} from './helpers';
 
 /*
  * Tagged @admin-2fa: it needs an API that requires two-step verification of admins
@@ -15,7 +24,7 @@ test(
     const tag = runTag();
     const admin = { email: `e2e-2fa-${tag}@neoqlick.test`, password: `admin-2fa-${tag}-0` };
     const created = await request.post(`${API_URL}/admin/users`, {
-      headers: adminHeaders(),
+      headers: await adminHeaders(),
       data: { ...admin, name: `Admin ${tag}`, role: 'ADMIN', locale: 'es' },
     });
     expect(created.ok()).toBeTruthy();
@@ -38,6 +47,7 @@ test(
 
     // Signing in again asks for the code (the next one: a used code is never accepted twice).
     await page.context().clearCookies();
+    await fromOwnAddress(page.context());
     await page.goto(adminUrl('/es/login'));
     await page.getByLabel('Correo electrónico').fill(admin.email);
     await page.getByLabel('Contraseña', { exact: true }).fill(admin.password);

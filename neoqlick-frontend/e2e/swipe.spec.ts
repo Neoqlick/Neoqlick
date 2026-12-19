@@ -152,7 +152,7 @@ test('two people upload at once, one verifies, they match on Swipe and talk', as
     await expect(item).toBeHidden();
     // Their photos are live with no panel step: nothing waits in a queue of photos.
     const pending = await request.get(`${API_URL}/admin/swipe/photos?status=LIVE`, {
-      headers: adminHeaders(),
+      headers: await adminHeaders(),
     });
     const { items } = (await pending.json()) as { items: Array<{ owner: { id: string } }> };
     expect(items.map((photo) => photo.owner.id)).toEqual(expect.arrayContaining(ids));
