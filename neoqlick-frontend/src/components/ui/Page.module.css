@@ -1,0 +1,26 @@
+/*
+ * The page container: its width is one of four tokens, never a number of the page's own. It starts
+ * at the left edge of the frame (the header's), whatever its width; only a card is centred.
+ */
+
+.page {
+  width: 100%;
+  min-width: 0;
+}
+
+.card {
+  max-width: var(--page-card);
+  margin-inline: auto;
+}
+
+.narrow {
+  max-width: var(--page-narrow);
+}
+
+.default {
+  max-width: var(--page-default);
+}
+
+.wide {
+  max-width: var(--page-wide);
+}
