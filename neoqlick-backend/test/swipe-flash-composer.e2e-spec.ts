@@ -359,6 +359,25 @@ describe('Flash composer (e2e)', () => {
       expect(await files()).toBe(0);
     });
 
+    it('reads the name as the person page does: any case and a leading @', async () => {
+      const author = await h.member();
+      const friend = await h.member();
+      await h.match(author, friend);
+      for (const spelled of [friend.nickname!.toUpperCase(), `@${friend.nickname!}`]) {
+        const other = await h.member();
+        await h.match(other, friend);
+        const res = await send(other, [mention(spelled)]);
+        expect([spelled, res.status]).toEqual([spelled, 201]);
+        const row = await rowOf(other);
+        expect(JSON.stringify(row.stickers)).toContain(friend.id);
+      }
+      const twice = await send(author, [
+        mention(friend.nickname!, 1),
+        mention(`@${friend.nickname!.toUpperCase()}`, 2),
+      ]);
+      expect([twice.status, codeOf(twice)]).toEqual([400, 'STICKERS_INVALID']);
+    });
+
     it('refuses the same person twice and more than three', async () => {
       const author = await h.member();
       const friend = await h.member();

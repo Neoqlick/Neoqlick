@@ -96,6 +96,20 @@ describe('overlay validation', () => {
     expect(await refused(() => readOverlay(bomb))).toBe('OVERLAY_INVALID');
   });
 
+  it('counts what all the compressed chunks inflate to against one cap', async () => {
+    const base = await overlayOf([{ at: [0, 0, 400, 400] }]);
+    // each chunk inflates to 400 KB and is tiny; three of them are over 1 MiB together
+    let file = base;
+    for (let i = 0; i < 3; i += 1) file = withChunk(file, 'zTXt', bombChunk(400 * 1024));
+    expect(await refused(() => readOverlay(file))).toBe('OVERLAY_INVALID');
+    const two = withChunk(
+      withChunk(base, 'zTXt', bombChunk(400 * 1024)),
+      'zTXt',
+      bombChunk(400 * 1024),
+    );
+    expect(await refused(() => readOverlay(two))).toBe('accepted');
+  });
+
   it('refuses a file that ends early or has no end', async () => {
     const base = await overlayOf([{ at: [0, 0, 400, 400] }]);
     expect(await refused(() => readOverlay(base.subarray(0, base.length - 20)))).toBe(

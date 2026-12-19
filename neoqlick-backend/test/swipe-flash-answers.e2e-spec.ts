@@ -314,6 +314,29 @@ describe('Flash answers (e2e)', () => {
     expect(await rows(flash.id)).toHaveLength(0);
   });
 
+  it('reports a person, not one answer: every question they answered is in the snapshot', async () => {
+    const author = await h.member();
+    const viewer = await h.member();
+    const second = '55555555-5555-4555-8555-555555555555';
+    const flash = await h.flash(author, {
+      stickers: [
+        { id: QUESTION, type: 'QUESTION', prompt: 'First question', ...at },
+        { id: second, type: 'QUESTION', prompt: 'Second question', ...at },
+      ],
+    });
+    await h.serve(viewer, flash.id);
+    await put(viewer, flash.id, QUESTION, { text: 'a nice answer' });
+    await put(viewer, flash.id, second, { text: 'abusive words' });
+    const res = await report(author, flash.id, viewerRef(flash.id, viewer.id), {
+      reason: 'HARASSMENT',
+    });
+    expect(res.status).toBe(204);
+    const made = await h.prisma.swipeReport.findFirstOrThrow({ where: { reportedId: viewer.id } });
+    expect(made.details).toBe(
+      'Question: First question\nAnswer: a nice answer\nQuestion: Second question\nAnswer: abusive words',
+    );
+  });
+
   it('reports a withdrawn answer with the fixed text, and never makes a report without a question answer', async () => {
     const { author, viewer, flash } = await scene();
     await put(viewer, flash.id, QUESTION, { text: 'regret' });
