@@ -275,7 +275,7 @@
    a third of the screen. */
 @media (max-width: 900px) {
   .sidebar {
-    position: static;
+    position: relative; /* the apps panel hangs from the bar on a phone */
   }
 
   .nav {

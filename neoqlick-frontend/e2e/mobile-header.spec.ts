@@ -20,24 +20,47 @@ const SIZES = [
 ];
 
 /**
- * The box of a menu lies fully inside the width of the screen. A drawer slides in, so the box is
- * read until it settles (a menu that never gets inside fails after the timeout).
+ * The box of a menu lies fully inside the screen, across and down. A drawer slides in, so the box
+ * is read until it settles (a menu that never gets inside fails after the timeout).
  */
-async function expectInside(page: Page, menu: Locator, width: number) {
+async function expectInside(page: Page, menu: Locator, view: { width: number; height: number }) {
   await expect(menu).toBeVisible();
   await expect
     .poll(
       async () => {
         const box = await menu.boundingBox();
-        return box !== null && box.x >= 0 && box.x + box.width <= width;
+        return (
+          box !== null &&
+          box.x >= 0 &&
+          box.x + box.width <= view.width &&
+          box.y >= 0 &&
+          box.y + box.height <= view.height
+        );
       },
       { message: 'the open menu lies inside the screen' },
     )
     .toBe(true);
   // Nothing of the page scrolls sideways either.
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-    width,
+    view.width,
   );
+}
+
+/**
+ * The apps panel opens below its header or bar (not a screen away from it), and opening it, which
+ * puts the focus on its first link, does not scroll the page.
+ */
+async function expectBelow(page: Page, panel: Locator, bar: Locator) {
+  const [panelBox, barBox] = [await panel.boundingBox(), await bar.boundingBox()];
+  expect(panelBox!.y).toBeGreaterThanOrEqual(barBox!.y + barBox!.height - 1);
+  expect(panelBox!.y).toBeLessThanOrEqual(barBox!.y + barBox!.height + 24);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+}
+
+/** Fonts first: a label measured in the fallback face wraps differently. */
+async function open(page: Page, url: string) {
+  await page.goto(url);
+  await page.evaluate(() => document.fonts.ready);
 }
 
 /** How many lines of text an element's content takes: 1 when nothing wraps. */
@@ -73,7 +96,13 @@ const PORTAL = [
   { locale: 'pt', switcher: 'Apps da Neoqlick' },
 ];
 
-for (const size of SIZES) {
+// Just above the short label's breakpoint (30rem) and mid-width: the full label must still fit.
+const WIDER = [
+  { width: 481, height: 800 },
+  { width: 600, height: 800 },
+];
+
+for (const size of [...SIZES, ...WIDER]) {
   test.describe(`${size.width} px`, () => {
     test.use({ viewport: size });
 
@@ -82,7 +111,7 @@ for (const size of SIZES) {
         page,
         baseURL,
       }) => {
-        await page.goto(`${neoqlickUrl('', baseURL)}/${locale}`);
+        await open(page, `${neoqlickUrl('', baseURL)}/${locale}`);
         const header = page.getByRole('banner');
         const button = header.getByRole('button', { name: switcher });
         await expectOneRow(
@@ -93,14 +122,15 @@ for (const size of SIZES) {
 
         await button.click();
         const panel = button.locator('xpath=following-sibling::div');
-        await expectInside(page, panel, size.width);
+        await expectInside(page, panel, size);
+        await expectBelow(page, panel, header);
         // Escape still closes it and gives the focus back to the button.
         await page.keyboard.press('Escape');
         await expect(panel).toBeHidden();
         await expect(button).toBeFocused();
 
         await header.locator('summary').click();
-        await expectInside(page, header.locator('details ul'), size.width);
+        await expectInside(page, header.locator('details ul'), size);
       });
     }
 
@@ -118,7 +148,7 @@ for (const size of SIZES) {
       await context.addCookies([
         { name: 'cq_at', value: token, url: accountUrl(), httpOnly: true },
       ]);
-      await page.goto(accountUrl('/es'));
+      await open(page, accountUrl('/es'));
       const bar = page.locator('aside');
       const button = bar.getByRole('button', { name: 'Apps de Neoqlick' });
       await expectOneRow(bar, [
@@ -128,10 +158,12 @@ for (const size of SIZES) {
       ]);
 
       await button.click();
-      await expectInside(page, button.locator('xpath=following-sibling::div'), size.width);
+      const panel = button.locator('xpath=following-sibling::div');
+      await expectInside(page, panel, size);
+      await expectBelow(page, panel, bar);
       await page.keyboard.press('Escape');
       await bar.locator('summary').click();
-      await expectInside(page, bar.locator('details ul'), size.width);
+      await expectInside(page, bar.locator('details ul'), size);
     });
 
     for (const app of ['cruising', 'swipe', 'videochat']) {
@@ -139,14 +171,14 @@ for (const size of SIZES) {
         page,
         baseURL,
       }) => {
-        await page.goto(`${neoqlickUrl(app, baseURL)}/es`);
+        await open(page, `${neoqlickUrl(app, baseURL)}/es`);
         const header = page.getByRole('banner');
         const trigger = header.getByRole('button', { name: 'Menú' });
         await expectOneRow(header, [], 76);
         // Below 64rem the drawer has the apps' list: the header keeps no switcher button.
         await expect(header.getByRole('button', { name: 'Apps de Neoqlick' })).toBeHidden();
         await trigger.click();
-        await expectInside(page, page.getByRole('dialog', { name: 'Menú' }), size.width);
+        await expectInside(page, page.getByRole('dialog', { name: 'Menú' }), size);
       });
     }
   });
