@@ -3538,8 +3538,8 @@
     "profile": {
       "lead": "Ton vrai nom et ton e-mail ne sont jamais affichés. Ton nom d’utilisateur, ton âge, ton genre et ton pays le sont selon l’appli.",
       "languageTitle": "Langue",
-      "languageBody": "La langue de tes pages et des liens de tes notifications dans toutes les applications Neoqlick.",
-      "languageEmails": "Les e-mails sont envoyés en anglais ou en espagnol.",
+      "languageBody": "La langue dans laquelle s’ouvrent tes notifications et dans laquelle nous t’écrivons nos e-mails.",
+      "languageEmails": "Certains e-mails ne sont rédigés qu’en anglais ou en espagnol ; dans une autre langue, ils te parviennent en anglais.",
       "languageLabel": "Langue",
       "sharedLead": "Ton nom d’utilisateur, ton genre, ton pays et ton âge sont les mêmes dans Cruising, Swipe et Videochat : tu les donnes une fois et tu les modifies ici, dans ton compte.",
       "gender": "Genre",

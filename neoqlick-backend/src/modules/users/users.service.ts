@@ -6,7 +6,11 @@ import {
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { pageToSkipTake, paginate, type Paginated } from '../../common/types/paginated.js';
-import { toApiLocale, toDbLocale, type ApiLocale } from '../../common/schemas/common.schemas.js';
+import {
+  toAccountLocale,
+  toDbLocale,
+  type AccountLocale,
+} from '../../common/schemas/common.schemas.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { AdultEvents } from '../adult/adult-events.js';
@@ -21,7 +25,8 @@ import type { CreateUserInput, ListUsersQuery, UpdateUserInput } from './users.s
 
 export type AdminUser = AuthUser & {
   isActive: boolean;
-  locale: ApiLocale;
+  /** The account's language, all six. */
+  locale: AccountLocale;
   /** Only the year, never the date. */
   birthYear: number | null;
   /** The apps it signed up from or uses. */
@@ -39,7 +44,7 @@ export function toAdminUser(user: UserWithUsage): AdminUser {
     username: user.username,
     role: user.role,
     isActive: user.isActive,
-    locale: toApiLocale(user.locale),
+    locale: toAccountLocale(user.locale),
     birthYear: user.birthYear,
     apps: appsOf(user),
     signupApp: signupAppOf(user),

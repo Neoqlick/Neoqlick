@@ -42,10 +42,10 @@ export type Paginated<T> = {
   totalPages: number;
 };
 
-/** `locale`: language of the emails the platform sends the user. */
+/** `locale`: the account's language, one of the six. */
 export type AdminUser = AuthUser & {
   isActive: boolean;
-  locale: 'en' | 'es';
+  locale: AccountLocale;
   /** The web apps it signed up from or uses. */
   apps: Webapp[];
   /** The web app it signed up from; null on neoqlick.com or created by the team. */
@@ -80,7 +80,7 @@ export type UserPatch = {
   password?: string;
   isActive?: boolean;
   role?: Role;
-  locale?: 'en' | 'es';
+  locale?: AccountLocale;
   /** Never under 18 (the API refuses); logged as `user.birth_year_changed`. */
   birthYear?: number;
   weeklyDigest?: boolean;

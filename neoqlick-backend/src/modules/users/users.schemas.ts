@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { localeSchema, paginationSchema } from '../../common/schemas/common.schemas.js';
+import {
+  accountLocaleSchema,
+  localeSchema,
+  paginationSchema,
+} from '../../common/schemas/common.schemas.js';
 import { WEBAPPS } from '../../common/webapps.js';
 
 export const roleSchema = z.enum(['ADMIN', 'CLIENT']);
@@ -24,7 +28,8 @@ export const updateUserSchema = z
     password: passwordSchema.optional(),
     isActive: z.boolean().optional(),
     role: roleSchema.optional(),
-    locale: localeSchema.optional(),
+    /** The account's language, one of the six (the form keeps what the account has). */
+    locale: accountLocaleSchema.optional(),
     /** The team corrects an age (never to under 18); it reaches the app profiles. */
     birthYear: z.number().int().min(1900).max(2100).optional(),
   })

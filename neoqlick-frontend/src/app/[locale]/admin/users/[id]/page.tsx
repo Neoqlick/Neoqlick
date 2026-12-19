@@ -9,7 +9,9 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveLocale } from '@/i18n/locale';
 import { adminGetUser } from '@/lib/api/users';
 import { getCurrentUser } from '@/lib/auth/session';
-import { EMAIL_LOCALES, ROLES } from '@/lib/schemas/admin';
+import { routing } from '@/i18n/routing';
+import { LOCALE_NAMES } from '@/lib/locales';
+import { ROLES } from '@/lib/schemas/admin';
 import { deleteUserAction, resetPasswordAction, updateUserAction } from '../actions';
 
 export default async function EditUserPage({
@@ -22,7 +24,6 @@ export default async function EditUserPage({
   const t = await getTranslations({ locale, namespace: 'Admin.users' });
   const tc = await getTranslations({ locale, namespace: 'Common' });
   const tr = await getTranslations({ locale, namespace: 'Roles' });
-  const tl = await getTranslations({ locale, namespace: 'LocaleSwitcher' });
   const back = { href: '/admin/users', label: t('back') };
 
   const [user, me] = await Promise.all([adminGetUser(id), getCurrentUser()]);
@@ -63,7 +64,7 @@ export default async function EditUserPage({
             name="locale"
             label={t('locale')}
             hint={t('localeHint')}
-            options={EMAIL_LOCALES.map((value) => ({ value, label: tl(value) }))}
+            options={routing.locales.map((value) => ({ value, label: LOCALE_NAMES[value] }))}
             defaultValue={user.locale}
           />
           {user.birthYear ? (

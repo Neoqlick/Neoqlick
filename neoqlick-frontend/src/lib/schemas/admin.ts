@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { routing } from '@/i18n/routing';
 import { requiredString } from './common';
 
 export const ROLES = ['ADMIN', 'CLIENT'] as const;
 
-/** Languages a welcome email can be written in. */
+/** Languages a welcome email can be written in (the create form's choices). */
 export const EMAIL_LOCALES = ['es', 'en'] as const;
 
 export const passwordSchema = z.string().min(12, 'password').max(256, 'tooLong');
@@ -40,7 +41,8 @@ export const userUpdateSchema = z.object({
   name: requiredString(120),
   role: z.enum(ROLES, 'choice'),
   isActive: z.boolean(),
-  locale: z.enum(EMAIL_LOCALES, 'choice'),
+  // The account's language, one of the six: an edit never turns a fr, de, it or pt into English.
+  locale: z.enum(routing.locales, 'choice'),
 });
 
 export const passwordResetSchema = z.object({ password: passwordSchema });

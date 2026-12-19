@@ -35,6 +35,29 @@ beforeEach(() => {
 });
 
 describe('the admin user edit', () => {
+  it.each(['en', 'es', 'fr', 'de', 'it', 'pt'])(
+    'keeps the account language %s when only the name changes',
+    async (value) => {
+      const state = await updateUserAction(
+        'en',
+        'u1',
+        idle,
+        form({ name: 'Ada B', locale: value }),
+      );
+      expect(state.status).toBe('success');
+      expect(api.adminUpdateUser).toHaveBeenCalledWith(
+        'u1',
+        expect.objectContaining({ name: 'Ada B', locale: value }),
+      );
+    },
+  );
+
+  it('refuses a language that is not one of the six', async () => {
+    const state = await updateUserAction('en', 'u1', idle, form({ locale: 'nl' }));
+    expect(state.status).toBe('error');
+    expect(api.adminUpdateUser).not.toHaveBeenCalled();
+  });
+
   it('sends a corrected year of birth', async () => {
     const state = await updateUserAction(
       'es',

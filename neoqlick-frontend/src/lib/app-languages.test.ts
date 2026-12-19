@@ -28,7 +28,8 @@ const ACCOUNT_FOLDERS = [
   'src/lib/auth',
 ];
 const TWO_LANGUAGE_NAMES = /\b(resolveLocale|localeOrDefault|SiteLocale|SITE_LOCALES|siteLocale)\b/;
-const TWO_LANGUAGE_LISTS = /\[\s*'en'\s*,\s*'es'\s*\]|'en'\s*\|\s*'es'|'es'\s*\|\s*'en'/;
+const TWO_LANGUAGE_LISTS =
+  /\[\s*'en'\s*,\s*'es'\s*\]|'en'\s*\|\s*'es'|'es'\s*\|\s*'en'|===\s*'es'\s*\?\s*'es'\s*:\s*'en'/;
 
 /** Files whose `siteLocale` narrows a value for an email the API writes in English or Spanish. */
 const EMAIL_ONLY = new Set([
