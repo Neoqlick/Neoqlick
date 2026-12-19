@@ -251,6 +251,54 @@ describe('Places: what lives and dies with the Flash (e2e)', () => {
       expect((await placeOf(f.id)).row.placeName).toBe('Kölner Dom');
     });
 
+    it('a held Flash that the team releases after its end loses its place with the file', async () => {
+      const team = await admin();
+      const owner = await h.member();
+      const f = await h.flash(owner, {
+        ...PLACE,
+        status: 'HELD',
+        createdAt: new Date(Date.now() - 3 * HOUR),
+        expiresAt: new Date(Date.now() - HOUR),
+      });
+      expect((await placeOf(f.id)).row.placeName).toBe('Kölner Dom');
+      await request(h.server())
+        .post(`/v1/admin/swipe/flashes/${f.id}/release`)
+        .set(team.auth)
+        .expect(204);
+      expect(await gone(f.id)).toBe(true);
+    });
+
+    it('the team dismissing the report of a held Flash after its end clears the place with the file', async () => {
+      const team = await admin();
+      const owner = await h.member();
+      const reporter = await h.member();
+      const f = await h.flash(owner, PLACE);
+      await h.serve(reporter, f.id);
+      await request(h.server())
+        .post('/v1/swipe/reports')
+        .set(reporter.auth)
+        .send({ flashId: f.id, reason: 'MINOR' })
+        .expect(204);
+      await h.prisma.swipeFlash.update({
+        where: { id: f.id },
+        data: {
+          createdAt: new Date(Date.now() - 3 * HOUR),
+          expiresAt: new Date(Date.now() - HOUR),
+        },
+      });
+      await h.app.get(SwipeFlashLifeService).expireFlashes(new Date());
+      // The end of its time found an open case: the file and the place are held for it.
+      const held = (await placeOf(f.id)).row;
+      expect(held.status).toBe('HELD');
+      expect(held.placeName).toBe('Kölner Dom');
+      const report = await h.prisma.swipeReport.findFirstOrThrow({ where: { flashId: f.id } });
+      await request(h.server())
+        .post(`/v1/admin/swipe/reports/${report.id}/dismiss`)
+        .set(team.auth)
+        .expect(204);
+      expect(await gone(f.id)).toBe(true);
+    });
+
     it('deleting the account takes every Flash and its place', async () => {
       const owner = await h.member();
       const f = await h.flash(owner, PLACE);

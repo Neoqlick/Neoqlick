@@ -116,10 +116,11 @@ export class SwipePlacesService {
    */
   private async gate(userId: string, now: Date): Promise<SwipeProfile> {
     const profile = assertAllowedProfile(await this.swipe.findProfile(userId), now);
+    // 409 (terms) comes before 403 (suspended or inactive), as the order of answers says.
+    this.assertTerms(profile);
     if (!(await this.life.viewerAllowed(userId, now))) {
       throw new ForbiddenException('Your account is suspended');
     }
-    this.assertTerms(profile);
     return profile;
   }
 

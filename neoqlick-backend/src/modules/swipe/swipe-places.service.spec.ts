@@ -25,7 +25,9 @@ const venues = placesFrom(fixture('photon-search.json'));
 
 const profile = { termsVersion: SWIPE_TERMS_VERSION, suspendedAt: null, suspendedUntil: null };
 
-function build(options: { secret?: string | undefined; from?: string | null } = {}) {
+function build(
+  options: { secret?: string | undefined; from?: string | null; allowed?: boolean } = {},
+) {
   const upstream = {
     nearby: vi.fn((_lat: number, _lon: number): Promise<PlaceCandidate[]> =>
       Promise.resolve(venues),
@@ -40,7 +42,7 @@ function build(options: { secret?: string | undefined; from?: string | null } = 
   const service = new SwipePlacesService(
     config,
     { findProfile: () => Promise.resolve(profile as SwipeProfile) } as never,
-    { viewerAllowed: () => Promise.resolve(true) } as never,
+    { viewerAllowed: () => Promise.resolve(options.allowed ?? true) } as never,
     {} as never,
     upstream as never,
     {} as never,
@@ -184,6 +186,18 @@ describe('the two lookups and what they remember', () => {
     await expect(service.search('a', { q: 'ab' })).rejects.toBeInstanceOf(HttpException);
     expect(upstream.nearby).not.toHaveBeenCalled();
     expect(upstream.search).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 for the terms before 403 for a suspended or inactive account', async () => {
+    const later = build({ from: '2099-01-01.1', allowed: false });
+    await expect(later.service.nearby('a', { lat: 1, lon: 2 })).rejects.toMatchObject({
+      status: 409,
+    });
+    await expect(later.service.page('a', 'N1', {})).rejects.toMatchObject({ status: 409 });
+    const current = build({ allowed: false });
+    await expect(current.service.nearby('a', { lat: 1, lon: 2 })).rejects.toMatchObject({
+      status: 403,
+    });
   });
 
   it('are closed for everybody when no terms version is the first', async () => {

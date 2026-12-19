@@ -190,7 +190,11 @@ export function placesFrom(collection: unknown): PlaceCandidate[] {
 
 const placeTokenPayload = z.object({
   k: z.string().regex(PLACE_KEY_PATTERN),
-  n: z.string().min(1).max(PLACE_NAME_MAX),
+  // Counted in code points, as `cleanLabel` cuts: an emoji is one, though two UTF-16 units.
+  n: z.string().refine((name) => {
+    const length = Array.from(name).length;
+    return length >= 1 && length <= PLACE_NAME_MAX;
+  }),
   t: z
     .string()
     .regex(/^[a-z0-9_:-]{1,40}$/)

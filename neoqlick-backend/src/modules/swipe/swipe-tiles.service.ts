@@ -38,7 +38,8 @@ export interface PlaceTile {
  * tile server (`TILES_URL`): one at a time, at most two a second, the same `User-Agent` as the
  * search, identical requests sharing one fetch; only a real PNG is cached or served. `sat` is the
  * same Esri tile as Cruising's satellite view, never cached. The tile servers see this server and
- * never a member; no line written while a request runs carries a tile's coordinates or its path.
+ * never a member; a failed upstream fetch or disk write logs its error class or code, never the URL
+ * or the file path.
  */
 @Injectable()
 export class SwipeTilesService {

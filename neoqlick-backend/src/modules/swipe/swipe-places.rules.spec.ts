@@ -336,6 +336,21 @@ describe('the place token', () => {
   };
   const now = Date.UTC(2026, 11, 19, 12, 0, 0);
 
+  it('counts a name in code points: 80 emoji pass and 81 do not', () => {
+    const eighty = readPlaceToken(
+      secret,
+      issuePlaceToken(secret, { ...place, name: '\u{1F600}'.repeat(80) }, now),
+      now,
+    );
+    expect(Array.from(eighty!.name)).toHaveLength(80);
+    const eightyOne = readPlaceToken(
+      secret,
+      issuePlaceToken(secret, { ...place, name: '\u{1F600}'.repeat(81) }, now),
+      now,
+    );
+    expect(eightyOne).toBeNull();
+  });
+
   it('carries the place and nothing else, not the member and not the area', () => {
     const token = issuePlaceToken(secret, place, now);
     expect(readPlaceToken(secret, token, now)).toEqual({

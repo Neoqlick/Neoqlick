@@ -9,6 +9,8 @@ import { dirname, join } from 'node:path';
 
 /** The disk cache never holds more than this (a capacity, not a setting). */
 export const TILE_CACHE_MAX_BYTES = 1024 ** 3;
+/** What an eviction frees down to, as a share of the capacity. */
+export const TILE_EVICT_TO = 0.9;
 /** A tile is kept at least this long, whatever its own headers say. */
 export const TILE_MIN_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -122,8 +124,10 @@ export class TileDiskCache {
   private async evict(): Promise<void> {
     const files = (await this.files()).toSorted((a, b) => a.expires - b.expires);
     let total = files.reduce((sum, file) => sum + file.size, 0);
+    // Down to 90 % of the capacity, so the next writes do not each walk the whole tree again.
+    const target = this.maxBytes * TILE_EVICT_TO;
     for (const file of files) {
-      if (total <= this.maxBytes) break;
+      if (total <= target) break;
       await rm(file.path, { force: true });
       total -= file.size;
     }

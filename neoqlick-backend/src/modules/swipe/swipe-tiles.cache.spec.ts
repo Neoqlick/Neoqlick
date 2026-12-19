@@ -98,19 +98,36 @@ describe('the tile folder', () => {
     await cache.write('osm', 15, 1, 1, png(92), 9 * DAY);
     await cache.write('osm', 15, 1, 2, png(92), 7 * DAY);
     expect(await listing(dir)).toHaveLength(2);
-    // The third is over the capacity: the one that expires first (x=1,y=2) goes, though it is fresh.
+    // The third is over the capacity: the ones that expire first (x=1,y=2, then x=1,y=3) go, though
+    // they are fresh, down to 90 % of it.
     await cache.write('osm', 15, 1, 3, png(92), 8 * DAY);
-    expect(await listing(dir)).toEqual(['osm/15/1/1.png', 'osm/15/1/3.png']);
+    expect(await listing(dir)).toEqual(['osm/15/1/1.png']);
     time += DAY;
     expect(await cache.read('osm', 15, 1, 2)).toBeNull();
     expect(await cache.read('osm', 15, 1, 1)).not.toBeNull();
+  });
+
+  it('frees down to about 90 % when it goes over, so the next writes do not evict again', async () => {
+    const clock = { now: () => 10_000_000, sleep: () => Promise.resolve() };
+    const size = png(92).length;
+    const cache = new TileDiskCache(dir, size * 10 + 5, clock);
+    for (let y = 1; y <= 10; y += 1) await cache.write('osm', 15, 1, y, png(92), (20 - y) * DAY);
+    expect(await listing(dir)).toHaveLength(10);
+    // The eleventh is over: the two that expire first go (nine files are under 90 %, ten are not).
+    await cache.write('osm', 15, 1, 11, png(92), 30 * DAY);
+    expect(await listing(dir)).toHaveLength(9);
+    expect(await listing(dir)).not.toContain('osm/15/1/10.png');
+    expect(await listing(dir)).not.toContain('osm/15/1/9.png');
+    // There is room again: the tenth file after the eviction does not evict anything.
+    await cache.write('osm', 15, 1, 12, png(92), 30 * DAY);
+    expect(await listing(dir)).toHaveLength(10);
   });
 
   it('counts what is already on the disk when it starts', async () => {
     const clock = { now: () => 1_000_000, sleep: () => Promise.resolve() };
     const size = png(92).length;
     await new TileDiskCache(dir, 10 * size, clock).write('osm', 15, 1, 1, png(92), 7 * DAY);
-    const again = new TileDiskCache(dir, size + 10, clock);
+    const again = new TileDiskCache(dir, size * 1.5, clock);
     await again.write('osm', 15, 1, 2, png(92), 8 * DAY);
     expect(await listing(dir)).toEqual(['osm/15/1/2.png']);
     expect(await readFile(join(dir, 'osm/15/1/2.png'))).toEqual(png(92));
