@@ -1424,6 +1424,7 @@
   "AppSwitcher": {
     "all": "See all apps",
     "button": "Neoqlick apps",
+    "buttonShort": "Apps",
     "yours": "Your apps",
     "explore": "Explore",
     "unread": "{name}, {count, plural, one {# unread} other {# unread}}",

@@ -407,7 +407,9 @@ describe('the counts', () => {
 describe('the panel', () => {
   it('is a disclosure: a named button with aria-expanded and aria-controls, a labelled nav inside', () => {
     render();
-    expect(button().textContent).toBe('Neoqlick apps');
+    // The accessible name is the whole one; a phone shows the short "Apps" in its place.
+    expect(button().getAttribute('aria-label')).toBe('Neoqlick apps');
+    expect(button().textContent).toBe('Neoqlick appsApps');
     expect(button().getAttribute('aria-expanded')).toBe('false');
     const target = document.getElementById(button().getAttribute('aria-controls')!)!;
     expect(target.hidden).toBe(true);
