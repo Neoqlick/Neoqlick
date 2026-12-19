@@ -369,6 +369,20 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
   }
 
   /**
+   * Throws 400 `AUTHORITY_HOLD_CONFIRMATION_REQUIRED` when the person has a possible-minor case
+   * that was reported to the authorities: a caller that cannot carry the confirmation (an
+   * accepted appeal) asks first, before it changes anything.
+   */
+  async assertLiftAllowed(userId: string): Promise<void> {
+    if (await this.quarantine.hasReportedCase(userId)) {
+      throw new BadRequestException({
+        detail: 'This case was reported to the authorities: confirm that no authority hold applies',
+        code: 'AUTHORITY_HOLD_CONFIRMATION_REQUIRED',
+      });
+    }
+  }
+
+  /**
    * Lifts the active shared suspension in the three apps (with a reason, logged). When the person
    * has a possible-minor case that was reported to the authorities, the admin must confirm that no
    * authority hold applies (`noAuthorityHold`), or nothing changes. Lifting a MINOR suspension
@@ -382,12 +396,7 @@ export class AdultSafetyService implements OnApplicationBootstrap, OnApplication
     now = new Date(),
     options: { noAuthorityHold?: boolean } = {},
   ): Promise<void> {
-    if (!options.noAuthorityHold && (await this.quarantine.hasReportedCase(userId))) {
-      throw new BadRequestException({
-        detail: 'This case was reported to the authorities: confirm that no authority hold applies',
-        code: 'AUTHORITY_HOLD_CONFIRMATION_REQUIRED',
-      });
-    }
+    if (!options.noAuthorityHold) await this.assertLiftAllowed(userId);
     const lifted = await this.repository.transaction(async (db) => {
       const active = await this.repository.liftSuspensions(db, userId, now, {
         liftedById: actor.id,

@@ -22,6 +22,7 @@ import { AdultQuarantineStorage } from '../src/modules/adult/adult.storage.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { processImage } from '../src/modules/swipe/swipe-image.js';
 import { SWIPE_TERMS_VERSION } from '../src/modules/swipe/swipe.schemas.js';
+import { VIDEOCHAT_TERMS_VERSION } from '../src/modules/videochat/videochat.schemas.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { patternedPhoto } from './verification-fixtures.js';
 
@@ -816,6 +817,44 @@ describe('Verification by a photo, the hold and the quarantine (e2e)', () => {
       expect(await listing(dirs().quarantine)).not.toContain(item.fileKey);
       expect(await prisma.swipeBlockedHash.count({ where: { hash: item.photoHash! } })).toBe(0);
       expect(await prisma.cruisingBlockedHash.count({ where: { hash: item.photoHash! } })).toBe(0);
+    });
+
+    it('accepting a Videochat appeal of a reported case answers 400 and leaves the appeal open', async () => {
+      const { who } = await waiting('Lou');
+      const entered = new Date();
+      await prisma.videochatProfile.create({
+        data: {
+          userId: who.id,
+          adultConfirmedAt: entered,
+          termsAcceptedAt: entered,
+          termsVersion: VIDEOCHAT_TERMS_VERSION,
+        },
+      });
+      await decide(who, 'MINOR').expect(204);
+      const item = await prisma.adultQuarantine.findFirstOrThrow({ where: { userId: who.id } });
+      await request(server())
+        .put(`/v1/admin/adult/quarantine/${item.id}/report`)
+        .set(admin.auth)
+        .send({ authorityRef: 'ref-3' })
+        .expect(204);
+      await request(server())
+        .post('/v1/videochat/appeal')
+        .set(who.auth)
+        .send({ message: 'This is a mistake, please look again.' })
+        .expect(204);
+      const appeal = await prisma.videochatAppeal.findFirstOrThrow({ where: { userId: who.id } });
+      const accept = () =>
+        request(server()).post(`/v1/admin/videochat/appeals/${appeal.id}/accept`).set(admin.auth);
+      const refused = await accept().send({}).expect(400);
+      expect(refused.body.code).toBe('AUTHORITY_HOLD_CONFIRMATION_REQUIRED');
+      const after = await prisma.videochatAppeal.findUniqueOrThrow({ where: { id: appeal.id } });
+      expect(after).toMatchObject({ status: 'OPEN', reviewedAt: null });
+      expect(
+        await prisma.adultSuspension.count({ where: { userId: who.id, liftedAt: null } }),
+      ).toBe(1);
+      // Asking again still says the same (not 409), and the lift from the Adult route works.
+      await accept().send({}).expect(400);
+      await lift(who, { reason: 'Appeal accepted', noAuthorityHold: true }).expect(204);
     });
 
     it('lifting a case never reported needs no confirmation, but keeps the file under an authority hold', async () => {
